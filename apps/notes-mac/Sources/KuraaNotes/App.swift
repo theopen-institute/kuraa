@@ -136,6 +136,7 @@ struct MenuBarMenu: View {
     Button("Show Notes" + (hotkey.shortcut.map { "  \($0.label)" } ?? "")) { showNotes() }
     Divider()
     Text(host.joining ?? (bundlesFolder == nil ? "Not syncing" : host.said))
+    if let when = host.syncedSaid() { Text(when) }
     Button("Invite a Device…") { show(.invite) }.disabled(!host.ready)
     Button("Join a Workspace…") { show(.join) }.disabled(bundlesFolder == nil || host.joining != nil)
     Button("Make This One of Your Devices…") { show(.yours) }.disabled(!host.ready || host.whose?.vouched != false)
@@ -298,12 +299,19 @@ struct NotesView: View {
         Text("\(store.shown.count) of \(store.notes.count) notes").foregroundStyle(.secondary)
         Spacer()
         Menu {
+          if let when = host.syncedSaid() {
+            Text(when)
+            Divider()
+          }
           Button("Invite a Device…") { host.sheet = .invite }.disabled(!host.ready)
           Button("Join a Workspace…") { host.sheet = .join }.disabled(bundlesFolder == nil || host.joining != nil)
           Divider()
           Button("Make This One of Your Devices…") { host.sheet = .yours }.disabled(!host.ready || host.whose?.vouched != false)
         } label: {
-          Text(host.joining ?? (bundlesFolder == nil ? "Not syncing" : host.said)).foregroundStyle(.secondary)
+          // When the notes last synced, while no other device is there to sync with now (looked at again each minute).
+          TimelineView(.periodic(from: .now, by: 60)) { t in
+            Text(host.footSaid(now: t.date)).foregroundStyle(.secondary)
+          }
         }
         .menuStyle(.borderlessButton)
         .fixedSize()

@@ -13,9 +13,10 @@
 //   KURAA_COMMIT_MS    how long a change rests before it is committed, in ms (2000), for tests
 //
 // It says, a JSON object a line, on Bare's channel to the app (bare-kit's worklet) or on its output (a process of
-// Bare's own): {ready, ms, you: {name, vouched}} once syncing, ms from its first line; {status} as its devices come and
-// go; {invite} when asked for one; {changed: paths} when it wrote what other devices made, and only then; {paused: why}
-// when saving pauses (why: words for the app) or goes again (null); {saved: {path, text}} once a note the app saved is
+// Bare's own): {ready, ms, you: {name, vouched}} once syncing, ms from its first line; {status: {devices, online,
+// synced}} as its devices come and go (synced: {name, at}, the device that last held all its work, or null); {invite}
+// when asked for one; {changed: paths} when it wrote what other devices made, and only then; {paused: why} when saving
+// pauses (why: words for the app) or goes again (null); {saved: {path, text}} once a note the app saved is
 // written (text: what was written, merged with what came meanwhile where the file had changed), or {saveFailed: {path,
 // error}}; {log}; {failed}; {suspended} once suspended (Bare's suspend: a phone's app going to the background);
 // {round, back} once a round woken in the background is done (Bare's wakeup, 0327). It hears, the same way:
@@ -56,11 +57,17 @@ function memory(): Record<string, number> | null {
 }
 
 /** What the app is told of its devices: how many it knows, how many are connected now. */
-async function status(h: NotesHost): Promise<{ devices: number; online: number } | null> {
+/**
+ * How syncing stands: its other devices, those connected, and the one that last held all this device's work (0551:
+ * looked at each minute while connected, and as a device goes, so a round in the background counts), with when.
+ */
+async function status(h: NotesHost): Promise<{ devices: number; online: number; synced: { name: string; at: number } | null } | null> {
   const peers = h.peers;
   if (!peers) return null;
   const s = await peers.status();
-  return { devices: s.devices.length, online: s.devices.filter((d) => d.online).length };
+  let synced: { name: string; at: number } | null = null;
+  for (const d of s.devices) if (d.lastSynced && (!synced || d.lastSynced > synced.at)) synced = { name: d.name, at: d.lastSynced };
+  return { devices: s.devices.length, online: s.devices.filter((d) => d.online).length, synced };
 }
 
 interface Heard {

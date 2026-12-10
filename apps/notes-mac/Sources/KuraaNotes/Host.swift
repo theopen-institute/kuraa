@@ -53,6 +53,32 @@ struct SyncError: LocalizedError {
 final class NotesHost: ObservableObject {
   /** What the window's foot says of syncing. */
   @Published private(set) var said = "Not syncing yet"
+  /** The device that last held all this one's notes, and when (0551; a round in the background counts), if one has. */
+  @Published private(set) var lastSynced: Synced?
+  /** Whether any of its other devices is connected now. */
+  @Published private(set) var othersOnline = false
+
+  struct Synced: Equatable {
+    let name: String
+    let at: Date
+  }
+
+  /** When the notes last synced, in words, as of `now`: "Last synced with Kuraa 3 minutes ago"; nil if never. */
+  func syncedSaid(now: Date = Date(), short: Bool = false) -> String? {
+    guard let lastSynced else { return nil }
+    let f = RelativeDateTimeFormatter()
+    f.dateTimeStyle = .named
+    // Within the minute the foot is looked at again in: just now, not seconds that stand for a minute.
+    let when = now.timeIntervalSince(lastSynced.at) < 60 ? "just now" : f.localizedString(for: lastSynced.at, relativeTo: now)
+    return short ? "synced \(when)" : "Last synced with \(lastSynced.name) \(when)"
+  }
+
+  /** What the window's foot says of syncing: how it stands, and when it last synced while no other device is there. */
+  func footSaid(now: Date = Date()) -> String {
+    if let joining { return joining }
+    if bundlesFolder == nil { return "Not syncing" }
+    return [said, othersOnline ? nil : syncedSaid(now: now, short: true)].compactMap { $0 }.joined(separator: " · ")
+  }
   /** Whether it is up (ready): an invite link can be made. */
   @Published private(set) var ready = false
   /** Joining another workspace, as it goes; nil when not. */
@@ -448,6 +474,10 @@ final class NotesHost: ObservableObject {
     if o.keys.contains("status") {
       if let s = o["status"] as? [String: Any], let devices = s["devices"] as? Int, let online = s["online"] as? Int {
         said = devices == 0 ? "No other devices yet" : online == 0 ? "Other devices offline" : "In sync with \(online) device\(online == 1 ? "" : "s")"
+        othersOnline = online > 0
+        if let synced = s["synced"] as? [String: Any], let name = synced["name"] as? String, let at = synced["at"] as? Double {
+          lastSynced = Synced(name: name, at: Date(timeIntervalSince1970: at / 1000))
+        }
       }
     }
     if let failed = o["failed"] as? String {

@@ -2,12 +2,14 @@
 // header names its kind, linked by what each was written from, in a project (a folder with `.kuraa-khaani.yml` in it),
 // seen whole on the project's dashboard with the next steps its documents leave. Its host half says which folders are
 // projects, reads a project's documents (their kinds, links and a concept map's sections: ./method.ts), makes a new
-// document of a kind (written from another, its `from` filled in), and gives a document a kind.
+// document of a kind (written from another, its `from` filled in), gives a document a kind, and keeps each document of
+// a kind in its kind's folder (./arrange.ts, 0599).
 //
 //   its routes   GET projects, project?folder=, words?folder=; POST project, new, kind, project-code, map-code, copy-kinds; DELETE project?folder=: ./routes.ts
 //   it keeps     what each commit wrote in a project's folder (./wordlog.ts), on this device
 //   it writes    files named .kuraa-khaani.yml (`names`), in their folders; new documents (`create`); a document's
-//                `khaani` field, a concept map's `code`, and an id where one written from it has none (`setHeader`)
+//                `khaani-type` field, a concept map's `code`, and an id where one written from it has none (`setHeader`)
+//   it moves     a project's document of a kind into its kind's folder (`rename`, 0599)
 import { routeError } from '@kuraa-writer/feature-kit';
 import { COMMIT_LINE, contribute, defineHost, route, type FileChange, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import { documentHref, documentIdFields, documentIdIn, documentIdOf, newDocumentId, pathForTitle, proseWords } from '@kuraa-writer/feature-kit/workspace';
@@ -15,12 +17,14 @@ import { historiesFrom, withEdited } from '@kuraa-writer/sets/contract';
 import { bodyFor, DATE_FIELD, datedIn, isKind, KIND, KIND_FIELD, OLD_KIND_FIELD, newProjectFile, PROJECT_FILE, projectFileOf, projectFolder, fieldValues, kindFrom, conceptMapFrom, readProject, withKindsFrom, withProjectCode, workflow, type Step, type KhaaniDocument, type Kind, type Project } from './method.js';
 import { COPY_KINDS, MAKE_PROJECT, MOVE_KINDS, MAP_CODE, MAPS, NEW_DOCUMENT, PROJECT, PROJECT_CODE, PROJECT_WORDS, PROJECTS, SET_KIND, UNMAKE_PROJECT } from './routes.js';
 import { ProjectWords } from './wordlog.js';
+import { arrange } from './arrange.js';
 import { checkShape, starterFields, type Shape } from '@kuraa-writer/format-kit/shapes';
 import type { DocumentType } from '@kuraa-writer/format-kit';
 import { readsBody, SHAPE_VALUES, shapeId, shapeName, SHAPES, starterBody } from './shapes.js';
 import { basesOf, inFolders, SHAPE_DEFINITIONS, SHAPES_SERVICE, shapeInPlaceOf } from '@kuraa-writer/shapes/contract';
 
 export * from './method.js';
+export { ARRANGING, freeName } from './arrange.js';
 
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 const stemOf = (p: string) => nameOf(p).replace(/\.[^.]+$/, '');
@@ -215,6 +219,8 @@ export const khaaniFeature = defineHost({
     const changesOf = commitChanges(ctx);
     const changes = lastChanges(ctx, changesOf);
     const words = new ProjectWords(ctx, changesOf);
+    // Each document of a kind kept in its kind's folder (0599).
+    const arranging = arrange(ctx, one);
     const projectAt = async (folder: string): Promise<Project> => {
       const t = await ctx.read(projectFileOf(folder));
       if (t === null) throw routeError('not-found', `${folder || 'The top level'} is not a Khaani project`);
@@ -391,7 +397,10 @@ export const khaaniFeature = defineHost({
           return { path: body.path };
         }),
       ],
-      close: () => stops.forEach((s) => s()),
+      close: () => {
+        stops.forEach((s) => s());
+        arranging.close();
+      },
     };
   },
 });

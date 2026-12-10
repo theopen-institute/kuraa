@@ -4,8 +4,8 @@
 // which the app sees by watching the folder. On Bare's channel it says, a JSON object a line, that it is ready, how its
 // devices stand, whether saving is paused, what it wrote of each save, and the invite links asked of it.
 //
-// From the window (Sync menu): an invite link made, for Kuraa or another notes app to join these notes by; or another
-// workspace joined by one, the notes here carried into it (`join`).
+// From the menu-bar icon's menu, or the window's foot: an invite link made, for Kuraa or another notes app to join
+// these notes by; or another workspace joined by one, the notes here carried into it (`join`).
 import BareKit
 import Foundation
 

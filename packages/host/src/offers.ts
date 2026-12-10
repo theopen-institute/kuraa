@@ -10,7 +10,7 @@ import type { DocumentType } from '@kuraa-writer/kernel';
 import type { Runner } from './runner.js';
 
 /** What a host can do now, offered to `forWhom` (0368). */
-export async function offersHere(runner: Runner, forWhom: { render: OfferedFor; run: OfferedFor } = { render: 'nobody', run: 'nobody' }): Promise<Offer[]> {
+export async function offersHere(runner: Pick<Runner, 'standaloneRenderers' | 'enabled' | 'describe' | 'engineRenderers'>, forWhom: { render: OfferedFor; run: OfferedFor } = { render: 'nobody', run: 'nobody' }): Promise<Offer[]> {
   const out: Offer[] = [];
   for (const r of runner.standaloneRenderers) {
     const formats: string[] = [];

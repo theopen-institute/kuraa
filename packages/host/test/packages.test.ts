@@ -7,7 +7,7 @@ import { existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { podmanWorks } from '@kuraa-writer/env-podman';
-import type { RunRecord } from '@kuraa-writer/session/model';
+import type { RunRecord } from '@kuraa-writer/run-kit';
 import { startHost, type RunningHost } from '../src/index.js';
 import { STANDARD_CODE, withCode } from './code-features.js';
 

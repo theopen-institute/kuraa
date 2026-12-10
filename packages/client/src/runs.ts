@@ -6,12 +6,27 @@
 // label, then by code, then by position among unlabelled chunks. A run claimed
 // in an earlier pass is not offered to later ones, so a chunk inserted above
 // another does not take over its output.
+//
+// What the host's run broker says of a document's runs comes in its room, on the session's generic channel under the
+// runs service's name (RUNS_WORD, 0627: the host's run-messages.ts), read here as RunsMessage.
 import { hashText } from '@kuraa-writer/kernel';
-import type { ChunkRef, RoomMessage, RunRecord, RunSessionInfo, RunStep } from '@kuraa-writer/session/model';
-import type { HostApi, RunInfo } from './api.js';
+import type { ChunkRef, RunRecord, RunStep } from '@kuraa-writer/run-kit';
+import type { HostApi, RunInfo, RunSessionInfo } from './api.js';
 import type { CodeChunkFound, CodeChunkState, DocumentRunner } from '@kuraa-writer/page-kit';
 import { chunkDrawer, onChunkDrawers } from './code.js';
 import { S } from './strings.js';
+
+/** The channel the host's run broker speaks on in rooms: the runs service's name (run-kit's RUNS_SERVICE). */
+export const RUNS_WORD = 'kuraa.runs';
+
+/** What the run broker says in a room (the host's run-messages.ts). */
+export type RunsMessage =
+  | { type: 'run'; run: RunRecord }
+  /** These runs are gone: cleared here, or on another device of the workspace. */
+  | { type: 'runs-removed'; path: string; ids: string[] }
+  | { type: 'run-session'; session: RunSessionInfo }
+  /** A workspace's packages changed (installed, removed, restored). */
+  | { type: 'packages'; engine: string; message: string };
 
 /** A chunk as the editor found it, with its code's hash, which runs name it by. */
 export interface Chunk extends CodeChunkFound {
@@ -179,7 +194,7 @@ export class ChunkRunner {
     this.emit();
   }
 
-  receive(m: RoomMessage): void {
+  receive(m: RunsMessage): void {
     if (m.type === 'run' && m.run.path === this.path) {
       if (m.run.state === 'cancelled') this.runs.delete(m.run.id);
       else this.runs.set(m.run.id, m.run);

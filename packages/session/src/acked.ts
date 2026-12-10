@@ -2,17 +2,15 @@
 // be replaced under a client (another device's room taken in its place): the
 // edits on their way to the old one are then carried to the new one, as a
 // difference from the room as the host last had all of this client's edits.
+// Read as documents by the room's engine's binding (`read`, 0627).
 import * as Y from 'yjs';
-import { updateYFragment, yXmlFragmentToProseMirrorRootNode } from 'y-prosemirror';
-import type { Node as PMNode, Schema } from 'prosemirror-model';
-import { FRAGMENT } from './model.js';
 
 export interface Acknowledged {
   /**
-   * The room as the host last had all of this client's edits, and as it is here,
-   * if it holds edits of this client the host has not acknowledged; else null.
+   * The room as the host last had all of this client's edits, and as it is here, each read by `read`, if it holds
+   * edits of this client the host has not acknowledged; else null.
    */
-  unsent(schema: Schema): { base: PMNode; ours: PMNode } | null;
+  unsent<D>(read: (ydoc: Y.Doc) => D): { base: D; ours: D } | null;
   stop(): void;
 }
 
@@ -33,26 +31,21 @@ export function trackAcknowledged(ydoc: Y.Doc, unsynced: () => number, kept?: (a
   };
   ydoc.on('beforeTransaction', before);
   return {
-    unsent(schema) {
+    unsent(read) {
       if (!acked || unsynced() === 0) return null;
-      return unsentSince(acked, ydoc, schema);
+      return unsentSince(acked, ydoc, read);
     },
     stop: () => ydoc.off('beforeTransaction', before),
   };
 }
 
-/** A room as the host last had all of a client's edits (`acked`, as kept then), and as it is in `ydoc`. */
-export function unsentSince(acked: Uint8Array, ydoc: Y.Doc, schema: Schema): { base: PMNode; ours: PMNode } {
+/** A room as the host last had all of a client's edits (`acked`, as kept then), and as it is in `ydoc`, each read by `read`. */
+export function unsentSince<D>(acked: Uint8Array, ydoc: Y.Doc, read: (ydoc: Y.Doc) => D): { base: D; ours: D } {
   const base = new Y.Doc();
   Y.applyUpdate(base, acked);
-  return {
-    base: yXmlFragmentToProseMirrorRootNode(base.getXmlFragment(FRAGMENT), schema),
-    ours: yXmlFragmentToProseMirrorRootNode(ydoc.getXmlFragment(FRAGMENT), schema),
-  };
-}
-
-/** Make a document the room's, as a minimal difference: an edit of this client's, sent to the host as any. */
-export function applyDocument(ydoc: Y.Doc, doc: PMNode): void {
-  const fragment = ydoc.getXmlFragment(FRAGMENT);
-  ydoc.transact(() => updateYFragment(ydoc, fragment, doc, { mapping: new Map(), isOMark: new Map() }));
+  try {
+    return { base: read(base), ours: read(ydoc) };
+  } finally {
+    base.destroy();
+  }
 }

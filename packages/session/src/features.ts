@@ -1,21 +1,16 @@
 // What features keep in a room (docs/decisions/0082-annotations.md): a map of
-// JSON values per feature and per person, beside the document's fragment in the
-// room's Yjs document, so it is shared live, travels between devices with the
-// room, and starts and ends with the room's session; and anchors, places in the
-// document that move with everyone's typing (Yjs relative positions), read back
-// as ProseMirror positions.
+// JSON values per feature and per person, beside the document in the room's Yjs
+// document, so it is shared live, travels between devices with the room, and
+// starts and ends with the room's session; and anchors, places in the document
+// that move with everyone's typing (Yjs relative positions), made and read back
+// in the engine's positions by its binding (content.ts, 0627).
 //
 // Each person's annotations are their own (0082, Who owns an annotation): their
 // map is seeded from their own file by their own device, changed only from
 // their devices (whatChanged says whose maps a change to a room touches, for
 // whoever passes changes on to judge), and written to their file by their device.
-//
-// y-prosemirror maps between Yjs and ProseMirror positions through an editor's
-// binding, which the host has none of. Here a position is found by walking the
-// fragment, sizing each element as ProseMirror would (a leaf 1, any other node
-// its content and two), from the schema: the same on the host and in a browser.
 import * as Y from 'yjs';
-import type { Schema } from 'prosemirror-model';
+import type { RoomContent } from './content.js';
 import { FRAGMENT, type FeatureJson } from './model.js';
 
 /** The name of one person's map for a feature in a room. */
@@ -38,7 +33,7 @@ export interface FeatureView {
   entries(id: string, person: string): { [key: string]: FeatureJson };
   /** The people with entries (or a seeded map) for a feature in the room. */
   people(id: string): string[];
-  /** Where an anchor is in the room's document now, or null if what it was at is gone. */
+  /** Where an anchor is in the room's document now (in its engine's positions), or null if what it was at is gone. */
   positionOf(anchor: FeatureJson): number | null;
   /** Whether a person's map was seeded for the feature, so its entries are their file's and may be written back. */
   seeded(id: string, person: string): boolean;
@@ -55,92 +50,8 @@ export type FeatureSeed = (anchors: Anchors) => { [id: string]: { [key: string]:
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Yjs types its nodes loosely
 type YType = Y.AbstractType<any>;
 
-/** ProseMirror's size of each node of a fragment, from the schema, remembered for one use. */
-function sizer(schema: Schema): (t: YType) => number {
-  const cache = new Map<YType, number>();
-  const size = (t: YType): number => {
-    if (t instanceof Y.XmlText) return t.length;
-    const known = cache.get(t);
-    if (known !== undefined) return known;
-    const el = t as Y.XmlElement;
-    let s: number;
-    if (schema.nodes[el.nodeName]?.isLeaf) s = 1;
-    else {
-      s = 2;
-      for (const c of el.toArray()) s += size(c as YType);
-    }
-    cache.set(t, s);
-    return s;
-  };
-  return size;
-}
-
-/** The Yjs type and index a ProseMirror position is at, inside `parent` (whose content starts at 0). */
-function locate(parent: Y.XmlFragment | Y.XmlElement, pos: number, size: (t: YType) => number): { type: YType; index: number } {
-  let offset = 0;
-  const kids = parent.toArray() as YType[];
-  for (let i = 0; i < kids.length; i++) {
-    const c = kids[i]!;
-    if (c instanceof Y.XmlText) {
-      const len = c.length;
-      if (pos <= offset + len) return { type: c, index: pos - offset };
-      offset += len;
-      continue;
-    }
-    const s = size(c);
-    if (pos <= offset) return { type: parent as YType, index: i };
-    if (pos < offset + s) {
-      // Inside it: in its content, unless it is a leaf (then before it).
-      if (s === 1) return { type: parent as YType, index: i };
-      const inner = Math.min(Math.max(pos - offset - 1, 0), s - 2);
-      return locate(c as Y.XmlElement, inner, size);
-    }
-    offset += s;
-  }
-  return { type: parent as YType, index: kids.length };
-}
-
-/** An anchor at a ProseMirror position of a room's document. */
-export function anchorIn(ydoc: Y.Doc, schema: Schema, pos: number, assoc: -1 | 1 = 1): FeatureJson {
-  const fragment = ydoc.getXmlFragment(FRAGMENT);
-  const at = locate(fragment, Math.max(0, pos), sizer(schema));
-  const rel = Y.createRelativePositionFromTypeIndex(at.type, at.index, assoc < 0 ? -1 : 0);
-  return Y.relativePositionToJSON(rel) as FeatureJson;
-}
-
-/** Where an anchor is in a room's document, as a ProseMirror position; null if it is not an anchor, or what it was at is gone. */
-export function positionIn(ydoc: Y.Doc, schema: Schema, anchor: FeatureJson): number | null {
-  if (!anchor || typeof anchor !== 'object' || Array.isArray(anchor)) return null;
-  let abs: Y.AbsolutePosition | null;
-  try {
-    abs = Y.createAbsolutePositionFromRelativePosition(Y.createRelativePositionFromJSON(anchor), ydoc);
-  } catch {
-    return null;
-  }
-  if (!abs) return null;
-  const fragment = ydoc.getXmlFragment(FRAGMENT);
-  const size = sizer(schema);
-  let t = abs.type as YType;
-  let pos = 0;
-  if (t instanceof Y.XmlText) pos = abs.index;
-  else {
-    const kids = (t as Y.XmlElement).toArray() as YType[];
-    for (let i = 0; i < abs.index && i < kids.length; i++) pos += size(kids[i]!);
-  }
-  while (t !== (fragment as YType)) {
-    if (!t._item || t._item.deleted) return null;
-    const parent = t._item.parent as YType | null;
-    if (!parent || !(parent instanceof Y.XmlElement || parent instanceof Y.XmlFragment)) return null;
-    let before = 0;
-    for (const k of parent.toArray() as YType[]) {
-      if (k === t) break;
-      before += size(k);
-    }
-    pos += before + (t instanceof Y.XmlText ? 0 : 1);
-    t = parent;
-  }
-  return pos;
-}
+/** Where anchors are made and read in a room's document: its engine's binding's (content.ts). */
+export type Positions = Pick<RoomContent<unknown>, 'anchorAt' | 'positionOf'>;
 
 /** The people with a map (or a seeded one) for a feature in a room's document. */
 export function peopleIn(ydoc: Y.Doc, id: string): string[] {
@@ -168,9 +79,9 @@ export function updateIn(ydoc: Y.Doc, id: string, person: string, changes: { set
   }, origin);
 }
 
-/** Fill a person's maps from a seed (their device's, from their file), in a document whose fragment is there. */
-export function seedIn(ydoc: Y.Doc, schema: Schema, person: string, seed: FeatureSeed, origin?: unknown): void {
-  const values = seed({ anchorAt: (pos, assoc) => anchorIn(ydoc, schema, pos, assoc) });
+/** Fill a person's maps from a seed (their device's, from their file), in a document whose content is there. */
+export function seedIn(ydoc: Y.Doc, positions: Positions, person: string, seed: FeatureSeed, origin?: unknown): void {
+  const values = seed({ anchorAt: (pos, assoc) => positions.anchorAt(ydoc, pos, assoc) });
   ydoc.transact(() => {
     const seeded = ydoc.getMap<boolean>(SEEDED);
     for (const [id, entries] of Object.entries(values)) {
@@ -218,6 +129,13 @@ export function featureChanges(ydoc: Y.Doc, tr: Y.Transaction): { id: string; pe
   return out;
 }
 
+/** The root type a type is in (itself, if it is one). */
+function rootOf(type: YType): YType {
+  let t = type;
+  while (t._item) t = t._item.parent as YType;
+  return t;
+}
+
 /** A root type's name in a document, if it is one. */
 function nameOf(ydoc: Y.Doc, type: YType): string | null {
   if (type._item) return null;
@@ -237,11 +155,11 @@ export function whatChanged(ydoc: Y.Doc, update: Uint8Array): { doc: boolean; pe
   const copy = new Y.Doc();
   Y.applyUpdate(copy, Y.encodeStateAsUpdate(ydoc));
   const out = { doc: false, people: new Set<string>(), other: false };
-  const fragment = copy.getXmlFragment(FRAGMENT);
   copy.on('afterTransaction', (tr: Y.Transaction) => {
     for (const type of tr.changed.keys()) {
       const t = type as YType;
-      if (t === (fragment as YType) || (t._item && Y.isParentOf(fragment, t._item))) {
+      // The document, or anything in it, whatever its engine made it of.
+      if (nameOf(copy, rootOf(t)) === FRAGMENT) {
         out.doc = true;
         continue;
       }
@@ -269,12 +187,12 @@ export function whatChanged(ydoc: Y.Doc, update: Uint8Array): { doc: boolean; pe
   return out;
 }
 
-/** A view of features' state in a room's document. */
-export function viewOf(ydoc: Y.Doc, schema: Schema): FeatureView {
+/** A view of features' state in a room's document, its anchors read by its engine's binding. */
+export function viewOf(ydoc: Y.Doc, positions: Positions): FeatureView {
   return {
     entries: (id, person) => entriesIn(ydoc, id, person),
     people: (id) => peopleIn(ydoc, id),
-    positionOf: (anchor) => positionIn(ydoc, schema, anchor),
+    positionOf: (anchor) => positions.positionOf(ydoc, anchor),
     seeded: (id, person) => seededIn(ydoc, id, person),
   };
 }

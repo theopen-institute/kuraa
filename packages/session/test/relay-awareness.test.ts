@@ -3,13 +3,23 @@
 import { afterEach, describe, it } from 'vitest';
 import * as Y from 'yjs';
 import { Awareness, encodeAwarenessUpdate, removeAwarenessStates } from 'y-protocols/awareness';
-import { pandocMarkdown } from '../../format-pandoc/src/index.js';
-import { Relay } from '../src/server.js';
+import { encodeState, FRAGMENT, Relay, type RoomContent } from '../src/server.js';
 import { connectHeadless, type HeadlessClient } from '../src/testing.js';
 
-const type = pandocMarkdown;
+/** A room's document as a plain text (0627: the session names no engine; any binding will do). */
+const text: RoomContent<string> = {
+  seed: (ydoc, s) => ydoc.getText(FRAGMENT).insert(0, s),
+  update: (ydoc, s) => {
+    const t = ydoc.getText(FRAGMENT);
+    t.delete(0, t.length);
+    t.insert(0, s);
+  },
+  read: (ydoc) => ydoc.getText(FRAGMENT).toString(),
+  anchorAt: () => null,
+  positionOf: () => null,
+};
 const relays: Relay[] = [];
-const clients: HeadlessClient[] = [];
+const clients: HeadlessClient<string>[] = [];
 afterEach(async () => {
   for (const c of clients.splice(0)) c.destroy();
   for (const r of relays.splice(0)) await r.close();
@@ -25,7 +35,7 @@ describe('other devices’ people in a room', () => {
     let unloaded = false;
     const relay = new Relay({
       authenticate: () => ({ name: 'Ada', email: 'ada@example.org', color: '#123456' }),
-      load: () => ({ doc: type.parse('# Notes\n').doc }),
+      load: () => ({ state: encodeState(text, '# Notes\n') }),
       changed: () => undefined,
       empty: () => undefined,
       unloaded: () => {
@@ -35,7 +45,7 @@ describe('other devices’ people in a room', () => {
     }, { host: '127.0.0.1', port: 0 });
     relays.push(relay);
     const at = await relay.listen();
-    const client = connectHeadless({ url: `ws://127.0.0.1:${at.port}/collab`, room: 'notes', token: 't', user: { name: 'Ada', email: 'ada@example.org', color: '#123456' }, schema: type.schema });
+    const client = connectHeadless({ url: `ws://127.0.0.1:${at.port}/collab`, room: 'notes', token: 't', user: { name: 'Ada', email: 'ada@example.org', color: '#123456' }, content: text });
     clients.push(client);
     await client.ready;
     const kept = () => (relay as unknown as { peerClients: Map<string, Set<number>> }).peerClients;

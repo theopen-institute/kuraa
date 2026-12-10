@@ -16,6 +16,7 @@
     "@kuraa-writer/language-en": "workspace:*",
     "@kuraa-writer/render-pandoc": "workspace:*",
     "@kuraa-writer/session": "workspace:*",
+    "@kuraa-writer/session-prosemirror": "workspace:*",
     "@kuraa-writer/sync-git": "workspace:*",
     "bare-link": "4.5.0",
     "bare-node-runtime": "1.5.6",

@@ -66,7 +66,7 @@ describe('the table of what is shared', () => {
   });
 
   it('says each module from elsewhere at the range the app depends on it by', () => {
-    const deps = ['packages/client', 'packages/session', 'packages/host'].map((p) => ({ ...json(`${p}/package.json`).dependencies } as Record<string, string>));
+    const deps = ['packages/client', 'packages/session', 'packages/session-prosemirror', 'packages/host'].map((p) => ({ ...json(`${p}/package.json`).dependencies } as Record<string, string>));
     for (const m of MODULES) {
       if (m.name.startsWith('@kuraa-writer/')) continue;
       expect(m.range, m.name).toBeTruthy();

@@ -2,7 +2,8 @@
 // above as they now read is the code component's), which run is which chunk's, and outputs from other devices.
 import { describe, expect, it } from 'vitest';
 import { hashText } from '@kuraa-writer/kernel';
-import type { RunRecord, RunSessionInfo, RunStep } from '@kuraa-writer/session/model';
+import type { RunRecord, RunStep } from '@kuraa-writer/run-kit';
+import type { RunSessionInfo } from '../src/api.js';
 import { ChunkRunner, type Chunk } from '../src/runs.js';
 import type { HostApi, RunInfo } from '../src/api.js';
 

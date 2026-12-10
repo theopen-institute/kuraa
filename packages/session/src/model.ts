@@ -1,10 +1,11 @@
-// Types shared by both sides of the session layer. No runtime dependencies.
-import type { RunRecord, RunStep } from '@kuraa-writer/run-kit';
+// Types shared by both sides of the session layer. No runtime dependencies, and no text engine's nor broker's (0627):
+// a room holds a document an engine's binding writes and reads (content.ts), and its messages are the core's own and
+// the generic `feature` channel, which the brokers (the runs) and components speak through.
 
-// A run's record is the run contract's (0319: the code component shares runs through the core's `runs` service).
-export type { ChunkOutput, ChunkRef, RunState, RunStep, RunBasis, MadeFrom, RunRecord } from '@kuraa-writer/run-kit';
-
-/** The name of the shared type that holds the document in every room. */
+/**
+ * The name of the shared type that holds the document in every room: a root type of the room's Yjs document, of the
+ * kind its engine's binding makes it (ProseMirror's: an XML fragment).
+ */
 export const FRAGMENT = 'doc';
 
 export interface PresenceUser {
@@ -46,36 +47,14 @@ export type RoomMessage =
    * device, and the room is closed: open `to` instead, or nothing.
    */
   | { type: 'gone'; at: string; to: string | null }
-  | { type: 'run'; run: RunRecord }
-  /** These runs are gone: cleared here, or on another device of the workspace. */
-  | { type: 'runs-removed'; path: string; ids: string[] }
-  | { type: 'run-session'; session: RunSessionInfo }
-  /** A workspace's packages changed (installed, removed, restored). */
-  | { type: 'packages'; engine: string; message: string }
   /** A tool (TeX, say) is being downloaded, changed or removed: ask the host how tools stand (GET /api/tools). */
   | { type: 'tools'; at: string }
-  /** A device paired here says it changed (0181: a tablet synced): its marks on what was sent may be others now. */
-  /** What a feature's host half tells its client halves (0082): about `path`, or the workspace (null). */
+  /**
+   * What a feature's host half tells its client halves (0082): about `path`, or the workspace (null). A device paired
+   * here says it changed (0181: a tablet synced). The core's brokers speak here too, under their service's name (0627:
+   * the runs, `kuraa.runs`): the session carries no broker's records.
+   */
   | { type: 'feature'; feature: string; message: FeatureJson; path: string | null };
 
 /** What features keep in rooms and tell clients: JSON (0082). */
 export type FeatureJson = null | boolean | number | string | FeatureJson[] | { [key: string]: FeatureJson };
-
-// Running code chunks. The host runs them; every client with the document open
-// sees the same runs and outputs. Outputs are never written into the file.
-
-export type RunSessionState = 'none' | 'starting' | 'ready' | 'busy' | 'stopped' | 'failed';
-
-/** A document's session with an engine (R, say), in an environment (a container, say). */
-export interface RunSessionInfo {
-  path: string;
-  engine: string | null;
-  environment: string | null;
-  state: RunSessionState;
-  /** Progress while starting, why it failed or stopped, or a description once ready (the R version). */
-  message: string | null;
-  /** The live session, if there is one. */
-  id: string | null;
-  /** What the live session has run, in order: none without one. */
-  steps: RunStep[];
-}

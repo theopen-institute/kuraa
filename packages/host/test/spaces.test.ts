@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
-import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session/testing';
+import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session-prosemirror/testing';
 import type { HostFeature } from '@kuraa-writer/host-kit';
 import { marksFeature } from '@kuraa-writer/feature-example';
 import { createPerson, type Person } from '../src/peers/person.js';

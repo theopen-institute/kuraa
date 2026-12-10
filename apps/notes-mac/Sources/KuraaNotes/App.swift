@@ -66,7 +66,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 struct KuraaNotesApp: App {
   @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
   // With an invite and no folder yet, the host makes the folder as it joins: the app waits for it to appear.
-  @StateObject private var store = NoteStore(folder: notesFolder, make: invite == nil || FileManager.default.fileExists(atPath: notesFolder.path))
+  @StateObject private var store = NoteStore(folder: notesFolder, make: invite == nil || FileManager.default.fileExists(atPath: notesFolder.path), cache: dataFolder.appendingPathComponent("notes.cache"))
   @StateObject private var host = NotesHost()
 
   init() {
@@ -87,7 +87,7 @@ struct KuraaNotesApp: App {
           }
           host.store = store
           let ms = Int(Date().timeIntervalSince(processStart()) * 1000)
-          print("notes: first frame \(ms) ms after the process started; \(store.notes.count) notes read in \(String(format: "%.1f", store.loadMs)) ms")
+          print("notes: first frame \(ms) ms after the process started; \(store.notes.count) notes read in \(String(format: "%.1f", store.loadMs)) ms\(store.fromCache ? " (from the cache)" : "")")
           // After the first frame: nothing shown waits for sync.
           DispatchQueue.main.async {
             if let bundlesFolder {

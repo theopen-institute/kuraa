@@ -1,6 +1,8 @@
-// The notes (0601): a folder of text files, one note each, its title the file's name. Read whole into memory at start,
-// searched there as each key is typed, written back a moment after typing stops, and read again where the folder changes
-// under it (the host writing what other devices made).
+// The notes (0601): a folder of text files, one note each, its title the file's name. Read whole into memory at start
+// (from a cache of them where there is one, NoteCache.swift), searched there as each key is typed, written back a
+// moment after typing stops, and read again where the folder changes under it (the host writing what other devices
+// made).
+import AppKit
 import CoreServices
 import Foundation
 
@@ -29,7 +31,16 @@ struct Note: Identifiable, Equatable {
 @MainActor
 final class NoteStore: ObservableObject {
   let folder: URL
-  @Published private(set) var notes: [Note] = []
+  @Published private(set) var notes: [Note] = [] { didSet { cacheChanged() } }
+  /** The notes as last known, kept in one file (NoteCache, 0601 §5.4); nil: none kept. */
+  private let cacheFile: URL?
+  /** Whether the notes changed since the cache was last written, and the write that will follow. */
+  private var cacheStale = false
+  private var cacheWrite: DispatchWorkItem?
+  /** Counted up as the folder is read again whole (reload): a check begun before it is not applied after. */
+  private var generation = 0
+  /** Whether the notes shown came from the cache, not yet checked against the folder. */
+  private(set) var fromCache = false
   @Published var query = "" { didSet { refilter() } }
   @Published private(set) var shown: [Note] = []
   @Published var selected: String?
@@ -53,23 +64,156 @@ final class NoteStore: ObservableObject {
   private var stream: FSEventStreamRef?
   nonisolated static let kinds: Set<String> = ["md", "txt", "markdown"]
 
-  /** `make`: the folder made where it is not there (not while the host is to join a workspace into it). */
-  init(folder: URL, make: Bool) {
+  /**
+   * `make`: the folder made where it is not there (not while the host is to join a workspace into it). `cache`: where
+   * the notes are kept as last known, read in place of the folder where it is there and of this folder, then checked
+   * against the folder apart from the window.
+   */
+  init(folder: URL, make: Bool, cache: URL? = nil) {
     self.folder = folder.standardizedFileURL
+    cacheFile = cache
     let start = Date()
     if make { try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true) }
     try? FileManager.default.createDirectory(at: folder.deletingLastPathComponent(), withIntermediateDirectories: true)
-    notes = Self.read(folder)
+    let exists = FileManager.default.fileExists(atPath: self.folder.path)
+    if exists, let cache, let kept = NoteCache.read(cache, folder: self.folder) {
+      notes = kept
+      fromCache = true
+    } else {
+      notes = Self.read(self.folder)
+    }
     for n in notes { known[n.file] = n.body }
     loadMs = Date().timeIntervalSince(start) * 1000
     refilter()
     watch()
+    // From the cache: checked against the folder, apart from the window. Read from the folder: kept soon, for the next
+    // start (didSet is not called in init).
+    if fromCache {
+      checkAgainstDisk()
+    } else {
+      cacheChanged()
+    }
+    // Kept as the app goes behind others (put away by its hotkey), and as it quits.
+    let center = NotificationCenter.default
+    center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+      MainActor.assumeIsolated { self?.keepCache(now: false, soon: true) }
+    }
+    center.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
+      MainActor.assumeIsolated { self?.keepCache(now: true) }
+    }
+  }
+
+  // MARK: the cache (0601 §5.4)
+
+  /** Where the cache is written, one write at a time, in order. */
+  private static let cacheQueue = DispatchQueue(label: "notes.cache", qos: .utility)
+
+  private func cacheChanged() {
+    guard cacheFile != nil else { return }
+    cacheStale = true
+    keepCache(now: false)
+  }
+
+  /**
+   * The cache written where the notes changed since it was: `now` (quitting) before this returns; `soon`, at once apart
+   * from the window; else within 30 s of the first change, so that typing writes it now and then, not at each key.
+   */
+  func keepCache(now: Bool, soon: Bool = false) {
+    guard let cacheFile, cacheStale else { return }
+    let write = { [folder] (notes: [Note]) in Self.cacheQueue.async { NoteCache.write(notes, to: cacheFile, folder: folder) } }
+    if now || soon {
+      cacheWrite?.cancel()
+      cacheWrite = nil
+      cacheStale = false
+      if now {
+        let notes = notes, folder = folder
+        Self.cacheQueue.sync { NoteCache.write(notes, to: cacheFile, folder: folder) }
+      } else {
+        write(notes)
+      }
+      return
+    }
+    guard cacheWrite == nil else { return }
+    let work = DispatchWorkItem { [weak self] in
+      guard let self else { return }
+      self.cacheWrite = nil
+      guard self.cacheStale else { return }
+      self.cacheStale = false
+      write(self.notes)
+    }
+    cacheWrite = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + 30, execute: work)
+  }
+
+  /**
+   * The notes shown from the cache checked against the folder, apart from the window: each note whose file's date or
+   * size differs read again (where nothing is typed in it, as changedOnDisk does), a note whose file is gone let go, a
+   * note new to the folder added. Where the folder cannot be listed, nothing is let go.
+   */
+  private func checkAgainstDisk() {
+    let folder = folder
+    let began = generation
+    let kept = Dictionary(notes.map { ($0.file, (modified: $0.modified, size: $0.body.utf8.count)) }, uniquingKeysWith: { a, _ in a })
+    DispatchQueue.global(qos: .userInitiated).async {
+      let keys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey]
+      guard let urls = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys, options: [.skipsHiddenFiles, .skipsSubdirectoryDescendants]) else { return }
+      var differ: [URL] = []
+      var there = Set<String>()
+      for url in urls where Self.kinds.contains(url.pathExtension.lowercased()) {
+        there.insert(url.lastPathComponent)
+        let v = try? url.resourceValues(forKeys: Set(keys))
+        if let k = kept[url.lastPathComponent], v?.contentModificationDate == k.modified, v?.fileSize == k.size { continue }
+        differ.append(url)
+      }
+      let read = Self.read(files: differ)
+      let gone = kept.keys.filter { !there.contains($0) }
+      DispatchQueue.main.async {
+        MainActor.assumeIsolated { if self.generation == began { self.checked(read, gone: gone) } }
+      }
+    }
+  }
+
+  private func checked(_ read: [Note], gone: [String]) {
+    fromCache = false
+    defer { print("notes: checked against the folder: \(read.count) read again, \(gone.count) gone") }
+    let typed = { (file: String) in self.pending[file] != nil || self.saving[file] != nil || self.waiting.contains(file) }
+    var changed = false
+    for n in read where !typed(n.file) {
+      guard let i = notes.firstIndex(where: { $0.file == n.file }) else {
+        notes.append(n)
+        known[n.file] = n.body
+        changed = true
+        continue
+      }
+      // Its text as known, its date not (written here since): the file's date kept, so the next start finds it alike.
+      if notes[i].body == n.body, known[n.file] == n.body {
+        if notes[i].modified != n.modified { notes[i].modified = n.modified; changed = true }
+        continue
+      }
+      guard known[n.file] != n.body else { continue }
+      notes[i] = n
+      known[n.file] = n.body
+      changed = true
+    }
+    for file in gone where !typed(file) && !FileManager.default.fileExists(atPath: folder.appendingPathComponent(file).path) {
+      notes.removeAll { $0.file == file }
+      known[file] = nil
+      changed = true
+    }
+    guard changed else { return }
+    notes.sort { $0.modified > $1.modified }
+    refilter()
   }
 
   /** Every note in the folder (not in its folders, nor hidden files), newest first. */
   nonisolated static func read(_ folder: URL) -> [Note] {
     let files = ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey], options: [.skipsHiddenFiles, .skipsSubdirectoryDescendants])) ?? [])
       .filter { kinds.contains($0.pathExtension.lowercased()) }
+    return read(files: files)
+  }
+
+  /** These notes' files read, newest first. */
+  nonisolated static func read(files: [URL]) -> [Note] {
     // Read and folded on every core: each slot written by one iteration alone.
     let slots = UnsafeMutableBufferPointer<Note?>.allocate(capacity: files.count)
     slots.initialize(repeating: nil)
@@ -250,6 +394,8 @@ final class NoteStore: ObservableObject {
 
   /** The folder read again from the start (its notes swapped under the app: joining another workspace). */
   func reload() {
+    generation += 1
+    fromCache = false
     for work in pending.values { work.cancel() }
     pending = [:]
     saving = [:]

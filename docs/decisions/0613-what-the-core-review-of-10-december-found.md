@@ -97,3 +97,5 @@ that removes kinds of bug, then moves out of the core, then the large files spli
 *peers.ts: `pathRules.ts`, `members.ts`, `workElsewhere.ts` and `bringing.ts` split out (split-peers).*
 
 *`App.vue`: `externalOpen.ts` (a workspace opened by a notification or a link, links followed, drags out, a link copied), `windowRow.ts` (the window's row and its lower right) and `paneViews.ts` (each pane as drawn, its tabs, a peek) split out (split-app), after `elsewhere.ts` (0629) and `nameInFiles.ts` (0631); one `ShellState` provided at the root not yet (not a move).*
+
+*`hub.ts`: `hub-device-services.ts` (notices, sync trouble, the system's search, wake), `hub-device-settings.ts` (the device's name, what it saves, its features and slots), `hub-components.ts`, `hub-person.ts` (PersonScope, your identity named, your keys), `hub-pass.ts` (requests and WebSockets handed to the workspaces' hosts) and `hub-yours.ts` (your workspaces and a seat's asks for them) split out (split-hub).*

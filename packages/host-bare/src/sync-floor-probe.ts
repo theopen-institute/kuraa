@@ -1,4 +1,4 @@
-// The floor under a sync-only host (0600's spike): what the third-party sync stack holds by itself under Bare, with
+// The floor under a sync-only host (0601's spike): what the third-party sync stack holds by itself under Bare, with
 // nothing of the host's own: libgit2's thread started as the host starts it, a repository opened and its status read,
 // the folder watched, a workspace's base (Autobase on RocksDB) opened, and Hyperswarm joined to a topic on the public
 // DHT. Says its memory, as JSON on one line, after a few seconds. KURAA_PROBE_DIR: where it keeps what it makes.

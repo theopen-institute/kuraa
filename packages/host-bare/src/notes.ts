@@ -1,7 +1,7 @@
-// The notes app's host (0600): one workspace, synced with its devices, serving nothing. The app owns the folder: it reads
+// The notes app's host (0601): one workspace, synced with its devices, serving nothing. The app owns the folder: it reads
 // and writes the notes itself, and the host commits what it writes (outsideCommitMs, 0373), syncs, and writes what other
 // devices made, which the app sees by watching the folder. No rooms are opened (no live editing), no components loaded,
-// no port listened on. Spike: a host of one workspace joined by an invite link, not yet a device of its person (0600).
+// no port listened on. Spike: a host of one workspace joined by an invite link, not yet a device of its person (0601).
 //
 // Its settings, from the app as NAME=value arguments (the build's entry puts them in the environment):
 //   KURAA_NOTES_DIR    the notes' folder (made, or joined into, where it is not there yet)

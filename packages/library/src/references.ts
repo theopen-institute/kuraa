@@ -5,7 +5,8 @@
 // checked, through its room where it is open, committed and credited.
 //
 //   (each defined in ./routes.ts)
-//   GET  search      ?q=&file=&limit=: items of the libraries switched on, less those `file` cites
+//   GET  search      ?q=&file=&limit=&source=&library=: items of the libraries switched on (of one, where named:
+//                    0600), less those `file` cites
 //   POST cite        { item, file }: the item put in the bibliography `file` (else the workspace's own): its key there
 //   GET  collections ?source=&library=: its collections, and how its copy stands
 //   GET  items       ?source=&library=&collection=&q=&sort=&start=&limit=: a page of its items, each with the key the
@@ -143,6 +144,13 @@ export async function yourSources(a: LibraryAccess) {
   return { sources };
 }
 
+/** Why a library named is not searched (0600): the person's key does not reach it, or it is switched off. */
+async function notOn(refs: ReferenceLibraries, source: string, library: string): Promise<string> {
+  const account = await refs.account(source).catch(() => null);
+  const known = account?.libraries.find((l) => l.id === library);
+  return known ? `“${known.name}” is switched off, in Settings › Components › Reference libraries.` : 'Your key does not reach that library.';
+}
+
 /** The routes for searching, citing, browsing and reading notes. */
 export function referenceRoutes(ctx: WorkspaceContext, a: LibraryAccess): PartRoute[] {
   const { service, opened, personal, whyNone, findItem, citedIn } = a;
@@ -157,8 +165,13 @@ export function referenceRoutes(ctx: WorkspaceContext, a: LibraryAccess): PartRo
   return [
     route(SEARCH, async ({ query }) => {
       const refs = service();
-      const libs = await opened();
-      if (!refs || !libs.length) return { items: [], reason: await whyNone() };
+      const on = await opened();
+      if (!refs || !on.length) return { items: [], reason: await whyNone() };
+      // One library named (0600: a Khaani project's group): that one alone, and none where it is not among those
+      // switched on, saying why, never the others instead.
+      const one = query.source && query.library ? { source: query.source, library: query.library } : null;
+      const libs = one ? on.filter((l) => l.source.id === one.source && l.info.id === one.library) : on;
+      if (!libs.length) return { items: [], reason: await notOn(refs, one!.source, one!.library) };
       // Each brought up to date in the background (begun if never made, again once stale): what is searched is the
       // copies there are, so one library still being copied keeps none of the others from @.
       for (const l of libs) void refs.refresh(l);

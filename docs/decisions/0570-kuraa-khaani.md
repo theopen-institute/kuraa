@@ -233,7 +233,8 @@ the item's address (`http://zotero.org/users/…/items/…`, which never changes
 the item's authors, year and title. Then, *if relevant*: where the library lets Kuraa add notes (the person's key may
 write), a new note on the item, made from the reading response and linked to it (the Library's **New note from this
 document**, `newNote`: the two kept in step both ways, 0177 step 3); where it may not, the reading response stands, and
-a notice says why no note was added.
+a notice says why no note was added. (*Extended* by [0600](0600-a-khaani-projects-zotero-group.md):
+a project may name one library, a Zotero group, whose items alone are then found and linked here.)
 
 ## Steps to come
 

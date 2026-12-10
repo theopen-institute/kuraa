@@ -706,7 +706,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     if (first && !back && !revealAsked && mayTakeFocus(focusAsOpening)) {
       const v = pmView;
       void nextTick(() => {
-        if (!v.isDestroyed && view.value === v && !revealAsked && mayTakeFocus(focusAsOpening)) cursorOnOpening(v);
+        if (!v.isDestroyed && view.value === v && !revealAsked && mayTakeFocus(focusAsOpening)) cursorOnOpening(v, type);
       });
     }
     // The title and conflicts are read from the whole document: after it is on the screen.

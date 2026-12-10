@@ -1,4 +1,4 @@
-// node apps/notes-mac/scripts/sync-check.mjs [<folder>] (0600's spike), after `node packages/host-bare/build.mjs`: a Kuraa
+// node apps/notes-mac/scripts/sync-check.mjs [<folder>] (0601's spike), after `node packages/host-bare/build.mjs`: a Kuraa
 // host under Node (folder A, `pnpm host --dir`) and the notes host under Bare (folder B, joined by A's invite link), each
 // with keys of its own, on this one computer (the public DHT and the local network; NO_DHT=1: the local network alone,
 // the DHT pointed nowhere). Files written straight into each folder, as the Swift app writes them; how long each takes to

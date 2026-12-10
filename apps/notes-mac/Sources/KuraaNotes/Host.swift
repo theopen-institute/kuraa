@@ -1,4 +1,4 @@
-// Kuraa's host for the notes (0600): packages/host-bare's notes.bundle in a Bare worklet, started once the window is up,
+// Kuraa's host for the notes (0601): packages/host-bare's notes.bundle in a Bare worklet, started once the window is up,
 // so that nothing the app shows waits for it. It commits what the app writes, syncs, and writes what other devices made,
 // which the app sees by watching the folder; on Bare's channel it says, a JSON object a line, that it is ready and how
 // its devices stand.

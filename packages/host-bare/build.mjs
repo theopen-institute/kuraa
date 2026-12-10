@@ -249,7 +249,7 @@ const start = [
 ];
 await bundle('host', join(HERE, 'src/main.ts'), start);
 await bundle('phone', join(HERE, 'src/phone.ts'), start);
-// The notes app's host (src/notes.ts, 0600): one workspace synced, serving nothing; and the floor under it, the sync
+// The notes app's host (src/notes.ts, 0601): one workspace synced, serving nothing; and the floor under it, the sync
 // stack alone (src/sync-floor-probe.ts), on a computer.
 await bundle('notes', join(HERE, 'src/notes.ts'), start);
 if (!argv.includes('--ios')) await bundle('sync-floor-probe', join(HERE, 'src/sync-floor-probe.ts'), start);

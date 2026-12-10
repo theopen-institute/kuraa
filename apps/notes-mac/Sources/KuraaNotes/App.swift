@@ -1,4 +1,4 @@
-// The notes app (0600's spike): one box to search or make a note, the notes holding what is typed below it, the chosen
+// The notes app (0601's spike): one box to search or make a note, the notes holding what is typed below it, the chosen
 // note under them. Everything shown comes from the folder, read at start; sync starts after the first frame.
 //
 // Its settings, for the spike, from its environment:

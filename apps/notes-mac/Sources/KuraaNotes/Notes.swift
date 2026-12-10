@@ -1,4 +1,4 @@
-// The notes (0600): a folder of text files, one note each, its title the file's name. Read whole into memory at start,
+// The notes (0601): a folder of text files, one note each, its title the file's name. Read whole into memory at start,
 // searched there as each key is typed, written back a moment after typing stops, and read again where the folder changes
 // under it (the host writing what other devices made).
 import CoreServices
@@ -122,7 +122,7 @@ final class NoteStore: ObservableObject {
   private func write(_ file: String, _ body: String) {
     pending[file] = nil
     let url = folder.appendingPathComponent(file)
-    // Another device's change come in since this app last read or wrote it: the spike says so and writes over it (0600:
+    // Another device's change come in since this app last read or wrote it: the spike says so and writes over it (0601:
     // a merge of the two is a step to come; the host's history keeps theirs).
     if let disk = try? String(contentsOf: url, encoding: .utf8), let was = known[file], disk != was {
       print("notes: \(file) changed on disk while typed in here: written over (theirs is in the history)")

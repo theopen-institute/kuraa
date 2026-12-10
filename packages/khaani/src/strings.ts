@@ -43,8 +43,13 @@ export const S = {
   titlePlaceholder: (kind: string) => `Title of the new ${kind.toLowerCase()}…`,
   quickObservation: 'New observation',
   quickReading: 'New reading response',
-  quickReadingPlaceholder: 'What are you reading? Type to find it in your library',
-  quickReadingHint: (title: string) => `↓ to choose one from your library; Enter alone makes “${title}”, reading nothing yet`,
+  quickReadingPlaceholder: (library: string | null) => (library ? `What are you reading? Type to find it in ${library}` : 'What are you reading? Type to find it in your library'),
+  quickReadingHint: (title: string, library: string | null) => `↓ to choose one from ${library ?? 'your library'}; Enter alone makes “${title}”, reading nothing yet`,
+  // The project's library (0600): where its reading responses' items are found and linked from.
+  readsFrom: 'Found in',
+  everyLibrary: 'Every library of yours',
+  unreached: (name: string) => `${name} (not reached by your key here)`,
+  chooseLibrary: 'Choose the library this project’s reading responses are found in: a Zotero group, say, shared by everyone in it',
   noNote: (why: string) => `The reading response reads its library entry; no note was added to it there: ${why}`,
   itemLabel: (authors: string[], year: string, title: string) => {
     const who = authors.length > 2 ? `${authors[0]} et al.` : authors.join(' & ');

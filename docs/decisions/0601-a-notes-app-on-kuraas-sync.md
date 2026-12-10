@@ -1,4 +1,4 @@
-# 0600 · A notes app on Kuraa's sync
+# 0601 · A notes app on Kuraa's sync
 
 A second app, apart from Kuraa: a very fast notes app written in Swift. Its notes live in a Kuraa workspace and sync
 between devices through Kuraa's own peer layer, run by a small host inside the app. Grounded in

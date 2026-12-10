@@ -18,6 +18,7 @@ import { HttpError } from './errors.js';
 import { writeAtomic } from './files.js';
 import type { HostTimings } from './host.js';
 import { DATA_MARKER, defaultDataDir as hostDataDir, markDataDir, type RunOptions } from './runner.js';
+import { DEVICE_NAME_MAX } from './peers/config.js';
 
 export { DATA_MARKER };
 
@@ -135,8 +136,8 @@ export const DEFAULT_SETTINGS: Settings = {
 /** What packages and tools put in the data folder (runner.ts, tools.ts): a folder holding only these is one. */
 const DATA_ENTRIES = new Set([DATA_MARKER, 'engines', 'tools', '.DS_Store']);
 
-/** The longest name a device may be given (0332). */
-export const DEVICE_NAME_MAX = 60;
+/** The longest name a device may be given (0332): its identity's (peers/config.ts), which keeps it so. */
+export { DEVICE_NAME_MAX };
 
 /** A size as the limits take them ('2g', '512m'). */
 export const isSize = (s: string) => (parseSize(s) ?? 0) > 0;

@@ -27,7 +27,7 @@ const GLYPHS_MS = 60_000;
 /** Where the person's libraries are switched (References' panel), as what is said names it. */
 const PLACE = 'Settings › Components › Reference libraries';
 /** What is said where References is not there (off, or not started yet). */
-const NO_LIBRARIES = `No reference library can be reached here: switch on Reference libraries in Settings › Components, under For you.`;
+const NO_LIBRARIES = `No reference library can be reached here: switch on Reference libraries in Settings › Components, in the You tab.`;
 
 /** What the keeper reaches: the person's devices, through Devices' own broker; their libraries, through References'; and the PDF format. */
 export function worldOf(ctx: PersonContext, devices: DeviceConnections, refsNow: () => ReferenceLibraries | null): PdfLinkWorld {

@@ -14,6 +14,7 @@ import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { joinWorkspace, personKeys, startHost, type Person, type RunningHost } from '@kuraa-writer/host';
 import { joinServer, startServer, type RunningServer } from '../src/index.js';
 import { SoftAuthenticator } from './softAuthenticator.js';
+import type { Mail } from '../src/mail.js';
 // What a browser does (0174, step 2), as the sign-in page does it.
 import * as web from '../../../apps/web/src/identity.js';
 import { recoveryLine } from '../../../apps/web/src/recoveryKey.js';
@@ -109,11 +110,11 @@ function webClient(): string {
   return d;
 }
 
-async function server(data = tmp('data')): Promise<RunningServer & { origin: string }> {
+async function server(data = tmp('data'), more: { accounts?: { mailer: (m: Mail) => Promise<void> } } = {}): Promise<RunningServer & { origin: string }> {
   const port = await freePort();
   const s = await startServer({
     data, port: 0, peerPort: 0, dhtPort: 0, bootstrap: testnet.bootstrap as never, log,
-    web: { domain: 'localhost', behindProxy: true, port, staticDir: webClient(), name: 'Test server', seatTimings: timings },
+    web: { domain: 'localhost', behindProxy: true, port, staticDir: webClient(), name: 'Test server', seatTimings: timings, ...more },
   });
   running.push(s);
   return Object.assign(s, { origin: s.web!.origin });
@@ -722,4 +723,43 @@ describe('a server’s web side (0170)', () => {
     expect(next).not.toBe(first);
     expect((await fetch(`${next.url}/hub/api/workspaces`, { headers: { authorization: `Bearer ${next.token}` } })).status).toBe(200);
   }, 60_000);
+});
+
+describe('a server keeping accounts (0611)', () => {
+  it('signs a browser in with an account, the identity moved there from the app, approving it as the app would', async () => {
+    const PASSWORD = 'correct horse battery';
+    const mails: Mail[] = [];
+    const { h: a } = await desktop('Ada');
+    const s = await server(tmp('data'), { accounts: { mailer: async (m) => void mails.push(m) } });
+    await joinServer(await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), s.data);
+    const { h: c, person: cy, file: cyFile } = await desktop('Cy', await a.host.peers!.inviteLink({ hours: 24, once: true }));
+    await until(async () => (await s.hub.hub.workspacesOf(cy.id)).length, 30_000, 'Cy in a workspace on the server');
+    const api = (h: RunningHost, path: string, body?: unknown) => fetch(h.url + path, { method: body === undefined ? 'GET' : 'POST', headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+
+    // Cy's app moves her identity to an account on the server (the bridge from her control to the server's).
+    process.env.KURAA_PERSON = cyFile;
+    const asked = (await (await api(c, '/api/person/account/passcode', { server: s.origin, email: 'cy@example.org' })).json()) as { id: string };
+    const code = /\b(\d{8})\b/.exec(mails.at(-1)!.text)![1];
+    const { proof } = (await (await api(c, '/api/person/account/confirm', { server: s.origin, id: asked.id, code })).json()) as { proof: string };
+    const moved = await api(c, '/api/person/account/move-in', { server: s.origin, email: 'cy@example.org', proof, password: PASSWORD });
+    expect(moved.status).toBe(200);
+    expect(((await moved.json()) as { person: { identity: { keyHere: string | null } } }).person.identity.keyHere).toBeNull();
+
+    // A browser signs in with her address and password: approved by the identity the server keeps, then a passkey.
+    const browser = new Browser(s.origin);
+    expect((await browser.call<{ accounts: unknown }>('/auth/api/info')).body.accounts).toMatchObject({ passwordLeast: 10 });
+    const pair = await browser.call<{ id: string; code: string }>('/auth/api/pair', {});
+    const wrong = await browser.call<{ error: string }>(`/auth/api/pair/${pair.body.id}/account`, { email: 'cy@example.org', password: 'not the password' });
+    expect([wrong.status, wrong.body.error]).toEqual([400, 'That address and password do not match']);
+    expect((await browser.call<{ state: string }>(`/auth/api/pair/${pair.body.id}`)).body.state).toBe('waiting');
+    expect((await browser.call(`/auth/api/pair/${pair.body.id}/account`, { email: 'cy@example.org', password: PASSWORD })).status).toBe(200);
+    expect(mails.at(-1)!.subject).toBe('A browser signed in to your account on Test server');
+    const approved = await browser.call<{ state: string; options: never; name: string }>(`/auth/api/pair/${pair.body.id}`);
+    expect(approved.body).toMatchObject({ state: 'approved', name: 'Cy' });
+    const made = await browser.call(`/auth/api/pair/${pair.body.id}/passkey`, { response: browser.passkeys.create(approved.body.options, s.origin) });
+    expect(made.status).toBe(200);
+    expect((await browser.call('/')).status).toBe(200);
+    // Once only: the code is spent.
+    expect((await browser.call(`/auth/api/pair/${pair.body.id}/account`, { email: 'cy@example.org', password: PASSWORD })).status).toBe(404);
+  }, 90_000);
 });

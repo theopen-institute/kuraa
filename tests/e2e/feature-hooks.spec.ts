@@ -15,7 +15,7 @@ const api = (path: string, init: RequestInit = {}) =>
   fetch(`${E2E.url}${path}`, { ...init, headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' } });
 
 async function marksOn(page: Page, on: boolean) {
-  await openComponents(page);
+  await openComponents(page, 'workspace');
   const box = page.getByTestId('feature-marks');
   await expect(box).toBeVisible();
   const saved = page.waitForResponse((r) => r.url().endsWith('/api/features/marks') && r.request().method() === 'PATCH');

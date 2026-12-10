@@ -28,7 +28,7 @@ import { join } from 'node:path';
 import { standardFeatures, standardManifests } from '@kuraa-writer/features';
 import { standardLanguages } from '@kuraa-writer/language-en';
 import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds } from '@kuraa-writer/run-components';
-import { checkVouched, forSeat, keptKey, logGoesOn, personKeys, readPresentVouch, readVouched, resolveLog, startHub, WaitingSigner, writePrivate, type Hub, type KeyPair, type PeerOptions, type Person, type PresentVouch, type RunningHub, type SeatServer, type Vouched, type YouSource } from '@kuraa-writer/host';
+import { checkVouched, forSeat, keepRevoked, keptKey, logGoesOn, personKeys, readPresentVouch, readVouched, resolveLog, revokedByItself, startHub, WaitingSigner, writePrivate, type Hub, type KeyPair, type PeerOptions, type Person, type PresentVouch, type RunningHub, type SeatServer, type Vouched, type YouSource } from '@kuraa-writer/host';
 
 /**
  * How a seat is its person's: their identity elsewhere vouched for its key (their computer: `vouched`; their browser,
@@ -410,7 +410,6 @@ export class Seats {
    * the key is not one of the seat's, or the word is not its own.
    */
   async retirePresent(id: string, key: string, proof: string): Promise<boolean> {
-    const { keepRevoked, revokedByItself } = await personKeys();
     if (!revokedByItself(key, proof)) return false;
     if (!(await this.present(id)).some((p) => p.key === key)) return false;
     await this.inTurn(id, async () => {

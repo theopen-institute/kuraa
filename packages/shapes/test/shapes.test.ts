@@ -5,7 +5,7 @@ import type { IndexedDocument } from '@kuraa-writer/host-kit';
 import { documentsOf, freeId, isShapeFile, newShapeText, readShapes, shapesOf, workspaceShapes } from '../src/index.js';
 import { parse } from 'yaml';
 
-const memo = { id: 'khaani.field-memo', name: 'Field memo', applies: { field: 'khaani', is: 'field-memo' } };
+const memo = { id: 'khaani.field-memo', name: 'Field memo', applies: { field: 'khaani-type', is: 'field-memo' } };
 const visit = { id: 'survey.visit', name: 'Visit', applies: { folder: 'Visits' } };
 
 const indexed = (path: string, fields: Record<string, string> = {}, id: string | null = null): IndexedDocument => ({ path, title: path.replace(/^.*\/|\.md$/g, ''), id, fields, headings: [], links: [] });
@@ -29,7 +29,7 @@ describe('the shapes contributed', () => {
 
   it('says which apply to a document', () => {
     const { shapes } = readShapes([{ from: 'k', value: memo }, { from: 's', value: visit }]);
-    expect(shapesOf(shapes, { path: 'Visits/a.md', fields: { khaani: 'field-memo' } }).map((s) => s.id)).toEqual(['khaani.field-memo', 'survey.visit']);
+    expect(shapesOf(shapes, { path: 'Visits/a.md', fields: { 'khaani-type': 'field-memo' } }).map((s) => s.id)).toEqual(['khaani.field-memo', 'survey.visit']);
     expect(shapesOf(shapes, { path: 'Other/a.md', fields: {} })).toEqual([]);
   });
 });
@@ -37,7 +37,7 @@ describe('the shapes contributed', () => {
 describe('the documents a link may name', () => {
   it('lists those with a shape, and those with an id though of none, by path', () => {
     const { shapes } = readShapes([{ from: 'k', value: memo }, { from: 's', value: visit }]);
-    const docs = documentsOf(shapes, [indexed('Z/plain.md'), indexed('Visits/one.md'), indexed('A/memo.md', { khaani: 'field-memo' }, 'k7f3q2'), indexed('B/linked.md', {}, 'abc123')], () => 'pandoc-markdown');
+    const docs = documentsOf(shapes, [indexed('Z/plain.md'), indexed('Visits/one.md'), indexed('A/memo.md', { 'khaani-type': 'field-memo' }, 'k7f3q2'), indexed('B/linked.md', {}, 'abc123')], () => 'pandoc-markdown');
     expect(docs).toEqual([
       { path: 'A/memo.md', id: 'k7f3q2', title: 'memo', shapes: ['khaani.field-memo'] },
       { path: 'B/linked.md', id: 'abc123', title: 'linked', shapes: [] },
@@ -54,7 +54,7 @@ describe('shapes written in the workspace (step 4)', () => {
   const map = {
     id: 'khaani.concept-map',
     name: 'Concept map',
-    applies: { field: 'khaani', is: 'concept-map' },
+    applies: { field: 'khaani-type', is: 'concept-map' },
     guard: 'headings',
     fields: { code: { type: 'code', required: true }, notes: 'text' },
     body: 'any* section(observations) any*',
@@ -81,15 +81,15 @@ describe('shapes written in the workspace (step 4)', () => {
     expect(ext.fields.map((f) => f.id)).toEqual(['code', 'site']);
     expect(Object.keys(ext.parts).sort()).toEqual(['gaps', 'observations']);
     // A concept map is the extension's, not both; and a document of it counts as a concept map for a link.
-    expect(shapesOf(shapes, { path: 'a.md', fields: { khaani: 'concept-map' } }).map((s) => s.id)).toEqual(['concept-map']);
-    const docs = documentsOf(shapes, [indexed('a.md', { khaani: 'concept-map' }, 'abc123')], () => 'pandoc-markdown');
+    expect(shapesOf(shapes, { path: 'a.md', fields: { 'khaani-type': 'concept-map' } }).map((s) => s.id)).toEqual(['concept-map']);
+    const docs = documentsOf(shapes, [indexed('a.md', { 'khaani-type': 'concept-map' }, 'abc123')], () => 'pandoc-markdown');
     expect(docs[0]!.shapes).toEqual(['concept-map', 'khaani.concept-map']);
   });
 
   it('leaves the base where the extension applies more narrowly', () => {
     const { shapes } = readShapes([{ from: 'khaani', value: map }, file('.kuraa/shapes/site-map.yml', { id: 'site-map', extends: 'khaani.concept-map', applies: { folder: 'Sites' } })]);
-    expect(shapesOf(shapes, { path: 'Sites/a.md', fields: { khaani: 'concept-map' } }).map((s) => s.id)).toEqual(['site-map']);
-    expect(shapesOf(shapes, { path: 'Other/a.md', fields: { khaani: 'concept-map' } }).map((s) => s.id)).toEqual(['khaani.concept-map']);
+    expect(shapesOf(shapes, { path: 'Sites/a.md', fields: { 'khaani-type': 'concept-map' } }).map((s) => s.id)).toEqual(['site-map']);
+    expect(shapesOf(shapes, { path: 'Other/a.md', fields: { 'khaani-type': 'concept-map' } }).map((s) => s.id)).toEqual(['khaani.concept-map']);
   });
 
   it('refuses a file with a component’s id, and says what will not do in each file', () => {

@@ -5,13 +5,17 @@
 //   a project       a folder with `.kuraa-khaani.yml` in it, plain YAML:
 //                     # Kuraa Khaani project
 //                     code: urn:uuid:…          its code in the workspace's codebook (step 2): its codes are those under it
+//                     library:                  the reference library its reading responses read from (0600: a Zotero group)
+//                       source: zotero
+//                       id: groups/456
+//                       name: Seminar readings
 //                     kindsFrom:                where a document's kind was said before (an import's field), copied from
 //                       field: type
 //                       values: { Observation: observation, Field memo: field-memo }
-//                     folders:                  where new documents of each kind are put, in the project's folder
+//                     folders:                  where documents of each kind are kept, in the project's folder (0599: moved there)
 //                       observation: Observations
 //   its documents   those anywhere in the folder whose header names a kind:
-//                     khaani: field-memo
+//                     khaani-type: field-memo
 //                     from: [doc:k7f3q2]        what it was written from, by id (0182)
 //                     argument: …               a theory memo's: the concept map's claim it takes up
 //                     source: …                 a reading response's: what it reads (a path, a URL, a Zotero link, a key)
@@ -20,8 +24,14 @@ import { isMap, parseDocument, stringify } from 'yaml';
 import { matchesOf, type Shape, type ShapeResult } from '@kuraa-writer/format-kit/shapes';
 
 export const PROJECT_FILE = '.kuraa-khaani.yml';
-/** The header field naming a document's kind. */
-export const KIND_FIELD = 'khaani';
+/**
+ * The header field naming a document's kind (0597): `khaani-type`, so Khaani's other fields can be `khaani-…` beside it.
+ */
+export const KIND_FIELD = 'khaani-type';
+/** The field that named it before (0570–0596): read only to move it to {@link KIND_FIELD}, a step on the dashboard. */
+export const OLD_KIND_FIELD = 'khaani';
+/** The header field a new observation is dated by: the day it was made, on the writer's computer. */
+export const DATE_FIELD = 'khaani-date';
 
 export const KINDS = ['observation', 'field-memo', 'reading-response', 'literature-memo', 'concept-map', 'theory-memo'] as const;
 export type Kind = (typeof KINDS)[number];
@@ -57,9 +67,17 @@ export interface Project {
   code: string | null;
   /** Where a document's kind is copied from: a header field, and the kind each of its values says; null for none. */
   kindsFrom: KindsFrom | null;
-  /** Where new documents of each kind are put, a folder inside the project's ('' the project's own). */
+  /** The reference library its reading responses read from (0600: a Zotero group): items found and linked from it alone; null for every library of the writer's. */
+  library: ProjectLibrary | null;
+  /** Where documents of each kind are kept (0599: moved there, and new ones made there), a folder inside the project's ('' the project's own). */
   folders: Record<Kind, string>;
 }
+
+/**
+ * A reference library, as a project names it (0600): its source (`zotero`) and its id there (`groups/456`), the same
+ * for everyone the library is shared with, and its name, as it was when chosen, for those whose key does not reach it.
+ */
+export interface ProjectLibrary { source: string; id: string; name: string }
 
 const folderOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
 export const projectFileOf = (folder: string) => (folder ? `${folder}/${PROJECT_FILE}` : PROJECT_FILE);
@@ -78,6 +96,7 @@ export function readProject(folder: string, text: string): Project {
   const folders = Object.fromEntries(KINDS.map((k) => [k, KIND[k].folder])) as Record<Kind, string>;
   let code: string | null = null;
   let kindsFrom: KindsFrom | null = null;
+  let library: ProjectLibrary | null = null;
   try {
     const doc = parseDocument(text);
     const c = doc.get('code');
@@ -89,6 +108,11 @@ export function readProject(folder: string, text: string): Project {
       if (said && typeof said === 'object') for (const [v, k] of Object.entries(said)) if (isKind(k)) values[v] = k;
       kindsFrom = { field: (from as { field: string }).field, values };
     }
+    const lib = doc.toJS()?.library as unknown;
+    if (lib && typeof lib === 'object') {
+      const { source, id, name } = lib as Record<string, unknown>;
+      if (typeof source === 'string' && source.trim() && typeof id === 'string' && id.trim()) library = { source: source.trim(), id: id.trim(), name: typeof name === 'string' && name.trim() ? name.trim() : id.trim() };
+    }
     const said = doc.get('folders');
     if (isMap(said)) {
       for (const k of KINDS) {
@@ -99,7 +123,7 @@ export function readProject(folder: string, text: string): Project {
   } catch {
     // A file that does not parse: the defaults.
   }
-  return { folder, code, kindsFrom, folders };
+  return { folder, code, kindsFrom, library, folders };
 }
 
 /** A project's file with where kinds are copied from set, all else it says kept as written. */
@@ -119,8 +143,61 @@ export function withProjectCode(text: string, code: string | null): string {
   return doc.toString();
 }
 
+/** A project's file with its reference library set (null: taken away, every library of the writer's), all else it says kept as written. */
+export function withProjectLibrary(text: string, library: ProjectLibrary | null): string {
+  const doc = parseDocument(text);
+  if (doc.errors.length) throw new Error('The project’s file cannot be read as YAML: mend it by hand first');
+  if (library) doc.set('library', doc.createNode({ source: library.source, id: library.id, name: library.name }));
+  else doc.delete('library');
+  return doc.toString();
+}
+
+/** A project's file with the folder a kind's documents are kept in set (0599: one renamed), all else it says kept as written. */
+export function withKindFolder(text: string, kind: Kind, folder: string): string {
+  const doc = parseDocument(text);
+  if (doc.errors.length) throw new Error('The project’s file cannot be read as YAML: mend it by hand first');
+  doc.setIn(['folders', kind], folder);
+  return doc.toString();
+}
+
+// ── A kind's folder (0599) ──────────────────────────────────────────────────
+
+/** The folder a project keeps a kind's documents in, as a path of the workspace ('' the top level). */
+export const kindFolderOf = (project: Project, kind: Kind): string => [project.folder, project.folders[kind]].filter(Boolean).join('/');
+
+/** Whether a path is in a folder, or a folder inside it ('' holds everything): as a Mac or Windows names files, case aside. */
+const within = (path: string, folder: string) => !folder || path.toLowerCase().startsWith(`${folder.toLowerCase()}/`);
+
+/**
+ * Where a project's document of a kind is to go (0599): its kind's folder, or null where it is in its place already. In
+ * its place is in its kind's folder or a folder inside it (kept as the writer arranged them), and not deeper in another
+ * kind's folder: a field memo under *Observations/Field memos* is moved, as one under *Observations* is.
+ */
+export function placeFor(project: Project, path: string, kind: Kind): string | null {
+  const own = kindFolderOf(project, kind).toLowerCase();
+  const deepest = KINDS.map((k) => kindFolderOf(project, k)).filter((f) => within(path, f)).sort((a, b) => b.length - a.length)[0];
+  return deepest !== undefined && deepest.toLowerCase() === own ? null : kindFolderOf(project, kind);
+}
+
+/**
+ * The kind folders of a project as they are once a folder of the workspace is renamed or moved (0599): each that was it,
+ * or inside it, where it is now, inside the project's folder. One taken out of the project is left as it was said (its
+ * documents left the project with it). Only those that changed.
+ */
+export function kindFoldersMoved(project: Project, from: string, to: string): Partial<Record<Kind, string>> {
+  const out: Partial<Record<Kind, string>> = {};
+  for (const k of KINDS) {
+    const at = kindFolderOf(project, k);
+    if (!at || at === project.folder || (at !== from && !at.startsWith(`${from}/`))) continue;
+    const now = to + at.slice(from.length);
+    if (project.folder && !now.startsWith(`${project.folder}/`)) continue;
+    out[k] = project.folder ? now.slice(project.folder.length + 1) : now;
+  }
+  return out;
+}
+
 /** A new project's file. */
-export const newProjectFile = (): string => `# Kuraa Khaani project (docs/decisions/0570): where new documents of each kind are put.\n${stringify({ folders: Object.fromEntries(KINDS.map((k) => [k, KIND[k].folder])) })}`;
+export const newProjectFile = (): string => `# Kuraa Khaani project (docs/decisions/0570): where documents of each kind are kept.\n${stringify({ folders: Object.fromEntries(KINDS.map((k) => [k, KIND[k].folder])) })}`;
 
 // ── A concept map ───────────────────────────────────────────────────────────
 
@@ -273,7 +350,7 @@ export interface Step {
   /** The document it is about. */
   about: string;
   /** What does it: a document of a kind made from this one (an argument taken up), or the document opened. */
-  action: { make: Kind; from?: string; argument?: string; code?: string; title: string } | { open: string } | { code: string } | { copy: string };
+  action: { make: Kind; from?: string; argument?: string; code?: string; title: string } | { open: string } | { code: string } | { copy: string } | { move: typeof OLD_KIND_FIELD };
   /** What the button says. */
   label: string;
 }
@@ -355,12 +432,12 @@ export function codeSteps(documents: readonly KhaaniDocument[], codes: readonly 
 
 // ── A line's and a kind's own pages ─────────────────────────────────────────
 
-/** The kind a next step is of: its document's, else the kind it makes, a code's a concept map's; null for one of the whole project (kinds copied). */
+/** The kind a next step is of: its document's, else the kind it makes, a code's a concept map's; null for one of the whole project (kinds copied or moved). */
 export function stepKind(step: Step, kindOf: (path: string) => Kind | undefined): Kind | null {
   const k = kindOf(step.about);
   if (k) return k;
   if ('make' in step.action) return step.action.make;
-  return 'copy' in step.action ? null : 'concept-map';
+  return 'copy' in step.action || 'move' in step.action ? null : 'concept-map';
 }
 
 /** The next steps that are some kinds' work: about a document of one of them, or making one. */
@@ -434,7 +511,7 @@ export interface KindsFrom {
 }
 
 /** Fields no kind is copied from: the document's own, and Kuraa's. */
-const NOT_KINDS = new Set(['title', KIND_FIELD, 'from', 'argument', 'source', 'code', 'synopsis', 'kuraa-document-id', 'document-id']);
+const NOT_KINDS = new Set(['title', KIND_FIELD, OLD_KIND_FIELD, DATE_FIELD, 'from', 'argument', 'source', 'code', 'synopsis', 'kuraa-document-id', 'document-id']);
 
 /** A header field's values as text: one value, or a list's (an import's multi-select); none for anything else. */
 export function fieldValues(v: unknown): string[] {

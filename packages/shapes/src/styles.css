@@ -12,8 +12,9 @@
 .shapes-link-remove:hover, .shapes-link-remove:focus-visible { color: var(--text); }
 .shapes-choose { border: 0; background: none; padding: var(--sp-1) var(--sp-6); border-radius: var(--r-5); color: var(--accent); font: inherit; cursor: pointer; }
 .shapes-choose:hover, .shapes-choose:focus-visible { background: var(--accent-soft); }
-/* Its kind (0594): first on the line, quiet small capitals, a press offering the others; a dot where it lacks something. */
-.shapes-kinds { display: inline-flex; align-items: baseline; gap: var(--sp-4); }
+/* Its kind (0594): first, quiet small capitals, a press offering the others; a dot where it lacks something. */
+/* A row of its own: the shape's fields come below it (the owner, 2026-12-10, of an observation's date and location). */
+.shapes-kinds { display: inline-flex; flex-basis: 100%; align-items: baseline; gap: var(--sp-4); }
 .shapes-kind { border: 0; background: none; padding: var(--sp-1) var(--sp-4); margin-left: calc(-1 * var(--sp-4)); border-radius: var(--r-5); color: var(--muted); font: inherit; font-variant-caps: all-small-caps; letter-spacing: 0.04em; white-space: nowrap; }
 .shapes-kinds .shapes-kind + .shapes-kind-sep + .shapes-kind { margin-left: 0; }
 button.shapes-kind { cursor: pointer; }
@@ -21,11 +22,13 @@ button.shapes-kind:hover, button.shapes-kind:focus-visible { background: var(--a
 .shapes-kind-lacking::after { content: ''; display: inline-block; width: 5px; height: 5px; margin-left: var(--sp-4); border-radius: 50%; background: var(--warn, var(--accent)); vertical-align: 0.2em; }
 .shapes-kind-sep { color: var(--muted); }
 .shapes-empty { color: var(--muted); font-style: italic; }
-.shapes-line .field-input > input:not([type='checkbox']), .shapes-line .field-input > select {
+.shapes-line .field-input > input:not([type='checkbox']), .shapes-line .field-input > select, .shapes-line .field-input-daytime > input {
   field-sizing: content; min-width: 3em; max-width: 20em; box-sizing: border-box;
   border: 1px solid transparent; background: none; padding: var(--sp-1) var(--sp-4); color: var(--text); font: inherit;
 }
-.shapes-line .field-input > input:not([type='checkbox']):is(:hover, :focus), .shapes-line .field-input > select:is(:hover, :focus) { border-color: var(--border); background: var(--surface, var(--panel)); }
+.shapes-line .field-input > input:not([type='checkbox']):is(:hover, :focus), .shapes-line .field-input > select:is(:hover, :focus), .shapes-line .field-input-daytime > input:is(:hover, :focus) { border-color: var(--border); background: var(--surface, var(--panel)); }
+/* A line of words (a place, say) as long as the line allows, not cut at a number's width. */
+.shapes-line .shapes-text .field-input > input:not([type='checkbox']) { max-width: min(40em, 100%); }
 .shapes-line .field-input > input::placeholder { color: var(--muted); font-style: italic; opacity: 1; }
 
 /* In the text (0586 §7): fixed words quiet, an answer a box, a missing section a faint line, a block no part takes

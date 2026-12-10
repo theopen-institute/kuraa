@@ -15,6 +15,9 @@ const ConceptMap = z.object({
   asked: z.array(z.enum(SECTIONS)).optional(),
 });
 
+/** The reference library a project's reading responses read from (method.ts, ProjectLibrary; 0600). */
+const ProjectLibrary = z.object({ source: z.string().min(1), id: z.string().min(1), name: z.string() });
+
 /** Where kinds are copied from (method.ts, KindsFrom). */
 const KindsFrom = z.object({ field: z.string(), values: z.record(z.string(), Kind) });
 
@@ -48,6 +51,7 @@ const Step = z.object({
     z.object({ open: z.string() }),
     z.object({ code: z.string() }),
     z.object({ copy: z.string() }),
+    z.object({ move: z.literal('khaani') }),
   ]),
 });
 
@@ -74,7 +78,7 @@ export const PROJECT = defineRoute({
   path: 'project',
   query: z.object({ folder: z.string(FOLDER_SAID) }),
   reply: z.object({
-    project: z.object({ folder: z.string(), code: z.string().nullable(), kindsFrom: KindsFrom.nullable(), folders: z.record(Kind, z.string()) }).nullable(),
+    project: z.object({ folder: z.string(), code: z.string().nullable(), kindsFrom: KindsFrom.nullable(), library: ProjectLibrary.nullable(), folders: z.record(Kind, z.string()) }).nullable(),
     documents: z.array(KhaaniDocument),
     steps: z.array(Step),
     /** Its documents of no kind yet: each with its header's fields as text, to copy a kind from. */
@@ -105,7 +109,7 @@ export const UNMAKE_PROJECT = defineRoute({
   reply: z.object({ folder: z.string() }),
 });
 
-/** A new document of a kind in a project, by its title; written from another (`from`, a path), an argument of it taken up (`argument`). */
+/** A new document of a kind in a project, by its title; written from another (`from`, a path), an argument of it taken up (`argument`), what it reads (`source`), dated (`date`). */
 export const NEW_DOCUMENT = defineRoute({
   method: 'POST',
   path: 'new',
@@ -117,6 +121,10 @@ export const NEW_DOCUMENT = defineRoute({
     argument: z.string().optional(),
     /** A concept map's code (its id in the codebook). */
     code: z.string().optional(),
+    /** What a reading response reads (`source`): an item of a reference library, by its address. */
+    source: z.string().optional(),
+    /** The day it is dated (`khaani-date`), as the writer's computer says it is: an observation's. */
+    date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'date: a day, as 2026-12-10').optional(),
   }),
   reply: z.object({ path: z.string() }),
 });
@@ -126,6 +134,14 @@ export const PROJECT_CODE = defineRoute({
   method: 'POST',
   path: 'project-code',
   body: z.object({ folder: z.string(FOLDER_SAID), code: z.string().nullable() }),
+  reply: z.object({ folder: z.string() }),
+});
+
+/** A project's reference library set (0600: its reading responses' items found and linked from it alone), or taken away (null). */
+export const PROJECT_LIBRARY = defineRoute({
+  method: 'POST',
+  path: 'project-library',
+  body: z.object({ folder: z.string(FOLDER_SAID), library: ProjectLibrary.nullable() }),
   reply: z.object({ folder: z.string() }),
 });
 
@@ -154,4 +170,15 @@ export const COPY_KINDS = defineRoute({
   path: 'copy-kinds',
   body: z.object({ folder: z.string(FOLDER_SAID), from: KindsFrom }),
   reply: z.object({ copied: z.number() }),
+});
+
+/**
+ * Kinds moved from the field that said them before 0597 (`khaani:`) to `khaani-type:`, in each of a project's documents
+ * of no kind yet whose old field names one, all in one commit. How many were.
+ */
+export const MOVE_KINDS = defineRoute({
+  method: 'POST',
+  path: 'move-kinds',
+  body: z.object({ folder: z.string(FOLDER_SAID) }),
+  reply: z.object({ moved: z.number() }),
 });

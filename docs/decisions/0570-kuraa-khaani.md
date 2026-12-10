@@ -34,7 +34,7 @@ The point of the component is the **workflow**: at every moment it shows what ca
 ## Step 1 (built): the kinds, their links, a project, and its dashboard
 
 **A kind is a header field, not a file format.** A document of any type with header fields (Markdown, R Markdown,
-0123) is of a kind when its header says so: `khaani: field-memo`. Observation data in R Markdown is then an observation
+0123) is of a kind when its header says so: `khaani: field-memo` (`khaani-type: field-memo` since [0597](0597-khaani-type.md)). Observation data in R Markdown is then an observation
 as a Markdown one is, nothing else to convert, and a document becomes one of the kinds, or stops being one, by one field.
 New formats were weighed (an `.observation.md` type each) and not taken: six types would each need the editor's,
 Preview's, Compile's and search's support, for what one field says.
@@ -62,7 +62,9 @@ list's `[x]` one done. A section missing or empty is a next step itself.
 (**Make a Khaani project**), undone there (**No longer a Khaani project**, documents untouched). Its documents are those
 anywhere in the folder, in folders inside it too, whose header names a kind. The file says where new documents of each
 kind are put, folders inside the project's (`folders:`; unsaid, *Observations*, *Field memos*, *Reading responses*,
-*Literature memos*, *Concept maps*, *Theory memos*); what else it says is kept as written.
+*Literature memos*, *Concept maps*, *Theory memos*); what else it says is kept as written. (*Revised* by
+[0599](0599-khaani-keeps-each-kind-in-its-folder.md): where each kind's documents are kept, every document of a kind
+moved into its kind's folder.)
 
 **The dashboard is the project's folder view** (`khaani:dashboard`), the only one for a project's folder, as a set's
 list is for a set (0164): no corkboard, outline or text beside it (*revised* the same day; the owner: *"when selecting
@@ -198,17 +200,55 @@ project changes, no more than once in five seconds while someone types.
 The chart is drawn by hand (an SVG, no library in the page's shared modules): one series, so no legend, its title naming
 it; a recessive grid of three steps at round numbers; the accent's colour.
 
+## Quick start
+
+> The owner (2026-12-10): *"At the very top, I'd like to create two "quick start" widgets. The first is a quick way to
+> create new observations. It should be a simple text field. Filling it and pressing enter creates a new observation,
+> with that as its title. Fill in the khaani-date with the current date per the users system."*
+
+At the dashboard's very top, above its figures, a row of quick starts, each a thing begun in one line, side by side where
+there is room. The first, **New observation**: a field; its words and Enter make an observation of that title in the
+project's observations, and open it to be written, as ＋ at the kind does. The field is emptied once it is made, and keeps
+its words where it is not.
+
+Every new observation is dated, whichever way it is made (quick start, ＋, a step): its header's **`khaani-date`**, the
+day it is on the writer's computer, sent by the page (`date` in `POST new`, a day as `2026-12-10`), not the host's, which
+may be a server in another time zone. Written by the host as the header's other fields are; read back as any day in a
+header is, for the latest-first order and a kind page's Date. Only a new one: an observation already written is not
+dated after the fact, nor other kinds (a memo is dated by its history).
+
+> The owner (2026-12-10): *"The second widget is for starting a new reading response. It should sit immediately below
+> the observation widget. This creates a new reading response. While the user types, it should filter a list pulled
+> from the users library. If there's no match, that's fine, just create a new document. If there is a new match, link
+> it to that library entry and, if relevant, create a new linked note."*
+
+The second, **New reading response**, under the first (the quick starts now one under another). What is typed (two
+letters or more) finds items of the person's reference libraries, every one switched on, through the Library's
+`library.references` service (Khaani uses it where the Library is in use; a plain field where it is not): eight at
+most, listed under the field, each its title, authors, year and library. **Enter alone makes a reading response of the
+typed title**, reading nothing yet (its next step says so). An item is linked only where it is chosen (↓ ↑ and Enter, or
+clicked), not the best match taken by itself: a search by a few words finds items the writer did not mean, and a link
+made by mistake is worse than none. Chosen, the reading response is made from it: its title the item's, its `source:`
+the item's address (`http://zotero.org/users/…/items/…`, which never changes), shown on its card and its kind's page as
+the item's authors, year and title. Then, *if relevant*: where the library lets Kuraa add notes (the person's key may
+write), a new note on the item, made from the reading response and linked to it (the Library's **New note from this
+document**, `newNote`: the two kept in step both ways, 0177 step 3); where it may not, the reading response stands, and
+a notice says why no note was added. (*Extended* by [0600](0600-a-khaani-projects-zotero-group.md):
+a project may name one library, a Zotero group, whose items alone are then found and linked here.)
+
 ## Steps to come
 
 2. *(Built above.)* Still to come of it: a map's Observations offered from the passages coded with its code, in its
    categories.
-3. **Reading responses from Zotero and PDFs.** A reading response made from a Zotero item or its notes (References'
+3. **Reading responses from Zotero and PDFs.** *(Begun: a reading response from an item of the person's library, its
+   note linked; Quick start, above.)* A reading response made from a Zotero item or its notes (References'
    Zotero library, 0251), the item kept linked; one from a PDF in the workspace, the PDF kept linked as it moves; a
    literature memo's bibliographic entries (citation keys) shown with it.
 4. **A sidebar of the method's own** (the owner: *"may also require a specialized sidebar format"*): the six kinds and
    their next steps beside the page, for a document open as for the project.
 5. **Observation data's own shape**: what an observational engagement records (when, where, who), as the owner's
-   teaching settles it.
+   teaching settles it. Begun in [0598](0598-an-observations-date-and-location.md): `khaani-date:` (a day, a time of day
+   if wanted) and `khaani-location:`, neither needed, shown under the kind.
 
 **The six kinds' mandatory structure** (a field memo's Observation, a concept map's three sections and its
 Observations of links with comments) is to be said as shapes, [0586](0586-shapes.md): Khaani's six kinds are

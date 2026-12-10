@@ -48,9 +48,9 @@ export function referenceService(ctx: PageContext): ReferenceService {
     takeOver: async (path) => (await ctx.route(TAKE_OVER, { body: { path } })).links,
     editNote: (id) => ctx.route(EDIT_NOTE, { query: { id } }),
     saveNote: (id, text, base, version) => ctx.route(SAVE_NOTE, { body: { id, text, base, version } }),
-    search: async (text) => {
-      const r = await ctx.route(SEARCH, { query: { q: text, limit: 8 } });
-      return { label: r.label ?? '', items: r.items };
+    search: async (text, o) => {
+      const r = await ctx.route(SEARCH, { query: { q: text, limit: 8, ...(o?.library ? { source: o.library.source, library: o.library.id } : {}) } });
+      return { label: r.label ?? '', items: r.items, ...(r.reason ? { reason: r.reason } : {}) };
     },
     noteKey: async (item) => (await ctx.route(NOTE_KEY, { query: { item } })).key,
     linkDocument: (id, path) => ctx.route(LINK_DOCUMENT, { body: { id, path } }),

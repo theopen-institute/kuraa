@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { argumentsOf, bodyFor, codeSteps, datedIn, fieldValues, latestFirst, LINES, makeStep, nudges, NUDGES, pairsOf, stepsOf, guessKind, kindFields, kindFrom, mapCode, conceptMapFrom, readProject, titleFrom, withKindsFrom, withProjectCode, workflow, type KhaaniDocument } from '../src/method.js';
+import { freeName } from '../src/arrange.js';
+import { argumentsOf, bodyFor, kindFoldersMoved, placeFor, withKindFolder, codeSteps, datedIn, fieldValues, latestFirst, LINES, makeStep, nudges, NUDGES, pairsOf, stepsOf, guessKind, kindFields, kindFrom, mapCode, conceptMapFrom, readProject, titleFrom, withKindsFrom, withProjectCode, withProjectLibrary, workflow, type KhaaniDocument } from '../src/method.js';
 import { codesUnder } from '@kuraa-writer/coding/contract';
 import { checkShape } from '@kuraa-writer/format-kit/shapes';
 import { pandocMarkdown as md } from '@kuraa-writer/format-pandoc';
@@ -144,6 +145,17 @@ describe('the project’s codes (step 2)', () => {
     expect(readProject('S', withProjectCode(set, null)).code).toBeNull();
   });
 
+  it('keeps its library in its file (0600), all else as written; one without a source or id is none', () => {
+    const text = '# mine\ncode: urn:uuid:1\n';
+    const set = withProjectLibrary(text, { source: 'zotero', id: 'groups/456', name: 'Seminar readings' });
+    expect(set).toContain('# mine');
+    expect(readProject('S', set)).toMatchObject({ code: 'urn:uuid:1', library: { source: 'zotero', id: 'groups/456', name: 'Seminar readings' } });
+    expect(readProject('S', withProjectLibrary(set, null)).library).toBeNull();
+    expect(readProject('S', 'library:\n  source: zotero\n  id: groups/7\n').library).toEqual({ source: 'zotero', id: 'groups/7', name: 'groups/7' });
+    expect(readProject('S', 'library:\n  id: groups/7\n').library).toBeNull();
+    expect(readProject('S', 'library: groups/7\n').library).toBeNull();
+  });
+
   it('finds a concept map’s code by its id, or by its name as step 1 wrote it', () => {
     const mine = codesUnder(codes, 'root');
     expect(mapCode({ code: 'credit' }, mine)?.label).toBe('Credit');
@@ -257,5 +269,45 @@ describe('a line’s and a kind’s pages', () => {
     const d = (title: string, changed: string | null, dated: string | null) => ({ title, changed, dated });
     expect(latestFirst([d('a', null, null), d('b', '2026-12-01T00:00:00.000Z', null), d('c', '2026-12-09T00:00:00.000Z', null), d('d', '2026-12-01T00:00:00.000Z', '2024-01-01'), d('e', null, '2025-01-01')]).map((x) => x.title))
       .toEqual(['c', 'd', 'b', 'e', 'a']);
+  });
+});
+
+describe('each kind in its folder (0599)', () => {
+  const project = readProject('study', 'folders:\n  observation: Field/Observations\n  field-memo: Field\n  theory-memo: ""\n');
+
+  it('leaves a document in its kind’s folder, or a folder inside it; moves one anywhere else in the project', () => {
+    expect(placeFor(project, 'study/Field/Observations/dawn.md', 'observation')).toBeNull();
+    expect(placeFor(project, 'study/Field/Observations/Site A/dawn.md', 'observation')).toBeNull();
+    expect(placeFor(project, 'study/field/observations/dawn.md', 'observation')).toBeNull();
+    expect(placeFor(project, 'study/notes/dawn.md', 'observation')).toBe('study/Field/Observations');
+    expect(placeFor(project, 'study/Concept maps/dawn.md', 'observation')).toBe('study/Field/Observations');
+    // Deeper in another kind's folder: not in its place, though inside its own.
+    expect(placeFor(project, 'study/Field/memo.md', 'field-memo')).toBeNull();
+    expect(placeFor(project, 'study/Field/Observations/memo.md', 'field-memo')).toBe('study/Field');
+    // A kind kept in the project's own folder: there, or in any folder that is no other kind's.
+    expect(placeFor(project, 'study/notes/theory.md', 'theory-memo')).toBeNull();
+    expect(placeFor(project, 'study/Field/theory.md', 'theory-memo')).toBe('study');
+  });
+
+  it('follows a kind’s folder renamed or moved inside the project, not out of it', () => {
+    expect(kindFoldersMoved(project, 'study/Field', 'study/In the field')).toEqual({ observation: 'In the field/Observations', 'field-memo': 'In the field' });
+    expect(kindFoldersMoved(project, 'study/Concept maps', 'study/Maps')).toEqual({ 'concept-map': 'Maps' });
+    expect(kindFoldersMoved(project, 'study/Field', 'elsewhere/Field')).toEqual({});
+    expect(kindFoldersMoved(project, 'study', 'research')).toEqual({});
+    expect(kindFoldersMoved(readProject('', ''), 'Observations', 'Obs')).toEqual({ observation: 'Obs' });
+  });
+
+  it('keeps a kind’s folder in the project’s file, all else as written', () => {
+    const text = '# mine\ncode: urn:uuid:root\nfolders:\n  observation: Observations\n';
+    expect(withKindFolder(text, 'observation', 'Obs')).toBe('# mine\ncode: urn:uuid:root\nfolders:\n  observation: Obs\n');
+    expect(readProject('', withKindFolder('code: x\n', 'theory-memo', 'Theory')).folders['theory-memo']).toBe('Theory');
+  });
+
+  it('names a document moved as it was, or numbered where its name is taken there', () => {
+    const files = ['study/Observations/dawn.md', 'study/Observations/Dusk.md', 'study/Observations/Deeper/noon.md'];
+    expect(freeName('study/Observations', 'noon.md', files)).toBe('study/Observations/noon.md');
+    expect(freeName('study/Observations', 'dawn.md', files)).toBe('study/Observations/dawn-2.md');
+    expect(freeName('study/Observations', 'dusk.md', files)).toBe('study/Observations/dusk-2.md');
+    expect(freeName('', 'dawn.Rmd', ['dawn.Rmd'])).toBe('dawn-2.Rmd');
   });
 });

@@ -15,8 +15,11 @@ type ShapeFieldType = {
     min?: number;
     max?: number;
     step?: number;
-} | {
+}
+/** A day; with `time` (written `time: optional`), a time of day may follow it: `2026-12-09 14:30`. */
+ | {
     kind: 'date';
+    time?: boolean;
 } | {
     kind: 'checkbox';
 } | {

@@ -8,7 +8,7 @@
 // them (style.css), so they don't take it for something written (0118).
 import type { Node as PMNode } from 'prosemirror-model';
 import { Plugin, TextSelection } from 'prosemirror-state';
-import { Decoration, DecorationSet } from 'prosemirror-view';
+import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
 import { defaultBlock } from './blocks.js';
 
 /**
@@ -27,6 +27,22 @@ export function emptyAt(doc: PMNode, header?: (node: PMNode) => boolean): number
     else at = offset;
   });
   return at;
+}
+
+/**
+ * A document with nothing but its header: the paragraph to type in made below it, the cursor in it, as a click on the
+ * placeholder's line makes it. Not a step of its own to undo (`history`: false), where it is made for the person, not
+ * by them (the cursor put in a document opened, 0547). Whether it was made.
+ */
+export function paragraphBelowHeader(view: EditorView, o: { history?: boolean } = {}): boolean {
+  const block = defaultBlock(view.state.schema);
+  if (!block) return false;
+  const end = view.state.doc.content.size;
+  const tr = view.state.tr.insert(end, block.create());
+  if (o.history === false) tr.setMeta('addToHistory', false);
+  view.focus();
+  view.dispatch(tr.setSelection(TextSelection.create(tr.doc, end + 1)).scrollIntoView());
+  return true;
 }
 
 export function placeholderPlugin(text: string, header?: (node: PMNode) => boolean): Plugin {
@@ -52,13 +68,7 @@ export function placeholderPlugin(text: string, header?: (node: PMNode) => boole
           el.addEventListener('mousedown', (e) => {
             e.preventDefault();
             // Nothing to type in a document that may not be changed (0066).
-            if (!view.editable) return;
-            const block = defaultBlock(view.state.schema);
-            if (!block) return;
-            const end = view.state.doc.content.size;
-            const tr = view.state.tr.insert(end, block.create());
-            view.focus();
-            view.dispatch(tr.setSelection(TextSelection.create(tr.doc, end + 1)));
+            if (view.editable) paragraphBelowHeader(view);
           });
           return el;
         }, { side: 1, key: 'empty-placeholder', ignoreSelection: true });

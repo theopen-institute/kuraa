@@ -26,6 +26,7 @@ export const APP_SLOTS: Partial<Record<AppKeyName, string>> = {
   splitDown: 'core:split-down',
   back: 'core:back',
   forward: 'core:forward',
+  source: 'core:source',
 };
 
 /** The app's commands that have no keys at first, which you may give some (0526): by their slot, as Go to file's `>` names them. */
@@ -35,11 +36,16 @@ export const CORE_KEYLESS = [
   'core:close-pane',
   'core:close-tab',
   'core:add-workspace',
-  'core:source',
   'core:format-bar',
   'core:document-settings',
   'core:copy-link',
 ] as const;
+
+/**
+ * The app's commands done by their keys where Go to file's list has them, which says when they apply (a document open,
+ * and not a layout's): those without keys at first, and Source, which has some.
+ */
+export const CORE_BY_LIST: readonly string[] = [...CORE_KEYLESS, 'core:source'];
 
 /** An editor module's key, as its slot: by the key it has at first, as the module writes it. */
 export const editorSlot = (keys: string): string => `editor:${keys}`;

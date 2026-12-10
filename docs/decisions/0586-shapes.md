@@ -130,7 +130,8 @@ body: any*
 - **`fields`** are header fields and their types: a set's column types (`checkbox`, `text`, `number`, `date`,
   `select`, `tags`, 0142) and three more, `doclink(…)` and `doclinks(…)` (links by id, 0182, to documents a shape
   applies to: *an Observation* is *a document `khaani.observation` applies to*) and `code` (a code of the codebook).
-  `required`, `min`, `max`, and `under: true` to show it on the line under the title (§6). Sets and shapes then
+  `required`, `min`, `max`, and `under: true` to show it on the line under the title (§6); a `date` with `time:
+  optional` takes a time of day after the day (`2026-12-09 14:30`, [0598](0598-an-observations-date-and-location.md)). Sets and shapes then
   share one vocabulary of fields.
 - **`version`** (from 1) is the shape's own, said in a finding about it; **`record-version: true`** has its new documents
   say in their header which version they were written to (`shape-version: 1`, §9). Off unless said.

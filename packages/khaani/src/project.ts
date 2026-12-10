@@ -5,6 +5,7 @@
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
 import { openIn, type PageContext, type TabNavigation } from '@kuraa-writer/page-kit';
 import { CODEBOOK_SERVICE, codesUnder, type CodebookCode } from '@kuraa-writer/coding/contract';
+import { REFERENCE_SERVICE, type ReferenceItemView } from '@kuraa-writer/library/contract';
 import { codeSteps, KIND, KINDS, LINES, mapCode, stepKind, type KhaaniDocument, type Kind, type LineId, type Step } from './method.js';
 import { MAP_CODE, MOVE_KINDS, NEW_DOCUMENT, PROJECT, SET_KIND } from './routes.js';
 import { makeProjectCode, setProjectCode } from './store.js';
@@ -44,6 +45,20 @@ export function useProject(ctx: PageContext, folder: string, nav: TabNavigation)
     } catch (e) {
       if (n === asked) ctx.notify(ctx.explain(e).text, 'warn');
     }
+  }
+  // The person's reference libraries, where the Library is in use: a reading response's source, where it is one of their
+  // items (its address), named as people know it, each looked up once.
+  const refs = ctx.service(REFERENCE_SERVICE);
+  const items = ref<Record<string, ReferenceItemView | null>>({});
+  /** What a reading response reads, in words: an item of the person's libraries by its authors, year and title, else as its header says. */
+  function sourceLabel(source: string): string {
+    if (!refs || !/^https?:\/\//.test(source)) return source;
+    if (!(source in items.value)) {
+      items.value = { ...items.value, [source]: null };
+      void refs.item(source).then((it) => (items.value = { ...items.value, [source]: it }), () => undefined);
+    }
+    const it = items.value[source];
+    return it ? S.itemLabel(it.authors, it.year, it.title) : source;
   }
   const stopCodes = codebook?.onChange(() => (allCodes.value = codebook.codes())) ?? (() => {});
   void codebook?.ready().then(() => (allCodes.value = codebook.codes()));
@@ -113,18 +128,18 @@ export function useProject(ctx: PageContext, folder: string, nav: TabNavigation)
   }
 
   const busy = ref<string | null>(null);
-  /** A new document of a kind, opened; an observation dated by the day it is here (`khaani-date`). Whether it was made. */
-  async function make(kind: Kind, title: string, o: { from?: string; argument?: string; code?: string } = {}): Promise<boolean> {
-    const { from, argument, code } = o;
+  /** A new document of a kind, opened; an observation dated by the day it is here (`khaani-date`). Its path, or null where it was not made. */
+  async function make(kind: Kind, title: string, o: { from?: string; argument?: string; code?: string; source?: string } = {}): Promise<string | null> {
+    const { from, argument, code, source } = o;
     const date = kind === 'observation' ? dayString(new Date()) : undefined;
     try {
-      const r = await ctx.route(NEW_DOCUMENT, { body: { folder, kind, title, ...(from ? { from } : {}), ...(argument ? { argument } : {}), ...(code ? { code } : {}), ...(date ? { date } : {}) } });
+      const r = await ctx.route(NEW_DOCUMENT, { body: { folder, kind, title, ...(from ? { from } : {}), ...(argument ? { argument } : {}), ...(code ? { code } : {}), ...(source ? { source } : {}), ...(date ? { date } : {}) } });
       ctx.files.changed();
       open(r.path);
-      return true;
+      return r.path;
     } catch (e) {
       ctx.notify(ctx.explain(e).text, 'warn');
-      return false;
+      return null;
     }
   }
   /** The concept map whose code is being chosen (a step's, or its card's). */
@@ -237,7 +252,7 @@ export function useProject(ctx: PageContext, folder: string, nav: TabNavigation)
   return {
     ctx, folder, name, data, load, chooseFrom, codebook, counts, root, codes, topCodes, documents, byPath, kindOf, ofKind, titleOf, mapsOf,
     everyStep, colourOf, open, showDashboard, showLine, showKind, busy, make, choosingCode, chooseCode, run, setKind, setMapCode,
-    codeBusy, chooseProjectCode, makeOwnCode, addCode, writtenLine, mapLine,
+    codeBusy, chooseProjectCode, makeOwnCode, addCode, writtenLine, mapLine, refs, sourceLabel,
   };
 }
 

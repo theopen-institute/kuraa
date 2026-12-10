@@ -470,7 +470,11 @@ A document is of a kind when its header says so (`khaani-type: field-memo`; Khaa
 [0597](../decisions/0597-khaani-type.md)), and says what it was written from (`from:`, a
 link to each document by its id), so a renamed or moved document keeps its links. Clicked, a project shows as its
 **Khaani** dashboard, and only as that (no corkboard, outline or text): first **New observation**, a field whose title and
-Enter make an observation and open it, dated in its header (`khaani-date`) by your computer's day; then the project in figures (its words,
+Enter make an observation and open it, dated in its header (`khaani-date`) by your computer's day; under it **New
+reading response**, whose words find items in your reference libraries as you type: Enter alone makes a reading
+response of that title, while an item chosen from the list (↓ and Enter, or a click) makes one reading it (`source:`, the
+item's address) and, where your library lets Kuraa add notes, a new note on the item linked to it, kept in step both
+ways; then the project in figures (its words,
 those written today and this week, days written in a row, and with Coding on its codes and coded passages), then five **Next steps**, a nudge rather than
 a list of everything (an observation with no field memo, a reading response with no literature memo or no `source:`, a
 concept map's argument with no theory memo, its sections left empty, a plan under its Next steps not yet ticked; and

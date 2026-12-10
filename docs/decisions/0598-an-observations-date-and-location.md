@@ -40,6 +40,7 @@ shape: a field memo's *Observation* too. An observation's line reads *Observatio
 
 ## Not decided
 
-- Whether a new observation begins with today's date (the day it is written is not always the day observed).
+- *(Settled by the owner, 0570's Quick start, 2026-12-10:)* a new observation begins with today's date, the writer's
+  computer's day, a day only; the day observed, where it is another, is changed under the title.
 - Whether the dashboard, a line's page and the graph show an observation's date or place, or order observations by date.
 - The rest of step 5 (who was there, …), as the owner's teaching settles it.

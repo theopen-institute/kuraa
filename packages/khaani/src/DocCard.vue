@@ -18,7 +18,7 @@ defineProps<{ p: ProjectView; d: KhaaniDocument }>();
     </p>
     <p v-if="d.fromMissing" class="khaani-meta khaani-warn">{{ S.fromMissing(d.fromMissing) }}</p>
     <p v-if="d.argument" class="khaani-meta">{{ S.argument }}: “{{ d.argument }}”</p>
-    <p v-if="d.kind === 'reading-response'" class="khaani-meta">{{ d.source ? `${S.source}: ${d.source}` : S.noSource }}</p>
+    <p v-if="d.kind === 'reading-response'" class="khaani-meta">{{ d.source ? `${S.source}: ${p.sourceLabel(d.source)}` : S.noSource }}</p>
     <p v-if="d.kind === 'concept-map' && p.root.value" class="khaani-meta" :class="{ 'khaani-warn': !mapCode(d, p.codes.value) }">
       {{ S.code }}:
       <select v-if="p.choosingCode.value === d.path || !d.code" class="khaani-kind-choice" :aria-label="S.chooseCode" @change="p.setMapCode(d.path, ($event.target as HTMLSelectElement).value)">

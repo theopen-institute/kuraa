@@ -36,7 +36,8 @@
       "coding.links": "1.0",
       "shapes.definitions": "1.1",
       "shapes.workspace": "1.1",
-      "shapes.set-aside": "1.0"
+      "shapes.set-aside": "1.0",
+      "library.references": "1.0"
     },
     "may": ["workspace.edit", "workspace.header", "workspace.create", "workspace.delete", "notify"]
   },
@@ -51,6 +52,7 @@
     "@kuraa-writer/feature-kit": "workspace:*",
     "@kuraa-writer/format-kit": "workspace:*",
     "@kuraa-writer/host-kit": "workspace:*",
+    "@kuraa-writer/library": "workspace:*",
     "@kuraa-writer/page-kit": "workspace:*",
     "@kuraa-writer/sets": "workspace:*",
     "@kuraa-writer/shapes": "workspace:*",

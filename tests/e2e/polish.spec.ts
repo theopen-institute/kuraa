@@ -273,10 +273,22 @@ test('offline: what was typed is sent when the page is loaded again, though the 
   expect(await room()).not.toBe(first);
   expect(readFileSync(join(E2E.dir, path), 'utf8')).not.toContain('Typed while offline.');
 
-  // The connection back, and the page loaded again (or closed, and opened the next day).
+  // The connection back, and the page loaded again (or closed, and opened the next day). What the page keeps of its rooms
+  // (IndexedDB, the index of each file's room) told before and after, should it fail: once in 107 runs, in WebKit, the
+  // text was not carried over, not seen here since.
+  const kept = () => page.evaluate(async () => ({
+    databases: (await indexedDB.databases()).map((d) => d.name),
+    index: Object.entries(localStorage).filter(([k]) => k.includes('room-cache')),
+  }));
+  const before = await kept();
   offline = false;
   await page.reload();
-  await expect(page.getByTestId('editor')).toContainText('Typed while offline.', { timeout: 15_000 });
+  try {
+    await expect(page.getByTestId('editor')).toContainText('Typed while offline.', { timeout: 15_000 });
+  } catch (e) {
+    await test.info().attach('what the page kept of its rooms', { body: JSON.stringify({ before, after: await kept().catch(String), first, now: await room() }, null, 2), contentType: 'application/json' });
+    throw e;
+  }
   await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8'), { timeout: 10_000 }).toContain('Before the outage. Typed while offline.');
 });
 

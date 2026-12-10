@@ -1,4 +1,4 @@
-# 0620 · Every peer message checked once, by its kind's schema
+# 0621 · Every peer message checked once, by its kind's schema
 
 > Answers [0613](0613-what-the-core-review-of-10-december-found.md)'s 2D and
 > [0249](0249-what-the-audit-leaves-open.md)'s "one checked shape and bound for every message a link takes", on

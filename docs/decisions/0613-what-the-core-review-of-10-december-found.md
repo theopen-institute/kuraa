@@ -63,7 +63,7 @@ that removes kinds of bug, then moves out of the core, then the large files spli
 - **2B.** One commit builder (0249 counted six; there are eight), in `Repository`, with one rule for links and modes.
 - **2C.** The policy evaluator from before the base (0078's, about 430 lines) retired for `policyInOrder(movingOrder(…))`.
 - **2D.** Every peer message checked once by its schema as it arrives (`PeerLink.deliver`); one JSON-lines framing; the
-  signed texts still built outside the kernel moved into it. *Done (peer-messages, [0620](0620-every-peer-message-checked-once.md)), but
+  signed texts still built outside the kernel moved into it. *Done (peer-messages, [0621](0621-every-peer-message-checked-once.md)), but
   for the JSON-lines framing (not in this step) and serverAdd's proof, whose bytes a signed text cannot make.*
 - **2E.** The hub's routes in a table, each with its gate.
 - **2G.** The duplications: the two component contexts, the person callbacks, the app's own files, notes-host's copy of

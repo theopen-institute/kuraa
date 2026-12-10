@@ -194,6 +194,42 @@ export interface DeviceAsking {
   key: string;
 }
 
+/** A server keeping your identity (0611): where, and the address your account there is by. */
+export interface ServerAccountInfo {
+  server: string;
+  email: string;
+}
+
+/** What a server says of its accounts (0611): its origin and name, the domains it keeps them for (null: any), the shortest password. */
+export interface AccountServer {
+  server: string;
+  name: string;
+  accounts: { domains: string[] | null; passwordLeast: number };
+}
+
+/**
+ * Your identity in a server's control (0611): an account there, by an email address and a password, made or signed in
+ * to; a password chosen anew by a passcode mailed; and Move… both ways, from this device to the server, and back. Each
+ * act answers an error message where it failed.
+ */
+export interface AccountShell {
+  /** The server keeping your identity, where one does; else null. */
+  get(): Promise<ServerAccountInfo | null>;
+  /** What a server says of its accounts, by its address as typed; an error message where it keeps none. */
+  server(address: string): Promise<AccountServer | string>;
+  /** A passcode mailed to the address, to make an account (or move your identity into one) or, `reset`, to choose a password anew. */
+  passcode(server: string, email: string, reset?: boolean): Promise<{ id: string } | string>;
+  /** The passcode typed: a proof the address is yours. */
+  confirm(server: string, id: string, code: string): Promise<{ proof: string } | string>;
+  create(o: { server: string; email: string; proof: string; password: string; name: string }): Promise<string | null>;
+  signIn(o: { server: string; email: string; password: string }): Promise<string | null>;
+  reset(o: { server: string; proof: string; password: string }): Promise<string | null>;
+  /** Your identity moved from this device, which keeps it, to an account on the server. */
+  moveIn(o: { server: string; email: string; proof: string; password: string }): Promise<string | null>;
+  /** Your identity taken back from the server to this device; whether a new recovery key was made, and whether the server kept the account all the same. */
+  moveOut(password: string): Promise<{ recoveryMade: boolean; leftOnServer?: string } | string>;
+}
+
 /** You on this computer: kept by the host, where it listens only on this computer (hostPerson.ts). */
 export interface PersonShell {
   /** What happens once your identity is made or imported. */
@@ -205,6 +241,8 @@ export interface PersonShell {
   import(line: string): Promise<string | null>;
   /** Put your identity on the clipboard, as one line: to keep in a password manager, pasted when asked for. */
   copy(): Promise<boolean>;
+  /** Your identity in a server's control (0611), where this host can keep one. */
+  account?: AccountShell;
   /**
    * This device asking the one holding your identity to vouch for it (0454): three words shown here, typed there. Once
    * paired, your identity's public half is here, and this device's key vouched for.

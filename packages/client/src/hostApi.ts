@@ -1,6 +1,6 @@
 // The host's HTTP API (api.ts's): a workspace's host, asked over HTTP, and its change feed over a WebSocket.
 import type { ChunkRef, RunRecord, RunSessionInfo } from '@kuraa-writer/session/model';
-import type { DeviceAsking, LostCredential, PersonInfo } from './shell.js';
+import type { AccountServer, DeviceAsking, LostCredential, PersonInfo, ServerAccountInfo } from './shell.js';
 import { inFlightWhile } from './presentSigning.js';
 import { IDENTITY_LINE_HEADER, identityLineFor } from './identityLine.js';
 import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type FeatureStatus, type Json, type RouteDef, type SlotChoices } from '@kuraa-writer/feature-kit';
@@ -280,6 +280,16 @@ export class HostApi {
   answerAsking(asking: string, yes: boolean) { return this.json<{ key: string; name: string } | { declined: true }>('/api/person/asking', { method: 'POST', body: JSON.stringify({ asking, yes }) }); }
   /** Keep your identity on this device alone (0454), moved to a key made here. */
   keepIdentityHere() { return this.json('/api/person/keep-here', { method: 'POST' }); }
+  /** The server keeping your identity (0611), where one does; else null. */
+  serverAccount() { return this.json<{ account: ServerAccountInfo | null }>('/api/person/account').then((r) => r.account); }
+  accountServer(server: string) { return this.json<AccountServer>('/api/person/account/server', { method: 'POST', body: JSON.stringify({ server }) }); }
+  accountPasscode(server: string, email: string, reset = false) { return this.json<{ id: string }>('/api/person/account/passcode', { method: 'POST', body: JSON.stringify({ server, email, reset }) }); }
+  accountConfirm(server: string, id: string, code: string) { return this.json<{ proof: string }>('/api/person/account/confirm', { method: 'POST', body: JSON.stringify({ server, id, code }) }); }
+  accountCreate(o: { server: string; email: string; proof: string; password: string; name: string }) { return this.json('/api/person/account/create', { method: 'POST', body: JSON.stringify(o) }); }
+  accountSignIn(o: { server: string; email: string; password: string }) { return this.json('/api/person/account/sign-in', { method: 'POST', body: JSON.stringify(o) }); }
+  accountReset(o: { server: string; proof: string; password: string }) { return this.json('/api/person/account/reset', { method: 'POST', body: JSON.stringify(o) }); }
+  accountMoveIn(o: { server: string; email: string; proof: string; password: string }) { return this.json('/api/person/account/move-in', { method: 'POST', body: JSON.stringify(o) }); }
+  accountMoveOut(password: string) { return this.json<{ recoveryMade: boolean; leftOnServer?: string }>('/api/person/account/move-out', { method: 'POST', body: JSON.stringify({ password }) }); }
   importPerson(line: string) { return this.json('/api/person/import', { method: 'POST', body: JSON.stringify({ line }) }); }
   exportPerson() { return this.json<{ line: string }>('/api/person/export').then((r) => r.line); }
   /** Your new name said by your identity (0578), asking that it is you. */

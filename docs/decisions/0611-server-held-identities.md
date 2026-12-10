@@ -1,0 +1,101 @@
+# 0611 · Two ways to keep your identity: in your control, or in a server's
+
+Adds a second kind of holder to [0454](0454-one-place-holds-your-identity.md) (one place holds your identity; every
+other device is vouched for): **a server, by an account with an email address and a password**. Changes
+[0170](0170-signing-in-to-a-server-from-a-browser.md)'s *no open sign-up, no password, no email* for a server whose
+operator turns accounts on; one that does not is as before. Sets aside, for now, [0455](0455-your-identity-in-a-server-vault.md)'s
+vault that the server cannot open: a third way, perhaps, later.
+
+**Status: decided by the owner (2026-12-10); built on its branch (the server's accounts, the app's routes, Settings › You
+and the welcome).**
+
+> The owner (2026-12-10): *"I would like to investigate the possibility of using servers as identity management
+> platforms. This would allow people to use more conventional email+password/passcode combinations to create and
+> recover accounts."*
+>
+> A first design (OPAQUE, a vault the server could not open, a reset that waited 48 hours) was judged too much: *"I'm
+> looking to create an alternative account pathway. The current system uses decentralized, user controlled login. I'm
+> looking to create a second, server-centric model. All this 48h wait stuff seems really unnecessarily complicated.
+> Shouldn't it be possible to just have the key stored somewhere and login to fetch it?"*
+>
+> Then: *"yes, rebuild it this way. it creates a trust dependency on the server operator and securiyt, but that's okay.
+> It's opt in. We can explore other identity management modes later, but now we have two: user control, and server
+> control. Make sure whatever you build has the "bridge between the two modesl" move option."*
+
+## Two modes
+
+- **Your control** (as before, 0454): one device of yours holds your identity's key, in its key store; others are
+  vouched for by three words typed on it; a lost holder is taken back by your recovery key.
+- **A server's control** (new, opt-in): the server holds your identity's key, and the recovery key where it made the
+  identity. You sign in on any device with your email address and a password; the server vouches for that device's own
+  signing key, as the holder does when its words are typed. A forgotten password is reset by a passcode mailed to the
+  address, at once.
+
+**The trust it asks for is said where it is chosen**: whoever runs the server, or can read your mail, or breaks into the
+server, can act as you. That is the price of signing in like everywhere else, and it is opt-in.
+
+Fetching the key at login (the owner's words) is done as 0454 would have it: the key stays on the server, which is the
+identity's one holder, and each device keeps its own key, vouched for. Nothing changes for workspaces, which see a
+device vouched for as before; and the key is never copied to devices, so signing out of one, or losing it, leaves
+nothing behind that could act as you.
+
+## The bridge between them: Move…, both ways
+
+0454's Move… moves the identity between two of your devices: the new holder makes a key, the old one signs the move to
+it, the new one signs it too, and the old one lets its key go. The same, with a server at one end:
+
+- **To a server account** (Settings › You › *Move your identity to a server account…*, on the device holding it): the
+  address proved by a passcode, a password chosen; the server makes a key, this device signs the move to it (keeping
+  your devices' signing keys), the server signs it too and keeps the identity, and this device lets its key go, going
+  on as a device vouched for. **Your recovery key stays yours**: with it you can always take the identity back, even
+  from a server that will not give it.
+- **Back to a device** (*Keep your identity on this device instead…*, on any device of yours signed in with the
+  account): the password; the server gives the device the key it holds, and the recovery key where it made the
+  identity. The device rotates to that recovery key first, committing to a recovery key made here (yours to save, as
+  after a recovery), then moves the identity to a key made here. **Nothing the server kept is worth anything after.**
+  The device sends the server the events; it checks that the identity's key is none it held, and deletes the account.
+  Where that last call fails, the device says so (the server's copy is worthless all the same).
+
+## How an account works
+
+- **Made**: the address proved by an eight-digit passcode mailed to it (ten minutes, five tries); then a name and a
+  password (ten characters at least: a few words). The server makes the identity, keeps it, and vouches for the device.
+- **Signed in**: the address and password; the server vouches for the device's key, mails the address when a new
+  device signs in, and gives the device your settings' workspace ([0205](0205-your-settings-kept-in-step.md)) as the first
+  device of yours handed it there, signed by that device's own key. Never the key your computers seal shared
+  credentials with ([0206](0206-credentials-and-the-version-timing.md)): that stays on your devices.
+- **A password reset**: a passcode, then a new password, at once; the address is mailed that it changed.
+- **Kept** in `accounts.json` beside the server's own keys, readable only by whoever runs it; passwords by scrypt
+  (2^15, 8, 1), as 0432 chose for published pages.
+- **Answers alike**: making an account where one is, or resetting where none is, mails the address instead of a
+  passcode, and answers the same; a wrong password and an address without an account are refused alike, and as slowly.
+- **Limits**: five wrong passwords at an address, then waits that double, up to a day; mail to an address at most once
+  a minute and ten an hour; the server's limits per network address as for its other calls; the app's calls refused
+  from another page's origin.
+- **Offered** by whoever runs the server: `kuraa-host server --accounts --smtp smtp://… --mail-from …`, optionally
+  `--account-domains example.org` (only those addresses).
+
+## In the app
+
+- **Settings › You**: where this device has no identity, *Sign in here as you from another device* offers *Sign in
+  with an email address…* (sign in, make an account, or a forgotten password). Where it holds your identity: *Move your
+  identity to a server account…*. Where a server keeps it: *Your identity is kept by …, for …*, and *Keep your identity
+  on this device instead…*. Subpanels of You, no new section.
+- **The welcome** (0386), for someone who already uses Kuraa: *Sign in with an email address* beside the words and the
+  pasted line.
+- The device remembers which server keeps its identity, by which address (`account.json` beside its person's file).
+
+## Not done yet
+
+- **Acts that need the identity's key** on a device of a server-held identity (approving a browser's sign-in, removing
+  a device, saying a new name) still ask for the identity's line, which such a person does not have: the server is to
+  do them on the device's signed request. Until then: move the identity to a device to do them.
+- **Removing a device** from an account (the server's list of devices it vouched for, and a revocation it signs).
+- **Changing the address** of an account, and deleting one without moving the identity out.
+- A command for whoever runs the server to list its accounts (the server keeps what it would say: address, name, devices).
+- A browser signing in to a server by its account (0170's seats) rather than through the app.
+
+## Not decided
+
+- A third mode, 0455's vault the server cannot open, as the owner said: *"We can explore other identity management
+  modes later."*

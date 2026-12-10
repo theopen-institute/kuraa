@@ -11,6 +11,7 @@ import type { PersonShell } from './shell.js';
 import type { Settings } from './settings.js';
 import { suggestDeviceName } from './deviceName.js';
 import PairingCode from './PairingCode.vue';
+import ServerAccount from './ServerAccount.vue';
 import { S } from './strings.js';
 import { vFocus } from './vue.js';
 
@@ -24,6 +25,8 @@ const importing = ref(false);
 const error = ref<string | null>(null);
 /** The line pasted instead of words (0454: your identity held here then). */
 const pasting = ref(false);
+/** An account on a server instead (0611): your identity kept there, this device vouched for. */
+const byEmail = ref(false);
 /** Signed in: the identity's name, and the email and colour your settings brought, as they arrive. */
 const signedIn = shallowRef<{ name: string; email?: string; color?: string } | null>(null);
 /** Your settings still on their way from the other device. */
@@ -106,13 +109,13 @@ function start() {
 
 <template>
   <div class="welcome-sign-in" data-testid="welcome-sign-in">
-    <form v-if="!signedIn" class="settings-form" @submit.prevent="signIn">
+    <div v-if="!signedIn" class="settings-form">
       <p class="welcome-question">{{ S.settings.signInQuestion }}</p>
       <!-- This device's words (0454), for the device holding your identity to type. -->
       <PairingCode :source="person.pairing" :about="S.settings.signInAbout" @paired="arrivedHere" />
       <details :open="pasting" data-testid="welcome-paste" @toggle="pasting = ($event.target as HTMLDetailsElement).open">
         <summary>{{ S.settings.signInPaste }}</summary>
-        <div v-if="pasting" class="person-row">
+        <form v-if="pasting" class="person-row" @submit.prevent="signIn">
           <input
             v-model="line"
             v-focus
@@ -126,13 +129,18 @@ function start() {
             data-testid="welcome-line"
           >
           <button type="submit" class="primary" :disabled="!line.trim() || importing" data-testid="welcome-sign-in-button">{{ importing ? S.settings.signingIn : S.person.import }}</button>
-        </div>
+        </form>
+      </details>
+      <!-- Or an account on a server that keeps your identity (0611): signed in, or made, by an email address and a password. -->
+      <details v-if="person.account" :open="byEmail" data-testid="welcome-account" @toggle="byEmail = ($event.target as HTMLDetailsElement).open">
+        <summary>{{ S.serverAccount.open.replace(/…$/, '') }}</summary>
+        <ServerAccount v-if="byEmail" :account="person.account" mode="sign-in" :name="initial.name" @done="arrivedHere" />
       </details>
       <p v-if="error" class="menu-facts person-error" role="status" data-testid="welcome-sign-in-error">{{ error }}</p>
       <div class="modal-actions">
         <button type="button" data-testid="welcome-new" @click="emit('back')">{{ S.settings.newHere }}</button>
       </div>
-    </form>
+    </div>
     <form v-else class="settings-form" @submit.prevent="start">
       <p class="welcome-question" data-testid="welcome-signed-in">{{ S.settings.signedInAs(signedIn.name) }}</p>
       <p class="menu-facts" role="status">{{ bringing ? S.settings.bringing : S.settings.broughtAbout }}</p>

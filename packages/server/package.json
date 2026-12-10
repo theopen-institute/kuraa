@@ -17,10 +17,12 @@
     "http-proxy-3": "^2.0.2",
     "hypercore-crypto": "^3.7.0",
     "ipaddr.js": "^2.5.0",
+    "nodemailer": "^10.6.5",
     "p-limit": "^7.3.3",
     "proxy-addr": "^2.0.8"
   },
   "devDependencies": {
+    "@types/nodemailer": "^8.0.2",
     "@types/proxy-addr": "^2.0.3",
     "hyperdht": "^6.36.0"
   }

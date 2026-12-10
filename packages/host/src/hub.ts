@@ -37,7 +37,6 @@ import { homedir } from 'node:os';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
-import { Readable } from 'node:stream';
 import { standardTypes } from '@kuraa-writer/formats';
 import { knownFeatures } from './feature-shape.js';
 import type { Acknowledgment } from '@kuraa-writer/kernel/acknowledgments';
@@ -49,7 +48,7 @@ import { gitInUse, libgitHere, repositoryAt } from './repositoryAt.js';
 import { KEPT_DAYS, keptFolderOf, putAway, sweepKept, type PutAway } from './putAway.js';
 import { keepToOwner, renameOver, reservedName, writeAtomic } from './files.js';
 import { serialQueue } from './serial.js';
-import { localUrl, MAX_BODY, redeemed, requestUrl, sameToken, send, tokenOf } from './http.js';
+import { localUrl, redeemed, sameToken, send } from './http.js';
 import { isPairCode } from './peers/words.js';
 import { otherStylesOver } from './other-styles.js';
 import { Across } from './across.js';
@@ -62,7 +61,8 @@ import { DeviceServices } from './hub-device-services.js';
 import { DeviceSettings } from './hub-device-settings.js';
 import { HubComponents } from './hub-components.js';
 import { HubPerson } from './hub-person.js';
-import { corsHeaders, gateFor, isLoopback, upgradeAllowed, type RequestGate } from './origins.js';
+import { HubPass } from './hub-pass.js';
+import { gateFor, isLoopback, type RequestGate } from './origins.js';
 import { cleanName, initWorkspace, inspectFolder, readWorkspaceName } from './workspace.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
 import type { KeyPair } from './keys.js';
@@ -74,7 +74,6 @@ import { copyFromBackup, Unreached } from './peers/join.js';
 import { NON_INTERACTIVE } from './git.js';
 import { RenderPage, renderPagePrograms } from './render-page.js';
 import type { OpaqueRunner } from './peers/pairing.js';
-import { RENDER_PAGE_PATH } from '@kuraa-writer/kernel/render-wire';
 import { loadComponents, loadedIds, withComponents, withLoaded, type LoadedComponents } from './component-packages.js';
 import type { RunOptions } from './runner.js';
 import { fromSettings, type SettingsStore, type SettingsView } from './settings.js';
@@ -485,8 +484,6 @@ export class Hub {
   readonly token: string;
   private rootDir: string;
   private readonly registry: string;
-  /** WebSockets handed to workspaces, and those waiting for theirs to open: closed with the hub (the server does not track them). */
-  private readonly sockets = new Set<import('node:net').Socket>();
   /** Closing: no WebSocket handed on from now on, nor a workspace added or opened (0613 M7). */
   private closing = false;
   /** Says stop to the joins and copies under way as the hub closes (0613 M7). */
@@ -536,6 +533,10 @@ export class Hub {
     // Memory looked at by the host itself where no app says it is short (0401).
     if (looksItself()) this.stopMemoryWatch = watchAvailable(this.memory);
     this.platform = o.platform ?? NO_PLATFORM;
+    this.passing = new HubPass({
+      o, token: this.token, gate: this.gate, renderPage: this.renderPage, hosts: this.hosts, errors: this.errors,
+      entries: () => this.entries, openingWait: (id) => this.openingWait(id), closing: () => this.closing,
+    });
     this.person = new HubPerson({
       o, personFile: this.personFile, keys: this.keys, hosts: this.hosts, you: () => this.you, settingsKeys: () => this.settingsKeys, servers: () => this.servers,
       peerOptions: () => this.peerOptions(), opaque: () => this.opaque, deviceName: () => this.deviceName(), rootFollowsPerson: () => this.rootFollowsPerson(), log: (m) => this.log(m),
@@ -572,6 +573,9 @@ export class Hub {
 
   /** What the device's app offers the host of the platform (0391): nothing where there is no app. */
   readonly platform: Platform;
+
+  /** What it hands its workspaces' hosts (hub-pass.ts): requests and WebSockets, in this process. */
+  private readonly passing: HubPass;
 
   /** Its person across their workspaces (hub-person.ts): PersonScope, their identity named, their keys. */
   private readonly person: HubPerson;
@@ -802,7 +806,7 @@ export class Hub {
     this.server = createServer((req, res) => void accountLentFor(req.headers, this.personFile, () => pastedFor(req.headers, () => this.handle(req, res)), this.opaque).catch((err: Error) => {
       if (!res.headersSent) send(res, err instanceof HttpError ? err.status : 500, errorBody(err));
     }));
-    this.server.on('upgrade', (req, socket, head) => this.upgrade(req, socket as import('node:net').Socket, head));
+    this.server.on('upgrade', (req, socket, head) => this.passing.upgrade(req, socket as import('node:net').Socket, head));
     await new Promise<void>((resolveListen, reject) => {
       this.server!.once('error', reject);
       this.server!.listen(this.o.port ?? 0, this.o.host ?? '127.0.0.1', () => resolveListen());
@@ -2312,7 +2316,7 @@ export class Hub {
     signInAgain: (line) => this.person.signInAgain(line),
     log: (m) => this.log(m),
     gate: () => this.gate,
-    pass: (req, res, id, path) => this.pass(req, res, id, path),
+    pass: (req, res, id, path) => this.passing.pass(req, res, id, path),
     personHere: () => this.person.personHere(),
     renderPages: () => this.components.renderPages,
   };
@@ -2347,92 +2351,6 @@ export class Hub {
     const e = this.entries.find((x) => x.id === id);
     if (!h || !e) throw new HttpError(this.openingWait(id) ? 503 : 404, this.openingWait(id) ? 'That workspace is still opening' : `No workspace ${id}`);
     return { host: h.host, name: e.name };
-  }
-
-  /** Hand a request to a workspace's host, in this process (0497): at its own path, as if it had come to its port. */
-  private pass(req: IncomingMessage, res: ServerResponse, id: string, path: string): void {
-    const h = this.hosts.get(id);
-    // Still opening (0103): handed on once the workspace has opened, or told why it could not. Its body read meanwhile
-    // and handed on whole, in a request of its own (heldRequest): under Bare (a phone's host, 0275) a request no one
-    // reads as it ends is let go of, and whoever reads it after never hears it end.
-    const opening = this.openingWait(id);
-    if (!h && opening) {
-      // Held only for whoever may ask (0613 L3): the token checked first, as the workspace's host checks it (its token
-      // is the hub's), where it asks one, its API and git; and no more held than a request may send (MAX_BODY).
-      const at = new URL(path, 'http://hub').pathname;
-      const git = at === '/git' || at.startsWith('/git/');
-      if (req.method !== 'OPTIONS' && (git || at.startsWith('/api/')) && !sameToken(tokenOf(req, { git }), this.token)) {
-        corsHeaders(req, res, this.gate);
-        if (git) res.setHeader('www-authenticate', 'Basic realm="kuraa"');
-        return send(res, 401, { error: 'Unauthorized' });
-      }
-      const tooLarge = () => {
-        res.setHeader('connection', 'close');
-        send(res, 413, { error: 'Request too large' });
-        res.once('finish', () => req.destroy());
-      };
-      if (Number(req.headers['content-length'] ?? 0) > MAX_BODY) return tooLarge();
-      const parts: Buffer[] = [];
-      let size = 0;
-      let over = false;
-      req.on('data', (b: Buffer) => {
-        if (over) return;
-        size += b.length;
-        if (size <= MAX_BODY) return void parts.push(b);
-        over = true;
-        parts.length = 0;
-        tooLarge();
-      });
-      const body = new Promise<Buffer>((done) => {
-        req.once('end', () => done(Buffer.concat(parts)));
-        req.once('close', () => done(Buffer.concat(parts)));
-      });
-      return void Promise.all([opening, body]).then(([, b]) => {
-        if (!over && !res.destroyed) this.pass(heldRequest(req, b), res, id, path);
-      });
-    }
-    // Not the hub's (any longer: taken off, or left, since the page read the list): said so (noWorkspace), for the page
-    // to read the list again, not to keep asking a workspace that is gone.
-    if (!h) {
-      const listed = this.entries.some((e) => e.id === id);
-      return send(res, listed ? 503 : 404, { error: this.errors.get(id) ?? `No workspace ${id}`, ...(listed ? {} : { noWorkspace: true }) });
-    }
-    // The same request and answer: a client gone (a clone cancelled, a page left with a long poll open) is the
-    // workspace's to hear, and its work for it (git's http-backend, a format service's poll) stops then.
-    req.url = path;
-    h.host.answer(req, res);
-  }
-
-  /** WebSockets (a workspace's rooms, its change feed): handed to its host, in this process (0497), at its own path. */
-  private upgrade(req: IncomingMessage, socket: import('node:net').Socket, head: Buffer): void {
-    const url = requestUrl(req);
-    if (!url) return void socket.destroy();
-    // The app's render page (0300), let in by the access code it gives.
-    if (url.pathname === RENDER_PAGE_PATH) {
-      if (!this.renderPage || this.closing || !upgradeAllowed(req, this.gate)) return void socket.destroy();
-      return this.renderPage.take(req, socket, head);
-    }
-    const w = /^\/w\/([a-z0-9-]+)(\/.*)$/.exec(url.pathname);
-    const h = w && this.hosts.get(w[1]!);
-    // Still opening (0103): let in once it has opened. Kept with the others meanwhile, so that closing ends it: one
-    // handed on after close() began would hold its host's closing, and with it the hub's, until the page let go (a seat
-    // started again as a browser signed in, its request waiting with it: 0174).
-    const opening = w && !h && !this.o.server ? this.openingWait(w[1]!) : undefined;
-    if (opening && !this.closing) {
-      this.sockets.add(socket);
-      // A client gone while it waits: no one else listens for its error yet.
-      socket.on('error', () => socket.destroy());
-      return void opening.then(() => {
-        this.sockets.delete(socket);
-        if (!socket.destroyed) this.upgrade(req, socket, head);
-      });
-    }
-    // A server is headless (0099): no rooms for anyone. Nor a hub closing.
-    if (this.o.server || this.closing || !h || !upgradeAllowed(req, this.gate)) return void socket.destroy();
-    this.sockets.add(socket);
-    socket.once('close', () => this.sockets.delete(socket));
-    req.url = `${w[2]}${url.search}`;
-    h.host.take(req, socket, head);
   }
 
   /** Stop every workspace; `saved` once all of them have written and committed their open edits (0131). */
@@ -2497,8 +2415,7 @@ export class Hub {
     clearInterval(this.yoursTimer);
     const closed =new Promise<void>((r) => (this.server ? this.server.close(() => r()) : r()));
     this.server?.closeAllConnections();
-    for (const s of this.sockets) s.destroy();
-    this.sockets.clear();
+    this.passing.closeSockets();
     await closed;
     // Joins and copies under way waited for (0613 M7), then what was asked of the list before it closed: none opens a
     // host from now on (openNow), so none is left open once the others are closed.
@@ -2553,24 +2470,6 @@ export async function startHub(options: HubOptions): Promise<RunningHub> {
   const hub = new Hub(hosts ? { ...options, hosts } : options);
   hub.watchComponents(dev);
   return { hub, url: localUrl(await hub.start()), token: hub.token, close: (o) => hub.close(o) };
-}
-
-/**
- * A request whose body was read while its workspace opened (0103), made again for the workspace's host to read: its
- * method, headers and socket, its body whole. What a host reads of a request (`for await`, a pipe, `data`) it reads of
- * this; its client gone, it hears from the answer, as ever.
- */
-function heldRequest(req: IncomingMessage, body: Buffer): IncomingMessage {
-  return Object.assign(Readable.from(body.length ? [body] : []), {
-    method: req.method,
-    url: req.url,
-    headers: req.headers,
-    rawHeaders: req.rawHeaders,
-    httpVersion: req.httpVersion,
-    socket: req.socket,
-    complete: true,
-    aborted: false,
-  }) as unknown as IncomingMessage;
 }
 
 /** A folder in `parent` called `name`, or `name 2`, `name 3`… if there is one already. */

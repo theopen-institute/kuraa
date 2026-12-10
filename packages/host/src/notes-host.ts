@@ -169,6 +169,34 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
     this.peers = null;
   }
 
+  /**
+   * The app going to the background (a phone's: the system is about to stop it): what changed committed now, then its
+   * devices let go of and its DHT node quiet (PeerNode.suspend), as Kuraa's hub does on a phone.
+   */
+  async suspend(): Promise<void> {
+    this.away = true;
+    const suspending = (async () => {
+      await this.serial(() => this.outside.commit(null)).catch((e: Error) => this.log(`could not commit what changed: ${e.message}`));
+      // Back meanwhile: its devices kept.
+      if (!this.away || this.closed) return;
+      await this.peers?.node.suspend().catch((e: Error) => this.log(`could not let its devices go: ${e.message}`));
+    })();
+    this.suspending = suspending;
+    await suspending;
+  }
+
+  /** Whether the app is away (suspend, and not since back: resume); the last suspend, which coming back waits for. */
+  private away = false;
+  private suspending: Promise<void> = Promise.resolve();
+
+  /** Back from the background: its devices reached again, once a suspend under way is done. */
+  async resume(): Promise<void> {
+    this.away = false;
+    await this.suspending.catch(() => undefined);
+    if (this.away || this.closed) return;
+    await this.peers?.node.resume().catch((e: Error) => this.log(`could not reach its devices again: ${e.message}`));
+  }
+
   /** A path changed on the disk: committed once it settles. */
   private heard(rel: string): void {
     if (this.closed || rel === '.git' || rel.startsWith('.git/')) return;

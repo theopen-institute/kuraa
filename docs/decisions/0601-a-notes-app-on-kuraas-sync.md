@@ -6,7 +6,8 @@ between devices through Kuraa's own peer layer, run by a small host inside the a
 and [0327](0327-a-phone-syncs-in-the-background.md)'s measurements, and [0373](0373-files-changed-outside-committed.md)'s
 commits of files changed outside the app.
 
-**Status: decided; spiked and measured on a Mac.** What the spike found to do next is in *Next* below.
+**Status: decided; spiked and measured on a Mac; the notes host on the sync core built (§5 step 1) and measured (§4).**
+What the spike found to do next is in *Next* below.
 
 > The owner (2026-12-10): *"Would it be possible, and would it make sense, to build an ultra-light application that
 > serves this role on top of the kuraa application platform? It would use a specialized workspace format with a custom
@@ -152,6 +153,23 @@ Of each 2.4 s, two seconds is the host waiting for typing to stop (`outsideCommi
 | the host ready, from the worklet started (5,000 notes: the first start, its first commit) | 425–575 ms (3.8 s) |
 | a worklet running a script of three lines: ready, and the app's memory | 113 ms, 40 MB |
 
+**The notes host on the sync core** (§5 step 1's end), under Bare's runtime, against the whole host's above:
+
+| | the whole host | on the sync core |
+|---|---:|---:|
+| `notes.bundle` | 14.9 MB | 6.4 MB |
+| … of which JavaScript | 13.2 MB | 4.5 MB |
+| ready, from the process started, a workspace already there | 400–540 ms | 350–355 ms |
+| … of which the host's own start, from its first line | 150–210 ms | 117–119 ms |
+| memory, the most the process held | 145 MB | 134–135 MB |
+| … the JavaScript heap used, at ready | 51 MB | 31 MB |
+
+Ready, it holds 93 MB; the rest comes after, in its first half-minute of syncing (about 40 MB), which is the next
+thing to find (§5, after step 2). Of its 4.5 MB of JavaScript, about 3 MB is the Markdown format's, not the core's:
+KaTeX (through `micromark-extension-math`'s HTML part), the kernel's entry through the format kit (`any-ascii`,
+`date-fns`), `yaml`, micromark and mdast, `prosemirror-model`. Syncing with Kuraa (sync-check.mjs) as before: joined at
+once, each change in about 2.4 s, one note changed in both merged alike.
+
 So the window opens at once (the host starts after it, and nothing waits for it), syncing works as between two Kuraas,
 and two apps on one computer find each other with or without the internet. What is not light yet is the host: it is
 most of the app's memory, and BareKit's V8 is most of its download.
@@ -230,6 +248,22 @@ In this order, each its own step:
    `featureFiles.ts`, which merges `.kuraa/features.json` and `.kuraa/companions.json` as JSON, Kuraa's workspace
    files, which a notes host could give as a merge of its own. Then the notes host on the sync core, measured again.
    zod is left for then.
+
+   **The notes host on the sync core: built** (§4, *the notes host on the sync core*). `NotesHost`
+   ([packages/host/src/notes-host.ts](../../packages/host/src/notes-host.ts), `@kuraa-writer/host/notes`) is a
+   `SyncHost` of its own beside `Host`: its repository, the types it is given (the app gives Markdown, `NOTES_TYPES`),
+   its merge signature made from them, the workspace's spaces read but none brought, the committer, a watcher of the
+   folder; it commits what the app wrote there (`outsideCommitMs`), and brings in what other devices made. No rooms, no
+   device data, no components, no runner, no port, no hub. Two hosts, one merge: what was `integrate.ts`'s merging of
+   work coming in, the gate's judging of both sides with it, is `merging.ts`'s (`mergeJudged`, `remakeMergeTree`),
+   which `Integrator` and the notes host both call, so that the two cannot merge differently. To keep `host.ts` out of
+   it, three small moves: `TypeRegistry` is the kernel's part of its own (`@kuraa-writer/kernel/registry`), a file not
+   kept by a commit read by `not-kept.ts`, and a site's name by `sites.ts` (joining → `syncGit.ts` → `credentialed.ts`
+   took the whole host through it). Lint refuses, in `notes-host.ts`, a value import of `host.ts`, the host's entry,
+   `integrate.ts`, `deviceData.ts`, `settings.ts`, the budget, the session server and the host, run and feature kits,
+   and the kernel's entry. Tried: in `notes-host.test.ts`, Kuraa on a notes workspace and the notes host, joined by an
+   invite on a test DHT, have one merge signature, sync both ways, and merge one note changed in both by its blocks into
+   one history; and, under Bare, `sync-check.mjs` as in §4, the same.
 2. **The guards, before the notes host carries less than Kuraa's** (§2). Until then it is the whole host and knows every
    name, so nothing needs guarding; from the first notes host without some part, both must be there. A format's merge
    said in `.kuraa/format.json`: Pandoc Markdown's name, written by every host that has the format into each workspace
@@ -249,6 +283,10 @@ In this order, each its own step:
    saving there until the workspace is opened again. Differing types between devices were already safe (merging.ts:
    devices whose merge signatures differ do not both make merges, 0038); the kind keeps Kuraa's signature there the
    notes host's, so that both may.
+   *Next, from the notes host measured (§4):* where its memory goes once it is ready (93 MB at ready, 134 MB at
+   most, against the floor's 70–74); the Markdown format lighter where the notes host loads it (KaTeX and the kernel's
+   entry, through the format kit, about 3 MB of its 4.5); zod, the policy's. And spaces: a notes host brings in none
+   (`bringSpace` says not brought), which is right while notes workspaces have none, and a question if one is made.
 3. **BareKit on JavaScriptCore.** Its framework is 3.2 MB against V8's 89 MB. In the spike it ran nothing, not even the
    three-line script (no line on the channel, no exit, the app's memory up to 200 MB), where V8's ran it at once: whether
    that is how the spike starts it, a fault in bare-kit 2.5.1's JavaScriptCore build on macOS, or the addons (built for

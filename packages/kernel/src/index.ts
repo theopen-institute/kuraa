@@ -468,37 +468,7 @@ export interface HeaderField {
   initial?: unknown;
 }
 
-export class TypeRegistry {
-  private readonly types = new Map<string, DocumentType>();
-
-  register(type: DocumentType): void {
-    if (this.types.has(type.id)) throw new Error(`Document type already registered: ${type.id}`);
-    this.types.set(type.id, type);
-  }
-
-  get(id: string): DocumentType | undefined {
-    return this.types.get(id);
-  }
-
-  all(): DocumentType[] {
-    return [...this.types.values()];
-  }
-
-  /**
-   * The best type for a file, or undefined if none claims it: the highest priority, and of types with the same, the
-   * first by id (by code unit), never by the order they were registered in, which may differ between devices, and
-   * which type a file has decides how it is merged (the host's merging.ts).
-   */
-  resolve(path: string, head = ''): DocumentType | undefined {
-    let best: DocumentType | undefined;
-    for (const t of this.types.values()) {
-      if (!t.match(path, head)) continue;
-      const [p, q] = [t.priority ?? 0, best?.priority ?? 0];
-      if (!best || p > q || (p === q && t.id < best.id)) best = t;
-    }
-    return best;
-  }
-}
+export { TypeRegistry } from './registry.js';
 
 export type HookEvent =
   | 'open' | 'change' | 'save' | 'commit' | 'pull' | 'merge' | 'rename' | 'delete' | 'settings' | 'disk';

@@ -97,3 +97,5 @@ that removes kinds of bug, then moves out of the core, then the large files spli
 *peers.ts: `pathRules.ts`, `members.ts`, `workElsewhere.ts` and `bringing.ts` split out (split-peers).*
 
 *`App.vue`: `externalOpen.ts` (a workspace opened by a notification or a link, links followed, drags out, a link copied), `windowRow.ts` (the window's row and its lower right) and `paneViews.ts` (each pane as drawn, its tabs, a peek) split out (split-app), after `elsewhere.ts` (0629) and `nameInFiles.ts` (0631); one `ShellState` provided at the root not yet (not a move).*
+
+*featureHost.ts: `shownFrame.ts` (a file shown as it is, 0474 §4), `componentClients.ts` (components' page parts loaded), `featureStatus.ts` (how features stand, the switches), `panels.ts` (surfaces as panels, opened and closed by id) and `featureCommands.ts` (commands, keys, the menus drawn from them) split out (split-featurehost).*

@@ -521,7 +521,9 @@ In this order, each its own step:
     the same), signed as a helper with the JIT entitlements the app has now; the host's lines over a pipe in place of
     bare-kit's IPC (the host reads both already: `ipc` or standard input); and a Mac that differs from the phone, where
     iOS lets an app start no process, so the host stays a worklet there, and the two apps' shared `Host.swift` would
-    start it two ways. Not built: the owner's to decide (below).
+    start it two ways. **Decided by the owner (2026-12-10): the host stays a worklet in the app**, on the Mac as on the
+    phone: one way to start it in the code the two apps share, and the 20 MB kept; a crash in a native addon is mended
+    where it is, as es-git's was.
 
 ## 6. The core's changes reviewed (2026-12-10)
 
@@ -541,7 +543,3 @@ them open (both hosts). Lint keeps the peer layer and the notes host from loadin
 
 - Its name, which is its own, not the name of the app it follows.
 - Whether Kuraa shows the notes' workspace in some way of its own, or as any workspace.
-- Whether the notes host is a process of its own (Bare's runtime, carried in the app) in place of a worklet in the app's
-  process: the same code, its memory kept apart from the window's, and the app's start untouched by it either way.
-  Measured (§5.10): about 20 MB more in all, the window's process at 26 MB, a crash in the host no longer the app's, on
-  the Mac alone (iOS starts no processes).

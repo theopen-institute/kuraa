@@ -534,7 +534,7 @@ export class Peers {
     members: () => this.retryNow(),
     // A device lost or stolen (0454): the hub says it in each workspace of yours, else this one makes its secret anew.
     lost: (r) => {
-      const said = this.host.options.lostKey ? this.host.options.lostKey(r) : this.lostHere(r);
+      const said = this.host.options.person ? this.host.options.person.lostKey(r) : this.lostHere(r);
       void said.catch((e: Error) => this.host.log(`a device lost: ${e.message}`));
     },
     // Operations its commits name that it does not hold: not waited for (knownFrom). Not a server's word (0121): it could

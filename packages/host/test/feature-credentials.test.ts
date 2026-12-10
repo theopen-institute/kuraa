@@ -22,6 +22,8 @@ const WORKSPACE_KEY = defineRoute({ method: 'GET', path: 'workspace-key', reply:
 const TOLD = defineRoute({ method: 'GET', path: 'told', reply: z.object({ person: z.number(), workspace: z.number() }) });
 const UNDECLARED = defineRoute({ method: 'GET', path: 'undeclared', reply: z.string() });
 const REACH = defineRoute({ method: 'GET', path: 'reach', query: z.object({ url: z.string() }), reply: z.string() });
+const PERSON_NOTICE = defineRoute({ method: 'POST', path: 'person-notice', reply: z.boolean() });
+const WORKSPACE_NOTICE = defineRoute({ method: 'POST', path: 'workspace-notice', reply: z.boolean() });
 
 const told = { person: 0, workspace: 0 };
 const keyed = defineHost({
@@ -44,6 +46,7 @@ const keyed = defineHost({
     return {
       routes: [
         route(PERSON_KEY, () => ctx.credential('key')),
+        route(PERSON_NOTICE, () => (ctx.notice({ kind: 'done', title: 'Ready' }), true)),
         route(UNDECLARED, async () => {
           await ctx.credential('other');
           return 'given';
@@ -58,6 +61,7 @@ const keyed = defineHost({
         route(WORKSPACE_KEY, () => ctx.credential('key')),
         route(TOLD, () => ({ ...told })),
         route(REACH, async ({ query }) => (await ctx.fetch(query.url)).text()),
+        route(WORKSPACE_NOTICE, () => (ctx.notice({ kind: 'done', title: 'Ready' }), true)),
       ],
     };
   },
@@ -124,6 +128,15 @@ describe('a feature’s credential (0417’s credentials step)', () => {
     expect((await json(`/api/credentials?name=${encodeURIComponent(NAME)}`, { method: 'DELETE' })).status).toBe(200);
     expect((await json('/api/features/keyed/person-key')).body).toBeNull();
     expect((await json('/api/features/keyed/told')).body).toEqual({ person: 2, workspace: 2 });
+  });
+
+  it('its parts given one base (0613 2G): a notice refused alike by its person part and its workspace part without "notify" in its manifest', async () => {
+    // Refused as every other "may" is (NotAllowed: 403), by either part; the person part's was an error of its own (500).
+    for (const part of ['person', 'workspace']) {
+      const r = await json(`/api/features/keyed/${part}-notice`, { method: 'POST' });
+      expect(r.status).toBe(403);
+      expect(JSON.stringify(r.body)).toMatch(/The feature keyed tells the person something without its manifest saying it may/);
+    }
   });
 
   it('is listed for a recovery with its component and what that component says to do where it was made (0474)', async () => {

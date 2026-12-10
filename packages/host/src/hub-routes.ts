@@ -21,7 +21,7 @@ import { identityAct, type PersonAt } from './peers/person.js';
 import { readSeatOffered, type HeldHere, type SeatOffered } from './yourWorkspaces.js';
 import type { YouKeeper } from './youStore.js';
 import type { YourServers } from './yourServers.js';
-import type { Host } from './host.js';
+import type { PersonHere } from './person-scope.js';
 import type { Entry, Hub, HubOptions, HubWorkspace, ShownWorkspace } from './hub.js';
 
 /** What a server answers to anything but its own few routes (0099). */
@@ -75,7 +75,7 @@ export interface HubOwn {
   log(m: string): void;
   gate(): RequestGate;
   pass(req: IncomingMessage, res: ServerResponse, id: string, path: string): void;
-  personHost(): Host;
+  personHere(): PersonHere;
   renderPages(): readonly RendererPage[];
 }
 
@@ -642,7 +642,7 @@ export async function hubRequest(hub: Hub, own: HubOwn, req: IncomingMessage, re
         return void res.end();
       }
       if (!sameToken(tokenOf(req), hub.token)) return send(res, 401, { error: 'Unauthorized' });
-      if (await personRequest(own.personHost(), req, res, url)) return;
+      if (await personRequest(own.personHere(), req, res, url)) return;
     }
     // A client that asks a hub for one workspace's API is told this is a hub.
     if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/git')) return send(res, 404, { error: 'This is a hub: workspaces are under /w/<id>', hub: true });

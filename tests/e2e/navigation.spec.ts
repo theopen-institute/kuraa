@@ -11,7 +11,7 @@ import { unfoldAppsOwn } from './settings.js';
 const api = (path: string, init: RequestInit = {}) =>
   fetch(`${E2E.url}${path}`, { ...init, headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' } });
 
-/** The sidebar switched for you, in Settings › Components under For you: from the sidebar's menu, or the menu drawn where there is none. */
+/** The sidebar switched for you, in Settings › Components under the You tab (0614): from the sidebar's menu, or the menu drawn where there is none. */
 async function sidebarForYou(page: Page, on: boolean): Promise<void> {
   const fallback = page.getByTestId('fallback-menu');
   await expect(page.getByTestId('workspace-switcher').or(fallback).first()).toBeVisible();

@@ -25,10 +25,22 @@ describe('links to Kuraa (0391)', () => {
     expect(workspaceFor('book', list, 'w1')).toBe('w2');
     expect(workspaceFor(undefined, list, 'w1')).toBe('w1');
     expect(workspaceFor('Elsewhere', list, 'w1')).toBeNull();
-    const taken = new Set(['Inbox/Idea.md', 'Inbox/Idea 2.md']);
-    expect(newPath('Inbox', 'Idea', (p) => taken.has(p))).toBe('Inbox/Idea 3.md');
-    expect(newPath(undefined, ' a/b: c ', () => false)).toBe('a b c.md');
-    expect(newPath(undefined, '', () => false)).toBe('Untitled.md');
+    expect(newPath('Inbox', 'Idea', ['Inbox/idea.md', 'Inbox/idea-2.md'])).toBe('Inbox/idea-3.md');
+    expect(newPath(undefined, ' a/b: c ', [])).toBe('a-b-c.md');
+    expect(newPath(undefined, '', [])).toBe('untitled.md');
+  });
+
+  it('names a new document by the kernel’s rules, as New file does, in a folder inside the workspace (0613 L18)', () => {
+    // Never a name Windows reserves; taken whatever its case; a slug of the title.
+    expect(newPath(undefined, 'CON', [])).toBe('con-doc.md');
+    expect(newPath(undefined, 'Idea', ['IDEA.md'])).toBe('idea-2.md');
+    expect(newPath(undefined, 'Tidal energy: a study', [])).toBe('tidal-energy-a-study.md');
+    // The folder stays inside the workspace; spelled as the one there is, case aside; its names made safe.
+    expect(newPath('../../etc', 'x', [])).toBe('etc/x.md');
+    expect(newPath('Inbox/./../Ideas', 'x', [])).toBe('Inbox/Ideas/x.md');
+    expect(newPath('inbox', 'x', ['Inbox/a.md'])).toBe('Inbox/x.md');
+    expect(newPath('inbox/drafts', 'x', ['Inbox/Drafts/a.md'])).toBe('Inbox/Drafts/x.md');
+    expect(newPath('CON/a:b', 'x', [])).toBe('CON folder/a b/x.md');
   });
 
   it('reads Settings at a place (0502), and a document by its id; never a code or words', () => {
@@ -72,6 +84,7 @@ describe('links to Kuraa (0391)', () => {
       current: () => 'w1',
       openIn: vi.fn(async (_ws: string, _path?: string) => true),
       exists: (p: string) => files.has(p),
+      paths: () => [...files],
       openDocument: vi.fn((id: string) => id === 'k7f3q2'),
       openSettings: vi.fn(),
       createFile: vi.fn(async (p: string) => void files.add(p)),
@@ -104,8 +117,8 @@ describe('links to Kuraa (0391)', () => {
     await followLink('kuraa://add?workspace=notes&path=Inbox.md&text=Milk', yes);
     expect(yes.appendToFile).toHaveBeenCalledWith('Inbox.md', 'Milk');
     await followLink('kuraa://new?title=Idea&text=Hello', yes);
-    expect(yes.createFile).toHaveBeenCalledWith('Idea.md', 'Hello\n');
-    expect(yes.openIn).toHaveBeenLastCalledWith('w1', 'Idea.md');
+    expect(yes.createFile).toHaveBeenCalledWith('idea.md', 'Hello\n');
+    expect(yes.openIn).toHaveBeenLastCalledWith('w1', 'idea.md');
     await followLink('kuraa://command?id=goal', yes);
     expect(yes.run).toHaveBeenCalledWith(expect.objectContaining({ id: 'goal' }));
   });
@@ -113,8 +126,12 @@ describe('links to Kuraa (0391)', () => {
   it('makes a new document of the kind New file makes', async () => {
     const org = context({ extension: '.org' });
     await followLink('kuraa://new?title=Idea', org);
-    expect(org.createFile).toHaveBeenCalledWith('Idea.org', '');
-    expect(newPath('Inbox', 'Idea', () => false, '.Rmd')).toBe('Inbox/Idea.Rmd');
+    expect(org.createFile).toHaveBeenCalledWith('idea.org', '');
+    expect(newPath('Inbox', 'Idea', [], '.Rmd')).toBe('Inbox/idea.Rmd');
+    // Its title written in as its kind writes one, as New file does: the file's name is the title's slug.
+    const titled = { ...context({ files: ['Inbox/a.md'] }), titled: (text: string, title: string) => `# ${title}\n\n${text}` };
+    await followLink('kuraa://new?folder=inbox&title=An%20%20idea&text=Hello', titled);
+    expect(titled.createFile).toHaveBeenCalledWith('Inbox/an-idea.md', '# An idea\n\nHello\n');
   });
 
   it('says what it could not follow', async () => {

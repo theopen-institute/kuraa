@@ -17,9 +17,10 @@
 // go; {invite} when asked for one; {changed: paths} when it wrote what other devices made, and only then; {paused: why}
 // when saving pauses (why: words for the app) or goes again (null); {saved: {path, text}} once a note the app saved is
 // written (text: what was written, merged with what came meanwhile where the file had changed), or {saveFailed: {path,
-// error}}; {log}; {failed}; {suspended} once suspended (Bare's suspend: a phone's app going to the background). It
-// hears, the same way: {"save":{"path":"a.md","base":"…","text":"…"}}, a note to write (base: the text the app last
-// read of it, null for a new one: never written over what came since, NotesHost.save); {"invite":{"hours":N}};
+// error}}; {log}; {failed}; {suspended} once suspended (Bare's suspend: a phone's app going to the background);
+// {round, back} once a round woken in the background is done (Bare's wakeup, 0327). It hears, the same way:
+// {"save":{"path":"a.md","base":"…","text":"…"}}, a note to write (base: the text the app last read of it, null for a
+// new one: never written over what came since, NotesHost.save); {"invite":{"hours":N}};
 // {"memory":true}, its memory said ({memory}); {"close":true}, saving first; {"yours":true}: to be one of its person's
 // devices (0454), three words said ({yoursWords}) for the device holding their identity, then, once vouched for,
 // {yours: {name}} and the worklet ends, to be started again with its new key ({yoursFailed} where refused).
@@ -27,13 +28,14 @@
 import '@kuraa-writer/host/early';
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { jsonLines } from '@kuraa-writer/host/json-lines';
 import type { NotesHost } from '@kuraa-writer/host/notes';
 
 const began = Date.now();
 const env = process.env;
 
 const bare = (globalThis as {
-  Bare?: { IPC?: { write(data: Uint8Array): void; on?(event: 'data', fn: (data: Uint8Array) => void): void }; on?(event: 'suspend' | 'resume', fn: () => void): void };
+  Bare?: { IPC?: { write(data: Uint8Array): void; on?(event: 'data', fn: (data: Uint8Array) => void): void }; on?(event: 'suspend' | 'resume' | 'wakeup', fn: (deadline?: number) => void): void };
 }).Bare;
 const ipc = bare?.IPC;
 
@@ -122,25 +124,12 @@ async function heard(h: NotesHost, o: Heard): Promise<void> {
   }
 }
 
-/** Each JSON line from the app, in turn. */
+/** Each JSON line from the app, in turn: each line decoded whole (jsonLines), so a character split between chunks is kept. */
 function listen(h: NotesHost): void {
-  let buffered = '';
-  const take = (chunk: Uint8Array | string) => {
-    buffered += typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8');
-    for (let nl = buffered.indexOf('\n'); nl >= 0; nl = buffered.indexOf('\n')) {
-      const text = buffered.slice(0, nl).trim();
-      buffered = buffered.slice(nl + 1);
-      if (!text) continue;
-      let o: unknown;
-      try {
-        o = JSON.parse(text);
-      } catch {
-        say(`not a line of JSON: ${text.slice(0, 80)}`);
-        continue;
-      }
-      heard(h, o as Heard).catch((e: Error) => tell({ error: e.message }));
-    }
-  };
+  const take = jsonLines((o) => void heard(h, o as Heard).catch((e: Error) => tell({ error: e.message })), {
+    notJson: (text) => say(`not a line of JSON: ${text.slice(0, 80)}`),
+    tooLong: (bytes) => say(`a line of ${bytes} bytes, too long to take: dropped`),
+  });
   if (ipc?.on) ipc.on('data', take);
   else process.stdin.on('data', take);
 }
@@ -188,7 +177,34 @@ async function main(): Promise<void> {
   bare?.on?.('suspend', () => {
     void h.suspend().finally(() => tell({ suspended: true }));
   });
-  bare?.on?.('resume', () => void h.resume());
+  let back = 0;
+  bare?.on?.('resume', () => {
+    back++;
+    void h.resume();
+  });
+  // Woken in the background by the app, which the system gave a little time to sync (0327): its devices reached and
+  // waited on until each has the other's work, then what changed committed and they let go of again, before Bare's
+  // deadline (in ms), when it idles; the app told ({round}), which ends its time. As the phone's host does.
+  let rounding = false;
+  bare?.on?.('wakeup', (deadline) => {
+    if (rounding) return;
+    rounding = true;
+    const was = back;
+    const within = Math.max(1000, (deadline && deadline > 0 ? deadline : 25_000) - 5_000);
+    say(`woken to sync, for ${within} ms`);
+    void (async () => {
+      try {
+        const r = await h.round(within);
+        say(`synced: ${r.settled ? 'in step' : 'not in step'} with ${r.met} devices, in ${r.ms} ms`);
+      } catch (e) {
+        say(`could not sync: ${(e as Error).message}`);
+      }
+      if (back === was) await h.suspend();
+    })().finally(() => {
+      rounding = false;
+      tell({ round: true, back: back !== was });
+    });
+  });
   let last = '';
   const look = async () => {
     const s = await status(h).catch(() => null);

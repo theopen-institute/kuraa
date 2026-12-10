@@ -41,7 +41,7 @@ test('coding by #: a passage and a point, tags in the margin, highlighted when p
   const editor = page.getByTestId('editor');
 
   // Annotations on, comments with it (on unless turned off), and coding, a component on the base of its own (0299).
-  await openComponents(page);
+  await openComponents(page, 'workspace');
   await settingsSave(page, 'feature-annotations', true, '/api/features/annotations');
   await expect(page.getByTestId('feature-comments')).toBeChecked();
   await settingsSave(page, 'feature-coding', true, '/api/features/coding');
@@ -192,7 +192,7 @@ test('coding by #: a passage and a point, tags in the margin, highlighted when p
   expect(codebook().map((c) => c.prefLabel)).toEqual(['Distrust of institutions']);
 
   // Coding off, then annotations: nothing of them shown; the codebook kept.
-  await openComponents(page);
+  await openComponents(page, 'workspace');
   await settingsSave(page, 'feature-coding', false, '/api/features/coding');
   await settingsSave(page, 'feature-annotations', false, '/api/features/annotations');
   await page.getByTestId('settings-close').click();
@@ -214,7 +214,7 @@ test('a #tag written in the text made a code when clicked: of the document as a 
   await page.getByTestId(`file:${path}`).click();
   await expect(page.getByTestId('status')).toContainText('Connected');
   const editor = page.getByTestId('editor');
-  await openComponents(page);
+  await openComponents(page, 'workspace');
   if (!(await page.getByTestId('feature-annotations').isChecked())) await settingsSave(page, 'feature-annotations', true, '/api/features/annotations');
   if (!(await page.getByTestId('feature-coding').isChecked())) await settingsSave(page, 'feature-coding', true, '/api/features/coding');
   await page.getByTestId('settings-close').click();
@@ -280,7 +280,7 @@ test('a #tag written in the text made a code when clicked: of the document as a 
   await expect(marks).toHaveText([`#self_care_${run}`, `#Rahar Presence ${run}`]);
   expect(codings(path)).toHaveLength(2);
 
-  await openComponents(page);
+  await openComponents(page, 'workspace');
   await settingsSave(page, 'feature-coding', false, '/api/features/coding');
   await settingsSave(page, 'feature-annotations', false, '/api/features/annotations');
   await page.getByTestId('settings-close').click();
@@ -303,7 +303,7 @@ test('a link to a Khaani concept map made a code when its # is clicked: of the p
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(`/?token=${E2E.token}&name=Ada`);
   await expect(page.getByTestId('status')).toContainText('Connected');
-  await openComponents(page);
+  await openComponents(page, 'workspace');
   for (const f of ['annotations', 'coding', 'khaani']) if (!(await page.getByTestId(`feature-${f}`).isChecked())) await settingsSave(page, `feature-${f}`, true, `/api/features/${f}`);
   await page.getByTestId('settings-close').click();
   // A project's folder is its dashboard (0570), where its documents are opened: one of no kind under *To tidy* (0606).
@@ -361,7 +361,7 @@ test('a link to a Khaani concept map made a code when its # is clicked: of the p
   await expect(marks).toHaveCount(1);
   expect(codings(path)).toHaveLength(2);
 
-  await openComponents(page);
+  await openComponents(page, 'workspace');
   for (const f of ['khaani', 'coding', 'annotations']) await settingsSave(page, `feature-${f}`, false, `/api/features/${f}`);
   await page.getByTestId('settings-close').click();
   expect(errors).toEqual([]);

@@ -9,6 +9,7 @@
 import BareKit
 import Foundation
 #if os(iOS)
+import BackgroundTasks
 import UIKit
 #endif
 
@@ -76,6 +77,8 @@ final class NotesHost: ObservableObject {
   private var readyWaiters: [CheckedContinuation<Void, Error>] = []
   private var inviteWaiters: [CheckedContinuation<String, Error>] = []
   private var exitWaiters: [CheckedContinuation<Void, Never>] = []
+  /** The line last given the host to write (`send`): the next written after it. */
+  private var writing: Task<Void, Error>?
   /** V8 set to keep less once, before the first worklet: a setting of the process's. */
   private static var memorySet = false
 
@@ -126,6 +129,7 @@ final class NotesHost: ObservableObject {
     guard worklet === w else { return }
     worklet = nil
     ipc = nil
+    writing = nil
     ready = false
     if joining == nil { said = code == 0 ? "Sync stopped" : failure.map { "Sync failed: \($0)" } ?? "Sync stopped (\(code))" }
     store?.hostGone()
@@ -156,8 +160,9 @@ final class NotesHost: ObservableObject {
       return
     }
     if case .words = asking {} else { asking = .starting }
+    let written = send(Data("{\"yours\":true}\n".utf8), to: ipc)
     Task {
-      do { try await ipc.write(Data("{\"yours\":true}\n".utf8)) } catch { self.asking = .failed("\(error)") }
+      do { try await written.value } catch { self.asking = .failed("\(error)") }
     }
   }
 
@@ -170,7 +175,7 @@ final class NotesHost: ObservableObject {
   /** Saved and stopped (the app quitting). */
   func close() async {
     guard let ipc else { return }
-    try? await ipc.write(Data("{\"close\":true}\n".utf8))
+    try? await send(Data("{\"close\":true}\n".utf8), to: ipc).value
   }
 
   /** Saved and stopped, and waited for: ended if it has not within 15 s. */
@@ -211,6 +216,58 @@ final class NotesHost: ObservableObject {
     worklet.resume()
     print("host: resumed")
   }
+
+  /** The system's task that wakes the app to sync (0327), as the Info.plist permits it (apps/notes-ios/build.mjs). */
+  nonisolated static let syncTask = "org.kuraa.notes.sync"
+  /** How many times the host has said it suspended, and that a round was done: what a round waits on. */
+  private var suspends = 0
+  private var rounds = 0
+
+  /** Ask the system to wake the app to sync, no sooner than 15 minutes from now (one asked for replaces the last). */
+  nonisolated static func scheduleSync() {
+    let request = BGAppRefreshTaskRequest(identifier: syncTask)
+    request.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60)
+    do {
+      try BGTaskScheduler.shared.submit(request)
+    } catch {
+      // The Simulator, or Background App Refresh turned off for the app in Settings: no rounds, as asked.
+      print("notes: not woken to sync: \(error)")
+    }
+  }
+
+  /**
+   * A round woken by the system to sync (0327): the host woken (Bare's wakeup) for as long as `ms`, to reach its
+   * devices, take their work and give them its own, then commit and idle again; done once it says so, or once the
+   * system takes back the time it gave (this task cancelled; the host idles at its deadline whatever it is doing).
+   * The host already started (the app started by the system for the round starts it first: NotesApp.swift).
+   */
+  func syncRound(ms: Int32 = 25_000) async {
+    Self.scheduleSync()
+    do { try await untilReady() } catch { return print("notes: woken to sync, but sync did not start: \(error.localizedDescription)") }
+    // In front (the person opened it as the round came): nothing to wake.
+    guard let worklet, UIApplication.shared.applicationState != .active else { return }
+    let began = Date()
+    if !suspended {
+      let was = suspends
+      suspended = true
+      worklet.suspend(linger: 25_000)
+      guard await waitFor(seconds: 10, { self.suspends > was }) else { return }
+    }
+    let was = rounds
+    worklet.wakeup(deadline: ms)
+    let done = await waitFor(seconds: TimeInterval(ms) / 1000 + 3) { self.rounds > was }
+    print("notes: round \(done ? "done" : "not done") in \(Int(Date().timeIntervalSince(began) * 1000)) ms\(Task.isCancelled ? ": the system took its time back" : "")")
+  }
+
+  /** Whether `holds` came to hold within so long, looked at every tenth of a second; no longer once this task is cancelled. */
+  private func waitFor(seconds: TimeInterval, _ holds: () -> Bool) async -> Bool {
+    let until = Date().addingTimeInterval(seconds)
+    while !holds() {
+      if Task.isCancelled || Date() >= until { return false }
+      try? await Task.sleep(for: .milliseconds(100))
+    }
+    return true
+  }
   #endif
 
   /** The host has committed and let its devices go: the system's time given back. */
@@ -236,8 +293,9 @@ final class NotesHost: ObservableObject {
     let line = Data("{\"invite\":{\"hours\":\(hours)}}\n".utf8)
     return try await withCheckedThrowingContinuation { c in
       inviteWaiters.append(c)
+      let written = send(line, to: ipc)
       Task {
-        do { try await ipc.write(line) } catch {
+        do { try await written.value } catch {
           if !self.inviteWaiters.isEmpty { self.inviteWaiters.removeFirst().resume(throwing: error) }
         }
       }
@@ -314,9 +372,24 @@ final class NotesHost: ObservableObject {
       return
     }
     line.append(10)
+    let written = send(line, to: ipc)
     Task {
-      do { try await ipc.write(line) } catch { self.store?.saveFailed(file, "\(error)") }
+      do { try await written.value } catch { self.store?.saveFailed(file, "\(error)") }
     }
+  }
+
+  /**
+   * A line for the host, written once the one before it has been (0613 M5): each written from a task of its own, two
+   * saves' lines could go in either order, or into each other where a write waits for room partway.
+   */
+  private func send(_ line: Data, to ipc: IPC) -> Task<Void, Error> {
+    let before = writing
+    let this = Task {
+      _ = await before?.result
+      try await ipc.write(line)
+    }
+    writing = this
+    return this
   }
 
   private func listen(_ ipc: IPC) async {
@@ -340,8 +413,14 @@ final class NotesHost: ObservableObject {
     }
     if o["suspended"] as? Bool == true {
       print("host: suspended")
+      #if os(iOS)
+      suspends += 1
+      #endif
       suspendedNow()
     }
+    #if os(iOS)
+    if o["round"] != nil { rounds += 1 }
+    #endif
     if o["ready"] != nil {
       let ms = Int(Date().timeIntervalSince(started ?? Date()) * 1000)
       print("host: ready \(ms) ms after the worklet was started (inside: \(o["ms"] ?? "?") ms), memory \(o["memory"] ?? "?")")

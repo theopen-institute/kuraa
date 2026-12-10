@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { accountYouMessage, resolveIdentity, verifyHex, vouchMessage, type KeyEvent } from '@kuraa-writer/host';
-import { createPerson, holdsIdentity, keepVouched, moveOffer, movedAway, readPerson, requestKey, signingFile, signingKey, takeFromServer, withIdentityKey } from '../../host/src/peers/person.js';
+import { createPerson, exportPerson, holdsIdentity, keepVouched, moveOffer, movedAway, readPerson, renamePerson, requestKey, signingFile, signingKey, takeFromServer, withIdentityKey, withIdentityLine } from '../../host/src/peers/person.js';
 import { Accounts, AccountRefused, emailOf, FREE_TRIES, PASSWORD_LEAST, type AccountsOptions } from '../src/accounts.js';
 import type { Mail } from '../src/mail.js';
 import { Web } from '../src/web.js';
@@ -214,6 +214,22 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     expect(during && holdsIdentity(during)).toBe(true);
     expect(holdsIdentity((await readPerson(laptop.file))!)).toBe(false);
     expect(readFileSync(laptop.file, 'utf8')).not.toContain(key);
+    // Not even where the act writes the person (a new name said): the key lent is never kept.
+    await withIdentityKey(key, async () => renamePerson('Ada Lovelace', laptop.file));
+    const after = (await readPerson(laptop.file))!;
+    expect(after.name).toBe('Ada Lovelace');
+    expect(holdsIdentity(after)).toBe(false);
+    expect(readFileSync(laptop.file, 'utf8')).not.toContain(key.slice(0, 64));
+  });
+
+  it('keeps a key the device holds when the same key is pasted for an act that writes the person', async () => {
+    const holder = join(tmp(), 'person.json');
+    process.env.KURAA_PERSON = holder;
+    const mine = await createPerson('Ada', holder);
+    await withIdentityLine(exportPerson(mine), async () => renamePerson('Ada Lovelace', holder));
+    const after = (await readPerson(holder))!;
+    expect(after.name).toBe('Ada Lovelace');
+    expect(after.secretKey?.equals(mine.secretKey!)).toBe(true);
   });
 
   it('takes an identity from the device holding it (Move…), which lets its key go; the recovery key stays the person’s', async () => {

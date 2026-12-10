@@ -243,6 +243,10 @@ reads their mail: each person is told so as they choose an account. Accounts are
 server's folder, with the identities' keys and passwords (by scrypt), readable only by the server's user: back it up
 with the server's keys, and keep it as safe.
 
+In a browser, the server's sign-in page offers **I have an account here**: the address and password, and the identity
+the server keeps approves that browser as the app would, then it makes a passkey (or, on a shared computer, is signed
+in for that visit).
+
 A person can move their identity between the two ways at any time, from Settings › You: from the device holding it to
 an account (*Move your identity to a server account…*), their recovery key staying theirs; or back to a device of
 theirs (*Keep your identity on this device instead…*), which moves it to keys of its own, so that nothing the server

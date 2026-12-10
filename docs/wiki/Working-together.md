@@ -236,7 +236,7 @@ workspaces on your other computers are offered there and your settings shown, a 
 browser (`KURAA_YOU=on pnpm dev` keeps it, `KURAA_YOU=off` turns it off anywhere), and a page whose host does not keep
 it keeps your settings in the browser, as before. Your [personal backups](Personal-backup.md) are kept there too, so they are added only
 where it is kept. Some can be kept on one device only, a change made there then staying there: in Settings ›
-Components, the menu beside **For you** (which features are on for you) and the one beside **Document formats**
+Components, the menu under the **You** tab (which features are on for you) and the one beside **Document formats**
 (formatting as you type) are each **Default**, the same on all your devices, or **This device**
 ([0486](../decisions/0486-component-choices-default-or-this-device.md)); your email and your workspaces' keys by **Set
 differently on this device** beside them, as the pointer is on them ([0241](../decisions/0241-set-differently-on-this-device.md)).

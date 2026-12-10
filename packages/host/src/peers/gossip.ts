@@ -20,6 +20,47 @@ export const MAX_RECORDS = 5000;
 export const MAX_HAVE = 100_000;
 
 /**
+ * How records are sent (0615): in messages of at most `most` records and about `bytes` bytes each, well under what a
+ * connection carries (link.ts, MAX_FRAME). A welcome's own records (node.ts, welcome) are as many as fit in `welcome`
+ * bytes, with no count: a device of a release before 0615 takes them whole, and needs them to tell whether the device
+ * welcoming it is in; the rest follow it in parts.
+ */
+export interface RecordParts {
+  most: number;
+  bytes: number;
+  welcome: number;
+}
+
+export const RECORD_PARTS: RecordParts = { most: MAX_RECORDS, bytes: 8 * 1024 * 1024, welcome: 12 * 1024 * 1024 };
+
+/**
+ * Records in parts (RecordParts), in the order given (a record's signer before it, as they were taken): each part at
+ * most `most` records and `bytes` bytes as JSON, the first `first` bytes and `firstMost` records. One record larger
+ * than a part is a part of its own. Always one part at least.
+ */
+export function inParts<T>(records: T[], o: { most: number; bytes: number; first?: number; firstMost?: number }): T[][] {
+  const parts: T[][] = [];
+  let part: T[] = [];
+  let size = 0;
+  let most = o.firstMost ?? o.most;
+  let room = o.first ?? o.bytes;
+  for (const r of records) {
+    const n = Buffer.byteLength(JSON.stringify(r)) + 1;
+    if (part.length && (part.length >= most || size + n > room)) {
+      parts.push(part);
+      part = [];
+      size = 0;
+      most = o.most;
+      room = o.bytes;
+    }
+    part.push(r);
+    size += n;
+  }
+  parts.push(part);
+  return parts;
+}
+
+/**
  * Asking for records (want), or for policy operations (ops), has this device read every record it holds and send
  * what is asked; a hello saying other records than it holds has it ask in turn, listing all it holds (gossip). A
  * device asks a few times as it connects and after a change to the members; one asking again and again (a want
@@ -92,6 +133,16 @@ export interface GossipContext {
 
 export class Gossip {
   constructor(private readonly ctx: GossipContext) {}
+
+  /** How records are sent (RECORD_PARTS); smaller in tests. */
+  parts: RecordParts = RECORD_PARTS;
+
+  /** Records sent to a device, in parts (0615), none if there are none; `unheld` (answerOps) with the last. */
+  sendRecords(link: PeerLink, records: unknown[], unheld?: string[]): void {
+    if (!records.length && !unheld) return;
+    const parts = inParts(records, this.parts);
+    parts.forEach((p, i) => link.send({ type: 'records', records: p, ...(unheld && i === parts.length - 1 ? { unheld } : {}) }));
+  }
 
   /** Records already passed on: those this device held as it started (node.ts, start). */
   told(records: MemberRecord[]): void {
@@ -172,7 +223,7 @@ export class Gossip {
     const theirs = new Set(have.filter((x): x is string => typeof x === 'string'));
     const mine = await this.ctx.identity.records();
     const lacking = forDevice(mine.filter((r) => !theirs.has(shortKey(r))), link.key, new Set(await this.ctx.identity.removed()));
-    if (lacking.length) link.send({ type: 'records', records: lacking });
+    this.sendRecords(link, lacking);
     if (reply) return;
     const known = new Set(mine.map(shortKey));
     if ([...theirs].some((x) => !known.has(x))) link.send({ type: 'want', have: [...known], reply: true });
@@ -200,7 +251,7 @@ export class Gossip {
       sent.set(id, r);
       todo.push(...(r.parents ?? []));
     }
-    link.send({ type: 'records', records: [...sent.values()], unheld });
+    this.sendRecords(link, [...sent.values()], unheld);
   }
 
   /** Signed records (records.ts): each taken if its signer may make it, whoever passed it on. */
@@ -242,7 +293,7 @@ export class Gossip {
       // Told first, as the device that removed it does (Peers.removeDevice): one reached only through this
       // device would otherwise never hear it is out. Then let go of.
       const l = this.ctx.links().get(k);
-      if (l?.accepted) l.send({ type: 'records', records: forDevice(taken, k, removed) });
+      if (l?.accepted) this.sendRecords(l, forDevice(taken, k, removed));
       if (l) this.ctx.letGo(l);
       this.ctx.log(`peers: ${k.slice(0, 8)}… is out of the workspace`);
     }
@@ -309,7 +360,7 @@ export class Gossip {
     for (const l of this.ctx.links().values()) {
       if (!l.accepted || l === except) continue;
       const records = forDevice(fresh, l.key, removed);
-      if (records.length && l.hello?.workspace === this.ctx.workspace()) l.send({ type: 'records', records });
+      if (l.hello?.workspace === this.ctx.workspace()) this.sendRecords(l, records);
       l.send(await this.ctx.helloFor(l, same));
     }
     // A device out now, taken out here (Peers.removePerson, setRole, a redo) or by records taken: told first, above,

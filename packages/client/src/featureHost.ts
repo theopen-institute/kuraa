@@ -252,17 +252,25 @@ export function useFeatureHost(o: FeatureHostOptions) {
    * import what the page shares (its import map). The app's own, built into the page, come first where both have an id.
    */
   const loaded = shallowRef<Record<string, Page>>({});
+  /** The page modules loaded, or being loaded now: one that failed to load is taken off, to be tried again. */
   const tried = new Set<string>();
+  /** Asking again for the page parts after the host did not list them or one did not load: as `load`'s (0189). */
+  let clientsRetryMs = 0;
+  let clientsRetry: ReturnType<typeof setTimeout> | undefined;
   // Each page part run as a record of 5.0's shape (0417 §3: its contributions, services and styles while it runs).
   const momentListeners = new Set<(m: Moment) => void>();
   const asFeature = pageFeatures();
   const clients = (): Record<string, RunningFeature> => Object.fromEntries(Object.entries({ ...loaded.value, ...o.clients() }).map(([id, page]) => [id, asFeature(page)]));
   async function loadClients(at: HostApi): Promise<void> {
+    clearTimeout(clientsRetry);
     let list: { id: string; url: string; requires?: { [point: string]: string }; uses?: { [point: string]: string } }[];
+    /** A part not loaded this time that may load another: asked again a little later each time, as `load` is. */
+    let failed = false;
     try {
       list = await at.componentClients();
     } catch {
-      return;
+      failed = true;
+      list = [];
     }
     const add: Record<string, Page> = {};
     const formats: Format[] = [];
@@ -303,13 +311,28 @@ export function useFeatureHost(o: FeatureHostOptions) {
           } else console.warn(`[kuraa] the component ${id}'s page module gives something that is neither a page part (definePage), a format (defineFormat) nor a block renderer (defineBlockRenderer)`);
         }
       } catch (e) {
+        // Not loaded (the host restarting, the network gone a moment): not taken as tried, so asked for again.
+        tried.delete(href);
+        failed = true;
         console.warn(`[kuraa] the component ${id}'s page module could not be loaded`, e);
       }
     }
     if (Object.keys(add).length) loaded.value = { ...loaded.value, ...add };
     if (formats.length && o.formats) o.formats.value = [...o.formats.value, ...formats];
+    if (at !== api.value || !ready.value) return;
+    if (!failed) {
+      clientsRetryMs = 0;
+      return;
+    }
+    clientsRetryMs = Math.min(clientsRetryMs ? clientsRetryMs * 2 : 1000, 30_000);
+    clearTimeout(clientsRetry);
+    clientsRetry = setTimeout(() => {
+      if (at === api.value && ready.value) void loadClients(at);
+    }, clientsRetryMs);
   }
   watch([api, ready], () => {
+    clearTimeout(clientsRetry);
+    clientsRetryMs = 0;
     if (ready.value) void loadClients(api.value);
   }, { immediate: true });
 
@@ -1250,6 +1273,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   function dispose() {
     stopShowingHost();
     clearTimeout(retry);
+    clearTimeout(clientsRetry);
     for (const [id, fn] of activated) stop(id, fn);
     activated.clear();
     failedToStart.clear();

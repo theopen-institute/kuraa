@@ -3,15 +3,19 @@
 import { describe, expect, it } from 'vitest';
 import { duplexPair } from 'node:stream';
 import type { SwarmConnection } from 'hyperswarm';
-import { PeerLink, type ControlMessage } from '../src/peers/link.js';
+import NoiseSecretStream from '@hyperswarm/secret-stream';
+import { BEFORE_LET_IN, PeerLink, type ControlMessage } from '../src/peers/link.js';
 import { bytesOf } from '../src/peers/rooms.js';
 import Protomux from 'protomux';
 import c from 'compact-encoding';
 
-function linked(): [PeerLink, PeerLink] {
+/** Two ends of a link, each let in by the other (`letIn`), as node.ts does at their hellos. */
+function linked(letIn = true): [PeerLink, PeerLink] {
   const [x, y] = duplexPair();
   const conn = (s: typeof x, key: number) => Object.assign(s, { remotePublicKey: Buffer.alloc(32, key), publicKey: Buffer.alloc(32, 9 - key) }) as unknown as SwarmConnection;
-  return [new PeerLink(conn(x, 1), () => undefined), new PeerLink(conn(y, 2), () => undefined)];
+  const ends: [PeerLink, PeerLink] = [new PeerLink(conn(x, 1), () => undefined), new PeerLink(conn(y, 2), () => undefined)];
+  if (letIn) for (const l of ends) l.accepted = true;
+  return ends;
 }
 
 const next = (link: PeerLink) => new Promise<ControlMessage>((resolve) => {
@@ -91,9 +95,8 @@ describe('device data as it happens (0062, 0319)', () => {
 
 describe('git streams between devices', () => {
   it('make a fast writer wait for a slow reader, rather than pile up what it sent', async () => {
-    const [a, b] = linked();
     // Let in, as node.ts does at its hello: streams are opened for no other (0136).
-    b.accepted = true;
+    const [a, b] = linked();
     let served: import('node:stream').Duplex | null = null;
     b.onGit((_service, _protocol, stream) => (served = stream));
     const reading = a.openGit('git-upload-pack', '');
@@ -205,7 +208,7 @@ describe('what goes back and forth on a link', () => {
     new PeerLink(Object.assign(s, { remotePublicKey: Buffer.alloc(32, key), publicKey: Buffer.alloc(32, 9 - key) }) as unknown as SwarmConnection, onClose);
 
   it('is taken a message at a time, in order: a device sending faster waits for them, none lost', async () => {
-    const [a, b] = linked();
+    const [a, b] = linked(false);
     let release!: () => void;
     const blocked = new Promise<void>((r) => (release = r));
     const got: number[] = [];
@@ -262,5 +265,117 @@ describe('what goes back and forth on a link', () => {
     // Some 256 MiB.
     expect(sent).toBeGreaterThan(50);
     y.destroy();
+  });
+});
+
+// 0615: a stranger's frames were parsed as they came, before it said hello, 16 MiB each on each of the 64 links that
+// may wait to be let in; and a frame over 16 MiB (a welcome holding every record) closed the link it went on.
+describe('what a link takes before it is let in, and the most it sends', () => {
+  const raw = (s: ReturnType<typeof duplexPair>[number], key: number, o: ConstructorParameters<typeof PeerLink>[2] = {}) =>
+    new PeerLink(Object.assign(s, { remotePublicKey: Buffer.alloc(32, key), publicKey: Buffer.alloc(32, 9 - key) }) as unknown as SwarmConnection, () => undefined, o);
+  /** The other end by hand: a kuraa's control channel, and its rooms channel, opened at once as a release before 0615 does. */
+  const other = (y: ReturnType<typeof duplexPair>[number]) => {
+    const mux = Protomux.from(y);
+    const control = mux.createChannel({ protocol: 'kuraa/control/1' })!;
+    const send = control.addMessage({ encoding: c.json, onmessage: () => undefined });
+    control.open();
+    const rooms = mux.createChannel({ protocol: 'kuraa/rooms/1' })!;
+    const room = rooms.addMessage({ encoding: c.raw, onmessage: () => undefined });
+    rooms.open();
+    return { send, room };
+  };
+
+  it('closes a device that sends more than it may before it is let in, what is past it not parsed', async () => {
+    const [x, y] = duplexPair();
+    const said: string[] = [];
+    const a = raw(x, 1, { log: (m) => said.push(m) });
+    const got: ControlMessage[] = [];
+    a.onMessage((m) => got.push(m));
+    const { send } = other(y);
+    // Within what it may: taken (and dropped by node.ts, as from no one let in).
+    send.send({ type: 'refs', heads: { pad: 'x'.repeat(BEFORE_LET_IN / 2) } });
+    for (let i = 0; i < 100 && !got.length; i++) await new Promise((r) => setTimeout(r, 10));
+    expect(got).toHaveLength(1);
+    expect(a.closed).toBe(false);
+    // Past it: closed, and that message never parsed.
+    send.send({ type: 'refs', heads: { pad: 'y'.repeat(BEFORE_LET_IN / 2) } });
+    for (let i = 0; i < 100 && !a.closed; i++) await new Promise((r) => setTimeout(r, 10));
+    expect(a.closed).toBe(true);
+    expect(got).toHaveLength(1);
+    expect(said.join('\n')).toMatch(/sent more than 1024 KB before it was let in; closed/);
+    y.destroy();
+  });
+
+  it('takes as much as it is sent from a device let in, or shown to know the workspace’s secret', async () => {
+    for (const how of ['accepted', 'belongs'] as const) {
+      const [x, y] = duplexPair();
+      const a = raw(x, 1);
+      a[how] = true;
+      const got: ControlMessage[] = [];
+      a.onMessage((m) => got.push(m));
+      const { send } = other(y);
+      for (let i = 0; i < 4; i++) send.send({ type: 'refs', heads: { pad: 'x'.repeat(BEFORE_LET_IN / 2) } });
+      for (let i = 0; i < 100 && got.length < 4; i++) await new Promise((r) => setTimeout(r, 10));
+      expect(got).toHaveLength(4);
+      expect(a.closed).toBe(false);
+      a.close();
+      y.destroy();
+    }
+  });
+
+  it('opens rooms and device data only to a device let in: what it sends there before waits, unread, and is taken in order once it is', async () => {
+    const [a, b] = linked(false);
+    const got: ControlMessage[] = [];
+    b.onMessage((m) => got.push(m));
+    // b has let a in (a release before 0615 opened its rooms at once, as this one does once it lets the other in).
+    a.accepted = true;
+    for (let i = 0; i < 5; i++) a.sendRoom({ type: 'room', op: 'update', key: 'k', n: i, update: new Uint8Array([i]), by: null });
+    await new Promise((r) => setTimeout(r, 100));
+    expect(got).toEqual([]);
+    expect(a.takesData).toBe(false);
+    // Let in: all five, in the order sent, and device data both ways.
+    b.accepted = true;
+    for (let i = 0; i < 100 && got.length < 5; i++) await new Promise((r) => setTimeout(r, 10));
+    expect(got.map((m) => (m as { n?: number }).n)).toEqual([0, 1, 2, 3, 4]);
+    for (let i = 0; i < 100 && !(a.takesData && b.takesData); i++) await new Promise((r) => setTimeout(r, 10));
+    expect([a.takesData, b.takesData]).toEqual([true, true]);
+    a.close();
+    b.close();
+  });
+
+  it('never opens them to one never let in: none of what it sends there is taken', async () => {
+    const [x, y] = duplexPair();
+    const a = raw(x, 1);
+    const got: ControlMessage[] = [];
+    a.onMessage((m) => got.push(m));
+    const { room } = other(y);
+    for (let i = 0; i < 4; i++) room.send(Buffer.alloc(1024, 1));
+    await new Promise((r) => setTimeout(r, 100));
+    expect(got).toEqual([]);
+    expect(a.takesData).toBe(false);
+    a.close();
+    y.destroy();
+  });
+
+  it('does not send a message larger than a connection carries: said, and the link kept for what follows', async () => {
+    // Over Noise, as Hyperswarm's connections are: a frame over 16 MiB destroyed the stream.
+    const [x, y] = duplexPair();
+    const nx = new NoiseSecretStream(true, x);
+    const ny = new NoiseSecretStream(false, y);
+    await Promise.all([nx.opened, ny.opened]);
+    const said: string[] = [];
+    const a = new PeerLink(nx as unknown as SwarmConnection, () => undefined, { log: (m) => said.push(m) });
+    const b = new PeerLink(ny as unknown as SwarmConnection, () => undefined);
+    b.accepted = true;
+    const got: ControlMessage[] = [];
+    b.onMessage((m) => got.push(m));
+    a.send({ type: 'records', records: ['x'.repeat(17 * 1024 * 1024)] });
+    a.send({ type: 'refs' });
+    for (let i = 0; i < 200 && !got.length; i++) await new Promise((r) => setTimeout(r, 10));
+    expect(got).toEqual([{ type: 'refs' }]);
+    expect([a.closed, b.closed]).toEqual([false, false]);
+    expect(said.join('\n')).toMatch(/a records message to .* was not sent: at 17 MB it is larger than a connection carries/);
+    a.close();
+    b.close();
   });
 });

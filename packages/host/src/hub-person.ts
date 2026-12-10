@@ -1,0 +1,291 @@
+// The hub's person across their workspaces (hub.ts; 0613 2G): who acts for them in every workspace here and their
+// settings' store (PersonScope, given each workspace's host, and PersonHere, for their identity's routes on the hub with
+// none open), their identity named as their settings name them (0292), what their workspaces know of their keys and
+// computers (0433, 0454, 0464), and their keys let go of, counted, and signed in with again (0402, step 3).
+import { dirname } from 'node:path';
+import { HttpError } from './errors.js';
+import { WORDS_SHOWN_HERE } from './http.js';
+import { credentialsIn, forgetCredentials } from './credentials.js';
+import { keepSealKey } from './sealing.js';
+import { isPairCode } from './peers/words.js';
+import { keysTogether, readIdentityLine, readRecoveryLine, revokedFile, revokedKeys, youOfLine, type KeysKnown, type PersonAt } from './peers/person.js';
+import type { Left } from './deviceHub.js';
+import type { Host } from './host.js';
+import type { HubOptions } from './hub.js';
+import type { KeptHost } from './index.js';
+import type { PeerOptions } from './peers/peers.js';
+import type { OpaqueRunner } from './peers/pairing.js';
+import type { PersonHere, PersonScope } from './person-scope.js';
+import type { SettingsKeys } from './settingsKeys.js';
+import type { ComputersKnown } from './yourWorkspaces.js';
+import type { YourServers } from './yourServers.js';
+import type { YouKeeper } from './youStore.js';
+
+/** What the hub's person is given of the hub. */
+export interface HubPersonPort {
+  readonly o: HubOptions;
+  /** Whose hub this is (HubOptions.personFile), and their keys (person.ts). */
+  readonly personFile: string;
+  readonly keys: PersonAt;
+  /** The workspaces' hosts open now, by id. */
+  readonly hosts: ReadonlyMap<string, KeptHost>;
+  /** Your settings' keeper (0205), your settings key (0454) and your servers (0442), where the hub keeps them. */
+  you(): YouKeeper | null;
+  settingsKeys(): SettingsKeys | null;
+  servers(): YourServers | null;
+  /** Syncing: the settings' servers to find computers through, else the hub's. */
+  peerOptions(): PeerOptions;
+  /** Where pairing words' OPAQUE steps run (0171), where not here. */
+  opaque(): OpaqueRunner | undefined;
+  /** This device's name (0332). */
+  deviceName(): Promise<{ name: string; chosen: boolean }>;
+  /** Where new workspaces go, following the person's name where it does (0402). */
+  rootFollowsPerson(): void;
+  log(m: string): void;
+}
+
+export class HubPerson {
+  constructor(private readonly p: HubPersonPort) {}
+
+  /** Your identity being named as your settings say (nameIdentity): one after another. */
+  naming: Promise<void> = Promise.resolve();
+
+  /** Your identity changed (made, imported, a key revoked): every workspace that syncs says so to its other devices now. */
+  async personChanged(): Promise<void> {
+    const you = this.p.you();
+    await Promise.all([...this.p.hosts.values(), ...(you?.host ? [you.host] : [])].map((h) => h.host.peers?.node.signingKey().catch(() => undefined)));
+    await this.p.you()?.personChanged().catch((e: Error) => this.p.log(`your settings: ${e.message}`));
+    // A person added to a device (0402): their new workspaces go in a folder by their name, now that it is known.
+    this.p.rootFollowsPerson();
+    // Whose this hub is, named or made (0479, step 5): the app's windows and menus say the name.
+    this.p.o.people?.named?.();
+  }
+
+  /**
+   * Your identity named as your settings name you (0292): where they differ, the identity kept here takes the
+   * settings' name, and every workspace says it again, so People, comments and history show the name you chose.
+   * One at a time; nothing where no name is set or no identity is kept here.
+   */
+  nameIdentity(): void {
+    this.naming = this.naming.then(async () => {
+      // Only read here (0582): the process keeping your settings names your identity.
+      if (!this.p.you()?.host) return;
+      const name = (await this.p.you()?.read())?.name?.trim();
+      if (!name) return;
+      const before = await this.p.keys.readPerson();
+      if (!before || before.name === name) return;
+      await this.p.keys.renamePerson(name);
+      this.p.log(`your identity is now named ${name}`);
+      await this.personChanged();
+    }).catch((e: Error) => this.p.log(`could not name your identity as your settings do: ${e.message}`));
+  }
+
+  /**
+   * Who acts for this hub's person across their workspaces (0613 2G: PersonScope): in every workspace here and your
+   * settings' store. Given each workspace's host (HostOptions.person), and your identity's routes on the hub itself.
+   */
+  readonly personScope: PersonScope = {
+    personChanged: () => this.personChanged(),
+    knownKeys: (id) => this.knownKeys(id),
+    keysSeen: (id) => this.keysSeen(id),
+    secretsAnew: (key, except) => this.secretsAnew(key, except),
+    nameKey: (...a) => this.nameKey(...a),
+    recovered: () => this.recoveredHere(),
+    lostKey: (r) => this.lostKey(r),
+    settingsKeyAnew: async (except) => void (await this.p.settingsKeys()?.anew(except)),
+    comeBack: () => this.comeBack(),
+    youSource: async () => (await this.p.you()?.source()) ?? null,
+    youJoin: async (src) => this.p.you()?.join(src),
+    deviceName: async () => (await this.p.deviceName()).name,
+  };
+
+  /**
+   * What answers your identity's routes on the hub itself (personRequest): no workspace's host, but whose identity it
+   * is, this hub's PersonScope, and its log, as each workspace's host has them.
+   */
+  personHere(): PersonHere {
+    const opaque = this.p.opaque();
+    return {
+      options: {
+        managePerson: true,
+        personFile: this.p.personFile,
+        peers: this.p.peerOptions(),
+        // Pairing words' OPAQUE steps in the render page where this host has no WebAssembly (an iPhone's, 0430), as each
+        // workspace's host is given them: otherwise the words a phone with no workspace yet shows were never offered.
+        ...(opaque ? { opaque } : {}),
+      },
+      person: this.personScope,
+      log: (m: string) => this.p.log(m),
+    };
+  }
+
+  /** The signing keys any of this hub's workspaces knows to be this identity's. */
+  private async knownKeys(id: string): Promise<string[]> {
+    const you = this.p.you();
+    const all = await Promise.all([...this.p.hosts.values(), ...(you?.host ? [you.host] : [])].map(async (h) =>
+      (await h.host.peers?.node.identity.people().catch(() => []) ?? []).find((p) => p.key === id)?.keys ?? []));
+    return [...new Set(all.flat())];
+  }
+
+  /** The running hosts that may sync: every workspace's, and your settings' store's. */
+  private allHosts(): Host[] {
+    const you = this.p.you();
+    return [...this.p.hosts.values(), ...(you?.host ? [you.host] : [])].map((h) => h.host);
+  }
+
+  /**
+   * Your computers as this one knows them (0464), for which of them a workspace of yours is offered from: this one's
+   * signing key, those your identity removed (here, or as any workspace here says), and when your workspaces here last
+   * saw each. Null without your identity here.
+   */
+  async yourComputers(): Promise<ComputersKnown | null> {
+    const o = this.p.peerOptions();
+    const person = o.person === null ? null : (o.person ?? (await this.p.keys.readPerson()));
+    if (!person) return null;
+    const node = this.p.you()?.host?.host.peers?.node;
+    const self = node ? (await node.signingKeyNow()).publicKey.toString('hex') : undefined;
+    const about = await this.keysSeen(person.id);
+    const revoked = await revokedKeys(o.revokedFile ?? revokedFile(this.p.personFile)).catch(() => []);
+    return {
+      now: Date.now(),
+      self,
+      cut: new Set([...about.cut, ...revoked.map((r) => r.key)]),
+      seen: new Map(about.keys.map((k) => [k.key, k.seen])),
+    };
+  }
+
+  /**
+   * Your signing keys now (0454: whom your settings key is sealed to): this computer's, and those your workspaces know
+   * your identity vouched for, but those revoked or cut, and those a server holds (a seat's). Null without your identity.
+   */
+  async yourKeysNow(): Promise<Set<string> | null> {
+    const given = this.p.peerOptions().person;
+    const p = given === null ? null : (given ?? (await this.p.keys.readPerson()));
+    if (!p) return null;
+    const seen = await this.keysSeen(p.id);
+    const out = new Set([...(await this.knownKeys(p.id)), (await this.p.keys.signingKey()).publicKey.toString('hex')]);
+    for (const k of seen.keys) if (k.held) out.delete(k.key);
+    for (const k of seen.cut) out.delete(k);
+    for (const r of await this.p.keys.revokedKeys()) out.delete(r.key);
+    return out;
+  }
+
+  /** What any of this hub's workspaces knows of this identity's keys (0433: your devices in Account), together. */
+  private async keysSeen(id: string): Promise<KeysKnown> {
+    return keysTogether(await Promise.all(this.allHosts().map(async (h) => (await h.peers?.keysOf(id).catch(() => null)) ?? { keys: [], cut: [] })));
+  }
+
+  /**
+   * The secret made anew in each workspace where a device that signs with `key` is (0433: one removed that may be in
+   * someone else's hands), and in your settings' store; `except`, one that made it already.
+   */
+  private async secretsAnew(key: string, except?: unknown): Promise<void> {
+    await Promise.all(this.allHosts().filter((h) => h !== except).map((h) => h.peers?.secretAnewFor(key).catch((e: Error) => this.p.log(`a new secret: ${e.message}`))));
+  }
+
+  /** What one of a person's keys is (0550), said in each workspace and your settings' store that has its vouch: how many. */
+  private async nameKey(person: string, personKey: string, key: string, name: string, seat: string | null, proof: string): Promise<number> {
+    const said = await Promise.all(this.allHosts().map((h) => h.peers?.node.identity.nameKey(person, personKey, key, name, seat, proof).catch((e: Error) => (this.p.log(`a key's name: ${e.message}`), false)) ?? false));
+    return said.filter(Boolean).length;
+  }
+
+  /**
+   * Your identity recovered here (0454: a recovery's clean-up): each server of yours told its log now, as it checks who
+   * asks, so the key the recovery replaced is refused there from then on, not only once you next use it.
+   */
+  async recoveredHere(): Promise<void> {
+    const r = await this.p.servers()?.tellAll();
+    if (r?.missed.length) this.p.log(`your servers not reached to tell them of your recovery: ${r.missed.join(', ')} (told the next time you use each)`);
+  }
+
+  /**
+   * A key revoked as lost or stolen, said in one of the workspaces here (0454): said in each of them, where this device
+   * is that person's, and each one's secret made anew where a device signs with the key. Your settings' key is made
+   * anew by the device that removed it (settingsKeyAnew), not by each that hears of it.
+   */
+  private lostSaid = new Set<string>();
+  private async lostKey(r: import('./peers/records.js').MemberRecord): Promise<void> {
+    if (this.lostSaid.has(r.subject)) return;
+    this.lostSaid.add(r.subject);
+    await Promise.all(this.allHosts().map((h) => h.peers?.lostHere(r).catch((e: Error) => this.p.log(`a device lost: ${e.message}`))));
+  }
+
+  /** Every workspace's syncing started again, and your settings' store's, as this device now signs (0433: signed in again). */
+  private async comeBack(): Promise<void> {
+    await Promise.all(this.allHosts().map((h) => h.comeBack().catch((e: Error) => this.p.log(`syncing again: ${e.message}`))));
+  }
+
+  /**
+   * This device's signing key revoked by its person's identity, said now in every workspace (each keeps the word, and
+   * gives it to the devices it reaches as it next syncs; kept with their name too, said everywhere once they are back),
+   * and their credentials forgotten. Who they were; none where no identity is kept here.
+   */
+  async letKeysGo(given?: import('./peers/person.js').Revoked): Promise<NonNullable<Left['away']> | undefined> {
+    const p = await this.p.keys.readPerson();
+    const revoked = given ?? (await this.p.keys.ownRevocation());
+    if (!p || !revoked) return undefined;
+    await this.p.keys.keepRevoked(revoked);
+    await this.personChanged();
+    const dir = dirname(this.p.personFile);
+    const credentials = await credentialsIn(dir);
+    await forgetCredentials(credentials);
+    this.p.log(`your keys: this device's revoked in every workspace; ${credentials.length} credential${credentials.length === 1 ? '' : 's'} forgotten`);
+    return { name: p.name, id: p.id, revoked: [revoked] };
+  }
+
+  /**
+   * What deleting the keys here would cost (0402, step 3): whether the recovery key is still here only (it goes with
+   * them), how many other devices or seats are known to hold the identity's keys, and the credentials kept here that do
+   * not come back from the person's other devices (not taken from their settings' store).
+   */
+  async keysHere(): Promise<{ identity: boolean; recovery: 'here' | 'saved' | 'missing' | null; others: number; credentials: { name: string; account: string | null }[] }> {
+    const p = await this.p.keys.readPerson();
+    if (!p) return { identity: false, recovery: null, others: 0, credentials: [] };
+    const mine = (await this.p.keys.signingKey()).publicKey.toString('hex');
+    const revoked = new Set((await this.p.keys.revokedKeys()).map((r) => r.key));
+    const others = (await this.knownKeys(p.id)).filter((k) => k !== mine && !revoked.has(k)).length;
+    const credentials = (await credentialsIn(dirname(this.p.personFile))).filter((c) => !c.fromStore).map((c) => ({ name: c.name, account: c.account }));
+    return { identity: true, recovery: await this.p.keys.recoveryState(), others, credentials };
+  }
+
+  /**
+   * Signing in again where someone deleted their keys (0402, step 3): the words their other device shows, the identity's
+   * line, or its recovery key, each only theirs. Their identity kept here again, a new signing key for this device, and
+   * the workspaces kept for them used again; the revocation they left said everywhere.
+   */
+  async signInAgain(typed: string): Promise<{ name: string }> {
+    const people = this.p.o.people;
+    const away = people?.away;
+    if (!people || !away) throw new HttpError(409, 'No one whose keys were deleted is signing in here');
+    const theirs = (who: { id: string; name: string }) => {
+      if (who.id !== away.id) throw new HttpError(400, `These are ${who.name || 'someone else'}’s keys, not ${away.name}’s: sign in with ${away.name}’s, or go back to Who is using Kuraa?`);
+    };
+    try {
+      if (typed.startsWith('kuraa-recovery:')) {
+        theirs(readRecoveryLine(typed));
+        const gone = new Set(away.revoked.map((r) => r.key));
+        await this.p.keys.recoverPerson(typed, (await this.knownKeys(away.id)).filter((k) => !gone.has(k)));
+        // A recovery: your settings key made anew (0454), as your store opens here; your servers told.
+        void this.p.settingsKeys()?.anew([...gone]);
+        void this.recoveredHere().catch((e: Error) => this.p.log(`your servers: ${e.message}`));
+      } else {
+        // Words are shown on a device now, not typed for an identity (0454): only its line here.
+        if (isPairCode(typed)) throw new HttpError(400, WORDS_SHOWN_HERE);
+        const line = typed;
+        theirs(readIdentityLine(line));
+        await this.p.keys.importPerson(line);
+        const you = youOfLine(line);
+        if (you?.seal) await keepSealKey(you.seal, this.p.personFile);
+        if (you) void this.p.you()?.join(you).catch((e: Error) => this.p.log(`your settings: ${e.message}`));
+      }
+    } catch (e) {
+      if (e instanceof HttpError) throw e;
+      throw new HttpError(400, (e as Error).message);
+    }
+    await people.arrived?.();
+    await this.personChanged();
+    const p = await this.p.keys.readPerson();
+    this.p.log(`${p?.name ?? away.name} signed in again on this device`);
+    return { name: p?.name ?? away.name };
+  }
+}

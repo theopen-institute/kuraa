@@ -18,12 +18,12 @@
 import { lstat, mkdir, readdir, readFile, rm, rmdir } from 'node:fs/promises';
 import { writeAtomic } from './files.js';
 import { dirname } from 'node:path';
-import { documentOfFiles, inAppFolder, sourceMapOf, type DocumentType, type ParsedDocument, type ShownText } from '@kuraa-writer/kernel';
+import { sourceMapOf, type DocumentType, type ParsedDocument, type ShownText } from '@kuraa-writer/kernel';
 import { HookBus, type HookEvent } from './hook-bus.js';
 import {
-  COMPANION_SUFFIX, COMPANIONS_FILE, FEATURE_ID, FEATURES_FILE, ORDER_FILE, OWN_NAME, SERVICE_NAME, KEPT_NAME, companionFolder, documentOf, inUseWith, ownFile, ownerOf, pointKey, requiresLoop,
+  COMPANION_SUFFIX, COMPANIONS_FILE, FEATURE_ID, FEATURES_FILE, OWN_NAME, SERVICE_NAME, companionFolder, documentOf, inUseWith, ownFile, ownerOf, pointKey, requiresLoop,
   type WorkspaceContext, type FeatureEvent, type FeatureEvents, type WorkspacePart, type OutsideLinks, type OutsideLinkView,
-  type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type HostFeature, type Kept, type Json, type NewFile, type Person, type DataMessage, type DeviceDataShelf, type PublishedData,
+  type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type HostFeature, type Kept, type Json, type NewFile, type Person, type DeviceDataShelf,
   type Contribution,
 } from '@kuraa-writer/host-kit';
 import { SLOTS_KEY, SPEND, chosenOf, offersOf, serviceMajorProblem, servicesByName, contributionsAsNewest, givenAs, namedAs, isWorkspaceSlot, issuesSaid, slotChoicesOf, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
@@ -33,16 +33,16 @@ import type { Node } from 'prosemirror-model';
 import { creditFor } from './committer.js';
 import { HttpError, NotAllowed } from './errors.js';
 import { CORE_POINTS, manifestSchema, scopeProblem, serves } from './manifest-schema.js';
-import { featureCacheDir } from './computer-cache.js';
 import { stable } from './featureFiles.js';
 import { findRoute, overlapping, type FoundRoute } from './feature-routes.js';
 import { partScheduler, type PartScheduler } from './scheduler.js';
 import { coreKnows, coreWritten } from './workspaceFormat.js';
 import { type NetworkRule } from './network.js';
 import { checkFeatures, knownFeatures, type KnownFeature } from './feature-shape.js';
-import { CORE_STORED, asStored, editablePath, featurePath, nameMatches, pathMatches } from './feature-paths.js';
-import { keptFormatFile, keptInWorkspace, present, readPlain, readPlainBytes } from './feature-disk.js';
-import { componentBase, KURAA_HOST_CREDENTIALS, KURAA_HOST_DOWNLOADS, KURAA_HOST_PERSON, type ComponentPort } from './component-base.js';
+import { nameMatches } from './feature-paths.js';
+import { keptFormatFile, readPlain } from './feature-disk.js';
+import { contextFor } from './workspace-context.js';
+import { KURAA_HOST_CREDENTIALS, KURAA_HOST_DOWNLOADS, KURAA_HOST_PERSON, type ComponentPort } from './component-base.js';
 
 /** What the host gives this module: as little of itself as it needs. */
 export interface FeaturePort {
@@ -134,31 +134,6 @@ export interface FeaturePort {
   credential?(feature: string, name: string): Promise<GivenCredential | null>;
   /** Told when one of a feature's credentials changes here. Returns how to stop. */
   onCredentialsChange?(feature: string, fn: () => void): () => void;
-}
-
-/** A shelf whose listeners a feature added are stopped as it closes, whether it stops them or not. */
-function trackedShelf(shelf: DeviceDataShelf, stops: (() => void)[]): DeviceDataShelf {
-  const tracked = <A extends unknown[]>(add: (...a: A) => () => void) => (...a: A) => {
-    const stop = add(...a);
-    stops.push(stop);
-    return stop;
-  };
-  return {
-    id: shelf.id,
-    publish: (files) => shelf.publish(files),
-    mine: () => shelf.mine(),
-    others: () => shelf.others(),
-    read: (oids) => shelf.read(oids),
-    members: () => shelf.members(),
-    send: (message, path) => shelf.send(message, path),
-    sendTo: (device, message) => shelf.sendTo(device, message),
-    onOpened: tracked((fn: (device: string, path: string) => void) => shelf.onOpened(fn)),
-    onTaken: tracked((fn: (d: PublishedData) => void) => shelf.onTaken(fn)),
-    onGone: tracked((fn: (key: string) => void) => shelf.onGone(fn)),
-    onReady: tracked((fn: () => void) => shelf.onReady(fn)),
-    onMessage: tracked((fn: (from: string, m: DataMessage) => void) => shelf.onMessage(fn)),
-    onDisconnected: tracked((fn: (key: string) => void) => shelf.onDisconnected(fn)),
-  };
 }
 
 /**
@@ -1110,7 +1085,7 @@ export class HostFeatures {
     const entry: OpenFeature = { session: {} as WorkspacePart, bus: new HookBus(), ctx: null, made: new Map(), stops: [], sched, ready: Promise.resolve() };
     // Its context listens on the bus its entry has now: one that could not open is given a new one, which no one hears.
     // In the major of `kuraa.host` its manifest names (0434 §4): the newest's context, translated where it is older.
-    const ctx = givenAs<WorkspaceContext>(this.served, 'kuraa.host', this.pointsOf(f.id).requires['kuraa.host'], this.contextFor(f, () => entry.bus, sched, entry.stops));
+    const ctx = givenAs<WorkspaceContext>(this.served, 'kuraa.host', this.pointsOf(f.id).requires['kuraa.host'], contextFor(this, this.port, this.base, f, () => entry.bus, sched, entry.stops));
     entry.ctx = ctx;
     this.open.set(f.id, entry);
     if (f.format === undefined) return this.makePart(f, entry, ctx);
@@ -1262,269 +1237,6 @@ export class HostFeatures {
     credential: async (feature, name) => (await this.port.credential?.(feature, name)) ?? null,
     onCredentialsChange: (feature, fn) => this.port.onCredentialsChange?.(feature, fn) ?? (() => undefined),
   };
-
-  private contextFor(f: KnownFeature, busOf: () => HookBus, sched: PartScheduler, stops: (() => void)[] = []): WorkspaceContext {
-    /** A workspace path a feature names, to rename or delete (0465): refused where it is none, the repository's, or the core's own. */
-    const workspaceFile = (given: string) => {
-      const p = featurePath(given);
-      if (p === null) throw new HttpError(400, `${given} is not a file in the workspace`);
-      if (/^\.git(\/|$)/.test(p) || CORE_STORED.has(asStored(p)) || inAppFolder(p)) throw new HttpError(403, `${f.label} may not change ${p}`);
-      return p;
-    };
-    // What it may do (0417 §9), as its manifest says: anything else refused, saying which entry it needs.
-    const may = (entry: string, doing: string) => {
-      if (!this.pointsOf(f.id).may.includes(entry)) throw new NotAllowed(`The feature ${f.id} ${doing} without its manifest saying it may ("may": ["${entry}"]).`);
-    };
-    // Its own: this host's person's own files beside documents, and the files it declares.
-    // Its own: called with a path as featurePath gives it, checked as the host will write it.
-    const own = (path: string) => {
-      const doc = documentOf(path, f.companions ?? []);
-      if (doc !== null) return this.me && ownerOf(path) === this.me ? { doc } : null;
-      // Never the core's (its files in .kuraa/, a folder's order), nor what is kept beside a document by any other
-      // feature, whatever it declares or a name of its matches (0189: `*.json`).
-      const stored = asStored(path);
-      if (CORE_STORED.has(stored) || stored.slice(stored.lastIndexOf('/') + 1) === asStored(ORDER_FILE) || this.documentOf(path) !== null) return null;
-      if ((f.files?.(this.settings(f.id)) ?? []).some((p) => pathMatches(p, path))) return { doc: null };
-      // A file by its name, wherever it is (0088).
-      const name = path.slice(path.lastIndexOf('/') + 1);
-      return (f.names ?? []).some((n) => nameMatches(n, name)) ? { doc: null } : null;
-    };
-    return {
-      // What a person part is given too (0613 2G): services, contributions, downloads, credentials, the network,
-      // notices, the budget, clocks and queues.
-      ...componentBase(f, this.base, { sched, stops }),
-      settings: () => this.settings(f.id),
-      onSettings: (fn) => busOf().on('settings' as HookEvent, {
-        after: async (payload: unknown) => {
-          try {
-            await fn((payload as { settings: FeatureSettings }).settings);
-          } catch (e) {
-            this.port.log(`${f.id}: told of its settings: ${(e as Error).message}`);
-          }
-        },
-      }),
-      // Null for whatever is not a file of text here: a link (resolvePath refuses it), a folder, bytes not in UTF-8.
-      read: async (path, o) => {
-        // A file shown as it is (0198: a PDF) is not text, even where its bytes are UTF-8 (0213: its text is shownText's).
-        if (this.port.isShown(path)) return null;
-        try {
-          return await readPlain(this.port.resolvePath(path), o?.maxBytes);
-        } catch {
-          return null;
-        }
-      },
-      // Null for whatever is not a file here (a link, a folder), as read's.
-      readBytes: async (path, o) => {
-        try {
-          const bytes = await readPlainBytes(this.port.resolvePath(path), o?.maxBytes);
-          return bytes ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength) : null;
-        } catch {
-          return null;
-        }
-      },
-      live: async (path) => (await this.port.liveText(path)) ?? null,
-      exportStyles: async () => this.port.exportStyles?.() ?? [],
-      otherWorkspaces: {
-        styles: async () => {
-          may('workspaces.styles', 'reads the export styles of your other workspaces');
-          return (await this.port.otherStyles?.styles()) ?? [];
-        },
-        styleFiles: async (workspace, id) => {
-          may('workspaces.styles', 'reads the export styles of your other workspaces');
-          return (await this.port.otherStyles?.styleFiles(workspace, id)) ?? null;
-        },
-        keepsYours: async () => {
-          may('workspaces.styles', 'reads the export styles of your other workspaces');
-          return (await this.port.otherStyles?.keepsYours()) ?? false;
-        },
-        keepYours: async (style) => {
-          may('you.styles', 'keeps an export style as one of yours');
-          if (!this.port.otherStyles) throw new HttpError(404, 'Your own styles are not kept by this host');
-          return this.port.otherStyles.keepYours(style);
-        },
-        removeYours: async (id) => {
-          may('you.styles', 'takes away an export style of yours');
-          if (!this.port.otherStyles) throw new HttpError(404, 'Your own styles are not kept by this host');
-          return this.port.otherStyles.removeYours(id);
-        },
-      },
-      // Null for whatever is not a file shown as it is here, or has no text its format reads (0213).
-      shownText: async (path) => {
-        try {
-          return await this.port.shownText(path);
-        } catch {
-          return null;
-        }
-      },
-      write: async (given, text, o) => {
-        const path = featurePath(given);
-        const mine = path === null ? null : own(path);
-        if (path === null || !mine) throw new HttpError(403, `${f.label} writes only your own files and those it keeps, not ${given}`);
-        may(text === null ? 'workspace.delete' : 'workspace.edit', text === null ? `deletes ${given}` : `writes ${given}`);
-        // Checked in its turn (0189): a room opened while it waited would seed from the file as it was, and write that back over it.
-        const check = async () => {
-          // Beside a file that is there, whatever it holds (0202: a PDF, which is not text), as the gate has it.
-          if (mine.doc !== null && text !== null && !(await lstat(this.port.resolvePath(mine.doc)).then((s) => s.isFile(), () => false))) throw new HttpError(404, `No document ${mine.doc} for ${path} to be beside`);
-          if (mine.doc !== null && this.port.roomOpen(mine.doc)) throw new HttpError(409, `${mine.doc} is open: what is kept beside it is changed in its room`);
-          if (mine.doc === null && this.port.roomOpen(path)) throw new HttpError(409, `${path} is open: close it to change it from here`);
-          if (!(await this.port.canWrite(path))) throw new NotAllowed(`You may not change ${path}`);
-        };
-        await check();
-        await this.port.serial(async () => {
-          await check();
-          await this.port.requireWritable();
-          const abs = this.port.resolvePath(path);
-          const before = await readPlain(abs);
-          if (before === text) return;
-          const by = creditFor(o?.by);
-          const message = this.describe([{ path, before, after: text }])[0] ?? `${text === null ? 'Remove' : before === null ? 'Add' : 'Change'} ${path}`;
-          if (text === null) await this.removeOwn(path);
-          else await this.port.writeAtomic(abs, text);
-          const space = mine.doc !== null ? this.port.spaceOf(mine.doc) : null;
-          if (text !== null && before === null && space && this.port.spaceOf(path) !== space) await this.port.commitIntoSpace(space, [path], message);
-          else await this.port.commitPaths([path], message, by);
-        });
-      },
-      setHeader: async (given, fields, o) => {
-        may('workspace.header', `changes the header of ${given}`);
-        const path = featurePath(given);
-        if (path === null) throw new HttpError(400, `${given} is not a file in the workspace`);
-        if (!this.port.typeFor(path)?.header) throw new HttpError(400, `${path} is not a document with a header`);
-        if ((await readPlain(this.port.resolvePath(path))) === null) throw new HttpError(404, `No ${path} here`);
-        if (!(await this.port.canWrite(path))) throw new NotAllowed(`You may not change ${path}`);
-        await this.port.serial(async () => {
-          await this.port.requireWritable();
-          if (!(await this.port.setHeader(path, fields))) return;
-          const by = creditFor(o?.by);
-          await this.port.commitPaths([path], o?.message ?? `Change ${Object.keys(fields).join(', ')} of ${path}`, by);
-        });
-      },
-      move: async (fromGiven, toGiven) => {
-        // Its declared files only: companions move with their documents, never on their own.
-        const kept = (given: string) => {
-          const p = featurePath(given);
-          if (p === null || own(p)?.doc !== null) throw new HttpError(403, `${f.label} moves only the files it keeps, not ${given}`);
-          return p;
-        };
-        const [from, to] = [kept(fromGiven), kept(toGiven)];
-        may('workspace.move', `moves ${fromGiven}`);
-        if (this.port.spaceOf(from) !== this.port.spaceOf(to)) throw new HttpError(409, `${from} and ${to} are read by different people: not moved`);
-        // Checked again in its turn (0189). A file open in a room is the room's: moved from under it, the room would write it back where it was.
-        const check = async () => {
-          for (const p of [from, to]) if (this.port.roomOpen(p)) throw new HttpError(409, `${p} is open: close it to move it`);
-          for (const p of [from, to]) if (!(await this.port.canWrite(p))) throw new NotAllowed(`You may not change ${p}`);
-        };
-        await check();
-        await this.port.serial(async () => {
-          await check();
-          await this.port.requireWritable();
-          const text = await readPlain(this.port.resolvePath(from));
-          if (text === null) throw new HttpError(404, `No ${from} to move`);
-          // Anything there at all, text or not (a picture, a folder): never written over.
-          if (await present(this.port.resolvePath(to))) throw new HttpError(409, `${to} is there already: ${from} not moved`);
-          await this.port.writeAtomic(this.port.resolvePath(to), text);
-          await this.removeOwn(from);
-          await this.port.commitPaths([from, to], `Move ${from} to ${to}`);
-        });
-      },
-      // Any file or folder the person may change (0465), as the file tree renames and deletes (file-moves.ts); not the
-      // repository's, nor the core's own files.
-      rename: async (fromGiven, toGiven, o) => {
-        may('workspace.move', `renames ${fromGiven}`);
-        const [from, to] = [workspaceFile(fromGiven), workspaceFile(toGiven)];
-        for (const p of new Set([from, to])) if (!(await this.port.canWrite(p))) throw new NotAllowed(`You may not change ${p}`);
-        await this.port.renameFile(from, to, { ...(o?.title !== undefined ? { title: o.title } : {}), ...(o?.message ? { message: o.message } : {}), by: o?.by ?? null });
-      },
-      remove: async (given, o) => {
-        may('workspace.delete', `deletes ${given}`);
-        const path = workspaceFile(given);
-        if (!(await this.port.canWrite(path))) throw new NotAllowed(`You may not change ${path}`);
-        await this.port.deleteFile(path, { ...(o?.message ? { message: o.message } : {}), by: o?.by ?? null });
-      },
-      // Several documents' headers set as setHeader sets one, in one commit (0465).
-      setHeaders: async (changes, o) => {
-        may('workspace.header', `changes the headers of ${changes.map((c) => c.path).join(', ')}`);
-        const checked: { path: string; fields: { [field: string]: Json } }[] = [];
-        for (const c of changes) {
-          const path = featurePath(c.path);
-          if (path === null) throw new HttpError(400, `${c.path} is not a file in the workspace`);
-          if (!this.port.typeFor(path)?.header) throw new HttpError(400, `${path} is not a document with a header`);
-          if ((await readPlain(this.port.resolvePath(path))) === null) throw new HttpError(404, `No ${path} here`);
-          if (!(await this.port.canWrite(path))) throw new NotAllowed(`You may not change ${path}`);
-          checked.push({ path, fields: c.fields });
-        }
-        if (!checked.length) return;
-        await this.port.serial(async () => {
-          await this.port.requireWritable();
-          const changed: string[] = [];
-          for (const c of checked) if (await this.port.setHeader(c.path, c.fields)) changed.push(c.path);
-          if (changed.length) await this.port.commitPaths(changed, o?.message ?? `Change the headers of ${changed.join(', ')}`, creditFor(o?.by));
-        });
-      },
-      list: () => this.port.list(),
-      typeOf: (path) => this.port.typeFor(path),
-      belongsTo: (path) => this.documentOf(path) ?? documentOfFiles(path),
-      history: this.port.history,
-      edited: () => this.port.edited(),
-      // Beside the person's keys for this workspace (0427 §5), or in the repository's own folder.
-      kept: ((name: string, o?: { yours?: boolean }) => {
-        if (!o?.yours) return keptInWorkspace(f.id, () => this.port.gitDir(), name);
-        if (!KEPT_NAME.test(name)) throw new Error(`"${name}" is not a name for a file kept by ${f.id} (${KEPT_NAME})`);
-        return this.port.keptYours?.(f.id, name) ?? null;
-      }) as WorkspaceContext['kept'],
-      deviceData: f.deviceData ? trackedShelf(this.port.deviceShelf(f.id, f.deviceData.maxBytes), stops) : null,
-      convert: (name, bytes, o) => {
-        may('workspace.create', `converts ${name} to add it`);
-        return this.port.convert(name, bytes, o);
-      },
-      // New files only, never one it would overwrite; checked, cleaned and committed by the host (0116).
-      create: (files, o) => {
-        may('workspace.create', `adds ${files.map((x) => x.path).join(', ')}`);
-        return this.port.create(files, { message: o.message, by: o.by ?? null });
-      },
-      // A folder's files made these (0471, step 4): never the repository's, nor a folder holding the core's own files.
-      replaceFolder: async (given, files, o) => {
-        may('workspace.delete', `replaces the files of ${given}`);
-        const folder = featurePath(given);
-        if (folder === null) throw new HttpError(400, `${given} is not a folder of the workspace`);
-        const stored = asStored(folder);
-        if (/^\.git(\/|$)/.test(folder) || stored === '.kuraa' || [...CORE_STORED].some((c) => c.startsWith(`${stored}/`))) throw new HttpError(403, `${f.label} may not replace the files of ${folder}`);
-        if (!(await this.port.canWrite(folder))) throw new NotAllowed(`You may not change ${folder}`);
-        return this.port.replaceFolder(folder, files, { message: o.message, by: o.by ?? null });
-      },
-      me: () => this.me,
-      companionOf: (doc, o) => ownFile(doc, o?.suffix ?? f.room?.companion ?? f.companions?.[0] ?? `.${f.id}`, o?.person ?? this.me ?? '', o?.extension ?? f.room?.extension ?? '.json'),
-      companions: async (doc, suffix) => {
-        const wanted = suffix ?? f.room?.companion ?? f.companions?.[0];
-        const out: { person: string; path: string; text: string }[] = [];
-        for (const p of await this.filesOf(doc)) {
-          if (wanted && !p.startsWith(`${companionFolder(doc, wanted)}/`)) continue;
-          if (!(f.companions ?? []).some((s) => p.startsWith(`${companionFolder(doc, s)}/`))) continue;
-          const text = await readPlain(this.port.resolvePath(p));
-          if (text !== null) out.push({ person: ownerOf(p)!, path: p, text });
-        }
-        return out;
-      },
-      documentOf: (path) => documentOf(path, f.companions ?? []),
-      on: (event, fn) => busOf().on(event as HookEvent, {
-        after: async (payload: unknown) => {
-          try {
-            await fn(payload as never);
-          } catch (e) {
-            this.port.log(`${f.id}: after ${event}: ${(e as Error).message}`);
-          }
-        },
-      }),
-      tell: (message, path) => this.port.tell(f.id, message, path ?? null),
-      cacheDir: () => featureCacheDir(f.id),
-      folderText: (folder, names) => this.folderText(folder, names),
-      edit: async (given, change, o) => {
-        may('workspace.edit', `changes ${given}`);
-        const path = editablePath(given, f.label);
-        return this.port.edit(path, change, { message: o.message, by: o.by ?? null, ...(o.files ? { files: o.files } : {}) });
-      },
-    };
-  }
 
   /** The name of a folder's own text (0147), as the feature on that says it says, the one chosen where several do (0417 §7); null for none. One that throws says nothing. */
   folderText(folder: string, names: readonly string[]): string | null {

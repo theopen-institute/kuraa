@@ -1,4 +1,4 @@
-// What a component's parts are given alike (0613 2G): a workspace part's context (HostFeatures.contextFor) and a person
+// What a component's parts are given alike (0613 2G): a workspace part's context (workspace-context.ts) and a person
 // part's (person-parts.ts) are each this base, extended by what is theirs alone (a workspace's files and rooms; the
 // person's settings and their seat's folder). Said once, so the two no longer drift: how a service is looked up and in
 // which major (0403, 0434 §4), what its own points are contributed (0146, 0427 §5), its downloads and credentials where

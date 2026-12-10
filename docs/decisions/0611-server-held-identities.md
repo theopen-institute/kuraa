@@ -71,6 +71,13 @@ it, the new one signs it too, and the old one lets its key go. The same, with a 
   device of yours handed it there, signed by that device's own key. Never the key your computers seal shared
   credentials with ([0206](0206-credentials-and-the-version-timing.md)): that stays on your devices.
 - **A password reset**: a passcode, then a new password, at once; the address is mailed that it changed.
+- **A new address** (Settings › You, *Change its address…*): proved by a passcode as to make an account, then the
+  password; both addresses mailed. The person's other devices, which knew the old one, find the account by their
+  identity's id (the password asked all the same, wrong tries counted against the account) and keep the new address
+  the server answers with.
+- **Leaving a server** is taking your identity back (*Keep your identity on this device instead…*), which deletes the
+  account. There is no deleting an account otherwise: where the server made the identity it holds its recovery key
+  too, so an account deleted would be an identity lost.
 - **Kept** in `accounts.json` beside the server's own keys, readable only by whoever runs it; passwords by scrypt
   (2^15, 8, 1), as 0432 chose for published pages.
 - **Answers alike**: making an account where one is, or resetting where none is, mails the address instead of a
@@ -97,7 +104,6 @@ it, the new one signs it too, and the old one lets its key go. The same, with a 
 
 ## Not done yet
 
-- **Changing the address** of an account, and deleting one without moving the identity out.
 - A browser signing in to a server by its account (0170's seats) rather than through the app.
 
 ## Not decided

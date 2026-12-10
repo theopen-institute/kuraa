@@ -164,7 +164,7 @@ export const approveWhoMessage = (server: string, code: string, person: string) 
 /** What a device signs to hand the server keeping its person's identity their settings' workspace (0611); `you` as JSON. */
 export const accountYouMessage = (server: string, email: string, you: string) => Buffer.from(accountYouText(server, email, hashing('sha256').update(you).digest('hex')));
 /** What the identity signs to tell the server keeping it that a device of theirs was removed (0611). */
-export const accountGoneMessage = (server: string, email: string, key: string) => Buffer.from(accountGoneText(server, email, key));
+export const accountGoneMessage = (server: string, person: string, key: string) => Buffer.from(accountGoneText(server, person, key));
 /**
  * What a device of a person's signs instead of their identity (0473 W3), with its own key, vouched for: who it is to a
  * server for one code there, and its approval of that sign-in into the place the identity approved there before. Told

@@ -94,11 +94,20 @@ describe('accounts in the app', { timeout: 60_000 }, () => {
     // Held for that request alone.
     expect((await call(phone, '/api/person/export')).status).toBe(428);
 
+    // The address changed on the laptop: the phone, knowing the old one, still reaches the account by the identity's id,
+    // and learns the new address from the server's answer.
+    const moved = await prove(laptop, s, 'ada@elsewhere.org');
+    expect((await call(laptop, '/api/person/account/email', { proof: moved, password: PASSWORD })).status).toBe(200);
+    expect(await json(await call(laptop, '/api/person/account'))).toEqual({ account: { server: s.server, email: 'ada@elsewhere.org' } });
+    expect(s.mails.slice(-2).map((m) => m.to)).toEqual(['ada@example.org', 'ada@elsewhere.org']);
+    expect((await call(phone, '/api/person/export', undefined, lent(PASSWORD))).status).toBe(200);
+    expect(await json(await call(phone, '/api/person/account'))).toEqual({ account: { server: s.server, email: 'ada@elsewhere.org' } });
+
     // The phone removed from the laptop, by the password: the server no longer counts it among the account's devices,
     // and a removal not signed by the identity is refused.
     const phoneKey = (await json<{ person: { signing: string } }>(await call(phone, '/api/person'))).person.signing;
     expect(await s.accounts.list()).toMatchObject([{ devices: 2 }]);
-    expect((await fetch(`${s.server}/auth/api/account/devices/forget`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'ada@example.org', key: phoneKey, sig: '00'.repeat(64) }) })).status).toBe(403);
+    expect((await fetch(`${s.server}/auth/api/account/devices/forget`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'ada@elsewhere.org', key: phoneKey, sig: '00'.repeat(64) }) })).status).toBe(403);
     expect((await call(laptop, '/api/person/revoke', { key: phoneKey }, lent(PASSWORD))).status).toBe(200);
     expect(await s.accounts.list()).toMatchObject([{ devices: 1 }]);
 

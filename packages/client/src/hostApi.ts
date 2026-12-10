@@ -291,6 +291,7 @@ export class HostApi {
   accountSignIn(o: { server: string; email: string; password: string }) { return this.json('/api/person/account/sign-in', { method: 'POST', body: JSON.stringify(o) }); }
   accountReset(o: { server: string; proof: string; password: string }) { return this.json('/api/person/account/reset', { method: 'POST', body: JSON.stringify(o) }); }
   accountMoveIn(o: { server: string; email: string; proof: string; password: string }) { return this.json('/api/person/account/move-in', { method: 'POST', body: JSON.stringify(o) }); }
+  accountChangeEmail(o: { proof: string; password: string }) { return this.json<{ account: ServerAccountInfo | null }>('/api/person/account/email', { method: 'POST', body: JSON.stringify(o) }); }
   accountMoveOut(password: string) { return this.json<{ recoveryMade: boolean; leftOnServer?: string }>('/api/person/account/move-out', { method: 'POST', body: JSON.stringify({ password }) }); }
   importPerson(line: string) { return this.json('/api/person/import', { method: 'POST', body: JSON.stringify({ line }) }); }
   exportPerson() { return this.json<{ line: string }>('/api/person/export').then((r) => r.line); }

@@ -1,23 +1,36 @@
 // Opening Settings in the browser tests: Settings… at the foot of the sidebar's header menu (0429; ⚙ at
 // the sidebar's foot before), which opens at You (0304); then at the workspace, which these tests are mostly about.
-// Components (0095): Settings, at Components, where every component is listed in parts by whom it is for (0592, step
-// 3): For you, how the workspace is organised, this device, the document formats.
+// Components (0095): Settings, at Components, where every component is listed under a tab for the level it is switched
+// at (0614): You (yours, the document formats, the blocks, the app's own), Workspace (how the open workspace is
+// organised), Device (this device's, the host's other downloads). Only the tab shown is in the page; it opens at You.
 import type { Page } from '@playwright/test';
 import { openYourSettings } from './sidebar.js';
+
+export type ComponentsTab = 'you' | 'workspace' | 'device';
 
 export async function openSettings(page: Page): Promise<void> {
   await openYourSettings(page);
   await page.getByTestId('settings-tab-workspace').click();
 }
 
-export async function openComponents(page: Page): Promise<void> {
+/** Settings › Components, at one of its tabs (0614): You, where it opens, unless told. */
+export async function openComponents(page: Page, tab: ComponentsTab = 'you'): Promise<void> {
   await openSettings(page);
   await page.getByTestId('settings-tab-components').click();
   await page.getByTestId('components').waitFor();
+  if (tab !== 'you') await page.getByTestId(`components-tab:${tab}`).click();
+  await page.getByTestId(`components-${tab}`).waitFor();
 }
 
-/** The app's own features under For you (Sidebar, File tree…), folded at first (0585, step 4): unfolded. */
+/** A tab of Settings › Components shown (0614), for a test going between them: only its switches are in the page. */
+export async function componentsTab(page: Page, tab: ComponentsTab): Promise<void> {
+  await page.getByTestId(`components-tab:${tab}`).click();
+  await page.getByTestId(`components-${tab}`).waitFor();
+}
+
+/** The app's own features in the You tab (Sidebar, File tree…), folded at first (0585, step 4): unfolded. */
 export async function unfoldAppsOwn(page: Page): Promise<void> {
+  await componentsTab(page, 'you');
   const toggle = page.getByTestId('components-you').getByTestId('group-toggle:system');
   if ((await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click();
 }

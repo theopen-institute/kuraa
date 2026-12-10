@@ -1,7 +1,7 @@
 // The notes app (0601's spike): one box to search or make a note, the notes holding what is typed below it, the chosen
 // note under them. Everything shown comes from the folder, read at start; sync starts after the first frame.
 //
-// Sync from the window (Sync menu, and the window's foot): an invite link for Kuraa or another notes app to join these
+// Sync from the menu-bar icon's menu, and the window's foot: an invite link for Kuraa or another notes app to join these
 // notes by, or another notes workspace joined by one (Host.swift). Its settings, for development, from its environment:
 //   KURAA_NOTES_DIR      the notes (default: ~/Library/Application Support/Kuraa Notes/Notes)
 //   KURAA_NOTES_DATA     its own data: its keys, apart from Kuraa's (default: … /Kuraa Notes/Data)
@@ -36,15 +36,13 @@ let bundlesFolder: URL? = env["KURAA_NOTES_BUNDLES"].map { URL(fileURLWithPath: 
 final class AppDelegate: NSObject, NSApplicationDelegate {
   var host: NotesHost?
   func applicationDidFinishLaunching(_ notification: Notification) {
-    // In the background where asked (scripted runs: never taking the keys from the app the person is typing in).
-    if env["KURAA_NOTES_BACKGROUND"] == "1" {
-      NSApp.setActivationPolicy(.accessory)
-      return
-    }
-    NSApp.setActivationPolicy(.regular)
-    NSApp.activate(ignoringOtherApps: true)
+    // In the menu bar, not the Dock (0601 §5.8; the made app says so in its Info.plist, LSUIElement, so that no Dock
+    // icon shows even as it starts). Not brought forward where asked (scripted runs: never taking the keys from the app
+    // the person is typing in).
+    NSApp.setActivationPolicy(.accessory)
+    if env["KURAA_NOTES_BACKGROUND"] != "1" { NSApp.activate(ignoringOtherApps: true) }
   }
-  /** Kept running with its window closed: syncing still, and brought back by its hotkey or the Dock. */
+  /** Kept running with its window closed: syncing still, and brought back by its hotkey or its menu-bar icon. */
   func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
   func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
     if !hasVisibleWindows { showNotes() }
@@ -118,8 +116,41 @@ struct KuraaNotesApp: App {
         Button("Make This One of Your Devices…") { host.sheet = .yours }.disabled(!host.ready || host.whose?.vouched != false)
       }
     }
-    // The app's menu's Settings… (⌘,).
+    // Settings… (⌘, in the window; and in the menu-bar icon's menu).
     Settings { SettingsView() }
+    // Where it lives, in place of the Dock: the notes brought forward, sync, settings, quitting. Not in a scripted run.
+    MenuBarExtra(isInserted: .constant(env["KURAA_NOTES_BACKGROUND"] != "1")) {
+      MenuBarMenu(host: host)
+    } label: {
+      Image(systemName: "note.text")
+    }
+  }
+}
+
+/** The menu-bar icon's menu: what the Dock and the app's menu gave before. */
+struct MenuBarMenu: View {
+  @ObservedObject var host: NotesHost
+  @ObservedObject private var hotkey = HotkeyChoice.shared
+
+  var body: some View {
+    Button("Show Notes" + (hotkey.shortcut.map { "  \($0.label)" } ?? "")) { showNotes() }
+    Divider()
+    Text(host.joining ?? (bundlesFolder == nil ? "Not syncing" : host.said))
+    Button("Invite a Device…") { show(.invite) }.disabled(!host.ready)
+    Button("Join a Workspace…") { show(.join) }.disabled(bundlesFolder == nil || host.joining != nil)
+    Button("Make This One of Your Devices…") { show(.yours) }.disabled(!host.ready || host.whose?.vouched != false)
+    Divider()
+    SettingsLink { Text("Settings…") }
+      .keyboardShortcut(",")
+    Divider()
+    Button("Quit Kuraa Notes") { NSApp.terminate(nil) }
+      .keyboardShortcut("q")
+  }
+
+  /** One of sync's dialogs, over the notes brought forward. */
+  private func show(_ sheet: SyncSheet) {
+    showNotes()
+    host.sheet = sheet
   }
 }
 
@@ -142,6 +173,8 @@ struct SettingsView: View {
     }
     .padding(20)
     .frame(width: 440)
+    // Opened from the menu-bar icon, an app with no Dock icon is not in front by itself.
+    .onAppear { NSApp.activate(ignoringOtherApps: true) }
   }
 }
 

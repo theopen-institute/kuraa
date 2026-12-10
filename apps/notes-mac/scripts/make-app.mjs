@@ -112,16 +112,16 @@ const identity = has('--adhoc') ? '-' : after('--sign') ?? /"(Developer ID Appli
 const hardened = identity !== '-';
 say(hardened ? `signing as ${identity}` : 'signing ad hoc (this Mac only)');
 // Tried again where Apple's timestamp server does not answer ("A timestamp was expected but was not found"), as it now
-// and then does not.
+// and then does not, for a minute or more at times: six tries, about 75 s in all.
 const sign = (path, more = []) => {
   for (let tries = 1; ; tries++) {
     try {
       execFileSync('codesign', ['--force', '--sign', identity, ...(hardened ? ['--options', 'runtime', '--timestamp'] : []), ...more, path], { stdio: ['ignore', 'ignore', 'pipe'] });
       return;
     } catch (e) {
-      if (tries >= 4 || !/timestamp/i.test(String(e.stderr ?? ''))) throw new Error(`codesign failed for ${path}: ${String(e.stderr ?? e.message).trim()}`, { cause: e });
+      if (tries >= 6 || !/timestamp/i.test(String(e.stderr ?? ''))) throw new Error(`codesign failed for ${path}: ${String(e.stderr ?? e.message).trim()}`, { cause: e });
       say(`no timestamp for ${path.split('/').pop()}: trying again`);
-      execFileSync('sleep', [String(tries * 2)]);
+      execFileSync('sleep', [String(tries * 5)]);
     }
   }
 };

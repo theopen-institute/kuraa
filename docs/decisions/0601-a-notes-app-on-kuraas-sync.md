@@ -386,8 +386,19 @@ In this order, each its own step:
    class's own `prototype` in `js_define_class`. Until then V8 (46 MB for Apple silicon alone, 16 MB compressed). Then:
    the probe again against the bare-kit-swift that carries the fix, the `Iterator` step-around if napi-rs still needs
    it, and the notes host's memory measured under each engine.
-4. **A cache of the notes.** Reading 5,000 files is most of the first frame's time beyond the framework's own 200 ms:
-   all the notes kept in one file in the app's data, read at start, each checked against its file's date afterwards.
+4. **A cache of the notes.** *Built (2026-12-10).* All the notes kept in one file in the app's data (`notes.cache`,
+   NoteCache.swift: the folder's path, then each note's file name, date and text), read at start in place of the
+   folder, then checked against it apart from the window: each note whose file's date or size differs read again (not
+   one being typed in), one whose file is gone let go, one new to the folder added; where the folder cannot be listed,
+   nothing is let go. A cache of another folder, or unreadable, is passed over and the folder read as before: the
+   folder is the notes, the cache only a quicker way to them. It is written within 30 s of a change (not at each key),
+   as the app goes behind others (its hotkey), and as it quits, one write at a time, in place of the last whole.
+   Measured on 5,000 notes (20 MB), warm: the notes read in about 35 ms in place of 90 (listing them with their dates
+   alone takes 30, reading 50, folding them for search 26, on every core); the first frame 395 → 325 ms, of which the
+   window itself takes 155. A list of 5,000 rows costs SwiftUI about 45 ms more than one of 200: left as it is. Not
+   measured: a cold disk (after a restart, 849 ms before), where one file read in place of 5,000 should count most;
+   that needs `purge`, which needs root. Tried: a note edited, one deleted and one added while the app was closed are
+   each found by the check and kept in the next cache; the start after reads none again.
 5. **An edit and an incoming change at once.** *Built (2026-12-10).* The app writes a note whole, through the host
    (`{save: {path, base, text}}`, `base` the text it last read): where the file has moved on since (another device's
    change brought in, an editor's), the host merges the two by the note's type, as a commit's merge would
@@ -427,7 +438,9 @@ In this order, each its own step:
    to /Applications. Its icon is drawn as it is made (`scripts/icon.swift`: Kuraa's tile and pen, as lines of writing).
    **⌃⌥N** brings the notes forward from any app, the search box ready (a hot key of Carbon's, which asks no permission),
    and puts them away when they are in front; the app keeps running, syncing, with its window closed, opened again by the
-   key or the Dock (`HotKey.swift`). The key is fixed for now. Whether it lives in the menu bar instead of the Dock, to
+   key or the Dock (`HotKey.swift`). Other keys, or none, are chosen in *Settings…* (⌘,), by typing them (with ⌘, ⌃ or
+   ⌥; Esc leaves them as they were), kept in the app's defaults; keys another app holds are refused, in words, and the
+   keys before kept, and the window's hint names the keys chosen. Whether it lives in the menu bar instead of the Dock, to
    come. `KURAA_NOTES_BACKGROUND=1` starts it without coming forward (and without the key), for scripted runs: a run that
    came forward once took what the person was typing in another app.
 

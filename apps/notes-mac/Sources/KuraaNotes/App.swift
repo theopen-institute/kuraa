@@ -9,7 +9,9 @@
 //                        there by scripts/make-app.mjs), else no sync
 //   KURAA_INVITE         an invite link to a workspace, joined where the notes' folder is not there yet
 //   KURAA_NOTES_JOIN     an invite link joined as Sync › Join a Workspace… joins one, once sync is up (to try it)
+//   KURAA_NOTES_BACKGROUND=1  started without coming forward or taking the keys (a script's run), no hotkey either
 import AppKit
+import Carbon.HIToolbox
 import SwiftUI
 
 /** When this process started, by the system's own account (so the time to the first frame includes everything). */
@@ -34,10 +36,20 @@ let bundlesFolder: URL? = env["KURAA_NOTES_BUNDLES"].map { URL(fileURLWithPath: 
 final class AppDelegate: NSObject, NSApplicationDelegate {
   var host: NotesHost?
   func applicationDidFinishLaunching(_ notification: Notification) {
+    // In the background where asked (scripted runs: never taking the keys from the app the person is typing in).
+    if env["KURAA_NOTES_BACKGROUND"] == "1" {
+      NSApp.setActivationPolicy(.accessory)
+      return
+    }
     NSApp.setActivationPolicy(.regular)
     NSApp.activate(ignoringOtherApps: true)
   }
-  func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+  /** Kept running with its window closed: syncing still, and brought back by its hotkey or the Dock. */
+  func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+  func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+    if !hasVisibleWindows { showNotes() }
+    return true
+  }
   /** The host saves and lets its devices go first (at most a few seconds). */
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     guard let host else { return .terminateNow }
@@ -63,10 +75,16 @@ struct KuraaNotesApp: App {
   }
 
   var body: some Scene {
-    WindowGroup("Notes") {
+    Window("Notes", id: "notes") {
       NotesView(store: store, host: host)
         .onAppear {
+          // Once: not again as the window is opened again.
+          guard !launched else { return }
+          launched = true
           delegate.host = host
+          if env["KURAA_NOTES_BACKGROUND"] != "1" {
+            hotKey = HotKey(code: UInt32(kVK_ANSI_N), modifiers: UInt32(controlKey | optionKey)) { toggleNotes() }
+          }
           host.store = store
           let ms = Int(Date().timeIntervalSince(processStart()) * 1000)
           print("notes: first frame \(ms) ms after the process started; \(store.notes.count) notes read in \(String(format: "%.1f", store.loadMs)) ms")
@@ -105,6 +123,7 @@ struct NotesView: View {
   @ObservedObject var store: NoteStore
   @ObservedObject var host: NotesHost
   @FocusState private var focus: Field?
+  @Environment(\.openWindow) private var openWindow
   enum Field { case search, editor }
 
   var body: some View {
@@ -141,7 +160,8 @@ struct NotesView: View {
                 return .handled
               }
           } else {
-            Text(store.query.isEmpty ? "Type to search, or a title and Return to make a note" : "Return makes “\(store.query)”")
+            Text(store.query.isEmpty ? "Type to search, or a title and Return to make a note\n\n⌃⌥N brings your notes forward from anywhere" : "Return makes “\(store.query)”")
+              .multilineTextAlignment(.center)
               .foregroundStyle(.secondary)
               .frame(maxWidth: .infinity, maxHeight: .infinity)
           }
@@ -164,7 +184,11 @@ struct NotesView: View {
       .padding(.horizontal, 8)
       .padding(.vertical, 4)
     }
-    .onAppear { focus = .search }
+    .onAppear {
+      focus = .search
+      reopenNotes = { openWindow(id: "notes") }
+    }
+    .onReceive(NotificationCenter.default.publisher(for: .searchNotes)) { _ in focus = .search }
     .sheet(item: $host.sheet) { sheet in
       switch sheet {
       case .invite: InviteSheet(host: host)

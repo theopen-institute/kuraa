@@ -163,18 +163,26 @@ export class DeviceData implements PeerData {
     if (!before && !files.length) return null;
     // Dated after the last this device published, whatever its clock says now (0071): the others take the newest by date.
     const last = before ? (await this.readCommit(before))?.at ?? 0 : 0;
-    const buffers = files.map((f) => (f.content && !Buffer.isBuffer(f.content) ? { ...f, content: Buffer.from(f.content.buffer, f.content.byteOffset, f.content.byteLength) } : f) as { path: string; content?: Buffer; oid?: string });
-    const made = await git.writeSnapshot(buffers, { message: `${id}\n`, committer: 'kuraa <>', time: Math.max(Math.floor(Date.now() / 1000), last + 1) });
-    if (before && (await git.treeAt(made)) === (await git.treeAt(before))) return null;
-    // No more than the others take: what they would refuse is not published.
-    const size = (await this.list(made)).reduce((n, f) => n + f.size, 0);
-    if (size > maxBytes) throw new Error(`${id}’s data would hold ${Math.round(size / 1024)} KiB, more than it may (${Math.round(maxBytes / 1024)} KiB)`);
-    const raw = await git.rawCommit(made);
-    if (!raw) throw new Error(`git has no commit ${made}`);
-    const signed = await git.writeRawCommit(signCommitObject(raw, await this.d.signing()));
-    await git.setRef(own, signed, { expect: before });
+    const changes = files.map((f) => (f.oid ? { path: f.path, entry: { mode: '100644', oid: f.oid } } : { path: f.path, content: Buffer.isBuffer(f.content) ? f.content : Buffer.from(f.content!.buffer, f.content!.byteOffset, f.content!.byteLength) }));
+    // These files and nothing else, with no parent; the committer its author too, at UTC. Signed as it is made (0613
+    // 2B): never stored unsigned beside it.
+    const who = { name: 'kuraa', email: '', time: Math.max(Math.floor(Date.now() / 1000), last + 1), zone: '+0000' };
+    const key = await this.d.signing();
+    const beforeTree = before ? await git.treeAt(before) : null;
+    const made = await git.commitFiles({
+      base: null, parents: [], changes, message: `${id}\n`, author: who, committer: who, sign: (raw) => signCommitObject(raw, key), always: true,
+      accept: async (tree) => {
+        if (tree === beforeTree) return false;
+        // No more than the others take: what they would refuse is not published.
+        const size = (await this.list(tree)).reduce((n, f) => n + f.size, 0);
+        if (size > maxBytes) throw new Error(`${id}’s data would hold ${Math.round(size / 1024)} KiB, more than it may (${Math.round(maxBytes / 1024)} KiB)`);
+        return true;
+      },
+      ref: own, expect: before,
+    });
+    if (!made) return null;
     this.d.announce();
-    return signed;
+    return made.commit;
   }
 
   // ---------------------------------------------------------------------------
@@ -316,7 +324,7 @@ export class DeviceData implements PeerData {
     return { at, signer: parts ? sshSigner(parts.payload, parts.armored) : null };
   }
 
-  /** The files of a commit's tree: path, blob and size. */
+  /** The files of a commit's tree (or a tree's): path, blob and size. */
   private async list(oid: string): Promise<{ path: string; oid: string; size: number }[]> {
     return (await this.d.git.list(oid, { recursive: true, sizes: true })).filter((e) => e.type === 'blob').map((e) => ({ path: e.path, oid: e.oid, size: e.size ?? 0 }));
   }

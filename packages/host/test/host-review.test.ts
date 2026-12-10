@@ -461,25 +461,32 @@ describe('what the review of the host found', () => {
     expect(told).toBe(once);
   });
 
-  it('a commit whose index could not be brought up to date after its branch moved is still told of (0613 L6)', async () => {
+  it('a commit’s index is brought up to date as its files are staged, once, before its branch moves: nothing after can fail it (0613 L6, 2B)', async () => {
     await start();
     const host = running.host;
     let told = 0;
     host.onRefsChanged(() => told++);
-    // Another program takes git's index.lock between the commit's staging and its index brought up to date after.
+    // Staged once, by the commit itself: the index is never staged again after the branch moved.
     const repo = host.git as { stage: (paths: string[]) => Promise<void> };
     const stage = repo.stage.bind(repo);
     let calls = 0;
     repo.stage = async (paths) => {
-      if (++calls === 2) throw new Error(`Unable to create '${join(dir, '.git', 'index.lock')}': File exists.`);
+      calls++;
       return stage(paths);
     };
     writeFileSync(join(dir, 'other.md'), '# Other\n\nChanged.\n');
     const commit = await host.serial(() => host.commitPaths(['other.md'], 'Change other.md'));
     expect(commit).toBe(git(dir, 'rev-parse', 'HEAD'));
     expect(git(dir, 'log', '-1', '--format=%s')).toBe('Change other.md');
+    expect(calls).toBe(0);
+    expect(git(dir, 'status', '--porcelain', '--', 'other.md')).toBe('');
     expect(told).toBeGreaterThan(0);
-    expect(logged.some((m) => /index could not be brought up to date for other\.md/.test(m))).toBe(true);
+    // Another program holding git's index.lock as a commit starts: nothing committed, nothing moved.
+    writeFileSync(join(dir, '.git', 'index.lock'), '');
+    writeFileSync(join(dir, 'other.md'), '# Other\n\nChanged again.\n');
+    await expect(host.serial(() => host.commitPaths(['other.md'], 'Change other.md again'))).rejects.toThrow(/index\.lock/);
+    rmSync(join(dir, '.git', 'index.lock'));
+    expect(git(dir, 'rev-parse', 'HEAD')).toBe(commit);
   });
 
   it('nobody’s name or message adds a trailer of the host’s to a commit', async () => {

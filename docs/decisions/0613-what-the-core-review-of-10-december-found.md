@@ -60,7 +60,7 @@ that removes kinds of bug, then moves out of the core, then the large files spli
 
 ## 3. Structure that removes kinds of bug
 
-- **2B.** One commit builder (0249 counted six; there are eight), in `Repository`, with one rule for links and modes.
+- **2B.** One commit builder (0249 counted six; there are eight), in `Repository`, with one rule for links and modes. *Done (commit-builder, [0623](0623-one-commit-builder.md)).*
 - **2C.** The policy evaluator from before the base (0078's, about 430 lines) retired for `policyInOrder(movingOrder(…))`. *Done (one-evaluator).*
 - **2D.** Every peer message checked once by its schema as it arrives (`PeerLink.deliver`); one JSON-lines framing; the
   signed texts still built outside the kernel moved into it. *Done: the messages and signed texts by peer-messages

@@ -14,6 +14,10 @@
 // reloading the window keeps it, as the Electron app's synchronous config did.
 import { definePlatform, invoke, platformTold } from './platform.js';
 import type { HeldUpdate, PlatformBridge, ReleaseNotes, ShellBridge, ShellConfig, UpdateReady } from '@kuraa-writer/client';
+import { forwardConsole } from './page-console.js';
+
+// First, so that what the bridge and the page say from the start reaches the terminal too, where the app asked.
+forwardConsole();
 
 const KEY = 'kuraa:shell-config';
 

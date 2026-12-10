@@ -13,6 +13,8 @@ declare global {
     __kuraaPlatform?: PlatformBridge['report'];
     /** The window's frame (0514, desktop.rs): 'overlay' on a Mac, its title bar over the page's top. */
     __kuraaFrame?: string | null;
+    /** Whether the page's console is sent to the app's stderr too (KURAA_PAGE_CONSOLE, desktop.rs; page-console.ts). */
+    __kuraaConsole?: boolean;
     /** Where the app's calls to the page arrive (shell.rs's emit; on an iPhone, KuraaPlugin.swift's `tell`). */
     __kuraaShell?: { emit(event: string, value: unknown): void };
   }

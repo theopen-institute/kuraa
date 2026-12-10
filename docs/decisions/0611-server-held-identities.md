@@ -85,6 +85,11 @@ it, the new one signs it too, and the old one lets its key go. The same, with a 
 - **A device removed** (a revocation, signed by the lent key) is told to the server too, signed by the identity
   (`/auth/api/account/devices/forget`): it is no longer among the devices the account vouched for. Signing in again with
   the password there, it does so with a new key, as signing in again does in your own control.
+- **A browser** signs in to the server keeping the account with the address and password (its sign-in page: *I have
+  an account here*, where the server keeps accounts): the identity held there approves the browser's code itself, as
+  the app does (0170), vouching for its seat's key and for the browser's own key for changes (0174); then a passkey,
+  or on a shared computer signed in for that visit (0173), as after any approval. The address is mailed that a browser
+  signed in. Tries count against the address, as signing in does, and against the network address.
 - **Limits**: five wrong passwords at an address, then waits that double, up to a day; mail to an address at most once
   a minute and ten an hour; the server's limits per network address as for its other calls; the app's calls refused
   from another page's origin.
@@ -101,10 +106,6 @@ it, the new one signs it too, and the old one lets its key go. The same, with a 
 - **The welcome** (0386), for someone who already uses Kuraa: *Sign in with an email address* beside the words and the
   pasted line.
 - The device remembers which server keeps its identity, by which address (`account.json` beside its person's file).
-
-## Not done yet
-
-- A browser signing in to a server by its account (0170's seats) rather than through the app.
 
 ## Not decided
 

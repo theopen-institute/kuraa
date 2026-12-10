@@ -97,6 +97,9 @@ export const S = {
     onlineSyncing: 'Personal backup: syncing…',
     onlinePending: (n: number) => `Personal backup: ${count(n, 'save', 'saves')} not there yet`,
     onlineUpToDate: 'Personal backup: up to date',
+    /** A link naming a host this browser does not know (M4, 0613): asked before the page connects to it. */
+    askOther: (host: string) => `Connect to ${host}? The link you opened names this host, which this browser has not used before. Connect only if you trust it.`,
+    connect: 'Connect',
   },
 
   /** The banners at the top of the page while the connection is lost. */
@@ -1699,21 +1702,22 @@ export const S = {
       hostDecides: 'Which components this host has is decided by whoever runs it.',
     },
     /**
-     * The list's parts (0592, step 3): the features by whom each is for, then the document formats. Needs attention, the
+     * The list's tabs' lines (0592, step 3; tabs since 0614): whose each level's switches are. Needs attention, the
      * count at the head, pressed, shows only what keeps from working here.
      */
     parts: {
-      you: 'For you',
-      workspace: (name: string) => `How “${name}” is organised`,
-      workspaceNone: 'This workspace',
-      workspaceAbout: 'What its documents carry and how they hang together, the same for everyone in it. Set by whoever may change its settings.',
-      device: 'This device',
       deviceAbout: 'On or off for this device only: what it uses of the computer. Their settings for it are in Settings › Host.',
+      workspaceAboutIn: (name: string) => `On for everyone in “${name}” or for nobody: what its documents carry and how they hang together. Set by whoever may change its settings.`,
+      missing: 'On for the workspace, not on this host',
       attention: 'Needs attention',
       attentionAbout: 'Each of these keeps from working here, and says why.',
       attentionCount: (n: number) => `${n} need${n === 1 ? 's' : ''} attention`,
       showAll: 'Show all',
     },
+    /** A tab for each level a feature is switched at (0614). */
+    tabs: { you: 'You', workspace: 'Workspace', device: 'Device' },
+    tabsLabel: 'Where each is switched',
+    tabEmpty: 'Nothing here is switched at this level.',
     /** The one column under Needs attention: each row's switch at the level it is switched at. */
     onHead: 'On',
     onHeadWho: 'where it is switched',

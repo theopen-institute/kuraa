@@ -16,7 +16,8 @@ that does it.
 
 - **A session that runs out by time keeps its sockets.** Since 0226, ending a seat's sessions closes the sockets of
   sessions no longer live; one that simply expires closes them only when something next ends sessions on its seat.
-  Anyone with that cookie and a document open goes on editing until then.
+  Anyone with that cookie and a document open goes on editing until then. *(Done: [0613](0613-what-the-core-review-of-10-december-found.md),
+  M8: each minute's look over the seats ends them too.)*
 - **A server's `lockFolder` has the race `youStore` had.** Two servers starting at once from one folder can each read
   a stale lock, each remove it, and the second remove the first's fresh lock (`packages/server/src/index.ts`,
   `lockFolder`). `youStore` was fixed with a lock on the takeover itself (0225); the same fix fits here.

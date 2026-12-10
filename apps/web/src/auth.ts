@@ -12,7 +12,7 @@ import { TAB_KEYS, openKeys } from './present.js';
 import { forgetSignedOut, forgetUnscoped, retired } from './signout.js';
 
 const root = document.getElementById('auth')!;
-let server = { name: 'this server', domain: location.hostname, signedIn: false };
+let server: { name: string; domain: string; signedIn: boolean; accounts?: { domains: string[] | null; passwordLeast: number } | null } = { name: 'this server', domain: location.hostname, signedIn: false };
 /** Signing in as on a shared or public computer (0173): nothing kept in this browser, signed out sooner, no passkey left here. */
 let shared = false;
 
@@ -136,6 +136,8 @@ function start(): void {
     el('h2', { textContent: 'First time here?' }),
     el('div', { className: 'stack' },
       button('I use the Kuraa app on my computer', pair, { testid: 'auth-pair' }),
+      // An account here (0611): this server keeps the identity, and approves this browser itself.
+      server.accounts ? button('I have an account here (email and password)', byAccount, { testid: 'auth-account' }) : null,
       button('I have an invite link', join, { testid: 'auth-join' }),
     ),
     el('hr'),
@@ -246,18 +248,60 @@ function pair(): void {
         continue;
       }
       if (s.state !== 'signed-in' && !(s.state === 'approved' && s.options)) continue;
-      const given = await keysGiven(s, present, box);
-      // A shared computer: approved is signed in, with no passkey made here (0173); its keys kept for this tab.
-      if (s.state === 'signed-in') {
-        await adopt(given);
-        if (given) await keepForTab(given.keys);
-        return intoApp();
-      }
-      return makePasskey(id, s.name ?? '', s.options!, given);
+      return approved(id, s, present, box);
     }
   })().catch((e: Error) => {
     err.textContent = e.message;
   });
+}
+
+/** Approved (by the app, a browser, or an account): signed in for this visit on a shared computer, else a passkey made. */
+async function approved(id: string, s: Approval, present: KeyHex, box: { privateKey: CryptoKey }): Promise<void> {
+  const given = await keysGiven(s, present, box);
+  // A shared computer: approved is signed in, with no passkey made here (0173); its keys kept for this tab.
+  if (s.state === 'signed-in') {
+    await adopt(given);
+    if (given) await keepForTab(given.keys);
+    return intoApp();
+  }
+  return makePasskey(id, s.name ?? '', s.options!, given);
+}
+
+// --- An account here (0611) -------------------------------------------------
+//
+// Where this server keeps accounts, and so the identities of those who made one: their address and password, and the
+// identity kept here approves this browser as the app would approve its code (its key for changes too). Then a passkey,
+// as after any approval, or signed in for this visit on a shared computer.
+
+function byAccount(): void {
+  const err = errorLine();
+  const email = el('input', { type: 'email', autocomplete: 'username', required: true, dataset: { testid: 'auth-account-email' } });
+  const password = el('input', { type: 'password', autocomplete: 'current-password', required: true, dataset: { testid: 'auth-account-password' } });
+  const go = el('button', { type: 'submit', className: 'primary', textContent: 'Sign in', dataset: { testid: 'auth-account-go' } });
+  const form = el('form', { className: 'stack' },
+    el('label', {}, 'Email address', email),
+    el('label', {}, 'Password', password),
+    go,
+    err,
+  );
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    busy(go, err, async () => {
+      // This browser's own key, and a one-time key for keys to be sealed for it, as when the app approves it.
+      const present = await newKey();
+      const box = await newBox();
+      const { id } = await call<{ id: string }>('/pair', { shared, present: present.publicKey, box: box.publicKey });
+      await call(`/pair/${id}/account`, { email: email.value, password: password.value });
+      await approved(id, await call<Approval>(`/pair/${id}`), present, box);
+    })();
+  };
+  show(
+    el('h1', { textContent: `Sign in to ${server.name}` }),
+    el('p', { className: 'muted', textContent: `With the address and password of your account on ${server.name}, which keeps your identity.` }),
+    form,
+    el('p', { className: 'muted' }, 'Forgot your password? Reset it in the Kuraa app (Settings › You › Sign in with an email address…).'),
+    button('Back', start, { link: true }),
+  );
 }
 
 function makePasskey(pairing: string, name: string, options: PublicKeyCredentialCreationOptionsJSON, given: Given | null): void {

@@ -48,7 +48,7 @@ async function add() {
       <p v-if="!p.codes.value.length && !adding" class="khaani-muted">{{ S.noCodes }}</p>
       <ul class="khaani-code-list">
         <li v-for="c in p.codes.value" :key="c.id" class="khaani-code" :style="{ paddingLeft: `${c.depth * 14}px` }" :data-testid="`khaani-code:${c.label}`">
-          <span class="khaani-code-swatch" :style="{ background: c.color ?? 'var(--muted)' }" />
+          <span class="khaani-code-swatch" :style="{ backgroundColor: c.color ?? 'var(--muted)' }" />
           <span class="khaani-code-label">{{ c.label }}</span>
           <button type="button" class="khaani-link khaani-code-count" :title="S.retrieve(c.label)" @click="p.codebook.retrieve(c.id)">{{ S.passages(p.counts.value[c.id] ?? 0) }}</button>
           <button v-for="m in p.mapsOf(c.id)" :key="m.path" type="button" class="khaani-link" @click="p.open(m.path, $event)">{{ m.title }}</button>

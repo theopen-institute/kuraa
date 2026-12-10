@@ -173,13 +173,19 @@ export async function deleteFile(host: Host, path: string, o: { message?: string
       // A folder's open rooms go with it.
       if (isFolder) await host.dropRoomsUnder(path);
       else await host.dropRoom(path);
+      // Which space each file of one taken is in (0613 H1): an undo puts it back there, never onto the workspace's own branch.
+      const inSpaces = async (paths: string[]) => {
+        if (host.spaces?.ids().length) holding.inSpaces((await host.spaces.spacesOf(paths, await host.branchName())).inSpaces);
+      };
       let commit: string | null;
       if (theirs.length) {
         const gone = (await host.listFiles()).filter((p) => p.startsWith(`${path}/`) && !theirs.includes(p));
+        await inSpaces(gone);
         for (const p of gone) await holding.take(p);
         await removeEmptyFolders(abs);
         commit = await host.commitPaths(gone, o.message ?? `Delete ${path} (but others’ own files in it)`, o.by ?? []);
       } else {
+        await inSpaces([path, ...companions, ...(ownFiles ? [ownFiles] : [])]);
         await holding.take(path);
         for (const c of companions) {
           await holding.take(c);
@@ -202,4 +208,25 @@ export async function deleteFile(host: Host, path: string, o: { message?: string
   await followOrders(host, (orders) => ordersAfterDelete(orders, path), `Order after deleting ${path}`);
   void host.features.emit('delete', { path, folder: isFolder });
   return { commit, undo };
+}
+
+/**
+ * A held delete put back (0397) and committed into the history each file was in (0613 H1): a space's file into its
+ * space, as the delete found it, never onto the workspace's own branch, which every member fetches; one new to git
+ * where its folder's readers say (0069), as a file made there is; the rest the workspace's own. Its last commit. Call
+ * inside serial(), the clashes looked at first (DeletedFiles.clashes).
+ */
+export async function commitRestored(host: Host, undo: string, held: { path: string; spaces: ReadonlyMap<string, string> }): Promise<string | null> {
+  const paths = await host.deleted.putBack(undo);
+  const message = `Restore ${held.path}`;
+  const bySpace = new Map<string, string[]>();
+  // What was put back is in no commit now: each file of it untracked (a space's, no longer kept from plain git, too).
+  for (const p of await host.git.files({ others: true, tracked: false, paths })) {
+    const id = held.spaces.get(p) ?? (host.peers ? await host.peers.spaceForNew(p) : null);
+    if (id) bySpace.set(id, [...(bySpace.get(id) ?? []), p]);
+  }
+  let commit: string | null = null;
+  for (const [id, files] of bySpace) commit = (await host.commitIntoSpace(id, files, message)) ?? commit;
+  // The rest, the workspace's own: the spaces' files, read again, are kept from plain git once more.
+  return (await host.commitPaths(paths, message)) ?? commit;
 }

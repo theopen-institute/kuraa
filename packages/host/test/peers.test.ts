@@ -33,6 +33,7 @@ import { topicsFor } from '../src/peers/topics.js';
 import type { PeerNode } from '../src/peers/node.js';
 import { setKuraaVersion } from '../src/peers/versions.js';
 import { MIN_PROTOCOL, PROTOCOL, PeerLink, type ControlMessage } from '../src/peers/link.js';
+import type { RecordParts } from '../src/peers/gossip.js';
 import { dialTcp } from '../src/peers/tcp.js';
 import type { SwarmConnection } from 'hyperswarm';
 import type { JoinProgress } from '../src/peers/join.js';
@@ -1624,6 +1625,37 @@ describe('invite links', () => {
 
   // The audit of 2026-12: a device joining whose connection was replaced while it was let in had its link for one person
   // used up, and was let in on the next one silently: it waited for a welcome that never came, then could not join again.
+  // 0615: a welcome held every record in one message, and one over 16 MiB (some 25,000 records) closed the link it went
+  // on, so a workspace past that could no longer be joined. Here, one record a message (two after the welcome): the
+  // welcome's alone do not show the device welcoming to be in, so the device joining takes them all together.
+  it('welcome a device joining with the records in parts, taken together', async () => {
+    const dirA = repo();
+    const a = await start(dirA);
+    const node = a.host.peers!.node;
+    (node as unknown as { gossiping: { parts: RecordParts } }).gossiping.parts = { most: 2, bytes: 1024 * 1024, welcome: 1 };
+    const link = await inviteFrom(a);
+    const sent = vi.spyOn(PeerLink.prototype, 'send');
+    onTestFinished(() => sent.mockRestore());
+    const dir = await joinBy(link, 'bee');
+    expect(file(dir)).toBe(NOTES);
+    const at = sent.mock.calls.findIndex(([m]) => m.type === 'welcome');
+    const welcome = sent.mock.calls[at]![0] as Extract<ControlMessage, { type: 'welcome' }>;
+    expect(welcome.records).toHaveLength(1);
+    expect(welcome.parts).toBeGreaterThan(1);
+    // Its parts: the records messages sent on its link right after it.
+    const parts = sent.mock.calls.map(([m], i) => ({ m, on: sent.mock.contexts[i] })).slice(at + 1).filter((x) => x.on === sent.mock.contexts[at]).slice(0, welcome.parts);
+    expect(parts.map((x) => x.m.type)).toEqual(Array(welcome.parts).fill('records'));
+    const ws = (await node.identity.workspace())!.id;
+    expect((await node.identity.devicesIn(welcome.records, ws)).has(node.myKey)).toBe(false);
+    // All the device welcoming held, held by the one that joined.
+    // Or a later one of what a device says of itself (its `ack`, made again as it took the join): only the latest is kept.
+    const kept = JSON.parse(readFileSync(join(dir, '.git', 'kuraa', 'records.json'), 'utf8')) as { sig: string; kind: string; by: string }[];
+    const held = new Set([...kept.map((r) => r.sig), ...kept.filter((r) => r.kind === 'ack').map((r) => `ack:${r.by}`)]);
+    const welcomed = [welcome, ...parts.map((x) => x.m)].flatMap((m) => (m as { records: { sig: string; kind: string; by: string }[] }).records);
+    expect(welcomed.length).toBeGreaterThan(3);
+    expect(welcomed.filter((r) => !held.has(r.sig) && !(r.kind === 'ack' && held.has(`ack:${r.by}`)))).toEqual([]);
+  });
+
   it('for one person: welcome a device joining on the connection it has, its first gone while it was let in', async () => {
     const a = await start(repo());
     const node = a.host.peers!.node;

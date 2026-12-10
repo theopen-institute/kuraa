@@ -42,13 +42,13 @@ import { Reaching } from './reach.js';
 import { Announcing } from './announcing.js';
 import { NetworkView } from './network.js';
 import { BaseKeeper, type Settling } from './baseKeeper.js';
-import { Gossip, MAX_HAVE, MAX_RECORDS } from './gossip.js';
+import { Gossip, MAX_HAVE, MAX_RECORDS, inParts } from './gossip.js';
 import { Hellos } from './hellos.js';
 import { Admission } from './admission.js';
 import { Self } from './self.js';
 import { Connections, QUIET_MS, type Via } from './connections.js';
 import { SAVING_BATTERY } from '../paces.js';
-import { MIN_PROTOCOL, PROTOCOL, PeerLink, protocolsMeet, readHeads, readData, type ControlMessage, type DataFrame } from './link.js';
+import { BEFORE_LET_IN, MIN_PROTOCOL, PROTOCOL, PeerLink, protocolsMeet, readHeads, readData, type ControlMessage, type DataFrame } from './link.js';
 import { dataRefs } from './data.js';
 
 export interface NodeOptions {
@@ -204,6 +204,12 @@ const MAX_VERSIONS = 256;
  * more meanwhile, twice over. Past them, the link is closed.
  */
 const MAX_HELLOS_WAITING = 8;
+
+/**
+ * The most parts of records a welcome is said to come in (0615: welcome, parts), each MAX_RECORDS at the most: more
+ * than a workspace at its limits needs (60,000 records). Said more, the welcome is taken with this many.
+ */
+const MAX_WELCOME_PARTS = 24;
 
 /** How long a device found out of the workspace is kept connected, so it hears so first, before it is let go of (letGo). */
 const LET_GO_MS = 1000;
@@ -1121,6 +1127,10 @@ export class PeerNode {
       // Gone: the others hear it, and the workspace is looked up again on the schedule from its start.
       this.reaching.tellPresence();
       this.lookAgain();
+    }, {
+      // Joining: its welcome, and all its records, come from a device it has not let in yet (welcomed).
+      beforeLetIn: this.o.joining ? Infinity : BEFORE_LET_IN,
+      log: (m) => this.o.log(m),
     });
     this.links.set(key, link);
     // One message at a time, in the order sent: a room message never overtakes the hello before it. A device sending
@@ -1176,7 +1186,22 @@ export class PeerNode {
       }
       return this.hello(link, m);
     }
-    if (m.type === 'welcome') return this.welcomed(link, m);
+    if (m.type === 'welcome') {
+      // In parts (0615): its records, and as many messages of them after it, taken together.
+      const parts = Math.min(MAX_WELCOME_PARTS, typeof m.parts === 'number' && Number.isInteger(m.parts) && m.parts > 0 ? m.parts : 0);
+      if (!parts || !this.o.joining || link.accepted) return this.welcomed(link, m);
+      this.welcoming.set(link, { m, records: Array.isArray(m.records) ? [...m.records] : [], left: parts });
+      return;
+    }
+    const welcoming = this.welcoming.get(link);
+    if (welcoming) {
+      // The rest of its welcome's records; once all have come (or anything else does), the welcome is taken.
+      if (m.type === 'records' && Array.isArray(m.records)) welcoming.records.push(...m.records.slice(0, MAX_RECORDS));
+      if (m.type === 'records' && --welcoming.left > 0) return;
+      this.welcoming.delete(link);
+      await this.welcomed(link, { ...welcoming.m, records: welcoming.records });
+      if (m.type === 'records') return;
+    }
     // Turned away, whether this device took the other in or not: a device joining has not yet (0072).
     if (m.type === 'bye') {
       // Logged from a device let in, or while joining (whoever turns this one away says why): not a stranger's words (0112).
@@ -1255,6 +1280,8 @@ export class PeerNode {
 
   /** Links this device said bye on: told nothing more (prove), and nothing more taken from (message). */
   private readonly turnedAway = new WeakSet<PeerLink>();
+  /** A welcome in parts (0615), with its records so far, and how many parts are still to come. */
+  private readonly welcoming = new WeakMap<PeerLink, { m: Extract<ControlMessage, { type: 'welcome' }>; records: unknown[]; left: number }>();
   /** Hellos taken from each link not let in yet (MAX_HELLOS_WAITING). */
   private readonly hellosWaiting = new WeakMap<PeerLink, number>();
 
@@ -1461,10 +1488,19 @@ export class PeerNode {
     }).catch((e: Error) => this.logUnlessClosing(e));
   }
 
-  /** Welcome a device let in by a link (heard): what it needs to set itself up, with the workspace's secret, which the link no longer carries (0050). */
+  /**
+   * Welcome a device let in by a link (heard): what it needs to set itself up, with the workspace's secret, which the
+   * link no longer carries (0050). Its records in parts (0615), the welcome holding as many as fit in one message
+   * (a device of a release before takes those whole), the rest in records messages after it, which a device of this
+   * release takes with the welcome, and one before takes as records from a device it has let in.
+   */
   private async welcome(link: PeerLink): Promise<void> {
     const members = (await this.identity.members()).filter((x) => x.key !== link.key);
-    link.send({ type: 'welcome', name: this.name, members: members.map((x) => ({ key: x.key, name: x.name })), branch: await this.o.branch(), records: await this.identity.records(), secret: this.ws.secret });
+    const welcome = { type: 'welcome' as const, name: this.name, members: members.map((x) => ({ key: x.key, name: x.name })), branch: await this.o.branch(), secret: this.ws.secret };
+    const room = Math.max(0, this.gossiping.parts.welcome - Buffer.byteLength(JSON.stringify(welcome)));
+    const [first = [], ...rest] = inParts(await this.identity.records(), { ...this.gossiping.parts, first: room, firstMost: Infinity });
+    link.send({ ...welcome, records: first, ...(rest.length ? { parts: rest.length } : {}) });
+    for (const records of rest) link.send({ type: 'records', records });
   }
 
   /**

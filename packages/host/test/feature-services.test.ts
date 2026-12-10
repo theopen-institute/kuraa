@@ -116,6 +116,13 @@ describe('services, edits and files, for features (0196, step 10)', () => {
     expect(git('log', '-1', '--format=%s')).toBe('Add to new/more.json');
     // Not .git, and not without saying so.
     expect((await feature('cite', { path: '.git/config', line: 'x' })).status).toBe(403);
+    // Nor the core's own files, however named (0613 L2): its components, run.json, a folder's order; nor out of the
+    // workspace. The workspace's bibliography is what it is there for.
+    for (const path of ['.kuraa/features.json', 'notes/../.kuraa/run.json', '.KURAA/Features.json', '.kuraa-order', 'notes/.kuraa-order', '.GIT/config']) {
+      expect((await feature('cite', { path, line: 'x' })).status, path).toBe(403);
+    }
+    expect((await feature('cite', { path: '../outside.json', line: 'x' })).status).toBe(400);
+    expect(await (await feature('cite', { path: '.kuraa/references.json', line: 'one' })).json()).toEqual({ changed: true });
     await expect(ctxOf.unsaid!.edit('refs.json', () => 'x', { message: 'x' })).rejects.toThrow(/"may": \["workspace\.edit"\]/);
   });
 

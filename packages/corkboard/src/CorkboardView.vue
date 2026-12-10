@@ -359,7 +359,7 @@ const folderCard = (i: Item) => i.card as FolderCard | null;
         @keydown="nudge($event, i)"
       >
         <span class="corkboard-row-title" role="cell">
-          <span v-if="docCard(i)?.label" class="corkboard-dot" :style="{ background: labelColour(docCard(i)!.label!) }" :title="docCard(i)!.label!" />
+          <span v-if="docCard(i)?.label" class="corkboard-dot" :style="{ backgroundColor: labelColour(docCard(i)!.label!) }" :title="docCard(i)!.label!" />
           <button type="button" :data-testid="`row-open:${i.path}`" @click="openItem(i, $event)"><FileIcon class="corkboard-icon" :icon="i.icon" />{{ i.title }}</button>
         </span>
         <template v-if="i.kind === 'document'">

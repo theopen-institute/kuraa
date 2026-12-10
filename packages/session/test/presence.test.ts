@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import { Awareness } from 'y-protocols/awareness';
 import { ySyncPluginKey } from 'y-prosemirror';
-import { FRAGMENT } from '../src/model.js';
+import { FRAGMENT, NEUTRAL_COLOUR, peerColour } from '../src/model.js';
 import { marginPlaces, monogram, trackTyping, TYPING_FIELD } from '../src/presence.js';
 
 const stops: (() => void)[] = [];
@@ -78,5 +78,15 @@ describe('the margin', () => {
     expect(monogram('𝒵oë')).toBe('𝒵');
     expect(monogram('')).toBe('?');
     expect(monogram(undefined)).toBe('?');
+  });
+});
+
+describe('a peer’s colour (L5, 0613)', () => {
+  it('is a colour as #rgb or #rrggbb, else the neutral one: nothing a peer says reaches CSS as it was sent', () => {
+    expect(peerColour('#e5484d')).toBe('#e5484d');
+    expect(peerColour('#0aF')).toBe('#0aF');
+    for (const bad of ['url(https://evil.example/t.png)', 'red', '#e5484d; background: url(x)', '#12345', '', undefined, null, 7, { r: 1 }]) {
+      expect(peerColour(bad)).toBe(NEUTRAL_COLOUR);
+    }
   });
 });

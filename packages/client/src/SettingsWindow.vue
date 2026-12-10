@@ -8,8 +8,8 @@
 // - Host (0485): the features switched on for this device, and their settings for it, kept on it (SettingsDevice,
 //   0417 §10); then the host's (SettingsHost), for everyone using it, changed by whoever runs it. One section, on a
 //   computer running its own host and in a browser on a server alike.
-// - Components (SettingsComponents, 0095): every component, with a column for
-//   each of those it is switched at: the host, the workspace and you.
+// - Components (SettingsComponents, 0095): every component, a tab for each level
+//   it is switched at (0614): You, Workspace, Device.
 // - Acknowledgments (SettingsAcknowledgments, 0267): the open-source projects
 //   Kuraa is built on. Nothing to set there.
 //
@@ -405,7 +405,7 @@ function onEscape() {
             @host="section = 'host'"
           />
           <SettingsAcknowledgments v-if="section === 'acknowledgments'" :hub="hub" />
-          <!-- Components from elsewhere (0196, step 8): its owner's to see, add and remove; at the foot of the list (0585, step 3). -->
+          <!-- Components from elsewhere (0196, step 8): its owner's to see, add and remove; at the foot of the Device tab (0614). -->
           <ComponentsElsewhere v-if="section === 'components' && hostForm.editable.value && componentsListed" :hub="hub" :shell="shell" :form="hostForm" />
         </div>
       </div>

@@ -26,6 +26,8 @@ export const PROJECT_FILE = '.kuraa-khaani.yml';
 export const KIND_FIELD = 'khaani-type';
 /** The field that named it before (0570–0596): read only to move it to {@link KIND_FIELD}, a step on the dashboard. */
 export const OLD_KIND_FIELD = 'khaani';
+/** The header field a new observation is dated by: the day it was made, on the writer's computer. */
+export const DATE_FIELD = 'khaani-date';
 
 export const KINDS = ['observation', 'field-memo', 'reading-response', 'literature-memo', 'concept-map', 'theory-memo'] as const;
 export type Kind = (typeof KINDS)[number];
@@ -438,7 +440,7 @@ export interface KindsFrom {
 }
 
 /** Fields no kind is copied from: the document's own, and Kuraa's. */
-const NOT_KINDS = new Set(['title', KIND_FIELD, OLD_KIND_FIELD, 'from', 'argument', 'source', 'code', 'synopsis', 'kuraa-document-id', 'document-id']);
+const NOT_KINDS = new Set(['title', KIND_FIELD, OLD_KIND_FIELD, DATE_FIELD, 'from', 'argument', 'source', 'code', 'synopsis', 'kuraa-document-id', 'document-id']);
 
 /** A header field's values as text: one value, or a list's (an import's multi-select); none for anything else. */
 export function fieldValues(v: unknown): string[] {

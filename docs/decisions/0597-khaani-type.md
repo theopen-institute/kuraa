@@ -16,7 +16,8 @@ it (`applies: { field: khaani-type, is: field-memo }`), it is the field the kind
 the graph finds by it (`[khaani-type:observation]`). Everything else about a kind is as 0570 says: what the dashboard
 and the pages call it (a *kind*) is unchanged; only the field's name is.
 
-**A flat prefix, not a map.** Khaani's fields to come are named `khaani-…` beside it, each a field of its own.
+**A flat prefix, not a map.** Khaani's fields to come are named `khaani-…` beside it, each a field of its own, as
+the first already is (`khaani-date:`, a new observation's day, 0570).
 `khaani: { type: …, … }`, one field holding a map, was not taken: the shapes' `applies:` and `fields:`, a set's
 columns, the line under the title and the graph's `[field:value]` all name a field by its name, and none reads inside
 a map. Kuraa names its own fields with dashes already (`shape-version`, `kuraa-document-id`).

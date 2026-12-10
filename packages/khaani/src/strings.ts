@@ -41,6 +41,8 @@ export const S = {
   datedHead: 'Date',
   add: (kind: string) => `New ${kind.toLowerCase()}`,
   titlePlaceholder: (kind: string) => `Title of the new ${kind.toLowerCase()}…`,
+  quickObservation: 'New observation',
+  quickObservationPlaceholder: 'What did you observe? A title, then Enter',
   none: (many: string) => `No ${many.toLowerCase()} yet.`,
   from: 'From',
   fromMissing: (x: number) => `${plural(x, 'link', 'links')} to a document not in the project`,

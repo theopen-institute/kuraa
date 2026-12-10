@@ -71,6 +71,15 @@ describe('Kuraa Khaani', () => {
     expect(p.steps.some((s: { about: string }) => s.about === 'study/notes/dawn.md')).toBe(false);
   });
 
+  it('dates a new observation by the day the client says (khaani-date), and reads that day back', async () => {
+    await post('project', { folder: 'study' });
+    const { path } = await post('new', { folder: 'study', kind: 'observation', title: 'Tea at the stall', date: '2026-12-10' });
+    expect(file(path)).toContain('khaani-date: 2026-12-10');
+    const p = await json('/api/features/khaani/project?folder=study');
+    expect(p.documents.find((d: { path: string }) => d.path === path)).toMatchObject({ kind: 'observation', dated: '2026-12-10' });
+    expect((await api('/api/features/khaani/new', { method: 'POST', body: JSON.stringify({ folder: 'study', kind: 'observation', title: 'Later', date: 'today', by: ANA }) })).status).toBe(400);
+  });
+
   it('makes a concept map with its three sections, and gives a document a kind', async () => {
     await post('project', { folder: 'study' });
     const { path } = await post('new', { folder: 'study', kind: 'concept-map', title: 'Trust' });

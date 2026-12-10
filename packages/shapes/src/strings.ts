@@ -1,6 +1,8 @@
 // Shapes' words (0586).
 const list = (names: readonly string[]) => (names.length <= 1 ? (names[0] ?? 'document') : `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`);
 const a = (name: string) => `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name}`;
+/** A name in a sentence: *the claim*, a name that is not a word kept as written. */
+const lower = (name: string) => `the ${/^[A-Z][a-z]/.test(name) ? name.charAt(0).toLowerCase() + name.slice(1) : name}`;
 
 export const S = {
   line: 'What this kind of document holds',
@@ -31,6 +33,20 @@ export const S = {
   keepsOut: (kind: string) => `${a(kind).replace(/^a/, 'A')} takes nothing more here`,
   belongsHere: (heading: string) => `${heading} belongs here`,
   fixed: 'These words are the shape’s',
+  // Items and their categories, in place (0607).
+  add: (name: string) => `＋ ${name}`,
+  itemHandle: 'Drag to move, or click for more',
+  groupHandle: 'Move or remove',
+  unnamed: (name: string) => `${name} name`,
+  moveTo: (name: string) => `Move to ${name}`,
+  quoted: (words: string) => `“${words}”`,
+  unnamedOne: (name: string) => lower(name).replace(/^the /, 'the unnamed '),
+  moveOutOf: (name: string) => `Move out of ${name}`,
+  moveUp: 'Move up',
+  moveDown: 'Move down',
+  deleteItem: (name: string) => `Delete ${lower(name)}`,
+  ungroup: (name: string) => `Remove ${lower(name)}, keep what it holds`,
+  deleteGroup: (name: string) => `Delete ${lower(name)} and all it holds`,
   // The page of shapes (0586 §9, step 4).
   pageTitle: 'Shapes',
   pageLabel: 'The shapes of this workspace',

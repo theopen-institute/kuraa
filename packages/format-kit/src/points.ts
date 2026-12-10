@@ -21,7 +21,9 @@ export const POINTS = Object.freeze({
   // kuraa.format 4.4 (0586): what shapes read of a document's nodes (`DocumentSemantics`' paragraph, list, item, quote,
   // table, div, span and an empty span; made: a heading with its id, a span, a div), and the shapes themselves
   // (`@kuraa-writer/format-kit/shapes`).
-  'kuraa.format': '4.4', // contribution point, passed on by kuraa.formats, kuraa.document-types and shown.view
+  // kuraa.format 4.5 (0607): an item and a list made (`make.item`, `make.list`), for a shape's items added in place;
+  // a shape's part says what it is called (`label`), and what a part takes is read from its expression (`partTakes`).
+  'kuraa.format': '4.5', // contribution point, passed on by kuraa.formats, kuraa.document-types and shown.view
   // A block renderer: a drawing made of a code block's text (Mermaid's).
   // kuraa.block 1.2 (0475): what it needs fetched first (`needs`, given as `downloads`), and the block changed from its
   // drawing (`edit`).

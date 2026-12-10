@@ -97,6 +97,11 @@ export function pandocSemantics(schema: Schema, own?: DocumentSemantics): Docume
         const inner = content?.length ? content : [schema.nodes.paragraph?.create()].filter((n) => !!n);
         return schema.nodes.fenced_div?.create({ attrs, fence: 3 }, inner) ?? null;
       },
+      item: (content, checked) => {
+        const inner = content?.length ? content : [schema.nodes.paragraph?.create()].filter((n) => !!n);
+        return schema.nodes.list_item?.createChecked({ checked: checked ?? null }, inner) ?? null;
+      },
+      list: (items, ordered) => (items.length ? ((ordered ? schema.nodes.ordered_list : schema.nodes.bullet_list)?.createChecked(null, items) ?? null) : null),
     },
   };
   if (!own) return base;

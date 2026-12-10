@@ -60,10 +60,13 @@ export interface ShapeHeading {
   words: string[];
 }
 
-/** A named part of a shape. */
+/**
+ * A named part of a shape. A section or an item may say what it is called, for people (`label: Claim`; `called`,
+ * @since 4.5): what a control adding one says (*＋ Claim*), else its heading's words, else its name.
+ */
 export type ShapePart =
-  | { name: string; kind: 'section'; heading: ShapeHeading; content: ShapeExpr | null }
-  | { name: string; kind: 'item'; starts: { doclink: string[] } | null; content: ShapeExpr | null }
+  | { name: string; kind: 'section'; heading: ShapeHeading; content: ShapeExpr | null; called?: string | null }
+  | { name: string; kind: 'item'; starts: { doclink: string[] } | null; content: ShapeExpr | null; called?: string | null }
   | { name: string; kind: 'div'; id: string | null; class: string | null; content: ShapeExpr | null }
   | { name: string; kind: 'fixed'; text: string }
   | { name: string; kind: 'field'; field: ShapeField; label: string | null };
@@ -347,7 +350,10 @@ function readPart(name: string, def: unknown, problem: (s: string) => void): Sha
       return null;
     }
   };
-  if (def.heading !== undefined) return { name, kind: 'section', heading: readHeading(def.heading, say), content: content() };
+  const called = def.label === undefined ? null : str(def.label);
+  if (def.label !== undefined && !called) say('label: not words');
+  if (def.label !== undefined && def.heading === undefined && def.item === undefined) say('label: only a section or an item says one (a field says its own)');
+  if (def.heading !== undefined) return { name, kind: 'section', heading: readHeading(def.heading, say), content: content(), called };
   if (def.item !== undefined) {
     const it = isObject(def.item) ? def.item : {};
     let starts: { doclink: string[] } | null = null;
@@ -356,7 +362,7 @@ function readPart(name: string, def: unknown, problem: (s: string) => void): Sha
       if (!m) say('starts with something other than doclink(…)');
       else starts = { doclink: m[1]!.split('|').map((x) => x.trim()).filter(Boolean) };
     }
-    return { name, kind: 'item', starts, content: content() };
+    return { name, kind: 'item', starts, content: content(), called };
   }
   if (def.div !== undefined) {
     const d = isObject(def.div) ? def.div : typeof def.div === 'string' ? { class: def.div } : {};
@@ -1109,7 +1115,8 @@ export function starterBlocks(shape: Shape, make: NonNullable<DocumentSemantics[
 export function shapePartName(shape: Shape, name: string): string {
   const p = shape.parts[name];
   if (!p) return name;
-  if (p.kind === 'section') return p.heading.words[0] ?? p.heading.id ?? name;
+  if (p.kind === 'section') return p.heading.words[0] ?? p.called ?? p.heading.id ?? name;
+  if (p.kind === 'item') return p.called ?? name;
   if (p.kind === 'field') return p.label ?? p.field.label;
   if (p.kind === 'fixed') return `“${p.text.length > 40 ? `${p.text.slice(0, 37)}…` : p.text}”`;
   return name;
@@ -1144,6 +1151,37 @@ export function guardRefuses(shape: Shape, before: ShapeResult, after: ShapeResu
     had.set(key(f), n - 1);
   }
   return null;
+}
+
+/**
+ * What a section takes, read from its content expression (0607): the items of its lists (the part they are, and
+ * whether the first list it names is a task list), and the sections it takes as named groups of them (a section part
+ * whose heading names neither words nor an id: any heading, its words the group's name). What a control adding one
+ * offers, for any shape; nothing where its part says no content.
+ */
+export interface ShapeTakes {
+  items: { part: string; task: boolean } | null;
+  groups: string[];
+}
+
+export function partTakes(shape: Shape, name: string): ShapeTakes {
+  const p = shape.parts[name];
+  const out: ShapeTakes = { items: null, groups: [] };
+  if (p?.kind !== 'section' || !p.content) return out;
+  const walk = (e: ShapeExpr) => {
+    if (e.t === 'rep') return walk(e.e);
+    if (e.t !== 'el') return e.items.forEach(walk);
+    const el = e.el;
+    if (el.t === 'list' && el.items && !out.items) {
+      const item = [...partsNamed(el.items, false)].find((n) => shape.parts[n]?.kind === 'item');
+      if (item) out.items = { part: item, task: el.task };
+    } else if (el.t === 'part') {
+      const g = shape.parts[el.name];
+      if (g?.kind === 'section' && !g.heading.words.length && !g.heading.id && !out.groups.includes(el.name)) out.groups.push(el.name);
+    }
+  };
+  walk(p.content);
+  return out;
 }
 
 /** Every match of a part, however deep. */

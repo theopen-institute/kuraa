@@ -7,7 +7,8 @@
 //   password forgotten (a passcode, and a new one at once);
 // - move-in, the bridge from your control to the server's: where this device keeps your identity, it is moved to an
 //   account on the server, made for it (the address proved the same way);
-// - move-out, the bridge back: where a server keeps it, the password, and this device keeps it from then on.
+// - move-out, the bridge back: where a server keeps it, the password, and this device keeps it from then on;
+// - email: where a server keeps it, the account's address changed (the new one proved by a passcode, then the password).
 //
 // What was done comes back (`done`) in words, for Settings › You (or the welcome) to say.
 import { computed, ref, shallowRef } from 'vue';
@@ -17,7 +18,7 @@ import { vFocus } from './vue.js';
 
 const props = defineProps<{
   account: AccountShell;
-  mode: 'sign-in' | 'move-in' | 'move-out';
+  mode: 'sign-in' | 'move-in' | 'move-out' | 'email';
   /** The server keeping your identity (move-out). */
   kept?: ServerAccountInfo | null;
   /** Your name as set here, for an account made. */
@@ -27,7 +28,8 @@ const emit = defineEmits<{ done: [said: string, recoveryMade?: boolean] }>();
 const T = S.serverAccount;
 
 const address = ref('');
-const server = shallowRef<AccountServer | null>(null);
+/** The server: asked for first; for a change of address, the one keeping your identity. */
+const server = shallowRef<AccountServer | null>(props.mode === 'email' && props.kept ? { server: props.kept.server, name: '', accounts: { domains: null, passwordLeast: 0 } } : null);
 /** In sign-in: signing in, making an account, or choosing a password anew. */
 const kind = ref<'sign-in' | 'make' | 'reset'>(props.mode === 'move-in' ? 'make' : 'sign-in');
 const email = ref('');
@@ -42,7 +44,9 @@ const error = ref<string | null>(null);
 const note = ref<string | null>(null);
 
 /** A passcode is asked for: making an account, moving your identity into one, or choosing a password anew. */
-const needsProof = computed(() => props.mode === 'move-in' || kind.value !== 'sign-in');
+const needsProof = computed(() => props.mode === 'move-in' || props.mode === 'email' || kind.value !== 'sign-in');
+/** A new password is chosen (not for a change of address, which asks the one you have). */
+const choosing = computed(() => needsProof.value && props.mode !== 'email');
 /** The server keeping your identity, by its host name. */
 const keptName = computed(() => {
   try {
@@ -99,6 +103,11 @@ const finish = () => step(async () => {
   const a = props.account;
   const at = server.value!;
   const o = { server: at.server, email: email.value.trim(), password: password.value };
+  if (props.mode === 'email') {
+    const failed = await a.changeEmail({ proof: proof.value!, password: password.value });
+    if (failed) return failed;
+    return void emit('done', T.emailChanged(email.value.trim().toLowerCase()));
+  }
   if (props.mode === 'move-in') {
     const failed = await a.moveIn({ ...o, proof: proof.value! });
     if (failed) return failed;
@@ -156,13 +165,14 @@ const takeBack = () => step(async () => {
     </form>
 
     <template v-else>
-      <p class="menu-facts" data-testid="account-server-name"><strong>{{ server.name }}</strong></p>
+      <p v-if="mode === 'email'" class="menu-facts">{{ T.changeEmailExplain(keptName) }}</p>
+      <p v-else class="menu-facts" data-testid="account-server-name"><strong>{{ server.name }}</strong></p>
       <p v-if="server.accounts.domains?.length" class="menu-facts">{{ T.domains(server.accounts.domains) }}</p>
 
       <!-- An address proved first, where an account is made, a password chosen anew, or your identity moved here. -->
       <form v-if="needsProof && !proof" @submit.prevent="passcodeId ? confirm() : sendPasscode()">
         <label class="server-account-field">
-          <span>{{ T.email }}</span>
+          <span>{{ mode === 'email' ? T.newEmail : T.email }}</span>
           <input v-model="email" v-focus type="email" autocomplete="email" :disabled="!!passcodeId" data-testid="account-email">
         </label>
         <label v-if="passcodeId" class="server-account-field">
@@ -186,12 +196,12 @@ const takeBack = () => step(async () => {
         </label>
         <label class="server-account-field">
           <span>{{ kind === 'reset' ? T.newPassword : T.password }}</span>
-          <input v-model="password" type="password" :autocomplete="needsProof ? 'new-password' : 'current-password'" data-testid="account-password">
+          <input v-model="password" type="password" :autocomplete="choosing ? 'new-password' : 'current-password'" data-testid="account-password">
         </label>
-        <p v-if="needsProof" class="menu-facts">{{ T.passwordAbout(least) }}</p>
+        <p v-if="choosing" class="menu-facts">{{ T.passwordAbout(least) }}</p>
         <div class="menu-actions">
           <button type="submit" class="primary" :disabled="!password || (!needsProof && !email.trim()) || (kind === 'make' && mode === 'sign-in' && !yourName.trim()) || busy" data-testid="account-go">
-            {{ mode === 'move-in' ? T.moveInGo : kind === 'sign-in' ? T.signIn : kind === 'make' ? T.makeGo : T.resetGo }}
+            {{ mode === 'email' ? T.changeEmailGo : mode === 'move-in' ? T.moveInGo : kind === 'sign-in' ? T.signIn : kind === 'make' ? T.makeGo : T.resetGo }}
           </button>
         </div>
       </form>

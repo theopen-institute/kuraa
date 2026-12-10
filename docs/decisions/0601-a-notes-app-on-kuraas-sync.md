@@ -457,7 +457,23 @@ In this order, each its own step:
    puts the folder back. Only a notes workspace can be joined (the notes host refuses others), and Kuraa makes one only
    by joining a notes app's, so the way between the two is the notes app's invite. The app's person is named as the Mac's
    user (`NSFullUserName`), not yet one of their devices (6, above).
-9. **iPhone.** The same shape: BareKit is already there (0275), and background sync (0327) carries over.
+9. **iPhone.** *Spiked (2026-12-10, the owner's choice of next step).* `node apps/notes-ios/build.mjs` builds it
+   (`--run` starts it on a Simulator without Simulator.app's window; `--device`, signed with `KURAA_APPLE_TEAM`;
+   `--check`, unsigned). The same shape as the Mac's: its own Swift is one file (`apps/notes-ios/App/NotesApp.swift`:
+   a search field over the notes, Return making one, a note opened to edit, its conflicts above it, sync's dialogs in a
+   menu), and it shares the rest with the Mac app (the notes, their cache, conflicts, the host, sync's dialogs:
+   `apps/notes-mac/Sources`, with `#if os(macOS)` where the two differ). Its host is the same notes bundle, packed for
+   iOS with its 40 addons made frameworks (`packages/host-bare/build.mjs --ios --notes`, into `dist/ios-notes/`: Kuraa's
+   iOS app unchanged); BareKit comes as the Swift package the Mac app uses, which brings the framework both iOS apps
+   pin. What differs on a phone: no FSEvents, so what the host writes of other devices' work it says (`{changed}`), and
+   the app reads those notes again (the Mac reads them once more at most); and the app goes to the background, where
+   the host commits what changed and lets its devices go (Bare's suspend; `NotesHost.suspend`, as Kuraa's hub does on a
+   phone), says so, and the app gives the system's time back; coming back, it reaches them again (`resume`). Its folders
+   are hidden, as on the Mac. Tried on an iPhone Simulator: joined a Kuraa host's notes by an invite link (Kuraa's note
+   in the phone's folder), a note written there in Kuraa's (committed by the phone's identity), the second start ready
+   in 510 ms, suspended when another app came forward and resumed when it came back, a note Kuraa wrote meanwhile there
+   then. Not yet: a real iPhone (`--device`), background rounds to sync while away (0327's, which Kuraa's app has),
+   its icon, and the dialogs and the editor tried by hand.
 
 ## 6. The core's changes reviewed (2026-12-10)
 

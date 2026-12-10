@@ -2,7 +2,7 @@
 import type { ChunkRef, RunRecord, RunSessionInfo } from '@kuraa-writer/session/model';
 import type { AccountServer, DeviceAsking, LostCredential, PersonInfo, ServerAccountInfo } from './shell.js';
 import { inFlightWhile } from './presentSigning.js';
-import { IDENTITY_LINE_HEADER, identityLineFor } from './identityLine.js';
+import { ACCOUNT_PASSWORD_HEADER, IDENTITY_LINE_HEADER, identityHeaders, identityLineFor } from './identityLine.js';
 import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type FeatureStatus, type Json, type RouteDef, type SlotChoices } from '@kuraa-writer/feature-kit';
 import type { NamedStyle, NamedTheme } from '@kuraa-writer/theme-kit';
 import type { LanguagePack } from '@kuraa-writer/language-kit';
@@ -60,9 +60,11 @@ export class HostApi {
       } catch { /* not JSON */ }
       // An act needing your identity's key, kept nowhere here (0454): asked for the line, then asked again with it, once.
       const headers = (init.headers ?? {}) as Record<string, string>;
-      if (res.status === 428 && (body as { needIdentity?: unknown } | undefined)?.needIdentity === true && !headers[IDENTITY_LINE_HEADER]) {
-        const line = await identityLineFor(msg);
-        if (line) return this.req(path, { ...init, headers: { ...headers, [IDENTITY_LINE_HEADER]: line } });
+      // Where a server keeps your identity (0611), your account's password instead, for the server to lend its key.
+      if (res.status === 428 && (body as { needIdentity?: unknown } | undefined)?.needIdentity === true && !headers[IDENTITY_LINE_HEADER] && !headers[ACCOUNT_PASSWORD_HEADER]) {
+        const account = await this.serverAccount().catch(() => null);
+        const given = await identityLineFor(msg, account);
+        if (given) return this.req(path, { ...init, headers: { ...headers, ...identityHeaders(given, account) } });
       }
       if (res.status === 404 && (body as { noWorkspace?: unknown } | undefined)?.noWorkspace === true) this.onGone?.();
       throw new ApiError(res.status, msg, body);
@@ -289,6 +291,7 @@ export class HostApi {
   accountSignIn(o: { server: string; email: string; password: string }) { return this.json('/api/person/account/sign-in', { method: 'POST', body: JSON.stringify(o) }); }
   accountReset(o: { server: string; proof: string; password: string }) { return this.json('/api/person/account/reset', { method: 'POST', body: JSON.stringify(o) }); }
   accountMoveIn(o: { server: string; email: string; proof: string; password: string }) { return this.json('/api/person/account/move-in', { method: 'POST', body: JSON.stringify(o) }); }
+  accountChangeEmail(o: { proof: string; password: string }) { return this.json<{ account: ServerAccountInfo | null }>('/api/person/account/email', { method: 'POST', body: JSON.stringify(o) }); }
   accountMoveOut(password: string) { return this.json<{ recoveryMade: boolean; leftOnServer?: string }>('/api/person/account/move-out', { method: 'POST', body: JSON.stringify({ password }) }); }
   importPerson(line: string) { return this.json('/api/person/import', { method: 'POST', body: JSON.stringify({ line }) }); }
   exportPerson() { return this.json<{ line: string }>('/api/person/export').then((r) => r.line); }

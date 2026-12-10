@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { accountYouMessage, resolveIdentity, verifyHex, vouchMessage, type KeyEvent } from '@kuraa-writer/host';
-import { createPerson, keepVouched, moveOffer, movedAway, readPerson, requestKey, signingFile, signingKey, takeFromServer } from '../../host/src/peers/person.js';
+import { createPerson, holdsIdentity, keepVouched, moveOffer, movedAway, readPerson, requestKey, signingFile, signingKey, takeFromServer, withIdentityKey } from '../../host/src/peers/person.js';
 import { Accounts, AccountRefused, emailOf, FREE_TRIES, PASSWORD_LEAST, type AccountsOptions } from '../src/accounts.js';
 import type { Mail } from '../src/mail.js';
 import { Web } from '../src/web.js';
@@ -179,6 +179,41 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const d = await device();
     await expect(x.a.signIn({ email: 'ada@example.org', password: PASSWORD, device: d.said('Phone') })).rejects.toEqual(refusal(400));
     await expect(x.a.signIn({ email: 'ada@example.org', password: 'a new password here', device: d.said('Phone') })).resolves.toMatchObject({ vouched: expect.any(Object) });
+  });
+
+  it('changes an account’s address to one proved and free, and finds it by its identity’s id meanwhile', async () => {
+    const x = accounts();
+    const ada = await made(x);
+    await made(x, 'bob@example.org');
+    // An address with an account already is given no passcode that works (as to make one), so never a proof.
+    x.clock.now += 61_000;
+    await x.a.passcode('bob@example.org');
+    expect(codeIn(x.mails.at(-1)!)).toBeUndefined();
+    const proof = await prove(x, 'ada@new.example.org');
+    await expect(x.a.changeEmail({ email: 'ada@example.org', password: 'not the password', proof })).rejects.toEqual(refusal(400));
+    expect(await x.a.changeEmail({ email: 'ada@example.org', password: PASSWORD, proof })).toEqual({ email: 'ada@new.example.org' });
+    // The old address no longer signs in; the identity's id finds it, with the password, and says the new address.
+    await expect(x.a.signIn({ email: 'ada@example.org', password: PASSWORD, device: ada.said('Laptop') })).rejects.toEqual(refusal(400));
+    expect(await x.a.lend({ email: 'ada@example.org', password: PASSWORD, person: ada.r.vouched.id })).toMatchObject({ email: 'ada@new.example.org' });
+    // Another's id with this password finds nothing of theirs.
+    const bobId = (await x.a.list()).find((a) => a.email === 'bob@example.org')!.person;
+    await expect(x.a.lend({ email: 'nobody@example.org', password: 'not bob’s password', person: bobId })).rejects.toEqual(refusal(400));
+    expect(x.mails.slice(-2).map((m) => [m.to, m.subject])).toEqual([
+      ['ada@example.org', 'Your account on Field server has a new address'],
+      ['ada@new.example.org', 'Your account on Field server'],
+    ]);
+  });
+
+  it('lends the identity’s key to a device for one act, by the password, held there for that act alone', async () => {
+    const x = accounts();
+    const laptop = await made(x);
+    await expect(x.a.lend({ email: 'ada@example.org', password: 'not the password' })).rejects.toEqual(refusal(400));
+    const { key } = await x.a.lend({ email: 'ada@example.org', password: PASSWORD });
+    expect(holdsIdentity((await readPerson(laptop.file))!)).toBe(false);
+    const during = await withIdentityKey(key, async () => readPerson(laptop.file));
+    expect(during && holdsIdentity(during)).toBe(true);
+    expect(holdsIdentity((await readPerson(laptop.file))!)).toBe(false);
+    expect(readFileSync(laptop.file, 'utf8')).not.toContain(key);
   });
 
   it('takes an identity from the device holding it (Move…), which lets its key go; the recovery key stays the person’s', async () => {

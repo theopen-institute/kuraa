@@ -236,6 +236,7 @@ KURAA_SMTP='smtp://kuraa%40example.org:app-password@mail.example.org:587' \
 
 `--smtp` takes the mail server's address in place of `KURAA_SMTP` (but a flag is seen by anyone listing the
 computer's processes); `--account-domains example.org` keeps accounts to addresses at those domains.
+`kuraa-host server accounts` lists them (address, name, how many devices, since when), never a key or a password.
 
 **Whoever runs the server can act as the people whose identities it keeps**, and so can anyone who breaks into it or
 reads their mail: each person is told so as they choose an account. Accounts are kept in `accounts.json` in the

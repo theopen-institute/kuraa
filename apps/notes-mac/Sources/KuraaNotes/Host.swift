@@ -8,6 +8,25 @@
 // these notes by; or another workspace joined by one, the notes here carried into it (`join`).
 import BareKit
 import Foundation
+#if os(iOS)
+import UIKit
+#endif
+
+#if os(macOS)
+/**
+ * What the host calls this device among the notes' devices, and the person the notes app is where it is made a first
+ * time: named as this Mac and its user are.
+ */
+let deviceName = "\(Host.current().localizedName ?? "Mac") (notes)"
+let personName = NSFullUserName().isEmpty ? "Notes" : NSFullUserName()
+#else
+/**
+ * On a phone, its kind (its own name is the system's to give only to apps granted it); the person "Notes" until it is
+ * one of theirs.
+ */
+@MainActor let deviceName = "\(UIDevice.current.model) (notes)"
+let personName = "Notes"
+#endif
 
 /** Whose the notes app is: its person's name, and whether it is one of their devices (vouched for, 0454). */
 struct Whose: Equatable {
@@ -83,9 +102,8 @@ final class NotesHost: ObservableObject {
         "KURAA_NOTES_DATA=\(data.path)",
         // libgit2 alone, no git program beside it (as on a phone): its long calls on a thread of their own (build.mjs).
         "KURAA_GIT=libgit2-alone",
-        "KURAA_DEVICE_NAME=\(Host.current().localizedName ?? "Mac") (notes)",
-        // The person the notes app is, where it is made a first time: named as this Mac's user is.
-        "KURAA_PERSON_NAME=\(NSFullUserName().isEmpty ? "Notes" : NSFullUserName())",
+        "KURAA_DEVICE_NAME=\(deviceName)",
+        "KURAA_PERSON_NAME=\(personName)",
       ]
       if let invite { arguments.append("KURAA_INVITE=\(invite)") }
       try worklet.start(bundles.appendingPathComponent("notes.bundle"), arguments: arguments)
@@ -167,6 +185,42 @@ final class NotesHost: ObservableObject {
       if worklet !== w { c.resume() } else { exitWaiters.append(c) }
     }
     ending.cancel()
+  }
+
+  #if os(iOS)
+  /** Suspended (a phone's app in the background), and the system's time asked for meanwhile. */
+  private var suspended = false
+  private var background: UIBackgroundTaskIdentifier = .invalid
+
+  /**
+   * Going to the background: the host told (Bare's suspend: it commits what changed and lets its devices go), and
+   * given the system's time for it; it says when it is done (`suspended`), which gives that time back.
+   */
+  func toBackground() {
+    guard let worklet, !suspended else { return }
+    suspended = true
+    background = UIApplication.shared.beginBackgroundTask(withName: "Notes saved") { [weak self] in self?.suspendedNow() }
+    worklet.suspend(linger: 25_000)
+  }
+
+  /** Back: the host resumed (Bare's resume), reaching its devices again. */
+  func toForeground() {
+    guard let worklet, suspended else { return }
+    suspended = false
+    suspendedNow()
+    worklet.resume()
+    print("host: resumed")
+  }
+  #endif
+
+  /** The host has committed and let its devices go: the system's time given back. */
+  private func suspendedNow() {
+    #if os(iOS)
+    if background != .invalid {
+      UIApplication.shared.endBackgroundTask(background)
+      background = .invalid
+    }
+    #endif
   }
 
   /** Until it is ready, or has failed (why, then). */
@@ -280,6 +334,14 @@ final class NotesHost: ObservableObject {
   private func heard(_ line: Data) {
     guard let o = try? JSONSerialization.jsonObject(with: line) as? [String: Any] else { return }
     if let log = o["log"] as? String { print("host: \(log)") }
+    // What it wrote of other devices' work: read again (a phone has no FSEvents; on a Mac, read once more at most).
+    if let changed = o["changed"] as? [String], let store {
+      store.changedOnDisk(changed.map { store.folder.appendingPathComponent($0).path })
+    }
+    if o["suspended"] as? Bool == true {
+      print("host: suspended")
+      suspendedNow()
+    }
     if o["ready"] != nil {
       let ms = Int(Date().timeIntervalSince(started ?? Date()) * 1000)
       print("host: ready \(ms) ms after the worklet was started (inside: \(o["ms"] ?? "?") ms), memory \(o["memory"] ?? "?")")
@@ -290,6 +352,8 @@ final class NotesHost: ObservableObject {
       }
       // From now on the notes are saved through the host.
       store?.saver = { [weak self] file, base, text in self?.save(file, base: base, text: text) }
+      // Its folder made by joining (an invite at the first start): read now, as a Mac's FSEvents would have it.
+      if let store, store.notes.isEmpty { store.changedOnDisk([store.folder.path]) }
       for c in readyWaiters { c.resume() }
       readyWaiters = []
     }

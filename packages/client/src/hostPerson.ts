@@ -86,6 +86,7 @@ export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
       signIn: (o) => attempt(() => api.accountSignIn(o)),
       reset: (o) => attempt(() => api.accountReset(o)),
       moveIn: (o) => attempt(() => api.accountMoveIn(o)),
+      changeEmail: (o) => attempt(() => api.accountChangeEmail(o)),
       moveOut: (password) => answered(() => api.accountMoveOut(password)),
     },
     pairing: { start: () => api.offerPairing('device'), state: (id) => api.pairingState(id), cancel: (id) => api.cancelPairing(id) },

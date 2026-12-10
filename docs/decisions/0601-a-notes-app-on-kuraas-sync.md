@@ -430,7 +430,7 @@ In this order, each its own step:
    `:::: {.conflict}` block, each device's version, and what both started from) is shown above the note as choices, not
    as its markup (`Conflicts.swift`): *Keep this* for either version, or *Keep both*, each an edit saved and synced as any;
    a note holding one is marked ⚠︎ in the list.
-8. **The app as an app.** *Built (2026-12-10), but the menu bar:* `node apps/notes-mac/scripts/make-app.mjs`
+8. **The app as an app.** *Built (2026-12-10):* `node apps/notes-mac/scripts/make-app.mjs`
    makes `apps/notes-mac/dist/Kuraa Notes.app` (69 MB): the Swift build, BareKit (Apple silicon alone, as the addons
    are), the notes bundle and the 40 addons its header names, in `Contents/Resources/host`, where the app looks when
    `KURAA_NOTES_BUNDLES` is not set. Signed by this Mac's Developer ID with the hardened runtime (V8's JIT allowed:
@@ -438,13 +438,18 @@ In this order, each its own step:
    to /Applications. Its icon is drawn as it is made (`scripts/icon.swift`: Kuraa's tile and pen, as lines of writing).
    **⌃⌥N** brings the notes forward from any app, the search box ready (a hot key of Carbon's, which asks no permission),
    and puts them away when they are in front; the app keeps running, syncing, with its window closed, opened again by the
-   key or the Dock (`HotKey.swift`). Other keys, or none, are chosen in *Settings…* (⌘,), by typing them (with ⌘, ⌃ or
-   ⌥; Esc leaves them as they were), kept in the app's defaults; keys another app holds are refused, in words, and the
-   keys before kept, and the window's hint names the keys chosen. Whether it lives in the menu bar instead of the Dock, to
-   come. `KURAA_NOTES_BACKGROUND=1` starts it without coming forward (and without the key), for scripted runs: a run that
-   came forward once took what the person was typing in another app.
+   key or its menu-bar icon (`HotKey.swift`). Other keys, or none, are chosen in *Settings…* (⌘,), by typing them
+   (with ⌘, ⌃ or ⌥; Esc leaves them as they were), kept in the app's defaults; keys another app holds are refused, in
+   words, and the keys before kept, and the window's hint names the keys chosen.
 
-   **Sync from the window** (Sync menu, and the window's foot): *Invite a Device…* shows an invite link to these notes
+   It lives in the menu bar, not the Dock (the owner's choice, 2026-12-10): no Dock icon (`LSUIElement`), and an icon in
+   the menu bar whose menu has what the Dock and the app's menu gave (Show Notes with its keys, how sync stands, the
+   Sync dialogs, Settings…, Quit); ⌘, and the editing keys still reach the window through the app's menu, unseen. Its
+   notes stay in its own folder by default, not one the person sees (the owner's choice, 2026-12-10).
+   `KURAA_NOTES_BACKGROUND=1` starts it without coming forward (and without the key or the menu-bar icon), for
+   scripted runs: a run that came forward once took what the person was typing in another app.
+
+   **Sync from the window** (the menu-bar icon's menu, and the window's foot): *Invite a Device…* shows an invite link to these notes
    (one device, 24 hours), for Kuraa's File › Add a workspace… › Join from an invite link, or another notes app; *Join a
    Workspace…* joins one by its link, the notes here carried into it: the host stopped (what was typed saved and committed
    first), the folder set aside beside it ("Notes before joining …", kept), the workspace joined where it was, each note set
@@ -471,8 +476,6 @@ them open (both hosts). Lint keeps the peer layer and the notes host from loadin
 ## Not decided
 
 - Its name, which is its own, not the name of the app it follows.
-- Where its notes are by default: the app's own folder (the spike), or a folder the person sees (`~/Notes`, or one in
-  iCloud Drive, 0103's notice then applying).
 - Whether Kuraa shows the notes' workspace in some way of its own, or as any workspace.
 - Whether the notes host is a process of its own (Bare's runtime, carried in the app) in place of a worklet in the app's
   process: the same code, its memory kept apart from the window's, and the app's start untouched by it either way.

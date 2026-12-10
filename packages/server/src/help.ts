@@ -71,6 +71,10 @@ export function serverTopics(run = 'kuraa-host server', base = 'server'): HelpTo
             ['--no-seat-credentials', 'Seats keep none of their people’s credentials.'],
             ['--push-key <file.p8>, --push-key-id <id>, --push-team <team>', 'The wake relay, for whoever holds the app’s push key: phones woken by the devices they sync with. All three together.'],
             ['--push-topic <topic>', 'The app’s push topic (default org.kuraa.ios).'],
+            ['--accounts', 'Keep accounts: people may keep their identity here, in this server’s control, and sign in with an email address and a password. Takes --smtp and --mail-from.'],
+            ['--smtp <smtp://user:password@host:587>', 'The mail server accounts’ passcodes are sent by (or KURAA_SMTP, kept out of the process list).'],
+            ['--mail-from <address>', 'What accounts’ mail comes from (kuraa@example.org).'],
+            ['--account-domains <example.org,…>', 'Accounts only for addresses at these domains. Repeatable.'],
           ],
         },
         {
@@ -159,6 +163,15 @@ export function serverTopics(run = 'kuraa-host server', base = 'server'): HelpTo
       ],
       options: [{ flags: [['--owner', 'Words making whoever types them the owner (the owner before stays an admin).'], DATA] }],
       see: [cmd('people'), cmd('join')],
+    },
+    {
+      command: cmd('accounts'),
+      group: 'Server',
+      summary: 'The accounts it keeps, and the identities in its control',
+      usage: [`${cmd('accounts')} [--data <folder>]`],
+      about: ['Each by its email address, its person’s name, the first characters of their identity’s id, how many devices it vouched for, and since when. Never a key or a password. Kept only where it runs with --accounts.'],
+      options: [{ flags: [DATA] }],
+      see: [cmd('people')],
     },
     {
       command: cmd('people'),

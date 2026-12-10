@@ -31,6 +31,10 @@
 //     [--push-key <file.p8> --push-key-id <id> --push-team <team> [--push-topic org.kuraa.ios]]
 //                                      the wake relay (0400), for whoever holds the app's push key: phones
 //                                      woken by the devices they sync with (/push/)
+//     [--accounts --smtp <smtp://…> --mail-from <address> [--account-domains example.org,…]]
+//                                      accounts (0611): identities kept here, in the server's control, signed in
+//                                      to by an email address and a password; passcodes mailed by SMTP (KURAA_SMTP
+//                                      in place of --smtp)
 //   [--engine r [--env podman]]        run code for the members' devices (0368), sandboxed only; for every
 //                                      member ([--run-for members], the default) or none of them (own: a
 //                                      server has no person); [--max-run 60] the longest a run may take,
@@ -85,7 +89,7 @@ function fail(m: string, code = 1): never {
 }
 
 /** Its commands, besides running it (each has a topic in help.ts). */
-export const SERVER_COMMANDS = ['join', 'list', 'status', 'remove', 'key', 'new-key', 'pair', 'people', 'owner', 'unadmin'];
+export const SERVER_COMMANDS = ['join', 'list', 'status', 'remove', 'key', 'new-key', 'pair', 'people', 'accounts', 'owner', 'unadmin'];
 
 /** A whole number flag of at least `min`, if given: refused at once rather than failing later. */
 function whole(flag: string, value: string | undefined, min = 1): number | undefined {
@@ -181,6 +185,14 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
       for (const a of admins) console.log(`${a.id}  ${a.name}  admin`);
       process.exit(0);
     }
+    if (command === 'accounts') {
+      // The accounts kept here (0611), for whoever runs the server: never their keys or passwords.
+      const { Accounts } = await import('./accounts.js');
+      const list = await new Accounts({ file: join(data, 'accounts.json'), mail: async () => undefined, serverKey: '', name: '', origin: '' }).list();
+      if (!list.length) say('no accounts here (--accounts keeps them)');
+      for (const a of list) console.log(`${a.email}  ${a.name}  ${a.person.slice(0, 8)}  ${a.devices} device${a.devices === 1 ? '' : 's'}  since ${new Date(a.made).toISOString().slice(0, 10)}`);
+      process.exit(0);
+    }
     if (command === 'owner' || command === 'unadmin') {
       const id = rest[0];
       if (!id) usage(`${name} ${command} <id>: their identity's id (or its first 8 characters or more), as ${name} people says it`);
@@ -264,10 +276,16 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   const port = whole('port', values.port, 0) ?? SERVER_PORT;
   // Its web side (0170), where asked for: the web client it came with (from the repository, the one built in apps/web).
   const staticDir = values.static ?? (o.released ? join(o.released.here, 'web') : resolve(dirname(fileURLToPath(import.meta.url)), '../../../apps/web/dist'));
-  const webFlags = ['tls-cert', 'tls-key', 'behind-proxy', 'web-port', 'web-host', 'http-port', 'web-origin', 'trust-proxy', 'acme-email', 'acme-staging', 'name', 'static', 'no-seat-backups', 'no-seat-credentials', 'no-seat-devices', 'push-key', 'push-key-id', 'push-team', 'push-topic'] as const;
+  const webFlags = ['tls-cert', 'tls-key', 'behind-proxy', 'web-port', 'web-host', 'http-port', 'web-origin', 'trust-proxy', 'acme-email', 'acme-staging', 'name', 'static', 'no-seat-backups', 'no-seat-credentials', 'no-seat-devices', 'push-key', 'push-key-id', 'push-team', 'push-topic', 'accounts', 'account-domains', 'smtp', 'mail-from'] as const;
   const pushFlags = ['push-key', 'push-key-id', 'push-team'] as const;
   if (pushFlags.some((f) => values[f] !== undefined) && !pushFlags.every((f) => values[f] !== undefined)) fail('The wake relay takes --push-key, --push-key-id and --push-team together', 2);
   if (!values['web-domain'] && webFlags.some((f) => values[f] !== undefined)) fail(`--${webFlags.find((f) => values[f] !== undefined)} is for the web side: give --web-domain too`, 2);
+  // Accounts (0611): mail proves an address, so they take an SMTP server; its address, password and all, from KURAA_SMTP
+  // where it is not given (a flag's is seen by anyone listing this computer's processes).
+  const smtp = values.smtp ?? process.env.KURAA_SMTP;
+  if (values.accounts && (!smtp || !values['mail-from'])) fail('Accounts send mail: --accounts takes --smtp (or KURAA_SMTP) and --mail-from', 2);
+  const forAccounts = (['account-domains', 'smtp', 'mail-from'] as const).find((f) => values[f] !== undefined);
+  if (!values.accounts && forAccounts) fail(`--${forAccounts} is for accounts: give --accounts too`, 2);
   if (values['web-domain'] && !existsSync(join(staticDir, 'auth.html'))) fail(`No web client with a sign-in page in ${staticDir}: build it (pnpm web:build), or name one with --static`, 2);
   // Its access code: an empty one (KURAA_TOKEN= left empty in the service's file) is refused, as it would let anyone in.
   const token = values.token ?? process.env.KURAA_TOKEN;
@@ -289,6 +307,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
         ...(values.name ? { name: values.name } : {}),
         ...(values['no-seat-backups'] ? { seatBackups: false } : {}),
         ...(values['no-seat-credentials'] || values['no-seat-devices'] ? { seatCredentials: false } : {}),
+        ...(values.accounts ? { accounts: { smtp, mailFrom: values['mail-from'], domains: (values['account-domains'] ?? []).flatMap((d) => d.split(',')).map((d) => d.trim()).filter(Boolean) } } : {}),
         ...(values['push-key'] ? { push: { keyFile: values['push-key'], keyId: values['push-key-id']!, team: values['push-team']!, topic: values['push-topic'] ?? 'org.kuraa.ios' } } : {}),
       }
     : undefined;
@@ -420,6 +439,10 @@ function parse(argv: string[], name: string, topics: HelpTopic[]) {
       'push-key-id': { type: 'string' },
       'push-team': { type: 'string' },
       'push-topic': { type: 'string' },
+      accounts: { type: 'boolean' },
+      'account-domains': { type: 'string', multiple: true },
+      smtp: { type: 'string' },
+      'mail-from': { type: 'string' },
       engine: { type: 'string', multiple: true },
       env: { type: 'string' },
       'run-for': { type: 'string' },

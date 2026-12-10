@@ -88,7 +88,9 @@ export { forSeat, youDir, type YouSource } from './youStore.js';
 export { lockForProcess, processAlive } from './processLock.js';
 // A seat's person's present key (0174, step 2): changes to the workspace signed in their browser.
 export { WaitingSigner, type PresentOptions, type PresentVouch } from './peers/present.js';
-export { approveMessage, keyNameMessage, vouchMessage } from './peers/records.js';
+export { accountYouMessage, approveMessage, keyNameMessage, vouchMessage } from './peers/records.js';
+// An identity's log, made, read and followed (0611: a server keeping identities makes them, and takes them in by a move).
+export { incept, moveText, readEvent, resolve as resolveIdentity, type KeyEvent, type UnsignedMove } from './peers/kel.js';
 
 /** Join a workspace from an invite link (loads the peer layer, and Hyperswarm with it, only when called). */
 export async function joinWorkspace(o: import('./peers/join.js').JoinOptions) {

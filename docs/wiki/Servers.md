@@ -220,6 +220,34 @@ people; `--acme-staging`, Let's Encrypt's service for trying it out. To try it o
 `pnpm web:build`, then `pnpm server --web-domain localhost --behind-proxy`, and open
 `http://localhost:4323` (browsers allow passkeys on `localhost` without HTTPS).
 
+### Accounts: an email address and a password
+
+*[Decision 0611](../decisions/0611-server-held-identities.md).* With `--accounts`, a server with a web side keeps
+accounts, and the identities of the people who choose one: **in the server's control**, beside the usual way of keeping
+your identity on a device of your own. A person makes an account from the app (Settings › You, or the welcome) with
+their email address, proved by a passcode the server mails to it, and a password; the server makes their identity and
+holds its key, and each device they sign in on is vouched for by it. A forgotten password is reset by a passcode
+mailed, at once. Nothing changes for a server without `--accounts`.
+
+```sh
+KURAA_SMTP='smtp://kuraa%40example.org:app-password@mail.example.org:587' \
+  kuraa-host server … --web-domain kuraa.example.org --accounts --mail-from 'Kuraa <kuraa@example.org>'
+```
+
+`--smtp` takes the mail server's address in place of `KURAA_SMTP` (but a flag is seen by anyone listing the
+computer's processes); `--account-domains example.org` keeps accounts to addresses at those domains.
+`kuraa-host server accounts` lists them (address, name, how many devices, since when), never a key or a password.
+
+**Whoever runs the server can act as the people whose identities it keeps**, and so can anyone who breaks into it or
+reads their mail: each person is told so as they choose an account. Accounts are kept in `accounts.json` in the
+server's folder, with the identities' keys and passwords (by scrypt), readable only by the server's user: back it up
+with the server's keys, and keep it as safe.
+
+A person can move their identity between the two ways at any time, from Settings › You: from the device holding it to
+an account (*Move your identity to a server account…*), their recovery key staying theirs; or back to a device of
+theirs (*Keep your identity on this device instead…*), which moves it to keys of its own, so that nothing the server
+kept is any use; the account is deleted then.
+
 ### Pages published
 
 A server with `--web-domain` also serves the pages its workspaces' members publish, to anyone with the link

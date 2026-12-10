@@ -1,0 +1,90 @@
+# 0613 · What the core review of 10 December found
+
+> Follows [0249](0249-what-the-audit-leaves-open.md) and [0474](0474-what-the-core-still-held-of-components.md),
+> on [0418](0418-the-core-the-shell-and-surfaces.md)'s line between fundamentals and built-in elements.
+
+**Status: accepted; a list being worked through.** The owner asked (2026-12-10): *"Do a complete review of the core
+architecture. Identify any bugs or structural inefficiencies. If there is anything that is currently in core that
+should be moved out, or if there is any way to better encapsulate different core functions, please suggest it."* Then,
+of the report: *"Do everything you suggest, in the order you gave."*
+
+The report (outside the repository: `field-notes/kuraa-core-review-2026-12-10.md`) was read on `main` at 3e356854f by
+five reviewers, one per area: the hub, persistence, peers, the shell, the desktop. Nothing was run. What it found is
+here, by the report's own names, so that it is kept in the repository. Each item is struck by the change that does it,
+which names its commit or its own record. The order is the report's: privacy and security, then sync, then structure
+that removes kinds of bug, then moves out of the core, then the large files split.
+
+## 1. Privacy and security
+
+- **H1.** Undoing a delete commits a space's file onto the workspace's own branch: the delete took it out of its space,
+  so on its way back `spaceOf` no longer knows it (`http.ts` restore, `deleted-files.ts` `putBack`).
+- **H2.** A branch switched outside the app never rewrites the spaces' files (0066 promises it does): the old branch's
+  stay, are no longer excluded, and the outside sweep commits them to everyone, or the old bytes onto the space's new
+  branch.
+- **M1.** `commitToBranch` asks the spaces of the branch checked out, not the room's.
+- **2A**, for all three: one `historyOf(path, branch)` in `spaces.ts` that every writer asks.
+- **M4.** A link (`?host=…&token=…`) points the web page at any server, which can then ask for the identity line.
+- **L5.** A peer's presence colour is bound to CSS `background` unchecked (`url(…)` fetched by every viewer); the same
+  for annotation and workspace colours in components.
+- **L1.** Putting a workspace's folder away is not owner-only, though deleting the workspace is.
+- **L2.** `ctx.edit` lets a component change the core's own files (`.kuraa/features.json`, `run.json`, order files).
+- **L3.** A request to a workspace still opening is buffered whole, before the token is checked, with no limit.
+- **L4.** The hub's CORS reply does not allow PUT.
+- **M8.** A session that runs out by time keeps its WebSocket (0249's item, worse on a shared computer).
+- **M9.** A link not yet accepted can send 16 MiB frames, each parsed, on 64 links at once.
+
+## 2. Sync
+
+- **H3.** `welcome` and `answerWant` send every record in one message; a frame over 16 MiB closes the link (secret-stream's
+  limit), so a workspace past about 25,000 records can no longer be joined, and a member can push it there.
+- **M2.** A commit made outside the app on the branch checked out is never announced (0249's slow outside commit).
+- **M3.** Links (symlinks) get into the workspace's own commits through `stageInto`, and every other device refuses them.
+- **L6.** The index updated after HEAD moved can throw, and the commit is then never announced.
+- **L7.** Files written whole without `writeAtomic`: `.kuraa-order`, pasted images, `.git/info/exclude`, room marks, and
+  two more.
+- **L8.** Nothing keeps two hosts off one workspace's folder.
+- **L20.** A commit signed by `git commit-tree` (`commit.gpgsign`) has no time limit.
+- **L21.** Packs deleted by `tidy` stay mapped in the other libgit2 thread.
+- **M5.** The notes app's worklet decodes each chunk as UTF-8 on its own, so a character split between two is lost.
+- **M6.** Downloaded code that never answers is never marked bad.
+- **M7.** A join or copy ending after its hub closed opens a host nobody closes.
+- **L9–L12, L23.** The desktop: a dead shell leaves its hub closing without end; update checks stopped by a timeout; the
+  platform's versions behind platform-kit's; links and menu bar items reaching the wrong person's window; joined pages
+  given the dictionary and speech; the hub's token in a browser's history.
+- **L13–L15.** The peers: resume racing suspend; an append to the base that failed never tried again; `lead` and `pass`
+  taken unsigned from any writer.
+- **L16–L19, L22.** The shell and the hub: caret places lost on switching workspace; a component's page part that
+  failed to load never tried again; links from other apps naming files by rules of their own; stale answers after a
+  switch; closed hubs kept reachable.
+
+## 3. Structure that removes kinds of bug
+
+- **2B.** One commit builder (0249 counted six; there are eight), in `Repository`, with one rule for links and modes.
+- **2C.** The policy evaluator from before the base (0078's, about 430 lines) retired for `policyInOrder(movingOrder(…))`.
+- **2D.** Every peer message checked once by its schema as it arrives (`PeerLink.deliver`); one JSON-lines framing; the
+  signed texts still built outside the kernel moved into it.
+- **2E.** The hub's routes in a table, each with its gate.
+- **2G.** The duplications: the two component contexts, the person callbacks, the app's own files, notes-host's copy of
+  integrate, the desktop's and phone's entries, the data folder and keys in two languages.
+- **2H.** The wasted work: file lookups by Map in the client, `git status` by pathspec, spaces read by the commit's
+  changes, header caches made one, references rewritten from the index, seats' sessions in memory, polling replaced by
+  the change feed, the desktop's reader thread.
+
+## 4. Out of the core, and kept apart within it
+
+1. Downloads, a service of their own, out of the Runner.
+2. The session layer engine-neutral: the ProseMirror binding the editor's, run records the run broker's messages.
+3. Notifications: the core no longer names the `notifications` feature.
+4. A hub-level `kuraa.workspaces` service: imports across workspaces, system search and moves elsewhere on it.
+5. The server's own code out of the hub into `packages/server`.
+6. A narrow `WorkspaceFiles` port; drawings, shown text, outside links, linked documents, order and held deletes on it.
+7. The kernel's root export only what two devices must agree on; the rest under subpaths; HookBus and images out (0249).
+8. The shell's leftovers: the editor's id, `nameInFiles`, the client's unused dependencies explained.
+9. The desktop's update hold and people's shape decided by the host.
+10. The desktop's bridge reached only through `ctx.platform`; `drag_out` kept to the workspaces' folders.
+11. Runner, renders and tools: not moved yet (they wait on 1 and 2).
+
+## 5. The large files split
+
+`hub.ts`, `HostFeatures`, `peers.ts`, `policy.ts`, `identity.ts`, `person.ts`, `node.ts`, `App.vue`, `featureHost.ts`,
+`strings.ts`, one module a merge, by the seams the report names.

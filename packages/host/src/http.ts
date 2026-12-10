@@ -28,6 +28,8 @@ import { checkPortable, deleteFile, lexists, renameFile } from './file-moves.js'
 import { renderRoutes } from './render-routes.js';
 import { toolRoutes } from './tool-routes.js';
 import { credentialRoutes } from './credential-routes.js';
+import { accountRoutes } from './account-routes.js';
+import { ACCOUNT_PASSWORD_HEADER, accountLentFor } from './serverAccount.js';
 import { keepSealKey } from './sealing.js';
 import { personRoute } from './person-parts.js';
 import { serveTyped } from './feature-routes.js';
@@ -610,11 +612,11 @@ const historyRoutes: Route[] = [
 // (managePerson: a hub on loopback, 0047): this computer's signing key, your identity if it is here, and your keys
 // the workspace knows of.
 /** person.ts, its acts on keys bound to the host's person (personAt, 0479): never a default, which would be the first person's. */
-const personKeys = async (host: Host) => {
+export const personKeys = async (host: Host) => {
   const m = await import('./peers/person.js');
   return { ...m, ...m.personAt(personFileOf(host)) };
 };
-const hostPerson = async (host: Host) => {
+export const hostPerson = async (host: Host) => {
   if (!host.options.managePerson) throw new HttpError(404, 'Your identity is managed only on the computer running this host, while it is not open to the network');
   const keys = await personKeys(host);
   const p = await keys.readPerson();
@@ -647,20 +649,20 @@ const knownKeys = async (host: Host, id: string): Promise<string[]> => {
  * Made, imported or revoked: said now by every workspace that syncs (the hub tells
  * them all, through personChanged), or by this one alone if the host is on its own.
  */
-const personChanged = async (host: Host) => {
+export const personChanged = async (host: Host) => {
   if (host.options.personChanged) await host.options.personChanged();
   else await host.peers?.node.signingKey();
 };
 /** Your signing keys a move of your identity keeps (0454): those workspaces know to be yours and this device's, and `more`, but those revoked. */
-const keysKept = async (host: Host, id: string, more: string[] = []): Promise<string[]> => {
+export const keysKept = async (host: Host, id: string, more: string[] = []): Promise<string[]> => {
   const keys = await personKeys(host);
   const gone = new Set((await keys.revokedKeys()).map((r) => r.key));
   const own = (await keys.signingKey()).publicKey.toString('hex');
   return [...new Set([...(await knownKeys(host, id)), own, ...more])].filter((k) => !gone.has(k));
 };
 /** Your settings' workspace as a device of it here knows it (0205), for the identity's line; none where not kept here. */
-const youSource = async (host: Host) => (host.options.youSource ? await host.options.youSource().catch(() => null) : null) ?? undefined;
-const keysDo = async (fn: () => Promise<unknown>) => {
+export const youSource = async (host: Host) => (host.options.youSource ? await host.options.youSource().catch(() => null) : null) ?? undefined;
+export const keysDo = async (fn: () => Promise<unknown>) => {
   try {
     await fn();
   } catch (e) {
@@ -1608,7 +1610,7 @@ const formatRoutes: Route[] = (['GET', 'POST'] as const).map((method) => route(m
   } else send(res, r.status ?? 200, r.json ?? null);
 }));
 
-const ROUTES: Route[] = [...formatRoutes, ...workspaceRoutes, ...runRoutes, ...renderRoutes, ...toolRoutes, ...fileRoutes, ...historyRoutes, ...peerRoutes, ...personRoutes, ...pairingRoutes, ...backupRoutes, ...credentialRoutes, ...outsideLinkRoutes, ...writingRoutes, ...openFileRoutes, ...featureRoutes];
+const ROUTES: Route[] = [...formatRoutes, ...workspaceRoutes, ...runRoutes, ...renderRoutes, ...toolRoutes, ...fileRoutes, ...historyRoutes, ...peerRoutes, ...personRoutes, ...accountRoutes, ...pairingRoutes, ...backupRoutes, ...credentialRoutes, ...outsideLinkRoutes, ...writingRoutes, ...openFileRoutes, ...featureRoutes];
 
 /** The route for a request, and the groups of its path. */
 function findRoute(method: string, path: string, routes: Route[] = ROUTES): { route: Route; params: string[] } | null {
@@ -1625,7 +1627,7 @@ function findRoute(method: string, path: string, routes: Route[] = ROUTES): { ro
 }
 
 /** Your identity's routes and pairing's: what a hub serves itself, with no workspace open (personRequest). */
-const PERSON_ROUTES: Route[] = [...personRoutes, ...pairingRoutes];
+const PERSON_ROUTES: Route[] = [...personRoutes, ...accountRoutes, ...pairingRoutes];
 
 /**
  * Your identity, on a hub with no workspace open (0386, 0402): its routes (`/api/person…`, `/api/pair…`) answered by
@@ -1661,7 +1663,11 @@ export function requestUrl(req: IncomingMessage): URL | null {
 
 export function createRequestHandler(host: Host) {
   // An identity line pasted for this request (0454), held for it alone.
-  const pasted = (req: IncomingMessage, act: () => Promise<boolean>) => (req.headers['x-kuraa-identity'] ? personKeys(host).then((m) => m.pastedFor(req.headers, act)) : act());
+  // Or your identity's key lent by the server keeping it, for your account's password (0611).
+  const pasted = (req: IncomingMessage, act: () => Promise<boolean>) => {
+    const withLine = () => (req.headers['x-kuraa-identity'] ? personKeys(host).then((m) => m.pastedFor(req.headers, act)) : act());
+    return req.headers[ACCOUNT_PASSWORD_HEADER] ? accountLentFor(req.headers, personFileOf(host), withLine) : withLine();
+  };
   return (req: IncomingMessage, res: ServerResponse): Promise<boolean> => pasted(req, () => handle(req, res)).catch((err: Error) => {
     if (!res.headersSent) send(res, err instanceof HttpError ? err.status : 500, errorBody(err));
     return true;

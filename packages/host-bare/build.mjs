@@ -98,6 +98,26 @@ const fills = {
   },
 };
 
+// Node's worker_threads, as Bare has it (bare-worker), loaded when first used, not when imported: bare-worker makes a
+// broadcast channel as it loads, on a SharedArrayBuffer, which Bare on JavaScriptCore has not ("Unsupported operation",
+// 0601 §5 step 3), so that a host there, with no thread of its own (KURAA_GIT_THREAD=0), never loads it.
+const WORKER_NAMES = ['Worker', 'MessageChannel', 'MessagePort', 'BroadcastChannel', 'parentPort', 'workerData', 'isMainThread', 'setEnvironmentData', 'getEnvironmentData', 'preload'];
+const lazyWorkers = {
+  name: 'bare-lazy-workers',
+  setup(b) {
+    b.onResolve({ filter: /^(node:)?worker_threads$/ }, (args) =>
+      args.namespace === 'bare-lazy-workers' ? { path: 'node:worker_threads', external: true } : { path: 'worker_threads', namespace: 'bare-lazy-workers' });
+    b.onLoad({ filter: /.*/, namespace: 'bare-lazy-workers' }, () => ({
+      contents: [
+        "let m = null; const w = () => (m ??= require('node:worker_threads'));",
+        `module.exports = Object.defineProperties({}, Object.fromEntries(${JSON.stringify(WORKER_NAMES)}.map((k) => [k, { enumerable: true, get: () => w()[k] }])));`,
+      ].join('\n'),
+      loader: 'js',
+      resolveDir: HERE,
+    }));
+  },
+};
+
 // What a component's host half is given by name under Bare (src/host-halves.ts, 0364): the host's own copy of each
 // shared module given to host halves (packages/host/shared-modules.json, 0403), resolved as the host resolves it (from the host, else through
 // the feature contract, as host-shared.ts does), so that it is the one module the host itself uses; and Node's modules,
@@ -158,7 +178,7 @@ async function bundle(name, source, start, more = []) {
     // Node's host halves; repositoryThreaded.ts, for a worker in TypeScript), which say so should one be reached here.
     define: { 'import.meta.url': '__kuraaMetaUrl', 'import.meta.dirname': '__dirname', 'import.meta.filename': '__filename', 'import.meta.resolve': '__kuraaMetaResolve' },
     banner: { js: "var __kuraaMetaUrl = 'file://' + __filename; var __kuraaMetaResolve = (s) => { throw new Error('import.meta.resolve(' + s + '): Node\\'s, not under Bare'); };" },
-    plugins: [fills, halves, ...more],
+    plugins: [lazyWorkers, fills, halves, ...more],
     logLevel: 'warning',
   });
   writeFileSync(join(OUT, `${name}-entry.cjs`), [...start, `require('./${name}.cjs')`, ''].join('\n'));

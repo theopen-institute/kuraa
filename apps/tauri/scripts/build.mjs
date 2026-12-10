@@ -5,6 +5,8 @@
 //   node scripts/build.mjs           the app, for release (what it updates from: KURAA_UPDATES)
 //   node scripts/build.mjs --test    the app the desktop tests drive (src/testing.rs), never released: on a Mac
 //                                    its bundle; elsewhere target/release/Kuraa, its resources beside it
+//   node scripts/build.mjs --app     on a Mac, the app alone, signed, without the downloads (the DMG, zip and
+//                                    update files): what pnpm edge runs
 //
 // Updates: KURAA_UPDATES says where the app looks for newer releases, as for the
 // Electron app: `github:<owner>/<repo>` (each release's latest.json, at
@@ -39,6 +41,7 @@ import { shellFingerprint } from './shell-fingerprint.mjs';
 
 const APP = resolve(import.meta.dirname, '..');
 const test = argv.includes('--test');
+const appOnly = argv.includes('--app');
 
 /** Where updates are, from KURAA_UPDATES; null: nowhere. */
 function endpoint() {
@@ -81,7 +84,7 @@ if (platform === 'darwin') delete buildEnv.APPLE_SIGNING_IDENTITY;
 buildEnv.KURAA_SHELL = shellFingerprint();
 // The test build is a release build too (as fast, and as the person's), told apart by its feature alone.
 execFileSync('pnpm', args, { cwd: APP, stdio: 'inherit', env: buildEnv, shell: platform === 'win32' });
-if (platform === 'darwin') execFileSync(execPath, [join(APP, 'scripts/package-mac.mjs'), ...(test ? ['--test'] : [])], { stdio: 'inherit' });
+if (platform === 'darwin') execFileSync(execPath, [join(APP, 'scripts/package-mac.mjs'), ...(test ? ['--test'] : appOnly ? ['--app'] : [])], { stdio: 'inherit' });
 // A release's code on its own, signed as its full update is (0145).
 if (updates && env.TAURI_SIGNING_PRIVATE_KEY) codePackage();
 stdout.write(`build: done${updates ? `, updating from ${updates}` : test ? ' (for the tests)' : ', not updating itself (no KURAA_UPDATES)'}, shell ${buildEnv.KURAA_SHELL.slice(0, 12)}…\n`);

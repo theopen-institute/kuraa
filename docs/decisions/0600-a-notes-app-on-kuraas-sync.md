@@ -29,7 +29,7 @@ commits of files changed outside the app.
   `outsideCommitMs`, two seconds after its last change, 0373), syncs with the workspace's other devices, and writes what
   they made into the folder, which the app sees by watching it. Its peer layer, policy, gate and history are Kuraa's
   own, not a copy: the notes app syncs with Kuraa exactly as two Kuraas do. Rooms, live co-editing, the page, the HTTP
-  server, formats, renders and components are left out.
+  server, renders and components are left out, but for the formats its notes need (§2).
 - **Its own folder and keys: a device of its own.** The notes app keeps its notes and its data (its person or device
   keys, its DHT nodes, its relay key) in folders of its own, never Kuraa's `~/.kuraa`. With Kuraa on the same computer,
   the two are two devices of the workspace, peers like any other two; Kuraa holds its own copy, in its own folder. Two
@@ -38,7 +38,35 @@ commits of files changed outside the app.
   files with its `.kuraa/`), so Kuraa opens it too: the notes are searched, linked and kept in Kuraa as well. No format of
   its own is made for it; what the notes app needs of its workspace (a flat folder of `.md`) is a way of using one.
 
-## 2. The spike
+## 2. Merging stays the formats'
+
+A second host raises the question of merges, which must come out the same on every device ([merging.ts](../../packages/host/src/merging.ts):
+*two devices merging the same commits make the same commit*), and which go by each file's document type. The owner
+(2026-12-10): *"I don't want to make merging more complicated. … Should merge instructions be part of formats
+themselves? I don't want formats pulled into the core."* They are already, and stay so:
+
+- **A format carries its own merge.** The kernel's `DocumentType` has an optional `merge`; Pandoc Markdown's (by
+  blocks, then words, with conflict blocks, 0247) is `format-pandoc`'s own code. The core knows only the kernel's merge
+  by lines, for a type that gives none.
+- **The core is given its types; it holds no format.** The sync core (§5, step 1) merges with the types its host hands
+  it, as merging is handed them now (`IntegratorPort.mergeTypes()`). A host is the core and the formats it loads, each a
+  component: Kuraa's host all of them, the notes host only what its notes need. Merging itself does not change.
+- **The same code, so the same merge.** Two hosts with the same format merge alike, as two Kuraas do: they run one
+  format's code, kept in step by the formats' and the protocol's versions. Nothing compares one host's merges with
+  another's.
+- **A host without a format's merge does not merge.** A format whose merge is not the kernel's lines says so as a name in
+  `.kuraa/format.json` ([0208](0208-what-a-kuraa-must-know.md)), as a component says what an older Kuraa would misread
+  (`format-pandoc:…`, its name chosen with the step). A host that does not know a name there pauses saving, and bringing
+  work in begins by asking whether it may write (`integrate`'s `requireWritable`): it brings nothing in, merged or
+  fast-forwarded, until it has the format, and so never merges a file other than as the others would. 0208's rule, used
+  for one thing more.
+- **The notes host loads the Markdown format.** Its notes stay ordinary `.md` documents, edited in Kuraa as any: the
+  notes host loads `format-pandoc` as Kuraa's host does, a component, not a part of the core. (The other way, notes
+  merged by lines alone and the host carrying no format, would make them plain `.txt` files, which Kuraa shows as text,
+  not as documents.) What that format adds to the notes host is to be measured: in the spike's bundle `format-pandoc`
+  is 130 kB and `yaml` 269 kB, its parser to be counted.
+
+## 3. The spike
 
 What was built to measure it, in this branch:
 
@@ -64,7 +92,7 @@ What was built to measure it, in this branch:
   sync-only host, the sync stack with nothing of the host's own: libgit2's thread, a repository's status, the folder
   watched (chokidar), a workspace's base (Autobase on RocksDB), Hyperswarm joined on the public DHT.
 
-## 3. Measured
+## 4. Measured
 
 On a MacBook (Apple silicon), Bare 1.39, the computer's load about 5 throughout (other chats at work), so single
 timings vary; medians or ranges of three or more runs.
@@ -117,36 +145,42 @@ So the window opens at once (the host starts after it, and nothing waits for it)
 and two apps on one computer find each other with or without the internet. What is not light yet is the host: it is
 most of the app's memory, and BareKit's V8 is most of its download.
 
-## 4. Next
+## 5. Next
 
 In this order, each its own step:
 
-1. **A sync core apart from `Host`.** The peer layer (`packages/host/src/peers/`, 22,000 lines) reaches `Host` in few
-   places: `peers.ts` takes `serial`, `bringSpace`, `bringBranch`, `mergeSignature`, `committedAt` and `git` of it, and
+1. **A sync core apart from `Host`.** Sync, policy and history, merging with the types its host gives it (§2), and no
+   format of its own. The peer layer (`packages/host/src/peers/`, 22,000 lines) reaches `Host` in few places:
+   `peers.ts` takes `serial`, `bringSpace`, `bringBranch`, `mergeSignature`, `committedAt` and `git` of it, and
    `NotBrought`, `WaitingForPolicy` and `describeOutcome` from `host.ts`; `rooms.ts` is live editing (left out); types
    from `@kuraa-writer/session/server` (`RunRecord`, `PresenceUser`) and `@kuraa-writer/page-kit` (`Publications`),
    `ownerOf` from `@kuraa-writer/feature-kit`, device data from `@kuraa-writer/host-kit`. Those as an interface the
    peer layer is given, `Host` one of its implementations and a small notes host another, with an entry of its own that
-   imports nothing else. Aim: a bundle near the floor's (3–4 MB) and the host's memory near 70–90 MB, not 145. Split one
-   module at a time, each merged on its own, as the host's other splits have been.
-2. **BareKit on JavaScriptCore.** Its framework is 3.2 MB against V8's 89 MB. In the spike it ran nothing, not even the
+   imports nothing else. Two moves first, each worth making whatever follows: `ownerOf`, the core's rule for a
+   person's own files, from the feature kit to the kernel; and device data (0319), a service components are offered,
+   carried on a channel the core gives rather than built into the peer layer. Aim: a bundle near the floor's (3–4 MB,
+   and the Markdown format's) and the host's memory near 70–90 MB, not 145. Split one module at a time, each merged on
+   its own, as the host's other splits have been.
+2. **A format's merge said in `.kuraa/format.json`** (§2): Pandoc Markdown's name, written by every host that has the
+   format into each workspace it may change, as 0208's names are; the merge version moved if merging must read it.
+3. **BareKit on JavaScriptCore.** Its framework is 3.2 MB against V8's 89 MB. In the spike it ran nothing, not even the
    three-line script (no line on the channel, no exit, the app's memory up to 200 MB), where V8's ran it at once: whether
    that is how the spike starts it, a fault in bare-kit 2.5.1's JavaScriptCore build on macOS, or the addons (built for
    Bare's V8) is to be found out. If it runs, the app's download goes from about 50 MB to about 10.
-3. **A cache of the notes.** Reading 5,000 files is most of the first frame's time beyond the framework's own 200 ms:
+4. **A cache of the notes.** Reading 5,000 files is most of the first frame's time beyond the framework's own 200 ms:
    all the notes kept in one file in the app's data, read at start, each checked against its file's date afterwards.
-4. **An edit and an incoming change at once.** The app writes a note whole. Where another device's change came into the
+5. **An edit and an incoming change at once.** The app writes a note whole. Where another device's change came into the
    file since the app last read it, and the person has typed meanwhile, the spike writes over it (saying so in its log;
    the history keeps theirs). To come: a three-way merge, by the host (it has git, and the app can tell it which version
    the edit began from) or by the app.
-5. **A device of its person.** The spike joins by an invite link, as a person of its own. A notes app on the owner's
+6. **A device of its person.** The spike joins by an invite link, as a person of its own. A notes app on the owner's
    devices should be one of their devices (Settings › You › Add a device…, 0454), which needs the identity part of the
    hub (DevicePeople, your settings, 0479) in the notes host: what that costs it is to be measured.
-6. **Titles and files.** A title changed renames the file (a delete and an add to git); the same title made on two
+7. **Titles and files.** A title changed renames the file (a delete and an add to git); the same title made on two
    devices at once is two adds of one file. How each is resolved, and how the app shows a conflict git could not merge.
-7. **The app as an app.** A `.app` bundle carrying the host's bundles and their addons, signed and notarized; a hotkey
+8. **The app as an app.** A `.app` bundle carrying the host's bundles and their addons, signed and notarized; a hotkey
    to bring it forward from anywhere; whether it stays in the menu bar.
-8. **iPhone.** The same shape: BareKit is already there (0275), and background sync (0327) carries over.
+9. **iPhone.** The same shape: BareKit is already there (0275), and background sync (0327) carries over.
 
 ## Not decided
 

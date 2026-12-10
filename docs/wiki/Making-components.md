@@ -83,6 +83,7 @@ The core's service points, besides the contexts (`kuraa.page`, `kuraa.host`):
 | `kuraa.documents`, `kuraa.renders`, `kuraa.tools`, `kuraa.code`, `kuraa.publications`, `kuraa.backups`, `kuraa.sync-state` | page-kit | Documents' headers, renders, tools, a document's code, publications, your backups, how the workspace syncs |
 | `shown.view` | page-kit | A file shown by its format's view |
 | `kuraa.host.person`, `kuraa.host.credentials`, `kuraa.host.downloads` | host-kit | A person part, its credentials, what it fetches when first needed |
+| `kuraa.workspaces` | host-kit | The person's workspaces on this device, to a person part: the list, told as one opens, closes, is renamed or taken off it, or the person leaves; read and changed through each one's own host, as `may` says |
 | `kuraa.document-types`, `kuraa.rendered`, `kuraa.runs`, `kuraa.linked-documents`, `kuraa.workspace-index` | host-kit | Document types by id, what the core renders, runs, linked documents, the workspace's index |
 | `platform.*` | platform-kit | The device's services (`ctx.platform`) |
 
@@ -562,6 +563,8 @@ a component never imports it.
 | `workspace.delete` | host: `write(path, null)`, `remove`, `replaceFolder`; page: `files.delete` |
 | `workspace.live` | page: `kuraa.rooms`' `open` (a document live, every component's state in it) |
 | `workspaces.styles` | host: `otherWorkspaces` (the export styles of the person's other workspaces on this computer, as each last committed them, and their own) |
+| `workspaces.read` | host: `kuraa.workspaces`' `documents`, `read`, `words` (the person's workspaces on this device, from a person part) |
+| `workspaces.edit` | host: `kuraa.workspaces`' `edit` |
 | `you.styles` | host: `otherWorkspaces.keepYours`, `removeYours` (an export style kept as the person's own, or taken away) |
 | `notify` | host: `notice`; page: `notify`, and the platform's `notify` |
 | `network` | host: `ctx.fetch`, only to the hosts it declares (its manifest's `hosts`, its credentials') |
@@ -641,7 +644,7 @@ with `fakeRooms`, `services` for `kuraa.formats`, `kuraa.blocks` and `kuraa.code
 followed and layers over an editor recorded), `fakeHostContext` (its settings
 as the feature's schema makes them, `yours` for what it keeps beside the person's keys), `fakePersonContext`
 (`contributions` to its points, told by `setContributions`), both with `downloads` (fetched by nobody, recorded in
-`fetchedDownloads`), `fakeRendered` for `kuraa.rendered`, a surface's frame, the editor's view, a document tab's frame
+`fetchedDownloads`), `fakeRendered` for `kuraa.rendered`, `fakeWorkspaces` for `kuraa.workspaces` (its changes recorded in `edits`, told by `tell`), a surface's frame, the editor's view, a document tab's frame
 and the open document (`fakeDocumentTabFrame`, `fakeOpenDocument`), and `fakePlatform`.
 The template's test uses them.
 

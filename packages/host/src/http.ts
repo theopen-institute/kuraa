@@ -51,7 +51,7 @@ import { RepositoryNotDeleted } from './backups.js';
 import { create as contentDisposition } from 'content-disposition';
 
 /** The most a JSON request body may be. Files are made with their content in one, so it is generous. */
-const MAX_BODY = 64 * 1024 * 1024;
+export const MAX_BODY = 64 * 1024 * 1024;
 
 /** Nothing there (204): asked where there may be none, and there is none. */
 function send204(res: ServerResponse): void {

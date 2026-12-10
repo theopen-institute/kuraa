@@ -65,7 +65,7 @@ What the core holds as fundamentals today:
 
 | Fundamental | Where |
 |---|---|
-| A workspace's structure: its files, their headers, companions, kept files, order | host: `files`, `order`, `kept-files`, `featureFiles`; kernel (its entry: what two devices must agree on, [0630](0630-the-kernels-entry-what-two-devices-agree-on.md)) |
+| A workspace's structure: its files, their headers, companions, kept files, order | host: `files`, `order`, `kept-files`, `featureFiles`, and `workspace-files`, the narrow port its readers take ([0632](0632-the-workspaces-files-a-port-of-their-own.md)); kernel (its entry: what two devices must agree on, [0630](0630-the-kernels-entry-what-two-devices-agree-on.md)) |
 | Persistence in git: history, commits, merging, what comes in judged | host: `git`, `repository`, `merging`, `committer`, `quarantine`, `history`; libgit2 |
 | Live editing over Yjs: rooms, documents edited together | host: `hub`, rooms; session (engine-neutral, 0627), and ProseMirror's binding to it, session-prosemirror |
 | People, keys and permissions: who someone is, what the policy lets them change | host: `keys`, `devicePeople`, the gate (0099, 0112) |
@@ -81,6 +81,9 @@ follow §3. Today these are:
 
 - the services in the core: the workspace's search index, renders, downloads (a service of their own, out of the
   runner: [0625](0625-downloads-a-service-of-their-own.md)), linked documents, publications, references;
+- what works across the person's workspaces on a device: moves between them and imports from one another (`across.ts`,
+  on the hub's `kuraa.workspaces`, which person parts are given: [0629](0629-the-persons-workspaces-a-service.md));
+  the system's search, once the hub's, is a component of its own over it (system-search, 0629);
 - most of the shell.
 
 What is a fundamental changes by record: one that moves something into the core or out of it says so.

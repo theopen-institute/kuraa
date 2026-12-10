@@ -230,7 +230,7 @@ type-checked and built, not used.
 - **The platform's `searchIndex`** (platform contract 1.10, the host's side only): `put(items)`, each a document by its
   workspace and path, with a title, a line under it and its words; `remove(workspace, paths)`; `forget(workspace)`;
   `clear()`. A page is never given it: of the app's report, the page takes only its own side's services (`reportFor`).
-- **Fed by the hub** (`systemSearch.ts`), where the app offers it and never on a server: a minute after starting, then
+- **Fed by the hub** (`systemSearch.ts`; a component since [0629](0629-the-persons-workspaces-a-service.md), system-search, its record in the part's keeping), where the app offers it and never on a server: a minute after starting, then
   every five minutes, hourly while saving battery. Each workspace open is read from its index (0196): a document is read
   again only where the index's stamp for it changed, and given again only where what is given changed (a hash of it).
   What is given: its title (else its file's name), *workspace · how it starts* under it, and its first 100,000

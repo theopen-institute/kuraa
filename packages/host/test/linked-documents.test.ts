@@ -31,8 +31,8 @@ describe('the linked documents', () => {
     // Not watched, so that only what this test says is said.
     running = await startHost({ dir, watchFiles: false, run: { engines: [], components: [] } });
     const { host } = running;
-    const listed = vi.spyOn(host, 'listFiles');
-    const paths = async () => (await linkedBy(host, byNote)).map((d) => d.path);
+    const listed = vi.spyOn(host.workspaceFiles, 'list');
+    const paths = async () => (await linkedBy(host.workspaceFiles, byNote)).map((d) => d.path);
 
     // Asked together, and again: one listing.
     expect(await Promise.all([paths(), paths(), paths()])).toEqual([['a.md'], ['a.md'], ['a.md']]);
@@ -63,29 +63,29 @@ describe('the linked documents', () => {
     const { host } = running;
     writeFileSync(join(dir, 'b.md'), linked('b'));
     host.filesChanged(['b.md']);
-    expect((await linkedBy(host, byNote)).map((d) => d.path)).toEqual(['a.md', 'b.md']);
-    expect(headersKept(host)).toBe(2);
+    expect((await linkedBy(host.workspaceFiles, byNote)).map((d) => d.path)).toEqual(['a.md', 'b.md']);
+    expect(headersKept(host.workspaceFiles)).toBe(2);
     // Another workspace's host keeps its own, and its files' are not this one's.
     const other = mkdtempSync(join(tmpdir(), 'kuraa-linked-documents-'));
     execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: other });
     writeFileSync(join(other, 'c.md'), linked('c'));
     const second = await startHost({ dir: other, watchFiles: false, run: { engines: [], components: [] } });
     try {
-      expect((await linkedBy(second.host, byNote)).map((d) => d.path)).toEqual(['c.md']);
-      expect(headersKept(second.host)).toBe(1);
-      expect(headersKept(host)).toBe(2);
+      expect((await linkedBy(second.host.workspaceFiles, byNote)).map((d) => d.path)).toEqual(['c.md']);
+      expect(headersKept(second.host.workspaceFiles)).toBe(1);
+      expect(headersKept(host.workspaceFiles)).toBe(2);
     } finally {
       await second.close();
       rmSync(other, { recursive: true, force: true });
     }
-    expect(headersKept(second.host)).toBe(0);
+    expect(headersKept(second.host.workspaceFiles)).toBe(0);
     // A file gone: its header forgotten at the next look.
     unlinkSync(join(dir, 'b.md'));
     host.filesChanged(['b.md']);
-    expect((await linkedBy(host, byNote)).map((d) => d.path)).toEqual(['a.md']);
-    expect(headersKept(host)).toBe(1);
+    expect((await linkedBy(host.workspaceFiles, byNote)).map((d) => d.path)).toEqual(['a.md']);
+    expect(headersKept(host.workspaceFiles)).toBe(1);
     await running.close();
     running = null;
-    expect(headersKept(host)).toBe(0);
+    expect(headersKept(host.workspaceFiles)).toBe(0);
   });
 });

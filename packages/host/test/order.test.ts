@@ -4,7 +4,7 @@
 // moves and deletions of what it names.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { formatOrder, ordersAfterCreate, ordersAfterDelete, ordersAfterRename, ordersAfterRestore, orderedFolder, parseOrder } from '../src/order.js';
@@ -114,6 +114,14 @@ describe('orders on a host', () => {
     expect(existsSync(join(dir, 'novel/.kuraa-order'))).toBe(false);
     expect((await order('nowhere', ['a.md'])).status).toBe(404);
     expect((await order('novel', ['../loose.md'])).status).toBe(400);
+  });
+
+  it('reads an order file that is a link, made outside, as no order: the tree still given (0632)', async () => {
+    writeFileSync(join(dir, 'elsewhere.txt'), 'c.md\na.md\n');
+    symlinkSync(join(dir, 'elsewhere.txt'), join(dir, 'novel/.kuraa-order'));
+    const r = await api('/api/tree');
+    expect(r.status).toBe(200);
+    expect(((await r.json()) as { orders: Record<string, string[]> }).orders).toEqual({});
   });
 
   it('follows renames, moves and deletions', async () => {

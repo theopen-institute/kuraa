@@ -5,12 +5,10 @@
 // Links feature's Linked from asked of every document, and what blocks that read the workspace (§8) will build on.
 // Kept in this process's memory, never in the workspace.
 import { hashing } from './crypto.js';
-import { stat } from 'node:fs/promises';
 import type { Node as PMNode } from 'prosemirror-model';
 import { documentIdIn, documentIdOf, workspacePath, type DocumentType } from '@kuraa-writer/kernel';
-import { readWorkspaceFile } from '@kuraa-writer/run-kit/node';
 import type { IndexedDocument, Json, WorkspaceIndexService } from '@kuraa-writer/host-kit';
-import type { Host } from './host.js';
+import type { WorkspaceFiles } from './workspace-files.js';
 
 /** The most of a document read for the index: larger ones are listed by their path alone. */
 const MOST = 4 * 1024 * 1024;
@@ -56,18 +54,20 @@ export class WorkspaceIndex {
   private readonly entries = new Map<string, { stamp: string; doc: IndexedDocument; refs: string[] | null }>();
   private reading: Promise<IndexedDocument[]> | null = null;
 
-  constructor(private readonly host: Host) {}
+  /** Of the host, its files alone (workspace-files.ts, 0632). */
+  constructor(private readonly files: WorkspaceFiles, private readonly log: (message: string) => void) {}
 
   /** A document's entry, read again only where its text changed; null for what is not a document with a title here. */
   private async entry(path: string): Promise<IndexedDocument | null> {
-    const type = this.host.typeFor(path);
+    const type = this.files.typeFor(path);
     const title = type?.header?.title;
-    if (!type || !title || this.host.belongsTo(path) !== null) return null;
-    const live = await this.host.liveTextOf(path);
+    if (!type || !title || this.files.belongsTo(path) !== null) return null;
+    const live = await this.files.liveTextOf(path);
     let stamp: string;
     if (live !== undefined) stamp = `room:${hashing('sha1').update(live).digest('hex')}`;
     else {
-      const st = await stat(this.host.resolvePath(path)).catch(() => null);
+      // A link, or a path refused, is not a document here (the port's stat is null): never the whole index failing for one.
+      const st = await this.files.stat(path);
       if (!st?.isFile()) return null;
       stamp = `file:${st.size}:${st.mtimeMs}`;
     }
@@ -75,7 +75,7 @@ export class WorkspaceIndex {
     if (was?.stamp === stamp) return was.doc;
     let text = live;
     if (text === undefined) {
-      const bytes = await readWorkspaceFile(this.host.dir, path).catch(() => null);
+      const bytes = await this.files.read(path).catch(() => null);
       text = bytes && bytes.length <= MOST ? bytes.toString('utf8') : undefined;
     }
     const doc: IndexedDocument = { path, title: null, id: null, fields: {}, headings: [], links: [] };
@@ -88,7 +88,7 @@ export class WorkspaceIndex {
         doc.id = documentIdIn(fields);
         Object.assign(doc, read(type, type.parse(text).doc, path));
       } catch (e) {
-        this.host.log(`the workspace's index could not read ${path}: ${(e as Error).message}`);
+        this.log(`the workspace's index could not read ${path}: ${(e as Error).message}`);
       }
     }
     this.entries.set(path, { stamp, doc, refs });
@@ -99,7 +99,7 @@ export class WorkspaceIndex {
   documents(): Promise<IndexedDocument[]> {
     if (this.reading) return this.reading;
     const run = (async () => {
-      const files = (await this.host.listFiles()).sort();
+      const files = (await this.files.list()).sort();
       const out: IndexedDocument[] = [];
       for (const path of files) {
         const doc = await this.entry(path);
@@ -142,7 +142,7 @@ export class WorkspaceIndex {
     return {
       documents: () => this.documents(),
       // One document, read alone where its file changed (0613 2H): as `documents()` would list it, not every one stat'd.
-      document: async (path) => ((await this.host.isListed(path)) ? this.entry(path) : null),
+      document: async (path) => ((await this.files.isListed(path)) ? this.entry(path) : null),
       linksTo: async (path) => {
         const all = await this.documents();
         const id = all.find((d) => d.path === path)?.id ?? null;

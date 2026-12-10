@@ -39,11 +39,14 @@ import { hashing } from './crypto.js';
 import { rendersTo, runs } from './peers/offers.js';
 import { Drawings } from './drawings.js';
 import { keptFile, personFolderOf } from './kept-files.js';
+import type { WorkspacesHere } from './workspaces-here.js';
 import { personFile } from './peers/person.js';
 import { renderedService } from './rendered-service.js';
 import { formatsService } from './formats-service.js';
 import { forgetLinkedDocuments, linkedDocumentsService } from './linked-documents.js';
 import { WorkspaceIndex } from './workspace-index.js';
+import type { WorkspaceFiles } from './workspace-files.js';
+import { readWorkspaceFile } from '@kuraa-writer/run-kit/node';
 import { runProviders } from './run-providers.js';
 import { createRequestHandler, sameToken, send } from './http.js';
 import { hostScope, type PersonScope } from './person-scope.js';
@@ -256,6 +259,18 @@ export interface HostOptions {
   exportStyles?: BroughtExportStyle[];
   /** The export styles of the person's other workspaces on this computer (0471, step 4): a hub's own gives them, a server's none. */
   otherStyles?: OtherWorkspaces;
+  /**
+   * The person's workspaces on this device (0629), given to the person parts as `kuraa.workspaces`: a hub that is its
+   * person's own gives them, a server's and a seat's none.
+   */
+  workspacesHere?: WorkspacesHere;
+  /**
+   * The device's own services for the host's side (0629; platform-kit's `sides`), given to a feature's person part as
+   * `ctx.service('platform.<name>')` where its manifest names it: the hub's, its person's alone (their documents given to
+   * the system's search as theirs, 0479), each only while the feature is on for this device (a device's feature, 0417
+   * §10); null where the device offers none or it is off. Only `searchIndex` so far.
+   */
+  devicePlatform?: (name: string, feature: string) => object | null;
   /** Components' client halves (0196, step 6), served to the page under /components/ and listed by GET /api/component-clients. */
   clients?: ComponentClient[];
   /** Each package named, as Settings shows it, loaded or not (0196, step 8). */
@@ -676,7 +691,7 @@ export class Host {
     // The core's services (0196, step 10) before any feature opens: one that starts work as it opens (keeping links
     // in step, hearing a device) asks for them then. Each made only when asked, from what the host has by then.
     // The workspace's documents linked outside it (0191), for the features that keep links.
-    this.coreServices.set(LINKED_DOCUMENTS_SERVICE.id, () => linkedDocumentsService(this));
+    this.coreServices.set(LINKED_DOCUMENTS_SERVICE.id, () => linkedDocumentsService(this.workspaceFiles));
     // The shared index of the workspace (0196, step 14): each document's title, id, fields, headings and links.
     this.coreServices.set(WORKSPACE_INDEX_SERVICE.id, () => this.workspaceIndex.service());
     // This device's runs, for the component that shares them with the other devices (0319).
@@ -988,7 +1003,7 @@ export class Host {
     }).catch(() => undefined);
     await this.relay.close();
     for (const rec of this.records.values()) clearTimers(rec);
-    forgetLinkedDocuments(this);
+    forgetLinkedDocuments(this.workspaceFiles);
     this.git.close();
     await this.letGoOfFolder?.();
     o.step?.({ phase: 'done' });
@@ -1803,8 +1818,31 @@ export class Host {
     return rec ? this.roomText(rec.room) : undefined;
   }
 
+  /**
+   * The workspace's files as code that only reads them needs them (workspace-files.ts, 0632): this host's parts asked
+   * directly, not through its own methods, for what has no business with the rest of it.
+   */
+  readonly workspaceFiles: WorkspaceFiles = ((h: Host): WorkspaceFiles => ({
+    list: () => h.files.listFiles(),
+    isListed: (path) => h.files.isListed(path),
+    get changes() {
+      return h.filesChangedCount;
+    },
+    read: (path) => readWorkspaceFile(h.dir, path),
+    stat: async (path) => {
+      try {
+        return await stat(h.paths.resolve(path));
+      } catch {
+        return null;
+      }
+    },
+    liveTextOf: (path) => h.liveTextOf(path),
+    typeFor: (path) => h.typeFor(path),
+    belongsTo: (path) => h.files.belongsTo(path),
+  }))(this);
+
   /** The shared index of the workspace (0196, step 14: workspace-index.ts), the core's `workspace-index` service. */
-  readonly workspaceIndex = new WorkspaceIndex(this);
+  readonly workspaceIndex = new WorkspaceIndex(this.workspaceFiles, (m) => this.log(m));
 
   /**
    * The core's services to features (0196 §5, step 10), by name: each made when asked, null where it has none here

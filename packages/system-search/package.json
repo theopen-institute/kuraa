@@ -1,0 +1,44 @@
+{
+  "name": "@kuraa-writer/system-search",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "kuraa": {
+    "id": "system-search",
+    "label": "System search",
+    "description": "Finds your documents in the system’s own search (Spotlight on a Mac and an iPhone), where the device has one: a click opens them in Kuraa.",
+    "scope": "person",
+    "category": "system",
+    "onByDefault": true,
+    "host": "./src/index.ts",
+    "runtimes": [
+      "node",
+      "bare"
+    ],
+    "brings": {
+      "features": [
+        "system-search"
+      ]
+    },
+    "requires": {
+      "kuraa.host": "6.0",
+      "kuraa.host.person": "1.0",
+      "kuraa.workspaces": "1.0"
+    },
+    "uses": {
+      "platform.searchIndex": "1.0"
+    },
+    "may": ["workspaces.read"]
+  },
+  "exports": {
+    ".": "./src/index.ts",
+    "./package.json": "./package.json"
+  },
+  "dependencies": {
+    "@kuraa-writer/host-kit": "workspace:*",
+    "@kuraa-writer/platform-kit": "workspace:*"
+  },
+  "devDependencies": {
+    "@kuraa-writer/component-fakes": "workspace:*"
+  }
+}

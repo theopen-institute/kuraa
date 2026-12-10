@@ -53,12 +53,11 @@ import { KEPT_DAYS, keptFolderOf, putAway, sweepKept, type PutAway } from './put
 import { keepToOwner, renameOver, reservedName, writeAtomic } from './files.js';
 import { serialQueue } from './serial.js';
 import { localUrl, MAX_BODY, redeemed, requestUrl, sameToken, send, tokenOf, WORDS_SHOWN_HERE } from './http.js';
-import { isPairCode } from './words.js';
-import { moveAcross, moveAllAcross, type MovedAcross, type MovedAllAcross } from './move-across.js';
-import type { OtherWorkspaces } from '@kuraa-writer/host-kit';
-import { keepYourStyle, removeYourStyle, stylesOf, styleFilesOf } from './other-styles.js';
-import { importDocument, importsIn, importStanding, isSourceOf, readImport, sendComments, updateImport, workspaceKeys, type ImportedHere, type ImportStanding } from './imports.js';
-import type { PresenceUser } from '@kuraa-writer/session/server';
+import { isPairCode } from './peers/words.js';
+import type { SearchIndexService } from '@kuraa-writer/platform-kit';
+import { otherStylesOver } from './other-styles.js';
+import { Across } from './across.js';
+import { OpenHosts, WorkspacesHere } from './workspaces-here.js';
 import { z } from 'zod';
 import { DEFAULT_SAVE_CHOICES, SAVE_CHOICES, type SaveChoices } from '@kuraa-writer/feature-kit';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
@@ -83,7 +82,7 @@ import type { RunOptions } from './runner.js';
 import { fromSettings, type SettingsStore, type SettingsView } from './settings.js';
 import { DeviceBudget, paced, type Paced } from './budget.js';
 import { DeviceMemory, looksItself, watchAvailable } from './memory.js';
-import { personTag, SystemSearch } from './systemSearch.js';
+import { personTag } from './person-word.js';
 import { troubleOf } from './syncNotices.js';
 import { cloudService } from './cloud.js';
 import { programsHere } from './programs.js';
@@ -327,8 +326,6 @@ const SEAT_ASK_MS = 5 * 60_000;
 const SEAT_NO_PRESENT_KEY = 'This browser has no key of yours to confirm with, so your other devices cannot be asked from here. Sign in here again from the Kuraa app.';
 /** A seat no computer of its person's is connected to now (0467). */
 const SEAT_NONE_CONNECTED = 'None of your computers is connected now. Open Kuraa on one, then ask again.';
-const SEND_BACK_MS = 2_000;
-const SEND_BACK_FIRST_MS = 10_000;
 /** Why nothing is added or opened while a hub closes (0613 M7). */
 const CLOSING = 'Kuraa is closing: try again once it has started again';
 
@@ -342,7 +339,6 @@ function folderKey(dir: string): string {
     return resolve(dir);
   }
 }
-const SEND_BACK_LATER_MS = 30_000;
 
 /** Whether a repository is a workspace shared between devices: it has a workspace id and secret (peers/identity.ts). */
 async function shared(dir: string): Promise<boolean> {
@@ -444,7 +440,19 @@ export function slugOf(name: string): string {
 
 export class Hub {
   private entries: Entry[] = [];
-  private readonly hosts = new Map<string, KeptHost>();
+  private readonly hosts = new OpenHosts<KeptHost>().telling((change) => void this.here.tell(change));
+  /**
+   * The person's workspaces on this device (0629): the list and the hosts open, for what works across them, in the core
+   * (moves, imports, the others' export styles) and in person parts (`kuraa.workspaces`).
+   */
+  readonly here = new WorkspacesHere({
+    entries: () => this.entries,
+    host: (id) => this.hosts.get(id)?.host,
+    opening: (id) => !!this.openingWait(id),
+    log: (m) => this.log(m),
+  });
+  /** Moves and imports between the workspaces here (0393, 0415). */
+  readonly across = new Across(this.here, (m) => this.log(m));
   /** Your settings' workspace (0205), where this hub keeps it; on no list, at no address. */
   private you: YouKeeper | null = null;
   /** The workspaces you are in, listed in your settings for your other computers (0376), where this hub keeps them. */
@@ -588,19 +596,40 @@ export class Hub {
     await this.notices.tell({ kind: 'sync', workspaces });
   }
 
-  /** The system's search (0391, step 3), where the device's app offers it: never a server's. */
-  private search: SystemSearch | null = null;
-
-  /** Where the system's search keeps its record (0402: the device's one, where several people use it). */
+  /**
+   * Where the hub kept what it gave the system's search, before that was a component's (0629: the System search
+   * component keeps its own): taken away as the hub starts, and as its person leaves.
+   */
   private get searchFile(): string {
     return this.o.systemSearch?.file ?? join(dirname(this.registry), '.kuraa-system-search.json');
   }
-  private searchClock: Paced | null = null;
 
   /**
-   * The system's search kept in step with the workspaces (0391, step 3), once the list is read (what it does not name
-   * is taken out): first a minute after starting, then every five minutes, hourly while saving battery.
+   * What the hub gave the system's search before a component did (0629): its record taken away, the System search
+   * component giving this person's anew. What the record says was given otherwise than as theirs is taken out first:
+   * from before each person's were their own (its version 1: each workspace's by its id alone), or someone else's (a
+   * folder that was theirs).
    */
+  private async forgetOldSearch(): Promise<void> {
+    const text = await readFile(this.searchFile, 'utf8').catch(() => null);
+    if (text === null) return;
+    const index = this.platform.get('searchIndex');
+    const old = ((): { version?: unknown; owner?: unknown; workspaces?: unknown } | null => {
+      try {
+        return JSON.parse(text) as { version?: unknown };
+      } catch {
+        // Not read: nothing to take out by it.
+        return null;
+      }
+    })();
+    if (index && old && typeof old === 'object') {
+      const owner = typeof old.owner === 'string' ? old.owner : FIRST;
+      if (old.version === 1 && old.workspaces && typeof old.workspaces === 'object') for (const id of Object.keys(old.workspaces)) await index.forget(id);
+      else if (old.version === 2 && owner !== this.searchOwner) await index.clear(personTag(owner));
+    }
+    await rm(this.searchFile, { force: true });
+  }
+
   /** Whose the documents given to the system's search are: this hub's person's folder (0402, 0479). */
   private get searchOwner(): string {
     return this.o.people?.folder ?? this.o.systemSearch?.owner ?? FIRST;
@@ -611,18 +640,21 @@ export class Hub {
     return personTag(this.searchOwner);
   }
 
-  private startSearch(): void {
-    const index = this.platform.get('searchIndex');
-    if (!index || this.o.server || this.search) return;
-    this.search = new SystemSearch({ index, file: this.searchFile, owner: this.searchOwner, log: (m) => this.log(m) });
-    let first = true;
-    this.searchClock = paced(() => this.keepSearch(), () => {
-      if (first) {
-        first = false;
-        return 60_000;
-      }
-      return this.budget.budget().battery === 'save' ? 60 * 60_000 : 5 * 60_000;
-    }, 5 * 60_000);
+  /**
+   * One of the device's own services for the host's side, as a feature's person part is given it (0629): the system's
+   * search, its person's alone (each document given as theirs, 0479), to a feature loaded here (a person's part runs
+   * only while it is on for its person); null where the device's app offers none, on a server, or for any other.
+   */
+  private devicePlatform(name: string, feature: string): SearchIndexService | null {
+    const index = name === 'searchIndex' && !this.o.server ? this.platform.get('searchIndex') : null;
+    if (!index || !this.runsHere(feature)) return null;
+    const person = this.personWord;
+    return {
+      put: (items) => index.put(items.map((item) => ({ ...item, person }))),
+      remove: (workspace, paths) => index.remove(workspace, paths, person),
+      forget: (workspace) => index.forget(workspace, person),
+      clear: () => index.clear(person),
+    };
   }
 
   /** Where this device can be woken (0400), once registered with the app's wake relay: told in every workspace's hellos. */
@@ -657,14 +689,6 @@ export class Hub {
       });
     };
     tryIt();
-  }
-
-  /** One round of the system's search: every workspace open brought in step, those off the list taken out. */
-  private async keepSearch(): Promise<void> {
-    if (!this.search || this.closing) return;
-    const names = new Map(this.entries.map((e) => [e.id, e.name]));
-    const open = [...this.hosts.entries()].map(([id, h]) => ({ id, name: names.get(id) ?? id, host: h.host }));
-    await this.search.keep(open, this.list().map((w) => w.id)).catch((e: Error) => this.log(`the system's search: ${e.message}`));
   }
 
   /** A notice of no workspace's (0391: an update ready, said by the app): told to the notices' listeners, which check it. */
@@ -782,7 +806,7 @@ export class Hub {
         this.sweepTimer.unref();
       }
     }
-    this.startSearch();
+    if (!this.o.server) void this.forgetOldSearch().catch((e: Error) => this.log(`the system's search, as the hub kept it: ${e.message}`));
     this.startWake();
     // Your settings' workspace (0205): opened beside the others, on its own, where this hub keeps it.
     const seatYou = this.o.you?.seat;
@@ -1455,7 +1479,13 @@ export class Hub {
         // Only while the store is open: before (no identity yet, or opening), none may be added (canManage says so).
         yourBackups: () => (this.you?.host ? this.you : null),
         // The export styles of the person's other workspaces here (0471, step 4): never a server's, whose are other people's.
-        ...(this.owner && !this.o.server ? { otherStyles: this.otherStylesFor(e.id) } : {}),
+        // The person's workspaces here, for the parts for them (0629: `kuraa.workspaces`), and the device's own services
+        // for the host's side (the system's search): the same.
+        ...(this.owner && !this.o.server ? {
+          otherStyles: otherStylesOver(this.here, e.id, { host: () => this.you?.host?.host ?? null, kept: () => this.you?.told() }),
+          workspacesHere: this.here,
+          devicePlatform: (name: string, feature: string) => this.devicePlatform(name, feature),
+        } : {}),
         // A seat's person's devices, paired in it (0385).
         ...(this.o.seatCredentials ? { seatCredentials: this.o.seatCredentials } : {}),
         // A seat's person's credentials on their computers, by name (0539): said not here, none opened.
@@ -1474,10 +1504,8 @@ export class Hub {
       void takeShared(h.host).catch((err: Error) => this.log(`your shared credentials: ${err.message}`));
       // Those still in their files moved into the system's key store (0391, step 4), as the workspace opens.
       if (this.owner && !this.o.server && this.platform.has('keyStore')) void readEveryKept(h.host).catch((err: Error) => this.log(`[${e.id}] credentials: ${err.message}`));
+      // Told as open (0629): the comments on its imports sent back from now on (across.ts), parts for you told.
       this.hosts.set(e.id, h);
-      // Your comments on its imports sent back to where they are from (0415, step 3): after each commit, and as it opens.
-      h.host.onRefsChanged(() => this.sendBackSoon(e.id));
-      this.sendBackSoon(e.id, SEND_BACK_FIRST_MS);
       // Where this device can be woken (0400), told in its hellos (peers made by joining took no peer options).
       if (this.wakeAt) h.host.peers?.node.sayWake(this.wakeAt);
       this.errors.delete(e.id);
@@ -1574,7 +1602,9 @@ export class Hub {
   private named(e: Entry, name: string): void {
     if (e.name === name) return;
     e.name = name;
-    if (this.entries.includes(e)) void this.save().catch((err: Error) => this.log(`could not save the list of workspaces: ${err.message}`));
+    if (!this.entries.includes(e)) return;
+    void this.save().catch((err: Error) => this.log(`could not save the list of workspaces: ${err.message}`));
+    void this.here.tell({ kind: 'renamed', workspace: e.id, name });
   }
 
   /**
@@ -2557,13 +2587,12 @@ export class Hub {
       await this.hosts.get(id)?.close();
       this.hosts.delete(id);
       this.errors.delete(id);
-      // What was sent back from its imports (0415) goes with it (0613 L22).
-      this.sentBack.delete(id);
       if (was) void this.yours?.removed(was.workspace, was.key);
       this.entries = this.entries.filter((x) => x !== e);
       await this.save();
-      // Its documents no longer found by the system's search.
-      void this.search?.forget(id).catch((err: Error) => this.log(`[${id}] the system's search: ${err.message}`));
+      // Told (0629): what was sent back from its imports goes with it (0613 L22), its documents no longer found by the
+      // system's search.
+      void this.here.tell({ kind: 'removed', workspace: id });
       if (!o.putAway) {
         this.log(`removed workspace ${e.name} from the list (its folder stays: ${e.dir})`);
         return null;
@@ -2820,156 +2849,6 @@ export class Hub {
     if (gone.length) this.log(`[${basename(dir)}] took away ${gone.length} lock${gone.length === 1 ? '' : 's'} git left when stopped`);
   }
 
-  /** A file or folder of one workspace moved into a folder ('' the top) of another of the hub's (0393). */
-  async moveAcross(fromId: string, path: string, toId: string, folder: string): Promise<MovedAcross> {
-    const { a, b } = this.movingBetween(fromId, toId);
-    return moveAcross(a.host, path, b.host, folder, { from: a.name, to: b.name });
-  }
-
-  /** Several files and folders chosen together (0150) moved into a folder ('' the top) of another of the hub's (0393). */
-  async moveAllAcross(fromId: string, paths: string[], toId: string, folder: string): Promise<MovedAllAcross> {
-    const { a, b } = this.movingBetween(fromId, toId);
-    return moveAllAcross(a.host, paths, b.host, folder, { from: a.name, to: b.name });
-  }
-
-  /** The two workspaces a move goes between, open, and not one. */
-  private movingBetween(fromId: string, toId: string) {
-    if (fromId === toId) throw new HttpError(400, 'That is the workspace it is in: move it within it');
-    const open = (id: string) => {
-      const h = this.hosts.get(id);
-      const e = this.entries.find((x) => x.id === id);
-      if (!h || !e) throw new HttpError(this.openingWait(id) ? 503 : 404, this.openingWait(id) ? 'That workspace is still opening' : `No workspace ${id}`);
-      return { host: h.host, name: e.name };
-    };
-    return { a: open(fromId), b: open(toId) };
-  }
-
-  /** A document of one workspace imported into another of the hub's (0415): the import's path there, and the id a link names it by. */
-  async importAcross(fromId: string, path: string, toId: string, by: PresenceUser | null): Promise<ImportedHere> {
-    if (fromId === toId) throw new HttpError(400, 'That is a document of this workspace: link to it as it is');
-    const a = this.openHost(fromId);
-    const b = this.openHost(toId);
-    return importDocument(a.host, path, b.host, { names: { from: a.name, to: b.name }, by, me: b.host.features.person() });
-  }
-
-  /** The hub's open workspace an import in `toId` is from, if this device holds it. */
-  private async sourceOfImport(toId: string, path: string): Promise<{ id: string; host: Host; name: string } | null> {
-    const to = this.openHost(toId);
-    const here = await readImport(to.host, path);
-    if (!here) throw new HttpError(404, `${path} is not a document imported from another workspace`);
-    for (const e of this.entries) {
-      const h = this.hosts.get(e.id);
-      if (!h || e.id === toId || e.removedAt) continue;
-      if (await isSourceOf(h.host, here.imported)) return { id: e.id, host: h.host, name: e.name };
-    }
-    return null;
-  }
-
-  /** How an import in `toId` stands against its source (0415, step 2): null where this device does not hold it, or it is not there now. */
-  async importStandingOf(toId: string, path: string): Promise<(ImportStanding & { workspace: { id: string; name: string } }) | null> {
-    const source = await this.sourceOfImport(toId, path);
-    if (!source) return null;
-    const standing = await importStanding(source.host, this.openHost(toId).host, path);
-    return standing ? { ...standing, workspace: { id: source.id, name: source.name } } : null;
-  }
-
-  /** What was last sent back of your own files beside each workspace's imports (0415, step 3), by workspace. */
-  private readonly sentBack = new Map<string, Map<string, string | null>>();
-  private readonly sendTimers = new Map<string, ReturnType<typeof setTimeout>>();
-  /** Sending back from a workspace: one run at a time, and one more after it where it was asked for meanwhile. */
-  private readonly sending = new Map<string, { again: boolean }>();
-
-  /** Your comments on a workspace's imports sent back in a moment (0415, step 3): once for a burst of commits. */
-  private sendBackSoon(id: string, ms = SEND_BACK_MS): void {
-    if (this.closing) return;
-    clearTimeout(this.sendTimers.get(id));
-    const t = setTimeout(() => {
-      this.sendTimers.delete(id);
-      void this.sendBackFrom(id);
-    }, ms);
-    t.unref?.();
-    this.sendTimers.set(id, t);
-  }
-
-  /**
-   * This device's person's comments on the imports in workspace `toId`, sent back to the documents they are from, in
-   * the workspaces this device holds (0415, step 3). Where one of those is open there now, asked again in a while.
-   */
-  async sendBackFrom(toId: string): Promise<void> {
-    const running = this.sending.get(toId);
-    if (running) {
-      running.again = true;
-      return;
-    }
-    const run = { again: false };
-    this.sending.set(toId, run);
-    let later = false;
-    try {
-      const h = this.hosts.get(toId);
-      const e = this.entries.find((x) => x.id === toId);
-      if (!h || !e || e.removedAt) return;
-      const sent = this.sentBack.get(toId) ?? new Map<string, string | null>();
-      this.sentBack.set(toId, sent);
-      for (const path of await importsIn(h.host)) {
-        try {
-          const source = await this.sourceOfImport(toId, path);
-          if (source && !(await sendComments(source.host, h.host, path, { names: { to: e.name }, sent }))) later = true;
-        } catch (err) {
-          this.log(`[${toId}] your comments on ${path} could not be sent back: ${(err as Error).message}`);
-        }
-      }
-    } finally {
-      this.sending.delete(toId);
-      if (run.again) this.sendBackSoon(toId);
-      else if (later) this.sendBackSoon(toId, SEND_BACK_LATER_MS);
-    }
-  }
-
-  /** An import in `toId` taken again from its source, as it is committed there now (0415, step 2). */
-  async updateImportOf(toId: string, path: string, by: PresenceUser | null): Promise<{ commit: string; changed: boolean }> {
-    const source = await this.sourceOfImport(toId, path);
-    if (!source) throw new HttpError(404, 'The workspace it was imported from is not on this device: update it from a device that holds both');
-    const to = this.openHost(toId);
-    return updateImport(source.host, to.host, path, { names: { from: source.name, to: to.name }, by, me: to.host.features.person() });
-  }
-
-  /** What a workspace may read of the hub's others (0471, step 4): their export styles, as each last committed them. */
-  private otherStylesFor(id: string): OtherWorkspaces {
-    const others = () => this.entries.filter((x) => x.id !== id && !x.removedAt).flatMap((x) => {
-      const h = this.hosts.get(x.id);
-      return h ? [{ host: h.host, name: x.name }] : [];
-    });
-    // Your own styles (0471, step 5): in your settings' store, where this hub keeps it.
-    const yours = () => this.you?.host?.host ?? null;
-    const keeping = () => {
-      const h = yours();
-      if (!h) throw new HttpError(404, 'Your settings are not kept by this host: your own styles are kept with them');
-      return h;
-    };
-    return {
-      styles: async () => {
-        const h = yours();
-        const theirs = (await Promise.all(others().map((o) => stylesOf(o.host, o.name).catch(() => [])))).flat();
-        return [...(h ? await stylesOf(h, 'your styles', { yours: true }).catch(() => []) : []), ...theirs];
-      },
-      styleFiles: async (workspace, styleId) => {
-        const h = yours();
-        if (h && (await workspaceKeys(h)).includes(workspace)) return styleFilesOf(h, styleId, { yours: true });
-        for (const o of others()) if ((await workspaceKeys(o.host)).includes(workspace)) return styleFilesOf(o.host, styleId);
-        return null;
-      },
-      keepsYours: async () => !!yours(),
-      keepYours: async (style) => {
-        const kept = await keepYourStyle(keeping(), style);
-        this.you?.told();
-        return kept;
-      },
-      removeYours: async (styleId) => {
-        if (await removeYourStyle(keeping(), styleId)) this.you?.told();
-      },
-    };
-  }
-
   /** A workspace of the hub's, open, and its name; refused where it is still opening, or not the hub's. */
   private openHost(id: string): { host: Host; name: string } {
     const h = this.hosts.get(id);
@@ -3148,16 +3027,17 @@ export class Hub {
     const away = o.deleteKeys ? await this.letKeysGo(o.revocation).catch((e: Error) => (this.log(`your keys: ${e.message}`), undefined)) : undefined;
     // Theirs alone (0479): the others signed in on this device keep their own.
     await this.platform.get('notify')?.clear?.(this.personWord).catch(() => undefined);
-    this.searchClock?.stop();
+    // The parts for them told (0629: the system's search stops giving, and forgets what it gave), a while at most.
+    await this.here.tell({ kind: 'left' }, { waitMs: 5000 });
     const dirs: string[] = [];
     for (const e of o.remove ? [...this.entries] : []) {
       await this.remove(e.id).then(() => dirs.push(e.dir), (err: Error) => this.log(`[${e.id}] could not be taken off the list: ${err.message}`));
     }
     // Last, so that nothing given since is left: the next person's hub gives its own anew.
-    const index = this.platform.get('searchIndex');
-    if (index && !this.o.server) {
-      const search = this.search ?? new SystemSearch({ index, file: this.searchFile, owner: this.searchOwner, log: (m) => this.log(m) });
-      await search.clearAll().catch((e: Error) => this.log(`the system's search could not be cleared: ${e.message}`));
+    const index = this.o.server ? null : this.platform.get('searchIndex');
+    if (index) {
+      await index.clear(this.personWord).catch((e: Error) => this.log(`the system's search could not be cleared: ${e.message}`));
+      await rm(this.searchFile, { force: true }).catch(() => undefined);
     }
     return { dirs, ...(away ? { away } : {}) };
   }
@@ -3241,15 +3121,13 @@ export class Hub {
     // Joins and copies under way told to stop (0613 M7): each ends soon, its folder taken away, and opens nothing.
     this.stopping.abort();
     this.syncClock?.stop();
-    this.searchClock?.stop();
+    this.across.close();
     clearTimeout(this.wakeTimer);
     this.stopMemoryWatch?.();
     this.renderPage?.close();
     for (const w of this.devWatchers.splice(0)) w.close();
     clearInterval(this.sweepTimer);
     clearInterval(this.yoursTimer);
-    for (const t of this.sendTimers.values()) clearTimeout(t);
-    this.sendTimers.clear();
     const closed =new Promise<void>((r) => (this.server ? this.server.close(() => r()) : r()));
     this.server?.closeAllConnections();
     for (const s of this.sockets) s.destroy();

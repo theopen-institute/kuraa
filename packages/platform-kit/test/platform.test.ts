@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { base64, makePlatform, NO_PLATFORM, PresenceDeclined, platformLacks, platformServiceOf, platformVersion, reportFor, type SpeechService } from '../src/index.js';
+import { base64, makePlatform, NO_PLATFORM, PresenceDeclined, platformLacks, platformServiceOf, platformVersion, reportFor, type SearchItem, type SpeechService } from '../src/index.js';
 
 describe('what the device offers (0369)', () => {
   it('is made from what the app reports, at the version this contract speaks, asked through one call', async () => {
@@ -210,5 +210,29 @@ describe('saving, sharing and opening elsewhere (0369, step 3)', () => {
     const p = makePlatform({ save: 1, share: 1 }, () => Promise.reject(new Error('no room')));
     await expect(p.get('save')!.save({ name: 'a', data: new Uint8Array() })).rejects.toThrow('no room');
     await expect(p.get('share')!.share({ text: 'x' })).rejects.toThrow('no room');
+  });
+});
+
+describe("the system's search (0391, step 3)", () => {
+  it('is the host side only: a page is never given it', () => {
+    const report = { searchIndex: 1, notify: 1, links: 1 };
+    // Each at the version it is given at, major.minor (0403; a bare 1 from an app before it is 1.0).
+    expect(reportFor('page', report)).toEqual({ notify: '1.0', links: '1.0' });
+    expect(reportFor('host', report)).toEqual({ searchIndex: '1.0', notify: '1.0' });
+    // From calls to the app: each method one call, with only what the contract names.
+    const said: unknown[] = [];
+    const p = makePlatform({ searchIndex: 1 }, async (service, method, args) => void said.push([service, method, args]));
+    void p.get('searchIndex')!.put([{ workspace: 'w', path: 'a.md', title: 'A', extra: 1 } as SearchItem]);
+    void p.get('searchIndex')!.forget('w');
+    void p.get('searchIndex')!.put([{ workspace: 'w', path: 'b.md', title: 'B', person: 'first' }]);
+    void p.get('searchIndex')!.forget('w', 'first');
+    void p.get('searchIndex')!.clear('0123456789abcdef');
+    expect(said).toEqual([
+      ['searchIndex', 'put', [[{ workspace: 'w', path: 'a.md', title: 'A' }]]],
+      ['searchIndex', 'forget', ['w']],
+      ['searchIndex', 'put', [[{ workspace: 'w', path: 'b.md', title: 'B', person: 'first' }]]],
+      ['searchIndex', 'forget', ['w', 'first']],
+      ['searchIndex', 'clear', ['0123456789abcdef']],
+    ]);
   });
 });

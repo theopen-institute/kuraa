@@ -9,11 +9,12 @@
 // first showed.
 
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, rm } from 'node:fs/promises';
+import { mkdir, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { ORDER_FILE, orderedFolder, orderFileOf, parseOrder } from '@kuraa-writer/feature-kit';
 import { NotAllowed } from './errors.js';
 import { writeAtomic } from './files.js';
+import type { WorkspaceFiles } from './workspace-files.js';
 
 // The file's name and how it is read are the contract's (0126), for components to read it as the core does.
 export { ORDER_FILE, orderedFolder, orderFileOf, parseOrder };
@@ -108,18 +109,20 @@ export function ordersAfterCreate(
  * written is said in the log, and what it should have named shown as the views
  * show what an order does not name.
  */
-export async function followOrders(host: OrderHost & { listFiles(): Promise<string[]>; log(message: string): void }, change: (orders: Map<string, string[]>) => Map<string, string[]>, message: string, listed?: string[]): Promise<void> {
+export async function followOrders(host: OrderHost, change: (orders: Map<string, string[]>) => Map<string, string[]>, message: string, listed?: string[]): Promise<void> {
   try {
     // The workspace's files, as the caller has just listed them where it has (each listing reads the whole index).
-    const next = change(await readOrders(host, (listed ?? (await host.listFiles())).filter((p) => orderedFolder(p) !== null)));
+    const next = change(await readOrders(host.workspaceFiles, (listed ?? (await host.workspaceFiles.list())).filter((p) => orderedFolder(p) !== null)));
     await writeOrders(host, next, message);
   } catch (e) {
     host.log(`could not update the order after a change: ${(e as Error).message}`);
   }
 }
 
-/** What reading and writing orders needs of the host. */
+/** What reading and writing orders needs of the host: its files to read them (workspace-files.ts, 0632), and to write and commit them. */
 export interface OrderHost {
+  readonly workspaceFiles: Pick<WorkspaceFiles, 'list' | 'read'>;
+  log(message: string): void;
   resolvePath(path: string): string;
   serial<T>(fn: () => Promise<T>): Promise<T>;
   requireWritable(): Promise<void>;
@@ -129,12 +132,12 @@ export interface OrderHost {
 }
 
 /** The orders of the folders among `paths` that have one, by folder ('' for the top). */
-export async function readOrders(host: Pick<OrderHost, 'resolvePath'>, paths: readonly string[]): Promise<Map<string, string[]>> {
+export async function readOrders(files: Pick<WorkspaceFiles, 'read'>, paths: readonly string[]): Promise<Map<string, string[]>> {
   const out = new Map<string, string[]>();
   for (const p of paths) {
     const folder = orderedFolder(p);
     if (folder === null) continue;
-    const text = await readFile(host.resolvePath(p), 'utf8').catch(() => null);
+    const text = await files.read(p).then((b) => b.toString('utf8'), () => null);
     if (text !== null) out.set(folder, parseOrder(text));
   }
   return out;

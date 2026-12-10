@@ -26,7 +26,7 @@ export type { ReleasedHost } from './cli-released.js';
 export { PROTOCOL } from './peers/link.js';
 /** A key pair kept in a file, made the first time (keys.ts): a server's own signing key (@kuraa-writer/server, 0099). */
 export { keptKey, writePrivate, type KeyPair } from './keys.js';
-export { SIGN_IN_WORDS, formatWords, parseWords, randomWords } from './words.js';
+export { SIGN_IN_WORDS, formatWords, parseWords, randomWords } from './peers/words.js';
 /** The built web client, served from a folder (0170: a server's sign-in page and its assets). */
 export { serveStaticFrom } from './http.js';
 export { PUBLISHED_CSP, type PublishedPage } from './publications.js';
@@ -85,7 +85,7 @@ export { verifyBy, verifyHex, isP256, lowS, p256Signer, edSigner, type Signer } 
 export { isHexKey, isSignature } from './peers/shapes.js';
 export { DevicePeople, FIRST, isPersonFolder, type PersonHere } from './devicePeople.js';
 export { DeviceHub, folderLabel, type DeviceHubOptions, type PeopleOnHub, type PersonStart } from './deviceHub.js';
-export { personTag } from './systemSearch.js';
+export { personTag } from './person-word.js';
 export { deviceEntry, hubAddress, keepConsole, keepPort, newHubToken, portFree, startDeviceHub, type DeviceEntry, type DeviceEntryOptions, type DeviceHubFor, type DeviceShared, type HubAddress } from './deviceEntry.js';
 export { forSeat, youDir, type YouSource } from './youStore.js';
 export { lockForProcess, processAlive } from './processLock.js';

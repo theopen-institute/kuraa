@@ -65,6 +65,21 @@ export function featurePath(path: string): string | null {
 const asStored = (path: string) => path.split('/').map((part) => part.toLowerCase().replace(/[. ]+$/, '')).join('/');
 const CORE_STORED = new Set(CORE_FILES.map(asStored));
 
+/**
+ * A path a part changes any file at (`WorkspaceContext.edit`, `kuraa.workspaces`' `edit`), as the host will write it
+ * (featurePath): never the repository's nor the core's own files (0613 L2: its list of components, run.json, a folder's
+ * order), but for the workspace's bibliography, which citing is there to change (0196). Thrown, in words, for one it
+ * may not change; `label`, who asks.
+ */
+export function editablePath(given: string, label: string): string {
+  const path = featurePath(given);
+  if (path === null) throw new HttpError(400, `${given} is not a file in the workspace`);
+  const stored = asStored(path);
+  const core = (CORE_STORED.has(stored) && stored !== asStored(WORKSPACE_BIBLIOGRAPHY)) || stored.slice(stored.lastIndexOf('/') + 1) === asStored(ORDER_FILE);
+  if (/^\.git(\/|$)/.test(stored) || core) throw new HttpError(403, `${label} may not change ${path}`);
+  return path;
+}
+
 /** What the host gives this module: as little of itself as it needs. */
 export interface FeaturePort {
   log(message: string): void;
@@ -381,7 +396,7 @@ const isThenable = (v: unknown): v is PromiseLike<unknown> => !!v && (typeof v =
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
 /** A file's text, if it is a plain file (never through a link) holding UTF-8; else null. */
-async function readPlain(abs: string, maxBytes = Infinity): Promise<string | null> {
+export async function readPlain(abs: string, maxBytes = Infinity): Promise<string | null> {
   const bytes = await readPlainBytes(abs, maxBytes);
   return bytes && isUtf8(bytes) ? bytes.toString('utf8') : null;
 }
@@ -1758,13 +1773,7 @@ export class HostFeatures {
       folderText: (folder, names) => this.folderText(folder, names),
       edit: async (given, change, o) => {
         may('workspace.edit', `changes ${given}`);
-        // As the host will write it (featurePath), and never the repository's nor the core's own files (0613 L2): its
-        // list of components, run.json, a folder's order. The workspace's bibliography is the one it is there for (0196).
-        const path = featurePath(given);
-        if (path === null) throw new HttpError(400, `${given} is not a file in the workspace`);
-        const stored = asStored(path);
-        const core = (CORE_STORED.has(stored) && stored !== asStored(WORKSPACE_BIBLIOGRAPHY)) || stored.slice(stored.lastIndexOf('/') + 1) === asStored(ORDER_FILE);
-        if (/^\.git(\/|$)/.test(stored) || core) throw new HttpError(403, `${f.label} may not change ${path}`);
+        const path = editablePath(given, f.label);
         return this.port.edit(path, change, { message: o.message, by: o.by ?? null, ...(o.files ? { files: o.files } : {}) });
       },
     };

@@ -50,6 +50,7 @@ import { useSettingsWindow } from './settingsWindow.js';
 import { byPath, useListedFiles } from './listedFiles.js';
 import { webShell, type ReleaseNotes } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
+import { useElsewhere, whoFromHub as askHubWho } from './elsewhere.js';
 import { useYou, type YouKey } from './you.js';
 import { useYoursOpener } from './openedYours.js';
 import { useWorkspaceKeys, WORKSPACE_KEYS } from './workspaceKeys.js';
@@ -154,42 +155,19 @@ const askingWho = ref(editingSettings.value && !settings.value.name && !!setting
 if (askingWho.value) void whoFromHub().finally(() => (askingWho.value = false));
 
 async function whoFromHub() {
-  const h = hubApi.value;
-  const asked = <T,>(p: Promise<T>) => Promise.race([p.catch(() => null), new Promise<null>((r) => setTimeout(() => r(null), 3000))]);
-  const [yours, here] = await Promise.all([asked(h.you()), asked(h.people())]);
-  const me = here?.people.find((p) => p.folder === here.signedIn && p.signedIn);
-  const name = yours?.name || me?.name;
-  if (!name || !editingSettings.value || settings.value.name) return;
-  useSettings({ ...settings.value, name, ...(yours?.email ? { email: yours.email } : {}), ...(yours?.color ? { color: yours.color } : {}) });
+  const who = await askHubWho(hubApi.value);
+  if (!who || !editingSettings.value || settings.value.name) return;
+  useSettings({ ...settings.value, ...who });
   editingSettings.value = false;
 }
-// The host's other workspaces, open, which Move to… offers (0393): none for a host of one workspace.
-const moveElsewhere = computed(() => {
-  const here = hub.value?.find((w) => w.id === chosen.value);
-  // As you arranged them (0463).
-  const others = arranged.value?.filter((w) => w.id !== chosen.value && !w.error && !w.opening) ?? [];
-  if (!here || !others.length) return undefined;
-  const from = here.id;
-  return {
-    workspace: here.name,
-    workspaces: others.map((w) => ({ id: w.id, name: w.name })),
-    files: async (id: string) => (await hubApi.value.workspaceApi(id).tree()).files,
-    move: (path: string, to: string, folder: string) => hubApi.value.moveAcross(from, path, to, folder),
-    moveAll: (paths: string[], to: string, folder: string) => hubApi.value.moveAllAcross(from, paths, to, folder),
-  };
-});
-// The same workspaces, as a link may import a document of theirs into the open one (0415).
-const importElsewhere = computed(() => {
-  const here = hub.value?.find((w) => w.id === chosen.value);
-  // As you arranged them (0463).
-  const others = arranged.value?.filter((w) => w.id !== chosen.value && !w.error && !w.opening) ?? [];
-  if (!here || !others.length) return null;
-  const to = here.id;
-  return {
-    workspaces: others.map((w) => ({ id: w.id, name: w.name })),
-    documents: async (id: string) => (await hubApi.value.workspaceApi(id).tree()).files,
-    import: (from: string, path: string) => hubApi.value.importAcross(from, path, to, person()),
-  };
+// The other workspaces open, as Move to… offers them (0393) and a link may import from them (0415), and how an import
+// stands against its source: asked of the hub (elsewhere.ts, 0629).
+const { moveElsewhere, importElsewhere, imports: importsElsewhere } = useElsewhere({
+  hubApi: () => hubApi.value,
+  workspaces: () => hub.value,
+  arranged: () => arranged.value,
+  chosen: () => chosen.value,
+  person: () => person(),
 });
 // What the device may spend now (0389): from what its system says and this device's choices, kept by its hub. The
 // page's own pacing reads it, features through ctx.budget(), Settings › This computer changes the choices.
@@ -682,12 +660,7 @@ const { sharedWithDevices, sharedKnown, checkShared, loadAllAccess, linkOf, link
   isDraft: (p) => drafts.value.has(p),
   madeHere: (p) => madeHere.value.has(p),
   // Imports from other workspaces (0415, step 2): asked of the hub, which may hold the workspace one is from.
-  imports: {
-    standing: async (p) => (chosen.value ? hubApi.value.importStanding(chosen.value, p) : null),
-    update: async (p) => {
-      if (chosen.value) await hubApi.value.updateImport(chosen.value, p, person());
-    },
-  },
+  imports: importsElsewhere,
 });
 
 /** What can be done to files (0087): the core's, whatever shows them. */

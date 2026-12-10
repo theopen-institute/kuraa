@@ -16,7 +16,7 @@ import { givenAs, type FeatureSettings, type Method } from '@kuraa-writer/featur
 import type { Contribution, HostFeature, PartRoute, PersonContext, PersonPart } from '@kuraa-writer/host-kit';
 import { findRoute, overlapping, type FoundRoute } from './feature-routes.js';
 import { shownTypeFor } from '@kuraa-writer/kernel';
-import { DOCUMENT_TYPES_SERVICE } from '@kuraa-writer/host-kit';
+import { DOCUMENT_TYPES_SERVICE, WORKSPACES_SERVICE } from '@kuraa-writer/host-kit';
 import type { Host } from './host.js';
 import { formatsService } from './formats-service.js';
 import { keptFile, personFolderOf } from './kept-files.js';
@@ -26,6 +26,7 @@ import { featureCacheDir } from './computer-cache.js';
 import { partScheduler, type PartScheduler } from './scheduler.js';
 import { featureCredential, onFeatureCredentialChanged } from './credentialed.js';
 import { stable } from './featureFiles.js';
+import { mayOf } from './workspaces-here.js';
 
 /** A feature's settings for the person (0205, part 4), as their settings keep them: none where they keep none. */
 function settingsIn(yours: { features?: { [id: string]: unknown } } | null, id: string): FeatureSettings {
@@ -39,9 +40,21 @@ interface PartSettings {
   told: Set<(s: FeatureSettings) => void | Promise<void>>;
 }
 
-/** The core's services a person part may use, by name: the person's own, made through a host. */
-const SERVICES: Record<string, (host: Host) => object> = {
-  [DOCUMENT_TYPES_SERVICE.id]: formatsService,
+/** What a core service for a person part is made for: its feature, and what is stopped as the part closes. */
+interface ServedPart {
+  feature: HostFeature;
+  stops: (() => void)[];
+}
+
+/**
+ * The core's services a person part may use, by name: the person's own, made through a host; null where the host gives
+ * none. The person's workspaces on this device (0629) and the device's own services for the host's side, where the hub
+ * gives them.
+ */
+const SERVICES: Record<string, (host: Host, part: ServedPart) => object | null> = {
+  [DOCUMENT_TYPES_SERVICE.id]: (host) => (host.coreServices.get(DOCUMENT_TYPES_SERVICE.id)?.() ? formatsService(host) : null),
+  [WORKSPACES_SERVICE.id]: (host, { feature, stops }) => host.options.workspacesHere?.serviceFor(mayOf(feature.id, host.features.pointsOf(feature.id).may), stops) ?? null,
+  'platform.searchIndex': (host, { feature }) => host.options.devicePlatform?.('searchIndex', feature.id) ?? null,
 };
 
 /**
@@ -54,7 +67,7 @@ function contextFor(host: Host, folder: string, f: HostFeature, parts: PersonPar
   return {
     // What a workspace part is given too (0613 2G): services, contributions, downloads, credentials, the network,
     // notices, the budget, clocks and queues.
-    ...componentBase(f, basePort(host, parts), { sched, stops }),
+    ...componentBase(f, basePort(host, parts, { feature: f, stops }), { sched, stops }),
     // Its settings for the person (0205, part 4), read as the part starts and told as they change (yourSettingsChanged).
     settings: () => settings.now,
     onSettings: (fn) => {
@@ -73,11 +86,11 @@ function contextFor(host: Host, folder: string, f: HostFeature, parts: PersonPar
 }
 
 /**
- * What a person part's context is made of with a workspace part's (componentBase, 0613 2G), through one host: a core
- * service only where the host gives it; another's only from a person part (0427 §5: `references.libraries`), never a
+ * What a person part's context is made of with a workspace part's (componentBase, 0613 2G), through one host, for one
+ * part: a core service only where the host gives it; another's only from a person part (0427 §5: `references.libraries`), never a
  * workspace's; the contributions of the features in use for the person, and their person parts'.
  */
-function basePort(host: Host, parts: PersonParts): ComponentPort {
+function basePort(host: Host, parts: PersonParts, part: ServedPart): ComponentPort {
   return {
     features: host.features,
     log: (m) => host.log(m),
@@ -89,8 +102,8 @@ function basePort(host: Host, parts: PersonParts): ComponentPort {
     // The person's own, made through a host: in the major its manifest names (0434 §4).
     coreService: (point) => {
       const make = SERVICES[point];
-      if (!make && !host.coreServices.has(point)) return undefined;
-      return make && host.coreServices.get(point)?.() ? make(host) : null;
+      if (make) return make(host, part);
+      return host.coreServices.has(point) ? null : undefined;
     },
     partService: (point, providers) => parts.service(point, providers),
     inUse: (id) => host.features.onForPerson(id),

@@ -50,6 +50,7 @@ import { Connections, QUIET_MS, type Via } from './connections.js';
 import { SAVING_BATTERY } from '../paces.js';
 import { BEFORE_LET_IN, MIN_PROTOCOL, PROTOCOL, PeerLink, protocolsMeet, readHeads, readData, type ControlMessage, type DataFrame } from './link.js';
 import { dataRefs } from './data.js';
+import { Away } from './away.js';
 
 export interface NodeOptions {
   /** The repository's working tree. */
@@ -272,6 +273,8 @@ export class PeerNode {
   private readonly access: Access;
   /** Git between this device and the others: serving, fetching, and the room on the disk (transfer.ts). */
   private readonly transfer: GitTransfer;
+  /** The app going to the background and coming back, and a round in the background (away.ts). */
+  private readonly away: Away;
   // Kept for the firewall, which must answer at once; and for links let in before their device was out (isOut).
   private removedKeys = new Set<string>();
   /**
@@ -595,6 +598,21 @@ export class PeerNode {
         return member ? this.links.get(member.key) : undefined;
       },
     }, o.maxFetchBytes);
+    // Going away and coming back, and a round in the background, and what they reach of this node.
+    this.away = new Away({
+      closing: () => this.closing,
+      myKey: () => this.myKey,
+      links: () => this.links,
+      transports: () => this.transports(),
+      letGoDials: () => this.reaching.letGo(),
+      devicesToDial: () => this.devicesToDial(),
+      devicesToMeet: () => this.identity.devicesToMeet(),
+      dial: (key) => this.dial(key),
+      dialKnown: () => this.connections.dialKnown(),
+      lookAgain: () => this.lookAgain(),
+      busy: () => this.transfer.busy(),
+      log: (m) => this.o.log(m),
+    });
     this.bridge = new GitBridge({
       stateDir: o.stateDir,
       // As much as it may, but never past the room on the disk less what is kept free (0121).
@@ -1652,88 +1670,19 @@ export class PeerNode {
     for (const link of this.links.values()) if (link.accepted) link.send(m);
   }
 
-  /** Whether the app is away (suspend): no links, its DHT node quiet, until it is back. */
-  private suspended = false;
-  /** What was asked last: away (suspend) or back (resume). Each turn looks at it again after its waits (0613 L13). */
-  private wantAway = false;
-  /** Suspending and resuming, one turn at a time, in the order asked (0613 L13): never a transport resumed under a suspend. */
-  private turning: Promise<void> = Promise.resolve();
-
-  private turn(fn: () => Promise<void>): Promise<void> {
-    const run = this.turning.then(fn);
-    this.turning = run.catch(() => undefined);
-    return run;
-  }
-
-  /**
-   * The app going to the background (a phone's, 0221's step 8): every link closed, and Hyperswarm's connections, its
-   * discovery and the DHT node suspended (as it asks, before the system stops the process): nothing is left seeming
-   * open that the other end has already given up on. resume undoes it.
-   */
+  /** The app going to the background (away.ts, suspend). */
   suspend(): Promise<void> {
-    this.wantAway = true;
-    return this.turn(async () => {
-      // Back meanwhile (resume asked after this): nothing to undo.
-      if (this.closing || this.suspended || !this.wantAway) return;
-      this.suspended = true;
-      this.reaching.letGo();
-      for (const link of this.links.values()) link.close();
-      // Each transport let go of (0360): the DHT's, and the TCP listener and the local network's socket, which a phone's
-      // system may take from a process in the background, so they would not be listening on its return.
-      for (const t of this.transports()) await t.suspend().catch((e: Error) => this.o.log(`peers: could not let go of ${t.name}: ${e.message}`));
-    });
+    return this.away.suspend();
   }
 
-  /** Back from the background: each transport again, the workspace's devices dialled as at the start. */
+  /** Back from the background (away.ts, resume). */
   resume(): Promise<void> {
-    this.wantAway = false;
-    return this.turn(async () => {
-      if (this.closing || !this.suspended || this.wantAway) return;
-      this.suspended = false;
-      // Each stage of it said, with how long it has taken: reaching devices again waits for all of it (0327).
-      for (const t of this.transports()) {
-        if (this.closing) return;
-        await t.resume().catch((e: Error) => this.o.log(`peers: could not take up ${t.name} again: ${e.message}`));
-      }
-      // Away again meanwhile (0613 L13): no device dialled, as that suspend comes next.
-      if (this.closing || this.wantAway) return;
-      for (const m of await this.devicesToDial()) this.dial(m.key);
-      if (this.closing || this.wantAway) return;
-      await this.connections.dialKnown();
-      this.lookAgain();
-    });
+    return this.away.resume();
   }
 
-  /**
-   * A round in the background (a phone woken to sync, 0327), once resumed: done when this workspace's devices and this
-   * one have, as far as can be told, taken each other's work: one of those it has to meet let in (or none to meet), and
-   * nothing fetched or served, and no device let in or gone, for `quiet` ms. At `deadline` (ms since 1970), done
-   * whatever stands. Says how many devices it was linked with at the end, and whether it was done before the deadline.
-   */
-  async settle(deadline: number, quiet = 2000): Promise<{ met: number; settled: boolean; metMs: number | null; busyMs: number }> {
-    const started = Date.now();
-    const toMeet = (await this.identity.devicesToMeet()).filter((m) => m.key !== this.myKey).length;
-    let met = -1;
-    let still = started;
-    // How long until a device was first let in, and for how long something was fetched or served (what a round's
-    // time went on: 0327).
-    let metMs: number | null = null;
-    let busyMs = 0;
-    let last = started;
-    for (;;) {
-      const now = [...this.links.values()].filter((l) => l.accepted).length;
-      const busy = this.transfer.busy();
-      if (busy) busyMs += Date.now() - last;
-      last = Date.now();
-      if (now > 0 && metMs === null) metMs = Date.now() - started;
-      if (now !== met || busy) {
-        met = now;
-        still = Date.now();
-      }
-      if ((toMeet === 0 || met > 0) && Date.now() - still >= quiet) return { met, settled: true, metMs, busyMs };
-      if (this.closing || this.suspended || Date.now() >= deadline) return { met, settled: false, metMs, busyMs };
-      await new Promise((r) => setTimeout(r, Math.max(0, Math.min(250, deadline - Date.now()))));
-    }
+  /** A round in the background (a phone woken to sync, 0327), once resumed (away.ts, settle). */
+  settle(deadline: number, quiet = 2000): Promise<{ met: number; settled: boolean; metMs: number | null; busyMs: number }> {
+    return this.away.settle(deadline, quiet);
   }
 
   async close(): Promise<void> {

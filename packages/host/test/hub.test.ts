@@ -401,15 +401,15 @@ describe('a hub', () => {
     running.splice(running.indexOf(h), 1);
     h = await hub(root, h.token);
     await h.hub.opened();
-    const node = () => (h.hub as unknown as { hosts: Map<string, { host: RunningHost['host'] }> }).hosts.get('thesis')!.host.peers!.node as unknown as { suspended: boolean };
+    const node = () => (h.hub as unknown as { hosts: Map<string, { host: RunningHost['host'] }> }).hosts.get('thesis')!.host.peers!.node as unknown as { away: { suspended: boolean } };
     // Away, and back before the saving is done (on a phone it takes a second or two).
     const away = h.hub.suspend();
     await h.hub.resume();
     await away;
-    expect(node().suspended).toBe(false);
+    expect(node().away.suspended).toBe(false);
     // And away for good: let go of.
     await h.hub.suspend();
-    expect(node().suspended).toBe(true);
+    expect(node().away.suspended).toBe(true);
   });
 
   it('answers as soon as it listens, its workspaces opening meanwhile: what is asked of one waits for it (0103)', async () => {

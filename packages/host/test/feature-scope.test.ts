@@ -1,8 +1,8 @@
 // Scope (0417 §10): where a feature is switched on, its manifest's `scope`. A workspace's in its .kuraa/features.json, as
 // before; a person's and a device's not by any workspace (an entry's `on` there is not read, and the workspace's switch
-// refuses them, though a person's keeps settings there, 0591), their host parts held to what the scope allows (a
+// refuses them, though a person's keeps settings there, 0592), their host parts held to what the scope allows (a
 // device's none, a person's nothing a workspace shares), said as a component is loaded; a manifest saying none read as a
-// person's (0591); how they stand with no workspace open, for the page to run them there too; and a
+// person's (0592); how they stand with no workspace open, for the page to run them there too; and a
 // device's switched on this device, kept by its hub, which its notices follow.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
@@ -57,12 +57,12 @@ describe('scope in the manifest (0417 §10)', () => {
     expect(() => new HostFeatures({ log } as never, [taps], [manifestOf('taps', { scope: 'device' })])).toThrow(/the feature "taps": a device's feature \("scope": "device"\) has no host part/);
     const shared = defineHost({ id: 'mine', workspace: () => ({}), companions: ['.mine'] });
     expect(() => new HostFeatures({ log } as never, [shared], [manifestOf('mine', { scope: 'person' })])).toThrow(/a person's feature \("scope": "person"\) has no "companions": what everyone in a workspace shares is the workspace's/);
-    // A part for the open workspace and one for the person are what a person's may have (0591).
+    // A part for the open workspace and one for the person are what a person's may have (0592).
     const mine = defineHost({ id: 'mine', workspace: () => ({}), person: () => ({}) });
     expect(() => new HostFeatures({ log } as never, [mine], [manifestOf('mine', { scope: 'person' })])).not.toThrow();
   });
 
-  it('is a person’s where the manifest says none, but the workspace’s where its host half keeps what a workspace shares (0591)', () => {
+  it('is a person’s where the manifest says none, but the workspace’s where its host half keeps what a workspace shares (0592)', () => {
     const reads = defineHost({ id: 'reads', workspace: () => ({}) });
     const keeps = defineHost({ id: 'keeps', workspace: () => ({}), companions: ['.keeps'] });
     const known = new HostFeatures({ log } as never, [reads, keeps], [manifestOf('reads', { scope: null }), manifestOf('keeps', { scope: null }), pageOnly('page')]);
@@ -116,7 +116,7 @@ describe('a person’s and a device’s feature for a workspace (0417 §10)', ()
     expect(features.find((f) => f.id === 'words')!.scope).toBeUndefined();
     expect(await json('/api/features/taps', { method: 'PATCH', body: JSON.stringify({ on: false }) })).toEqual({ status: 409, body: { error: 'taps is switched on for each device, in Settings › Host, not for a workspace' } });
     expect((await json('/api/features/theme', { method: 'PATCH', body: JSON.stringify({ on: false }) })).body.error).toBe('theme is switched on for each person, in Settings › Components, under For you, not for a workspace');
-    // A person's has settings for the workspace all the same (0591: Running code's packages), never its switch: the
+    // A person's has settings for the workspace all the same (0592: Running code's packages), never its switch: the
     // `on` a workspace from before wrote for it dropped as they are saved.
     const changed = await json('/api/features/theme', { method: 'PATCH', body: JSON.stringify({ settings: { packages: ['dplyr'] } }) });
     expect(changed.status).toBe(200);

@@ -6,7 +6,7 @@ tab for each tier: Host, Workspace, You), [0104](0104-components-a-tab-for-each-
 [0427](0427-run-kits-kinds-become-brokers-points.md)'s grouping of the host's features by where each is switched. Who
 decides each thing (0201) is unchanged: only where it is said.
 
-**Status: built (steps 1 to 4).** *Since [0591](0591-components-say-where-they-are-relevant.md) (when its step 3 is
+**Status: built (steps 1 to 4).** *Since [0592](0592-components-say-where-they-are-relevant.md) (when its step 3 is
 built):* the list is in parts by level (For you, the workspace's, this device) in place of the filter, each feature
 being at one level.
 

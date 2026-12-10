@@ -116,7 +116,7 @@ export const manifestSchema = z
       scope: z
         .enum(SCOPES, { error: SCOPE })
         .optional()
-        .describe('Where the feature it brings is relevant, and to whom, so where it is switched on (0417 §10, 0591): "workspace" (it changes how a workspace is organised, or what its documents hold for everyone: everyone in it has it or nobody does, switched by whoever may change its .kuraa/features.json), "person" (a way of seeing or working that nobody else notices: each person switches it, for every workspace and with none open), "device" (it works with this device’s hardware or system: switched for this device). Absent, "person", unless its host half keeps a room or companions, which a workspace shares. A device’s feature’s host half only contributes (an engine, an environment, a tool, a renderer: 0427 §6); a person’s has no room and no companions.'),
+        .describe('Where the feature it brings is relevant, and to whom, so where it is switched on (0417 §10, 0592): "workspace" (it changes how a workspace is organised, or what its documents hold for everyone: everyone in it has it or nobody does, switched by whoever may change its .kuraa/features.json), "person" (a way of seeing or working that nobody else notices: each person switches it, for every workspace and with none open), "device" (it works with this device’s hardware or system: switched for this device). Absent, "person", unless its host half keeps a room or companions, which a workspace shares. A device’s feature’s host half only contributes (an engine, an environment, a tool, a renderer: 0427 §6); a person’s has no room and no companions.'),
       category: z
         .enum(FEATURE_CATEGORIES, { error: CATEGORY })
         .optional()
@@ -260,7 +260,7 @@ export function manifestProblem(m: unknown, packageName: string | null, points: 
 }
 
 /**
- * Where a feature is relevant, and to whom (0591): its manifest's `scope` where it says one. Where it says none, a
+ * Where a feature is relevant, and to whom (0592): its manifest's `scope` where it says one. Where it says none, a
  * person's, the reading that changes nothing for anyone else, unless its host half keeps a room or companions, which a
  * workspace shares: then the workspace's. A host half given with no manifest at all (a test's) is a workspace's.
  */
@@ -271,7 +271,7 @@ export function scopeOf(said: FeatureScope | undefined, half: Partial<HostFeatur
 }
 
 /**
- * What a feature's host part may not be for its scope (0417 §10, 0591), after the feature's name, or null: a device's
+ * What a feature's host part may not be for its scope (0417 §10, 0592), after the feature's name, or null: a device's
  * feature has only its contributions (0427 §6: what runs code on the device, an engine, an environment, a tool, a
  * renderer) and what it rests on, as data; what it does for the person is on the page of the device it is on. A
  * person's may have a part for the open workspace (what it reads of it, its routes) and one for the person, but no room

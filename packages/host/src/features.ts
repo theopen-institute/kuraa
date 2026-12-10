@@ -305,7 +305,7 @@ export function knownFeatures(features: readonly HostFeature[] = [], manifests: 
     ...(m?.description !== undefined ? { description: m.description } : {}),
     ...(m?.onByDefault !== undefined ? { onByDefault: m.onByDefault } : {}),
     ...(m?.category !== undefined ? { category: m.category } : {}),
-    // Where it says none, a person's (0591), unless what it keeps is the workspace's; a host half with no manifest, a test's, a workspace's.
+    // Where it says none, a person's (0592), unless what it keeps is the workspace's; a host half with no manifest, a test's, a workspace's.
     scope: scopeOf(m?.scope, half, m !== undefined),
   });
   const halves = new Map(features.map((f): [string, KnownFeature] => [f.id, { ...f, label: f.id, ...said(named.get(f.id), f) }]));
@@ -816,7 +816,7 @@ export class HostFeatures {
   /**
    * Its settings for the workspace, as its parts are given them: what its schema makes of its entry in
    * .kuraa/features.json (`HostFeature.settings`, 0417 §4), else the entry, without `on`. A person's feature has them
-   * too, where what it does keeps to something of the workspace's (0591: Running code's packages), though the workspace
+   * too, where what it does keeps to something of the workspace's (0592: Running code's packages), though the workspace
    * does not switch it; a device's has none.
    */
   settings(id: string): FeatureSettings {
@@ -1006,7 +1006,7 @@ export class HostFeatures {
    * Turn a feature on or off for the workspace, or change its settings: written
    * to .kuraa/features.json and committed (with its companions' suffixes
    * recorded, once on), for everyone in the workspace. Who may change that file may.
-   * A person's feature has settings for the workspace (0591), never its switch.
+   * A person's feature has settings for the workspace (0592), never its switch.
    */
   async setWorkspace(id: string, change: { on?: boolean; settings?: FeatureSettings }, by: Person | null): Promise<FeatureStatus> {
     const f = this.loaded.get(id);
@@ -1031,7 +1031,7 @@ export class HostFeatures {
       const byDefault = f.onByDefault === true;
       const on = change.on ?? (typeof was.on === 'boolean' ? was.on : byDefault);
       // Said only where it differs from the feature's default (0087): a feature on by default is turned off with `"on": false`.
-      // A person's: its settings alone, any `on` once written for it dropped, as no workspace switches it (0591).
+      // A person's: its settings alone, any `on` once written for it dropped, as no workspace switches it (0592).
       const next: Entry = { ...settings, ...(switched && on !== byDefault ? { on } : {}) };
       if (Object.keys(next).length) entries[id] = next;
       else delete entries[id];

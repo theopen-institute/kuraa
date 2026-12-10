@@ -2877,6 +2877,9 @@ importers:
       '@kuraa-writer/page-kit':
         specifier: workspace:*
         version: link:../page-kit
+      '@kuraa-writer/shapes':
+        specifier: workspace:*
+        version: link:../shapes
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)

@@ -19,7 +19,7 @@ export function manifestOf(features: string | string[], points: { requires?: Poi
     ...(points.label !== undefined ? { label: points.label } : {}),
     ...(points.onByDefault !== undefined ? { onByDefault: points.onByDefault } : {}),
     // Where it is switched on (0417 §10): a workspace's, where the test says none, as a test's feature is switched for the
-    // workspace it tests (0591 reads a manifest saying none as a person's); `null`, none said.
+    // workspace it tests (0592 reads a manifest saying none as a person's); `null`, none said.
     ...(points.scope !== null ? { scope: points.scope ?? 'workspace' } : {}),
   };
 }

@@ -1,4 +1,4 @@
-# 0591 · Components say where they are relevant, and to whom
+# 0592 · Components say where they are relevant, and to whom
 
 Revises what a feature's `scope` means ([0417](0417-feature-5-shell-and-surfaces.md) §10) and which of Kuraa's own
 features is a workspace's, and so how Settings › Components is laid out

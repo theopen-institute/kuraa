@@ -83,8 +83,9 @@ test('files chosen in the tree with ⇧⌘ (Shift+Ctrl) and Shift, and from the 
   await row(`${folder}/a.md`).click();
   await row(`${folder}/c.md`).click({ modifiers: ['ControlOrMeta', 'Shift'] });
   await expect(page.getByTestId('one-text-title')).toHaveText('2 chosen');
-  // One view takes files chosen together: no switch with only it in it.
-  await expect(page.locator('[data-testid^="one-text-view:"]')).toHaveCount(0);
+  // Shown as one text, the first of the views that take files chosen together (writing's, before the graph's, 0572).
+  await expect(page.locator('[data-testid^="one-text-view:"]').first()).toHaveAttribute('data-testid', 'one-text-view:onetext:text');
+  await expect(page.getByTestId('one-text-view:onetext:text')).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(shown).toEqual([`${folder}/a.md`, `${folder}/c.md`]);
   await expect(page.getByTestId(`one-text:${folder}/c.md`)).toContainText('High and white.');
   await expect.poll(chosenRows).toEqual([`${folder}/a.md`, `${folder}/c.md`]);

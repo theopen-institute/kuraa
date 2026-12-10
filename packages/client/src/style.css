@@ -1153,7 +1153,12 @@ button.device-tag:disabled { cursor: progress; }
 .component-check { display: grid; place-items: center; min-height: 28px; cursor: pointer; }
 .component-check > input[type='checkbox'] { margin: 0; cursor: pointer; }
 .component-check > input[type='checkbox']:disabled { cursor: default; }
-@media (pointer: coarse) { .component-check { min-height: 44px; } }
+@media (pointer: coarse) {
+  .component-check { min-height: 44px; }
+  /* A component's name, which opens its page (0585), a finger's target too (0318). */
+  .component-open { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
+  .component-open::after { white-space: pre; }
+}
 .component-none { color: var(--muted); opacity: 0.6; cursor: default; }
 .component-action { font-size: var(--fs-12); padding: var(--sp-2) var(--sp-8); }
 .component-links { display: flex !important; flex-wrap: wrap; gap: var(--sp-2) var(--sp-12); margin-top: 3px !important; }

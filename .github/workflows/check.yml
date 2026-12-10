@@ -123,11 +123,28 @@ jobs:
           restore-keys: es-git-${{ runner.os }}-${{ runner.arch }}-
       - if: steps.libgit2.outputs.pinned != 'true'
         run: node packages/git-native/build/build-es-git.mjs
-      - run: pnpm test
+      # A test process that crashes (a worker's SIGSEGV in the server's tests, 2026-12-08 and -10, no stack said): its
+      # core kept, and every thread's native stack told below, to say which addon it was in.
+      - run: sudo mkdir -p /tmp/cores && sudo chmod 1777 /tmp/cores && sudo sysctl -w kernel.core_pattern=/tmp/cores/core.%e.%p
+      - run: ulimit -c unlimited && pnpm test
+        shell: bash
         env:
           KURAA_GIT: ${{ matrix.git }}
           KURAA_PEER_PACKS: ${{ matrix.packs }}
           KURAA_TEST_SLOW: '2'
+      - if: failure()
+        name: Native stacks of a test process that crashed
+        shell: bash
+        run: |
+          shopt -s nullglob
+          cores=(/tmp/cores/core.*)
+          [ ${#cores[@]} -eq 0 ] && { echo "No process crashed."; exit 0; }
+          command -v gdb >/dev/null || sudo apt-get install -y -qq gdb >/dev/null
+          for c in "${cores[@]}"; do
+            echo "::group::$c"
+            gdb -batch -ex 'thread apply all bt 40' -ex 'info sharedlibrary' "$(command -v node)" "$c" 2>&1 | grep -v -E '^\[(New LWP|Thread debugging)'
+            echo "::endgroup::"
+          done
 
   # Whether the libgit2 jobs on macOS and Windows have anything to try (0337): what changed since the last push (a pull
   # request's base) reaches one of their tests (scripts/reaches-tests.mjs, by vitest's module graph, as merge-to-main

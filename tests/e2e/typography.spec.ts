@@ -63,6 +63,8 @@ const stackOf = (id: string) => BUNDLED_FACES.find((f) => f.id === id)!.stack;
 const SYSTEM_SERIF = "'Iowan Old Style', 'Palatino Linotype', Georgia, serif";
 
 test('a document’s column (0274): about 66 characters in each face (0558), at the smallest and largest text; headings in Kuraa Default’s title face (0567)', async ({ page }) => {
+  // Every bundled face measured at two sizes, more faces since 0561: 15 s here, past the minute on a busy runner.
+  test.slow();
   const path = `runs/typography-${Date.now().toString(36)}.md`;
   const res = await fetch(`${E2E.url}/api/files`, {
     method: 'POST',

@@ -102,7 +102,8 @@ already (`workspaceName()`). *Step 3.*
 
 A Zotero item, a PDF or a notebook opened from the Library or Devices opens in the open workspace's panes, beside
 the draft, as now; switching workspace takes the panes with it, and coming back brings them (0192, `tabPlaces`).
-An open source is part of that workspace's work.
+An open source is part of that workspace's work. (Narrowed by [0605](0605-into-keeps-what-you-read.md): chosen from
+*Into ▾*, the source you were reading comes along, and stays in the workspace left too.)
 
 ### Later
 

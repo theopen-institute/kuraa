@@ -37,7 +37,8 @@ export interface WorkspaceActionsContext {
   notice: Ref<Notice | null>;
   fail: (e: unknown) => void;
   /** The open workspace's file closed and its files forgotten, before another is opened. */
-  leaveWorkspace: () => void;
+  /** `carry`: the source shown from one of yours taken into the next workspace's panes (0605). */
+  leaveWorkspace: (o?: { carry?: boolean }) => void;
   addingWorkspace: Ref<boolean>;
   inviting: Ref<{ syncing: boolean } | null>;
   refreshTree: () => Promise<void>;
@@ -55,7 +56,11 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
     ctx.inviting.value = { syncing };
   }
 
-  async function switchWorkspace(id: string) {
+  /**
+   * Another workspace opened. `carry` (0605: chosen from *Into ▾* above one of yours): the source from it shown in the
+   * panes (a notebook, a library's item) is taken into the next workspace's, so what you read stays in front of you.
+   */
+  async function switchWorkspace(id: string, o: { carry?: boolean } = {}) {
     if (id === chosen.value) return;
     const w = hub.value?.find((x) => x.id === id);
     if (w?.error) {
@@ -73,7 +78,7 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
       }
       return;
     }
-    leaveWorkspace();
+    leaveWorkspace({ carry: !!o.carry });
     chosen.value = id;
   }
 

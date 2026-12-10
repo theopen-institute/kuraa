@@ -147,6 +147,8 @@ export function useTabPlaces(ctx: TabPlacesContext) {
   // The panes, per workspace, kept for you in this browser (0178): a reload, or the app opened again, shows them as
   // they were left. Before there were panes, a tab kept its open file: that is the first tab, once.
   const layoutKey = () => `${LAYOUT_KEY}:${chosen.value ?? api.value.baseUrl}`;
+  /** A source taken from the workspace left into the next one's panes, as they are read (0605: leaveLayout's `carry`). */
+  let carrying: { target: L.TabTarget; place?: TabPlace } | null = null;
   /** Which workspace's panes are shown: kept only under its own key, and only once they were read for it. */
   let layoutOf: string | null = null;
   /** The same, as the workspace: what the browser's Back and Forward (0395) keep a place in. */
@@ -158,11 +160,15 @@ export function useTabPlaces(ctx: TabPlacesContext) {
       const open = browserStorage().tab.get(`${OPEN_KEY}:${api.value.baseUrl}`);
       kept = open ? L.single({ kind: 'file', path: open }) : L.single();
     }
-    layout.value = kept;
+    const source = carrying;
+    carrying = null;
+    const placed = source ? L.carried(kept, source.target) : null;
+    layout.value = placed?.layout ?? kept;
     layoutOf = key;
     panesOf.value = key.slice(LAYOUT_KEY.length + 1);
     ctx.layoutRestored();
     tabPlaces = readPlaces(`${PLACES_KEY}:${key.slice(LAYOUT_KEY.length + 1)}`);
+    if (placed && source?.place) keepPlace(placeKey(placed.tab, source.target), source.place);
   }, { immediate: true });
   // A draft is not kept (0097): reloaded, a blank one again; once it has its file, it is. Nor is a peek (0490): reloaded,
   // the page it was over.
@@ -190,8 +196,16 @@ export function useTabPlaces(ctx: TabPlacesContext) {
     keepLayout();
   }
   onBeforeUnmount(() => clearTimeout(heldTimer));
-  /** The open workspace left (leaveWorkspace): the panes as they were stay kept for it; nothing is open until the next one's are read. */
-  function leaveLayout() {
+  /**
+   * The open workspace left (leaveWorkspace): the panes as they were stay kept for it; nothing is open until the next
+   * one's are read. `carry`, the tabs to take into the next one's (0605: one of yours, *Into ▾*): of those shown, the
+   * active pane's, else the first in reading order; shown in the next one's panes as they are read, with where you were.
+   */
+  function leaveLayout(carry?: (t: L.Tab) => boolean) {
+    const l = layout.value;
+    const shown = carry ? [l.active, ...L.groupOrder(l)].map((g) => L.shownTab(l.groups[g])).find((t) => t && carry(t)) : null;
+    const place = shown ? tabPlaces.get(placeKey(shown.id, shown)) : undefined;
+    carrying = shown ? { target: L.targetOf(shown), ...(place ? { place } : {}) } : null;
     layoutOf = null;
     panesOf.value = null;
     layout.value = L.single();

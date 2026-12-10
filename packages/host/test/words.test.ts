@@ -1,7 +1,7 @@
 // Codes of words (words.ts): made from BIP39's list, shown with spaces, read
 // back however they are typed.
 import { describe, expect, it } from 'vitest';
-import { SIGN_IN_WORDS, formatWords, parseWords, randomWords } from '../src/words.js';
+import { SIGN_IN_WORDS, formatWords, parseWords, randomWords } from '../src/peers/words.js';
 
 describe('a code of words', () => {
   it('is read back however it is typed: case, spaces, hyphens, commas, four-letter starts', () => {

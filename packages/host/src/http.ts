@@ -38,7 +38,7 @@ import { outsideLinkRoutes } from './outside-links.js';
 import { writingRoutes } from './writing.js';
 import { openFileRoutes } from './open-files.js';
 import { FormatServices } from './format-services.js';
-import { SIGN_IN_WORDS, isPairCode, parseWords } from './words.js';
+import { SIGN_IN_WORDS, isPairCode, parseWords } from './peers/words.js';
 import { corsHeaders, hostAllowed, refuseHost } from './origins.js';
 import { clientUrl, serveComponentFile } from './component-packages.js';
 import { forSeat } from './youStore.js';

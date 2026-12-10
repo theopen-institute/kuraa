@@ -6,9 +6,10 @@
 // Sealed (0426): it imports only what the page shares (the kit, `/workspace`, feature-ui, Coding's contract, Vue) and its own files (yaml
 // built in); its look is its own (`styles`, from styles.css, every class it draws starting "khaani-").
 import { createApp, type Component } from 'vue';
-import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS_2, SHELL_TABS_2, type FeatureMenuItem, type FileMark } from '@kuraa-writer/page-kit';
+import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS_2, SHELL_SETTINGS, SHELL_TABS_2, type FeatureMenuItem, type FileMark } from '@kuraa-writer/page-kit';
 import { CODE_LINKS, CODE_SCOPES } from '@kuraa-writer/coding/contract';
 import Dashboard from './Dashboard.vue';
+import KhaaniSettings from './KhaaniSettings.vue';
 import KindPage from './KindPage.vue';
 import LinePage from './LinePage.vue';
 import { KIND_PAGE, LINE_PAGE } from './project.js';
@@ -100,6 +101,8 @@ export const khaaniPage = definePage('khaani', (ctx) => {
           return [{ label: S.make, testid: 'context:make-khaani', run: () => void makeProject(ctx, folder) }];
         },
       }),
+      // Each project's library (0600), in Settings › Components › Kuraa Khaani: for everyone in the workspace, as its file is.
+      contribute(SHELL_SETTINGS, { place: 'workspace', label: S.settings, mount: (element) => drawn(KhaaniSettings, { ctx }, element) }),
       contribute(KURAA_FILE_MARKS, {
         mark(path): FileMark | null {
           if (!path.endsWith('/')) return null;

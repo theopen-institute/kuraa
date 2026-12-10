@@ -753,7 +753,7 @@ test('a note opened in place read-only, saying why; Backspace in it never takes 
   }
 });
 
-test('a Khaani project tied to a group (0600): New reading response finds and links its items alone, the group chosen beside its label', async ({ page }) => {
+test('a Khaani project tied to a group (0600): New reading response finds and links its items alone, the group named beside its label and chosen in Settings', async ({ page }) => {
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
   const api = (path: string, init: RequestInit = {}) => fetch(`${host.url}${path}`, { ...init, headers: authorized() });
   expect((await api('/api/credentials', { method: 'POST', body: JSON.stringify({ name: KEY_NAME, secret: KEY }) })).status).toBe(200);
@@ -771,24 +771,31 @@ test('a Khaani project tied to a group (0600): New reading response finds and li
     await page.getByTestId('folder:study').click();
     const field = page.getByTestId('khaani-quick-reading');
     const library = page.getByTestId('khaani-quick-reading-library');
-    await expect(library).toHaveText('Found in Refuge group');
+    await expect(library).toHaveText('Refuge group');
 
     // The group's items alone: Hale's, not Hall's in My Library.
     await field.fill('ha');
     await expect(page.getByTestId('khaani-quick-reading-match:0')).toContainText('Harbours');
     await expect(page.getByTestId('khaani-quick-reading-match:1')).toHaveCount(0);
 
-    // Untied: every library; tied again, the project's file saying so.
+    // Its name opens Settings at Kuraa Khaani, where each project's library is chosen: every library first, then the
+    // writer's own, then the rest by name. Untied: every library; tied again, the project's file saying so.
     await library.click();
-    await page.getByTestId('khaani-library:every').click();
-    await expect(library).toHaveText('Found in every library of yours');
+    await expect(page.getByTestId('component-page:khaani')).toBeVisible();
+    const chooser = page.getByTestId('khaani-library:study');
+    await expect(chooser).toHaveValue('refs:lib/2');
+    await expect(chooser.locator('option')).toHaveText(['Every library of yours', 'My Library', 'Refuge group']);
+    await chooser.selectOption('*');
     await expect.poll(() => readFileSync(file, 'utf8')).not.toContain('library:');
+    await page.getByTestId('settings-close').click();
+    await expect(library).toHaveText('Every library of yours');
     await field.fill('hal');
     await expect(page.getByTestId('khaani-quick-reading-match:1')).toBeVisible();
     await library.click();
-    await page.getByTestId('khaani-library:Refuge group').click();
-    await expect(library).toHaveText('Found in Refuge group');
+    await chooser.selectOption({ label: 'Refuge group' });
     await expect.poll(() => readFileSync(file, 'utf8')).toContain('id: lib/2');
+    await page.getByTestId('settings-close').click();
+    await expect(library).toHaveText('Refuge group');
 
     // Switched off here: none of the others instead, and why.
     await choose('refs', 'lib/2', { on: false });

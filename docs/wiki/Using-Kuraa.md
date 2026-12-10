@@ -479,6 +479,12 @@ Components › Kuraa Khaani (*Each project's library*; [0600](../decisions/0600-
 whose name beside *New reading response* opens it there: kept in the project's file, so it is the same for everyone,
 items are then found and linked from that library alone (none, and why, where your key does not reach it or it is
 switched off in Settings › Components › Reference libraries); **Every library of yours** unties it.
+Under them, **Observations by day**, a calendar of the project's observations, each on the day it was observed (its
+`khaani-date`, at its time of day where it says one): a **Month** (a day's first three, and *N more…*), a **Week** (each
+day's in full, with where it was observed) or the month's **List**; ‹ and › go a month or a week back or on, **Today**
+back to now, a day's number shows its week, and a title opens the observation. Observations that say no date are counted
+under it, with a way to the Observations page that dates them from another field
+([0603](../decisions/0603-observations-by-day-and-a-field-memo-copied.md)).
 Then the project in figures (its words,
 those written today and this week, days written in a row, and with Coding on its codes and coded passages), then five **Next steps**, a nudge rather than
 a list of everything (an observation with no field memo, a reading response with no literature memo or no `source:`, a
@@ -489,7 +495,10 @@ with a button that does it; then **Words over time**, a line of the words the pr
 all; point at a day for its words and those written on it), beside **Words by kind**; then its three lines of work, *Field*, *Reading* and *Concepts*, with each kind's latest
 three documents as cards (what each was written from and what has been written from it) and *N more…* below. A step
 that writes something makes the new document, linked, in the kind's folder (*Field memos*, …) and opens it; ＋ at a
-kind makes one by a title (for a field memo, after asking which observation it is written from). A new document begins
+kind makes one by a title (for a field memo, after asking which observation it is written from). Under an observation's
+title, its **Field memos** are named, each opened at a click, and **＋ Field memo** makes a new one as a copy of it, its
+second draft: the observation's text under a field memo's own header (*…, retold*, `from:` linking back to it), opened to
+be rewritten. A new document begins
 with what its kind requires: a concept map with its three headings.
 
 Khaani keeps each kind in a folder of its own inside the project (*Observations*, *Field memos*, *Reading responses*,

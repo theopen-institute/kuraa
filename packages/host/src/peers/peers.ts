@@ -13,7 +13,11 @@
 // takes them.
 import type { WakeAddress } from './wake.js';
 import { randomBytes } from '../crypto.js';
-import { NotBrought, WaitingForPolicy, describeOutcome, type Host } from '../host.js';
+// Of the host, its type alone (0601): what it passes on is taken where it is made, so the peer layer brings nothing of
+// the host's own (its formats, session server, HTTP server, hub) with it.
+import type { Host } from '../host.js';
+import { NotBrought, WaitingForPolicy } from '../merging.js';
+import { describeOutcome } from '../integrate.js';
 import { gate, policyWaits, type GateResult } from './gate.js';
 import { NamesSeen } from './namesSeen.js';
 import { commitSigner } from '../signing.js';

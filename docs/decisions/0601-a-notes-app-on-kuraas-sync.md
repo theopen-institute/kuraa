@@ -170,7 +170,8 @@ In this order, each its own step:
    1. **The peer layer takes nothing from `host.ts` but its type.** `peers.ts` imports `NotBrought`, `WaitingForPolicy`
       and `describeOutcome` from `host.ts`, which only passes them on from `merging.ts` and `integrate.ts`; through
       `host.ts` come the formats (PDF.js), the session server, the HTTP server, the hub, the drawing checker. From
-      where they are made: 17.0 → 7.1 MB.
+      where they are made: 17.0 → 7.1 MB (884 modules). **Built**, and kept by lint: in `peers/`, an import of
+      `../host.js` other than its type is refused (`@typescript-eslint/no-restricted-imports`, `allowTypeImports`).
    2. **Live editing given to the peer layer, not imported by it.** `rooms.ts` (0077) brings the session server, Yjs,
       y-prosemirror, ProseMirror, Hocuspocus and crossws (about 1.2 MB): the host gives the peer layer its rooms, a
       host without rooms none.

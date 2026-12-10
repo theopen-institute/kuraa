@@ -103,3 +103,5 @@ that removes kinds of bug, then moves out of the core, then the large files spli
 *person.ts: `approvals.ts` (the pure checks the server imports), `revoked.ts` (the revoked keys' file) and `holder.ts` (device and move requests, who holds your identity) split out (split-person).*
 
 *identity.ts: `workspaceSecret.ts` (the secret's life), `remotes.ts` (the devices in git config), `intake.ts` (records from another device taken), `policyMaking.ts` (the policy's operations made here) and `keyRecords.ts` (the records of people's keys made here) split out (split-identity).*
+
+*strings.ts: `strings/wording.ts` (counts, lists, quotes, dates), `strings/files.ts` (documents and files), `strings/workspaces.ts`, `strings/identity.ts` (you), `strings/people.ts` (the people in a workspace), `strings/settings.ts` and `strings/shell.ts` (the window) split out, `S` put together from them with its shape and every caller unchanged; every section now made with `messages('core', …)`, so a pack may give its plain strings (en.json from 78 of the core's messages to 1,281), its functions English until each is a `message()` (0269 step 2) (split-strings).*

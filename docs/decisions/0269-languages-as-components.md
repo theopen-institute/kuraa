@@ -121,7 +121,9 @@ host imports none.
    Language, and three tables moved as proof.
 2. **The core's other sections**, a section or a few at a time (one merge each, as other chats work in `strings.ts`):
    each function a `message()`, each `count(n, 'file', 'files')` a plural, `listOf` and dates through `Intl` in the
-   language's locale.
+   language's locale. *Begun by the split of `strings.ts` (0613, split-strings): every section of the core's is now
+   made with `messages('core', …)`, in `strings/<area>.ts`, so a pack may give its plain strings; its functions are
+   what is left.*
 3. **Every component's table**, a table at a time, each its own merge.
 4. **Words that reach the page from the host**: a feature's label and description, a format's, the host's errors. The
    host has no language (several people, several languages, one host): it sends English, and the page shows it.

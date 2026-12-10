@@ -15,7 +15,7 @@ import { historiesFrom, withEdited } from '@kuraa-writer/sets/contract';
 import { bodyFor, datedIn, isKind, KIND, KIND_FIELD, newProjectFile, PROJECT_FILE, projectFileOf, projectFolder, fieldValues, kindFrom, conceptMapFrom, readProject, withKindsFrom, withProjectCode, workflow, type Step, type KhaaniDocument, type Kind, type Project } from './method.js';
 import { COPY_KINDS, MAKE_PROJECT, MAP_CODE, NEW_DOCUMENT, PROJECT, PROJECT_CODE, PROJECT_WORDS, PROJECTS, SET_KIND, UNMAKE_PROJECT } from './routes.js';
 import { ProjectWords } from './wordlog.js';
-import { checkShape, type Shape } from '@kuraa-writer/format-kit/shapes';
+import { checkShape, starterFields, type Shape } from '@kuraa-writer/format-kit/shapes';
 import type { DocumentType } from '@kuraa-writer/format-kit';
 import { readsBody, SHAPE_VALUES, shapeId, shapeName, SHAPES, starterBody } from './shapes.js';
 import { basesOf, SHAPE_DEFINITIONS, SHAPES_SERVICE, shapeInPlaceOf } from '@kuraa-writer/shapes/contract';
@@ -287,10 +287,11 @@ export const khaaniFeature = defineHost({
           if (from) fields.from = [from];
           if (body.argument) fields.argument = body.argument.trim();
           if (body.code && kind === 'concept-map') fields.code = body.code;
-          const head = type.header.write('', fields);
-          // Begun from its kind's shape, or the workspace's in its place where one applies to it (0586 step 4).
+          // Begun from its kind's shape, or the workspace's in its place where one applies to it (0586 step 4), and
+          // recording its version where that shape says so.
           const inEffect = await ctx.service(SHAPES_SERVICE)?.shapes().catch(() => null);
           const shape = (inEffect && shapeInPlaceOf(inEffect, shapeId(kind), { path, fields, type: type.id })) || SHAPES[kind];
+          const head = type.header.write('', { ...fields, ...starterFields(shape) });
           const initial = bodyFor(kind, { argument: body.argument }) + starterBody(type, kind, shape);
           const made = await ctx.create([{ path, text: initial ? type.header.withBody(head, initial) : head }], { message: `Write ${KIND[kind].one.toLowerCase()} ${title}`, by: person });
           if (!made.created.length) throw routeError('conflict', made.skipped[0]?.why ?? `${path} was not made`);

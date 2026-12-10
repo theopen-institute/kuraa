@@ -215,6 +215,7 @@ export function shapeJsonSchema(): Record<string, unknown> {
       applies: { oneOf: [applies, { type: 'array', items: applies }], description: 'Which documents have it: a header field’s value, a folder, or a type.' },
       guard: { enum: [...SHAPE_GUARDS], description: 'How firmly the editor keeps it.' },
       extends: { type: 'string', description: 'The shape it starts from.' },
+      'record-version': { type: 'boolean', description: 'Whether its new documents record its version in their header (shape-version). Off unless said.' },
       fields: { type: 'object', additionalProperties: { oneOf: [{ type: 'string' }, field, { type: 'null' }] }, description: 'Its header’s fields, by name (in a shape that extends another, null takes one of its away).' },
       body: expr,
       parts: { type: 'object', additionalProperties: { oneOf: [part, { type: 'null' }] }, description: 'Its named parts (in a shape that extends another, null takes one of its away).' },

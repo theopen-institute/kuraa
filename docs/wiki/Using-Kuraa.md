@@ -479,6 +479,12 @@ in the documents it applies to (a concept map is still a concept map, for a link
 of the workspace's own, applied to the documents whose header says `shape:` its id, or those in a folder. A shape written
 with a component's own id is refused and said so, not preferred.
 
+A shape may also have its documents remember which version of it they were written to: given `record-version: true`,
+each new document of it says `shape-version: 2` (its version then) in its header. Nothing needs the field, and Khaani's
+own kinds leave it out. Where a document says an older version than the shape's now, its list of what to put right says
+so (*Written to version 1 of Concept map, which is at version 2 now*) beside what changed, and **Mark it as written to
+version 2** brings the number up. A document that does not fit its shape, for whatever reason, is always saved as it is.
+
 Each line and each kind has a page of its own: click a line's heading (*Field*), a kind's (*Observations*) or its *N
 more…* (⌘-click opens it in a tab; Back returns). A **line's page** sets each observation beside the field memos written
 from it (each reading response beside its literature memos; on *Concepts*, the project's codes, then each concept map's

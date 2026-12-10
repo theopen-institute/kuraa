@@ -15,6 +15,7 @@ export const S = {
   findings: (n: number) => `${n} to put right`,
   addSection: (heading: string) => `Add ${heading}`,
   putBack: 'Put it back',
+  markVersion: (v: number) => `Mark it as written to version ${v}`,
   // In the text (0586 §7).
   keepsPart: (part: string, kind: string) => `${part} belongs to every ${kind}`,
   keepsWords: (kind: string) => `These words belong to every ${kind}`,
@@ -43,6 +44,7 @@ export const S = {
   or: '; or ',
   documents: (n: number) => (n === 1 ? '1 document' : `${n} documents`),
   extendsShape: (name: string) => `Changes ${name}`,
+  recordsVersion: (v: number) => `New documents record its version (${v})`,
   guard: {
     none: 'Not kept',
     headings: 'Its headings kept',

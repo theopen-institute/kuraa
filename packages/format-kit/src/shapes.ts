@@ -7,6 +7,7 @@
 //
 //   id: khaani.concept-map            its id: lower case, digits, dots and dashes
 //   version: 1                        said in every finding
+//   record-version: true              its new documents say it in their header, `shape-version: 1` (optional)
 //   name: Concept map                 what people call a document of it
 //   applies: { field: khaani, is: concept-map }   or { folder: … }, { type: … }; or a list of them (any one)
 //   guard: headings                   how firmly the editor keeps it (0586 §7): none, headings, parts (default), content
@@ -102,6 +103,35 @@ export interface Shape {
   fields: ShapeField[];
   body: ShapeExpr;
   parts: Record<string, ShapePart>;
+  /**
+   * Whether a new document of it records the version it was written to, in its header (`shape-version`, 0586 §9):
+   * `record-version: true`. Off unless said: a document never needs the field, and one without it is checked against
+   * the shape as it is now.
+   */
+  recordVersion?: boolean;
+}
+
+/**
+ * The header field a document records the version of its shape in, where it does (0586 §9): a number, the version of
+ * the shape it was written to; or, for a document of several shapes, a list of them by id (`{ khaani.concept-map: 2 }`).
+ */
+export const SHAPE_VERSION_FIELD = 'shape-version';
+
+/** The version of a shape a document's header says it was written to: null where it says none, NaN where it says something else. */
+export function versionWritten(fields: Record<string, unknown>, shapeId: string): number | null {
+  let v = fields[SHAPE_VERSION_FIELD];
+  if (v === undefined || v === null || v === '') return null;
+  if (isObject(v)) {
+    v = v[shapeId];
+    if (v === undefined || v === null || v === '') return null;
+  }
+  const n = typeof v === 'number' ? v : typeof v === 'string' && /^\s*\d+\s*$/.test(v) ? Number(v) : NaN;
+  return Number.isInteger(n) && n >= 1 ? n : NaN;
+}
+
+/** The header fields a new document of a shape begins with: its version, where it records one. */
+export function starterFields(shape: Shape): Record<string, unknown> {
+  return shape.recordVersion ? { [SHAPE_VERSION_FIELD]: shape.version } : {};
 }
 
 /** A shape's id: lower case letters, digits, dots and dashes, starting with a letter or digit. */
@@ -353,7 +383,7 @@ function readApplies(v: unknown, problem: (s: string) => void): ShapeApplies[] {
   return out;
 }
 
-const SHAPE_KEYS = new Set(['$schema', 'id', 'version', 'name', 'applies', 'guard', 'extends', 'fields', 'body', 'parts']);
+const SHAPE_KEYS = new Set(['$schema', 'id', 'version', 'name', 'applies', 'guard', 'extends', 'fields', 'body', 'parts', 'record-version']);
 
 /**
  * A shape from what its author wrote (a YAML file's value), and what in it will not do. A shape with problems is still
@@ -367,6 +397,8 @@ export function readShape(value: unknown): { shape: Shape | null; problems: stri
   const id = str(value.id);
   if (!id || !SHAPE_ID.test(id)) return { shape: null, problems: [...problems, 'A shape needs an id: lower case letters, digits, dots and dashes'] };
   const version = typeof value.version === 'number' && Number.isInteger(value.version) && value.version >= 1 ? value.version : (value.version !== undefined && problem('Its version is not a whole number from 1'), 1);
+  const rv = value['record-version'];
+  const recordVersion = rv === true || (rv !== undefined && rv !== false && problem('Its record-version is neither true nor false'), false);
   const guard = SHAPE_GUARDS.includes(value.guard as ShapeGuard) ? (value.guard as ShapeGuard) : (value.guard !== undefined && problem(`Its guard is none of ${SHAPE_GUARDS.join(', ')}`), 'parts');
   const fields: ShapeField[] = [];
   if (value.fields !== undefined && !isObject(value.fields)) problem('Its fields are not a list of fields by name');
@@ -413,7 +445,7 @@ export function readShape(value: unknown): { shape: Shape | null; problems: stri
     for (const [k, p] of Object.entries(parts)) if ('content' in p && p.content) parts[k] = { ...p, content: relabel(p.content) };
   }
   return {
-    shape: { id, version, name: str(value.name) ?? id, applies: readApplies(value.applies, problem), guard, extends: str(value.extends), fields, body, parts },
+    shape: { id, version, name: str(value.name) ?? id, applies: readApplies(value.applies, problem), guard, extends: str(value.extends), fields, body, parts, ...(recordVersion ? { recordVersion } : {}) },
     problems,
   };
 }
@@ -487,13 +519,16 @@ export type ShapeFindingCode =
   | 'part-unexpected'
   | 'part-out-of-order'
   | 'part-changed'
-  | 'item-start';
+  | 'item-start'
+  | 'shape-version';
 
 /** A repair the editor can offer for a finding (0586 §5, step 3). */
 export type ShapeRepair =
   | { t: 'add-section'; part: string; heading: string; level: number; at: number }
   | { t: 'set-field'; field: string }
-  | { t: 'restore-text'; part: string; text: string; from: number; to: number };
+  | { t: 'restore-text'; part: string; text: string; from: number; to: number }
+  /** The document's header to say the shape's version as it is now (`shape-version`), once what changed is seen to. */
+  | { t: 'set-version'; version: number };
 
 export interface ShapeFinding {
   code: ShapeFindingCode;
@@ -511,6 +546,8 @@ export interface ShapeFinding {
 export interface ShapeResult {
   shape: string;
   version: number;
+  /** The version the document's header says it was written to (`shape-version`): null where it says none. */
+  written: number | null;
   matches: ShapeMatch[];
   /** Each field's value as read: the header's by name, the body's by id. */
   values: Record<string, unknown>;
@@ -994,9 +1031,18 @@ export function checkShape(shape: Shape, input: ShapeCheckInput): ShapeResult {
     c.values[f.id] = v;
     c.checkField(f, v, { part: null, field: f.id, from: 0, to: 0 });
   }
+  // The version it was written to, where its header says one (optional, never asked for): another than the shape's is
+  // said, the document checked against the shape as it is now all the same, and its repair brings the number up to it.
+  const said = versionWritten(input.fields, shape.id);
+  const written = said === null || Number.isNaN(said) ? null : said;
+  const where = { part: null, field: SHAPE_VERSION_FIELD, from: 0, to: 0 };
+  const repair: ShapeRepair = { t: 'set-version', version: shape.version };
+  if (said !== null && Number.isNaN(said)) c.say({ code: 'field-value', ...where, says: `The version of ${shape.name} it says it was written to is not a whole number from 1`, repair });
+  else if (written !== null && written < shape.version) c.say({ code: 'shape-version', ...where, says: `Written to version ${written} of ${shape.name}, which is at version ${shape.version} now`, repair });
+  else if (written !== null && written > shape.version) c.say({ code: 'shape-version', ...where, says: `Written to version ${written} of ${shape.name}, newer than its version ${shape.version} here`, repair });
   const items = itemsOf(input.doc, 0, input.semantics, input.isHeader);
   const matches = c.sequence(shape.body, items, input.doc.content.size, null);
-  return { shape: shape.id, version: shape.version, matches, values: c.values, findings: c.findings };
+  return { shape: shape.id, version: shape.version, written, matches, values: c.values, findings: c.findings };
 }
 
 /**

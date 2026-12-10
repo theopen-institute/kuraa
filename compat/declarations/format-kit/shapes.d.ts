@@ -145,7 +145,22 @@ interface Shape {
     fields: ShapeField[];
     body: ShapeExpr;
     parts: Record<string, ShapePart>;
+    /**
+     * Whether a new document of it records the version it was written to, in its header (`shape-version`, 0586 §9):
+     * `record-version: true`. Off unless said: a document never needs the field, and one without it is checked against
+     * the shape as it is now.
+     */
+    recordVersion?: boolean;
 }
+/**
+ * The header field a document records the version of its shape in, where it does (0586 §9): a number, the version of
+ * the shape it was written to; or, for a document of several shapes, a list of them by id (`{ khaani.concept-map: 2 }`).
+ */
+declare const SHAPE_VERSION_FIELD = "shape-version";
+/** The version of a shape a document's header says it was written to: null where it says none, NaN where it says something else. */
+declare function versionWritten(fields: Record<string, unknown>, shapeId: string): number | null;
+/** The header fields a new document of a shape begins with: its version, where it records one. */
+declare function starterFields(shape: Shape): Record<string, unknown>;
 /** A shape's id: lower case letters, digits, dots and dashes, starting with a letter or digit. */
 declare const SHAPE_ID: RegExp;
 /** A content expression read; throws, in words for people, where it cannot be. */
@@ -179,7 +194,7 @@ interface ShapeMatch {
     /** What matched inside it. */
     children: ShapeMatch[];
 }
-type ShapeFindingCode = 'field-missing' | 'field-value' | 'link-missing' | 'link-shape' | 'part-missing' | 'part-unexpected' | 'part-out-of-order' | 'part-changed' | 'item-start';
+type ShapeFindingCode = 'field-missing' | 'field-value' | 'link-missing' | 'link-shape' | 'part-missing' | 'part-unexpected' | 'part-out-of-order' | 'part-changed' | 'item-start' | 'shape-version';
 /** A repair the editor can offer for a finding (0586 §5, step 3). */
 type ShapeRepair = {
     t: 'add-section';
@@ -196,6 +211,11 @@ type ShapeRepair = {
     text: string;
     from: number;
     to: number;
+}
+/** The document's header to say the shape's version as it is now (`shape-version`), once what changed is seen to. */
+ | {
+    t: 'set-version';
+    version: number;
 };
 interface ShapeFinding {
     code: ShapeFindingCode;
@@ -212,6 +232,8 @@ interface ShapeFinding {
 interface ShapeResult {
     shape: string;
     version: number;
+    /** The version the document's header says it was written to (`shape-version`): null where it says none. */
+    written: number | null;
     matches: ShapeMatch[];
     /** Each field's value as read: the header's by name, the body's by id. */
     values: Record<string, unknown>;
@@ -258,5 +280,5 @@ declare function guardRefuses(shape: Shape, before: ShapeResult, after: ShapeRes
 /** Every match of a part, however deep. */
 declare function matchesOf(matches: readonly ShapeMatch[], part: string): ShapeMatch[];
 
-export { SHAPE_GUARDS, SHAPE_ID, appliesTo, checkShape, guardRefuses, matchesOf, readExpr, readShape, shapePartName, starterBlocks };
+export { SHAPE_GUARDS, SHAPE_ID, SHAPE_VERSION_FIELD, appliesTo, checkShape, guardRefuses, matchesOf, readExpr, readShape, shapePartName, starterBlocks, starterFields, versionWritten };
 export type { Shape, ShapeApplies, ShapeCheckInput, ShapeElement, ShapeExpr, ShapeField, ShapeFieldType, ShapeFinding, ShapeFindingCode, ShapeGuard, ShapeHeading, ShapeMatch, ShapePart, ShapeRepair, ShapeResult };

@@ -48,6 +48,7 @@ const Step = z.object({
     z.object({ open: z.string() }),
     z.object({ code: z.string() }),
     z.object({ copy: z.string() }),
+    z.object({ move: z.literal('khaani') }),
   ]),
 });
 
@@ -156,4 +157,15 @@ export const COPY_KINDS = defineRoute({
   path: 'copy-kinds',
   body: z.object({ folder: z.string(FOLDER_SAID), from: KindsFrom }),
   reply: z.object({ copied: z.number() }),
+});
+
+/**
+ * Kinds moved from the field that said them before 0597 (`khaani:`) to `khaani-type:`, in each of a project's documents
+ * of no kind yet whose old field names one, all in one commit. How many were.
+ */
+export const MOVE_KINDS = defineRoute({
+  method: 'POST',
+  path: 'move-kinds',
+  body: z.object({ folder: z.string(FOLDER_SAID) }),
+  reply: z.object({ moved: z.number() }),
 });

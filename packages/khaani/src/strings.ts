@@ -78,6 +78,7 @@ export const S = {
   kindOf: (value: string) => `The kind “${value}” says`,
   noKind: 'No kind',
   copyInto: (x: number) => `Copy into ${plural(x, 'document', 'documents')}`,
+  moved: (x: number) => `${plural(x, 'document', 'documents')} now ${x === 1 ? 'says its kind' : 'say their kinds'} in “khaani-type”.`,
   copied: (x: number, field: string) => `${plural(x, 'document', 'documents')} given ${x === 1 ? 'its kind' : 'their kinds'} from “${field}”.`,
   cancel: 'Cancel',
   // The dashboard's figures.

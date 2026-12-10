@@ -408,8 +408,8 @@ from one to another, in its text or its header (a field naming a document, as Ku
 path). The pointer on a dot lights it and what it links with; drag a dot, drag the background to move,
 scroll or pinch (or + and −) to zoom, ⛶ or 0 to see everything; names show as you zoom in. Click a dot to open it (⌘ in
 a tab, ⌥ beside), or right-click it. The cog at the top right opens **Graph settings**: **Filters** (a search, `path:`
-for a path, `[field:value]` for a document's header, as `[khaani:observation]`; **Codes** to add each document's codes, **Attachments**, **Existing files only**, **Orphans**), **Groups**
-(a query and a colour: what it finds drawn in that colour; `[khaani:field-memo]` colours a project's field memos),
+for a path, `[field:value]` for a document's header, as `[khaani-type:observation]`; **Codes** to add each document's codes, **Attachments**, **Existing files only**, **Orphans**), **Groups**
+(a query and a colour: what it finds drawn in that colour; `[khaani-type:field-memo]` colours a project's field memos),
 **Display** (arrows, when names fade in, the size of dots
 and lines) and **Forces** (how it is laid out). They are yours, for each workspace.
 
@@ -466,7 +466,8 @@ concept map's arguments). It is the workspace's, as it organises its documents: 
 under *How “…” is organised*, by whoever may change the workspace's settings, it is there for everyone in it. Then right-click a folder for **Make a Khaani project**, or choose **Create
 Kuraa Khaani…** on ＋'s menu for a new one, by name ([0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)).
 
-A document is of a kind when its header says so (`khaani: field-memo`), and says what it was written from (`from:`, a
+A document is of a kind when its header says so (`khaani-type: field-memo`; Khaani's own fields are named `khaani-…`,
+[0597](../decisions/0597-khaani-type.md)), and says what it was written from (`from:`, a
 link to each document by its id), so a renamed or moved document keeps its links. Clicked, a project shows as its
 **Khaani** dashboard, and only as that (no corkboard, outline or text): first **New observation**, a field whose title and
 Enter make an observation and open it, dated in its header (`khaani-date`) by your computer's day; then the project in figures (its words,
@@ -485,7 +486,7 @@ with what its kind requires: a concept map with its three headings.
 Open, a document of a kind says so under its title, quietly (*Field memo*), then shows what its kind asks of it (the
 **Shapes** component, [0586](../decisions/0586-shapes.md), [0594](../decisions/0594-a-documents-kind-under-its-title.md)):
 a field memo's **Observation**, a click opening it, × removing it, and **Choose an Observation…** listing the
-workspace's observations to link another. Click the kind to make it another (a concept map, say: its header's `khaani:`
+workspace's observations to link another. Click the kind to make it another (a concept map, say: its header's `khaani-type:`
 changes). Where something is missing or out of place, a small dot follows the kind, and the same menu lists it under the
 kinds, each with what puts it right (*Arguments is missing — Add Arguments*, adding the heading where it belongs). In the text, a missing section shows as a faint line where it belongs, with the same **Add**; a concept map
 keeps its three headings (deleting one is refused, and says why; their words are yours to change), and pressing Enter
@@ -517,6 +518,8 @@ from, what was written from it, its words, and when it last changed. Both have t
 *Type*, say), **Copy their kinds from a field…** there: choose the field, give each of its values a kind (Kuraa guesses
 from the words), and **Copy into N documents** writes the kinds, leaving any document that has one alone. The project
 remembers it, so documents brought in later that say their kind the same way are a next step, copied with one click.
+Documents that still say their kind in `khaani:`, as Khaani wrote it before 0597, are a next step too, **Move to
+“khaani-type”**, which moves it in all of them at once.
 
 With Coding on, a project keeps its codes under a code of its own in the workspace's codebook, made with the project and
 named as its folder (one made before is offered on the dashboard: make it, or use a code already at the codebook's top).

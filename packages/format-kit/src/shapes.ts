@@ -9,7 +9,7 @@
 //   version: 1                        said in every finding
 //   record-version: true              its new documents say it in their header, `shape-version: 1` (optional)
 //   name: Concept map                 what people call a document of it
-//   applies: { field: khaani, is: concept-map }   or { folder: … }, { type: … }; or a list of them (any one)
+//   applies: { field: khaani-type, is: concept-map }   or { folder: … }, { type: … }; or a list of them (any one)
 //   guard: headings                   how firmly the editor keeps it (0586 §7): none, headings, parts (default), content
 //   fields:                           its header's fields, by name
 //     code: { type: code, required: true }

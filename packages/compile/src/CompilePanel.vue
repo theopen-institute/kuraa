@@ -231,8 +231,12 @@ watch(folder, (f) => {
   void loadChoices();
 }, { immediate: true });
 
-/** How the folder's render in the chosen format stands; followed while it runs, and saved once it is done if `save`. */
-async function follow(save: boolean) {
+/**
+ * How the folder's render in a format stands (the chosen one, or the one compiled to): followed while it runs, and saved
+ * once it is done if `save`. A compile follows the format it asked for, not the radio's, which a choice kept meanwhile
+ * (read back from the folder) may change: else the format before it would be saved in its place.
+ */
+async function follow(save: boolean, f: CompileFormat = format.value) {
   const p = renderPath.value;
   const n = asked;
   if (!p) return;
@@ -241,10 +245,10 @@ async function follow(save: boolean) {
     const next = await ctx.service(KURAA_RENDERS).info(p);
     if (n !== asked) return;
     info.value = next;
-    const r = next.renders.find((x) => x.format === format.value) ?? null;
+    const r = next.renders.find((x) => x.format === f) ?? null;
     if (save || r?.state === 'rendering') state.value = r;
     if (r?.state === 'rendering') {
-      timer = setTimeout(() => void follow(save), 700);
+      timer = setTimeout(() => void follow(save, f), 700);
       return;
     }
     if (save && r?.state === 'done') await saveOutput(r.format as CompileFormat);
@@ -274,9 +278,11 @@ async function compile() {
     // Kept for the folder, for next time (and the mark by its name): the format compiled to, and the title only where
     // it was changed here (0136: as it stood when this panel was opened, it would undo a title someone has set since).
     await ctx.route(SETTINGS, { body: { folder: f, format: format.value, ...(edited.title ? { title: t === shownName.value ? null : t } : {}) } });
-    edited.title = false;
-    edited.format = false;
-    void load(ctx);
+    // Shown as kept once read back: until then, a read begun before (another field's keep) does not put back the old ones.
+    void load(ctx).finally(() => {
+      edited.title = false;
+      edited.format = false;
+    });
   } catch (e) {
     // Not kept (someone may not change the folder): compiled all the same.
     console.warn('[kuraa] Compile could not keep its settings', e);
@@ -299,8 +305,9 @@ async function compile() {
       ...(referenceDoc.value ? { referenceDoc: referenceDoc.value } : {}),
       ...(cover.value ? { cover: cover.value } : {}),
     };
-    state.value = await ctx.service(KURAA_RENDERS).render(p, format.value, request as unknown as Json);
-    if (state.value.state !== 'failed') await follow(true);
+    const compiled = format.value;
+    state.value = await ctx.service(KURAA_RENDERS).render(p, compiled, request as unknown as Json);
+    if (state.value.state !== 'failed') await follow(true, compiled);
   } catch (e) {
     error.value = ctx.explain(e).text;
   }

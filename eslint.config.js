@@ -91,7 +91,7 @@ const hostCore = [
 ];
 
 export default tseslint.config(
-  { ignores: ['**/node_modules/**', '**/dist/**', 'test-results/**', 'playwright-report/**', 'apps/tauri/vendor/**', 'apps/tauri/build/**', 'apps/tauri/src-tauri/target/**', 'apps/tauri/src-tauri/binaries/**', 'apps/tauri/src-tauri/staged/**', 'apps/tauri/src-tauri/gen/**', 'apps/ios/build/**','.dev-workspaces/**', '.claude/worktrees/**', 'spikes/*/out/**', 'spikes/*/mwe/**', 'packages/git-native/build/work/**', 'compat/declarations/**', 'packages/component-test/frozen/*/built/**'] },
+  { ignores: ['**/node_modules/**', '**/dist/**', 'test-results/**', 'playwright-report/**', 'apps/tauri/vendor/**', 'apps/tauri/build/**', 'apps/tauri/src-tauri/target/**', 'apps/tauri/src-tauri/binaries/**', 'apps/tauri/src-tauri/staged/**', 'apps/tauri/src-tauri/gen/**', 'apps/ios/build/**', 'apps/notes-mac/.build/**', 'apps/notes-mac/.build-jsc/**', '.dev-workspaces/**', '.claude/worktrees/**', 'spikes/*/out/**', 'spikes/*/mwe/**', 'packages/git-native/build/work/**', 'compat/declarations/**', 'packages/component-test/frozen/*/built/**'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   // The client's components: Vue single-file components, their scripts in TypeScript.
@@ -346,6 +346,14 @@ export default tseslint.config(
   {
     files: ['packages/host/src/programs.ts'],
     rules: merge(...hostCore, noCrypto),
+  },
+  {
+    // The peer layer, the sync core to be (0601 §5): it takes of the host its type alone, and nothing it would bring
+    // with it (the formats, the session server, the HTTP server, the hub).
+    files: ['packages/host/src/peers/**'],
+    rules: {
+      '@typescript-eslint/no-restricted-imports': ['error', { paths: [{ name: '../host.js', allowTypeImports: true, message: 'The peer layer takes the host’s type alone (0601): take a value where it is made (merging.ts, integrate.ts), not through host.ts, which brings the rest of the host with it.' }] }],
+    },
   },
   {
     files: ['packages/host/src/cli.ts'],

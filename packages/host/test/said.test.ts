@@ -1,7 +1,7 @@
-// What another device says, before it is logged (node.ts, saidByPeer, 0112): no control characters, so no forged log
+// What another device says, before it is logged (said.ts, saidByPeer, 0112): no control characters, so no forged log
 // lines or terminal escapes, and not long.
 import { describe, expect, it } from 'vitest';
-import { saidByPeer } from '../src/peers/node.js';
+import { saidByPeer } from '../src/peers/said.js';
 
 describe('what another device says, logged (0112)', () => {
   it('has no new lines or escapes, and is cut short', () => {

@@ -2,7 +2,7 @@
 // Under an open document's title (0586 §6): what kind of document it is, its shape's name (0594), a press on it
 // offering the other kinds its header field may name and what the document lacks of its shape, each with a way to put
 // it right where one is plain (a section added, fixed words put back, a link chosen); then its shapes' fields that say
-// `under: true`, each edited as its type says (a link to a document chosen from those of the shapes it names; a text, a
+// `under: true`, on a line of their own below it, each edited as its type says (a link to a document chosen from those of the shapes it names; a text, a
 // number, a date, a choice as the inspector edits them). Checked here, on the document as it is being edited, by
 // format-kit's checker; nothing is changed but by a press. Nothing drawn where no shape applies.
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
@@ -271,6 +271,7 @@ async function chooseKind(shape: Shape, at: HTMLElement) {
         :kind="inputKind(f)"
         :value="inputValue(f)"
         :options="f.type.kind === 'select' ? f.type.values : undefined"
+        :time="f.type.kind === 'date' && f.type.time"
         :label="f.label"
         :placeholder="wanting(f) ? S.wanted : S.empty"
         :disabled="readOnly"

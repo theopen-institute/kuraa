@@ -13,6 +13,7 @@
 //   guard: headings                   how firmly the editor keeps it (0586 §7): none, headings, parts (default), content
 //   fields:                           its header's fields, by name
 //     code: { type: code, required: true }
+//     when: { type: date, time: optional }   a day, a time of day after it where one is written
 //   body: section(observations) any*  a content expression over the document's blocks (below)
 //   parts:                            named parts, used by name in expressions
 //     observations: { heading: { words: [Observations], id: observations }, content: … }
@@ -31,7 +32,8 @@ import type { DocumentSemantics, NodeAttributes } from '@kuraa-writer/kernel';
 export type ShapeFieldType =
   | { kind: 'text'; lines: 'one' | 'many'; length: { min?: number; max?: number } }
   | { kind: 'number'; min?: number; max?: number; step?: number }
-  | { kind: 'date' }
+  /** A day; with `time` (written `time: optional`), a time of day may follow it: `2026-12-09 14:30`. */
+  | { kind: 'date'; time?: boolean }
   | { kind: 'checkbox' }
   | { kind: 'select'; values: string[] }
   | { kind: 'tags' }
@@ -303,8 +305,11 @@ function readFieldType(src: unknown, def: Record<string, unknown>, problem: (s: 
       if (!values.length) problem('is a select with no values');
       return { kind: 'select', values };
     }
+    case 'date':
+      if (def.time !== undefined && def.time !== 'optional' && def.time !== true && def.time !== false) problem('says time other than optional');
+      return def.time === 'optional' || def.time === true ? { kind: 'date', time: true } : { kind: 'date' };
     default:
-      return { kind: s as 'date' | 'checkbox' | 'tags' | 'code' };
+      return { kind: s as 'checkbox' | 'tags' | 'code' };
   }
 }
 
@@ -591,8 +596,12 @@ function valueProblem(f: ShapeField, v: unknown): string | null {
       return null;
     }
     case 'date': {
-      const s = one instanceof Date ? one.toISOString().slice(0, 10) : String(one);
-      return /^\d{4}-\d{2}-\d{2}/.test(s) && !Number.isNaN(Date.parse(s.slice(0, 10))) ? null : `${f.label} is not a date (2026-12-09)`;
+      const s = one instanceof Date ? one.toISOString().slice(0, 10) : String(one).trim();
+      const day = /^\d{4}-\d{2}-\d{2}/.test(s) && !Number.isNaN(Date.parse(s.slice(0, 10)));
+      if (!t.time) return day ? null : `${f.label} is not a date (2026-12-09)`;
+      // A time of day after it, where the field takes one: ` 14:30` or `T14:30`, its seconds too.
+      const time = /^.{10}(?:[ T]([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?)?$/.test(s);
+      return day && time ? null : `${f.label} is not a date (2026-12-09), or a date and a time (2026-12-09 14:30)`;
     }
     case 'checkbox':
       return typeof one === 'boolean' || (typeof one === 'string' && /^(x|X|✓|true|false| ?)$/.test(one.trim())) ? null : `${f.label} is not ticked or unticked`;

@@ -391,3 +391,23 @@ describe('the version a document was written to (optional)', () => {
     expect(guardRefuses({ ...V3, guard: 'content' }, check(V3, withVersion('1')), check(V3, MAP))).toBeNull();
   });
 });
+
+describe('a date that may take a time (an observation’s)', () => {
+  const OBS = shapeOf({ id: 'obs', name: 'Observation', fields: { when: { type: 'date', time: 'optional', label: 'Date' }, day: { type: 'date', label: 'Day' } }, body: 'any*' });
+  const doc = (when: string) => `---\nwhen: ${when}\nday: 2026-12-09\n---\n\nAt the gate.\n`;
+
+  it('is read so, and said wrong where its time is neither optional nor said', () => {
+    expect(OBS.fields[0]!.type).toEqual({ kind: 'date', time: true });
+    expect(OBS.fields[1]!.type).toEqual({ kind: 'date' });
+    expect(readShape({ id: 'a', fields: { d: { type: 'date', time: 'always' } } }).problems.join()).toMatch(/says time other than optional/);
+  });
+
+  it('takes a day, or a day and a time of day', () => {
+    for (const ok of ['2026-12-09', '2026-12-09 14:30', '2026-12-09T14:30', '2026-12-09 14:30:15', "'2026-12-09 09:05'"]) expect(says(check(OBS, doc(ok)))).toEqual([]);
+    for (const bad of ['2026-12-09 25:00', '2026-12-09 at noon', 'yesterday']) expect(says(check(OBS, doc(bad)))).toEqual(['field-value: Date is not a date (2026-12-09), or a date and a time (2026-12-09 14:30)']);
+  });
+
+  it('is not needed where the shape does not say so', () => {
+    expect(says(check(OBS, `---\ntitle: At the gate\n---\n\nAt the gate.\n`))).toEqual([]);
+  });
+});

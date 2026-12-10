@@ -186,7 +186,8 @@ export function shapesEditor(ctx: PageContext, document: EditorDocument): Editor
       control = list;
     } else {
       const box = page.createElement('input');
-      box.type = t.kind === 'number' ? 'number' : t.kind === 'date' ? 'date' : 'text';
+      // A date that takes a time is typed as words (`2026-12-09 14:30`): a browser's box for both requires the time.
+      box.type = t.kind === 'number' ? 'number' : t.kind === 'date' && !t.time ? 'date' : 'text';
       if (t.kind === 'number') {
         if (t.min !== undefined) box.min = String(t.min);
         if (t.max !== undefined) box.max = String(t.max);

@@ -6,6 +6,8 @@
 // and × beside a set one takes it away (the default shows again). What is typed
 // is kept as it is left or on Enter; Escape puts back what it was. Tags are
 // added on Enter or a comma, each drawn as a chip, coloured where `colourOf` says.
+// A date that takes a time (`time`) has a box for it beside the day's, once a day is
+// set, and is written `2026-12-09 14:30`, or the day alone where no time is given.
 import { computed, ref, watch } from 'vue';
 
 type Kind = 'checkbox' | 'text' | 'number' | 'date' | 'select' | 'tags';
@@ -24,6 +26,8 @@ const props = defineProps<{
   label: string;
   placeholder?: string;
   disabled?: boolean;
+  /** A date: a time of day may follow the day. */
+  time?: boolean;
   /** A tag's colour (CSS), or null for none. */
   colourOf?: (tag: string) => string | null;
   testid?: string;
@@ -39,6 +43,18 @@ const listId = `field-${Math.random().toString(36).slice(2, 9)}`;
 const text = ref('');
 const asText = (v: Value) => (v === null ? '' : Array.isArray(v) ? '' : String(v));
 watch(() => props.value, (v) => (text.value = asText(v)), { immediate: true });
+
+/** A date's day and time of day, as written (`2026-12-09 14:30`, `2026-12-09T14:30:00`). */
+const dayTime = computed(() => {
+  const m = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2})(?::\d{2})?)?/.exec(asText(props.value).trim());
+  return { day: m?.[1] ?? '', time: m?.[2] ?? '' };
+});
+/** A date's day or time changed: written together, the time with no day dropped (null: taken away). */
+function keepDayTime(part: 'day' | 'time', v: string) {
+  const { day, time } = { ...dayTime.value, ...(part === 'day' ? { day: v.trim() } : { time: v.trim() }) };
+  const next = day ? (time ? `${day} ${time}` : day) : null;
+  if (next !== (props.imputed ? null : asText(props.value) || null)) emit('set', next);
+}
 
 const tags = computed(() => (Array.isArray(props.value) ? props.value : typeof props.value === 'string' && props.value ? [props.value] : []));
 const choices = computed(() => {
@@ -131,6 +147,18 @@ function tagKey(e: KeyboardEvent) {
       />
       <datalist :id="listId"><option v-for="s in offered" :key="s" :value="s" /></datalist>
     </div>
+    <span v-else-if="kind === 'date' && time" class="field-input-daytime">
+      <input type="date" :value="dayTime.day" :disabled="disabled" :aria-label="label" @change="keepDayTime('day', ($event.target as HTMLInputElement).value)" />
+      <input
+        v-if="dayTime.day"
+        type="time"
+        :value="dayTime.time"
+        :disabled="disabled"
+        :aria-label="`${label}: time`"
+        :title="`${label}: time (optional)`"
+        @change="keepDayTime('time', ($event.target as HTMLInputElement).value)"
+      />
+    </span>
     <template v-else>
       <input
         v-model="text"
@@ -154,6 +182,8 @@ function tagKey(e: KeyboardEvent) {
 .field-input { display: flex; align-items: center; gap: var(--sp-4); min-width: 0; }
 .field-input > input, .field-input > select { flex: 1; min-width: 0; font: inherit; }
 .field-input-imputed > input, .field-input-imputed > select, .field-input-imputed .field-input-tag, .field-input-imputed .field-input-check { opacity: 0.55; }
+.field-input-daytime { flex: 1; min-width: 0; display: flex; gap: var(--sp-4); }
+.field-input-daytime > input { min-width: 0; font: inherit; }
 .field-input-check { display: flex; align-items: center; min-height: 24px; }
 .field-input-clear { flex: none; border: 0; background: none; color: var(--muted); padding: 0 var(--sp-4); font-size: var(--fs-14); line-height: 1; }
 .field-input-clear:hover { color: var(--text); }

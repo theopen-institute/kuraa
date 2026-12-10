@@ -16,6 +16,9 @@ id: khaani.observation
 name: Observation
 applies: { field: khaani, is: observation }
 guard: headings
+fields:
+  khaani-date: { type: date, time: optional, under: true, label: Date }
+  khaani-location: { type: text, under: true, label: Location }
 body: any*
 `,
   'field-memo': `

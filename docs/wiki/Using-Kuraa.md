@@ -484,7 +484,9 @@ with what its kind requires: a concept map with its three headings.
 Open, a document of a kind says so under its title, quietly (*Field memo*), then shows what its kind asks of it (the
 **Shapes** component, [0586](../decisions/0586-shapes.md), [0594](../decisions/0594-a-documents-kind-under-its-title.md)):
 a field memo's **Observation**, a click opening it, × removing it, and **Choose an Observation…** listing the
-workspace's observations to link another. Click the kind to make it another (a concept map, say: its header's `khaani:`
+workspace's observations to link another; an observation's **Date** (a day, and a time of day if you want one) and
+**Location** (a place, or the context it was made in), neither needed, kept in its header as `khaani-date:` and
+`khaani-location:` ([0598](../decisions/0598-an-observations-date-and-location.md)). Click the kind to make it another (a concept map, say: its header's `khaani:`
 changes). Where something is missing or out of place, a small dot follows the kind, and the same menu lists it under the
 kinds, each with what puts it right (*Arguments is missing — Add Arguments*, adding the heading where it belongs). In the text, a missing section shows as a faint line where it belongs, with the same **Add**; a concept map
 keeps its three headings (deleting one is refused, and says why; their words are yours to change), and pressing Enter

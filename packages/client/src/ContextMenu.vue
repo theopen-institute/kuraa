@@ -135,6 +135,15 @@ function leave() {
   giveBack();
   emit('close');
 }
+/**
+ * Escape closes it, here, not by the menu itself: reka-ui closes a menu only where nothing before it took the key, and a
+ * note shown (NoticeToast) takes every Escape from outside its corner so as to stay. Taken here too, so the Escape that
+ * closes a menu takes nothing else with it.
+ */
+function escaped(e: KeyboardEvent) {
+  e.preventDefault();
+  leave();
+}
 
 const close = () => emit('close');
 /**
@@ -148,11 +157,16 @@ function touchedOutside(e: PointerEvent) {
   swallowTap(e);
   emit('close', e);
 }
+/** A scroll elsewhere closes it; its own, where it is taller than its room (ArrowDown to a last item), does not. */
+function scrolled(e: Event) {
+  if (e.target instanceof Element && e.target.closest('.context-menu')) return;
+  close();
+}
 let listening = 0;
 onMounted(() => {
   // Scrolling closes it from the next frame: a scroll made just before it opened (the row
   // scrolled into view as it was right-clicked) is only told of then, before this runs.
-  listening = requestAnimationFrame(() => window.addEventListener('scroll', close, true));
+  listening = requestAnimationFrame(() => window.addEventListener('scroll', scrolled, true));
   window.addEventListener('blur', close);
   window.addEventListener('resize', close);
   window.addEventListener('dragstart', close, true);
@@ -160,7 +174,7 @@ onMounted(() => {
 });
 onBeforeUnmount(() => {
   cancelAnimationFrame(listening);
-  window.removeEventListener('scroll', close, true);
+  window.removeEventListener('scroll', scrolled, true);
   window.removeEventListener('blur', close);
   window.removeEventListener('resize', close);
   window.removeEventListener('dragstart', close, true);
@@ -206,7 +220,7 @@ function swallowTap(down: PointerEvent) {
       @close-auto-focus.prevent
       @pointer-down-outside="outside"
       @focus-outside.prevent
-      @escape-key-down="giveBack"
+      @escape-key-down="escaped"
       @keydown.tab.prevent="leave"
     >
       <template v-for="(item, i) in items" :key="`${i}:${item.label}`">

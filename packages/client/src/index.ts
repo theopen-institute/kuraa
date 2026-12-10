@@ -19,7 +19,8 @@ export type { Page } from '@kuraa-writer/page-kit';
 export type { MenuBarMenu } from '@kuraa-writer/platform-kit';
 export { webPlatform, webSave, webShare, webOpen } from './webPlatform.js';
 export { webShell, type Shell, type ShellBridge, type ShellConfig, type PlatformBridge, type PersonShell, type PersonInfo, type FolderPurpose, type HeldUpdate, type ReleaseNotes, type UpdateReady } from './shell.js';
-export { loadSettings, saveSettings, isComplete, type Settings } from './settings.js';
+export { loadSettings, saveSettings, isComplete, knownHost, type Settings } from './settings.js';
+export { askConnectTo } from './ask.js';
 
 /** Mount the client into an element. Returns how to unmount it. */
 export function mountApp(element: HTMLElement, props: AppProps): () => void {

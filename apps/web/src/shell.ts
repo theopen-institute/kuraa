@@ -5,12 +5,14 @@
 //   pnpm dev      Vite was started with the dev host's token; the host is
 //                 behind Vite's proxy at this page's own origin
 //   web           a host or hub serves this page; a link may carry ?token=… (with
-//                 ?host=… if it is another server's; on a hub ?w=<workspace>), remembered
+//                 ?host=… if it is another server's, asked about first where this browser
+//                 does not know it; on a hub ?w=<workspace>), remembered
 //                 for this tab so reloads work
-import { webPlatform, webShell, type HeldUpdate, type PlatformBridge, type Settings, type Shell, type ShellBridge, type UpdateReady } from '@kuraa-writer/client';
+import { askConnectTo, knownHost, webPlatform, webShell, type HeldUpdate, type PlatformBridge, type Settings, type Shell, type ShellBridge, type UpdateReady } from '@kuraa-writer/client';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 import { makePlatform, reportFor, type Platform } from '@kuraa-writer/platform-kit';
 import { leaveGuards } from './leave.js';
+import { linkConnection } from './link.js';
 import { signedInHere } from './scope.js';
 import { signOut, signOutWhenIdle } from './signout.js';
 import { openSettingsKey, presentBox, signPresent, signPresentQuietly } from './present.js';
@@ -36,7 +38,7 @@ function platformOf(): Platform {
   return makePlatform(reportFor('page', app?.report), app?.call, webPlatform(), app?.on);
 }
 
-export function resolveShell(): ResolvedShell {
+export async function resolveShell(): Promise<ResolvedShell> {
   const bridge = (window as { kuraa?: ShellBridge }).kuraa;
   if (bridge) {
     const config = bridge.config();
@@ -114,15 +116,14 @@ export function resolveShell(): ResolvedShell {
     url.searchParams.delete(param);
     return value;
   };
-  // A code is for the server named with it, else for this page's own: an address
-  // alone is ignored, so a link can never send a code kept here somewhere else.
-  const linkHost = take('host');
-  const linkToken = take('token');
-  const fromLink: Partial<Settings> = linkToken ? { hostUrl: linkHost || location.origin, token: linkToken } : {};
+  // A code is for the server named with it, else for this page's own (link.ts); a server this browser does not know is
+  // connected to only once the person says so (M4, 0613), else the link is as if it named none.
+  const link = linkConnection(take('host'), take('token'), location.origin, (host) => knownHost(host, location.origin));
   const defaults = { name: take('name'), email: take('email') };
   // On a hub, ?w=<id> opens that workspace.
   const workspace = take('w');
   if (url.href !== location.href) history.replaceState(null, '', url);
+  const fromLink: Partial<Settings> = link.hostUrl && link.token && (!link.ask || (await askConnectTo(link.ask))) ? { hostUrl: link.hostUrl, token: link.token } : {};
 
   // Remembered for this tab, so a reload keeps the connection and the suggested name.
   let tab: { overrides: Partial<Settings>; defaults: Partial<Settings> };

@@ -61,7 +61,7 @@ export class HostApi {
       // An act needing your identity's key, kept nowhere here (0454): asked for the line, then asked again with it, once.
       const headers = (init.headers ?? {}) as Record<string, string>;
       if (res.status === 428 && (body as { needIdentity?: unknown } | undefined)?.needIdentity === true && !headers[IDENTITY_LINE_HEADER]) {
-        const line = await identityLineFor(msg);
+        const line = await identityLineFor(msg, this.baseUrl);
         if (line) return this.req(path, { ...init, headers: { ...headers, [IDENTITY_LINE_HEADER]: line } });
       }
       if (res.status === 404 && (body as { noWorkspace?: unknown } | undefined)?.noWorkspace === true) this.onGone?.();

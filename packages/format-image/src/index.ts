@@ -2,8 +2,10 @@
 // as it is and never edited. The core says which files it shows and how they
 // look in the file list; the host and the client both load it. What it does in
 // the client, the picture drawn with its size and a zoom, is its view module
-// (./view), which the host never loads.
+// (./view), which the host never loads. An image's details are removed by it before it is kept (./clean.ts, 0108,
+// 0630): on the host, and in the page that shows what will be kept.
 import type { FileIcon, ShownType } from '@kuraa-writer/format-kit';
+import { cleanImage } from './clean.js';
 
 /**
  * The kinds it shows, by extension: those every engine the app runs in draws (the desktop app's WebKit too). An SVG
@@ -29,4 +31,5 @@ export const imageFile: ShownType = {
   match: (path) => MATCH.test(path),
   mediaType: 'image/*',
   icon: () => imageIcon,
+  clean: cleanImage,
 };

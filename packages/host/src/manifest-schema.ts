@@ -5,7 +5,7 @@
 // `major.minor`), and what it may do. What the schema cannot say (an id of Kuraa's own taken by a package from
 // elsewhere, a point this host offers at another version) is checked after it.
 import { z } from 'zod';
-import { acknowledgmentProblem, ACKNOWLEDGMENT_GROUPS } from '@kuraa-writer/kernel';
+import { acknowledgmentProblem, ACKNOWLEDGMENT_GROUPS } from '@kuraa-writer/kernel/acknowledgments';
 import { FEATURE_CATEGORIES, FEATURE_ID, pointOwner, pointsServed, publisherOf, retiredInto, servedBy, serves, versionParts, type FeatureScope, type PointsServed, type PointVersion } from '@kuraa-writer/feature-kit';
 import * as hostKit from '@kuraa-writer/host-kit';
 import type { HostFeature } from '@kuraa-writer/host-kit';

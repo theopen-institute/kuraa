@@ -1,11 +1,13 @@
-// The kernel knows nothing about any file format. It holds the contract for
-// document types and their registry, three-way merging, and lifecycle hooks, and
-// runs without a DOM or Node.
+// The kernel knows nothing about any file format. Its entry holds what two devices must agree on (0630): the contract
+// for document types and their registry, three-way merging, a workspace's own files, their order, fields and links
+// between documents, and what is signed; it runs without a DOM or Node. What built-in elements share is under parts of
+// its own (`@kuraa-writer/kernel/imported`, `/linked`, `/icons`, `/readable`, `/acknowledgments`, `/images`), as
+// `/signed`, `/merge` and `/references` are the sync core's.
 import type { Mark, Node, Schema } from 'prosemirror-model';
 import type { MergeResult, MergeSide } from './merge.js';
 
 export { countMarkers, diff3, hunksBy, matches, matchesBy, mergeLines, mergeWords, ORIGINAL, wordTokens, type MergeChunk, type MergeHunk, type MergeKey, type MergeResult, type MergeSide, type WordMergeOptions } from './merge.js';
-export { alignedSourceMap, sourceMapOf, type SourceMap } from './sourcemap.js';
+export { sourceMapOf, type SourceMap } from './sourcemap.js';
 export { countWords, liveWords, proseWords, targetOf, wordChange } from './words.js';
 export { documentOfFiles, filesFolderOf, FILES_SUFFIX, isFormerLibraryChoice, isOwnFileName, movedBy, OWN_NAME, ownerOf, relativeTarget, rewriteReferences, workspacePath, WORKSPACE_BIBLIOGRAPHY, type Reference } from './references.js';
 export { charWidth, displayWidth } from './width.js';
@@ -14,15 +16,11 @@ export { APP_FOLDER, inAppFolder, isAppName, isAppPath, KEEP_FILE } from './app-
 export { arranged, buildTree, byShownName, draftNames, inOrder, nudgeName, placeName, shownName, type Child, type Folder, type FolderTexts, type OrderedFile, type Orders } from './order.js';
 export { bibliographyPaths, fieldIn, fieldNames, formerFieldName, KURAA_FIELD_PREFIX, kuraaField, writingFields } from './fields.js';
 export { DOC_SCHEME, DOCUMENT_ID, DOCUMENT_ID_FIELD, documentHref, documentIdFields, documentIdIn, documentIdOf, documentLinkOf, HEADING_ANCHOR, newDocumentId } from './doc-links.js';
-export { findQuote, readable, readableOf, readableQuote, type FoundQuote } from './readable.js';
-export { byView, LINKED_BY, LINKED_BY_ID, linkerFields, linkerOf, UNLINKED, whose, type Linker } from './linked.js';
-export { importFields, importOf, isImportPath, IMPORTED_AT, IMPORTED_BY, IMPORTED_BY_ID, IMPORTED_COMMIT, IMPORTED_FROM, IMPORTED_PATH, IMPORTED_WORKSPACE, IMPORTS_FOLDER, type Imported } from './imported.js';
 export { commentMarks, drawingText, type PackageResult, type SentComment } from './shared.js';
-export { cleanImage, sniffImage, IMAGE_DETAILS, IMAGE_MIME, LARGE_FILE_BYTES, MAX_IMAGE_BYTES, type CleanedImage, type ImageDetail, type ImageType } from './images.js';
-export { documentIcon, iconValue, ICON_FIELD, type DocumentIcon } from './icons.js';
 export { runsCode } from './semantics.js';
 import type { SourceMap } from './sourcemap.js';
 import type { Reference } from './references.js';
+import type { CleanedImage } from './images.js';
 
 export interface ParsedDocument {
   text: string;
@@ -301,6 +299,15 @@ export interface ShownType {
    * is aborted. The host runs it; the client never does.
    */
   glyphs?(bytes: Uint8Array, o?: { signal?: AbortSignal }): Promise<ShownGlyphPage[]>;
+  /**
+   * One of its files' bytes as they are kept (0108): the details it carries beyond its picture removed (where a photo
+   * was taken, the camera, when, who), and what was removed said by kind. Null where the bytes are not a file it cleans,
+   * or their structure cannot be read (a damaged file), so what they carry could not be found. Clean is clean: its
+   * answer cleaned again is the same bytes, nothing removed. Pure and synchronous, of neither the DOM nor Node: the host
+   * runs it on every image it keeps, refusing an image no type of it can clean (0630), and the page to show what will be
+   * kept. @since kuraa.format 4.6
+   */
+  clean?(bytes: Uint8Array): CleanedImage | null;
 }
 
 /**
@@ -478,47 +485,6 @@ export interface HeaderField {
 
 export { TypeRegistry } from './registry.js';
 
-export type HookEvent =
-  | 'open' | 'change' | 'save' | 'commit' | 'pull' | 'merge' | 'rename' | 'delete' | 'settings' | 'disk';
-
-export interface HookHandler<P> {
-  order?: number;
-  /** Before-hooks may return a modified payload, or `false` to veto. */
-  before?: (payload: P) => P | false | void | Promise<P | false | void>;
-  after?: (payload: P) => void | Promise<void>;
-}
-
-export class HookBus {
-  private readonly handlers = new Map<HookEvent, HookHandler<unknown>[]>();
-
-  on<P>(event: HookEvent, handler: HookHandler<P>): () => void {
-    const list = this.handlers.get(event) ?? [];
-    list.push(handler as HookHandler<unknown>);
-    list.sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-    this.handlers.set(event, list);
-    return () => {
-      const l = this.handlers.get(event);
-      if (l) this.handlers.set(event, l.filter((h) => h !== handler));
-    };
-  }
-
-  /** Runs before-hooks in order. Returns the final payload, or null if vetoed. */
-  async before<P>(event: HookEvent, payload: P): Promise<P | null> {
-    let current = payload;
-    for (const h of this.handlers.get(event) ?? []) {
-      if (!h.before) continue;
-      const result = await h.before(current);
-      if (result === false) return null;
-      if (result !== undefined) current = result as P;
-    }
-    return current;
-  }
-
-  async after<P>(event: HookEvent, payload: P): Promise<void> {
-    for (const h of this.handlers.get(event) ?? []) await h.after?.(payload);
-  }
-}
-
 /**
  * A stable short hash (FNV-1a, 32 bit) usable in any runtime: to name a chunk's
  * code. Two texts may share one, so it never decides whether a file changed (the
@@ -532,6 +498,5 @@ export function hashText(text: string): string {
   }
   return (h >>> 0).toString(16).padStart(8, '0') + ':' + text.length.toString(36);
 }
-export { ACKNOWLEDGMENT_GROUPS, acknowledgmentProblem, acknowledgmentsOf, type Acknowledgment, type AcknowledgmentGroup } from './acknowledgments.js';
 // What an identity's log and its vouches sign, as text: the host's and the browser's (0339).
 export { eventBody, eventHashText, identityIdText, keyNameText, nextDigestText, signedList, signedText, vouchText, type Inception, type KeyEvent, type Move, type Rotation, type UnsignedEvent } from './signed.js';

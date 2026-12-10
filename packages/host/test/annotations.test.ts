@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Node as PMNode } from 'prosemirror-model';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
-import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session/testing';
+import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session-prosemirror/testing';
 import { INLINE_CLASS, annotationsFeature, aboutOf, codeOf, isInline, readPage, textOf, type Item } from '@kuraa-writer/annotations';
 import { commentsFeature } from '@kuraa-writer/comments';
 import { codingFeature, readCodebook, writeCodebook } from '@kuraa-writer/coding';

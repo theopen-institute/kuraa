@@ -1,11 +1,13 @@
-// Others drawn quietly (0436): a person says they are typing only for their own changes to the text, and stops
-// saying so a moment after; monograms on one line stand side by side.
+// Others drawn quietly (0436): a person says they are typing only for their own changes to the text (the session's
+// tracker, told by ProseMirror's binding which are theirs: 0627), and stops saying so a moment after; monograms on one
+// line stand side by side.
 import { afterEach, describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import { Awareness } from 'y-protocols/awareness';
 import { ySyncPluginKey } from 'y-prosemirror';
-import { FRAGMENT, NEUTRAL_COLOUR, peerColour } from '../src/model.js';
-import { marginPlaces, monogram, trackTyping, TYPING_FIELD } from '../src/presence.js';
+import { FRAGMENT, NEUTRAL_COLOUR, peerColour } from '../../session/src/model.js';
+import { trackTyping, TYPING_FIELD } from '../../session/src/presence.js';
+import { marginPlaces, monogram, typedHere } from '../src/presence.js';
 
 const stops: (() => void)[] = [];
 afterEach(() => {
@@ -16,7 +18,7 @@ const room = (lingerMs: number) => {
   const doc = new Y.Doc();
   const fragment = doc.getXmlFragment(FRAGMENT);
   const awareness = new Awareness(doc);
-  stops.push(trackTyping(doc, fragment, awareness, lingerMs), () => awareness.destroy());
+  stops.push(trackTyping(doc, awareness, typedHere, lingerMs), () => awareness.destroy());
   const typing = () => (awareness.getLocalState() as { [TYPING_FIELD]?: boolean } | null)?.[TYPING_FIELD] === true;
   const write = (origin: unknown) => doc.transact(() => fragment.insert(fragment.length, [new Y.XmlText('a')]), origin);
   return { doc, fragment, awareness, typing, write };

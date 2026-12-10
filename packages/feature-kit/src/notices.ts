@@ -1,7 +1,8 @@
 // Notices (0391): what the system's notifications tell the person while Kuraa is not in front, each of a kind they may
-// turn off (the System notifications component's settings, theirs). Features and the core say one (`ctx.notice`); the
-// hub shows it through the device's app (the platform's `notify`), or tells the workspace's pages, which show it
-// through their own, where the host has no app (a server, a browser's).
+// turn off (in the settings of the component that shows them, theirs). Features and the core say one (`ctx.notice`);
+// the hub tells it to the features listening (host-kit's `NOTICES`, 0628), which show it through the device's app (the
+// platform's `notify`), or tell the workspace's pages, which show it through their own, where the host has no app (a
+// browser's).
 
 /** The kinds, each the person's to turn off. */
 export const NOTICE_KINDS = ['comments', 'done', 'sync', 'update'] as const;
@@ -26,10 +27,7 @@ export interface Notice {
   tag?: string;
 }
 
-/** The component whose settings say which kinds are shown, and whose page part shows them in a page. */
-export const NOTIFICATIONS_FEATURE = 'notifications';
-
-/** Whether the person's settings of the component (`features.notifications`) leave a kind on: each is, unless turned off. */
+/** Whether the person's settings of the component that shows them leave a kind on: each is, unless turned off. */
 export function noticeKindOn(settings: { readonly [key: string]: unknown } | null | undefined, kind: NoticeKind): boolean {
   return settings?.[kind] !== false;
 }

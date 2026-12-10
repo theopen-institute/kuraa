@@ -13,7 +13,7 @@ import { dirname, join } from 'node:path';
 import { Transform } from 'prosemirror-transform';
 import type { Node as PMNode } from 'prosemirror-model';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
-import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session/testing';
+import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session-prosemirror/testing';
 import { contribute, defineHost, type PersonContext } from '@kuraa-writer/host-kit';
 import { REFERENCE_SOURCES, type CslItem, type ReferenceItem, type ReferenceSource } from '@kuraa-writer/references/contract';
 import referencesFeature from '@kuraa-writer/references';

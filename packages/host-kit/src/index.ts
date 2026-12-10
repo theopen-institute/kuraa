@@ -6,7 +6,8 @@
 // credentials and downloads are points of their own (`kuraa.host.person`, `.credentials`, `.downloads`, 0434 §5): the
 // host gives each only to a feature whose manifest names it.
 import type { Node } from 'prosemirror-model';
-import type { Acknowledgment, DocumentType, ParsedDocument, ShownText, ShownType, SourceMap } from '@kuraa-writer/kernel';
+import type { DocumentType, ParsedDocument, ShownText, ShownType, SourceMap } from '@kuraa-writer/kernel';
+import type { Acknowledgment } from '@kuraa-writer/kernel/acknowledgments';
 import { RouteError, checked, contributionPoint, isBytes, servicePoint, type Offer, type ServicePoint, queryObject, queryString, type Anchor, type Budget, type BytesReply, type Contributed, type Contribution, type ContributionPoint, type FeatureSettings, type Json, type Notice, type Person, type RouteAnswer, type RouteArgs, type RouteDef, type RouteInput, type RouteReply, type StandardSchemaV1 } from '@kuraa-writer/feature-kit';
 import type { CredentialAccount, CredentialDeclaration } from './credentials.js';
 import type { Download, GivenDownload } from './downloads.js';
@@ -14,6 +15,7 @@ import type { Download, GivenDownload } from './downloads.js';
 export * from '@kuraa-writer/feature-kit';
 export * from './credentials.js';
 export * from './downloads.js';
+export * from './notices.js';
 /** The points this kit describes, each at its version (0403, 0434): `kuraa.host`, the host's services, the core's host points. */
 export { POINTS, SERVED } from './points.js';
 export { TRANSLATIONS } from './translate/index.js';
@@ -525,10 +527,10 @@ export interface BaseContext {
    */
   onMemoryLow(fn: (level: MemoryLevel) => void): () => void;
   /**
-   * Tell the person something while Kuraa is not in front (0391): the system's notification, where the System
-   * notifications component is on and the person has not turned the notice's kind off; a click opens its document
-   * (`path`, of the workspace a workspace part is for; a person part's opens Kuraa). Said and forgotten: nothing where
-   * it is not shown.
+   * Tell the person something while Kuraa is not in front (0391): said to the features listening to the hub's notices
+   * (`NOTICES`, 0628: the System notifications component shows it as the system's notification, where it is on for the
+   * device and the person has not turned the notice's kind off); a click opens its document (`path`, of the workspace
+   * a workspace part is for; a person part's opens Kuraa). Said and forgotten: nothing where it is not shown.
    * @may notify
    */
   notice(notice: Notice): void;

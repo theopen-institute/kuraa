@@ -28,7 +28,9 @@ import {
   type Tool, type ToolUse,
 } from '@kuraa-writer/run-kit';
 import { emptiedDir, readWorkspaceFile, writeWorkspaceFile } from '@kuraa-writer/run-kit/node';
-import type { ChunkRef, MadeFrom, PresenceUser, RoomMessage, RunRecord, RunSessionInfo, RunStep } from '@kuraa-writer/session/server';
+import type { ChunkRef, MadeFrom, RunRecord, RunStep } from '@kuraa-writer/run-kit';
+import type { PresenceUser, RoomMessage } from '@kuraa-writer/session/server';
+import { runsMessage, type RunSessionInfo } from './run-messages.js';
 import { runsCode, type DocumentType } from '@kuraa-writer/kernel';
 import type { RunProviders } from './run-providers.js';
 import type { OfferedFor } from './peers/offers.js';
@@ -487,7 +489,7 @@ export class Runner {
       allowInstalls: !!this.o.options?.allowInstalls,
       signal: this.closing.signal,
       log: (m) => this.o.log(`${engine.id}: ${m}`),
-      status: (m) => this.o.broadcastAll({ type: 'packages', engine: engine.id, message: m }),
+      status: (m) => this.o.broadcastAll(runsMessage(null, { type: 'packages', engine: engine.id, message: m })),
     };
   }
 
@@ -835,7 +837,7 @@ export class Runner {
     if (!this.o.options?.allowInstalls) return { ok: false, message: 'Installing packages is turned off in this host’s Settings (Let documents install packages and download tools).', log: '', restart: false };
     const engine = this.packagesOf(engineId);
     const result = await this.queueInstall(async () => engine.packages.install(await this.packageContext(engine, by), refs));
-    this.o.broadcastAll({ type: 'packages', engine: engine.id, message: result.message });
+    this.o.broadcastAll(runsMessage(null, { type: 'packages', engine: engine.id, message: result.message }));
     return result;
   }
 
@@ -843,7 +845,7 @@ export class Runner {
     if (!this.o.options?.allowInstalls) return { ok: false, message: 'Changing packages is turned off in this host’s Settings (Let documents install packages and download tools).', log: '', restart: false };
     const engine = this.packagesOf(engineId);
     const result = await this.queueInstall(async () => engine.packages.remove(await this.packageContext(engine, by), names));
-    this.o.broadcastAll({ type: 'packages', engine: engine.id, message: result.message });
+    this.o.broadcastAll(runsMessage(null, { type: 'packages', engine: engine.id, message: result.message }));
     return result;
   }
 
@@ -896,7 +898,7 @@ export class Runner {
 
   /** Tell people with the document open how a run stands, and whoever listens (peers/outputs.ts: the other devices). */
   private tellRun(path: string, record: RunRecord): void {
-    this.o.broadcast(path, { type: 'run', run: record });
+    this.o.broadcast(path, runsMessage(path, { type: 'run', run: record }));
     for (const fn of this.runListeners) {
       try {
         fn(record);
@@ -985,7 +987,7 @@ export class Runner {
   private setInfo(s: Session, state: 'starting' | 'ready' | 'busy', message: string | null = s.info.message): void {
     if (this.sessions.get(s.key) !== s) return;
     s.info = { path: s.path, engine: s.engine.id, environment: s.environment.id, state, message, id: s.id, steps: [...s.history] };
-    this.o.broadcast(s.path, { type: 'run-session', session: s.info });
+    this.o.broadcast(s.path, runsMessage(s.path, { type: 'run-session', session: s.info }));
   }
 
   /** Drop a session that is still the document's, telling everyone why. Its process is stopped by whoever drops it, if it is not already gone. */
@@ -994,7 +996,7 @@ export class Runner {
     this.sessions.delete(s.key);
     this.drop(s);
     s.info = { path: s.path, engine: s.engine.id, environment: s.environment.id, state, message: why, id: null, steps: [] };
-    this.o.broadcast(s.path, { type: 'run-session', session: s.info });
+    this.o.broadcast(s.path, runsMessage(s.path, { type: 'run-session', session: s.info }));
     return true;
   }
 
@@ -1330,7 +1332,7 @@ export class Runner {
     const sessions = this.sessionsOf(path);
     for (const s of sessions) this.sessions.delete(s.key);
     await Promise.all(sessions.map((s) => this.stopSession(s)));
-    this.o.broadcast(path, { type: 'run-session', session: NO_SESSION(path, 'Restarted.') });
+    this.o.broadcast(path, runsMessage(path, { type: 'run-session', session: NO_SESSION(path, 'Restarted.') }));
   }
 
   /** A document's sessions have been idle for idleMs: stop them to give the memory back. */

@@ -1,5 +1,5 @@
-// CRC-32 as zlib reckons it: a PNG chunk's check (images.ts), and Node's zlib.crc32 where Bare's zlib has none (the
-// phone's build fills it from this, packages/host-bare/src/fills.ts). One copy, of neither the DOM nor Node.
+// CRC-32 as zlib reckons it: Node's zlib.crc32 where Bare's zlib has none (the phone's build fills it from this,
+// packages/host-bare/src/fills.ts). Of neither the DOM nor Node. (A PNG chunk's check is the image format's own, 0630.)
 
 const TABLE = (() => {
   const t = new Uint32Array(256);

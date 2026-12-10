@@ -23,7 +23,8 @@
       "kuraa.outside-links": "1.0",
       "kuraa.folder-text": "1.0",
       "kuraa.commit-line": "1.0",
-      "kuraa.backup-kinds": "1.2"
+      "kuraa.backup-kinds": "1.2",
+      "kuraa.notices": "1.0"
     },
     "served": {
       "kuraa.host": [
@@ -132,7 +133,7 @@
   },
   "format-kit": {
     "points": {
-      "kuraa.format": "4.5",
+      "kuraa.format": "4.6",
       "kuraa.block": "1.2"
     },
     "served": {}

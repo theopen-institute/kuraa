@@ -9,7 +9,7 @@
 // In each group, most important first: by how central a project is to what Kuraa is and does (ProseMirror before
 // Vue), not by how much of the app it makes up. A component's project the core knows of has its place here too
 // (`{ component }`), filled while the component is loaded; one it does not know of comes last in its group.
-import { ACKNOWLEDGMENT_GROUPS, type Acknowledgment, type AcknowledgmentGroup } from '@kuraa-writer/kernel';
+import { ACKNOWLEDGMENT_GROUPS, type Acknowledgment, type AcknowledgmentGroup } from '@kuraa-writer/kernel/acknowledgments';
 import { S } from './strings.js';
 
 export type AcknowledgedId = keyof typeof S.acknowledgments.about;

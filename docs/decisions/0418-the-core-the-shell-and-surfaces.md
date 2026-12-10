@@ -65,12 +65,12 @@ What the core holds as fundamentals today:
 
 | Fundamental | Where |
 |---|---|
-| A workspace's structure: its files, their headers, companions, kept files, order | host: `files`, `order`, `kept-files`, `featureFiles`; kernel |
+| A workspace's structure: its files, their headers, companions, kept files, order | host: `files`, `order`, `kept-files`, `featureFiles`; kernel (its entry: what two devices must agree on, [0630](0630-the-kernels-entry-what-two-devices-agree-on.md)) |
 | Persistence in git: history, commits, merging, what comes in judged | host: `git`, `repository`, `merging`, `committer`, `quarantine`, `history`; libgit2 |
-| Live editing over Yjs: rooms, documents edited together | host: `hub`, rooms; session |
+| Live editing over Yjs: rooms, documents edited together | host: `hub`, rooms; session (engine-neutral, 0627), and ProseMirror's binding to it, session-prosemirror |
 | People, keys and permissions: who someone is, what the policy lets them change | host: `keys`, `devicePeople`, the gate (0099, 0112) |
 | Devices and sync between them: peers, servers, seats | host: `peers/`, server |
-| The file types a workspace holds (§7) | formats' registry |
+| The file types a workspace holds (§7) | formats' registry; a file cleaned before it is kept by its type's `clean` (an image's details, the image format's: 0630) |
 | The registry of hooks: points, services, events, and their versions (§2) | host: `components`, `host-halves`; the kits' tables |
 | Credentials and settings: a person's and a device's, never a workspace's | host: `credentials` |
 | What the device offers: the platform's services (0369) | apps; feature-kit's `platform` |

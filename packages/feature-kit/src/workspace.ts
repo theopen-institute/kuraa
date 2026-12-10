@@ -27,7 +27,8 @@ export { fieldIn, fieldNames, formerFieldName, KURAA_FIELD_PREFIX, kuraaField, w
 export { DOC_SCHEME, DOCUMENT_ID, DOCUMENT_ID_FIELD, documentHref, documentIdFields, documentIdIn, documentIdOf, documentLinkOf, newDocumentId } from '@kuraa-writer/kernel';
 
 // Imports from other workspaces (0415), and who links a document (0191).
-export { byView, importOf, IMPORTED_FROM, isImportPath, linkerFields, linkerOf, UNLINKED, whose, type Imported, type Linker } from '@kuraa-writer/kernel';
+export { byView, linkerFields, linkerOf, UNLINKED, whose, type Linker } from '@kuraa-writer/kernel/linked';
+export { importOf, IMPORTED_FROM, isImportPath, type Imported } from '@kuraa-writer/kernel/imported';
 
 // The order of files (0093, 0270, 0273, 0306): folders and files as every view of them shows them.
 export {
@@ -43,10 +44,10 @@ export { APP_FOLDER, inAppFolder, isAppName, isAppPath, KEEP_FILE } from '@kuraa
 export { liveWords, proseWords, targetOf, wordChange } from '@kuraa-writer/kernel';
 
 // A quoted passage found (0251): a device's highlight in a source, a comment's words in a render.
-export { findQuote, readable, readableOf, readableQuote, type FoundQuote } from '@kuraa-writer/kernel';
+export { findQuote, readable, readableOf, readableQuote, type FoundQuote } from '@kuraa-writer/kernel/readable';
 
 // Text merged, as git merges it, and the conflicts it keeps.
 export { countMarkers, diff3, hunksBy, mergeLines, type MergeChunk, type MergeHunk, type MergeKey } from '@kuraa-writer/kernel';
 
 // Images (0108): which a workspace keeps, known by their bytes.
-export { IMAGE_MIME, MAX_IMAGE_BYTES, sniffImage, type ImageType } from '@kuraa-writer/kernel';
+export { IMAGE_MIME, MAX_IMAGE_BYTES, sniffImage, type ImageType } from '@kuraa-writer/kernel/images';

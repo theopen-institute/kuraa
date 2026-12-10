@@ -43,9 +43,10 @@ export * from './translate.js';
  * this kit.
  */
 export type {
-  Acknowledgment, AcknowledgmentGroup, DocumentHeaderFields, DocumentTitle, DocumentType, FileIcon, MergeResult, MergeSide,
-  ParsedDocument, Reference, SentComment, ShownGlyph, ShownGlyphPage, ShownText, SourceMap,
+  DocumentHeaderFields, DocumentTitle, DocumentType, FileIcon, MergeResult, MergeSide, ParsedDocument, Reference, SentComment,
+  ShownGlyph, ShownGlyphPage, ShownText, SourceMap,
 } from '@kuraa-writer/kernel';
+export type { Acknowledgment, AcknowledgmentGroup } from '@kuraa-writer/kernel/acknowledgments';
 
 /** The marks made on a PDF's page away from Kuraa (a tablet's): Devices' and References' contracts share them. */
 export type { DeviceHighlight, DeviceInk, InkPlace } from './pdf-marks.js';

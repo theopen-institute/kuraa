@@ -1,18 +1,14 @@
-// Sync trouble that lasts (0391, step 1: the `sync` notice): what keeps a workspace from syncing, as its page's light
-// warns of it (0377, the client's syncTrouble.ts), seen by the hub on its own, so it is told while no page is open,
-// once an hour has gone with it, and once for each time it starts. Being offline is not trouble here: the person knows,
-// and nothing is lost meanwhile. What is: an online copy that fails, a server that does not take what this device has,
-// no server reached while the network is there, this device removed from the workspace.
+// Sync trouble (0391, step 1: the `sync` notice): what keeps a workspace from syncing, as its page's light warns of it
+// (0377, the client's syncTrouble.ts), seen by the hub on its own, so it can be told while no page is open: given to the
+// notices' listeners each time the hub looks (0628: whoever listens decides when it has lasted long enough to tell).
+// Being offline is not trouble here: the person knows, and nothing is lost meanwhile. What is: an online copy that
+// fails, a server that does not take what this device has, no server reached while the network is there, this device
+// removed from the workspace.
+import type { SyncTrouble } from '@kuraa-writer/host-kit';
 import type { PeersStatus } from './peers/peers.js';
 
-/** How long trouble lasts before it is told. */
-export const LASTING_MS = 3600_000;
-
 /** What keeps it from syncing, and since when where that is known; null where nothing does. */
-export interface Trouble {
-  line: string;
-  since: number | null;
-}
+export type Trouble = SyncTrouble;
 
 /** A sync's error as a line: its first, and not too long. */
 const firstLine = (error: string) => {
@@ -32,31 +28,4 @@ export function troubleOf(status: PeersStatus | null, errors: readonly string[])
     return { line: 'No server of the workspace has been reached.', since: status.noContactSince };
   }
   return null;
-}
-
-/** Each workspace's trouble as seen, and whether it has been told: told once it has lasted, again only once it ends and starts anew. */
-export class SyncWatch {
-  private readonly seen = new Map<string, { since: number; told: boolean }>();
-
-  /** What is now, for a workspace: the trouble to tell (once), or null. */
-  look(workspace: string, trouble: Trouble | null, now = Date.now()): Trouble | null {
-    if (!trouble) {
-      this.seen.delete(workspace);
-      return null;
-    }
-    const was = this.seen.get(workspace);
-    const since = Math.min(was?.since ?? now, trouble.since ?? now);
-    const told = was?.told ?? false;
-    if (!told && now - since >= LASTING_MS) {
-      this.seen.set(workspace, { since, told: true });
-      return trouble;
-    }
-    this.seen.set(workspace, { since, told });
-    return null;
-  }
-
-  /** A workspace no longer open: forgotten. */
-  forget(workspace: string): void {
-    this.seen.delete(workspace);
-  }
 }

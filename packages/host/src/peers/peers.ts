@@ -43,12 +43,13 @@ import type { KeyPair } from '../keys.js';
 import { ANOTHER_COPY_HERE } from './identity.js';
 import type { Offer } from './offers.js';
 import { offersHere } from '../offers.js';
+import { runsMessage } from '../run-messages.js';
 import { runsCode } from '@kuraa-writer/kernel/semantics';
 import { Work, type RenderAnswer, type RenderAsk, type WorkRun } from './work.js';
 import { WaitingRuns } from './waiting.js';
 import { YoursAsking, type YoursAnswerer } from './yoursAsk.js';
 import { join } from 'node:path';
-import type { RunRecord } from '@kuraa-writer/session/server';
+import type { RunRecord } from '@kuraa-writer/run-kit';
 import type { Publications } from '@kuraa-writer/page-kit';
 import { paced, SAVING_BATTERY, type Paced } from '../paces.js';
 import type { MemberRecord } from './records.js';
@@ -960,7 +961,7 @@ export class Peers {
     // every five while the device saves its battery: 0389).
     this.waitingRuns = new WaitingRuns(join(this.stateDir, 'waiting-runs.json'), {
       send: (run) => this.runElsewhere(run),
-      tell: (path, record) => this.host.broadcastPath(path, { type: 'run', run: record }),
+      tell: (path, record) => this.host.broadcastPath(path, runsMessage(path, { type: 'run', run: record })),
       log: (m) => this.host.log(m),
     });
     void this.waitingRuns.tryAll();

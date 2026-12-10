@@ -9,7 +9,7 @@ import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
-import type { RunRecord } from '@kuraa-writer/session/model';
+import type { RunRecord } from '@kuraa-writer/run-kit';
 import { commitSigner } from '../src/signing.js';
 import { MAX_LIVE_BYTES, MAX_OUTPUTS_BYTES, MAX_SHARED_BYTES, OUTPUTS_SHELF, SharedOutputs, readRun, type SharedOutputsDeps } from '@kuraa-writer/code';
 import type { Json } from '@kuraa-writer/host-kit';

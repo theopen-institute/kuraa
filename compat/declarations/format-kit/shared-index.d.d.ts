@@ -126,6 +126,27 @@ declare function workspacePath(docPath: string, written: string): string | null;
 /** How the document at `docPath` writes the workspace path `path`: relative to the document's folder, with `/`. @since feature-kit 5.0 */
 declare function relativeTarget(docPath: string, path: string): string;
 
+/** The images that can be added: those every browser shows, and SVG (only ever shown as an image). @since feature-kit 5.0 */
+type ImageType = 'png' | 'jpg' | 'gif' | 'webp' | 'svg';
+/** Each image type's MIME type. @since feature-kit 5.0 */
+declare const IMAGE_MIME: Record<ImageType, string>;
+/** The largest image that may be kept in a workspace (after its details are removed and it is made smaller, if it is). @since feature-kit 5.0 */
+declare const MAX_IMAGE_BYTES: number;
+/** A kind of detail an image file can carry beyond its picture. @since kuraa.format 4.6 */
+type ImageDetail = 'location' | 'camera' | 'date' | 'author' | 'description' | 'software' | 'thumbnail' | 'appended' | 'other';
+/** The order details are listed in: those people most often do not know are there first. @since kuraa.format 4.6 */
+declare const IMAGE_DETAILS: readonly ImageDetail[];
+/** An image cleaned (ShownType.clean, 0108): its kind, its bytes as kept, and what was removed. @since kuraa.format 4.6 */
+interface CleanedImage {
+    type: ImageType;
+    /** The file with only its picture: what is kept. */
+    bytes: Uint8Array<ArrayBuffer>;
+    /** What was in the file and is not kept, in IMAGE_DETAILS's order. */
+    removed: ImageDetail[];
+}
+/** The kind of image the bytes are, or null. An SVG must at least look like one. @since feature-kit 5.0 */
+declare function sniffImage(bytes: Uint8Array): ImageType | null;
+
 interface ParsedDocument {
     text: string;
     doc: Node;
@@ -435,6 +456,15 @@ interface ShownType {
     glyphs?(bytes: Uint8Array, o?: {
         signal?: AbortSignal;
     }): Promise<ShownGlyphPage[]>;
+    /**
+     * One of its files' bytes as they are kept (0108): the details it carries beyond its picture removed (where a photo
+     * was taken, the camera, when, who), and what was removed said by kind. Null where the bytes are not a file it cleans,
+     * or their structure cannot be read (a damaged file), so what they carry could not be found. Clean is clean: its
+     * answer cleaned again is the same bytes, nothing removed. Pure and synchronous, of neither the DOM nor Node: the host
+     * runs it on every image it keeps, refusing an image no type of it can clean (0630), and the page to show what will be
+     * kept. @since kuraa.format 4.6
+     */
+    clean?(bytes: Uint8Array): CleanedImage | null;
 }
 /**
  * A page of a shown file as its glyphs are drawn (ShownType.glyphs), in points from the page's top left, as
@@ -597,5 +627,5 @@ interface HeaderField {
     initial?: unknown;
 }
 
-export { ORIGINAL as O, WORKSPACE_BIBLIOGRAPHY as W, diff3 as n, hunksBy as o, matches as p, matchesBy as q, mergeWords as r, relativeTarget as s, sourceMapOf as t, workspacePath as u, wordTokens as w };
-export type { DocumentHeader as D, FormatType as F, HeaderField as H, MergeResult as M, NodeAttributes as N, ParsedDocument as P, Reference as R, ShownGlyph as S, DocumentHeaderBlock as a, DocumentHeaderFields as b, DocumentLines as c, DocumentSemantics as d, DocumentTitle as e, DocumentType as f, FileIcon as g, MergeSide as h, ShownGlyphPage as i, ShownPage as j, ShownText as k, ShownType as l, SourceMap as m };
+export { workspacePath as A, IMAGE_DETAILS as I, MAX_IMAGE_BYTES as M, ORIGINAL as O, WORKSPACE_BIBLIOGRAPHY as W, IMAGE_MIME as h, diff3 as r, hunksBy as s, matches as t, matchesBy as u, mergeWords as v, relativeTarget as w, sniffImage as x, sourceMapOf as y, wordTokens as z };
+export type { CleanedImage as C, DocumentHeader as D, FormatType as F, HeaderField as H, NodeAttributes as N, ParsedDocument as P, Reference as R, ShownGlyph as S, DocumentHeaderBlock as a, DocumentHeaderFields as b, DocumentLines as c, DocumentSemantics as d, DocumentTitle as e, DocumentType as f, FileIcon as g, ImageDetail as i, ImageType as j, MergeResult as k, MergeSide as l, ShownGlyphPage as m, ShownPage as n, ShownText as o, ShownType as p, SourceMap as q };

@@ -456,10 +456,10 @@ export function isFormat(v: unknown): v is Format {
  * kit. A document type of lines whose round trip is exact (`createTextType`) is @kuraa-writer/text-type's (0245).
  */
 export type {
-  Acknowledgment, AcknowledgmentGroup, DocumentHeader, DocumentHeaderBlock, DocumentHeaderFields, DocumentLines, DocumentSemantics, DocumentTitle, DocumentType,
-  FileIcon, FormatType, HeaderField, MergeResult, MergeSide, NodeAttributes, ParsedDocument, Reference, ShownGlyph, ShownGlyphPage, ShownPage, ShownText, ShownType,
-  SourceMap,
+  DocumentHeader, DocumentHeaderBlock, DocumentHeaderFields, DocumentLines, DocumentSemantics, DocumentTitle, DocumentType, FileIcon, FormatType,
+  HeaderField, MergeResult, MergeSide, NodeAttributes, ParsedDocument, Reference, ShownGlyph, ShownGlyphPage, ShownPage, ShownText, ShownType, SourceMap,
 } from '@kuraa-writer/kernel';
+export type { Acknowledgment, AcknowledgmentGroup } from '@kuraa-writer/kernel/acknowledgments';
 
 /**
  * The kernel's functions a format needs, by name (0423 Q9, 0428 §7): merging by words and lines, a document's
@@ -467,16 +467,23 @@ export type {
  * path in the workspace from a document's link and back (`workspacePath`, `relativeTarget`: @since 4.0, 0426 step 6).
  */
 export {
-  bibliographyPaths, charWidth, countWords, diff3, displayWidth, DOC_SCHEME, documentIdOf, documentLinkOf, formerFieldName, hunksBy, IMAGE_MIME, matches, matchesBy,
-  MAX_IMAGE_BYTES, mergeWords, ORIGINAL, relativeTarget, WORKSPACE_BIBLIOGRAPHY, workspacePath,
+  bibliographyPaths, charWidth, countWords, diff3, displayWidth, DOC_SCHEME, documentIdOf, documentLinkOf, formerFieldName, hunksBy, matches, matchesBy,
+  mergeWords, ORIGINAL, relativeTarget, WORKSPACE_BIBLIOGRAPHY, workspacePath,
 } from '@kuraa-writer/kernel';
+export { IMAGE_MIME, MAX_IMAGE_BYTES } from '@kuraa-writer/kernel/images';
+/**
+ * What a shown type's `clean` is given and answers (0108, 0630: an image's details removed by its format, not the
+ * kernel): an image's kind by its bytes, the kinds of details, in the order they are listed. @since kuraa.format 4.6
+ */
+export { IMAGE_DETAILS, sniffImage, type CleanedImage, type ImageDetail, type ImageType } from '@kuraa-writer/kernel/images';
 
 /**
  * And what every editor of a document reads of it (0423 §7, Q9: the kernel through format-kit): places in a document and
  * in its text (`sourceMapOf`), its icon as its header says it (`documentIcon`, `iconValue`, `ICON_FIELD`, 0413), a
  * version's words to compare (`wordTokens`, with `matches`), and the name of a document with no title (`untitledName`).
  */
-export { documentIcon, iconValue, ICON_FIELD, sourceMapOf, untitledName, wordTokens, type DocumentIcon } from '@kuraa-writer/kernel';
+export { sourceMapOf, untitledName, wordTokens } from '@kuraa-writer/kernel';
+export { documentIcon, iconValue, ICON_FIELD, type DocumentIcon } from '@kuraa-writer/kernel/icons';
 
 // Block renderers (0196, step 12): a fenced block drawn by the component claiming its language.
 /** The points this kit describes, each at its version (0403): `kuraa.format`, `kuraa.block`. */

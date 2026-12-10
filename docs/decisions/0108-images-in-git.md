@@ -4,6 +4,11 @@
 `report.md.files/`, not `images/`; in its space, by whoever may change it; and renames and moves write
 references to them again.*
 
+*Since [0630](0630-the-kernels-entry-what-two-devices-agree-on.md): `cleanImage` is the image format's
+(`format-image`'s `clean.ts`), given as its shown type's `clean`, which the host and the page ask; the kernel keeps
+which kinds may be added (`sniffImage`), their limit and the kinds of details, and the host refuses an image no format
+it has can clean.*
+
 **Status: built** (cleaning, the dialog, the history's size). **Partial clones: not built**; what is
 built leaves room for them (below). Adds to [0040](0040-writing-in-the-editor.md) (images pasted or
 dropped into a document).

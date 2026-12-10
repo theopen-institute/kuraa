@@ -80,8 +80,9 @@ import { readAloudFeature } from '@kuraa-writer/read-aloud';
 import { coverFeature } from '@kuraa-writer/cover';
 import { systemSearchFeature } from '@kuraa-writer/system-search';
 import syncGitFeature from '@kuraa-writer/sync-git';
+import notificationsFeature from '@kuraa-writer/notifications';
 
-export const standardFeatures: HostFeature[] = [importFeature, notionImportFeature, obsidianImportFeature, compileFeature, previewFeature, searchFeature, quickOpenFeature, outlineFeature, publishFeature, wordsFeature, detailsFeature, inspectorFeature, corkboardFeature, graphFeature, setsFeature, shapesFeature, subdocumentsFeature, templatesFeature, annotationsFeature, commentsFeature, codingFeature, khaaniFeature, codeFeature, referencesFeature, libraryFeature, linksFeature, devicesFeature, readAloudFeature, coverFeature, syncGitFeature, systemSearchFeature];
+export const standardFeatures: HostFeature[] = [importFeature, notionImportFeature, obsidianImportFeature, compileFeature, previewFeature, searchFeature, quickOpenFeature, outlineFeature, publishFeature, notificationsFeature, wordsFeature, detailsFeature, inspectorFeature, corkboardFeature, graphFeature, setsFeature, shapesFeature, subdocumentsFeature, templatesFeature, annotationsFeature, commentsFeature, codingFeature, khaaniFeature, codeFeature, referencesFeature, libraryFeature, linksFeature, devicesFeature, readAloudFeature, coverFeature, syncGitFeature, systemSearchFeature];
 
 // Their manifests (0403), apart: JSON alone, for the host to know Kuraa's own without loading their code.
 export { standardManifests } from './manifests.js';

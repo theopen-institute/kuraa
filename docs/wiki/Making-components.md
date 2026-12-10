@@ -108,7 +108,7 @@ copy of each, which a build leaves out and imports by name. Since [decision
 | Kit | What it holds | Its points |
 |---|---|---|
 | `@kuraa-writer/feature-kit` | the base both halves share: `contributionPoint`, `contribute`, `servicePoint`, `offer`, the manifest's and a contribution's types, budgets, notices, the browser's storage (`/storage`) and the workspace's conventions (`/workspace`) | none |
-| `@kuraa-writer/host-kit` | a host part: `defineHost`, its contexts, routes, services (`DOCUMENT_TYPES_SERVICE`, `RENDERED_SERVICE`, …), person parts, credentials and downloads; it re-exports feature-kit | `kuraa.host`, `kuraa.host.person`, `kuraa.host.credentials`, `kuraa.host.downloads` and the host's (`kuraa.document-types`, `kuraa.backup-kinds`, `kuraa.runs`, …) |
+| `@kuraa-writer/host-kit` | a host part: `defineHost`, its contexts, routes, services (`DOCUMENT_TYPES_SERVICE`, `RENDERED_SERVICE`, …), person parts, credentials and downloads; it re-exports feature-kit | `kuraa.host`, `kuraa.host.person`, `kuraa.host.credentials`, `kuraa.host.downloads` and the host's (`kuraa.document-types`, `kuraa.backup-kinds`, `kuraa.notices`, `kuraa.runs`, …) |
 | `@kuraa-writer/page-kit` | a page part: `definePage`, its context, its files, its window, its drags, the shell's points, surfaces, tabs, rooms, marks, the formats' service in the page; it re-exports feature-kit and `/storage` | `kuraa.page`, `kuraa.page.files`, `kuraa.page.window`, `kuraa.drag`, `shell.*`, `kuraa.file-marks`, `kuraa.formats`, `kuraa.backups`, … |
 | `@kuraa-writer/theme-kit` | what a theme and a style are, and their checks; the point export styles are brought under | `kuraa.theme`, `kuraa.style`, `kuraa.export-style` |
 | `@kuraa-writer/language-kit` | what a language pack is, its check, and the messages' formatting | `kuraa.language` |
@@ -566,7 +566,7 @@ a component never imports it.
 | `workspaces.read` | host: `kuraa.workspaces`' `documents`, `read`, `words` (the person's workspaces on this device, from a person part) |
 | `workspaces.edit` | host: `kuraa.workspaces`' `edit` |
 | `you.styles` | host: `otherWorkspaces.keepYours`, `removeYours` (an export style kept as the person's own, or taken away) |
-| `notify` | host: `notice`; page: `notify`, and the platform's `notify` |
+| `notify` | host: `notice`, and listening to the hub's notices (`kuraa.notices`, with the platform's `notify`); page: `notify`, and the platform's `notify` |
 | `network` | host: `ctx.fetch`, only to the hosts it declares (its manifest's `hosts`, its credentials') |
 
 `npx kuraa-component check` works out from the code which points (at which version) and which `may` entries a
@@ -602,8 +602,9 @@ your copy of the workspace wrong or incomplete?*
   `room` and no `companions`: what a workspace shares is the workspace's. It may have settings for a workspace too,
   where what it does keeps to something the workspace's (Running code's packages), though no workspace switches it.
 - `"device"`, where it works with the device's hardware or system (a menu bar, haptics, a language code runs in): on
-  for this device. Its host part, if any, only contributes to the core's points for running code (`contributes`) and
-  says what it rests on (`acknowledges`).
+  for this device. Its host part, if any, only contributes to the core's points (`contributes`: for running code, or a
+  listener to the hub's notices, `kuraa.notices`, as System notifications' is) and says what it rests on
+  (`acknowledges`).
 
 A manifest that says none is a person's feature, unless its host half has a `room` or `companions`, which make it the
 workspace's. Say it anyway: it is the first thing a person is told about your component. `onByDefault` is the default

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HookBus, TypeRegistry, hashText } from '../src/index.js';
+import { TypeRegistry, hashText } from '../src/index.js';
 import { pandocMarkdown } from '../../format-pandoc/src/index.js';
 import { rmarkdown } from '../../format-rmarkdown/src/index.js';
 
@@ -21,20 +21,6 @@ describe('TypeRegistry', () => {
       for (const t of order) reg.register(t);
       expect(reg.resolve('notes/a.md')?.id).toBe('other-markdown');
     }
-  });
-});
-
-describe('HookBus', () => {
-  it('runs before-hooks in order, lets them modify or veto, then after-hooks', async () => {
-    const bus = new HookBus();
-    const seen: string[] = [];
-    bus.on<{ n: number }>('save', { order: 2, before: (p) => ({ n: p.n * 10 }) });
-    bus.on<{ n: number }>('save', { order: 1, before: (p) => ({ n: p.n + 1 }), after: () => { seen.push('after'); } });
-    expect(await bus.before('save', { n: 1 })).toEqual({ n: 20 });
-    bus.on<{ n: number }>('save', { order: 3, before: () => false });
-    expect(await bus.before('save', { n: 1 })).toBeNull();
-    await bus.after('save', {});
-    expect(seen).toEqual(['after']);
   });
 });
 

@@ -9,7 +9,7 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { defineHost } from '@kuraa-writer/host-kit';
+import { contribute, defineHost, NOTICES, type NoticeEvent } from '@kuraa-writer/host-kit';
 import { HostFeatures } from '../src/features.js';
 import { loadComponents, manifestProblem, SettingsStore, startHost, startHub, type RunningHost, type RunningHub } from '../src/index.js';
 import { manifestOf } from './manifest-of.js';
@@ -150,8 +150,11 @@ describe('a device’s features, switched on this device (0417 §10)', () => {
   it('are kept by the hub, apart from its other settings; said with no workspace open; its notices follow them', async () => {
     const base = temp('kuraa-scope-hub-');
     const app = join(base, 'app');
-    const manifests = [pageOnly('notifications', { scope: 'device', onByDefault: true }), pageOnly('theme', { scope: 'person', onByDefault: true }), pageOnly('words', { scope: 'workspace', onByDefault: true })];
-    const h: RunningHub = await startHub({ defaultRoot: join(base, 'workspaces'), registry: join(app, 'workspaces.json'), settings: new SettingsStore(join(app, 'settings.json'), {}, app), hosts: { timings: FAST, features: [], manifests } });
+    // A device's feature listening to the hub's notices (0628), as System notifications does: its host half only contributes.
+    const heard: NoticeEvent[] = [];
+    const notifications = defineHost({ id: 'notifications', contributes: [contribute(NOTICES, { heard: (e) => void heard.push(e) })] });
+    const manifests = [manifestOf('notifications', { scope: 'device', onByDefault: true, uses: { 'kuraa.notices': '1.0' }, may: ['notify'] }), pageOnly('theme', { scope: 'person', onByDefault: true }), pageOnly('words', { scope: 'workspace', onByDefault: true })];
+    const h: RunningHub = await startHub({ defaultRoot: join(base, 'workspaces'), registry: join(app, 'workspaces.json'), settings: new SettingsStore(join(app, 'settings.json'), {}, app), hosts: { timings: FAST, features: [notifications], manifests } });
     closing.push(() => h.close());
     const call = async (path: string, init: RequestInit = {}) => {
       const r = await fetch(`${h.url}${path}`, { ...init, headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' } });
@@ -161,11 +164,16 @@ describe('a device’s features, switched on this device (0417 §10)', () => {
     expect(((await call('/hub/api/features')).body.features as { id: string }[]).map((f) => f.id)).toEqual(['notifications', 'theme']);
     expect((await call('/hub/api/device-features')).body).toEqual({ features: {} });
     expect(h.hub.deviceFeatureOn('notifications')).toBe(true);
-    // Off here: kept, and the hub's notices are off.
+    // Said with no workspace open (an update ready, said by the app): told to it.
+    h.hub.notice({ kind: 'update', title: 'Kuraa 9 is ready' });
+    await expect.poll(() => heard).toEqual([{ kind: 'said', workspace: null, notice: { kind: 'update', title: 'Kuraa 9 is ready' } }]);
+    // Off here: kept, and the hub's notices told to it no more.
     expect((await call('/hub/api/device-features', { method: 'PUT', body: JSON.stringify({ id: 'notifications', on: false }) })).body).toEqual({ features: { notifications: false } });
     expect((JSON.parse(readFileSync(join(app, 'settings.json'), 'utf8')) as { deviceFeatures: unknown }).deviceFeatures).toEqual({ notifications: false });
     expect(h.hub.deviceFeatureOn('notifications')).toBe(false);
-    expect(await h.hub.notices.say(null, { kind: 'update', title: 'Kuraa 9 is ready' })).toBe('off');
+    expect(h.hub.notices.listening).toBe(false);
+    await h.hub.notices.tell({ kind: 'said', workspace: null, notice: { kind: 'update', title: 'Kuraa 10 is ready' } });
+    expect(heard).toHaveLength(1);
     // The rest of the settings, saved from the page, never undo it.
     const view = (await call('/hub/api/settings')).body as { settings: Record<string, unknown> };
     await call('/hub/api/settings', { method: 'PUT', body: JSON.stringify({ ...view.settings, deviceFeatures: {} }) });

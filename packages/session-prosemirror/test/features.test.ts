@@ -4,8 +4,9 @@ import { prosemirrorToYXmlFragment, updateYFragment, yXmlFragmentToProseMirrorRo
 import type { Node as PMNode } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
 import { pandocMarkdown } from '../../format-pandoc/src/index.js';
-import { anchorIn, entriesIn, peopleIn, positionIn, seedIn, updateIn, whatChanged } from '../src/features.js';
-import { FRAGMENT } from '../src/model.js';
+import { entriesIn, peopleIn, seedIn, updateIn, whatChanged } from '../../session/src/features.js';
+import { FRAGMENT } from '../../session/src/model.js';
+import { anchorIn, positionIn, roomContent } from '../src/index.js';
 import { encodeDoc, featuresOfState } from '../src/server.js';
 
 const schema = pandocMarkdown.schema;
@@ -112,7 +113,7 @@ describe('features’ state in a room, a map per person', () => {
     updateIn(ydoc, 'acme.cloud', BO, { set: { c1: 'cloud' } });
     expect(entriesIn(ydoc, 'acme.cloud', BO)).toEqual({ c1: 'cloud' });
     expect(peopleIn(ydoc, 'acme.cloud')).toEqual([BO]);
-    seedIn(ydoc, schema, BO, () => ({ other: { a: 1 } }));
+    seedIn(ydoc, roomContent(schema), BO, () => ({ other: { a: 1 } }));
     expect(entriesIn(ydoc, 'other', BO)).toEqual({ a: 1 });
   });
 });
@@ -140,7 +141,7 @@ describe('what a change to a room changes', () => {
     w = whatChanged(ydoc, changeOf(ydoc, (c) => edit(c, (d) => new Transform(d).insert(2, schema.text('x')).doc)));
     expect(w).toEqual({ doc: true, people: new Set(), other: false });
     // Seeding a person's maps: theirs.
-    w = whatChanged(ydoc, changeOf(ydoc, (c) => seedIn(c, schema, BO, () => ({ marks: { s: 1 } }))));
+    w = whatChanged(ydoc, changeOf(ydoc, (c) => seedIn(c, roomContent(schema), BO, () => ({ marks: { s: 1 } }))));
     expect(w).toEqual({ doc: false, people: new Set([BO]), other: false });
     // Another kind of state: something else.
     w = whatChanged(ydoc, changeOf(ydoc, (c) => c.getMap('elsewhere').set('x', 1)));

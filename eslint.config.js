@@ -18,7 +18,10 @@ const merge = (...rules) => {
 // A format's package (0428: format-kit, the format contract, is no format: `@kuraa-writer/format-*` but format-kit).
 const restrictRegex = (regex, message) => ({ 'no-restricted-imports': ['error', { patterns: [{ regex, message }] }] });
 const FORMAT_PACKAGE = '^@kuraa-writer/format-(?!kit(/|$))';
-const noYjs = restrict(yjsFamily, 'Only @kuraa-writer/session may import Yjs, y-prosemirror or Hocuspocus.');
+const noYjs = restrict(yjsFamily, 'Only the session (@kuraa-writer/session, and ProseMirror’s binding to it, @kuraa-writer/session-prosemirror) may import Yjs, y-prosemirror or Hocuspocus.');
+// The session names no text engine and no broker (0627): ProseMirror's binding is @kuraa-writer/session-prosemirror,
+// the runs' words the run broker's (the host's run-messages.ts), carried on the generic feature channel.
+const sessionNeutral = restrict(['prosemirror-*', 'y-prosemirror', 'y-prosemirror/*', '@kuraa-writer/*'], 'The session is engine-neutral (0627): ProseMirror’s binding is @kuraa-writer/session-prosemirror, and it names no component’s or broker’s records.');
 const pkg = (dir) => JSON.parse(readFileSync(new URL(`./packages/${dir}/package.json`, import.meta.url), 'utf8'));
 // The kits a component is written against (0434): feature-kit, what every one shares, and each part's.
 const COMPONENT_KITS = ['@kuraa-writer/feature-kit', '@kuraa-writer/host-kit', '@kuraa-writer/page-kit'];
@@ -315,7 +318,7 @@ export default tseslint.config(
     // format's: the type of lines is @kuraa-writer/text-type's.
     files: ['packages/format-kit/src/**'],
     rules: merge(
-      { 'no-restricted-imports': ['error', { patterns: [{ regex: '^@kuraa-writer/(?!kernel$)', message: 'format-kit is the format contract: it takes from the kernel alone (0245).' }] }] },
+      { 'no-restricted-imports': ['error', { patterns: [{ regex: '^@kuraa-writer/(?!kernel(/|$))', message: 'format-kit is the format contract: it takes from the kernel alone, its entry and its parts (0245, 0630).' }] }] },
       restrict(['vue', 'node:*', '@codemirror/*'], 'format-kit is the format contract: it takes from the kernel alone (0245).'),
       noYjs,
     ),
@@ -325,7 +328,7 @@ export default tseslint.config(
     // load nothing of an editor. ProseMirror's editor module is @kuraa-writer/prosemirror-kit's (0434 §6).
     files: ['packages/format-kit/src/**'],
     rules: merge(
-      { 'no-restricted-imports': ['error', { patterns: [{ regex: '^@kuraa-writer/(?!kernel$)', message: 'format-kit is the format contract: it takes from the kernel alone (0245).' }] }] },
+      { 'no-restricted-imports': ['error', { patterns: [{ regex: '^@kuraa-writer/(?!kernel(/|$))', message: 'format-kit is the format contract: it takes from the kernel alone, its entry and its parts (0245, 0630).' }] }] },
       restrict(['vue', 'node:*', '@codemirror/*'], 'format-kit is the format contract: it takes from the kernel alone (0245).'),
       restrict(['prosemirror-state', 'prosemirror-view'], "format-kit imports no ProseMirror editor package (0428 §7): the editor module is @kuraa-writer/prosemirror-kit's (0434 §6)."),
       noYjs,
@@ -449,8 +452,20 @@ export default tseslint.config(
     rules: noYjs,
   },
   {
+    // The session is engine-neutral (0627): Yjs rooms, presence, acknowledgements, room messages and the generic feature
+    // channel. ProseMirror's binding is @kuraa-writer/session-prosemirror; the runs' records are the run broker's words.
+    files: ['packages/session/src/**'],
+    rules: sessionNeutral,
+  },
+  {
     files: ['packages/session/src/client.ts'],
-    rules: merge(restrict(['@hocuspocus/server', 'node:*'], 'The session client entry runs in the browser.'), noFeatures),
+    rules: merge(restrict(['@hocuspocus/server', 'node:*'], 'The session client entry runs in the browser.'), noFeatures, sessionNeutral),
+  },
+  {
+    // ProseMirror's binding (0627): what the page and the host share of it (index.ts), and the page's half, run in the
+    // browser; the host's half is ./server.
+    files: ['packages/session-prosemirror/src/index.ts', 'packages/session-prosemirror/src/client.ts', 'packages/session-prosemirror/src/presence.ts', 'packages/session-prosemirror/src/undoSteps.ts'],
+    rules: merge(restrict(['@hocuspocus/server', 'node:*', '@kuraa-writer/session/server'], 'ProseMirror’s binding on the page runs in the browser: its host half is ./server.'), noFeatures),
   },
   {
     // What the app and its components keep in the browser is the person's (0173): through browserStorage(), kept

@@ -76,12 +76,12 @@ that removes kinds of bug, then moves out of the core, then the large files spli
 ## 4. Out of the core, and kept apart within it
 
 1. Downloads, a service of their own, out of the Runner. *Done (downloads-service, [0625](0625-downloads-a-service-of-their-own.md)).*
-2. The session layer engine-neutral: the ProseMirror binding the editor's, run records the run broker's messages.
-3. Notifications: the core no longer names the `notifications` feature.
+2. The session layer engine-neutral: the ProseMirror binding the editor's, run records the run broker's messages. *Done (session-neutral, [0627](0627-the-session-engine-neutral.md)).*
+3. Notifications: the core no longer names the `notifications` feature. *Done (notices-out, [0628](0628-notifications-no-longer-named-by-the-core.md)).*
 4. A hub-level `kuraa.workspaces` service: imports across workspaces, system search and moves elsewhere on it. *Done (workspaces-service, [0629](0629-the-persons-workspaces-a-service.md)): the service built, system search a component over it; imports and moves on the hub's list of workspaces (`across.ts`) but still the core's, as they need more than the service gives.*
 5. The server's own code out of the hub into `packages/server`.
 6. A narrow `WorkspaceFiles` port; drawings, shown text, outside links, linked documents, order and held deletes on it.
-7. The kernel's root export only what two devices must agree on; the rest under subpaths; HookBus and images out (0249).
+7. The kernel's root export only what two devices must agree on; the rest under subpaths; HookBus and images out (0249). *Done (kernel-root, [0630](0630-the-kernels-entry-what-two-devices-agree-on.md)).*
 8. The shell's leftovers: the editor's id, `nameInFiles`, the client's unused dependencies explained.
 9. The desktop's update hold and people's shape decided by the host.
 10. The desktop's bridge reached only through `ctx.platform`; `drag_out` kept to the workspaces' folders.

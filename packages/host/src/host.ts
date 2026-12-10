@@ -10,9 +10,9 @@ import { isShownType, shownTypeFor, TypeRegistry, type DocumentType, type Format
 import { standardTypes } from '@kuraa-writer/formats';
 import { standardFormatServices } from '@kuraa-writer/formats/host';
 import type { FormatService } from '@kuraa-writer/format-kit/host';
-import { Relay, type ChunkRef, type PresenceUser, type RoomMessage, type RunRecord } from '@kuraa-writer/session/server';
+import { Relay, type PresenceUser, type RoomMessage } from '@kuraa-writer/session/server';
 import type { Budget, Notice, PointsServed } from '@kuraa-writer/feature-kit';
-import { DOCUMENT_TYPES_SERVICE, LINKED_DOCUMENTS_SERVICE, RENDERED_SERVICE, WORKSPACE_INDEX_SERVICE, type BroughtExportStyle, type OtherWorkspaces, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa-writer/host-kit';
+import { DOCUMENT_TYPES_SERVICE, LINKED_DOCUMENTS_SERVICE, RENDERED_SERVICE, WORKSPACE_INDEX_SERVICE, type BroughtExportStyle, type OtherWorkspaces, type ConvertedFile, type EditedDocument, type HostFeature, type Json, type NoticeEvent } from '@kuraa-writer/host-kit';
 import { HostFeatures, keptAs } from './features.js';
 import { blobId, NON_INTERACTIVE } from './git.js';
 import type { Repository } from './repository.js';
@@ -82,13 +82,11 @@ import { RoomClosing } from './room-closing.js';
 import { DeviceBudget, paced, SAVING_BATTERY, type Paced } from './budget.js';
 import { DeviceMemory, type MemoryLevel } from './memory.js';
 import { clearTimers, leads, roomKey, RoomTable, type RoomRecord } from './room-records.js';
-import { RUNS_SERVICE, STANDARD_FORMATS, type WebAssemblyJobs } from '@kuraa-writer/run-kit';
+import { RUNS_SERVICE, STANDARD_FORMATS, type ChunkRef, type RunRecord, type WebAssemblyJobs } from '@kuraa-writer/run-kit';
 import { Backups, type BackupStore } from './backups.js';
 
 /** How long stopping waits for the last saves to reach the personal backups (the rest go at the next start). */
 const FINAL_PUSH_MS = 8_000;
-/** A render or run this long is told when done (0391): long enough that the person may have gone to something else. */
-const LONG_DONE_MS = 30_000;
 /** How long a run asked by another device waits for the document as that device has it to reach this one (0368). */
 const RUN_SYNC_MS = 20_000;
 /** How long a render made for another device is kept for it, to give again from that version (0368, step 5). */
@@ -148,6 +146,9 @@ export interface CloseStep {
   name?: string;
 }
 
+/** One of the hub's notices' events (0628: host-kit's `NoticeEvent`) of this workspace's: the hub adds which workspace. */
+export type HostNoticeEvent = { kind: 'said'; notice: Notice } | Omit<Extract<NoticeEvent, { kind: 'done' }>, 'workspace'>;
+
 export interface HostOptions {
   dir: string;
   /** What the workspace is called to people where it names itself nowhere (default: its folder's name). Its own name wins (0061). */
@@ -179,10 +180,10 @@ export interface HostOptions {
    */
   memory?: DeviceMemory;
   /**
-   * Tell the person something while Kuraa is not in front (0391): the hub's notices, which say it of this workspace
-   * where they want it. Default: none said.
+   * What the person may want to hear of while Kuraa is not in front (0391): told to the hub's notices (0628), of this
+   * workspace, whose listeners decide what becomes a notification. Default: none told.
    */
-  notice?: (notice: Notice) => void;
+  notice?: (event: HostNoticeEvent) => void;
   /** Directory of a built web client to serve at `/`. */
   staticDir?: string;
   identity?: { name: string; email: string };
@@ -1127,32 +1128,19 @@ export class Host {
     return this.outside.watcher;
   }
 
-  /**
-   * A document's runs as people see them: the latest of each chunk run here,
-   * and those the workspace's other devices published (0058), as the component
-   * sharing them has them (0319), less those cleared anywhere.
-   */
-  async runsOf(path: string): Promise<RunRecord[]> {
-    const shared = this.runs.shared;
-    const hidden = shared ? await shared.hidden() : new Set<string>();
-    const own = (await this.runner.outputs(path)).filter((r) => !hidden.has(r.id));
-    return shared ? [...own, ...(await shared.runs(path))] : own;
+  /** A document's runs as people see them (runs-service.ts): this device's and those other devices published. */
+  runsOf(path: string): Promise<RunRecord[]> {
+    return this.runs.runsOf(path);
   }
 
-  /** Runs of a document waiting or under way: this device's, and other devices' as they tell (0062). */
-  async pendingOf(path: string): Promise<RunRecord[]> {
-    // With those waiting here for another device (0368, step 5).
-    const waiting = (await this.peers?.waitingRuns?.of(path)) ?? [];
-    return [...this.runner.pending(path), ...((await this.runs.shared?.pending(path)) ?? []), ...waiting];
+  /** Runs of a document waiting or under way: this device's, other devices' as they tell (0062), those waiting here for another. */
+  pendingOf(path: string): Promise<RunRecord[]> {
+    return this.runs.pendingOf(path);
   }
 
   /** Clear one chunk's outputs, or all of a document's: this device's, and those other devices published (for every device). */
-  async clearRuns(path: string, chunk?: ChunkRef): Promise<void> {
-    const own = await this.runner.clear(path, chunk);
-    // The other devices connected stop showing this device's at once (0062); the rest, once it publishes.
-    this.runs.shared?.cleared(own);
-    const ids = [...own, ...((await this.runs.shared?.hide(path, chunk)) ?? [])];
-    if (ids.length) this.broadcastPath(path, { type: 'runs-removed', path, ids });
+  clearRuns(path: string, chunk?: ChunkRef): Promise<void> {
+    return this.runs.clear(path, chunk);
   }
 
   /** Send a message to everyone with `path` open, on any branch or generation. */
@@ -1841,6 +1829,7 @@ export class Host {
     runner: () => this.runner as Runner | undefined,
     spaceOf: (path) => this.spaceOf(path),
     broadcastPath: (path, message) => this.broadcastPath(path, message),
+    waiting: async (path) => (await this.peers?.waitingRuns?.of(path)) ?? [],
     log: (m) => this.log(m),
   });
   /** Each component's shelf of the device's data (0319), joined to it while syncing runs (Peers). */
@@ -1995,20 +1984,21 @@ export class Host {
 
   /** What features (features.ts) are given of the host: as little as they need. */
   /**
-   * A render or a run done or failed (0391: `done`), told where it took long enough that the person may have gone to
-   * something else (LONG_DONE_MS); a click opens its document.
+   * A render or a run of this device's done or failed (0391: `done`), told to the hub's notices (0628), whose listeners
+   * decide whether it took long enough to tell.
    */
   private noticeDone(what: 'render' | 'run', path: string, ok: boolean, ms: number, format = ''): void {
-    if (!(ms >= LONG_DONE_MS)) return;
-    const name = basename(path).replace(/\.[^.]+$/, '') || path;
-    const title = what === 'render' ? (ok ? `${name} (${format}) is ready` : `Rendering ${name} (${format}) failed`) : ok ? `The run in ${name} is done` : `The run in ${name} failed`;
-    this.notice({ kind: 'done', title, body: `${name}, after ${Math.round(ms / 1000)} s`, path });
+    this.noticeEvent({ kind: 'done', what, path, ok, ms, ...(format ? { format } : {}) });
   }
 
-  /** Tell the person something of this workspace while Kuraa is not in front (0391), where they want it. */
+  /** Tell the person something of this workspace while Kuraa is not in front (0391): said to the hub's notices (0628). */
   notice(n: Notice): void {
+    this.noticeEvent({ kind: 'said', notice: n });
+  }
+
+  private noticeEvent(event: HostNoticeEvent): void {
     try {
-      this.options.notice?.(n);
+      this.options.notice?.(event);
     } catch (e) {
       this.log(`a notice could not be said: ${(e as Error).message}`);
     }

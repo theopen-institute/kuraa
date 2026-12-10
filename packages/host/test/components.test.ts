@@ -7,7 +7,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { RoomMessage, RunRecord, RunSessionInfo } from '@kuraa-writer/session/model';
+import type { RunRecord } from '@kuraa-writer/run-kit';
+import { runsSaid, type RunsMessage, type RunSessionInfo } from '../src/run-messages.js';
 import { contribute, defineHost } from '@kuraa-writer/host-kit';
 import { ENGINES, ENVIRONMENTS, type Engine, type EngineSession, type Environment } from '@kuraa-writer/run-kit';
 import { manifestProblem, startHost, type RunningHost, type RunOptions } from '../src/index.js';
@@ -328,12 +329,12 @@ describe('sessions', () => {
     };
     const environment: Environment = { id: 'here', label: 'here', sandboxed: true, check: async () => ({ available: true, message: '' }), start: async () => { throw new Error('unused'); } };
     const root = mkdtempSync(join(tmpdir(), 'kuraa-sessions-'));
-    const messages: RoomMessage[] = [];
+    const messages: RunsMessage[] = [];
     const runner = new Runner({
       root, stateDir: join(root, 'state'),
       providers: { ...none(), engines: new Map([['slow', engine]]), environments: new Map([['here', environment]]) },
       options: { engines: ['slow'], allowInstalls: true },
-      broadcast: (_path, m) => messages.push(m), broadcastAll: () => undefined, commit: async () => undefined, log: () => undefined, idleMs,
+      broadcast: (_path, m) => messages.push(...runsSaid([m])), broadcastAll: () => undefined, commit: async () => undefined, log: () => undefined, idleMs,
     });
     const by = { name: 'Ada', email: '', color: '#000' };
     const run = (code: string, index = 0) => runner.run('doc.Rmd', { engine, code, header: 'slow', chunk: { label: null, index, codeHash: code }, by });

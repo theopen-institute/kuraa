@@ -16,4 +16,11 @@ export const S = {
   allowed: 'Notifications are allowed.',
   notAllowed: 'Notifications are not allowed: turn them on for Kuraa in the system’s settings.',
   none: 'This device shows no notifications.',
+  // What the host half says (0628), of a render or a run that ended, and of sync trouble that lasted.
+  rendered: (name: string, format: string) => `${name} (${format}) is ready`,
+  renderFailed: (name: string, format: string) => `Rendering ${name} (${format}) failed`,
+  ran: (name: string) => `The run in ${name} is done`,
+  runFailed: (name: string) => `The run in ${name} failed`,
+  after: (name: string, seconds: number) => `${name}, after ${seconds} s`,
+  notSyncing: (name: string) => `${name || 'A workspace'} is not syncing`,
 };

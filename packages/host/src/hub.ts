@@ -31,7 +31,7 @@
 import { publishedPage, type PublishedPage } from './publications.js';
 import { randomBytes } from './crypto.js';
 import hcrypto from 'hypercore-crypto';
-import { existsSync, readFileSync, realpathSync, watch, type FSWatcher } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { cp, lstat, mkdir, readdir, readFile, rename, rm } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
@@ -39,10 +39,9 @@ import type { AddressInfo } from 'node:net';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { standardTypes } from '@kuraa-writer/formats';
-import { standardFormatServices } from '@kuraa-writer/formats/host';
 import { knownFeatures } from './feature-shape.js';
-import { acknowledgmentsOf, type Acknowledgment } from '@kuraa-writer/kernel/acknowledgments';
-import { DEFAULT_POLICY, type RendererPage } from '@kuraa-writer/run-kit';
+import type { Acknowledgment } from '@kuraa-writer/kernel/acknowledgments';
+import { DEFAULT_POLICY } from '@kuraa-writer/run-kit';
 import { DEFAULT_TIMINGS, type CloseOptions, type CloseStep, type Host, type HostOptions } from './host.js';
 import type { PersonHere, PersonScope } from './person-scope.js';
 import { HttpError } from './errors.js';
@@ -62,6 +61,7 @@ import type { FeatureStatus } from '@kuraa-writer/feature-kit';
 import type { Notices } from './notices.js';
 import { DeviceServices } from './hub-device-services.js';
 import { DeviceSettings } from './hub-device-settings.js';
+import { HubComponents } from './hub-components.js';
 import { corsHeaders, gateFor, isLoopback, upgradeAllowed, type RequestGate } from './origins.js';
 import { cleanName, initWorkspace, inspectFolder, readWorkspaceName } from './workspace.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
@@ -72,11 +72,10 @@ import { decodeLink } from './peers/invite.js';
 import { startHost, joinWorkspace, copyFromDevice, type KeptHost } from './index.js';
 import { copyFromBackup, Unreached } from './peers/join.js';
 import { NON_INTERACTIVE } from './git.js';
-import { runProviders, type RunProviders } from './run-providers.js';
 import { RenderPage, renderPagePrograms } from './render-page.js';
 import type { OpaqueRunner } from './peers/pairing.js';
 import { RENDER_PAGE_PATH } from '@kuraa-writer/kernel/render-wire';
-import { loadComponents, loadedIds, manifestProblem, withComponents, withLoaded, type LoadedComponents } from './component-packages.js';
+import { loadComponents, loadedIds, withComponents, withLoaded, type LoadedComponents } from './component-packages.js';
 import type { RunOptions } from './runner.js';
 import { fromSettings, type SettingsStore, type SettingsView } from './settings.js';
 import { DeviceBudget } from './budget.js';
@@ -534,12 +533,15 @@ export class Hub {
     if (o.token !== undefined && !o.token.trim()) throw new Error(EMPTY_TOKEN);
     this.token = o.token ?? randomBytes(18).toString('base64url');
     this.gate = gateFor(o.host ?? '127.0.0.1', o.allowOrigins);
-    this.renderPage = o.renderPage ? new RenderPage({ allowed: (t) => sameToken(t, this.token), log: (m) => this.log(m), served: () => renderPagePrograms(this.renderPages) }) : null;
+    this.renderPage = o.renderPage ? new RenderPage({ allowed: (t) => sameToken(t, this.token), log: (m) => this.log(m), served: () => renderPagePrograms(this.components.renderPages) }) : null;
     this.budget = o.budget ?? new DeviceBudget();
     this.memory = o.memory ?? new DeviceMemory();
     // Memory looked at by the host itself where no app says it is short (0401).
     if (looksItself()) this.stopMemoryWatch = watchAvailable(this.memory);
     this.platform = o.platform ?? NO_PLATFORM;
+    this.components = new HubComponents({
+      o, serial: this.serial, mayOwn: () => this.mayOwn(), runsHere: (id) => this.device.runsHere(id), reconfigure: () => this.reconfigure(), settingsView: () => this.settingsView(), log: (m) => this.log(m),
+    });
     this.device = new DeviceSettings({
       o, serial: this.serial, hosts: this.hosts, you: () => this.you, budget: this.budget, reconfigure: () => this.reconfigure(), log: (m) => this.log(m),
     });
@@ -569,6 +571,9 @@ export class Hub {
 
   /** What the device's app offers the host of the platform (0391): nothing where there is no app. */
   readonly platform: Platform;
+
+  /** The components it has (hub-components.ts): what runs code here, adding and taking them out, those an author is making. */
+  private readonly components: HubComponents;
 
   /** The device's own settings (hub-device-settings.ts): its name, what it saves, its features and slots. */
   private readonly device: DeviceSettings;
@@ -666,7 +671,7 @@ export class Hub {
     // made: a copy of it holds what opens their settings. Not a folder development names (`KURAA_PERSON`, the tests').
     if (!process.env.KURAA_PERSON) await keepToOwner(dirname(homePersonFile())).catch((e: Error) => this.log(`~/.kuraa: not made private: ${e.message}`));
     // The environments loaded, so that a setting naming one no longer there is passed over.
-    if (this.o.settings || this.renderPage) await this.loadComponents();
+    if (this.o.settings || this.renderPage) await this.components.loadComponents();
     if (this.o.folder) {
       const name = basename(this.root);
       this.entries = [{ id: slugOf(name), name, dir: this.root, added: new Date().toISOString() }];
@@ -1011,29 +1016,8 @@ export class Hub {
     const program = this.o.settings ? { gitProgram: this.o.settings.current.gitProgram } : {};
     const base = { ...this.o.hosts, personFile: this.personFile, ...program, budget: this.budget, memory: this.memory, deviceFeatureOn: (id: string) => this.deviceFeatureOn(id), ...(this.renderPage ? { webAssembly: this.renderPage } : {}), ...(this.opaque ? { opaque: this.opaque } : {}) };
     if (!this.o.settings) return { ...base, run: base.run ? { engines: [], ...base.run } : undefined };
-    const s = fromSettings(this.o.settings.current, { run: base.run, timings: base.timings, engines: this.loaded?.engines, environments: this.loaded?.environments });
+    const s = fromSettings(this.o.settings.current, { run: base.run, timings: base.timings, engines: this.components.loaded?.engines, environments: this.components.loaded?.environments });
     return { ...base, run: s.run, timings: s.timings };
-  }
-
-  /** The engines and environments loaded: a setting naming another is passed over. */
-  private loaded: { engines: string[]; environments: string[] } | undefined;
-  /** What the renderers loaded give the render page (0426 H7), in the order they were loaded. */
-  private renderPages: RendererPage[] = [];
-
-  /**
-   * What runs code here (0427 §6: what the features on for the device contribute); null, saying why in the log, where
-   * it cannot be read.
-   */
-  private async loadComponents(): Promise<RunProviders | null> {
-    try {
-      const c = runProviders(this.o.hosts?.features, this.o.hosts?.manifests, { on: (id) => this.device.runsHere(id) });
-      this.loaded = { engines: [...c.engines.keys()], environments: [...c.environments.keys()] };
-      this.renderPages = [...c.renderers.values()].flatMap((r) => (r.page ? [r.page] : []));
-      return c;
-    } catch (e) {
-      this.log(`could not read what runs code here: ${(e as Error).message}`);
-      return null;
-    }
   }
 
   /** Your identity changed (made, imported, a key revoked): every workspace that syncs says so to its other devices now. */
@@ -2181,7 +2165,7 @@ export class Hub {
     const store = this.o.settings;
     if (!store) throw new HttpError(404, 'This host is set up with flags when it starts');
     const run = this.hostOptions().run;
-    const loaded = await this.loadComponents();
+    const loaded = await this.components.loadComponents();
     const environments: SettingsView['environments'] = await Promise.all([...(loaded?.environments.values() ?? [])].map(async (e) => {
       try {
         return { id: e.id, label: e.label, ...(await e.check(run?.options?.[e.id])) };
@@ -2209,89 +2193,19 @@ export class Hub {
     };
   }
 
-  /**
-   * The open-source projects the components loaded rest on (0267), for Settings › Acknowledgments, beside the core's:
-   * its features' (a tablet's among them), its formats' services' and what each manifest says (0474: a page part's own,
-   * the editor's emoji picker). Anyone's to see, as the app's own list is.
-   */
-  async acknowledgments(): Promise<Acknowledgment[]> {
-    const out: Acknowledgment[] = [];
-    // And its shown types' services' (0428 §6: LibreOffice's).
-    for (const [, s] of this.o.hosts?.formatServices ?? standardFormatServices) {
-      for (const a of acknowledgmentsOf(s.acknowledges, (why) => this.log(`the service ${s.label}: ${why}`))) if (!out.some((b) => b.name === a.name)) out.push(a);
-    }
-    for (const f of this.o.hosts?.features ?? []) {
-      for (const a of acknowledgmentsOf(f.acknowledges, (why) => this.log(`the feature ${f.id}: ${why}`))) if (!out.some((b) => b.name === a.name)) out.push(a);
-    }
-    for (const m of this.o.hosts?.manifests ?? []) {
-      const { id, acknowledges } = m as { id?: unknown; acknowledges?: unknown };
-      for (const a of acknowledgmentsOf(acknowledges, (why) => this.log(`the component ${String(id)}: ${why}`))) if (!out.some((b) => b.name === a.name)) out.push(a);
-    }
-    return out;
+  /** The open-source projects the components loaded rest on (0267), for Settings › Acknowledgments (hub-components.ts). */
+  acknowledgments(): Promise<Acknowledgment[]> {
+    return this.components.acknowledgments();
   }
 
-  /**
-   * Add a component from a folder (0196, step 8: Add from a folder…), its owner's alone: checked by its manifest, copied
-   * into the Components folder (not its node_modules or .git: a component brings what it needs built into it), loaded,
-   * and every workspace opened again with it. One that cannot be loaded is not added, saying why.
-   */
+  /** Add a component from a folder (0196, step 8: Add from a folder…), its owner's alone. */
   addComponent(from: unknown): Promise<SettingsView> {
-    return this.serial(async () => {
-      this.mayOwn();
-      const dir = this.o.componentsDir;
-      if (!dir) throw new HttpError(404, 'This host has no Components folder: its components are named when it starts');
-      if (this.o.withoutComponents) throw new HttpError(409, 'Started without components from elsewhere: start it as usual to add one');
-      if (typeof from !== 'string' || !isAbsolute(from)) throw new HttpError(400, 'Which folder? Its full path');
-      let pkg: Record<string, unknown>;
-      try {
-        pkg = JSON.parse(await readFile(join(from, 'package.json'), 'utf8')) as Record<string, unknown>;
-      } catch {
-        throw new HttpError(400, `${from} is not a component: it has no package.json`);
-      }
-      const problem = pkg.kuraa === undefined ? 'its package.json has no "kuraa" manifest' : manifestProblem(pkg.kuraa, typeof pkg.name === 'string' ? pkg.name : null);
-      if (problem) throw new HttpError(400, `${from} is not a component this host can add: ${problem}`);
-      const id = (pkg.kuraa as { id: string }).id;
-      const listed = (this.o.hosts?.components ?? []).find((c) => c.id === id && !c.removed);
-      if (listed) throw new HttpError(409, `${listed.label} (${id}) is added already: remove it, and start the app again, to add another version`);
-      // Removed, but in use until the app starts again (a module once loaded stays): another version of it would be
-      // two of its ids at once, which no workspace opens with.
-      const removed = (this.o.hosts?.components ?? []).find((c) => c.id === id && c.removed);
-      if (removed) throw new HttpError(409, `${removed.label} (${id}) was removed, and is in use until the app starts again: start the app again, then add this version`);
-      const to = join(dir, id);
-      if (existsSync(to)) throw new HttpError(409, `${to} is there already: remove it, and start the app again, to add another version`);
-      await mkdir(dir, { recursive: true });
-      await cp(from, to, { recursive: true, filter: (src) => !/[\\/](node_modules|\.git)$/.test(src) });
-      // Checked against every id loaded (0196): one already in use is refused, not added to take every workspace down.
-      const loaded = await loadComponents([to], { tolerant: true, from: 'folder', loaded: loadedIds(this.o.hosts ?? {}) });
-      const info = loaded.components[0];
-      if (!info || info.problem) {
-        await rm(to, { recursive: true, force: true });
-        throw new HttpError(400, info?.problem ?? `${from} could not be loaded`);
-      }
-      const hosts = this.o.hosts ?? {};
-      this.o.hosts = withLoaded(hosts, loaded);
-      this.log(`added the component ${info.label} (${id}) from ${from}`);
-      await this.reconfigure();
-      return this.settingsView();
-    });
+    return this.components.addComponent(from);
   }
 
-  /**
-   * Take a component out of the Components folder (0196, step 8): its folder removed now; it is in use until the app
-   * starts again (a module once loaded cannot be unloaded), and Settings says so.
-   */
+  /** Take a component out of the Components folder (0196, step 8): in use until the app starts again. */
   removeComponent(id: string): Promise<SettingsView> {
-    return this.serial(async () => {
-      this.mayOwn();
-      const c = (this.o.hosts?.components ?? []).find((x) => x.id === id && x.from === 'folder' && !x.removed);
-      if (!c || !this.o.componentsDir) throw new HttpError(404, `No component ${id} in the Components folder`);
-      const at = resolve(c.path);
-      if (dirname(at) !== resolve(this.o.componentsDir)) throw new HttpError(409, `${at} is not in the Components folder`);
-      await rm(at, { recursive: true, force: true });
-      c.removed = true;
-      this.log(`removed the component ${c.label} (${id}): gone when the app starts again`);
-      return this.settingsView();
-    });
+    return this.components.removeComponent(id);
   }
 
   /**
@@ -2552,7 +2466,7 @@ export class Hub {
     gate: () => this.gate,
     pass: (req, res, id, path) => this.pass(req, res, id, path),
     personHere: () => this.personHere(),
-    renderPages: () => this.renderPages,
+    renderPages: () => this.components.renderPages,
   };
 
   /** What a server's part is given of this hub (ServerHub). */
@@ -2674,57 +2588,14 @@ export class Hub {
   }
 
   /** Stop every workspace; `saved` once all of them have written and committed their open edits (0131). */
-  /** Components an author is making (0196, step 11), by folder: what each brought when it was last loaded. */
-  private dev = new Map<string, LoadedComponents>();
-  private devWatchers: FSWatcher[] = [];
-  private devLoads = 0;
-
-  /** Watch each component an author is making, and load it again (every workspace opened again) when its built files change. */
+  /** Watch each component an author is making (0196, step 11), and load it again when its built files change. */
   watchComponents(dev: Map<string, LoadedComponents>): void {
-    for (const [dir, loaded] of dev) {
-      this.dev.set(dir, loaded);
-      // The folders its modules are in (its dist/), as its manifest names them; its own folder, where it names none.
-      let watched = [dir];
-      try {
-        const m = (JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { kuraa?: { host?: string; client?: string; theme?: string; languages?: string[]; exportStyles?: string[] } }).kuraa ?? {};
-        // An export style's folder watched itself (0471), as a file's folder is.
-        const styles = Array.isArray(m.exportStyles) ? m.exportStyles.filter((f): f is string => typeof f === 'string' && !!f).map((f) => resolve(dir, f)) : [];
-        watched = [...new Set([...[m.host, m.client, m.theme, ...(Array.isArray(m.languages) ? m.languages : [])].filter((f): f is string => typeof f === 'string' && !!f).map((f) => dirname(resolve(dir, f))), ...styles])];
-      } catch { /* listed already, with why */ }
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      for (const at of watched) {
-        try {
-          const w = watch(at, () => {
-            clearTimeout(timer);
-            timer = setTimeout(() => void this.reloadComponent(dir).catch((e: Error) => this.log(`reloading ${dir} failed: ${e.message}`)), 300);
-          });
-          this.devWatchers.push(w);
-        } catch (e) {
-          this.log(`cannot watch ${at} for changes: ${(e as Error).message}`);
-        }
-      }
-      this.log(`watching the component in ${dir}: it is loaded again as its build changes`);
-    }
+    this.components.watchComponents(dev);
   }
 
-  /** A component an author is making, loaded again: what it brought before taken out, what it brings now put in, every workspace opened again. */
+  /** A component an author is making, loaded again, every workspace opened again. */
   reloadComponent(dir: string): Promise<void> {
-    return this.serial(async () => {
-      const before = this.dev.get(dir);
-      const hosts = this.o.hosts ?? {};
-      const less = <T>(list: readonly T[] | undefined, old: readonly unknown[] | undefined): T[] => (list ?? []).filter((x) => !old?.includes(x));
-      const without = {
-        ...hosts, features: less(hosts.features, before?.features), themes: less(hosts.themes, before?.themes), styles: less(hosts.styles, before?.styles), languages: less(hosts.languages, before?.languages), exportStyles: less(hosts.exportStyles, before?.exportStyles), clients: less(hosts.clients, before?.clients),
-        components: less(hosts.components, before?.components), ...(hosts.types ? { types: less(hosts.types, before?.formats) } : {}),
-      };
-      // Checked against every id loaded but its own before (0196): its next build taking another's id is listed, with why, and brings nothing.
-      const loaded = await loadComponents([dir], { tolerant: true, from: 'flag', fresh: ++this.devLoads, loaded: loadedIds(without) });
-      this.o.hosts = withLoaded(without, loaded);
-      this.dev.set(dir, loaded);
-      const problem = loaded.components[0]?.problem;
-      this.log(`loaded the component in ${dir} again${problem ? `, which cannot be used: ${problem}` : ''}; the page loads its part again when the page is loaded again`);
-      await this.reconfigure();
-    });
+    return this.components.reloadComponent(dir);
   }
 
   /**
@@ -2847,7 +2718,7 @@ export class Hub {
     this.across.close();
     this.stopMemoryWatch?.();
     this.renderPage?.close();
-    for (const w of this.devWatchers.splice(0)) w.close();
+    this.components.close();
     this.o.server?.stop();
     clearInterval(this.yoursTimer);
     const closed =new Promise<void>((r) => (this.server ? this.server.close(() => r()) : r()));

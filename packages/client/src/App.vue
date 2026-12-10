@@ -5,13 +5,13 @@
 // `OpenDocument`, documentTabs.ts): menus, panels and keys are about it.
 import { computed, onBeforeUnmount, onMounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { useQueryClient } from '@tanstack/vue-query';
-import { droppedTree, type DocumentVersion, type DocumentVersionFrame, type OpenIn, type RoomsService } from '@kuraa-writer/page-kit';
+import { droppedTree, type DocumentVersion, type OpenIn, type RoomsService } from '@kuraa-writer/page-kit';
 import { NO_PLATFORM } from '@kuraa-writer/platform-kit';
 import { MENU_DRAWER, PLATFORM_KEY } from './webPlatform.js';
 import { LONG_PRESS_MENU } from './longPress.js';
 import { takePastedFiles } from './pastedFiles.js';
 import { BUDGET, useDeviceBudget } from './budget.js';
-import { workspacePath, type DocumentType } from '@kuraa-writer/kernel';
+import { workspacePath } from '@kuraa-writer/kernel';
 import type { TreeFile, WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { useExternalOpen } from './externalOpen.js';
@@ -24,7 +24,7 @@ import { NAV_MIN, ONE_PANE_QUERY, useNavColumn } from './navColumn.js';
 import { drawerSwipe } from './drawerSwipe.js';
 import { usePageAlone } from './pageAlone.js';
 import { useShownFiles } from './shownFiles.js';
-import { useVersions, type Viewing } from './versions.js';
+import { useVersions } from './versions.js';
 import { usePaneAccess } from './paneAccess.js';
 import { useAppKeys, type UpdateWaiting } from './appKeys.js';
 import { useAppCommands } from './appCommands.js';
@@ -57,7 +57,6 @@ import { APP_KEY_DEFAULTS, APP_KEYS, keyLabel, keyMatches, type AppKeyName } fro
 import { APP_SLOTS, CORE_BY_LIST, useShortcuts } from './shortcuts.js';
 import { dialogOpen } from './focus.js';
 import { S } from './strings.js';
-import { untitledName } from './filenames.js';
 import type { AppProps } from './types.js';
 import { addBlockRenderer, blocksService, useBlockDownloads } from './blockDrawings.js';
 import ErrorBanner from './ErrorBanner.vue';
@@ -100,8 +99,8 @@ import type { ContextItem as MenuItem } from './ContextMenu.vue';
 import FeaturePanel from './FeaturePanel.vue';
 import PaneDivider from './PaneDivider.vue';
 import NavDivider from './NavDivider.vue';
-import { type ShownTab } from './TabStrip.vue';
 import PaneGroup, { type PaneGroupApp } from './PaneGroup.vue';
+import { usePaneViews } from './paneViews.js';
 import WindowRow from './WindowRow.vue';
 import { useWindowRow } from './windowRow.js';
 import { initialOf, inkOn } from './monogram.js';
@@ -1104,36 +1103,6 @@ const roomsService: RoomsService = {
   open: (p, o) => rooms.serviceFor(o?.tab ? docs.groupOf(o.tab) : null).open(p, { draft: !!o?.draft }),
   opens: (p) => rooms.serviceFor(null).opens(p),
 };
-/** What a pane's past version is drawn with (`shell.document-surface`'s DocumentVersionFrame): what was fetched, and what is done with it. */
-function versionFrame(group: string, p: string, type: DocumentType, seen: Viewing): DocumentVersionFrame {
-  const { commit } = seen;
-  return {
-    path: p,
-    type,
-    commit,
-    outside: seen.outside ?? null,
-    compare: !!seen.compare,
-    text: seen.text,
-    active: () => layout.value.active === group,
-    now: () => docs.of(group)?.text() ?? null,
-    mayRestore: () => !readOnlyIn(group),
-    companions: async (suffix) => (commit ? (await api.value.companions(commit.path || p, suffix, commit.hash).catch(() => [])).map((c) => ({ person: c.person, text: c.text })) : []),
-    back: () => void view(null, group),
-    restore: () => void restoreVersion(),
-  };
-}
-
-/** Objects told apart by a number, for what a pane's document is drawn by: another host or another type, drawn anew. */
-const serials = new WeakMap<object, number>();
-let lastSerial = 0;
-const serialOf = (o: object): number => {
-  let n = serials.get(o);
-  if (n === undefined) serials.set(o, (n = ++lastSerial));
-  return n;
-};
-
-
-
 
 // The panes and where you were in each tab, kept for you in this browser per workspace (0178): read as a workspace is
 // shown, followed through a rename or move, put back as a tab is shown (tabPlaces.ts).
@@ -1387,78 +1356,34 @@ watch(
     for (const fn of commandListeners) fn();
   },
 );
-/** Each pane's tabs as its strip draws them: by title (a document's, as it is being written), its type's icon. */
-function shownTabs(group: string): ShownTab[] {
-  return (layout.value.groups[group]?.tabs ?? []).map((t) => {
-    if (t.kind === 'file') {
-      const draft = drafts.value.has(t.path);
-      return { id: t.id, title: draft ? liveTitles.value.get(t.path) || untitledName(t.path) || S.panes.untitled : nameOf(t.path), where: t.path, icon: typeAt(t.path)?.icon?.(t.path), docIcon: fileAt(t.path)?.icon };
-    }
-    if (t.kind === 'page') {
-      // A component's page (0179): named by what it shows, where its `arg` says (a `title`), else by what it is.
-      const label = fh.pages.value.find((p) => p.key === t.page)?.page.label ?? t.page;
-      const own = t.arg && typeof t.arg === 'object' && !Array.isArray(t.arg) && typeof t.arg.title === 'string' ? t.arg.title : null;
-      return { id: t.id, title: own || label, where: own ? `${own} · ${label}` : label };
-    }
-    const label = fh.folderViews.value.find((v) => v.key === t.view)?.view.label;
-    // A folder chosen alone (as a Khaani project's Graph shows it) is named as the folder is.
-    const lone = t.paths?.length === 1 ? t.paths[0] : undefined;
-    const one = lone?.endsWith('/') ? lone.slice(0, -1) : null;
-    const folder = one ?? (t.paths ? null : t.folder);
-    const name = t.paths && !one ? S.panes.chosen(t.paths.length) : folder ? folder.slice(folder.lastIndexOf('/') + 1) : workspace.value?.name ?? S.app.files;
-    return { id: t.id, title: label ? `${name} · ${label}` : name, where: t.paths ? t.paths.join(', ') : t.folder || '/' };
-  });
-}
-/** Each pane as the template draws it: its tab shown, and what of it is known. */
-const paneViews = computed(() => groupIds.value.map((id) => {
-  const tab = tabOf(id);
-  const p = tab?.kind === 'file' ? tab.path : null;
-  const type = typeAt(p);
-  const shown = type ? undefined : shownAt(p);
-  const pane = paneOf(id);
-  return {
-    id,
-    tab,
-    path: p,
-    type,
-    shown,
-    shownMount: shown && p ? shownMountOf(p, shown, placeKeyOf(tab)) : null,
-    // Its document, by the surface that opens it, drawn anew for another host, document or type (as the editor opened
-    // its document afresh for another before).
-    ...(() => {
-      const surface = type ? docs.surfaceFor(type) : null;
-      const key = p && type ? `${api.value.baseUrl}|${p}|${type.id}|${serialOf(api.value)}|${serialOf(type)}|${surface ? serialOf(surface) : ''}` : '';
-      // A past version in its place, drawn by the same surface (0423 §5), given what the shell fetched.
-      const seen = pane.viewing;
-      const versionKey = seen && p && type ? `${key}|${seen.outside ?? seen.commit?.hash ?? ''}` : '';
-      return {
-        documentKey: key,
-        documentMount: p && type ? docs.mountOf(id, key, tab?.id ?? null, p, type) : null,
-        // None in use opens it, once the host has said which are (0423 §2).
-        noSurface: !!(p && type && !surface && fh.known.value),
-        versionKey,
-        versionMount: seen && p && type ? docs.versionMountOf(id, versionKey, type, () => versionFrame(id, p, type, seen)) : null,
-      };
-    })(),
-    pane,
-    active: id === layout.value.active,
-    known: !!fileAt(p),
-    mismatch: mismatchAt(p),
-    hostVersion: type ? workspace.value?.types.find((x) => x.id === type.id)?.version : undefined,
-    crumbs: crumbsOf(p),
-    // Somewhere to go back or forward to in its tab (0192).
-    back: L.canGo(tab, -1, stillThere),
-    forward: L.canGo(tab, 1, stillThere),
-    folderMount: folderMountOf(tab),
-    pageMount: pageMountOf(tab),
-    access: pane.access && p && pane.accessOf === `${api.value.baseUrl}|${p}` ? pane.access : null,
-    // Its tabs drawn only while it has more than one (0192: a pane beside with one tab has none either), at every width
-    // (0406; where one pane is seen at a time there is one, 0443).
-    tabsShown: (layout.value.groups[id]?.tabs.length ?? 0) > 1,
-  };
-}));
-/** The panes in the tree, as drawn; and a peek over them (0490), where one is open. */
-const treeViews = computed(() => paneViews.value.filter((v) => v.id !== layout.value.peek?.group));
+
+// Each pane as the template draws it, its tabs as its strip draws them, and a peek over them (0490) (paneViews.ts).
+const { shownTabs, treeViews, peekView } = usePaneViews({
+  layout,
+  groupIds,
+  tabOf,
+  paneOf,
+  placeKeyOf,
+  typeAt,
+  mismatchAt,
+  shownAt,
+  shownMountOf,
+  docs,
+  api,
+  readOnlyIn,
+  view,
+  restoreVersion,
+  fh,
+  workspace,
+  fileAt,
+  nameOf,
+  liveTitles,
+  drafts,
+  crumbsOf,
+  stillThere,
+  folderMountOf,
+  pageMountOf,
+});
 
 // The window's row (0514, WindowRow.vue): where it is drawn and what it shows, and the window's lower right (windowRow.ts).
 const { rowShown, rowTop, rowPane, rowBeside, rowShort, navWindowButtons, rowOthers, rowPerson, rowProps, cornerWaiting, cornerShown, rowOver, shortRowEl, cornerPane, topPanes, personPane, sayWaiting } = useWindowRow({
@@ -1483,7 +1408,6 @@ const { rowShown, rowTop, rowPane, rowBeside, rowShort, navWindowButtons, rowOth
   settings,
   paneApp: () => paneApp,
 });
-const peekView = computed(() => paneViews.value.find((v) => v.id === layout.value.peek?.group) ?? null);
 /** The peek's own (0490), for what is within it. */
 const peekEl = ref<HTMLElement | null>(null);
 /**

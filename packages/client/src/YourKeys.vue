@@ -160,7 +160,7 @@ const subTitle = computed(() => {
   if (sub.value === 'move') return S.account.moveTitle;
   if (sub.value === 'account') {
     const m = accountAct.value;
-    return m === 'email' ? S.serverAccount.changeEmailTitle : m === 'move-in' ? S.serverAccount.moveInTitle : m === 'move-out' ? S.serverAccount.moveOutTitle : S.serverAccount.title;
+    return m === 'email' ? S.serverAccount.changeEmailTitle : m === 'password' ? S.serverAccount.changePasswordTitle : m === 'move-in' ? S.serverAccount.moveInTitle : m === 'move-out' ? S.serverAccount.moveOutTitle : S.serverAccount.title;
   }
   return '';
 });
@@ -182,12 +182,15 @@ const accountMode = computed<'sign-in' | 'move-in' | 'move-out' | null>(() => {
   if (m.identity.keyHere && m.identity.keyHere !== 'memory') return 'move-in';
   return null;
 });
-/** Changing the account's address, where it was asked for (Change its address…): else what accountMode says. */
-const changingEmail = ref(false);
+/**
+ * Changing the account's address, or a vault's password (0620), where it was asked for (Change its address…, Change its
+ * password…): else what accountMode says.
+ */
+const changing = ref<'email' | 'password' | null>(null);
 watch(sub, (open) => {
-  if (open !== 'account') changingEmail.value = false;
+  if (open !== 'account') changing.value = null;
 });
-const accountAct = computed(() => (changingEmail.value && account.value ? 'email' : accountMode.value));
+const accountAct = computed(() => (changing.value && account.value ? changing.value : accountMode.value));
 /** An account's act done: the subpanel closed, and what was done said. */
 async function accountDone(said: string) {
   sub.value = null;
@@ -695,8 +698,9 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
             <!-- Where its key is (0454): kept nowhere that outlasts Kuraa, or not here at all. -->
             <p v-if="me.identity.keyHere === 'memory'" class="menu-facts" data-testid="identity-key-memory">{{ S.account.identityKeyMemory }}</p>
             <p v-else-if="me.identity.keyHere === null && account" class="menu-facts" data-testid="identity-key-server">
-              {{ S.serverAccount.kept(serverName(account.server), account.email) }}
-              <button type="button" class="link" data-testid="account-change-email" @click="changingEmail = true; sub = 'account'">{{ S.serverAccount.changeEmail }}</button>
+              {{ account.vault ? S.serverAccount.keptVault(serverName(account.server), account.email) : S.serverAccount.kept(serverName(account.server), account.email) }}
+              <button type="button" class="link" data-testid="account-change-email" @click="changing = 'email'; sub = 'account'">{{ S.serverAccount.changeEmail }}</button>
+              <button v-if="account.vault" type="button" class="link" data-testid="account-change-password" @click="changing = 'password'; sub = 'account'">{{ S.serverAccount.changePassword }}</button>
             </p>
             <p v-else-if="me.identity.keyHere === null" class="menu-facts" data-testid="identity-key-elsewhere">{{ S.account.identityKeyElsewhere(holderName) }}</p>
             <!-- Renamed while its key is in the system's key store (0578): said by it once you confirm it is you. -->

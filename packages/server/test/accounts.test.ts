@@ -126,7 +126,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     await x.a.passcode('ada@example.org');
     await expect(x.a.passcode('ada@example.org')).rejects.toEqual(refusal(429));
     await expect(x.a.passcode('ada@elsewhere.org')).rejects.toEqual(refusal(403));
-    expect(x.a.offered).toEqual({ domains: ['example.org'], passwordLeast: PASSWORD_LEAST });
+    expect(x.a.offered).toEqual({ domains: ['example.org'], passwordLeast: PASSWORD_LEAST, vaults: true });
   });
 
   it('signs in another device, vouched for, and gives it the settings’ workspace a device of the person’s handed here', async () => {
@@ -304,7 +304,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
       const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
         fetch(`http://127.0.0.1:${port}/auth/api${path}`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
       const info = await (await fetch(`http://127.0.0.1:${port}/auth/api/info`)).json() as { accounts: unknown };
-      expect(info.accounts).toEqual({ domains: null, passwordLeast: PASSWORD_LEAST });
+      expect(info.accounts).toEqual({ domains: null, passwordLeast: PASSWORD_LEAST, vaults: true });
       expect((await post('/account/passcode', { email: 'ada@example.org' }, { origin: 'https://elsewhere.example' })).status).toBe(403);
       expect(x.mails).toHaveLength(0);
       const asked = await post('/account/passcode', { email: 'ada@example.org' });

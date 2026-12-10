@@ -20,16 +20,18 @@
 // Passwords are kept by scrypt (as 0432 chose for published pages), and tries at an address limited.
 import { createHash, randomBytes, randomInt, scrypt as scryptCb, timingSafeEqual, type ScryptOptions } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { accountGoneMessage, accountYouMessage, incept, moveText, readEvent, resolveIdentity, verifyHex, vouchMessage, writePrivate, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
 import type { Mailer } from './mail.js';
+import { Vaults } from './vaults.js';
 
 /** How long a passcode works, and how many tries it takes; how long the proof it gives may be used. */
 export const PASSCODE_MS = 10 * 60_000;
 export const PASSCODE_TRIES = 5;
 export const PROOF_MS = 30 * 60_000;
 /** How long between a move's two steps (in, or out). */
-const MOVE_MS = 5 * 60_000;
+export const MOVE_MS = 5 * 60_000;
 /** Wrong passwords at an address before it waits; the first wait, doubled at each more; the longest. */
 export const FREE_TRIES = 5;
 const FIRST_WAIT_MS = 60_000;
@@ -41,12 +43,12 @@ const MAIL_AN_HOUR = 10;
 const MOST = 10_000;
 /** The shortest password taken, and the longest. */
 export const PASSWORD_LEAST = 10;
-const PASSWORD_MOST = 1024;
+export const PASSWORD_MOST = 1024;
 /** scrypt as kept: 2^15 rounds of 8 (32 MiB, about a tenth of a second), as OWASP gives for it. */
 const SCRYPT = { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 } satisfies ScryptOptions;
 const LOG_MOST = 200;
 const YOU_MOST = 64 * 1024;
-const HEX64 = /^[0-9a-f]{64}$/;
+export const HEX64 = /^[0-9a-f]{64}$/;
 
 /** Why a request was refused: an HTTP status, and what to say. */
 export class AccountRefused extends Error {
@@ -113,11 +115,13 @@ export interface AccountsOptions {
   origin: string;
   /** Addresses only at these domains (`--account-domains`); none: any. */
   domains?: string[];
+  /** Where vaults are kept (0620; default `vaults.json` beside `file`). */
+  vaultFile?: string;
   log?: (m: string) => void;
   now?: () => number;
 }
 
-type Purpose = 'make' | 'reset';
+export type Purpose = 'make' | 'reset';
 
 interface Passcode {
   email: string;
@@ -129,14 +133,14 @@ interface Passcode {
 }
 
 /** Set a value in a map kept to MOST: those set longest ago let go of first. */
-function keepAtMost<K, V>(map: Map<K, V>, key: K, value: V): void {
+export function keepAtMost<K, V>(map: Map<K, V>, key: K, value: V): void {
   map.delete(key);
   map.set(key, value);
   while (map.size > MOST) map.delete(map.keys().next().value as K);
 }
 
-const sha256 = (s: string | Buffer) => createHash('sha256').update(s).digest();
-const token = () => randomBytes(24).toString('base64url');
+export const sha256 = (s: string | Buffer) => createHash('sha256').update(s).digest();
+export const token = () => randomBytes(24).toString('base64url');
 const scrypt = (password: string, salt: Buffer, o: ScryptOptions = SCRYPT) =>
   new Promise<Buffer>((done, fail) => scryptCb(password.normalize('NFC'), salt, 32, o, (e, key) => (e ? fail(e) : done(key))));
 
@@ -171,27 +175,27 @@ export function emailOf(v: unknown): string | null {
 const domainOf = (email: string) => email.slice(email.lastIndexOf('@') + 1);
 
 /** A new password, checked: long enough, and a string. */
-function newPassword(v: unknown): string {
+export function newPassword(v: unknown): string {
   if (typeof v !== 'string' || v.length > PASSWORD_MOST) throw new AccountRefused(400, 'Not a password');
   if ([...v].length < PASSWORD_LEAST) throw new AccountRefused(400, `A password of at least ${PASSWORD_LEAST} characters: a few words is easiest`);
   return v;
 }
 
-function deviceSaid(v: unknown): DeviceSaid {
+export function deviceSaid(v: unknown): DeviceSaid {
   const d = v as Partial<DeviceSaid> | null;
   if (!d || typeof d.signing !== 'string' || !HEX64.test(d.signing)) throw new AccountRefused(400, 'Not a device’s key');
   return { signing: d.signing, name: typeof d.name === 'string' && d.name.trim() ? d.name.trim().slice(0, 200) : 'A device' };
 }
 
 /** An identity's log as given, read: null where it is not one. */
-function logOf(v: unknown): KeyEvent[] | null {
+export function logOf(v: unknown): KeyEvent[] | null {
   if (!Array.isArray(v) || !v.length || v.length > LOG_MOST) return null;
   const events = v.map(readEvent);
   return events.some((e) => !e) ? null : (events as KeyEvent[]);
 }
 
 /** The settings' workspace as a device hands it over, kept as given (its shape the devices' to check), less any key. */
-function youOf(v: unknown): Record<string, unknown> | null {
+export function youOf(v: unknown): Record<string, unknown> | null {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
   const { seal: _seal, ...rest } = v as Record<string, unknown>;
   void _seal;
@@ -210,12 +214,15 @@ export class Accounts {
   /** When each address was last mailed, this hour. */
   private readonly mailed = new Map<string, number[]>();
   private readonly domains: string[] | null;
+  /** Vaults the server keeps and cannot open (0620): the third way to keep an identity, beside accounts. */
+  readonly vaults: Vaults;
 
   constructor(private readonly o: AccountsOptions) {
     this.domains = o.domains?.length ? o.domains.map((d) => d.trim().toLowerCase().replace(/^@/, '')) : null;
+    this.vaults = new Vaults(this, { file: o.vaultFile ?? join(dirname(o.file), 'vaults.json'), name: o.name, serverKey: o.serverKey, ...(o.log ? { log: o.log } : {}), ...(o.now ? { now: o.now } : {}) });
   }
 
-  private now(): number {
+  now(): number {
     return this.o.now?.() ?? Date.now();
   }
 
@@ -236,12 +243,17 @@ export class Accounts {
   }
 
   /** What the server tells the app of its accounts (in `/auth/api/info`). */
-  get offered(): { domains: string[] | null; passwordLeast: number } {
-    return { domains: this.domains, passwordLeast: PASSWORD_LEAST };
+  get offered(): { domains: string[] | null; passwordLeast: number; vaults: true } {
+    return { domains: this.domains, passwordLeast: PASSWORD_LEAST, vaults: true };
+  }
+
+  /** Whether an address is taken: by an account, or by a vault (0620). One address, one way of keeping an identity. */
+  async taken(email: string): Promise<boolean> {
+    return !!(await this.load())[email] || (await this.vaults.at(email));
   }
 
   /** Whether the server offers accounts to this address: refused, with why, if not. */
-  private allowed(raw: unknown): string {
+  allowed(raw: unknown): string {
     const email = emailOf(raw);
     if (!email) throw new AccountRefused(400, 'That is not an email address');
     if (this.domains && !this.domains.includes(domainOf(email))) throw new AccountRefused(403, `This server keeps accounts only for addresses at ${this.domains.join(', ')}`);
@@ -258,7 +270,7 @@ export class Accounts {
   }
 
   /** Mail that tells of something done: not sent is said in the log, and refuses nothing. */
-  private tell(to: string, subject: string, body: string): Promise<void> {
+  tell(to: string, subject: string, body: string): Promise<void> {
     return this.send(to, subject, body).catch(() => undefined);
   }
 
@@ -278,13 +290,18 @@ export class Accounts {
    */
   async passcode(raw: unknown, purpose: Purpose = 'make'): Promise<{ id: string; expires: number }> {
     const email = this.allowed(raw);
-    const account = (await this.load())[email];
+    // To make one, any account or vault takes the address (0620); to reset, only an account can be.
+    const account = purpose === 'make' ? await this.taken(email) : !!(await this.load())[email];
+    const vault = purpose === 'reset' && !account && (await this.vaults.at(email));
     if (!this.mayMail(email)) throw new AccountRefused(429, 'A passcode was sent to this address a moment ago: look for it, or wait a minute');
     const id = token();
     const made = this.now();
     if (purpose === 'make' ? account : !account) {
       keepAtMost(this.passcodes, id, { email, purpose, hash: null, made, tries: 0 });
-      await (purpose === 'make'
+      await (vault
+        ? this.send(email, `Your vault on ${this.o.name} cannot be reset`,
+          `Someone, perhaps you, asked to reset the password of your account on ${this.o.name}. Your Kuraa identity is in a vault there that ${this.o.name} cannot open, so its password cannot be reset: nothing here can open it without it.\n\nIf you have forgotten it, take your identity back with your recovery key (Settings › You on a device of yours); the vault is deleted then.\n\nIf it was not you, you need do nothing: nothing has changed.`)
+        : purpose === 'make'
         ? this.send(email, `You have an account on ${this.o.name}`,
           `Someone, perhaps you, asked to make an account on ${this.o.name} with this address. There is one already: sign in with your password, or reset it if you have forgotten it.\n\nIf it was not you, you need do nothing: nothing has changed.`)
         : this.send(email, `No account on ${this.o.name}`,
@@ -319,7 +336,7 @@ export class Accounts {
   }
 
   /** The address a proof is for, used up; refused where it is not one for `purpose`, or has run out. */
-  private useProof(raw: unknown, purpose: Purpose): string {
+  useProof(raw: unknown, purpose: Purpose): string {
     const key = typeof raw === 'string' ? sha256(raw).toString('hex') : '';
     const p = this.proofs.get(key);
     if (!p || p.purpose !== purpose || this.now() - p.made > PROOF_MS) throw new AccountRefused(401, 'Confirm your address again: ask for a new passcode');
@@ -328,7 +345,7 @@ export class Accounts {
   }
 
   /** The account at an address whose password is `password`; refused alike for a wrong one and for no account. */
-  private async signedIn(raw: unknown, password: unknown, person?: unknown): Promise<Account> {
+  private async signedIn(raw: unknown, password: unknown, person?: unknown, login?: unknown): Promise<Account> {
     const given = emailOf(raw);
     if (!given || typeof password !== 'string' || password.length > PASSWORD_MOST) throw new AccountRefused(400, 'That address and password do not match');
     // A device of the person's that knew the account by an address since changed: found by its identity's id, which it
@@ -336,17 +353,41 @@ export class Accounts {
     const accounts = await this.load();
     const account = accounts[given] ?? (typeof person === 'string' && HEX64.test(person) ? Object.values(accounts).find((a) => a.person === person) : undefined);
     const email = account?.email ?? given;
-    const w = this.wrong.get(email);
-    const wait = Math.max(0, (w?.until ?? 0) - this.now());
-    if (wait) throw new AccountRefused(429, 'Too many wrong passwords at this address: wait, then try again', { retryAfter: Math.ceil(wait / 1000) });
+    // Where the device tried a vault at this address first (0620), as it does in signing in, the wrong password that
+    // login counted is taken back: this try is counted once, here.
+    if (this.vaults.counted(login, email)) this.uncount(email);
+    this.mayTry(email);
     if (account && (await passwordIs(account.password, password))) {
-      this.wrong.delete(email);
+      this.rightAt(email);
       return account;
     }
     if (!account) await passwordIs(NO_ACCOUNT, password);
-    const n = (w?.n ?? 0) + 1;
-    keepAtMost(this.wrong, email, { n, last: this.now(), until: n >= FREE_TRIES ? this.now() + Math.min(MOST_WAIT_MS, FIRST_WAIT_MS * 2 ** (n - FREE_TRIES)) : 0 });
+    this.wrongAt(email);
     throw new AccountRefused(400, 'That address and password do not match');
+  }
+
+  /** Refused while an address waits, after too many wrong passwords (its accounts' and vaults' alike). */
+  mayTry(email: string): void {
+    const wait = Math.max(0, (this.wrong.get(email)?.until ?? 0) - this.now());
+    if (wait) throw new AccountRefused(429, 'Too many wrong passwords at this address: wait, then try again', { retryAfter: Math.ceil(wait / 1000) });
+  }
+
+  /** A wrong password at an address counted: past FREE_TRIES, waits that double. */
+  wrongAt(email: string): void {
+    const n = (this.wrong.get(email)?.n ?? 0) + 1;
+    keepAtMost(this.wrong, email, { n, last: this.now(), until: n >= FREE_TRIES ? this.now() + Math.min(MOST_WAIT_MS, FIRST_WAIT_MS * 2 ** (n - FREE_TRIES)) : 0 });
+  }
+
+  /** A wrong password counted at an address taken back (one counted for a login that turned out to be another try's). */
+  private uncount(email: string): void {
+    const n = (this.wrong.get(email)?.n ?? 0) - 1;
+    if (n <= 0) return void this.wrong.delete(email);
+    keepAtMost(this.wrong, email, { n, last: this.now(), until: n >= FREE_TRIES ? this.now() + Math.min(MOST_WAIT_MS, FIRST_WAIT_MS * 2 ** (n - FREE_TRIES)) : 0 });
+  }
+
+  /** A right password at an address: its wrong ones forgotten. */
+  rightAt(email: string): void {
+    this.wrong.delete(email);
   }
 
   /**
@@ -374,7 +415,7 @@ export class Accounts {
     const account = await this.signedIn(body.email, body.password, body.person);
     const email = this.useProof(body.proof, 'make');
     const accounts = await this.load();
-    if (accounts[email]) throw new AccountRefused(409, 'That address has an account here already');
+    if (await this.taken(email)) throw new AccountRefused(409, 'That address has an account here already');
     const old = account.email;
     delete accounts[old];
     account.email = email;
@@ -405,7 +446,7 @@ export class Accounts {
     const device = deviceSaid(body.device);
     const email = this.useProof(body.proof, 'make');
     const accounts = await this.load();
-    if (accounts[email]) throw new AccountRefused(409, 'This address has an account here already: sign in');
+    if (await this.taken(email)) throw new AccountRefused(409, 'This address has an account here already: sign in');
     const key = crypto.keyPair();
     const recovery = crypto.keyPair();
     const events: KeyEvent[] = [incept(key, recovery)];
@@ -425,9 +466,9 @@ export class Accounts {
   }
 
   /** A device signed in: its key vouched for by the identity held here, and the person's settings' workspace given. */
-  async signIn(body: { email?: unknown; password?: unknown; device?: unknown }): Promise<SignedIn> {
+  async signIn(body: { email?: unknown; password?: unknown; device?: unknown; login?: unknown }): Promise<SignedIn> {
     const device = deviceSaid(body.device);
-    const account = await this.signedIn(body.email, body.password);
+    const account = await this.signedIn(body.email, body.password, undefined, body.login);
     const added = !account.devices.some((d) => d.key === device.signing);
     const vouched = this.vouch(account, device);
     account.changed = this.now();
@@ -477,7 +518,7 @@ export class Accounts {
   async moveInStart(body: { proof?: unknown; password?: unknown }): Promise<{ id: string; key: string }> {
     const password = newPassword(body.password);
     const email = this.useProof(body.proof, 'make');
-    if ((await this.load())[email]) throw new AccountRefused(409, 'This address has an account here already');
+    if (await this.taken(email)) throw new AccountRefused(409, 'This address has an account here already');
     const id = token();
     const key = crypto.keyPair();
     keepAtMost(this.movesIn, id, { email, password: await hashPassword(password), key, made: this.now() });
@@ -506,7 +547,7 @@ export class Accounts {
     const after = event && resolveIdentity([...state.events, event]);
     if (!event || !after || after.disputed || after.current !== pub) throw new AccountRefused(400, 'That move does not follow your identity’s log');
     const accounts = await this.load();
-    if (accounts[m.email]) throw new AccountRefused(409, 'This address has an account here already');
+    if (await this.taken(m.email)) throw new AccountRefused(409, 'This address has an account here already');
     const name = typeof body.name === 'string' && body.name.trim() ? body.name.trim().slice(0, 200) : 'You';
     const now = this.now();
     const keep = event.t === 'mov' ? event.keep : [];
@@ -600,6 +641,7 @@ export class Accounts {
     for (const [k, p] of this.proofs) if (now - p.made > PROOF_MS) this.proofs.delete(k);
     for (const [k, m] of this.movesIn) if (now - m.made > MOVE_MS) this.movesIn.delete(k);
     for (const [k, m] of this.movesOut) if (now - m.made > MOVE_MS) this.movesOut.delete(k);
+    this.vaults.forget();
     // Kept a day past the last wrong password (and any wait), so the tries an address has are not given back each minute.
     for (const [k, w] of this.wrong) if (now > Math.max(w.until, w.last) + MOST_WAIT_MS) this.wrong.delete(k);
     for (const [k, m] of this.mailed) if (!m.length || now - m[m.length - 1]! > 60 * 60_000) this.mailed.delete(k);

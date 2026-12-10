@@ -221,7 +221,13 @@ Where something needs your identity's key, your account's password is asked for 
 the key for that one act. **Change its address…**, beside the server's name, moves the account to another address of
 yours, proved by a passcode.
 **Move your identity to a server account…** takes one held on this device there (your recovery key stays yours), and
-**Keep your identity on this device instead…** takes it back, to keys only this device has, the account deleted. From the command line, `pnpm host
+**Keep your identity on this device instead…** takes it back, to keys only this device has, the account deleted.
+**Or a vault the server cannot open** ([0620](../decisions/0620-a-vault-the-server-cannot-open.md)): where the server
+offers it, making an account or moving your identity to one asks **Who can open it**, the server or *only you*. In a
+vault, your identity's key is sealed on your device with your password, which never leaves it; each device opens the
+vault with the password where it needs the key, signing in the same way. A forgotten password cannot be reset: your
+recovery key takes your identity back, and the vault is deleted. **Change its password…** sits beside the server's
+name. From the command line, `pnpm host
 person [create | export | import | recovery [saved] | recover <recovery key> | revoke <key>]`;
 `pnpm host signing-key` prints this computer's signing key, to add to GitHub as a signing key.
 

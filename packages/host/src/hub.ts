@@ -896,7 +896,7 @@ export class Hub {
     }
     // An identity line pasted for a request (0454), held for it alone, as it is passed on to a workspace's host too.
     // Or your identity's key lent by the server keeping it, for your account's password (0611).
-    this.server = createServer((req, res) => void accountLentFor(req.headers, this.personFile, () => pastedFor(req.headers, () => this.handle(req, res))).catch((err: Error) => {
+    this.server = createServer((req, res) => void accountLentFor(req.headers, this.personFile, () => pastedFor(req.headers, () => this.handle(req, res)), this.opaque).catch((err: Error) => {
       if (!res.headersSent) send(res, err instanceof HttpError ? err.status : 500, errorBody(err));
     }));
     this.server.on('upgrade', (req, socket, head) => this.upgrade(req, socket as import('node:net').Socket, head));

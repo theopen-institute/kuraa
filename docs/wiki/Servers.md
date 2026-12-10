@@ -236,7 +236,8 @@ KURAA_SMTP='smtp://kuraa%40example.org:app-password@mail.example.org:587' \
 
 `--smtp` takes the mail server's address in place of `KURAA_SMTP` (but a flag is seen by anyone listing the
 computer's processes); `--account-domains example.org` keeps accounts to addresses at those domains.
-`kuraa-host server accounts` lists them (address, name, how many devices, since when), never a key or a password.
+`kuraa-host server accounts` lists them (address, name, how many devices, since when), and the vaults, never a key or
+a password.
 
 **Whoever runs the server can act as the people whose identities it keeps**, and so can anyone who breaks into it or
 reads their mail: each person is told so as they choose an account. Accounts are kept in `accounts.json` in the
@@ -251,6 +252,13 @@ A person can move their identity between the two ways at any time, from Settings
 an account (*Move your identity to a server account…*), their recovery key staying theirs; or back to a device of
 theirs (*Keep your identity on this device instead…*), which moves it to keys of its own, so that nothing the server
 kept is any use; the account is deleted then.
+
+**Or a vault the server cannot open** ([0620](../decisions/0620-a-vault-the-server-cannot-open.md)), offered with
+`--accounts` too: a person choosing *only you* as they make an account, or move their identity to one, keeps it in a
+vault sealed on their device with their password, which the server never sees (OPAQUE). The server keeps the vault in
+`vaults.json`, with its OPAQUE setup: someone who takes the file can only guess each password, a second a guess, so it
+is kept as safe as `accounts.json`. Nothing the server can do opens a vault, nor resets its password: a person who
+forgets it takes their identity back with their recovery key, and the vault is deleted.
 
 ### Pages published
 

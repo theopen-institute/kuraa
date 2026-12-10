@@ -1,0 +1,40 @@
+Kuraa-Release: v0.26.3
+
+## New
+
+- **Kuraa Khaani** (0570): a research method's six kinds of writing (observations, field memos, reading responses and the rest), each linked to what it was written from, with a project dashboard of next steps, each kind's latest writing, and the project in figures. *Create Kuraa Khaani…* is on ＋'s menu.
+- **Shapes** (0586): what a kind of document must hold, such as the sections a field memo needs. The line under the title says which shape a document has and offers repairs, new documents begin from their shape, and a shape can guard its headings as you write. A workspace can change a shape, or add its own, from *Settings › Components › Shapes*; Khaani's kinds follow those changes.
+- **The graph** (0572): your documents and their links, your codes and their documents, or just the open document's neighbours.
+- **A #tag in the text becomes a code** when you click it (0584).
+- **Components listed by what they are** (0585): *Settings › Components* groups them by what they do and lets you filter them (All, Needs attention, For this workspace, For you, For this device). Each one's name opens a page with its switches, its settings and what it needs.
+- **Themes**: the theme editor is laid out in cards (fonts, sizes and spacing, colours, Markdown) and opens in the page's light or dark (0555, 0560, 0563). A theme can be based on another and shows what it changed (0566). *Done* tells you when a theme isn't saved (0557), and a change too hard to read is kept as a draft rather than lost (0559).
+- **A page for writing** (0558): Kuraa Default now sets text in Literata at 18 px on a 66-character line, with Recursive for the interface (0567). Recursive, Recursive Mono, Drafting Mono and DM Mono come with the app, and a theme can set a font's axes (0561).
+- **A tidier window** (0564, 0565, 0568): the window's row of tabs appears only when you have more than one tab. The workspace's name sits at the top of the sidebar, with search, ＋ and the views in its bar.
+- **The Accounts menu** (0554): *Sign Out* signs out at once and shows its progress while your workspaces are saved and synced.
+- **You confirm it is you** (0578) with Touch ID, Face ID or Windows Hello before Kuraa uses your identity, for example to add a device or approve a sign-in.
+- **Your keys in the system's key store** (0576, 0577): this device's keys and your recovery key are moved into the Keychain (Credential Manager on Windows, the Secret Service on Linux). Until your recovery key is saved somewhere, *Settings › You* says so first.
+- **A browser on a server opens your workspaces itself** (0583), and a credential the server needs can be copied to it from your computers (0587).
+- **The documents a document is in** (0574) are listed by title, each opening when clicked.
+- **Import adds any file** (0571), and a newer Notion export comes in as one set with its pages' text and pictures.
+
+## Changed
+
+- A reMarkable notebook is brought in from *Devices* only, into a folder you choose (0569).
+- *Link to a Zotero note…* is no longer in a document's ⋯ menu (0573).
+- A workspace still opening or being copied is greyed in the workspace menu, with a turning sync icon (0562).
+- Only one copy of Kuraa on a computer keeps a reMarkable in step, and it waits longer between tries when nothing changes (0581).
+- Your Kuraa folder can be opened by you alone (0579).
+- On a phone, a component's name in *Settings › Components* is large enough to tap.
+
+## Fixed
+
+- A workspace made before 0.23.1 and never shared now starts syncing when you open it (0588), so your other computers offer it.
+- A peek of a shared workspace's document no longer stays read-only for a few seconds as it opens.
+- Search no longer finds a word twice while a document is being saved.
+- Escape closes a menu while a note is shown in the corner; before, it did nothing.
+- A menu too tall for its room no longer closes as you move down it with the arrow keys.
+
+## Updating
+
+- Devices on 0.26 sync with this version as before.
+- After updating, don't go back to an earlier version on that computer: your keys are now in the system's key store, where earlier versions don't look.

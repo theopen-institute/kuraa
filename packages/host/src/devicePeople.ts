@@ -25,7 +25,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { writeAtomic } from './files.js';
-import { keepRevoked, readPerson, revokedFile, type Revoked } from './peers/person.js';
+import { readPerson } from './peers/person.js';
+import { keepRevoked, revokedFile, type Revoked } from './peers/revoked.js';
 
 /** The first person's folder: where the one person of a device always was. */
 export const FIRST = '';

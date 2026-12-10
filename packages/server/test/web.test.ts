@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { joinWorkspace, personKeys, startHost, type Person, type RunningHost } from '@kuraa-writer/host';
+import { keepVouched } from '../../host/src/peers/holder.js';
 import { joinServer, startServer, type RunningServer } from '../src/index.js';
 import { SoftAuthenticator } from './softAuthenticator.js';
 import type { Mail } from '../src/mail.js';
@@ -251,7 +252,7 @@ describe('a server’s web side (0170)', () => {
     const deviceOf = async (who: Person, name: string) => {
       const file = join(tmp('person'), 'person.json');
       const key = crypto.keyPair();
-      await personKeysNow.keepVouched(personKeysNow.vouchFor(who, key.publicKey.toString('hex'), name), { key, pending: true }, file);
+      await keepVouched(personKeysNow.vouchFor(who, key.publicKey.toString('hex'), name), { key, pending: true }, file);
       return file;
     };
     process.env.KURAA_PERSON = await deviceOf(cy, 'Laptop');

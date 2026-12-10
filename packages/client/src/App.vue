@@ -3,20 +3,18 @@
 // the surface that opens it, or a folder's view), and a history sidebar that starts closed. Everything else is in the
 // menu, so the page is mostly the document. The open document is the active pane's, as its surface gives it (0423 §3:
 // `OpenDocument`, documentTabs.ts): menus, panels and keys are about it.
-import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, shallowRef, useTemplateRef, watch, watchEffect } from 'vue';
+import { computed, onBeforeUnmount, onMounted, provide, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { useQueryClient } from '@tanstack/vue-query';
-import { droppedTree, type DocumentVersion, type DocumentVersionFrame, type OpenIn, type RoomsService } from '@kuraa-writer/page-kit';
+import { droppedTree, type DocumentVersion, type OpenIn, type RoomsService } from '@kuraa-writer/page-kit';
 import { NO_PLATFORM } from '@kuraa-writer/platform-kit';
 import { MENU_DRAWER, PLATFORM_KEY } from './webPlatform.js';
 import { LONG_PRESS_MENU } from './longPress.js';
-import { followDragsOut } from './dragOut.js';
 import { takePastedFiles } from './pastedFiles.js';
 import { BUDGET, useDeviceBudget } from './budget.js';
-import { fileTypeChoices } from './tree.js';
-import { DOCUMENT_ID_FIELD, documentIdIn, workspacePath, type DocumentType } from '@kuraa-writer/kernel';
+import { workspacePath } from '@kuraa-writer/kernel';
 import type { TreeFile, WorkspaceInfo } from './api.js';
-import { askConfirm, askConfirmChecked, askText } from './ask.js';
-import { followLink, linkTo, linksAllowed, setLinksAllowed } from './appLinks.js';
+import { askConfirm, askText } from './ask.js';
+import { useExternalOpen } from './externalOpen.js';
 import { isComplete, loadSettings, saveSettings, type Settings } from './settings.js';
 import { loadFormatBar, saveEditorsOff, saveFormatBar } from './editor-choices.js';
 import { useNameInFiles } from './nameInFiles.js';
@@ -26,7 +24,7 @@ import { NAV_MIN, ONE_PANE_QUERY, useNavColumn } from './navColumn.js';
 import { drawerSwipe } from './drawerSwipe.js';
 import { usePageAlone } from './pageAlone.js';
 import { useShownFiles } from './shownFiles.js';
-import { useVersions, type Viewing } from './versions.js';
+import { useVersions } from './versions.js';
 import { usePaneAccess } from './paneAccess.js';
 import { useAppKeys, type UpdateWaiting } from './appKeys.js';
 import { useAppCommands } from './appCommands.js';
@@ -59,7 +57,6 @@ import { APP_KEY_DEFAULTS, APP_KEYS, keyLabel, keyMatches, type AppKeyName } fro
 import { APP_SLOTS, CORE_BY_LIST, useShortcuts } from './shortcuts.js';
 import { dialogOpen } from './focus.js';
 import { S } from './strings.js';
-import { untitledName } from './filenames.js';
 import type { AppProps } from './types.js';
 import { addBlockRenderer, blocksService, useBlockDownloads } from './blockDrawings.js';
 import ErrorBanner from './ErrorBanner.vue';
@@ -102,9 +99,10 @@ import type { ContextItem as MenuItem } from './ContextMenu.vue';
 import FeaturePanel from './FeaturePanel.vue';
 import PaneDivider from './PaneDivider.vue';
 import NavDivider from './NavDivider.vue';
-import { type ShownTab } from './TabStrip.vue';
 import PaneGroup, { type PaneGroupApp } from './PaneGroup.vue';
+import { usePaneViews } from './paneViews.js';
 import WindowRow from './WindowRow.vue';
+import { useWindowRow } from './windowRow.js';
 import { initialOf, inkOn } from './monogram.js';
 import * as L from './layout.js';
 import { startStyle } from './style.js';
@@ -718,105 +716,29 @@ const { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, open
   historyKey,
 });
 
-/**
- * A workspace opened from outside the page (0391: a notification clicked, a link from another app): switched to where
- * another is open, waited for, and a document in it opened: whether it is open. One this hub does not list is not.
- */
-async function openIn(id: string, p?: string): Promise<boolean> {
-  if (chosen.value !== id) {
-    if (!hub.value?.some((w) => w.id === id)) return false;
-    await switchWorkspace(id);
-  }
-  const open = () => chosen.value === id && !!workspace.value;
-  if (!open()) {
-    await new Promise<void>((resolve) => {
-      const timer = setTimeout(() => (stop(), resolve()), 30_000);
-      const stop = watch(open, (now) => {
-        if (!now) return;
-        clearTimeout(timer);
-        stop();
-        resolve();
-      });
-    });
-  }
-  if (!open()) return false;
-  if (p) await openAtText(p);
-  return true;
-}
-
-// A notification clicked (0391): its workspace, and its document; someone else's signed in here not opened in this
-// window's person's (0479).
-const stopNoticeOpen = props.shell.platform?.get('notify')?.onOpen?.(({ workspace: id, path: p, person }) => {
-  void (async () => {
-    const w = person ? await hubApi.value.whose({ person }).catch(() => 'mine' as const) : 'mine';
-    if (w === 'mine') return void (await openIn(id, p));
-    if (w) notify(S.links.theirs(w.name), 'warn');
-  })();
+// A workspace and a document opened from outside the page (0391: a notification clicked, a link from another app), a
+// file's row dragged out of it (0469), and a link to the open document copied (0502) (externalOpen.ts).
+const { copyLink } = useExternalOpen({
+  platform: () => props.shell.platform,
+  hubApi: () => hubApi.value,
+  workspaces: () => hub.value,
+  chosen: () => chosen.value,
+  workspace: () => workspace.value,
+  api: () => api.value,
+  switchWorkspace: (id) => switchWorkspace(id),
+  openAtText: (p) => openAtText(p),
+  files: () => files.value,
+  fileByPath: () => fileByPath.value,
+  registry: () => registry.value,
+  person,
+  fh,
+  openSettingsAt: (place) => openSettingsAt(place),
+  refreshTree: () => refreshTree(),
+  path: () => path.value,
+  document: () => activeDoc.value,
+  fileName: () => fileName.value,
+  notify,
 });
-if (stopNoticeOpen) onBeforeUnmount(stopNoticeOpen);
-
-// A workspace file's row dragged out of the page, into the Finder or another app, copies the file there (0469): where
-// the app gives drags files and the workspace is on this computer.
-onBeforeUnmount(
-  followDragsOut({
-    service: () => (workspace.value?.opensFiles ? (props.shell.platform?.get('dragOut') ?? null) : null),
-    where: (p) => api.value.dragOut(p),
-  }),
-);
-
-// Links to Kuraa from other apps (0391, step 2: appLinks.ts), one at a time, in the order they came.
-let following = Promise.resolve();
-const stopLinks = props.shell.platform?.get('links')?.onLink((url) => {
-  following = following.then(() =>
-    followLink(url, {
-      workspaces: () => hub.value ?? [],
-      current: () => chosen.value,
-      whose: (o) => hubApi.value.whose(o),
-      openIn,
-      exists: (p) => fileByPath.value.has(p),
-      // By its id (0182), as a `doc:` link in a document is followed: the Links component's, where it is on.
-      openDocument: (id) => fh.openLink(`doc:${id}`, null),
-      openSettings: (place) => openSettingsAt(place),
-      createFile: async (p, content) => {
-        await api.value.createFile(p, content);
-        await refreshTree();
-      },
-      paths: () => files.value.map((f) => f.path),
-      newExtension: () => fileTypeChoices(registry.value).find((c) => c.isDefault)?.extension ?? '.md',
-      titled: (text, title) => {
-        const kind = fileTypeChoices(registry.value).find((c) => c.isDefault);
-        const header = kind ? registry.value.get(kind.id)?.header?.title : undefined;
-        return header ? header.write(text, title) : text;
-      },
-      appendToFile: (p, text) => api.value.appendToFile(p, text, { name: settings.value.name, email: settings.value.email }),
-      commands: () => fh.commands.value,
-      run: (c) => fh.runCommand(c),
-      confirm: async (message, ok) => {
-        if (linksAllowed()) return true;
-        const said = await askConfirmChecked(message, ok, S.links.dontAsk);
-        if (said.yes && said.checked) setLinksAllowed(true);
-        return said.yes;
-      },
-      notify,
-    }),
-  );
-});
-if (stopLinks) onBeforeUnmount(stopLinks);
-
-/** A link to the open document on the clipboard (0502): its workspace by name, the same on each device; by its id where it has one. */
-async function copyLink() {
-  const p = path.value;
-  const ws = workspace.value?.name;
-  if (!p || !ws) return;
-  const h = activeDoc.value?.header() ?? null;
-  const doc = h ? documentIdIn({ [DOCUMENT_ID_FIELD]: h.get(DOCUMENT_ID_FIELD) ?? h.get('document-id') }) : null;
-  try {
-    await navigator.clipboard.writeText(linkTo({ workspace: ws, path: p, doc }));
-    notify(S.links.copied(fileName.value || p));
-  } catch {
-    notify(S.links.notCopied, 'warn');
-  }
-}
 
 // The Settings window (0060, 0064): opened at what is asked for, else at You (0483; settingsWindow.ts).
 const { settingsOpen, settingsSection, settingsAt, settingsYouAt, settingsAsked, openSettings, openSettingsAt, hostSettingsSaved } = useSettingsWindow({ docMenu });
@@ -1181,36 +1103,6 @@ const roomsService: RoomsService = {
   open: (p, o) => rooms.serviceFor(o?.tab ? docs.groupOf(o.tab) : null).open(p, { draft: !!o?.draft }),
   opens: (p) => rooms.serviceFor(null).opens(p),
 };
-/** What a pane's past version is drawn with (`shell.document-surface`'s DocumentVersionFrame): what was fetched, and what is done with it. */
-function versionFrame(group: string, p: string, type: DocumentType, seen: Viewing): DocumentVersionFrame {
-  const { commit } = seen;
-  return {
-    path: p,
-    type,
-    commit,
-    outside: seen.outside ?? null,
-    compare: !!seen.compare,
-    text: seen.text,
-    active: () => layout.value.active === group,
-    now: () => docs.of(group)?.text() ?? null,
-    mayRestore: () => !readOnlyIn(group),
-    companions: async (suffix) => (commit ? (await api.value.companions(commit.path || p, suffix, commit.hash).catch(() => [])).map((c) => ({ person: c.person, text: c.text })) : []),
-    back: () => void view(null, group),
-    restore: () => void restoreVersion(),
-  };
-}
-
-/** Objects told apart by a number, for what a pane's document is drawn by: another host or another type, drawn anew. */
-const serials = new WeakMap<object, number>();
-let lastSerial = 0;
-const serialOf = (o: object): number => {
-  let n = serials.get(o);
-  if (n === undefined) serials.set(o, (n = ++lastSerial));
-  return n;
-};
-
-
-
 
 // The panes and where you were in each tab, kept for you in this browser per workspace (0178): read as a workspace is
 // shown, followed through a rename or move, put back as a tab is shown (tabPlaces.ts).
@@ -1464,203 +1356,58 @@ watch(
     for (const fn of commandListeners) fn();
   },
 );
-/** Each pane's tabs as its strip draws them: by title (a document's, as it is being written), its type's icon. */
-function shownTabs(group: string): ShownTab[] {
-  return (layout.value.groups[group]?.tabs ?? []).map((t) => {
-    if (t.kind === 'file') {
-      const draft = drafts.value.has(t.path);
-      return { id: t.id, title: draft ? liveTitles.value.get(t.path) || untitledName(t.path) || S.panes.untitled : nameOf(t.path), where: t.path, icon: typeAt(t.path)?.icon?.(t.path), docIcon: fileAt(t.path)?.icon };
-    }
-    if (t.kind === 'page') {
-      // A component's page (0179): named by what it shows, where its `arg` says (a `title`), else by what it is.
-      const label = fh.pages.value.find((p) => p.key === t.page)?.page.label ?? t.page;
-      const own = t.arg && typeof t.arg === 'object' && !Array.isArray(t.arg) && typeof t.arg.title === 'string' ? t.arg.title : null;
-      return { id: t.id, title: own || label, where: own ? `${own} · ${label}` : label };
-    }
-    const label = fh.folderViews.value.find((v) => v.key === t.view)?.view.label;
-    // A folder chosen alone (as a Khaani project's Graph shows it) is named as the folder is.
-    const lone = t.paths?.length === 1 ? t.paths[0] : undefined;
-    const one = lone?.endsWith('/') ? lone.slice(0, -1) : null;
-    const folder = one ?? (t.paths ? null : t.folder);
-    const name = t.paths && !one ? S.panes.chosen(t.paths.length) : folder ? folder.slice(folder.lastIndexOf('/') + 1) : workspace.value?.name ?? S.app.files;
-    return { id: t.id, title: label ? `${name} · ${label}` : name, where: t.paths ? t.paths.join(', ') : t.folder || '/' };
-  });
-}
-/** Each pane as the template draws it: its tab shown, and what of it is known. */
-const paneViews = computed(() => groupIds.value.map((id) => {
-  const tab = tabOf(id);
-  const p = tab?.kind === 'file' ? tab.path : null;
-  const type = typeAt(p);
-  const shown = type ? undefined : shownAt(p);
-  const pane = paneOf(id);
-  return {
-    id,
-    tab,
-    path: p,
-    type,
-    shown,
-    shownMount: shown && p ? shownMountOf(p, shown, placeKeyOf(tab)) : null,
-    // Its document, by the surface that opens it, drawn anew for another host, document or type (as the editor opened
-    // its document afresh for another before).
-    ...(() => {
-      const surface = type ? docs.surfaceFor(type) : null;
-      const key = p && type ? `${api.value.baseUrl}|${p}|${type.id}|${serialOf(api.value)}|${serialOf(type)}|${surface ? serialOf(surface) : ''}` : '';
-      // A past version in its place, drawn by the same surface (0423 §5), given what the shell fetched.
-      const seen = pane.viewing;
-      const versionKey = seen && p && type ? `${key}|${seen.outside ?? seen.commit?.hash ?? ''}` : '';
-      return {
-        documentKey: key,
-        documentMount: p && type ? docs.mountOf(id, key, tab?.id ?? null, p, type) : null,
-        // None in use opens it, once the host has said which are (0423 §2).
-        noSurface: !!(p && type && !surface && fh.known.value),
-        versionKey,
-        versionMount: seen && p && type ? docs.versionMountOf(id, versionKey, type, () => versionFrame(id, p, type, seen)) : null,
-      };
-    })(),
-    pane,
-    active: id === layout.value.active,
-    known: !!fileAt(p),
-    mismatch: mismatchAt(p),
-    hostVersion: type ? workspace.value?.types.find((x) => x.id === type.id)?.version : undefined,
-    crumbs: crumbsOf(p),
-    // Somewhere to go back or forward to in its tab (0192).
-    back: L.canGo(tab, -1, stillThere),
-    forward: L.canGo(tab, 1, stillThere),
-    folderMount: folderMountOf(tab),
-    pageMount: pageMountOf(tab),
-    access: pane.access && p && pane.accessOf === `${api.value.baseUrl}|${p}` ? pane.access : null,
-    // Its tabs drawn only while it has more than one (0192: a pane beside with one tab has none either), at every width
-    // (0406; where one pane is seen at a time there is one, 0443).
-    tabsShown: (layout.value.groups[id]?.tabs.length ?? 0) > 1,
-  };
-}));
-/** The panes in the tree, as drawn; and a peek over them (0490), where one is open. */
-const treeViews = computed(() => paneViews.value.filter((v) => v.id !== layout.value.peek?.group));
 
-// The window's row (0514, WindowRow.vue): along its top, unless the page is alone (0120). At a phone's width (0294) only
-// where the window's title bar is over the page (a Mac's, `shell.frame`), for its buttons and to drag it by; navigation's
-// button is the drawer's there, and each pane keeps its own tabs where one is seen at a time (0343).
-const overlay = computed(() => props.shell.frame === 'overlay');
-/** The window full screen: its buttons are not drawn over the page then. */
-const fullScreen = ref(false);
-{
-  const measure = () => (fullScreen.value = window.outerWidth >= screen.width && window.outerHeight >= screen.height);
-  measure();
-  window.addEventListener('resize', measure);
-  onBeforeUnmount(() => window.removeEventListener('resize', measure));
-}
-const rowShown = computed(() => !pageAlone.value && (!compact.value || overlay.value));
-/** The window's buttons over the page: its title bar drawn over it (a Mac's), not full screen. */
-const rowButtons = computed(() => overlay.value && !fullScreen.value);
-/** Navigation drawn, to be put away (not with no layout, nor gone away: 0466). */
-const navDrawable = computed(() => !!layoutMount.value && !navAway.value);
-/**
- * The row along the window's top, whole (0514): at a phone's width where the window's buttons are over the page (0294),
- * and on a Mac's window with no navigation to leave room for them. Elsewhere navigation's column runs to the window's
- * top (0565), its top line leaving room for the window's buttons where they are over the page (`windowButtons`).
- */
-const rowTop = computed(() => rowShown.value && (compact.value || (rowButtons.value && !navDrawable.value)));
-/** The only pane, where its Back, Forward and tabs are the row's: while it has several tabs (0564). */
-const rowPane = computed(() => (rowShown.value && !compact.value && !oneAtATime.value && treeViews.value.length === 1 && treeViews.value[0]!.tabsShown ? treeViews.value[0]! : null));
-/** The row beside navigation, over the centre column (WindowRow's `beside`): only while the only pane has several tabs (0564). */
-const rowBeside = computed(() => rowShown.value && !rowTop.value && !!rowPane.value);
-/**
- * Navigation put away on a Mac's window, no tabs (0565): the row short, the room for the window's buttons alone, over the
- * panes' top left corner, the pane under it moving what is at its top clear of it.
- */
-const rowShort = computed(() => rowShown.value && !rowTop.value && !rowPane.value && rowButtons.value && navHidden.value);
-/**
- * Room at navigation's top line for the window's buttons (0565, 0568): window_buttons.rs puts them 16px in, three of them
- * 60px wide on macOS 27 (54px before), and 12px clear of what follows.
- */
-const WINDOW_BUTTONS_ROOM = 88;
-const navWindowButtons = computed(() => (rowShown.value && !rowTop.value && rowButtons.value ? WINDOW_BUTTONS_ROOM : 0));
-/** Who else has the open document open, each once, with their colour. */
-const rowOthers = computed(() => {
-  const seen = new Set<string>();
-  return (status.value?.peers ?? []).filter((p) => !p.self).flatMap((p) => {
-    const name = p.name || S.common.anonymous;
-    const key = `${name}|${p.color}`;
-    if (seen.has(key)) return [];
-    seen.add(key);
-    return [{ name, color: p.color || 'var(--muted)' }];
-  });
+// Each pane as the template draws it, its tabs as its strip draws them, and a peek over them (0490) (paneViews.ts).
+const { shownTabs, treeViews, peekView } = usePaneViews({
+  layout,
+  groupIds,
+  tabOf,
+  paneOf,
+  placeKeyOf,
+  typeAt,
+  mismatchAt,
+  shownAt,
+  shownMountOf,
+  docs,
+  api,
+  readOnlyIn,
+  view,
+  restoreVersion,
+  fh,
+  workspace,
+  fileAt,
+  nameOf,
+  liveTitles,
+  drafts,
+  crumbsOf,
+  stillThere,
+  folderMountOf,
+  pageMountOf,
 });
-const rowWaiting = computed(() => {
-  const w = updateWaiting.value;
-  if (!w) return null;
-  return w.kind === 'ready' ? { label: S.app.updateReadySign, title: S.app.updateReadySignTip(w.version) } : { label: S.app.updateHeldSign, title: S.app.updateHeldSignTip(w.version) };
+
+// The window's row (0514, WindowRow.vue): where it is drawn and what it shows, and the window's lower right (windowRow.ts).
+const { rowShown, rowTop, rowPane, rowBeside, rowShort, navWindowButtons, rowOthers, rowPerson, rowProps, cornerWaiting, cornerShown, rowOver, shortRowEl, cornerPane, topPanes, personPane, sayWaiting } = useWindowRow({
+  shell: () => props.shell,
+  pageAlone,
+  compact,
+  oneAtATime,
+  layoutMount,
+  navAway,
+  navHidden,
+  navDrawn,
+  treeViews,
+  placed,
+  layout,
+  panesArea,
+  status,
+  editingSettings,
+  docMenu,
+  updateWaiting,
+  notice,
+  severalSignedIn,
+  settings,
+  paneApp: () => paneApp,
 });
-/** The only pane's document, where the row has its ⋯ (0564): whether its menu is open. */
-const rowMenu = computed(() => {
-  const v = rowPane.value;
-  return v && v.path && v.type && !v.mismatch && !editingSettings.value && !v.pane.viewing ? { open: v.active && !!docMenu.value } : null;
-});
-/** Whose window this is, where several people are signed in (0479): at the page's top right, in ⋯'s place (0565, 0568). */
-const rowPerson = computed(() => (severalSignedIn.value && rowShown.value ? { name: settings.value.name || S.common.anonymous, color: settings.value.color } : null));
-/** What the row shows, wherever it is drawn. */
-const rowProps = computed(() => ({
-  // Room for the window's buttons at its left: along the window's top, or beside navigation put away.
-  buttons: rowButtons.value && (rowTop.value || navHidden.value || !navDrawable.value),
-  // Along the window's top alone (0514); else at the window's lower right (0564).
-  waiting: rowTop.value ? rowWaiting.value : null,
-  pane: rowPane.value,
-  menu: rowMenu.value,
-  person: rowBeside.value ? rowPerson.value : null,
-  app: paneApp,
-}));
-/** At the window's lower right (0564): who else has the open document open; and what waits, but where the row is along the window's top. */
-const cornerWaiting = computed(() => (rowTop.value ? null : rowWaiting.value));
-const cornerShown = computed(() => !pageAlone.value && !compact.value && (rowOthers.value.length > 0 || !!cornerWaiting.value));
-/** How far the short row over the panes' corner reaches into them (px), for what is drawn at their top to clear it. */
-const rowOver = ref(0);
-const shortRowEl = ref<{ $el: HTMLElement } | null>(null);
-{
-  let seen: ResizeObserver | null = null;
-  const measure = () => {
-    const el = shortRowEl.value?.$el;
-    const area = panesArea.value;
-    rowOver.value = el && area && rowShort.value ? Math.max(0, Math.ceil(el.getBoundingClientRect().right - area.getBoundingClientRect().left)) : 0;
-  };
-  watch([shortRowEl, rowShort, navDrawn, panesArea], () => {
-    seen?.disconnect();
-    seen = null;
-    void nextTick(measure);
-    const el = shortRowEl.value?.$el;
-    if (el && typeof ResizeObserver !== 'undefined') {
-      seen = new ResizeObserver(measure);
-      seen.observe(el);
-    }
-  });
-  onBeforeUnmount(() => seen?.disconnect());
-}
-/** The pane at the panes' top left, under the short row there (0564): its top band clear of it. */
-const cornerPane = computed(() => {
-  if (!rowShort.value) return null;
-  const at = Object.entries(placed.value.groups).find(([id, r]) => r.x === 0 && r.y === 0 && id !== layout.value.peek?.group);
-  return at?.[0] ?? null;
-});
-/** The panes along the window's top with no row over them (0564), where it is dragged by what in their bands is not a control. */
-const topPanes = computed(() => {
-  if (!rowShown.value || !rowButtons.value || rowTop.value || rowPane.value) return new Set<string>();
-  return new Set(Object.entries(placed.value.groups).filter(([, r]) => r.y === 0).map(([id]) => id));
-});
-/** The pane at the panes' top right, where whose window it is is drawn after its ⋯ (0565), but where the row has it. */
-const personPane = computed(() => {
-  if (!rowPerson.value || rowBeside.value) return null;
-  const at = Object.entries(placed.value.groups).find(([id, r]) => r.y === 0 && Math.abs(r.x + r.w - 1) < 1e-6 && id !== layout.value.peek?.group);
-  return at?.[0] ?? null;
-});
-// A page that draws its row says so to the app (bridge.ts): its title bar's stand-in, a strip to drag it by, goes.
-watchEffect(() => {
-  if (overlay.value) document.documentElement.toggleAttribute('data-window-row', rowShown.value);
-});
-onBeforeUnmount(() => document.documentElement.removeAttribute('data-window-row'));
-/** The update waiting, said again (its notice, with Restart now or Update anyway). */
-function sayWaiting() {
-  if (updateWaiting.value) notice.value = updateWaiting.value.notice;
-}
-const peekView = computed(() => paneViews.value.find((v) => v.id === layout.value.peek?.group) ?? null);
 /** The peek's own (0490), for what is within it. */
 const peekEl = ref<HTMLElement | null>(null);
 /**

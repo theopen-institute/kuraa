@@ -1,0 +1,228 @@
+// The device's own services as a hub uses them (hub.ts; 0391, 0400, 0629): what its person may want to hear of while
+// Kuraa is not in front (the notices, and the sync trouble looked for on the hub's own clock), the system's search as a
+// feature's person part is given it (and the record the hub kept of it before a component did, taken away), and being
+// woken by push. Each its person's alone (0479), and never a server's.
+import { readFile, rm } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import type { Notice } from '@kuraa-writer/feature-kit';
+import type { Platform, SearchIndexService } from '@kuraa-writer/platform-kit';
+import { paced, type DeviceBudget, type Paced } from './budget.js';
+import { FIRST } from './devicePeople.js';
+import { Notices } from './notices.js';
+import { personTag } from './person-word.js';
+import { troubleOf } from './syncNotices.js';
+import type { HubOptions, HubWorkspace } from './hub.js';
+import type { KeptHost } from './index.js';
+import type { YouKeeper } from './youStore.js';
+
+/** What the device's services are given of the hub they serve. */
+export interface DeviceServicesPort {
+  readonly o: HubOptions;
+  /** What the device's app offers the host of the platform (0391). */
+  readonly platform: Platform;
+  /** What the device saves (0389): the sync clock paced by it. */
+  readonly budget: DeviceBudget;
+  /** Where the hub keeps its list of workspaces: the system's search's old record beside it, by default. */
+  readonly registry: string;
+  /** The workspaces' hosts open now, by id. */
+  readonly hosts: ReadonlyMap<string, KeptHost>;
+  list(): HubWorkspace[];
+  /** Whether a feature's contributions are read here (0427 §6). */
+  runsHere(id: string): boolean;
+  /** Your settings' keeper (0205), where the hub keeps it. */
+  you(): YouKeeper | null;
+  /** The hub closing: nothing tried again. */
+  closing(): boolean;
+  log(m: string): void;
+}
+
+export class DeviceServices {
+  /**
+   * What the person may want to hear of while Kuraa is not in front (0391), told to the features listening (0628: the
+   * System notifications component), which decide what becomes a notification.
+   */
+  readonly notices: Notices;
+
+  private syncClock: Paced | null = null;
+
+  constructor(private readonly p: DeviceServicesPort) {
+    const o = p.o;
+    this.notices = new Notices({
+      features: o.hosts?.features ?? [],
+      manifests: o.hosts?.manifests ?? [],
+      // A device's feature (0417 §10) where this device has it on, any other where it is here. Not a server's: whose
+      // they are is its people's, each told on their own devices.
+      on: (id) => !this.p.o.server && this.p.runsHere(id),
+      platform: p.platform,
+      // Whose they are (0479): a click opens them as their person's, and signing out clears theirs alone.
+      person: () => this.personWord,
+      you: async () => {
+        const you = this.p.you();
+        return you ? you.read() : null;
+      },
+      tellPages: (ws, feature, message) => {
+        const changes = this.p.hosts.get(ws)?.host.changes;
+        if (!changes?.size) return false;
+        changes.feature(feature, message);
+        return true;
+      },
+      log: (m) => this.p.log(m),
+    });
+    // Sync trouble (0391), looked for on the hub's own clock (a page may be open or not): every ten minutes, half-hourly
+    // while saving battery, not while offline. Not a server's (its notices are its people's).
+    if (!o.server) {
+      this.syncClock = paced(() => this.lookForSyncTrouble(), () => {
+        const b = this.p.budget.budget();
+        return !b.online ? null : b.battery === 'save' ? 30 * 60_000 : 10 * 60_000;
+      }, 10 * 60_000);
+      p.budget.onBudget(() => this.syncClock?.again());
+    }
+  }
+
+  /** Every open workspace's sync as it stands, told to the notices' listeners (0391, 0628), where any listens. */
+  private async lookForSyncTrouble(): Promise<void> {
+    if (!this.notices.listening) return;
+    const names = new Map(this.p.list().map((w) => [w.id, w.name]));
+    const workspaces: { id: string; name: string; trouble: ReturnType<typeof troubleOf> }[] = [];
+    for (const [id, running] of this.p.hosts) {
+      const h = running.host;
+      const status = h.peers ? await h.peers.status().catch(() => null) : null;
+      const errors: string[] = [];
+      for (const t of (await h.backups?.list().catch(() => [])) ?? []) if (t.error) errors.push(t.error);
+      workspaces.push({ id, name: names.get(id) ?? '', trouble: troubleOf(status, errors) });
+    }
+    await this.notices.tell({ kind: 'sync', workspaces });
+  }
+
+  /**
+   * Where the hub kept what it gave the system's search, before that was a component's (0629: the System search
+   * component keeps its own): taken away as the hub starts, and as its person leaves.
+   */
+  private get searchFile(): string {
+    return this.p.o.systemSearch?.file ?? join(dirname(this.p.registry), '.kuraa-system-search.json');
+  }
+
+  /**
+   * What the hub gave the system's search before a component did (0629): its record taken away, the System search
+   * component giving this person's anew. What the record says was given otherwise than as theirs is taken out first:
+   * from before each person's were their own (its version 1: each workspace's by its id alone), or someone else's (a
+   * folder that was theirs).
+   */
+  async forgetOldSearch(): Promise<void> {
+    const text = await readFile(this.searchFile, 'utf8').catch(() => null);
+    if (text === null) return;
+    const index = this.p.platform.get('searchIndex');
+    const old = ((): { version?: unknown; owner?: unknown; workspaces?: unknown } | null => {
+      try {
+        return JSON.parse(text) as { version?: unknown };
+      } catch {
+        // Not read: nothing to take out by it.
+        return null;
+      }
+    })();
+    if (index && old && typeof old === 'object') {
+      const owner = typeof old.owner === 'string' ? old.owner : FIRST;
+      if (old.version === 1 && old.workspaces && typeof old.workspaces === 'object') for (const id of Object.keys(old.workspaces)) await index.forget(id);
+      else if (old.version === 2 && owner !== this.searchOwner) await index.clear(personTag(owner));
+    }
+    await rm(this.searchFile, { force: true });
+  }
+
+  /** Whose the documents given to the system's search are: this hub's person's folder (0402, 0479). */
+  private get searchOwner(): string {
+    return this.p.o.people?.folder ?? this.p.o.systemSearch?.owner ?? FIRST;
+  }
+
+  /** Whose what this hub gives the device's own services is, as they are told (0479): its person's word. */
+  private get personWord(): string {
+    return personTag(this.searchOwner);
+  }
+
+  /**
+   * One of the device's own services for the host's side, as a feature's person part is given it (0629): the system's
+   * search, its person's alone (each document given as theirs, 0479), to a feature loaded here (a person's part runs
+   * only while it is on for its person); null where the device's app offers none, on a server, or for any other.
+   */
+  devicePlatform(name: string, feature: string): SearchIndexService | null {
+    const index = name === 'searchIndex' && !this.p.o.server ? this.p.platform.get('searchIndex') : null;
+    if (!index || !this.p.runsHere(feature)) return null;
+    const person = this.personWord;
+    return {
+      put: (items) => index.put(items.map((item) => ({ ...item, person }))),
+      remove: (workspace, paths) => index.remove(workspace, paths, person),
+      forget: (workspace) => index.forget(workspace, person),
+      clear: () => index.clear(person),
+    };
+  }
+
+  private at: { relay: string; token: string } | null = null;
+  private wakeTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** Where this device can be woken (0400), once registered with the app's wake relay: told in every workspace's hellos. */
+  get wakeAt(): { relay: string; token: string } | null {
+    return this.at;
+  }
+
+  /**
+   * Registered with the app's wake relay (0400), where the app offers waking by push (a phone): the wake token told to
+   * the devices of every workspace, in their hellos. Tried again in half an hour where it could not be (offline, the
+   * relay down). Never a server's.
+   */
+  startWake(): void {
+    const wake = this.p.platform.get('wake');
+    if (!wake || this.p.o.server) return;
+    const attempt = async () => {
+      const reg = await wake.registration();
+      if (!reg) return;
+      const relay = reg.relay.replace(/\/+$/, '');
+      const res = await fetch(`${relay}/push/register`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ device: reg.device, sandbox: reg.sandbox }), signal: AbortSignal.timeout(20_000) });
+      const said = (await res.json().catch(() => ({}))) as { token?: unknown };
+      if (!res.ok || typeof said.token !== 'string') throw new Error(`the wake relay said ${res.status}`);
+      this.at = { relay, token: said.token };
+      for (const h of this.p.hosts.values()) h.host.peers?.node.sayWake(this.at);
+      this.p.log('woken by push from now on (0400)');
+    };
+    const tryIt = (): void => {
+      void attempt().catch((e: Error) => {
+        this.p.log(`not woken by push for now: ${e.message}`);
+        if (this.p.closing()) return;
+        this.wakeTimer = setTimeout(tryIt, 30 * 60_000);
+        this.wakeTimer.unref?.();
+      });
+    };
+    tryIt();
+  }
+
+  /** A notice of no workspace's (0391: an update ready, said by the app): told to the notices' listeners, which check it. */
+  notice(n: unknown): void {
+    void this.notices.tell({ kind: 'said', workspace: null, notice: n as Notice }).catch((e: Error) => this.p.log(`a notice could not be said: ${e.message}`));
+  }
+
+  /** Its person leaving the device (0402): their devices told not to wake it any more, a while at most. */
+  async stopWake(): Promise<void> {
+    clearTimeout(this.wakeTimer);
+    this.at = null;
+    const said = Promise.all([...this.p.hosts.values()].map((h) => h.host.peers?.node.sayWake(null)));
+    await Promise.race([said, new Promise((r) => setTimeout(r, 3000))]);
+  }
+
+  /** Its person leaving the device (0402): the system's notifications cleared of theirs alone (0479: the others keep their own). */
+  async clearNotifications(): Promise<void> {
+    await this.p.platform.get('notify')?.clear?.(this.personWord).catch(() => undefined);
+  }
+
+  /** Its person leaving the device (0402): the system's search cleared of theirs, last, so that nothing given since is left. */
+  async clearSearch(): Promise<void> {
+    const index = this.p.o.server ? null : this.p.platform.get('searchIndex');
+    if (index) {
+      await index.clear(this.personWord).catch((e: Error) => this.p.log(`the system's search could not be cleared: ${e.message}`));
+      await rm(this.searchFile, { force: true }).catch(() => undefined);
+    }
+  }
+
+  /** The hub closing: its clocks stopped. */
+  close(): void {
+    this.syncClock?.stop();
+    clearTimeout(this.wakeTimer);
+  }
+}

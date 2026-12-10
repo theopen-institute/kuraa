@@ -38,7 +38,8 @@ import { WORKSPACE } from './policy.js';
 import { changersFor } from './changers.js';
 import type { Person } from './person.js';
 import type { KeyPair } from '../keys.js';
-import { createPerson, exportPerson, importPerson, personFile, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState, revokeKey, signingFile, signingKey } from './person.js';
+import { createPerson, exportPerson, importPerson, personFile, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState, signingFile, signingKey } from './person.js';
+import { revokeKey } from './revoked.js';
 import { isHexKey } from './shapes.js';
 
 /** Commands, and other names they go by. */

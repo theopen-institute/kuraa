@@ -137,7 +137,8 @@ async function main(): Promise<void> {
 }
 
 main().catch((e: Error) => {
-  tell({ failed: e.stack ?? e.message });
+  // Its message, then where: V8's stack begins with the message, JavaScriptCore's has only the frames.
+  tell({ failed: e.stack?.startsWith(String(e)) ? e.stack : `${String(e)}\n${e.stack ?? ''}` });
   // The channel given a moment to carry it before the worklet ends.
   setTimeout(() => process.exit(1), 500);
 });

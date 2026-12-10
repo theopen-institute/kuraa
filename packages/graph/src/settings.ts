@@ -3,7 +3,8 @@
 // which of those sections are open. Read through what is kept now, so anything missing or wrong is the default. The
 // local graph's (beside a document, in the inspector) are kept apart (`LOCAL`), the same in every workspace: the
 // inspector is not told which workspace it is in.
-import type { Json } from '@kuraa-writer/page-kit';
+import type { Json, PageContext } from '@kuraa-writer/page-kit';
+import { GRAPH_GROUPS } from './contract.js';
 import type { Around, ColourGroup, Filters } from './model.js';
 import { DISPLAY, FORCES, type Display, type Forces } from './renderer.js';
 
@@ -15,6 +16,8 @@ export interface ViewSettings {
   /** The local graph's: how far around the document it reaches. */
   around: Around;
   groups: ColourGroup[];
+  /** The components whose colour groups (given at `graph.groups`, 0572 §1d) are switched off here, by their ids. */
+  givenOff: string[];
   display: Display;
   forces: Forces;
   /** The sections open in the settings' box. */
@@ -42,6 +45,7 @@ export const defaults = (which: Which, local = false): ViewSettings => ({
   filters: { ...FILTERS[which], ...(local ? LOCAL_FILTERS[which] : {}) },
   around: { ...AROUND[which] },
   groups: [],
+  givenOff: [],
   display: { ...DISPLAY },
   forces: { ...FORCES },
   open: ['filters'],
@@ -80,6 +84,7 @@ export function readView(kept: unknown, which: Which, local = false): ViewSettin
     groups: Array.isArray(kept.groups)
       ? kept.groups.filter(isObject).map((g) => ({ query: typeof g.query === 'string' ? g.query : '', color: typeof g.color === 'string' && /^#[0-9a-f]{6}$/i.test(g.color) ? g.color : '#8a7cf6' }))
       : [],
+    givenOff: Array.isArray(kept.givenOff) ? kept.givenOff.filter((x): x is string => typeof x === 'string') : [],
     display: {
       arrows: bool(di.arrows, d.display.arrows),
       textFade: num(di.textFade, -3, 3, d.display.textFade),
@@ -96,6 +101,30 @@ export function readView(kept: unknown, which: Which, local = false): ViewSettin
     shown: bool(kept.shown, d.shown),
   };
 }
+
+/** Colour groups a component gives (`graph.groups`), by the component's id. */
+export interface Given {
+  from: string;
+  label: string;
+  groups: readonly (ColourGroup & { label: string })[];
+}
+
+/** The colour groups components give here (`graph.groups`), each kept only where it says a query and a #rrggbb colour. */
+export function givenGroups(page: Pick<PageContext, 'contributions'>): Given[] {
+  return page.contributions(GRAPH_GROUPS).map(({ from, value }) => ({
+    from,
+    label: typeof value.label === 'string' ? value.label : from,
+    groups: (Array.isArray(value.groups) ? value.groups : [])
+      .filter((g) => isObject(g) && typeof g.query === 'string' && typeof g.color === 'string' && /^#[0-9a-f]{6}$/i.test(g.color))
+      .map((g) => ({ query: g.query, color: g.color, label: typeof g.label === 'string' ? g.label : g.query })),
+  }));
+}
+
+/** The groups a graph is coloured by: the person's own, then those given by components not switched off here. */
+export const groupsInForce = (view: Pick<ViewSettings, 'groups' | 'givenOff'>, given: readonly Given[]): ColourGroup[] => [
+  ...view.groups,
+  ...given.filter((g) => !view.givenOff.includes(g.from)).flatMap((g) => g.groups),
+];
 
 /** The key a workspace's settings are kept by: its id, steady on all your devices (0379), else its name. */
 export const workspaceKey = (id: string | undefined, name: string) => (id ? `id:${id}` : `name:${name}`);

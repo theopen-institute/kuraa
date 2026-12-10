@@ -49,6 +49,19 @@ export const KIND: Record<Kind, { one: string; many: string; folder: string; fro
   'theory-memo': { one: 'Theory memo', many: 'Theory memos', folder: 'Theory memos', from: 'concept-map', about: 'Free-form writing that takes up an argument of a concept map.' },
 };
 
+/**
+ * Each kind's colour in a graph (0572 §1d): its line's hue (the dashboard's, styles.css), deep for the kind written
+ * first-hand, lighter for what is written from it, so a line's two read as one and apart.
+ */
+export const KIND_COLOUR: Record<Kind, string> = {
+  observation: '#0f766e',
+  'field-memo': '#2bb3a3',
+  'reading-response': '#7c3aed',
+  'literature-memo': '#a98bf5',
+  'concept-map': '#c2410c',
+  'theory-memo': '#f28a4b',
+};
+
 /** The method's three lines of work, each a kind and what is written from it. */
 export const LINES: { id: 'field' | 'reading' | 'concepts'; label: string; kinds: [Kind, Kind]; about: string }[] = [
   { id: 'field', label: 'Field', kinds: ['observation', 'field-memo'], about: 'Observations, and the field memos written from them.' },

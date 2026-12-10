@@ -3,3 +3,7 @@
 /.build-jsc/
 /.swiftpm/
 /Package.resolved
+/probe/.build/
+/probe/.build-v8/
+/probe/.swiftpm/
+/probe/Package.resolved

@@ -190,7 +190,7 @@ onMounted(() => fileInput.value?.focus());
         <p v-if="searched && !photos.length" class="muted">{{ S.picker.noPhotos }}</p>
         <ul v-if="photos.length" class="cover-picker-grid cover-picker-photos">
           <li v-for="p in photos" :key="p.id">
-            <button type="button" :title="p.alt || S.picker.by(p.by)" :style="{ background: p.color ?? undefined }" :data-testid="`unsplash-photo:${p.id}`" @click="choosePhoto(p)">
+            <button type="button" :title="p.alt || S.picker.by(p.by)" :style="{ backgroundColor: p.color ?? undefined }" :data-testid="`unsplash-photo:${p.id}`" @click="choosePhoto(p)">
               <img :src="p.thumb" :alt="p.alt">
             </button>
             <a class="cover-picker-by" :href="p.byLink" target="_blank" rel="noopener noreferrer">{{ p.by }}</a>

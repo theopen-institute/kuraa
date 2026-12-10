@@ -6,8 +6,8 @@ other device is vouched for): **a server, by an account with an email address an
 operator turns accounts on; one that does not is as before. Sets aside, for now, [0455](0455-your-identity-in-a-server-vault.md)'s
 vault that the server cannot open: a third way, perhaps, later.
 
-**Status: decided by the owner (2026-12-10); built on its branch (the server's accounts, the app's routes, Settings › You
-and the welcome).**
+**Status: decided by the owner (2026-12-10); built and merged (the server's accounts, the app's routes, Settings › You
+and the welcome); then the identity's key lent for an act, and the operator's list.**
 
 > The owner (2026-12-10): *"I would like to investigate the possibility of using servers as identity management
 > platforms. This would allow people to use more conventional email+password/passcode combinations to create and
@@ -36,8 +36,14 @@ server, can act as you. That is the price of signing in like everywhere else, an
 
 Fetching the key at login (the owner's words) is done as 0454 would have it: the key stays on the server, which is the
 identity's one holder, and each device keeps its own key, vouched for. Nothing changes for workspaces, which see a
-device vouched for as before; and the key is never copied to devices, so signing out of one, or losing it, leaves
+device vouched for as before; and the key is never kept on devices, so signing out of one, or losing it, leaves
 nothing behind that could act as you.
+
+**An act that needs the identity's key** (adding a device by its words, approving a browser's sign-in, removing a
+device, saying a new name) asks, on a device whose identity a server keeps, for the account's password where it would
+ask for the identity's line: the host asks the server for the key with it (`/auth/api/account/key`), and holds it for
+that one request, never written, as a line pasted is held (0454). Fetching the key at login, as the owner put it, done
+per act; nothing of each act is built a second time on the server.
 
 ## The bridge between them: Move…, both ways
 
@@ -65,15 +71,26 @@ it, the new one signs it too, and the old one lets its key go. The same, with a 
   device of yours handed it there, signed by that device's own key. Never the key your computers seal shared
   credentials with ([0206](0206-credentials-and-the-version-timing.md)): that stays on your devices.
 - **A password reset**: a passcode, then a new password, at once; the address is mailed that it changed.
+- **A new address** (Settings › You, *Change its address…*): proved by a passcode as to make an account, then the
+  password; both addresses mailed. The person's other devices, which knew the old one, find the account by their
+  identity's id (the password asked all the same, wrong tries counted against the account) and keep the new address
+  the server answers with.
+- **Leaving a server** is taking your identity back (*Keep your identity on this device instead…*), which deletes the
+  account. There is no deleting an account otherwise: where the server made the identity it holds its recovery key
+  too, so an account deleted would be an identity lost.
 - **Kept** in `accounts.json` beside the server's own keys, readable only by whoever runs it; passwords by scrypt
   (2^15, 8, 1), as 0432 chose for published pages.
 - **Answers alike**: making an account where one is, or resetting where none is, mails the address instead of a
   passcode, and answers the same; a wrong password and an address without an account are refused alike, and as slowly.
+- **A device removed** (a revocation, signed by the lent key) is told to the server too, signed by the identity
+  (`/auth/api/account/devices/forget`): it is no longer among the devices the account vouched for. Signing in again with
+  the password there, it does so with a new key, as signing in again does in your own control.
 - **Limits**: five wrong passwords at an address, then waits that double, up to a day; mail to an address at most once
   a minute and ten an hour; the server's limits per network address as for its other calls; the app's calls refused
   from another page's origin.
 - **Offered** by whoever runs the server: `kuraa-host server --accounts --smtp smtp://… --mail-from …`, optionally
-  `--account-domains example.org` (only those addresses).
+  `--account-domains example.org` (only those addresses). `kuraa-host server accounts` lists them (address, name, how
+  many devices, since when), never a key or a password.
 
 ## In the app
 
@@ -87,12 +104,6 @@ it, the new one signs it too, and the old one lets its key go. The same, with a 
 
 ## Not done yet
 
-- **Acts that need the identity's key** on a device of a server-held identity (approving a browser's sign-in, removing
-  a device, saying a new name) still ask for the identity's line, which such a person does not have: the server is to
-  do them on the device's signed request. Until then: move the identity to a device to do them.
-- **Removing a device** from an account (the server's list of devices it vouched for, and a revocation it signs).
-- **Changing the address** of an account, and deleting one without moving the identity out.
-- A command for whoever runs the server to list its accounts (the server keeps what it would say: address, name, devices).
 - A browser signing in to a server by its account (0170's seats) rather than through the app.
 
 ## Not decided

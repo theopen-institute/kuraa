@@ -147,7 +147,7 @@ const sections: { id: Section; label: string }[] = [
               <button type="button" role="switch" class="graph-switch" :aria-checked="givenOn(g.from)" :aria-label="g.label" @click="flipGiven(g.from)" />
             </label>
             <ul v-if="givenOn(g.from)" class="graph-given-list">
-              <li v-for="x in g.groups" :key="x.query" :title="x.query"><span class="graph-given-dot" :style="{ background: x.color }" />{{ x.label }}</li>
+              <li v-for="x in g.groups" :key="x.query" :title="x.query"><span class="graph-given-dot" :style="{ backgroundColor: x.color }" />{{ x.label }}</li>
             </ul>
           </div>
         </template>

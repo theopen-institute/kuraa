@@ -128,7 +128,7 @@ function colour(k: string, c: string) {
       <span class="details-setting-about">{{ S.keywordsSettingAbout }}</span>
       <p v-if="!keywords.length" class="details-setting-about">{{ S.noKeywords }}</p>
       <div v-for="k in keywords" :key="k" class="details-keyword-row">
-        <span class="details-keyword-dot" :style="{ background: keywordColourOf(k, chosen) }" />
+        <span class="details-keyword-dot" :style="{ backgroundColor: keywordColourOf(k, chosen) }" />
         <span class="details-keyword-name">{{ k }}</span>
         <select :value="chosen[k] ?? ''" :aria-label="S.colourOf(k)" :disabled="!mayChange" @change="colour(k, ($event.target as HTMLSelectElement).value)">
           <option value="">{{ S.colourAuto }}</option>

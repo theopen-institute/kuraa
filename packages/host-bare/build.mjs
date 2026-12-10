@@ -1,4 +1,4 @@
-// node packages/host-bare/build.mjs [--ios]: the host packed for Bare, as a phone runs it (0221, 0265), into dist/:
+// node packages/host-bare/build.mjs [--ios [--notes]]: the host packed for Bare, as a phone runs it (0221, 0265), into dist/:
 //
 //   <name>.cjs     each entry and what it uses, bundled by esbuild as CommonJS, so the packer sees every require; Node's
 //                  modules, and the native addons, left to be found where it runs
@@ -13,6 +13,7 @@
 // (their addons named as frameworks the app links) and addons/, every native addon made a framework (bare-link): what
 // the iOS app (apps/ios, 0275) carries; and nothing packed for this computer, whose addons (libgit2 built for it) the
 // iOS app does not need (a runner that builds it has libgit2 for iOS alone, 0308).
+// With --ios --notes, dist/ios-notes/ has the notes app's host (src/notes.ts) and its addons so, for apps/notes-ios.
 //
 // What Bare's modules lack of Node's is put in for Node's names, from src/fills.ts, where Bare's has none.
 import { build } from 'esbuild';
@@ -323,9 +324,12 @@ else {
   // For the iOS app (apps/ios, 0275): the phone's host and libgit2's thread, and every native addon they load made a
   // framework by bare-link, as the app links them. bare-link follows no map of Node's names, so it is given an entry
   // that asks for each addon by name: those the packed bundles carry.
-  const IOS = join(OUT, 'ios');
-  for (const name of ['phone', 'git-worker']) pack(name, IOS, true);
-  const addons = [...new Set(['phone', 'git-worker'].flatMap((name) => addonsOf(join(IOS, `${name}.bundle`))))].sort();
+  // With --notes, the notes app's host alone (apps/notes-ios, 0601 §5.9), into ios-notes/: Kuraa's iOS app unchanged.
+  const notesApp = argv.includes('--notes');
+  const IOS = join(OUT, notesApp ? 'ios-notes' : 'ios');
+  const names = notesApp ? ['notes'] : ['phone', 'git-worker'];
+  for (const name of names) pack(name, IOS, true);
+  const addons = [...new Set(names.flatMap((name) => addonsOf(join(IOS, `${name}.bundle`))))].sort();
   writeFileSync(join(OUT, 'addons-entry.cjs'), [...addons.map((a) => `require.addon(${JSON.stringify(a)})`), ''].join('\n'));
   say(`linking ${addons.length} addons for iOS`);
   execFileSync(execPath, [join(HERE, 'node_modules/bare-link/bin.js'), ...IOS_HOSTS.flatMap((h) => ['--host', h]), '--out', join(IOS, 'addons'), join(OUT, 'addons-entry.cjs')], { cwd: OUT, stdio: 'inherit' });

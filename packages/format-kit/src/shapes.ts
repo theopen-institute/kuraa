@@ -635,6 +635,13 @@ const a = (name: string) => `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name}`;
 class Checker {
   readonly findings: ShapeFinding[] = [];
   readonly values: Record<string, unknown> = {};
+  /**
+   * The link said once for a list's items (0612): the nearest paragraph before the list starting with a link, else the
+   * heading of the section holding it, where that starts with one. An item starting with no link of its own takes it.
+   */
+  given: string | null = null;
+  /** The link the heading of the section being checked starts with. */
+  headingLink: string | null = null;
   constructor(readonly shape: Shape, readonly input: ShapeCheckInput) {}
 
   get sem() {
@@ -706,9 +713,29 @@ class Checker {
       if (!first && !this.sem.list?.(n)) first = n;
     });
     if (!first || !this.sem.paragraph?.(first)) return null;
+    return this.linkAtStart(first);
+  }
+
+  /**
+   * The link a list's items are under (0612): the nearest paragraph before it, in the same section, that starts with a
+   * link; the paragraphs and lists between it and the list (its comments) passed over, a section ending the search.
+   */
+  linkBefore(before: Item[]): string | null {
+    for (let i = before.length - 1; i >= 0; i--) {
+      const b = before[i]!;
+      if (b.t === 'section') return null;
+      if (!this.sem.paragraph?.(b.node)) continue;
+      const link = this.linkAtStart(b.node);
+      if (link) return link;
+    }
+    return null;
+  }
+
+  /** The link to a document a paragraph or a heading starts with, by what semantics says. */
+  linkAtStart(block: Node): string | null {
     let found: string | null = null;
     let done = false;
-    (first as Node).forEach((n) => {
+    block.forEach((n) => {
       if (done) return;
       if (n.isText && !n.text!.trim() && !n.marks.length) return;
       done = true;
@@ -794,13 +821,19 @@ class Checker {
   }
 
   /** An item matched to an element: what is inside it checked, and what it matched. */
-  inside(el: ShapeElement, item: Item): ShapeMatch {
+  inside(el: ShapeElement, item: Item, before: Item[] = []): ShapeMatch {
     const name = el.t === 'part' ? el.name : el.t;
     const m: ShapeMatch = { part: name, from: item.from, to: item.to, words: item.t === 'section' ? item.words : '', children: [] };
     if (el.t === 'list' && item.t === 'block') {
       const items = itemsOf(item.node, item.from + 1, this.sem);
-      if (el.items) m.children = this.sequence(el.items, items, item.to - 1, name);
-      else m.children = items.map((it) => this.itemMatch('item', it));
+      const outer = this.given;
+      this.given = this.linkBefore(before) ?? this.headingLink;
+      try {
+        if (el.items) m.children = this.sequence(el.items, items, item.to - 1, name);
+        else m.children = items.map((it) => this.itemMatch('item', it));
+      } finally {
+        this.given = outer;
+      }
       if (el.task) {
         item.node.forEach((n, offset) => {
           if (this.sem.item?.(n)?.checked === null) this.say({ code: 'part-unexpected', part: null, from: item.from + 1 + offset, to: item.from + 1 + offset + n.nodeSize, says: 'This item has no box: the list takes tasks' });
@@ -813,14 +846,26 @@ class Checker {
     const p = this.shape.parts[el.name]!;
     switch (p.kind) {
       case 'section':
-        if (item.t === 'section' && p.content) m.children = this.sequence(p.content, item.children, item.to, el.name);
+        if (item.t === 'section' && p.content) {
+          const outer = [this.headingLink, this.given] as const;
+          this.headingLink = this.linkAtStart(item.node);
+          this.given = null;
+          try {
+            m.children = this.sequence(p.content, item.children, item.to, el.name);
+          } finally {
+            [this.headingLink, this.given] = outer;
+          }
+        }
         return m;
       case 'item': {
+        const given = this.given;
         const im = this.itemMatch(el.name, item);
         if (item.t === 'block' && p.starts) {
-          const link = this.startLink(item.node);
-          if (!link) this.say({ code: 'item-start', part: el.name, from: item.from, to: item.to, says: `This item does not start with a link to ${p.starts.doclink.map((s) => a(this.nameOf(s))).join(' or ') || 'a document'}` });
-          else this.followLink(link, p.starts.doclink, { part: el.name, from: item.from, to: item.to }, 'This item');
+          const own = this.startLink(item.node);
+          const where = { part: el.name, from: item.from, to: item.to };
+          if (own) this.followLink(own, p.starts.doclink, where, 'This item');
+          else if (given) this.followLink(given, p.starts.doclink, where, 'The link this list is under');
+          else this.say({ code: 'item-start', ...where, says: `This item does not start with a link to ${p.starts.doclink.map((s) => a(this.nameOf(s))).join(' or ') || 'a document'}, nor is its list under one` });
         }
         if (item.t === 'block' && p.content) im.children = this.sequence(p.content, itemsOf(item.node, item.from + 1, this.sem), item.to - 1, el.name);
         return im;
@@ -860,7 +905,7 @@ class Checker {
     item.node.forEach((n) => {
       if (!words && !this.sem.list?.(n)) words = n.textContent;
     });
-    const link = this.startLink(item.node);
+    const link = this.startLink(item.node) ?? this.given;
     return { part, from: item.from, to: item.to, words: normal(words), checked: this.sem.item?.(item.node)?.checked ?? null, ...(link ? { links: [link] } : {}), children: [] };
   }
 
@@ -929,7 +974,7 @@ class Checker {
     const missing: { part: string; el: ShapeElement; at: number; i: number }[] = [];
     const unexpected: { item: Item; i: number }[] = [];
     for (const st of steps) {
-      if (st.op === 'take' || st.op === 'near') matches.push(this.inside(st.edge!.el!, items[st.i]!));
+      if (st.op === 'take' || st.op === 'near') matches.push(this.inside(st.edge!.el!, items[st.i]!, items.slice(0, st.i)));
       else if (st.op === 'skip') unexpected.push({ item: items[st.i]!, i: st.i });
       else if (st.op === 'miss') {
         const el = st.edge!.el!;

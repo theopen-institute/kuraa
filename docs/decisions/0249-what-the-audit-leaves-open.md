@@ -25,7 +25,8 @@ that does it.
   signing it, moving the ref only where it is still what was read): the committer's `commitFromIndex`,
   `commitToBranch` and `commitRemoval`, `signing.commitSigned`, `Spaces.commit` and `merging.writeTree`. A fix to one
   (file modes, a zero id's length, trailers) is not a fix to the others. Now that the host's git is behind the
-  `Repository` interface (0224, 0248), the builder belongs there.
+  `Repository` interface (0224, 0248), the builder belongs there. *(Done: [0622](0622-one-commit-builder.md), 0613's
+  2B: eight places by then, all made by `Repository.commitFiles`, one rule for links and modes.)*
 - **A store for JSON files.** Files read, changed and written whole (the workspace list, the link stores, the
   client's `you` settings, the settings form's copy) have nothing keeping their writers in turn. Seats got their own
   `inTurn`; the rest want one small `JsonStore`, a queue per file, each change taking the latest value and writing it

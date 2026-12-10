@@ -13,10 +13,10 @@
 // workspace's own files alone and never commits a space's file to a branch.
 // Branches span spaces by name: a space without the branch checked out is read
 // at its `main`.
-import { lstat, mkdir, readFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import type { Entry, Repository } from './repository.js';
-import { readNoFollow, writeAtomic } from './files.js';
+import type { Repository } from './repository.js';
+import { writeAtomic } from './files.js';
 
 export const SPACES = 'refs/spaces/';
 export const spaceRef = (id: string, branch: string) => `${SPACES}${id}/heads/${branch}`;
@@ -227,43 +227,20 @@ export class Spaces {
    * Commit changes to a space on a branch: a commit of its own history (the
    * first a root), signed by `sign`, its ref moved only if it is still where it
    * was. A space without the branch starts it from the one it is read from.
-   * Null if nothing changed.
+   * Null if nothing changed. By the repository's one builder (commitFiles, 0613 2B): a file from the folder as git
+   * takes it (its mode as `core.fileMode` says, a script staying one), and a link never followed (0037), never
+   * committed: what it points to, anywhere on this computer, would go to the space's readers.
    */
   async commit(id: string, branch: string, changes: SpaceChange[], message: string, sign: (raw: Buffer) => Promise<Buffer>): Promise<string | null> {
     const ref = spaceRef(id, branch);
     const own = (await this.git.commitAt(ref)) ?? '';
     const from = branch === this.branch ? this.readFrom.get(id) : (await this.readRefs(branch)).get(id);
     const tip = own || (from ? ((await this.git.commitAt(from)) ?? '') : '');
-    const edits = new Map<string, Entry | null>();
-    for (const c of changes) {
-      let bytes = c.content;
-      // A script stays one (as git keeps a file's mode on the workspace's own branch): as the working tree has it,
-      // where the system keeps the bit, else as the space had it.
-      let executable: boolean | null = null;
-      if (bytes === undefined) {
-        const abs = join(this.dir, c.path);
-        const st = await lstat(abs).catch((e: NodeJS.ErrnoException) => {
-          if (e.code === 'ENOENT' || e.code === 'ENOTDIR') return null;
-          throw e;
-        });
-        // A link is never followed (0037): what it points to, anywhere on this computer, would go to the space's readers.
-        if (st && !st.isFile()) throw new Error(`${c.path} is not a plain file: not committed into its space`);
-        bytes = st ? await readNoFollow(abs) : null;
-        if (st && process.platform !== 'win32') executable = (st.mode & 0o100) !== 0;
-      }
-      if (bytes === null) {
-        edits.set(c.path, null);
-        continue;
-      }
-      executable ??= !!tip && (await this.git.list(tip, { paths: [c.path], mayFail: true })).some((e) => e.path === c.path && e.mode === '100755');
-      edits.set(c.path, { mode: executable ? '100755' : '100644', oid: await this.git.writeBlob(bytes) });
-    }
-    const tree = await this.git.writeTree(tip || null, edits, this.tmpDir);
-    if (tip && tree === (await this.git.treeAt(tip))) return null;
-    if (!tip && tree === (await this.git.emptyTree())) return null;
-    const commit = await this.git.writeCommit({ tree, parents: tip ? [tip] : [], message: `${message.trimEnd()}\n`, sign });
-    await this.git.setRef(ref, commit, { expect: own || null, reason: `commit: ${message.split('\n')[0]}` });
-    return commit;
+    const made = await this.git.commitFiles({
+      base: tip || null, changes: changes.map((c) => ({ path: c.path, ...(c.content !== undefined ? { content: c.content } : {}) })),
+      message: `${message.trimEnd()}\n`, sign, ref, expect: own || null, tmpDir: this.tmpDir,
+    });
+    return made?.commit ?? null;
   }
 
   /**

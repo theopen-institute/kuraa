@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -164,6 +164,10 @@ describe('shared run outputs', () => {
     expect(next).not.toBe(oid);
     expect(git(a.dir, 'rev-list', '--count', next!)).toBe('1');
     expect(git(a.dir, 'rev-parse', `${next}:images/${sha}`)).toBe(git(a.dir, 'rev-parse', `${oid}:images/${sha}`));
+    // Each signed as it was made: no commit left beside it unsigned (0613 2B), but the branch's own.
+    const loose = readdirSync(join(a.dir, '.git', 'objects')).filter((d) => /^[0-9a-f]{2}$/.test(d)).flatMap((d) => readdirSync(join(a.dir, '.git', 'objects', d)).map((f) => d + f));
+    const commits = loose.filter((o) => git(a.dir, 'cat-file', '-t', o) === 'commit');
+    expect(commits.sort()).toEqual([git(a.dir, 'rev-parse', 'main'), oid!, next!].sort());
   });
 
   it('let another device fetch and take them, shown with the device they ran on and their plots, and tell who has the document open', async () => {

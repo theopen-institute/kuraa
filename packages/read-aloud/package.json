@@ -8,7 +8,7 @@
     "label": "Read aloud",
     "description": "Reads a document aloud, each word marked as it is said; a click on a word goes there: ⌥⌘R, or the document’s ⋯ menu.",
     "onByDefault": true,
-    "scope": "workspace",
+    "scope": "person",
     "category": "reading-aloud",
     "host": "./src/index.ts",
     "page": "./src/client.ts",

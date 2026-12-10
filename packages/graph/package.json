@@ -8,7 +8,7 @@
     "label": "Graph",
     "description": "The workspace as a graph: its documents and the links between them, or its codes and the documents coded with them; and beside each document, in the inspector, its local graph. Drag, zoom, and click one to open it.",
     "onByDefault": true,
-    "scope": "workspace",
+    "scope": "person",
     "category": "organising",
     "host": "./src/index.ts",
     "page": "./src/client.ts",

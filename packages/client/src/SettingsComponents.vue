@@ -83,13 +83,11 @@ const props = defineProps<{
   workspaceName: string | null;
   /** Features (0082) as the open workspace's host has them: on the host, on for the workspace, who may change that. */
   features: FeatureStatus[];
-  /** Every client half on for the workspace (hidden or not): for the You column and their parts of Settings. */
+  /** Every client half in use: for their parts of Settings. */
   featureParts: ActiveFeature[];
   /** How each feature stands with the others (0146): what it needs, adds to, and what builds on it. */
   featureRelations: Map<string, FeatureRelations>;
-  /** The features you hid, in this browser. */
-  hiddenFeatures: string[];
-  /** Features that may not be turned off or hidden now (0423 §2: the only surface in use that opens documents). */
+  /** Features that may not be turned off now (0423 §2: the only surface in use that opens documents). */
   kept?: readonly string[];
   /** The features for you and for this device (0417 §10), with a workspace open or none; which are switched; switching one for you. */
   scopedFeatures?: FeatureStatus[];
@@ -102,8 +100,8 @@ const props = defineProps<{
   editorsOff: string[];
   /**
    * Your settings kept in step among your computers (0205): which are set differently on this device (0201, step 2,
-   * as 0486 shows it here), and setting one so or giving that up; in the You tab, for formatting as you type and the
-   * features you hid. Absent where they are this device's alone anyway.
+   * as 0486 shows it here), and setting one so or giving that up; under For you, for formatting as you type and the
+   * features you switch (0592). Absent where they are this device's alone anyway.
    */
   here?: DeviceOverrides | null;
   /** Where to open at (0183): a kind's tab, and one component's page, once the host has said it has it. */
@@ -111,7 +109,7 @@ const props = defineProps<{
   /** Turn a device's feature on or off for this device (0417 §10), as Settings › Host does: on its page too (0585). */
   setDeviceFeature?: (id: string, on: boolean) => Promise<void>;
 }>();
-const emit = defineEmits<{ editorsOff: [ids: string[]]; hiddenFeatures: [ids: string[]]; available: [available: ComponentsAvailable | null]; show: [show: ComponentsShow | null]; host: [] }>();
+const emit = defineEmits<{ editorsOff: [ids: string[]]; available: [available: ComponentsAvailable | null]; show: [show: ComponentsShow | null]; host: [] }>();
 const { view, f, editable, flagged } = props.form;
 const checked = (e: Event) => (e.target as HTMLInputElement).checked;
 
@@ -288,9 +286,6 @@ async function setFeature(x: FeatureRow, on: boolean) {
     featureBusy.value = null;
   }
 }
-function toggleShown(id: string, shown: boolean) {
-  emit('hiddenFeatures', shown ? props.hiddenFeatures.filter((x) => x !== id) : [...props.hiddenFeatures, id]);
-}
 
 /** Each kind the host has any of, with how many. */
 const kinds = computed(() => {
@@ -305,8 +300,8 @@ const kinds = computed(() => {
 // ── How each stands for this person (0585, step 3): on or off where it is switched, and what needs attention.
 /** Whether a feature is wanted on where it is switched: by the workspace, or as chosen for you or this device. */
 const wanted = (x: FeatureRow) => !!x.status && (x.scope === 'workspace' ? x.status.workspace : chosenOn(x.status, choices.value));
-/** Whether a feature is on for this person: wanted, the host's say (what it needs on), and not hidden by them. */
-const onForMe = (x: FeatureRow) => wanted(x) && !!x.status?.on && !(x.scope === 'workspace' && props.hiddenFeatures.includes(x.id));
+/** Whether a feature is on for this person: wanted, and the host's say (what it needs on). */
+const onForMe = (x: FeatureRow) => wanted(x) && !!x.status?.on;
 /**
  * What keeps a feature from working here that someone can see to (0585, step 3): wanted on, it waits for a feature it
  * needs; written for another version of the page; refused by the shell; an environment of its not available. Not what
@@ -324,7 +319,7 @@ function stateOf(x: FeatureRow): string | null {
   const ws = props.workspaceName;
   if (x.scope === 'workspace') {
     if (!ws || !x.status) return T.forWorkspace;
-    return x.status.workspace ? T.onFor(ws) + (props.hiddenFeatures.includes(x.id) ? T.hidden : '') : T.offFor(ws);
+    return x.status.workspace ? T.onFor(ws) : T.offFor(ws);
   }
   if (!x.status) return null;
   if (x.scope === 'person') return wanted(x) ? T.onForYou : T.offForYou;
@@ -358,7 +353,7 @@ function rowsOf(t: ComponentsShow): FeatureRow[] {
   if (t === 'all') return featureRows.value;
   if (t === 'attention') return featureRows.value.filter(needsAttention);
   if (t === 'workspace') return featureRows.value.filter((x) => x.scope === 'workspace');
-  if (t === 'you') return featureRows.value.filter((x) => x.scope !== 'device');
+  if (t === 'you') return featureRows.value.filter((x) => x.scope === 'person');
   return featureRows.value.filter((x) => x.scope === 'device');
 }
 /** A filter's features, each part after what it serves (0585, step 1). */
@@ -440,17 +435,17 @@ function columnsFor(kind: Kind): Level[] {
   if (show.value === 'you') return kind === 'formats' ? ['editing'] : ['you'];
   return [show.value];
 }
-/** Which switch a feature's cell in a column has: the workspace's, shown for you, yours, or this device's. */
-function switchOf(c: Level, x: FeatureRow): 'workspace' | 'shown' | 'person' | 'device' {
+/** Which switch a feature's cell in a column has: the workspace's, yours, or this device's (0592: one each, at its level). */
+function switchOf(c: Level, x: FeatureRow): 'workspace' | 'person' | 'device' {
   if (c === 'on') return x.scope;
-  if (c === 'you') return x.scope === 'person' ? 'person' : 'shown';
+  if (c === 'you') return 'person';
   return c === 'device' ? 'device' : 'workspace';
 }
 const heads = computed<Record<Level, { label: string; who: string; about: string }>>(() => ({
   on: { label: S.components.onHead, who: S.components.onHeadWho, about: S.components.onHeadAbout },
   workspace: { label: L.workspace, who: L.workspaceWho, about: L.workspaceAbout },
   // Yours: in this browser, or on every device of yours where they follow you (0205), or this device's where set differently here (0241).
-  you: { label: L.you, who: !props.here ? L.youWho : props.here.on.includes('featuresHidden') ? L.youWhoHere : L.youWhoKept, about: props.here && !props.here.on.includes('featuresHidden') ? L.youAboutKept : L.youAbout },
+  you: { label: L.you, who: !props.here ? L.youWho : props.here.on.includes('personFeatures') ? L.youWhoHere : L.youWhoKept, about: props.here && !props.here.on.includes('personFeatures') ? L.youAboutKept : L.youAbout },
   editing: { label: L.editing, who: L.editingWho, about: props.here && !props.here.on.includes('editorsOff') ? L.editingAboutKept : L.editingAbout },
   device: { label: P.thisDevice, who: P.thisDeviceWho, about: S.components.deviceFeaturesAbout },
 }));
@@ -461,8 +456,8 @@ const showNote = computed(() => {
   return t === 'all' ? S.components.showAll : t === 'attention' ? S.components.showAttention : t === 'you' ? S.components.showYou : S.components.showDevice;
 });
 // ── Your choices on all your devices or this one only (0201, step 2, as 0486 shows it): formatting as you type, and
-// the features you hid, each beside its kind's heading.
-const DEVICE_CHOICE: Partial<Record<Kind, YouKey>> = { formats: 'editorsOff', features: 'featuresHidden' };
+// the features you switch (0592), each beside its kind's heading.
+const DEVICE_CHOICE: Partial<Record<Kind, YouKey>> = { formats: 'editorsOff', features: 'personFeatures' };
 /** What a feature's settings for you say they apply to: on every device of yours where your settings follow you (0205). */
 const featureSettingsYou = computed(() => (props.here ? S.components.featureSettingsYouKept : S.components.featureSettingsYou));
 
@@ -487,22 +482,17 @@ const featurePage = computed(() => {
   const parts = featureRows.value.filter((r) => partOf.value.get(r.id) === x.id);
   const kept = !!props.kept?.includes(x.id);
   const levels: PageLevel[] = [];
+  // One level each (0592): the workspace's, for everyone in it; yours, in every workspace; or this device's.
   if (x.scope === 'workspace') {
-    const shown = !props.hiddenFeatures.includes(x.id);
     levels.push({
       id: 'workspace', label: ws ? `“${ws}”` : L.workspace, who: L.workspaceWho, on: !!st?.workspace,
       may: !!(ws && st?.mayChange && featureBusy.value === null && !(st.workspace && kept)),
       why: !ws ? S.components.noWorkspace : !st ? L.notHere : st.workspace && kept ? S.components.onlyEditor : !st.mayChange ? P.setByWorkspace(ws) : null,
       set: (on) => void setFeature(x, on),
     });
-    levels.push({
-      id: 'you', label: L.you, who: heads.value.you.who, on: shown,
-      may: !!(ws && x.part && !(shown && kept)),
-      why: !ws ? S.components.noWorkspace : !x.part ? P.shownOnceOn(ws) : shown && kept ? S.components.onlyEditor : null,
-      set: (on) => toggleShown(x.id, on),
-    });
   } else if (x.scope === 'person') {
-    levels.push({ id: 'you', label: L.you, who: P.everyWorkspace, on: !!st && chosenOn(st, choices.value), may: !!st && !!props.setPersonFeature, why: null, set: (on) => props.setPersonFeature?.(x.id, on) });
+    const on = !!st && chosenOn(st, choices.value);
+    levels.push({ id: 'you', label: L.you, who: P.everyWorkspace, on, may: !!st && !!props.setPersonFeature && !(on && kept), why: on && kept ? S.components.onlyEditor : null, set: (on) => props.setPersonFeature?.(x.id, on) });
   } else {
     const lacks = rel?.lacks ?? [];
     levels.push({ id: 'device', label: P.thisDevice, who: P.thisDeviceWho, on: !!st && chosenOn(st, choices.value), may: !!st && !!props.setDeviceFeature && !lacks.length, why: lacks.length ? S.components.lacks(lacks) : null, set: (on) => void setDevice(x.id, on) });
@@ -539,7 +529,7 @@ const featurePage = computed(() => {
     id: x.id, title: x.label, description: x.description, partOf: parent && { id: parent.id, label: parent.label }, parts: parts.map((r) => ({ id: r.id, label: r.label })),
     about, relations, problems, levels, noLevel: null, panels,
     // Off here, so its settings (if it has any) cannot be drawn; on with no page part, it has none to draw.
-    panelsLater: !x.part && !(x.scope === 'workspace' ? st?.on && !props.hiddenFeatures.includes(x.id) : st && chosenOn(st, choices.value)),
+    panelsLater: !x.part && !(st?.on && chosenOn(st, choices.value)),
     deviceSettings: x.scope === 'device' && !!settings.device && !!st && chosenOn(st, choices.value),
     credentials: featureKeys(x.id), tools: toolsOf(x.id),
   };
@@ -729,12 +719,6 @@ watch(shownPage, (p) => {
                         <span v-for="r in featureRelations.get(x.id)?.refused ?? []" :key="r" class="component-about component-unavailable" :data-testid="`feature-refused-${x.id}`">{{ S.components.refused(r) }}</span>
                         <!-- Where its code would run, not available (0427 §6): what to see to is on its page. -->
                         <span v-for="e in environmentsOf(x.id).filter((e) => e.on && !e.available)" :key="`environment:${e.id}`" class="component-about component-unavailable" :data-testid="`feature-unavailable-${x.id}`">{{ S.components.unavailable(e.message) }}</span>
-                        <span v-if="show === 'you' && x.scope === 'person'" class="component-about">{{ S.components.forYou }}</span>
-                        <!-- Yours to show only once the workspace has it on: said, with the way to where that is decided. -->
-                        <span v-if="show === 'you' && x.scope === 'workspace' && workspaceName && x.status && !x.status.workspace" class="component-about component-unavailable" :data-testid="`feature-off-for-workspace-${x.id}`">
-                          {{ S.components.offForWorkspace }}
-                          <button type="button" class="link" :data-testid="`to-workspace-${x.id}`" @click="showFilter('workspace')">{{ S.components.show.workspace }} ›</button>
-                        </span>
                         <!-- How its credentials stand (0417's credentials step), yours whether or not a workspace has it on: added on its page. -->
                         <template v-if="show === 'all' || show === 'you'">
                           <span v-for="c in featureKeys(x.id)" :key="c.name" class="component-about" :data-testid="`feature-key-${c.name}`">{{ c.seat && !c.seat.here ? S.credentials.notOnServerShort : c.account ? S.components.credentialYours(c.account.name) : S.components.credentialNone }}</span>
@@ -762,6 +746,8 @@ watch(shownPage, (p) => {
                             <input
                               type="checkbox"
                               :checked="chosenOn(x.status, choices)"
+                              :disabled="chosenOn(x.status, choices) && !!kept?.includes(x.id)"
+                              :title="kept?.includes(x.id) ? S.components.onlyEditor : undefined"
                               :aria-label="S.components.onForYou(x.label)"
                               :data-testid="`feature-person-${x.id}`"
                               @change="setPersonFeature?.(x.id, checked($event))"
@@ -782,21 +768,6 @@ watch(shownPage, (p) => {
                             >
                           </label>
                           <span v-else class="component-none" :title="L.notHere">–</span>
-                        </template>
-                        <!-- A workspace's feature, shown or hidden for you once it is on there. -->
-                        <template v-else>
-                          <label v-if="x.status && workspaceName" class="component-check">
-                            <input
-                              type="checkbox"
-                              :checked="!hiddenFeatures.includes(x.id)"
-                              :disabled="!x.part || (!hiddenFeatures.includes(x.id) && !!kept?.includes(x.id))"
-                              :aria-label="S.components.forLevel(x.label, L.you)"
-                              :title="!x.part ? S.components.shownWhenOn : kept?.includes(x.id) ? S.components.onlyEditor : undefined"
-                              :data-testid="`feature-shown-${x.id}`"
-                              @change="toggleShown(x.id, checked($event))"
-                            >
-                          </label>
-                          <span v-else class="component-none" :title="workspaceName ? L.notHere : S.components.noWorkspace">–</span>
                         </template>
                       </td>
                     </tr>

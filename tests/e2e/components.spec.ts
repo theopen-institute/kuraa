@@ -99,15 +99,19 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     await expect(all.getByTestId('component:feature:sidebar')).toBeVisible();
     // Where the workspace decides, every feature it switches, none folded.
     await page.getByTestId('show:workspace').click();
-    await expect(page.getByTestId('component:feature:sidebar')).toBeVisible();
+    await expect(page.getByTestId('component:feature:editor')).toBeVisible();
+    // The sidebar a person's (0592), not the workspace's to switch.
+    await expect(page.getByTestId('component:feature:sidebar')).toHaveCount(0);
     await expect(page.getByTestId('group-toggle:system')).toHaveCount(0);
     await page.getByTestId('show:all').click();
     // Each row says how it stands for you (0585, step 3): a device's feature, on or off for this device, its switch in
-    // its row; a workspace's, on or off for it.
+    // its row; a workspace's, on or off for it; a person's, on or off for you (0592).
     await expect(page.getByTestId('status-env-podman')).toHaveText(/^(On|Off) for this device$/);
     await expect(page.getByTestId('component:feature:env-podman').getByTestId('feature-this-device-env-podman')).toBeVisible();
-    await expect(page.getByTestId('status-cover')).toHaveText(/^(On|Off) for “/);
-    await expect(page.getByTestId('component:feature:cover').getByTestId('feature-cover')).toBeVisible();
+    await expect(page.getByTestId('status-details')).toHaveText(/^(On|Off) for “/);
+    await expect(page.getByTestId('component:feature:details').getByTestId('feature-details')).toBeVisible();
+    await expect(page.getByTestId('status-cover')).toHaveText(/^(On|Off) for you$/);
+    await expect(page.getByTestId('component:feature:cover').getByTestId('feature-person-cover')).toBeVisible();
     await expect(page.getByTestId('preferences-components')).toHaveCount(0);
     // What each gives to running code, and its downloads, on its page (0585, step 3), not in the list: R is given
     // (engine-r's), but not on, as the host's flags name no language.
@@ -221,7 +225,7 @@ test('on the shared host too, only your editing behaviour can change', async ({ 
   await expect(page.getByTestId('pref-run')).toHaveCount(0);
   await page.getByTestId('subpanel-back').click();
   await expect(page.getByTestId('component:format:rmarkdown')).toBeVisible();
-  // Features: in All, each with its one switch; shown or hidden for you in For you.
+  // Features: in All, each with its one switch; yours alone in For you (0592).
   await expect(page.getByTestId('components-features').getByTestId('column:you')).toHaveCount(0);
   await page.getByTestId('show:you').click();
   await expect(page.getByTestId('components-features').getByTestId('column:you')).toBeVisible();

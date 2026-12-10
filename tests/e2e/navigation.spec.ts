@@ -1,14 +1,30 @@
 // Navigation is made of components (docs/decisions/0087-navigation-is-made-of-components.md):
 // the sidebar (a layout) and the file tree (a view) are features on by default.
-// With the sidebar off for a workspace, the core's own menu at the upper left
-// still opens files, makes them, and reaches Settings; turned on again, the
-// sidebar is back.
-import { expect, test } from '@playwright/test';
+// With the sidebar off for you (a person's feature, 0592), the core's own menu
+// at the upper left still opens files, makes them, and reaches Settings; turned
+// on again, the sidebar is back.
+import { expect, test, type Page } from '@playwright/test';
 import { E2E, KEYS } from './env.js';
+import { openYourSettings } from './sidebar.js';
 
 const api = (path: string, init: RequestInit = {}) =>
   fetch(`${E2E.url}${path}`, { ...init, headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' } });
-const turn = (id: string, on: boolean) => api(`/api/features/${id}`, { method: 'PATCH', body: JSON.stringify({ on, by: { name: 'Navigator', email: 'n@example.org', color: '#123456' } }) });
+
+/** The sidebar switched for you, in Settings › Components under For you: from the sidebar's menu, or the menu drawn where there is none. */
+async function sidebarForYou(page: Page, on: boolean): Promise<void> {
+  const fallback = page.getByTestId('fallback-menu');
+  await expect(page.getByTestId('workspace-switcher').or(fallback).first()).toBeVisible();
+  if (await fallback.isVisible()) {
+    await fallback.click();
+    await page.getByTestId('fallback-settings').click();
+  } else await openYourSettings(page);
+  await page.getByTestId('settings-tab-components').click();
+  await page.getByTestId('show:you').click();
+  const mine = page.getByTestId('feature-person-sidebar');
+  if (on) await mine.check();
+  else await mine.uncheck();
+  await page.getByTestId('settings-close').click();
+}
 
 test('with the sidebar off, the menu at the upper left opens files, makes them and reaches Settings', async ({ page }) => {
   const id = Date.now().toString(36);
@@ -21,8 +37,7 @@ test('with the sidebar off, the menu at the upper left opens files, makes them a
   await expect(page.getByTestId('fallback-menu')).toHaveCount(0);
 
   try {
-    expect((await turn('sidebar', false)).status).toBe(200);
-    await page.reload();
+    await sidebarForYou(page, false);
     await expect(page.getByTestId('fallback-menu')).toBeVisible();
     await expect(page.getByTestId('workspace-switcher')).toHaveCount(0);
     await expect(page.getByTestId(`file:${path}`)).toHaveCount(0);
@@ -45,8 +60,12 @@ test('with the sidebar off, the menu at the upper left opens files, makes them a
     await page.getByTestId('fallback-settings').click();
     await expect(page.getByTestId('settings-window')).toBeVisible();
     await expect(page.getByTestId('settings-tab-you')).toHaveAttribute('aria-current', 'page');
+    await page.getByTestId('settings-close').click();
+    // Off for you, it stays off as the page is opened again.
+    await page.reload();
+    await expect(page.getByTestId('fallback-menu')).toBeVisible();
   } finally {
-    expect((await turn('sidebar', true)).status).toBe(200);
+    await sidebarForYou(page, true);
   }
   await page.reload();
   await expect(page.getByTestId(`file:${path}`)).toBeVisible();

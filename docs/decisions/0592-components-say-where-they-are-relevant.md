@@ -5,7 +5,7 @@ features is a workspace's, and so how Settings › Components is laid out
 ([0585](0585-components-listed-by-what-they-are.md)). Who may change a workspace's settings
 ([0201](0201-settings-the-hosts-the-workspaces-and-yours.md)) is unchanged.
 
-**Status: step 1 built** (the contract). Steps 2 to 4 not yet.
+**Status: steps 1 and 2 built** (the contract; the levels moved). Steps 3 and 4 not yet.
 
 > Asked for by the owner (2026-12-10): *"Components are still kind of a mess. I think the underlying reason is that the
 > semantics are wrong. Components themselves may need to declare where they are relevant and to whom. For example,
@@ -61,8 +61,8 @@ Kuraa's own each say theirs.
 
 | Level | Features |
 | --- | --- |
-| **This workspace** | Document details (the fields, statuses and labels its documents carry); Shapes; Document sets; Documents in documents; Links (a link names its document by an id in its header: without the feature it is dead); Annotations, with Comments and Coding (kept beside its documents, with its codebook); Kuraa Khaani; Templates (which of its folders are templates); Publish (served by its servers) |
-| **You** | Composition mode, Find and replace, Word counts, Outline, One text, Header art, Corkboard and outline, Inspector, Graph, History, Search, Quick open, the Library and Reference libraries (as now), Read aloud and its voices (as now), Running code (its packages the workspace's), Preview, Export, Import, Devices, Personal backup (as now), Mermaid and DAGitty (as now), the theme editor (as now); and the app's own (Editor, Sidebar, File tree), folded |
+| **This workspace** | Document details (the fields, statuses and labels its documents carry); Shapes; Document sets; Documents in documents; Links (a link names its document by an id in its header: without the feature it is dead); Annotations, with Comments and Coding (kept beside its documents, with its codebook); Kuraa Khaani; Templates (which of its folders are templates); Publish (served by its servers); and the Editor (editing together is a room the workspace keeps: see step 2) |
+| **You** | Composition mode, Find and replace, Word counts, Outline, One text, Header art, Corkboard and outline, Inspector, Graph, History, Search, Quick open, the Library and Reference libraries (as now), Read aloud and its voices (as now), Running code (its packages the workspace's), Preview, Export, Import, Devices, Personal backup (as now), Mermaid and DAGitty (as now), the theme editor (as now); and the app's own (Sidebar, File tree), folded |
 | **This device** | As now: the menu bar, pop-up menus, notifications, haptics, R, Podman, Pandoc, TinyTeX |
 
 ### Settings › Components
@@ -78,7 +78,7 @@ Components section.
 1. **The contract** (built, below).
 2. **The levels moved**: Kuraa's own features as the table says, and the page following (a person's feature's switch
    and its settings for the workspace, on its page); what was said before carried over: a feature you hid, off for
-   you; a workspace's `on` for a feature now a person's, no longer read; *hidden for you* gone.
+   you; a workspace's `on` for a feature now a person's, no longer read; *hidden for you* gone (built, below).
 3. **Settings › Components laid out by level**, as above, the filter gone.
 4. **The wiki**: *Using Kuraa*'s pages on Settings and on each feature, where they say who switches it.
 
@@ -100,6 +100,30 @@ Components section.
   component (Hello) says `"person"`. Test features made by `manifestOf` are a workspace's unless the test says.
 - **Said for authors**: the manifest's JSON Schema, `FeatureScope`'s comment, and *Making components* › *Where it is
   on: scope*, which asks the question above.
+
+### Step 2: the levels moved
+
+- **A person's now**, in their manifests: Composition mode, Find and replace, Word counts, Outline, One text, Header
+  art, Corkboard and outline, Inspector, Graph, History, Search, Quick open, the Library, Read aloud, Running code,
+  Preview, Export, Import (with Notion and Obsidian import), Devices, the Sidebar and the File tree (23). **The
+  Editor stays the workspace's**: its host half keeps the room people edit in together, which the rule gives the
+  workspace, and nobody switches it anyway. The rest of the table's workspace features already were.
+- **One switch each.** The page uses a workspace's feature wherever it is on for the workspace, and a person's or a
+  device's as switched (`activeFeatures`, `featureRelations`, which says a feature waits for one switched off for
+  you, as it said one hidden). A component's page shows its one level; *For you* lists a person's features alone, each
+  with its switch, disabled (*the only editor*) where it is the only one that opens documents; the *shown for you*
+  switch, *· hidden for you* and *Off for this workspace: shown for you once it is on there* are gone. **Default or
+  This device** (0486) beside *Features* under *For you* is now that of your switches (`personFeatures`), as it was
+  of what you hid; the You level says *On for you only, in every workspace*.
+- **Carried over**, once the open workspace's host has said how its features stand (`hiddenAsChoices`): each feature
+  you hid that is now a person's, switched off for you where you had not switched it; a workspace's no longer hidden;
+  your switches and the emptied list kept as your settings are, so your other devices have them too. A workspace's
+  `on: false` for a feature now a person's is not read, as step 1 said; nothing is written over in it.
+- **With no workspace open**, a person's feature whose host half has a part for the workspace (Corkboard, Search,
+  Preview…) is off (`HostFeatures.scoped`): it has nothing to work on, and its routes would answer nothing. One with
+  only a page part (Find, Outline, the file tree) runs there as before, harmlessly.
+- **Running code's packages** stay the workspace's, on its page, its feature now a person's (step 1's settings for a
+  workspace). *Using Kuraa* says who switches what.
 
 ## Not decided
 

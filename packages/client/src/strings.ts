@@ -1587,14 +1587,14 @@ export const S = {
       workspaceAbout: 'On for everyone in the open workspace.',
       you: 'You',
       youWho: 'this browser',
-      youAbout: 'Shown for you only, on this device. Hidden, it still works for everyone else.',
+      youAbout: 'On for you only, in every workspace, on this device. Nobody else sees a difference.',
       editing: 'Formatting',
       editingWho: 'as you type',
       editingAbout: 'Formatting as you type, on this device. Off, you edit the file’s text as written.',
       /** Where your settings follow you (0205), and where a kind of them is set differently on this device (0241). */
       youWhoKept: 'your devices',
       youWhoHere: 'this device',
-      youAboutKept: 'Shown for you only, on all your devices. Hidden, it still works for everyone else.',
+      youAboutKept: 'On for you only, in every workspace, on all your devices. Nobody else sees a difference.',
       editingAboutKept: 'Formatting as you type, on all your devices. Off, you edit the file’s text as written.',
       notHere: 'Not switched at this level',
     },
@@ -1603,7 +1603,6 @@ export const S = {
     noWorkspace: 'Open a workspace to switch components for it.',
     workspaceMayNot: 'Only someone who may change the workspace’s settings turns its features on and off.',
     onlyEditor: 'The only editor in use: documents would have nothing to open them. Turn another on first.',
-    shownWhenOn: 'Shown or hidden for you once it is on for this workspace.',
     /** A feature the workspace has on that this host lacks (0201). */
     featureMissing: 'On for this workspace, but this host doesn’t have it: it does nothing here.',
     /** How a feature stands with others (0146): what it requires, adds to, and what builds on it. */
@@ -1638,7 +1637,6 @@ export const S = {
       thisDevice: 'This device',
       thisDeviceWho: 'here only',
       setByWorkspace: (workspace: string) => `Set by whoever may change “${workspace}”’s settings.`,
-      shownOnceOn: (workspace: string) => `Shown or hidden for you once it is on for “${workspace}”.`,
       notInUse: 'Any settings it has show here once it is on.',
       deviceSettings: 'Its settings for this device are in Settings › Host.',
       toHost: 'Host ›',
@@ -1674,7 +1672,6 @@ export const S = {
     state: {
       onFor: (workspace: string) => `On for “${workspace}”`,
       offFor: (workspace: string) => `Off for “${workspace}”`,
-      hidden: ' · hidden for you',
       forWorkspace: 'Switched for each workspace',
       onForYou: 'On for you',
       offForYou: 'Off for you',
@@ -1708,14 +1705,12 @@ export const S = {
     deviceChoice: {
       default: 'Default',
       here: 'This device',
-      items: { formats: 'Formatting as you type', features: 'Which features are shown' } as Record<'formats' | 'features', string>,
+      items: { formats: 'Formatting as you type', features: 'Which features are on for you' } as Record<'formats' | 'features', string>,
       label: (what: string) => `${what}: Default or This device`,
       about: 'Default: the same on all your devices. This device: a change made here stays here. Set back to Default, this device takes your other devices’ choices.',
     },
     /** A feature yours to show only once the workspace has it on. */
-    offForWorkspace: 'Off for this workspace: shown for you once it is on there.',
     /** A person's feature (0417 §10): on for you in every workspace, and with none open; switched here, kept with your settings. */
-    forYou: 'On for you in every workspace, and with none open.',
     onForYou: (label: string) => `${label} · on for you`,
     /** What a feature contributes to running code (0427 §6), said on its page. */
     gives: {

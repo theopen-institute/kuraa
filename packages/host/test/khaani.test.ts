@@ -1,13 +1,13 @@
 // Kuraa Khaani (docs/decisions/0570-kuraa-khaani.md) on a host: a folder made a project, a document of a kind made in
 // its kind's folder, one written from another (given an id for the link, and linked by it), the project's documents,
 // links and next steps, and a document given a kind.
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { standardManifests } from '@kuraa-writer/features';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { khaaniFeature } from '@kuraa-writer/khaani';
+import { ARRANGING, khaaniFeature } from '@kuraa-writer/khaani';
 import { shapesFeature } from '@kuraa-writer/shapes';
 import { startHost, type RunningHost } from '../src/index.js';
 
@@ -27,6 +27,11 @@ describe('Kuraa Khaani', () => {
   };
   const post = (path: string, body: object) => json(`/api/features/khaani/${path}`, { method: 'POST', body: JSON.stringify({ ...body, by: ANA }) });
   const file = (p: string) => readFileSync(join(dir, p), 'utf8');
+  // Documents kept in their kinds' folders (0599) only where a test asks: the others' stay where they put them.
+  const was = { ...ARRANGING };
+  beforeAll(() => Object.assign(ARRANGING, { on: false, firstMs: 100, quietMs: 200 }));
+  afterEach(() => void (ARRANGING.on = false));
+  afterAll(() => Object.assign(ARRANGING, was));
 
   beforeEach(async () => {
     dir = mkdtempSync(join(tmpdir(), 'kuraa-khaani-'));
@@ -204,5 +209,42 @@ describe('Kuraa Khaani', () => {
     expect(w.days.reduce((n: number, d: { net: number }) => n + d.net, 0)).toBe(8);
     const p = await json('/api/features/khaani/project?folder=study');
     expect(p.documents.find((d: { path: string }) => d.path === 'study/notes/noon.md').words).toBe(3);
+  });
+
+  it('keeps each document of a kind in its kind’s folder, and follows a kind’s folder renamed (0599)', async () => {
+    ARRANGING.on = true;
+    mkdirSync(join(dir, 'study/Observations/Site A'), { recursive: true });
+    writeFileSync(join(dir, 'study/Observations/dawn.md'), '---\ntitle: Another dawn\nkhaani-type: observation\n---\n\nStill dark.\n');
+    writeFileSync(join(dir, 'study/Observations/Site A/noon.md'), '---\ntitle: Noon\nkhaani-type: observation\n---\n\nHot.\n');
+    writeFileSync(join(dir, 'study/Observations/memo.md'), '---\ntitle: A memo among them\nkhaani-type: field-memo\n---\n\nRetold.\n');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'More');
+    await post('project', { folder: 'study' });
+
+    // Out of place: into its kind's folder, numbered where its name is taken there; in its place (deeper too): left.
+    await expect.poll(() => existsSync(join(dir, 'study/Observations/dawn-2.md')), { timeout: 10_000 }).toBe(true);
+    expect(existsSync(join(dir, 'study/notes/dawn.md'))).toBe(false);
+    expect(file('study/Observations/dawn-2.md')).toContain('title: Dawn at the market');
+    await expect.poll(() => existsSync(join(dir, 'study/Field memos/memo.md')), { timeout: 10_000 }).toBe(true);
+    expect(existsSync(join(dir, 'study/Observations/Site A/noon.md'))).toBe(true);
+    expect(existsSync(join(dir, 'study/loose.md'))).toBe(true);
+    expect(git(dir, 'log', '-1', '--format=%s', '--', 'study/Field memos/memo.md')).toBe('Keep memo.md with the field memos, in study/Field memos');
+
+    // Given a kind: moved to its folder.
+    await post('kind', { path: 'study/loose.md', kind: 'reading-response' });
+    await expect.poll(() => existsSync(join(dir, 'study/Reading responses/loose.md')), { timeout: 10_000 }).toBe(true);
+    expect(existsSync(join(dir, 'study/loose.md'))).toBe(false);
+
+    // A kind's folder renamed: the project's file follows it, and nothing is moved back.
+    expect((await api('/api/files', { method: 'PATCH', body: JSON.stringify({ from: 'study/Observations', to: 'study/Field notes' }) })).status).toBe(200);
+    await expect.poll(() => file('study/.kuraa-khaani.yml'), { timeout: 10_000 }).toContain('observation: Field notes');
+    expect(file('study/.kuraa-khaani.yml')).toContain('field-memo: Field memos');
+    const p = await json('/api/features/khaani/project?folder=study');
+    expect(p.project.folders.observation).toBe('Field notes');
+    await new Promise((r) => setTimeout(r, 1000));
+    expect(existsSync(join(dir, 'study/Observations'))).toBe(false);
+    expect(existsSync(join(dir, 'study/Field notes/Site A/noon.md'))).toBe(true);
+    const { path } = await post('new', { folder: 'study', kind: 'observation', title: 'Dusk' });
+    expect(path).toBe('study/Field notes/dusk.md');
   });
 });

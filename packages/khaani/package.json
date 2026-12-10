@@ -38,7 +38,7 @@
       "shapes.workspace": "1.1",
       "shapes.set-aside": "1.0"
     },
-    "may": ["workspace.edit", "workspace.header", "workspace.create", "workspace.delete", "notify"]
+    "may": ["workspace.edit", "workspace.header", "workspace.create", "workspace.move", "workspace.delete", "notify"]
   },
   "exports": {
     ".": "./src/index.ts",

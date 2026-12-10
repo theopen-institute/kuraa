@@ -8,7 +8,7 @@
 //                     kindsFrom:                where a document's kind was said before (an import's field), copied from
 //                       field: type
 //                       values: { Observation: observation, Field memo: field-memo }
-//                     folders:                  where new documents of each kind are put, in the project's folder
+//                     folders:                  where documents of each kind are kept, in the project's folder (0599: moved there)
 //                       observation: Observations
 //   its documents   those anywhere in the folder whose header names a kind:
 //                     khaani-type: field-memo
@@ -63,7 +63,7 @@ export interface Project {
   code: string | null;
   /** Where a document's kind is copied from: a header field, and the kind each of its values says; null for none. */
   kindsFrom: KindsFrom | null;
-  /** Where new documents of each kind are put, a folder inside the project's ('' the project's own). */
+  /** Where documents of each kind are kept (0599: moved there, and new ones made there), a folder inside the project's ('' the project's own). */
   folders: Record<Kind, string>;
 }
 
@@ -125,8 +125,52 @@ export function withProjectCode(text: string, code: string | null): string {
   return doc.toString();
 }
 
+/** A project's file with the folder a kind's documents are kept in set (0599: one renamed), all else it says kept as written. */
+export function withKindFolder(text: string, kind: Kind, folder: string): string {
+  const doc = parseDocument(text);
+  if (doc.errors.length) throw new Error('The project’s file cannot be read as YAML: mend it by hand first');
+  doc.setIn(['folders', kind], folder);
+  return doc.toString();
+}
+
+// ── A kind's folder (0599) ──────────────────────────────────────────────────
+
+/** The folder a project keeps a kind's documents in, as a path of the workspace ('' the top level). */
+export const kindFolderOf = (project: Project, kind: Kind): string => [project.folder, project.folders[kind]].filter(Boolean).join('/');
+
+/** Whether a path is in a folder, or a folder inside it ('' holds everything): as a Mac or Windows names files, case aside. */
+const within = (path: string, folder: string) => !folder || path.toLowerCase().startsWith(`${folder.toLowerCase()}/`);
+
+/**
+ * Where a project's document of a kind is to go (0599): its kind's folder, or null where it is in its place already. In
+ * its place is in its kind's folder or a folder inside it (kept as the writer arranged them), and not deeper in another
+ * kind's folder: a field memo under *Observations/Field memos* is moved, as one under *Observations* is.
+ */
+export function placeFor(project: Project, path: string, kind: Kind): string | null {
+  const own = kindFolderOf(project, kind).toLowerCase();
+  const deepest = KINDS.map((k) => kindFolderOf(project, k)).filter((f) => within(path, f)).sort((a, b) => b.length - a.length)[0];
+  return deepest !== undefined && deepest.toLowerCase() === own ? null : kindFolderOf(project, kind);
+}
+
+/**
+ * The kind folders of a project as they are once a folder of the workspace is renamed or moved (0599): each that was it,
+ * or inside it, where it is now, inside the project's folder. One taken out of the project is left as it was said (its
+ * documents left the project with it). Only those that changed.
+ */
+export function kindFoldersMoved(project: Project, from: string, to: string): Partial<Record<Kind, string>> {
+  const out: Partial<Record<Kind, string>> = {};
+  for (const k of KINDS) {
+    const at = kindFolderOf(project, k);
+    if (!at || at === project.folder || (at !== from && !at.startsWith(`${from}/`))) continue;
+    const now = to + at.slice(from.length);
+    if (project.folder && !now.startsWith(`${project.folder}/`)) continue;
+    out[k] = project.folder ? now.slice(project.folder.length + 1) : now;
+  }
+  return out;
+}
+
 /** A new project's file. */
-export const newProjectFile = (): string => `# Kuraa Khaani project (docs/decisions/0570): where new documents of each kind are put.\n${stringify({ folders: Object.fromEntries(KINDS.map((k) => [k, KIND[k].folder])) })}`;
+export const newProjectFile = (): string => `# Kuraa Khaani project (docs/decisions/0570): where documents of each kind are kept.\n${stringify({ folders: Object.fromEntries(KINDS.map((k) => [k, KIND[k].folder])) })}`;
 
 // ── A concept map ───────────────────────────────────────────────────────────
 

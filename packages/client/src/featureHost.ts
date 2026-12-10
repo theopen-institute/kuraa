@@ -10,15 +10,15 @@ import { computed, ref, shallowRef, watch, type Ref } from 'vue';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
 import { KURAA_FILE_MARKS, SHELL_MENUS_2, SHELL_VIEWS, browserStorage, type Page, type CodeSession, type CoreHost, type FileMark, type NavigationFile, type Elsewhere, type FeatureMenuEntry, type FeatureMenuItem, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type Surface, type SurfaceFrame, type SurfaceNarrow, type WindowClosing, type DocumentMenuContext, type FeaturePoints, type OpenDocument, type RoomsService, type BlocksService, type NameInFiles, type DocumentRunner, type EditorCommand, type FormatsService, type Room } from '@kuraa-writer/page-kit';
-import { HOST_SLOT_POINTS, isDeviceSlot, isWorkspaceSlot, type DeviceSlot, type FeatureSettings, type Json, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
+import { HOST_SLOT_POINTS, isDeviceSlot, isWorkspaceSlot, type DeviceSlot, type FeatureSettings, type Json, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
 import { type SyncStateService } from '@kuraa-writer/page-kit';
 import { claimKeys, commandHelp, commandSlot, commandsOf, isCommandItem, isMenuNote, menuItem, normalKeys, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
 import type { EditorView } from 'prosemirror-view';
 import type { HostApi } from './api.js';
 import { EDITOR_FOOTER, type FooterLine, type ShownView } from '@kuraa-writer/editor/contract';
 import { contributedTo, ownTo, pointRefusals, providerFor, providersFor, slotProvided, surfaceToTurnOn, tabsOf, type Slot } from './pointsInUse.js';
-import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, contributionsFor, namesPoint, saveHiddenFeatures, type ActiveFeature, type FeatureApp, type FeatureChoices, type ShellWindow } from './features.js';
-import { loadPersonFeatures, savePersonFeatures, type DeviceFeatures } from './featureScopes.js';
+import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, contributionsFor, namesPoint, type ActiveFeature, type FeatureApp, type ShellWindow } from './features.js';
+import type { DeviceFeatures } from './featureScopes.js';
 import type { HubApi } from './hubApi.js';
 import { isNarrow, narrowForm, readSurfaces, type PanelPlace, type PlacedSurface, type Refusal, type SurfacePanel } from './surfaces.js';
 import { editorLayer, editorLayers, layerFor } from './editorLayer.js';
@@ -34,6 +34,7 @@ import type { ContextItem } from './ContextMenu.vue';
 import type { PopupMenu } from '@kuraa-writer/platform-kit';
 import { SPEND, type Budget, type Moment } from '@kuraa-writer/page-kit';
 import { useComponentClients } from './componentClients.js';
+import { useFeatureStatus } from './featureStatus.js';
 import { useShownFrame } from './shownFrame.js';
 
 
@@ -193,69 +194,10 @@ export function useFeatureHost(o: FeatureHostOptions) {
   // kept under it, so an answer from the workspace shown before never lands on this one's.
   const stopShowingHost = showHost(() => api.value);
 
-  // How each feature stands for the open workspace: asked when it opens, and again when told something changed.
-  const status = shallowRef<FeatureStatus[]>([]);
-  /** The host has said how features stand for this workspace. */
-  const known = ref(false);
-  /** The features this person hid before 0592, until they are carried over to their switches (hiddenAsChoices, in App). */
-  const hidden = ref(loadHiddenFeatures());
-  /** The features for you switched on or off (0417 §10), as this page has them: yours, kept as your settings are. */
-  const personChosen = shallowRef<Record<string, boolean>>(loadPersonFeatures());
-  /** Which features for you and for this device are switched on or off. */
-  const choices = computed((): FeatureChoices => ({ person: personChosen.value, device: o.device?.choices() ?? {} }));
-  /** How the features for you and for this device stand with no workspace open, as the hub says (0417 §10). */
-  const scopedStatus = shallowRef<FeatureStatus[]>([]);
-  /** What the open workspace chose for its slots (0417 §7), as its host says: asked with how features stand. */
-  const workspaceSlots = shallowRef<SlotChoices>({});
-  watch(() => o.hub?.() ?? null, (hub) => {
-    if (!hub) return;
-    hub.scopedFeatures().then((list) => {
-      if ((o.hub?.() ?? null) === hub && list && JSON.stringify(list) !== JSON.stringify(scopedStatus.value)) scopedStatus.value = list;
-    }, () => undefined);
-  }, { immediate: true });
   const messages = new FeatureMessages();
-  let asked = 0;
-  /** Asking again after the host did not answer (0189): how long until then, and the timer. */
-  let retryMs = 0;
-  let retry: ReturnType<typeof setTimeout> | undefined;
-  async function load() {
-    const at = api.value;
-    const n = ++asked;
-    clearTimeout(retry);
-    let list: FeatureStatus[];
-    let slots: SlotChoices;
-    try {
-      [list, slots] = await Promise.all([at.features(), at.slots()]);
-    } catch (e) {
-      // No answer is not "no features": what is drawn stays as it is (or as assumed, until the host has said), and the
-      // host is asked again, a little later each time. Taken as none, every feature stopped, navigation went and every
-      // open document was opened again, until something else happened to ask.
-      if (at !== api.value || n !== asked) return;
-      retryMs = Math.min(retryMs ? retryMs * 2 : 1000, 30_000);
-      console.warn(`[kuraa] the host did not say how features stand; asking again in ${retryMs / 1000}s`, e);
-      retry = setTimeout(() => {
-        if (at === api.value && n === asked) void load();
-      }, retryMs);
-      return;
-    }
-    if (at !== api.value || n !== asked) return;
-    retryMs = 0;
-    // Only a change is taken: the same answer keeps what is drawn from it.
-    if (JSON.stringify(list) !== JSON.stringify(status.value)) status.value = list;
-    if (JSON.stringify(slots) !== JSON.stringify(workspaceSlots.value)) workspaceSlots.value = slots;
-    known.value = true;
-  }
   const momentListeners = new Set<(m: Moment) => void>();
   const { clients, stop: stopClients } = useComponentClients(o);
-
-  watch([api, ready], () => {
-    clearTimeout(retry);
-    retryMs = 0;
-    status.value = [];
-    workspaceSlots.value = {};
-    known.value = false;
-    if (ready.value) void load();
-  }, { immediate: true });
+  const { status, known, hidden, personChosen, choices, workspaceSlots, load, settled, statusNow, scoped, turn, setHidden, setPersonChoices, stop: stopStatus } = useFeatureStatus(o);
 
   /** Told when the host says a tool changed (downloaded, removed): components that follow tools (0089). */
   const toolListeners = new Set<() => void>();
@@ -433,14 +375,6 @@ export function useFeatureHost(o: FeatureHostOptions) {
   };
   /** Told, by feature, when the page parts in use change, so contributions to its points may have (0146). */
   const contributionListeners = new Map<string, Set<() => void>>();
-  /** The host has said how features stand for the open workspace. */
-  const settled = computed(() => known.value && ready.value);
-  /**
-   * How features stand now: as the open workspace's host says, once it has; until then, and with none open, the features
-   * for you and for this device as the hub says (0417 §10), so that those on run there too, and run on across a change of
-   * workspace, as both list them.
-   */
-  const statusNow = computed(() => (settled.value ? status.value : scopedStatus.value));
   // The page parts in use offer each other services (0298): those of `features`, as they stand when one is asked for.
   const contexts = new FeatureContexts(app, messages, () => statusNow.value, (): readonly ActiveFeature[] => features.value);
 
@@ -457,8 +391,6 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const citing = computed(() => slotProvided('citing', provider('citing')?.given ?? null));
   /** The page parts in use, for their parts of Settings: since 0592 those in use, as none is hidden for one person. */
   const forSettings = features;
-  /** The features for you and for this device (0417 §10), as they stand now: for Settings › Components and Settings › Host. */
-  const scoped = computed(() => statusNow.value.filter((s) => (s.scope ?? 'workspace') !== 'workspace'));
   /** How each feature stands with the others (0146): what it needs, adds to, and what builds on it, for Settings › Components. */
   // With what the shell refused of each (0417 §2: keys others have, surfaces it cannot place).
   const relations = computed(() => {
@@ -486,23 +418,6 @@ export function useFeatureHost(o: FeatureHostOptions) {
       }
     }
   });
-  /** Turn a feature on or off for the workspace (Settings › Components), and follow it once it is. */
-  async function turn(id: string, on: boolean) {
-    const at = api.value;
-    const s = await at.setFeature(id, { on }, o.person());
-    if (at !== api.value) return;
-    o.notify(on ? S.features.turnedOn(s.label) : S.features.turnedOff(s.label));
-    await load();
-  }
-  function setHidden(ids: string[]) {
-    hidden.value = ids;
-    saveHiddenFeatures(ids);
-  }
-  /** The features for you switched on or off, whole (yours from another computer, or changed here): kept in this browser too. */
-  function setPersonChoices(switches: Record<string, boolean>) {
-    personChosen.value = switches;
-    savePersonFeatures(switches);
-  }
 
   // The page alone (0120): asked by a component (composition mode); the app hides all else and goes full screen.
   const pageAlone = ref(false);
@@ -1091,7 +1006,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   }, { immediate: true });
   function dispose() {
     stopShowingHost();
-    clearTimeout(retry);
+    stopStatus();
     stopClients();
     for (const [id, fn] of activated) stop(id, fn);
     activated.clear();

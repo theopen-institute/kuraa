@@ -4,7 +4,7 @@
 // Its settings, for the spike, from its environment:
 //   KURAA_NOTES_DIR      the notes (default: ~/Library/Application Support/Kuraa Notes/Notes)
 //   KURAA_NOTES_DATA     its own data: its keys, apart from Kuraa's (default: … /Kuraa Notes/Data)
-//   KURAA_NOTES_BUNDLES  packages/host-bare/dist, where notes.bundle and git-worker.bundle are; unset, no sync
+//   KURAA_NOTES_BUNDLES  packages/host-bare/dist, where notes.bundle is; unset, no sync
 //   KURAA_INVITE         an invite link to a workspace, joined where the notes' folder is not there yet
 import AppKit
 import SwiftUI

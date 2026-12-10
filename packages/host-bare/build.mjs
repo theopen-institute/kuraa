@@ -270,8 +270,12 @@ const start = [
 await bundle('host', join(HERE, 'src/main.ts'), start);
 await bundle('phone', join(HERE, 'src/phone.ts'), start);
 // The notes app's host (src/notes.ts, 0601): one workspace synced, serving nothing; and the floor under it, the sync
-// stack alone (src/sync-floor-probe.ts), on a computer.
-await bundle('notes', join(HERE, 'src/notes.ts'), start);
+// stack alone (src/sync-floor-probe.ts), on a computer. The notes host runs libgit2 on the host's thread, not on a
+// thread of libgit2's (0266), unless the app asks for one (KURAA_GIT_THREAD=1): that thread is a second V8 of its own, about 25
+// MB of the notes host's memory (0601 §5), there to keep the host's thread free for live editing and the page, which
+// the notes host has neither of, and a notes workspace's git calls take milliseconds.
+const NOTES_ALONE = "if (process.env.KURAA_GIT_THREAD === undefined) process.env.KURAA_GIT_THREAD = '0'";
+await bundle('notes', join(HERE, 'src/notes.ts'), [...start.slice(0, -2), NOTES_ALONE, ...start.slice(-2)]);
 if (!argv.includes('--ios')) await bundle('sync-floor-probe', join(HERE, 'src/sync-floor-probe.ts'), start);
 // What starting programs does under Bare (src/programs-probe.ts, 0366), for bare.test.ts: on a computer.
 if (!argv.includes('--ios')) await bundle('programs-probe', join(HERE, 'src/programs-probe.ts'), start);

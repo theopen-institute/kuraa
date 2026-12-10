@@ -15,7 +15,7 @@
 // It says, a JSON object a line, on Bare's channel to the app (bare-kit's worklet) or on its output (a process of
 // Bare's own): {ready, ms} once syncing, ms from its first line; {status} as its devices come and go; {invite} when
 // asked for one; {changed: paths} when it wrote what other devices made; {log}; {failed}. It hears, the same way:
-// {"invite":{"hours":N}}; {"close":true}, saving first.
+// {"invite":{"hours":N}}; {"memory":true}, its memory said ({memory}); {"close":true}, saving first.
 // First: libgit2's thread starts while the rest is evaluated (0358).
 import '@kuraa-writer/host/early';
 import { existsSync, mkdirSync } from 'node:fs';
@@ -55,7 +55,8 @@ async function status(h: NotesHost): Promise<{ devices: number; online: number }
   return { devices: s.devices.length, online: s.devices.filter((d) => d.online).length };
 }
 
-async function heard(h: NotesHost, o: { invite?: { hours?: number }; close?: boolean }): Promise<void> {
+async function heard(h: NotesHost, o: { invite?: { hours?: number }; memory?: boolean; close?: boolean }): Promise<void> {
+  if (o.memory) tell({ memory: memory() });
   if (o.invite) {
     if (!h.peers) throw new Error('not syncing: no invite link');
     tell({ invite: await h.peers.inviteLink({ hours: o.invite.hours ?? 24, once: true }) });

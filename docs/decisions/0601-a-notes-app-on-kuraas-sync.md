@@ -121,7 +121,8 @@ timings vary; medians or ranges of three or more runs.
 | … the JavaScript heap used, and outside it | 51 MB, 18 MB |
 
 **What a sync-only host could be** (the floor probe): its bundle 3.6 MB, of which 1.7 MB is JavaScript (hypercore,
-Autobase, hypercore-storage, HyperDHT, chokidar, hyperbee, the rest small); the most the process held, 70–74 MB; the
+Autobase, hypercore-storage, HyperDHT, chokidar, hyperbee, the rest small); 70–74 MB as the process says its own
+resident size (`process.memoryUsage()`), the most it held 104–110 MB as the system counts it (*corrected below*); the
 heap used, 17–18 MB. The notes host's 13 MB of JavaScript is mostly what it never uses: PDF.js (3.9 MB), zod (0.8),
 pdf-lib and its fonts (0.8), OPAQUE (0.4), Yjs and Hocuspocus, PostCSS, the HTTP server, the hub, the formats. They come
 in because `@kuraa-writer/host`'s one entry, and `Host` itself, import them.
@@ -165,7 +166,36 @@ Of each 2.4 s, two seconds is the host waiting for typing to stop (`outsideCommi
 | … the JavaScript heap used, at ready | 51 MB | 31 MB |
 
 Ready, it holds 93 MB; the rest comes after, in its first half-minute of syncing (about 40 MB), which is the next
-thing to find (§5, after step 2). Of its 4.5 MB of JavaScript, about 3 MB is the Markdown format's, not the core's:
+thing to find (§5, after step 2).
+
+*Corrected (2026-12-10), the next thing found:* nothing comes after. The 93 MB at ready is the process's own account
+(`process.memoryUsage().rss`), the 134 the most it held as the system counts it, and the two differ by some 30 MB at
+any moment; the floor's 70–74 was the first kind, so the aim set by it (70–90) was 30 MB too low. Counted alike (`ps`,
+every half second), the notes host holds 127 MB within a second of being ready and 128–130 MB for half a minute,
+until V8 gives back heap it had kept (its heap 40 MB in all, 27–33 used; then 29), and 110 MB after; the floor, 104 MB.
+Most of it is outside the JavaScript heap, and most of what the notes host held above the floor was **libgit2's
+thread** (0266): a second V8 of its own, there to keep the host's thread free for live editing and the page, of which
+the notes host has neither. And V8 keeps a larger heap than it needs, which BareKit can trade for speed
+(`Worklet.optimizeForMemory`). Measured in a BareKit worklet as the app runs the host (the engines' probe, V8), by the
+process's footprint (`phys_footprint`, compressed pages counted: iOS's measure, and steady where the computer is short
+of memory, where a resident size is not), the workspace there already, three runs each:
+
+| | the most held | after 35 s | ready |
+|---|---:|---:|---:|
+| a worklet running a script of three lines | 15 MB | | |
+| the notes host, libgit2 on its own thread (as built until now) | 96 MB | 83 MB | 118 ms |
+| … V8 set to keep less (`optimizeForMemory`) | 72 MB | 67 MB | 182 ms |
+| the notes host, libgit2 on the host's thread | 70–71 MB | 59–60 MB | 124–375 ms |
+| … V8 set to keep less: **as built now** | 54–55 MB | 51–52 MB | 182–295 ms |
+
+So the notes entry runs libgit2 on the host's thread unless the app asks for its thread (`KURAA_GIT_THREAD=1`;
+`packages/host-bare/build.mjs`), and the app sets V8 to keep less before it starts the worklet (`Host.swift`). A notes
+workspace's git calls (a status, a commit, a merge of a note) take milliseconds, and the host's thread has nothing else
+that waits on them but the peers' messages. Syncing with Kuraa as before (sync-check.mjs: 2.4 s a change, one note
+changed in both merged alike). Left in the 52 MB beyond the worklet's 15: the JavaScript heap (about 25 MB used),
+RocksDB, Hyperswarm, libgit2 and the bundle's code.
+
+Of its 4.5 MB of JavaScript, about 3 MB is the Markdown format's, not the core's:
 KaTeX (through `micromark-extension-math`'s HTML part), the kernel's entry through the format kit (`any-ascii`,
 `date-fns`), `yaml`, micromark and mdast, `prosemirror-model`. Syncing with Kuraa (sync-check.mjs) as before: joined at
 once, each change in about 2.4 s, one note changed in both merged alike.
@@ -283,8 +313,9 @@ In this order, each its own step:
    saving there until the workspace is opened again. Differing types between devices were already safe (merging.ts:
    devices whose merge signatures differ do not both make merges, 0038); the kind keeps Kuraa's signature there the
    notes host's, so that both may.
-   *Next, from the notes host measured (§4):* where its memory goes once it is ready (93 MB at ready, 134 MB at
-   most, against the floor's 70–74); the Markdown format lighter where the notes host loads it (KaTeX and the kernel's
+   *Next, from the notes host measured (§4):* where its memory goes once it is ready (**done**, §4's correction: the
+   most held 96 → 55 MB in the app's worklet, by libgit2 on the host's thread and V8 set to keep less); the Markdown
+   format lighter where the notes host loads it (KaTeX and the kernel's
    entry, through the format kit, about 3 MB of its 4.5); zod, the policy's. And spaces: a notes host brings in none
    (`bringSpace` says not brought), which is right while notes workspaces have none, and a question if one is made.
 3. **BareKit on JavaScriptCore.** Its framework is 3.2 MB against V8's 89 MB. In the spike it ran nothing, not even the

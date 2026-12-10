@@ -13,11 +13,13 @@ func say(_ m: String) {
   print(String(format: "[%6.0f ms] ", Date().timeIntervalSince(t0) * 1000) + m)
   fflush(stdout)
 }
+/// The process's memory as the system reckons it against its limits (iOS's, Activity Monitor's): its physical footprint,
+/// compressed pages counted, which a resident size leaves out where the system is short of memory; and the resident size.
 func rss() -> String {
-  var info = mach_task_basic_info()
-  var count = mach_msg_type_number_t(MemoryLayout<mach_task_basic_info>.size) / 4
-  let r = withUnsafeMutablePointer(to: &info) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(MACH_TASK_BASIC_INFO), $0, &count) } }
-  return r == KERN_SUCCESS ? String(format: "%.0f MB", Double(info.resident_size) / 1_048_576) : "?"
+  var info = task_vm_info_data_t()
+  var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)
+  let r = withUnsafeMutablePointer(to: &info) { $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) } }
+  return r == KERN_SUCCESS ? String(format: "footprint %.0f MB, resident %.0f MB", Double(info.phys_footprint) / 1_048_576, Double(info.resident_size) / 1_048_576) : "?"
 }
 
 let script = """
@@ -27,6 +29,8 @@ setTimeout(() => ipc.write('a second later\\n'), 1000)
 """
 
 say("rss before: \(rss())")
+// PROBE_OPTIMIZE_MEMORY=1: BareKit's trade of speed for memory, set before the first worklet starts.
+if ProcessInfo.processInfo.environment["PROBE_OPTIMIZE_MEMORY"] == "1" { Worklet.optimizeForMemory(true) }
 let worklet = try Worklet()
 let ipc = try IPC(worklet: worklet)
 if let file = args.first {

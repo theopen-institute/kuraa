@@ -35,7 +35,8 @@ export { DeviceBudget, SAVING_BATTERY } from './budget.js';
 export { DeviceMemory } from './memory.js';
 export { appPlatform, hostReport, type AppCall, type AppPlatform } from './appPlatform.js';
 export { SettingsStore, DEFAULT_SETTINGS, DATA_MARKER, settingsFrom, readSettings, writeSettings, checkDataDir, fromSettings, type Settings, type SettingsView } from './settings.js';
-export type { PeerOptions, PeersStatus, DeviceInfo, LinkInfo } from './peers/peers.js';
+export type { PeerOptions, PeersStatus, DeviceInfo } from './peers/peers.js';
+export type { LinkInfo } from './peers/members.js';
 
 /** Say which version of kuraa this process runs, as released (0099): devices on an older one learn a newer is out. */
 export async function setKuraaVersion(version: string | null): Promise<void> {

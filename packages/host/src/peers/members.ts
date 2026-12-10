@@ -198,7 +198,8 @@ export class Members {
     const me = (await this.node.person())?.id;
     const key = await id.signingKeyOf(device);
     if (!me || !key || (await id.personIdOf(device)) !== me || this.opts.person !== undefined) return false;
-    const { identityAct, IdentityNotConfirmed, personFile, readPerson, revokeKey } = await import('./person.js');
+    const { identityAct, IdentityNotConfirmed, personFile, readPerson } = await import('./person.js');
+    const { revokeKey } = await import('./revoked.js');
     const file = this.opts.personFile ?? personFile();
     const p = await readPerson(file);
     if (!p || p.id !== me) return false;

@@ -8,7 +8,8 @@ import { WORDS_SHOWN_HERE } from './http.js';
 import { credentialsIn, forgetCredentials } from './credentials.js';
 import { keepSealKey } from './sealing.js';
 import { isPairCode } from './peers/words.js';
-import { keysTogether, readIdentityLine, readRecoveryLine, revokedFile, revokedKeys, youOfLine, type KeysKnown, type PersonAt } from './peers/person.js';
+import { keysTogether, readIdentityLine, readRecoveryLine, youOfLine, type KeysKnown, type PersonAt } from './peers/person.js';
+import { revokedFile, revokedKeys } from './peers/revoked.js';
 import type { Left } from './deviceHub.js';
 import type { Host } from './host.js';
 import type { HubOptions } from './hub.js';
@@ -220,7 +221,7 @@ export class HubPerson {
    * gives it to the devices it reaches as it next syncs; kept with their name too, said everywhere once they are back),
    * and their credentials forgotten. Who they were; none where no identity is kept here.
    */
-  async letKeysGo(given?: import('./peers/person.js').Revoked): Promise<NonNullable<Left['away']> | undefined> {
+  async letKeysGo(given?: import('./peers/revoked.js').Revoked): Promise<NonNullable<Left['away']> | undefined> {
     const p = await this.p.keys.readPerson();
     const revoked = given ?? (await this.p.keys.ownRevocation());
     if (!p || !revoked) return undefined;

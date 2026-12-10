@@ -9,8 +9,9 @@ import { useKeyStore } from '../src/credentials.js';
 import { errorBody } from '../src/error-kinds.js';
 import {
   adoptLog, createPerson, identityAct, identityInHand, identityKey, IdentityNotAsked, IdentityNotConfirmed, identityUnderApp, keepOwnVouch, personHere, personInfo,
-  readPerson, renamePerson, revokedFile, revokeKey, sayName, signingFile, signingKey, unlocked, vouchedHere, vouchFor,
+  readPerson, renamePerson, sayName, signingFile, signingKey, unlocked, vouchedHere, vouchFor,
 } from '../src/peers/person.js';
+import { revokedFile, revokeKey } from '../src/peers/revoked.js';
 
 /** The system's key store, as the app gives it: `unlock` asks the person (here: `confirm`), each reason it gave kept. */
 function presenceStore(confirm = true) {

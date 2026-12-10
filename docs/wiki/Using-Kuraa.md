@@ -209,15 +209,16 @@ Each feature is switched at one level, by where it is relevant and to whom
 ### The list in Settings › Components
 
 Settings › Components lists every component on one page, in parts by whom each is for
-([0592](../decisions/0592-components-say-where-they-are-relevant.md), step 3), each part with its one column of
-switches:
+([0592](../decisions/0592-components-say-where-they-are-relevant.md), step 3), each part a card with its one column of
+switches, and in each the features grouped by what each does
+([0610](../decisions/0610-components-list-in-cards-and-groups.md)):
 
 - **For you**, grouped by what each does for you (Writing, Organising, Research, Code and rendering, Reading aloud,
   Bringing in and sending out, Devices and copies), the app's own (Sidebar, File tree, the theme editor) last, folded
   until opened ([0585](../decisions/0585-components-listed-by-what-they-are.md), step 4);
-- **How “Field notes” is organised**: the open workspace's, with how many of its features are on, and any it has on
-  that this host lacks;
-- **This device**, where any feature is the device's;
+- **How “Field notes” is organised**: the open workspace's (Writing, Organising, Research, Bringing in and sending out,
+  The app itself), with how many of its features are on, and any it has on that this host lacks;
+- **This device**, where any feature is the device's (Code and rendering, The system);
 - **Document formats**, each with formatting as you type;
 - then the blocks no feature brings and the downloads no component gives.
 

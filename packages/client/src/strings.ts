@@ -1674,6 +1674,8 @@ export const S = {
       other: 'Other',
       system: 'The app itself',
     } as Record<FeatureCategory | 'other', string>,
+    /** The app's own among a device's features (0610): the system's menus, touch and notifications. */
+    systemOnDevice: 'The system',
     /** What the host holds that no component here gives, at the foot of All. */
     strayTools: 'Other downloads',
     /**

@@ -20,7 +20,8 @@ import { DOCUMENT_TYPES_SERVICE, WORKSPACES_SERVICE } from '@kuraa-writer/host-k
 import type { Host } from './host.js';
 import { formatsService } from './formats-service.js';
 import { keptFile, personFolderOf } from './kept-files.js';
-import { keptAs, strayServices } from './features.js';
+import { strayServices } from './features.js';
+import { keptAs } from './feature-disk.js';
 import { componentBase, type ComponentPort } from './component-base.js';
 import { featureCacheDir } from './computer-cache.js';
 import { partScheduler, type PartScheduler } from './scheduler.js';

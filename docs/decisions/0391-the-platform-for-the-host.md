@@ -178,7 +178,9 @@ The owner (2026-12-04), to the four questions: *"1. yes 2. yes 3. yes 4. yes"*.
   workspace, hidden by you, or its kind turned off in your settings (`features.notifications`); shows it through the
   app's `notify` where the host has one; else tells the workspace's open pages, whose client half of the component
   shows it through the page's own. Not on a server: whose a notice is there is its people's, each told on their own
-  devices (a server's seats are left for later).
+  devices (a server's seats are left for later). *Since [0628](0628-notifications-no-longer-named-by-the-core.md), the
+  hub only tells its events (`kuraa.notices`); System notifications' host half decides all of this, the core naming it
+  nowhere.*
 - **System notifications** (`@kuraa/notifications`, on by default): a switch for each kind in Settings › You.
 - **The four kinds**:
   - *Comments*: the comments feature, on what comes in from another device (`merge`; not a workspace's first sync):

@@ -1,5 +1,6 @@
 import { Node, Mark, Schema } from 'prosemirror-model';
-import { AnyTranslation, ContributionPoint, Json, Budget, Notice, ServicePoint, Anchor, FeatureSettings, StandardSchemaV1, Person, Contributed, Contribution, RouteDef, RouteArgs, Offer, RouteInput, RouteReply, BytesReply, RouteAnswer } from '../feature-kit/index.js';
+import * as _kuraa_writer_feature_kit from '../feature-kit/index.js';
+import { Notice, FeatureSettings, Json, AnyTranslation, ContributionPoint, Budget, ServicePoint, Anchor, StandardSchemaV1, Person, Contributed, Contribution, RouteDef, RouteArgs, Offer, RouteInput, RouteReply, BytesReply, RouteAnswer } from '../feature-kit/index.js';
 export * from '../feature-kit/index.js';
 
 /** Who made a version, to label it in a conflict. */
@@ -728,6 +729,89 @@ interface GivenDownload {
     fetch(): Promise<void>;
 }
 
+/** What keeps a workspace from syncing, as the hub sees it (0377's light, on the hub's own clock): a line, and since when where that is known. */
+interface SyncTrouble {
+    line: string;
+    since: number | null;
+}
+/** One of the hub's events (`kuraa.notices` 1.0). */
+type NoticeEvent = 
+/** A notice said: by a feature (`ctx.notice`, of the workspace its part is for, or of none), or by the device's app (an update ready, of none). */
+{
+    kind: 'said';
+    workspace: string | null;
+    notice: Notice;
+}
+/** A render or a run of this device's ended (`ok`: done; else failed), after `ms`; `format`, a render's ('PDF'). */
+ | {
+    kind: 'done';
+    workspace: string;
+    what: 'render' | 'run';
+    path: string;
+    ok: boolean;
+    ms: number;
+    format?: string;
+}
+/**
+ * The open workspaces' sync as the hub looked at it on its clock (every ten minutes, half-hourly while saving battery,
+ * not while offline): each by its id and name, with what keeps it from syncing now (null: nothing). One not listed is
+ * not open.
+ */
+ | {
+    kind: 'sync';
+    workspaces: {
+        id: string;
+        name: string;
+        trouble: SyncTrouble | null;
+    }[];
+};
+/**
+ * A notification as the device's app shows it: platform-kit's `SystemNotification`, said again here, as host-kit takes
+ * nothing of the platform's (0434).
+ */
+interface ShownNotification {
+    title: string;
+    body?: string;
+    /** One of a kind at a time: another with the same tag takes its place. */
+    tag?: string;
+    /** What a click opens: a document of a workspace, else the workspace; `person`, whose (0479). */
+    open?: {
+        workspace: string;
+        path?: string;
+        person?: string;
+    };
+    person?: string;
+}
+/** What a listener may do with what it is told, and whose it is. */
+interface NoticeWays {
+    /** Whose the hub is, on a device several people are signed in on (0479): `SystemNotification.person`. */
+    person?: string;
+    /** Its feature's settings for the person (its page part's `ctx.you`), as their settings keep them now, read as asked; none where none are kept. */
+    settings(): Promise<FeatureSettings>;
+    /**
+     * The device's notifications (platform-kit's `notify`, the host's side: whether one was shown), where its app offers
+     * them; null where it has none (a browser's host).
+     * @may notify
+     */
+    notify: {
+        show(notification: ShownNotification): Promise<boolean>;
+    } | null;
+    /** Tell its feature's page parts open on a workspace (`PageContext.onMessage`): false where none is open. */
+    tellPages(workspace: string, message: Json): boolean;
+    log(message: string): void;
+}
+/** A listener to the hub's events, contributed from its feature's definition (`defineHost({ contributes })`). */
+interface NoticeListener {
+    /** Told of one, in the order they happen; a promise is waited on before the next of that hub's sync rounds. Throwing is logged. */
+    heard(event: NoticeEvent, ways: NoticeWays): void | Promise<void>;
+}
+/**
+ * `kuraa.notices` 1.x, a contribution point: the hub's events (0628), read from the definitions of the features in use
+ * on the device (a device's as switched there, 0417 §10) whose manifest names the point and says they may tell the
+ * person (`"may": ["notify"]`).
+ */
+declare const NOTICES: _kuraa_writer_feature_kit.ContributionPoint<NoticeListener>;
+
 /** host-kit's points, by id. */
 declare const POINTS: Readonly<{
     readonly 'kuraa.host': "6.3";
@@ -748,6 +832,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.folder-text': "1.0";
     readonly 'kuraa.commit-line': "1.0";
     readonly 'kuraa.backup-kinds': "1.2";
+    readonly 'kuraa.notices': "1.0";
 }>;
 /**
  * The older majors of host-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each
@@ -1305,10 +1390,10 @@ interface BaseContext {
      */
     onMemoryLow(fn: (level: MemoryLevel) => void): () => void;
     /**
-     * Tell the person something while Kuraa is not in front (0391): the system's notification, where the System
-     * notifications component is on and the person has not turned the notice's kind off; a click opens its document
-     * (`path`, of the workspace a workspace part is for; a person part's opens Kuraa). Said and forgotten: nothing where
-     * it is not shown.
+     * Tell the person something while Kuraa is not in front (0391): said to the features listening to the hub's notices
+     * (`NOTICES`, 0628: the System notifications component shows it as the system's notification, where it is on for the
+     * device and the person has not turned the notice's kind off); a click opens its document (`path`, of the workspace
+     * a workspace part is for; a person part's opens Kuraa). Said and forgotten: nothing where it is not shown.
      * @may notify
      */
     notice(notice: Notice): void;
@@ -2221,5 +2306,5 @@ interface DocumentTypesService {
  */
 declare function defineHost<Settings = FeatureSettings>(feature: HostFeature<Settings>): HostFeature;
 
-export { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, CREDENTIAL_NAME, DOCUMENT_TYPES_SERVICE, DOWNLOAD_ID, DRAFT_TEXT, FOLDER_TEXT, HOST_PATTERN, KEPT_NAME, LINKED_DOCUMENTS_SERVICE, NEW_DOCUMENT, OUTSIDE_LINKS, POINTS, RENDERED_SERVICE, RENDER_LINKS, SEND_BACK, SERVED, SERVED_FILE, SERVICE_NAME, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, WORKSPACE_INDEX_SERVICE, callRoute, commentMarks, defineHost, hostListed, route };
-export type { BackupDeleteRequest, BackupKind, BackupMakeContext, BackupMakeRequest, BackupMaker, BaseContext, BroughtExportStyle, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DocumentTypesService, Download, DownloadState, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureRoom, FileAt, FileChange, FolderText, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, NewDocument, NewFile, OtherWorkspaceStyle, OtherWorkspaceStyleFiles, OtherWorkspaces, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, WorkspaceContext, WorkspaceContext5, WorkspaceIndexService, WorkspacePart };
+export { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, CREDENTIAL_NAME, DOCUMENT_TYPES_SERVICE, DOWNLOAD_ID, DRAFT_TEXT, FOLDER_TEXT, HOST_PATTERN, KEPT_NAME, LINKED_DOCUMENTS_SERVICE, NEW_DOCUMENT, NOTICES, OUTSIDE_LINKS, POINTS, RENDERED_SERVICE, RENDER_LINKS, SEND_BACK, SERVED, SERVED_FILE, SERVICE_NAME, TRANSLATIONS, WORKSPACE_BIBLIOGRAPHY, WORKSPACE_INDEX_SERVICE, callRoute, commentMarks, defineHost, hostListed, route };
+export type { BackupDeleteRequest, BackupKind, BackupMakeContext, BackupMakeRequest, BackupMaker, BaseContext, BroughtExportStyle, CommitLine, CommitPerson, CompileFolder, CompiledFolder, ConvertedFile, CredentialAccount, CredentialContext, CredentialDeclaration, DataMessage, DeviceDataFile, DeviceDataShelf, DocumentTypesService, Download, DownloadState, DraftText, EditedDocument, FeatureCredential, FeatureEvent, FeatureEvents, FeatureHistory, FeatureRoom, FileAt, FileChange, FolderText, GivenCredential, GivenDownload, HistoryCommit, HostFeature, HostRoute, IndexedDocument, Kept, LinkedDocumentsService, MemoryLevel, NewDocument, NewFile, NoticeEvent, NoticeListener, NoticeWays, OtherWorkspaceStyle, OtherWorkspaceStyleFiles, OtherWorkspaces, OutsideLinkView, OutsideLinks, PartRoute, PdfOrigin, PersonContext, PersonPart, PublishedData, ReadOptions, RenderLinks, RenderOf, RenderedPdf, RenderedService, ResolvedLinks, RoomSeedInput, RoomWriteInput, Round, RoundOptions, RouteCall, SendBack, SendBackTo, Serial, ShownNotification, SyncTrouble, WorkspaceContext, WorkspaceContext5, WorkspaceIndexService, WorkspacePart };

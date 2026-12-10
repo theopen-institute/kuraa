@@ -1,87 +1,97 @@
-// Notices (0391): what the person hears of while Kuraa is not in front, where they want it, and how.
+// The hub's notices (0391; 0628): what the person may want to hear of while Kuraa is not in front, told as events to
+// the features listening (host-kit's `NOTICES`), which decide what becomes a notification. The core names none of
+// them: these listeners are a test's (System notifications' own is tested in its package).
 import { describe, expect, it } from 'vitest';
-import { makePlatform, NO_PLATFORM, type SystemNotification } from '@kuraa-writer/platform-kit';
-import { Notices, type NoticesOptions } from '../src/notices.js';
-import { LASTING_MS, SyncWatch, troubleOf } from '../src/syncNotices.js';
+import { contribute, defineHost, NOTICES, type NoticeEvent, type NoticeWays } from '@kuraa-writer/host-kit';
+import { makePlatform, NO_PLATFORM } from '@kuraa-writer/platform-kit';
+import { Notices } from '../src/notices.js';
+import { troubleOf } from '../src/syncNotices.js';
 import type { PeersStatus } from '../src/peers/peers.js';
 import type { YouSettings } from '../src/you.js';
+import { manifestOf } from './manifest-of.js';
 
-function notices(o: { you?: YouSettings | null; on?: boolean; shows?: boolean | null; pages?: boolean; person?: string }) {
-  const shown: SystemNotification[] = [];
-  const told: [string, SystemNotification][] = [];
-  const platform =
-    o.shows === null || o.shows === undefined
-      ? NO_PLATFORM
-      : makePlatform({}, undefined, {
-          notify: {
-            show: async (n) => (shown.push(n), o.shows!),
-            allow: async () => true,
-          },
-        });
-  const options: NoticesOptions = {
-    platform,
-    you: async () => o.you ?? null,
-    on: () => o.on ?? true,
-    tellPages: (ws, n) => (told.push([ws, n]), o.pages ?? true),
-    ...(o.person ? { person: () => o.person! } : {}),
-    log: () => undefined,
-  };
-  return { n: new Notices(options), shown, told };
+/** A feature listening to the hub's notices, recording what it is told and with what. */
+function listening(id: string) {
+  const heard: { event: NoticeEvent; ways: NoticeWays }[] = [];
+  return { heard, feature: defineHost({ id, contributes: [contribute(NOTICES, { heard: (event, ways) => void heard.push({ event, ways }) })] }) };
 }
 
-describe('notices (0391)', () => {
-  it("shows one through the device's app, opening its document, and says when it was not shown", async () => {
-    const a = notices({ shows: true });
-    expect(await a.n.say('w1', { kind: 'done', title: 'Book (PDF) is ready', path: 'Book.md', tag: 't' })).toBe('shown');
-    expect(a.shown).toEqual([{ title: 'Book (PDF) is ready', tag: 't', open: { workspace: 'w1', path: 'Book.md' } }]);
-    const b = notices({ shows: false });
-    expect(await b.n.say(null, { kind: 'update', title: 'Kuraa 1.0 is ready' })).toBe('unshown');
-    // Of no workspace: opens nothing; each with a tag of its own.
-    expect(b.shown[0]!.open).toBeUndefined();
-    expect(b.shown[0]!.tag).toMatch(/^update:/);
-    expect(b.told).toEqual([]);
+const listens = (id: string, o: { may?: string[]; uses?: Record<string, string> } = {}) => manifestOf(id, { scope: 'device', onByDefault: true, uses: o.uses ?? { 'kuraa.notices': '1.0' }, may: o.may ?? ['notify'] });
+
+describe("the hub's notices (0628)", () => {
+  it("tells each feature listening and in use on the device, with its own settings for the person, the device's notify and its own pages", async () => {
+    const shows = listening('shows');
+    const off = listening('off');
+    const told: [string, string, unknown][] = [];
+    let reads = 0;
+    const logs: string[] = [];
+    const notify = { show: async () => true, allow: async () => true };
+    const n = new Notices({
+      features: [shows.feature, off.feature],
+      manifests: [listens('shows'), listens('off')],
+      on: (id) => id === 'shows',
+      platform: makePlatform({}, undefined, { notify }),
+      person: () => 'ana',
+      you: async () => (reads++, { features: { shows: { comments: false }, off: { done: false } } } as YouSettings),
+      tellPages: (ws, feature, message) => (told.push([ws, feature, message]), true),
+      log: (m) => logs.push(m),
+    });
+    expect(n.listening).toBe(true);
+    const event: NoticeEvent = { kind: 'said', workspace: 'w1', notice: { kind: 'comments', title: 'Ana replied' } };
+    await n.tell(event);
+    expect(off.heard).toEqual([]);
+    expect(shows.heard.map((h) => h.event)).toEqual([event]);
+    const ways = shows.heard[0]!.ways;
+    expect(ways.person).toBe('ana');
+    expect(ways.notify).toBe(notify);
+    // Read only as asked, once for an event.
+    expect(reads).toBe(0);
+    expect(await ways.settings()).toEqual({ comments: false });
+    expect(await ways.settings()).toEqual({ comments: false });
+    expect(reads).toBe(1);
+    // Its own page parts, by its own id.
+    expect(ways.tellPages('w1', { notification: { title: 'x' } })).toBe(true);
+    expect(told).toEqual([['w1', 'shows', { notification: { title: 'x' } }]]);
+    ways.log('hello');
+    expect(logs).toEqual(['shows: hello']);
   });
 
-  it('says whose it is, on a device several people are signed in on (0479)', async () => {
-    const a = notices({ shows: true, person: '0123456789abcdef' });
-    await a.n.say('w1', { kind: 'done', title: 'Ready', path: 'a.md', tag: 't' });
-    await a.n.say(null, { kind: 'update', title: 'Kuraa 1.0 is ready' });
-    expect(a.shown).toEqual([
-      { title: 'Ready', tag: 't', open: { workspace: 'w1', path: 'a.md', person: '0123456789abcdef' }, person: '0123456789abcdef' },
-      expect.objectContaining({ person: '0123456789abcdef' }),
+  it('tells none where none is in use (on a server none is), and passes over one whose manifest does not say it listens and may tell the person', async () => {
+    const quiet = listening('quiet');
+    const unnamed = listening('unnamed');
+    const unallowed = listening('unallowed');
+    const logs: string[] = [];
+    const n = new Notices({
+      features: [quiet.feature, unnamed.feature, unallowed.feature],
+      manifests: [listens('quiet'), listens('unnamed', { uses: {} }), listens('unallowed', { may: [] })],
+      on: (id) => id !== 'quiet',
+      platform: NO_PLATFORM,
+      you: async () => null,
+      tellPages: () => false,
+      log: (m) => logs.push(m),
+    });
+    expect(n.listening).toBe(false);
+    await n.tell({ kind: 'sync', workspaces: [] });
+    expect([quiet, unnamed, unallowed].map((l) => l.heard.length)).toEqual([0, 0, 0]);
+    expect(logs).toEqual([
+      'the feature unnamed listens to kuraa.notices, which its manifest does not name: passed over',
+      'the feature unallowed listens to kuraa.notices without its manifest saying it may tell the person ("may": ["notify"]): passed over',
     ]);
-    // As the app is given it: whose, in what a click opens too.
-    const said: unknown[] = [];
-    const p = makePlatform({ notify: '1.2' }, async (service, method, args) => void said.push([service, method, args]));
-    void p.get('notify')!.show(a.shown[0]!);
-    void p.get('notify')!.clear!('first');
-    expect(said).toEqual([
-      ['notify', 'show', [{ title: 'Ready', tag: 't', open: { workspace: 'w1', path: 'a.md', person: '0123456789abcdef' }, person: '0123456789abcdef' }]],
-      ['notify', 'clear', ['first']],
-    ]);
   });
 
-  it("tells the workspace's pages where the host has no app", async () => {
-    const a = notices({});
-    expect(await a.n.say('w1', { kind: 'sync', title: 'Notes is not syncing', tag: 'sync:w1' })).toBe('told');
-    expect(a.told).toEqual([['w1', { title: 'Notes is not syncing', tag: 'sync:w1', open: { workspace: 'w1' } }]]);
-    expect(await notices({ pages: false }).n.say('w1', { kind: 'sync', title: 'x' })).toBe('unshown');
-    expect(await a.n.say(null, { kind: 'update', title: 'x' })).toBe('unshown');
-  });
-
-  it('says none where the component is off for this device, or the kind turned off, nor one that is not a notice', async () => {
-    expect(await notices({ shows: true, on: false }).n.say('w1', { kind: 'done', title: 'x' })).toBe('off');
-    // A device's feature (0417 §10): hiding it as a workspace's feature is hidden is not how it is turned off.
-    expect(await notices({ shows: true, you: { featuresHidden: ['notifications'] } }).n.say('w1', { kind: 'done', title: 'x' })).toBe('shown');
-    const kindOff = notices({ shows: true, you: { features: { notifications: { comments: false } } } });
-    expect(await kindOff.n.say('w1', { kind: 'comments', title: 'x' })).toBe('off');
-    expect(await kindOff.n.say('w1', { kind: 'done', title: 'x' })).toBe('shown');
-    expect(await kindOff.n.say('w1', { kind: 'made-up', title: 'x' } as never)).toBe('off');
-    expect(await kindOff.n.say('w1', { kind: 'done', title: '  ' })).toBe('off');
+  it('gives null for notify where the device has no app, none of the settings where none are kept, and logs what a listener throws', async () => {
+    const throws = defineHost({ id: 'throws', contributes: [contribute(NOTICES, { heard: () => Promise.reject(new Error('no')) })] });
+    const after = listening('after');
+    const logs: string[] = [];
+    const n = new Notices({ features: [throws, after.feature], manifests: [listens('throws'), listens('after')], on: () => true, platform: NO_PLATFORM, you: async () => null, tellPages: () => false, log: (m) => logs.push(m) });
+    await n.tell({ kind: 'done', workspace: 'w1', what: 'run', path: 'a.md', ok: true, ms: 5 });
+    expect(logs).toEqual(['throws: told of a notice: no']);
+    expect(after.heard[0]!.ways.notify).toBeNull();
+    expect(await after.heard[0]!.ways.settings()).toEqual({});
   });
 });
 
-describe('sync trouble that lasts (0391)', () => {
+describe('sync trouble (0391)', () => {
   type Device = Partial<PeersStatus['devices'][number]>;
   const status = (o: Omit<Partial<PeersStatus>, 'devices'> & { devices?: Device[] }) =>
     ({ removed: false, noContactSince: null, network: { kind: 'open', tcp: null, lan: false }, ...o, devices: (o.devices ?? []).map((d: Device) => ({ name: 'Server', server: false, online: false, related: false, ...d })) }) as unknown as PeersStatus;
@@ -94,17 +104,5 @@ describe('sync trouble that lasts (0391)', () => {
     expect(troubleOf(status({ noContactSince: 7, network: { kind: 'unreachable', tcp: null, lan: false }, devices: [{ server: true }] }), [])).toBeNull();
     expect(troubleOf(status({ noContactSince: 7, devices: [{ server: false }] }), [])).toBeNull();
     expect(troubleOf(status({}), [])).toBeNull();
-  });
-
-  it('is told once it has lasted an hour, once each time it starts', () => {
-    const w = new SyncWatch();
-    const t = { line: 'x', since: null };
-    expect(w.look('w1', t, 0)).toBeNull();
-    expect(w.look('w1', t, LASTING_MS - 1)).toBeNull();
-    expect(w.look('w1', t, LASTING_MS)).toBe(t);
-    expect(w.look('w1', t, LASTING_MS * 2)).toBeNull();
-    expect(w.look('w1', null, LASTING_MS * 3)).toBeNull();
-    // Known to have begun long before it was first seen: told at once.
-    expect(w.look('w1', { line: 'y', since: 0 }, LASTING_MS * 4)).toEqual({ line: 'y', since: 0 });
   });
 });

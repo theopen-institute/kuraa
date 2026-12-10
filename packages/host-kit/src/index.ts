@@ -14,6 +14,7 @@ import type { Download, GivenDownload } from './downloads.js';
 export * from '@kuraa-writer/feature-kit';
 export * from './credentials.js';
 export * from './downloads.js';
+export * from './notices.js';
 /** The points this kit describes, each at its version (0403, 0434): `kuraa.host`, the host's services, the core's host points. */
 export { POINTS, SERVED } from './points.js';
 export { TRANSLATIONS } from './translate/index.js';
@@ -525,10 +526,10 @@ export interface BaseContext {
    */
   onMemoryLow(fn: (level: MemoryLevel) => void): () => void;
   /**
-   * Tell the person something while Kuraa is not in front (0391): the system's notification, where the System
-   * notifications component is on and the person has not turned the notice's kind off; a click opens its document
-   * (`path`, of the workspace a workspace part is for; a person part's opens Kuraa). Said and forgotten: nothing where
-   * it is not shown.
+   * Tell the person something while Kuraa is not in front (0391): said to the features listening to the hub's notices
+   * (`NOTICES`, 0628: the System notifications component shows it as the system's notification, where it is on for the
+   * device and the person has not turned the notice's kind off); a click opens its document (`path`, of the workspace
+   * a workspace part is for; a person part's opens Kuraa). Said and forgotten: nothing where it is not shown.
    * @may notify
    */
   notice(notice: Notice): void;

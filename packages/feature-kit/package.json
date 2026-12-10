@@ -1,6 +1,6 @@
 {
   "name": "@kuraa-writer/feature-kit",
-  "version": "6.1.0",
+  "version": "7.0.0",
   "description": "What every Kuraa component is written against, whichever its part: the manifest's words, points and contributions, routes, slots, the device's budget, notices, browser storage and the workspace's conventions. Each part's kit builds on it (host-kit, page-kit).",
   "private": true,
   "type": "module",

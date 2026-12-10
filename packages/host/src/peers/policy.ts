@@ -83,7 +83,7 @@
 import { hashing } from '../crypto.js';
 import crypto from 'hypercore-crypto';
 import TinyQueue from 'tinyqueue';
-import { z } from 'zod';
+import * as z from 'zod';
 import type { KeyPair } from '../keys.js';
 import { commit, hexKey, parsed, signature, sortedUnique } from './shapes.js';
 import { documentOfFiles, filesFolderOf, ownerOf } from '@kuraa-writer/kernel/references';

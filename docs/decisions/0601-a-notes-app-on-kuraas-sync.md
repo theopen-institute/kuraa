@@ -195,10 +195,33 @@ that waits on them but the peers' messages. Syncing with Kuraa as before (sync-c
 changed in both merged alike). Left in the 52 MB beyond the worklet's 15: the JavaScript heap (about 25 MB used),
 RocksDB, Hyperswarm, libgit2 and the bundle's code.
 
-Of its 4.5 MB of JavaScript, about 3 MB is the Markdown format's, not the core's:
-KaTeX (through `micromark-extension-math`'s HTML part), the kernel's entry through the format kit (`any-ascii`,
-`date-fns`), `yaml`, micromark and mdast, `prosemirror-model`. Syncing with Kuraa (sync-check.mjs) as before: joined at
-once, each change in about 2.4 s, one note changed in both merged alike.
+Of its 4.5 MB of JavaScript, about 3 MB was thought the Markdown format's (KaTeX, the kernel's entry): *corrected
+(2026-12-10)*, read from esbuild's account of the bundle (`notes.meta.json`, which the build now writes beside each),
+KaTeX and `any-ascii` are not in it at all, and the format is about 0.8 MB of the 4.46: `yaml` 263 kB, micromark and
+mdast about 230, `format-pandoc`'s own code about 130, `prosemirror-model` 81, `date-fns` 16. Without any format
+(`types: []`, a build to measure by alone), the notes host holds 48 MB at most against 52, 43 after 35 s against 47: the
+most a lighter format could save is 4 MB. **A lighter format is not made.** The notes host parses a note at each commit
+(its message names the headings changed, `describeEdit`, as Kuraa's does) and at each merge of one changed on both
+devices, so it would be loaded at the first note written whatever loaded it; and one that is lighter would have to
+merge as Pandoc Markdown's does to the byte, or the two hosts would make differing merges of one note (§2), which is
+the format's whole weight.
+
+What was larger was the peer layer's libraries, in whole where it uses a part: **zod**, 817 kB, the largest module,
+every locale and JSON Schema both ways with it, as the peer layer took zod's `z` (`import { z } from 'zod'`), an object
+holding the whole of it, which no bundle can leave out of; a namespace import (`import * as z`), the same functions,
+lets esbuild keep what is used, 217 kB. And **semver**, 73 kB, of which the peer layer calls two functions (`valid`,
+`compare`), now taken by their files: 19 kB. Lint refuses the whole forms in `peers/` (`eslint.config.js`). The notes
+host's JavaScript 4.46 → 3.80 MB, `notes.bundle` 6.4 → 5.8 MB; its footprint, main's build and this one in turn (the
+first round, making the workspace, left out), three runs each:
+
+| | the most held | the median, 15–35 s |
+|---|---:|---:|
+| zod and semver whole | 53–54 MB | 52–53 MB |
+| **zod and semver by what is used** | 48–50 MB | 47–49 MB |
+
+Kuraa's own host takes zod's `z` in many places beside the peer layer, so it keeps the whole of zod as before. Syncing
+with Kuraa (sync-check.mjs, `NO_DHT=1`) as before: joined in 0.6 s, each change in about 2.4 s, one note changed in
+both merged alike.
 
 So the window opens at once (the host starts after it, and nothing waits for it), syncing works as between two Kuraas,
 and two apps on one computer find each other with or without the internet. What is not light yet is the host: it is
@@ -315,8 +338,9 @@ In this order, each its own step:
    notes host's, so that both may.
    *Next, from the notes host measured (§4):* where its memory goes once it is ready (**done**, §4's correction: the
    most held 96 → 55 MB in the app's worklet, by libgit2 on the host's thread and V8 set to keep less); the Markdown
-   format lighter where the notes host loads it (KaTeX and the kernel's
-   entry, through the format kit, about 3 MB of its 4.5); zod, the policy's. And spaces: a notes host brings in none
+   format lighter where the notes host loads it (**not made**, §4: it is 0.8 MB, not 3, at most 4 MB of memory, needed
+   at each commit, and a lighter one would have to merge alike to the byte); zod, the policy's (**done**, §4: taken by
+   what is used, 817 → 217 kB, and semver likewise; 53 → 49 MB at most). And spaces: a notes host brings in none
    (`bringSpace` says not brought), which is right while notes workspaces have none, and a question if one is made.
 3. **BareKit on JavaScriptCore.** Its framework is 3.2 MB against V8's 89 MB. In the spike it ran nothing, not even the
    three-line script (no line on the channel, no exit, the app's memory up to 200 MB), where V8's ran it at once: whether

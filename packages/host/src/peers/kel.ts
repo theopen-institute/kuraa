@@ -28,7 +28,7 @@
 // nothing its keys sign counts.
 import { hashing } from '../crypto.js';
 import crypto from 'hypercore-crypto';
-import { z } from 'zod';
+import * as z from 'zod';
 import type { KeyPair } from '../keys.js';
 import { hexKey, parsed, signature, sortedUnique } from './shapes.js';
 

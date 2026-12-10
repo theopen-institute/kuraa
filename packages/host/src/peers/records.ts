@@ -41,7 +41,7 @@
 // kuraa.revokedlinks) stays: it is what the records taken say, applied.
 import { hashing } from '../crypto.js';
 import crypto from 'hypercore-crypto';
-import { z } from 'zod';
+import * as z from 'zod';
 import { eventHash, eventIdentity, keyEvent, type KeyEvent } from './kel.js';
 import { keyNameText, signedList, signedText, vouchText } from '@kuraa-writer/kernel/signed';
 import { entrySigned, policyOp, type PolicyEntry, type PolicyOp } from './policy.js';

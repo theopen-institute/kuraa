@@ -9,7 +9,7 @@ import { randomBytes } from '../crypto.js';
 import Protomux, { type Channel, type Encoding, type Message } from 'protomux';
 import c from 'compact-encoding';
 import type { SwarmConnection } from 'hyperswarm';
-import { z } from 'zod';
+import * as z from 'zod';
 import { commit, parsed } from './shapes.js';
 import { CHANNEL_NAME } from './data.js';
 import type { Offer } from './offers.js';

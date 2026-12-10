@@ -472,8 +472,20 @@ In this order, each its own step:
    are hidden, as on the Mac. Tried on an iPhone Simulator: joined a Kuraa host's notes by an invite link (Kuraa's note
    in the phone's folder), a note written there in Kuraa's (committed by the phone's identity), the second start ready
    in 510 ms, suspended when another app came forward and resumed when it came back, a note Kuraa wrote meanwhile there
-   then. Not yet: a real iPhone (`--device`), background rounds to sync while away (0327's, which Kuraa's app has),
-   its icon, and the dialogs and the editor tried by hand.
+   then.
+
+   **Rounds while away** (2026-12-10), as [0327](0327-a-phone-syncs-in-the-background.md) gave Kuraa's app: going to
+   the background, the app asks iOS to wake it to sync (`BGAppRefreshTask` `org.kuraa.notes.sync`, no sooner than 15
+   minutes on, asked again after each round; Background App Refresh in the Info.plist). Woken, it starts the host if
+   the system started the app for the round, then wakes it (bare-kit's `wakeup`, Bare's `wakeup` event) for 25
+   seconds: the host resumes, waits until its devices have been heard or the time is up (`NotesHost.round`), commits,
+   suspends again and says so (`{round}`), and the app gives the time back. iOS has no `BGTaskScheduler` on the
+   Simulator, so `KURAA_NOTES_ROUND_AFTER=<s>` starts the same round that many seconds after the app went away, for
+   trying it there. Tried so: the host suspended, a note written in Kuraa after that, the round woke the host, which
+   reached Kuraa and wrote the note into the phone's folder while the app was still away, in 3.7 s (the Mac's load
+   about 15). **Its icon**: the Mac's, drawn whole and opaque as iOS wants it (`icon.swift --ios`, into the project's
+   asset catalog). Not yet: a real iPhone (`--device`), where the system decides when rounds come, and the dialogs and
+   the editor tried by hand.
 
 ## 6. The core's changes reviewed (2026-12-10)
 

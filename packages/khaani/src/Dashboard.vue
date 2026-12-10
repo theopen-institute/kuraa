@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A Khaani project's dashboard (0570): the project in figures (its words, written today and this week, days written in a
+// A Khaani project's dashboard (0570): quick start at the top (a new observation by its title), then the project in figures (its words, written today and this week, days written in a
 // row, its codes; its words over time and by kind: ./figures.ts), a few next steps, at the top, each with what does it (a nudge, not all there is
 // to do); then the method's three lines of work side by side (Field, Reading, Concepts), each a kind and what is written
 // from it, its heading the line's own page; each kind's latest three documents as cards, and how many more, on the
@@ -12,6 +12,7 @@ import CodesBlock from './CodesBlock.vue';
 import DocCard from './DocCard.vue';
 import FigureTiles from './FigureTiles.vue';
 import KindHead from './KindHead.vue';
+import QuickObservation from './QuickObservation.vue';
 import StepList from './StepList.vue';
 import WordsChart from './WordsChart.vue';
 import { useFigures } from './figures.js';
@@ -87,6 +88,9 @@ function copySaved() {
     </p>
 
     <template v-else>
+      <section class="khaani-quick" data-testid="khaani-quick">
+        <QuickObservation :p="p" />
+      </section>
       <FigureTiles :p="p" :f="figures" />
       <StepList :p="p" :steps="p.everyStep.value" :copy="copySaved" />
       <WordsChart :f="figures" />

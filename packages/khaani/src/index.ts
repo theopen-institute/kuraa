@@ -12,7 +12,7 @@ import { routeError } from '@kuraa-writer/feature-kit';
 import { COMMIT_LINE, contribute, defineHost, route, type FileChange, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import { documentHref, documentIdFields, documentIdIn, documentIdOf, newDocumentId, pathForTitle, proseWords } from '@kuraa-writer/feature-kit/workspace';
 import { historiesFrom, withEdited } from '@kuraa-writer/sets/contract';
-import { bodyFor, datedIn, isKind, KIND, KIND_FIELD, newProjectFile, PROJECT_FILE, projectFileOf, projectFolder, fieldValues, kindFrom, conceptMapFrom, readProject, withKindsFrom, withProjectCode, workflow, type Step, type KhaaniDocument, type Kind, type Project } from './method.js';
+import { bodyFor, DATE_FIELD, datedIn, isKind, KIND, KIND_FIELD, newProjectFile, PROJECT_FILE, projectFileOf, projectFolder, fieldValues, kindFrom, conceptMapFrom, readProject, withKindsFrom, withProjectCode, workflow, type Step, type KhaaniDocument, type Kind, type Project } from './method.js';
 import { COPY_KINDS, MAKE_PROJECT, MAP_CODE, MAPS, NEW_DOCUMENT, PROJECT, PROJECT_CODE, PROJECT_WORDS, PROJECTS, SET_KIND, UNMAKE_PROJECT } from './routes.js';
 import { ProjectWords } from './wordlog.js';
 import { checkShape, starterFields, type Shape } from '@kuraa-writer/format-kit/shapes';
@@ -279,8 +279,9 @@ export const khaaniFeature = defineHost({
           ctx.tell({ changed: true });
           return { folder };
         })),
-        // A new document of a kind, in the kind's folder in the project: its header its title, its kind and what it
-        // was written from (by id: given one where it has none), its body what the kind begins with.
+        // A new document of a kind, in the kind's folder in the project: its header its title, its kind, what it was
+        // written from (by id: given one where it has none) and the day it is dated (the client's, whose day it is), its
+        // body what the kind begins with.
         route(NEW_DOCUMENT, ({ body, person }) => one(async () => {
           const project = await projectAt(folderParam(body.folder));
           const kind: Kind = body.kind;
@@ -309,6 +310,7 @@ export const khaaniFeature = defineHost({
           if (from) fields.from = [from];
           if (body.argument) fields.argument = body.argument.trim();
           if (body.code && kind === 'concept-map') fields.code = body.code;
+          if (body.date) fields[DATE_FIELD] = body.date;
           // Begun from its kind's shape, or the workspace's in its place where one applies to it (0586 step 4), and
           // recording its version where that shape says so.
           const inEffect = await ctx.service(SHAPES_SERVICE)?.shapes().catch(() => null);

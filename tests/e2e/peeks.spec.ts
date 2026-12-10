@@ -1,7 +1,7 @@
 // Peeks over the page (docs/decisions/0490-peeks-over-the-page.md): a document opened from a file's menu in a side
 // peek or a centre peek, the page under it kept; closed by Esc, its × or a click on the page; opened as a page, its
 // way back kept; a set whose documents open in a peek, as its file says; never kept in the saved layout; a link's one
-// Peek, shown as the last peek was (0595).
+// Peek, shown as the last peek was (0596).
 import { expect, test, type Page } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -109,7 +109,7 @@ test('a set whose documents open in a peek, as its file says', async ({ page }) 
   await expect(page.getByTestId('tab-strip')).toBeVisible();
 });
 
-test("a link's one Peek, shown as the last peek was (0595)", async ({ page }) => {
+test("a link's one Peek, shown as the last peek was (0596)", async ({ page }) => {
   const folder = `peek-link-${Date.now().toString(36)}`;
   expect((await doc(`${folder}/light.md`, 'Lighthouse', 'The keeper climbs.')).status).toBe(201);
   const id = /^kuraa-document-id: ([a-z0-9]{8})$/m.exec(await (await api(`/api/files?path=${encodeURIComponent(`${folder}/light.md`)}`)).text())?.[1];

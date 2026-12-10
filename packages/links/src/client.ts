@@ -277,7 +277,7 @@ function editorParts(ctx: PageContext, document: EditorDocument): EditorParts {
     plugins: () => [linksPlugin(document.type), pickerPlugin(editor, deps), dropPlugin(editor, deps)],
     commands: { [LINK_DOCUMENT]: (view) => chooseDocument(view, editor, deps) },
     // The link the cursor is in (0250): where it goes, Open (as ⌘-click), to a document here in a peek over the page
-    // too (0490; one Peek, shown at the side or in the middle as the person last had one, 0595), and for a format's
+    // too (0490; one Peek, shown at the side or in the middle as the person last had one, 0596), and for a format's
     // link Edit (as ⌘K). A plain click in a link puts the cursor there to edit it; where
     // the document may not be changed it opens it, and there is no bubble.
     atCursor: (view) => {

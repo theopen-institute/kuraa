@@ -35,7 +35,7 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
   /**
    * Open something in the panes (0192): its tab shown where the pane has one; else in place of what the active pane's
    * tab shows (`here`, the way back kept), a tab of its own (`tab`), or beside (`beside`); in a group said, if one is.
-   * Or in a peek over them (0490: `side-peek`, `center-peek`; `peek`, shown as the last one was, 0595). From a peek, a
+   * Or in a peek over them (0490: `side-peek`, `center-peek`; `peek`, shown as the last one was, 0596). From a peek, a
    * tab or a pane beside is the page's: the peek closed first.
    */
   function openTarget(target: L.TabTarget, o: { in?: OpenIn; group?: string } = {}) {
@@ -83,7 +83,7 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
   function closePeek() {
     layout.value = L.closePeek(layout.value);
   }
-  /** The peek shown the other way (0490): at the page's right, or in its middle; the way the next `peek` shows (0595). */
+  /** The peek shown the other way (0490): at the page's right, or in its middle; the way the next `peek` shows (0596). */
   function turnPeek() {
     const p = layout.value.peek;
     if (!p) return;

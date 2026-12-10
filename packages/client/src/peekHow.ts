@@ -1,4 +1,4 @@
-// How a peek over the page was last shown (0595): at its right or in its middle, as the person last had one, turned in
+// How a peek over the page was last shown (0596): at its right or in its middle, as the person last had one, turned in
 // its bar or opened so; the way a link's Peek shows the next. A choice kept in this browser, affecting no one else.
 
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';

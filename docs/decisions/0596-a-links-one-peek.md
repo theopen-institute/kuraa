@@ -1,4 +1,4 @@
-# 0595 · A link's one Peek, shown as the last peek was
+# 0596 · A link's one Peek, shown as the last peek was
 
 **Status: asked for by the owner (2026-12-10); built.** It revises what [0490](0490-peeks-over-the-page.md) gave a link's
 bubble; the rest of 0490 stands.

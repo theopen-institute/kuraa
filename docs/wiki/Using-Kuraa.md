@@ -385,7 +385,7 @@ name, with its keys.
 A **peek** opens a document over the page without leaving it: **Open in a side peek** (a sheet at the page's right) or
 **Open in a centre peek** (a card in its middle, the page dimmed), on a document's menu in the file tree; or **Peek** on
 the bubble of a link to a document, which shows it the way your last peek was shown, at the side at first
-([0595](../decisions/0595-a-links-one-peek.md)). What is in the peek is the open document, to write in as any other; links clicked in it
+([0596](../decisions/0596-a-links-one-peek.md)). What is in the peek is the open document, to write in as any other; links clicked in it
 open in it, ‹ going back. Its bar closes it (×), opens it as a page (in place of the one under it, ‹ back to that), in a
 pane beside, or shows it the other way. Esc, a click on the page or in the sidebar also close it. A peek is not kept when
 the app is reloaded ([0490](../decisions/0490-peeks-over-the-page.md)).
@@ -641,8 +641,8 @@ a search saved under a name for everyone in the workspace, and shown as a list o
 condition ([0220](../decisions/0220-saved-searches.md)); a regular expression between slashes, `/sea(s|side)\b/`, beside
 words and conditions, whatever its case (RE2's syntax: no look-arounds or back-references), and what is found kept up to
 date as documents change ([0593](../decisions/0593-search-by-regular-expressions-kept-live.md)); **Match case** for the
-exact text, or a pattern alone in its case; a result opens the file at the match, [0042](../decisions/0042-search.md),
-[0154](../decisions/0154-search-by-words.md)) is opened by the magnifier above the files: its field, and what it finds
+exact text, or a pattern alone in its case; a result opens the file at the match, marked and in the middle of the page, [0042](../decisions/0042-search.md),
+[0154](../decisions/0154-search-by-words.md), [0595](../decisions/0595-a-match-shown-marked-in-the-middle.md)) is opened by the magnifier above the files: its field, and what it finds
 below it (Escape, or ×, clears the field; Escape again goes back to the files: [0156](../decisions/0156-the-sidebars-header.md), [0190](../decisions/0190-the-sidebar-without-its-strip.md));
 CSV files are not searched. **⌘P** goes to a file by a few letters of its title, name or path
 ([0157](../decisions/0157-quick-open.md)). There is no Sync button:

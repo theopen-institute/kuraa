@@ -193,7 +193,13 @@ In this order, each its own step:
       `featureFiles.ts`, `render-downloads.ts`), which steps 4 and 5 take out.
    4. **Settings without the runner, merging without all of the host kit.** `peers/config.ts` → `settings.ts` →
       `runner.ts` and the run kit; `integrate.ts` takes two file names of `@kuraa-writer/host-kit`, whose entry brings
-      its credentials.
+      its credentials. **Built**: the peer layer took of the settings only the longest name a device may have
+      (`DEVICE_NAME_MAX`), which is the identity's now (`peers/config.ts`, where a device's name is made safe), the
+      settings checking a name by it; and since step 2 it is `merging.ts` → `featureFiles.ts`, not `integrate.ts`,
+      that takes the workspace's file names, from the feature kit now, where they are made. 5.8 → 5.6 MB (797
+      modules), none of the runner, the run kit, its tools or the render downloads; lint refuses a value import of
+      `settings.ts` in `peers/`, and of the host kit in `merging.ts` and `featureFiles.ts`. The host kit, and with it
+      the kernel's entry (`any-ascii`, `date-fns`), comes now through device data alone (step 5).
    5. **Device data (0319)**, a service components are offered, carried on a channel the core gives, not built into
       the peer layer.
    6. **The host as an interface the peer layer is given** (what `peers.ts` takes of `Host` now), and a lint rule on

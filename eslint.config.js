@@ -364,14 +364,20 @@ export default tseslint.config(
         { name: './rooms.js', allowTypeImports: true, message: 'Live editing across devices is the host’s (Host.peerRooms), given to the peer layer as PeerRooms (0601 §5 step 2): the peer layer takes its types alone.' },
         { name: '@kuraa-writer/session/server', allowTypeImports: true, message: 'The session server is live editing’s, the host’s (0601 §5 step 2): the peer layer takes its types alone.' },
         KERNEL_BY_PART,
+        { name: '../settings.js', allowTypeImports: true, message: 'The settings are the host’s, and bring its runner and the run kit with them (0601 §5 step 4): the peer layer takes their types alone; what it keeps of a device (DEVICE_NAME_MAX) is its own (config.ts).' },
         { name: '@kuraa-writer/feature-kit', allowTypeImports: true, message: 'The feature kit is the components’; the peer layer takes its types alone (0601 §5 step 3): ownerOf is the kernel’s (@kuraa-writer/kernel/references).' },
       ] }],
     },
   },
   {
-    // What the sync core merges by (0601 §2), taken from the kernel by part, as the peer layer takes it.
-    files: ['packages/host/src/merging.ts'],
-    rules: { '@typescript-eslint/no-restricted-imports': ['error', { paths: [KERNEL_BY_PART] }] },
+    // What the sync core merges by (0601 §2), taken from the kernel by part, as the peer layer takes it, and the
+    // workspace's own files' names from the feature kit, where they are made, not the host kit, which brings its
+    // credentials and the kernel's entry (0601 §5 step 4).
+    files: ['packages/host/src/merging.ts', 'packages/host/src/featureFiles.ts'],
+    rules: { '@typescript-eslint/no-restricted-imports': ['error', { paths: [
+      KERNEL_BY_PART,
+      { name: '@kuraa-writer/host-kit', allowTypeImports: true, message: 'Merging takes the workspace’s names from the feature kit, where they are made (0601 §5 step 4): the host kit brings its credentials and the kernel’s entry.' },
+    ] }] },
   },
   {
     files: ['packages/host/src/peers/rooms.ts'],

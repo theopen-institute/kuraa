@@ -18,7 +18,7 @@ import { ProjectWords } from './wordlog.js';
 import { checkShape, starterFields, type Shape } from '@kuraa-writer/format-kit/shapes';
 import type { DocumentType } from '@kuraa-writer/format-kit';
 import { readsBody, SHAPE_VALUES, shapeId, shapeName, SHAPES, starterBody } from './shapes.js';
-import { basesOf, SHAPE_DEFINITIONS, SHAPES_SERVICE, shapeInPlaceOf } from '@kuraa-writer/shapes/contract';
+import { basesOf, inFolders, SHAPE_DEFINITIONS, SHAPES_SERVICE, shapeInPlaceOf } from '@kuraa-writer/shapes/contract';
 
 export * from './method.js';
 
@@ -106,7 +106,10 @@ export function lastChanges(ctx: WorkspaceContext, changesOf = commitChanges(ctx
 
 /** A project's documents of a kind, their links resolved, the next steps they leave; and those of no kind. */
 export async function projectOf(ctx: WorkspaceContext, project: Project, changes?: (paths: readonly string[]) => Promise<Map<string, string | null>>) {
-  const all = await readAll(ctx, project.folder);
+  const shapesService = ctx.service(SHAPES_SERVICE);
+  // Templates are set aside (0589 §3): a concept map saved as a template is no concept map of the project.
+  const aside = (await shapesService?.setAside?.().catch(() => null)) ?? [];
+  const all = (await readAll(ctx, project.folder)).filter((r) => !inFolders(r.path, aside));
   const byId = new Map<string, string>();
   for (const r of all) {
     const id = documentIdIn(r.fields);
@@ -115,7 +118,7 @@ export async function projectOf(ctx: WorkspaceContext, project: Project, changes
   const known = new Set(all.map((r) => r.path));
   // Each document's kind's shape (0586): its own, or the workspace's in its place where Shapes says one is (a project's
   // concept map extending Khaani's, step 4), with the ids it answers to for a link (its own and those it extends).
-  const inEffect = await ctx.service(SHAPES_SERVICE)?.shapes().catch(() => null);
+  const inEffect = await shapesService?.shapes().catch(() => null);
   const shapeOf = new Map<string, { shape: Shape; ids: string[] }>();
   for (const r of all) {
     const kind = r.fields[KIND_FIELD];

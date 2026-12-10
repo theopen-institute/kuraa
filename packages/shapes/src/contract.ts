@@ -137,10 +137,40 @@ export function shapesOf(shapes: ReadonlyMap<string, Shape>, doc: { path: string
 export interface ShapesService {
   /** The shapes, by id, as they are now. */
   shapes(): Promise<ReadonlyMap<string, Shape>>;
+  /**
+   * The folders whose documents are set aside (0589 §3: templates folders), as the components in use give them to
+   * `shapes.set-aside`: not documents of their shapes anywhere else (`inFolders`). @since shapes.workspace 1.1
+   */
+  setAside?(): Promise<readonly string[]>;
+  /**
+   * The shapes a document may be begun from by name (0589 §2): those written in the workspace that apply to documents
+   * by a field's value, each its id and name. @since shapes.workspace 1.1
+   */
+  startable?(): Promise<readonly { id: string; name: string }[]>;
+  /**
+   * The text a new document at `path` begins with (0589 §1): of the shape named, with the field it applies by in its
+   * header; or, none named, of the first shape applying to it by its folder or type that requires anything. Its
+   * required fields and parts, as its type writes them, no title; null for nothing. @since shapes.workspace 1.1
+   */
+  starter?(path: string, shape?: string): Promise<string | null>;
 }
 
 /** `shapes.workspace` 1.x, a service point: `ctx.service(SHAPES_SERVICE)`, on the host. @since shapes.workspace 1.0 */
 export const SHAPES_SERVICE = servicePoint<ShapesService>('shapes.workspace', 1);
+
+/**
+ * What a component sets aside (`shapes.set-aside` 1.x, 0589 §3): folders whose documents are not documents of their
+ * shapes elsewhere (a templates folder's), though still checked where they are open. @since shapes.set-aside 1.0
+ */
+export interface ShapesSetAside {
+  folders(): Promise<readonly string[]> | readonly string[];
+}
+
+/** `shapes.set-aside` 1.x, a contribution point: `contribute(SET_ASIDE, { folders })`. @since shapes.set-aside 1.0 */
+export const SET_ASIDE = contributionPoint<ShapesSetAside>('shapes.set-aside', 1);
+
+/** Whether a path is in one of the folders (and not the folder itself). @since shapes.set-aside 1.0 */
+export const inFolders = (path: string, folders: readonly string[]): boolean => folders.some((f) => !!f && path.startsWith(`${f}/`));
 
 /**
  * The shape a document has in a component's place: the one applying to it that is `id` or extends it (a workspace's

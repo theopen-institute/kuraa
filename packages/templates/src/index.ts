@@ -8,18 +8,24 @@
 // with (`new`): a draft there begins with it (`draftText`), and the name follows
 // the template when it is renamed or moved, and is forgotten when it is deleted.
 //
+// With shapes (0589): where a folder names no template, a draft there begins with what Shapes says a shape begins it
+// with (a shape the folder names, `shape:`, or one applying to the draft by where it is); the workspace's shapes that
+// apply by a field's value are offered beside the templates; and its templates folders are set aside from the documents
+// of their shapes (`shapes.set-aside`). Without Shapes, templates alone.
+//
 //   its routes   (./routes.ts)
-//                GET templates                          the templates folders, their templates in order, each folder's for new documents
-//                POST new {template, folder, title}     a new document from a template, in a folder
-//                POST folder {folder}                   a folder made a templates folder
-//                DELETE folder?folder=                  an ordinary folder again (its documents stay)
-//                POST default {folder, template|null}   the template a folder's new documents begin with ('' the top level), or none
-//                POST save {path}                       a document copied into a templates folder (one made if none)
+//                GET templates                                the templates folders, their templates in order, each folder's for new documents; the shapes offered
+//                POST new {template|shape, folder, title}     a new document from a template or a shape, in a folder
+//                POST folder {folder}                         a folder made a templates folder
+//                DELETE folder?folder=                        an ordinary folder again (its documents stay)
+//                POST default {folder, template|shape|null}   what a folder's new documents begin with ('' the top level), or nothing
+//                POST save {path}                             a document copied into a templates folder (one made if none)
 //   it writes    files named .kuraa-templates.yml (`names`), in their folders; new documents (`create`)
 import { routeError } from '@kuraa-writer/feature-kit';
 import { contribute, defineHost, DRAFT_TEXT, orderFileOf, parseOrder, route, type WorkspaceContext, type Person } from '@kuraa-writer/host-kit';
 import { inOrder } from '@kuraa-writer/feature-kit/workspace';
 import { pathForTitle } from '@kuraa-writer/feature-kit/workspace';
+import { SET_ASIDE, SHAPES_SERVICE } from '@kuraa-writer/shapes/contract';
 import { draftFrom, followRename, fromTemplate, goneWith, inTemplates, readTemplatesFile, settingsFolderOf, TEMPLATES_FILE, templatesFileOf, writeTemplatesFile, type TemplatesFile } from './contract.js';
 import { DEFAULT, MAKE_FOLDER, NEW, SAVE, TEMPLATES, UNMAKE_FOLDER } from './routes.js';
 import { S } from './strings.js';
@@ -116,12 +122,35 @@ export const templatesFeature = defineHost({
      * none, or what it names is not a template here now.
      */
     async function draftText(path: string): Promise<string | null> {
-      const named = readTemplatesFile((await ctx.read(templatesFileOf(folderOf(path)))) ?? '').new;
-      if (!named) return null;
+      const file = readTemplatesFile((await ctx.read(templatesFileOf(folderOf(path)))) ?? '');
+      const named = file.new;
+      // No template named: a shape's beginning, the one the folder names or one applying to the draft where it is (0589 §1).
+      if (!named) return starter(path, file.shape ?? undefined);
       const type = ctx.typeOf(path);
       if (!type || ctx.typeOf(named)?.id !== type.id || !(await isTemplate(named, await ctx.list()))) return null;
       const text = await textNow(ctx, named);
       return text === null ? null : draftFrom(type, text);
+    }
+
+    /** What Shapes says a new document at `path` begins with (of `shape`, or one applying there), where it is in use. */
+    async function starter(path: string, shape?: string): Promise<string | null> {
+      const shapes = ctx.service(SHAPES_SERVICE);
+      if (!shapes?.starter) return null;
+      try {
+        return await shapes.starter(path, shape);
+      } catch (e) {
+        ctx.log(`what a shape begins ${path} with: ${(e as Error).message}`);
+        return null;
+      }
+    }
+
+    /** The shapes a document may be begun from by name (0589 §2), where Shapes is in use. */
+    async function startable(): Promise<{ id: string; name: string }[]> {
+      try {
+        return [...((await ctx.service(SHAPES_SERVICE)?.startable?.()) ?? [])];
+      } catch {
+        return [];
+      }
     }
 
     /**
@@ -147,12 +176,26 @@ export const templatesFeature = defineHost({
       ctx.on('delete', ({ path }) => then(() => follow((n) => (goneWith(n, path) ? null : n)))),
     ];
 
-    /** A new document from a template, in a folder, with a title: its path. */
-    async function fromOne(body: { template: string; folder?: string; title: string }, by: Person | null): Promise<{ path: string }> {
-      const template = body.template;
+    /** A new document from a shape (0589 §2), in a folder, with a title: what the shape begins it with, and its title. */
+    async function fromShape(shape: string, folder: string, title: string, by: Person | null): Promise<{ path: string }> {
+      if (!(await startable()).some((s) => s.id === shape)) throw routeError('bad-request', S.notShape(shape));
+      const path = pathForTitle(title, '.md', folder ? `${folder}/` : '', await ctx.list());
+      const type = ctx.typeOf(path);
+      if (!type?.header?.title) throw routeError('bad-request', S.notShape(shape));
+      const begun = (await starter(path, shape)) ?? '';
+      const { created } = await ctx.create([{ path, text: type.header.title.write(begun, title) }], { message: `New ${path} of shape ${shape}`, by });
+      if (!created.includes(path)) throw routeError('conflict', `${path} was not made`);
+      return { path };
+    }
+
+    /** A new document from a template (or a shape), in a folder, with a title: its path. */
+    async function fromOne(body: { template?: string; shape?: string; folder?: string; title: string }, by: Person | null): Promise<{ path: string }> {
       const folder = folderParam(body.folder ?? '', true);
       const title = body.title.replace(/\s+/g, ' ').trim();
       if (!title) throw routeError('bad-request', S.needsTitle);
+      if (body.shape) return fromShape(body.shape, folder, title, by);
+      const template = body.template;
+      if (!template) throw routeError('bad-request', S.needsTemplate);
       const paths = await ctx.list();
       const type = ctx.typeOf(template);
       if (!type || !(await isTemplate(template, paths))) throw routeError('bad-request', S.notTemplate(template));
@@ -194,7 +237,8 @@ export const templatesFeature = defineHost({
           const files = await templatesFiles(ctx, paths);
           const folders = await templatesFolders(ctx, paths);
           const defaults = Object.fromEntries([...files].flatMap(([f, t]) => (t.new ? [[f, t.new]] : [])));
-          return { folders, templates: await templatesIn(ctx, folders, paths), defaults };
+          const shapeDefaults = Object.fromEntries([...files].flatMap(([f, t]) => (t.shape ? [[f, t.shape]] : [])));
+          return { folders, templates: await templatesIn(ctx, folders, paths), defaults, shapes: await startable(), shapeDefaults };
         }),
         route(NEW, ({ body, person }) => fromOne(body, person)),
         route(SAVE, ({ body, person }) => save(body.path, person)),
@@ -215,17 +259,25 @@ export const templatesFeature = defineHost({
         route(DEFAULT, async ({ body, person }) => {
           const folder = folderParam(body.folder, true);
           const template = body.template;
+          // A shape in place of a template (0589 §2), one or the other.
+          const shape = template === null ? (body.shape ?? null) : null;
           const paths = await ctx.list();
           if (template !== null && !(await isTemplate(template, paths))) throw routeError('bad-request', S.notTemplate(template));
-          const was = (await templatesFiles(ctx, paths)).get(folder) ?? { templates: false, new: null };
-          if (was.new !== template) {
+          if (shape !== null && !(await startable()).some((s) => s.id === shape)) throw routeError('bad-request', S.notShape(shape));
+          const was = (await templatesFiles(ctx, paths)).get(folder) ?? { templates: false, new: null, shape: null };
+          if (was.new !== template || (was.shape ?? null) !== shape) {
             const where = folder || 'the top level';
-            await saveFile(folder, { ...was, new: template }, template ? `New documents in ${where} from template ${template}` : `New documents in ${where} blank`, person);
+            const message = template ? `New documents in ${where} from template ${template}` : shape ? `New documents in ${where} of shape ${shape}` : `New documents in ${where} blank`;
+            await saveFile(folder, { ...was, new: template, shape }, message, person);
           }
-          return { folder, template };
+          return { folder, template, shape };
         }),
       ],
-      contributes: [contribute(DRAFT_TEXT, { text: draftText })],
+      contributes: [
+        contribute(DRAFT_TEXT, { text: draftText }),
+        // Its templates folders set aside from the documents of their shapes (0589 §3): still checked where open.
+        contribute(SET_ASIDE, { folders: () => templatesFolders(ctx) }),
+      ],
       close: () => stops.forEach((s) => s()),
     };
   },

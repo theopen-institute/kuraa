@@ -2,7 +2,10 @@
 
 **Status: going ahead; steps 1 and 2 built** (a templates folder, New from template…, Save as
 template; a folder's template for new documents). A component, `@kuraa/templates` (on by default);
-step 2 adds one hook to the feature contract (`draftText`, version 2.6).
+step 2 adds one hook to the feature contract (`draftText`, version 2.6). Joined with shapes by
+[0589](0589-templates-and-shapes-joined.md): a draft begins with its shape where its folder names no template, a folder
+may name a shape in place of a template (`shape:`), the workspace's shapes are offered beside the templates, and
+templates are set aside from the documents of their shape.
 
 The owner, of the gap analysis against dedicated writing apps, which listed templates among what
 Kuraa lacks (*"a templates folder, a default new-document type per folder, starter projects"*):

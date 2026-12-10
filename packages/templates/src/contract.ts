@@ -11,7 +11,9 @@
 // The same file says which template a folder's new documents begin with
 // (`new: Templates/scene.md`, step 2): a draft made there (New document, ＋)
 // begins with that template's text, its title left to type. The top level's is
-// `.kuraa-templates.yml` at the top, which says only that.
+// `.kuraa-templates.yml` at the top, which says only that. Or it names a shape
+// in its place (`shape: survey.visit`, 0589 §2): a draft there begins with what
+// that shape begins documents with. One or the other, never both.
 import { parse, stringify } from 'yaml';
 import type { DocumentType } from '@kuraa-writer/feature-kit';
 
@@ -21,10 +23,12 @@ export const TEMPLATES_FILE = '.kuraa-templates.yml';
 const folderOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 
-/** What a folder's file says: whether its documents are templates, and the template its new documents begin with. */
+/** What a folder's file says: whether its documents are templates, and the template (or shape) its new documents begin with. */
 export interface TemplatesFile {
   templates: boolean;
   new: string | null;
+  /** The shape its new documents begin with, in place of a template (0589 §2). */
+  shape?: string | null;
 }
 
 /** A folder's file ('' the top level, which may name a template for new documents but is never a templates folder). */
@@ -41,21 +45,26 @@ export function readTemplatesFile(text: string): TemplatesFile {
     const data = parse(text) as unknown;
     if (data && typeof data === 'object' && !Array.isArray(data)) {
       const d = data as Record<string, unknown>;
-      return { templates: d.templates === true, new: typeof d.new === 'string' && d.new.trim() ? d.new.trim() : null };
+      const named = typeof d.new === 'string' && d.new.trim() ? d.new.trim() : null;
+      // A template named wins where a file says both, as written by hand.
+      const shape = !named && typeof d.shape === 'string' && d.shape.trim() ? d.shape.trim() : null;
+      return { templates: d.templates === true, new: named, shape };
     }
   } catch {
     // Says nothing.
   }
-  return { templates: false, new: null };
+  return { templates: false, new: null, shape: null };
 }
 
 /** A folder's file's text, or null where it says nothing (the file then taken away). */
 export function writeTemplatesFile(f: TemplatesFile): string | null {
-  if (!f.templates && !f.new) return null;
+  const shape = f.new ? null : (f.shape ?? null);
+  if (!f.templates && !f.new && !shape) return null;
   const data: Record<string, unknown> = {};
   if (f.templates) data.templates = true;
   if (f.new) data.new = f.new;
-  return `# Templates (Kuraa, decision 0211): templates, this folder's documents are templates; new, the one its new documents begin with.\n${stringify(data)}`;
+  if (shape) data.shape = shape;
+  return `# Templates (Kuraa, decisions 0211, 0589): templates, this folder's documents are templates; new, the one its new documents begin with; shape, or the shape they begin with.\n${stringify(data)}`;
 }
 
 /** The templates folder a templates file is in, if the path is one (never the top level's). */

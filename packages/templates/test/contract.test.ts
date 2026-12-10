@@ -20,18 +20,26 @@ describe('a folder’s file', () => {
   });
 
   it('says templates: true for a templates folder, and new: for the template its new documents begin with', () => {
-    expect(readTemplatesFile(writeTemplatesFile({ templates: true, new: null })!)).toEqual({ templates: true, new: null });
-    expect(readTemplatesFile(writeTemplatesFile({ templates: false, new: 'Templates/scene.md' })!)).toEqual({ templates: false, new: 'Templates/scene.md' });
-    expect(readTemplatesFile(writeTemplatesFile({ templates: true, new: 'Templates/scene.md' })!)).toEqual({ templates: true, new: 'Templates/scene.md' });
+    expect(readTemplatesFile(writeTemplatesFile({ templates: true, new: null })!)).toEqual({ templates: true, new: null, shape: null });
+    expect(readTemplatesFile(writeTemplatesFile({ templates: false, new: 'Templates/scene.md' })!)).toEqual({ templates: false, new: 'Templates/scene.md', shape: null });
+    expect(readTemplatesFile(writeTemplatesFile({ templates: true, new: 'Templates/scene.md' })!)).toEqual({ templates: true, new: 'Templates/scene.md', shape: null });
     // Saying nothing, it is no file at all.
     expect(writeTemplatesFile({ templates: false, new: null })).toBeNull();
   });
 
+  it('says shape: for the shape its new documents begin with, in place of a template (0589 §2)', () => {
+    expect(readTemplatesFile(writeTemplatesFile({ templates: false, new: null, shape: 'survey.visit' })!)).toEqual({ templates: false, new: null, shape: 'survey.visit' });
+    // One or the other: a template named wins, written or read.
+    expect(readTemplatesFile(writeTemplatesFile({ templates: true, new: 'Templates/scene.md', shape: 'survey.visit' })!)).toEqual({ templates: true, new: 'Templates/scene.md', shape: null });
+    expect(readTemplatesFile('new: Templates/scene.md\nshape: survey.visit\n')).toEqual({ templates: false, new: 'Templates/scene.md', shape: null });
+    expect(writeTemplatesFile({ templates: false, new: null, shape: null })).toBeNull();
+  });
+
   it('says nothing where it is empty, does not parse, or says something else', () => {
-    expect(readTemplatesFile('')).toEqual({ templates: false, new: null });
-    expect(readTemplatesFile('templates: false\n')).toEqual({ templates: false, new: null });
-    expect(readTemplatesFile('{ not yaml')).toEqual({ templates: false, new: null });
-    expect(readTemplatesFile('templates: yes please\nnew: 3\n')).toEqual({ templates: false, new: null });
+    expect(readTemplatesFile('')).toEqual({ templates: false, new: null, shape: null });
+    expect(readTemplatesFile('templates: false\n')).toEqual({ templates: false, new: null, shape: null });
+    expect(readTemplatesFile('{ not yaml')).toEqual({ templates: false, new: null, shape: null });
+    expect(readTemplatesFile('templates: yes please\nnew: 3\n')).toEqual({ templates: false, new: null, shape: null });
   });
 });
 

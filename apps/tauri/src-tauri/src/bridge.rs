@@ -2,8 +2,8 @@
 // bridge.ts offers the page as window.kuraa: the commands it calls. Each answers
 // only the pages it is for (as the Electron app's answered only its own pages):
 // the app's own and this app's hub's; a joined host's page (not this app's code)
-// may only go back (leave, home), set the window's title, ask the spell
-// checker and the system's voices. The capabilities (capabilities/) say the same to Tauri.
+// may only go back (leave, home), set the window's title, ask the spell checker (not add to its dictionary)
+// and the system's voices. The capabilities (capabilities/) say the same to Tauri.
 use crate::shell::{self, Page, Shared};
 use crate::speech;
 use crate::spelling;
@@ -55,11 +55,11 @@ pub fn platform_report() -> Value {
     }
     // The system's notifications (0391), from the app as it is bundled.
     if crate::notifications::offered() {
-        report.insert("notify".into(), json!("1.1"));
+        report.insert("notify".into(), json!("1.2"));
     }
     // The system's search (0391, step 3), for the host: the page is never given it (its side is the host's).
     if crate::spotlight::offered() {
-        report.insert("searchIndex".into(), json!("1.0"));
+        report.insert("searchIndex".into(), json!("1.1"));
     }
     // The system's key store (0391, step 4), for the host's credentials; 1.1: the identity's key given once the person
     // says it is them (0578: `unlock`).
@@ -205,7 +205,7 @@ pub async fn spelling(app: AppHandle, webview: Webview, word: String) -> Result<
 #[tauri::command]
 pub fn menu_bar_set(app: AppHandle, webview: Webview, menus: Value) -> Result<(), String> {
     only(&app, &webview, ANY)?;
-    crate::menu::set_kuraa(&app, &menus).map_err(|e| e.to_string())
+    crate::menu::set_kuraa(&app, webview.label(), &menus).map_err(|e| e.to_string())
 }
 
 /// The page's menu drawn by the system at its point (0369, step 4), from the main window's page, whichever it is: the
@@ -257,7 +257,7 @@ pub async fn notify_allow(app: AppHandle, webview: Webview) -> Result<bool, Stri
 #[tauri::command]
 pub fn links_take(app: AppHandle, webview: Webview) -> Result<Vec<String>, String> {
     only(&app, &webview, OWN)?;
-    Ok(crate::links::take())
+    Ok(crate::links::take(webview.label()))
 }
 
 /// The files of the drag under way, for other apps to take a copy of (0469): from this app's own pages alone, as they
@@ -276,10 +276,11 @@ pub fn drag_out_end(app: AppHandle, webview: Webview) -> Result<(), String> {
     Ok(())
 }
 
-/// Take a word as spelled right from now on, in the system's dictionary.
+/// Take a word as spelled right from now on, in the system's dictionary: from this app's own pages alone (0613 L23), as
+/// the dictionary is this computer's, for every app on it.
 #[tauri::command]
 pub fn learn_word(app: AppHandle, webview: Webview, word: String) -> Result<(), String> {
-    only(&app, &webview, ANY)?;
+    only(&app, &webview, OWN)?;
     if word.is_empty() || word.chars().count() > 100 {
         return Ok(());
     }
@@ -300,10 +301,13 @@ pub async fn system_voices(app: AppHandle, webview: Webview) -> Result<Vec<Value
 }
 
 /// A passage said by a system voice (0254), rendered: { sampleRate, audio, marks }. On a thread of its own, as it waits
-/// for the main thread's callbacks (speech.rs), which go on taking the window's events meanwhile.
+/// for the main thread's callbacks (speech.rs), which go on taking the window's events meanwhile. One at a time (0613
+/// L23): those asked meanwhile wait their turn, so that no page, a joined host's among them, has many rendered at once.
 #[tauri::command]
 pub async fn system_speak(app: AppHandle, webview: Webview, voice: String, text: String) -> Result<Value, String> {
     only(&app, &webview, ANY)?;
+    static RENDERING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    let _turn = RENDERING.lock().await;
     tauri::async_runtime::spawn_blocking(move || speech::speak(&voice, &text)).await.map_err(|e| e.to_string())?
 }
 

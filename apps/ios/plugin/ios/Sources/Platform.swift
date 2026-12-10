@@ -29,11 +29,11 @@ enum PlatformServices {
     // The device's power and network (0389): Low Power Mode, the battery, the network's path.
     "device": "1.0",
     // The system's notifications (0391): shown while Kuraa is not in front, a click opening what it is about.
-    "notify": "1.1",
+    "notify": "1.2",
     // Links to Kuraa other apps open (0391, step 2): kept until the page takes them.
     "links": "1.0",
     // The system's search (0391, step 3): CoreSpotlight, given each document by the host; a result opens it.
-    "searchIndex": "1.0",
+    "searchIndex": "1.1",
     // The system's key store (0391, step 4): the Keychain, for the person's credentials, the host's side; 1.1: the
     // identity's key given once the person says it is them (0578: `unlock`, Face ID, Touch ID or the passcode).
     "keyStore": "1.1",

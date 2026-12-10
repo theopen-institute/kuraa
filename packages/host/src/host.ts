@@ -49,6 +49,7 @@ import { gateFor, upgradeAllowed, type RequestGate } from './origins.js';
 import { describeOutcome, mergeSignature, NotBrought, WaitingForPolicy, type MergeOutcome } from './merging.js';
 import { pausedBecause, readGitState, type GitState } from './git-state.js';
 import { oneLine } from './messages.js';
+import { holdFolder } from './processLock.js';
 import type { Peers, PeerOptions } from './peers/peers.js';
 import type { Rooms } from './peers/rooms.js';
 import type { GateResult } from './peers/gate.js';
@@ -657,6 +658,18 @@ export class Host {
   readonly serial = serialQueue();
 
   async start(): Promise<AddressInfo | null> {
+    try {
+      return await this.starting();
+    } catch (e) {
+      await this.letGoOfFolder?.();
+      throw e;
+    }
+  }
+
+  /** The workspace's folder held by this process (0613 L8: holdFolder), let go of as the host closes. */
+  private letGoOfFolder: (() => Promise<void>) | undefined;
+
+  private async starting(): Promise<AddressInfo | null> {
     // Where it may make one (a workspace of a hub's), the folder must be a repository's top, not only inside
     // one: a workspace in a checkout of Kuraa (pnpm dev's, in a git worktree) is never the checkout itself.
     if (!(await (this.options.init ? this.git.isRepoTop() : this.git.isRepo()))) {
@@ -664,8 +677,10 @@ export class Host {
       await initWorkspace(this.dir, this.options.label ?? this.workspace);
       this.log(`initialised a git repository in ${this.dir}`);
     }
-    await this.refreshName();
     this.gitDirPath = await this.git.gitDir();
+    // Before anything is written: no host in another process works in the same folder (two leaders, one room's marks).
+    this.letGoOfFolder = await holdFolder(this.gitDirPath);
+    await this.refreshName();
     this.paths.realDir = realpathSync(this.dir);
     this.cacheDir = join(this.gitDirPath, 'kuraa', 'rooms');
     // Before anything here writes: a feature starting (the codebook moved into .kuraa, 0082) writes through a
@@ -673,6 +688,10 @@ export class Host {
     await this.removeLeftovers();
     this.following.gitState = await this.readGitState();
     this.following.onBranch = this.following.gitState.branch;
+    // Where the branch checked out is: a commit made outside the app from now on is told of (0613 M2), the host's own
+    // told as made.
+    this.following.tip = await this.git.head();
+    this.onRefsChanged(() => this.following.refsTold());
     this.spaces = new Spaces(this.git, this.dir, this.tmpDir);
     // Read for the branch their files in the folder are laid out for: one switched from while no host ran is followed
     // once this host can commit, below (0613 H2).
@@ -878,9 +897,12 @@ export class Host {
       rec.mine.set(id, set);
     });
     if (this.options.watchFiles !== false) this.outside.startWatcher();
-    // Branches switched and operations run outside the app are seen here (and by the watcher, sooner).
+    // Branches switched, commits made and operations run outside the app are seen here (and by the watcher, sooner):
+    // each second while rooms are open; else each tenth where the watcher gave up (0613 M2), which sees them itself.
+    // (Nothing edits a server's folders, which are not watched: 0099.)
+    let polls = 0;
     this.gitPoll = setInterval(() => {
-      if (this.records.size) void this.checkGit();
+      if (this.records.size || (this.options.watchFiles !== false && !this.outside.watcher && ++polls % 10 === 0)) void this.checkGit();
     }, this.timings.gitPollMs);
     this.gitPoll.unref();
     if (personFolderOf(this) !== null) {
@@ -986,6 +1008,7 @@ export class Host {
     await this.relay.close();
     for (const rec of this.records.values()) clearTimers(rec);
     this.git.close();
+    await this.letGoOfFolder?.();
     o.step?.({ phase: 'done' });
     this.log(`stopped in ${Date.now() - began} ms (saved in ${savedIn} ms)`);
   }

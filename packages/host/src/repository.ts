@@ -329,8 +329,11 @@ export interface Repository {
   takePack(chunks: AsyncIterable<Uint8Array>): Promise<void>;
   /** A repository of its own to take a pack into and check it, seeing this one's objects too; kept, or dropped whole (quarantine.ts). */
   quarantine(): Promise<Quarantine>;
-  /** git's housekeeping where it is due (packs gathered into one, loose objects packed), as a fetch does after it brings objects. */
-  tidy(): Promise<void>;
+  /**
+   * git's housekeeping where it is due (packs gathered into one, loose objects packed), as a fetch does after it brings
+   * objects. Whether packs were taken away: a repository opened elsewhere on this one still holds them (letGo).
+   */
+  tidy(): Promise<boolean>;
   /**
    * A pack's objects (`ids`, as its index lists them) stored here each as its own (loose), as git's fetch keeps a small
    * one (quarantine.ts): the pack is in `from`, a quarantine of this repository's.

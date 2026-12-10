@@ -344,6 +344,11 @@ pub fn mark_bad(running: &Running) {
 
 /// How long code runs, at each start, before it is taken as working here.
 pub const TRIAL: Duration = Duration::from_secs(60);
+/// How long code on trial is given to answer hello, from its start (0613 M6): code that never answers, nor stops, had
+/// never been marked bad, and showed "Opening your workspaces…" at every start until a newer release came.
+pub const HELLO_WITHIN: Duration = Duration::from_secs(2 * 60);
+/// How long code on trial is given to start its hub, once asked (0613 M6).
+pub const HUB_WITHIN: Duration = Duration::from_secs(5 * 60);
 
 /// Whether the code running has shown, this start, that it works: it has answered hello, run a minute, and its hub,
 /// if asked for in that minute, has started (however long that takes). Until then, its stopping unasked, or its hub
@@ -354,6 +359,8 @@ pub struct Trial {
 }
 
 struct TrialState {
+    /// When the host was started: its hello is waited for from then (HELLO_WITHIN).
+    begun: Instant,
     /// When it answered hello: its minute runs from then, not from the host's start, which may be slow the first time
     /// (a Mac looking over native code new to it), so a hub asked for as it starts is on trial however long that took.
     answered: Option<Instant>,
@@ -364,7 +371,8 @@ struct TrialState {
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Hub {
     NotAsked,
-    Asked,
+    /// Asked to start, then.
+    Asked(Instant),
     Started,
 }
 
@@ -388,12 +396,17 @@ impl Default for Trial {
 impl Trial {
     /// On trial from the host's start, its minute counted from its hello.
     pub fn new() -> Trial {
-        Trial { state: Mutex::new(TrialState { answered: None, hub: Hub::NotAsked, passed: false }) }
+        Trial::begun_at(Instant::now())
+    }
+
+    /// On trial from `begun`, the host's start.
+    fn begun_at(begun: Instant) -> Trial {
+        Trial { state: Mutex::new(TrialState { begun, answered: None, hub: Hub::NotAsked, passed: false }) }
     }
 
     /// Passed, if it has by `now`: kept, so a hub asked for later (from the launcher, an hour on) is not on trial.
     fn settle(s: &mut TrialState, now: Instant) {
-        if !s.passed && s.hub != Hub::Asked && s.answered.is_some_and(|at| now.duration_since(at) >= TRIAL) {
+        if !s.passed && !matches!(s.hub, Hub::Asked(_)) && s.answered.is_some_and(|at| now.duration_since(at) >= TRIAL) {
             s.passed = true;
         }
     }
@@ -409,7 +422,7 @@ impl Trial {
         let mut s = self.state.lock().unwrap();
         Self::settle(&mut s, now);
         if s.hub == Hub::NotAsked {
-            s.hub = Hub::Asked;
+            s.hub = Hub::Asked(now);
         }
     }
 
@@ -424,6 +437,24 @@ impl Trial {
         let mut s = self.state.lock().unwrap();
         Self::settle(&mut s, now);
         !s.passed
+    }
+
+    /// Why code still on trial has not started, where it is late (0613 M6): it has not answered hello within
+    /// HELLO_WITHIN of its start, or its hub, asked for, has not started within HUB_WITHIN. None while it is in time, or
+    /// once it has passed. Its not answering is then its not starting (`failed`).
+    pub fn overdue(&self, now: Instant) -> Option<&'static str> {
+        let mut s = self.state.lock().unwrap();
+        Self::settle(&mut s, now);
+        if s.passed {
+            return None;
+        }
+        if s.answered.is_none() && now.duration_since(s.begun) >= HELLO_WITHIN {
+            return Some("it did not answer within 2 minutes of starting");
+        }
+        match s.hub {
+            Hub::Asked(at) if now.duration_since(at) >= HUB_WITHIN => Some("its hub did not start within 5 minutes"),
+            _ => None,
+        }
     }
 
     /// What a failure (the host stopping unasked, its hello or its hub's start failing) comes to, for the code
@@ -691,5 +722,33 @@ mod tests {
         trial.answered(s(90));
         assert!(trial.on_trial(s(149)));
         assert!(!trial.on_trial(s(150)));
+    }
+
+    #[test]
+    fn code_on_trial_that_does_not_answer_is_late() {
+        let at = Instant::now();
+        let s = |secs: u64| at + Duration::from_secs(secs);
+        // No hello within two minutes of its start: late, and so not started.
+        let trial = Trial::begun_at(at);
+        assert_eq!(trial.overdue(s(119)), None);
+        assert!(trial.overdue(s(120)).is_some());
+        assert_eq!(trial.failed(true, s(120)), Failed::RunOwn);
+        // Its hello in time, its hub asked for and not started within five minutes: late.
+        let trial = Trial::begun_at(at);
+        trial.answered(s(100));
+        trial.hub_asked(s(110));
+        assert_eq!(trial.overdue(s(409)), None);
+        assert!(trial.overdue(s(410)).is_some());
+        // Its hub started in time: never late, and past its trial a minute on.
+        let trial = Trial::begun_at(at);
+        trial.answered(s(10));
+        trial.hub_asked(s(10));
+        trial.hub_started(s(200));
+        assert_eq!(trial.overdue(s(1000)), None);
+        // Its hub not asked for within its minute: it has passed, and a hub asked for later is never late.
+        let trial = Trial::begun_at(at);
+        trial.answered(s(10));
+        trial.hub_asked(s(3600));
+        assert_eq!(trial.overdue(s(9000)), None);
     }
 }

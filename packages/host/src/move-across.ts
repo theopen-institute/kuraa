@@ -11,7 +11,7 @@ import { lstatSync } from 'node:fs';
 import { readFile, readdir, rm, rmdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { ownerOf } from '@kuraa-writer/feature-kit';
-import { filesFolderOf } from '@kuraa-writer/kernel';
+import { filesFolderOf, isAppPath } from '@kuraa-writer/kernel';
 import { HttpError } from './errors.js';
 import type { Host } from './host.js';
 import { followOrders, ordersAfterDelete } from './order.js';
@@ -116,7 +116,7 @@ export async function moveAllAcross(from: Host, paths: string[], to: Host, folde
 async function plan(from: Host, path: string, to: Host, folder: string, names: { from: string; to: string }): Promise<Planned> {
   const rel = from.relPath(path.replace(/\/+$/, ''), { link: 'self' });
   const into = folder.replace(/\/+$/, '');
-  if (!rel || rel === '.kuraa' || rel.startsWith('.kuraa/')) throw new HttpError(400, 'That is not a file or folder of the workspace’s to move');
+  if (!rel || isAppPath(rel)) throw new HttpError(400, 'That is not a file or folder of the workspace’s to move');
   const abs = from.resolvePath(rel, { link: 'self' });
   if (!lexists(abs)) throw new HttpError(404, `No such file or folder: ${rel}`);
   const stat = lstatSync(abs);

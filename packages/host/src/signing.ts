@@ -11,10 +11,11 @@
 // the same two commits (merging.ts), and a signature would differ by device.
 // A device checks each merge it is brought by making it again (peers.ts).
 import { hashing } from './crypto.js';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import crypto from 'hypercore-crypto';
 import type { Repository } from './repository.js';
+import { writeAtomic } from './files.js';
 import type { KeyPair } from './keys.js';
 
 const NAMESPACE = 'git';
@@ -117,9 +118,10 @@ export function splitSignature(raw: Buffer): { payload: Buffer; armored: string 
  * Commit `paths` as they are in the working tree, signed, as `git commit -- <paths>`
  * would (the rest as HEAD has it; the index updated for those paths). The
  * commit is signed before the branch points at it, so no other device can fetch
- * it unsigned. Git's hooks do not run, as for merges. Returns the commit.
+ * it unsigned. Git's hooks do not run, as for merges. Returns the commit. The index is brought up to date after the
+ * branch moved, as far as it can be (stageAfter): `log` hears where it cannot.
  */
-export async function commitSigned(git: Repository, paths: string[], message: string, key: KeyPair, tmpDir: string): Promise<string> {
+export async function commitSigned(git: Repository, paths: string[], message: string, key: KeyPair, tmpDir: string, log: (m: string) => void = () => undefined): Promise<string> {
   const head = await git.head();
   const tree = await git.treeWithFiles(head, paths, tmpDir);
   const text = `${message.trimEnd()}\n`;
@@ -127,8 +129,21 @@ export async function commitSigned(git: Repository, paths: string[], message: st
   await git.setRef('HEAD', signed, { expect: head, reason: `commit: ${text.split('\n')[0]}` });
   // The index, as `git commit -- <paths>` leaves it. (A path the index already
   // let go of, such as a file just moved away, is no error.)
-  await git.stage(paths);
+  await stageAfter(git, paths, log);
   return signed;
+}
+
+/**
+ * The index brought up to date for paths just committed, their branch already moved (commitSigned, the Committer's
+ * commitFromIndex). Where it cannot be (another program holds git's index.lock), said, and the commit stands: it is
+ * made, and must still be told of (0613 L6). Git shows them as changed until a commit of them stages them again.
+ */
+export async function stageAfter(git: Repository, paths: string[], log: (m: string) => void): Promise<void> {
+  try {
+    await git.stage(paths);
+  } catch (e) {
+    log(`committed, but git's index could not be brought up to date for ${paths.length === 1 ? paths[0] : `${paths.length} files`}: ${(e as Error).message}`);
+  }
 }
 
 /** The key (hex) that signed a commit, or null if it is unsigned or not signed this way. */
@@ -146,7 +161,7 @@ export async function commitSigner(git: Repository, commit: string): Promise<str
 export async function writeAllowedSigners(git: Repository, file: string, devices: { name: string; key: string }[]): Promise<void> {
   const lines = devices.map((d) => `${d.name.replace(/\s/g, '-')} namespaces="git" ${sshPublicKey(Buffer.from(d.key, 'hex'))}`);
   await mkdir(dirname(file), { recursive: true });
-  await writeFile(file, `${lines.join('\n')}\n`);
+  await writeAtomic(file, `${lines.join('\n')}\n`);
   // Written once: the config is not rewritten on every change to the members.
   if ((await git.setting('gpg.ssh.allowedSignersFile')) !== file) await git.setSetting('gpg.ssh.allowedSignersFile', file);
 }

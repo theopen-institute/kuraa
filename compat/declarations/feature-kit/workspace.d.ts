@@ -64,6 +64,21 @@ declare function folderName(title: string, taken?: Iterable<string>): string;
 /** What a document without a title is called until it has one (0270): when it was made, where its name says so. @since feature-kit 5.0 */
 declare const untitledName: (path: string, now?: Date) => string | null;
 
+/** The workspace's own folder, at its top. @since feature-kit 6.1 */
+declare const APP_FOLDER = ".kuraa";
+/** What a new folder holds, as git keeps no empty one: no view shows it. @since feature-kit 6.1 */
+declare const KEEP_FILE = ".gitkeep";
+/** Whether a name is one of the app's files about its folder (0093: `.kuraa-order`, `.kuraa-compile.yml`). @since feature-kit 6.1 */
+declare const isAppName: (name: string) => boolean;
+/** Whether a path is the workspace's own folder or in it. @since feature-kit 6.1 */
+declare const inAppFolder: (path: string) => boolean;
+/**
+ * Whether a path is the app's own: the workspace's folder or in it, or a file about its folder by its name. Not shown,
+ * searched, ordered, compiled, offered to link to, imported or moved as the workspace's.
+ * @since feature-kit 6.1
+ */
+declare const isAppPath: (path: string) => boolean;
+
 /**
  * A file as the order reads it: its path, and a document's title (null: it has none yet; absent for other files).
  * @since feature-kit 5.0
@@ -147,7 +162,8 @@ type FolderTexts = (folder: string, names: readonly string[]) => string | null;
 /**
  * The workspace's files as folders, each one's children in the order shown; a
  * folder's own text (0147), where `texts` names one, kept as its `text`, not
- * among its children. The top level has none.
+ * among its children. The top level has none. Not the workspace's own folder, nor
+ * git's placeholder in a folder (app-files.ts).
  * @since feature-kit 5.0
  */
 declare function buildTree<F extends OrderedFile>(files: readonly F[], orders?: Orders, texts?: FolderTexts): Folder<F>;
@@ -303,5 +319,5 @@ declare const MAX_IMAGE_BYTES: number;
 /** The kind of image the bytes are, or null. An SVG must at least look like one. @since feature-kit 5.0 */
 declare function sniffImage(bytes: Uint8Array): ImageType | null;
 
-export { DOCUMENT_ID, DOCUMENT_ID_FIELD, DOC_SCHEME, IMAGE_MIME, IMPORTED_FROM, KURAA_FIELD_PREFIX, MAX_IMAGE_BYTES, UNLINKED, arranged, buildTree, byShownName, byView, documentHref, documentIdFields, documentIdIn, documentIdOf, documentLinkOf, draftNames, fieldIn, fieldNames, findQuote, folderName, formerFieldName, importOf, inOrder, isImportPath, kuraaField, linkerFields, linkerOf, liveWords, newDocumentId, nudgeName, pathForTitle, placeName, proseWords, readable, readableOf, readableQuote, shownName, slugify, sniffImage, targetOf, untitledName, whose, wordChange, writingFields };
+export { APP_FOLDER, DOCUMENT_ID, DOCUMENT_ID_FIELD, DOC_SCHEME, IMAGE_MIME, IMPORTED_FROM, KEEP_FILE, KURAA_FIELD_PREFIX, MAX_IMAGE_BYTES, UNLINKED, arranged, buildTree, byShownName, byView, documentHref, documentIdFields, documentIdIn, documentIdOf, documentLinkOf, draftNames, fieldIn, fieldNames, findQuote, folderName, formerFieldName, importOf, inAppFolder, inOrder, isAppName, isAppPath, isImportPath, kuraaField, linkerFields, linkerOf, liveWords, newDocumentId, nudgeName, pathForTitle, placeName, proseWords, readable, readableOf, readableQuote, shownName, slugify, sniffImage, targetOf, untitledName, whose, wordChange, writingFields };
 export type { Child, Folder, FolderTexts, FoundQuote, ImageType, Imported, Linker, OrderedFile, Orders };

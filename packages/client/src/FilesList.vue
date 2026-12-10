@@ -9,6 +9,7 @@
 // hears (aria-activedescendant), and the active row is kept in view as the arrows move.
 import { computed, ref, useId, useTemplateRef, watch } from 'vue';
 import { ListboxContent, ListboxFilter, ListboxItem, ListboxRoot } from 'reka-ui';
+import { isAppPath, KEEP_FILE } from '@kuraa-writer/kernel';
 import type { TreeFile } from './api.js';
 import { S } from './strings.js';
 import { vFocus } from './vue.js';
@@ -32,11 +33,11 @@ interface Highlights {
 const listbox = useTemplateRef<Highlights>('listbox');
 const nameOf = (f: TreeFile) => f.title || f.path.slice(f.path.lastIndexOf('/') + 1);
 const folderOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
-/** The files the app opens, outside the folders it keeps for itself, by name; those the filter's words are all in. */
+/** The files the app opens, but its own (and git's placeholder), by name; those the filter's words are all in. */
 const shown = computed(() => {
   const words = filter.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   return props.files
-    .filter((f) => f.type && !f.path.startsWith('.kuraa/') && !f.path.endsWith('/.gitkeep'))
+    .filter((f) => f.type && !isAppPath(f.path) && f.path.slice(f.path.lastIndexOf('/') + 1) !== KEEP_FILE)
     .filter((f) => words.every((w) => `${nameOf(f)} ${f.path}`.toLowerCase().includes(w)))
     .sort((a, b) => nameOf(a).localeCompare(nameOf(b), undefined, { numeric: true, sensitivity: 'base' }) || a.path.localeCompare(b.path));
 });

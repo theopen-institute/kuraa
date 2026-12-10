@@ -16,8 +16,12 @@
 - The corpus does not yet include real working files from the project's first users.
 - A repository with sha256 ids cannot be a workspace: libgit2, the host's git, reads only sha1 repositories as
   Kuraa carries it ([0346](../decisions/0346-libgit2-the-hosts-only-git.md)).
-- Symbolic links in a workspace are listed but never opened or followed, and files not saved as
-  UTF-8 (a Latin-1 `.bib`) are not opened for editing ([decision 0037](../decisions/0037-host-safety.md)).
+- Symbolic links in a workspace are listed but never opened or followed, nor committed (one the history already has
+  stays as it has it), and files not saved as UTF-8 (a Latin-1 `.bib`) are not opened for editing
+  ([decision 0037](../decisions/0037-host-safety.md), [0618](../decisions/0618-one-process-to-a-folder-and-no-link-committed.md)).
+- A workspace's folder is open in one Kuraa at a time on a computer: another (the desktop app, a `pnpm dev`, the
+  command line's host, the notes app) refuses it while it is, saying so
+  ([0618](../decisions/0618-one-process-to-a-folder-and-no-link-committed.md)).
 - While git is in the middle of an operation in the folder (a rebase, a merge with conflicts), or no
   branch is checked out, nothing is saved: edits wait in the app until it is done. A branch switched
   outside the app moves open files to that branch's version, saving their edits on the old branch; the

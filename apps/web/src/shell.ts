@@ -110,10 +110,17 @@ export async function resolveShell(): Promise<ResolvedShell> {
 
   // Host and token from the link override stored settings; name and email only
   // fill gaps. They leave the address bar so the token does not linger in history.
+  // In the query, or in the fragment (`#token=…`: the desktop app's Open in Browser, 0613 L23), which the browser never
+  // sends to the server.
   const url = new URL(location.href);
+  const fragment = new URLSearchParams(url.hash.slice(1));
   const take = (param: string) => {
-    const value = url.searchParams.get(param) ?? '';
+    const value = url.searchParams.get(param) ?? fragment.get(param) ?? '';
     url.searchParams.delete(param);
+    if (fragment.has(param)) {
+      fragment.delete(param);
+      url.hash = fragment.toString();
+    }
     return value;
   };
   // A code is for the server named with it, else for this page's own (link.ts); a server this browser does not know is

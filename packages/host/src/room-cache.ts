@@ -1,7 +1,7 @@
 // The room cache (in git's folder: kuraa/rooms): what the host keeps of its rooms for when it next starts. Edits not yet
 // written to a file (Unsaved), and notes that a room's file was written and not yet committed (markWritten, 0136).
 import { hashing } from './crypto.js';
-import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { readdir, readFile, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import { decodeDoc } from '@kuraa-writer/session/server';
@@ -62,7 +62,8 @@ export class RoomCache {
     if (rec.marked) return;
     rec.marked = true;
     // Not worth failing a save for: without it the file waits, as before, for whoever opens it or for work that changes it.
-    await writeFile(this.writtenFile(rec.key), JSON.stringify({ path: rec.path, branch: rec.branch })).catch(() => undefined);
+    // Whole or not at all: one cut short is read as none, and the file left uncommitted (0613 L7).
+    await writeAtomic(this.writtenFile(rec.key), JSON.stringify({ path: rec.path, branch: rec.branch })).catch(() => undefined);
   }
 
   async unmarkWritten(rec: Pick<RoomRecord, 'key' | 'marked'>): Promise<void> {

@@ -783,7 +783,7 @@ export class ProgramRepository implements Repository {
     await this.git.run(['unpack-objects', '-q'], { input: await readFile(packFile) });
   }
 
-  tidy(): Promise<void> {
+  tidy(): Promise<boolean> {
     return this.program.tidy();
   }
 

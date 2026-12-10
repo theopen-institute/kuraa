@@ -129,6 +129,7 @@ struct PhoneNotesView: View {
         ToolbarItem(placement: .topBarTrailing) {
           Menu {
             Text(host.joining ?? (bundlesFolder == nil ? "Not syncing" : host.said))
+            if let when = host.syncedSaid() { Text(when) }
             Button("Invite a Device…") { host.sheet = .invite }.disabled(!host.ready)
             Button("Join a Workspace…") { host.sheet = .join }.disabled(bundlesFolder == nil || host.joining != nil)
             Button("Make This One of Your Devices…") { host.sheet = .yours }.disabled(!host.ready || host.whose?.vouched != false)
@@ -138,7 +139,10 @@ struct PhoneNotesView: View {
         }
       }
       .safeAreaInset(edge: .bottom) {
-        Text(host.joining ?? (bundlesFolder == nil ? "Not syncing" : host.said))
+        // When the notes last synced, while no other device is there to sync with now (looked at again each minute).
+        TimelineView(.periodic(from: .now, by: 60)) { t in
+          Text(host.footSaid(now: t.date))
+        }
           .font(.caption)
           .foregroundStyle(.secondary)
           .padding(.bottom, 4)

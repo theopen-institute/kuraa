@@ -13,7 +13,7 @@
 import type { IncomingMessage } from 'node:http';
 import { hashing } from './crypto.js';
 import { createReadStream, existsSync, lstatSync, readFileSync } from 'node:fs';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir } from 'node:fs/promises';
 import { relative, sep } from 'node:path';
 import type { Host } from './host.js';
 import { isoTime } from './repository.js';
@@ -22,7 +22,7 @@ import { z } from 'zod';
 import { creditFor } from './committer.js';
 import { HttpError } from './errors.js';
 import { given, personOf, query } from './input.js';
-import { MAX_FILE_BYTES, present, unportablePath } from './files.js';
+import { MAX_FILE_BYTES, present, unportablePath, writeAtomic } from './files.js';
 import { cleanImage, filesFolderOf, IMAGE_MIME, MAX_IMAGE_BYTES, relativeTarget, sniffImage as sniff, type ImageDetail } from '@kuraa-writer/kernel';
 
 export { MAX_IMAGE_BYTES };
@@ -128,7 +128,8 @@ export async function addImage(host: Host, doc: string, name: string, given: Buf
       } catch { /* free */ }
       if (existing === null) {
         await mkdir(host.resolvePath(folder), { recursive: true });
-        await writeFile(abs, bytes, { flag: 'wx' });
+        // Never over a file made there meanwhile, nor seen half written (0613 L7).
+        await writeAtomic(abs, bytes, { exclusive: true });
         // In the document's space (a document of its own audience), else where a file made there goes (0069).
         const space = host.spaceOf(docPath) ?? (host.peers ? await host.peers.spaceForNew(path) : null);
         const coAuthors = creditFor(by);

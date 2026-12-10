@@ -6,6 +6,7 @@ import { themeProblem, type Theme } from '@kuraa-writer/theme-kit';
 import { FEATURE_ID } from '@kuraa-writer/host-kit';
 import type { MergeResult } from '@kuraa-writer/kernel';
 import { stable } from './featureFiles.js';
+import { isHexKey, isSignature } from './peers/shapes.js';
 
 /** The store's one file. */
 export const YOU_FILE = 'settings.json';
@@ -136,11 +137,11 @@ const text = (v: unknown, max: number): string | undefined => (typeof v === 'str
 const COLOR = /^#[0-9a-f]{6}$/i;
 /** Names for keys: each a key (64 hex digits) and a name of at most 200 characters; the rest passed over. */
 const keyNames = (v: unknown): Record<string, string> | undefined =>
-  isObject(v) ? Object.fromEntries(Object.entries(v).filter(([k, n]) => /^[0-9a-f]{64}$/.test(k) && typeof n === 'string' && !!n.trim() && n.length <= 200)) as Record<string, string> : undefined;
+  isObject(v) ? Object.fromEntries(Object.entries(v).filter(([k, n]) => isHexKey(k) && typeof n === 'string' && !!n.trim() && n.length <= 200)) as Record<string, string> : undefined;
 
 /** Browsers and their seats (0533): each a key and a key; the rest passed over. */
 const browserSeats = (v: unknown): Record<string, string> | undefined =>
-  isObject(v) ? Object.fromEntries(Object.entries(v).filter(([k, seat]) => /^[0-9a-f]{64}$/.test(k) && typeof seat === 'string' && /^[0-9a-f]{64}$/.test(seat))) as Record<string, string> : undefined;
+  isObject(v) ? Object.fromEntries(Object.entries(v).filter(([k, seat]) => isHexKey(k) && isHexKey(seat))) as Record<string, string> : undefined;
 
 /** The workspaces' order (0463): ids, each once, at most 500; the rest passed over. */
 const workspaceOrder = (v: unknown): string[] | undefined =>
@@ -173,7 +174,7 @@ const CHECKS: { [K in Exclude<keyof YouSettings, 'features'>]-?: (v: unknown) =>
   personFeatures: switched,
   keyNames,
   browserSeats,
-  identityHolder: (v) => (typeof v === 'string' && /^[0-9a-f]{64}$/.test(v) ? v : undefined),
+  identityHolder: (v) => (isHexKey(v) ? v : undefined),
   workspaceOrder,
   formatBar: (v) => (typeof v === 'boolean' ? v : undefined),
   shortcuts,
@@ -345,8 +346,6 @@ const WORKSPACE_PREFIX = 'workspace:';
 const HOLDER_PREFIX = 'holder:';
 /** A workspace's id as the peer layer has it: hex. */
 export const WORKSPACE_ID = /^[0-9a-f]{16,128}$/;
-/** A device's key in a workspace: 32 bytes, as hex. */
-const DEVICE_KEY = /^[0-9a-f]{64}$/;
 /** The most a workspace's sealed entry may take (its records with it). */
 const MOST_WORKSPACE = 1024 * 1024;
 const MOST_HOLDER = 4 * 1024;
@@ -373,7 +372,7 @@ export function readWorkspaces(textOf: string): Record<string, StoredWorkspace> 
   for (const [k, x] of Object.entries(kept)) {
     if (!k.startsWith(HOLDER_PREFIX)) continue;
     const [id, key, more] = k.slice(HOLDER_PREFIX.length).split('/');
-    if (more !== undefined || !id || !key || !out[id] || !DEVICE_KEY.test(key)) continue;
+    if (more !== undefined || !id || !key || !out[id] || !isHexKey(key)) continue;
     if (x.value === null || (typeof x.value === 'string' && x.value.length <= MOST_HOLDER)) out[id].holders.push({ key, sealed: x.value, at: x.at });
   }
   return out;
@@ -391,7 +390,7 @@ export function changeWorkspaces(textOf: string, change: { workspaces?: Record<s
     e[k] = { value, at: Math.max(at, (e[k]?.at ?? 0) + 1) };
   };
   for (const [id, v] of Object.entries(change.workspaces ?? {})) if (WORKSPACE_ID.test(id)) set(workspaceSetting(id), v, MOST_WORKSPACE);
-  for (const h of change.holders ?? []) if (WORKSPACE_ID.test(h.id) && DEVICE_KEY.test(h.key)) set(holderSetting(h.id, h.key), h.sealed, MOST_HOLDER);
+  for (const h of change.holders ?? []) if (WORKSPACE_ID.test(h.id) && isHexKey(h.key)) set(holderSetting(h.id, h.key), h.sealed, MOST_HOLDER);
   return stable(e);
 }
 
@@ -451,7 +450,6 @@ export function changeServers(textOf: string, change: Record<string, string | nu
 const KEY_NOW = 'settings-key';
 const KEY_FOR_PREFIX = 'settings-key-for:';
 const BOX_PREFIX = 'box:';
-const HEX32 = /^[0-9a-f]{64}$/;
 const KEY_ID = /^[0-9a-f]{16}$/;
 
 /** The settings key's entries, as kept. */
@@ -472,13 +470,13 @@ export function readKeys(textOf: string): StoredKeys {
   for (const [k, x] of Object.entries(entries(textOf))) {
     const v = x.value;
     if (k === KEY_NOW) {
-      if (isObj(v) && typeof v.id === 'string' && KEY_ID.test(v.id) && typeof v.by === 'string' && HEX32.test(v.by)) out.current = { id: v.id, by: v.by, at: x.at };
+      if (isObj(v) && typeof v.id === 'string' && KEY_ID.test(v.id) && isHexKey(v.by)) out.current = { id: v.id, by: v.by, at: x.at };
     } else if (k.startsWith(KEY_FOR_PREFIX)) {
       const sig = k.slice(KEY_FOR_PREFIX.length);
-      if (HEX32.test(sig) && isObj(v) && typeof v.id === 'string' && KEY_ID.test(v.id) && typeof v.sealed === 'string' && v.sealed.length <= 512) out.sealedFor[sig] = { id: v.id, sealed: v.sealed };
+      if (isHexKey(sig) && isObj(v) && typeof v.id === 'string' && KEY_ID.test(v.id) && typeof v.sealed === 'string' && v.sealed.length <= 512) out.sealedFor[sig] = { id: v.id, sealed: v.sealed };
     } else if (k.startsWith(BOX_PREFIX)) {
       const sig = k.slice(BOX_PREFIX.length);
-      if (HEX32.test(sig) && isObj(v) && typeof v.box === 'string' && HEX32.test(v.box) && typeof v.proof === 'string' && /^[0-9a-f]{128}$/.test(v.proof)) out.boxes[sig] = { box: v.box, proof: v.proof };
+      if (isHexKey(sig) && isObj(v) && isHexKey(v.box) && isSignature(v.proof)) out.boxes[sig] = { box: v.box, proof: v.proof };
     }
   }
   return out;
@@ -498,9 +496,9 @@ export function changeKeys(textOf: string, change: KeysChange, at: number): stri
     if (value === null && !e[k]) return;
     e[k] = { value, at: Math.max(at, (e[k]?.at ?? 0) + 1) };
   };
-  if (change.current && KEY_ID.test(change.current.id) && HEX32.test(change.current.by)) set(KEY_NOW, { id: change.current.id, by: change.current.by });
-  for (const [sig, v] of Object.entries(change.sealedFor ?? {})) if (HEX32.test(sig)) set(`${KEY_FOR_PREFIX}${sig}`, v && KEY_ID.test(v.id) ? { id: v.id, sealed: v.sealed } : null);
-  for (const [sig, v] of Object.entries(change.boxes ?? {})) if (HEX32.test(sig)) set(`${BOX_PREFIX}${sig}`, v && HEX32.test(v.box) ? { box: v.box, proof: v.proof } : null);
+  if (change.current && KEY_ID.test(change.current.id) && isHexKey(change.current.by)) set(KEY_NOW, { id: change.current.id, by: change.current.by });
+  for (const [sig, v] of Object.entries(change.sealedFor ?? {})) if (isHexKey(sig)) set(`${KEY_FOR_PREFIX}${sig}`, v && KEY_ID.test(v.id) ? { id: v.id, sealed: v.sealed } : null);
+  for (const [sig, v] of Object.entries(change.boxes ?? {})) if (isHexKey(sig)) set(`${BOX_PREFIX}${sig}`, v && isHexKey(v.box) ? { box: v.box, proof: v.proof } : null);
   return stable(e);
 }
 

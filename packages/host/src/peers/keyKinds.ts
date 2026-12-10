@@ -10,6 +10,7 @@
 import { p256 } from '@noble/curves/nist.js';
 import crypto from 'hypercore-crypto';
 import * as z from 'zod';
+import { isSignature } from './shapes.js';
 
 /** An Ed25519 key, hex. */
 export const ED25519_KEY = /^[0-9a-f]{64}$/;
@@ -36,7 +37,7 @@ export function verifyBy(key: string, message: Uint8Array, sig: Uint8Array): boo
 }
 
 /** Hex in, as the fields of records and events are. */
-export const verifyHex = (key: string, message: Uint8Array, sig: string): boolean => /^[0-9a-f]{128}$/.test(sig) && verifyBy(key, message, Buffer.from(sig, 'hex'));
+export const verifyHex = (key: string, message: Uint8Array, sig: string): boolean => isSignature(sig) && verifyBy(key, message, Buffer.from(sig, 'hex'));
 
 /** A key that signs, wherever its secret half is (here, a key store, a secure chip): its public half, hex, and a signature. */
 export interface Signer {

@@ -7,6 +7,7 @@
 // the order of devices (rank) only says who is next: those passed over last, then by a hash of the session's id and
 // the device's key, so that no key made in advance comes first.
 import { hashing } from '../crypto.js';
+import { isHexKey } from './shapes.js';
 
 /** What a device of a session says it sees: the devices of the session it is linked to, and whether it holds the lead. */
 export interface View {
@@ -69,6 +70,6 @@ export function holderAmong(me: string, iHold: boolean, with_: ReadonlySet<strin
 /** A view as a message holds it, checked: null if it is not one (devices' keys, at most VIEW_MOST of them). */
 export function readView(raw: { seq?: unknown; sees?: unknown; holds?: unknown }): View | null {
   if (typeof raw.seq !== 'number' || !Number.isFinite(raw.seq) || !Array.isArray(raw.sees) || raw.sees.length > VIEW_MOST) return null;
-  if (!raw.sees.every((k) => typeof k === 'string' && /^[0-9a-f]{64}$/.test(k))) return null;
+  if (!raw.sees.every(isHexKey)) return null;
   return { seq: raw.seq, sees: [...new Set(raw.sees as string[])], holds: raw.holds === true };
 }

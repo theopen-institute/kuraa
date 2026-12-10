@@ -156,10 +156,10 @@ Nothing in these steps reads a clock: devices whose clocks differ would reach di
 link's expiry is checked once, by the device letting its holder in, which says so in its `admit`.
 
 **Where there is no base yet** (a workspace whose owner's device has not opened it since it was updated, or
-a device still joining), the device works the policy out as it did before 0504: each operation judged by its
-own past, and of two made at the same time the one that gives less counts
-([0078](../decisions/0078-restrictive-wins.md)), as [docs/policy.md](../policy.md#working-it-out) describes
-step by step. Once it holds the base's order, it uses that.
+a device still joining), the device works the policy out the same way, over everything it holds placed as
+what has come after the base's order is: parents first, then by ID
+([0616](../decisions/0616-one-evaluator-where-there-is-no-base.md); before it, by 0078's rules, where of two
+made at the same time the one giving less counted). Once it holds the base's order, it uses that.
 
 ## What the policy is used for
 
@@ -182,10 +182,9 @@ that knows newer rules; where none says, version 12. The current one is 16: 13 c
 changes about admins, 14 makes keys a server holds for someone change nothing about the workspace
 ([0174](../decisions/0174-keys-a-server-holds-change-no-one.md)), 16 adds published pages.
 
-In the base's order a version applies **from where its `rules` operation falls**, not to the whole history:
-with the order fixed by no one's choice, a maker can no longer dodge a rule by naming parents from before it.
-(Where there is no base yet, a version still applies to the whole history, as before.) Settling in the base
-is not a version of the rules of its own: it began with the base.
+A version applies **from where its `rules` operation falls** in the order, not to the whole history: with
+the order fixed by no one's choice, a maker can no longer dodge a rule by naming parents from before it.
+Settling in the base is not a version of the rules of its own: it began with the base.
 
 A device that does not know the version a workspace is on says it is to be updated. The version of the
 rules is not the version of the protocol devices speak to each other, which each says in its hello.
@@ -208,8 +207,9 @@ each holds, in any order Autobase might settle on (parents first):
 - **nothing that comes later changes how one before it was judged**: settled stays settled;
 - the same order, with any operation repeated, gives the same policy.
 
-The same file still checks the way used where there is no base yet (the same operations, in any order, give
-the same policy everywhere; a removal stands against whatever it beats; every change that lost is listed).
+The same file checks the order used where there is no base yet (parents first, then by ID): the same
+operations, in whatever order they came, give the same policy, and it keeps the rules above as they read in
+that order.
 
 ## How settling stops, and begins again
 
@@ -241,5 +241,7 @@ What remains:
   as soon as devices holding them meet, and settling then stops for the owner to begin again. The indexers
   being the owner's devices and the workspace's servers, this is accepted.
 - **Until the owner's device has moved a workspace**, it has no base, and nothing bounds how far back "at the
-  same time" reaches there, as before. A device not yet updated knows nothing of the base and works the
-  policy out the old way until it is.
+  same time" reaches there: an operation falls right after the ones it names as its parents, among those made
+  since by its ID, which its maker chooses (0616). Someone who names old parents may so be judged before what
+  was made after; once the base orders it, it falls where it came. A device not yet updated knows nothing of
+  the base and works the policy out the old way until it is.

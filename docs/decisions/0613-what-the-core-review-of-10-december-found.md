@@ -61,15 +61,17 @@ that removes kinds of bug, then moves out of the core, then the large files spli
 ## 3. Structure that removes kinds of bug
 
 - **2B.** One commit builder (0249 counted six; there are eight), in `Repository`, with one rule for links and modes.
-- **2C.** The policy evaluator from before the base (0078's, about 430 lines) retired for `policyInOrder(movingOrder(…))`.
+- **2C.** The policy evaluator from before the base (0078's, about 430 lines) retired for `policyInOrder(movingOrder(…))`. *Done (one-evaluator).*
 - **2D.** Every peer message checked once by its schema as it arrives (`PeerLink.deliver`); one JSON-lines framing; the
-  signed texts still built outside the kernel moved into it. *The one JSON-lines framing done (desktop-robustness), in TypeScript and the notes app's writes.*
-- **2E.** The hub's routes in a table, each with its gate.
+  signed texts still built outside the kernel moved into it. *Done: the messages and signed texts by peer-messages
+  ([0621](0621-every-peer-message-checked-once.md)), but for serverAdd's proof, whose bytes a signed text cannot make;
+  the one JSON-lines framing by desktop-robustness, in TypeScript and the notes app's writes.*
+- **2E.** The hub's routes in a table, each with its gate. *Done (hub-routes): `hub-routes.ts`, gates `token`, `owner`, `yours`, `seat`, `add`, checked by the table before a route reads what is sent; the hub's methods keep their own checks for their other callers.*
 - **2G.** The duplications: the two component contexts, the person callbacks, the app's own files, notes-host's copy of
-  integrate, the desktop's and phone's entries, the data folder and keys in two languages. *The app's own files done (file-lookups, [0619](0619-the-apps-own-files-said-once.md)).* *The desktop's and phone's entries, the data folder and keys in two languages, and Apple's services' ids (golden strings) done (device-entries, [0624](0624-the-device-apps-glue-said-once.md)).*
+  integrate, the desktop's and phone's entries, the data folder and keys in two languages. *The app's own files done (file-lookups, [0619](0619-the-apps-own-files-said-once.md)).* *The desktop's and phone's entries, the data folder and keys in two languages, and Apple's services' ids (golden strings) done (device-entries, [0624](0624-the-device-apps-glue-said-once.md)).* two component contexts and the person callbacks done (component-contexts): one `componentBase` both contexts extend (`component-base.ts`; a notice refused as `NotAllowed` by both, a credential's declaration checked once, `onContributions` stopped with the part's others), and one `PersonScope` (`person-scope.ts`: the hub's, else the host's own) taken by `HostOptions.person` and by your identity's routes (`PersonHere`), no `Host` made up for them.*
 - **2H.** The wasted work: file lookups by Map in the client, `git status` by pathspec, spaces read by the commit's
   changes, header caches made one, references rewritten from the index, seats' sessions in memory, polling replaced by
-  the change feed, the desktop's reader thread. *File lookups by Map done (file-lookups).* *The desktop's reader thread (and its writes), and the code hashed at every launch, done (device-entries, 0624).*
+  the change feed, the desktop's reader thread. *File lookups by Map done (file-lookups).* *The desktop's reader thread (and its writes), and the code hashed at every launch, done (device-entries, 0624).* Seats' sessions in memory, polling replaced by the change feed, and the hub's list's own ids done (feed-seats, [0622](0622-devices-backups-and-downloads-on-the-change-feed.md)).*
 
 ## 4. Out of the core, and kept apart within it
 

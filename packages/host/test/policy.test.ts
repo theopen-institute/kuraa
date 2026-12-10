@@ -1,7 +1,8 @@
 // A workspace's policy: groups of admins and members, the same on every device (policy.ts, decision 0066).
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
-import { admittedGrantMessage, evaluate, hashedPath, makeOp, pathsAbove, permissionPaths, readOp, type PolicyEntry, type PolicyOp, type Role } from '../src/peers/policy.js';
+import { admittedGrantMessage, evaluateInOrder, hashedPath, linearOrder, makeOp, pathsAbove, permissionPaths, readOp, type PolicyEntry, type PolicyOp, type Role } from '../src/peers/policy.js';
+import { evaluate } from './policyOf.js';
 
 const WS = 'ab'.repeat(16);
 type Key = ReturnType<typeof crypto.keyPair>;
@@ -198,7 +199,9 @@ describe('a workspace’s policy', () => {
     expect(h.now().ruleFor('chapters/one.md')).toMatchObject({ path: '', by: ['admins'] });
   });
 
-  describe('changes made at the same time (step 4)', () => {
+  // 0616: where there is no base's order too, two made at the same time are put one after the other (by a base as it
+  // settles; with none, the lower ID first), each judged by all before it: no restrictive wins (0078), none narrowed.
+  describe('changes made at the same time: one after the other, each judged by all before it (0616)', () => {
     /** A workspace whose admins are Ada and Bo, Cy a member: the point both branches start from. */
     const start = () => {
       const h = history();
@@ -207,162 +210,187 @@ describe('a workspace’s policy', () => {
       h.add(grant(cy, 'member'), ada);
       return { h, base: h.now().heads };
     };
+    /** The policy with `order` last, in that order (as a base might put them), and the rest before it, parents first. */
+    const inOrder = (h: ReturnType<typeof history>, order: PolicyEntry[]) => evaluateInOrder([...linearOrder(h.entries.filter((e) => !order.includes(e))), ...order], h.ctx());
+    /** Two made at the same time, as a device with no base puts them: the lower ID first. */
+    const noBase = (a: PolicyEntry, b: PolicyEntry) => (a.id < b.id ? [a, b] : [b, a]);
+    const refused = (refusal: string, ...lost: PolicyEntry[]) => lost.map((e) => ({ lost: e.id, won: null, why: 'refused', refused: refusal })).sort((x, y) => (x.lost < y.lost ? -1 : 1));
 
-    it('removal wins over putting the same person in at once', () => {
+    it('are put in one order with no base, the lower ID first, whatever order they came in', () => {
       const { h, base } = start();
-      h.add({ t: 'revoke', group: 'workspace', who: cy.id }, ada, base);
-      h.add(grant(cy, 'admin'), bo, base);
+      const a = h.add({ t: 'revoke', group: 'workspace', who: cy.id }, ada, base);
+      const b = h.add(grant(cy, 'member', 'team'), bo, base);
+      expect(h.now().applied).toEqual(inOrder(h, noBase(a, b)).applied);
+      expect(evaluate([...h.entries].reverse(), h.ctx()).applied).toEqual(h.now().applied);
+      // Cy is out either way: put in the team and then taken out of everything, or taken out and then not put in.
       expect(h.now().role(cy.id)).toBeNull();
+      expect(inOrder(h, [a, b]).clashes).toEqual(refused('notMember', b));
     });
 
-    it('what someone taken out does at the same time counts for nothing (their cutoff)', () => {
+    it('a removal first: what the one taken out does after it is refused; before it, it stands (a late removal takes back nothing)', () => {
       const { h, base } = start();
-      h.add({ t: 'revoke', group: 'workspace', who: bo.id }, ada, base);
-      // Bo, at the same time, makes Dee an admin and a rule: neither counts.
-      h.add(grant(dee, 'admin'), bo, base);
-      h.add({ t: 'rule', path: '', by: [bo.id] }, bo, base);
-      const p = h.now();
+      const out = h.add({ t: 'revoke', group: 'workspace', who: bo.id }, ada, base);
+      // Bo, at the same time, makes Dee a member and a rule.
+      const letIn = h.add(grant(dee, 'member'), bo, base);
+      const rule = h.add({ t: 'rule', path: '', by: [bo.id] }, bo, base);
+      const p = inOrder(h, [out, letIn, rule]);
       expect(p.role(bo.id)).toBeNull();
       expect(p.role(dee.id)).toBeNull();
       expect(p.rules.size).toBe(0);
-      // What he did before (in the remover's past) still counts: Cy, whom Ada put in, stays.
-      expect(p.role(cy.id)).toBe('member');
+      expect(p.clashes).toEqual(refused('notIn', letIn, rule));
+      // What came before it in the order stands; Cy, whom Ada put in, as ever.
+      const q = inOrder(h, [letIn, rule, out]);
+      expect(q.role(bo.id)).toBeNull();
+      expect(q.role(dee.id)).toBe('member');
+      expect(q.ruleFor('notes.md')?.by).toEqual([bo.id]);
+      expect(q.role(cy.id)).toBe('member');
     });
 
-    // Settled by what gives less (0078), never by rank.
-    it('of two taking each other out at once, both are out (a ring of removals all count)', () => {
+    it('of two taking each other out of a group at once, the first counts; the other, no longer its admin, is refused', () => {
       const { h } = start();
       // Bo (an admin) and Cy (a member) are both admins of the team.
       h.add(grant(bo, 'admin', 'team'), ada);
       h.add(grant(cy, 'admin', 'team'), ada);
       const base = h.now().heads;
-      h.add({ t: 'revoke', group: 'team', who: cy.id }, bo, base);
-      h.add({ t: 'revoke', group: 'team', who: bo.id }, cy, base);
-      const p = h.now();
-      expect(p.role(bo.id, 'team')).toBeNull();
+      const boOutsCy = h.add({ t: 'revoke', group: 'team', who: cy.id }, bo, base);
+      const cyOutsBo = h.add({ t: 'revoke', group: 'team', who: bo.id }, cy, base);
+      const p = inOrder(h, [boOutsCy, cyOutsBo]);
+      expect(p.role(bo.id, 'team')).toBe('admin');
       expect(p.role(cy.id, 'team')).toBeNull();
-      expect(evaluate([...h.entries].reverse(), h.ctx()).groups).toEqual(p.groups);
+      expect(p.clashes).toEqual(refused('notAdmin', cyOutsBo));
+      // Cy's first: Bo, an admin of the workspace, may take Cy out all the same.
+      const q = inOrder(h, [cyOutsBo, boOutsCy]);
+      expect(q.role(bo.id, 'team')).toBeNull();
+      expect(q.role(cy.id, 'team')).toBeNull();
+      expect(evaluate([...h.entries].reverse(), h.ctx()).groups).toEqual(h.now().groups);
     });
 
-    it('a removal stands over what the one taken out did at the same time, however it hashes (no rank, no tie by ID)', () => {
-      const { h } = start();
-      h.add(grant(bo, 'admin', 'team'), ada);
-      h.add(grant(cy, 'admin', 'team'), ada);
-      h.add(grant(dee, 'member'), ada);
-      h.add(grant(dee, 'member', 'team'), ada);
-      const base = h.now().heads;
-      // Bo takes Cy out of the team; Cy, at the same time, takes Dee out: Cy's does not count.
-      const r = h.add({ t: 'revoke', group: 'team', who: cy.id }, bo, base);
-      const late = h.add({ t: 'revoke', group: 'team', who: dee.id }, cy, base);
-      const p = h.now();
-      expect(p.role(dee.id, 'team')).toBe('member');
-      expect(p.clashes).toContainEqual({ lost: late.id, won: r.id, why: 'removed' });
-    });
-
-    it('what gives less counts on where someone is, whoever made it: an admin taking someone out as the owner makes them an admin', () => {
+    it('no longer the one that gives less: an admin taking someone out as the owner makes them an admin', () => {
       const { h, base } = start();
       const out = h.add({ t: 'revoke', group: 'workspace', who: cy.id }, bo, base);
       const up = h.add(grant(cy, 'admin'), ada, base);
-      const p = h.now();
-      expect(p.role(cy.id)).toBeNull();
-      // On record, the one that lost and why.
-      expect(p.clashes).toEqual([{ lost: up.id, won: out.id, why: 'less' }]);
-      // Made again on purpose, after both: it counts.
-      h.add(grant(cy, 'admin'), ada);
-      expect(h.now().role(cy.id)).toBe('admin');
+      // Taken out, then made an admin by the owner: an admin.
+      expect(inOrder(h, [out, up]).role(cy.id)).toBe('admin');
+      expect(inOrder(h, [out, up]).clashes).toEqual([]);
+      // Made an admin first: only the owner takes an admin out (0070), so Bo's is refused.
+      const p = inOrder(h, [up, out]);
+      expect(p.role(cy.id)).toBe('admin');
+      expect(p.clashes).toEqual(refused('ownersOnly', out));
     });
 
-    it('of two handovers of the owner’s role at once (two of the owner’s computers), the one with the lower ID: one owner', () => {
+    it('of two handovers of the owner’s role at once (two of the owner’s computers), the first; the other refused: one owner', () => {
       const { h, base } = start();
       h.add(grant(dee, 'member'), ada, base);
       const after = h.now().heads;
       const a = h.add({ t: 'owner', who: bo.id }, ada, after);
       const b = h.add({ t: 'owner', who: dee.id }, ada, after);
-      const [won, lost] = a.id < b.id ? [a, b] : [b, a];
+      const [first, second] = noBase(a, b);
       const p = h.now();
-      expect(p.owner).toBe(won.op.t === 'owner' ? won.op.who : null);
-      expect(p.clashes).toContainEqual({ lost: lost.id, won: won.id, why: 'owner' });
+      expect(p.owner).toBe(first!.op.t === 'owner' ? first!.op.who : null);
+      expect(p.clashes).toEqual(refused('ownersOnly', second!));
       expect(p.role(ada.id)).toBe('admin');
     });
 
-    it('rules made at the same time: the narrower counts; neither narrower, what both name; none in common, the admins', () => {
+    it('rules made at the same time: the later in the order says, none narrowed', () => {
       const { h, base } = start();
       const wide = h.add({ t: 'rule', path: 'notes/', by: [bo.id, cy.id].sort() }, ada, base);
       const narrow = h.add({ t: 'rule', path: 'notes/', by: [cy.id] }, bo, base);
-      let p = h.now();
-      expect(p.ruleFor('notes/a.md')?.by).toEqual([cy.id]);
-      expect(p.clashes).toEqual([{ lost: wide.id, won: narrow.id, why: 'narrower' }]);
-      // Who reads a folder, likewise; and two that share no one: the admins.
+      expect(inOrder(h, [wide, narrow]).ruleFor('notes/a.md')?.by).toEqual([cy.id]);
+      expect(inOrder(h, [narrow, wide]).ruleFor('notes/a.md')?.by).toEqual([bo.id, cy.id].sort());
+      expect(inOrder(h, [narrow, wide]).clashes).toEqual([]);
+      // Who reads a folder, likewise.
       const now = h.now().heads;
       const x = h.add({ t: 'perm', path: 'secret/', read: [bo.id] }, ada, now);
       const y = h.add({ t: 'perm', path: 'secret/', read: [cy.id] }, bo, now);
-      p = h.now();
-      expect(p.readFor('secret/x.md')?.audience).toEqual(['admins']);
-      expect(p.clashes.filter((c) => c.why === 'narrower' && (c.lost === x.id || c.lost === y.id))).toHaveLength(2);
-      // A rule taken away at the same time as one is made: the one made counts (no rule is everyone).
+      expect(inOrder(h, [x, y]).readFor('secret/x.md')?.audience).toEqual([cy.id]);
+      expect(inOrder(h, [y, x]).readFor('secret/x.md')?.audience).toEqual([bo.id]);
+      const [, last] = noBase(x, y);
+      expect(h.now().readFor('secret/x.md')?.audience).toEqual(last!.op.t === 'perm' ? last!.op.read : null);
+      // A rule taken away at the same time as one is made: likewise, the later.
       const then = h.now().heads;
-      h.add({ t: 'rule', path: 'notes/', by: [] }, ada, then);
-      h.add({ t: 'rule', path: 'notes/', by: [bo.id] }, bo, then);
-      expect(h.now().ruleFor('notes/a.md')?.by).toEqual([bo.id]);
+      const gone = h.add({ t: 'rule', path: 'notes/', by: [] }, ada, then);
+      const made = h.add({ t: 'rule', path: 'notes/', by: [bo.id] }, bo, then);
+      expect(inOrder(h, [made, gone]).ruleFor('notes/a.md')).toBeNull();
+      expect(inOrder(h, [gone, made]).ruleFor('notes/a.md')?.by).toEqual([bo.id]);
       expect(evaluate([...h.entries].reverse(), h.ctx()).perms).toEqual(h.now().perms);
     });
 
-    it('leaving oneself always counts, over anything said of one at the same time', () => {
+    it('leaving at the same time as being made an admin: whichever comes later stands', () => {
       const { h, base } = start();
-      h.add({ t: 'revoke', group: 'workspace', who: cy.id }, cy, base);
-      h.add(grant(cy, 'admin'), ada, base);
-      expect(h.now().role(cy.id)).toBeNull();
+      const leave = h.add({ t: 'revoke', group: 'workspace', who: cy.id }, cy, base);
+      const up = h.add(grant(cy, 'admin'), ada, base);
+      expect(inOrder(h, [up, leave]).role(cy.id)).toBeNull();
+      // Gone first, then put back by the owner.
+      expect(inOrder(h, [leave, up]).role(cy.id)).toBe('admin');
     });
 
-    it('giving someone the workspace as they leave it: the owner stays the owner', () => {
+    it('giving someone the owner’s role as they leave: one owner, an admin, whichever comes first', () => {
       const { h, base } = start();
-      h.add({ t: 'owner', who: bo.id }, ada, base);
-      h.add({ t: 'revoke', group: 'workspace', who: bo.id }, bo, base);
-      const p = h.now();
-      expect(p.owner).toBe(ada.id);
-      expect(p.role(ada.id)).toBe('admin');
-      expect(p.role(bo.id)).toBeNull();
+      const give = h.add({ t: 'owner', who: bo.id }, ada, base);
+      const leave = h.add({ t: 'revoke', group: 'workspace', who: bo.id }, bo, base);
+      // Given first: Bo is the owner, who does not leave (he hands the role on first).
+      const p = inOrder(h, [give, leave]);
+      expect(p.owner).toBe(bo.id);
+      expect(p.role(bo.id)).toBe('admin');
+      expect(p.clashes).toEqual(refused('theOwner', leave));
+      // Gone first: the role is not given to someone out.
+      const q = inOrder(h, [leave, give]);
+      expect(q.owner).toBe(ada.id);
+      expect(q.role(ada.id)).toBe('admin');
+      expect(q.role(bo.id)).toBeNull();
+      expect(q.clashes).toEqual(refused('notMember', give));
     });
 
-    it('of one person’s own changes at once (two computers), the one that gives less', () => {
+    it('of one person’s own changes at once (two computers), the later in the order', () => {
       const { h, base } = start();
-      h.add(grant(cy, 'admin', 'team'), ada, base);
-      h.add(grant(cy, 'member', 'team'), ada, base);
-      expect(h.now().role(cy.id, 'team')).toBe('member');
+      const up = h.add(grant(cy, 'admin', 'team'), ada, base);
+      const down = h.add(grant(cy, 'member', 'team'), ada, base);
+      expect(inOrder(h, [up, down]).role(cy.id, 'team')).toBe('member');
+      expect(inOrder(h, [down, up]).role(cy.id, 'team')).toBe('admin');
     });
 
     it('with an owner there is always an admin: every other admin leaving at once leaves the owner', () => {
       const { h, base } = start();
       h.add({ t: 'revoke', group: 'workspace', who: bo.id }, bo, base);
-      h.add({ t: 'revoke', group: 'workspace', who: ada.id }, ada, base);
+      const adaLeaves = h.add({ t: 'revoke', group: 'workspace', who: ada.id }, ada, base);
       const p = h.now();
       expect(p.people().filter((x) => x.role === 'admin').map((x) => x.id)).toEqual([ada.id]);
       expect(p.owner).toBe(ada.id);
+      expect(p.clashes).toEqual(refused('theOwner', adaLeaves));
     });
 
-    // Found over histories made at random (0072): what counts must be allowed by what counts of its past.
-    it('the owner leaving after a handover that did not count (its taker left at once): not counted', () => {
+    it('the owner leaving after a handover its taker left at the same time as: one owner, an admin, in any order', () => {
       const { h, base } = start();
       const handover = h.add({ t: 'owner', who: bo.id }, ada, base);
-      h.add({ t: 'revoke', group: 'workspace', who: bo.id }, bo, base);
-      h.add({ t: 'revoke', group: 'workspace', who: ada.id }, ada, [handover.id]);
-      const p = h.now();
+      const boLeaves = h.add({ t: 'revoke', group: 'workspace', who: bo.id }, bo, base);
+      const adaLeaves = h.add({ t: 'revoke', group: 'workspace', who: ada.id }, ada, [handover.id]);
+      // Bo gone first: the handover is refused (he is out), so Ada is still the owner, who does not leave.
+      const p = inOrder(h, [boLeaves, handover, adaLeaves]);
       expect(p.owner).toBe(ada.id);
-      expect(p.role(ada.id)).toBe('admin');
+      expect(p.role(bo.id)).toBeNull();
+      expect(p.clashes).toEqual([...refused('notMember', handover), ...refused('theOwner', adaLeaves)].sort((x, y) => (x.lost < y.lost ? -1 : 1)));
+      // The handover first: Bo is the owner, who does not leave; Ada, no longer the owner, may.
+      const q = inOrder(h, [handover, boLeaves, adaLeaves]);
+      expect(q.owner).toBe(bo.id);
+      expect(q.role(ada.id)).toBeNull();
+      for (const r of [p, q, h.now()]) expect(r.role(r.owner!)).toBe('admin');
     });
 
-    it('what someone did, let in by a grant that was cut off: not counted', () => {
+    it('what someone let in does, where whoever let them in was taken out first: refused, as they never came in', () => {
       const { h, base } = start();
       // Bo (an admin) lets Dee in, as Ada (the owner) takes Bo out; Dee then makes a space.
       const made = h.add(grant(dee, 'member'), bo, base);
       const out = h.add({ t: 'revoke', group: 'workspace', who: bo.id }, ada, base);
       const space = h.add({ t: 'space', id: '44'.repeat(16), audience: [dee.id] }, dee, [made.id]);
-      const p = h.now();
+      const p = inOrder(h, [out, made, space]);
       expect(p.role(bo.id)).toBeNull();
       expect(p.role(dee.id)).toBeNull();
       expect(p.spaces.size).toBe(0);
-      // Both on record: Bo's grant lost to his removal; Dee's space, made on it, did not count either.
-      expect(p.clashes).toEqual(expect.arrayContaining([{ lost: made.id, won: out.id, why: 'removed' }, { lost: space.id, won: null, why: 'unfounded' }]));
+      expect(p.clashes).toEqual(refused('notIn', made, space));
+      // Let in before the removal: it takes back nothing before it; Dee stays, her space too.
+      const q = inOrder(h, [made, out, space]);
+      expect(q.role(dee.id)).toBe('member');
+      expect(q.spaces.size).toBe(1);
     });
 
     it('keeps a removal’s cutoff: the commits the person had made that still count', () => {

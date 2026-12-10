@@ -30,8 +30,8 @@ export interface SyncHost {
   serial<T>(fn: () => Promise<T>): Promise<T>;
   log(msg: string): void;
   readonly options: {
-    /** What is done with a member whose keys are lost (0454), where the host says; else the peer layer's own. */
-    lostKey?: (r: MemberRecord) => Promise<void>;
+    /** Who acts for the person across their workspaces (0613 2G): what is done with a member whose keys are lost (0454), where a hub says; else the peer layer's own. */
+    person?: { lostKey(r: MemberRecord): Promise<void> };
   };
 
   /** The branch checked out, or null. */

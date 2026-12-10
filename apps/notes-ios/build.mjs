@@ -1,4 +1,4 @@
-// node apps/notes-ios/build.mjs [--device | --check] [--run]: the notes app for iPhone (0601 §5.9), into
+// node apps/notes-ios/build.mjs [--device | --check | --archive [--upload]] [--run]: the notes app for iPhone (0601 §5.9), into
 // apps/notes-ios/build/:
 //
 //   1. its host for iOS (packages/host-bare/build.mjs --ios --notes): the notes bundle, every native addon it loads made
@@ -15,6 +15,19 @@
 //                 paired with this Mac (KURAA_IPHONE, its name, where there are several) and started there, left
 //                 running (its output is not brought here: devicectl's console ends the app when it stops)
 //      --check    for an iPhone with signing off: whether it builds
+//      --archive  for the App Store, signed for distribution: build/KuraaNotes.xcarchive, exported as
+//                 build/export/Kuraa Notes.ipa; with --upload, sent to App Store Connect instead, for TestFlight (an
+//                 app record for org.kuraa.notes made there first), as Kuraa's iPhone app is (apps/ios/build.mjs)
+//
+// Signing (--device, --archive) is automatic: Xcode makes the certificates and profiles it needs. Its settings, as
+// Kuraa's iPhone app takes them:
+//   KURAA_APPLE_TEAM   your Apple team's ID
+//   APPLE_API_KEY, APPLE_API_KEY_ID, APPLE_API_ISSUER  an App Store Connect API key (the .p8's path, its ID, its
+//                      issuer): how xcodebuild signs in to make profiles and to upload (needed for --upload)
+//   KURAA_NOTES_PROFILE  the name of an App Store provisioning profile for org.kuraa.notes on this Mac, for --archive:
+//                      signed by hand with it and the Apple Distribution certificate in the keychain, where the API key
+//                      is of the Developer role, which may not make distribution profiles or certificates
+//   KURAA_NOTES_BUILD  the build number (CFBundleVersion); else the number of commits to HEAD, which only grows on main
 //
 // Needs Xcode with an iOS Simulator runtime, and libgit2 built for iOS (node packages/git-native/build/build-es-git.mjs
 // --target aarch64-apple-ios, and --target aarch64-apple-ios-sim; Rust's arm64 toolchain first on PATH on a Mac whose
@@ -38,9 +51,27 @@ const has = (flag) => argv.includes(flag);
 
 const NAME = 'Kuraa Notes';
 const ID = 'org.kuraa.notes';
-const mode = has('--check') ? 'check' : has('--device') ? 'device' : 'simulator';
+/** Its version, its own while it is spiked (0601 §5.9). */
+const VERSION = '0.1';
+const mode = has('--archive') ? 'archive' : has('--check') ? 'check' : has('--device') ? 'device' : 'simulator';
+const upload = has('--upload');
+if (upload && mode !== 'archive') throw new Error('--upload goes with --archive');
+const signed = mode === 'device' || mode === 'archive';
 const team = env.KURAA_APPLE_TEAM;
-if (mode === 'device' && !team) throw new Error('KURAA_APPLE_TEAM, your Apple team\'s ID, is not set: signing needs it');
+if (signed && !team) throw new Error('KURAA_APPLE_TEAM, your Apple team\'s ID, is not set: signing needs it');
+/** An App Store Connect API key, for xcodebuild to make profiles and upload with; else Xcode's own account. */
+const apiKey = env.APPLE_API_KEY && env.APPLE_API_KEY_ID && env.APPLE_API_ISSUER
+  ? ['-authenticationKeyPath', env.APPLE_API_KEY, '-authenticationKeyID', env.APPLE_API_KEY_ID, '-authenticationKeyIssuerID', env.APPLE_API_ISSUER]
+  : [];
+if (upload && !apiKey.length) throw new Error('--upload needs an App Store Connect API key: APPLE_API_KEY (the .p8), APPLE_API_KEY_ID, APPLE_API_ISSUER');
+/** For the App Store, signed by hand with this profile and the Apple Distribution certificate (KURAA_NOTES_PROFILE). */
+const profile = mode === 'archive' ? env.KURAA_NOTES_PROFILE : undefined;
+/** Its build number, one App Store Connect has not had: the commits to HEAD, which grow with main. */
+const build = env.KURAA_NOTES_BUILD ?? (() => {
+  const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).trim();
+  if (git('rev-parse', '--is-shallow-repository') === 'true') throw new Error('this clone is shallow: its count of commits is no build number. Fetch the whole history, or give KURAA_NOTES_BUILD');
+  return git('rev-list', '--count', 'HEAD');
+})();
 const DEPLOYMENT_TARGET = '17.0';
 // XcodeGen and BareKit pinned as Kuraa's iOS app pins them (apps/ios/build.mjs), checked so that the two never part.
 const XCODEGEN = { version: '2.47.0', sha256: '6ef12a3ef5327c2c713397f46d9160550f8b1cdc5c925cd884d65c77c9f696cd' };
@@ -101,8 +132,8 @@ const project = [
   `        PRODUCT_NAME: "${NAME}"`,
   '        SWIFT_VERSION: "5.0"',
   '        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon',
-  '        MARKETING_VERSION: "0.1"',
-  '        CURRENT_PROJECT_VERSION: "1"',
+  `        MARKETING_VERSION: "${VERSION}"`,
+  `        CURRENT_PROJECT_VERSION: "${build}"`,
   '        TARGETED_DEVICE_FAMILY: "1,2"',
   '        CODE_SIGN_STYLE: Automatic',
   ...(team ? [`        DEVELOPMENT_TEAM: ${team}`] : []),
@@ -153,25 +184,62 @@ writeFileSync(join(icons, 'Contents.json'), JSON.stringify({
 writeFileSync(join(PROJECT, 'Assets.xcassets', 'Contents.json'), JSON.stringify({ info: { author: 'xcode', version: 1 } }, null, 2));
 run(xcodegen(), ['generate', '--quiet', '--spec', join(PROJECT, 'project.yml'), '--project', PROJECT]);
 
-const sdk = mode === 'simulator' ? 'iphonesimulator' : 'iphoneos';
-say(`building for ${{ simulator: 'the iOS Simulator', device: 'an iPhone', check: 'an iPhone, unsigned' }[mode]}`);
-run('xcodebuild', [
+const xcodebuild = (args) => run('xcodebuild', [
   '-project', join(PROJECT, 'KuraaNotes.xcodeproj'),
   '-scheme', 'KuraaNotes',
   '-derivedDataPath', DERIVED,
-  '-configuration', 'Debug',
-  '-sdk', sdk,
-  '-destination', mode === 'simulator' ? 'generic/platform=iOS Simulator' : 'generic/platform=iOS',
-  ...(mode === 'check' ? ['CODE_SIGNING_ALLOWED=NO'] : []),
-  ...(mode === 'device' ? ['-allowProvisioningUpdates'] : []),
+  // Signed by hand (a profile named): with it and the distribution certificate; else Xcode makes what it needs.
+  ...(profile ? ['CODE_SIGN_STYLE=Manual', 'CODE_SIGN_IDENTITY=Apple Distribution', `PROVISIONING_PROFILE_SPECIFIER=${profile}`] : []),
+  ...(signed && !profile ? ['-allowProvisioningUpdates', ...apiKey] : []),
   '-quiet',
-  'build',
+  ...args,
 ]);
-const app = join(DERIVED, 'Build/Products', `Debug-${sdk}`, `${NAME}.app`);
-say(`built: ${app}`);
 
-if (mode === 'simulator' && has('--run')) await runOnSimulator(app);
-if (mode === 'device' && has('--run')) runOnIPhone(app);
+if (mode === 'archive') {
+  const version = VERSION;
+  say(`archiving ${NAME} ${version} (${build}) for the App Store`);
+  const archive = join(OUT, 'KuraaNotes.xcarchive');
+  rmSync(archive, { recursive: true, force: true });
+  xcodebuild(['-configuration', 'Release', '-destination', 'generic/platform=iOS', '-archivePath', archive, 'archive']);
+  // Exported for the App Store: an .ipa here, or sent to App Store Connect (--upload), where TestFlight takes it.
+  const exportOptions = join(OUT, 'ExportOptions.plist');
+  writeFileSync(exportOptions, plist({
+    method: 'app-store-connect',
+    destination: upload ? 'upload' : 'export',
+    teamID: team,
+    ...(profile
+      ? { signingStyle: 'manual', signingCertificate: 'Apple Distribution', provisioningProfiles: { [ID]: profile } }
+      : { signingStyle: 'automatic' }),
+    uploadSymbols: true,
+    manageAppVersionAndBuildNumber: false,
+  }));
+  const exported = join(OUT, 'export');
+  rmSync(exported, { recursive: true, force: true });
+  run('xcodebuild', ['-exportArchive', '-archivePath', archive, '-exportOptionsPlist', exportOptions, '-exportPath', exported, '-allowProvisioningUpdates', ...apiKey]);
+  say(upload ? `sent to App Store Connect: ${NAME} ${version} (${build}), in TestFlight once Apple has processed it` : `exported: ${join(exported, `${NAME}.ipa`)}`);
+} else {
+  const sdk = mode === 'simulator' ? 'iphonesimulator' : 'iphoneos';
+  say(`building for ${{ simulator: 'the iOS Simulator', device: 'an iPhone', check: 'an iPhone, unsigned' }[mode]}`);
+  xcodebuild([
+    '-configuration', 'Debug',
+    '-sdk', sdk,
+    '-destination', mode === 'simulator' ? 'generic/platform=iOS Simulator' : 'generic/platform=iOS',
+    ...(mode === 'check' ? ['CODE_SIGNING_ALLOWED=NO'] : []),
+    'build',
+  ]);
+  const app = join(DERIVED, 'Build/Products', `Debug-${sdk}`, `${NAME}.app`);
+  say(`built: ${app}`);
+  if (mode === 'simulator' && has('--run')) await runOnSimulator(app);
+  if (mode === 'device' && has('--run')) runOnIPhone(app);
+}
+
+/** A property list of strings, booleans, numbers and dictionaries of them (ExportOptions.plist), as apps/ios writes one. */
+function plist(o) {
+  const escape = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const dict = (d) => `<dict>${Object.entries(d).filter(([, v]) => v !== undefined).map(([k, v]) => `<key>${escape(k)}</key>${value(v)}`).join('')}</dict>`;
+  const value = (v) => (typeof v === 'boolean' ? `<${v}/>` : typeof v === 'number' ? `<integer>${v}</integer>` : typeof v === 'object' ? dict(v) : `<string>${escape(v)}</string>`);
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n${dict(o)}\n</plist>\n`;
+}
 
 /** The app installed on the iPhone paired with this Mac (by KURAA_IPHONE's name where there are several), and started. */
 function runOnIPhone(built) {

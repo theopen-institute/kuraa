@@ -1,12 +1,12 @@
-// Clashes in words (0078): two changes to the policy made at the same time that
-// could not both count, of which the one giving less did. Each is said as it
-// happened ("Ada added Bo while Chen took Bo out: Bo is out"), for Settings ›
-// Workspace, with whether this person may make the one that lost again.
+// Clashes in words (0078): changes to the policy that did not count where they
+// fell in the order (0504), each said with why ("You took Dee out: it did not
+// count, as they were already out"), for Settings › Workspace, with whether this
+// person may make the one that lost again.
 import { WORKSPACE, type ClashWhy, type Policy, type PolicyEntry, type PolicyOp, type Refusal } from './policy.js';
 
 /** A clash as the app shows it. */
 export interface ClashInfo {
-  /** The change that did not count (or counted narrowed), and the one it lost to (null: none whole). */
+  /** The change that did not count, and the one it lost to (none: it was refused where it fell in the order). */
   lost: string;
   won: string | null;
   why: ClashWhy;
@@ -31,13 +31,9 @@ export async function clashWords(policy: Policy, entries: Map<string, PolicyEntr
   for (const c of list) {
     const lost = entries.get(c.lost);
     if (!lost) continue;
-    const won = c.won ? entries.get(c.won) : undefined;
     const lostBy = await personOf(lost.signer);
-    const wonBy = won ? await personOf(won.signer) : null;
-    const said = (e: PolicyEntry, by: string | null) => `${cap(name(by))} ${doing(e.op, by, name, path)}`;
-    const what = won ? `${said(lost, lostBy)} while ${said(won, wonBy).replace(/^You /, 'you ')}` : said(lost, lostBy);
     // Refused where it fell in the one order (0504): said with why, as nothing else explains it.
-    const words = c.why === 'refused' ? `${what}: it did not count, as ${refusedWhy(c.refused, lost.op, lostBy, me, name)}` : `${what}: ${outcome(c.why, lost, won, lostBy, policy, name, path)}`;
+    const words = `${cap(name(lostBy))} ${doing(lost.op, lostBy, name, path)}: it did not count, as ${refusedWhy(c.refused, lost.op, lostBy, me, name)}`;
     out.push({ lost: c.lost, won: c.won, why: c.why, words, redo: mayRedo(policy, lost.op, lostBy, me, c.refused) });
   }
   return out;
@@ -63,38 +59,6 @@ function doing(op: PolicyOp, by: string | null, name: (id: string | null) => str
     case 'unlink': return 'revoked an invite link';
     case 'admit': return 'let someone in by an invite link';
     default: return 'made a change';
-  }
-}
-
-/** What came of it. */
-function outcome(why: ClashWhy, lost: PolicyEntry, won: PolicyEntry | undefined, lostBy: string | null, policy: Policy, name: (id: string | null) => string, path: (key: string) => string | null): string {
-  const of = lost.op;
-  switch (why) {
-    case 'less': {
-      // Whose place the two disagreed on, and what it is now.
-      const op = won?.op;
-      const who = op && (op.t === 'grant' || op.t === 'revoke' || op.t === 'owner') ? op.who : lostBy;
-      const group = op && (op.t === 'grant' || op.t === 'revoke') ? op.group : WORKSPACE;
-      if (!who) return 'the one giving less counts';
-      const role = policy.role(who, group);
-      return `${cap(name(who))} ${who === lostBy && name(who) === 'you' ? 'are' : 'is'} ${role === 'admin' ? `an admin${inGroup(group)}` : role === 'member' ? `a member${inGroup(group)}` : group === WORKSPACE ? 'out' : `not in ${group}`}`;
-    }
-    case 'removed': return `what ${name(lostBy)} did then does not count`;
-    case 'demoted': return `what ${name(lostBy)} did as an admin then does not count`;
-    case 'dropped': return 'what that computer signed then does not count';
-    case 'unlinked': return 'no one joins by a revoked link';
-    case 'once': return 'a link for one person lets one in';
-    case 'owner': return `${cap(name(policy.owner))} ${name(policy.owner) === 'you' ? 'are' : 'is'} the owner`;
-    case 'narrower': {
-      const key = of.t === 'perm' || of.t === 'rule' ? of.path : null;
-      const now = key !== null ? policy.perms.get(key) : of.t === 'space' ? { read: policy.spaces.get(of.id)?.audience } : undefined;
-      const list = (l: string[] | undefined) => (l ? l.map((w) => (w === 'admins' ? 'admins' : w.startsWith('group:') ? w.slice(6) : name(w))).join(', ') : 'anyone');
-      const where = key !== null ? ` for ${key === '' ? 'everything' : path(key) ?? 'a private file'}` : '';
-      return `the narrower counts${where}: ${of.t === 'space' || (of.t === 'perm' && of.read && !of.write) ? `read by ${list(now?.read)}` : `changed by ${list(now?.write)}`}`;
-    }
-    case 'unfounded': return `${name(lostBy)}’s say came from a change that did not count, so this did not either`;
-    // In one order (0504), said by refusedWhy (above, in clashWords).
-    case 'refused': return 'it did not count';
   }
 }
 

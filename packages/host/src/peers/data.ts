@@ -5,6 +5,7 @@
 // it gives none, and its devices say no data refs and take none.
 import type { Repository } from '../repository.js';
 import type { KeyPair } from '../keys.js';
+import { isHexKey } from './shapes.js';
 
 /** Each device's data for each channel: `refs/kuraa/data/<channel>/<device key>`. */
 export const DATA = 'refs/kuraa/data/';
@@ -16,7 +17,6 @@ export const dataRefspec = (remote: string) => `+${DATA}*:${fetchedFrom(remote)}
 /** A channel's name, as a pattern: a component's id (feature-kit's FEATURE_ID), its shelf's. */
 export const CHANNEL_NAME = '[a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?';
 const CHANNEL = new RegExp(`^${CHANNEL_NAME}$`);
-const KEY = /^[0-9a-f]{64}$/;
 
 /** A message sent as it happens: its fields as JSON, and bytes beside them. */
 export interface LiveFrame {
@@ -29,7 +29,7 @@ export async function dataRefs(git: Repository): Promise<Record<string, string>>
   const refs: Record<string, string> = {};
   for (const { name, oid } of await git.refs(DATA)) {
     const [id, key, ...rest] = name.slice(DATA.length).split('/');
-    if (id && CHANNEL.test(id) && key && KEY.test(key) && !rest.length) refs[`${id}/${key}`] = oid;
+    if (id && CHANNEL.test(id) && key && isHexKey(key) && !rest.length) refs[`${id}/${key}`] = oid;
   }
   return refs;
 }

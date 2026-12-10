@@ -1,6 +1,7 @@
 // Your personal backups of the open workspace, as the page's service (0422: `kuraa.backups` 1.0), for the panel a
-// feature draws (sync-git's, in Settings › Components): the host's `/api/backups`, read every few seconds while a
-// panel listens, and as each change returns it. The credential a backup signs in with is entered in the core's own row
+// feature draws (sync-git's, in Settings › Components): the host's `/api/backups`, read as its change feed says they
+// changed (0622), or every few seconds while a panel listens where it does not (a host of an earlier release), and as
+// each change returns it. The credential a backup signs in with is entered in the core's own row
 // (0298), drawn where the panel says, so what is typed there never passes through a component.
 //
 // Read through the page's query cache (0363, 0497), as Settings' parts read a host: kept under the host it is from, so
@@ -10,9 +11,10 @@ import { QueryObserver, type QueryClient } from '@tanstack/vue-query';
 import type { Backups, BackupService } from '@kuraa-writer/page-kit';
 import type { HostApi } from './api.js';
 import { hostQueryKey } from './forApi.js';
+import { pollUnlessFed } from './feedSays.js';
 import SiteCredential from './SiteCredential.vue';
 
-/** How often they are read again while a panel listens: how each stands changes as they sync. */
+/** How often they are read again while a panel listens, from a host whose feed does not say: how each stands changes as they sync. */
 const READ_MS = 3000;
 
 export interface PageBackups {
@@ -25,7 +27,7 @@ export interface PageBackups {
 export function pageBackups(api: () => HostApi, client: QueryClient): PageBackups {
   const keyOf = (of: HostApi) => hostQueryKey(of, 'backups');
   // Asked of the host the key is for: not reached for a while, what was read last stays (Query keeps it on an error).
-  const options = (of: HostApi) => ({ queryKey: keyOf(of), queryFn: () => of.backups(), refetchInterval: READ_MS, notifyOnChangeProps: ['data' as const] });
+  const options = (of: HostApi) => ({ queryKey: keyOf(of), queryFn: () => of.backups(), refetchInterval: pollUnlessFed(() => of, 'backups', READ_MS), notifyOnChangeProps: ['data' as const] });
   const observer = new QueryObserver<Backups>(client, options(api()));
   const listeners = new Set<(backups: Backups | null) => void>();
   let unsubscribe: (() => void) | null = null;
@@ -51,7 +53,7 @@ export function pageBackups(api: () => HostApi, client: QueryClient): PageBackup
     now,
     onChange(fn) {
       listeners.add(fn);
-      // Read now and every few seconds while anyone listens (the observer polls while it has a subscriber).
+      // Read now and as they change while anyone listens (the observer reads again while it has a subscriber).
       unsubscribe ??= observer.subscribe(() => tell());
       return () => {
         listeners.delete(fn);

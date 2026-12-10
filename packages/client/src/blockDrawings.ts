@@ -10,6 +10,7 @@ import { keptTheme, onThemeShown, shownTheme } from './theme.js';
 import type { ToolInfo } from './apiTypes.js';
 import { S } from './strings.js';
 import { QueryObserver, type QueryClient } from '@tanstack/vue-query';
+import { pollUnlessFed } from './feedSays.js';
 import { hostQueryKey } from './forApi.js';
 
 /** A block drawn: SVG checked, or what is wrong (the block's, or the renderer's). */
@@ -177,10 +178,11 @@ async function fetchNeeds(r: BlockRenderer): Promise<void> {
     const started = await d.download(need.id);
     if (!started.ok) throw new Error(started.message);
   }
-  // Until the host says each is here, or that it failed: read again as it says one changed (useBlockDownloads), and
-  // every second and a half besides, while this waits.
+  // Until the host says each is here, or that it failed: read again as it says one changed (useBlockDownloads, on its
+  // change feed: 0622); from a host whose feed does not say it, every second and a half besides, while this waits.
   await new Promise<void>((resolve, reject) => {
-    const observer = new QueryObserver(q, { ...statesQuery(d), refetchInterval: 1500 });
+    const host = d.host();
+    const observer = new QueryObserver(q, { ...statesQuery(d), refetchInterval: pollUnlessFed(() => host, 'downloads', 1500) });
     const stop = observer.subscribe((result) => {
       if (result.isFetching) return;
       if (result.error) return done(() => reject(result.error));

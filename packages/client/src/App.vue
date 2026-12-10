@@ -34,6 +34,7 @@ import { undoWhereFocused } from './menuUndo.js';
 import { useWorkspaceSync } from './workspaceSync.js';
 import { useWorkspaceActions } from './workspaceActions.js';
 import { useWorkspaceTree } from './workspaceTree.js';
+import { fedBy } from './feedSays.js';
 import { useRenames } from './renames.js';
 import { useRooms } from './rooms.js';
 import { useNewFiles } from './newFiles.js';
@@ -1111,6 +1112,7 @@ const { refreshTree, layoutRestored, treeSoon, shownDrawn, movedAtOnce } = useWo
     return you.load();
   },
   featureMessage: (feature, message) => fh.messages.emit(feature, message, null),
+  toolsChanged: () => void toolsKey.value++,
 });
 
 // How the workspaces sync: the open one's link and Sync now, the others' (0101), and the workspaces' menu
@@ -1162,7 +1164,8 @@ const rooms = useRooms({
   me: (feature) => features.value.find((f) => f.feature.id === feature)?.status.me ?? null,
   committed: () => void historyKey.value++,
   filesChanged: () => treeSoon(),
-  toolsChanged: () => void toolsKey.value++,
+  // Where the change feed says it to every page (0622), not again from the room.
+  toolsChanged: () => void (fedBy(api.value, 'downloads') || toolsKey.value++),
   featureMessage: (feature, message, p) => fh.messages.emit(feature, message, p),
   outsideConflict: (savedAs, group) => outsideConflict(savedAs, group),
   gone: (from, to) => void followGone(from, to),

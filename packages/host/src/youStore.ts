@@ -26,6 +26,7 @@ import { readSealKey } from './sealing.js';
 import { boxMessage } from './settingsKeys.js';
 import crypto from 'hypercore-crypto';
 import { changeBackups, changeKeys, changeSealed, changeServers, changeWorkspaces, changeYou, mergeYouFile, readBackups, readKeys, readSealed, readServers, readWorkspaces, readYou, YOU_FILE, type BackupChange, type KeysChange, type StoredBackup, type StoredKeys, type YouSettings } from './you.js';
+import { isHexKey, isSignature } from './peers/shapes.js';
 
 /** The store's one file, as a type of its own, known only to the store's host: merged by setting (you.ts). */
 export const youType: DocumentType = {
@@ -61,7 +62,7 @@ export function forSeat(v: unknown): YouSource | null {
   const w = v.workspace;
   const f = v.from;
   if (!isText(w.id) || !/^[0-9a-f]{16,128}$/.test(w.id) || !isText(w.secret) || !isText(w.branch) || !Array.isArray(w.records) || w.records.length > 10_000) return null;
-  if (!isText(f.key) || !/^[0-9a-f]{64}$/.test(f.key) || typeof f.name !== 'string' || f.name.length > 200) return null;
+  if (!isText(f.key) || !isHexKey(f.key) || typeof f.name !== 'string' || f.name.length > 200) return null;
   const orNull = (x: unknown) => (isText(x) ? x : null);
   return {
     workspace: { id: w.id, secret: w.secret, forkedFrom: orNull(w.forkedFrom), genesis: orNull(w.genesis), branch: w.branch, records: w.records },
@@ -426,7 +427,7 @@ export class YouKeeper {
   async sayBrowserBox(key: string, box: string, proof: string): Promise<void> {
     const r = this.running;
     if (!r || !this.o.seat) throw this.notKept();
-    if (!/^[0-9a-f]{64}$/.test(key) || !/^[0-9a-f]{64}$/.test(box) || !/^[0-9a-f]{128}$/.test(proof) || !crypto.verify(boxMessage(box), Buffer.from(proof, 'hex'), Buffer.from(key, 'hex'))) {
+    if (!isHexKey(key) || !isHexKey(box) || !isSignature(proof) || !crypto.verify(boxMessage(box), Buffer.from(proof, 'hex'), Buffer.from(key, 'hex'))) {
       throw new HttpError(400, 'That is not your browser’s key’s word for its box');
     }
     await r.host.serial(async () => {

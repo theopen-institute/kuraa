@@ -140,7 +140,8 @@ In `spikes/autobase` (Autobase 7.28.2, Corestore 7.16; `node lost-indexer.mjs`, 
    - A workspace from before moves when its owner's device next opens it: it makes the base and appends the records it
      holds in today's order (each revocation, and each mark of a held key, after the last operation its maker had
      seen, so what counted counts); a new workspace makes its base with its genesis. Until a device has the base's
-     order, its policy is worked out as before.
+     order, its policy is worked out as before (since [0616](0616-one-evaluator-where-there-is-no-base.md): in that
+     same order, as the base's tail is, no longer by 0078's rules).
    - Every device updated together.
 
    Built (2026-12-08): `peers/policyOrder.ts` (the base's kinds, its writers and indexers, the order a workspace

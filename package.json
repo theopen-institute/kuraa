@@ -24,7 +24,7 @@
     "try": "tsx scripts/try.ts",
     "edge": "node scripts/edge.mjs",
     "edge:ios": "node scripts/edge-ios.mjs",
-    "host": "tsx packages/host/src/cli.ts",
+    "host": "tsx packages/server/src/host-cli.ts",
     "server": "tsx packages/server/src/main.ts",
     "web:dev": "pnpm --filter @kuraa-writer/web dev",
     "web:build": "pnpm --filter @kuraa-writer/web build",

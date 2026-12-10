@@ -1670,9 +1670,6 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
-      '@kuraa-writer/features':
-        specifier: workspace:*
-        version: link:../features
       '@kuraa-writer/format-kit':
         specifier: workspace:*
         version: link:../format-kit
@@ -1688,9 +1685,6 @@ importers:
       '@kuraa-writer/kernel':
         specifier: workspace:*
         version: link:../kernel
-      '@kuraa-writer/language-en':
-        specifier: workspace:*
-        version: link:../language-en
       '@kuraa-writer/language-kit':
         specifier: workspace:*
         version: link:../language-kit
@@ -1703,9 +1697,6 @@ importers:
       '@kuraa-writer/prosemirror-kit':
         specifier: workspace:*
         version: link:../prosemirror-kit
-      '@kuraa-writer/run-components':
-        specifier: workspace:*
-        version: link:../run-components
       '@kuraa-writer/run-kit':
         specifier: workspace:*
         version: link:../run-kit
@@ -1839,6 +1830,9 @@ importers:
       '@kuraa-writer/feature-example':
         specifier: workspace:*
         version: link:../feature-example
+      '@kuraa-writer/features':
+        specifier: workspace:*
+        version: link:../features
       '@kuraa-writer/format-pandoc':
         specifier: workspace:*
         version: link:../format-pandoc
@@ -1857,6 +1851,9 @@ importers:
       '@kuraa-writer/khaani':
         specifier: workspace:*
         version: link:../khaani
+      '@kuraa-writer/language-en':
+        specifier: workspace:*
+        version: link:../language-en
       '@kuraa-writer/library':
         specifier: workspace:*
         version: link:../library
@@ -1875,6 +1872,9 @@ importers:
       '@kuraa-writer/render-pandoc':
         specifier: workspace:*
         version: link:../render-pandoc
+      '@kuraa-writer/run-components':
+        specifier: workspace:*
+        version: link:../run-components
       '@kuraa-writer/search':
         specifier: workspace:*
         version: link:../search

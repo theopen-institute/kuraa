@@ -1,6 +1,6 @@
 // kuraa as released (scripts/build-server.mjs builds this into one file, kuraa-host.mjs, with the
-// web client beside it; decisions 0052, 0099). One program, two roles: a host, as cli.ts in
-// @kuraa-writer/host, serving the web client it came with; or, with `server`, a server (cli.ts here):
+// web client beside it; decisions 0052, 0099). One program, two roles: a host, as host-cli.ts
+// here, serving the web client it came with; or, with `server`, a server (cli.ts here):
 // headless, in workspaces as itself. And, for either:
 //
 //   kuraa-host install [--to ~/.kuraa/server] [--service [--no-auto-update]] [-- <flags>]
@@ -21,7 +21,8 @@
 // service org.kuraa.server) are what installed computers look for and run: they stay.
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PROTOCOL, closest, helpFor, helpWanted, hostTopics, onNewerRelease, onNewerVersion, setKuraaVersion, type ReleasedHost } from '@kuraa-writer/host';
+import { PROTOCOL, closest, helpFor, helpWanted, hostTopics, onNewerRelease, onNewerVersion, setKuraaVersion } from '@kuraa-writer/host';
+import type { ReleasedHost } from './host-released.js';
 import { releaseTopics, serverTopics } from './help.js';
 import { autoUpdate, currentVersion, defaultServerRoot, installServer, installedRoot, leavesDevicesBehind, protocolOf, runsAsService, updateFrom, type ServerBuild } from './selfupdate.js';
 import { roleOf } from './roles.js';
@@ -97,11 +98,12 @@ if (role.role === 'server') {
 } else {
   // A host, with the web client it came with unless told otherwise (not for a command: invite, devices…).
   if ((command === undefined || command.startsWith('-')) && !process.argv.includes('--static')) process.argv.push('--static', join(here, 'web'));
-  // Read by the host's cli.ts (its cli-released.ts): whether it runs as a service, and how it updates itself.
+  // Read by the host's command line (host-cli.ts, its host-released.ts): whether it runs as a service, and how it
+  // updates itself.
   const released: ReleasedHost = {
     service: runsAsService(),
     updateItself: ({ log, restart }) => autoUpdate({ here, build, log, restart, newer: (fn) => void onNewerVersion(fn), newerRelease: (fn) => void onNewerRelease(fn) }),
   };
   (globalThis as { kuraaServer?: ReleasedHost }).kuraaServer = released;
-  await import('@kuraa-writer/host/cli');
+  await import('./host-cli.js');
 }

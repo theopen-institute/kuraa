@@ -354,9 +354,9 @@ export default tseslint.config(
   },
   {
     // The host core knows no language, no place to run code and no online copy: the features that give them are
-    // passed in by whoever starts it (the command line here, the desktop app, tests).
+    // passed in by whoever starts it (the command line, packages/server's host-cli.ts since 0633; the desktop app, tests).
     files: ['packages/host/src/**'],
-    ignores: ['packages/host/src/cli.ts', 'packages/host/src/crypto.ts', 'packages/host/src/programs.ts'],
+    ignores: ['packages/host/src/crypto.ts', 'packages/host/src/programs.ts'],
     rules: merge(...hostCore, noCrypto, noPrograms),
   },
   {
@@ -429,7 +429,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['packages/host/src/cli.ts'],
+    files: ['packages/server/src/host-cli.ts'],
     rules: merge(restrict(['@kuraa-writer/client*'], 'host never imports client; they meet over HTTP and WebSocket.'), noYjs),
   },
   {

@@ -79,15 +79,17 @@ that removes kinds of bug, then moves out of the core, then the large files spli
 2. The session layer engine-neutral: the ProseMirror binding the editor's, run records the run broker's messages. *Done (session-neutral, [0627](0627-the-session-engine-neutral.md)).*
 3. Notifications: the core no longer names the `notifications` feature. *Done (notices-out, [0628](0628-notifications-no-longer-named-by-the-core.md)).*
 4. A hub-level `kuraa.workspaces` service: imports across workspaces, system search and moves elsewhere on it. *Done (workspaces-service, [0629](0629-the-persons-workspaces-a-service.md)): the service built, system search a component over it; imports and moves on the hub's list of workspaces (`across.ts`) but still the core's, as they need more than the service gives.*
-5. The server's own code out of the hub into `packages/server`.
+5. The server's own code out of the hub into `packages/server`. *Done (server-own, [0633](0633-the-servers-own-code-out-of-the-hub.md)): its start, recovery, opening in turn, sweep clock and git settings `ServerPart`'s through `ServerRole`'s `start`, `prepare`, `stop`; the command line (`kuraa-host`) the server package's, the host importing no component; the host's default formats (0474 §5) left.*
 6. A narrow `WorkspaceFiles` port; drawings, shown text, outside links, linked documents, order and held deletes on it. *Done (files-port, [0632](0632-the-workspaces-files-a-port-of-their-own.md)): of the seven files only linked documents took `Host` whole (and the shared index, not named); they and the orders' reading are on the port; the others took a folder or nothing, and stay in the core but for `words.ts`, beside pairing.*
 7. The kernel's root export only what two devices must agree on; the rest under subpaths; HookBus and images out (0249). *Done (kernel-root, [0630](0630-the-kernels-entry-what-two-devices-agree-on.md)).*
-8. The shell's leftovers: the editor's id, `nameInFiles`, the client's unused dependencies explained.
-9. The desktop's update hold and people's shape decided by the host.
-10. The desktop's bridge reached only through `ctx.platform`; `drag_out` kept to the workspaces' folders.
+8. The shell's leftovers: the editor's id, `nameInFiles`, the client's unused dependencies explained. *Done (small-moves, [0631](0631-the-shells-leftovers-the-desktops-policy-and-its-bridge.md)).*
+9. The desktop's update hold and people's shape decided by the host. *Done (small-moves, [0631](0631-the-shells-leftovers-the-desktops-policy-and-its-bridge.md)).*
+10. The desktop's bridge reached only through `ctx.platform`; `drag_out` kept to the workspaces' folders. *Done (small-moves, [0631](0631-the-shells-leftovers-the-desktops-policy-and-its-bridge.md): `drag_out` confined; `ctx.platform` alone a question for the owner, 0631 §3).*
 11. Runner, renders and tools: not moved yet (they wait on 1 and 2).
 
 ## 5. The large files split
 
 `hub.ts`, `HostFeatures`, `peers.ts`, `policy.ts`, `identity.ts`, `person.ts`, `node.ts`, `App.vue`, `featureHost.ts`,
 `strings.ts`, one module a merge, by the seams the report names.
+
+*`HostFeatures` (features.ts): `feature-shape.ts` (the contract check, `knownFeatures`), `feature-paths.ts`, `feature-disk.ts`, `workspace-context.ts` (a workspace part's context) and `workspace-choices.ts` (reading features.json and companions.json) split out (split-features).*

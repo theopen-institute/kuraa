@@ -13,7 +13,7 @@ export { lastResort, type LastResortOptions } from './lastresort.js';
 export { closest, findTopic, helpFor, helpWanted, parseOrExplain, startTip, type HelpTopic } from './cli-help.js';
 export { hostTopics } from './cli-topics.js';
 export { refuseDownloads } from './downloads.js';
-export { gitIdentity, initWorkspace, inspectFolder, type FolderInfo } from './workspace.js';
+export { gitIdentity, initWorkspace, inspectFolder, readWorkspaceName, type FolderInfo } from './workspace.js';
 export { defaultDataDir, type RunOptions, type RunDescription, type HostAllows } from './runner.js';
 export { runProviders, type RunProviders } from './run-providers.js';
 export { clientUrl, loadComponents, manifestProblem, serveComponentFile, withComponents, type ComponentClient, type ComponentManifest, type HostLanguage, type HostStyle, type HostTheme, type LoadedComponents } from './component-packages.js';
@@ -22,7 +22,6 @@ export { CORE_POINTS } from './manifest-schema.js';
 export { loadHostHalf, setHostHalfLoader, type HostHalfLoader } from './host-halves.js';
 /** The program as released, updating itself (0052), in either role (0099: @kuraa-writer/server's release.ts). */
 export { compareVersions, isVersion } from './peers/versions.js';
-export type { ReleasedHost } from './cli-released.js';
 export { PROTOCOL } from './peers/link.js';
 /** A key pair kept in a file, made the first time (keys.ts): a server's own signing key (@kuraa-writer/server, 0099). */
 export { keptKey, writePrivate, type KeyPair } from './keys.js';
@@ -31,7 +30,7 @@ export { SIGN_IN_WORDS, formatWords, parseWords, randomWords } from './peers/wor
 export { serveStaticFrom } from './http.js';
 export { PUBLISHED_CSP, type PublishedPage } from './publications.js';
 export type { JoinOptions, JoinProgress, Joined } from './peers/join.js';
-export { Hub, startHub, slugOf, defaultWorkspacesFolder, isLoopback, EMPTY_TOKEN, OWNER_OFF, SEAT_OWNER_OFF, type HubOptions, type SeatServer, type SeatServers, type DeviceSource, type HubWorkspace, type HubList, type FolderListing, type RunningHub, type ServerHub, type ServerRole, type Entry as HubEntry } from './hub.js';
+export { Hub, startHub, shared as sharedWorkspace, slugOf, defaultWorkspacesFolder, isLoopback, EMPTY_TOKEN, OWNER_OFF, SEAT_OWNER_OFF, type HubOptions, type SeatServer, type SeatServers, type DeviceSource, type HubWorkspace, type HubList, type FolderListing, type RunningHub, type ServerHub, type ServerRole, type Entry as HubEntry } from './hub.js';
 export { DeviceBudget, SAVING_BATTERY } from './budget.js';
 export { DeviceMemory } from './memory.js';
 export { appPlatform, hostReport, type AppCall, type AppPlatform } from './appPlatform.js';
@@ -85,6 +84,7 @@ export { verifyBy, verifyHex, isP256, lowS, p256Signer, edSigner, type Signer } 
 export { isHexKey, isSignature } from './peers/shapes.js';
 export { DevicePeople, FIRST, isPersonFolder, type PersonHere } from './devicePeople.js';
 export { DeviceHub, folderLabel, type DeviceHubOptions, type PeopleOnHub, type PersonStart } from './deviceHub.js';
+export { personTag } from './person-word.js';
 export { deviceEntry, hubAddress, keepConsole, keepPort, newHubToken, portFree, startDeviceHub, type DeviceEntry, type DeviceEntryOptions, type DeviceHubFor, type DeviceShared, type HubAddress } from './deviceEntry.js';
 export { forSeat, youDir, type YouSource } from './youStore.js';
 export { lockForProcess, processAlive } from './processLock.js';

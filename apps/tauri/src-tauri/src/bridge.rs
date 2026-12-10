@@ -261,11 +261,34 @@ pub fn links_take(app: AppHandle, webview: Webview) -> Result<Vec<String>, Strin
 }
 
 /// The files of the drag under way, for other apps to take a copy of (0469): from this app's own pages alone, as they
-/// are this computer's. Not async, so it and the drag's end are run in the order the page said them.
+/// are this computer's, and only files within the workspaces' folders (0613 §4.10: any script in the page may call
+/// this), as the host says them; given to another app once it has. Not async, so it and the drag's end are run in the
+/// order the page said them; the host asked meanwhile.
 #[tauri::command]
 pub fn drag_out(app: AppHandle, webview: Webview, paths: Vec<String>) -> Result<(), String> {
     only(&app, &webview, OWN)?;
-    crate::drag_out::carry(paths)
+    let id = crate::drag_out::carry(paths.clone())?;
+    tauri::async_runtime::spawn(async move {
+        let folders = match app.state::<Shared>().host() {
+            Ok(host) => host.ask("workspaceFolders", json!({})).await,
+            Err(e) => Err(e),
+        };
+        let ok = match folders {
+            Ok(folders) => {
+                let folders: Vec<String> = folders.as_array().into_iter().flatten().filter_map(Value::as_str).map(String::from).collect();
+                crate::drag_out::within(&paths, &folders)
+            }
+            Err(e) => {
+                shell::log(&app, format!("[tauri] the workspaces' folders, for a drag out: {e}"));
+                false
+            }
+        };
+        if !ok {
+            shell::log(&app, "[tauri] files dragged out from outside the workspaces' folders: not carried".to_string());
+        }
+        crate::drag_out::allow(id, ok);
+    });
+    Ok(())
 }
 
 /// The drag is over (0469).

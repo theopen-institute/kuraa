@@ -1,4 +1,4 @@
-// The help of kuraa-host's own commands (cli-help.ts): the host run with no command (cli.ts) and the peer commands
+// The help of kuraa-host's own commands (cli-help.ts): the host run with no command (the server package's host-cli.ts, 0633) and the peer commands
 // (peers/cli.ts). A release adds the server's and its own (the server package's help.ts). Each says what the
 // command's code does, as its comment there says it: a change to a command changes its topic here (cli-topics.test.ts
 // checks every command has one, and every option it takes is in it).

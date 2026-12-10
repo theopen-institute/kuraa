@@ -1,5 +1,5 @@
-// The command line's help, and what it says when a command is typed wrong (the host's cli.ts, peers/cli.ts, and the
-// server package's cli.ts and release.ts, each with topics of its own).
+// The command line's help, and what it says when a command is typed wrong (peers/cli.ts, and the server package's
+// host-cli.ts, cli.ts and release.ts, each with topics of its own).
 //
 // A topic is one command: what it is for in a line (the index), how it is typed, what it does, its options, examples,
 // and the commands that go with it. `kuraa-host help` lists the topics by group; `kuraa-host help <command>`, or

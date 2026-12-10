@@ -18,7 +18,7 @@ import type { FilePlaces, FileSelection } from '@kuraa-writer/format-kit';
 import type { EditorView } from 'prosemirror-view';
 import type { HostApi } from './api.js';
 import { EDITOR_FOOTER, SHOWN_PLACES, type FooterLine, type ShownParts, type ShownView } from '@kuraa-writer/editor/contract';
-import { contributedTo, contributes, ownTo, pointRefusals, providerFor, providersFor, slotProvided, tabsOf, type Slot } from './pointsInUse.js';
+import { contributedTo, contributes, ownTo, pointRefusals, providerFor, providersFor, slotProvided, surfaceToTurnOn, tabsOf, type Slot } from './pointsInUse.js';
 import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, contributionsFor, namesPoint, pageFeatures, saveHiddenFeatures, type ActiveFeature, type FeatureApp, type FeatureChoices, type RunningFeature, type ShellWindow } from './features.js';
 import { loadPersonFeatures, savePersonFeatures, type DeviceFeatures } from './featureScopes.js';
 import type { HubApi } from './hubApi.js';
@@ -1362,6 +1362,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const documentTabs = computed(() => tabs.value.documents.map((d) => d.tab));
   /** The features whose surfaces open documents: the only one may not be turned off (0423 §2). */
   const documentSurfaceOwners = computed(() => [...new Set(tabs.value.documents.map((d) => d.active.feature.id))]);
+  /** The component to turn on where none in use opens a document (0613 §4.8): Settings › Components is opened at it. */
+  const documentSurfaceOffered = computed(() => surfaceToTurnOn(statusNow.value, new Set(features.value.map((f) => f.feature.id)), [...manifestPoints.value.keys()], (s) => s.points ?? ownPoints(s.id)));
 
   return {
     status, known, hidden, setHidden, personChosen, setPersonChoices, choices, scoped, load, turn, messages, coreHost, toolsChanged, codeChanged, historyChanged,
@@ -1371,7 +1373,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     search, askSearch, onSearchAsked, mountSearch, onViewAsked,
     commands, commandKey, menuItems, menuLines, runCommand,
     documentMenu, documentFooter, drawMenu, featureCommandList, moment, fileMenu, fileMarks, help, shownFile, openLink, restoreKeeps, ownHeaderFields,
-    navigation, fallback, layoutFailed, layoutCouldNotDraw, views, folderViews, pages, documentTabs, documentSurfaceOwners,
+    navigation, fallback, layoutFailed, layoutCouldNotDraw, views, folderViews, pages, documentTabs, documentSurfaceOwners, documentSurfaceOffered,
     surfaces, openSurface, closeSurface, surfaceOpen, panelNarrow,
     // Which file is a folder's own text (0147), as components are told it: for the way back from a document (0574).
     folderText: app.folderText,

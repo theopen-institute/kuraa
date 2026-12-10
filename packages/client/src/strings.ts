@@ -1952,7 +1952,7 @@ export const S = {
       dragAndDrop: 'Dragging files, cards and outline items into place.',
       lucide: 'The icons a document can have, beside its title and in the sidebar.',
       pdfjs: 'Showing PDFs.',
-      pdfLib: 'Making and changing PDF files, such as those sent to a reMarkable.',
+      pdfLib: 'Making and changing PDF files, such as putting your name in the details of those you export.',
       plex: 'The fonts a document is written in: IBM Plex Mono, Serif and Sans, by Mike Abbink at IBM with Bold Monday.',
       atkinson: 'Atkinson Hyperlegible Mono and Next, a document’s fonts made to be told apart letter by letter, by the Braille Institute with Applied Design Works.',
       courierPrime: 'A document’s typewriter font, made for screenplays, by Alan Dague-Greene for Quote-Unquote Apps.',

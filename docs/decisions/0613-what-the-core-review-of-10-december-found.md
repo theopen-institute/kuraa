@@ -90,4 +90,4 @@ that removes kinds of bug, then moves out of the core, then the large files spli
 ## 5. The large files split
 
 `hub.ts`, `HostFeatures`, `peers.ts`, `policy.ts`, `identity.ts`, `person.ts`, `node.ts`, `App.vue`, `featureHost.ts`,
-`strings.ts`, one module a merge, by the seams the report names.
+`strings.ts`, one module a merge, by the seams the report names. *peers.ts: pathRules.ts, members.ts, workElsewhere.ts, bringing.ts split out (split-peers).*

@@ -2,8 +2,9 @@
 //
 // Builds the app from local main in a worktree of its own, detached (so the checkout it is run from, on any branch,
 // is left alone), then quits the Kuraa that is running (the downloaded one, or an earlier edge: one bundle id, one
-// at a time) and opens the build. It is the app as released but for two things: it never updates itself (no
-// KURAA_UPDATES) and it is not notarized (built here, macOS asks for neither). Its data is the downloaded app's
+// at a time) and opens the build. It is the app as released but for three things: it never updates itself (no
+// KURAA_UPDATES), it is not notarized (built here, macOS asks for neither), and its shell's Rust is optimized less
+// (below), for a quicker build. Its data is the downloaded app's
 // (~/Library/Application Support/kuraa, ~/.kuraa, ~/Kuraa Workspaces), as is its bundle id; signed with the
 // Developer ID the downloaded app is, it reads that app's Keychain items without asking (keystore.rs). Signed ad hoc
 // (no Developer ID here) it works, but the Keychain asks, again after each build.
@@ -51,9 +52,19 @@ const env = buildEnv();
 if (sign) env.KURAA_SIGN_IDENTITY = sign;
 else delete env.KURAA_SIGN_IDENTITY;
 
+// The shell's Rust without the release's whole-program optimizing (lto, one codegen unit): the pages are built into
+// the program, so it is compiled again after any change to them, and that optimizing, on one core, was most of the
+// minute it took each build. The program is larger and a little slower, which a shell that mostly hands work to Node and the
+// webview does not show. The first build after this setting changes compiles every crate again, once.
+env.CARGO_PROFILE_RELEASE_LTO = 'off';
+env.CARGO_PROFILE_RELEASE_CODEGEN_UNITS = '16';
+env.CARGO_PROFILE_RELEASE_INCREMENTAL = 'true';
+
 const inherit = { cwd: dir, env, stdio: 'inherit' };
 execFileSync('pnpm', ['install', '--frozen-lockfile'], inherit);
-execFileSync('pnpm', ['--filter', '@kuraa-writer/tauri', 'build'], inherit);
+// The app alone (--app): signed, without the release's downloads (the DMG, zip and tarball), which edge never opens.
+execFileSync('pnpm', ['--filter', '@kuraa-writer/tauri', 'run', 'gather'], inherit);
+execFileSync(process.execPath, ['scripts/build.mjs', '--app'], { ...inherit, cwd: join(dir, 'apps/tauri') });
 
 const app = join(dir, 'apps/tauri/src-tauri/target/release/bundle/macos/Kuraa.app');
 if (!existsSync(app)) fail(`the build made no ${app}`);

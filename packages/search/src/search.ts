@@ -7,6 +7,7 @@
 // PDF's), as the host reads and keeps it; a line of it is a line of that text, said with the page it is on.
 import type { WorkspaceContext } from '@kuraa-writer/host-kit';
 import type { Condition } from './keys.js';
+import { compile, PatternError, wholePattern, type Pattern } from './patterns.js';
 
 /**
  * The page (1-based) a place in a shown file's text is on, where its format says where its pages start (`ShownText.pages`,
@@ -74,6 +75,8 @@ export interface SearchResult {
   conditions?: Condition[];
   /** Files shown as they are (0213: PDFs) whose text is still being read, not searched yet; absent for none. */
   reading?: number;
+  /** Why nothing was searched for (0593: a pattern that is not a regular expression, as RE2 says), files none. */
+  problem?: string;
 }
 
 /**
@@ -204,9 +207,20 @@ export function described(ctx: WorkspaceContext, path: string, text: string): Pi
 /**
  * The workspace searched for exact text (its case too), as this device holds it and its open documents are now; files
  * shown as they are (0213: PDFs) only where `shownRead` says their text has been read already (by the index, in the
- * background), so that a search never waits for a PDF to be read.
+ * background), so that a search never waits for a PDF to be read. A query that is one pattern between slashes, and
+ * nothing else, is a regular expression found in its case (0593).
  */
 export async function searchExact(ctx: WorkspaceContext, query: string, shownRead: (path: string) => boolean = () => false): Promise<SearchResult> {
+  const source = wholePattern(query);
+  let pattern: Pattern | null = null;
+  if (source !== null) {
+    try {
+      pattern = compile(source, true);
+    } catch (e) {
+      if (e instanceof PatternError) return { mode: 'exact', files: [], truncated: false, problem: e.message };
+      throw e;
+    }
+  }
   const paths = await searchable(ctx);
   const files: SearchFile[] = [];
   let total = 0;
@@ -216,12 +230,12 @@ export async function searchExact(ctx: WorkspaceContext, query: string, shownRea
     for (const { path, got } of read) {
       if (!got) continue;
       // Most files hold no match: said at once, without going through their lines.
-      if (!got.text.includes(query)) continue;
+      if (pattern ? !pattern.in(got.text) : !got.text.includes(query)) continue;
       if (total >= MAX_MATCHES) {
         truncated = true;
         break;
       }
-      const found = occurrences(got.text, query, true, MAX_MATCHES - total + 1);
+      const found = pattern ? pattern.find(got.text, MAX_MATCHES - total + 1) : occurrences(got.text, query, true, MAX_MATCHES - total + 1);
       if (found.length > MAX_MATCHES - total) {
         found.length = MAX_MATCHES - total;
         truncated = true;

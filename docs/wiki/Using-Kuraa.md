@@ -627,7 +627,10 @@ words, though its key is what is typed (*Importance to Mateo* for `importance-to
 [0538](../decisions/0538-search-shows-properties-by-name.md)), and by what other components add: an annotation's code
 (`code:harbour`), how many comments (`comments:>2`) ([0218](../decisions/0218-search-properties-from-other-components.md));
 a search saved under a name for everyone in the workspace, and shown as a list of what it finds with a column for each
-condition ([0220](../decisions/0220-saved-searches.md)); **Match case** for the exact text; a result opens the file at the match, [0042](../decisions/0042-search.md),
+condition ([0220](../decisions/0220-saved-searches.md)); a regular expression between slashes, `/sea(s|side)\b/`, beside
+words and conditions, whatever its case (RE2's syntax: no look-arounds or back-references), and what is found kept up to
+date as documents change ([0593](../decisions/0593-search-by-regular-expressions-kept-live.md)); **Match case** for the
+exact text, or a pattern alone in its case; a result opens the file at the match, [0042](../decisions/0042-search.md),
 [0154](../decisions/0154-search-by-words.md)) is opened by the magnifier above the files: its field, and what it finds
 below it (Escape, or ×, clears the field; Escape again goes back to the files: [0156](../decisions/0156-the-sidebars-header.md), [0190](../decisions/0190-the-sidebar-without-its-strip.md));
 CSV files are not searched. **⌘P** goes to a file by a few letters of its title, name or path

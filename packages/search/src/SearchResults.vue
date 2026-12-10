@@ -10,7 +10,10 @@
 // Suggestions (0217): above what is found, the keys a word being typed may be, or after a key's colon the values in
 // use; while nothing is typed, what a search can be narrowed by. One taken is put in the field (its `set`), the cursor
 // after it. ↓ from the field reaches them first. Saved searches (0220): while nothing is typed, the workspace's, first,
-// each put in the field when chosen, or shown as a list; while something is, Save… keeps it under a name.
+// each put in the field when chosen, or shown as a list; while something is, Save… keeps it under a name. Patterns
+// between slashes (0593: /sea(s|side)\b/) are regular expressions, found as phrases are; one that is not is said in the
+// summary. What is found is kept live (0593): searched again as Search's host part tells that files or open documents
+// changed, what is shown staying until the new answer comes.
 import { computed, nextTick, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue';
 import { openIn, type PageContext, type SearchField } from '@kuraa-writer/page-kit';
 import { useForHost, useForHostPages } from '@kuraa-writer/feature-ui';
@@ -59,7 +62,10 @@ function take(sg: Suggestion) {
 const savedAsked = useForHost<SavedSearch[]>(['search', 'saved'], async () => (await props.ctx.route(SEARCHES)).searches);
 const saved = computed(() => savedAsked.value.value ?? []);
 const stopMessage = props.ctx.onMessage((m) => {
-  if (m && typeof m === 'object' && !Array.isArray(m) && (m as { searches?: unknown }).searches) void savedAsked.load();
+  if (!m || typeof m !== 'object' || Array.isArray(m)) return;
+  if ((m as { searches?: unknown }).searches) void savedAsked.load();
+  // What is found may have changed (0593): the search shown asked again, every page of it listed so far.
+  if ((m as { found?: unknown }).found && asking.value.q.trim()) void found.load();
 });
 /** While nothing is typed: the saved searches, first. */
 const savedShown = computed(() => (!query.value.trim() ? saved.value : []));
@@ -195,7 +201,7 @@ const conditions = computed(() => (words.value ? (result.value?.conditions ?? []
 /** Conditions alone, none with its value yet: nothing asked for. */
 const waiting = computed(() => !!conditions.value.length && conditions.value.every((c) => !c.value) && !result.value?.files.length);
 /** What is typed may be saved: by words (Match case is not a search to keep), once it has been searched for. */
-const canSave = computed(() => !!query.value.trim() && !caseSensitive.value && words.value && !waiting.value);
+const canSave = computed(() => !!query.value.trim() && !caseSensitive.value && words.value && !waiting.value && !result.value?.problem);
 
 /** The next page of files found by words, after those listed. */
 const more = () => found.more();
@@ -257,7 +263,8 @@ function move(e: KeyboardEvent, by: 1 | -1) {
     </ul>
     <div v-if="query.trim()" class="search-bar">
       <p v-if="result && searched" class="search-summary" data-testid="search-summary">
-        <template v-if="waiting">{{ S.waiting }}</template>
+        <span v-if="result.problem" class="search-problem" data-testid="search-problem">{{ result.problem }}</span>
+        <template v-else-if="waiting">{{ S.waiting }}</template>
         <template v-else-if="!result.files.length">{{ S.nothing(searched) }}</template>
         <template v-else-if="words">{{ S.found(result.total ?? result.files.length, result.total == null && result.truncated) }}</template>
         <template v-else>{{ S.summary(matchCount, result.files.length, result.truncated) }}</template>

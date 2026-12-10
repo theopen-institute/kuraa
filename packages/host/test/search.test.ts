@@ -4,6 +4,7 @@
 // from an index kept as files change, or for exact text.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
+import WebSocket from 'ws';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -113,6 +114,46 @@ describe('search', () => {
     expect((await search('<-')).files.map((f) => f.path)).toEqual(['code.R']);
     expect((await search('.*')).files).toEqual([]);
     expect((await api('/api/features/search/search?q=')).status).toBe(400);
+  });
+
+  it('finds regular expressions between slashes (0593), beside words and conditions, whatever their case; in it with Match case', async () => {
+    const lines = (r: SearchResult) => r.files.flatMap((f) => f.lines.map((l) => [f.path, l.text, l.found] as const));
+    // A pattern alone: every file it is found in, each line marked where it is.
+    expect(lines(await search('/t[a-z]de (was|came)/'))).toEqual([
+      ['notes.md', 'The Tide was out.', 'Tide was'],
+      ['notes.md', 'The tide came back.', 'tide came'],
+    ]);
+    // Beside a word and a condition: every one must hold.
+    expect(paths(await search('model /<-\\s*\\d/'))).toEqual(['code.R']);
+    expect(paths(await search('tide /^x <-/ type:md'))).toEqual([]);
+    expect(paths(await search('/^# \\w+/ type:md'))).toEqual(['notes.md']);
+    // Match case: a query that is one pattern is found in its case; anything else is the text as typed.
+    const exact = await search('/T[a-z]de/', true);
+    expect(exact.files.flatMap((f) => f.lines.map((l) => l.text))).toEqual(['The Tide was out.']);
+    expect((await search('/T[a-z]de/ x', true)).files).toEqual([]);
+    // One that is not a regular expression is said, nothing searched for.
+    const bad = await search('tide /sea(s');
+    expect(bad.files).toEqual([]);
+    expect(bad.problem).toMatch(/^\/sea\(s\/ is not a regular expression this search reads: missing closing \)/);
+    expect((await search('/(a)\\1/', true)).problem).toMatch(/invalid escape sequence/);
+  });
+
+  it('tells pages that what is found may have changed, as files change (0593)', async () => {
+    const ws = new WebSocket(`${running.url.replace(/^http/, 'ws')}/changes`);
+    const said: { type: string; feature?: string; message?: unknown }[] = [];
+    ws.on('open', () => ws.send(JSON.stringify({ token: running.token })));
+    ws.on('message', (data) => said.push(JSON.parse(String(data)) as (typeof said)[number]));
+    ws.on('error', () => undefined);
+    try {
+      await expect.poll(() => said.some((m) => m.type === 'ready'), { timeout: 10_000 }).toBe(true);
+      // Watching starts with the host; a moment for the system's watching to settle (FSEvents).
+      await new Promise((r) => setTimeout(r, 300));
+      writeFileSync(join(dir, 'draft.txt'), 'lugworm tables\n');
+      await expect.poll(() => said.some((m) => m.type === 'feature' && m.feature === 'search' && (m.message as { found?: unknown } | undefined)?.found === true), { timeout: 15_000 }).toBe(true);
+      expect(paths(await search('/lug\\w+/'))).toEqual(['draft.txt']);
+    } finally {
+      ws.close();
+    }
   });
 
   it('lists files found by words a page at a time, saying how many there are', async () => {

@@ -12,7 +12,7 @@ import type { SwarmConnection } from 'hyperswarm';
 import * as z from 'zod';
 import { commit, parsed } from './shapes.js';
 import { CHANNEL_NAME } from './data.js';
-import type { Offer } from './offers.js';
+import { checkMessage } from './messages.js';
 
 /** What a channel's stream does, as its methods do it (ChannelStream). */
 interface ChannelParts {
@@ -198,6 +198,16 @@ const HOLD_AT = 64;
  * batches them when asked to, which kuraa never does) brings more, as a device sending them to flood this one would.
  */
 const MAX_WAITING = 1024;
+/**
+ * The bytes of the messages waiting to be taken (as they came, before they were parsed) past which the connection is
+ * read no more until they are down to half, as for HOLD_AT (0613 2D): a message may be some 15 MB (MAX_FRAME), so
+ * HOLD_AT of them could hold a GB here. Taken one by one, a welcome and its parts (0615) pass through it in turn.
+ */
+const HOLD_BYTES = 32 * 1024 * 1024;
+/** Bytes waiting past which the link is closed, as for MAX_WAITING: only frames read before the hold took hold come past HOLD_BYTES. */
+const MAX_WAITING_BYTES = 256 * 1024 * 1024;
+/** Messages not of their shape said in the log from one link (each is dropped); those after it, counted, not said. */
+const SAY_MALFORMED = 5;
 
 /**
  * What a tunnel is asked for: a connection to device `to`, from device `from`
@@ -272,7 +282,7 @@ export type ControlMessage =
       type: 'hello';
       /** The workspace, and the one it was forked from. */
       workspace: string;
-      forkedFrom: string | null;
+      forkedFrom?: string | null;
       /**
        * Its name. Like its version, only to a device it is paired with, or that has shown it knows the workspace's
        * secret (`belongs`), and from a device joining (0136): anyone who knows a device's key can connect to it.
@@ -322,14 +332,16 @@ export type ControlMessage =
       servesGit?: boolean;
       /**
        * What it offers to do (0368, offers.ts): the kinds of work it can do, and for whom. Only to a device it is paired
-       * with; said again when it changes. None: it offers nothing (an older release).
+       * with; said again when it changes. None: it offers nothing (an older release). Sent as offers.ts's `Offer`s;
+       * taken as it reads them (readOffers), each it knows of.
        */
-      offers?: Offer[];
+      offers?: unknown[];
       /**
        * Where it can be woken (0400): a wake relay and its token there, said by a phone the system puts to sleep. Only to
-       * a device it is paired with; none: it is not woken (a computer, or a phone with no relay).
+       * a device it is paired with; none: it is not woken (a computer, or a phone with no relay). Taken as wake.ts
+       * reads it (readWake).
        */
-      wake?: { relay: string; token: string };
+      wake?: unknown;
       /** The tips of the spaces the receiving device's person may read (`<id>/<branch>` → commit), 0066. */
       spaces?: Record<string, string>;
       /** The device data it has, its own and other members' (deviceData.ts): `<shelf>/<device key>` → commit. Only to a device it is paired with. */
@@ -454,7 +466,7 @@ export class PeerLink {
   /** Resolved once the other end is let in (or the link closed): its rooms and data channels wait for it (pair). */
   private letIn!: () => void;
   private readonly whenLetIn = new Promise<void>((resolve) => (this.letIn = resolve));
-  private readonly listeners = new Set<(m: ControlMessage) => void>();
+  private readonly listeners = new Set<(m: ControlMessage, bytes: number) => void>();
   private gitHandler: ((service: string, protocol: string, stream: Duplex) => void) | null = null;
   private tunnelHandler: ((ask: TunnelAsk, stream: Duplex) => void) | null = null;
   private workHandler: ((ask: Record<string, unknown>, stream: Duplex) => void) | null = null;
@@ -502,8 +514,13 @@ export class PeerLink {
   private before = 0;
   private readonly beforeLetIn: number;
   private readonly log: (m: string) => void;
-  /** Messages from the other end waiting to be taken (serve), and the last of them. */
+  /** The size of the message coming, as it came (taking), for the one delivered next (deliver). */
+  private coming = 0;
+  /** Messages from the other end not of their shape (deliver), dropped. */
+  private malformed = 0;
+  /** Messages from the other end waiting to be taken (serve), their bytes, and the last of them. */
   private waiting = 0;
+  private waitingBytes = 0;
   private inbox: Promise<void> = Promise.resolve();
   /** The connection is read no more until the messages waiting are fewer (HOLD_AT). */
   private held = false;
@@ -559,11 +576,10 @@ export class PeerLink {
     if (this.dataChannel) {
       this.sendDataFrame = this.dataChannel.addMessage({
         encoding: this.sizes.data,
+        // Its fields and bytes, as a message of its kind (checked as any is, deliver).
         onmessage: (f) => {
           const m = f?.meta as { shelf?: unknown; frame?: unknown } | null;
-          if (m && typeof m.shelf === 'string' && m.frame && typeof m.frame === 'object' && !Array.isArray(m.frame) && Array.isArray(f.data)) {
-            this.deliver({ type: 'data', shelf: m.shelf, frame: { meta: m.frame as Record<string, unknown>, data: f.data } });
-          }
+          this.deliver({ type: 'data', shelf: m?.shelf, frame: { meta: m?.frame, data: f?.data } });
         },
       });
       this.dataChannel.open();
@@ -576,6 +592,7 @@ export class PeerLink {
    * secret, counted, and past BEFORE_LET_IN the link is closed, the message unparsed (0615).
    */
   private taking(bytes: number): void {
+    this.coming = bytes;
     if (this.accepted_ || this.belongs || this.closed) return;
     this.before += bytes;
     if (this.before <= this.beforeLetIn) return;
@@ -656,16 +673,32 @@ export class PeerLink {
     bin.forEach((k, i) => {
       if (typeof k === 'string') m[k] = f.data[i] ?? Buffer.alloc(0);
     });
-    this.deliver({ ...m, type: 'room' } as RoomMessage);
+    this.deliver({ ...m, type: 'room' });
   }
 
-  private deliver(m: ControlMessage): void {
+  /**
+   * A message from the other end, as it came: checked against the schema of its kind (messages.ts, 0613 2D), and
+   * taken only if it is of it. One not of it is dropped, and said in the log (the first few from a link); one of a
+   * kind not known here (a later release's), dropped without a word.
+   */
+  private deliver(v: unknown): void {
+    const bytes = this.coming;
+    this.coming = 0;
     // Closed (turned away, replaced, let go of): nothing more it says is taken.
     if (this.closed) return;
     // Held: read again once the messages waiting are fewer (serve). Protomux resumes reading for its own reasons (a
     // channel's messages it held until the channel opened), so held again here.
     if (this.held) this.conn.pause();
-    for (const fn of this.listeners) fn(m);
+    const checked = checkMessage(v);
+    if ('why' in checked) {
+      if (++this.malformed <= SAY_MALFORMED) {
+        const kind = `${String((v as { type?: unknown }).type)}${(v as { type?: unknown }).type === 'room' ? ` ${String((v as { op?: unknown }).op)}` : ''}`.slice(0, 60);
+        this.log(`peers: a ${kind} message from ${this.key.slice(0, 8)}… is not of its shape (${checked.why}): dropped${this.malformed === SAY_MALFORMED ? ' (more from it not said)' : ''}`);
+      }
+      return;
+    }
+    if (!('m' in checked)) return;
+    for (const fn of this.listeners) fn(checked.m, bytes);
   }
 
   /**
@@ -675,14 +708,18 @@ export class PeerLink {
    * closed. Once it is, none still waiting is taken. `failed`: what went wrong taking one.
    */
   serve(fn: (m: ControlMessage) => Promise<void>, failed: (e: Error) => void): void {
-    this.onMessage((m) => this.queue(() => fn(m), failed));
+    this.onMessage((m, bytes) => this.queue(() => fn(m), failed, bytes));
   }
 
-  /** Something to do in turn with the messages taken (serve): after those before it, before those after. */
-  queue(fn: () => Promise<void>, failed: (e: Error) => void = () => undefined): void {
+  /**
+   * Something to do in turn with the messages taken (serve): after those before it, before those after. `bytes`: the
+   * message's, as it came, held here until it is taken (HOLD_BYTES).
+   */
+  queue(fn: () => Promise<void>, failed: (e: Error) => void = () => undefined, bytes = 0): void {
     if (this.closed) return;
-    if (++this.waiting > MAX_WAITING) return this.close();
-    if (this.waiting >= HOLD_AT && !this.held) {
+    this.waitingBytes += bytes;
+    if (++this.waiting > MAX_WAITING || this.waitingBytes > MAX_WAITING_BYTES) return this.close();
+    if ((this.waiting >= HOLD_AT || this.waitingBytes >= HOLD_BYTES) && !this.held) {
       this.held = true;
       this.conn.pause();
     }
@@ -691,13 +728,14 @@ export class PeerLink {
       .catch(failed)
       .then(() => {
         this.waiting--;
-        if (!this.held || this.waiting > HOLD_AT / 2) return;
+        this.waitingBytes -= bytes;
+        if (!this.held || this.waiting > HOLD_AT / 2 || this.waitingBytes > HOLD_BYTES / 2) return;
         this.held = false;
         if (!this.closed) this.conn.resume();
       });
   }
 
-  onMessage(fn: (m: ControlMessage) => void): () => void {
+  onMessage(fn: (m: ControlMessage, bytes: number) => void): () => void {
     this.listeners.add(fn);
     return () => this.listeners.delete(fn);
   }

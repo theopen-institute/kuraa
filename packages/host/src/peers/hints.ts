@@ -10,6 +10,7 @@ import { readOffers, sameOffers, type OffersHeard } from './offers.js';
 import { readWakes, type WakeHeard } from './wake.js';
 import { isRelayKey } from './relay.js';
 import { parseAddress } from './tcp.js';
+import { isHexKey } from './shapes.js';
 
 /** What a device remembers of the others between runs (.git/kuraa/hints.json): where servers take TCP, relays named, when each was last seen, what each server runs. */
 export interface Hints {
@@ -167,7 +168,7 @@ function readHeard(v: unknown): Record<string, OffersHeard> {
   if (!v || typeof v !== 'object') return out;
   for (const [key, h] of Object.entries(v as Record<string, unknown>).slice(0, 1024)) {
     const x = h as { offers?: unknown; at?: unknown } | null;
-    if (/^[0-9a-f]{64}$/.test(key) && x && typeof x.at === 'number') out[key] = { offers: readOffers(x.offers), at: x.at };
+    if (isHexKey(key) && x && typeof x.at === 'number') out[key] = { offers: readOffers(x.offers), at: x.at };
   }
   return out;
 }

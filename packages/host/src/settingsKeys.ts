@@ -12,13 +12,13 @@
 // - A computer whose box the store has none of yet, or that no computer has sealed the key to yet (its signing key not
 //   yet known to any workspace here as yours), waits: each computer seals as your settings change.
 import crypto from 'hypercore-crypto';
-import { signedText } from '@kuraa-writer/kernel';
+import { boxText } from '@kuraa-writer/kernel/signed';
 import type { KeyPair } from './keys.js';
 import { boxKeys, keepSealKey, keyId, newSealKey, openSealedTo, readSealKey, sealKeys, sealTo } from './sealing.js';
 import type { KeysChange, StoredKeys } from './you.js';
 
 /** What a computer's signing key signs to say its box key is where to seal to it. */
-export const boxMessage = (box: string) => Buffer.from(signedText('kuraa-box', box));
+export const boxMessage = (box: string) => Buffer.from(boxText(box));
 
 /** Your settings' store, as far as the settings key goes (the hub's YouKeeper): null where it is not open here. */
 export interface KeyStore {

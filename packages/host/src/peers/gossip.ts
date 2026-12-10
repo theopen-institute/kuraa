@@ -9,6 +9,7 @@ import { SPACES } from '../spaces.js';
 import type { Identity } from './identity.js';
 import type { ControlMessage, PeerLink } from './link.js';
 import { recordKey, shortKey, type MemberRecord } from './records.js';
+import { isHexKey } from './shapes.js';
 
 /** Which records a device holds, as one hash: the same records, the same hash, in any order (by what each says, recordKey: 0071). */
 export function digestOf(records: MemberRecord[]): string {
@@ -235,7 +236,7 @@ export class Gossip {
    * it does not wait for them for ever (peers.ts, knownFrom).
    */
   private async answerOps(link: PeerLink, ids: unknown[]): Promise<void> {
-    const asked = new Set(ids.filter((x): x is string => typeof x === 'string' && /^[0-9a-f]{64}$/.test(x)));
+    const asked = new Set(ids.filter((x): x is string => isHexKey(x)));
     if (!asked.size) return;
     const all = (await this.ctx.identity.records()).filter((r) => r.kind === 'policy');
     const byId = new Map(all.map((r) => [r.subject, r]));

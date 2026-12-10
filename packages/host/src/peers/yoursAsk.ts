@@ -10,8 +10,11 @@
 // computer answers only an ask so signed, by a key your identity vouched for and no server holds, from a device of
 // yours, within minutes, once. This module carries the asking and the answers; whether one is answered, and how, is
 // the answering hub's (`YoursAnswerer`).
+import * as z from 'zod';
+import { yoursAskText } from '@kuraa-writer/kernel/signed';
 import { randomBytes } from '../crypto.js';
 import type { ControlMessage, PeerLink } from './link.js';
+import { hexKey, parsed, signature } from './shapes.js';
 
 /** What a seat asks of your computers: the list, or one workspace's entry. */
 export interface YoursAsk {
@@ -30,7 +33,7 @@ export interface YoursAsk {
 
 /** What a present key signs for an ask: the asking device's key binds it to that device alone. */
 export function yoursAskMessage(device: string, a: Pick<YoursAsk, 'op' | 'workspace' | 'at' | 'nonce'>): Buffer {
-  return Buffer.from(['kuraa-yours-ask', device, a.op, a.workspace ?? '', String(a.at), a.nonce].join('\0'));
+  return Buffer.from(yoursAskText(device, a.op, a.workspace ?? '', a.at, a.nonce));
 }
 
 /** A new nonce for an ask. */
@@ -38,21 +41,22 @@ export const yoursNonce = (): string => randomBytes(16).toString('hex');
 
 /** The most workspace ids an ask says it holds. */
 const MOST_HELD = 2000;
-const WORKSPACE_ID = /^[0-9a-f]{16,128}$/;
+const workspaceId = z.string().regex(/^[0-9a-f]{16,128}$/);
+const asked = {
+  held: z.array(workspaceId).max(MOST_HELD),
+  at: z.number().int().refine(Number.isSafeInteger),
+  nonce: z.string().regex(/^[0-9a-f]{32}$/),
+  key: hexKey,
+  signature,
+};
+/** An ask, as an answering device takes one: the list (no workspace), or one workspace's entry. */
+const yoursAsk = z.discriminatedUnion('op', [
+  z.object({ op: z.literal('list'), workspace: z.null(), ...asked }),
+  z.object({ op: z.literal('entry'), workspace: workspaceId, ...asked }),
+]);
 
 /** An ask, as an answering device reads what another said: bounded, of the right shape; null where it is not. */
-export function readYoursAsk(v: unknown): YoursAsk | null {
-  if (!v || typeof v !== 'object') return null;
-  const x = v as Record<string, unknown>;
-  if (x.op !== 'list' && x.op !== 'entry') return null;
-  if (x.op === 'entry' ? typeof x.workspace !== 'string' || !WORKSPACE_ID.test(x.workspace) : x.workspace !== null) return null;
-  if (!Array.isArray(x.held) || x.held.length > MOST_HELD || !x.held.every((h) => typeof h === 'string' && WORKSPACE_ID.test(h))) return null;
-  if (typeof x.at !== 'number' || !Number.isSafeInteger(x.at)) return null;
-  if (typeof x.nonce !== 'string' || !/^[0-9a-f]{32}$/.test(x.nonce)) return null;
-  if (typeof x.key !== 'string' || !/^[0-9a-f]{64}$/.test(x.key)) return null;
-  if (typeof x.signature !== 'string' || !/^[0-9a-f]{128}$/.test(x.signature)) return null;
-  return { op: x.op, workspace: x.op === 'entry' ? (x.workspace as string) : null, held: x.held as string[], at: x.at, nonce: x.nonce, key: x.key, signature: x.signature };
-}
+export const readYoursAsk = (v: unknown): YoursAsk | null => parsed(yoursAsk, v);
 
 /** How an answering device answers an ask from a device it is connected to (its key): what to send back, or why not (thrown). */
 export type YoursAnswerer = (asker: string, ask: YoursAsk) => Promise<unknown>;
@@ -93,13 +97,13 @@ export class YoursAsking {
   }
 
   received(link: PeerLink, m: YoursMessage): void {
+    // Of its shape (messages.ts, as it came); the ask in it, read here (readYoursAsk), as one not understood is answered so.
     if (m.type === 'yours-answer') {
       const w = this.waiting.get(m.id);
       if (!w || w.link !== link) return;
-      w.done(m.ok === true ? { ok: true, answer: m.answer } : { ok: false, why: typeof m.why === 'string' ? m.why.slice(0, 500) : 'refused' });
+      w.done(m.ok ? { ok: true, answer: m.answer } : { ok: false, why: m.why?.slice(0, 500) ?? 'refused' });
       return;
     }
-    if (typeof m.id !== 'string' || m.id.length > 40) return;
     const refuse = (why: string) => link.send({ type: 'yours-answer', id: m.id, ok: false, why });
     if (!this.answerer) return refuse(NOT_A_COMPUTER);
     const ask = readYoursAsk(m.ask);

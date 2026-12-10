@@ -110,4 +110,4 @@ it, the new one signs it too, and the old one lets its key go. The same, with a 
 ## Not decided
 
 - A third mode, 0455's vault the server cannot open, as the owner said: *"We can explore other identity management
-  modes later."*
+  modes later."* Built since as [0620](0620-a-vault-the-server-cannot-open.md).

@@ -121,3 +121,12 @@ export const keyNameText = (key: string, person: string, name: string, seat = ''
 export const accountYouText = (server: string, email: string, digest: string) => signedText('kuraa-account-you', server, email, digest);
 /** What a person's identity signs to tell the server keeping it that a device of theirs was removed (0611): the identity's id, the device's signing key. */
 export const accountGoneText = (server: string, person: string, key: string) => signedText('kuraa-account-gone', server, person, key);
+
+/**
+ * What the device holding a room's session lead signs as it hands it on (0246, 0613 L15), so that a device it reaches
+ * through others takes the lead as the holder's: the session, the message's id, from whom, to whom, the commit it is
+ * built on ('' none) and how far the room held it (hex; '' none).
+ */
+export const roomLeadText = (session: string, id: string, from: string, to: string, base: string, at: string) => signedText('kuraa-room-lead', session, id, from, to, base, at);
+/** What the device asking for a stalled holder's lead (0246's `pass`) signs: the session, the message's id, the holder passed over, itself. */
+export const roomPassText = (session: string, id: string, over: string, to: string) => signedText('kuraa-room-pass', session, id, over, to);

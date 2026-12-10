@@ -258,7 +258,13 @@ export class BaseKeeper {
     const k = recordKey(r);
     if (this.appended.has(k)) return;
     this.appended.add(k);
-    await this.base!.append(r as unknown as BaseEntry);
+    try {
+      await this.base!.append(r as unknown as BaseEntry);
+    } catch (e) {
+      // Not in the base: tried again at the next relay (0613 L14), not passed over while the base stays open.
+      this.appended.delete(k);
+      throw e;
+    }
   }
 
   /** Append the records held here that the base lacks (writing only once it is a writer), who is who first. */

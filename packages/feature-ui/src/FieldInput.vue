@@ -8,6 +8,7 @@
 // added on Enter or a comma, each drawn as a chip, coloured where `colourOf` says.
 // A date that takes a time (`time`) has a box for it beside the day's, once a day is
 // set, and is written `2026-12-09 14:30`, or the day alone where no time is given.
+// `inputId` names its first box, so that a label beside it, pressed, goes to it.
 import { computed, ref, watch } from 'vue';
 
 type Kind = 'checkbox' | 'text' | 'number' | 'date' | 'select' | 'tags';
@@ -31,6 +32,8 @@ const props = defineProps<{
   /** A tag's colour (CSS), or null for none. */
   colourOf?: (tag: string) => string | null;
   testid?: string;
+  /** Its first box's id, for a `<label for>` beside it: a press on the field's name goes to it. */
+  inputId?: string;
 }>();
 const emit = defineEmits<{
   /** The value set (null: taken away, the default shown again). */
@@ -113,10 +116,10 @@ function tagKey(e: KeyboardEvent) {
 <template>
   <div :class="['field-input', `field-input-${kind}`, { 'field-input-imputed': imputed }]" :data-testid="testid">
     <label v-if="kind === 'checkbox'" class="field-input-check">
-      <input type="checkbox" :checked="value === true" :disabled="disabled" :aria-label="label" @change="emit('set', ($event.target as HTMLInputElement).checked)" />
+      <input :id="inputId" type="checkbox" :checked="value === true" :disabled="disabled" :aria-label="label" @change="emit('set', ($event.target as HTMLInputElement).checked)" />
     </label>
     <!-- A default shown stands on the empty choice, not its own, so that picking it is a change: it is then written. -->
-    <select v-else-if="kind === 'select'" :value="typeof value === 'string' && !imputed ? value : ''" :disabled="disabled" :aria-label="label" @change="emit('set', ($event.target as HTMLSelectElement).value || null)">
+    <select v-else-if="kind === 'select'" :id="inputId" :value="typeof value === 'string' && !imputed ? value : ''" :disabled="disabled" :aria-label="label" @change="emit('set', ($event.target as HTMLSelectElement).value || null)">
       <option value="">{{ imputed && typeof value === 'string' && value ? value : '—' }}</option>
       <option v-for="o in choices" :key="o" :value="o">{{ o }}</option>
     </select>
@@ -136,6 +139,7 @@ function tagKey(e: KeyboardEvent) {
         <button v-if="!imputed && !disabled" type="button" class="field-input-tag-x" :aria-label="`Remove ${t}`" :title="`Remove ${t}`" @click="removeTag(t)">×</button>
       </span>
       <input
+        :id="inputId"
         v-model="text"
         type="text"
         :list="listId"
@@ -148,7 +152,7 @@ function tagKey(e: KeyboardEvent) {
       <datalist :id="listId"><option v-for="s in offered" :key="s" :value="s" /></datalist>
     </div>
     <span v-else-if="kind === 'date' && time" class="field-input-daytime">
-      <input type="date" :value="dayTime.day" :disabled="disabled" :aria-label="label" @change="keepDayTime('day', ($event.target as HTMLInputElement).value)" />
+      <input :id="inputId" type="date" :value="dayTime.day" :disabled="disabled" :aria-label="label" @change="keepDayTime('day', ($event.target as HTMLInputElement).value)" />
       <input
         v-if="dayTime.day"
         type="time"
@@ -161,6 +165,7 @@ function tagKey(e: KeyboardEvent) {
     </span>
     <template v-else>
       <input
+        :id="inputId"
         v-model="text"
         :type="kind === 'date' ? 'date' : 'text'"
         :inputmode="kind === 'number' ? 'decimal' : undefined"

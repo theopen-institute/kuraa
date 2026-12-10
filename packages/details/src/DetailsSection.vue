@@ -24,6 +24,8 @@ const synopsis = ref('');
 const label = ref('');
 const status = ref('');
 const keywords = ref<string[]>([]);
+/** The keywords' box's id, for their name's label: a press on the name goes to the box. */
+const keywordsId = `details-keywords-${Math.random().toString(36).slice(2, 9)}`;
 /** What the header said when last read: a field is read again only if it changed there, not while it is being typed in. */
 let shown: Details | null = null;
 
@@ -144,11 +146,12 @@ async function colour(c: string | null) {
       </select>
     </label>
     <div class="details-section-field">
-      <span>{{ S.keywords }}</span>
+      <label :for="keywordsId">{{ S.keywords }}</label>
       <FieldInput
         kind="tags"
         :value="keywords"
         :label="S.keywords"
+        :input-id="keywordsId"
         :placeholder="S.keywordsPlaceholder"
         :suggestions="knownKeywords"
         :colour-of="colourOf"

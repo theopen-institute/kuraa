@@ -27,6 +27,10 @@ const emit = defineEmits<{ set: [key: string, value: Value]; open: [e: MouseEven
 
 const root = ref<HTMLElement>();
 const value = (p: Property) => valueOf(props.item, p);
+
+/** A field's box's id, for its name's label: a press on the name goes to the box. */
+const fieldsId = `set-fields-${Math.random().toString(36).slice(2, 9)}`;
+const idOf = (p: Property) => `${fieldsId}-${p.key}`;
 onMounted(async () => {
   await nextTick();
   const field = props.focus ? root.value?.querySelector<HTMLElement>(`[data-key="${CSS.escape(props.focus)}"]`) : null;
@@ -49,7 +53,8 @@ onMounted(async () => {
       :data-key="p.key"
       :data-testid="`set-fields-field:${p.key}`"
     >
-      <span class="sets-fields-name" :title="isInnate(p.key) ? S.innateHelp : p.key">{{ p.name }}</span>
+      <span v-if="isInnate(p.key)" class="sets-fields-name" :title="S.innateHelp">{{ p.name }}</span>
+      <label v-else class="sets-fields-name" :for="idOf(p)" :title="p.key">{{ p.name }}</label>
       <span v-if="isInnate(p.key)" class="sets-fields-innate">{{ innateText(item, p) || S.notCommitted }}</span>
       <FieldInput
         v-else
@@ -59,6 +64,7 @@ onMounted(async () => {
         :options="p.options"
         :suggestions="p.type === 'tags' || p.type === 'text' ? suggestions(p) : undefined"
         :label="p.name"
+        :input-id="idOf(p)"
         :testid="`set-fields-input:${p.key}`"
         @set="(v) => emit('set', p.key, v === null ? null : coerce(v, p.type))"
       />

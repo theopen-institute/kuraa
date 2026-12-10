@@ -2,7 +2,7 @@
 /* What its inspector sections share, as the inspector's own sections have them (its inspector-field, -quiet and -link,
    which a sealed component may not draw). */
 .details-section-field { display: grid; gap: var(--sp-3); }
-.details-section-field > span:first-child { color: var(--muted); font-size: var(--fs-12); }
+.details-section-field > :is(span, label):first-child { color: var(--muted); font-size: var(--fs-12); }
 .details-section-field input, .details-section-field select, .details-section-field textarea { font: inherit; min-width: 0; }
 .details-section-field textarea { resize: vertical; }
 .details-section-quiet { margin: 0; color: var(--muted); font-size: var(--fs-12); }

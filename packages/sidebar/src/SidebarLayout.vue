@@ -3,7 +3,7 @@
 // the sidebar's width: the place shown (0429), the open workspace's name with its
 // connection's light, or one of yours (the Library, Devices), its menu the places
 // (the core's workspaces, yours apart below them, Settings at its foot, in place
-// of the ⚙ the foot had); at the row's end ＋, a new
+// of the ⚙ the foot had), and at the line's right a quiet ⚙, Settings (0590); at the row's end ＋, a new
 // document, quiet, with ▾ for the core's menu (new files and folders, what the views add).
 // Below it, the view shown (0190): the files or another of the workspace's views,
 // peers (0276), each with a quiet bar above it, its name (a menu of the
@@ -63,6 +63,13 @@ onBeforeUnmount(stop);
 const SEARCH = 'search';
 /** The button that puts the sidebar away: a window with its left column, as the core's that brings it back (0168). */
 const SIDEBAR_ICON: FileIconType = { paths: ['M3.75 2.75h8.5a2 2 0 0 1 2 2v6.5a2 2 0 0 1-2 2h-8.5a2 2 0 0 1-2-2v-6.5a2 2 0 0 1 2-2z', 'M6 3v10'] };
+/** Settings at the top line's right (0590): a gear, in strokes as the others. */
+const SETTINGS_ICON: FileIconType = {
+  paths: [
+    'M8 10.25a2.25 2.25 0 1 0 0-4.5 2.25 2.25 0 0 0 0 4.5z',
+    'M6.9 1.75h2.2l.35 1.6 1.2.7 1.55-.5 1.1 1.9-1.2 1.1v1.4l1.2 1.1-1.1 1.9-1.55-.5-1.2.7-.35 1.6H6.9l-.35-1.6-1.2-.7-1.55.5-1.1-1.9 1.2-1.1v-1.4l-1.2-1.1 1.1-1.9 1.55.5 1.2-.7z',
+  ],
+};
 /** Search's icon above the files: a magnifier, as in its field. */
 const SEARCH_ICON: FileIconType = { paths: ['M11.5 7a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0z', 'M10.4 10.4 13.75 13.75'] };
 /** ‹ in the bar above Search: back to the view it was opened over. */
@@ -317,6 +324,8 @@ onBeforeUnmount(() => stopDrop());
         <button type="button" class="sidebar-workspace-switcher" :title="placeName" aria-haspopup="menu" data-testid="workspace-switcher" @click="openPlaces">
           <span class="sidebar-workspace-name" data-testid="workspace-name">{{ placeName }}</span><span class="sidebar-caret" aria-hidden="true">▾</span>
         </button>
+        <!-- Settings (0590), quiet, at the line's right: as **Settings…** at the menu's foot, at the open workspace (with none, at yours). -->
+        <button type="button" class="sidebar-settings" :title="S.settings" :aria-label="S.settings" data-testid="sidebar-settings" @click="nav.settings()"><FileIcon :icon="SETTINGS_ICON" /></button>
       </div>
     </div>
     <div class="sidebar-main">

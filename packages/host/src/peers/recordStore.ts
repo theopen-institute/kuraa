@@ -226,7 +226,7 @@ export class RecordStore {
   }
 
   /**
-   * The records as they were (Identity.setBack: some taken made the policy too large to work out, or people's
+   * The records as they were (intake.ts, setBack: some taken made the policy too large to work out, or people's
    * records too many): kept as the records being taken, if they are (batch), else written down.
    */
   async restore(was: MemberRecord[]): Promise<void> {

@@ -22,7 +22,7 @@ import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 import type { HostApi } from './api.js';
 import { ensureIdentity, personShellFor } from './hostPerson.js';
 import type { Settings } from './settings.js';
-import type { DeviceAsking, PersonInfo, PersonShell, Shell } from './shell.js';
+import type { DeviceAsking, PersonInfo, PersonShell, ServerAccountInfo, Shell } from './shell.js';
 import { ago } from './labels.js';
 import { S } from './strings.js';
 import { vFocus } from './vue.js';
@@ -33,6 +33,7 @@ import type { HubApi, PeopleHere } from './hubApi.js';
 import PairingCode from './PairingCode.vue';
 import PeopleOnDevice from './PeopleOnDevice.vue';
 import RemoveDeviceDialog from './RemoveDeviceDialog.vue';
+import ServerAccount from './ServerAccount.vue';
 import SignInOnServer from './SignInOnServer.vue';
 import SignOutDialog from './SignOutDialog.vue';
 import SubpanelLink from './SubpanelLink.vue';
@@ -83,6 +84,8 @@ const keptYou = async () => (props.hub ? await props.hub.you().catch(() => null)
 const holder = ref<string | null>(null);
 const load = async () => {
   if (person.value) me.value = await person.value.get();
+  // The server keeping your identity (0611), where one does.
+  account.value = (await person.value?.account?.get()) ?? null;
   const you = await keptYou();
   keyNames.value = { ...localMap(LOCAL_KEY_NAMES), ...(you?.keyNames ?? {}) };
   browserSeats.value = { ...localMap(LOCAL_BROWSER_SEATS), ...(you?.browserSeats ?? {}) };
@@ -150,9 +153,38 @@ async function loadPeople() {
   if (props.hub && !props.shell.signedIn) people.value = await props.hub.people().catch(() => null);
 }
 
-/** A subpanel of your keys, if one is open: Add a device…, or moving your identity (0454). */
-const sub = ref<'add' | 'move' | null>(null);
-const subTitle = computed(() => (sub.value === 'add' ? S.account.add.replace(/…$/, '') : sub.value === 'move' ? S.account.moveTitle : ''));
+/** A subpanel of your keys, if one is open: Add a device…, moving your identity (0454), or an account on a server (0611). */
+const sub = ref<'add' | 'move' | 'account' | null>(null);
+const subTitle = computed(() => {
+  if (sub.value === 'add') return S.account.add.replace(/…$/, '');
+  if (sub.value === 'move') return S.account.moveTitle;
+  if (sub.value === 'account') return accountMode.value === 'move-in' ? S.serverAccount.moveInTitle : accountMode.value === 'move-out' ? S.serverAccount.moveOutTitle : S.serverAccount.title;
+  return '';
+});
+
+// Your identity in a server's control (0611) ----------------------------------
+
+/** The server keeping your identity, where one does. */
+const account = shallowRef<ServerAccountInfo | null>(null);
+/**
+ * What an account on a server does here: signing in, where this device has no identity yet; moving your identity
+ * there, where this device keeps it (in a key store: not one kept until Kuraa closes); taking it back, where a server
+ * keeps it. None where your identity is kept on another device of yours (Move… is done there).
+ */
+const accountMode = computed<'sign-in' | 'move-in' | 'move-out' | null>(() => {
+  const m = me.value;
+  if (!m || !person.value?.account) return null;
+  if (!m.identity) return 'sign-in';
+  if (account.value && !m.identity.keyHere) return 'move-out';
+  if (m.identity.keyHere && m.identity.keyHere !== 'memory') return 'move-in';
+  return null;
+});
+/** An account's act done: the subpanel closed, and what was done said. */
+async function accountDone(said: string) {
+  sub.value = null;
+  signInOpen.value = false;
+  await done(null, said);
+}
 /** In Add a device…, where (0435): another computer or phone, the usual, or a browser on a server. */
 const addKind = ref<'device' | 'browser'>('device');
 watch(addKind, () => {
@@ -208,6 +240,14 @@ async function done(error: string | null, what: string) {
 }
 
 const short = (k: string) => `${k.slice(0, 8)}…`;
+/** A server's origin as people say it: its host name. */
+const serverName = (origin: string) => {
+  try {
+    return new URL(origin).host;
+  } catch {
+    return origin;
+  }
+};
 
 // Where your identity is kept (0454) --------------------------------------------
 
@@ -535,6 +575,11 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
       <PairingCode :source="person.moving" :about="S.account.keepHereAbout" @close="sub = null" @paired="movedHere" />
     </section>
 
+    <!-- An account on a server (0611): signing in or making one, or Move… either way between it and this device. -->
+    <section v-if="sub === 'account' && person?.account && accountMode" class="settings-part" data-testid="subpanel-account">
+      <ServerAccount :account="person.account" :mode="accountMode" :kept="account" :name="settings.name" @done="accountDone" />
+    </section>
+
     <template v-if="!sub">
       <!-- Signed in to a server from this browser (0170): who, and their sign-in there. -->
       <section v-if="shell.signedIn" class="settings-part" data-testid="settings-signed-in">
@@ -603,7 +648,10 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
             </li>
           </ul>
           <SubpanelLink :title="S.account.add" testid="open-add-device" @open="sub = 'add'" />
-          <SubpanelLink v-if="me.identity.keyHere !== 'memory'" :title="me.identity.keyHere ? S.account.move : S.account.keepHereInstead" testid="open-move" @open="sub = 'move'" />
+          <SubpanelLink v-if="me.identity.keyHere !== 'memory' && !account" :title="me.identity.keyHere ? S.account.move : S.account.keepHereInstead" testid="open-move" @open="sub = 'move'" />
+          <!-- The bridge between your control and a server's (0611): either way, as Move… is between your devices. -->
+          <SubpanelLink v-if="accountMode === 'move-in'" :title="S.serverAccount.moveIn" :about="S.serverAccount.moveInAbout" testid="open-account-move-in" @open="sub = 'account'" />
+          <SubpanelLink v-else-if="accountMode === 'move-out'" :title="S.serverAccount.moveOut" :about="S.serverAccount.moveOutAbout" testid="open-account-move-out" @open="sub = 'account'" />
           <!-- Several people on this device (0402): signing out, so someone else can use it; with your devices (0484).
                Who is signed in beside you, and signing in someone else (0479). -->
           <div v-if="people && hub" class="account-sign-out" data-testid="settings-sign-out">
@@ -637,6 +685,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
             <p v-else class="menu-facts" data-testid="recovery-fine">{{ S.account.recoverySaved }}</p>
             <!-- Where its key is (0454): kept nowhere that outlasts Kuraa, or not here at all. -->
             <p v-if="me.identity.keyHere === 'memory'" class="menu-facts" data-testid="identity-key-memory">{{ S.account.identityKeyMemory }}</p>
+            <p v-else-if="me.identity.keyHere === null && account" class="menu-facts" data-testid="identity-key-server">{{ S.serverAccount.kept(serverName(account.server), account.email) }}</p>
             <p v-else-if="me.identity.keyHere === null" class="menu-facts" data-testid="identity-key-elsewhere">{{ S.account.identityKeyElsewhere(holderName) }}</p>
             <!-- Renamed while its key is in the system's key store (0578): said by it once you confirm it is you. -->
             <div v-if="me.identity.nameToSay" class="account-warning" data-testid="name-to-say">
@@ -686,6 +735,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
           <summary>{{ S.account.signInHere }}</summary>
           <form class="pref-group subpanel-group" @submit.prevent="importIdentity()">
             <p class="menu-facts">{{ S.account.signInHereAbout }}</p>
+            <SubpanelLink v-if="accountMode === 'sign-in'" :title="S.serverAccount.open" :about="S.serverAccount.openAbout" testid="open-account-sign-in" @open="sub = 'account'" />
             <button v-if="!words" type="button" data-testid="person-words" @click="words = true; message = null">{{ S.person.showWordsHere }}</button>
             <PairingCode v-else :source="person.pairing" :about="S.person.wordsAbout" @close="words = false" @paired="paired" />
             <div class="person-row">

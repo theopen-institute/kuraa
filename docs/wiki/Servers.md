@@ -222,11 +222,12 @@ people; `--acme-staging`, Let's Encrypt's service for trying it out. To try it o
 
 ### Accounts: an email address and a password
 
-*Being built ([decision 0611](../decisions/0611-server-held-identities.md)): the server's side
-is there; the app does not use it yet.* With `--accounts`, a server with a web side keeps accounts: a person's
-identity, sealed so the server cannot open it, found by their email address and opened with their password. The
-address is proved first by a passcode the server mails to it; the password never reaches the server (OPAQUE: it keeps
-a record made from it). Nothing changes for a server without `--accounts`.
+*[Decision 0611](../decisions/0611-server-held-identities.md).* With `--accounts`, a server with a web side keeps
+accounts, and the identities of the people who choose one: **in the server's control**, beside the usual way of keeping
+your identity on a device of your own. A person makes an account from the app (Settings › You, or the welcome) with
+their email address, proved by a passcode the server mails to it, and a password; the server makes their identity and
+holds its key, and each device they sign in on is vouched for by it. A forgotten password is reset by a passcode
+mailed, at once. Nothing changes for a server without `--accounts`.
 
 ```sh
 KURAA_SMTP='smtp://kuraa%40example.org:app-password@mail.example.org:587' \
@@ -234,21 +235,17 @@ KURAA_SMTP='smtp://kuraa%40example.org:app-password@mail.example.org:587' \
 ```
 
 `--smtp` takes the mail server's address in place of `KURAA_SMTP` (but a flag is seen by anyone listing the
-computer's processes); `--account-domains example.org` keeps accounts to addresses at those domains. Accounts are
-kept in `accounts.json` in the server's folder, with the server's OPAQUE setup: back it up with the server's keys, as
-without it no account can be signed in to.
+computer's processes); `--account-domains example.org` keeps accounts to addresses at those domains.
 
-A forgotten password is reset by mail: a passcode, then a wait of 48 hours (`--account-reset-wait <hours>` to change
-it), during which the address is mailed a link that stops it, and signing in with the password stops it too. What a
-reset ends in is the person's choice of account:
+**Whoever runs the server can act as the people whose identities it keeps**, and so can anyone who breaks into it or
+reads their mail: each person is told so as they choose an account. Accounts are kept in `accounts.json` in the
+server's folder, with the identities' keys and passwords (by scrypt), readable only by the server's user: back it up
+with the server's keys, and keep it as safe.
 
-- **Sealed** (the default): only the password opens it, and the server cannot. A reset deletes the account, so the
-  address can make a new one; the identity stays on the person's devices.
-- **Recoverable**, where the server offers them (`--account-recovery`): the server keeps the account's key, sealed
-  with one of its own (`accounts-escrow.key`, beside `accounts.json`), and at a reset's end opens the account to the
-  device that began it, which sets a new password. So whoever runs the server could open these accounts too; each
-  person is told so when they choose one. Back up `accounts-escrow.key` with the rest: without it a recoverable
-  account can still be signed in to, but no longer reset.
+A person can move their identity between the two ways at any time, from Settings › You: from the device holding it to
+an account (*Move your identity to a server account…*), their recovery key staying theirs; or back to a device of
+theirs (*Keep your identity on this device instead…*), which moves it to keys of its own, so that nothing the server
+kept is any use; the account is deleted then.
 
 ### Pages published
 

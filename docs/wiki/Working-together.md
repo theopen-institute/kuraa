@@ -212,7 +212,13 @@ for, and a line kept from before no longer works (copy it again). An identity co
 asked, on each, to be **kept only here**: the others let theirs go as they learn of it. **Sign in here
 as you from another device**, folded beside it, shows this device's words (or takes your identity's line
 pasted, which holds it here), and asks once more before it replaces an identity already here. A device
-without your identity's key asks for its line, pasted for that one act, where something needs it. From the command line, `pnpm host
+without your identity's key asks for its line, pasted for that one act, where something needs it.
+**Or a server keeps it** ([0611](../decisions/0611-server-held-identities.md)), where one offers accounts: **Sign in
+with an email address…** (in *Sign in here*, and in the welcome) signs in with your address and a password, or makes an
+account (the address proved by a passcode mailed to it), and the server vouches for each device you sign in on; a
+forgotten password is reset by a passcode, at once. Whoever runs that server could act as you: it is your choice.
+**Move your identity to a server account…** takes one held on this device there (your recovery key stays yours), and
+**Keep your identity on this device instead…** takes it back, to keys only this device has, the account deleted. From the command line, `pnpm host
 person [create | export | import | recovery [saved] | recover <recovery key> | revoke <key>]`;
 `pnpm host signing-key` prints this computer's signing key, to add to GitHub as a signing key.
 

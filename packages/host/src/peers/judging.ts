@@ -4,10 +4,8 @@
 // policy.ts; the Policy this makes, policy.ts's too.
 import crypto from 'hypercore-crypto';
 import TinyQueue from 'tinyqueue';
-import {
-  CHANGES_WORKSPACE, KNOWN_RULES, PUBLISHING_RULES, Policy, WORKSPACE, admittedGrantMessage, boundGrantMessage, linkProofMessage, spaceIdFor,
-  type Clash, type Perm, type PolicyEntry, type Publication, type Refusal, type Role,
-} from './policy.js';
+import { KNOWN_RULES, PUBLISHING_RULES, Policy, WORKSPACE, type Clash, type Perm, type Publication, type Refusal, type Role } from './policy.js';
+import { CHANGES_WORKSPACE, admittedGrantMessage, boundGrantMessage, linkProofMessage, spaceIdFor, type PolicyEntry } from './policyOps.js';
 
 export interface PolicyContext {
   workspace: string;

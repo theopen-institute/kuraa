@@ -11,7 +11,7 @@ import { commitSigned } from '../src/signing.js';
 import { MERGE_VERSION, mergeCommits, mergeTrailerValue, movedTrailer } from '../src/merging.js';
 import { gate, type GateContext } from '../src/peers/gate.js';
 import { startHost } from '../src/index.js';
-import { makeOp, type PolicyEntry, type PolicyOp } from '../src/peers/policy.js';
+import { makeOp, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
 import { evaluate } from './policyOf.js';
 import { repositoryAt } from '../src/repositoryAt.js';
 import type { Repository } from '../src/repository.js';

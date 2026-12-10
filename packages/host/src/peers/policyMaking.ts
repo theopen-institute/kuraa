@@ -7,7 +7,8 @@
 import { randomBytes } from '../crypto.js';
 import crypto from 'hypercore-crypto';
 import type { MemberRecord, RecordKind } from './records.js';
-import { CHANGES_WORKSPACE, KNOWN_RULES, opHash, policyMessage, spaceIdFor, makeOp, WORKSPACE, type Policy, type PolicyEntry, type PolicyOp, type Role } from './policy.js';
+import { KNOWN_RULES, WORKSPACE, type Policy, type Role } from './policy.js';
+import { CHANGES_WORKSPACE, opHash, policyMessage, spaceIdFor, makeOp, type PolicyEntry, type PolicyOp } from './policyOps.js';
 import { NOT_CONFIRMED, describeChange, type PresentSigner } from './present.js';
 import type { KeyPair } from '../keys.js';
 import type { WorkspaceIdentity } from './config.js';

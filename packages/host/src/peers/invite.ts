@@ -6,7 +6,7 @@
 import { signedList, signedText } from '@kuraa-writer/kernel/signed';
 import { hashing } from '../crypto.js';
 import crypto from 'hypercore-crypto';
-import { linkProofMessage, type JoinRole } from './policy.js';
+import { linkProofMessage, type JoinRole } from './policyOps.js';
 import type { Member } from './config.js';
 import { isHexKey, isSignature } from './shapes.js';
 

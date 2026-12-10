@@ -4,7 +4,8 @@ import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
 import { heldMessage, revokeKeyMessage, sign, signRecord, vouchMessage, type MemberRecord } from '../src/peers/records.js';
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
-import { KNOWN_RULES, WORKSPACE, makeOp, type PolicyEntry, type PolicyOp } from '../src/peers/policy.js';
+import { KNOWN_RULES, WORKSPACE } from '../src/peers/policy.js';
+import { makeOp, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
 import { policyInOrder } from '../src/peers/who.js';
 
 type Key = ReturnType<typeof crypto.keyPair>;

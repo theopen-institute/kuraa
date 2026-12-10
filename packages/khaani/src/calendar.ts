@@ -1,7 +1,7 @@
 // A Khaani project's observations on a calendar (0604): each on the day it says it was observed (`khaani-date`, 0598;
 // its `dated`, 0602, a time of day after the day where it says one), shown a month, a week or a list at a time. What the dashboard's calendar works out, apart from how it is drawn
 // (./ObservationCalendar.vue), so it can be tested on its own. Days are YYYY-MM-DD, where the writer is (./words.ts).
-import { addDays, weekStart } from './words.js';
+import { addDays, dayString, weekStart } from './words.js';
 
 export const CALENDAR_VIEWS = ['month', 'week', 'list'] as const;
 export type CalendarView = (typeof CALENDAR_VIEWS)[number];
@@ -84,3 +84,33 @@ export function span(view: CalendarView, day: string, firstDay: number): { from:
 
 /** Where ‹ and › go from a day, in a view: a week or a month either side. */
 export const step = (view: CalendarView, day: string, n: number): string => (view === 'week' ? addDays(day, 7 * n) : addMonths(day, n));
+
+/** A day of the Field list (0606): its day (null: one said nowhere), and its observations, latest first. */
+export interface JournalDay<D> {
+  day: string | null;
+  entries: (Placed<D> & { undated: boolean })[];
+}
+
+/**
+ * Observations as the Field list runs (0606): the latest first, each under the day it was observed, a time of day
+ * before none; one not dated under the day it last changed (`undated`, so it can say so), else under none, last. At
+ * most `limit` observations, the latest.
+ */
+export function journalOf<D extends { title: string; dated?: string | null; changed?: string | null }>(docs: readonly D[], limit = Infinity): JournalDay<D>[] {
+  const placed = docs.map((doc) => {
+    const at = placeOf(doc);
+    if (at) return { ...at, undated: false };
+    const changed = doc.changed ? new Date(doc.changed) : null;
+    return { doc, day: changed && !Number.isNaN(changed.getTime()) ? dayString(changed) : '', time: null, undated: true };
+  });
+  const desc = (a: string, b: string) => (a === b ? 0 : !a ? 1 : !b ? -1 : a < b ? 1 : -1);
+  placed.sort((a, b) => desc(a.day, b.day) || desc(a.time ?? '', b.time ?? '') || a.doc.title.localeCompare(b.doc.title));
+  const out: JournalDay<D>[] = [];
+  for (const x of placed.slice(0, limit)) {
+    const day = x.day || null;
+    const last = out.at(-1);
+    if (last && last.day === day) last.entries.push(x);
+    else out.push({ day, entries: [x] });
+  }
+  return out;
+}

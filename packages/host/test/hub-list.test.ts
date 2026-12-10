@@ -25,6 +25,27 @@ vi.mock('../src/files.js', async (importOriginal) => {
   };
 });
 
+// A copy from a device (copyFromDevice), held until the test lets it end (0613 M7): ending after its hub began to close.
+const copying = vi.hoisted(() => ({ next: null as null | { reached: (signal: AbortSignal | undefined) => void; release: Promise<void>; closed: () => void } }));
+vi.mock('../src/peers/join.js', async (importOriginal) => {
+  const join = await importOriginal<typeof import('../src/peers/join.js')>();
+  const { initWorkspace } = await import('../src/workspace.js');
+  const { mkdirSync } = await import('node:fs');
+  return {
+    ...join,
+    // As an older copy might: the hub's word to stop not heeded, the copy made whole, its node handed back.
+    copyFromDevice: async (o: { dir: string; signal?: AbortSignal }) => {
+      const hold = copying.next!;
+      copying.next = null;
+      hold.reached(o.signal);
+      await hold.release;
+      mkdirSync(o.dir, { recursive: true });
+      await initWorkspace(o.dir, 'Copied');
+      return { dir: o.dir, branch: 'main', inviter: 'x', node: { close: async () => hold.closed() } };
+    },
+  };
+});
+
 const running: RunningHub[] = [];
 const dirs: string[] = [];
 afterEach(async () => {
@@ -57,5 +78,42 @@ describe('a hub’s list of workspaces', () => {
     await Promise.all([first, second]);
     const saved = JSON.parse(readFileSync(join(root, '.kuraa-workspaces.json'), 'utf8')) as Entry[];
     expect(saved.map((e) => e.id)).toEqual(['thesis', 'diary']);
+  });
+});
+
+// 0613 M7: a copy (or a join) that ended after its hub had begun to close opened a host nobody closed, which went on
+// syncing, and took the folder from the hub opened next.
+describe('a hub closing', () => {
+  it('stops the copies under way, waits for them, and opens none of them: the node a copy kept is let go of', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'kuraa-hub-closing-'));
+    dirs.push(root);
+    const h = await startHub({ root });
+    const hub = h.hub as unknown as { hosts: Map<string, unknown>; entries: Entry[] };
+    let reached!: (signal: AbortSignal | undefined) => void;
+    let release!: () => void;
+    let closed = 0;
+    const atCopy = new Promise<AbortSignal | undefined>((r) => (reached = r));
+    copying.next = { reached, release: new Promise<void>((r) => (release = r)), closed: () => void closed++ };
+    const src = { workspace: { id: 'ws-1', secret: 's'.repeat(64), forkedFrom: null, genesis: null, branch: 'main', records: [] }, from: { key: 'a'.repeat(64), name: 'Ada’s laptop' }, name: 'Thesis' };
+    const copy = h.hub.copyFrom(src);
+    copy.catch(() => undefined);
+    const signal = await atCopy;
+    expect(signal?.aborted).toBe(false);
+    const closing = h.close();
+    // Told to stop, and waited for: the hub is not closed while the copy is under way.
+    await new Promise((r) => setTimeout(r, 50));
+    expect(signal?.aborted).toBe(true);
+    let done = false;
+    void closing.then(() => (done = true));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(done).toBe(false);
+    release();
+    await closing;
+    await expect(copy).rejects.toThrow(/Kuraa is closing/);
+    expect(hub.hosts.size).toBe(0);
+    expect(hub.entries).toEqual([]);
+    expect(closed).toBe(1);
+    // Nothing added while it closes, either.
+    await expect(h.hub.copyFrom(src)).rejects.toThrow(/Kuraa is closing/);
   });
 });

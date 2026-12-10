@@ -48,15 +48,15 @@ that removes kinds of bug, then moves out of the core, then the large files spli
 - **L21.** Packs deleted by `tidy` stay mapped in the other libgit2 thread.
 - **M5.** The notes app's worklet decodes each chunk as UTF-8 on its own, so a character split between two is lost.
 - **M6.** Downloaded code that never answers is never marked bad.
-- **M7.** A join or copy ending after its hub closed opens a host nobody closes.
+- **M7.** A join or copy ending after its hub closed opens a host nobody closes. *Done (lifecycle, [0617](0617-a-lead-handed-on-signed-and-a-hub-closing-stops-its-joins.md)).*
 - **L9–L12, L23.** The desktop: a dead shell leaves its hub closing without end; update checks stopped by a timeout; the
   platform's versions behind platform-kit's; links and menu bar items reaching the wrong person's window; joined pages
   given the dictionary and speech; the hub's token in a browser's history.
 - **L13–L15.** The peers: resume racing suspend; an append to the base that failed never tried again; `lead` and `pass`
-  taken unsigned from any writer.
+  taken unsigned from any writer. *Done (lifecycle, 0617).*
 - **L16–L19, L22.** The shell and the hub: caret places lost on switching workspace; a component's page part that
   failed to load never tried again; links from other apps naming files by rules of their own; stale answers after a
-  switch; closed hubs kept reachable.
+  switch; closed hubs kept reachable. *L22 done (lifecycle).*
 
 ## 3. Structure that removes kinds of bug
 

@@ -9,6 +9,7 @@ import { cleanImage, filesFolderOf, isOwnFileName } from '@kuraa-writer/kernel';
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import type { ConvertedFile } from '@kuraa-writer/host-kit';
 import { creditFor } from './committer.js';
+import { copiedTrailer } from './history.js';
 import { HttpError } from './errors.js';
 import { present, unportablePath, writeAtomic } from './files.js';
 import type { Host } from './host.js';
@@ -25,10 +26,10 @@ export class FileMaking {
    * may write; an image is kept without its details (0108: cleanImage), and
    * one whose details could not be found is left out, said in `skipped`.
    */
-  async createFiles(files: { path: string; text?: string; bytes?: Uint8Array }[], o: { message: string; by?: PresenceUser | null; asIs?: boolean }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }> {
+  async createFiles(files: { path: string; text?: string; bytes?: Uint8Array; copiedFrom?: string }[], o: { message: string; by?: PresenceUser | null; asIs?: boolean }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }> {
     if (!files.length) return { created: [], skipped: [] };
     const seen = new Set<string>();
-    const ready: { path: string; abs: string; data: string | Uint8Array }[] = [];
+    const ready: { path: string; abs: string; data: string | Uint8Array; copiedFrom?: string }[] = [];
     const skipped: { path: string; why: string }[] = [];
     for (const f of files) {
       const path = this.host.relPath(f.path);
@@ -39,6 +40,12 @@ export class FileMaking {
       const abs = this.host.resolvePath(path);
       if (existsSync(abs)) throw new HttpError(409, `${path} is there already: nothing was added`);
       if (this.host.peers && !(await this.host.peers.access(path)).canWrite) throw new HttpError(403, `You may not add files to ${dirname(path) === '.' ? 'the top of the workspace' : dirname(path)}`);
+      // A copy of a file of the workspace (0604): said in the commit, for what counts the words written.
+      let copiedFrom: string | undefined;
+      if (f.copiedFrom !== undefined) {
+        copiedFrom = this.host.relPath(f.copiedFrom);
+        if (unportablePath(copiedFrom) || copiedFrom === path || !existsSync(this.host.resolvePath(copiedFrom))) throw new HttpError(400, `${f.copiedFrom}, which ${path} is said to copy, is not a file of the workspace`);
+      }
       let data: string | Uint8Array = f.text ?? f.bytes ?? '';
       // Moved from another workspace (0393): kept byte for byte, as it was there.
       if (f.bytes && !o.asIs && /\.(png|jpe?g|gif|webp|svg)$/i.test(path)) {
@@ -49,7 +56,7 @@ export class FileMaking {
         }
         data = clean.bytes;
       }
-      ready.push({ path, abs, data });
+      ready.push({ path, abs, data, ...(copiedFrom ? { copiedFrom } : {}) });
     }
     // Made in a folder fewer read: into their space, never onto the workspace's own branch (0069).
     const bySpace = new Map<string | null, string[]>();
@@ -62,8 +69,9 @@ export class FileMaking {
       await this.host.requireWritable();
       await this.host.makeFiles(ready, async (committed) => {
         for (const [space, paths] of bySpace) {
-          if (space) await this.host.commitIntoSpace(space, paths, o.message, by);
-          else await this.host.commitPaths(paths, o.message, by);
+          const copies = ready.filter((f) => f.copiedFrom && paths.includes(f.path)).map((f) => copiedTrailer(f.copiedFrom!, f.path));
+          if (space) await this.host.commitIntoSpace(space, paths, o.message, by, copies);
+          else await this.host.commitPaths(paths, o.message, by, copies);
           committed(paths);
         }
       });

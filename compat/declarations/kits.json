@@ -5,7 +5,7 @@
   },
   "host-kit": {
     "points": {
-      "kuraa.host": "6.2",
+      "kuraa.host": "6.3",
       "kuraa.host.person": "1.0",
       "kuraa.host.credentials": "1.1",
       "kuraa.host.downloads": "1.1",

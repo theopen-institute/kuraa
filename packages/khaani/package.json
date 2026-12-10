@@ -21,7 +21,7 @@
       ]
     },
     "requires": {
-      "kuraa.host": "6.1",
+      "kuraa.host": "6.3",
       "kuraa.page": "6.0",
       "kuraa.page.files": "1.0",
       "kuraa.page.window": "1.0",
@@ -35,6 +35,7 @@
       "coding.codebook": "1.0",
       "coding.scopes": "1.0",
       "coding.links": "1.0",
+      "editor.underTitle": "1.0",
       "shapes.definitions": "1.1",
       "shapes.workspace": "1.1",
       "shapes.set-aside": "1.0",
@@ -50,6 +51,7 @@
   },
   "dependencies": {
     "@kuraa-writer/coding": "workspace:*",
+    "@kuraa-writer/editor": "workspace:*",
     "@kuraa-writer/feature-kit": "workspace:*",
     "@kuraa-writer/format-kit": "workspace:*",
     "@kuraa-writer/host-kit": "workspace:*",

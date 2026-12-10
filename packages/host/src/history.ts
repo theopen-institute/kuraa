@@ -17,6 +17,30 @@ export function coAuthors(message: string): CommitPerson[] {
   return out;
 }
 
+/**
+ * A file made as a copy of another (0604), in its commit's trailers, as a move is (`Kuraa-Moved`, merging.ts): the file
+ * copied and the copy, each as JSON. What reads the history counts the copy against it, not as all new.
+ */
+export const COPIED_TRAILER = 'Kuraa-Copied';
+export const copiedTrailer = (from: string, to: string): string => `${COPIED_TRAILER}: ${JSON.stringify(from)} ${JSON.stringify(to)}`;
+const COPIED = new RegExp(String.raw`^${COPIED_TRAILER}: ("(?:[^"\\]|\\.)*") ("(?:[^"\\]|\\.)*")\s*$`, 'gm');
+
+/** The copies a commit's message says it made, in its trailers: each copy's path, and the file it was copied from. */
+export function copiesIn(message: string): Map<string, string> {
+  const paragraphs = message.trimEnd().split(/\n\s*\n/);
+  const out = new Map<string, string>();
+  for (const m of (paragraphs.length > 1 ? paragraphs.at(-1)! : '').matchAll(COPIED)) {
+    try {
+      const from: unknown = JSON.parse(m[1]!);
+      const to: unknown = JSON.parse(m[2]!);
+      if (typeof from === 'string' && typeof to === 'string' && from && to) out.set(to, from);
+    } catch {
+      // Not one the host wrote: passed over.
+    }
+  }
+  return out;
+}
+
 /** A path as git takes it in a revision (`<commit>:<path>`): one line, nothing that would be read as more. */
 const askable = (f: FileAt) => (COMMIT.test(f.commit) || f.commit === 'HEAD') && !!f.path && !/[\n\r]/.test(f.path) && !f.path.startsWith('/');
 
@@ -53,7 +77,17 @@ export function gitHistory(git: Repository): FeatureHistory {
         const todo = ids.filter((id) => !m.known.has(id));
         if (!todo.length) return;
         const changed = await git.changesOf(todo, { renames: true });
-        for (const id of todo) m.known.set(id, (changed.get(id) ?? []).map((c) => ({ from: c.from ?? (c.old ? c.path : null), to: c.new ? c.path : null })));
+        // The copies each commit that added a file says it made (0604): only those commits' messages read.
+        const adding = todo.filter((id) => (changed.get(id) ?? []).some((c) => c.new && !c.old && !c.from));
+        const copies = new Map<string, Map<string, string>>();
+        if (adding.length) for (const c of await git.commits(adding)) copies.set(c.oid, copiesIn(c.message));
+        for (const id of todo) {
+          m.known.set(id, (changed.get(id) ?? []).map((c): FileChange => {
+            const change: FileChange = { from: c.from ?? (c.old ? c.path : null), to: c.new ? c.path : null };
+            const copiedFrom = change.from === null && change.to !== null ? copies.get(id)?.get(change.to) : undefined;
+            return copiedFrom ? { ...change, copiedFrom } : change;
+          }));
+        }
       });
       m.reading = reading.catch(() => undefined);
       await reading;

@@ -127,4 +127,19 @@ export const S = {
   writtenN: (x: number) => `${n(x)} written that day`,
   byKind: 'Words by kind',
   wordsHead: 'Words',
+  // The observations' calendar (0604), under the quick starts.
+  calendar: 'Observations by day',
+  calendarView: 'Show',
+  calendarViews: { month: 'Month', week: 'Week', list: 'List' } as Record<'month' | 'week' | 'list', string>,
+  calendarToday: 'Today',
+  calendarBack: (view: 'month' | 'week' | 'list') => (view === 'week' ? 'The week before' : 'The month before'),
+  calendarOn: (view: 'month' | 'week' | 'list') => (view === 'week' ? 'The week after' : 'The month after'),
+  calendarDay: (day: string, x: number) => `${day}: ${plural(x, 'observation', 'observations')}. Show its week`,
+  calendarNone: (when: string) => `No observations in ${when}.`,
+  calendarUndated: (x: number) => `${plural(x, 'observation says', 'observations say')} no day.`,
+  calendarSeeAll: 'See every observation',
+  // Under an observation's title (0604): its field memos, and a new one begun as a copy of it.
+  fieldMemosOf: 'Field memos',
+  copyToFieldMemo: '＋ Field memo',
+  copyToFieldMemoAbout: 'A new field memo, begun as a copy of this observation (its second draft), linked back to it',
 };

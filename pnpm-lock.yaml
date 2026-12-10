@@ -2120,6 +2120,9 @@ importers:
       '@kuraa-writer/coding':
         specifier: workspace:*
         version: link:../coding
+      '@kuraa-writer/editor':
+        specifier: workspace:*
+        version: link:../editor
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit

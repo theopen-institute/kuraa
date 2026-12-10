@@ -211,11 +211,11 @@ export class Committer {
   }
 
   /** Commit new files into a space (0069: made in a folder fewer read), never onto the workspace's own branch. Call inside serial(). */
-  async commitIntoSpace(id: string, paths: string[], message: string, coAuthors: PresenceUser[] = []): Promise<string | null> {
+  async commitIntoSpace(id: string, paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = []): Promise<string | null> {
     await this.host.requireWritable();
     const branch = await this.branchName();
     if (!branch) throw new Error('No branch is checked out');
-    const commit = await this.host.spaces.commit(id, branch, paths.map((path) => ({ path })), withTrailers(message, coAuthors, await this.policyTrailer()), (raw) => this.signRaw(raw));
+    const commit = await this.host.spaces.commit(id, branch, paths.map((path) => ({ path })), withTrailers(message, coAuthors, [...extra, ...(await this.policyTrailer())]), (raw) => this.signRaw(raw));
     await this.host.spaces.refresh(branch);
     this.refsChanged();
     if (commit) this.host.filesChanged(paths);

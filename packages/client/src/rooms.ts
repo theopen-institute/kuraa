@@ -20,9 +20,10 @@ import { browserStorage, type FeatureState, type Json, type DocumentRunner, type
 import type { ProseMirrorRoom } from '@kuraa-writer/prosemirror-kit';
 import { runsCode, type DocumentType } from '@kuraa-writer/kernel';
 import { connectRoom, type RoomConnection, type RoomFeature, type RoomMessage } from '@kuraa-writer/session/client';
+import { prosemirrorBinding, roomContent, typedHere } from '@kuraa-writer/session-prosemirror/client';
 import type { HostApi, RunInfo } from './api.js';
 import { carryOver } from './carry.js';
-import { ChunkRunner, documentRunner } from './runs.js';
+import { ChunkRunner, documentRunner, RUNS_WORD, type RunsMessage } from './runs.js';
 import type { Settings } from './settings.js';
 import { S } from './strings.js';
 import type { RoomStatus } from './types.js';
@@ -186,7 +187,7 @@ export function useRooms(ctx: RoomsContext) {
       if (closed || moving || !c || !type) return;
       moving = true;
       if (why) await c.settled(2000);
-      const unsent = why ? null : c.unsent(type.schema);
+      const unsent = why ? null : prosemirrorBinding(c, type.schema).unsent();
       if (!why) c.forget();
       if (unsent) carry(path, { type: type.id, ...unsent });
       if (!closed) tell(told.replaced);
@@ -194,7 +195,8 @@ export function useRooms(ctx: RoomsContext) {
 
     const onMessage = (m: RoomMessage) => {
       if (closed) return;
-      runner?.receive(m);
+      // The run broker's word (0627): the document's runs, its session, packages; the runner's alone.
+      if (m.type === 'feature' && m.feature === RUNS_WORD) return void runner?.receive(m.message as unknown as RunsMessage);
       const pane = holder !== null;
       if (m.type === 'flushed') update({ lastFlushAt: m.at });
       else if (m.type === 'committed') {
@@ -255,18 +257,21 @@ export function useRooms(ctx: RoomsContext) {
         onPeers: (peers) => update({ peers }),
         onUnsynced: (n) => update({ unsynced: n }),
         onMessage,
+        // This person's typing, said in their presence (0436): the editor's edits and undo, ProseMirror's binding says.
+        typed: typedHere,
       });
       conn = c;
       await c.ready;
       if (closed) return;
       // What was carried to it; else what an earlier room held here when the page was closed or loaded again (0136: made
       // offline, the host having let go of that room meanwhile).
-      const before = given.length ? given : [await c.left(type.schema)].filter((x) => x !== null);
+      const pm = prosemirrorBinding(c, type.schema);
+      const before = given.length ? given : [await pm.left()].filter((x) => x !== null);
       if (closed) return;
       for (const b of before) {
         // Before an editor shows it: the edits the room this one replaced never had, made again here.
-        const doc = carryOver(type, b.base, b.ours, c.snapshot(type.schema), [{ by: user().name || S.editor.yourEdits }, { by: S.editor.joinedSide }]);
-        if (doc) c.apply(doc);
+        const doc = carryOver(type, b.base, b.ours, pm.snapshot(), [{ by: user().name || S.editor.yourEdits }, { by: S.editor.joinedSide }]);
+        if (doc) pm.apply(doc);
       }
       c.settle();
       runnerShown = true;
@@ -335,7 +340,7 @@ export function useRooms(ctx: RoomsContext) {
         if (!f) {
           const me = ctx.me(feature);
           if (!me) return null;
-          f = conn.feature(feature, type.schema, me);
+          f = conn.feature(feature, me, roomContent(type.schema));
           states.set(feature, f);
         }
         return f.seeded() ? f : null;
@@ -357,8 +362,9 @@ export function useRooms(ctx: RoomsContext) {
         return () => void told.gone.delete(fn);
       },
       prosemirror: ({ schema }): ProseMirrorRoom => {
-        const c = live();
-        return { plugins: () => c.plugins(), undo: c.undo, redo: c.redo, isRemote: c.isRemote, snapshot: () => c.snapshot(schema) };
+        // ProseMirror's binding (0627: the session's engine-neutral room, bound here as 0423 §4's adapter).
+        const pm = prosemirrorBinding(live(), schema);
+        return { plugins: pm.plugins, undo: pm.undo, redo: pm.redo, isRemote: pm.isRemote, snapshot: pm.snapshot };
       },
       close: () => {
         if (closed) return;
@@ -367,7 +373,7 @@ export function useRooms(ctx: RoomsContext) {
         // closed, not when the room is told, so it holds what was typed up to then (0136).
         const c = conn;
         if (c && wentTo && type) {
-          const unsent = c.unsent(type.schema);
+          const unsent = prosemirrorBinding(c, type.schema).unsent();
           c.forget();
           if (unsent) carry(wentTo, { type: type.id, ...unsent });
         } else c?.destroy();

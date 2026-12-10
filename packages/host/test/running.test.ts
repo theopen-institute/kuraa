@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { MadeFrom, RoomMessage, RunRecord, RunSessionInfo } from '@kuraa-writer/session/model';
+import type { MadeFrom, RunRecord } from '@kuraa-writer/run-kit';
+import { runsSaid, type RunsMessage, type RunSessionInfo } from '../src/run-messages.js';
 import type { Engine, EngineContext, EngineSession, Environment } from '@kuraa-writer/run-kit';
 import { hiddenOnDisk, Runner, type RunOptions } from '../src/runner.js';
 
@@ -62,12 +63,12 @@ function setup(o: {
   const environment: Environment = { id: 'here', label: 'here', sandboxed: true, check: async () => ({ available: true, message: '' }), start: async () => { throw new Error('unused'); } };
   const root = mkdtempSync(join(tmpdir(), 'kuraa-running-'));
   roots.push(root);
-  const messages: RoomMessage[] = [];
+  const messages: RunsMessage[] = [];
   const runner = new Runner({
     root, stateDir: join(root, '.state'),
     providers: { engines: new Map([['fake', engine]]), environments: new Map([['here', environment]]), tools: new Map(), renderers: new Map(), featureOf: new Map() },
     options: { engines: ['fake'], ...o.options },
-    broadcast: (_path, m) => messages.push(m), broadcastAll: () => undefined, commit: async () => undefined, log: () => undefined,
+    broadcast: (_path, m) => messages.push(...runsSaid([m])), broadcastAll: () => undefined, commit: async () => undefined, log: () => undefined,
     hidden: o.hidden, madeFrom: o.madeFrom, settleMs: o.settleMs, overrunGraceMs: o.overrunGraceMs,
   });
   runners.push(runner);

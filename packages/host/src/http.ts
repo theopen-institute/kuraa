@@ -13,7 +13,7 @@ import { constants, existsSync, lstatSync, readFileSync, statSync } from 'node:f
 import { mkdir, open, readFile, writeFile } from 'node:fs/promises';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import sirv from 'sirv';
-import type { ChunkRef } from '@kuraa-writer/session/server';
+import type { ChunkRef } from '@kuraa-writer/run-kit';
 import { personFileOf, type Host } from './host.js';
 import type { PersonHere } from './person-scope.js';
 import type { RunDescription } from './runner.js';

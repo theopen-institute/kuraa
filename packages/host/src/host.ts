@@ -10,7 +10,7 @@ import { isShownType, shownTypeFor, TypeRegistry, type DocumentType, type Format
 import { standardTypes } from '@kuraa-writer/formats';
 import { standardFormatServices } from '@kuraa-writer/formats/host';
 import type { FormatService } from '@kuraa-writer/format-kit/host';
-import { Relay, type ChunkRef, type PresenceUser, type RoomMessage, type RunRecord } from '@kuraa-writer/session/server';
+import { Relay, type PresenceUser, type RoomMessage } from '@kuraa-writer/session/server';
 import type { Budget, Notice, PointsServed } from '@kuraa-writer/feature-kit';
 import { DOCUMENT_TYPES_SERVICE, LINKED_DOCUMENTS_SERVICE, RENDERED_SERVICE, WORKSPACE_INDEX_SERVICE, type BroughtExportStyle, type OtherWorkspaces, type ConvertedFile, type EditedDocument, type HostFeature, type Json } from '@kuraa-writer/host-kit';
 import { HostFeatures, keptAs } from './features.js';
@@ -80,7 +80,7 @@ import { RoomClosing } from './room-closing.js';
 import { DeviceBudget, paced, SAVING_BATTERY, type Paced } from './budget.js';
 import { DeviceMemory, type MemoryLevel } from './memory.js';
 import { clearTimers, leads, roomKey, RoomTable, type RoomRecord } from './room-records.js';
-import { RUNS_SERVICE, STANDARD_FORMATS, type WebAssemblyJobs } from '@kuraa-writer/run-kit';
+import { RUNS_SERVICE, STANDARD_FORMATS, type ChunkRef, type RunRecord, type WebAssemblyJobs } from '@kuraa-writer/run-kit';
 import { Backups, type BackupStore } from './backups.js';
 
 /** How long stopping waits for the last saves to reach the personal backups (the rest go at the next start). */
@@ -1105,32 +1105,19 @@ export class Host {
     return this.outside.watcher;
   }
 
-  /**
-   * A document's runs as people see them: the latest of each chunk run here,
-   * and those the workspace's other devices published (0058), as the component
-   * sharing them has them (0319), less those cleared anywhere.
-   */
-  async runsOf(path: string): Promise<RunRecord[]> {
-    const shared = this.runs.shared;
-    const hidden = shared ? await shared.hidden() : new Set<string>();
-    const own = (await this.runner.outputs(path)).filter((r) => !hidden.has(r.id));
-    return shared ? [...own, ...(await shared.runs(path))] : own;
+  /** A document's runs as people see them (runs-service.ts): this device's and those other devices published. */
+  runsOf(path: string): Promise<RunRecord[]> {
+    return this.runs.runsOf(path);
   }
 
-  /** Runs of a document waiting or under way: this device's, and other devices' as they tell (0062). */
-  async pendingOf(path: string): Promise<RunRecord[]> {
-    // With those waiting here for another device (0368, step 5).
-    const waiting = (await this.peers?.waitingRuns?.of(path)) ?? [];
-    return [...this.runner.pending(path), ...((await this.runs.shared?.pending(path)) ?? []), ...waiting];
+  /** Runs of a document waiting or under way: this device's, other devices' as they tell (0062), those waiting here for another. */
+  pendingOf(path: string): Promise<RunRecord[]> {
+    return this.runs.pendingOf(path);
   }
 
   /** Clear one chunk's outputs, or all of a document's: this device's, and those other devices published (for every device). */
-  async clearRuns(path: string, chunk?: ChunkRef): Promise<void> {
-    const own = await this.runner.clear(path, chunk);
-    // The other devices connected stop showing this device's at once (0062); the rest, once it publishes.
-    this.runs.shared?.cleared(own);
-    const ids = [...own, ...((await this.runs.shared?.hide(path, chunk)) ?? [])];
-    if (ids.length) this.broadcastPath(path, { type: 'runs-removed', path, ids });
+  clearRuns(path: string, chunk?: ChunkRef): Promise<void> {
+    return this.runs.clear(path, chunk);
   }
 
   /** Send a message to everyone with `path` open, on any branch or generation. */
@@ -1807,6 +1794,7 @@ export class Host {
     runner: () => this.runner as Runner | undefined,
     spaceOf: (path) => this.spaceOf(path),
     broadcastPath: (path, message) => this.broadcastPath(path, message),
+    waiting: async (path) => (await this.peers?.waitingRuns?.of(path)) ?? [],
     log: (m) => this.log(m),
   });
   /** Each component's shelf of the device's data (0319), joined to it while syncing runs (Peers). */

@@ -1,26 +1,27 @@
 // Server side of the session layer: a relay of rooms. The host never touches
 // Yjs or Hocuspocus directly; it talks to this narrow interface, so the CRDT
-// can be replaced later.
+// can be replaced later. It names no text engine (0627): a room's document is
+// written and read by its engine's binding (content.ts), given where it is.
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Duplex } from 'node:stream';
 import { Server, type Document } from '@hocuspocus/server';
 import * as Y from 'yjs';
 import { applyAwarenessUpdate, encodeAwarenessUpdate, removeAwarenessStates } from 'y-protocols/awareness';
-import { prosemirrorToYXmlFragment, updateYFragment, yXmlFragmentToProseMirrorRootNode } from 'y-prosemirror';
-import type { Node as PMNode, Schema } from 'prosemirror-model';
-import { FRAGMENT, type FeatureJson, type PresenceUser, type RoomMessage } from './model.js';
-import { featureChanges, seedIn, updateIn, viewOf, whatChanged, type FeatureSeed, type FeatureView } from './features.js';
+import type { RoomContent } from './content.js';
+import { type FeatureJson, type PresenceUser, type RoomMessage } from './model.js';
+import { featureChanges, seedIn, updateIn, viewOf, whatChanged, type FeatureSeed, type FeatureView, type Positions } from './features.js';
 
-export type { PresenceUser, RoomMessage, ChunkOutput, ChunkRef, RunRecord, RunState, RunStep, RunBasis, MadeFrom, RunSessionInfo, RunSessionState, FeatureJson } from './model.js';
-export type { Anchors, FeatureSeed, FeatureView } from './features.js';
+export type { PresenceUser, RoomMessage, FeatureJson } from './model.js';
+export type { Anchors, FeatureSeed, FeatureView, Positions } from './features.js';
+export type { RoomContent } from './content.js';
+export { FRAGMENT } from './model.js';
 
 /**
- * What a room starts from: a ProseMirror document (and what features keep in
- * the room for this host's person, from their files, seeded once it is there:
- * 0082), or a state (a session's, from another device, features and all).
+ * What a room starts from: a state (made here from the person's files, `own`, by encodeState with their features'
+ * seeds: 0082; or a session's, from another device, features and all).
  */
-export type RoomSeed = { doc: PMNode; features?: { person: string; seed: FeatureSeed } } | { state: Uint8Array; own?: boolean };
+export type RoomSeed = { state: Uint8Array; own?: boolean };
 
 export interface RelayHooks {
   /** Throw to reject. Returns the user recorded for the connection. */
@@ -138,11 +139,7 @@ export class Relay {
         });
         // A state this host made (a session it starts, seeded from its person's files) is its own; one from elsewhere (another
         // device's session) holds anyone's: told as a sync.
-        if ('state' in seed) Y.applyUpdate(document, seed.state, seed.own ? HOST_ORIGIN : { kuraa: 'peer', peer: '', user: null, sync: true } satisfies PeerOrigin);
-        else {
-          document.transact(() => prosemirrorToYXmlFragment(seed.doc, document.getXmlFragment(FRAGMENT)), HOST_ORIGIN);
-          if (seed.features) seedIn(document, seed.doc.type.schema, seed.features.person, seed.features.seed, HOST_ORIGIN);
-        }
+        Y.applyUpdate(document, seed.state, seed.own ? HOST_ORIGIN : { kuraa: 'peer', peer: '', user: null, sync: true } satisfies PeerOrigin);
         return document;
       },
       onChange: async ({ documentName, context, transactionOrigin, update }) => {
@@ -246,18 +243,17 @@ export class Relay {
     return this.doc(room)?.getConnectionsCount() ?? 0;
   }
 
-  /** The room's current content as a ProseMirror document, or null if not loaded. */
-  read(room: string, schema: Schema): PMNode | null {
+  /** The room's current document, as its engine's binding reads it, or null if not loaded. */
+  read<D>(room: string, content: RoomContent<D>): D | null {
     const d = this.doc(room);
-    return d ? yXmlFragmentToProseMirrorRootNode(d.getXmlFragment(FRAGMENT), schema) : null;
+    return d ? content.read(d) : null;
   }
 
-  /** Apply a document to the room as a minimal difference, in one transaction. */
-  apply(room: string, next: PMNode): boolean {
+  /** Apply a document to the room as a minimal difference, in one transaction, by its engine's binding. */
+  apply<D>(room: string, content: RoomContent<D>, next: D): boolean {
     const d = this.doc(room);
     if (!d) return false;
-    const fragment = d.getXmlFragment(FRAGMENT);
-    d.transact(() => updateYFragment(d, fragment, next, { mapping: new Map(), isOMark: new Map() }), HOST_ORIGIN);
+    d.transact(() => content.update(d, next), HOST_ORIGIN);
     return true;
   }
 
@@ -266,17 +262,17 @@ export class Relay {
     return d ? Y.encodeStateAsUpdate(d) : null;
   }
 
-  /** What features keep in the room, and where its anchors are (0082); null if it is not loaded. */
-  features(room: string, schema: Schema): FeatureView | null {
+  /** What features keep in the room, and where its anchors are (0082, read by its engine's binding); null if it is not loaded. */
+  features(room: string, positions: Positions): FeatureView | null {
     const d = this.doc(room);
-    return d ? viewOf(d, schema) : null;
+    return d ? viewOf(d, positions) : null;
   }
 
   /** Seed this host's person's maps in a room already open (a feature turned on, or this device joined, while it was). False if it is not loaded. */
-  seedFeatures(room: string, schema: Schema, person: string, seed: FeatureSeed): boolean {
+  seedFeatures(room: string, positions: Positions, person: string, seed: FeatureSeed): boolean {
     const d = this.doc(room);
     if (!d) return false;
-    seedIn(d, schema, person, seed, HOST_ORIGIN);
+    seedIn(d, positions, person, seed, HOST_ORIGIN);
     return true;
   }
 
@@ -388,31 +384,31 @@ export function covers(at: Uint8Array, vector: Uint8Array): boolean {
 }
 
 /**
- * Encode a ProseMirror document as a room state without a running relay: a
- * session's first state (0077), written by a client id of its own, as any new
- * Y.Doc has. Two states made apart from one text are two histories: combined,
- * the text would be there twice. So a session is never combined with another.
+ * Encode a document as a room state without a running relay, by its engine's
+ * binding: a session's first state (0077), written by a client id of its own,
+ * as any new Y.Doc has, with what features keep for this host's person seeded
+ * (0082). Two states made apart from one text are two histories: combined, the
+ * text would be there twice. So a session is never combined with another.
  */
-export function encodeDoc(doc: PMNode, features?: { person: string; seed: FeatureSeed }): Uint8Array {
+export function encodeState<D>(content: RoomContent<D>, doc: D, features?: { person: string; seed: FeatureSeed }): Uint8Array {
   const ydoc = new Y.Doc();
-  ydoc.transact(() => prosemirrorToYXmlFragment(doc, ydoc.getXmlFragment(FRAGMENT)));
-  if (features) seedIn(ydoc, doc.type.schema, features.person, features.seed);
+  ydoc.transact(() => content.seed(ydoc, doc));
+  if (features) seedIn(ydoc, content, features.person, features.seed);
   return Y.encodeStateAsUpdate(ydoc);
 }
 
 /** What features keep in a room's state (one not loaded: kept to open, or unwritten), and where its anchors are (0082). */
-export function featuresOfState(state: Uint8Array, schema: Schema): FeatureView {
+export function featuresOfState(state: Uint8Array, positions: Positions): FeatureView {
   const ydoc = new Y.Doc();
   Y.applyUpdate(ydoc, state);
-  return viewOf(ydoc, schema);
+  return viewOf(ydoc, positions);
 }
 
-/** Apply a document to a saved room state as a minimal difference; returns the new state. */
-export function patchState(state: Uint8Array, next: PMNode): Uint8Array {
+/** Apply a document to a saved room state as a minimal difference, by its engine's binding; returns the new state. */
+export function patchState<D>(state: Uint8Array, content: RoomContent<D>, next: D): Uint8Array {
   const ydoc = new Y.Doc();
   Y.applyUpdate(ydoc, state);
-  const fragment = ydoc.getXmlFragment(FRAGMENT);
-  ydoc.transact(() => updateYFragment(ydoc, fragment, next, { mapping: new Map(), isOMark: new Map() }), HOST_ORIGIN);
+  ydoc.transact(() => content.update(ydoc, next), HOST_ORIGIN);
   return Y.encodeStateAsUpdate(ydoc);
 }
 
@@ -421,8 +417,9 @@ export function combineStates(...states: Uint8Array[]): Uint8Array {
   return Y.mergeUpdates(states);
 }
 
-export function decodeDoc(state: Uint8Array, schema: Schema): PMNode {
+/** A room state's document, as its engine's binding reads it. */
+export function decodeState<D>(state: Uint8Array, content: RoomContent<D>): D {
   const ydoc = new Y.Doc();
   Y.applyUpdate(ydoc, state);
-  return yXmlFragmentToProseMirrorRootNode(ydoc.getXmlFragment(FRAGMENT), schema);
+  return content.read(ydoc);
 }

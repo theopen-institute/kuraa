@@ -8,9 +8,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { hashText } from '@kuraa-writer/kernel';
 import { rmarkdown } from '@kuraa-writer/format-rmarkdown';
-import { connectHeadless } from '@kuraa-writer/session/testing';
-import type { ChunkOutput, RunRecord } from '@kuraa-writer/session/model';
+import { connectHeadless } from '@kuraa-writer/session-prosemirror/testing';
+import type { ChunkOutput, RunRecord } from '@kuraa-writer/run-kit';
 import { startHost, type RunningHost } from '../src/index.js';
+import { runsSaid } from '../src/run-messages.js';
 import { podmanWorks } from '@kuraa-writer/env-podman';
 import { STANDARD_CODE, withCode } from './code-features.js';
 
@@ -149,9 +150,9 @@ describe.skipIf(!PODMAN_OK)('running R chunks', () => {
       await run('1', 'r first', 'first');
       const second = await run('2', 'r first', 'first');
       await new Promise((r) => setTimeout(r, 200));
-      const states = c.messages.filter((m) => m.type === 'run').map((m) => (m as { run: RunRecord }).run.state);
+      const states = runsSaid(c.messages).filter((m) => m.type === 'run').map((m) => (m as { run: RunRecord }).run.state);
       expect(states).toEqual(['queued', 'running', 'done', 'queued', 'running', 'done']);
-      expect(c.messages.some((m) => m.type === 'run-session' && m.session.state === 'ready' && m.session.engine === 'r' && m.session.environment === 'podman')).toBe(true);
+      expect(runsSaid(c.messages).some((m) => m.type === 'run-session' && m.session.state === 'ready' && m.session.engine === 'r' && m.session.environment === 'podman')).toBe(true);
 
       await running.close();
       running = await startHost({ dir, port: 0, ...withCode(STANDARD_CODE), run: { engines: ['r'] } });

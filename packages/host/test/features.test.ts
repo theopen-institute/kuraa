@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { Transform } from 'prosemirror-transform';
 import type { Node as PMNode } from 'prosemirror-model';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
-import { connectHeadless, featureUpdate, type HeadlessClient } from '@kuraa-writer/session/testing';
+import { connectHeadless, featureUpdate, type HeadlessClient } from '@kuraa-writer/session-prosemirror/testing';
 import { z } from 'zod';
 import { contribute, contributeOpened, defineHost, contributionPoint, route, type WorkspaceContext, type FeatureEvents, type HostFeature } from '@kuraa-writer/host-kit';
 import { markLengthsFeature, marksFeature, readMarks } from '@kuraa-writer/feature-example';

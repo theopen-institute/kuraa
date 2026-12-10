@@ -14,7 +14,7 @@ import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { Transform } from 'prosemirror-transform';
 import { libgit } from '@kuraa-writer/git-native';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
-import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session/testing';
+import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session-prosemirror/testing';
 import { initWorkspace, personKeys, startHost, type RunningHost } from '@kuraa-writer/host';
 import { kokoroDir, languagesDir } from '../../voice-kokoro/src/download.js';
 

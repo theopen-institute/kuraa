@@ -3,7 +3,8 @@
 // with edits kept from before the host last stopped, and a new document's beginning.
 import { existsSync } from 'node:fs';
 import type { DocumentType } from '@kuraa-writer/kernel';
-import { encodeDoc, type Relay } from '@kuraa-writer/session/server';
+import type { Relay } from '@kuraa-writer/session/server';
+import { encodeDoc } from '@kuraa-writer/session-prosemirror/server';
 import { HttpError } from './errors.js';
 import { readText, spelledOnDisk } from './files.js';
 import { blobId } from './git.js';

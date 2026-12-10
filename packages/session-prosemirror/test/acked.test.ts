@@ -6,8 +6,13 @@ import { Transform } from 'prosemirror-transform';
 import type { Node as PMNode } from 'prosemirror-model';
 import { pandocMarkdown as md } from '../../format-pandoc/src/index.js';
 import { carryOver } from '../../client/src/carry.js';
-import { applyDocument, trackAcknowledged } from '../src/acked.js';
+import { trackAcknowledged } from '../../session/src/acked.js';
+import { readDocument, updateDocument } from '../src/index.js';
 import { decodeDoc, encodeDoc, patchState } from '../src/server.js';
+
+/** A document made the room's as a client's edit (the binding's `apply`). */
+const applyDocument = (ydoc: Y.Doc, doc: PMNode) => ydoc.transact(() => updateDocument(ydoc, doc));
+const asDocs = (ydoc: Y.Doc) => readDocument(ydoc, md.schema);
 
 const NOTES = '# Day one\n\nThe tide was out.\n\nWe counted crabs.\n\n# Day two\n\nIt rained.\n';
 const SIDES: [{ by: string }, { by: string }] = [{ by: 'Bo' }, { by: 'Another device' }];
@@ -30,13 +35,13 @@ describe('edits the host had not acknowledged when their room was replaced', () 
     Y.applyUpdate(old, encodeDoc(md.parse(NOTES).doc));
     let unsynced = 0;
     const acked = trackAcknowledged(old, () => unsynced);
-    expect(acked.unsent(md.schema)).toBeNull();
+    expect(acked.unsent(asDocs)).toBeNull();
     applyDocument(old, insertAt(read(old), 'The tide', 'Bo1: '));
     unsynced = 1;
     unsynced = 0; // the host has it
     applyDocument(old, insertAt(read(old), 'We counted', 'Bo2: '));
     unsynced = 1; // on its way when the room was replaced
-    const carry = acked.unsent(md.schema)!;
+    const carry = acked.unsent(asDocs)!;
     expect(md.serialize(carry.base)).toContain('Bo1: The tide');
     expect(md.serialize(carry.base)).not.toContain('Bo2');
     expect(md.serialize(carry.ours)).toContain('Bo2: We counted');

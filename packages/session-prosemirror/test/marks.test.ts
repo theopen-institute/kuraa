@@ -7,7 +7,8 @@ import * as Y from 'yjs';
 import { Transform } from 'prosemirror-transform';
 import type { Node as PMNode } from 'prosemirror-model';
 import { pandocMarkdown as md } from '../../format-pandoc/src/index.js';
-import { combineStates, decodeDoc, encodeDoc, patchState } from '../src/server.js';
+import { combineStates } from '../../session/src/server.js';
+import { decodeDoc, encodeDoc, patchState } from '../src/server.js';
 
 const through = (doc: PMNode) => decodeDoc(encodeDoc(doc), md.schema);
 

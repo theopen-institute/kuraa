@@ -67,7 +67,7 @@ What the core holds as fundamentals today:
 |---|---|
 | A workspace's structure: its files, their headers, companions, kept files, order | host: `files`, `order`, `kept-files`, `featureFiles`; kernel |
 | Persistence in git: history, commits, merging, what comes in judged | host: `git`, `repository`, `merging`, `committer`, `quarantine`, `history`; libgit2 |
-| Live editing over Yjs: rooms, documents edited together | host: `hub`, rooms; session |
+| Live editing over Yjs: rooms, documents edited together | host: `hub`, rooms; session (engine-neutral, 0627), and ProseMirror's binding to it, session-prosemirror |
 | People, keys and permissions: who someone is, what the policy lets them change | host: `keys`, `devicePeople`, the gate (0099, 0112) |
 | Devices and sync between them: peers, servers, seats | host: `peers/`, server |
 | The file types a workspace holds (§7) | formats' registry |

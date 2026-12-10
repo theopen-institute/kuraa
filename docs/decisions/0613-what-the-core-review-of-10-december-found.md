@@ -38,14 +38,14 @@ that removes kinds of bug, then moves out of the core, then the large files spli
 
 - **H3.** `welcome` and `answerWant` send every record in one message; a frame over 16 MiB closes the link (secret-stream's
   limit), so a workspace past about 25,000 records can no longer be joined, and a member can push it there.
-- **M2.** A commit made outside the app on the branch checked out is never announced (0249's slow outside commit).
-- **M3.** Links (symlinks) get into the workspace's own commits through `stageInto`, and every other device refuses them.
-- **L6.** The index updated after HEAD moved can throw, and the commit is then never announced.
+- **M2.** A commit made outside the app on the branch checked out is never announced (0249's slow outside commit). *Done (repo-robustness).*
+- **M3.** Links (symlinks) get into the workspace's own commits through `stageInto`, and every other device refuses them. *Done (repo-robustness); 0618.*
+- **L6.** The index updated after HEAD moved can throw, and the commit is then never announced. *Done (repo-robustness).*
 - **L7.** Files written whole without `writeAtomic`: `.kuraa-order`, pasted images, `.git/info/exclude`, room marks, and
-  two more.
-- **L8.** Nothing keeps two hosts off one workspace's folder.
-- **L20.** A commit signed by `git commit-tree` (`commit.gpgsign`) has no time limit.
-- **L21.** Packs deleted by `tidy` stay mapped in the other libgit2 thread.
+  two more. *Done (repo-robustness).*
+- **L8.** Nothing keeps two hosts off one workspace's folder. *Done (repo-robustness); 0618.*
+- **L20.** A commit signed by `git commit-tree` (`commit.gpgsign`) has no time limit. *Not a bug: `git commit-tree` does not read `commit.gpgsign` (plumbing: only `-S` signs; tried with git 2.55), so it never waits on a pinentry. But so it never signs either: where the git program is, Kuraa's own commits are not GPG-signed, though 0285 and 0346 say they are. Left for the owner (signing them would want this time limit then).*
+- **L21.** Packs deleted by `tidy` stay mapped in the other libgit2 thread. *Done (repo-robustness).*
 - **M5.** The notes app's worklet decodes each chunk as UTF-8 on its own, so a character split between two is lost.
 - **M6.** Downloaded code that never answers is never marked bad.
 - **M7.** A join or copy ending after its hub closed opens a host nobody closes.

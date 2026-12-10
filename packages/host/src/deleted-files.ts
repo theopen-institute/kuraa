@@ -7,10 +7,10 @@
 // Held until the host next opens the workspace, for a day at most, and the last HOLD_MOST deletes only: an undo is
 // for what was just done, the history keeps the rest.
 import { lstatSync } from 'node:fs';
-import { mkdir, readdir, readFile, rm, rmdir, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, rmdir } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { randomBytes } from './crypto.js';
-import { renameOver } from './files.js';
+import { renameOver, writeAtomic } from './files.js';
 
 /** How many deletes are held at once: the oldest let go of beyond. */
 export const HOLD_MOST = 20;
@@ -188,7 +188,7 @@ export class Holding {
       await rm(this.at, { recursive: true, force: true, maxRetries: 5 }).catch(() => undefined);
       return null;
     }
-    await writeFile(join(this.at, 'note.json'), JSON.stringify(this.note));
+    await writeAtomic(join(this.at, 'note.json'), JSON.stringify(this.note));
     return this.id;
   }
 

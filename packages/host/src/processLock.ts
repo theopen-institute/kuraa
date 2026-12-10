@@ -1,4 +1,5 @@
-// A lock file held by one process on a computer: your settings' store (0205) and a server's folder (0099, 0121). It
+// A lock file held by one process on a computer: your settings' store (0205), a server's folder (0099, 0121), and a
+// workspace's folder, by the hosts of one process (0613 L8: holdFolder). It
 // names its holder's process and when the computer started, so that one left by a process before a restart of the
 // computer, whose number another may have now, is not held (0121). Both runtimes have what it asks: a process's number
 // and whether one runs, and how long the computer has been up (Bare's os and process have both).
@@ -6,8 +7,9 @@
 // Not proper-lockfile: its lock is held by touching it every few seconds, and one not touched within its limit is
 // taken; a laptop asleep, or a phone's app put away, would lose it on waking. And it takes a stale one away and makes
 // its own in two steps, so two taking over at once can each take the other's away (the race takeLock closes).
-import { link, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { link, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { uptime } from 'node:os';
+import { join } from 'node:path';
 import { randomBytes } from './crypto.js';
 
 /** When this computer started, in ms since 1970 (to a second or so: it is said by its uptime). */
@@ -60,6 +62,66 @@ export async function lockForProcess(file: string, o: { mode?: number } = {}): P
       if (Number(text.trim().split(/\s+/)[0]) === process.pid) await rm(file, { force: true });
     },
   };
+}
+
+/** Locks held by this process for several holders in it (holdShared), by file. */
+const shared = new Map<string, { holders: number; taken: Promise<() => Promise<void>> }>();
+/** Locks being let go of by this process, by file: taken again only once they are. */
+const lettingGo = new Map<string, Promise<void>>();
+
+/**
+ * Hold `file` for this process (lockForProcess), shared by every holder in it: taken by the first, let go of by the
+ * last. Refused, with `refused`'s error, where another process holds it. How to let go of it, once for each hold.
+ */
+export async function holdShared(file: string, refused: (heldBy: number) => Error): Promise<() => Promise<void>> {
+  // (Nothing awaited between the last look at what is being let go of and the lock found or begun.)
+  for (let going = lettingGo.get(file); going; going = lettingGo.get(file)) await going;
+  let lock = shared.get(file);
+  if (!lock) {
+    const taken = lockForProcess(file).then((r) => {
+      if ('heldBy' in r) throw refused(r.heldBy);
+      return r.release;
+    });
+    const made = { holders: 0, taken };
+    taken.catch(() => {
+      if (shared.get(file) === made) shared.delete(file);
+    });
+    shared.set(file, made);
+    lock = made;
+  }
+  const held = lock;
+  held.holders++;
+  try {
+    await held.taken;
+  } catch (e) {
+    held.holders--;
+    throw e;
+  }
+  let done = false;
+  return async () => {
+    if (done) return;
+    done = true;
+    if (--held.holders > 0) return;
+    if (shared.get(file) === held) shared.delete(file);
+    const going: Promise<void> = held.taken.then((release) => release()).catch(() => undefined).finally(() => {
+      if (lettingGo.get(file) === going) lettingGo.delete(file);
+    });
+    lettingGo.set(file, going);
+    await going;
+  };
+}
+
+/**
+ * A workspace's folder held by the hosts of this process (0613 L8), by `.git/kuraa/host.lock` in its git folder
+ * (`gitDir`): a host in another process (the command line's, a notes app's, another app's) refused, saying so, rather
+ * than two leading its rooms and taking each other's marks. In one process a hub keeps one to a folder itself (0479).
+ * Not held where KURAA_SHARE_FOLDERS=1 says to share them (`pnpm try`'s pnpm dev, serving your pnpm dev's workspaces
+ * beside it, and saying so).
+ */
+export async function holdFolder(gitDir: string): Promise<() => Promise<void>> {
+  if (process.env.KURAA_SHARE_FOLDERS === '1') return async () => undefined;
+  await mkdir(join(gitDir, 'kuraa'), { recursive: true });
+  return holdShared(join(gitDir, 'kuraa', 'host.lock'), (pid) => new Error(`This workspace's folder is open in another Kuraa on this computer (process ${pid}): one at a time works in a folder. Close it there, then open it here.`));
 }
 
 /**

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { freeName } from '../src/arrange.js';
-import { argumentsOf, bodyFor, kindFoldersMoved, placeFor, withKindFolder, codeSteps, datedIn, fieldValues, latestFirst, LINES, makeStep, nudges, NUDGES, pairsOf, stepsOf, guessKind, kindFields, kindFrom, mapCode, conceptMapFrom, readProject, titleFrom, withKindsFrom, withProjectCode, withProjectLibrary, workflow, type KhaaniDocument } from '../src/method.js';
+import { argumentsOf, bodyFor, kindFoldersMoved, placeFor, withKindFolder, codeSteps, dateFields, datedBy, datedIn, datesSaid, fieldValues, latestFirst, LINES, makeStep, nudges, NUDGES, pairsOf, stepsOf, guessKind, kindFields, kindFrom, mapCode, conceptMapFrom, readProject, titleFrom, withKindsFrom, withProjectCode, withProjectLibrary, workflow, type KhaaniDocument } from '../src/method.js';
 import { codesUnder } from '@kuraa-writer/coding/contract';
 import { checkShape } from '@kuraa-writer/format-kit/shapes';
 import { pandocMarkdown as md } from '@kuraa-writer/format-pandoc';
@@ -208,6 +208,28 @@ describe('kinds copied from another field', () => {
     expect(text).toContain('# mine');
     expect(readProject('S', text).kindsFrom).toEqual({ field: 'type', values: { Observation: 'observation', 'Field memo': 'field-memo' } });
     expect(readProject('S', 'kindsFrom:\n  field: type\n  values:\n    X: not-a-kind\n').kindsFrom).toEqual({ field: 'type', values: {} });
+  });
+});
+
+describe('observations dated from another field (0602)', () => {
+  it('dates an observation by its own date alone, another kind by the latest day its header names', () => {
+    expect(datedBy('observation', { 'khaani-date': '2025-12-13 14:30', 'last-edited-time': '2026-01-02' })).toBe('2025-12-13 14:30');
+    expect(datedBy('observation', { 'created-time': '2025-12-13' })).toBeNull();
+    expect(datedBy('field-memo', { 'created-time': '2025-12-13', 'last-edited-time': '2026-01-02' })).toBe('2026-01-02');
+  });
+
+  it('reads the dates an observation not dated says elsewhere, as khaani-date takes them, leaving out Kuraa’s own', () => {
+    expect(datesSaid({ title: '2025-12-13', 'created-time': '2025-12-13', 'last-edited-time': 'January 2, 2026 3:05 PM', status: 'Done', 'kuraa-document-id': '2025-12-13' }))
+      .toEqual({ 'created-time': '2025-12-13', 'last-edited-time': '2026-01-02 15:05' });
+    expect(datesSaid({ 'khaani-date': '2025-12-01', 'created-time': '2025-12-13' })).toBeNull();
+    expect(datesSaid({ status: 'Done' })).toBeNull();
+  });
+
+  it('offers the fields that date the most first; among as many, when it was made', () => {
+    const d = (datesSaid: Record<string, string> | null) => ({ datesSaid });
+    expect(dateFields([d({ 'last-edited-time': '2026-01-02', 'created-time': '2025-12-13' }), d({ 'last-edited-time': '2026-01-03', 'created-time': '2025-12-14' }), d(null)]))
+      .toEqual([{ field: 'created-time', documents: 2 }, { field: 'last-edited-time', documents: 2 }]);
+    expect(dateFields([d({ when: '2026-01-02' }), d({ when: '2026-01-03', 'created-time': '2025-12-14' })]).map((f) => f.field)).toEqual(['when', 'created-time']);
   });
 });
 

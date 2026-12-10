@@ -2,13 +2,14 @@
 // A kind's own page (0570): every document of the kind in the project, a row each (latest first, or by title), with
 // what it was written from, what it says of its kind (what a reading response reads, a concept map's code and sections,
 // a theory memo's argument), what has been written from it, and when it last changed; its next steps (a few); ＋ a new
-// one. What the method says the kind is, at the top: the page a student comes to, to write one.
+// one. What the method says the kind is, at the top: the page a student comes to, to write one. Observations not
+// dated, where another of their fields says when (0602: an import's `created-time`): dated from it, all at once.
 import { computed, ref } from 'vue';
 import type { PageContext, PageTabFrame } from '@kuraa-writer/page-kit';
 import KindHead from './KindHead.vue';
 import PageHead from './PageHead.vue';
 import StepList from './StepList.vue';
-import { isKind, KIND, KINDS, latestFirst, lineOf, mapCode, stepsOf, type KhaaniDocument } from './method.js';
+import { dateFields, isKind, KIND, KINDS, latestFirst, lineOf, mapCode, stepsOf, type KhaaniDocument } from './method.js';
 import { useProject } from './project.js';
 import { S } from './strings.js';
 
@@ -35,6 +36,12 @@ const steps = computed(() => stepsOf(p.everyStep.value, p.kindOf, [kind]));
 const writtenOf = (d: KhaaniDocument) => d.written.filter((w) => p.kindOf(w) === writtenKind);
 /** Whether any of them names a day in its header (an observation's `date`, an import's `created`): shown, beside when it last changed. */
 const anyDated = computed(() => rows.value.some((d) => d.dated));
+/** Observations not dated, and the fields that could date them (the likeliest first), the one chosen. */
+const undated = computed(() => (kind === 'observation' ? p.ofKind(kind).filter((d) => !d.dated) : []));
+const offeredDates = computed(() => dateFields(undated.value));
+const chosenDate = ref('');
+const dateField = computed(() => (offeredDates.value.some((o) => o.field === chosenDate.value) ? chosenDate.value : (offeredDates.value[0]?.field ?? '')));
+const dateCount = computed(() => offeredDates.value.find((o) => o.field === dateField.value)?.documents ?? 0);
 /** When it last changed, as a day (its history's). */
 const when = (d: KhaaniDocument) => (d.changed ? new Date(d.changed).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) : '');
 </script>
@@ -46,6 +53,16 @@ const when = (d: KhaaniDocument) => (d.changed ? new Date(d.changed).toLocaleDat
     <p v-else-if="!data.project" class="khaani-muted">{{ S.notProject }}</p>
     <template v-else>
       <StepList :p="p" :steps="steps" />
+      <div v-if="offeredDates.length" class="khaani-copy khaani-dates" data-testid="khaani-dates">
+        <span>{{ S.undated(undated.length) }}</span>
+        <label class="khaani-copy-field">
+          {{ S.dateFrom }}
+          <select class="khaani-kind-choice" :value="dateField" data-testid="khaani-dates-field" @change="chosenDate = ($event.target as HTMLSelectElement).value">
+            <option v-for="o in offeredDates" :key="o.field" :value="o.field">{{ S.dateOption(o.field, o.documents) }}</option>
+          </select>
+        </label>
+        <button type="button" class="khaani-step-do" :disabled="!dateCount || !!p.busy.value" data-testid="khaani-dates-go" @click="p.takeDates(dateField)">{{ S.dateInto(dateCount) }}</button>
+      </div>
       <section class="khaani-kind" :data-kind="kind">
         <div class="khaani-table-head">
           <KindHead :p="p" :kind="kind" />

@@ -8,6 +8,8 @@
 // added on Enter or a comma, each drawn as a chip, coloured where `colourOf` says.
 // A date that takes a time (`time`) has a box for it beside the day's, once a day is
 // set, and is written `2026-12-09 14:30`, or the day alone where no time is given.
+// An empty date is drawn empty, its placeholder in it: WebKit (the desktop app's
+// engine) would draw today's date there, faint, as though it were set.
 // `inputId` names its first box, so that a label beside it, pressed, goes to it.
 import { computed, ref, watch } from 'vue';
 
@@ -152,7 +154,8 @@ function tagKey(e: KeyboardEvent) {
       <datalist :id="listId"><option v-for="s in offered" :key="s" :value="s" /></datalist>
     </div>
     <span v-else-if="kind === 'date' && time" class="field-input-daytime">
-      <input :id="inputId" type="date" :value="dayTime.day" :disabled="disabled" :aria-label="label" @change="keepDayTime('day', ($event.target as HTMLInputElement).value)" />
+      <input :id="inputId" type="date" :class="{ 'field-input-date-empty': !dayTime.day }" :value="dayTime.day" :disabled="disabled" :aria-label="label" @change="keepDayTime('day', ($event.target as HTMLInputElement).value)" />
+      <span v-if="!dayTime.day && placeholder" class="field-input-date-placeholder" aria-hidden="true">{{ placeholder }}</span>
       <input
         v-if="dayTime.day"
         type="time"
@@ -163,11 +166,25 @@ function tagKey(e: KeyboardEvent) {
         @change="keepDayTime('time', ($event.target as HTMLInputElement).value)"
       />
     </span>
+    <template v-else-if="kind === 'date'">
+      <input
+        :id="inputId"
+        v-model="text"
+        type="date"
+        :class="{ 'field-input-date-empty': !text }"
+        :disabled="disabled"
+        :aria-label="label"
+        @change="keep"
+        @keydown.enter="keep"
+        @keydown.esc.stop="revert"
+      />
+      <span v-if="!text && placeholder" class="field-input-date-placeholder" aria-hidden="true">{{ placeholder }}</span>
+    </template>
     <template v-else>
       <input
         :id="inputId"
         v-model="text"
-        :type="kind === 'date' ? 'date' : 'text'"
+        type="text"
         :inputmode="kind === 'number' ? 'decimal' : undefined"
         :list="kind === 'text' && suggestions?.length ? listId : undefined"
         :placeholder="placeholder"
@@ -189,6 +206,15 @@ function tagKey(e: KeyboardEvent) {
 .field-input-imputed > input, .field-input-imputed > select, .field-input-imputed .field-input-tag, .field-input-imputed .field-input-check { opacity: 0.55; }
 .field-input-daytime { flex: 1; min-width: 0; display: flex; gap: var(--sp-4); }
 .field-input-daytime > input { min-width: 0; font: inherit; }
+.field-input:has(> .field-input-date-placeholder), .field-input-daytime { position: relative; }
+.field-input-date-empty:not(:focus)::-webkit-datetime-edit { visibility: hidden; }
+.field-input-date-placeholder {
+  position: absolute; inset: 0 auto 0 0; display: flex; align-items: center; padding: 0 var(--sp-6);
+  color: var(--muted); pointer-events: none; white-space: nowrap; overflow: hidden;
+}
+input:focus + .field-input-date-placeholder { display: none; }
+/* Where the engine draws its own empty date (Firefox's dd/mm/yyyy), that alone. */
+@supports not selector(::-webkit-datetime-edit) { .field-input-date-placeholder { display: none; } }
 .field-input-check { display: flex; align-items: center; min-height: 24px; }
 .field-input-clear { flex: none; border: 0; background: none; color: var(--muted); padding: 0 var(--sp-4); font-size: var(--fs-14); line-height: 1; }
 .field-input-clear:hover { color: var(--text); }

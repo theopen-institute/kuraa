@@ -20,8 +20,8 @@ import { rm } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
 import type { Repository } from '../repository.js';
 import { serialQueue } from '../serial.js';
-import { judge, policyEntry, readRecord, recordKey, sign, heldMessage, signRecord, signsMessage, vouchMessage, witnessMessage, type MemberRecord, type RecordKind, type Standing } from './records.js';
-import { CHANGES_WORKSPACE, KNOWN_RULES, PolicyTooLarge, opHash, policyMessage, admittedGrantMessage, boundGrantMessage, spaceIdFor, linkProofMessage, makeOp, WORKSPACE, type JoinRole, type Policy, type PolicyEntry, type PolicyOp, type Role } from './policy.js';
+import { policyEntry, readRecord, recordKey, sign, heldMessage, signRecord, signsMessage, vouchMessage, witnessMessage, type MemberRecord, type RecordKind } from './records.js';
+import { CHANGES_WORKSPACE, KNOWN_RULES, opHash, policyMessage, admittedGrantMessage, boundGrantMessage, spaceIdFor, linkProofMessage, makeOp, WORKSPACE, type JoinRole, type Policy, type PolicyEntry, type PolicyOp, type Role } from './policy.js';
 import { eventHash, type IdentityState, type KeyEvent } from './kel.js';
 import { identityKeyOf, type Person, type Vouched } from './person.js';
 import { NOT_CONFIRMED, describeChange, type PresentSigner, type PresentVouch } from './present.js';
@@ -35,31 +35,11 @@ import { Inviting } from './inviting.js';
 import type { InviteLink, IssuedLink, LinkHints } from './invite.js';
 import { SECRET_KINDS, WorkspaceSecret } from './workspaceSecret.js';
 import { Remotes } from './remotes.js';
+import { CHANGES_WHO, POLICY_KINDS, RecordIntake } from './intake.js';
 
 
 /** At most this many records prove a device to be in (Identity.proof). */
 export const MAX_PROOF = 200;
-
-/** The records the policy is worked out from: its operations, and who people are (0099: its memo is keyed on these). */
-const POLICY_KINDS = new Set<RecordKind>(['policy', 'key-event', 'vouch', 'revoke-key', 'held', 'witness']);
-
-/**
- * The most records of who people are a workspace keeps (as 0136 for its operations, OPERATIONS_MOST): their
- * identities' events, vouches, the key each device signs with, servers' marks, devices' witnesses (0473, M2). Each is taken from whichever device
- * passes it on, before anything shows its maker to be in (records.ts, selfProven), and a device let in can make any
- * number. Past this, none of those last offered is kept, and the device says so. Far more than people make: a
- * workspace has no more people than its operations let in, each with a few of these.
- */
-export const PEOPLE_RECORDS_MOST = 50_000;
-const PEOPLE_KINDS = new Set<RecordKind>(['key-event', 'vouch', 'signs', 'held', 'witness']);
-
-/** A workspace's records of who people are, more than are kept (PEOPLE_RECORDS_MOST). */
-export class PeopleTooMany extends Error {
-  constructor(readonly records: number) {
-    super(`This workspace's records of people and their keys are too many to keep (${records}): someone in it made far more than people do. Those offered past them are not taken on this device.`);
-    this.name = 'PeopleTooMany';
-  }
-}
 
 /** This computer's key dropped here (0072): nothing it signs counts in this workspace (0138). */
 /** Removing a device that signs with this computer's key: another copy of the workspace here (0138; peers.ts, cli.ts). */
@@ -73,9 +53,6 @@ const NO_POLICY = 'This workspace has no policy yet';
 
 /** What a record made here (Identity.decide) carries besides its kind and subject. */
 type Decided = { held?: true; keyName?: string; seat?: string; keyNameProof?: string; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; op?: PolicyOp; parents?: string[]; signer?: string; heads?: string[]; policyHeads?: string[]; topic?: string; expires?: number; at?: number; lost?: true; writer?: string; encryptionKey?: string; previous?: string };
-
-/** The kinds of record that may change which devices are in the workspace, or out, and who its admins are. */
-const CHANGES_WHO = new Set<RecordKind>(['policy', 'vouch', 'key-event', 'signs', 'revoke-key', 'remove', 'held', 'witness']);
 
 export class Identity {
   /** Changes to the members, one at a time (a device may be paired by two routes at once). */
@@ -91,6 +68,8 @@ export class Identity {
   private readonly secret: WorkspaceSecret;
   /** The devices in git config, as remotes (remotes.ts). */
   private readonly remoteSet: Remotes;
+  /** Records from another device taken (intake.ts). */
+  private readonly intake: RecordIntake;
 
   constructor(private readonly git: Repository, private readonly stateDir: string) {
     this.settings = new WorkspaceConfig(git, stateDir);
@@ -136,6 +115,30 @@ export class Identity {
       devices: () => this.devices(),
       removed: () => this.removed(),
       devicesOf: (workspace) => this.devicesOf(workspace),
+    });
+    this.intake = new RecordIntake({
+      serial: this.serial,
+      store: this.store,
+      workspace: () => this.workspace(),
+      deviceKey: () => this.deviceKey(),
+      records: () => this.records(),
+      policy: () => this.policy(),
+      devices: () => this.devices(),
+      members: () => this.members(),
+      managers: () => this.managers(),
+      clock: () => this.clock(),
+      baseWriter: () => this.baseWriter,
+      applyOrLater: (r, o) => this.applyOrLater(r, o),
+      applySecret: () => this.secret.applySecret(),
+      reconcileNow: () => this.reconcileNow(),
+      syncRemotesOrLater: () => this.syncRemotesOrLater(),
+      unapplied: () => this.unapplied,
+      markUnapplied: () => {
+        this.unapplied = true;
+      },
+      forgetPolicy: () => {
+        this.policyMemo = null;
+      },
     });
   }
 
@@ -1144,23 +1147,6 @@ export class Identity {
     await this.setPin(await this.makePolicy({ t: 'genesis', admins: [person], legacy: false }, key));
   }
 
-  /** What this device knows, to judge a record by. */
-  private async standing(): Promise<Standing> {
-    const ws = await this.workspace();
-    const { out, back } = await this.devices();
-    return {
-      workspace: ws?.id ?? '',
-      self: (await this.deviceKey()).publicKey.toString('hex'),
-      members: new Set((await this.members()).map((m) => m.key)),
-      removed: new Set(out),
-      // A device that may come back (0433): what it says of its new key and its person's vouch is taken (judge).
-      back,
-      ...(await this.managers()),
-      // Records dated ahead of this device's clock wait (FUTURE_MS).
-      now: this.clock(),
-    };
-  }
-
   /**
    * Drop one of a person's signing keys here (0072): the computer that signs
    * with it stops syncing, and what it signs from now on counts for nothing; what
@@ -1272,113 +1258,14 @@ export class Identity {
     return r;
   }
 
-  /**
-   * Records from another device: each taken as records.ts (judge) says, until
-   * no more can be (one taken may make another's maker known to be in).
-   * Returns those taken.
-   */
+  /** Records from another device, each taken as records.ts (judge) says, until no more can be; those taken (intake.ts). */
   takeRecords(list: unknown[]): Promise<MemberRecord[]> {
-    return this.serial(async () => {
-      // Kept all at once, written down once (not the whole file again for each).
-      const taken = await this.store.batch(async () => {
-        const was = await this.records();
-        try {
-          const kept = await this.takeNow(list);
-          // What they make of the policy can be worked out, or none of them is kept (0136).
-          if (kept.some((r) => POLICY_KINDS.has(r.kind))) await this.policy();
-          return kept;
-        } catch (e) {
-          if (!(e instanceof PolicyTooLarge) && !(e instanceof PeopleTooMany)) throw e;
-          await this.setBack(was, e);
-          return [];
-        }
-      });
-      // Into the base at once, where this device writes (0504): what it takes counts here as it did before.
-      const ofBase = taken.filter((r) => BASE_KINDS.has(r.kind));
-      const order = this.baseWriter && ofBase.length ? await this.baseWriter(ofBase) : null;
-      if (order) await this.store.writeOrder(order);
-      return taken;
-    });
+    return this.intake.takeRecords(list);
   }
 
-  /**
-   * Why this workspace's records are no longer taken here, if they are not (0136): with those last
-   * offered, its history of permissions was more than is worked out (PolicyTooLarge), or its records
-   * of who people are more than are kept (PeopleTooMany). Someone in
-   * the workspace made far more operations than people do, by design; every device they reach
-   * would be held for minutes, or stopped, at each start. This device keeps the policy as it was
-   * and takes none of them, nor (as each device passes them on with the rest) what comes with them.
-   */
-  tooLarge: string | null = null;
-  /** Records offered and not kept for that, by signature: not worked out again each time they are passed on. */
-  private readonly refused = new Set<string>();
-
-  /** The records as they were before some were taken that made the policy too large to work out (or people's records too many); those, remembered as refused. */
-  private async setBack(was: MemberRecord[], why: PolicyTooLarge | PeopleTooMany): Promise<void> {
-    const had = new Set(was.map((r) => r.sig));
-    // Never more remembered than a few floods' worth: past that, forgotten, and worked out again if offered.
-    if (this.refused.size > 100_000) this.refused.clear();
-    for (const r of await this.records()) if (!had.has(r.sig)) this.refused.add(r.sig);
-    await this.store.restore(was);
-    this.policyMemo = null;
-    this.tooLarge = why.message;
-    // What taking them did to git's settings (remotes, the secret), as the records kept say.
-    this.unapplied = true;
-    await this.reconcileNow().catch(() => undefined);
-  }
-
-  private async takeNow(list: unknown[]): Promise<MemberRecord[]> {
-    if (this.unapplied) await this.reconcileNow();
-    const known = new Set([...(await this.records()).map((r) => r.sig), ...this.refused]);
-    // Those held already (or refused) passed over before their signatures are checked: every device passes on all it has.
-    const sigOf = (v: unknown) => (typeof v === 'object' && v !== null ? (v as { sig?: unknown }).sig : undefined);
-    let waiting = list.filter((v) => !known.has(sigOf(v) as string)).map(readRecord).filter((r): r is MemberRecord => !!r);
-    const taken: MemberRecord[] = [];
-    if (!waiting.length) return taken;
-    let secret = false;
-    // What this device knows, read once and kept up to date as records are taken.
-    const standing = await this.standing();
-    for (let progress = true; progress && waiting.length;) {
-      progress = false;
-      const next: MemberRecord[] = [];
-      // Who is an admin, worked out again once a round (0071), not after each record: a record that waits for
-      // what one taken this round says is judged again in the next.
-      let stale = false;
-      for (const r of waiting) {
-        const verdict = judge(r, standing);
-        if (verdict === 'take') {
-          // One that says what a newer record says already is passed over: nothing changes.
-          if (!(await this.store.keepRecord(r))) continue;
-          // The secret, its mark (0517), and who is out (whose secret counts, 0136): applied once all are taken, not worked out for each.
-          if (SECRET_KINDS.has(r.kind) || CHANGES_WHO.has(r.kind)) secret = true;
-          await this.applyOrLater(r, { rethrow: false, secretLater: true });
-          // Who is in, and who is an admin, may have changed: a record waiting for that is judged again.
-          if (CHANGES_WHO.has(r.kind)) stale = true;
-          taken.push(r);
-          progress = true;
-        } else if (verdict === 'wait') next.push(r);
-      }
-      if (stale) Object.assign(standing, await this.standing());
-      waiting = next;
-    }
-    // No more records of who people are than a workspace has (PEOPLE_RECORDS_MOST): past that, none of these is kept
-    // (takeRecords). A count every device holding the same records comes to alike.
-    if (taken.some((r) => PEOPLE_KINDS.has(r.kind))) {
-      let people = 0;
-      for (const r of this.store.batchList ?? (await this.records())) if (PEOPLE_KINDS.has(r.kind)) people++;
-      if (people > PEOPLE_RECORDS_MOST) throw new PeopleTooMany(people);
-    }
-    if (secret) {
-      await this.secret.applySecret().catch((e: Error) => {
-        // A policy too large to work out is the caller's to undo (takeRecords); anything else, tried again later.
-        if (e instanceof PolicyTooLarge) throw e;
-        this.unapplied = true;
-      });
-    }
-    // One could not be applied: try again now, and if that fails too, before the next change.
-    if (this.unapplied) await this.reconcileNow().catch(() => undefined);
-    if (taken.length) await this.syncRemotesOrLater();
-    return taken;
+  /** Why this workspace's records are no longer taken here, if they are not (0136: intake.ts). */
+  get tooLarge(): string | null {
+    return this.intake.tooLarge;
   }
 
   // Invite links (inviting.ts) ----------------------------------------------

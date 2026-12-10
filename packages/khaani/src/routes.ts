@@ -105,7 +105,7 @@ export const UNMAKE_PROJECT = defineRoute({
   reply: z.object({ folder: z.string() }),
 });
 
-/** A new document of a kind in a project, by its title; written from another (`from`, a path), an argument of it taken up (`argument`), dated (`date`). */
+/** A new document of a kind in a project, by its title; written from another (`from`, a path), an argument of it taken up (`argument`), what it reads (`source`), dated (`date`). */
 export const NEW_DOCUMENT = defineRoute({
   method: 'POST',
   path: 'new',
@@ -117,6 +117,8 @@ export const NEW_DOCUMENT = defineRoute({
     argument: z.string().optional(),
     /** A concept map's code (its id in the codebook). */
     code: z.string().optional(),
+    /** What a reading response reads (`source`): an item of a reference library, by its address. */
+    source: z.string().optional(),
     /** The day it is dated (`khaani-date`), as the writer's computer says it is: an observation's. */
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'date: a day, as 2026-12-10').optional(),
   }),

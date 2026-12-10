@@ -20,8 +20,13 @@
 .khaani-view [data-kind='reading-response'], .khaani-view [data-kind='literature-memo'], .khaani-view [data-line='reading'] { --khaani-hue: #7c3aed; }
 .khaani-view [data-kind='concept-map'], .khaani-view [data-kind='theory-memo'], .khaani-view [data-line='concepts'] { --khaani-hue: #c2410c; }
 
-/* Quick start, at the very top: each a thing begun in a line, side by side where there is room. */
-.khaani-quick { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: var(--sp-12); }
+/* Quick start, at the very top: each a thing begun in a line, one under another. */
+.khaani-quick { display: flex; flex-direction: column; gap: var(--sp-12); }
+.khaani-quick-matches { list-style: none; margin: var(--sp-3) 0 0; padding: var(--sp-3); border: 1px solid var(--border); border-radius: var(--r-6); background: var(--panel); }
+.khaani-quick-match { display: flex; flex-direction: column; padding: var(--sp-3) var(--sp-6); border-radius: var(--r-6); cursor: pointer; }
+.khaani-quick-match[aria-selected='true'] { background: var(--selected); }
+.khaani-quick-match-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.khaani-quick-hint { margin: 0; font-size: var(--fs-12); }
 .khaani-quick-one { display: flex; flex-direction: column; gap: var(--sp-6); padding-left: var(--sp-10); border-left: 3px solid var(--khaani-hue, var(--border)); }
 .khaani-quick-label { font-size: var(--fs-13, 13px); font-weight: 600; }
 

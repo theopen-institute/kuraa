@@ -80,7 +80,7 @@ const when = (d: KhaaniDocument) => (d.changed ? new Date(d.changed).toLocaleDat
                 <template v-for="(f, i) in d.from" :key="f"><template v-if="i">, </template><button type="button" class="khaani-link" @click="p.open(f, $event)">{{ p.titleOf(f) }}</button></template>
                 <span v-if="d.fromMissing" class="khaani-warn"> {{ S.fromMissing(d.fromMissing) }}</span>
               </td>
-              <td v-if="kind === 'reading-response'" :class="{ 'khaani-muted': !d.source }">{{ d.source ?? S.noSource }}</td>
+              <td v-if="kind === 'reading-response'" :class="{ 'khaani-muted': !d.source }">{{ d.source ? p.sourceLabel(d.source) : S.noSource }}</td>
               <td v-if="kind === 'theory-memo'">{{ d.argument ? `“${d.argument}”` : '' }}</td>
               <td v-if="kind === 'concept-map'">{{ mapCode(d, p.codes.value)?.label ?? d.code ?? '' }}</td>
               <td v-if="kind === 'concept-map'" class="khaani-meta">{{ p.mapLine(d) }}</td>

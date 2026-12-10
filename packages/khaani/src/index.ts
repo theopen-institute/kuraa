@@ -280,7 +280,7 @@ export const khaaniFeature = defineHost({
           return { folder };
         })),
         // A new document of a kind, in the kind's folder in the project: its header its title, its kind, what it was
-        // written from (by id: given one where it has none) and the day it is dated (the client's, whose day it is), its
+        // written from (by id: given one where it has none), what it reads (a reading response's) and the day it is dated (the client's, whose day it is), its
         // body what the kind begins with.
         route(NEW_DOCUMENT, ({ body, person }) => one(async () => {
           const project = await projectAt(folderParam(body.folder));
@@ -310,6 +310,7 @@ export const khaaniFeature = defineHost({
           if (from) fields.from = [from];
           if (body.argument) fields.argument = body.argument.trim();
           if (body.code && kind === 'concept-map') fields.code = body.code;
+          if (body.source?.trim() && kind === 'reading-response') fields.source = body.source.trim();
           if (body.date) fields[DATE_FIELD] = body.date;
           // Begun from its kind's shape, or the workspace's in its place where one applies to it (0586 step 4), and
           // recording its version where that shape says so.

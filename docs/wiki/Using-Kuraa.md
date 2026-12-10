@@ -530,7 +530,8 @@ name, with ▾ after it, is a menu: the workspace's other views, where it has so
 folder and what the views add (as **＋** right-clicked) ([decision 0156](../decisions/0156-the-sidebars-header.md),
 [0565](../decisions/0565-the-workspace-at-the-top.md), [0568](../decisions/0568-one-line-one-menu-one-button.md)).
 The name opens the menu of places: the workspaces; apart below them yours, the **Library** and **Devices** (and what other
-components add), the same whichever workspace is open; and **Settings…** at its foot, opened at You. At one of yours, the bar
+components add), the same whichever workspace is open; and **Settings…** at its foot, opened at You. The quiet gear at the
+top line's right opens Settings too ([decision 0590](../decisions/0590-settings-beside-the-workspace-name.md)). At one of yours, the bar
 above it says where what you do there goes, **Into** and the workspace, with its light: choose another there and it opens,
 and you stay where you are. Choosing a workspace in the header's menu shows its files. Which of yours you were at is kept
 for you, not for each workspace, and so is where you were in it: what you typed, the collection or the folders open, how

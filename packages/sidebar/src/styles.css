@@ -41,7 +41,7 @@
 .sidebar-bar .sidebar-bar-button:hover:not(:disabled) { background: var(--selected); color: var(--text); }
 .sidebar-bar .file-icon { width: 15px; height: 15px; margin: 0; color: inherit; }
 /* Its foot (0565): the sidebar put away at its right; the core's button that brings it back is at the window's lower
-   left (bottom 6px, left 8px). Settings is in the header's menu (0429). */
+   left (bottom 6px, left 8px). Settings is in the header's menu (0429), and a gear at its right (0590). */
 .sidebar-foot { flex: none; display: flex; align-items: center; justify-content: flex-end; padding: var(--sp-6) var(--sp-8); }
 .sidebar-foot .sidebar-foot-button { display: grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--r-6); background: none; color: var(--muted); }
 @media (hover: hover) { .sidebar-foot .sidebar-foot-button:hover { background: var(--selected); color: var(--text); } }
@@ -77,6 +77,12 @@
   .sidebar-bar .sidebar-new-main:active:not(:disabled), .sidebar-connection-light.sidebar-trouble:active { background: var(--selected); }
 }
 .sidebar-new-main svg { display: block; }
+/* Settings at the top line's right (0590): quiet, fainter than the bar's buttons until pointed at, focused or pressed. */
+.sidebar-header .sidebar-settings { display: grid; place-items: center; flex: none; width: 26px; height: 26px; margin-right: -4px; padding: 0; border: 0; border-radius: var(--r-6); background: none; color: var(--muted); opacity: 0.6; transition: opacity 120ms ease, background-color 120ms ease; }
+.sidebar-header .sidebar-settings:focus-visible { opacity: 1; }
+@media (hover: hover) { .sidebar-header .sidebar-settings:hover { opacity: 1; background: var(--selected); color: var(--text); } }
+.sidebar-header .sidebar-settings:active { opacity: 1; background: var(--selected); color: var(--text); }
+.sidebar-header .sidebar-settings .file-icon { width: 15px; height: 15px; margin: 0; color: inherit; }
 .sidebar-search { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--sp-7); height: 28px; padding: 0 var(--sp-6) 0 var(--sp-8); border: 1px solid var(--border); border-radius: var(--r-7); background: var(--surface); color: var(--muted); cursor: text; }
 .sidebar-search:hover { border-color: color-mix(in srgb, var(--muted) 45%, var(--border)); }
 .sidebar-search:focus-within { border-color: var(--accent); }
@@ -94,7 +100,7 @@
 @media (pointer: coarse) {
   .sidebar-bar .sidebar-bar-button, .sidebar-foot .sidebar-foot-button { width: 44px; height: 44px; }
   .sidebar-bar .sidebar-bar-views { height: 44px; }
-  .sidebar-bar .sidebar-new-main { width: 44px; height: 44px; }
+  .sidebar-bar .sidebar-new-main, .sidebar-header .sidebar-settings { width: 44px; height: 44px; }
   .sidebar-search { height: 44px; }
   .sidebar-search input { min-height: 0; }
   .sidebar-title { min-height: 44px; }

@@ -21,13 +21,17 @@ final class NotesHost: ObservableObject {
     guard worklet == nil else { return }
     started = Date()
     do {
+      // V8 set to keep less (0601 §5): its heap about 11 MB smaller, the host's most held 71 → 55 MB, its ready a few
+      // tens of ms later if at all. Before the first worklet starts.
+      Worklet.optimizeForMemory(true)
       let worklet = try Worklet()
       let ipc = try IPC(worklet: worklet)
       var arguments = [
         "KURAA_NOTES_DIR=\(folder.path)",
         "KURAA_NOTES_DATA=\(data.path)",
+        // libgit2 on the host's own thread, as the notes entry has it (build.mjs): no thread of libgit2's, and with it
+        // no git-worker.bundle.
         "KURAA_GIT=libgit2-alone",
-        "KURAA_GIT_WORKER=\(bundles.appendingPathComponent("git-worker.bundle").path)",
         "KURAA_DEVICE_NAME=\(Host.current().localizedName ?? "Mac") (notes)",
       ]
       if let invite { arguments.append("KURAA_INVITE=\(invite)") }

@@ -24,7 +24,7 @@ const COUNTS = defineRoute({ method: 'GET', path: 'counts', reply: z.object({ co
 const PING = defineRoute({ method: 'GET', path: 'ping', reply: z.string() });
 import { searchFeature } from '@kuraa-writer/search';
 import { startHost, type RunningHost } from '../src/index.js';
-import { keptInWorkspace } from '../src/features.js';
+import { keptInWorkspace } from '../src/feature-disk.js';
 import { checkFeatures } from '../src/feature-shape.js';
 import { manifestOf } from './manifest-of.js';
 import { createPerson } from '../src/peers/person.js';

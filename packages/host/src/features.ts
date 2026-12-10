@@ -15,11 +15,9 @@
 //   when the room's document is written, by the device that leads the room;
 // - tells features what happened, after it happened (they cannot refuse it);
 // - routes /api/features/<id>/… to them, and lets them write only their own files.
-import { constants } from 'node:fs';
-import { lstat, mkdir, open, readdir, readFile, rm, rmdir } from 'node:fs/promises';
+import { lstat, mkdir, readdir, readFile, rm, rmdir } from 'node:fs/promises';
 import { writeAtomic } from './files.js';
-import { isUtf8 } from 'node:buffer';
-import { dirname, join } from 'node:path';
+import { dirname } from 'node:path';
 import { documentOfFiles, inAppFolder, sourceMapOf, type DocumentType, type ParsedDocument, type ShownText } from '@kuraa-writer/kernel';
 import { HookBus, type HookEvent } from './hook-bus.js';
 import {
@@ -43,6 +41,7 @@ import { coreKnows, coreWritten } from './workspaceFormat.js';
 import { type NetworkRule } from './network.js';
 import { checkFeatures, knownFeatures, type KnownFeature } from './feature-shape.js';
 import { CORE_STORED, asStored, editablePath, featurePath, nameMatches, pathMatches } from './feature-paths.js';
+import { keptFormatFile, keptInWorkspace, present, readPlain, readPlainBytes } from './feature-disk.js';
 import { componentBase, KURAA_HOST_CREDENTIALS, KURAA_HOST_DOWNLOADS, KURAA_HOST_PERSON, type ComponentPort } from './component-base.js';
 
 /** What the host gives this module: as little of itself as it needs. */
@@ -214,78 +213,6 @@ const SLOT_WORDS: { readonly [slot in WorkspaceSlot]: string } = {
 const isThenable = (v: unknown): v is PromiseLike<unknown> => !!v && (typeof v === 'object' || typeof v === 'function') && typeof (v as { then?: unknown }).then === 'function';
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
-
-/** A file's text, if it is a plain file (never through a link) holding UTF-8; else null. */
-export async function readPlain(abs: string, maxBytes = Infinity): Promise<string | null> {
-  const bytes = await readPlainBytes(abs, maxBytes);
-  return bytes && isUtf8(bytes) ? bytes.toString('utf8') : null;
-}
-
-/** A file's bytes, if it is a plain file (never through a link) no larger than `maxBytes`; else null. */
-async function readPlainBytes(abs: string, maxBytes = Infinity): Promise<Buffer | null> {
-  let fh;
-  try {
-    fh = await open(abs, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
-  } catch {
-    return null;
-  }
-  try {
-    const st = await fh.stat();
-    if (!st.isFile() || st.size > maxBytes) return null;
-    return await fh.readFile();
-  } finally {
-    await fh.close();
-  }
-}
-
-/** Whether anything is at a path: a file of any kind, a folder, a link. */
-async function present(abs: string): Promise<boolean> {
-  try {
-    await lstat(abs);
-    return true;
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === 'ENOENT' || (e as NodeJS.ErrnoException).code === 'ENOTDIR') return false;
-    throw e;
-  }
-}
-
-/**
- * A file a feature's workspace part keeps on this device (0125, 0417 §4: `kept`): .git/kuraa/features/<id>/<name>.json,
- * never synced or committed. `write` and `setJson` through a file beside it, renamed into place.
- */
-export function keptInWorkspace(id: string, gitDir: () => Promise<string>, name: string): Kept {
-  if (!KEPT_NAME.test(name)) throw new Error(`"${name}" is not a name for a file kept by ${id} (${KEPT_NAME})`);
-  const file = async () => join(await gitDir(), 'kuraa', 'features', id, `${name}.json`);
-  return keptAs({
-    read: async () => readFile(await file(), 'utf8').catch(() => null),
-    write: async (text) => {
-      const at = await file();
-      await mkdir(dirname(at), { recursive: true });
-      await writeAtomic(at, text);
-    },
-    remove: async () => rm(await file(), { force: true }),
-  });
-}
-
-/** A kept file read and written as text, given JSON too (Kept). */
-export function keptAs(text: Pick<Kept, 'read' | 'write' | 'remove'>): Kept {
-  return {
-    ...text,
-    json: async () => {
-      const t = await text.read();
-      if (t === null) return null;
-      try {
-        return JSON.parse(t) as Json;
-      } catch {
-        return null;
-      }
-    },
-    setJson: (value) => text.write(JSON.stringify(value)),
-  };
-}
-
-/** The format a feature's workspace part last kept what it keeps at (HostFeature.format), beside it, in no name a part may take. */
-const keptFormatFile = async (gitDir: () => Promise<string>, id: string) => join(await gitDir(), 'kuraa', 'features', id, '_format.json');
 
 /** A feature open for the workspace: its part, the bus it listens on, its context, and contributions made from it (contributeOpened). */
 interface OpenFeature {

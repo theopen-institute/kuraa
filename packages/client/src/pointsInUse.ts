@@ -14,7 +14,7 @@
 // (pointsServed.ts), and its manifest naming `shell.providers` names those points (namesPoint, through its retirement's
 // `names`). One built against `shell.tabs` 1 has its document tabs read as surfaces (`shell.document-surface`, 0434 §5),
 // and its manifest naming `shell.tabs` 1 names that point (its step's `names`).
-import { KURAA_FILE_MARKS, SHELL_CITING, SHELL_FOLDER_TEXT, SHELL_MENUS_2, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_SEARCH, SHELL_DOCUMENT_SURFACE, SHELL_SETTINGS, SHELL_TABS_2, SHELL_THEME_EDITOR, SHELL_VIEWS, chosenOf, pointKey, type DocumentSurface, type ContributionPoint, type FolderTab, type PageTab, type SettingsPanel, type ProviderSlot, type SettingsPanelPlace, type ShellProviders } from '@kuraa-writer/page-kit';
+import { KURAA_FILE_MARKS, SHELL_CITING, SHELL_FOLDER_TEXT, SHELL_MENUS_2, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_SEARCH, SHELL_DOCUMENT_SURFACE, SHELL_SETTINGS, SHELL_TABS_2, SHELL_THEME_EDITOR, SHELL_VIEWS, chosenOf, pointKey, type DocumentSurface, type ContributionPoint, type FeaturePoints, type FeatureStatus, type FolderTab, type PageTab, type SettingsPanel, type ProviderSlot, type SettingsPanelPlace, type ShellProviders } from '@kuraa-writer/page-kit';
 import { EDITOR_FOOTER, SHOWN_PLACES } from '@kuraa-writer/editor/contract';
 import { namesPoint, type ActiveFeature } from './features.js';
 import type { Refusal } from './surfaces.js';
@@ -137,4 +137,15 @@ export function tabsOf(inUse: readonly ActiveFeature[]): { folders: { active: Ac
     if (typeof tab.mount === 'function') documents.push({ active, tab, key: `${active.feature.id}:${tab.id}` });
   }
   return { folders, pages, documents };
+}
+
+/**
+ * The component Settings is opened at where no surface in use opens a document (0423 §2, 0613 §4.8): of the features
+ * not in use whose manifests name `shell.document-surface`, Kuraa's own first, as their manifests are listed (its editor
+ * first), then the others as the host lists them; none where none does. Not the core's own idea of which that is.
+ */
+export function surfaceToTurnOn(status: readonly FeatureStatus[], inUse: ReadonlySet<string>, own: readonly string[], pointsOf: (s: FeatureStatus) => FeaturePoints | undefined = (s) => s.points): string | null {
+  const rank = (id: string) => (own.includes(id) ? own.indexOf(id) : own.length);
+  const naming = status.filter((s) => !inUse.has(s.id) && namesPoint(pointsOf(s), SHELL_DOCUMENT_SURFACE.id));
+  return [...naming].sort((a, b) => rank(a.id) - rank(b.id))[0]?.id ?? null;
 }

@@ -11,6 +11,7 @@
     "./release-notes": "./src/releaseNotes.ts",
     "./language-start": "./src/languageStart.ts"
   },
+  "//": "@codemirror/language, @codemirror/state, @codemirror/view, @lezer/common, @lezer/highlight, @lezer/lr, prosemirror-commands, prosemirror-history, prosemirror-inputrules, prosemirror-state, prosemirror-transform and @kuraa-writer/text-type are not imported here (prosemirror-keymap only by a test): they are modules the page shares with components (packages/host/shared-modules.json), and apps/web/shared-modules.ts builds each shared module from where this package finds it, first. features/src/client.ts cannot anchor them instead: pnpm gives @kuraa-writer/features only its own dependencies, the components, not theirs (0613 §4.8).",
   "dependencies": {
     "@atlaskit/pragmatic-drag-and-drop": "4.0.0",
     "@atlaskit/pragmatic-drag-and-drop-auto-scroll": "3.2.1",

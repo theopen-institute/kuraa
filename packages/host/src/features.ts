@@ -15,70 +15,35 @@
 //   when the room's document is written, by the device that leads the room;
 // - tells features what happened, after it happened (they cannot refuse it);
 // - routes /api/features/<id>/… to them, and lets them write only their own files.
-import { constants } from 'node:fs';
-import { lstat, mkdir, open, readdir, readFile, rm, rmdir } from 'node:fs/promises';
+import { lstat, mkdir, readdir, readFile, rm, rmdir } from 'node:fs/promises';
 import { writeAtomic } from './files.js';
-import { isUtf8 } from 'node:buffer';
-import { dirname, join, posix } from 'node:path';
-import { documentOfFiles, inAppFolder, sourceMapOf, WORKSPACE_BIBLIOGRAPHY, type DocumentType, type ParsedDocument, type ShownText } from '@kuraa-writer/kernel';
+import { dirname } from 'node:path';
+import { sourceMapOf, type DocumentType, type ParsedDocument, type ShownText } from '@kuraa-writer/kernel';
 import { HookBus, type HookEvent } from './hook-bus.js';
 import {
-  COMPANION_SUFFIX, COMPANIONS_FILE, FEATURE_ID, FEATURES_FILE, ORDER_FILE, OWN_NAME, SERVICE_NAME, KEPT_NAME, companionFolder, documentOf, extendingProblem, inUseWith, ownFile, ownerOf, pointKey, requiresLoop,
+  COMPANIONS_FILE, FEATURE_ID, FEATURES_FILE, OWN_NAME, SERVICE_NAME, companionFolder, documentOf, inUseWith, ownFile, ownerOf, pointKey, requiresLoop,
   type WorkspaceContext, type FeatureEvent, type FeatureEvents, type WorkspacePart, type OutsideLinks, type OutsideLinkView,
-  type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type HostFeature, type Kept, type Json, type NewFile, type Person, type DataMessage, type DeviceDataShelf, type PublishedData,
+  type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type HostFeature, type Kept, type Json, type NewFile, type Person, type DeviceDataShelf,
   type Contribution,
 } from '@kuraa-writer/host-kit';
-import { SLOTS_KEY, SPEND, chosenOf, offersOf, serviceMajorProblem, servicesByName, contributionsAsNewest, givenAs, isStandardSchema, namedAs, isWorkspaceSlot, issuesSaid, slotChoicesOf, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureCategory, type FeatureScope, type Method, type Notice, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
-import { CREDENTIAL_NAME, DOWNLOAD_ID, HOST_PATTERN } from '@kuraa-writer/host-kit';
+import { SLOTS_KEY, SPEND, chosenOf, offersOf, serviceMajorProblem, servicesByName, contributionsAsNewest, givenAs, namedAs, isWorkspaceSlot, issuesSaid, slotChoicesOf, type Budget, type FeatureHeaderFields, type FeaturePoints, type FeatureScope, type Method, type Notice, type PointsServed, type PointVersion, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
 import { BACKUPS, COMMIT_LINE, COMPILE_FOLDER, DRAFT_TEXT, FOLDER_TEXT, NEW_DOCUMENT, OUTSIDE_LINKS, RENDER_LINKS, SEND_BACK, type BackupKind, type BroughtExportStyle, type OtherWorkspaces, type ContributionPoint, type GivenCredential, type MemoryLevel, type PartRoute } from '@kuraa-writer/host-kit';
 import type { FeatureSeed, FeatureView } from '@kuraa-writer/session/server';
 import type { Node } from 'prosemirror-model';
-import { z } from 'zod';
 import { creditFor } from './committer.js';
 import { HttpError, NotAllowed } from './errors.js';
-import { CORE_POINTS, manifestSchema, scopeOf, scopeProblem, serves, type Manifest } from './manifest-schema.js';
-import { featureCacheDir } from './computer-cache.js';
+import { CORE_POINTS, manifestSchema, scopeProblem, serves } from './manifest-schema.js';
 import { stable } from './featureFiles.js';
 import { findRoute, overlapping, type FoundRoute } from './feature-routes.js';
 import { partScheduler, type PartScheduler } from './scheduler.js';
-import { FORMAT_FILE, coreKnows, coreWritten } from './workspaceFormat.js';
+import { coreKnows, coreWritten } from './workspaceFormat.js';
 import { type NetworkRule } from './network.js';
-import { componentBase, KURAA_HOST_CREDENTIALS, KURAA_HOST_DOWNLOADS, KURAA_HOST_PERSON, type ComponentPort } from './component-base.js';
-
-/**
- * The core's own files in .kuraa/ (0189): what is on, its suffixes, what the workspace's files must be read by, its
- * name, what runs, its bibliography. No feature writes one, whatever it declares or a name of its matches.
- */
-const CORE_FILES = [FEATURES_FILE, COMPANIONS_FILE, FORMAT_FILE, '.kuraa/workspace.json', '.kuraa/run.json', WORKSPACE_BIBLIOGRAPHY];
-
-/**
- * A path a feature gives, as the host takes it (resolvePath): slashes forward, none first, `.` and `..` worked out, so
- * what is checked is what is written (0189: `x/../.kuraa/features.json` is .kuraa/features.json). Null where it leaves
- * the workspace, or names none of its files.
- */
-export function featurePath(path: string): string | null {
-  const p = posix.normalize(path.replace(/\\/g, '/').replace(/^\/+/, '')).replace(/\/+$/, '');
-  return p === '' || p === '.' || p === '..' || p.startsWith('../') ? null : p;
-}
-
-/** A path as a folder whose names ignore case, or drop dots and spaces at their end (macOS, Windows), takes it. */
-const asStored = (path: string) => path.split('/').map((part) => part.toLowerCase().replace(/[. ]+$/, '')).join('/');
-const CORE_STORED = new Set(CORE_FILES.map(asStored));
-
-/**
- * A path a part changes any file at (`WorkspaceContext.edit`, `kuraa.workspaces`' `edit`), as the host will write it
- * (featurePath): never the repository's nor the core's own files (0613 L2: its list of components, run.json, a folder's
- * order), but for the workspace's bibliography, which citing is there to change (0196). Thrown, in words, for one it
- * may not change; `label`, who asks.
- */
-export function editablePath(given: string, label: string): string {
-  const path = featurePath(given);
-  if (path === null) throw new HttpError(400, `${given} is not a file in the workspace`);
-  const stored = asStored(path);
-  const core = (CORE_STORED.has(stored) && stored !== asStored(WORKSPACE_BIBLIOGRAPHY)) || stored.slice(stored.lastIndexOf('/') + 1) === asStored(ORDER_FILE);
-  if (/^\.git(\/|$)/.test(stored) || core) throw new HttpError(403, `${label} may not change ${path}`);
-  return path;
-}
+import { checkFeatures, knownFeatures, type KnownFeature } from './feature-shape.js';
+import { nameMatches } from './feature-paths.js';
+import { keptFormatFile, readPlain } from './feature-disk.js';
+import { contextFor } from './workspace-context.js';
+import { SLOT_WORDS, entriesOf, isObject, readRaw, readRecorded, type Entry } from './workspace-choices.js';
+import { KURAA_HOST_CREDENTIALS, KURAA_HOST_DOWNLOADS, KURAA_HOST_PERSON, type ComponentPort } from './component-base.js';
 
 /** What the host gives this module: as little of itself as it needs. */
 export interface FeaturePort {
@@ -172,60 +137,6 @@ export interface FeaturePort {
   onCredentialsChange?(feature: string, fn: () => void): () => void;
 }
 
-/** A shelf whose listeners a feature added are stopped as it closes, whether it stops them or not. */
-function trackedShelf(shelf: DeviceDataShelf, stops: (() => void)[]): DeviceDataShelf {
-  const tracked = <A extends unknown[]>(add: (...a: A) => () => void) => (...a: A) => {
-    const stop = add(...a);
-    stops.push(stop);
-    return stop;
-  };
-  return {
-    id: shelf.id,
-    publish: (files) => shelf.publish(files),
-    mine: () => shelf.mine(),
-    others: () => shelf.others(),
-    read: (oids) => shelf.read(oids),
-    members: () => shelf.members(),
-    send: (message, path) => shelf.send(message, path),
-    sendTo: (device, message) => shelf.sendTo(device, message),
-    onOpened: tracked((fn: (device: string, path: string) => void) => shelf.onOpened(fn)),
-    onTaken: tracked((fn: (d: PublishedData) => void) => shelf.onTaken(fn)),
-    onGone: tracked((fn: (key: string) => void) => shelf.onGone(fn)),
-    onReady: tracked((fn: () => void) => shelf.onReady(fn)),
-    onMessage: tracked((fn: (from: string, m: DataMessage) => void) => shelf.onMessage(fn)),
-    onDisconnected: tracked((fn: (key: string) => void) => shelf.onDisconnected(fn)),
-  };
-}
-
-/** A file's name against a name a feature writes, where `*` is any characters but `/` (0090). */
-export function nameMatches(pattern: string, name: string): boolean {
-  if (!pattern.includes('*')) return pattern === name;
-  const re = new RegExp(`^${pattern.split('*').map((p) => p.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('[^/]*')}$`);
-  return re.test(name);
-}
-
-/** A workspace path against one a feature declares it keeps (`files`): each part by nameMatches (0586: `.kuraa/shapes/*.yml`). */
-export function pathMatches(pattern: string, path: string): boolean {
-  if (!pattern.includes('*')) return pattern === path;
-  const want = pattern.split('/');
-  const got = path.split('/');
-  return want.length === got.length && want.every((p, i) => nameMatches(p, got[i]!));
-}
-
-/** A function, as the contract has one: what it is said in `error` if not. */
-const fn = (error: string) => z.custom<(...args: never[]) => unknown>((v) => typeof v === 'function', { error });
-
-/**
- * One feature's own shape, as the contract says it (0162): each message what follows the feature's name, said as
- * `the feature "marks"` (or `a feature`, without a good id). What depends on other features (an id or a suffix
- * taken) is checked by checkFeatures; what requires what, by its manifest (0403).
- */
-const notFeature = { error: ' is not a Kuraa feature: it should be made with defineHost().' };
-const idIs = { error: " needs an id of lower-case letters, digits and dashes, starting with a letter (from elsewhere: its publisher's, a dot, and its own, as acme.wordcloud)." };
-const namesAre = { error: ': the names of files it writes are plain file names (no folders, not @ files).' };
-const suffixIs = { error: (iss: { input?: unknown }) => `: "${String(iss.input)}" is not a companion suffix (a dot, then letters, digits, dots and dashes).` };
-const roomNeeds = ': its room needs seed() and write().';
-const extensionIs = { error: ': its room\'s files need an extension (".json").' };
 /**
  * The core's points, its shell's (0417 §1: `shell.surfaces`), the ⋯ menu's foot and the views of shown files' (offered
  * under their own names: `editor.footer`, `shown.places`) and the device's, which no feature provides (0403): checked as
@@ -233,62 +144,6 @@ const extensionIs = { error: ': its room\'s files need an extension (".json").' 
  * step 4), a feature's points as any other's.
  */
 const isCorePoint = (point: string, served: PointsServed) => point in served.offered || /^(kuraa|shell|shown|platform)\./.test(point);
-const formatAt = { error: ': the format of what it keeps (format) is a whole number from 1.' };
-const deviceDataIs = { error: ': its device data (deviceData) says the most bytes a device’s may hold, a whole number above 0 ({ maxBytes }).' };
-const credentialIs = { error: ': each of its credentials (credentials) has a name (lower-case letters, digits and dashes), a label for what is entered, and check().' };
-const credentialSeatIs = { error: ': a credential\'s seat (seat) is true or false: whether a seat on a server may keep it (0427 §5).' };
-const downloadIs = { error: ': each of its downloads (downloads) has an id (lower-case letters, digits and dashes), a label, a description, a version, the bytes it downloads (downloadBytes), and present(), fetch() and remove().' };
-const credentialHostsAre = { error: ': a credential\'s hosts (hosts) are host names in lower case, `*.` before one for any below it.' };
-export const FeatureShape = z.looseObject({
-  // The version it was written for is its manifest's (0403), checked as its package is loaded: nothing in it says one.
-  id: z.string(idIs).regex(FEATURE_ID, idIs),
-  names: z.array(z.string(namesAre).regex(/^(?!@)(?!\.\.?$)[^/]+$/, namesAre), namesAre).optional(),
-  companions: z.array(z.string(suffixIs).regex(COMPANION_SUFFIX, suffixIs), suffixIs).optional(),
-  room: z.looseObject({
-    companion: z.unknown().optional(),
-    extension: z.string(extensionIs).regex(/^\.[A-Za-z0-9][A-Za-z0-9._-]{0,20}$/, extensionIs),
-    seed: fn(roomNeeds),
-    write: fn(roomNeeds),
-  }, { error: roomNeeds }).optional(),
-  workspace: fn(': its part for a workspace (workspace) is a function of its context.').optional(),
-  person: fn(': its part for the person (person) is a function of their context.').optional(),
-  format: z.number(formatAt).int(formatAt).positive(formatAt).optional(),
-  migrate: fn(': what it does with what it kept at an older format (migrate) is a function.').optional(),
-  // What its settings are (0417 §4): a schema that speaks Standard Schema, as a route's body is.
-  settings: z.custom((v) => isStandardSchema(v), { error: ': its settings (settings) are a schema that speaks Standard Schema (zod, valibot, arktype).' }).optional(),
-  deviceData: z.object({ maxBytes: z.number(deviceDataIs).int(deviceDataIs).positive(deviceDataIs) }, deviceDataIs).optional(),
-  // What it asks the person for (0417's credentials step), declared as a device declares one.
-  credentials: z.array(z.looseObject({
-    name: z.string(credentialIs).regex(CREDENTIAL_NAME, credentialIs),
-    label: z.string(credentialIs).min(1, credentialIs),
-    check: fn(credentialIs.error),
-    hosts: z.array(z.string(credentialHostsAre).regex(HOST_PATTERN, credentialHostsAre), credentialHostsAre).optional(),
-    seat: z.boolean(credentialSeatIs).optional(),
-  }, credentialIs), credentialIs).optional(),
-  // What it fetches when first needed (0427 §5), declared as a renderer declares one (0135).
-  downloads: z.array(z.looseObject({
-    id: z.string(downloadIs).regex(DOWNLOAD_ID, downloadIs),
-    label: z.string(downloadIs).min(1, downloadIs),
-    description: z.string(downloadIs),
-    version: z.string(downloadIs).min(1, downloadIs),
-    downloadBytes: z.number(downloadIs).nonnegative(downloadIs),
-    present: fn(downloadIs.error),
-    fetch: fn(downloadIs.error),
-    remove: fn(downloadIs.error),
-    // Files of it pages may load (0475: kuraa.host.downloads 1.1).
-    served: fn(downloadIs.error).optional(),
-  }, downloadIs), downloadIs).optional(),
-}, notFeature).superRefine((f, ctx) => {
-  if (f.migrate && f.format === undefined) ctx.addIssue({ code: 'custom', message: ': it migrates what it kept (migrate) but says no format (format).' });
-  const twice = (f.credentials ?? []).map((c) => c.name).find((n, i, all) => all.indexOf(n) !== i);
-  if (twice) ctx.addIssue({ code: 'custom', message: `: it declares two credentials called "${twice}".` });
-  const twiceFetched = (f.downloads ?? []).map((d) => d.id).find((n, i, all) => all.indexOf(n) !== i);
-  if (twiceFetched) ctx.addIssue({ code: 'custom', message: `: it declares two downloads called "${twiceFetched}".` });
-  if (f.room && !(f.companions ?? []).includes(f.room.companion as string)) ctx.addIssue({ code: 'custom', message: `: its room is kept in "${String(f.room.companion)}", which is not one of its companions.` });
-  // Contributions to points (0146); its own points its manifest says (0403).
-  const problem = extendingProblem(f as unknown as HostFeature);
-  if (problem) ctx.addIssue({ code: 'custom', message: `: ${problem}.` });
-});
 
 /** The points that left `kuraa.host` at 6.0 (0434 §5), each given only to a feature whose manifest names it. */
 export { KURAA_HOST_CREDENTIALS, KURAA_HOST_DOWNLOADS, KURAA_HOST_PERSON };
@@ -297,66 +152,6 @@ export { KURAA_HOST_CREDENTIALS, KURAA_HOST_DOWNLOADS, KURAA_HOST_PERSON };
 const HOST_SPLIT = { person: KURAA_HOST_PERSON, credentials: KURAA_HOST_CREDENTIALS, downloads: KURAA_HOST_DOWNLOADS } as const;
 /** Each, as the log says it. */
 const HOST_SPLIT_SAID: { readonly [member in keyof typeof HOST_SPLIT]: string } = { person: 'part for you (person)', credentials: 'credentials', downloads: 'downloads' };
-
-/**
- * A feature as the host has it: named for people, by its manifest (0417 §4), or by its id where none says; switched on
- * where its manifest's `scope` says (0417 §10), for a workspace where none says.
- */
-export type KnownFeature = HostFeature & { label: string; description?: string; onByDefault?: boolean; scope: FeatureScope; category?: FeatureCategory };
-
-/**
- * The features a host has, from what it is given (0417 §4): each host half, named for people by its component's manifest
- * (`label`, `description`, `onByDefault`, `category`, the manifest's where it says them), and each feature a manifest brings with a
- * page half alone, known by its manifest. A host half given without a manifest (a test's) is named by its id, off by
- * default.
- */
-export function knownFeatures(features: readonly HostFeature[] = [], manifests: readonly unknown[] = []): KnownFeature[] {
-  const named = new Map<string, Manifest>();
-  for (const m of manifests) {
-    const parsed = manifestSchema.safeParse(m);
-    if (parsed.success) for (const id of parsed.data.brings?.features ?? []) named.set(id, parsed.data);
-  }
-  const said = (m: Manifest | undefined, half?: HostFeature) => ({
-    ...(m?.label !== undefined ? { label: m.label } : {}),
-    ...(m?.description !== undefined ? { description: m.description } : {}),
-    ...(m?.onByDefault !== undefined ? { onByDefault: m.onByDefault } : {}),
-    ...(m?.category !== undefined ? { category: m.category } : {}),
-    // Where it says none, a person's (0592), unless what it keeps is the workspace's; a host half with no manifest, a test's, a workspace's.
-    scope: scopeOf(m?.scope, half, m !== undefined),
-  });
-  const halves = new Map(features.map((f): [string, KnownFeature] => [f.id, { ...f, label: f.id, ...said(named.get(f.id), f) }]));
-  // In the manifests' order (the order components are listed), each a host half or, with none, its manifest's alone;
-  // then any host half given without a manifest.
-  const out: KnownFeature[] = [];
-  for (const [id, m] of named) {
-    const half = halves.get(id);
-    if (half) out.push(half);
-    else if (m.host === undefined) out.push({ id, label: m.label ?? id, ...said(m) });
-  }
-  return [...out, ...[...halves.values()].filter((f) => !named.has(f.id))];
-}
-
-/** Check features handed to the host against the contract: refused, saying why. */
-export function checkFeatures(list: unknown[]): HostFeature[] {
-  const seen = new Set<string>();
-  const suffixes = new Map<string, string>();
-  const checked = list.map((entry) => {
-    const f = entry as Partial<HostFeature> | null;
-    const from = typeof f?.id === 'string' ? `the feature "${f.id}"` : 'a feature';
-    const r = FeatureShape.safeParse(entry);
-    if (!r.success) throw new Error(`${from}${r.error.issues[0]?.message ?? notFeature.error}`);
-    const { id, companions = [] } = r.data;
-    if (seen.has(id)) throw new Error(`Two features are called "${id}".`);
-    seen.add(id);
-    for (const s of companions as string[]) {
-      const other = suffixes.get(s);
-      if (other) throw new Error(`${from}: the companion suffix "${s}" is the feature "${other}"'s already.`);
-      suffixes.set(s, id);
-    }
-    return entry as HostFeature;
-  });
-  return checked;
-}
 
 /**
  * What this host's person did in a room (0082): by feature, the keys of their
@@ -371,101 +166,8 @@ export type Mine = Map<string, Set<string>>;
 /** What a workspace part is told: what happened (FeatureEvents), and its settings (`onSettings`). */
 type HostEvents = FeatureEvents & { settings: { settings: FeatureSettings } };
 
-/** One entry of .kuraa/features.json. */
-type Entry = { on?: boolean } & FeatureSettings;
-
-/** Each feature's entry in .kuraa/features.json, by its id: what is not one (the slots, `$slots`) passed over. */
-const entriesOf = (raw: Record<string, unknown>): Record<string, Entry> =>
-  Object.fromEntries(Object.entries(raw).filter(([id, e]) => FEATURE_ID.test(id) && isObject(e))) as Record<string, Entry>;
-
-/** What each of a workspace's slots does, in words, for the commit that chooses it (0417 §7). */
-const SLOT_WORDS: { readonly [slot in WorkspaceSlot]: string } = {
-  citing: 'citing',
-  search: 'the workspace’s search',
-  openLink: 'following links',
-  folderText: 'a folder’s text',
-  compileFolder: 'compiling folders',
-  sendBack: 'sending back what is beside an import',
-  draftText: 'a new document’s text',
-  renderLinks: 'links in what is rendered',
-};
-
 /** A promise, or anything that answers later as one does. */
 const isThenable = (v: unknown): v is PromiseLike<unknown> => !!v && (typeof v === 'object' || typeof v === 'function') && typeof (v as { then?: unknown }).then === 'function';
-
-const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
-
-/** A file's text, if it is a plain file (never through a link) holding UTF-8; else null. */
-export async function readPlain(abs: string, maxBytes = Infinity): Promise<string | null> {
-  const bytes = await readPlainBytes(abs, maxBytes);
-  return bytes && isUtf8(bytes) ? bytes.toString('utf8') : null;
-}
-
-/** A file's bytes, if it is a plain file (never through a link) no larger than `maxBytes`; else null. */
-async function readPlainBytes(abs: string, maxBytes = Infinity): Promise<Buffer | null> {
-  let fh;
-  try {
-    fh = await open(abs, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
-  } catch {
-    return null;
-  }
-  try {
-    const st = await fh.stat();
-    if (!st.isFile() || st.size > maxBytes) return null;
-    return await fh.readFile();
-  } finally {
-    await fh.close();
-  }
-}
-
-/** Whether anything is at a path: a file of any kind, a folder, a link. */
-async function present(abs: string): Promise<boolean> {
-  try {
-    await lstat(abs);
-    return true;
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === 'ENOENT' || (e as NodeJS.ErrnoException).code === 'ENOTDIR') return false;
-    throw e;
-  }
-}
-
-/**
- * A file a feature's workspace part keeps on this device (0125, 0417 §4: `kept`): .git/kuraa/features/<id>/<name>.json,
- * never synced or committed. `write` and `setJson` through a file beside it, renamed into place.
- */
-export function keptInWorkspace(id: string, gitDir: () => Promise<string>, name: string): Kept {
-  if (!KEPT_NAME.test(name)) throw new Error(`"${name}" is not a name for a file kept by ${id} (${KEPT_NAME})`);
-  const file = async () => join(await gitDir(), 'kuraa', 'features', id, `${name}.json`);
-  return keptAs({
-    read: async () => readFile(await file(), 'utf8').catch(() => null),
-    write: async (text) => {
-      const at = await file();
-      await mkdir(dirname(at), { recursive: true });
-      await writeAtomic(at, text);
-    },
-    remove: async () => rm(await file(), { force: true }),
-  });
-}
-
-/** A kept file read and written as text, given JSON too (Kept). */
-export function keptAs(text: Pick<Kept, 'read' | 'write' | 'remove'>): Kept {
-  return {
-    ...text,
-    json: async () => {
-      const t = await text.read();
-      if (t === null) return null;
-      try {
-        return JSON.parse(t) as Json;
-      } catch {
-        return null;
-      }
-    },
-    setJson: (value) => text.write(JSON.stringify(value)),
-  };
-}
-
-/** The format a feature's workspace part last kept what it keeps at (HostFeature.format), beside it, in no name a part may take. */
-const keptFormatFile = async (gitDir: () => Promise<string>, id: string) => join(await gitDir(), 'kuraa', 'features', id, '_format.json');
 
 /** A feature open for the workspace: its part, the bus it listens on, its context, and contributions made from it (contributeOpened). */
 interface OpenFeature {
@@ -908,7 +610,7 @@ export class HostFeatures {
     if (!(await this.port.canWrite(FEATURES_FILE))) throw new NotAllowed(`Only someone who may change ${FEATURES_FILE} chooses what does what for this workspace`);
     await this.port.serial(async () => {
       await this.port.requireWritable();
-      const raw = await this.readRaw();
+      const raw = await readRaw(this.port);
       if (!raw) throw new HttpError(409, `${FEATURES_FILE} is not valid JSON (it may hold a merge's conflict markers): mend it, then try again`);
       const slots = slotChoicesOf(raw[SLOTS_KEY], isWorkspaceSlot);
       if (slots[slot] === (feature ?? undefined)) return;
@@ -944,8 +646,8 @@ export class HostFeatures {
     if (this.closed) return;
     const before = this.entries;
     // A file that is not JSON (edited by hand, or merged outside the app with conflict markers) keeps what was last read.
-    const raw = await this.readRaw();
-    const recorded = await this.readRecorded();
+    const raw = await readRaw(this.port);
+    const recorded = await readRecorded(this.port);
     const me = await this.port.person().catch(() => null);
     // Closed meanwhile: nothing opened again after the host has closed its features.
     if (this.closed) return;
@@ -992,36 +694,6 @@ export class HostFeatures {
   }
 
   /**
-   * What .kuraa/features.json says, whole ({} where there is none): each feature's entry by its id, and the workspace's
-   * slots (`$slots`); null where it is not JSON, said in the log.
-   */
-  private async readRaw(): Promise<Record<string, unknown> | null> {
-    const text = await readPlain(this.port.resolvePath(FEATURES_FILE));
-    if (text === null) return {};
-    try {
-      const v = JSON.parse(text) as unknown;
-      if (!isObject(v)) throw new Error('not an object');
-      return v;
-    } catch {
-      this.port.log(`${FEATURES_FILE} is not valid JSON: features stay as they were last read until it is mended`);
-      return null;
-    }
-  }
-
-  /** The suffixes .kuraa/companions.json records ([] where there is none); null where it is not JSON. */
-  private async readRecorded(): Promise<string[] | null> {
-    const text = await readPlain(this.port.resolvePath(COMPANIONS_FILE));
-    if (text === null) return [];
-    try {
-      const v = JSON.parse(text) as { suffixes?: unknown };
-      return Array.isArray(v.suffixes) ? v.suffixes.filter((s): s is string => typeof s === 'string' && COMPANION_SUFFIX.test(s)) : [];
-    } catch {
-      this.port.log(`${COMPANIONS_FILE} is not valid JSON: the suffixes last read are kept until it is mended`);
-      return null;
-    }
-  }
-
-  /**
    * Turn a feature on or off for the workspace, or change its settings: written
    * to .kuraa/features.json and committed (with its companions' suffixes
    * recorded, once on), for everyone in the workspace. Who may change that file may.
@@ -1037,7 +709,7 @@ export class HostFeatures {
     await this.port.serial(async () => {
       await this.port.requireWritable();
       // Never written over while it is not JSON: everyone else's choices are in it, to be mended, not lost.
-      const raw = await this.readRaw();
+      const raw = await readRaw(this.port);
       if (!raw) throw new HttpError(409, `${FEATURES_FILE} is not valid JSON (it may hold a merge's conflict markers): mend it, then try again`);
       // What is not a feature's entry (the slots, `$slots`) is kept as it is.
       const entries = raw as Record<string, Entry>;
@@ -1054,7 +726,7 @@ export class HostFeatures {
       const next: Entry = { ...settings, ...(switched && on !== byDefault ? { on } : {}) };
       if (Object.keys(next).length) entries[id] = next;
       else delete entries[id];
-      const recorded = await this.readRecorded();
+      const recorded = await readRecorded(this.port);
       if (!recorded) throw new HttpError(409, `${COMPANIONS_FILE} is not valid JSON (it may hold a merge's conflict markers): mend it, then try again`);
       // Suffixes are only ever added: those recorded, and this feature's once it is on.
       const suffixes = [...new Set([...recorded, ...(on ? f.companions ?? [] : [])])].sort();
@@ -1363,7 +1035,7 @@ export class HostFeatures {
     const entry: OpenFeature = { session: {} as WorkspacePart, bus: new HookBus(), ctx: null, made: new Map(), stops: [], sched, ready: Promise.resolve() };
     // Its context listens on the bus its entry has now: one that could not open is given a new one, which no one hears.
     // In the major of `kuraa.host` its manifest names (0434 §4): the newest's context, translated where it is older.
-    const ctx = givenAs<WorkspaceContext>(this.served, 'kuraa.host', this.pointsOf(f.id).requires['kuraa.host'], this.contextFor(f, () => entry.bus, sched, entry.stops));
+    const ctx = givenAs<WorkspaceContext>(this.served, 'kuraa.host', this.pointsOf(f.id).requires['kuraa.host'], contextFor(this, this.port, this.base, f, () => entry.bus, sched, entry.stops));
     entry.ctx = ctx;
     this.open.set(f.id, entry);
     if (f.format === undefined) return this.makePart(f, entry, ctx);
@@ -1515,269 +1187,6 @@ export class HostFeatures {
     credential: async (feature, name) => (await this.port.credential?.(feature, name)) ?? null,
     onCredentialsChange: (feature, fn) => this.port.onCredentialsChange?.(feature, fn) ?? (() => undefined),
   };
-
-  private contextFor(f: KnownFeature, busOf: () => HookBus, sched: PartScheduler, stops: (() => void)[] = []): WorkspaceContext {
-    /** A workspace path a feature names, to rename or delete (0465): refused where it is none, the repository's, or the core's own. */
-    const workspaceFile = (given: string) => {
-      const p = featurePath(given);
-      if (p === null) throw new HttpError(400, `${given} is not a file in the workspace`);
-      if (/^\.git(\/|$)/.test(p) || CORE_STORED.has(asStored(p)) || inAppFolder(p)) throw new HttpError(403, `${f.label} may not change ${p}`);
-      return p;
-    };
-    // What it may do (0417 §9), as its manifest says: anything else refused, saying which entry it needs.
-    const may = (entry: string, doing: string) => {
-      if (!this.pointsOf(f.id).may.includes(entry)) throw new NotAllowed(`The feature ${f.id} ${doing} without its manifest saying it may ("may": ["${entry}"]).`);
-    };
-    // Its own: this host's person's own files beside documents, and the files it declares.
-    // Its own: called with a path as featurePath gives it, checked as the host will write it.
-    const own = (path: string) => {
-      const doc = documentOf(path, f.companions ?? []);
-      if (doc !== null) return this.me && ownerOf(path) === this.me ? { doc } : null;
-      // Never the core's (its files in .kuraa/, a folder's order), nor what is kept beside a document by any other
-      // feature, whatever it declares or a name of its matches (0189: `*.json`).
-      const stored = asStored(path);
-      if (CORE_STORED.has(stored) || stored.slice(stored.lastIndexOf('/') + 1) === asStored(ORDER_FILE) || this.documentOf(path) !== null) return null;
-      if ((f.files?.(this.settings(f.id)) ?? []).some((p) => pathMatches(p, path))) return { doc: null };
-      // A file by its name, wherever it is (0088).
-      const name = path.slice(path.lastIndexOf('/') + 1);
-      return (f.names ?? []).some((n) => nameMatches(n, name)) ? { doc: null } : null;
-    };
-    return {
-      // What a person part is given too (0613 2G): services, contributions, downloads, credentials, the network,
-      // notices, the budget, clocks and queues.
-      ...componentBase(f, this.base, { sched, stops }),
-      settings: () => this.settings(f.id),
-      onSettings: (fn) => busOf().on('settings' as HookEvent, {
-        after: async (payload: unknown) => {
-          try {
-            await fn((payload as { settings: FeatureSettings }).settings);
-          } catch (e) {
-            this.port.log(`${f.id}: told of its settings: ${(e as Error).message}`);
-          }
-        },
-      }),
-      // Null for whatever is not a file of text here: a link (resolvePath refuses it), a folder, bytes not in UTF-8.
-      read: async (path, o) => {
-        // A file shown as it is (0198: a PDF) is not text, even where its bytes are UTF-8 (0213: its text is shownText's).
-        if (this.port.isShown(path)) return null;
-        try {
-          return await readPlain(this.port.resolvePath(path), o?.maxBytes);
-        } catch {
-          return null;
-        }
-      },
-      // Null for whatever is not a file here (a link, a folder), as read's.
-      readBytes: async (path, o) => {
-        try {
-          const bytes = await readPlainBytes(this.port.resolvePath(path), o?.maxBytes);
-          return bytes ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength) : null;
-        } catch {
-          return null;
-        }
-      },
-      live: async (path) => (await this.port.liveText(path)) ?? null,
-      exportStyles: async () => this.port.exportStyles?.() ?? [],
-      otherWorkspaces: {
-        styles: async () => {
-          may('workspaces.styles', 'reads the export styles of your other workspaces');
-          return (await this.port.otherStyles?.styles()) ?? [];
-        },
-        styleFiles: async (workspace, id) => {
-          may('workspaces.styles', 'reads the export styles of your other workspaces');
-          return (await this.port.otherStyles?.styleFiles(workspace, id)) ?? null;
-        },
-        keepsYours: async () => {
-          may('workspaces.styles', 'reads the export styles of your other workspaces');
-          return (await this.port.otherStyles?.keepsYours()) ?? false;
-        },
-        keepYours: async (style) => {
-          may('you.styles', 'keeps an export style as one of yours');
-          if (!this.port.otherStyles) throw new HttpError(404, 'Your own styles are not kept by this host');
-          return this.port.otherStyles.keepYours(style);
-        },
-        removeYours: async (id) => {
-          may('you.styles', 'takes away an export style of yours');
-          if (!this.port.otherStyles) throw new HttpError(404, 'Your own styles are not kept by this host');
-          return this.port.otherStyles.removeYours(id);
-        },
-      },
-      // Null for whatever is not a file shown as it is here, or has no text its format reads (0213).
-      shownText: async (path) => {
-        try {
-          return await this.port.shownText(path);
-        } catch {
-          return null;
-        }
-      },
-      write: async (given, text, o) => {
-        const path = featurePath(given);
-        const mine = path === null ? null : own(path);
-        if (path === null || !mine) throw new HttpError(403, `${f.label} writes only your own files and those it keeps, not ${given}`);
-        may(text === null ? 'workspace.delete' : 'workspace.edit', text === null ? `deletes ${given}` : `writes ${given}`);
-        // Checked in its turn (0189): a room opened while it waited would seed from the file as it was, and write that back over it.
-        const check = async () => {
-          // Beside a file that is there, whatever it holds (0202: a PDF, which is not text), as the gate has it.
-          if (mine.doc !== null && text !== null && !(await lstat(this.port.resolvePath(mine.doc)).then((s) => s.isFile(), () => false))) throw new HttpError(404, `No document ${mine.doc} for ${path} to be beside`);
-          if (mine.doc !== null && this.port.roomOpen(mine.doc)) throw new HttpError(409, `${mine.doc} is open: what is kept beside it is changed in its room`);
-          if (mine.doc === null && this.port.roomOpen(path)) throw new HttpError(409, `${path} is open: close it to change it from here`);
-          if (!(await this.port.canWrite(path))) throw new NotAllowed(`You may not change ${path}`);
-        };
-        await check();
-        await this.port.serial(async () => {
-          await check();
-          await this.port.requireWritable();
-          const abs = this.port.resolvePath(path);
-          const before = await readPlain(abs);
-          if (before === text) return;
-          const by = creditFor(o?.by);
-          const message = this.describe([{ path, before, after: text }])[0] ?? `${text === null ? 'Remove' : before === null ? 'Add' : 'Change'} ${path}`;
-          if (text === null) await this.removeOwn(path);
-          else await this.port.writeAtomic(abs, text);
-          const space = mine.doc !== null ? this.port.spaceOf(mine.doc) : null;
-          if (text !== null && before === null && space && this.port.spaceOf(path) !== space) await this.port.commitIntoSpace(space, [path], message);
-          else await this.port.commitPaths([path], message, by);
-        });
-      },
-      setHeader: async (given, fields, o) => {
-        may('workspace.header', `changes the header of ${given}`);
-        const path = featurePath(given);
-        if (path === null) throw new HttpError(400, `${given} is not a file in the workspace`);
-        if (!this.port.typeFor(path)?.header) throw new HttpError(400, `${path} is not a document with a header`);
-        if ((await readPlain(this.port.resolvePath(path))) === null) throw new HttpError(404, `No ${path} here`);
-        if (!(await this.port.canWrite(path))) throw new NotAllowed(`You may not change ${path}`);
-        await this.port.serial(async () => {
-          await this.port.requireWritable();
-          if (!(await this.port.setHeader(path, fields))) return;
-          const by = creditFor(o?.by);
-          await this.port.commitPaths([path], o?.message ?? `Change ${Object.keys(fields).join(', ')} of ${path}`, by);
-        });
-      },
-      move: async (fromGiven, toGiven) => {
-        // Its declared files only: companions move with their documents, never on their own.
-        const kept = (given: string) => {
-          const p = featurePath(given);
-          if (p === null || own(p)?.doc !== null) throw new HttpError(403, `${f.label} moves only the files it keeps, not ${given}`);
-          return p;
-        };
-        const [from, to] = [kept(fromGiven), kept(toGiven)];
-        may('workspace.move', `moves ${fromGiven}`);
-        if (this.port.spaceOf(from) !== this.port.spaceOf(to)) throw new HttpError(409, `${from} and ${to} are read by different people: not moved`);
-        // Checked again in its turn (0189). A file open in a room is the room's: moved from under it, the room would write it back where it was.
-        const check = async () => {
-          for (const p of [from, to]) if (this.port.roomOpen(p)) throw new HttpError(409, `${p} is open: close it to move it`);
-          for (const p of [from, to]) if (!(await this.port.canWrite(p))) throw new NotAllowed(`You may not change ${p}`);
-        };
-        await check();
-        await this.port.serial(async () => {
-          await check();
-          await this.port.requireWritable();
-          const text = await readPlain(this.port.resolvePath(from));
-          if (text === null) throw new HttpError(404, `No ${from} to move`);
-          // Anything there at all, text or not (a picture, a folder): never written over.
-          if (await present(this.port.resolvePath(to))) throw new HttpError(409, `${to} is there already: ${from} not moved`);
-          await this.port.writeAtomic(this.port.resolvePath(to), text);
-          await this.removeOwn(from);
-          await this.port.commitPaths([from, to], `Move ${from} to ${to}`);
-        });
-      },
-      // Any file or folder the person may change (0465), as the file tree renames and deletes (file-moves.ts); not the
-      // repository's, nor the core's own files.
-      rename: async (fromGiven, toGiven, o) => {
-        may('workspace.move', `renames ${fromGiven}`);
-        const [from, to] = [workspaceFile(fromGiven), workspaceFile(toGiven)];
-        for (const p of new Set([from, to])) if (!(await this.port.canWrite(p))) throw new NotAllowed(`You may not change ${p}`);
-        await this.port.renameFile(from, to, { ...(o?.title !== undefined ? { title: o.title } : {}), ...(o?.message ? { message: o.message } : {}), by: o?.by ?? null });
-      },
-      remove: async (given, o) => {
-        may('workspace.delete', `deletes ${given}`);
-        const path = workspaceFile(given);
-        if (!(await this.port.canWrite(path))) throw new NotAllowed(`You may not change ${path}`);
-        await this.port.deleteFile(path, { ...(o?.message ? { message: o.message } : {}), by: o?.by ?? null });
-      },
-      // Several documents' headers set as setHeader sets one, in one commit (0465).
-      setHeaders: async (changes, o) => {
-        may('workspace.header', `changes the headers of ${changes.map((c) => c.path).join(', ')}`);
-        const checked: { path: string; fields: { [field: string]: Json } }[] = [];
-        for (const c of changes) {
-          const path = featurePath(c.path);
-          if (path === null) throw new HttpError(400, `${c.path} is not a file in the workspace`);
-          if (!this.port.typeFor(path)?.header) throw new HttpError(400, `${path} is not a document with a header`);
-          if ((await readPlain(this.port.resolvePath(path))) === null) throw new HttpError(404, `No ${path} here`);
-          if (!(await this.port.canWrite(path))) throw new NotAllowed(`You may not change ${path}`);
-          checked.push({ path, fields: c.fields });
-        }
-        if (!checked.length) return;
-        await this.port.serial(async () => {
-          await this.port.requireWritable();
-          const changed: string[] = [];
-          for (const c of checked) if (await this.port.setHeader(c.path, c.fields)) changed.push(c.path);
-          if (changed.length) await this.port.commitPaths(changed, o?.message ?? `Change the headers of ${changed.join(', ')}`, creditFor(o?.by));
-        });
-      },
-      list: () => this.port.list(),
-      typeOf: (path) => this.port.typeFor(path),
-      belongsTo: (path) => this.documentOf(path) ?? documentOfFiles(path),
-      history: this.port.history,
-      edited: () => this.port.edited(),
-      // Beside the person's keys for this workspace (0427 §5), or in the repository's own folder.
-      kept: ((name: string, o?: { yours?: boolean }) => {
-        if (!o?.yours) return keptInWorkspace(f.id, () => this.port.gitDir(), name);
-        if (!KEPT_NAME.test(name)) throw new Error(`"${name}" is not a name for a file kept by ${f.id} (${KEPT_NAME})`);
-        return this.port.keptYours?.(f.id, name) ?? null;
-      }) as WorkspaceContext['kept'],
-      deviceData: f.deviceData ? trackedShelf(this.port.deviceShelf(f.id, f.deviceData.maxBytes), stops) : null,
-      convert: (name, bytes, o) => {
-        may('workspace.create', `converts ${name} to add it`);
-        return this.port.convert(name, bytes, o);
-      },
-      // New files only, never one it would overwrite; checked, cleaned and committed by the host (0116).
-      create: (files, o) => {
-        may('workspace.create', `adds ${files.map((x) => x.path).join(', ')}`);
-        return this.port.create(files, { message: o.message, by: o.by ?? null });
-      },
-      // A folder's files made these (0471, step 4): never the repository's, nor a folder holding the core's own files.
-      replaceFolder: async (given, files, o) => {
-        may('workspace.delete', `replaces the files of ${given}`);
-        const folder = featurePath(given);
-        if (folder === null) throw new HttpError(400, `${given} is not a folder of the workspace`);
-        const stored = asStored(folder);
-        if (/^\.git(\/|$)/.test(folder) || stored === '.kuraa' || [...CORE_STORED].some((c) => c.startsWith(`${stored}/`))) throw new HttpError(403, `${f.label} may not replace the files of ${folder}`);
-        if (!(await this.port.canWrite(folder))) throw new NotAllowed(`You may not change ${folder}`);
-        return this.port.replaceFolder(folder, files, { message: o.message, by: o.by ?? null });
-      },
-      me: () => this.me,
-      companionOf: (doc, o) => ownFile(doc, o?.suffix ?? f.room?.companion ?? f.companions?.[0] ?? `.${f.id}`, o?.person ?? this.me ?? '', o?.extension ?? f.room?.extension ?? '.json'),
-      companions: async (doc, suffix) => {
-        const wanted = suffix ?? f.room?.companion ?? f.companions?.[0];
-        const out: { person: string; path: string; text: string }[] = [];
-        for (const p of await this.filesOf(doc)) {
-          if (wanted && !p.startsWith(`${companionFolder(doc, wanted)}/`)) continue;
-          if (!(f.companions ?? []).some((s) => p.startsWith(`${companionFolder(doc, s)}/`))) continue;
-          const text = await readPlain(this.port.resolvePath(p));
-          if (text !== null) out.push({ person: ownerOf(p)!, path: p, text });
-        }
-        return out;
-      },
-      documentOf: (path) => documentOf(path, f.companions ?? []),
-      on: (event, fn) => busOf().on(event as HookEvent, {
-        after: async (payload: unknown) => {
-          try {
-            await fn(payload as never);
-          } catch (e) {
-            this.port.log(`${f.id}: after ${event}: ${(e as Error).message}`);
-          }
-        },
-      }),
-      tell: (message, path) => this.port.tell(f.id, message, path ?? null),
-      cacheDir: () => featureCacheDir(f.id),
-      folderText: (folder, names) => this.folderText(folder, names),
-      edit: async (given, change, o) => {
-        may('workspace.edit', `changes ${given}`);
-        const path = editablePath(given, f.label);
-        return this.port.edit(path, change, { message: o.message, by: o.by ?? null, ...(o.files ? { files: o.files } : {}) });
-      },
-    };
-  }
 
   /** The name of a folder's own text (0147), as the feature on that says it says, the one chosen where several do (0417 §7); null for none. One that throws says nothing. */
   folderText(folder: string, names: readonly string[]): string | null {

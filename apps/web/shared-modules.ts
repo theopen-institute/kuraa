@@ -60,7 +60,9 @@ const ENTRY = '\0kuraa-shared:';
  */
 async function buildShared(root: string, outDir: string, mode: string): Promise<void> {
   const files = entryFiles(root);
-  // Kuraa's components' contracts (0426, H3) from the features' list, which depends on each component.
+  // The shared libraries (CodeMirror's, Lezer's, ProseMirror's) from the client, whose package.json lists them for
+  // this alone (its "//" says so); Kuraa's components' contracts (0426, H3) from the features' list, which depends on
+  // each component, but not on what each depends on.
   const anchors = ['client/src/index.ts', 'session/src/index.ts', 'session-prosemirror/src/index.ts', 'formats/src/index.ts', 'features/src/client.ts'].map((p) => resolve(root, '../../packages', p));
   const shared = new Map(SHARED.map((s) => [s.name, s]));
   await build({

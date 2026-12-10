@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest';
 import { contribute, contributionsAsNewest, definePage, contributionPoint, KURAA_FILE_MARKS, SHELL_CITING, SHELL_FOLDER_TEXT, SHELL_MENUS, SHELL_MENUS_2, SHELL_OPEN_LINK, SHELL_PROVIDERS, SHELL_DOCUMENT_SURFACE, SHELL_SEARCH, SHELL_SETTINGS, SHELL_TABS, SHELL_TABS_2, type Contribution, type FeaturePoints, type FeatureStatus, type FileMarks, type ShellMenus } from '@kuraa-writer/page-kit';
 import { EDITOR_FOOTER } from '@kuraa-writer/editor/contract';
-import { contributedTo, contributes, ownTo, pointRefusals, providerFor, providersFor, settingsOf, slotProvided, tabsOf } from '../src/pointsInUse.js';
+import { contributedTo, contributes, ownTo, pointRefusals, providerFor, providersFor, settingsOf, slotProvided, surfaceToTurnOn, tabsOf } from '../src/pointsInUse.js';
 import { PAGE_SERVED, pageAsServed } from '../src/pointsServed.js';
 import { namesPoint, type ActiveFeature } from '../src/features.js';
 
@@ -136,5 +136,19 @@ describe('the points the core reads', () => {
     expect(namesPoint(points({ requires: { 'shell.menus': '2.0' } }), 'kuraa.prosemirror')).toBe(false);
     // Not through the harness: an old contribution is of a major the page no longer reads.
     expect(pointRefusals([active('raw', [contribute(SHELL_MENUS, menus)], points(named))]).map((r) => r.text)).toEqual([expect.stringContaining('written for shell.menus@1')]);
+  });
+});
+
+describe('where no surface opens a document', () => {
+  it('Settings is opened at a component not in use whose manifest names the surface’s point, Kuraa’s own first (0613 §4.8)', () => {
+    const surface = points({ requires: { 'shell.document-surface': '1.0' } });
+    const list = [status('outline', points()), status('studio', surface), status('words', surface), status('editor', surface)];
+    // Kuraa's own as their manifests are listed (its editor first), before another's; one in use is not offered.
+    expect(surfaceToTurnOn(list, new Set(), ['editor', 'words'])).toBe('editor');
+    expect(surfaceToTurnOn(list, new Set(['editor']), ['editor', 'words'])).toBe('words');
+    expect(surfaceToTurnOn(list, new Set(['editor', 'words']), ['editor', 'words'])).toBe('studio');
+    // Its points as its manifest passed with it say them, before the host has said.
+    expect(surfaceToTurnOn([status('editor')], new Set(), ['editor'], () => surface)).toBe('editor');
+    expect(surfaceToTurnOn([status('outline', points())], new Set(), [])).toBeNull();
   });
 });

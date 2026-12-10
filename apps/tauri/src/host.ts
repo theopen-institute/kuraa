@@ -13,8 +13,11 @@
 //   identity   git's name and email, for a folder or in general
 //   join       whether a host takes an access code: an error to show, or null
 //   log        a line from the shell, for the log
-//   leftBehind which servers of the workspaces a release (its `protocol`, `min`) would no longer sync with, and that
-//              do not update themselves (0293): [{ workspace, server, release }], none if the hub is not running
+//   updateHold whether to hold a release (its `version`, `protocol`, `min`; `anyway`: the person said Update Anyway)
+//              for the servers of the workspaces it would no longer sync with that do not update themselves (0293,
+//              update-hold.ts): { hold, servers: [{ workspace, server, release }] }, the week's hold kept here
+//   workspaceFolders  the folders of the workspaces of every hub running here: files dragged out are carried only from
+//              within them (0469, 0613 §4.10)
 //   device     what the device says of its power and network (0389: the platform's `device` facts), told by the
 //              shell as they change, and once at start: the hub's budget made from them (unanswered)
 //   budget     what the device may spend now (0389): { battery, data, online }, the facts with this device's choices
@@ -51,6 +54,8 @@ import { jsonLines } from '@kuraa-writer/host/json-lines';
 import { nodeFeatures, nodeManifests } from '@kuraa-writer/run-components';
 import { standardFeatures, standardManifests } from '@kuraa-writer/features';
 import { standardLanguages } from '@kuraa-writer/language-en';
+import { personHub, personWindow } from './person-windows.js';
+import { updateHold } from './update-hold.js';
 
 const { values: flags } = parseArgs({
   args: process.argv.slice(2),
@@ -224,9 +229,10 @@ const { device, budget, memory } = entry;
 const fromApp = entry.platform;
 
 /**
- * Who is signed in (0479): the window's person, those beside them with their hubs' addresses and access codes (none
- * while theirs is closed, memory short), and those kept here who may sign in beside them (their keys here). For the
- * shell: a window for each, the Accounts menu, the menu bar icon's list. None where the device keeps one person alone.
+ * Who is signed in (0479): the window's person, those beside them with their hubs' addresses and the pages their
+ * windows load (none while theirs is closed, memory short), and those kept here who may sign in beside them (their keys
+ * here); each with their tag and window, ready-made (person-windows.ts). For the shell: a window for each, the Accounts
+ * menu, the menu bar icon's list. None where the device keeps one person alone.
  */
 async function signedIn(): Promise<object | null> {
   if (!PEOPLE) return null;
@@ -235,13 +241,13 @@ async function signedIn(): Promise<object | null> {
   const window = PEOPLE.signedIn();
   const also = PEOPLE.alsoSignedIn();
   return {
-    window: { folder: window, name: name(window) },
+    window: { ...personWindow(window), name: name(window) },
     beside: also.map((folder) => {
       const h = device.alongside.get(folder);
       // Someone new (step 5) who has not said who they are yet: signed out without being asked how.
-      return { folder, name: name(folder), ...(h ? { url: h.url, token: h.token } : {}), ...(PEOPLE.isSomeone(folder) ? {} : { new: true }) };
+      return { ...personWindow(folder), name: name(folder), ...(h ? personHub(h) : {}), ...(PEOPLE.isSomeone(folder) ? {} : { new: true }) };
     }),
-    kept: list.filter((p) => p.keys && !p.signedIn && p.name).map((p) => ({ folder: p.folder, name: p.name })),
+    kept: list.filter((p) => p.keys && !p.signedIn && p.name).map((p) => ({ ...personWindow(p.folder), name: p.name })),
   };
 }
 
@@ -343,13 +349,22 @@ const OPS: Record<string, (r: Request) => Promise<unknown>> = {
     console.log(String(r.text ?? ''));
     return null;
   },
-  leftBehind: async (r) => {
-    const protocol = r.protocol;
-    const min = r.min;
-    if (!Number.isInteger(protocol) || !Number.isInteger(min)) throw new Error('A release says its protocol and the oldest it syncs in.');
-    const h = await device.whenRunning();
-    return h ? h.hub.serversLeftBehind({ protocol: protocol as number, min: min as number }) : [];
-  },
+  // Whether to hold a release for the servers it would leave behind (0293), decided here (0613 §4.9): the shell shows it.
+  updateHold: async (r) =>
+    updateHold(
+      {
+        file: join(DATA, 'update-held.json'),
+        leftBehind: async (release) => {
+          const h = await device.whenRunning();
+          return h ? h.hub.serversLeftBehind(release) : [];
+        },
+        log: (line) => console.log(line),
+      },
+      { version: text(r.version) ?? '', protocol: r.protocol, min: r.min, anyway: r.anyway === true },
+    ),
+  // The workspaces' folders, of every hub running here (the window's person's and those beside them): the shell carries
+  // files dragged out of a page only from within them (0469, 0613 §4.10).
+  workspaceFolders: async () => [device.current, ...device.alongside.values()].flatMap((h) => h?.hub.list().map((w) => w.path) ?? []),
   device: async (r) => {
     budget.setFacts(r.facts);
     return null;
@@ -365,12 +380,12 @@ const OPS: Record<string, (r: Request) => Promise<unknown>> = {
   signInAlso: async (r) => {
     const folder = text(r.folder) ?? '';
     const h = await device.signInAlso(folder);
-    return { folder, url: h.url, token: h.token };
+    return { ...personWindow(folder), ...personHub(h) };
   },
   // Someone new signed in beside the others (step 5: the Accounts menu's Someone New…): their hub, for its welcome.
   signInNew: async () => {
     const { folder, hub: h } = await device.signInNew();
-    return { folder, url: h.url, token: h.token };
+    return { ...personWindow(folder), ...personHub(h) };
   },
   // The Accounts menu's Sign Out: the person of the window in front signed out, their workspaces and keys kept (Settings ›
   // You's Sign out… is where they are removed too). Someone beside the others (`folder`), their hub alone closed; else
@@ -385,7 +400,7 @@ const OPS: Record<string, (r: Request) => Promise<unknown>> = {
   front: async (r) => {
     if (!PEOPLE) return null;
     const h = await device.front(text(r.folder) ?? '');
-    return h ? { url: h.url, token: h.token } : null;
+    return h ? personHub(h) : null;
   },
   notice: async (r) => {
     device.current?.hub.notice(r.notice);

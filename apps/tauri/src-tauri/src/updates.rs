@@ -23,12 +23,11 @@
 // is downloaded quietly, the one ready still offered, and takes its place once it
 // is ready, so whoever waits to restart is not then offered the next at once.
 //
-// A release that would leave a server behind (0293): before anything is downloaded, the host is asked which servers
-// of the workspaces would no longer sync with it (latest.json's protocol and minProtocol) and do not update
-// themselves. Where any would, nothing is downloaded, and it is said (held: the updates window and the page's
-// notice, with Update Anyway). A warning, never a block: Update Anyway takes it, a later look takes it once the
-// servers have caught up, and a week after the first held it goes ahead whoever it leaves behind
-// (<data>/update-held.json says since when).
+// A release that would leave a server behind (0293): before anything is downloaded, the host is asked whether to hold
+// it (`updateHold`, given latest.json's protocol and minProtocol, and whether the person said Update Anyway for it),
+// and decides (0613 §4.9: the host's update-hold.ts, the week's hold and <data>/update-held.json with it): held where
+// servers of the workspaces would no longer sync with it and do not update themselves. Held, nothing is downloaded,
+// and it is said (the updates window and the page's notice, with Update Anyway); this only shows what it is told.
 //
 // Code-only updates (0145, code.rs): the version compared is the code's running,
 // not the shell's. A release with code for this shell (latest.json's `code`, the
@@ -56,8 +55,6 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 const EVERY: Duration = Duration::from_secs(4 * 3600);
 /// Not looked for more often than this unless asked.
 const AT_MOST: Duration = Duration::from_secs(10 * 60);
-/// An update held for servers it would leave behind (0293) goes ahead after this, whoever it leaves behind.
-const HELD_MOST: Duration = Duration::from_secs(7 * 24 * 3600);
 /// A code manifest is a few kilobytes; none larger is read.
 const MANIFEST_MOST: usize = 1024 * 1024;
 /// Nor code larger than this (it is about 2 MB).
@@ -83,80 +80,10 @@ async fn saving_data(app: &AppHandle) -> bool {
     matches!(host.ask("budget", json!({})).await, Ok(b) if b.get("data").and_then(Value::as_str) == Some("save"))
 }
 
-/// What looking for a release that would leave servers behind does (0293).
-#[derive(Debug, PartialEq)]
-enum Hold {
-    /// Downloaded as ever: it leaves none behind, the release says no protocols, or the person said Update Anyway.
-    Go,
-    /// Downloaded, though it leaves servers behind: held a week already.
-    Long,
-    /// Not downloaded: said, with Update Anyway.
-    Held,
-}
-
-/// Whether to hold a release that leaves `behind` servers behind, held first at `since` (seconds), now `now`.
-fn hold(behind: usize, anyway: bool, since: Option<u64>, now: u64) -> Hold {
-    if behind == 0 || anyway {
-        Hold::Go
-    } else if since.is_some_and(|s| now.saturating_sub(s) >= HELD_MOST.as_secs()) {
-        Hold::Long
-    } else {
-        Hold::Held
-    }
-}
-
-/// How a release's devices speak to each other, and the oldest they still sync in (latest.json's protocol,
-/// minProtocol: 0293); none from a release before that, or a manifest that says them wrongly.
-fn protocols_of(manifest: &Value) -> Option<(u64, u64)> {
-    let protocol = manifest.get("protocol")?.as_u64()?;
-    let min = manifest.get("minProtocol")?.as_u64()?;
-    (min <= protocol).then_some((protocol, min))
-}
-
-/// Where the first time an update was held is kept (0293).
-fn held_file() -> Option<std::path::PathBuf> {
-    crate::code::data_folder().map(|d| d.join("update-held.json"))
-}
-
-fn now_secs() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
-}
-
-/// When an update was first held, in seconds; none: none is.
-fn held_since() -> Option<u64> {
-    let text = std::fs::read_to_string(held_file()?).ok()?;
-    serde_json::from_str::<Value>(&text).ok()?.get("since")?.as_u64()
-}
-
-/// An update is held from now, if none was.
-fn mark_held(now: u64) {
-    if held_since().is_none() {
-        if let Some(file) = held_file() {
-            let _ = std::fs::write(file, json!({ "since": now }).to_string());
-        }
-    }
-}
-
-/// No update is held.
-fn clear_held() {
-    if let Some(file) = held_file() {
-        let _ = std::fs::remove_file(file);
-    }
-}
-
-/// The servers' names, as the log says them: `hub (Notes, 0.19.2)`.
-fn servers_said(servers: &Value) -> String {
-    let names: Vec<String> = servers
-        .as_array()
-        .into_iter()
-        .flatten()
-        .map(|s| {
-            let text = |k: &str| s.get(k).and_then(Value::as_str).unwrap_or("");
-            let release = s.get("release").and_then(Value::as_str).map(|r| format!(", {r}")).unwrap_or_default();
-            format!("{} ({}{release})", text("server"), text("workspace"))
-        })
-        .collect();
-    names.join(", ")
+/// The servers a release is held for, as the host's `updateHold` answers (0293, 0613 §4.9): none, it goes ahead.
+fn held_for(answer: &Value) -> Option<Value> {
+    let servers = answer.get("servers").filter(|s| s.as_array().is_some_and(|a| !a.is_empty()))?;
+    (answer.get("hold").and_then(Value::as_bool) == Some(true)).then(|| servers.clone())
 }
 
 /// What is downloaded and ready, and what its release says (its notes): one at a time, behind an Arc.
@@ -351,8 +278,7 @@ impl Updates {
             Ok(Found::Nothing) => self.set(app, json!({ "kind": "none" })),
             Ok(Found::Held(about, servers)) => {
                 let version = about["version"].as_str().unwrap_or_default().to_string();
-                crate::shell::log(app, format!("[updates] {version} not downloaded: it would no longer sync with {}, which do not update themselves; Update Anyway takes it (0293)", servers_said(&servers)));
-                // The page told only of a release, or servers, it was not told of: not again at every look.
+                // The host has said why in the log (update-hold.ts). The page told only of a release, or servers, it was not told of: not again at every look.
                 let key = format!("{version} {servers}");
                 let news = self.told_held.lock().unwrap().replace(key.clone()).as_deref() != Some(key.as_str());
                 let mut status = about;
@@ -416,41 +342,20 @@ impl Updates {
         self.check(app, true).await;
     }
 
-    /// The servers a release would leave behind, if it is to be held for them (0293); none: it goes ahead.
+    /// The servers a release would leave behind, if it is to be held for them (0293): as the host decides (0613 §4.9);
+    /// none, it goes ahead (as where the host cannot be asked).
     async fn left_behind(&self, app: &AppHandle, version: &str, manifest: &Value) -> Option<Value> {
-        let Some((protocol, min)) = protocols_of(manifest) else {
-            clear_held();
-            return None;
-        };
-        let servers = match app.state::<crate::shell::Shared>().host() {
-            Ok(host) => host.ask("leftBehind", json!({ "protocol": protocol, "min": min })).await,
+        let anyway = self.anyway.lock().unwrap().as_deref() == Some(version);
+        let asked = json!({ "version": version, "protocol": manifest.get("protocol"), "min": manifest.get("minProtocol"), "anyway": anyway });
+        let answer = match app.state::<crate::shell::Shared>().host() {
+            Ok(host) => host.ask("updateHold", asked).await,
             Err(e) => Err(e),
         };
-        // Not known: as before this, it goes ahead.
-        let servers = match servers {
-            Ok(s) if s.is_array() => s,
-            Ok(_) => Value::Array(vec![]),
+        match answer {
+            Ok(answer) => held_for(&answer),
             Err(e) => {
-                crate::shell::log(app, format!("[updates] which servers {version} would leave behind is not known ({e}): it goes ahead"));
-                Value::Array(vec![])
-            }
-        };
-        let behind = servers.as_array().map_or(0, Vec::len);
-        let anyway = self.anyway.lock().unwrap().as_deref() == Some(version);
-        let now = now_secs();
-        match hold(behind, anyway, held_since(), now) {
-            Hold::Go => {
-                clear_held();
+                crate::shell::log(app, format!("[updates] whether to hold {version} for servers it would leave behind is not known ({e}): it goes ahead"));
                 None
-            }
-            Hold::Long => {
-                crate::shell::log(app, format!("[updates] {version} would no longer sync with {}, held a week for them: it goes ahead (0293)", servers_said(&servers)));
-                clear_held();
-                None
-            }
-            Hold::Held => {
-                mark_held(now);
-                Some(servers)
             }
         }
     }
@@ -823,28 +728,15 @@ mod tests {
     }
 
     #[test]
-    fn a_release_that_leaves_servers_behind_is_held_a_week_at_most_unless_the_person_says() {
-        let day = 24 * 3600;
-        let now = 100 * day;
-        assert_eq!(hold(0, false, None, now), Hold::Go);
-        assert_eq!(hold(0, false, Some(now - 30 * day), now), Hold::Go);
-        assert_eq!(hold(2, false, None, now), Hold::Held);
-        assert_eq!(hold(1, false, Some(now - 6 * day), now), Hold::Held);
-        assert_eq!(hold(1, false, Some(now - 7 * day), now), Hold::Long);
-        assert_eq!(hold(1, true, None, now), Hold::Go);
-        // A clock gone back: held, not gone ahead.
-        assert_eq!(hold(1, false, Some(now + day), now), Hold::Held);
-    }
-
-    #[test]
-    fn a_release_says_its_protocols_or_none() {
-        assert_eq!(protocols_of(&json!({ "version": "1.0.0", "protocol": 17, "minProtocol": 15 })), Some((17, 15)));
-        assert_eq!(protocols_of(&json!({ "version": "1.0.0" })), None);
-        assert_eq!(protocols_of(&json!({ "version": "1.0.0", "protocol": 17 })), None);
-        assert_eq!(protocols_of(&json!({ "version": "1.0.0", "protocol": 15, "minProtocol": 17 })), None);
-        assert_eq!(protocols_of(&json!({ "version": "1.0.0", "protocol": "17", "minProtocol": 15 })), None);
-        let servers = json!([{ "workspace": "Notes", "server": "hub", "release": "0.19.2" }, { "workspace": "Book", "server": "box", "release": null }]);
-        assert_eq!(servers_said(&servers), "hub (Notes, 0.19.2), box (Book)");
+    fn a_release_is_held_only_where_the_host_says_so_and_names_the_servers() {
+        let servers = json!([{ "workspace": "Notes", "server": "hub", "release": "0.19.2" }]);
+        assert_eq!(held_for(&json!({ "hold": true, "servers": servers })), Some(servers.clone()));
+        assert_eq!(held_for(&json!({ "hold": false, "servers": [] })), None);
+        // Said wrongly: it goes ahead.
+        assert_eq!(held_for(&json!({ "hold": true, "servers": [] })), None);
+        assert_eq!(held_for(&json!({ "hold": true })), None);
+        assert_eq!(held_for(&json!({ "hold": "yes", "servers": servers })), None);
+        assert_eq!(held_for(&json!(null)), None);
     }
 
     #[test]

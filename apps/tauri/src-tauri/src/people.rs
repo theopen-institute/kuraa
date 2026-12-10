@@ -4,9 +4,10 @@
 // in it (step 2). The host says who is signed in as it changes (its `people` event, from DeviceHub): a window is opened
 // out of sight for each person beside, shown when they are chosen, hidden when closed (they stay signed in, syncing),
 // and closed when they sign out. Notifications and links that say whose they are (step 3) go to their person's window.
+// The host says each person ready-made (0613 §4.9; this derived them before): the tag the system is told whose a thing
+// is by, their window's label, and the page their window loads; this only checks that they are what a window may take.
 use crate::shell::{self, Page, Shared};
 use crate::strings::people as S;
-use base64::Engine;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::sync::{LazyLock, Mutex};
@@ -21,18 +22,28 @@ const ALSO: &str = "people-also:";
 const NEW: &str = "people-new";
 const SIGN_OUT: &str = "people-sign-out";
 
-/// Someone kept on this device: their folder (`""` the first person's) and their name.
+/// Someone kept on this device, as the host says them: their folder (`""` the first person's), their name, whose a thing
+/// is said to be by (step 3, `personTag`), and their window's label (`person-<tag>`).
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Person {
     pub folder: String,
     pub name: String,
+    pub tag: String,
+    pub label: String,
 }
 
-/// Someone signed in beside the window's person, with their hub's address and access code while it runs.
+/// A person's hub while it runs: its address, and the page their window loads (the hub's, told how to connect).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Hub {
+    pub url: String,
+    pub page: String,
+}
+
+/// Someone signed in beside the window's person, with their hub while it runs.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Beside {
     pub person: Person,
-    pub hub: Option<(String, String)>,
+    pub hub: Option<Hub>,
     /// Someone new who has not said who they are yet (step 5): signed out without being asked how.
     pub new: bool,
 }
@@ -75,32 +86,10 @@ fn state() -> std::sync::MutexGuard<'static, State> {
     STATE.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// A person's folder as the host gives it: the first person's (`""`), or sixteen hexadecimal digits.
-fn folder_ok(folder: &str) -> bool {
-    folder.is_empty() || (folder.len() == 16 && folder.bytes().all(|b| b.is_ascii_hexdigit()))
-}
-
-/// Whose a thing is, as the system is told (step 3, `personTag`): the folder, the first person's `first`.
-pub fn tag(folder: &str) -> &str {
-    if folder.is_empty() {
-        "first"
-    } else {
-        folder
-    }
-}
-
-/// A folder by its tag.
-fn folder_of(tag: &str) -> Option<String> {
-    match tag {
-        "first" => Some(String::new()),
-        t if folder_ok(t) => Some(t.to_string()),
-        _ => None,
-    }
-}
-
-/// A person's window's label.
-pub fn label(folder: &str) -> String {
-    format!("{PREFIX}{}", tag(folder))
+/// A tag, or what follows a window's label's prefix, as the host gives it: what a menu item's id and a window's label may
+/// carry.
+fn plain(said: &str) -> bool {
+    !said.is_empty() && said.len() <= 64 && said.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
 /// Whether a window is a person's (beside the window's person).
@@ -108,29 +97,26 @@ pub fn is_window(label: &str) -> bool {
     label.starts_with(PREFIX)
 }
 
+/// Someone as the host says them: none where what they are said by is not what a window may take.
 fn person(v: &Value) -> Option<Person> {
     let folder = v.get("folder")?.as_str()?;
-    if !folder_ok(folder) {
-        return None;
-    }
+    let tag = v.get("tag")?.as_str().filter(|t| plain(t))?;
+    let label = v.get("window")?.as_str().filter(|l| l.strip_prefix(PREFIX).is_some_and(plain))?;
     let name = v.get("name").and_then(Value::as_str).map(str::trim).filter(|n| !n.is_empty()).unwrap_or(S::SOMEONE);
-    Some(Person { folder: folder.into(), name: name.into() })
+    Some(Person { folder: folder.into(), name: name.into(), tag: tag.into(), label: label.into() })
+}
+
+/// A person's hub as the host says it: only one on this computer, its page at its own address.
+fn hub(v: &Value) -> Option<Hub> {
+    let url = v.get("url")?.as_str().filter(|u| u.starts_with("http://127.0.0.1:"))?;
+    let page = Url::parse(v.get("page")?.as_str()?).ok()?;
+    (page.origin() == Url::parse(url).ok()?.origin()).then(|| Hub { url: url.into(), page: page.into() })
 }
 
 /// Who is signed in, as the host's `people` event (and op) says it: only what can be shown, a hub only on this computer.
 pub fn read(message: &Value) -> SignedIn {
     let list = |k: &str| message.get(k).and_then(Value::as_array).cloned().unwrap_or_default();
-    let beside = list("beside")
-        .iter()
-        .filter_map(|b| {
-            let person = person(b)?;
-            let hub = match (b.get("url").and_then(Value::as_str), b.get("token").and_then(Value::as_str)) {
-                (Some(u), Some(t)) if u.starts_with("http://127.0.0.1:") => Some((u.to_string(), t.to_string())),
-                _ => None,
-            };
-            Some(Beside { person, hub, new: b.get("new").and_then(Value::as_bool).unwrap_or(false) })
-        })
-        .collect();
+    let beside = list("beside").iter().filter_map(|b| Some(Beside { person: person(b)?, hub: hub(b), new: b.get("new").and_then(Value::as_bool).unwrap_or(false) })).collect();
     SignedIn { window: message.get("window").and_then(person), beside, kept: list("kept").iter().filter_map(person).collect() }
 }
 
@@ -145,7 +131,7 @@ pub fn told(app: &AppHandle, message: &Value) {
         let before: HashSet<String> = s.signed_in.beside.iter().map(|b| b.person.folder.clone()).collect();
         let first = !std::mem::replace(&mut s.told, true);
         let new: HashSet<String> = now.beside.iter().map(|b| b.person.folder.clone()).filter(|f| if first { main_shown } else { !before.contains(f) }).collect();
-        let labels: HashSet<String> = now.beside.iter().map(|b| label(&b.person.folder)).collect();
+        let labels: HashSet<String> = now.beside.iter().map(|b| b.person.label.clone()).collect();
         let gone: Vec<String> = s.windows.keys().filter(|l| !labels.contains(*l)).cloned().collect();
         for l in &gone {
             s.windows.remove(l);
@@ -153,12 +139,12 @@ pub fn told(app: &AppHandle, message: &Value) {
         // Their hub closed (memory short): their page can reach nothing, so it is loaded again once the hub is back, and
         // what it is told waits for that.
         for b in now.beside.iter().filter(|b| b.hub.is_none()) {
-            if let Some(w) = s.windows.get_mut(&label(&b.person.folder)) {
+            if let Some(w) = s.windows.get_mut(&b.person.label) {
                 w.url.clear();
                 w.loaded = false;
             }
         }
-        let open: Vec<Beside> = now.beside.iter().filter(|b| b.hub.as_ref().is_some_and(|(u, _)| s.windows.get(&label(&b.person.folder)).is_none_or(|w| &w.url != u))).cloned().collect();
+        let open: Vec<Beside> = now.beside.iter().filter(|b| b.hub.as_ref().is_some_and(|h| s.windows.get(&b.person.label).is_none_or(|w| w.url != h.url))).cloned().collect();
         s.signed_in = now;
         (gone, open, new)
     };
@@ -170,8 +156,8 @@ pub fn told(app: &AppHandle, message: &Value) {
         crate::menu::clear_kuraa(app, &l);
     }
     for b in open {
-        if let Some((url, token)) = &b.hub {
-            if let Err(e) = open_window(app, &b.person, url, token, new.contains(&b.person.folder)) {
+        if let Some(hub) = &b.hub {
+            if let Err(e) = open_window(app, &b.person, hub, new.contains(&b.person.folder)) {
                 shell::log(app, format!("[tauri] {}’s window: {e}", b.person.name));
             }
         }
@@ -230,10 +216,11 @@ pub fn fronted(app: &AppHandle, label: &str) {
 
 /// Whose a Kuraa window is: the window's person's for the main one, else whoever it is beside them.
 fn folder_at(label: &str) -> Option<String> {
+    let s = state();
     if label == "main" {
-        return state().signed_in.window.as_ref().map(|p| p.folder.clone());
+        return s.signed_in.window.as_ref().map(|p| p.folder.clone());
     }
-    label.strip_prefix(PREFIX).and_then(folder_of)
+    s.signed_in.beside.iter().find(|b| b.person.label == label).map(|b| b.person.folder.clone())
 }
 
 /// The host told whose window is in front: their hub kept while memory is short, and started again where it was closed,
@@ -241,12 +228,11 @@ fn folder_at(label: &str) -> Option<String> {
 async fn bring_back(app: &AppHandle, label: &str) -> Result<(), String> {
     let folder = folder_at(label).ok_or("No one’s window.")?;
     let host = app.state::<Shared>().inner().clone().host()?;
-    let hub = host.ask("front", json!({ "folder": folder })).await?;
-    let Some(url) = hub["url"].as_str() else { return Ok(()) };
-    let token = hub["token"].as_str().unwrap_or_default();
+    let answer = host.ask("front", json!({ "folder": folder })).await?;
+    let Some(hub) = self::hub(&answer) else { return Ok(()) };
     let person = state().signed_in.beside.iter().find(|b| b.person.folder == folder).map(|b| b.person.clone());
     match person {
-        Some(p) if is_window(label) => open_window(app, &p, url, token, false),
+        Some(p) if is_window(label) => open_window(app, &p, &hub, false),
         _ => Ok(()),
     }
 }
@@ -256,19 +242,11 @@ pub fn front() -> String {
     state().front.clone().unwrap_or_else(|| "main".into())
 }
 
-/// The address a person's window loads: their hub's page, told its connection as the main window's is (shell.rs).
-fn page_at(url: &str, token: &str) -> Result<Url, String> {
-    let mut at = Url::parse(&format!("{}/", url.trim_end_matches('/'))).map_err(|e| e.to_string())?;
-    at.query_pairs_mut().append_pair("kuraa-shell", "1");
-    let config = json!({ "hostUrl": url, "token": token, "name": "", "email": "", "managesHost": true });
-    at.set_fragment(Some(&format!("kuraa-config={}", base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(config.to_string()))));
-    Ok(at)
-}
-
 /// A person's window, made where there is none (out of sight unless `show`), or pointed at their hub where it moved.
-fn open_window(app: &AppHandle, person: &Person, url: &str, token: &str, show: bool) -> Result<(), String> {
-    let label = label(&person.folder);
-    let at = page_at(url, token)?;
+fn open_window(app: &AppHandle, person: &Person, hub: &Hub, show: bool) -> Result<(), String> {
+    let label = person.label.clone();
+    let url = hub.url.as_str();
+    let at = Url::parse(&hub.page).map_err(|e| e.to_string())?;
     let _one = MAKING.lock().unwrap_or_else(|e| e.into_inner());
     let window = app.get_webview_window(&label);
     let moved = {
@@ -322,9 +300,8 @@ pub fn any_shown(app: &AppHandle) -> bool {
 /// the window's person's, or no one's beside them.
 pub fn for_tag(tag_said: &str) -> Option<String> {
     let s = state();
-    let b = s.signed_in.beside.iter().find(|b| tag(&b.person.folder) == tag_said)?;
-    let label = label(&b.person.folder);
-    s.windows.contains_key(&label).then_some(label)
+    let b = s.signed_in.beside.iter().find(|b| b.person.tag == tag_said)?;
+    s.windows.contains_key(&b.person.label).then(|| b.person.label.clone())
 }
 
 /// Someone's window, shown: the main one where they are in it, else theirs (made where their hub runs and it is not).
@@ -337,12 +314,11 @@ pub fn show(app: &AppHandle, folder: &str) {
         return crate::tray::show_window(app);
     }
     let Some(b) = beside else { return };
-    let label = label(folder);
-    if app.get_webview_window(&label).is_some() {
-        return show_label(app, &label);
+    if app.get_webview_window(&b.person.label).is_some() {
+        return show_label(app, &b.person.label);
     }
-    if let Some((url, token)) = &b.hub {
-        if let Err(e) = open_window(app, &b.person, url, token, true) {
+    if let Some(hub) = &b.hub {
+        if let Err(e) = open_window(app, &b.person, hub, true) {
             shell::log(app, format!("[tauri] {}’s window: {e}", b.person.name));
         }
     }
@@ -419,10 +395,9 @@ pub fn may_show(label: &str, url: &Url) -> bool {
 
 /// A person's window's page again, as it was first shown (its page asking how to connect again: `home`).
 pub fn again(app: &AppHandle, label: &str) -> Result<(), String> {
-    let folder = label.strip_prefix(PREFIX).and_then(folder_of).ok_or("No such window.")?;
-    let b = state().signed_in.beside.iter().find(|b| b.person.folder == folder).cloned().ok_or("They are not signed in.")?;
-    let (url, token) = b.hub.ok_or("Their hub is not running.")?;
-    let at = page_at(&url, &token)?;
+    let b = state().signed_in.beside.iter().find(|b| b.person.label == label).cloned().ok_or("They are not signed in.")?;
+    let hub = b.hub.ok_or("Their hub is not running.")?;
+    let at = Url::parse(&hub.page).map_err(|e| e.to_string())?;
     app.get_webview_window(label).ok_or("No such window.")?.navigate(at).map_err(|e| e.to_string())
 }
 
@@ -435,7 +410,7 @@ pub fn title(label: &str, page: &str) -> String {
         return page.to_string();
     }
     let whose = if is_window(label) {
-        s.signed_in.beside.iter().find(|b| self::label(&b.person.folder) == label).map(|b| b.person.name.clone())
+        s.signed_in.beside.iter().find(|b| b.person.label == label).map(|b| b.person.name.clone())
     } else {
         s.signed_in.window.as_ref().map(|p| p.name.clone())
     };
@@ -449,7 +424,7 @@ pub fn title(label: &str, page: &str) -> String {
 fn everyone() -> Vec<(Person, String)> {
     let s = state();
     let mut out: Vec<(Person, String)> = s.signed_in.window.iter().map(|p| (p.clone(), "main".to_string())).collect();
-    out.extend(s.signed_in.beside.iter().map(|b| (b.person.clone(), label(&b.person.folder))));
+    out.extend(s.signed_in.beside.iter().map(|b| (b.person.clone(), b.person.label.clone())));
     out
 }
 
@@ -467,13 +442,13 @@ pub fn submenu(app: &AppHandle) -> tauri::Result<Option<Submenu<Wry>>> {
     let front = front();
     let mut items: Vec<Box<dyn IsMenuItem<Wry>>> = Vec::new();
     for (p, l) in everyone() {
-        items.push(Box::new(CheckMenuItem::with_id(app, format!("{SHOW}{}", tag(&p.folder)), &p.name, true, l == front, None::<&str>)?));
+        items.push(Box::new(CheckMenuItem::with_id(app, format!("{SHOW}{}", p.tag), &p.name, true, l == front, None::<&str>)?));
     }
     items.push(Box::new(PredefinedMenuItem::separator(app)?));
     // Those kept here, then someone new (the welcome's other two ways, in their window).
     let mut also: Vec<Box<dyn IsMenuItem<Wry>>> = Vec::new();
     for p in &kept {
-        also.push(Box::new(MenuItem::with_id(app, format!("{ALSO}{}", tag(&p.folder)), &p.name, true, None::<&str>)?));
+        also.push(Box::new(MenuItem::with_id(app, format!("{ALSO}{}", p.tag), &p.name, true, None::<&str>)?));
     }
     if !also.is_empty() {
         also.push(Box::new(PredefinedMenuItem::separator(app)?));
@@ -495,16 +470,16 @@ pub fn tray_items(app: &AppHandle) -> tauri::Result<Vec<MenuItem<Wry>>> {
     if everyone.len() < 2 {
         return Ok(Vec::new());
     }
-    everyone.iter().map(|(p, _)| MenuItem::with_id(app, format!("{SHOW}{}", tag(&p.folder)), &p.name, true, None::<&str>)).collect()
+    everyone.iter().map(|(p, _)| MenuItem::with_id(app, format!("{SHOW}{}", p.tag), &p.name, true, None::<&str>)).collect()
 }
 
 /// An item of the Accounts menu (or the icon's list) chosen: true if it was one.
 pub fn chose(app: &AppHandle, id: &str) -> bool {
-    if let Some(folder) = id.strip_prefix(SHOW).and_then(folder_of) {
+    if let Some(folder) = id.strip_prefix(SHOW).and_then(|t| everyone().into_iter().find(|(p, _)| p.tag == t)).map(|(p, _)| p.folder) {
         show(app, &folder);
         return true;
     }
-    if let Some(folder) = id.strip_prefix(ALSO).and_then(folder_of) {
+    if let Some(folder) = id.strip_prefix(ALSO).and_then(|t| state().signed_in.kept.iter().find(|p| p.tag == t).map(|p| p.folder.clone())) {
         let app = app.clone();
         tauri::async_runtime::spawn(async move {
             if let Err(e) = sign_in_beside(&app, &folder).await {
@@ -559,10 +534,12 @@ async fn sign_in_beside(app: &AppHandle, folder: &str) -> Result<(), String> {
     let shell = app.state::<Shared>().inner().clone();
     let host = shell.host()?;
     let started = host.ask("signInAlso", json!({ "folder": folder })).await?;
-    let url = started["url"].as_str().ok_or("The host gave no address.")?;
-    let token = started["token"].as_str().unwrap_or_default();
-    let name = state().signed_in.kept.iter().find(|p| p.folder == folder).map(|p| p.name.clone()).unwrap_or_else(|| S::SOMEONE.into());
-    open_window(app, &Person { folder: folder.into(), name }, url, token, true)
+    let hub = hub(&started).ok_or("The host gave no address.")?;
+    let mut person = person(&started).ok_or("The host gave no window.")?;
+    if let Some(kept) = state().signed_in.kept.iter().find(|p| p.folder == folder) {
+        person.name = kept.name.clone();
+    }
+    open_window(app, &person, &hub, true)
 }
 
 /// Someone new signed in beside the others: their hub started on a folder of its own, and their window shown at its
@@ -571,68 +548,67 @@ async fn sign_in_new(app: &AppHandle) -> Result<(), String> {
     let shell = app.state::<Shared>().inner().clone();
     let host = shell.host()?;
     let started = host.ask("signInNew", json!({})).await?;
-    let folder = started["folder"].as_str().ok_or("The host gave no folder.")?;
-    let url = started["url"].as_str().ok_or("The host gave no address.")?;
-    let token = started["token"].as_str().unwrap_or_default();
-    open_window(app, &Person { folder: folder.into(), name: S::SOMEONE.into() }, url, token, true)
+    let hub = hub(&started).ok_or("The host gave no address.")?;
+    let person = person(&started).ok_or("The host gave no window.")?;
+    open_window(app, &person, &hub, true)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    /// The scheme's strings (0613 2G): one fixture, which the host's and the iPhone app's tests read too.
-    fn apple_ids() -> serde_json::Value {
-        serde_json::from_str(include_str!("../../../../fixtures/platform/apple-ids.json")).unwrap()
-    }
 
-    #[test]
-    fn a_person_is_told_the_system_by_the_tag_the_host_gives_them() {
-        for c in apple_ids()["personTag"].as_array().unwrap() {
-            let (folder, said) = (c["folder"].as_str().unwrap(), c["tag"].as_str().unwrap());
-            assert_eq!(tag(folder), said);
-            assert_eq!(folder_of(said).as_deref(), Some(folder));
-        }
+    /// Someone as the host says them (person-windows.ts): their tag and window's label ready-made.
+    fn said(folder: &str, tag: &str, name: Option<&str>) -> Value {
+        json!({ "folder": folder, "name": name, "tag": tag, "window": format!("{PREFIX}{tag}") })
     }
 
     #[test]
     fn reads_who_is_signed_in_as_the_host_says_it() {
-        let said = read(&json!({
-            "window": { "folder": "", "name": "Ada" },
+        let page = "http://127.0.0.1:4100/?kuraa-shell=1#kuraa-config=e30";
+        let with = |mut v: Value, extra: Value| {
+            v.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+            v
+        };
+        let read_now = read(&json!({
+            "window": said("", "first", Some("Ada")),
             "beside": [
-                { "folder": "0123456789abcdef", "name": "Grace", "url": "http://127.0.0.1:4100", "token": "t" },
-                { "folder": "fedcba9876543210", "name": null, "new": true },
-                { "folder": "../x", "name": "Eve" },
-                { "folder": "00000000000000aa", "name": "Far", "url": "https://elsewhere.example", "token": "t" }
+                with(said("0123456789abcdef", "0123456789abcdef", Some("Grace")), json!({ "url": "http://127.0.0.1:4100", "page": page })),
+                with(said("fedcba9876543210", "fedcba9876543210", None), json!({ "new": true })),
+                // What a window's label or a menu's item cannot carry: not shown.
+                said("../x", "../x", Some("Eve")),
+                json!({ "folder": "00000000000000ab", "name": "Odd", "tag": "00000000000000ab", "window": "main" }),
+                with(said("00000000000000aa", "00000000000000aa", Some("Far")), json!({ "url": "https://elsewhere.example", "page": "https://elsewhere.example/" })),
+                // A page that is not its hub's: no window for it.
+                with(said("00000000000000ac", "00000000000000ac", Some("Moved")), json!({ "url": "http://127.0.0.1:4100", "page": "http://127.0.0.1:4200/" }))
             ],
-            "kept": [{ "folder": "1111111111111111", "name": "Bo" }, { "name": "No folder" }]
+            "kept": [said("1111111111111111", "1111111111111111", Some("Bo")), { "name": "No folder" }]
         }));
-        assert_eq!(said.window, Some(Person { folder: "".into(), name: "Ada".into() }));
-        assert_eq!(said.beside.len(), 3);
-        assert_eq!(said.beside[0].hub, Some(("http://127.0.0.1:4100".into(), "t".into())));
-        assert_eq!(said.beside[1].person.name, S::SOMEONE);
-        assert_eq!(said.beside[1].hub, None);
-        assert!(said.beside[1].new && !said.beside[0].new);
+        assert_eq!(read_now.window, Some(Person { folder: "".into(), name: "Ada".into(), tag: "first".into(), label: "person-first".into() }));
+        assert_eq!(read_now.beside.len(), 4);
+        assert_eq!(read_now.beside[0].hub, Some(Hub { url: "http://127.0.0.1:4100".into(), page: page.into() }));
+        assert_eq!(read_now.beside[0].person.label, "person-0123456789abcdef");
+        assert_eq!(read_now.beside[1].person.name, S::SOMEONE);
+        assert_eq!(read_now.beside[1].hub, None);
+        assert!(read_now.beside[1].new && !read_now.beside[0].new);
         // A hub elsewhere is not shown in a window of the app's.
-        assert_eq!(said.beside[2].hub, None);
-        assert_eq!(said.kept, vec![Person { folder: "1111111111111111".into(), name: "Bo".into() }]);
+        assert_eq!(read_now.beside[2].hub, None);
+        assert_eq!(read_now.beside[3].hub, None);
+        assert_eq!(read_now.kept.iter().map(|p| p.tag.as_str()).collect::<Vec<_>>(), vec!["1111111111111111"]);
         assert_eq!(read(&json!(null)), SignedIn::default());
     }
 
     #[test]
-    fn names_a_persons_window_by_their_tag() {
-        assert_eq!(label(""), "person-first");
-        assert_eq!(label("0123456789abcdef"), "person-0123456789abcdef");
+    fn a_persons_window_is_one_of_theirs() {
         assert!(is_window("person-first"));
         assert!(!is_window("main"));
-        assert_eq!(folder_of("first"), Some(String::new()));
-        assert_eq!(folder_of("0123456789abcdef"), Some("0123456789abcdef".into()));
-        assert_eq!(folder_of("../x"), None);
+        assert!(plain("first") && plain("0123456789abcdef"));
+        assert!(!plain("") && !plain("../x") && !plain("a b") && !plain("é") && !plain(&"a".repeat(65)));
     }
 
     #[test]
     fn a_persons_page_is_their_hubs_alone() {
         let url = "http://127.0.0.1:4100";
-        let at = page_at(url, "t").unwrap();
+        let at = Url::parse("http://127.0.0.1:4100/?kuraa-shell=1#kuraa-config=e30").unwrap();
         state().windows.insert("person-test".into(), Window { origin: at.origin(), url: url.into(), loaded: false, pending: vec![] });
         assert_eq!(page_of("person-test", &Url::parse("http://127.0.0.1:4100/w/notes").unwrap()), Page::Hub);
         assert_eq!(page_of("person-test", &Url::parse("http://127.0.0.1:4101/").unwrap()), Page::Other);
@@ -640,6 +616,5 @@ mod tests {
         assert!(may_show("person-test", &Url::parse("about:blank").unwrap()));
         assert!(!may_show("person-test", &Url::parse("https://example.com/").unwrap()));
         state().windows.remove("person-test");
-        assert!(at.fragment().unwrap().starts_with("kuraa-config="));
     }
 }

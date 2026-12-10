@@ -27,11 +27,11 @@ that removes kinds of bug, then moves out of the core, then the large files spli
 - **L5.** A peer's presence colour is bound to CSS `background` unchecked (`url(…)` fetched by every viewer); the same
   for annotation and workspace colours in components. *Done (page-checks); the components' colours were
   already checked where read (comments' `--kuraa-mark`, codebooks, graph groups), now bound as `backgroundColor` too.*
-- **L1.** Putting a workspace's folder away is not owner-only, though deleting the workspace is.
-- **L2.** `ctx.edit` lets a component change the core's own files (`.kuraa/features.json`, `run.json`, order files).
-- **L3.** A request to a workspace still opening is buffered whole, before the token is checked, with no limit.
-- **L4.** The hub's CORS reply does not allow PUT.
-- **M8.** A session that runs out by time keeps its WebSocket (0249's item, worse on a shared computer).
+- **L1.** Putting a workspace's folder away is not owner-only, though deleting the workspace is. *Done (hub-gates).*
+- **L2.** `ctx.edit` lets a component change the core's own files (`.kuraa/features.json`, `run.json`, order files). *Done (hub-gates).*
+- **L3.** A request to a workspace still opening is buffered whole, before the token is checked, with no limit. *Done (hub-gates).*
+- **L4.** The hub's CORS reply does not allow PUT. *Done (hub-gates).*
+- **M8.** A session that runs out by time keeps its WebSocket (0249's item, worse on a shared computer). *Done (hub-gates).*
 - **M9.** A link not yet accepted can send 16 MiB frames, each parsed, on 64 links at once.
 
 ## 2. Sync

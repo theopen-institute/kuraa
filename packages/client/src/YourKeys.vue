@@ -158,7 +158,10 @@ const sub = ref<'add' | 'move' | 'account' | null>(null);
 const subTitle = computed(() => {
   if (sub.value === 'add') return S.account.add.replace(/…$/, '');
   if (sub.value === 'move') return S.account.moveTitle;
-  if (sub.value === 'account') return accountMode.value === 'move-in' ? S.serverAccount.moveInTitle : accountMode.value === 'move-out' ? S.serverAccount.moveOutTitle : S.serverAccount.title;
+  if (sub.value === 'account') {
+    const m = accountAct.value;
+    return m === 'email' ? S.serverAccount.changeEmailTitle : m === 'move-in' ? S.serverAccount.moveInTitle : m === 'move-out' ? S.serverAccount.moveOutTitle : S.serverAccount.title;
+  }
   return '';
 });
 
@@ -179,6 +182,12 @@ const accountMode = computed<'sign-in' | 'move-in' | 'move-out' | null>(() => {
   if (m.identity.keyHere && m.identity.keyHere !== 'memory') return 'move-in';
   return null;
 });
+/** Changing the account's address, where it was asked for (Change its address…): else what accountMode says. */
+const changingEmail = ref(false);
+watch(sub, (open) => {
+  if (open !== 'account') changingEmail.value = false;
+});
+const accountAct = computed(() => (changingEmail.value && account.value ? 'email' : accountMode.value));
 /** An account's act done: the subpanel closed, and what was done said. */
 async function accountDone(said: string) {
   sub.value = null;
@@ -576,8 +585,8 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
     </section>
 
     <!-- An account on a server (0611): signing in or making one, or Move… either way between it and this device. -->
-    <section v-if="sub === 'account' && person?.account && accountMode" class="settings-part" data-testid="subpanel-account">
-      <ServerAccount :account="person.account" :mode="accountMode" :kept="account" :name="settings.name" @done="accountDone" />
+    <section v-if="sub === 'account' && person?.account && accountAct" class="settings-part" data-testid="subpanel-account">
+      <ServerAccount :account="person.account" :mode="accountAct!" :kept="account" :name="settings.name" @done="accountDone" />
     </section>
 
     <template v-if="!sub">
@@ -685,7 +694,10 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
             <p v-else class="menu-facts" data-testid="recovery-fine">{{ S.account.recoverySaved }}</p>
             <!-- Where its key is (0454): kept nowhere that outlasts Kuraa, or not here at all. -->
             <p v-if="me.identity.keyHere === 'memory'" class="menu-facts" data-testid="identity-key-memory">{{ S.account.identityKeyMemory }}</p>
-            <p v-else-if="me.identity.keyHere === null && account" class="menu-facts" data-testid="identity-key-server">{{ S.serverAccount.kept(serverName(account.server), account.email) }}</p>
+            <p v-else-if="me.identity.keyHere === null && account" class="menu-facts" data-testid="identity-key-server">
+              {{ S.serverAccount.kept(serverName(account.server), account.email) }}
+              <button type="button" class="link" data-testid="account-change-email" @click="changingEmail = true; sub = 'account'">{{ S.serverAccount.changeEmail }}</button>
+            </p>
             <p v-else-if="me.identity.keyHere === null" class="menu-facts" data-testid="identity-key-elsewhere">{{ S.account.identityKeyElsewhere(holderName) }}</p>
             <!-- Renamed while its key is in the system's key store (0578): said by it once you confirm it is you. -->
             <div v-if="me.identity.nameToSay" class="account-warning" data-testid="name-to-say">

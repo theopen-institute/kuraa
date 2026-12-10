@@ -11,20 +11,13 @@
 //   app on macOS, has none. Composition mode's typewriter scrolling (0120) still puts the line where that mode keeps it.
 import { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
+import { scrollerOf } from './matchShown.js';
 
 /** How far down what the page shows the line being written may go while one types. */
 const LOWEST = 0.75;
 /** A layout this soon after the page scrolled to what was typed is the typing's (a line added), not one to undo: in ms. */
 const TYPED = 200;
 
-/** What scrolls the page: the editor's nearest ancestor that scrolls. */
-function scrollerOf(view: EditorView): HTMLElement | null {
-  for (let at = view.dom.parentElement; at; at = at.parentElement) {
-    const { overflowY } = getComputedStyle(at);
-    if (overflowY === 'auto' || overflowY === 'scroll') return at;
-  }
-  return null;
-}
 
 /** The top and bottom of a place in the text, on the screen; null where it cannot be told. */
 function placeAt(view: EditorView, pos: number): { top: number; bottom: number } | null {

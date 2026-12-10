@@ -187,6 +187,27 @@ final class NoteStore: ObservableObject {
     DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: work)
   }
 
+  /** Everything typed written now, by the app itself, not through the host (it is about to stop: joining). */
+  func writeEverything() {
+    saver = nil
+    let typed = Array(pending.keys)
+    for file in typed {
+      pending[file]?.cancel()
+      write(file, body(file))
+    }
+  }
+
+  /** The folder read again from the start (its notes swapped under the app: joining another workspace). */
+  func reload() {
+    for work in pending.values { work.cancel() }
+    pending = [:]
+    saving = [:]
+    waiting = []
+    notes = Self.read(folder)
+    known = Dictionary(notes.map { ($0.file, $0.body) }, uniquingKeysWith: { a, _ in a })
+    refilter()
+  }
+
   /** The host gone: the app writes itself again, and what it was writing is written now. */
   func hostGone() {
     saver = nil

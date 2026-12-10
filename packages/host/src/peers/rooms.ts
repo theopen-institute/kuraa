@@ -57,6 +57,7 @@ import { roomLeadText, roomPassText } from '@kuraa-writer/kernel/signed';
 import { sign } from './records.js';
 import { verifyHex } from './keyKinds.js';
 import { ROOM_PROTOCOL, type PeerLink } from './link.js';
+import { isHexKey } from './shapes.js';
 import type { PeerNode } from './node.js';
 
 /** Bytes: as they are on the rooms channel, base64 from a device that has only the control channel (link.ts). */
@@ -175,14 +176,6 @@ const SEEN_MOST = 2048;
  * end, each kept here for as long as it stayed connected).
  */
 export const ROOMS_MOST = 1024;
-/** The longest a room's key (branch, path, type version) and a session's id are taken (0136): longer than any made. */
-const ROOM_KEY_MOST = 16 * 1024;
-const SESSION_ID_MOST = 256;
-
-/** A device's key as a message says it: null if it is not one. */
-const deviceKey = (v: unknown): string | null => (typeof v === 'string' && /^[0-9a-f]{64}$/.test(v) ? v : null);
-/** A commit's id as a message says it: null if it is not one. */
-const commitId = (v: unknown): string | null => (typeof v === 'string' && /^[0-9a-f]{40,64}$/.test(v) ? v : null);
 /** The room protocol a device speaks (its hello; none said: 1). */
 const roomsOf = (l: PeerLink): number => (typeof l.hello?.rooms === 'number' ? l.hello.rooms : 1);
 
@@ -906,7 +899,7 @@ export class Rooms {
     const m = await this.ask(source, { type: 'room', op: 'want', key, id: '' });
     if (!m || m.op !== 'state' || typeof m.session !== 'string' || !m.state) return null;
     const state = bytesOf(m.state);
-    return state.length ? { session: m.session, state, base: commitId(m.base) } : null;
+    return state.length ? { session: m.session, state, base: m.base ?? null } : null;
   }
 
   /**
@@ -976,8 +969,8 @@ export class Rooms {
   private handle(link: PeerLink, raw: { type: 'room'; [k: string]: unknown }): void {
     // Nothing taken from, or answered to, a device out of the workspace (0072), its link being let go of.
     if (link.hello?.workspace !== this.node.ws.id || this.node.isOut(link.key)) return;
+    // Of its shape, as its op's schema says (messages.ts: checked as it came, PeerLink.deliver).
     const m = raw as unknown as RoomMessage;
-    if (typeof m.key !== 'string') return;
     // A document in a space: nothing taken from, or given to, a device whose person may not read it (0066).
     const about = pathOf(m.key);
     if (about !== null && !this.reads(link, about)) return;
@@ -991,19 +984,18 @@ export class Rooms {
     switch (m.op) {
       case 'open':
       case 'sync': {
-        if (typeof m.session !== 'string' || !m.session || m.session.length > SESSION_ID_MOST) return;
         const before = theirs.get(m.key);
-        // So many open there already, or no key a room has: not kept (0136).
-        if (!before && (theirs.size >= ROOMS_MOST || m.key.length > ROOM_KEY_MOST)) return;
+        // So many open there already: not kept (0136).
+        if (!before && theirs.size >= ROOMS_MOST) return;
         const path = pathOf(m.key);
         const fresh = path !== null && ![...theirs.keys()].some((k) => pathOf(k) === path);
         const same = before?.session === m.session;
-        theirs.set(m.key, { session: m.session, base: commitId(m.base) ?? (same ? before.base : null), leader: deviceKey(m.leader) });
+        theirs.set(m.key, { session: m.session, base: m.base ?? (same ? before.base : null), leader: m.leader ?? null });
         if (fresh) this.onOpened?.(link, path);
         if (!room || older) return;
         const l = this.localOf(m.key);
         // Gone on from this session in one of its own, its holder gone: followed, if it is the one to go on now (goOn).
-        if (m.op === 'open' && typeof m.was === 'string' && m.was === room.session && m.session !== room.session) {
+        if (m.op === 'open' && m.was !== undefined && m.was === room.session && m.session !== room.session) {
           l.forks.set(link.key, { from: m.was, to: m.session });
           if (l.orphan || l.goingOn) this.goOn(m.key);
         }
@@ -1011,7 +1003,7 @@ export class Rooms {
         if (m.session === now.session) {
           const theyMay = this.node.mayWrite(link.key, now.path);
           // Who edited it there since its last commit: credited by whichever device commits (its person, as the records say).
-          if (Array.isArray(m.people) && m.people.length && theyMay) this.host.addContributors(now.name, [this.credit(link.key)]);
+          if (m.people?.length && theyMay) this.host.addContributors(now.name, [this.credit(link.key)]);
           if (m.op === 'sync' && this.takes(now, bytesOf(m.update), link.key, null)) relay.applyPeerUpdate(now.name, bytesOf(m.update), link.key, null, { sync: true });
           const update = relay.diff(now.name, bytesOf(m.sv));
           if (m.op === 'open') {
@@ -1040,8 +1032,7 @@ export class Rooms {
           this.forgetClients(link.key, room.name);
           const l = this.localOf(m.key);
           // It held the lead: the one it named builds on its last commit.
-          const base = commitId(m.base);
-          if (base && l.leader === link.key) this.host.roomHolds(room.name, base, atOf(m.at));
+          if (m.base && l.leader === link.key) this.host.roomHolds(room.name, m.base, atOf(m.at));
           const v = l.views.get(link.key);
           if (v) l.views.set(link.key, { ...v, sees: [], holds: false });
         }
@@ -1050,10 +1041,10 @@ export class Rooms {
       }
       case 'base': {
         const said = theirs.get(m.key);
-        const commit = commitId(m.commit);
-        if (!said || !commit || said.session !== m.session) return;
-        if (typeof m.id === 'string' && (m.id.length > 64 || !this.firstSeen(`base:${m.id}`))) return;
-        const by = deviceKey(m.by) ?? link.key;
+        const commit = m.commit;
+        if (!said || said.session !== m.session) return;
+        if (m.id !== undefined && !this.firstSeen(`base:${m.id}`)) return;
+        const by = m.by ?? link.key;
         said.base = commit;
         if (room && room.session === m.session && this.node.mayWrite(link.key, room.path) && this.node.mayWrite(by, room.path)) {
           const l = this.localOf(m.key);
@@ -1066,7 +1057,7 @@ export class Rooms {
           }
           // Passed on, by a device of the session that may change it: to every device with the file (those of another
           // session hear what this one holds, to meet it).
-          if (typeof m.id === 'string' && this.node.mayWrite(this.node.myKey, room.path)) {
+          if (m.id !== undefined && this.node.mayWrite(this.node.myKey, room.path)) {
             for (const other of this.linksFor(room.path)) if (other !== link && other.key !== by) this.send(other, { ...m, by });
           }
         }
@@ -1077,15 +1068,16 @@ export class Rooms {
       case 'views': {
         // A device's own view: whom it knows to lead its session, whichever session that is.
         const said = theirs.get(m.key);
-        if (m.op === 'view' && m.device === link.key && said?.session === m.session) said.leader = deviceKey(m.leader);
+        if (m.op === 'view' && m.device === link.key && said?.session === m.session) said.leader = m.leader ?? null;
         if (!room || m.session !== room.session || said?.session !== room.session) return;
         const l = this.localOf(m.key);
         if (l.session !== room.session) return;
-        const all = m.op === 'view' ? [m as { device?: unknown; seq?: unknown; sees?: unknown; holds?: unknown }] : Array.isArray(m.views) ? m.views.slice(0, VIEW_MOST + 1) : [];
+        const all: unknown[] = m.op === 'view' ? [m] : m.views.slice(0, VIEW_MOST + 1);
         let changed = false;
         for (const raw of all) {
-          const device = deviceKey(raw?.device);
-          const v = device && readView(raw);
+          const one = raw as { device?: unknown; seq?: unknown; sees?: unknown; holds?: unknown } | null;
+          const device = one && isHexKey(one.device) ? one.device : null;
+          const v = device && readView(one!);
           if (device && v && this.takeView(room, l, link, device, v)) changed = true;
         }
         if (changed) this.review(m.key);
@@ -1093,9 +1085,7 @@ export class Rooms {
       }
       case 'pass': {
         if (!room || m.session !== room.session || theirs.get(m.key)?.session !== room.session || !this.node.mayWrite(link.key, room.path)) return;
-        const over = deviceKey(m.over);
-        const to = deviceKey(m.to);
-        if (typeof m.id !== 'string' || m.id.length > 64 || !over || !to) return;
+        const { over, to } = m;
         // Only the asker's own word: from it, or signed by it (0613 L15).
         if (!saidBy(link, to, m.sig, () => Buffer.from(roomPassText(m.session, m.id, over, to)))) {
           this.log(`${room.path}: a pass for ${to.slice(0, 8)} not signed by it, from ${link.remote}: not taken`);
@@ -1115,11 +1105,9 @@ export class Rooms {
       }
       case 'lead': {
         if (!room || m.session !== room.session || theirs.get(m.key)?.session !== room.session || !this.node.mayWrite(link.key, room.path)) return;
-        const from = deviceKey(m.from);
-        const to = deviceKey(m.to);
-        if (typeof m.id !== 'string' || m.id.length > 64 || !from || !to) return;
+        const { from, to } = m;
         // Only the holder's own word: from it, or signed by it, however far passed on (0613 L15).
-        if (!saidBy(link, from, m.sig, () => leadText(m.session, m.id, from, to, commitId(m.base), atOf(m.at)))) {
+        if (!saidBy(link, from, m.sig, () => leadText(m.session, m.id, from, to, m.base ?? null, atOf(m.at)))) {
           this.log(`${room.path}: a lead said to be handed on by ${from.slice(0, 8)}, not signed by it, from ${link.remote}: not taken`);
           return;
         }
@@ -1127,8 +1115,7 @@ export class Rooms {
         for (const other of this.peersIn(room)) if (other !== link && other.key !== from) this.send(other, m);
         const l = this.localOf(m.key);
         if (l.session !== room.session) return;
-        const base = commitId(m.base);
-        if (base) this.host.roomHolds(room.name, base, atOf(m.at));
+        if (m.base) this.host.roomHolds(room.name, m.base, atOf(m.at));
         // The one handing it on no longer holds it.
         const v = l.views.get(from);
         if (v) l.views.set(from, { ...v, holds: false });
@@ -1144,7 +1131,7 @@ export class Rooms {
       case 'update': {
         // Only from a device whose person may change the document (0066), made on one whose person may too: any other's
         // edits are not taken, whoever passes them on. Only from a device in this session: two sessions never combine (0077).
-        const origin = deviceKey(m.origin) ?? link.key;
+        const origin = m.origin ?? link.key;
         if (room && theirs.get(m.key)?.session === room.session && this.takes(room, bytesOf(m.update), link.key, origin)) {
           relay.applyPeerUpdate(room.name, bytesOf(m.update), through(link.key, origin), this.credit(origin, m.by));
         }
@@ -1156,17 +1143,15 @@ export class Rooms {
         return;
       }
       case 'want': {
-        if (typeof m.id !== 'string') return;
         const state = room && relay.state(room.name);
         this.send(link, room && state ? { type: 'room', op: 'state', key: m.key, id: m.id, session: room.session, state, base: room.base } : { type: 'room', op: 'state', key: m.key, id: m.id, session: null });
         return;
       }
       case 'state':
       case 'versioned': {
-        if (typeof m.id !== 'string') return;
         // An answer passed on through the session to the device that asked (0246).
         if (m.op === 'versioned' && m.to !== undefined && m.to !== this.node.myKey) {
-          if (room && theirs.get(m.key)?.session === room.session && deviceKey(m.to) && m.id.length <= 64 && this.firstSeen(`versioned:${m.id}`)) {
+          if (room && theirs.get(m.key)?.session === room.session && this.firstSeen(`versioned:${m.id}`)) {
             for (const other of this.peersIn(room)) if (other !== link) this.send(other, m);
           }
           return;
@@ -1179,15 +1164,14 @@ export class Rooms {
         return;
       }
       case 'version': {
-        if (typeof m.id !== 'string' || m.id.length > 64 || typeof m.message !== 'string') return;
         // Asked of another device: passed on through the session to it (0246).
         if (m.to !== undefined && m.to !== this.node.myKey) {
-          if (room && theirs.get(m.key)?.session === room.session && deviceKey(m.to) && deviceKey(m.from) && this.firstSeen(`version:${m.id}`)) {
+          if (room && theirs.get(m.key)?.session === room.session && m.from !== undefined && this.firstSeen(`version:${m.id}`)) {
             for (const other of this.peersIn(room)) if (other !== link) this.send(other, m);
           }
           return;
         }
-        const asker = m.to === this.node.myKey ? deviceKey(m.from) : link.key;
+        const asker = m.to === this.node.myKey ? m.from ?? null : link.key;
         if (!asker) return;
         const reply = (commit: string | null) => {
           if (asker === link.key) return this.send(link, { type: 'room', op: 'versioned', key: m.key, id: m.id, commit });
@@ -1281,7 +1265,7 @@ export class Rooms {
     const source = kept.links.find((l) => this.node.mayWrite(l.key, pathOf(key) ?? '')) ?? kept.links[0]!;
     const m = await this.ask(source, { type: 'room', op: 'want', key, id: '' });
     if (!m || m.op !== 'state' || m.session !== kept.session || !m.state) return false;
-    if (!(await this.host.switchRoom(name, kept.session, bytesOf(m.state), commitId(m.base), ready))) return false;
+    if (!(await this.host.switchRoom(name, kept.session, bytesOf(m.state), m.base ?? null, ready))) return false;
     this.log(`${pathOf(key)}: moved to the session kept`);
     return true;
   }

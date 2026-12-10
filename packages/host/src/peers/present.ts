@@ -6,6 +6,7 @@
 // Nothing here can sign with them.
 import { randomBytes } from '../crypto.js';
 import crypto from 'hypercore-crypto';
+import { isHexKey, isSignature } from './shapes.js';
 
 /** Signs with keys held elsewhere: whose (their public keys), and asked for each signature. */
 export interface PresentSigner {
@@ -87,7 +88,7 @@ export class WaitingSigner implements PresentSigner {
   private readonly waiting = new Map<string, Asked & { done(answer: { key: string; signature: string } | null): void }>();
 
   constructor(readonly keys: readonly string[], private readonly waitMs = WAIT_MS) {
-    if (!keys.length || keys.some((k) => !/^[0-9a-f]{64}$/.test(k))) throw new Error('Not keys');
+    if (!keys.length || keys.some((k) => !isHexKey(k))) throw new Error('Not keys');
   }
 
   sign(messageFor: (key: string) => Buffer, what: string): Promise<{ key: string; signature: string }> {
@@ -115,7 +116,7 @@ export class WaitingSigner implements PresentSigner {
   answer(id: string, key: string, signature: string): boolean {
     const w = this.waiting.get(id);
     const message = w?.messages[key];
-    if (!w || !message || !/^[0-9a-f]{128}$/.test(signature)) return false;
+    if (!w || !message || !isSignature(signature)) return false;
     if (!crypto.verify(Buffer.from(message, 'hex'), Buffer.from(signature, 'hex'), Buffer.from(key, 'hex'))) return false;
     w.done({ key, signature });
     return true;

@@ -16,6 +16,7 @@ import type { Duplex } from 'node:stream';
 import { randomBytes } from '../crypto.js';
 import type { ControlMessage, PeerLink } from './link.js';
 import type { OfferedFor } from './offers.js';
+import { isHexKey } from './shapes.js';
 
 /** A render asked of another device (0368, step 4): a document, as the asker has it committed, to a format. */
 export interface RenderAsk {
@@ -44,7 +45,7 @@ export function readRenderAsk(v: Record<string, unknown>): RenderAsk | null {
   if (v.kind !== 'render') return null;
   if (typeof v.path !== 'string' || !v.path || v.path.length > MOST_PATH || v.path.endsWith('/')) return null;
   if (typeof v.format !== 'string' || !/^[a-z0-9][a-z0-9-]{0,40}(?:\.[a-z0-9][a-z0-9-]{0,40})?$/.test(v.format)) return null;
-  if (typeof v.hash !== 'string' || !/^[0-9a-f]{64}$/.test(v.hash)) return null;
+  if (!isHexKey(v.hash)) return null;
   if (v.comments !== undefined && (!Array.isArray(v.comments) || v.comments.length > MOST_COMMENTS)) return null;
   return { path: v.path, format: v.format, hash: v.hash, ...(Array.isArray(v.comments) && v.comments.length ? { comments: v.comments } : {}) };
 }
@@ -167,20 +168,19 @@ export class Work {
 
   /** A message about work, from a device of this workspace let in (node.ts). */
   received(link: PeerLink, m: Extract<ControlMessage, { type: 'work' | 'worked' | 'work-stop' }>): void {
+    // Of its shape (messages.ts, as it came): what it says is checked here for what it may ask.
     if (m.type === 'worked') {
-      const a = this.asked.get(typeof m.id === 'string' ? m.id : '');
+      const a = this.asked.get(m.id);
       // Only the device asked answers.
       if (!a || a.key !== link.key) return;
-      this.answered(m.id, m.ok === true && m.record && typeof m.record === 'object' ? { ok: true, record: m.record as Record<string, unknown> } : { ok: false, why: typeof m.why === 'string' ? m.why.slice(0, 2000) : 'The other device did not run it.' });
+      this.answered(m.id, m.ok && m.record ? { ok: true, record: m.record as Record<string, unknown> } : { ok: false, why: m.why?.slice(0, 2000) ?? 'The other device did not run it.' });
       return;
     }
     if (m.type === 'work-stop') {
-      const path = typeof m.path === 'string' ? m.path : '';
       // Stopped by a device whose person may read the document: as anyone with it open may stop its runs (0011).
-      if (path && this.ctx.mayRead(link.key, path)) this.ctx.stop(path);
+      if (this.ctx.mayRead(link.key, m.path)) this.ctx.stop(m.path);
       return;
     }
-    if (typeof m.id !== 'string' || m.id.length > 64) return;
     void this.serve(link, m.id, m.run).then(
       (answer) => link.send({ type: 'worked', id: m.id, ...answer }),
       (e: Error) => link.send({ type: 'worked', id: m.id, ok: false, why: e.message }),

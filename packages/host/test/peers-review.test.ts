@@ -20,7 +20,8 @@ import { KNOWN_RULES, WORKSPACE, admittedGrantMessage, evaluateInOrder, makeOp, 
 import { evaluate } from './policyOf.js';
 import { revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage } from '../src/peers/records.js';
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
-import { PeerLink, ROOM_PROTOCOL } from '../src/peers/link.js';
+import { PeerLink, ROOM_PROTOCOL, type RoomMessage } from '../src/peers/link.js';
+import { checkMessage } from '../src/peers/messages.js';
 import { PeerNode } from '../src/peers/node.js';
 import { ROOMS_MOST, Rooms, readAwareness, writeAwareness } from '../src/peers/rooms.js';
 import { gate, type GateContext } from '../src/peers/gate.js';
@@ -29,6 +30,12 @@ import { repositoryAt } from '../src/repositoryAt.js';
 import { roomLeadText } from '@kuraa-writer/kernel/signed';
 
 const WS = 'ab'.repeat(16);
+
+/** A room message as a link delivers it (PeerLink.deliver): taken only if it is of its shape (messages.ts, 0613 2D). */
+function said(r: Rooms, link: PeerLink, m: Record<string, unknown>): void {
+  const checked = checkMessage(m);
+  if ('m' in checked) r.message(link, checked.m as RoomMessage);
+}
 type Key = ReturnType<typeof crypto.keyPair>;
 const hex = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
 // With libgit2 alone (CI's job, as a phone has it), no git program serves an upload-pack (0346).
@@ -285,7 +292,7 @@ describe('edits passed on in a room', () => {
     };
     const r = new Rooms(host as never, node as never);
     const forwarder = link(FORWARDER);
-    r.message(forwarder, { type: 'room', op: 'open', key: KEY, seed: 's', sv: new Uint8Array() });
+    said(r, forwarder, { type: 'room', op: 'open', key: KEY, seed: 's', sv: new Uint8Array() });
     return { r, applied, awareness, forwarder, link, out };
   }
 
@@ -294,33 +301,33 @@ describe('edits passed on in a room', () => {
   it('takes nothing from a device out of the workspace', () => {
     const { r, applied, forwarder, out } = rooms();
     out.add(FORWARDER);
-    r.message(forwarder, { type: 'room', op: 'update', key: KEY, update: new Uint8Array([1]), origin: ALLOWED });
+    said(r, forwarder, { type: 'room', op: 'update', key: KEY, update: new Uint8Array([1]), origin: ALLOWED });
     expect(applied).toEqual([]);
   });
 
   it('takes an edit passed on only if the device it was made on may change the document too; credits whom the records say', async () => {
     const { r, applied, forwarder } = rooms();
-    r.message(forwarder, { type: 'room', op: 'update', key: KEY, update: new Uint8Array([1]), origin: BARRED });
+    said(r, forwarder, { type: 'room', op: 'update', key: KEY, update: new Uint8Array([1]), origin: BARRED });
     expect(applied).toEqual([]);
-    r.message(forwarder, { type: 'room', op: 'update', key: KEY, update: new Uint8Array([1]), origin: ALLOWED, by: { name: 'The Queen', email: 'queen@example.org', color: '#f00' } });
+    said(r, forwarder, { type: 'room', op: 'update', key: KEY, update: new Uint8Array([1]), origin: ALLOWED, by: { name: 'The Queen', email: 'queen@example.org', color: '#f00' } });
     expect(applied).toHaveLength(1);
     expect(applied[0]!.peer).toBe(`${FORWARDER}>${ALLOWED}`);
     expect(applied[0]!.user).not.toMatchObject({ name: 'The Queen' });
     expect(applied[0]!.user).not.toMatchObject({ email: 'queen@example.org' });
     // Once the records are read: the person whose device it was made on.
     await new Promise((res) => setTimeout(res, 10));
-    r.message(forwarder, { type: 'room', op: 'update', key: KEY, update: new Uint8Array([2]), origin: ALLOWED, by: { name: 'The Queen', email: 'queen@example.org', color: '#f00' } });
+    said(r, forwarder, { type: 'room', op: 'update', key: KEY, update: new Uint8Array([2]), origin: ALLOWED, by: { name: 'The Queen', email: 'queen@example.org', color: '#f00' } });
     expect(applied[1]!.user).toMatchObject({ name: 'person of 2', email: '' });
   });
 
   it('lets a device set where people are only for clients it brought, not this device’s own or another’s', () => {
     const { r, awareness, forwarder, link } = rooms();
     const update = writeAwareness([{ id: 1, clock: 9, state: JSON.stringify({ user: { name: 'Not Ada' } }) }, { id: 7, clock: 1, state: JSON.stringify({ user: { name: 'Bo' } }) }]);
-    r.message(forwarder, { type: 'room', op: 'awareness', key: KEY, update });
+    said(r, forwarder, { type: 'room', op: 'awareness', key: KEY, update });
     expect(awareness.map((u) => readAwareness(u)!.map((e) => e.id))).toEqual([[7]]);
     const other = link(OTHER);
-    r.message(other, { type: 'room', op: 'open', key: KEY, seed: 's', sv: new Uint8Array() });
-    r.message(other, { type: 'room', op: 'awareness', key: KEY, update: writeAwareness([{ id: 7, clock: 2, state: 'null' }]) });
+    said(r, other, { type: 'room', op: 'open', key: KEY, seed: 's', sv: new Uint8Array() });
+    said(r, other, { type: 'room', op: 'awareness', key: KEY, update: writeAwareness([{ id: 7, clock: 2, state: 'null' }]) });
     expect(awareness).toHaveLength(1);
   });
 });
@@ -334,7 +341,7 @@ describe('the rooms a device says it has open', () => {
     const out = new Set<string>();
     const node = { links: new Map([[link.key, link]]), ws: { id: WS }, myKey: '1'.repeat(64), mayWrite: () => true, mayReadSpace: () => true, isOut: (k: string) => out.has(k) };
     const r = new Rooms(host as never, node as never);
-    r.message(link, { type: 'room', op: 'open', key: 'main\0notes.md\0pandoc@1', session: 's', sv: new Uint8Array() });
+    said(r, link, { type: 'room', op: 'open', key: 'main\0notes.md\0pandoc@1', session: 's', sv: new Uint8Array() });
     expect(r.devicesWith('notes.md')).toEqual([link]);
     out.add(link.key);
     expect(r.devicesWith('notes.md')).toEqual([]);
@@ -348,21 +355,21 @@ describe('the rooms a device says it has open', () => {
     const opened: string[] = [];
     r.onOpened = (_link, path) => opened.push(path);
     const key = (i: number) => `main\0made-up/${i}.md\0pandoc@1`;
-    for (let i = 0; i < ROOMS_MOST + 50; i++) r.message(link, { type: 'room', op: 'open', key: key(i), session: 's', sv: new Uint8Array() });
+    for (let i = 0; i < ROOMS_MOST + 50; i++) said(r, link, { type: 'room', op: 'open', key: key(i), session: 's', sv: new Uint8Array() });
     expect(opened).toHaveLength(ROOMS_MOST);
     expect(r.devicesWith('made-up/0.md')).toEqual([link]);
     expect(r.devicesWith(`made-up/${ROOMS_MOST + 49}.md`)).toEqual([]);
     // One it has open already is still heard of (another session of it).
-    r.message(link, { type: 'room', op: 'open', key: key(0), session: 't', sv: new Uint8Array() });
+    said(r, link, { type: 'room', op: 'open', key: key(0), session: 't', sv: new Uint8Array() });
     expect(r.devicesWith('made-up/0.md')).toEqual([link]);
     // And one closed, the next opened is counted.
-    r.message(link, { type: 'room', op: 'close', key: key(1) });
-    r.message(link, { type: 'room', op: 'open', key: key(ROOMS_MOST + 49), session: 's', sv: new Uint8Array() });
+    said(r, link, { type: 'room', op: 'close', key: key(1) });
+    said(r, link, { type: 'room', op: 'open', key: key(ROOMS_MOST + 49), session: 's', sv: new Uint8Array() });
     expect(r.devicesWith(`made-up/${ROOMS_MOST + 49}.md`)).toEqual([link]);
     // A key or a session's id longer than any made: not kept.
-    r.message(link, { type: 'room', op: 'close', key: key(2) });
-    r.message(link, { type: 'room', op: 'open', key: `main\0${'x'.repeat(20_000)}.md\0pandoc@1`, session: 's', sv: new Uint8Array() });
-    r.message(link, { type: 'room', op: 'open', key: key(2), session: 's'.repeat(1000), sv: new Uint8Array() });
+    said(r, link, { type: 'room', op: 'close', key: key(2) });
+    said(r, link, { type: 'room', op: 'open', key: `main\0${'x'.repeat(20_000)}.md\0pandoc@1`, session: 's', sv: new Uint8Array() });
+    said(r, link, { type: 'room', op: 'open', key: key(2), session: 's'.repeat(1000), sv: new Uint8Array() });
     expect(r.devicesWith(`${'x'.repeat(20_000)}.md`)).toEqual([]);
     expect(r.devicesWith('made-up/2.md')).toEqual([]);
   }, 20_000);
@@ -397,7 +404,7 @@ describe('the lead of a room handed on', () => {
     const r = new Rooms(host as never, node as never);
     // A writer of the session, linked to this device; the holder, not: what it says comes through the writer.
     const through = link(hex(writer));
-    r.message(through, { type: 'room', op: 'open', key: KEY, seed: 's', session: SESSION, sv: new Uint8Array() });
+    said(r, through, { type: 'room', op: 'open', key: KEY, seed: 's', session: SESSION, sv: new Uint8Array() });
     const granted = () => !!(r as unknown as { local: Map<string, { granted: boolean }> }).local.get(KEY)?.granted;
     return { r, me, holder, writer, through, logs, granted };
   }
@@ -407,15 +414,15 @@ describe('the lead of a room handed on', () => {
   it('is not taken from a writer saying the holder handed it to this device', () => {
     const { r, me, holder, writer, through, logs, granted } = rooms();
     // Unsigned, and signed by the writer passing it on, not by the holder it names.
-    r.message(through, { type: 'room', op: 'lead', key: KEY, session: SESSION, id: 'forged-1', from: hex(holder), to: hex(me) });
-    r.message(through, { type: 'room', op: 'lead', key: KEY, session: SESSION, id: 'forged-2', from: hex(holder), to: hex(me), sig: sign(leadText('forged-2', hex(holder), hex(me)), writer) });
+    said(r, through, { type: 'room', op: 'lead', key: KEY, session: SESSION, id: 'forged-1', from: hex(holder), to: hex(me) });
+    said(r, through, { type: 'room', op: 'lead', key: KEY, session: SESSION, id: 'forged-2', from: hex(holder), to: hex(me), sig: sign(leadText('forged-2', hex(holder), hex(me)), writer) });
     expect(granted()).toBe(false);
     expect(logs.filter((m) => /not signed by it/.test(m))).toHaveLength(2);
   });
 
   it('is taken as the holder signed it, passed on by another device of the session', () => {
     const { r, me, holder, through, logs, granted } = rooms();
-    r.message(through, { type: 'room', op: 'lead', key: KEY, session: SESSION, id: 'real', from: hex(holder), to: hex(me), sig: sign(leadText('real', hex(holder), hex(me)), holder) });
+    said(r, through, { type: 'room', op: 'lead', key: KEY, session: SESSION, id: 'real', from: hex(holder), to: hex(me), sig: sign(leadText('real', hex(holder), hex(me)), holder) });
     expect(granted()).toBe(true);
     expect(logs.some((m) => /handed to this device/.test(m))).toBe(true);
   });
@@ -423,8 +430,8 @@ describe('the lead of a room handed on', () => {
   it('is taken from the holder itself, signed or not (a device of the release before)', () => {
     const { r, me, holder, granted } = rooms();
     const direct = { key: hex(holder), accepted: true, closed: false, remote: 'hold', hello: { workspace: WS, rooms: ROOM_PROTOCOL }, sendRoom: () => true } as unknown as PeerLink;
-    r.message(direct, { type: 'room', op: 'open', key: KEY, seed: 's', session: SESSION, sv: new Uint8Array() });
-    r.message(direct, { type: 'room', op: 'lead', key: KEY, session: SESSION, id: 'old', from: hex(holder), to: hex(me) });
+    said(r, direct, { type: 'room', op: 'open', key: KEY, seed: 's', session: SESSION, sv: new Uint8Array() });
+    said(r, direct, { type: 'room', op: 'lead', key: KEY, session: SESSION, id: 'old', from: hex(holder), to: hex(me) });
     expect(granted()).toBe(true);
   });
 });

@@ -5,7 +5,8 @@
 //
 // No framework, no Node: noble's Ed25519 and the browser's own WebCrypto.
 import { getPublicKeyAsync, keygenAsync, signAsync } from '@noble/ed25519';
-import { eventBody, eventHashText, identityIdText, nextDigestText, signedText, vouchText, type Inception, type KeyEvent, type Rotation, type UnsignedEvent } from '@kuraa-writer/kernel';
+import { eventBody, eventHashText, identityIdText, nextDigestText, vouchText, type Inception, type KeyEvent, type Rotation, type UnsignedEvent } from '@kuraa-writer/kernel';
+import { revokeKeyText as revokeKeyTextOf } from '@kuraa-writer/kernel/signed';
 import { base64url, fromBase64url, hex, unhex } from './bytes.js';
 
 /** A key pair as the host keeps keys (libsodium's layout): the secret half is the seed then the public half, hex. */
@@ -40,7 +41,7 @@ export async function sign(message: Uint8Array, key: KeyHex): Promise<string> {
 }
 
 /** What revoking a key signs (records.ts, revokeKeyMessage): here, by the key itself, as its browser signs out (0454). */
-export const revokeKeyText = (key: string): Uint8Array => new TextEncoder().encode(signedText('kuraa-revoke-key', key));
+export const revokeKeyText = (key: string): Uint8Array => new TextEncoder().encode(revokeKeyTextOf(key));
 
 async function sha256(s: string): Promise<string> {
   return hex(new Uint8Array(await crypto.subtle.digest('SHA-256', utf8(s))));

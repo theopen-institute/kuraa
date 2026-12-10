@@ -379,3 +379,100 @@ describe('what a link takes before it is let in, and the most it sends', () => {
     b.close();
   });
 });
+
+// 0613 2D: each handler checked what it was sent by hand (some 100 checks), and each message was queued here whatever
+// its size, up to HOLD_AT of them (some 15 MB each) before the link was read no more.
+describe('a message checked as it comes, and what may wait to be taken', () => {
+  const raw = (s: ReturnType<typeof duplexPair>[number], key: number, o: ConstructorParameters<typeof PeerLink>[2] = {}) =>
+    new PeerLink(Object.assign(s, { remotePublicKey: Buffer.alloc(32, key), publicKey: Buffer.alloc(32, 9 - key) }) as unknown as SwarmConnection, () => undefined, o);
+
+  it('drops one not of its shape, said in the log, and takes those after it; a kind not known here, without a word', async () => {
+    const [x, y] = duplexPair();
+    const said: string[] = [];
+    const a = raw(x, 1, { log: (m) => said.push(m) });
+    a.accepted = true;
+    const got: ControlMessage[] = [];
+    a.onMessage((m) => got.push(m));
+    const mux = Protomux.from(y);
+    const control = mux.createChannel({ protocol: 'kuraa/control/1' })!;
+    const send = control.addMessage({ encoding: c.json, onmessage: () => undefined });
+    control.open();
+    send.send({ type: 'present', keys: ['not a key'] });
+    send.send({ type: 'a later kind' });
+    send.send({ type: 'present', keys: ['ab'.repeat(32)] });
+    for (let i = 0; i < 100 && !got.length; i++) await new Promise((r) => setTimeout(r, 10));
+    expect(got).toEqual([{ type: 'present', keys: ['ab'.repeat(32)] }]);
+    expect(said).toHaveLength(1);
+    expect(said[0]).toMatch(/a present message from 01010101… is not of its shape \(keys\.0: .*\): dropped/);
+    expect(a.closed).toBe(false);
+    a.close();
+    y.destroy();
+  });
+
+  it('checks a room’s messages by their op, on the rooms channel', async () => {
+    const said: string[] = [];
+    const [x, y] = duplexPair();
+    const conn = (s: typeof x, key: number) => Object.assign(s, { remotePublicKey: Buffer.alloc(32, key), publicKey: Buffer.alloc(32, 9 - key) }) as unknown as SwarmConnection;
+    const a = new PeerLink(conn(x, 1), () => undefined);
+    const b = new PeerLink(conn(y, 2), () => undefined, { log: (m) => said.push(m) });
+    a.accepted = true;
+    b.accepted = true;
+    const got: ControlMessage[] = [];
+    b.onMessage((m) => got.push(m));
+    // Bytes said as text (not bytes on the channel): not an update.
+    a.sendRoom({ type: 'room', op: 'update', key: 'k', update: 'AAEC', by: null });
+    a.sendRoom({ type: 'room', op: 'update', key: 'k', update: new Uint8Array([1]), by: null });
+    for (let i = 0; i < 100 && !got.length; i++) await new Promise((r) => setTimeout(r, 10));
+    expect(got).toHaveLength(1);
+    expect([...bytesOf((got[0] as { update?: unknown }).update)]).toEqual([1]);
+    expect(said.join('\n')).toMatch(/a room update message from .* is not of its shape \(update: .*\): dropped/);
+    a.close();
+    b.close();
+  });
+
+  it('says only the first few of a link that keeps sending them', async () => {
+    const [x, y] = duplexPair();
+    const said: string[] = [];
+    const a = raw(x, 1, { log: (m) => said.push(m) });
+    a.accepted = true;
+    const got: ControlMessage[] = [];
+    a.onMessage((m) => got.push(m));
+    const mux = Protomux.from(y);
+    const control = mux.createChannel({ protocol: 'kuraa/control/1' })!;
+    const send = control.addMessage({ encoding: c.json, onmessage: () => undefined });
+    control.open();
+    for (let i = 0; i < 50; i++) send.send({ type: 'bye', reason: i });
+    send.send({ type: 'refs' });
+    for (let i = 0; i < 100 && !got.length; i++) await new Promise((r) => setTimeout(r, 10));
+    expect(got).toEqual([{ type: 'refs' }]);
+    expect(said).toHaveLength(5);
+    expect(said[4]).toMatch(/\(more from it not said\)$/);
+    a.close();
+    y.destroy();
+  });
+
+  it('holds reading once the bytes waiting to be taken pass what may wait, however few the messages, and takes them all in turn', async () => {
+    const [a, b] = linked();
+    let release!: () => void;
+    const blocked = new Promise<void>((r) => (release = r));
+    const got: string[] = [];
+    a.serve(async (m) => {
+      if (!got.length) await blocked;
+      got.push(Object.keys((m as { heads?: Record<string, string> }).heads ?? {})[0]!);
+    }, () => undefined);
+    // Six of 9 MB: past 32 MB waiting, held, with far fewer than HOLD_AT (64) messages.
+    for (let i = 0; i < 6; i++) b.send({ type: 'refs', heads: { [`m${i}`]: 'x'.repeat(9 * 1024 * 1024) } });
+    const state = a as unknown as { held: boolean; waiting: number; waitingBytes: number };
+    for (let i = 0; i < 200 && !state.held; i++) await new Promise((r) => setTimeout(r, 10));
+    expect(state.held).toBe(true);
+    expect(state.waiting).toBeLessThan(6);
+    expect(a.closed).toBe(false);
+    release();
+    for (let i = 0; i < 500 && got.length < 6; i++) await new Promise((r) => setTimeout(r, 10));
+    expect(got).toEqual(['m0', 'm1', 'm2', 'm3', 'm4', 'm5']);
+    expect(state.waitingBytes).toBe(0);
+    expect(state.held).toBe(false);
+    a.close();
+    b.close();
+  });
+});

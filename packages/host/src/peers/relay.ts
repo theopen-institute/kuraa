@@ -23,9 +23,10 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { Server as BlindRelay } from 'blind-relay';
 import HyperDHT, { type DhtServer, type KeyPair } from 'hyperdht';
+import { isHexKey } from './shapes.js';
 
 /** A relay key as members tell it: 32 bytes, hex. */
-export const isRelayKey = (s: unknown): s is string => typeof s === 'string' && /^[0-9a-f]{64}$/.test(s);
+export const isRelayKey = (s: unknown): s is string => isHexKey(s);
 
 /** Connections through a relay at once (0112): two for each pair of devices relayed. */
 const MAX_RELAYED = 128;
@@ -123,7 +124,7 @@ export function relayKeyFile(): string {
 export async function keptRelayKey(file = relayKeyFile()): Promise<KeyPair> {
   try {
     const { seed } = JSON.parse(await readFile(file, 'utf8')) as { seed?: unknown };
-    if (typeof seed === 'string' && /^[0-9a-f]{64}$/.test(seed)) return HyperDHT.keyPair(Buffer.from(seed, 'hex'));
+    if (isHexKey(seed)) return HyperDHT.keyPair(Buffer.from(seed, 'hex'));
   } catch { /* none yet */ }
   const seed = randomBytes(32);
   await mkdir(dirname(file), { recursive: true });

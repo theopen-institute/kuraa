@@ -39,6 +39,7 @@ import { changersFor } from './changers.js';
 import type { Person } from './person.js';
 import type { KeyPair } from '../keys.js';
 import { createPerson, exportPerson, importPerson, personFile, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState, revokeKey, signingFile, signingKey } from './person.js';
+import { isHexKey } from './shapes.js';
 
 /** Commands, and other names they go by. */
 const ALIASES: Record<string, string> = { link: 'invite', links: 'invites', 'revoke-link': 'revoke-invite', backup: 'online' };
@@ -54,7 +55,7 @@ async function storedHints(dir: string, id: Identity, relays: string[]): Promise
   } catch { /* none yet */ }
   const members = new Set((await id.members()).map((m) => m.key));
   const tcp = Object.entries(h.tcp ?? {}).filter(([k]) => members.has(k)).flatMap(([k, as]) => as.map((a) => `${k}@${a}`));
-  return { relays: [...new Set([...relays, ...(h.relays ?? [])])].filter((k) => /^[0-9a-f]{64}$/.test(k)).slice(0, 4), tcp: tcp.slice(0, 4) };
+  return { relays: [...new Set([...relays, ...(h.relays ?? [])])].filter((k) => isHexKey(k)).slice(0, 4), tcp: tcp.slice(0, 4) };
 }
 
 /**
@@ -332,7 +333,7 @@ export async function peerCommand(argv: string[]): Promise<void> {
       }
       if (arg === 'recover') {
         const line = more.find((m) => m.startsWith('kuraa-recovery:'));
-        const drop = new Set(more.filter((m) => /^[0-9a-f]{64}$/.test(m)));
+        const drop = new Set(more.filter((m) => isHexKey(m)));
         if (!line) throw new Error('Usage: kuraa-host person recover <recovery key> [<signing key to stop counting>…]');
         // The person's keys this workspace knows of stay theirs, but those named.
         const { id } = await identityAt(values.dir!);
@@ -354,7 +355,7 @@ export async function peerCommand(argv: string[]): Promise<void> {
       }
       if (arg === 'revoke') {
         const key = more[0];
-        if (!key || !/^[0-9a-f]{64}$/.test(key)) throw new Error('Usage: kuraa-host person revoke <signing key> (kuraa-host devices lists them)');
+        if (!key || !isHexKey(key)) throw new Error('Usage: kuraa-host person revoke <signing key> (kuraa-host devices lists them)');
         await revokeKey(key, file);
         return say(`${key.slice(0, 8)}… is no longer yours: what it signs no longer counts as yours on each device as this reaches it (what a device already has stays yours). Each of your workspaces says so when it next syncs.`);
       }

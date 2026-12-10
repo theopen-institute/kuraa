@@ -225,7 +225,8 @@ dated after the fact, nor other kinds (a memo is dated by its history).
 4. **A sidebar of the method's own** (the owner: *"may also require a specialized sidebar format"*): the six kinds and
    their next steps beside the page, for a document open as for the project.
 5. **Observation data's own shape**: what an observational engagement records (when, where, who), as the owner's
-   teaching settles it.
+   teaching settles it. Begun in [0598](0598-an-observations-date-and-location.md): `khaani-date:` (a day, a time of day
+   if wanted) and `khaani-location:`, neither needed, shown under the kind.
 
 **The six kinds' mandatory structure** (a field memo's Observation, a concept map's three sections and its
 Observations of links with comments) is to be said as shapes, [0586](0586-shapes.md): Khaani's six kinds are

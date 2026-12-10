@@ -182,19 +182,26 @@ before the page sees it, so in Safari Kuraa's Settings are ⌥⌘, (the desktop 
 
 The sidebar, the file tree in it, Preview, Search, the Outline and **Running code** (the code session
 in the document's ⋯ menu, and **Packages…**) are **components**, each a feature
-on by default that a workspace can turn off (Settings › Components, under *For this workspace*): the core draws no
+on by default that you can turn off for yourself (Settings › Components, under *For you*): the core draws no
 navigation, only what is done to files, and with no layout on, a menu at the upper left (the
 workspaces, **New file**, **Files…** and **Settings…**:
 [decisions 0087](../decisions/0087-navigation-is-made-of-components.md),
 [0089](../decisions/0089-preview-search-and-outline-are-components.md),
 [0092](../decisions/0092-running-code-is-a-component.md)). A component's keys are said once and bound
 by the core, which refuses keys something else has ([0091](../decisions/0091-the-feature-runtime-commands-and-places.md)).
-Not every feature is a workspace's to switch. A few are about **the device**: the menu bar, pop-up menus, taps
+Each feature is switched at one level, by where it is relevant and to whom
+([0592](../decisions/0592-components-say-where-they-are-relevant.md)). Most are about **you**, ways of seeing and
+working that nobody else notices (Composition mode, Corkboard and outline, Search, Preview, Running code, the theme
+editor…): on or off for you in every workspace, in Settings › Components under *For you*, the same on all your
+devices or (**This device**) only here. A few are about **the workspace**, how it is organised or what its documents
+hold for everyone (Document details, Shapes, Document sets, Links, Annotations with Comments and Coding, Kuraa
+Khaani, Templates, Publish, the Editor): on or off for everyone in it, switched by whoever may change its settings,
+under *For this workspace*. A few are about **the device**: the menu bar, pop-up menus, taps
 felt on a phone and notifications. Each is on or off for the computer or phone you are on, in **Settings › This
 device**, which also holds their settings for it (which notifications this device shows: the kinds are yours, on
-every device). A feature the device cannot run (the menu bar in a browser, say) is not listed there ([0548](../decisions/0548-a-device-lists-what-it-can-run.md)). A few are about **you**, as the theme editor is: on or off for you in every workspace, and with none
-open, in Settings › Components under *For you*. Settings › Components lists every component under **All**, each
-saying how it stands for you (on or off for the open workspace, hidden for you; on or off for you; on or off for this
+every device). A feature the device cannot run (the menu bar in a browser, say) is not listed there ([0548](../decisions/0548-a-device-lists-what-it-can-run.md)).
+Settings › Components lists every component under **All**, each
+saying how it stands for you (on or off for the open workspace; on or off for you; on or off for this
 device, or not used on it) with its one switch where it is switched
 ([0417](../decisions/0417-feature-5-shell-and-surfaces.md) §10). Its other choices show only those switched at one
 level: *For this workspace*, *For you*, *For this device*; and, while any do, **Needs attention**: what keeps from

@@ -137,6 +137,13 @@ describe('a person’s and a device’s feature for a workspace (0417 §10)', ()
     expect(scoped[1]!.requires).toContain('marks');
     expect(scoped[0]).toMatchObject({ onByDefault: true, mayChange: false, settings: {} });
   });
+
+  it('is off with no workspace open where a person’s has a part for the workspace, with nothing to work on (0592)', () => {
+    const cards = defineHost({ id: 'cards', workspace: () => ({}) });
+    const yours = defineHost({ id: 'yours', person: () => ({}) });
+    const scoped = HostFeatures.scoped([cards, yours], [manifestOf('cards', { scope: 'person', onByDefault: true }), manifestOf('yours', { scope: 'person', onByDefault: true }), pageOnly('find', { scope: 'person', onByDefault: true })], log);
+    expect(scoped.map((s) => [s.id, s.on])).toEqual([['cards', false], ['yours', true], ['find', true]]);
+  });
 });
 
 describe('a device’s features, switched on this device (0417 §10)', () => {

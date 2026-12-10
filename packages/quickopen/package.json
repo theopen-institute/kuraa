@@ -8,7 +8,7 @@
     "label": "Quick open",
     "description": "Open a file by a few letters of its title or name (⌘P).",
     "onByDefault": true,
-    "scope": "workspace",
+    "scope": "person",
     "category": "organising",
     "host": "./src/index.ts",
     "page": "./src/client.ts",

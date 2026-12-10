@@ -108,7 +108,6 @@ const props = defineProps<{
   featureParts?: ActiveFeature[];
   /** How each feature stands with the others (0146): what it needs, adds to, and what builds on it. */
   featureRelations?: Map<string, FeatureRelations>;
-  hiddenFeatures?: string[];
   /** Features that may not be turned off or hidden now (0423 §2: the only surface in use that opens documents). */
   keptFeatures?: readonly string[];
   /**
@@ -144,8 +143,6 @@ const emit = defineEmits<{
   openYours: [w: YourWorkspace];
   /** A file's or folder's permissions, to open (0069). */
   permissions: [path: string];
-  /** The features you hid (0082), in this browser. */
-  hiddenFeatures: [ids: string[]];
 }>();
 
 /** This device's features are Host's since 0485: a place asking for them (a component's) opens it there. */
@@ -394,7 +391,6 @@ function onEscape() {
             :features="features ?? []"
             :feature-parts="featureParts ?? []"
             :feature-relations="featureRelations ?? new Map()"
-            :hidden-features="hiddenFeatures ?? []"
             :kept="keptFeatures ?? []"
             :scoped-features="scopedFeatures ?? []"
             :feature-choices="featureChoices ?? { person: {}, device: {} }"
@@ -404,7 +400,6 @@ function onEscape() {
             :editors="editors"
             :editors-off="editorsOff"
             @editors-off="(ids) => emit('editorsOff', ids)"
-            @hidden-features="(ids) => emit('hiddenFeatures', ids)"
             @available="(a) => (available = a)"
             @show="(t) => (componentsShow = t)"
             @host="section = 'host'"

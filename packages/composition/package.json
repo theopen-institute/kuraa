@@ -8,7 +8,7 @@
     "label": "Composition mode",
     "description": "The page alone, full screen, with typewriter scrolling and the words at its foot: ⌥⌘P, or the document’s ⋯ menu.",
     "onByDefault": true,
-    "scope": "workspace",
+    "scope": "person",
     "category": "writing",
     "page": "./src/client.ts",
     "brings": {

@@ -88,6 +88,7 @@ import { connectionInfo, navigationEvents, Prefetcher, viewNavigation, type Navi
 import { troubleOf } from './syncTrouble.js';
 import type { MatchTarget } from './docActions.js';
 import { useFeatureHost } from './featureHost.js';
+import { hiddenAsChoices } from './features.js';
 import { providersFor } from './pointsInUse.js';
 import type { SurfacePanel } from './surfaces.js';
 import { useDeviceFeatures } from './featureScopes.js';
@@ -932,10 +933,17 @@ onThemeChosen((choice) => you.change({ theme: choice ?? { from: 'app' } }));
 watch([() => you.kept.value && !you.readOnly.value, hubApi], ([kept, api]) => {
   void useThemeKeeper(kept && api ? { list: () => api.yourThemes(), save: (id, theme, fonts, draft, base) => api.saveYourTheme(id, theme, fonts, draft, base), remove: (id) => api.removeYourTheme(id), font: (id, file) => api.yourThemeFont(id, file) } : null);
 }, { immediate: true });
-function setHiddenFeatures(ids: string[]) {
-  fh.setHidden(ids);
-  you.change({ featuresHidden: ids });
-}
+// The features you hid before 0592, carried over once the host has said how they stand: one now a person's switched
+// off for you, where you had not switched it; a workspace's no longer hidden. Your switches and the emptied list kept
+// as your settings are, so your other devices have them too; again, harmlessly, should an older list come back.
+watch([fh.known, fh.hidden], ([known, hidden]) => {
+  if (!known || !hidden.length) return;
+  const was = fh.personChosen.value;
+  const next = hiddenAsChoices(hidden, fh.status.value, was);
+  if (next !== was) fh.setPersonChoices({ ...next });
+  fh.setHidden([]);
+  you.change({ featuresHidden: [], ...(next !== was ? { personFeatures: { ...next } } : {}) });
+}, { immediate: true });
 /** A feature for you switched on or off (0417 §10): kept with your settings, so it follows you where they do. */
 function setPersonFeature(id: string, on: boolean) {
   const next = { ...fh.personChosen.value, [id]: on };
@@ -2117,7 +2125,6 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :features="fh.status.value"
       :feature-parts="fh.forSettings.value"
       :feature-relations="fh.relations.value"
-      :hidden-features="fh.hidden.value"
       :kept-features="fh.documentSurfaceOwners.value.length === 1 ? fh.documentSurfaceOwners.value : []"
       :scoped-features="fh.scoped.value"
       :feature-choices="fh.choices.value"
@@ -2140,7 +2147,6 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       @invite="invite"
       @open-yours="(w) => void openYours(w)"
       @permissions="openPermissions"
-      @hidden-features="setHiddenFeatures"
       @close="closeSettings"
     />
     <FolderPicker v-if="pickingFolder" :hub="hubApi" :title="S.openFolder.choose" @chosen="(p) => pickingFolder?.(p)" @cancel="pickingFolder?.(null)" />

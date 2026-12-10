@@ -493,6 +493,8 @@ export class HostFeatures {
   /** Features open for the workspace, by id: each one's session, and what it listens to (told after things happen). */
   private readonly open = new Map<string, OpenFeature>();
   private closed = false;
+  /** Asked how features stand with no workspace open (`scoped`, 0417 §10). */
+  private noWorkspace = false;
   /** This host's person (refresh): whose own files are written here. */
   private me: string | null = null;
   /** The refresh under way, the next waiting for it (0189). */
@@ -792,10 +794,11 @@ export class HostFeatures {
   /**
    * The workspace has it on: its entry says so, or says nothing of a feature on by default (0087). A person's or a
    * device's feature is not the workspace's to say (0417 §10): its entry, if any, is not read, and the page says whether
-   * it is on for you or for this device.
+   * it is on for you or for this device; with no workspace open (`scoped`), not one whose host half has a part for the
+   * workspace (0592), as it has none to work on.
    */
   private onForWorkspace(id: string): boolean {
-    if (this.scopeOf(id) !== 'workspace') return true;
+    if (this.scopeOf(id) !== 'workspace') return !(this.noWorkspace && this.loaded.get(id)?.workspace !== undefined);
     const said = this.entries[id]?.on;
     return typeof said === 'boolean' ? said : this.loaded.get(id)?.onByDefault === true;
   }
@@ -1092,11 +1095,13 @@ export class HostFeatures {
   /**
    * How each person's and device's feature stands with no workspace open (0417 §10: GET /hub/api/features), for the
    * page to run those on for you or for this device there too: what the features and manifests given say, nothing
-   * read of a workspace. A feature they require that is a workspace's is not on without one.
+   * read of a workspace. A feature they require that is a workspace's is not on without one; nor is a person's whose
+   * host half has a part for the open workspace (0592: Corkboard, Search), with none to work on.
    */
   static scoped(features: HostFeature[], manifests: readonly unknown[], log: (message: string) => void): FeatureStatus[] {
     const known = new HostFeatures({ log } as Pick<FeaturePort, 'log'> as FeaturePort, features, manifests);
     known.closed = true;
+    known.noWorkspace = true;
     known.entries = Object.fromEntries([...known.loaded.values()].filter((f) => f.scope === 'workspace').map((f) => [f.id, { on: false }]));
     return [...known.loaded.values()].filter((f) => f.scope !== 'workspace').map((f) => known.statusOf(f, false));
   }

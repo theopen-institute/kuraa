@@ -198,6 +198,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const status = shallowRef<FeatureStatus[]>([]);
   /** The host has said how features stand for this workspace. */
   const known = ref(false);
+  /** The features this person hid before 0592, until they are carried over to their switches (hiddenAsChoices, in App). */
   const hidden = ref(loadHiddenFeatures());
   /** The features for you switched on or off (0417 §10), as this page has them: yours, kept as your settings are. */
   const personChosen = shallowRef<Record<string, boolean>>(loadPersonFeatures());
@@ -508,8 +509,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
   // The page parts in use offer each other services (0298): those of `features`, as they stand when one is asked for.
   const contexts = new FeatureContexts(app, messages, () => statusNow.value, (): readonly ActiveFeature[] => features.value);
 
-  /** The page parts in use: on for the workspace, and not hidden by this person; those for you and this device as switched. */
-  const features = computed((): ActiveFeature[] => activeFeatures(clients(), statusNow.value, hidden.value, contexts, choices.value));
+  /** The page parts in use: the workspace's on for it; those for you and this device as switched (0592). */
+  const features = computed((): ActiveFeature[] => activeFeatures(clients(), statusNow.value, contexts, choices.value));
 
   // Slots (0417 §7): one contribution at a time, the one chosen in Settings (the workspace's, or this device's for its
   // own), else the first in use (Kuraa's own, listed first).
@@ -519,14 +520,14 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const provider = <K extends Exclude<Slot, 'themeEditor'>>(slot: K) => providerFor(features.value, slot, chosenFor(slot));
   /** Citing (0177) as the slot's provider gives it, for the editors: none where none does. */
   const citing = computed(() => slotProvided('citing', provider('citing')?.given ?? null));
-  /** Every page part on for the workspace, hidden or not, and for you and this device as switched: for their parts of Settings. */
-  const forSettings = computed(() => activeFeatures(clients(), statusNow.value, [], contexts, choices.value));
+  /** The page parts in use, for their parts of Settings: since 0592 those in use, as none is hidden for one person. */
+  const forSettings = features;
   /** The features for you and for this device (0417 §10), as they stand now: for Settings › Components and Settings › Host. */
   const scoped = computed(() => statusNow.value.filter((s) => (s.scope ?? 'workspace') !== 'workspace'));
   /** How each feature stands with the others (0146): what it needs, adds to, and what builds on it, for Settings › Components. */
   // With what the shell refused of each (0417 §2: keys others have, surfaces it cannot place).
   const relations = computed(() => {
-    const out = featureRelations(statusNow.value, clients(), hidden.value, contexts.platform());
+    const out = featureRelations(statusNow.value, clients(), choices.value, contexts.platform());
     for (const r of refusals.value) out.get(r.feature)?.refused.push(r.text);
     return out;
   });
@@ -1205,7 +1206,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
         const points = ownPoints(f.id);
         return { id: f.id, label: f.id, description: '', on: true, host: true, workspace: true, settings: {}, mayChange: false, companions: [], me: null, ...(points ? { points } : {}) };
       });
-    return activeFeatures(clients(), assumed, hidden.value, contexts);
+    return activeFeatures(clients(), assumed, contexts);
   });
   /**
    * What is started: the features in use, and until the host has said how features stand, the page parts that draw

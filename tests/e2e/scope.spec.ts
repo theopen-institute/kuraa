@@ -81,7 +81,7 @@ test('Settings › Host: its features this device runs, each with its settings h
     await page.getByTestId('show:device').click();
     await expect(page.getByTestId('feature-this-device-notifications')).not.toBeChecked();
     await page.getByTestId('show:workspace').click();
-    await expect(page.getByTestId('component:feature:sidebar')).toBeVisible();
+    await expect(page.getByTestId('component:feature:editor')).toBeVisible();
     await expect(page.getByTestId('component:feature:notifications')).toHaveCount(0);
     await expect(page.getByTestId('component:feature:theme-editor')).toHaveCount(0);
   } finally {

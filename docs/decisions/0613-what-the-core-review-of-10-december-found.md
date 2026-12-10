@@ -75,7 +75,7 @@ that removes kinds of bug, then moves out of the core, then the large files spli
 
 ## 4. Out of the core, and kept apart within it
 
-1. Downloads, a service of their own, out of the Runner.
+1. Downloads, a service of their own, out of the Runner. *Done (downloads-service, [0625](0625-downloads-a-service-of-their-own.md)).*
 2. The session layer engine-neutral: the ProseMirror binding the editor's, run records the run broker's messages.
 3. Notifications: the core no longer names the `notifications` feature.
 4. A hub-level `kuraa.workspaces` service: imports across workspaces, system search and moves elsewhere on it.

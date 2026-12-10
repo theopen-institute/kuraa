@@ -19,6 +19,7 @@ import type { MadeFrom } from '@kuraa-writer/session/model';
 import { startHost, type RunningHost, type RunOptions } from '../src/index.js';
 import { Renders, type RenderInfo, type RenderState } from '../src/renders.js';
 import type { Runner } from '../src/runner.js';
+import { Downloads } from '../src/downloads.js';
 import { PANDOC, withCode } from './code-features.js';
 
 const PAPER = join(import.meta.dirname, 'fixtures/render-engine');
@@ -281,7 +282,7 @@ describe('renders at once', () => {
     const own: Renderer = { id: 'own', label: 'Own', extensions: ['.md'], formats: ['html', 'docx'], unavailable: async () => null, render, ...(o.takesComments ? { takesComments: o.takesComments } : {}) };
     const runner = { standaloneFor: () => own, rendererFor: () => null, renderWhereCodeRuns: false, renderTimeLimitMs: o.timeLimitMs ?? 60_000, maxSessions: 8 } as unknown as Runner;
     const renders = new Renders({
-      root: dir, stateDir: join(dir, '.state'), runner, flush: async () => undefined, madeFrom: async () => ({}) as MadeFrom,
+      root: dir, stateDir: join(dir, '.state'), runner, downloads: new Downloads(() => undefined), flush: async () => undefined, madeFrom: async () => ({}) as MadeFrom,
       compile: async () => 'no', read: async () => null, log: () => undefined, ...(o.graceMs ? { graceMs: o.graceMs } : {}),
     });
     closing.push(renders);

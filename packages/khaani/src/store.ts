@@ -3,8 +3,10 @@
 // host half says something changed.
 import { shallowRef } from 'vue';
 import type { PageContext } from '@kuraa-writer/page-kit';
-import { CODEBOOK_SERVICE } from '@kuraa-writer/coding/contract';
-import { MAKE_PROJECT, PROJECT_CODE, PROJECTS } from './routes.js';
+import { documentLinkOf } from '@kuraa-writer/feature-kit/workspace';
+import { CODEBOOK_SERVICE, codesUnder, type CodeLink } from '@kuraa-writer/coding/contract';
+import { mapCode } from './method.js';
+import { MAKE_PROJECT, MAP_CODE, MAPS, PROJECT_CODE, PROJECTS } from './routes.js';
 import { S } from './strings.js';
 
 export const projects = shallowRef<ReadonlySet<string>>(new Set());
@@ -76,8 +78,104 @@ export async function makeProject(ctx: PageContext, folder: string, fresh = fals
   }
 }
 
+// ---------------------------------------------------------------------------
+// Links to concept maps made codes (0589): notes brought in from Notion code a passage by a link to the concept map
+// that explains the code. Coding asks, as it draws a document of a project, what each link stands for (`coding.links`):
+// a link to one of the project's concept maps stands for the code it explains (its `code:`), or, where it names none,
+// a code named as the map is titled; and the map is told the code once one is given for it.
+
+interface MapKnown {
+  folder: string;
+  path: string;
+  title: string;
+  /** The code it explains, as written (an id, or a name), or null. */
+  code: string | null;
+}
+
+/** The projects' concept maps, by id: read when first asked for, read again once anything changed (`mapsChanged`). */
+let maps: Map<string, MapKnown> | null = null;
+let mapsStale = true;
+let mapsAsked = 0;
+let mapsReading: Promise<void> | null = null;
+const mapListeners = new Set<() => void>();
+
+/** What is known of the concept maps may be out of date: read again when next asked for. */
+export function mapsChanged(): void {
+  mapsStale = true;
+  if (mapListeners.size && maps) void readMaps(lastCtx);
+}
+
+let lastCtx: PageContext | null = null;
+
+async function readMaps(ctx: PageContext | null): Promise<void> {
+  if (!ctx || mapsReading) return;
+  const n = ++mapsAsked;
+  mapsStale = false;
+  mapsReading = (async () => {
+    try {
+      const r = await ctx.route(MAPS);
+      if (n !== mapsAsked) return;
+      const next = new Map(r.maps.map((m) => [m.id, { folder: m.folder, path: m.path, title: m.title, code: m.code }]));
+      const same = maps && maps.size === next.size && [...next].every(([id, m]) => {
+        const was = maps!.get(id);
+        return was && was.folder === m.folder && was.path === m.path && was.title === m.title && was.code === m.code;
+      });
+      maps = next;
+      if (!same) for (const fn of [...mapListeners]) fn();
+    } catch {
+      // Not now: links stay links until it can say.
+    } finally {
+      mapsReading = null;
+      if (mapsStale && n === mapsAsked) void readMaps(ctx);
+    }
+  })();
+  await mapsReading;
+}
+
+/** Be told when what links to concept maps stand for may have changed. */
+export function onMapsChange(fn: () => void): () => void {
+  mapListeners.add(fn);
+  return () => mapListeners.delete(fn);
+}
+
+/**
+ * What a link in a project's document stands for (`coding.links`): for a link to one of the same project's concept
+ * maps (by its id, not a heading in it), the code it explains, or one named as it is titled; null for any other link,
+ * or one in no project.
+ */
+export function linkedCode(ctx: PageContext, path: string, href: string): CodeLink | null {
+  const folder = projectOf(path);
+  if (folder === null) return null;
+  lastCtx = ctx;
+  if (mapsStale) void readMaps(ctx);
+  const target = documentLinkOf(href);
+  const map = target && !target.anchor ? maps?.get(target.id) : undefined;
+  if (!map || map.folder !== folder || map.path === path) return null;
+  const codebook = ctx.service(CODEBOOK_SERVICE);
+  const root = projectCodes[folder];
+  const all = codebook?.codes() ?? [];
+  const said = map.code ? (codebook?.resolve(map.code) ?? mapCode(map, root ? codesUnder(all, root) : all)) : null;
+  return {
+    label: map.title,
+    code: said?.id ?? null,
+    given(code) {
+      // The map told the code it explains, where it names none yet (its own choice is never changed).
+      if (said) return;
+      map.code = code;
+      void ctx.route(MAP_CODE, { body: { path: map.path, code } }).catch((e: unknown) => {
+        map.code = null;
+        ctx.notify(ctx.explain(e).text, 'warn');
+      });
+    },
+  };
+}
+
 export function forget(): void {
   asked++;
   projects.value = new Set();
   projectCodes = {};
+  mapsAsked++;
+  maps = null;
+  mapsStale = true;
+  mapsReading = null;
 }

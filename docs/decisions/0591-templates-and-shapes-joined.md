@@ -75,7 +75,7 @@ offered a template Observation), and in the shapes page's counts.
 - `@kuraa-writer/templates`: `.kuraa-templates.yml`'s `shape:`; `draftText` falling back on Shapes; the routes and the
   dialog listing shapes; its templates folders given to `shapes.set-aside`. It uses `shapes.workspace` 1.1, which it
   works without.
-- Khaani leaves set-aside documents out of a project (`shapes.workspace` 1.1).
+- Khaani leaves set-aside documents out of a project, and out of the concept maps whose links are made codes ([0589](0589-links-to-concept-maps-made-codes.md)) (`shapes.workspace` 1.1).
 
 ## Not yet
 

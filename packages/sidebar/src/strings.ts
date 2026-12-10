@@ -13,6 +13,8 @@ export const S = {
   viewsAndNew: 'Show another view, or make a new file or folder',
   /** At the foot's right (0565; at the header's right, 0564; at the foot's left, 0190): the sidebar put away. */
   hide: 'Hide the sidebar',
+  /** The gear at the top line's right (0590): Settings, opened at the open workspace. */
+  settings: 'Settings',
   /** The view's name in the bar, a menu of the workspace's views (0232). */
   views: 'Show another view',
   /** Above one of your views (0429): the workspace what is done there goes into. */

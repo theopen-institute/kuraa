@@ -28,13 +28,24 @@ library:
 - **Any library may be named,** not only a group: a writer's own *My Library* (`users/123`) ties a project they work on
   alone to it. A personal library is reached by no one else's key, so a shared project wants a group; the button's tooltip says so.
 
-## 2. Chosen beside the quick start
+## 2. Chosen in Settings, named beside the quick start
 
-Beside *New reading response*'s label, a quiet **Found in every library of yours** (or **Found in Seminar readings**)
-opens a menu: **Every library of yours**, then each library the writer has switched on (named with its source where
-there are several sources). A library named that this writer's key does not reach stays in the menu, ticked, said so.
-Not a settings panel or a dashboard section of its own: the owner's dashboard is "just a dashboard", and this is where
-the choice matters.
+> The owner (2026-12-10), of the first build's *Found in …* beside *New reading response*: *"Get rid of the 'Found in'
+> here, and sort the library/group list alphabetically, but with My library at the top. Also, I think this needs to be
+> in a Kuraa Khaani settings pane. It's not just a property of the quick entry."*
+
+- **Settings › Components › Kuraa Khaani**, its settings for the workspace (`shell.settings`, place `workspace`):
+  *Each project's library*, one row for each project in the workspace (by its folder), each with a list: **Every library
+  of yours**, then each library the writer has switched on, the writer's own (*My Library*) at the top and the rest
+  by name (named with its source where there are several sources). A library named that this writer's key does not
+  reach stays in the list, chosen, said so. Saved as it is chosen, into the project's file (§1), so for everyone in
+  the workspace, as any setting for the workspace is. A project's settings page of its own was not made: the
+  component's page already holds settings for the workspace, and the projects are few.
+- **Beside *New reading response*'s label,** the library's name alone (**Refuge group**, or **Every library of
+  yours**), quiet: clicked, it opens Settings there. The field's placeholder names it too.
+
+The first build chose it there, from a menu, and said *Found in …*: the owner found that it is the project's, not the
+quick start's, and the words were in the way.
 
 Only libraries switched on are offered (Settings › Components › Reference libraries): a group the key reaches but the
 writer has switched off is switched on there first, as for citing.

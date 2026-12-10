@@ -4,7 +4,8 @@
 // of that title, reading nothing yet; one of the items chosen (↓ and Enter, or clicked) makes it from the item: its title
 // the item's, its `source` the item's address, and, where the library lets Kuraa add notes, a new note on the item made
 // from it and linked to it (the Library's New note from this document), kept in step both ways. Where the project names
-// a library (0600: a Zotero group), items are found in it alone, so only its items are linked; chosen beside the label.
+// a library (0600: a Zotero group), items are found in it alone, so only its items are linked; named beside the label,
+// chosen in Settings › Components › Kuraa Khaani (the name opens it there).
 import { computed, onBeforeUnmount, ref } from 'vue';
 import type { ReferenceMatch } from '@kuraa-writer/library/contract';
 import type { ProjectView } from './project.js';
@@ -117,10 +118,10 @@ async function made(make: () => Promise<string | null>) {
         v-if="refs"
         type="button"
         class="khaani-link khaani-quick-library"
-        :title="S.chooseLibrary"
+        :title="S.libraryInSettings"
         data-testid="khaani-quick-reading-library"
-        @click="p.chooseLibrary($event.currentTarget as HTMLElement)"
-      >{{ S.readsFrom }} {{ libraryName ?? S.everyLibrary.toLowerCase() }}</button>
+        @click="p.openLibrarySettings()"
+      >{{ libraryName ?? S.everyLibrary }}</button>
     </div>
     <div class="khaani-quick-find">
       <input

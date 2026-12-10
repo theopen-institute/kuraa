@@ -45,11 +45,16 @@ export const S = {
   quickReading: 'New reading response',
   quickReadingPlaceholder: (library: string | null) => (library ? `What are you reading? Type to find it in ${library}` : 'What are you reading? Type to find it in your library'),
   quickReadingHint: (title: string, library: string | null) => `↓ to choose one from ${library ?? 'your library'}; Enter alone makes “${title}”, reading nothing yet`,
-  // The project's library (0600): where its reading responses' items are found and linked from.
-  readsFrom: 'Found in',
+  // The project's library (0600): where its reading responses' items are found and linked from, chosen in Settings.
   everyLibrary: 'Every library of yours',
   unreached: (name: string) => `${name} (not reached by your key here)`,
-  chooseLibrary: 'Choose the library this project’s reading responses are found in: a Zotero group, say, shared by everyone in it',
+  libraryInSettings: 'Where this project’s reading responses are found: chosen in Settings › Components › Kuraa Khaani',
+  // Its settings for the workspace (Settings › Components › Kuraa Khaani).
+  settings: 'Projects',
+  librariesSetting: 'Each project’s library',
+  librariesAbout: 'Where New reading response finds the items a project’s reading responses read, and links them from: a Zotero group, say, shared by everyone in it. Your own library is reached by no one else’s key.',
+  librariesNoLibrary: 'Turn Reference libraries on (Settings › Components) to find a project’s readings in your library or a group’s.',
+  noProjects: 'No Khaani project in this workspace yet: Create Kuraa Khaani… in the ＋ menu makes one.',
   noNote: (why: string) => `The reading response reads its library entry; no note was added to it there: ${why}`,
   itemLabel: (authors: string[], year: string, title: string) => {
     const who = authors.length > 2 ? `${authors[0]} et al.` : authors.join(' & ');

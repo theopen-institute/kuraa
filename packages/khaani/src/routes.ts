@@ -55,11 +55,14 @@ const Step = z.object({
   ]),
 });
 
-/** The folders that are projects, and each one's code (step 2: its codes are those under it), where it has one. */
+/**
+ * The folders that are projects, and each one's code (step 2: its codes are those under it) and library (0600: Settings ›
+ * Components › Kuraa Khaani), where it has one.
+ */
 export const PROJECTS = defineRoute({
   method: 'GET',
   path: 'projects',
-  reply: z.object({ projects: z.array(z.string()), codes: z.record(z.string(), z.string()) }),
+  reply: z.object({ projects: z.array(z.string()), codes: z.record(z.string(), z.string()), libraries: z.record(z.string(), ProjectLibrary) }),
 });
 
 /**

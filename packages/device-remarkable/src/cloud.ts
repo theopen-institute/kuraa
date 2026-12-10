@@ -76,29 +76,37 @@ export interface LibraryWriter {
 const plain = (r: Ref): At => ({ id: r.id, hash: r.hash });
 /** A reference of the cloud's own from one Kuraa keeps; of a document, which every call here is about. */
 const doc = (at: At) => new ItemRef(at.id, at.hash) as DocumentRef;
-/** A refresh shared by several callers; `stale()`, the next one asked for made whenever the last was. */
-export type SharedRefresh = (() => Promise<void>) & { stale(): void };
+/**
+ * A listing shared by several callers: `fresh`, one read within the last `ms` (or read now); not `fresh`, the last
+ * read, whenever (read now where there is none). `stale()`: the next one asked for read again.
+ */
+export type SharedListing<L> = ((fresh: boolean) => Promise<L>) & { stale(): void };
 
 /**
- * A client's `refresh`, shared (0287): one at a time, and none again within `ms` of the last that ended, so that the
- * calls of one round (each link looking for its document) take one, not one each. Made stale where the device says
- * it changed, so that the round its news starts sees the change.
+ * The library's listing, shared (0287): one read at a time, and none again within `ms` of the last, so that the calls
+ * of one round (each link looking for its document, the notebooks listed) take one root read, not one each. Made
+ * stale where the device says it changed, so that the round its news starts sees the change, and where Kuraa writes
+ * to the library, so that a call after the write sees it. (rmapi-js 15's `listItems` reads the root at each call:
+ * a `refresh` shared before it saved nothing, and each call cost a root read of its own, 0287 as meant only now.)
  */
-export function sharedRefresh(client: () => Promise<Client>, ms: number, now: () => number = Date.now): SharedRefresh {
-  /** The refresh going, and how stale things were when it began. */
-  let going: { run: Promise<void>; asOf: number } | null = null;
-  let ended = -Infinity;
+export function sharedListing<L>(read: () => Promise<L>, ms: number, now: () => number = Date.now): SharedListing<L> {
+  /** The read going, and how stale things were when it began. */
+  let going: { run: Promise<L>; asOf: number } | null = null;
+  /** The last read, when it began, and whether it is stale since (`asOf` then). */
+  let last: { listing: L; at: number; asOf: number } | null = null;
   /** Counted up by each `stale()`. */
   let asOf = 0;
-  const refresh = (): Promise<void> => {
-    // One going since the device said it changed is the one; one from before, waited for and then one more.
-    if (going) return going.asOf === asOf ? going.run : going.run.catch(() => undefined).then(refresh);
-    if (now() - ended < ms) return Promise.resolve();
+  const list = (fresh: boolean): Promise<L> => {
+    // One going since the last change is the one; one from before, waited for and then one more.
+    if (going) return going.asOf === asOf ? going.run : going.run.catch(() => undefined).then(() => list(fresh));
+    if (last && last.asOf === asOf && (!fresh || now() - last.at < ms)) return Promise.resolve(last.listing);
     const mine = asOf;
+    const at = now();
     const run = (async () => {
       try {
-        await (await client()).refresh();
-        if (mine === asOf) ended = now();
+        const listing = await read();
+        last = { listing, at, asOf: mine };
+        return listing;
       } finally {
         going = null;
       }
@@ -106,28 +114,35 @@ export function sharedRefresh(client: () => Promise<Client>, ms: number, now: ()
     going = { run, asOf: mine };
     return run;
   };
-  return Object.assign(refresh, {
+  return Object.assign(list, {
     stale() {
       asOf++;
-      ended = -Infinity;
     },
   });
 }
 
+/** What a listing of the library gives the `Cloud`: as rmapi-js's `Listing`. */
+type ClientListing = Awaited<ReturnType<Client['listItems']>>;
+
+/** The listings whose unreadable items were told of already: once each, not at each call that shares it. */
+const told = new WeakSet<object>();
+
 /**
- * The library's client as a `Cloud`; `log` told of each item the listing could not read (left out); `refresh`, how
- * a fresh listing asks the cloud what changed (the client's own, unless one shared).
+ * The library's client as a `Cloud`; `log` told of each item the listing could not read (left out); `listing`, how
+ * the library is listed (a read of its own for each fresh call, unless one shared).
  */
-export function clientCloud(client: Client, log: (line: string) => void = () => {}, refresh: () => Promise<unknown> = () => client.refresh()): Cloud {
+export function clientCloud(client: Client, log: (line: string) => void = () => {}, listing: (fresh: boolean) => Promise<ClientListing> = () => client.listItems()): Cloud {
   const folders = new Map<string, FolderRef>();
   const where = (parent: string) => (parent ? folders.get(parent) ?? (new ItemRef(parent, '') as FolderRef) : 'root');
   return {
     async list(fresh) {
-      if (fresh) await refresh();
-      const listing = await client.listItems();
-      for (const [ref, e] of listing.unreadable()) log(`reMarkable: left out of the list, unreadable: ${ref.id} (${e.message})`);
+      const read = await listing(fresh);
+      if (!told.has(read)) {
+        told.add(read);
+        for (const [ref, e] of read.unreadable()) log(`reMarkable: left out of the list, unreadable: ${ref.id} (${e.message})`);
+      }
       const out: Item[] = [];
-      for (const it of listing.items) {
+      for (const it of read.items) {
         const m = it.metadata;
         if (it.item.kind === 'template') continue;
         if (it.item.kind === 'folder') folders.set(it.item.id, it.item);

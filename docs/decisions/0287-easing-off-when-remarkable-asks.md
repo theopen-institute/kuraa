@@ -79,3 +79,14 @@ is updated or quit.
   round, and each host its PDF links' keeper: two hosts on one computer keep the same links in step twice. The pause
   is shared, so they wait together; one host doing the rounds for the person would halve the requests, and is left
   for when it matters.
+
+## Later: one root read a round, as meant (2026-12-10)
+
+The shared refresh above saved nothing: rmapi-js 15's `listItems` reads the root at every call, and the copy of the
+library's list was pruned after every call, which reads it again. So each call of a round (each PDF link looking for
+its document, the notebooks listed, what was sent listed) cost two root reads, about ten a round and eight to ten a
+minute for one desktop app, and reMarkable's cloud refused it every twenty minutes or so even with no other Kuraa
+running. Now the listing itself is shared (`sharedListing`): read once within ten seconds for every call, read again
+where the device says it changed or where Kuraa writes to the library (any request but a read, before and after it);
+and the copy is pruned once an hour, written only where it changed. Against rmapi-js's test cloud a round now reads
+the root once (`remarkable.test.ts`).

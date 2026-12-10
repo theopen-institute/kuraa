@@ -272,7 +272,14 @@ pub fn kuraa_window(app: &AppHandle, label: &str, url: WebviewUrl, visible: bool
         .min_inner_size(640.0, 480.0)
         .visible(visible)
         .devtools(true)
-        .initialization_script(format!("window.__kuraaPlatform={};window.__kuraaFrame={};\n{}", bridge::platform_report(), frame, shell::BRIDGE_JS))
+        // The page's console sent to the app's stderr too, where it was started with KURAA_PAGE_CONSOLE (bridge.rs).
+        .initialization_script(format!(
+            "window.__kuraaPlatform={};window.__kuraaFrame={};window.__kuraaConsole={};\n{}",
+            bridge::platform_report(),
+            frame,
+            bridge::page_console_on(),
+            shell::BRIDGE_JS
+        ))
         // Files dropped on the page are the page's (images into the editor), not the shell's.
         .disable_drag_drop_handler()
         .on_navigation(move |url| {
@@ -518,6 +525,7 @@ pub fn run() {
             bridge::quit_now,
             bridge::drag_out,
             bridge::drag_out_end,
+            bridge::page_console,
             #[cfg(feature = "test-control")]
             bridge::test_result,
         ])

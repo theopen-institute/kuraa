@@ -92,6 +92,41 @@ test('search finds words in every file and opens the file where they are', async
   await expect(page.getByTestId(`file:${doc}`)).toBeVisible();
 });
 
+test('search finds a regular expression between slashes, and keeps what it finds up to date as files change (0593)', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const doc = `runs/reef-${id}.md`;
+  const other = `runs/reef-${id}-b.md`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: doc, content: `# Reefs\n\nReef-12-${id} was surveyed.\n` }) })).status).toBe(201);
+
+  await page.goto(`/?token=${E2E.token}&name=Searcher&email=s%40example.org`);
+  await expect(page.getByTestId(`file:${doc}`)).toBeVisible();
+  await page.keyboard.press(`${MOD}+Shift+F`);
+  const input = page.getByTestId('search-input');
+  const panel = page.getByTestId('search-panel');
+  const summary = panel.getByTestId('search-summary');
+  await input.fill(`/reef-\\d+-${id}/`);
+  await expect(summary).toHaveText('Found in 1 file.');
+  await expect(panel.getByTestId(`search-file:${doc}`).locator('mark')).toHaveText(`Reef-12-${id}`);
+  // One that is not a regular expression: said, nothing listed.
+  await input.fill(`/reef-(${id}`);
+  await expect(panel.getByTestId('search-problem')).toContainText('is not a regular expression this search reads');
+  await expect(panel.locator('li.search-file')).toHaveCount(0);
+  await input.fill(`/reef-\\d+-${id}/`);
+  await expect(summary).toHaveText('Found in 1 file.');
+
+  // A file added: found with nothing typed in the field.
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: other, content: `Reef-7-${id} too.\n` }) })).status).toBe(201);
+  await expect(summary).toHaveText('Found in 2 files, the best first.', { timeout: 15_000 });
+
+  // Typed in the open document: found as the room writes it, the field untouched.
+  await panel.getByTestId(`search-file:${doc}`).getByTestId('search-match').click();
+  await expect(page.getByTestId('editor')).toContainText('surveyed');
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End');
+  await page.keyboard.type(` Reef-30-${id} later.`);
+  await expect(panel.getByTestId(`search-file:${doc}`).locator('mark')).toHaveText([`Reef-12-${id}`, `Reef-30-${id}`], { timeout: 15_000 });
+  await expect(input).toHaveValue(`/reef-\\d+-${id}/`);
+});
+
 test('search lists the best files first, and more of them when asked', async ({ page }) => {
   const id = Date.now().toString(36);
   const word = `limpet${id}`;

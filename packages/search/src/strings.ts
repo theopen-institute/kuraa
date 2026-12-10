@@ -10,8 +10,8 @@ export const KEYS = {
 export const S = {
   title: 'Search',
   matchCase: 'Match case',
-  matchCaseHint: 'Find the text exactly as typed, its case too, even inside words',
-  hint: 'Finds files with every word, in any of its forms (tide, tides), best first. Put a phrase in "quotes" to find it as written. Narrow by a property: words:>2000, tag:harbour, status:draft, due:<2026-12, modified:7d, by:ada, in:chapters; -label:red for those without.',
+  matchCaseHint: 'Find the text exactly as typed, its case too, even inside words; or a /regular expression/, alone in the field, in its case',
+  hint: 'Finds files with every word, in any of its forms (tide, tides), best first. Put a phrase in "quotes" to find it as written, a regular expression between /slashes/ (/sea(s|side)\\b/). Narrow by a property: words:>2000, tag:harbour, status:draft, due:<2026-12, modified:7d, by:ada, in:chapters; -label:red for those without.',
   /** The conditions a query was read to have (0203), each as a chip: `words > 2000`, `not tag: harbour`. */
   where: 'Where',
   condition: (key: string, op: string, value: string, to: string | undefined, not: boolean) =>

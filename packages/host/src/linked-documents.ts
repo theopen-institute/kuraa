@@ -8,7 +8,11 @@ import { readWorkspaceFile } from '@kuraa-writer/run-kit/node';
 import type { LinkedDocumentsService } from '@kuraa-writer/host-kit';
 import type { Host } from './host.js';
 
-const headers = new Map<string, { stamp: string; fields: Record<string, unknown> | null }>();
+/**
+ * Each host's headers read, by path, each with its file's stamp (0613 2H): the host's own, gone with it (and when it
+ * closes: forgetLinkedDocuments), each kept only while its file is listed.
+ */
+const headers = new WeakMap<Host, Map<string, { stamp: string; fields: Record<string, unknown> | null }>>();
 
 /**
  * How long the workspace's file list is used again while no change to its files is said (filesChanged): for those
@@ -41,7 +45,15 @@ function workspaceFiles(host: Host): Promise<string[]> {
  */
 export async function linkedBy(host: Host, fields: (name: string) => boolean): Promise<{ path: string; field: string; value: string; fields: Record<string, unknown> }[]> {
   const out: { path: string; field: string; value: string; fields: Record<string, unknown> }[] = [];
-  for (const path of await workspaceFiles(host)) {
+  const files = await workspaceFiles(host);
+  let kept = headers.get(host);
+  if (!kept) headers.set(host, (kept = new Map()));
+  // A file no longer listed: its header forgotten.
+  if (kept.size) {
+    const listed = new Set(files);
+    for (const p of kept.keys()) if (!listed.has(p)) kept.delete(p);
+  }
+  for (const path of files) {
     if (/^(\.kuraa|\.git)\//.test(path)) continue;
     const header = host.typeFor(path)?.header;
     if (!header) continue;
@@ -51,13 +63,12 @@ export async function linkedBy(host: Host, fields: (name: string) => boolean): P
     } catch {
       continue;
     }
-    const key = `${host.dir}\0${path}`;
     const stamp = `${st.size}:${st.mtimeMs}`;
-    let have = headers.get(key);
+    let have = kept.get(path);
     if (have?.stamp !== stamp) {
       const text = await readWorkspaceFile(host.dir, path).then((b) => b.toString('utf8')).catch(() => null);
       const fieldsRead = text === null ? null : header.read(text);
-      headers.set(key, (have = { stamp, fields: fieldsRead }));
+      kept.set(path, (have = { stamp, fields: fieldsRead }));
     }
     if (!have.fields) continue;
     // A field by its name now before one by its name before 0207.
@@ -69,6 +80,17 @@ export async function linkedBy(host: Host, fields: (name: string) => boolean): P
     }
   }
   return out;
+}
+
+/** A host closing: what was kept of its files forgotten. */
+export function forgetLinkedDocuments(host: Host): void {
+  headers.delete(host);
+  lists.delete(host);
+}
+
+/** How many headers are kept for a host's files (for its tests). */
+export function headersKept(host: Host): number {
+  return headers.get(host)?.size ?? 0;
 }
 
 /** The service, for one host: the documents linked by any of the fields named (each by its name now or before 0207). */

@@ -41,7 +41,7 @@ import { keptFile, personFolderOf } from './kept-files.js';
 import { personFile } from './peers/person.js';
 import { renderedService } from './rendered-service.js';
 import { formatsService } from './formats-service.js';
-import { linkedDocumentsService } from './linked-documents.js';
+import { forgetLinkedDocuments, linkedDocumentsService } from './linked-documents.js';
 import { WorkspaceIndex } from './workspace-index.js';
 import { runProviders } from './run-providers.js';
 import { createRequestHandler, sameToken, send } from './http.js';
@@ -982,6 +982,7 @@ export class Host {
     }).catch(() => undefined);
     await this.relay.close();
     for (const rec of this.records.values()) clearTimers(rec);
+    forgetLinkedDocuments(this);
     this.git.close();
     await this.letGoOfFolder?.();
     o.step?.({ phase: 'done' });
@@ -1079,9 +1080,12 @@ export class Host {
     return readGitState(this.gitDirPath, (p) => this.resolvePath(p), (n) => this.features.knowsFormat(n));
   }
 
-  /** Throw (409, said plainly) if git is in the middle of an operation here, or no branch is checked out. */
-  async requireWritable(): Promise<void> {
-    const paused = pausedBecause(await this.readGitState());
+  /**
+   * Throw (409, said plainly) if git is in the middle of an operation here, or no branch is checked out: as `at` says,
+   * where the caller has just read it (a room's save, 0613 2H), else as read now.
+   */
+  async requireWritable(at?: GitState): Promise<void> {
+    const paused = pausedBecause(at ?? (await this.readGitState()));
     if (paused) throw new HttpError(409, paused);
   }
 
@@ -1467,13 +1471,13 @@ export class Host {
   }
 
   /** Stage and commit the given paths. Returns the commit, or null if nothing changed (committer.ts). */
-  commitPaths(paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { told?: boolean } = {}): Promise<string | null> {
+  commitPaths(paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { told?: boolean; at?: GitState } = {}): Promise<string | null> {
     return this.commits.commitPaths(paths, message, coAuthors, extra, o);
   }
 
   /** Commit new files into a space (0069: made in a folder fewer read), never onto the workspace's own branch. Call inside serial(). */
-  commitIntoSpace(id: string, paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = []): Promise<string | null> {
-    return this.commits.commitIntoSpace(id, paths, message, coAuthors, extra);
+  commitIntoSpace(id: string, paths: string[], message: string, coAuthors: PresenceUser[] = [], extra: string[] = [], o: { at?: GitState } = {}): Promise<string | null> {
+    return this.commits.commitIntoSpace(id, paths, message, coAuthors, extra, o);
   }
 
   /** The branch checked out, or null where none is (its commit checked out alone): committer.ts. */
@@ -1683,8 +1687,8 @@ export class Host {
    * Serialize the room to its file if the text changed, by the device that leads its session (0077): only onto the
    * branch the room is for, and not while git is in the middle of an operation (saving.ts).
    */
-  flushNow(rec: RoomRecord): Promise<void> {
-    return this.saving.flushNow(rec);
+  flushNow(rec: RoomRecord, at?: GitState): Promise<void> {
+    return this.saving.flushNow(rec, at);
   }
 
   /**
@@ -1706,8 +1710,8 @@ export class Host {
   }
 
   /** Commit the room's file, with each contributor since the last commit as co-author. */
-  commitNow(rec: RoomRecord, message?: string): Promise<string | null> {
-    return this.saving.commitNow(rec, message);
+  commitNow(rec: RoomRecord, message?: string, at?: GitState): Promise<string | null> {
+    return this.saving.commitNow(rec, message, at);
   }
 
   /** A document's room, where it is open here, written and committed now: what another workspace imports is its last commit (0415). Not inside serial(). */
@@ -1729,6 +1733,11 @@ export class Host {
   /** The workspace's files this device holds: git's, untracked ones as .gitignore leaves them, and those of the spaces it holds (file-list.ts). */
   listFiles(): Promise<string[]> {
     return this.files.listFiles();
+  }
+
+  /** Whether `listFiles` lists a path, asked of it alone (file-list.ts). */
+  isListed(path: string): Promise<boolean> {
+    return this.files.isListed(path);
   }
 
   /** A file as the file list shows it: its type, a document's title and the conflicts it keeps; null if the file is gone. */

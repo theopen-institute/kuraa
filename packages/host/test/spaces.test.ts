@@ -422,4 +422,39 @@ describe('a space’s files', () => {
     expect(git(dir, 'log', '--format=%H', 'main', 'draft', '--', 'plans/')).toBe('');
     expect(existsSync(join(dir, 'plans/party.md'))).toBe(false);
   });
+
+  it('are known after each commit into their space as reading every space again would know them, without reading them again (0613 2H)', async () => {
+    const { h, dir } = await workspace();
+    const spaces = h.host.spaces;
+    const exclude = () => readFileSync(join(dir, '.git', 'info', 'exclude'), 'utf8');
+    /** What the spaces know now, the same as read again whole. */
+    const asRead = async () => {
+      const known = [...spaces.entries()].sort();
+      const excluded = exclude();
+      await h.host.serial(() => spaces.reread());
+      expect([...spaces.entries()].sort()).toEqual(known);
+      expect(exclude()).toBe(excluded);
+      return known.map(([p]) => p);
+    };
+    await make(h, 'plans/party.md', '# Party\n');
+    await make(h, 'plans/menu.md', '# Menu\n');
+    expect(await asRead()).toEqual(['plans/menu.md', 'plans/party.md']);
+    // From here, each commit brings the spaces up to date from what it changed: none read whole again.
+    let readWhole = 0;
+    const filesAt = spaces.filesAt.bind(spaces);
+    spaces.filesAt = (...args: Parameters<Spaces['filesAt']>) => {
+      readWhole++;
+      return filesAt(...args);
+    };
+    writeFileSync(join(dir, 'plans/party.md'), '# Party\n\nOn Friday.\n');
+    await h.host.serial(() => h.host.commitPaths(['plans/party.md'], 'Friday'));
+    expect((await api(h, '/api/files', { method: 'PATCH', body: JSON.stringify({ from: 'plans/menu.md', to: 'plans/food.md' }) })).status).toBe(200);
+    expect((await api(h, `/api/files?path=${encodeURIComponent('plans/party.md')}`, { method: 'DELETE' })).status).toBe(200);
+    await make(h, 'plans/drinks.md', '# Drinks\n');
+    expect(readWhole).toBe(0);
+    spaces.filesAt = filesAt;
+    expect(await asRead()).toEqual(['plans/drinks.md', 'plans/food.md']);
+    expect(exclude()).toContain('/plans/food.md\n');
+    expect(exclude()).not.toContain('/plans/menu.md');
+  });
 });

@@ -7,7 +7,7 @@ import { openIn, type PageContext, type TabNavigation } from '@kuraa-writer/page
 import { CODEBOOK_SERVICE, codesUnder, type CodebookCode } from '@kuraa-writer/coding/contract';
 import { REFERENCE_SERVICE, type ReferenceItemView, type ReferenceMatch } from '@kuraa-writer/library/contract';
 import { codeSteps, KIND, KINDS, LINES, mapCode, stepKind, type KhaaniDocument, type Kind, type LineId, type ProjectLibrary, type Step } from './method.js';
-import { MAP_CODE, MOVE_KINDS, NEW_DOCUMENT, PROJECT, SET_KIND } from './routes.js';
+import { MAP_CODE, MOVE_KINDS, NEW_DOCUMENT, PROJECT, SET_KIND, TAKE_DATES } from './routes.js';
 import { makeProjectCode, setProjectCode } from './store.js';
 import { SHAPES } from './shapes.js';
 import { S } from './strings.js';
@@ -160,6 +160,7 @@ export function useProject(ctx: PageContext, folder: string, nav: TabNavigation)
     if ('open' in step.action) return open(step.action.open, e);
     if ('copy' in step.action) return copy?.();
     if ('move' in step.action) return moveKinds(step);
+    if ('dates' in step.action) return takeDates(step.action.dates, step.id);
     if (!('make' in step.action)) return void (choosingCode.value = step.action.code);
     if (busy.value) return;
     busy.value = step.id;
@@ -176,6 +177,20 @@ export function useProject(ctx: PageContext, folder: string, nav: TabNavigation)
     try {
       const r = await ctx.route(MOVE_KINDS, { body: { folder } });
       ctx.notify(S.moved(r.moved));
+      void load();
+    } catch (e) {
+      ctx.notify(ctx.explain(e).text, 'warn');
+    } finally {
+      busy.value = null;
+    }
+  }
+  /** The project's observations not dated given the date `field` says, where it says one (0602). */
+  async function takeDates(field: string, id = `dates:${field}`) {
+    if (busy.value) return;
+    busy.value = id;
+    try {
+      const r = await ctx.route(TAKE_DATES, { body: { folder, field } });
+      ctx.notify(S.dated(r.dated, field));
       void load();
     } catch (e) {
       ctx.notify(ctx.explain(e).text, 'warn');
@@ -261,7 +276,7 @@ export function useProject(ctx: PageContext, folder: string, nav: TabNavigation)
 
   return {
     ctx, folder, name, data, load, chooseFrom, codebook, counts, root, codes, topCodes, documents, byPath, kindOf, ofKind, titleOf, mapsOf,
-    everyStep, colourOf, open, showDashboard, showLine, showKind, busy, make, choosingCode, chooseCode, run, setKind, setMapCode,
+    everyStep, colourOf, open, showDashboard, showLine, showKind, busy, make, choosingCode, chooseCode, run, setKind, setMapCode, takeDates,
     codeBusy, chooseProjectCode, makeOwnCode, addCode, writtenLine, mapLine, refs, sourceLabel, library, findItems, openLibrarySettings,
   };
 }

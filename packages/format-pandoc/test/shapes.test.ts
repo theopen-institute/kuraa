@@ -2,7 +2,7 @@
 // trees and semantics. A concept map's three sections and its locations; a field memo's Observation; a questionnaire's
 // fixed words and typed answers; and the alignment's one finding for one thing out of place.
 import { describe, expect, it } from 'vitest';
-import { appliesTo, checkShape, guardRefuses, matchesOf, readExpr, readShape, SHAPE_VERSION_FIELD, starterBlocks, starterFields, versionWritten, type Shape, type ShapeResult } from '@kuraa-writer/format-kit/shapes';
+import { appliesTo, checkShape, dateIn, guardRefuses, matchesOf, readExpr, readShape, SHAPE_VERSION_FIELD, starterBlocks, starterFields, versionWritten, type Shape, type ShapeResult } from '@kuraa-writer/format-kit/shapes';
 import { pandocMarkdown as md } from '../src/index.js';
 
 const shapeOf = (value: unknown): Shape => {
@@ -409,5 +409,35 @@ describe('a date that may take a time (an observation’s)', () => {
 
   it('is not needed where the shape does not say so', () => {
     expect(says(check(OBS, `---\ntitle: At the gate\n---\n\nAt the gate.\n`))).toEqual([]);
+  });
+});
+
+describe('a date said otherwise (0602: taken into a date field)', () => {
+  it('reads ISO’s, a range’s first, and a month by name, a time where the field takes one', () => {
+    const cases: [unknown, string | null, string | null][] = [
+      ['2025-12-13', '2025-12-13', '2025-12-13'],
+      ['2025-12-13 14:30', '2025-12-13', '2025-12-13 14:30'],
+      ['2025-12-13T14:30:15', '2025-12-13', '2025-12-13 14:30'],
+      ['2024-01-05 → 2024-01-08', '2024-01-05', '2024-01-05'],
+      ['2025/12/13', '2025-12-13', '2025-12-13'],
+      ['@December 13, 2025 3:45 PM', '2025-12-13', '2025-12-13 15:45'],
+      ['13 Dec 2025', '2025-12-13', '2025-12-13'],
+      ['Saturday, 13th December 2025 at 09:05', '2025-12-13', '2025-12-13 09:05'],
+      [['', 'none', '2025-12-01'], '2025-12-01', '2025-12-01'],
+    ];
+    for (const [v, day, time] of cases) {
+      expect(dateIn(v), JSON.stringify(v)).toBe(day);
+      expect(dateIn(v, true), JSON.stringify(v)).toBe(time);
+    }
+  });
+
+  it('reads a moment with its zone in this computer’s time', () => {
+    const at = new Date('2025-12-13T10:20:00.000Z');
+    const pad = (n: number) => String(n).padStart(2, '0');
+    expect(dateIn('2025-12-13T10:20:00.000Z', true)).toBe(`${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())} ${pad(at.getHours())}:${pad(at.getMinutes())}`);
+  });
+
+  it('reads nothing where the value is not a date, or words are around one', () => {
+    for (const v of ['hello', '2025-02-30', 'December 32, 2025', 'Visit December 13, 2025', 'Decimal 13, 2025', '13/12/2025', 42, null, true]) expect(dateIn(v), JSON.stringify(v)).toBeNull();
   });
 });

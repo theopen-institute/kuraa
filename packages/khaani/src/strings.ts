@@ -99,6 +99,12 @@ export const S = {
   moved: (x: number) => `${plural(x, 'document', 'documents')} now ${x === 1 ? 'says its kind' : 'say their kinds'} in “khaani-type”.`,
   copied: (x: number, field: string) => `${plural(x, 'document', 'documents')} given ${x === 1 ? 'its kind' : 'their kinds'} from “${field}”.`,
   cancel: 'Cancel',
+  // Observations dated from another field (0602).
+  undated: (x: number) => `${plural(x, 'observation has', 'observations have')} no date.`,
+  dateFrom: 'Take it from',
+  dateOption: (field: string, documents: number) => `${field} (${plural(documents, 'observation', 'observations')})`,
+  dateInto: (x: number) => `Date ${plural(x, 'observation', 'observations')}`,
+  dated: (x: number, field: string) => `${plural(x, 'observation', 'observations')} dated from “${field}”.`,
   // The dashboard's figures.
   figures: 'The project in figures',
   totalWords: 'Words',

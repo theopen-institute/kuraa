@@ -31,6 +31,8 @@ button.shapes-kind:hover, button.shapes-kind:focus-visible { background: var(--a
 /* A line of words (a place, say) as long as the line allows, not cut at a number's width. */
 .shapes-line .shapes-text .field-input > input:not([type='checkbox']) { max-width: min(40em, 100%); }
 .shapes-line .field-input > input::placeholder { color: var(--muted); font-style: italic; opacity: 1; }
+/* An empty date's placeholder (FieldInput's, over the box WebKit would fill with today): where the others' is. */
+.shapes-line .field-input-date-placeholder { padding: 0 calc(var(--sp-4) + 1px); font-style: italic; }
 
 /* In the text (0586 §7): fixed words quiet, an answer a box, a missing section a faint line, a block no part takes
    marked at its side, a refusal said where it happened. */

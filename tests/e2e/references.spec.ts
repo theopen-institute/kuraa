@@ -752,3 +752,60 @@ test('a note opened in place read-only, saying why; Backspace in it never takes 
     Object.assign(ZOTERO_NOTE, was);
   }
 });
+
+test('a Khaani project tied to a group (0600): New reading response finds and links its items alone, the group chosen beside its label', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  const api = (path: string, init: RequestInit = {}) => fetch(`${host.url}${path}`, { ...init, headers: authorized() });
+  expect((await api('/api/credentials', { method: 'POST', body: JSON.stringify({ name: KEY_NAME, secret: KEY }) })).status).toBe(200);
+  await choose('refs', 'lib/1', { on: true });
+  await choose('refs', 'lib/2', { on: true });
+  const by = { name: 'Ana Lima', email: 'ana@example.org', color: '#123456' };
+  expect((await api('/api/features/khaani', { method: 'PATCH', body: JSON.stringify({ on: true, by }) })).status).toBe(200);
+  const file = join(dir, 'study', '.kuraa-khaani.yml');
+  for (const [path, content] of [['study/.kuraa-khaani.yml', '# Kuraa Khaani project\nlibrary:\n  source: refs\n  id: lib/2\n  name: Refuge group\n'], ['study/aims.md', '# Aims\n']]) {
+    expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content }) })).status).toBe(201);
+  }
+  const made = join(dir, 'study', 'Reading responses', 'Harbours.md');
+  try {
+    await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+    await page.getByTestId('folder:study').click();
+    const field = page.getByTestId('khaani-quick-reading');
+    const library = page.getByTestId('khaani-quick-reading-library');
+    await expect(library).toHaveText('Found in Refuge group');
+
+    // The group's items alone: Hale's, not Hall's in My Library.
+    await field.fill('ha');
+    await expect(page.getByTestId('khaani-quick-reading-match:0')).toContainText('Harbours');
+    await expect(page.getByTestId('khaani-quick-reading-match:1')).toHaveCount(0);
+
+    // Untied: every library; tied again, the project's file saying so.
+    await library.click();
+    await page.getByTestId('khaani-library:every').click();
+    await expect(library).toHaveText('Found in every library of yours');
+    await expect.poll(() => readFileSync(file, 'utf8')).not.toContain('library:');
+    await field.fill('hal');
+    await expect(page.getByTestId('khaani-quick-reading-match:1')).toBeVisible();
+    await library.click();
+    await page.getByTestId('khaani-library:Refuge group').click();
+    await expect(library).toHaveText('Found in Refuge group');
+    await expect.poll(() => readFileSync(file, 'utf8')).toContain('id: lib/2');
+
+    // Switched off here: none of the others instead, and why.
+    await choose('refs', 'lib/2', { on: false });
+    await field.fill('');
+    await field.fill('hal');
+    await expect(page.getByTestId('khaani-quick-reading-reason')).toContainText('“Refuge group” is switched off');
+    await expect(page.getByTestId('khaani-quick-reading-match:0')).toHaveCount(0);
+    await choose('refs', 'lib/2', { on: true });
+
+    // Chosen: the reading response reads the group's item.
+    await field.fill('');
+    await field.fill('harb');
+    await page.getByTestId('khaani-quick-reading-match:0').click();
+    await expect(page.getByTestId('editor').locator('.editor-title')).toHaveText('Harbours');
+    await expect.poll(() => (existsSync(made) ? readFileSync(made, 'utf8') : '')).toContain('source: http://refs.test/items/HALE');
+  } finally {
+    await api('/api/features/khaani', { method: 'PATCH', body: JSON.stringify({ on: false, by }) });
+    await choose('refs', 'lib/2', { on: true });
+  }
+});

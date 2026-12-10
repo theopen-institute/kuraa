@@ -324,12 +324,13 @@ test('the sidebar\'s places (0429): the header names the place, its menu the wor
   await expect(page.getByTestId('sidebar-bar-title')).toHaveText('Files');
 });
 
-test('Settings at the foot of the sidebar\'s header menu (0429; at the sidebar\'s foot before, 0186), not in ＋\'s menu: opened at You (0304); the sidebar put away from its foot (0565)', async ({ page }) => {
+test('Settings at the foot of the sidebar\'s header menu (0429; at the sidebar\'s foot before, 0186), not in ＋\'s menu: opened at You (0304); the sidebar put away from its foot (0565), a gear beside the workspace\'s name (0590)', async ({ page }) => {
   await page.goto(`/?token=${E2E.token}&name=Navigator&email=n%40example.org`);
   await page.evaluate(() => localStorage.removeItem('kuraa:navigation-hidden'));
   await page.reload();
   await expect(page.getByTestId('sidebar-hide')).toBeVisible();
-  await expect(page.getByTestId('sidebar-settings')).toHaveCount(0);
+  // Not at the sidebar's foot: a quiet gear on its top line, beside the workspace's name (0590).
+  await expect(page.getByTestId('sidebar-settings')).toHaveAccessibleName('Settings');
 
   // ＋'s menu, at the view's name (0568), is for making: no Settings in it.
   await page.getByTestId('sidebar-views').click();

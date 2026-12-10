@@ -5,6 +5,10 @@
 //   a project       a folder with `.kuraa-khaani.yml` in it, plain YAML:
 //                     # Kuraa Khaani project
 //                     code: urn:uuid:…          its code in the workspace's codebook (step 2): its codes are those under it
+//                     library:                  the reference library its reading responses read from (0600: a Zotero group)
+//                       source: zotero
+//                       id: groups/456
+//                       name: Seminar readings
 //                     kindsFrom:                where a document's kind was said before (an import's field), copied from
 //                       field: type
 //                       values: { Observation: observation, Field memo: field-memo }
@@ -63,9 +67,17 @@ export interface Project {
   code: string | null;
   /** Where a document's kind is copied from: a header field, and the kind each of its values says; null for none. */
   kindsFrom: KindsFrom | null;
+  /** The reference library its reading responses read from (0600: a Zotero group): items found and linked from it alone; null for every library of the writer's. */
+  library: ProjectLibrary | null;
   /** Where documents of each kind are kept (0599: moved there, and new ones made there), a folder inside the project's ('' the project's own). */
   folders: Record<Kind, string>;
 }
+
+/**
+ * A reference library, as a project names it (0600): its source (`zotero`) and its id there (`groups/456`), the same
+ * for everyone the library is shared with, and its name, as it was when chosen, for those whose key does not reach it.
+ */
+export interface ProjectLibrary { source: string; id: string; name: string }
 
 const folderOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
 export const projectFileOf = (folder: string) => (folder ? `${folder}/${PROJECT_FILE}` : PROJECT_FILE);
@@ -84,6 +96,7 @@ export function readProject(folder: string, text: string): Project {
   const folders = Object.fromEntries(KINDS.map((k) => [k, KIND[k].folder])) as Record<Kind, string>;
   let code: string | null = null;
   let kindsFrom: KindsFrom | null = null;
+  let library: ProjectLibrary | null = null;
   try {
     const doc = parseDocument(text);
     const c = doc.get('code');
@@ -95,6 +108,11 @@ export function readProject(folder: string, text: string): Project {
       if (said && typeof said === 'object') for (const [v, k] of Object.entries(said)) if (isKind(k)) values[v] = k;
       kindsFrom = { field: (from as { field: string }).field, values };
     }
+    const lib = doc.toJS()?.library as unknown;
+    if (lib && typeof lib === 'object') {
+      const { source, id, name } = lib as Record<string, unknown>;
+      if (typeof source === 'string' && source.trim() && typeof id === 'string' && id.trim()) library = { source: source.trim(), id: id.trim(), name: typeof name === 'string' && name.trim() ? name.trim() : id.trim() };
+    }
     const said = doc.get('folders');
     if (isMap(said)) {
       for (const k of KINDS) {
@@ -105,7 +123,7 @@ export function readProject(folder: string, text: string): Project {
   } catch {
     // A file that does not parse: the defaults.
   }
-  return { folder, code, kindsFrom, folders };
+  return { folder, code, kindsFrom, library, folders };
 }
 
 /** A project's file with where kinds are copied from set, all else it says kept as written. */
@@ -122,6 +140,15 @@ export function withProjectCode(text: string, code: string | null): string {
   if (doc.errors.length) throw new Error('The project’s file cannot be read as YAML: mend it by hand first');
   if (code) doc.set('code', code);
   else doc.delete('code');
+  return doc.toString();
+}
+
+/** A project's file with its reference library set (null: taken away, every library of the writer's), all else it says kept as written. */
+export function withProjectLibrary(text: string, library: ProjectLibrary | null): string {
+  const doc = parseDocument(text);
+  if (doc.errors.length) throw new Error('The project’s file cannot be read as YAML: mend it by hand first');
+  if (library) doc.set('library', doc.createNode({ source: library.source, id: library.id, name: library.name }));
+  else doc.delete('library');
   return doc.toString();
 }
 

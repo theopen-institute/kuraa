@@ -144,7 +144,7 @@ test('a result opens its file with the match marked in the middle of the page, f
   await page.getByTestId('search-input').fill(word);
   await expect(panel.getByTestId('search-summary')).toHaveText('Found in 1 file.');
   await expect(panel.getByTestId(`search-file:${doc}`).getByTestId('search-match')).toHaveCount(2);
-  const marked = page.getByTestId('editor').locator('.search-match-shown');
+  const marked = page.getByTestId('editor').locator('.editor-match-shown');
   /** Where the marked match's middle is, as a share of the height of what the page shows (0.5: its middle). */
   const where = () => marked.evaluate((m) => {
     let s = m.parentElement;
@@ -158,12 +158,12 @@ test('a result opens its file with the match marked in the middle of the page, f
   // Opened at the first: marked, selected, in the middle.
   await lines.nth(0).click();
   await expect(marked).toHaveText(word);
-  await expect(page.getByTestId('editor').locator('p', { hasText: 'shallow' }).locator('.search-match-shown')).toHaveCount(1);
+  await expect(page.getByTestId('editor').locator('p', { hasText: 'shallow' }).locator('.editor-match-shown')).toHaveCount(1);
   await expect.poll(where).toBeGreaterThan(0.4);
   expect(await where()).toBeLessThan(0.6);
   // The document already open: the second, far below, the first no longer marked.
   await lines.nth(1).click();
-  await expect(page.getByTestId('editor').locator('p', { hasText: 'deep' }).locator('.search-match-shown')).toHaveCount(1);
+  await expect(page.getByTestId('editor').locator('p', { hasText: 'deep' }).locator('.editor-match-shown')).toHaveCount(1);
   await expect(marked).toHaveCount(1);
   await expect.poll(where).toBeGreaterThan(0.4);
   expect(await where()).toBeLessThan(0.6);
@@ -175,7 +175,7 @@ test('a result opens its file with the match marked in the middle of the page, f
   await expect(page.getByTestId('editor')).toContainText('Something else.');
   await page.keyboard.press(`${MOD}+Shift+F`);
   await lines.nth(0).click();
-  await expect(page.getByTestId('editor').locator('p', { hasText: 'shallow' }).locator('.search-match-shown')).toHaveCount(1);
+  await expect(page.getByTestId('editor').locator('p', { hasText: 'shallow' }).locator('.editor-match-shown')).toHaveCount(1);
   await expect.poll(where).toBeGreaterThan(0.4);
   expect(await where()).toBeLessThan(0.6);
   // A click in the text: the mark goes.

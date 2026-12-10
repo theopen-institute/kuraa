@@ -5,7 +5,7 @@
 // document of a kind (written from another, its `from` filled in), gives a document a kind, and keeps each document of
 // a kind in its kind's folder (./arrange.ts, 0599).
 //
-//   its routes   GET projects, project?folder=, words?folder=; POST project, new, kind, project-code, map-code, copy-kinds; DELETE project?folder=: ./routes.ts
+//   its routes   GET projects, project?folder=, words?folder=; POST project, new, kind, project-code, project-library, map-code, copy-kinds; DELETE project?folder=: ./routes.ts
 //   it keeps     what each commit wrote in a project's folder (./wordlog.ts), on this device
 //   it writes    files named .kuraa-khaani.yml (`names`), in their folders; new documents (`create`); a document's
 //                `khaani-type` field, a concept map's `code`, and an id where one written from it has none (`setHeader`)
@@ -14,8 +14,8 @@ import { routeError } from '@kuraa-writer/feature-kit';
 import { COMMIT_LINE, contribute, defineHost, route, type FileChange, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import { documentHref, documentIdFields, documentIdIn, documentIdOf, newDocumentId, pathForTitle, proseWords } from '@kuraa-writer/feature-kit/workspace';
 import { historiesFrom, withEdited } from '@kuraa-writer/sets/contract';
-import { bodyFor, DATE_FIELD, datedIn, isKind, KIND, KIND_FIELD, OLD_KIND_FIELD, newProjectFile, PROJECT_FILE, projectFileOf, projectFolder, fieldValues, kindFrom, conceptMapFrom, readProject, withKindsFrom, withProjectCode, workflow, type Step, type KhaaniDocument, type Kind, type Project } from './method.js';
-import { COPY_KINDS, MAKE_PROJECT, MOVE_KINDS, MAP_CODE, MAPS, NEW_DOCUMENT, PROJECT, PROJECT_CODE, PROJECT_WORDS, PROJECTS, SET_KIND, UNMAKE_PROJECT } from './routes.js';
+import { bodyFor, DATE_FIELD, datedIn, isKind, KIND, KIND_FIELD, OLD_KIND_FIELD, newProjectFile, PROJECT_FILE, projectFileOf, projectFolder, fieldValues, kindFrom, conceptMapFrom, readProject, withKindsFrom, withProjectCode, withProjectLibrary, workflow, type Step, type KhaaniDocument, type Kind, type Project } from './method.js';
+import { COPY_KINDS, MAKE_PROJECT, MOVE_KINDS, MAP_CODE, MAPS, NEW_DOCUMENT, PROJECT, PROJECT_CODE, PROJECT_LIBRARY, PROJECT_WORDS, PROJECTS, SET_KIND, UNMAKE_PROJECT } from './routes.js';
 import { ProjectWords } from './wordlog.js';
 import { arrange } from './arrange.js';
 import { checkShape, starterFields, type Shape } from '@kuraa-writer/format-kit/shapes';
@@ -341,6 +341,21 @@ export const khaaniFeature = defineHost({
           let text: string;
           try {
             text = withProjectCode(was, body.code);
+          } catch (e) {
+            throw routeError('conflict', (e as Error).message);
+          }
+          if (text !== was) await ctx.write(file, text, { by: person });
+          ctx.tell({ changed: true });
+          return { folder };
+        })),
+        route(PROJECT_LIBRARY, ({ body, person }) => one(async () => {
+          const folder = folderParam(body.folder);
+          const file = projectFileOf(folder);
+          const was = await ctx.read(file);
+          if (was === null) throw routeError('not-found', `${folder || 'The top level'} is not a Khaani project`);
+          let text: string;
+          try {
+            text = withProjectLibrary(was, body.library);
           } catch (e) {
             throw routeError('conflict', (e as Error).message);
           }

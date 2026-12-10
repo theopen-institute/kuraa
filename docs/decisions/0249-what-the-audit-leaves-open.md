@@ -34,7 +34,9 @@ that does it.
 - **One checked shape and bound for every message a link takes.** Each message is checked where it is handled, some
   more than others. One check of each message's shape and size as it arrives (`PeerLink.deliver`, with zod, already a
   dependency), a bounded queue of work per link (its depth and bytes, dropped once closed), would make the peer
-  layer's limits one thing to read, and answer 0225's "no backpressure on a link's messages".
+  layer's limits one thing to read, and answer 0225's "no backpressure on a link's messages". *(Done:
+  [0621](0621-every-peer-message-checked-once.md), for 0613's 2D: one schema a kind, checked in `PeerLink.deliver`; the
+  queue bounded in bytes as well as depth.)*
 - **The sync contract gets a credential.** `ReferenceSource` declares a credential the host keeps (0206); a `Sync`
   has none, so a sync needing a token has nowhere proper to keep it. An addition to the run contract.
 

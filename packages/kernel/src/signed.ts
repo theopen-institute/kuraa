@@ -1,6 +1,7 @@
-// What an identity's log and its vouches sign, as text (0339): built here once, for the host (peers/kel.ts,
-// peers/records.ts: Node's hashing and hypercore-crypto) and for the browser (apps/web identity.ts: WebCrypto and
-// noble), so that what is signed is the same on every device by how it is built, not by a test comparing two copies.
+// What an identity's log, its vouches and the keys of a person's devices sign, as text (0339): built here once, for
+// the host (peers/kel.ts, peers/records.ts: Node's hashing and hypercore-crypto) and for the browser (apps/web
+// identity.ts, browserBox.ts: WebCrypto and noble), so that what is signed is the same on every device by how it is
+// built, not by a test comparing two copies.
 // Each side hashes and signs these texts its own way. Changing one is a protocol break.
 //
 // A signed text is its fields joined by NUL (0361): unambiguous by construction only if no field holds a NUL, and no
@@ -114,6 +115,21 @@ export const vouchText = (key: string, person: string, name: string, held = fals
  */
 export const keyNameText = (key: string, person: string, name: string, seat = '') => signedText('kuraa-key-name', key, person, name, seat);
 
+/** What a person's identity signs to say a signing key is no longer theirs; and a key itself, as its browser signs out (0454). */
+export const revokeKeyText = (key: string) => signedText('kuraa-revoke-key', key);
+
+/**
+ * What a computer's signing key signs to say its box key (X25519, hex) is where to seal to it (0454), and a browser's
+ * present key, its own (0583).
+ */
+export const boxText = (box: string) => signedText('kuraa-box', box);
+
+/**
+ * What a present key signs for a seat's ask of its person's computers (0467, yoursAsk.ts): the asking device's key,
+ * which binds it to that device alone, what is asked ('list' or 'entry'), of which workspace ('' none), when, a nonce.
+ */
+export const yoursAskText = (device: string, op: string, workspace: string, at: number, nonce: string) => signedText('kuraa-yours-ask', device, op, workspace, at, nonce);
+
 /**
  * What one of a person's devices signs to hand the server keeping their identity (0611) their settings' workspace, for
  * the devices that sign in after it: the server (its key), the account's address, and a digest of what it hands over.
@@ -121,6 +137,8 @@ export const keyNameText = (key: string, person: string, name: string, seat = ''
 export const accountYouText = (server: string, email: string, digest: string) => signedText('kuraa-account-you', server, email, digest);
 /** What a person's identity signs to tell the server keeping it that a device of theirs was removed (0611): the identity's id, the device's signing key. */
 export const accountGoneText = (server: string, person: string, key: string) => signedText('kuraa-account-gone', server, person, key);
+/** What a device of a person's signs to see when their vault was opened (0620): the server, the identity's id, the device's key, when (ms). */
+export const vaultOpeningsText = (server: string, person: string, key: string, at: string) => signedText('kuraa-vault-openings', server, person, key, at);
 
 /**
  * What the device holding a room's session lead signs as it hands it on (0246, 0613 L15), so that a device it reaches

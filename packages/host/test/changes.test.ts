@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import WebSocket from 'ws';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { startHost, startHub, type RunningHost, type RunningHub } from '../src/index.js';
+import { giveWorkspaceId, withBackups } from './backupStore.js';
 
 /** Git served to git (/git: a clone, a push over HTTP) is the git program's (0248): a host with none, as a phone (0260), serves none. */
 const SERVES_GIT = process.env.KURAA_GIT !== 'libgit2-alone';
@@ -47,7 +48,7 @@ async function until(cond: () => boolean | Promise<boolean>, ms = 15_000, what =
   throw new Error(`Timed out waiting for ${what}`);
 }
 
-interface Said { type: string; at?: string; paths?: string[] | null }
+interface Said { type: string; at?: string; paths?: string[] | null; says?: string[] }
 interface Page { ws: WebSocket; said: Said[]; closed: Promise<number>; told(path: string): boolean; anything(): boolean }
 
 /** A page following the feed at `base` (a host's address, or a hub's /w/<id>): its token sent first, or as a header. */
@@ -141,6 +142,44 @@ describe('the change feed', () => {
     await until(() => page.said.some((m) => m.type === 'feature' && (m as { feature?: unknown }).feature === 'devices'), 10_000, 'the feature’s message told');
   });
 
+  it('says in letting a page in what else it says the changes of, and says each once for a burst, with no files (0622)', async () => {
+    await start();
+    const page = follow(host.url, host.token);
+    await ready(page);
+    expect(page.said.find((m) => m.type === 'ready')?.says).toEqual(['peers', 'backups', 'downloads']);
+    const feed = host.host.changes!;
+    for (let i = 0; i < 3; i++) feed.told('peers');
+    feed.told('downloads');
+    await until(() => page.said.some((m) => m.type === 'downloads'), 10_000, 'the downloads told');
+    await new Promise((r) => setTimeout(r, 300));
+    expect(page.said.filter((m) => m.type === 'peers')).toHaveLength(1);
+    expect(page.said.some((m) => m.type === 'files' || m.type === 'backups')).toBe(false);
+  });
+
+  it('tells a page as your backups change: one added and synced, a save not yet in it (0622)', async () => {
+    const bare = temp('kuraa-changes-backup-');
+    execFileSync('git', ['init', '-q', '--bare', '-b', 'main'], { cwd: bare });
+    dir = makeRepo();
+    giveWorkspaceId(dir);
+    // Pushed a minute after a save: the save said as not yet in it, before.
+    host = await startHost({ dir, ...withBackups(), timings: { ...FAST, onlineMs: 60_000 } });
+    running.push(host);
+    const page = follow(host.url, host.token);
+    await ready(page);
+    const backups = () => page.said.filter((m) => m.type === 'backups').length;
+    const list = async () => ((await (await api('/api/backups')).json()) as { backups: { lastSync: string | null; pending: number | null }[] }).backups;
+    expect((await api('/api/backups', { method: 'POST', body: JSON.stringify({ target: bare }) })).status).toBe(201);
+    await until(async () => (await list())[0]?.lastSync !== null, 10_000, 'the first push');
+    await until(() => backups() > 0, 10_000, 'the backup told');
+    const before = backups();
+    expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: 'day-one.md', content: '# Day one\n' }) })).status).toBe(201);
+    await until(() => backups() > before, 10_000, 'the save not yet in it told');
+    expect((await list())[0]!.pending).toBe(1);
+    // Stopped here, the save pushed as it stops, before its backup's folder is taken away.
+    running.splice(running.indexOf(host), 1);
+    await host.close();
+  });
+
   it.skipIf(!SERVES_GIT)('tells a page that anything may have changed after a push', async () => {
     await start();
     const page = follow(host.url, host.token);
@@ -193,5 +232,19 @@ describe('the change feed through a hub', () => {
     expect((await call('/w/field-notes/api/files', { method: 'POST', body: JSON.stringify({ path: 'day-two.md', content: '# Day two\n' }) })).status).toBe(201);
     await until(() => page.told('day-two.md'), 10_000, 'the second file told');
     expect(other.told('day-two.md')).toBe(false);
+  });
+
+  it('tells a page as the workspace’s devices change: syncing turned on (0622)', async () => {
+    const dir = makeRepo();
+    const host = await startHost({ dir, timings: FAST, invites: { peers: { bootstrap: testnet.bootstrap as never } } });
+    running.push(host);
+    const page = follow(host.url, host.token);
+    await ready(page);
+    expect(page.said.some((m) => m.type === 'peers')).toBe(false);
+    // Naming this device turns syncing on, for an invitation (peersForInvites).
+    const named = await fetch(`${host.url}/api/peers/name`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ name: 'Study' }) });
+    expect(named.status).toBe(200);
+    await until(() => page.said.some((m) => m.type === 'peers'), 10_000, 'the devices told');
+    expect(((await (await fetch(`${host.url}/api/peers`, { headers: { authorization: `Bearer ${host.token}` } })).json()) as { enabled: boolean }).enabled).toBe(true);
   });
 });

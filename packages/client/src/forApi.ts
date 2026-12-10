@@ -15,8 +15,8 @@ export { hostKey, hostQueryKey, makeQueryClient };
 
 /** How a part reads (`useForApi`). */
 export interface ForApiOptions {
-  /** Asked again that often (ms) while shown. */
-  pollMs?: number;
+  /** Asked again that often (ms) while shown; as a function, as often as it says each time (false: not again). */
+  pollMs?: number | (() => number | false);
   /** Asked only while this says so (a join under way); its last answer kept meanwhile. */
   enabled?: MaybeRefOrGetter<boolean>;
 }

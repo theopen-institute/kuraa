@@ -52,6 +52,7 @@ import type { RunRecord } from '@kuraa-writer/session/server';
 import type { Publications } from '@kuraa-writer/page-kit';
 import { paced, SAVING_BATTERY, type Paced } from '../paces.js';
 import type { MemberRecord } from './records.js';
+import { isHexKey } from './shapes.js';
 
 /** Removing a device that signs with this computer's key: another copy of the workspace here (0138). Said by the command line too. */
 export { ANOTHER_COPY_HERE };
@@ -344,9 +345,9 @@ export interface RulesInfo {
   /** Every file's and folder's permission (0069): its path (null: private, not one this device knows), who may change it, who reads what is made there. */
   permissions: { path: string | null; private: boolean; write: string[] | null; read: string[] | null }[];
   /**
-   * Clashes settled (0078), the latest first: changes made at the same time of
-   * which the one giving less counted; each in words, and whether this person
-   * may make the one that lost again (an admin, as the change needs).
+   * Clashes (0078), the latest first: changes that did not count where they
+   * fell in the order (0504); each in words, and whether this person may make
+   * the one that lost again (an admin, as the change needs).
    */
   clashes: ClashInfo[];
 }
@@ -490,6 +491,16 @@ export class Peers {
   /** When syncing started here (ms since 1970): no device connected since then, at the most, for noContactSince. */
   private readonly started = Date.now();
 
+  /**
+   * Told when what `status()` says may have changed (0622): a device connected or gone, its branches moved, the members,
+   * its offers, whether it holds this device's work. The host says so on its change feed, for pages to read it again.
+   */
+  onStatus: (() => void) | null = null;
+
+  private statusChanged(): void {
+    if (!this.closed) this.onStatus?.();
+  }
+
   private readonly events: NodeEvents = {
     accepted: (link) => {
       if (this.opts.sayConnections) this.host.log(`peers: ${this.said(link)} connected`);
@@ -499,6 +510,7 @@ export class Peers {
       this.syncData(link);
       // Runs waiting for a device (0368): sent, where this one would run them.
       void this.waitingRuns?.tryAll();
+      this.statusChanged();
     },
     closed: (link) => {
       if (this.opts.sayConnections && link.accepted) this.host.log(`peers: ${this.said(link)} gone`);
@@ -510,8 +522,9 @@ export class Peers {
       if (link.accepted && this.sameWorkspace(link)) {
         void this.holding(link, undefined, true).catch(() => undefined).finally(() => {
           if (!this.node.can(link.key, 'relay') && !this.node.links.get(link.key)?.accepted) this.behind.delete(link.key);
+          this.statusChanged();
         });
-      }
+      } else this.statusChanged();
       this.data?.disconnected(link.key);
       const remote = link.remote;
       if (remote && this.linkTo.get(remote) === link) {
@@ -526,14 +539,18 @@ export class Peers {
       if (this.refsSaid.get(link) !== said || !link.heads) {
         this.refsSaid.set(link, said);
         this.syncFrom(link);
+        this.statusChanged();
       }
       this.syncData(link);
     },
     // Records came (the policy work waits for may be among them): what waits is tried again now.
-    members: () => this.retryNow(),
+    members: () => {
+      this.retryNow();
+      this.statusChanged();
+    },
     // A device lost or stolen (0454): the hub says it in each workspace of yours, else this one makes its secret anew.
     lost: (r) => {
-      const said = this.host.options.lostKey ? this.host.options.lostKey(r) : this.lostHere(r);
+      const said = this.host.options.person ? this.host.options.person.lostKey(r) : this.lostHere(r);
       void said.catch((e: Error) => this.host.log(`a device lost: ${e.message}`));
     },
     // Operations its commits name that it does not hold: not waited for (knownFrom). Not a server's word (0121): it could
@@ -549,7 +566,11 @@ export class Peers {
     work: (link, m) => this.work.received(link, m),
     workStream: (link, ask, stream) => this.work.receivedStream(link, ask, stream),
     // A device said what it offers (a hello said again once its offers are made): runs waiting for one, sent (step 5).
-    offers: () => void this.waitingRuns?.tryAll(),
+    offers: () => {
+      void this.waitingRuns?.tryAll();
+      this.statusChanged();
+    },
+    shown: () => this.statusChanged(),
     data: (link, shelf, frame) => void this.data?.receive(link.key, shelf, frame),
     yours: (link, m) => this.yours.received(link, m),
   };
@@ -833,7 +854,7 @@ export class Peers {
   private askFor(link: PeerLink, ops: string[]): void {
     const unheld = this.unheld.get(link.key);
     // People waited for (0121) are not operations to ask for: their joins come with the records.
-    const ask = ops.filter((id) => /^[0-9a-f]{64}$/.test(id) && !unheld?.has(id)).slice(0, 100);
+    const ask = ops.filter((id) => isHexKey(id) && !unheld?.has(id)).slice(0, 100);
     if (ask.length) link.send({ type: 'ops', ids: ask });
   }
 
@@ -1098,10 +1119,13 @@ export class Peers {
       }
     }
     if (holds) {
-      this.behind.delete(link.key);
+      if (this.behind.delete(link.key)) this.statusChanged();
       // Nothing written here yet: nothing it could have synced.
       if (mine) this.node.noteSynced(link.key, last);
-    } else if (!this.behind.has(link.key)) this.behind.set(link.key, Date.now());
+    } else if (!this.behind.has(link.key)) {
+      this.behind.set(link.key, Date.now());
+      this.statusChanged();
+    }
     return { holdsMine: holds, behindSince: this.behind.get(link.key) ?? null };
   }
 

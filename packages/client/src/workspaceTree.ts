@@ -4,7 +4,10 @@
 import { onBeforeUnmount, shallowRef, watch, type Ref, type ShallowRef } from 'vue';
 import type { HostApi, TreeFile, WorkspaceInfo } from './api.js';
 import type { Json } from '@kuraa-writer/page-kit';
-import { followChanges } from './changes.js';
+import { useQueryClient } from '@tanstack/vue-query';
+import { followChanges, type FeedTopic } from './changes.js';
+import { feedSays } from './feedSays.js';
+import { hostQueryKey } from './forApi.js';
 import * as L from './layout.js';
 
 export interface WorkspaceTreeContext {
@@ -36,10 +39,13 @@ export interface WorkspaceTreeContext {
   loadYou: () => Promise<void>;
   /** What a component's host half told its client halves about no document in particular (0305), for them to hear. */
   featureMessage: (feature: string, message: Json) => void;
+  /** A download changed (0475), as the feed says (0622): what shows them asks again. */
+  toolsChanged: () => void;
 }
 
 export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
   const { api, ready, editingSettings, files, folderMarks, orders, layout, openPaths } = ctx;
+  const queries = useQueryClient();
 
   // Refreshes overlap (a file made here, work arriving from another device): an
   // answer is shown only if no later one has been, and only for the workspace
@@ -131,13 +137,23 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
   watch([api, ready], ([a, isReady], _was, onCleanup) => {
     if (!isReady) return;
     const host = a;
+    // Its devices and people, your backups, the downloads (0622): read again as the feed says they changed.
+    const told = (what: FeedTopic) => {
+      if (what === 'downloads') ctx.toolsChanged();
+      else void queries.invalidateQueries({ queryKey: hostQueryKey(host, what) });
+    };
     onCleanup(followChanges(() => host.changesSocket(), {
       files: (paths) => treeSoon(paths),
       // Again after being away: anything may have changed meanwhile. The first time, only the list (drawn just now).
-      ready: (first) => {
+      ready: (first, says) => {
+        feedSays(host, says);
         treeSoon(first ? [] : null);
-        if (!first) void ctx.loadYou();
+        if (!first) {
+          void ctx.loadYou();
+          for (const what of says) told(what);
+        }
       },
+      told,
       // Your settings, changed here or on another computer of yours (0205).
       you: () => void ctx.loadYou(),
       // A component's word to its client halves (0305; 0298: its part for the person, a device synced): a set's list, the

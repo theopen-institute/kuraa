@@ -48,6 +48,31 @@ describe('following the change feed', () => {
     components();
   });
 
+  it('passes on what else the host’s feed says the changes of, and each change of them (0622); an older host’s, none', () => {
+    const sockets: FakeSocket[] = [];
+    const open = () => {
+      const s = new FakeSocket();
+      sockets.push(s);
+      return s as unknown as WebSocket;
+    };
+    const says: string[][] = [];
+    const told: string[] = [];
+    const stop = followChanges(open, { files: () => undefined, ready: (_first, s) => says.push(s), told: (what) => told.push(what) });
+    // What this page knows of, in its own order: anything else said passed over.
+    sockets[0]!.say({ type: 'ready', says: ['downloads', 'peers', 'weather', 7] });
+    sockets[0]!.say({ type: 'peers' });
+    sockets[0]!.say({ type: 'downloads' });
+    sockets[0]!.say({ type: 'weather' });
+    expect(says).toEqual([['peers', 'downloads']]);
+    expect(told).toEqual(['peers', 'downloads']);
+    // A host of an earlier release says none: what reads them goes on asking every few seconds.
+    sockets[0]!.close();
+    vi.advanceTimersByTime(2000);
+    sockets[1]!.say({ type: 'ready' });
+    expect(says).toEqual([['peers', 'downloads'], []]);
+    stop();
+  });
+
   it('passes on what changed, and comes again after the host was away, told anything may have changed', () => {
     const sockets: FakeSocket[] = [];
     const told: unknown[] = [];

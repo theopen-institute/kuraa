@@ -48,6 +48,7 @@ import type { Repository } from '../repository.js';
 import { commitSigner } from '../signing.js';
 import { documentsBeside, type Policy } from './policy.js';
 import { ownerOf } from '@kuraa-writer/kernel/references';
+import { isHexKey } from './shapes.js';
 
 /** The trailer a signed commit names the policy it was made under with: the policy's heads. */
 export const POLICY_TRAILER = 'Kuraa-Policy';
@@ -125,7 +126,7 @@ export function trailers(message: string, key: string): string[] {
 export async function policyWaits(git: Repository, ours: string | null, theirs: string, known: Set<string>): Promise<string[]> {
   const log = (await git.log({ from: [theirs], not: ours ? [ours] : [] })).map((c) => c.message).join('\n');
   const out = new Set<string>();
-  for (const named of trailers(log, POLICY_TRAILER)) for (const h of named.split(/\s+/)) if (/^[0-9a-f]{64}$/.test(h) && !known.has(h)) out.add(h);
+  for (const named of trailers(log, POLICY_TRAILER)) for (const h of named.split(/\s+/)) if (isHexKey(h) && !known.has(h)) out.add(h);
   return [...out].sort();
 }
 
@@ -199,7 +200,7 @@ export async function gate(git: Repository, ours: string | null, theirs: string,
   const messages = new Map<string, string>();
   for (const c of await git.log({ from: [theirs], not })) messages.set(c.oid, c.message);
   const waitFor = new Set<string>();
-  for (const message of messages.values()) for (const named of trailers(message, POLICY_TRAILER)) for (const h of named.split(/\s+/)) if (/^[0-9a-f]{64}$/.test(h) && !ctx.known.has(h)) waitFor.add(h);
+  for (const message of messages.values()) for (const named of trailers(message, POLICY_TRAILER)) for (const h of named.split(/\s+/)) if (isHexKey(h) && !ctx.known.has(h)) waitFor.add(h);
   if (waitFor.size) return { ...none, waitFor: [...waitFor].sort() };
   const list = (await git.walk([theirs], not)).map((c) => [c.oid, ...c.parents]);
   if (!list.length) return none;

@@ -45,26 +45,26 @@ import { HostFeatures, knownFeatures } from './features.js';
 import { acknowledgmentsOf, type Acknowledgment } from '@kuraa-writer/kernel';
 import { CODE_POINTS, DEFAULT_POLICY, type RendererPage } from '@kuraa-writer/run-kit';
 import { DEFAULT_TIMINGS, type CloseOptions, type CloseStep, type Host, type HostOptions } from './host.js';
+import type { PersonHere, PersonScope } from './person-scope.js';
 import { HttpError } from './errors.js';
 import { accountLentFor } from './serverAccount.js';
 import { gitInUse, libgitHere, repositoryAt } from './repositoryAt.js';
 import { KEPT_DAYS, keptFolderOf, putAway, sweepKept, type PutAway } from './putAway.js';
 import { keepToOwner, renameOver, reservedName, writeAtomic } from './files.js';
 import { serialQueue } from './serial.js';
-import { localUrl, MAX_BODY, personRequest, readBody, readChecked, redeemed, requestUrl, sameToken, send, serveStaticFrom, tokenOf, WORDS_SHOWN_HERE } from './http.js';
+import { localUrl, MAX_BODY, redeemed, requestUrl, sameToken, send, tokenOf, WORDS_SHOWN_HERE } from './http.js';
 import { isPairCode } from './words.js';
 import { moveAcross, moveAllAcross, type MovedAcross, type MovedAllAcross } from './move-across.js';
 import type { OtherWorkspaces } from '@kuraa-writer/host-kit';
 import { keepYourStyle, removeYourStyle, stylesOf, styleFilesOf } from './other-styles.js';
 import { importDocument, importsIn, importStanding, isSourceOf, readImport, sendComments, updateImport, workspaceKeys, type ImportedHere, type ImportStanding } from './imports.js';
-import { body, checked, opaque, personOf } from './input.js';
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import { z } from 'zod';
 import { DEFAULT_SAVE_CHOICES, SAVE_CHOICES, type SaveChoices } from '@kuraa-writer/feature-kit';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
-import { FEATURE_ID, NOTIFICATIONS_FEATURE, isDeviceSlot, type FeatureStatus, type Notice } from '@kuraa-writer/feature-kit';
+import { NOTIFICATIONS_FEATURE, isDeviceSlot, type FeatureStatus, type Notice } from '@kuraa-writer/feature-kit';
 import { Notices } from './notices.js';
-import { corsHeaders, gateFor, hostAllowed, isLoopback, refuseHost, upgradeAllowed, type RequestGate } from './origins.js';
+import { corsHeaders, gateFor, isLoopback, upgradeAllowed, type RequestGate } from './origins.js';
 import { cleanName, initWorkspace, inspectFolder, readWorkspaceName } from './workspace.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
 import type { KeyPair } from './keys.js';
@@ -75,10 +75,10 @@ import { startHost, joinWorkspace, copyFromDevice, type KeptHost } from './index
 import { copyFromBackup, Unreached } from './peers/join.js';
 import { NON_INTERACTIVE } from './git.js';
 import { runProviders, type RunProviders } from './run-providers.js';
-import { RenderPage, renderPagePrograms, serveRenderTool } from './render-page.js';
+import { RenderPage, renderPagePrograms } from './render-page.js';
 import type { OpaqueRunner } from './peers/pairing.js';
-import { RENDER_PAGE_PATH, RENDER_TOOLS_PATH } from '@kuraa-writer/kernel/render-wire';
-import { loadComponents, loadedIds, manifestProblem, serveComponentFile, withComponents, withLoaded, type LoadedComponents } from './component-packages.js';
+import { RENDER_PAGE_PATH } from '@kuraa-writer/kernel/render-wire';
+import { loadComponents, loadedIds, manifestProblem, withComponents, withLoaded, type LoadedComponents } from './component-packages.js';
 import type { RunOptions } from './runner.js';
 import { fromSettings, type SettingsStore, type SettingsView } from './settings.js';
 import { DeviceBudget, paced, type Paced } from './budget.js';
@@ -91,7 +91,7 @@ import { YouKeeper, type YouKeeperOptions } from './youStore.js';
 import { YourWorkspaces, readSeatEntry, readSeatOffered, shownBackup, type ComputersKnown, type HeldHere, type Offered, type SeatEntry, type SeatOffered, type YoursNow } from './yourWorkspaces.js';
 import { NOT_A_COMPUTER, yoursAskMessage, yoursNonce, type YoursAsk } from './peers/yoursAsk.js';
 import { YourServers, type ServerShown } from './yourServers.js';
-import { homePersonFile, identityAct, identityUnderApp, pastedFor, keysTogether, personAt, personFile, personHere, readIdentityLine, readRecoveryLine, revokedFile, revokedKeys, youOfLine, type KeysKnown, type PersonAt } from './peers/person.js';
+import { homePersonFile, identityUnderApp, pastedFor, keysTogether, personAt, personFile, personHere, readIdentityLine, readRecoveryLine, revokedFile, revokedKeys, youOfLine, type KeysKnown, type PersonAt } from './peers/person.js';
 import { keepSealKey } from './sealing.js';
 import { backupSignIn, takeShared } from './shared-credentials.js';
 import { backupMakers, backupOffers, makeBackup, type BackupMade, type BackupOffer } from './backupMaking.js';
@@ -101,6 +101,7 @@ import { credentialsIn, forgetCredentials, keyStorePrefix, useKeyStore } from '.
 import { FIRST } from './devicePeople.js';
 import type { Left, PeopleOnHub, SwitchOptions } from './deviceHub.js';
 import { errorBody } from './error-kinds.js';
+import { hubRequest, type HubOwn } from './hub-routes.js';
 import { startLibgitThread } from './repositoryThreaded.js';
 
 /** Where new workspaces go unless the settings or --workspaces say: in the home folder, which no cloud service keeps (0103). */
@@ -173,7 +174,7 @@ export interface HubOptions {
    */
   renderPage?: boolean;
   /** For every workspace's host: formats, running code, timings, identity, logging. */
-  hosts?: Omit<HostOptions, 'dir' | 'token' | 'personFile' | 'host' | 'port' | 'staticDir' | 'label' | 'peers' | 'init' | 'invites' | 'managePerson' | 'manageOnline' | 'personChanged' | 'knownKeys' | 'keysSeen' | 'secretsAnew' | 'nameKey' | 'lostKey' | 'recovered' | 'settingsKeyAnew' | 'comeBack' | 'youSource' | 'youJoin' | 'run' | 'requests'> & {
+  hosts?: Omit<HostOptions, 'dir' | 'token' | 'personFile' | 'host' | 'port' | 'staticDir' | 'label' | 'peers' | 'init' | 'invites' | 'managePerson' | 'manageOnline' | 'person' | 'run' | 'requests'> & {
     /** Running code. With settings, only what flags set: engines here (--engine) win over the setting. */
     run?: Partial<RunOptions>;
   };
@@ -316,12 +317,6 @@ export interface Entry {
   removedAt?: string;
 }
 
-/** What a server answers to anything but its own few routes (0099). */
-const HEADLESS = 'This is a Kuraa server: it serves no app, and shows nothing of the workspaces it holds (its `server list` command says which)';
-
-/** The id the app gives a join, to ask how it is going by. */
-const JOIN_ID = /^[A-Za-z0-9_-]{8,64}$/;
-
 /** Comments sent back from imports (0415, step 3): so long after a commit (a burst of them once), after a workspace
  * opens, and after the document they go to was open. */
 /** How long a copy of one of your workspaces waits for a computer of yours to answer, where a backup is there to fall back on (0445). */
@@ -348,12 +343,6 @@ function folderKey(dir: string): string {
   }
 }
 const SEND_BACK_LATER_MS = 30_000;
-
-/** Joining by a link (input.ts): the link, said in `missing` if it is not there, and the id the page follows the join by, if it made a good one. */
-const joinIn = (missing: string) => body({
-  invitation: z.string({ error: missing }).refine((v) => v.trim() !== '', { error: missing }),
-  progress: z.string().regex(JOIN_ID).optional().catch(undefined),
-});
 
 /** Whether a repository is a workspace shared between devices: it has a workspace id and secret (peers/identity.ts). */
 async function shared(dir: string): Promise<boolean> {
@@ -896,7 +885,7 @@ export class Hub {
     }
     // An identity line pasted for a request (0454), held for it alone, as it is passed on to a workspace's host too.
     // Or your identity's key lent by the server keeping it, for your account's password (0611).
-    this.server = createServer((req, res) => void accountLentFor(req.headers, this.personFile, () => pastedFor(req.headers, () => this.handle(req, res))).catch((err: Error) => {
+    this.server = createServer((req, res) => void accountLentFor(req.headers, this.personFile, () => pastedFor(req.headers, () => this.handle(req, res)), this.opaque).catch((err: Error) => {
       if (!res.headersSent) send(res, err instanceof HttpError ? err.status : 500, errorBody(err));
     }));
     this.server.on('upgrade', (req, socket, head) => this.upgrade(req, socket as import('node:net').Socket, head));
@@ -1256,30 +1245,41 @@ export class Hub {
   }
 
   /**
-   * What answers your identity's routes on the hub itself (personRequest): no workspace's host, only the options and the
-   * log those routes use, the same as each workspace's host is given.
+   * Who acts for this hub's person across their workspaces (0613 2G: PersonScope): in every workspace here and your
+   * settings' store. Given each workspace's host (HostOptions.person), and your identity's routes on the hub itself.
    */
-  private personHost(): Host {
-    const options: Partial<HostOptions> = {
-      managePerson: true,
-      personFile: this.personFile,
-      personChanged: () => this.personChanged(),
-      knownKeys: (id) => this.knownKeys(id),
-      keysSeen: (id) => this.keysSeen(id),
-      secretsAnew: (key, except) => this.secretsAnew(key, except),
-      nameKey: (...a) => this.nameKey(...a),
-      recovered: () => this.recoveredHere(),
-      settingsKeyAnew: async (except) => void (await this.settingsKeys?.anew(except)),
-      comeBack: () => this.comeBack(),
-      youSource: async () => (await this.you?.source()) ?? null,
-      youJoin: async (src) => this.you?.join(src),
-      deviceName: async () => (await this.deviceName()).name,
-      peers: this.peerOptions(),
-      // Pairing words' OPAQUE steps in the render page where this host has no WebAssembly (an iPhone's, 0430), as each
-      // workspace's host is given them: otherwise the words a phone with no workspace yet shows were never offered.
-      ...(this.opaque ? { opaque: this.opaque } : {}),
+  private readonly personScope: PersonScope = {
+    personChanged: () => this.personChanged(),
+    knownKeys: (id) => this.knownKeys(id),
+    keysSeen: (id) => this.keysSeen(id),
+    secretsAnew: (key, except) => this.secretsAnew(key, except),
+    nameKey: (...a) => this.nameKey(...a),
+    recovered: () => this.recoveredHere(),
+    lostKey: (r) => this.lostKey(r),
+    settingsKeyAnew: async (except) => void (await this.settingsKeys?.anew(except)),
+    comeBack: () => this.comeBack(),
+    youSource: async () => (await this.you?.source()) ?? null,
+    youJoin: async (src) => this.you?.join(src),
+    deviceName: async () => (await this.deviceName()).name,
+  };
+
+  /**
+   * What answers your identity's routes on the hub itself (personRequest): no workspace's host, but whose identity it
+   * is, this hub's PersonScope, and its log, as each workspace's host has them.
+   */
+  private personHere(): PersonHere {
+    return {
+      options: {
+        managePerson: true,
+        personFile: this.personFile,
+        peers: this.peerOptions(),
+        // Pairing words' OPAQUE steps in the render page where this host has no WebAssembly (an iPhone's, 0430), as each
+        // workspace's host is given them: otherwise the words a phone with no workspace yet shows were never offered.
+        ...(this.opaque ? { opaque: this.opaque } : {}),
+      },
+      person: this.personScope,
+      log: (m: string) => this.log(m),
     };
-    return { options, log: (m: string) => this.log(m) } as unknown as Host;
   }
 
   /** The signing keys any of this hub's workspaces knows to be this identity's. */
@@ -1340,7 +1340,7 @@ export class Hub {
    * The secret made anew in each workspace where a device that signs with `key` is (0433: one removed that may be in
    * someone else's hands), and in your settings' store; `except`, one that made it already.
    */
-  private async secretsAnew(key: string, except?: Host): Promise<void> {
+  private async secretsAnew(key: string, except?: unknown): Promise<void> {
     await Promise.all(this.allHosts().filter((h) => h !== except).map((h) => h.peers?.secretAnewFor(key).catch((e: Error) => this.log(`a new secret: ${e.message}`))));
   }
 
@@ -1456,18 +1456,8 @@ export class Hub {
         ...(this.o.seatCredentials ? { seatCredentials: this.o.seatCredentials } : {}),
         // A seat's person's credentials on their computers, by name (0539): said not here, none opened.
         ...(this.o.you?.seat ? { seatSees: async () => (await this.you?.seen()) ?? null } : {}),
-        personChanged: () => this.personChanged(),
-        knownKeys: (id) => this.knownKeys(id),
-        keysSeen: (id) => this.keysSeen(id),
-        secretsAnew: (key, except) => this.secretsAnew(key, except),
-        nameKey: (...a) => this.nameKey(...a),
-        lostKey: (r) => this.lostKey(r),
-        recovered: () => this.recoveredHere(),
-        settingsKeyAnew: async (except) => void (await this.settingsKeys?.anew(except)),
-        comeBack: () => this.comeBack(),
-        youSource: async () => (await this.you?.source()) ?? null,
-        youJoin: async (src) => this.you?.join(src),
-        deviceName: async () => (await this.deviceName()).name,
+        // Your identity's acts in every workspace here and your settings' store (0613 2G).
+        person: this.personScope,
         // Never a seat's (0384): it has no key for what is sealed, and the server's own must never open it.
         // Shared only where your settings are kept, not read (0582): sealing one in changes them.
         youCredentials: () => (this.o.you?.seat || !this.you?.host ? null : this.you),
@@ -1535,11 +1525,15 @@ export class Hub {
     })), ...copying];
   }
 
-  /** Each workspace's own id, where it syncs (0394), by its id on the list: read again each time the list is asked for. */
+  /**
+   * Each workspace's own id, where it syncs (0394), by its id on the list: made again each time the list is asked for,
+   * an open one's as its devices have it, the repository's settings read only for one not open, or not syncing (0613 2H).
+   */
   private readonly ownIds = new Map<string, string>();
   private async readOwnIds(): Promise<void> {
     await Promise.all(this.entries.map(async (e) => {
-      const id = existsSync(e.dir) ? await repositoryAt(e.dir).setting('kuraa.workspace').catch(() => null) : null;
+      const open = this.hosts.get(e.id)?.host.peers?.node.ws.id;
+      const id = open ?? (existsSync(e.dir) ? await repositoryAt(e.dir).setting('kuraa.workspace').catch(() => null) : null);
       if (id) this.ownIds.set(e.id, id);
       else this.ownIds.delete(e.id);
     }));
@@ -2701,55 +2695,34 @@ export class Hub {
 
   // HTTP ----------------------------------------------------------------------
 
-  private async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const url = requestUrl(req);
-    if (!url) return send(res, 400, { error: 'Bad request' });
-    const w = /^\/w\/([a-z0-9-]+)(\/.*)?$/.exec(url.pathname);
-    if (!hostAllowed(req, this.gate)) return refuseHost(res);
-    try {
-      // A server is headless (0099): its own few routes, with the access code, and nothing else.
-      if (this.o.server) {
-        if (!url.pathname.startsWith('/hub/api/')) return send(res, 404, { error: HEADLESS });
-        if (!sameToken(tokenOf(req), this.token)) return send(res, 401, { error: 'Unauthorized' });
-        return await this.serverApi(req, res, url);
-      }
-      if (w) return this.pass(req, res, w[1]!, `${w[2] ?? '/'}${url.search}`);
-      if (url.pathname.startsWith('/hub/api/')) {
-        corsHeaders(req, res, this.gate);
-        if (req.method === 'OPTIONS') {
-          res.writeHead(204);
-          return void res.end();
-        }
-        if (!sameToken(tokenOf(req), this.token)) return send(res, 401, { error: 'Unauthorized' });
-        return await this.api(req, res, url);
-      }
-      // Your identity, with no workspace asked for (0386: the welcome signs you in from another device; Settings › You):
-      // the hub's own, where it keeps its owner's, as each of its workspaces' hosts answers them.
-      if (this.owner && (url.pathname.startsWith('/api/person') || url.pathname.startsWith('/api/pair'))) {
-        corsHeaders(req, res, this.gate);
-        if (req.method === 'OPTIONS') {
-          res.writeHead(204);
-          return void res.end();
-        }
-        if (!sameToken(tokenOf(req), this.token)) return send(res, 401, { error: 'Unauthorized' });
-        if (await personRequest(this.personHost(), req, res, url)) return;
-      }
-      // A client that asks a hub for one workspace's API is told this is a hub.
-      if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/git')) return send(res, 404, { error: 'This is a hub: workspaces are under /w/<id>', hub: true });
-      // The programs the render page runs (0300), as published: no access code, as the page's own files need none.
-      if (this.renderPage && url.pathname.startsWith(RENDER_TOOLS_PATH) && req.method === 'GET') return await serveRenderTool(decodeURIComponent(url.pathname.slice(RENDER_TOOLS_PATH.length)), res, this.renderPages);
-      // Components' client halves (0196, step 6), the same for every workspace.
-      if (await serveComponentFile(this.o.hosts?.clients, req, res)) return;
-      // Whose page it is, on a device several people use (0402): it keeps its storage by their folder, as a seat's
-      // page does by the seat (0173). The first person's says nothing, and keeps it as before.
-      const folder = this.o.people?.folder;
-      serveStaticFrom(this.o.staticDir, req, res, folder ? `<meta name="kuraa-person" content="${folder}" />` : undefined);
-    } catch (err) {
-      const status = err instanceof HttpError ? err.status : 500;
-      if (!res.headersSent) send(res, status, errorBody(err));
-      else res.end();
-    }
+  private handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    return hubRequest(this, this.forRoutes, req, res);
   }
+
+  /** What the hub's routes (hub-routes.ts) are given of its own. */
+  private readonly forRoutes: HubOwn = {
+    mayOwn: () => this.mayOwn(),
+    mayYours: () => this.mayYours(),
+    maySeat: () => this.maySeat(),
+    mayAdd: () => this.mayAdd(),
+    entries: () => this.entries,
+    you: () => this.you,
+    servers: () => this.servers,
+    keys: () => this.keys,
+    readOwnIds: () => this.readOwnIds(),
+    shown: (w) => this.shown(w),
+    seatServers: () => this.seatServers(),
+    heldHere: () => this.heldHere(),
+    heldWorkspaceIds: () => this.heldWorkspaceIds(),
+    seatAnswered: (list) => void (this.seatAnswered = list),
+    keysHere: () => this.keysHere(),
+    signInAgain: (line) => this.signInAgain(line),
+    log: (m) => this.log(m),
+    gate: () => this.gate,
+    pass: (req, res, id, path) => this.pass(req, res, id, path),
+    personHere: () => this.personHere(),
+    renderPages: () => this.renderPages,
+  };
 
   /** What a server's part is given of this hub (ServerHub). */
   private readonly forServer: ServerHub = {
@@ -2764,38 +2737,6 @@ export class Hub {
   };
 
   private sweepTimer: NodeJS.Timeout | undefined;
-
-  /**
-   * A server's API (0099), all it answers: its part's own routes (the workspaces it holds and how each stands, its
-   * status and metrics, its key given up: @kuraa-writer/server's), joining one by a link for a server (POST
-   * /hub/api/workspaces, kind join), how a join is going, and letting one go. No workspace's files, history or
-   * people: whoever has the access code runs the server, and sees what it holds only by `kuraa-server list`.
-   */
-  private async serverApi(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
-    if (await this.o.server!.api(req, res, url)) return;
-    const route = `${req.method} ${url.pathname}`;
-    if (route === 'POST /hub/api/workspaces') {
-      const b = await readChecked(req, body({ kind: opaque }).loose());
-      if (b.kind !== 'join') throw new HttpError(403, 'A server holds workspaces shared with it: it makes none of its own');
-      const { invitation, progress } = checked(joinIn('Give an invite link for a server'), b);
-      return send(res, 201, { workspace: await this.join(invitation, progress) });
-    }
-    const joining = /^\/hub\/api\/joins\/([^/]+)$/.exec(url.pathname);
-    if (joining && req.method === 'GET') {
-      const status = JOIN_ID.test(joining[1]!) ? this.joinStatus(joining[1]!) : null;
-      return status ? send(res, 200, status) : send(res, 404, { error: 'No join under way by that id' });
-    }
-    // A workspace let go of (kuraa-host server remove <id>): off the list, and its copy here taken away; the server
-    // stays in the workspace until its owner takes it out.
-    const one = /^\/hub\/api\/workspaces\/([a-z0-9-]+)$/.exec(url.pathname);
-    if (one && req.method === 'DELETE') {
-      const e = this.entries.find((x) => x.id === one[1]);
-      await this.remove(one[1]!);
-      if (e) await rm(e.dir, { recursive: true, force: true, maxRetries: 5 });
-      return send(res, 200, { ok: true });
-    }
-    throw new HttpError(404, HEADLESS);
-  }
 
   /** Open workspaces, `at` at a time (a server's start: 0099); each listed as opening until it has. */
   private async openInTurn(list: Entry[], at: number): Promise<void> {
@@ -2873,380 +2814,6 @@ export class Hub {
     await walk(join(gitDir, 'refs'));
     for (const f of gone) await rm(f, { force: true }).catch(() => undefined);
     if (gone.length) this.log(`[${basename(dir)}] took away ${gone.length} lock${gone.length === 1 ? '' : 's'} git left when stopped`);
-  }
-
-  private async api(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
-    const route = `${req.method} ${url.pathname}`;
-    if (route === 'GET /hub/api/workspaces') {
-      await this.readOwnIds();
-      return send(res, 200, this.listing());
-    }
-    // A seat's person's present key (0174, step 2): the changes waiting for it, and the page's answer to each.
-    if (route === 'GET /hub/api/signing') return send(res, 200, { asked: this.o.peers?.present?.signer.asked() ?? [] });
-    const signing = /^POST \/hub\/api\/signing\/([A-Za-z0-9_-]{1,40})$/.exec(route);
-    if (signing) {
-      const signer = this.o.peers?.present?.signer;
-      const b = await readBody(req);
-      if (!signer) return send(res, 404, { error: 'Nothing here is signed in your browser' });
-      if (b.refuse === true) return send(res, signer.refuse(signing[1]!) ? 200 : 404, { ok: true });
-      if (typeof b.key !== 'string' || typeof b.signature !== 'string' || !signer.answer(signing[1]!, b.key, b.signature)) return send(res, 400, { error: 'That is not your key’s signature for this change' });
-      return send(res, 200, { ok: true });
-    }
-    // The owner's routes (0047): someone else refused before what they send is read (up to its limit, 64 MB).
-    if (route === 'POST /hub/api/workspaces/open' || route === 'PUT /hub/api/settings' || route === 'POST /hub/api/components' || route === 'PUT /hub/api/device' || route === 'PUT /hub/api/saving' || route === 'PUT /hub/api/device-features' || route === 'PUT /hub/api/device-slots') this.mayOwn();
-    // This device's name (0332): what it is called in every workspace, the owner's to give.
-    if (route === 'GET /hub/api/device') return send(res, 200, await this.deviceName());
-    // The people on this device (0402): who is kept here, and switching to another, or signing out (folder null).
-    // The list asked where there is none to give (a page not the owner's, a server's; a host of one person's): no one
-    // (null), not a refusal, as every page asks it as it opens and a refusal is an error in its console each time.
-    if (route === 'GET /hub/api/people' && (!this.owner || !this.o.people)) return send(res, 200, null);
-    if (route.startsWith('GET /hub/api/people') || route.startsWith('POST /hub/api/people/')) {
-      this.mayOwn();
-      const people = this.o.people;
-      if (!people) return send(res, 404, { error: 'This host is one person’s' });
-      if (route === 'GET /hub/api/people') return send(res, 200, { signedIn: people.folder, people: await people.list(), outOfSight: people.outOfSight === true, ...(people.alongside ? { alongside: true } : {}), ...(people.show ? { windows: true } : {}), ...(people.pageOf ? { switches: true } : {}) });
-      // The page of someone signed in (0479, step 6), for a phone's one window to show: the window's person's, no folder given.
-      if (route === 'GET /hub/api/people/page') {
-        const folder = url.searchParams.get('folder') ?? undefined;
-        const page = people.pageOf ? await people.pageOf(folder) : null;
-        return page ? send(res, 200, page) : send(res, 404, { error: 'No one by that folder is signed in on this device' });
-      }
-      // Someone new signed in beside the others (0479, step 5): their hub's welcome makes them, in a window of theirs.
-      if (route === 'POST /hub/api/people/new') {
-        if (!people.signInNew) return send(res, 404, { error: 'Not found' });
-        const started = await people.signInNew().catch((e: Error) => {
-          throw new HttpError(400, e.message);
-        });
-        return send(res, 201, started);
-      }
-      // The window of someone signed in here brought forward (0479, step 5), where the app has a window for each.
-      if (route === 'POST /hub/api/people/show') {
-        const { folder } = await readChecked(req, z.object({ folder: z.string() }, { error: 'Whose window to show (folder)' }));
-        if (!people.show) return send(res, 404, { error: 'This app has one window' });
-        if (!(await people.list()).some((p) => p.folder === folder && p.signedIn)) return send(res, 404, { error: 'No one by that folder is signed in on this device' });
-        people.show(folder);
-        return send(res, 200, { ok: true });
-      }
-      // Someone kept here signed in beside the others (0479): their hub's address and access code, for a window of theirs.
-      if (route === 'POST /hub/api/people/also') {
-        const { folder } = await readChecked(req, z.object({ folder: z.string() }, { error: 'Whose folder to sign in beside the others (folder)' }));
-        if (!people.signInAlso) return send(res, 404, { error: 'Not found' });
-        const started = await people.signInAlso(folder).catch((e: Error) => {
-          throw new HttpError(400, e.message);
-        });
-        return send(res, 201, started);
-      }
-      // Whose a link, a search result or a notification is (0479): this window's person's, or someone else's signed in.
-      if (route === 'GET /hub/api/people/whose') {
-        const workspace = url.searchParams.get('workspace') || undefined;
-        const person = url.searchParams.get('person') || undefined;
-        const whose = people.whose ? await people.whose({ ...(workspace ? { workspace } : {}), ...(person ? { person } : {}) }) : 'mine';
-        return whose === null ? send(res, 404, { error: 'No one signed in on this device has it' }) : send(res, 200, whose === 'mine' ? { mine: true } : whose);
-      }
-      // What deleting your keys as you sign out would cost (step 3): for the warning to say it.
-      if (route === 'GET /hub/api/people/keys') return send(res, 200, await this.keysHere());
-      // Your recovery key, to save before your keys go with it (0066's, here with no workspace open).
-      if (route === 'GET /hub/api/people/recovery') {
-        const line = await this.keys.recoveryLine();
-        return line ? send(res, 200, { line }) : send(res, 404, { error: 'Your recovery key is not on this device' });
-      }
-      if (route === 'POST /hub/api/people/recovery/saved') {
-        await this.keys.recoverySaved().catch((e: Error) => {
-          throw new HttpError(400, e.message);
-        });
-        return send(res, 200, await this.keysHere());
-      }
-      if (route === 'POST /hub/api/people/sign-in') {
-        const { line } = await readChecked(req, z.object({ line: z.string().trim().min(1) }, { error: 'The words your other device shows, your identity’s line, or your recovery key (line)' }));
-        return send(res, 200, await this.signInAgain(line));
-      }
-      if (route === 'POST /hub/api/people/forget') {
-        const f = await readChecked(req, z.object({ folder: z.string(), force: z.boolean().optional() }, { error: 'Whose folder to forget (folder)' }));
-        const only = await people.forget(f.folder, { force: f.force === true }).catch((e: Error) => {
-          throw new HttpError(400, e.message);
-        });
-        if (only) return send(res, 409, { error: 'Some of their workspaces have work no other device has yet', ...only });
-        return send(res, 200, { people: await people.list() });
-      }
-      if (route !== 'POST /hub/api/people/switch') return send(res, 404, { error: 'Not found' });
-      const b = await readChecked(req, z.object({ folder: z.string().nullable(), remove: z.boolean().optional(), force: z.boolean().optional(), deleteKeys: z.boolean().optional() }, { error: 'Whose folder to switch to (folder), or null to sign out; whether to remove your workspaces (remove) and your keys (deleteKeys) from this device' }));
-      const folder = b.folder;
-      if (folder !== null && !(await people.list()).some((p) => p.folder === folder)) return send(res, 404, { error: 'No one by that folder is kept on this device' });
-      // Your workspaces removed as you go only once their work is held elsewhere, unless you say so again (force).
-      if (b.remove && !b.force) {
-        const only = await this.onlyHere();
-        if (only.length) return send(res, 409, { error: 'Some of your workspaces have work no other device has yet', onlyHere: only });
-      }
-      // Your keys deleted: this device's key revoked by your identity first, as you ask, your presence asked where the key
-      // store keeps it (0578); declined, nothing is done.
-      const holder = b.deleteKeys ? await this.keys.readPerson() : null;
-      const revocation = holder?.inStore ? await identityAct('sign out and delete your keys from this device', () => this.keys.ownRevocation()) : null;
-      // Answered first: the switch closes this hub, and the page waits for the next and loads again.
-      res.once('finish', () => void people.switchTo(folder, { remove: b.remove === true, deleteKeys: b.deleteKeys === true, ...(revocation ? { revocation } : {}) }).catch((e: Error) => this.log(`could not switch: ${e.message}`)));
-      return send(res, 202, { ok: true });
-    }
-    if (route === 'GET /hub/api/saving') return send(res, 200, this.saveChoices());
-    // The features for you and for this device, with no workspace open (0417 §10); this device's choices of its own.
-    if (route === 'GET /hub/api/features') return send(res, 200, { features: this.scopedFeatures() });
-    if (route === 'GET /hub/api/device-features') {
-      const chosen = this.deviceFeatures();
-      return chosen ? send(res, 200, { features: chosen }) : send(res, 404, { error: 'This host keeps no settings of its own' });
-    }
-    if (route === 'PUT /hub/api/device-features') {
-      const b = await readChecked(req, z.object({ id: z.string().regex(FEATURE_ID), on: z.boolean() }, { error: 'A device’s feature (id) and whether it is on (on)' }));
-      return send(res, 200, { features: await this.setDeviceFeature(b.id, b.on) });
-    }
-    // What this device chose for its slots (0417 §7: which navigation, which pop-up menus).
-    if (route === 'GET /hub/api/device-slots') {
-      const chosen = this.deviceSlots();
-      return chosen ? send(res, 200, { slots: chosen }) : send(res, 404, { error: 'This host keeps no settings of its own' });
-    }
-    if (route === 'PUT /hub/api/device-slots') {
-      const b = await readChecked(req, z.object({ slot: z.string().max(40), chosen: z.string().min(1).max(200).nullable() }, { error: 'A device’s slot (slot) and what is chosen for it (chosen), or null for Kuraa’s own' }));
-      return send(res, 200, { slots: await this.setDeviceSlot(b.slot, b.chosen) });
-    }
-    if (route === 'PUT /hub/api/saving') return send(res, 200, await this.setSaveChoices(await readChecked(req, z.unknown())));
-    if (route === 'PUT /hub/api/device') return send(res, 200, await this.setDeviceName((await readChecked(req, z.object({ name: z.string() }, { error: 'The device’s name (name)' }))).name));
-    if (route === 'POST /hub/api/workspaces/open') {
-      const b = await readBody(req);
-      try {
-        return send(res, 201, { workspace: await this.openFolder(b.path, b.init === true) });
-      } catch (e) {
-        const notRepository = (e as { notRepository?: unknown }).notRepository;
-        if (notRepository) return send(res, 409, { ...errorBody(e), notRepository });
-        throw e;
-      }
-    }
-    if (route === 'GET /hub/api/folders') return send(res, 200, await this.folders(url.searchParams.get('path'), url.searchParams.get('hidden') === '1'));
-    if (route === 'GET /hub/api/you' || route === 'PATCH /hub/api/you') {
-      // Your settings (0205): the owner's, where this hub keeps them; elsewhere the page keeps them, as before. On a
-      // seat (0384), its person's, whose pages alone reach it (through the server's sign-in).
-      if (!this.o.you?.seat) this.mayOwn();
-      if (route === 'GET /hub/api/you') {
-        const settings = await this.you?.read();
-        // Only read here (0582): the page keeps its changes on this device.
-        return settings ? send(res, 200, { settings, ...(this.you?.readOnly ? { readOnly: true } : {}) }) : send(res, 404, { error: 'Your settings are not kept by this host' });
-      }
-      const b = await readChecked(req, z.object({ change: z.record(z.string(), z.unknown()), fill: z.boolean().optional() }, { error: 'The settings to change (change), and whether only to fill in those not set (fill)' }));
-      // A seat of someone who only uses a browser: founded as their page first asks, once they confirm (0384).
-      if (this.you && this.o.you?.seat && !(await this.you.read())) await this.you.found();
-      if (!this.you || !(await this.you.read())) return send(res, 404, { error: 'Your settings are not kept by this host' });
-      // Only read here (0582): nothing filled in (the keeper's store has what it has); a change refused (409).
-      if (this.you.readOnly && b.fill === true) return send(res, 200, { settings: await this.you.read(), readOnly: true });
-      return send(res, 200, { settings: await this.you.change(b.change, { fill: b.fill === true }) });
-    }
-    // Your own themes (0471, step 5), kept with your settings where this hub keeps them: listed, a font of one, one
-    // kept (its fonts as base64, in its fontFiles' order; none given: those it has), one taken away.
-    if (url.pathname === '/hub/api/you/themes' || url.pathname.startsWith('/hub/api/you/themes/')) {
-      if (!this.o.you?.seat) this.mayOwn();
-      if (!this.you || !(await this.you.read())) return send(res, 404, { error: 'Your settings are not kept by this host' });
-      if (route === 'GET /hub/api/you/themes') return send(res, 200, { themes: await this.you.themes() });
-      const m = /^\/hub\/api\/you\/themes\/([a-z0-9][a-z0-9-]{0,63})(\/font)?$/.exec(url.pathname);
-      if (!m) return send(res, 404, { error: 'No such theme of yours' });
-      if (req.method === 'GET' && m[2]) {
-        const bytes = await this.you.themeFont(m[1]!, url.searchParams.get('file') ?? '');
-        if (!bytes) return send(res, 404, { error: 'No such font of a theme of yours' });
-        res.writeHead(200, { 'content-type': 'application/octet-stream', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-length': bytes.length });
-        res.end(bytes);
-        return;
-      }
-      if (req.method === 'PUT' && !m[2]) {
-        const b = await readChecked(req, z.object({ theme: z.unknown(), fonts: z.array(z.string().max(3_000_000)).max(12).optional(), draft: z.unknown().optional(), base: z.unknown().optional() }, { error: 'The theme (theme), the fonts it brings as base64 in its fontFiles’ order (fonts; none: those it has), the colours it waits on (draft, 0559; none: none), and the theme it was based on (base, 0566; none: Kuraa’s own)' }));
-        await this.you.saveTheme(m[1]!, b.theme, b.fonts ? b.fonts.map((f) => new Uint8Array(Buffer.from(f, 'base64'))) : null, b.draft ?? null, b.base ?? null);
-        return send(res, 200, { themes: await this.you.themes() });
-      }
-      if (req.method === 'DELETE' && !m[2]) {
-        await this.you.removeTheme(m[1]!);
-        return send(res, 200, { themes: await this.you.themes() });
-      }
-      return send(res, 405, { error: 'Not a way to change your themes' });
-    }
-    if (route === 'GET /hub/api/settings') return send(res, 200, await this.settingsView());
-    if (route === 'GET /hub/api/acknowledgments') return send(res, 200, { acknowledgments: await this.acknowledgments() });
-    if (route === 'PUT /hub/api/settings') return send(res, 200, await this.saveSettings(await readBody(req)));
-    // Your workspaces on your other computers (0376): those not here, and one copied here; the owner's, or a seat's
-    // person's (0467), whose page it is.
-    if (route === 'GET /hub/api/yours') {
-      this.mayYours();
-      const now = await this.yoursNow();
-      return now ? send(res, 200, now) : send(res, 404, { error: 'Your settings are not kept by this host' });
-    }
-    // A seat asking your computers for them (0467), as you confirm with your passkey.
-    if (route === 'POST /hub/api/yours/ask') {
-      this.mayYours();
-      const now = await this.seatAskYours();
-      return now ? send(res, 200, now) : send(res, 404, { error: 'Your settings are not kept by this host' });
-    }
-    // A seat's browser opening your settings' sealed part itself (0583): what is sealed to it, read; its box key said;
-    // the names of your workspaces it opened, listed here as your computers' answer is.
-    if (route === 'GET /hub/api/you/sealed') {
-      this.maySeat();
-      // A credential your computers share, by its name, for your browser to open and give this seat to keep (0587).
-      const sealed = await this.you?.forBrowsers(this.o.peers?.present?.signer.keys ?? [], url.searchParams.get('credential') ?? undefined);
-      if (!sealed) return send(res, 404, { error: 'Your settings are not kept by this host' });
-      // What it holds that you are in, for your browser to seal into your settings as a computer of yours does its own.
-      const holding = (await this.heldHere()).filter((h) => h.inside).map(({ inside: _inside, ...h }) => h);
-      return send(res, 200, { ...sealed, held: [...(await this.heldWorkspaceIds())], holding });
-    }
-    // What your browser sealed of the workspaces held here (0583): written into your settings, unopened, only for a
-    // workspace held here and this seat as its holder, so a page says nothing of any other.
-    if (route === 'POST /hub/api/yours/noted') {
-      this.maySeat();
-      const b = await readBody(req);
-      const holding = new Map((await this.heldHere()).filter((h) => h.inside).map((h) => [h.workspace.id, h.key]));
-      const sealedText = (v: unknown, most: number): v is string => typeof v === 'string' && v.length <= most && /^v2\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]*$/.test(v);
-      const workspaces = b.workspaces && typeof b.workspaces === 'object' && !Array.isArray(b.workspaces) ? Object.entries(b.workspaces as Record<string, unknown>) : null;
-      const holders = Array.isArray(b.holders) ? (b.holders as { id?: unknown; key?: unknown; sealed?: unknown }[]) : null;
-      if (!workspaces || !holders || workspaces.length > 2000 || holders.length > 2000) throw new HttpError(400, 'What to say of the workspaces held here: workspaces (sealed, by id) and holders (id, key, sealed)');
-      for (const [id, v] of workspaces) if (!holding.has(id) || !sealedText(v, 1024 * 1024)) throw new HttpError(400, 'That is not a workspace held here, sealed');
-      for (const h of holders) if (typeof h?.id !== 'string' || holding.get(h.id) !== h.key || !sealedText(h.sealed, 4096)) throw new HttpError(400, 'That is not this seat in a workspace held here, sealed');
-      if (!this.you) return send(res, 404, { error: 'Your settings are not kept by this host' });
-      await this.you.changeWorkspaces({ workspaces: Object.fromEntries(workspaces) as Record<string, string>, holders: holders.map((h) => ({ id: h.id as string, key: h.key as string, sealed: h.sealed as string })) });
-      return send(res, 200, { ok: true });
-    }
-    if (route === 'POST /hub/api/you/box') {
-      this.maySeat();
-      const b = await readBody(req);
-      const key = String(b.key ?? '');
-      if (!this.o.peers?.present?.signer.keys.includes(key)) throw new HttpError(403, 'That is not a key of yours in this browser');
-      if (!this.you) return send(res, 404, { error: 'Your settings are not kept by this host' });
-      await this.you.sayBrowserBox(key, String(b.box ?? ''), String(b.proof ?? ''));
-      return send(res, 200, { ok: true });
-    }
-    if (route === 'POST /hub/api/yours/opened') {
-      this.maySeat();
-      const b = await readBody(req);
-      const list = readSeatOffered(b.workspaces);
-      if (!list) throw new HttpError(400, 'Your workspaces, each its id, its name and where it is (workspaces)');
-      this.seatAnswered = [...list].sort((x, y) => x.name.localeCompare(y.name) || (x.id < y.id ? -1 : 1));
-      return send(res, 200, await this.yoursNow());
-    }
-    const yours = /^\/hub\/api\/yours\/([0-9a-f]{16,128})$/.exec(url.pathname);
-    if (yours && req.method === 'POST') {
-      this.mayYours();
-      // On a seat, what it is copied by, where your browser opened it (0583): no computer of yours asked for it.
-      const given = this.o.you?.seat ? (await readBody(req)).entry : undefined;
-      const { added, backup } = await this.openYours(yours[1]!, given);
-      return send(res, 201, { workspace: this.shown(added), ...(backup ? { backup } : {}) });
-    }
-    // The repositories that could be made for a new workspace's backups (0466), as Add a workspace offers them; the owner's.
-    if (route === 'GET /hub/api/backup-offers') {
-      this.mayOwn();
-      return send(res, 200, { offers: await this.backupOffers() });
-    }
-    // Your servers (0442): listed, paired by the words a server shows, changed, removed, and handed a workspace; the owner's.
-    // A seat's page (0539) is told what it may know of them, and does nothing with them.
-    if (route === 'GET /hub/api/servers' && this.o.you?.seat) return send(res, 200, { servers: null, seat: await this.seatServers() });
-    if (url.pathname === '/hub/api/servers' || url.pathname.startsWith('/hub/api/servers/')) {
-      this.mayOwn();
-      if (route === 'GET /hub/api/servers') {
-        const servers = await this.yourServers();
-        return servers ? send(res, 200, { servers }) : send(res, 404, { error: 'Your settings are not kept by this host' });
-      }
-      if (!this.servers) return send(res, 404, { error: 'Your settings are not kept by this host' });
-      if (route === 'POST /hub/api/servers/pair') {
-        const b = await readChecked(req, body({ code: z.string({ error: 'The words the server shows' }).max(200, { error: 'The words the server shows' }) }));
-        return send(res, 201, { server: await this.servers.pair(b.code) });
-      }
-      const add = /^\/hub\/api\/servers\/([0-9a-f]{64})\/add\/([a-z0-9-]+)$/.exec(url.pathname);
-      if (add && req.method === 'POST') {
-        await this.giveToServer(add[1]!, add[2]!);
-        return send(res, 200, { ok: true });
-      }
-      const one = /^\/hub\/api\/servers\/([0-9a-f]{64})$/.exec(url.pathname);
-      if (one && req.method === 'PATCH') {
-        const b = await readChecked(req, body({ newWorkspaces: z.boolean().optional() }));
-        return send(res, 200, { server: await this.servers.set(one[1]!, b) });
-      }
-      if (one && req.method === 'DELETE') return send(res, 200, await this.servers.remove(one[1]!));
-      // Its owner and admins (0451): listed; words for an admin; an admin taken off, or made the owner.
-      const people = /^\/hub\/api\/servers\/([0-9a-f]{64})\/people$/.exec(url.pathname);
-      if (people && req.method === 'GET') return send(res, 200, await this.servers.people(people[1]!, { fresh: url.searchParams.get('fresh') === '1' }));
-      // Whether it is reached (0520), as Settings › You shows it.
-      const status = /^\/hub\/api\/servers\/([0-9a-f]{64})\/status$/.exec(url.pathname);
-      if (status && req.method === 'GET') return send(res, 200, await this.servers.status(status[1]!));
-      const words = /^\/hub\/api\/servers\/([0-9a-f]{64})\/admin-words$/.exec(url.pathname);
-      if (words && req.method === 'POST') return send(res, 201, await this.servers.adminWords(words[1]!));
-      const person = /^\/hub\/api\/servers\/([0-9a-f]{64})\/people\/([0-9a-f]{64})(\/owner)?$/.exec(url.pathname);
-      if (person && req.method === 'DELETE' && !person[3]) {
-        await this.servers.removeAdmin(person[1]!, person[2]!);
-        return send(res, 200, { ok: true });
-      }
-      if (person && req.method === 'POST' && person[3]) {
-        await this.servers.makeOwner(person[1]!, person[2]!);
-        return send(res, 200, { ok: true });
-      }
-      return send(res, 404, { error: 'No such route' });
-    }
-    // Components from elsewhere (0196, step 8): added from a folder, removed from the Components folder.
-    if (route === 'POST /hub/api/components') return send(res, 200, await this.addComponent(((await readBody(req)) as { path?: unknown } | null)?.path));
-    if (req.method === 'DELETE' && url.pathname.startsWith('/hub/api/components/')) {
-      let id: string;
-      try {
-        id = decodeURIComponent(url.pathname.slice('/hub/api/components/'.length));
-      } catch {
-        // Escapes that are not UTF-8 (%E0): no component's id, and the asker's mistake, not the hub's.
-        throw new HttpError(400, 'That is not a component’s id');
-      }
-      return send(res, 200, await this.removeComponent(id));
-    }
-    if (route === 'POST /hub/api/workspaces') {
-      const b = await readChecked(req, z.discriminatedUnion('kind', [
-        // With the servers of yours to hand it to as it is made (0442), by key; and the repositories to make for its
-        // backups (0466), by their offers' keys.
-        body({ kind: z.literal('new'), name: opaque, servers: z.array(z.string().max(64)).max(20).optional(), backups: z.array(z.string().max(200)).max(10).optional(), progress: z.string().regex(JOIN_ID).optional().catch(undefined) }),
-        joinIn('Paste an invitation or subscription link').extend({ kind: z.literal('join') }),
-      ], { error: 'Add a new workspace (kind: new) or join one (kind: join)' }));
-      if (b.kind === 'new') {
-        const { servers, backups, ...made } = await this.create(String(b.name ?? ''), this.owner ? (b.servers ?? []) : [], this.owner ? (b.backups ?? []) : [], b.progress);
-        return send(res, 201, { workspace: this.shown(made), ...(servers ? { servers } : {}), ...(backups ? { backups } : {}) });
-      }
-      return send(res, 201, { workspace: this.shown(await this.join(b.invitation, b.progress)) });
-    }
-    const joining = /^\/hub\/api\/joins\/([^/]+)$/.exec(url.pathname);
-    if (joining && req.method === 'GET') {
-      const status = JOIN_ID.test(joining[1]!) ? this.joinStatus(joining[1]!) : null;
-      return status ? send(res, 200, status) : send(res, 404, { error: 'No join under way by that id' });
-    }
-    // A file or folder moved to another of the hub's workspaces (0393); several chosen together (`paths`), each checked
-    // before any goes.
-    if (route === 'POST /hub/api/move') {
-      const b = await readChecked(req, body({ from: opaque, path: opaque, paths: opaque, to: opaque, folder: opaque }));
-      if (Array.isArray(b.paths)) return send(res, 200, await this.moveAllAcross(String(b.from ?? ''), b.paths.map(String), String(b.to ?? ''), String(b.folder ?? '')));
-      return send(res, 200, await this.moveAcross(String(b.from ?? ''), String(b.path ?? ''), String(b.to ?? ''), String(b.folder ?? '')));
-    }
-    // A document of another of the hub's workspaces imported into one, for a link to it (0415).
-    if (route === 'POST /hub/api/import') {
-      const b = await readChecked(req, body({ from: opaque, path: opaque, to: opaque, by: opaque }));
-      return send(res, 200, await this.importAcross(String(b.from ?? ''), String(b.path ?? ''), String(b.to ?? ''), personOf(b.by)));
-    }
-    // How an import stands against its source, where this device holds it (0415, step 2): null where it does not.
-    if (route === 'GET /hub/api/import') {
-      return send(res, 200, { standing: await this.importStandingOf(url.searchParams.get('workspace') ?? '', url.searchParams.get('path') ?? '') });
-    }
-    // An import taken again from its source, by hand (0415, step 2).
-    if (route === 'POST /hub/api/import/update') {
-      const b = await readChecked(req, body({ workspace: opaque, path: opaque, by: opaque }));
-      return send(res, 200, await this.updateImportOf(String(b.workspace ?? ''), String(b.path ?? ''), personOf(b.by)));
-    }
-    const moving = /^\/hub\/api\/workspaces\/([a-z0-9-]+)\/move$/.exec(url.pathname);
-    if (moving && req.method === 'POST') return send(res, 200, { workspace: await this.move(moving[1]!) });
-    // Deleted (0545): on all your computers, its folders put away; refused, in words for people, where it may not be.
-    const deleting = /^\/hub\/api\/workspaces\/([a-z0-9-]+)\/delete$/.exec(url.pathname);
-    if (deleting && req.method === 'GET') return send(res, 200, { why: await this.mayDelete(deleting[1]!) });
-    if (deleting && req.method === 'POST') return send(res, 200, { ok: true, went: await this.deleteWorkspace(deleting[1]!) });
-    // Whether this device holds work no other does (0545: said before its folder is put away).
-    const only = /^\/hub\/api\/workspaces\/([a-z0-9-]+)\/only-here$/.exec(url.pathname);
-    if (only && req.method === 'GET') return send(res, 200, { onlyHere: await this.onlyHereOf(only[1]!) });
-    const one = /^\/hub\/api\/workspaces\/([a-z0-9-]+)$/.exec(url.pathname);
-    if (one && req.method === 'DELETE') {
-      // `?folder=away` (0545): its folder put away too, to the Trash, else kept thirty days: the owner's alone, as deleting is.
-      const putAway = url.searchParams.get('folder') === 'away';
-      if (putAway) this.mayOwn();
-      const went = await this.remove(one[1]!, { putAway });
-      return send(res, 200, { ok: true, ...(went ? { went } : {}) });
-    }
-    throw new HttpError(404, `No route: ${route}`);
   }
 
   /** A file or folder of one workspace moved into a folder ('' the top) of another of the hub's (0393). */

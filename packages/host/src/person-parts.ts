@@ -12,20 +12,19 @@
 // workspace parts of the features providing the point. Each is told (`onContributions`) once every part has started,
 // and again as they close.
 import { join } from 'node:path';
-import { contributionsAsNewest, contributionsTo, givenAs, serviceMajorProblem, serviceName, versionParts, type ServicePoint, type FeatureSettings, type Method, type PointVersion } from '@kuraa-writer/feature-kit';
-import type { Contribution, Extending, HostFeature, PartRoute, PersonContext, PersonPart } from '@kuraa-writer/host-kit';
+import { givenAs, type FeatureSettings, type Method } from '@kuraa-writer/feature-kit';
+import type { Contribution, HostFeature, PartRoute, PersonContext, PersonPart } from '@kuraa-writer/host-kit';
 import { findRoute, overlapping, type FoundRoute } from './feature-routes.js';
 import { shownTypeFor } from '@kuraa-writer/kernel';
 import { DOCUMENT_TYPES_SERVICE } from '@kuraa-writer/host-kit';
 import type { Host } from './host.js';
 import { formatsService } from './formats-service.js';
 import { keptFile, personFolderOf } from './kept-files.js';
-import { KURAA_HOST_CREDENTIALS, KURAA_HOST_DOWNLOADS, keptAs, strayServices } from './features.js';
-import { givenDownload } from './render-downloads.js';
+import { keptAs, strayServices } from './features.js';
+import { componentBase, type ComponentPort } from './component-base.js';
 import { featureCacheDir } from './computer-cache.js';
 import { partScheduler, type PartScheduler } from './scheduler.js';
-import { featureCredential, featureFolder, onCredentialChanged } from './credentialed.js';
-import { checkedFetch } from './network.js';
+import { featureCredential, onFeatureCredentialChanged } from './credentialed.js';
 import { stable } from './featureFiles.js';
 
 /** A feature's settings for the person (0205, part 4), as their settings keep them: none where they keep none. */
@@ -52,9 +51,10 @@ const SERVICES: Record<string, (host: Host) => object> = {
  */
 function contextFor(host: Host, folder: string, f: HostFeature, parts: PersonParts, sched: PartScheduler, stops: (() => void)[], settings: PartSettings): PersonContext {
   const seat = !host.options.managePerson;
-  const failed = (from: string, e: unknown) => host.log(`${from}: its contribution for you failed (${e instanceof Error ? e.message : String(e)}); taken as saying nothing`);
   return {
-    id: f.id,
+    // What a workspace part is given too (0613 2G): services, contributions, downloads, credentials, the network,
+    // notices, the budget, clocks and queues.
+    ...componentBase(f, basePort(host, parts), { sched, stops }),
     // Its settings for the person (0205, part 4), read as the part starts and told as they change (yourSettingsChanged).
     settings: () => settings.now,
     onSettings: (fn) => {
@@ -63,77 +63,42 @@ function contextFor(host: Host, folder: string, f: HostFeature, parts: PersonPar
       stops.push(stop);
       return stop;
     },
-    // By its point's token (0468) or, as before it, by name (the core's by its short name: `document-types`).
-    service: (<T extends object>(token: string | ServicePoint<T>): T | null => {
-      const name = serviceName(token);
-      // Only those its manifest names (0403), each a point: the core's (`kuraa.document-types`), else a feature's whose
-      // person part provides it (0427 §5: `references.libraries`), its own among them; never a workspace's.
-      const p = host.features.pointsOf(f.id);
-      const point = name.includes('.') ? name : `kuraa.${name}`;
-      const asked = p.requires[point] ?? p.uses[point] ?? p.provides[point];
-      if (asked === undefined) throw new Error(`The feature ${f.id} uses the service ${name} without its manifest saying so ("uses": { "${point}": "1.0" }).`);
-      const wrongMajor = serviceMajorProblem(token, asked);
-      if (wrongMajor) throw new Error(`The feature ${f.id}: ${wrongMajor}.`);
-      const make = SERVICES[point];
-      if (make || host.coreServices.has(point)) {
-        // In the major its manifest names (0434 §4): the newest's, translated where that is older.
-        return make && host.coreServices.get(point)?.() ? givenAs<T>(host.features.served, point, asked, make(host)) : null;
-      }
-      return (parts.service(point, host.features.providersOf(point, asked)) as T | undefined) ?? null;
-    }) as PersonContext['service'],
-    // What the features in use for the person contribute to its own points (0427 §5): their own and their person parts'.
-    contributions: (point) => {
-      const own = host.features.pointsOf(f.id).provides[point.id];
-      if (own === undefined || versionParts(own as PointVersion).major !== point.version) {
-        throw new Error(`The feature ${f.id} asks for the contributions to ${point.id} ${point.version}.0, which its manifest does not provide ("provides": { "${point.id}": "${point.version}.0" }).`);
-      }
-      const inUse: Extending[] = [...host.features.loaded.values()]
-        .filter((x) => host.features.onForPerson(x.id) && host.features.names(x.id, point.id))
-        .map((x) => ({ id: x.id, contributes: contributionsAsNewest(host.features.served, [...(x.contributes ?? []), ...parts.contributesOf(x.id)]) }));
-      return contributionsTo({ id: f.id, provides: [point] }, point, inUse, failed);
-    },
-    onContributions: (fn) => {
-      const stop = parts.onContributions(fn);
-      stops.push(stop);
-      return stop;
-    },
-    // Its downloads and credentials, where its manifest names their points (0434 §5), as a workspace part's.
-    download: (id) => {
-      host.features.refuseUnnamed(f.id, KURAA_HOST_DOWNLOADS, `asks for its download "${id}"`);
-      return givenDownload(f, id, (m) => host.log(m));
-    },
     shownType: (name) => shownTypeFor(host.shown, name),
-    log: (m) => host.log(`${f.id}: ${m}`),
     cacheDir: () => (seat ? join(folder, 'cache', 'features', f.id) : featureCacheDir(f.id)),
     kept: (name) => keptAs(keptFile(folder, join('features', f.id), 'what a feature keeps', name, null)),
-    // Of no workspace: a click opens Kuraa where the host it is said through has it. Only where its manifest says it
-    // may (0417 §9).
-    notice: ({ path: _path, ...n }) => {
-      if (!host.features.pointsOf(f.id).may.includes('notify')) throw new Error(`The feature ${f.id} tells the person something without its manifest saying it may ("may": ["notify"]).`);
-      host.notice(n);
-    },
-    budget: () => host.budget.budget(),
-    onBudget: (fn) => host.onBudget(fn),
-    onMemoryLow: (fn) => host.onMemoryLow(fn),
-    every: (o) => sched.every(o),
-    serial: () => sched.serial(),
-    // Its credentials (0417's credentials step), as the person entered them, where the host keeps them; told as they change.
-    credential: async (name) => {
-      host.features.refuseUnnamed(f.id, KURAA_HOST_CREDENTIALS, `asks for its credential "${name}"`);
-      return featureCredential(host, f.id, name);
-    },
-    onCredentialsChange: (fn) => {
-      host.features.refuseUnnamed(f.id, KURAA_HOST_CREDENTIALS, 'listens for its credentials');
-      const stop = onCredentialChanged((name) => {
-        if (name.startsWith(`${featureFolder(f.id)}/`)) fn();
-      });
-      stops.push(stop);
-      return stop;
-    },
-    fetch: checkedFetch(host.features.networkRule(f.id)),
     tell: (message) => {
       for (const h of parts.joinedHosts()) h.changes?.feature(f.id, message);
     },
+  };
+}
+
+/**
+ * What a person part's context is made of with a workspace part's (componentBase, 0613 2G), through one host: a core
+ * service only where the host gives it; another's only from a person part (0427 §5: `references.libraries`), never a
+ * workspace's; the contributions of the features in use for the person, and their person parts'.
+ */
+function basePort(host: Host, parts: PersonParts): ComponentPort {
+  return {
+    features: host.features,
+    log: (m) => host.log(m),
+    budget: () => host.budget.budget(),
+    onBudget: (fn) => host.onBudget(fn),
+    onMemoryLow: (fn) => host.onMemoryLow(fn),
+    // Of no workspace: a click opens Kuraa where the host it is said through has it.
+    notice: ({ path: _path, ...n }) => host.notice(n),
+    // The person's own, made through a host: in the major its manifest names (0434 §4).
+    coreService: (point) => {
+      const make = SERVICES[point];
+      if (!make && !host.coreServices.has(point)) return undefined;
+      return make && host.coreServices.get(point)?.() ? make(host) : null;
+    },
+    partService: (point, providers) => parts.service(point, providers),
+    inUse: (id) => host.features.onForPerson(id),
+    partContributes: (id) => parts.contributesOf(id),
+    onContributions: (_feature, fn) => parts.onContributions(fn),
+    // As the person entered them, where the host keeps them.
+    credential: (feature, name) => featureCredential(host, feature, name),
+    onCredentialsChange: (feature, fn) => onFeatureCredentialChanged(feature, fn),
   };
 }
 

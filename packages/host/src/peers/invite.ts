@@ -8,6 +8,7 @@ import { hashing } from '../crypto.js';
 import crypto from 'hypercore-crypto';
 import { linkProofMessage, type JoinRole } from './policy.js';
 import type { Member } from './config.js';
+import { isHexKey, isSignature } from './shapes.js';
 
 const hex = /^[0-9a-f]+$/;
 
@@ -113,7 +114,7 @@ export function linkProofFor(l: InviteLink, signer: string): string | null {
 /** Whether a device showing a link holds it (0121): its key signed the device's signing key. Links without a key: yes. */
 export function linkProven(l: InviteLink, signer: unknown, proof: unknown): boolean {
   if (!l.grant?.linkKey) return true;
-  if (typeof signer !== 'string' || !/^[0-9a-f]{64}$/.test(signer) || typeof proof !== 'string' || !/^[0-9a-f]{128}$/.test(proof)) return false;
+  if (!isHexKey(signer) || !isSignature(proof)) return false;
   return crypto.verify(linkProofMessage(l.workspace.id, l.id, signer), Buffer.from(proof, 'hex'), Buffer.from(l.grant.linkKey, 'hex'));
 }
 
@@ -131,7 +132,7 @@ function decodeHints(s: string | undefined): LinkHints | undefined {
   if (!s) return undefined;
   const m = /^r:([^;]*);t:(.*)$/.exec(s);
   if (!m) return undefined;
-  return { relays: m[1]!.split(',').filter((k) => /^[0-9a-f]{64}$/.test(k)).slice(0, 8), tcp: m[2]!.split(',').filter((a) => HINT_TCP.test(a)).slice(0, 8) };
+  return { relays: m[1]!.split(',').filter((k) => isHexKey(k)).slice(0, 8), tcp: m[2]!.split(',').filter((a) => HINT_TCP.test(a)).slice(0, 8) };
 }
 
 /** What a link's maker signs: all it says but the secret (a link before 0050 has one, and no topic). */
@@ -165,8 +166,8 @@ export function decodeLink(code: string): InviteLink {
   const through = throughField ? throughField.split(',') : [];
   const topic = where?.startsWith('t:') ? where.slice(2) : null;
   const secret = topic === null ? where : null;
-  if (!id || !where || !key || !name || !linkId || !signature || throughField === undefined || !hex.test(id) || (topic !== null ? !/^[0-9a-f]{64}$/.test(topic) : !hex.test(secret!)) || !hex.test(key) || !/^[0-9a-f]{16}$/.test(linkId) || !/^\d+$/.test(expires ?? '') || (once !== '0' && once !== '1') || !hex.test(signature)
-    || through.some((k) => !/^[0-9a-f]{64}$/.test(k))) {
+  if (!id || !where || !key || !name || !linkId || !signature || throughField === undefined || !hex.test(id) || (topic !== null ? !isHexKey(topic) : !hex.test(secret!)) || !hex.test(key) || !/^[0-9a-f]{16}$/.test(linkId) || !/^\d+$/.test(expires ?? '') || (once !== '0' && once !== '1') || !hex.test(signature)
+    || through.some((k) => !isHexKey(k))) {
     throw new Error('This invite link is damaged');
   }
   const hints = decodeHints(hintsField);

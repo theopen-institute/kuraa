@@ -457,6 +457,15 @@ In this order, each its own step:
    puts the folder back. Only a notes workspace can be joined (the notes host refuses others), and Kuraa makes one only
    by joining a notes app's, so the way between the two is the notes app's invite. The app's person is named as the Mac's
    user (`NSFullUserName`), not yet one of their devices (6, above).
+
+   **When it last synced** (2026-12-10, the owner's choice of next step), on the Mac and the iPhone alike: the sync
+   menus say *Last synced with Kuraa 3 minutes ago*, and the window's foot, while no other device is connected, *Other
+   devices offline · synced 3 minutes ago* (*just now* within the minute it is looked at again in). It is
+   [0551](0551-a-device-says-when-it-last-synced.md)'s time, the latest of its devices': when one last held all of this
+   device's notes, looked at each minute while connected and as it goes, so a round in the background counts; the
+   notes host says it with its status (`{status: {…, synced: {name, at}}}`). It is how a round on the phone, which the
+   system starts when it judges, is seen to have come. Tried on the iPhone Simulator: with Kuraa's host stopped, the
+   foot said when the two last synced.
 9. **iPhone.** *Spiked (2026-12-10, the owner's choice of next step).* `node apps/notes-ios/build.mjs` builds it
    (`--run` starts it on a Simulator without Simulator.app's window; `--device`, signed with `KURAA_APPLE_TEAM`;
    `--check`, unsigned). The same shape as the Mac's: its own Swift is one file (`apps/notes-ios/App/NotesApp.swift`:
@@ -494,6 +503,37 @@ In this order, each its own step:
    joined to the owner's other devices from the phone, rounds as the system grants them there, and the dialogs tried
    by hand.
 
+   **For TestFlight** (2026-12-10): `--archive` builds it for the App Store and exports it (`build/export/Kuraa
+   Notes.ipa`), `--archive --upload` sends it to App Store Connect, as Kuraa's iPhone app goes (the same settings:
+   `KURAA_APPLE_TEAM`, an App Store Connect API key to upload, `KURAA_NOTES_PROFILE` to sign by hand where the key may
+   not make distribution profiles; the build number the commits to HEAD, `KURAA_NOTES_BUILD` otherwise); it carries
+   Kuraa's privacy manifest (the same core, so the same reasons: file dates, the system's boot time, disk space, its
+   settings). Tried: archived and exported on the owner's Mac, signed with their Apple Distribution certificate and the
+   App Store profile Xcode made for `org.kuraa.notes` (18.9 MB). Not uploaded: App Store Connect takes a build only for
+   an app it has a record of, which the owner makes (its name, below, first).
+10. **A process of its own, measured** (2026-12-10, the owner's choice of next step; the Mac's load about 7). The same
+    `notes.bundle`, on a fresh folder, three rounds (alike within a few MB and 150 ms), its physical footprint
+    (`footprint`, what Activity Monitor shows):
+
+    | On a Mac (Apple silicon) | footprint | ready |
+    |---|---|---|
+    | the app's window alone, no host | 26 MB | — |
+    | the host in a worklet in the app (as built) | 70 MB, one process (71 twenty seconds on) | 590 ms from the worklet's start (320 inside) |
+    | the host a process of its own (Bare 1.39's runtime) | 62 MB, 65 twenty seconds on, beside the window's 26 | 465 ms from its start (170 inside) |
+
+    So apart, the two hold about 90 MB against 70 together: a second runtime, and no `optimizeForMemory` (BareKit's,
+    which turns on V8's lite mode among other things; Bare's runtime takes no V8 flags), which may also be why the host
+    is faster to start there (lite mode runs JavaScript without V8's optimizing compiler). What it would buy: the
+    window's process stays at 26 MB, and a crash in the host (a native addon's abort, as es-git's finalizer once was)
+    would end the host alone, which the app could start again, where now it ends the app. What it would cost: Bare's
+    runtime carried in place of BareKit's framework (47.8 MB against 46, both V8 for Apple silicon: the download about
+    the same), signed as a helper with the JIT entitlements the app has now; the host's lines over a pipe in place of
+    bare-kit's IPC (the host reads both already: `ipc` or standard input); and a Mac that differs from the phone, where
+    iOS lets an app start no process, so the host stays a worklet there, and the two apps' shared `Host.swift` would
+    start it two ways. **Decided by the owner (2026-12-10): the host stays a worklet in the app**, on the Mac as on the
+    phone: one way to start it in the code the two apps share, and the 20 MB kept; a crash in a native addon is mended
+    where it is, as es-git's was.
+
 ## 6. The core's changes reviewed (2026-12-10)
 
 A review of this record's changes to the core found, and these were mended: the notes host committed what the app wrote
@@ -512,5 +552,3 @@ them open (both hosts). Lint keeps the peer layer and the notes host from loadin
 
 - Its name, which is its own, not the name of the app it follows.
 - Whether Kuraa shows the notes' workspace in some way of its own, or as any workspace.
-- Whether the notes host is a process of its own (Bare's runtime, carried in the app) in place of a worklet in the app's
-  process: the same code, its memory kept apart from the window's, and the app's start untouched by it either way.

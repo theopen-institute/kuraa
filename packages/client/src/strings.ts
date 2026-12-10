@@ -1108,6 +1108,8 @@ export const S = {
     /** Where a server keeps your identity (0611): its key lent for this act, by your account's password. */
     accountTitle: 'Your account’s password',
     accountAbout: (server: string, email: string) => `${server} keeps your identity, and this needs its key. Type the password of your account (${email}): ${server} lends the key to this device for this alone, and it is kept nowhere.`,
+    vaultTitle: 'Your vault’s password',
+    vaultAbout: (server: string, email: string) => `Your identity is in a vault on ${server}, and this needs its key. Type your vault’s password (${email}): it opens the vault on this device, for this alone, and the key is kept nowhere.`,
   },
 
   present: {
@@ -1478,7 +1480,7 @@ export const S = {
     open: 'Sign in with an email address…',
     openAbout: 'On a server that keeps your identity for you',
     title: 'Sign in with an email address',
-    about: 'A server that offers accounts keeps your identity for you: you sign in on any device with your email address and a password. Whoever runs the server could act as you, so choose one you trust. You can move your identity to a device of your own at any time.',
+    about: 'A server that offers accounts keeps your identity for you, or a vault of yours it cannot open: you sign in on any device with your email address and a password. You can move your identity to a device of your own at any time.',
     server: 'Server',
     serverPlaceholder: 'kuraa.example.org',
     serverGo: 'Continue',
@@ -1508,7 +1510,7 @@ export const S = {
     moveIn: 'Move your identity to a server account…',
     moveInAbout: 'Sign in on any device with an email address and a password',
     moveInTitle: 'Move your identity to a server account',
-    moveInExplain: 'The server keeps your identity from then on, and you sign in on any device with your email address and a password. Whoever runs the server could act as you. Your recovery key stays yours: with it, you can always take your identity back.',
+    moveInExplain: 'The server keeps your identity from then on, or a vault of yours it cannot open, and you sign in on any device with your email address and a password. Your recovery key stays yours: with it, you can always take your identity back.',
     moveInGo: 'Move it there',
     movedIn: (server: string) => `Your identity is kept by ${server} now. Sign in on your other devices with your email address and password.`,
     moveOut: 'Keep your identity on this device instead…',
@@ -1525,6 +1527,28 @@ export const S = {
     emailChanged: (email: string) => `Your account’s address is ${email} now. Sign in with it from now on.`,
     newEmail: 'New email address',
     leftOnServer: (server: string, why: string) => `${server} did not delete your account (${why}). Nothing it kept can act as you, but ask whoever runs it to delete it.`,
+    // A vault the server cannot open (0620), chosen where an account is made or your identity moved to one.
+    keptBy: 'Who can open it',
+    byServer: 'The server',
+    byServerAbout: 'A forgotten password is reset by a passcode mailed to you. Whoever runs the server could act as you.',
+    byVault: 'Only you: a vault the server cannot open',
+    byVaultAbout: 'Your password never leaves your devices, and opens the vault there. A forgotten password cannot be reset: your recovery key takes your identity back, so keep it safe.',
+    madeVault: (server: string) => `Your identity is made, in a vault on ${server} that it cannot open. Save your recovery key (below): it is the way back if you forget your password.`,
+    movedInVault: (server: string) => `Your identity is in a vault on ${server} now, which it cannot open. Sign in on your other devices with your email address and password.`,
+    keptVault: (server: string, email: string) => `Your identity is in a vault on ${server}, for ${email}, which it cannot open: your password opens it on your devices.`,
+    moveOutExplainVault: (server: string) => `Your password opens your vault here, and your identity moves to a key made here; then ${server} deletes the vault. Your other devices go on as they are.`,
+    changePassword: 'Change its password…',
+    changePasswordTitle: 'Change your vault’s password',
+    changePasswordExplain: 'Your vault is opened here with the password it has, then sealed anew with the new one. The server never sees either.',
+    currentPassword: 'Password now',
+    changePasswordGo: 'Change it',
+    passwordChanged: 'Your vault’s password is changed. Use it on all your devices from now on.',
+    /** A vault's openings (0620), latest first: when, for what, and on which device where it said. */
+    openedLately: 'Opened lately',
+    openedLatelyAbout: 'Each opening is mailed to you too. One you did not make means someone has your password: take your identity back.',
+    opened: (when: string, why: string, device?: string) => `${when.charAt(0).toUpperCase()}${when.slice(1)}, ${why}${device ? ` (${device})` : ''}`,
+    openedFor: (why: string) =>
+      ({ 'sign-in': 'to sign in', act: 'for something needing your identity’s key', move: 'to move your identity', password: 'to change its password', check: 'as it was made' } as Record<string, string>)[why] ?? why,
   },
   person: {
     notManagedHere: 'Your identity is managed only on the computer running this host, while it is not open to the network',

@@ -19,6 +19,7 @@ import { writeAtomic } from './files.js';
 import type { HostTimings } from './host.js';
 import { DATA_MARKER, defaultDataDir as hostDataDir, markDataDir, type RunOptions } from './runner.js';
 import { DEVICE_NAME_MAX } from './peers/config.js';
+import { isHexKey } from './peers/shapes.js';
 
 export { DATA_MARKER };
 
@@ -180,7 +181,7 @@ function settingsSchema(strict: boolean) {
   const seconds = (what: string, min: number) => field(number.pipe(z.number().min(min, between(what, min)).max(3600, between(what, min)).nullable()), null);
   return z.preprocess((v) => (v && typeof v === 'object' ? v : {}), z.object({
     bootstrap: list(valid(isHostPort, (b) => `“${b}” is not an address; write it as host:port, such as node.example.org:49737.`)),
-    relays: list(valid((k) => /^[0-9a-f]{64}$/.test(k), (k) => `“${k}” is not a relay's key: it is 64 letters and digits, as kuraa-host relay prints it.`), (k) => k.toLowerCase()),
+    relays: list(valid((k) => isHexKey(k), (k) => `“${k}” is not a relay's key: it is 64 letters and digits, as kuraa-host relay prints it.`), (k) => k.toLowerCase()),
     runCode: flag(DEFAULT_SETTINGS.runCode),
     environment: text,
     rImages: strings.transform((xs) => xs ?? DEFAULT_SETTINGS.rImages),

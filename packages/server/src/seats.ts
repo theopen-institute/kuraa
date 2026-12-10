@@ -142,6 +142,9 @@ export interface SeatsOptions {
 const hashOf = (token: string) => createHash('sha256').update(token).digest('hex');
 /** The turn of the list of seats (`inTurn`), which no seat's id (hex) is. */
 const LIST = 'list';
+/** A seat's files kept in memory too (`Seats.lists`). */
+const LIST_FILES = ['passkeys.json', 'sessions.json'] as const;
+type ListFile = (typeof LIST_FILES)[number];
 const SEAT_ID = /^[0-9a-f]{16}$/;
 
 /** A recovery that cannot be taken here: said alike whether or not the server has a place for that identity (0473 L6). */
@@ -162,6 +165,11 @@ export class Seats {
    * one turn, so that none writes back what it read before another's change (a session ended, brought back).
    */
   private readonly turns = new Map<string, Promise<unknown>>();
+  /**
+   * Each seat's passkeys and sessions as on the disk (`<id>/<file>`), read from it once (0613 2H: not at every request
+   * and sign-in): written through in the seat's turn (`writeList`), on the disk first, so this is never ahead of it.
+   */
+  private readonly lists = new Map<string, Promise<readonly unknown[]>>();
 
   constructor(private readonly o: SeatsOptions) {
     this.root = join(o.data, 'seats');
@@ -347,7 +355,7 @@ export class Seats {
       await writePrivate(join(dir, 'vouch.json'), JSON.stringify(v));
       // Its present keys made anew: those before, vouched for by its old key, the rotation does not keep.
       await writePrivate(join(dir, 'present.json'), JSON.stringify([present]));
-      for (const f of ['passkeys.json', 'sessions.json']) await writePrivate(join(dir, f), '[]');
+      for (const f of LIST_FILES) await this.writeList(seat.id, f, []);
       await writePrivate(join(dir, 'vault.json'), '{}');
       await rm(join(dir, 'person.json'), { force: true });
     });
@@ -450,7 +458,10 @@ export class Seats {
       this.entries = this.entries.filter((e) => e.id !== id);
       await this.save();
     });
-    await this.inTurn(id, () => rm(this.dir(id), { recursive: true, force: true, maxRetries: 5 }));
+    await this.inTurn(id, async () => {
+      await rm(this.dir(id), { recursive: true, force: true, maxRetries: 5 });
+      this.forgetLists(id);
+    });
     await this.sessionsEnded(id);
   }
 
@@ -468,13 +479,38 @@ export class Seats {
     await Promise.all(this.ended.map((fn) => fn(id).catch((e: Error) => this.log(`could not close what ended sessions had open: ${e.message}`))));
   }
 
-  private async readList<T>(id: string, file: string): Promise<T[]> {
-    try {
-      const v = JSON.parse(await readFile(join(this.dir(id), file), 'utf8')) as T[];
-      return Array.isArray(v) ? v : [];
-    } catch {
-      return [];
+  /** A seat's list as kept (`lists`), read from the disk the first time: not to be changed (`readList` gives a copy). */
+  private kept<T>(id: string, file: ListFile): Promise<readonly T[]> {
+    const key = `${id}/${file}`;
+    let list = this.lists.get(key);
+    if (!list) {
+      const read: Promise<readonly unknown[]> = readFile(join(this.dir(id), file), 'utf8').then((text) => {
+        const v = JSON.parse(text) as unknown;
+        return Array.isArray(v) ? v : [];
+      }).catch((e: NodeJS.ErrnoException) => {
+        // None yet, where there is no file. Where it could not be read (or not as JSON): none now, read again next time.
+        if (e.code !== 'ENOENT' && this.lists.get(key) === read) this.lists.delete(key);
+        return [];
+      });
+      this.lists.set(key, (list = read));
     }
+    return list as Promise<readonly T[]>;
+  }
+
+  /** A seat's list, a copy of its own to change and write back (`writeList`). */
+  private async readList<T>(id: string, file: ListFile): Promise<T[]> {
+    return structuredClone(await this.kept<T>(id, file)) as T[];
+  }
+
+  /** A seat's list written, on the disk first, then kept: in the seat's turn. */
+  private async writeList(id: string, file: ListFile, list: readonly unknown[]): Promise<void> {
+    await writePrivate(join(this.dir(id), file), JSON.stringify(list, null, 1));
+    this.lists.set(`${id}/${file}`, Promise.resolve(structuredClone(list)));
+  }
+
+  /** A seat's lists no longer kept (its folder rewritten or removed): read from the disk again when next asked for. */
+  private forgetLists(id: string): void {
+    for (const f of LIST_FILES) this.lists.delete(`${id}/${f}`);
   }
 
   passkeys(id: string): Promise<Passkey[]> {
@@ -485,7 +521,7 @@ export class Seats {
     return this.inTurn(id, async () => {
       const list = (await this.passkeys(id)).filter((x) => x.id !== p.id);
       list.push(p);
-      await writePrivate(join(this.dir(id), 'passkeys.json'), JSON.stringify(list, null, 1));
+      await this.writeList(id, 'passkeys.json', list);
     });
   }
 
@@ -494,7 +530,7 @@ export class Seats {
     const ended = await this.inTurn(id, async () => {
       const list = await this.passkeys(id);
       if (list.length <= 1 && list.some((p) => p.id === credential)) throw new Error('This is your only passkey here: add another first');
-      await writePrivate(join(this.dir(id), 'passkeys.json'), JSON.stringify(list.filter((p) => p.id !== credential), null, 1));
+      await this.writeList(id, 'passkeys.json', list.filter((p) => p.id !== credential));
       // Its sealing of their keys goes with it.
       const v = await this.vault(id);
       if (credential in v) {
@@ -506,7 +542,7 @@ export class Seats {
       const sessions = await this.readList<Session>(id, 'sessions.json');
       const left = sessions.filter((s) => s.credential !== credential || s.hash === keep);
       if (left.length === sessions.length) return false;
-      await writePrivate(join(this.dir(id), 'sessions.json'), JSON.stringify(left, null, 1));
+      await this.writeList(id, 'sessions.json', left);
       return true;
     });
     if (ended) await this.sessionsEnded(id);
@@ -515,8 +551,8 @@ export class Seats {
   /** The seat and passkey a credential id is for, if any. */
   async findPasskey(credential: string): Promise<{ seat: SeatEntry; passkey: Passkey } | null> {
     for (const seat of this.entries) {
-      const passkey = (await this.passkeys(seat.id)).find((p) => p.id === credential);
-      if (passkey) return { seat, passkey };
+      const passkey = (await this.kept<Passkey>(seat.id, 'passkeys.json')).find((p) => p.id === credential);
+      if (passkey) return { seat, passkey: structuredClone(passkey) };
     }
     return null;
   }
@@ -529,7 +565,7 @@ export class Seats {
       if (!p) return;
       p.counter = counter;
       p.lastUsed = Date.now();
-      await writePrivate(join(this.dir(id), 'passkeys.json'), JSON.stringify(list, null, 1));
+      await this.writeList(id, 'passkeys.json', list);
     });
   }
 
@@ -547,7 +583,7 @@ export class Seats {
         hash: hashOf(token), created: now, seen: now, label: label.slice(0, 120), ...(o.unverified ? {} : { verified: now }),
         ...(o.shared ? { shared: true as const } : {}), ...(o.credential ? { credential: o.credential, ...(o.made ? { made: true as const } : {}) } : {}), ...(o.present ? { present: o.present } : {}),
       });
-      await writePrivate(join(this.dir(id), 'sessions.json'), JSON.stringify(list, null, 1));
+      await this.writeList(id, 'sessions.json', list);
     });
     return `${id}.${token}`;
   }
@@ -561,7 +597,7 @@ export class Seats {
       const s = list.find((x) => x.hash === hashOf(m[2]!));
       if (!s) return;
       s.verified = Date.now();
-      await writePrivate(join(this.dir(m[1]!), 'sessions.json'), JSON.stringify(list, null, 1));
+      await this.writeList(m[1]!, 'sessions.json', list);
     });
   }
 
@@ -580,10 +616,9 @@ export class Seats {
     const seat = m ? this.get(m[1]!) : null;
     if (!m || !seat) return null;
     const hash = hashOf(m[2]!);
-    const list = await this.readList<Session>(seat.id, 'sessions.json');
-    const s = list.find((x) => x.hash === hash);
+    const s = (await this.kept<Session>(seat.id, 'sessions.json')).find((x) => x.hash === hash);
     if (!s || !live(s, Date.now())) return null;
-    if (Date.now() - s.seen <= (s.shared ? 60_000 : 3600_000)) return { seat, session: s };
+    if (Date.now() - s.seen <= (s.shared ? 60_000 : 3600_000)) return { seat, session: { ...s } };
     // Noted as seen in its turn, in the list as it is then: a session ended meanwhile stays ended.
     return this.inTurn(seat.id, async () => {
       const now = Date.now();
@@ -591,7 +626,7 @@ export class Seats {
       const s = list.find((x) => x.hash === hash);
       if (!s || !live(s, now)) return null;
       s.seen = now;
-      await writePrivate(join(this.dir(seat.id), 'sessions.json'), JSON.stringify(list.filter((x) => live(x, now)), null, 1)).catch(() => undefined);
+      await this.writeList(seat.id, 'sessions.json', list.filter((x) => live(x, now))).catch(() => undefined);
       return { seat, session: s };
     });
   }
@@ -609,7 +644,7 @@ export class Seats {
     await this.inTurn(id, async () => {
       const list = await this.readList<Session>(id, 'sessions.json');
       const left = list.filter((s) => (only ? s.hash !== hashOf(only) : keep ? s.hash === hashOf(keep) : false));
-      await writePrivate(join(this.dir(id), 'sessions.json'), JSON.stringify(left, null, 1));
+      await this.writeList(id, 'sessions.json', left);
     });
     await this.sessionsEnded(id);
   }
@@ -797,8 +832,8 @@ export class Seats {
    */
   async browsersRemoved(e: SeatEntry): Promise<number> {
     const keys = new Set<string>();
-    for (const p of await this.passkeys(e.id)) if (p.present) keys.add(p.present);
-    for (const s of await this.readList<Session>(e.id, 'sessions.json')) if (s.present) keys.add(s.present);
+    for (const p of await this.kept<Passkey>(e.id, 'passkeys.json')) if (p.present) keys.add(p.present);
+    for (const s of await this.kept<Session>(e.id, 'sessions.json')) if (s.present) keys.add(s.present);
     for (const p of await this.present(e.id)) keys.add(p.key);
     const gone = new Set<string>();
     for (const k of keys) if (await this.o.server.keyRevoked(k)) gone.add(k);
@@ -807,7 +842,7 @@ export class Seats {
       const dir = this.dir(e.id);
       const passkeys = await this.passkeys(e.id);
       const dropped = new Set(passkeys.filter((p) => p.present && gone.has(p.present)).map((p) => p.id));
-      if (dropped.size) await writePrivate(join(dir, 'passkeys.json'), JSON.stringify(passkeys.filter((p) => !dropped.has(p.id)), null, 1));
+      if (dropped.size) await this.writeList(e.id, 'passkeys.json', passkeys.filter((p) => !dropped.has(p.id)));
       const v = await this.vault(e.id);
       if ([...dropped].some((c) => c in v)) {
         for (const c of dropped) delete v[c];
@@ -815,7 +850,7 @@ export class Seats {
       }
       const sessions = await this.readList<Session>(e.id, 'sessions.json');
       const left = sessions.filter((s) => !(s.present && gone.has(s.present)) && !(s.credential && dropped.has(s.credential)));
-      if (left.length !== sessions.length) await writePrivate(join(dir, 'sessions.json'), JSON.stringify(left, null, 1));
+      if (left.length !== sessions.length) await this.writeList(e.id, 'sessions.json', left);
       const present = await this.present(e.id);
       if (present.some((p) => gone.has(p.key))) await writePrivate(join(dir, 'present.json'), JSON.stringify(present.filter((p) => !gone.has(p.key)), null, 1));
       return left.length !== sessions.length;

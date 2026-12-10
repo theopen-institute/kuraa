@@ -6,6 +6,7 @@
 // Pure functions over the query, where the cursor is, and what the host says the workspace has (GET properties).
 import { BUILT_IN, builtIn, HEADER_PREFIX, HISTORY, PERIODS } from './keys.js';
 import type { PropertyInfo, PropertyList } from './properties.js';
+import { patternParts } from './patterns.js';
 import { asTyped, tokens, unquoted } from './quotes.js';
 import { S } from './strings.js';
 
@@ -118,9 +119,10 @@ function valuesFor(key: string, list: PropertyList): { value: string; name?: str
 /**
  * Suggestions for what is typed where the cursor is: keys as one is typed (two letters at least, or one after `-`),
  * values after a key's colon. None where the part is not a key or a condition, or where what is typed is all there is
- * to take.
+ * to take; none in a pattern between slashes (0593), which is a regular expression, not keys.
  */
 export function suggest(q: string, caret: number, list: PropertyList): Suggestion[] {
+  if (patternParts(q).some((p) => p.start < caret && caret <= p.end)) return [];
   const t = tokenAt(q, caret);
   if (!t) return [];
   const minus = t.text.startsWith('-') ? '-' : '';

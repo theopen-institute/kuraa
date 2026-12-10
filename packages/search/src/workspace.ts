@@ -14,7 +14,8 @@ import type { AsPlainObject } from 'minisearch';
 import { proseWords } from '@kuraa-writer/feature-kit/workspace';
 import { historiesFrom, readSet, setFolder, withEdited, type FileHistory, type Property } from '@kuraa-writer/sets/contract';
 import { declaredLanguage, detectLanguage, loadDetector, loadStemmer, scan, stemmed } from './analyze.js';
-import { parseQuery } from './query.js';
+import { parseQuery, type Query } from './query.js';
+import { PatternError, withoutPatterns } from './patterns.js';
 import { addedList, holds, needsHistory, plainFields, propertyList, shownValues, takeConditions, type AddedKey, type Facts, type PropertyList } from './properties.js';
 import { PROPERTIES, type PropertySource } from './contract.js';
 import { ADDED_KEY, builtIn, KINDS, type Condition, type PropertyKind } from './keys.js';
@@ -351,7 +352,7 @@ export class WorkspaceIndex {
   /**
    * The documents with every word of a query (in any of its forms), best first, each with the lines it is found on: a
    * page of them, after the first `from`. As a list (`list`, 0220: a saved search shown as one): up to LIST_MAX of
-   * them, each with its title and values but no lines, its text read only where a phrase must be found in it.
+   * them, each with its title and values but no lines, its text read only where a phrase or a pattern must be found in it.
    */
   async search(q: string, from = 0, o: { list?: boolean } = {}): Promise<SearchResult> {
     this.using++;
@@ -367,8 +368,19 @@ export class WorkspaceIndex {
     const sets = await this.sets();
     const setKeys = new Set([...sets.values()].flatMap((ps) => ps.map((p) => p.key.toLowerCase())));
     const added = this.added();
-    const { conditions, rest } = takeConditions(q, (key) => this.keys.has(key.toLowerCase()) || setKeys.has(key.toLowerCase()), (key) => added.get(key.toLowerCase()) ?? null);
-    const query = parseQuery(rest, [...this.langs.keys()]);
+    // Patterns first (0593): what is between slashes is never a condition (`/tag:\w+/`).
+    const { patterns: typed, rest: unpatterned } = withoutPatterns(q);
+    const { conditions, rest } = takeConditions(unpatterned, (key) => this.keys.has(key.toLowerCase()) || setKeys.has(key.toLowerCase()), (key) => added.get(key.toLowerCase()) ?? null);
+    let query: Query;
+    try {
+      query = parseQuery(rest, [...this.langs.keys()], typed);
+    } catch (e) {
+      // A pattern that is not a regular expression (being typed, or not one RE2 reads): said, and nothing searched for.
+      if (e instanceof PatternError) return { mode: 'words', files: [], truncated: false, problem: e.message, ...(conditions.length ? { conditions } : {}) };
+      throw e;
+    }
+    // Phrases and patterns are found only by reading each file.
+    const reads = query.phrases.length > 0 || query.patterns.length > 0;
     const setOf = (path: string, facts: Facts) => (facts.fields ? (sets.get(folderOf(path)) ?? null) : null);
     const today = new Date();
     // Each file's history, where a condition is on it.
@@ -391,7 +403,7 @@ export class WorkspaceIndex {
     if (asked.length) addedValues = await this.addedValues(asked, hits.map((h) => this.paths.get(h.id)!));
     if (conditions.length) hits = hits.filter((h) => kept(h.id));
     // Conditions alone, every one still waiting for its value: nothing is asked for yet.
-    const alone = !query.clauses.length && !query.phrases.length;
+    const alone = !query.clauses.length && !reads;
     if (alone && conditions.every((c) => !c.value)) hits = [];
     // Conditions alone, nothing to rank them by: the file changed last first (those with no history last, by path).
     if (alone && hits.length) {
@@ -399,18 +411,18 @@ export class WorkspaceIndex {
       const when = (id: number) => histories?.get(this.paths.get(id)!)?.modified?.date ?? '';
       hits = hits.map((h) => ({ h, at: when(h.id) })).sort((a, b) => (a.at === b.at ? 0 : !a.at ? 1 : !b.at ? -1 : a.at < b.at ? 1 : -1)).map((x) => x.h);
     }
-    // Without phrases, every file found is listed: those before the page need not be read.
-    const total = query.phrases.length ? null : hits.length;
+    // Without phrases or patterns, every file found is listed: those before the page need not be read.
+    const total = reads ? null : hits.length;
     let skip = from;
-    if (!query.phrases.length) {
+    if (!reads) {
       hits = hits.slice(from);
       skip = 0;
     }
     const files: SearchFile[] = [];
     let truncated = false;
     const page = o.list ? LIST_MAX : PAGE;
-    // A list without phrases: what the index keeps of each file is enough.
-    if (o.list && !query.phrases.length) {
+    // A list without phrases or patterns: what the index keeps of each file is enough.
+    if (o.list && !reads) {
       for (const h of hits.slice(0, page)) {
         const path = this.paths.get(h.id)!;
         const f = fact(path);
@@ -431,6 +443,13 @@ export class WorkspaceIndex {
           const at = occurrences(got.text, p, false, 1000);
           if (!at.length) every = false;
           for (const [s, e] of at) marks.push([s, e, query.clauses.length + k]);
+        });
+        // Each pattern found (0593), or the file is not one.
+        query.patterns.forEach((p, k) => {
+          if (!every) return;
+          const at = p.find(got.text, 1000);
+          if (!at.length) every = false;
+          for (const [s, e] of at) marks.push([s, e, query.clauses.length + query.phrases.length + k]);
         });
         if (!every) continue;
         if (skip > 0) {

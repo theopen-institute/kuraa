@@ -131,7 +131,7 @@ describe('a query (0154)', () => {
   });
 
   it('takes a query of no words as a phrase', () => {
-    expect(parseQuery('->', [])).toEqual({ clauses: [], phrases: ['->'] });
+    expect(parseQuery('->', [])).toEqual({ clauses: [], phrases: ['->'], patterns: [] });
   });
 });
 

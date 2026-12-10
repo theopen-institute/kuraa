@@ -475,11 +475,12 @@ that writes something makes the new document, linked, in the kind's folder (*Fie
 kind makes one by a title (for a field memo, after asking which observation it is written from). A new document begins
 with what its kind requires: a concept map with its three headings.
 
-Open, a document of a kind shows what its kind asks of it under its title (the **Shapes** component,
-[0586](../decisions/0586-shapes.md)): a field memo's **Observation**, a click opening it, × removing it, and **Choose an Observation…**
-listing the workspace's observations to link another; and, where something is missing or out of place, how many things
-(*2 to put right*), opening to the list, each with what puts it right (**Add Arguments**, adding the heading where it
-belongs). In the text, a missing section shows as a faint line where it belongs, with the same **Add**; a concept map
+Open, a document of a kind says so under its title, quietly (*Field memo*), then shows what its kind asks of it (the
+**Shapes** component, [0586](../decisions/0586-shapes.md), [0594](../decisions/0594-a-documents-kind-under-its-title.md)):
+a field memo's **Observation**, a click opening it, × removing it, and **Choose an Observation…** listing the
+workspace's observations to link another. Click the kind to make it another (a concept map, say: its header's `khaani:`
+changes). Where something is missing or out of place, a small dot follows the kind, and the same menu lists it under the
+kinds, each with what puts it right (*Arguments is missing — Add Arguments*, adding the heading where it belongs). In the text, a missing section shows as a faint line where it belongs, with the same **Add**; a concept map
 keeps its three headings (deleting one is refused, and says why; their words are yours to change), and pressing Enter
 in its Observations list offers the observations and memos to link the new item to.
 
@@ -495,7 +496,7 @@ with a component's own id is refused and said so, not preferred.
 
 A shape may also have its documents remember which version of it they were written to: given `record-version: true`,
 each new document of it says `shape-version: 2` (its version then) in its header. Nothing needs the field, and Khaani's
-own kinds leave it out. Where a document says an older version than the shape's now, its list of what to put right says
+own kinds leave it out. Where a document says an older version than the shape's now, the menu of its kind says
 so (*Written to version 1 of Concept map, which is at version 2 now*) beside what changed, and **Mark it as written to
 version 2** brings the number up. A document that does not fit its shape, for whatever reason, is always saved as it is.
 
@@ -633,7 +634,10 @@ words, though its key is what is typed (*Importance to Mateo* for `importance-to
 [0538](../decisions/0538-search-shows-properties-by-name.md)), and by what other components add: an annotation's code
 (`code:harbour`), how many comments (`comments:>2`) ([0218](../decisions/0218-search-properties-from-other-components.md));
 a search saved under a name for everyone in the workspace, and shown as a list of what it finds with a column for each
-condition ([0220](../decisions/0220-saved-searches.md)); **Match case** for the exact text; a result opens the file at the match, [0042](../decisions/0042-search.md),
+condition ([0220](../decisions/0220-saved-searches.md)); a regular expression between slashes, `/sea(s|side)\b/`, beside
+words and conditions, whatever its case (RE2's syntax: no look-arounds or back-references), and what is found kept up to
+date as documents change ([0593](../decisions/0593-search-by-regular-expressions-kept-live.md)); **Match case** for the
+exact text, or a pattern alone in its case; a result opens the file at the match, [0042](../decisions/0042-search.md),
 [0154](../decisions/0154-search-by-words.md)) is opened by the magnifier above the files: its field, and what it finds
 below it (Escape, or ×, clears the field; Escape again goes back to the files: [0156](../decisions/0156-the-sidebars-header.md), [0190](../decisions/0190-the-sidebar-without-its-strip.md));
 CSV files are not searched. **⌘P** goes to a file by a few letters of its title, name or path

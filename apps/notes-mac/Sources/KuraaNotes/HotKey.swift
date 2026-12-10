@@ -1,6 +1,6 @@
 // The notes brought forward from anywhere (0601 §5, 8): ⌃⌥N, or the keys chosen in Settings…, a hot key of Carbon's,
 // which asks no permission (unlike watching every key pressed); pressed with the notes in front, it puts them away. The
-// app keeps running with its window closed (AppDelegate), so that the key, or the Dock, opens it again.
+// app keeps running with its window closed (AppDelegate), so that the key, or its menu-bar icon, opens it again.
 import AppKit
 import Carbon.HIToolbox
 

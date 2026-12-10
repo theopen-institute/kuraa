@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { isOwnFileName } from '@kuraa-writer/kernel';
 import { FileMaking } from '../src/file-making.js';
 import { RoomTable, type RoomRecord } from '../src/room-records.js';
-import { Peers } from '../src/peers/peers.js';
+import { Bringing } from '../src/peers/bringing.js';
 import { Connections, mayDialHint, type ConnectionsContext } from '../src/peers/connections.js';
 
 const dirs: string[] = [];
@@ -59,20 +59,20 @@ describe('a room closed for good', () => {
 });
 
 describe('a server’s word that it holds a member’s work', () => {
-  // Peers' own reading of it, with the device's links and git made up: the server (s) says Bo (b) is connected to it.
+  // Peers' own reading of it (bringing.ts), with the device's links and git made up: the server (s) says Bo (b) is connected to it.
   const holds = (said: string | undefined, fetched: string | null, ancestors: [string, string][] = []) => {
     const server = { key: 's', remote: 'srv', accepted: true, closed: false, present: new Set(['b']), heads: said ? { main: said } : {} };
     const bo = { key: 'b', remote: 'bee', heads: { main: 'B1' } };
-    const peers = Object.create(Peers.prototype) as Record<string, unknown>;
-    peers.node = { links: new Map<string, object>([['s', server], ['b', bo]]), can: (k: string, what: string) => k === 's' && what === 'relay' };
-    peers.host = {
+    const node = { links: new Map<string, object>([['s', server], ['b', bo]]), can: (k: string, what: string) => k === 's' && what === 'relay' };
+    const host = {
       branchName: async () => 'main',
       git: {
         commitAt: async (ref: string) => (ref === 'refs/remotes/srv/main' ? fetched : null),
         isAncestor: async (a: string, b: string) => ancestors.some(([x, y]) => x === a && y === b),
       },
     };
-    return (peers.serverHoldsTheirs as (l: unknown) => Promise<boolean>).call(peers, bo);
+    const bringing = new Bringing(host as unknown as ConstructorParameters<typeof Bringing>[0], node as unknown as ConstructorParameters<typeof Bringing>[1], { closed: () => false, data: () => null, behind: new Map() }) as unknown as Record<string, unknown>;
+    return (bringing.serverHoldsTheirs as (l: unknown) => Promise<boolean>).call(bringing, bo);
   };
 
   it('counts only once the server’s branch, as fetched from it here, has the member’s commit', async () => {

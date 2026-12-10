@@ -15,12 +15,6 @@ import type { WakeAddress } from './wake.js';
 // Of the host, its type alone (0601): what it passes on is taken where it is made, so the peer layer brings nothing of
 // the host's own (its formats, session server, HTTP server, hub) with it.
 import type { SyncHost } from './sync-host.js';
-import { describeOutcome, NotBrought, WaitingForPolicy } from '../merging.js';
-import { gate, policyWaits, type GateResult } from './gate.js';
-import { digestOf } from './gossip.js';
-import { mergeTrailerValue } from '../merging.js';
-import { PEER_SPACES } from './transfer.js';
-import { spaceRef } from '../spaces.js';
 import { onlyHere } from './onlyHere.js';
 import { PROTOCOL, type DataFrame, type PeerLink, type ServerHealth } from './link.js';
 import { PeerNode, saidByPeer, type NodeEvents } from './node.js';
@@ -39,7 +33,7 @@ import { WorkElsewhere, type OfferingDevice } from './workElsewhere.js';
 import type { WaitingRuns } from './waiting.js';
 import { YoursAsking, type YoursAnswerer } from './yoursAsk.js';
 import { paced, SAVING_BATTERY, type Paced } from '../paces.js';
-import { isHexKey } from './shapes.js';
+import { Bringing } from './bringing.js';
 import { Members, type LinkInfo, type PeopleInfo } from './members.js';
 import { PathRules, type FileAccess, type PermissionsInfo, type PublicationsInfo, type RulesInfo } from './pathRules.js';
 
@@ -48,45 +42,6 @@ export { ANOTHER_COPY_HERE };
 
 /** How soon this device tells the others its device data changed (run outputs), in ms: sooner than branches, which come in bursts. */
 const DATA_ANNOUNCE_MS = 20;
-/** How long a server may not hold this device's work before it is no longer relied on to pass work on (0112). */
-const SERVER_BEHIND_MS = 10 * 60_000;
-/**
- * The policy operations held whole (0121): each whose parents are all held whole, back to one with none (a
- * genesis). One whose past is not all here counts as not held.
- */
-export function rootedOps(ops: { id: string; parents: string[] }[]): Set<string> {
-  const byId = new Map(ops.map((o) => [o.id, o]));
-  const children = new Map<string, string[]>();
-  const missing = new Map<string, number>();
-  const ready: string[] = [];
-  for (const o of byId.values()) {
-    const parents = [...new Set(o.parents)];
-    // A parent not here: never whole, nor anything after it.
-    if (parents.some((p) => !byId.has(p))) continue;
-    missing.set(o.id, parents.length);
-    if (!parents.length) ready.push(o.id);
-    for (const p of parents) {
-      const list = children.get(p);
-      if (list) list.push(o.id);
-      else children.set(p, [o.id]);
-    }
-  }
-  const whole = new Set<string>();
-  for (let id = ready.pop(); id !== undefined; id = ready.pop()) {
-    whole.add(id);
-    for (const c of children.get(id) ?? []) {
-      const left = missing.get(c)! - 1;
-      missing.set(c, left);
-      if (left === 0) ready.push(c);
-    }
-  }
-  return whole;
-}
-
-/** How long work signed by someone not in the workspace waits for their join to come here (0121). */
-const PERSON_WAIT_MS = 10 * 60_000;
-/** How long a server has to take in a member's latest, as they said it, before it is fetched from them directly (0121). */
-const SERVER_CATCHUP_MS = 30_000;
 
 export interface PeerOptions {
   /** What this device is called, as its person named it (0332): taken by the workspace as it starts, if it differs. */
@@ -277,28 +232,8 @@ export class Peers {
   private readonly roomsGiven: boolean;
   /** What each device keeps of its own for components, shared with the others (0319): the host's, made by what it gave (`makeData`) once started, carried on the channel this gives (data.ts); null in a host that gives none. */
   data: PeerData | null = null;
-  private readonly fetching = new Map<string, Promise<void>>();
-  private readonly again = new Set<string>();
-  /** Fetching device data from a device, beside its branches (0062); and asked again meanwhile. */
-  private readonly fetchingData = new Map<string, Promise<void>>();
-  private readonly againData = new Set<string>();
-  /** Work waiting on a device that merges differently, already logged: `remote/branch`. */
-  private readonly waiting = new Set<string>();
-  /**
-   * A device's sync to try again (0071): a fetch failed, work waits for its
-   * policy, or bringing something in failed. One timer per device, backing off
-   * (to a minute), and at once when records come (the policy may be among them).
-   */
-  private readonly retries = new Map<string, NodeJS.Timeout>();
-  private readonly retryMs = new Map<string, number>();
-  /** The latest link to each device: a sync under way reads it each round (one that reconnected meanwhile said other heads). */
-  private readonly linkTo = new Map<string, PeerLink>();
   /** What each link last said of its branches and spaces: device data alone needs no sync of branches. */
   private readonly refsSaid = new WeakMap<PeerLink, string>();
-  /** Spaces from a device not brought in as they were (NotBrought), already logged: `remote/ref` → commit. */
-  private readonly notBrought = new Map<string, string>();
-  /** The workspace's policy and what goes with it for judging work, as of a set of records (gate). */
-  private gateCache: { digest: string; ctx: Promise<Omit<import('./gate.js').GateContext, 'remake' | 'mergeTrailer'> | null> } | null = null;
   private announceTimer: NodeJS.Timeout | undefined;
   private stopRefs: (() => void) | null = null;
   private closed = false;
@@ -340,12 +275,7 @@ export class Peers {
         });
       } else this.statusChanged();
       this.data?.disconnected(link.key);
-      const remote = link.remote;
-      if (remote && this.linkTo.get(remote) === link) {
-        this.linkTo.delete(remote);
-        clearTimeout(this.retries.get(remote));
-        this.retries.delete(remote);
-      }
+      this.sync.gone(link);
     },
     refs: (link) => {
       // Its branches or spaces moved: synced. Device data alone (said often, while code runs): only that (0071).
@@ -359,7 +289,7 @@ export class Peers {
     },
     // Records came (the policy work waits for may be among them): what waits is tried again now.
     members: () => {
-      this.retryNow();
+      this.sync.retryNow();
       this.statusChanged();
     },
     // A device lost or stolen (0454): the hub says it in each workspace of yours, else this one makes its secret anew.
@@ -369,13 +299,7 @@ export class Peers {
     },
     // Operations its commits name that it does not hold: not waited for (knownFrom). Not a server's word (0121): it could
     // so have work judged by less of the policy than there is, its makers' joins left out.
-    unheld: (link, ids) => {
-      if (this.node.can(link.key, 'relay')) return;
-      const had = this.unheld.get(link.key) ?? new Set<string>();
-      for (const id of ids) had.add(id);
-      this.unheld.set(link.key, had);
-      this.retryNow();
-    },
+    unheld: (link, ids) => this.sync.noteUnheld(link, ids),
     room: (link, m) => this.rooms?.message(link, m),
     work: (link, m) => this.elsewhere.work.received(link, m),
     workStream: (link, ask, stream) => this.elsewhere.work.receivedStream(link, ask, stream),
@@ -395,6 +319,8 @@ export class Peers {
   private readonly paths: PathRules;
   /** The workspace's people and devices, as this person manages them (members.ts). */
   private readonly members: Members;
+  /** Other devices' work fetched, brought in and judged (bringing.ts). */
+  private readonly sync: Bringing;
 
   /**
    * `given`: what the host gives the peer layer of its own, each made by it from what this gives (0601 §5): its live
@@ -441,8 +367,9 @@ export class Peers {
     // A device opening a document: each component told, to send it what it should have of it now (0062: runs under way).
     if (this.rooms) this.rooms.onOpened = (link, path) => this.data?.opened(link.key, path);
     this.elsewhere = new WorkElsewhere(host, this.node, stateDir, { closed: () => this.closed, savingBattery: () => this.savingBattery() });
+    this.sync = new Bringing(host, this.node, { closed: () => this.closed, data: () => this.data, behind: this.behind });
     // Who may change what, where work comes in (0066).
-    host.gate = (x, y, space, o) => this.gate(x, y, space ?? null, o?.ours ?? false);
+    host.gate = (x, y, space, o) => this.sync.gate(x, y, space ?? null, o?.ours ?? false);
     // Whether each device connected holds this device's work (0112: servers; 0551: every device, to say when it last
     // did), looked at each minute, window open or not (every five while the device saves its battery: 0389).
     this.holdingClock = paced(() => {
@@ -498,139 +425,16 @@ export class Peers {
     return this.elsewhere.offering(test);
   }
 
-  /** The workspace's write rules, applied to the commits `y` brings to `x` (gate.ts). */
-  private async gate(x: string | null, y: string, space: string | null = null, ours = false): Promise<GateResult> {
-    const ctx = await this.gateContext();
-    if (!ctx) return { keeps: new Map(), refused: [], waitFor: [] };
-    // Who the device bringing them is (0099): what no one known signed is its. Not for this device's own commits.
-    const from = this.bringing && !ours ? await this.node.identity.whoIs(this.bringing) : undefined;
-    // Verdicts kept by commit, with the records they were judged by (0099): each judged once, not at every merge.
-    const cacheKey = `${this.gateCache?.digest ?? ''}\0${ctx.policy.version}\0${mergeTrailerValue(this.host.mergeSignature)}`;
-    return gate(this.host.git, x, y, { ...ctx, space, from, cache: this.verdicts, cacheKey, known: this.knownFrom(ctx.known, this.bringing), remake: (a, b) => this.host.remakeMergeTree(a, b), mergeTrailer: mergeTrailerValue(this.host.mergeSignature), waitForPerson: (p) => this.waitForPerson(p) });
+  /** Other devices' work fetched, brought in and judged (0071): bringing.ts. */
+  asOwnDevice<T>(fn: () => Promise<T>): Promise<T> {
+    return this.sync.asOwnDevice(fn);
   }
 
-  /** Since when work signed by each person not in the workspace yet has waited for their join (0121). */
-  private readonly waitedFor = new Map<string, number>();
 
-  /** Whether to wait still for someone's join before judging work they signed (0121): ten minutes at most. */
-  private waitForPerson(person: string): boolean {
-    const since = this.waitedFor.get(person);
-    if (since === undefined) {
-      this.waitedFor.set(person, Date.now());
-      if (this.waitedFor.size > 1000) this.waitedFor.delete(this.waitedFor.keys().next().value!);
-      return true;
-    }
-    return Date.now() - since < PERSON_WAIT_MS;
-  }
-
-  /**
-   * The policy operations commits from a device are judged knowing (gate.ts):
-   * those held here, and those the device said it does not hold, though its
-   * commits name them (node.ts, ops). A device holds every operation the commits
-   * it has name (it waited for them itself, or made them): one that does not
-   * named one that is no one's, and its commits are judged by the policy held,
-   * not waited on for ever.
-   */
-  private knownFrom(known: Set<string>, device: string | null): Set<string> {
-    const unheld = device ? this.unheld.get(device) : undefined;
-    return unheld?.size ? new Set([...known, ...unheld]) : known;
-  }
-
-  /** Commits' verdicts, kept between gates (gate.ts, GateContext.cache). */
-  private readonly verdicts = new Map<string, [string, { commit: string; by: string | null } | null][]>();
-
-  /** Operations a device said it does not hold, though commits it sent name them (knownFrom). */
-  private readonly unheld = new Map<string, Set<string>>();
-  /** The device whose work is being brought in (inside host.serial): whose commits the gate judges. */
-  private bringing: string | null = null;
-
-  /**
-   * Bring in what came from this person's backup (0115, inside host.serial): as
-   * work from one of their own devices, this one. Commits no one known signed
-   * are theirs, judged by what they may change, as every device that takes the
-   * work from here judges them too.
-   */
-  async asOwnDevice<T>(fn: () => Promise<T>): Promise<T> {
-    this.bringing = this.node.myKey;
-    try {
-      return await fn();
-    } finally {
-      this.bringing = null;
-    }
-  }
-
-  /** Ask a device for the policy operations its commits name that this one lacks; those it does not hold, it says (unheld). */
-  private askFor(link: PeerLink, ops: string[]): void {
-    const unheld = this.unheld.get(link.key);
-    // People waited for (0121) are not operations to ask for: their joins come with the records.
-    const ask = ops.filter((id) => isHexKey(id) && !unheld?.has(id)).slice(0, 100);
-    if (ask.length) link.send({ type: 'ops', ids: ask });
-  }
-
-  /** The policy, people and cutoffs work is judged by, worked out once for each set of records (0071); null: no policy. */
-  private async gateContext() {
-    const id = this.node.identity;
-    const records = await id.records();
-    const digest = digestOf(records);
-    if (this.gateCache?.digest !== digest) {
-      const ctx = (async () => {
-        const policy = await id.policy(records);
-        if (!policy.founded) return null;
-        const people = await id.people();
-        const byKey = new Map(people.flatMap((p) => p.keys.map((k) => [k, p.key] as const)));
-        const names = new Map(people.map((p) => [p.key, p.name]));
-        // Held whole (0121): an operation whose past is not all here is not known, so work naming it waits for the rest, and
-        // is not judged by a policy short of someone's join.
-        const known = rootedOps(records.filter((r) => r.kind === 'policy').map((r) => ({ id: r.subject, parents: r.parents ?? [] })));
-        // Servers, now or before (0099): the keys whose joins as a server counted.
-        const servers = await id.everServers(records);
-        return { policy, known, servers, personOf: (k: string) => byKey.get(k) ?? null, nameOf: (p: string) => names.get(p) ?? (servers.has(p) ? 'a server' : null), cutKeys: await id.cutKeys() };
-      })();
-      this.gateCache = { digest, ctx };
-      ctx.catch(() => {
-        if (this.gateCache?.ctx === ctx) this.gateCache = null;
-      });
-    }
-    return this.gateCache.ctx;
-  }
-
-  /** The policy operations the commits `theirs` brings to `ours` name and this device lacks (gate.ts, policyWaits). */
-  private async policyWaits(ours: string | null, theirs: string, device: string): Promise<string[]> {
-    const ctx = await this.gateContext();
-    return ctx ? policyWaits(this.host.git, ours, theirs, this.knownFrom(ctx.known, device)) : [];
-  }
-
-  /** Try a device's sync again later, backing off (0071). */
-  private retryLater(remote: string): void {
-    if (this.closed || this.retries.has(remote)) return;
-    const ms = Math.min((this.retryMs.get(remote) ?? 1000) * 2, 60_000);
-    this.retryMs.set(remote, ms);
-    const timer = setTimeout(() => {
-      this.retries.delete(remote);
-      const link = this.linkTo.get(remote);
-      if (link && link.accepted && !link.closed) void this.syncFrom(link);
-    }, ms);
-    timer.unref();
-    this.retries.set(remote, timer);
-  }
-
-  /** Try every sync that waits now (records came). */
   /** A device as the log says it: its name (said by it, so made safe to log) and the start of its key. */
   private said(link: PeerLink): string {
     return `${saidByPeer(link.remote ?? link.hello?.name ?? 'a device', 60)} (${link.key.slice(0, 8)}…)`;
   }
-
-  private retryNow(): void {
-    for (const [remote, timer] of [...this.retries]) {
-      clearTimeout(timer);
-      this.retries.delete(remote);
-      const link = this.linkTo.get(remote);
-      if (link && link.accepted && !link.closed) void this.syncFrom(link);
-    }
-  }
-
-  /** Work held back until the policy it names has come: tried again shortly (gate.ts). */
-  private readonly waitingForPolicy = new Set<string>();
 
   /** What the node needs of this host (the same for a node just joined). */
   private memberOptions() {
@@ -702,80 +506,10 @@ export class Peers {
   /** When the announcement waiting is due (ms since 1970). */
   private announceAt = 0;
 
-  /**
-   * Whether this device has every branch the device says it has, as far as it
-   * goes or further: then fetching its branches would bring nothing. Its
-   * tracking branches (`<device>/<branch>`) are moved to what it said, as a
-   * fetch would. (Device data is fetched apart: syncData.)
-   */
-  private async upToDate(link: PeerLink): Promise<boolean> {
-    const theirs = link.heads;
-    if (!theirs) return false;
-    const mine = await this.node.heads();
-    for (const [branch, oid] of Object.entries(theirs)) {
-      const here = mine[branch];
-      if (here === oid) continue;
-      if (!here || !(await this.host.git.isAncestor(oid, here))) return false;
-    }
-    const remote = link.remote!;
-    // Its spaces this person may read, likewise (0066): each held here as far, in this device's history of it.
-    for (const [name, oid] of Object.entries(link.spaces ?? {})) {
-      const m = /^([0-9a-f]{32})\/(.+)$/.exec(name);
-      if (!m) continue;
-      const here = (await this.host.git.commitAt(spaceRef(m[1]!, m[2]!))) ?? '';
-      if (here !== oid && (!here || !(await this.host.git.isAncestor(oid, here)))) return false;
-    }
-    const tracking = new Map((await this.branchesOf(remote)).map((b) => [b.branch, b.oid]));
-    // Each from what it was (0071): a fetch under way meanwhile is not moved back.
-    const moves = Object.entries(theirs).filter(([b, oid]) => tracking.get(b) !== oid).map(([b, oid]) => ({ name: `refs/remotes/${remote}/${b}`, oid, expect: tracking.get(b) ?? null }));
-    if (moves.length) await this.host.git.setRefs(moves, { mayFail: true });
-    return true;
-  }
-
-  /**
-   * Whether a member reached through a tunnel syncs through a server instead
-   * (0099, as the owner chose: "Live editing only"): a server connected here that
-   * the member is connected to too holds both their work and merges it, so the two
-   * need not fetch from each other through it; the tunnel carries their live rooms.
-   */
-  private syncsThroughServer(link: PeerLink): boolean {
-    const n = this.node;
-    if (n.can(n.myKey, 'relay') || n.can(link.key, 'relay') || n.via(link.key) !== 'tunnel') return false;
-    // Not a server that has kept not taking this device's work in (0112): it may be broken, or withholding it.
-    const now = Date.now();
-    const relied = (key: string) => {
-      const since = this.behind.get(key);
-      return since === undefined || now - since < SERVER_BEHIND_MS;
-    };
-    const servers = new Set([...n.links.values()].filter((l) => l.accepted && !l.closed && n.can(l.key, 'relay') && relied(l.key)).map((l) => l.key));
-    // The member is connected to one of them, as that server says (it told this device whom it is connected to).
-    return [...n.links.values()].some((l) => servers.has(l.key) && l.present.has(link.key));
-  }
-
-  /**
-   * Whether a server this device relies on to pass a member's work on holds it
-   * (0121): its branch, as fetched from it here, holds the member's latest, as the
-   * member said it. Not as the server says its branch (0243): a server's word alone
-   * changes nothing, and a member whose work no server's fetched branch has is
-   * fetched from directly (a server showing each member only that member's work,
-   * or saying it holds what it does not).
-   */
-  private async serverHoldsTheirs(link: PeerLink): Promise<boolean> {
-    const n = this.node;
-    const git = this.host.git;
-    const branch = await this.host.branchName().catch(() => null);
-    const theirs = branch ? link.heads?.[branch] : undefined;
-    if (!branch || !theirs) return true;
-    for (const l of n.links.values()) {
-      if (!l.accepted || l.closed || !l.remote || !n.can(l.key, 'relay') || !l.present.has(link.key)) continue;
-      const fetched = await git.commitAt(`refs/remotes/${l.remote}/${branch}`);
-      if (fetched && (fetched === theirs || (await git.isAncestor(theirs, fetched)))) return true;
-    }
-    return false;
-  }
-
   /** When work from another device was last brought in here (0112: a server's status says it); null, not since starting. */
-  lastBrought: number | null = null;
+  get lastBrought(): number | null {
+    return this.sync.lastBrought;
+  }
 
   /** Since when each device connected has not held this device's latest work (0112, 0551), by its device key. */
   private readonly behind = new Map<string, number>();
@@ -825,97 +559,12 @@ export class Peers {
     return { holdsMine: holds, behindSince: this.behind.get(link.key) ?? null };
   }
 
-  /** Fetch from a device and bring its work in; one at a time per device, again if asked meanwhile. */
   syncFrom(link: PeerLink): Promise<void> {
-    if (this.closed) return Promise.resolve();
-    // Through a server (0121): nothing to fetch from the member while it holds their latest; one that has not taken it
-    // in a while after they said it (it fetches too), fetched from the member after all.
-    if (this.syncsThroughServer(link)) return this.serverHoldsTheirs(link).then((held) => (held ? undefined : this.unlessServerCatchesUp(link)));
-    return this.syncNow(link);
+    return this.sync.syncFrom(link);
   }
 
-  /** Members' work a server lacked when they said it, looked at again once it has had time to take it in (0121). */
-  private readonly catchingUp = new Map<string, NodeJS.Timeout>();
-
-  private unlessServerCatchesUp(link: PeerLink): void {
-    if (this.catchingUp.has(link.key)) return;
-    const t = setTimeout(() => {
-      this.catchingUp.delete(link.key);
-      if (this.closed || link.closed) return;
-      const through = this.syncsThroughServer(link);
-      void (through ? this.serverHoldsTheirs(link) : Promise.resolve(false))
-        .then((held) => (held ? undefined : this.syncNow(link)))
-        .catch(() => undefined);
-    }, SERVER_CATCHUP_MS);
-    t.unref();
-    this.catchingUp.set(link.key, t);
-  }
-
-  private syncNow(link: PeerLink): Promise<void> {
-    if (this.closed) return Promise.resolve();
-    const remote = link.remote!;
-    // The newest link to it counts, whichever started the sync under way.
-    if (!link.closed || !this.linkTo.has(remote)) this.linkTo.set(remote, link);
-    const running = this.fetching.get(remote);
-    if (running) {
-      this.again.add(remote);
-      return running;
-    }
-    const run = (async () => {
-      do {
-        this.again.delete(remote);
-        const l = this.linkTo.get(remote) ?? link;
-        if (l.closed) return;
-        if (await this.upToDate(l)) {
-          this.retryMs.delete(remote);
-          continue;
-        }
-        const asked = Date.now();
-        // Not fetched (the network, the device busy): tried again, and anything asked meanwhile still is.
-        if (!(await this.node.fetch(remote))) {
-          this.retryLater(remote);
-          continue;
-        }
-        this.timing(`fetched branches from ${remote} in ${Date.now() - asked} ms`);
-        if (l.hello?.workspace !== this.node.ws.id) return; // a fork: fetched, never merged on its own
-        if (this.closed) return;
-        if (await this.bringIn(l)) this.retryLater(remote);
-        else this.retryMs.delete(remote);
-      } while (this.again.has(remote) && !this.closed);
-    })().catch((e: Error) => {
-      this.host.log(`peers: syncing with ${remote} failed: ${e.message}`);
-      this.retryLater(remote);
-    }).finally(() => this.fetching.delete(remote));
-    this.fetching.set(remote, run);
-    return run;
-  }
-
-  /**
-   * Fetch the device data a device has that this one lacks (run outputs), and take it: in a
-   * queue of its own (0062), so it never waits on its branches being
-   * brought in (a merge, rooms settling). One at a time per device, again if
-   * asked meanwhile.
-   */
   syncData(link: PeerLink): Promise<void> {
-    if (this.closed || !this.data || link.hello?.workspace !== this.node.ws.id) return Promise.resolve();
-    const remote = link.remote!;
-    const running = this.fetchingData.get(remote);
-    if (running) {
-      this.againData.add(remote);
-      return running;
-    }
-    const run = (async () => {
-      do {
-        this.againData.delete(remote);
-        if (!(await this.data!.lacks(link.data))) continue;
-        const asked = Date.now();
-        if (!(await this.node.fetchData(remote))) return;
-        this.timing(`fetched device data from ${remote} in ${Date.now() - asked} ms`);
-        await this.data!.adopt(remote, link.key);
-      } while (this.againData.has(remote) && !this.closed);
-    })().catch((e: Error) => this.host.log(`peers: taking ${remote}’s device data failed: ${e.message}`)).finally(() => this.fetchingData.delete(remote));
-    this.fetchingData.set(remote, run);
-    return run;
+    return this.sync.syncData(link);
   }
 
   /** The devices connected of this workspace, accepted. */
@@ -923,103 +572,8 @@ export class Peers {
     return [...this.node.links.values()].filter((l) => l.accepted && l.hello?.workspace === this.node.ws.id);
   }
 
-  /** A step's timing, logged when asked for (KURAA_TIMINGS). */
-  private timing(m: string): void {
-    if (process.env.KURAA_TIMINGS) this.host.log(`peers timing: ${m}`);
-  }
-
-  /** Sync with every connected device now. */
-  async syncAll(): Promise<string> {
-    const links = [...this.node.links.values()].filter((l) => l.accepted);
-    await Promise.all(links.flatMap((l) => [this.syncFrom(l), this.syncData(l)]));
-    return links.length ? `Synced with ${links.map((l) => l.remote).join(', ')}` : 'No other device is connected';
-  }
-
-  /** The branches a device has, from what was fetched. */
-  private async branchesOf(remote: string): Promise<{ branch: string; oid: string }[]> {
-    return (await this.host.git.refs(`refs/remotes/${remote}/`))
-      .map(({ name, oid }) => ({ branch: name.slice(`refs/remotes/${remote}/`.length), oid }))
-      .filter((b) => b.branch !== 'HEAD');
-  }
-
-  /**
-   * Bring a device's branches in. Of two devices, the one with the lower key
-   * makes the merges, and the other only fast-forwards (0077): two devices that
-   * merge differently would each make their own merge of the same work, and
-   * their histories would part; and devices that each merged the others' merges
-   * at once would each make a new one, and could go on so for ever.
-   */
-  private async bringIn(link: PeerLink): Promise<boolean> {
-    const remote = link.remote!;
-    const forwardOnly = this.takesMergesOf(link);
-    let retry = false;
-    // Each on its own (0071): one that fails (a file in the way, the policy not here yet) holds up none of the others.
-    for (const { branch, oid } of await this.branchesOf(remote)) {
-      try {
-        if (await this.bringBranch(branch, oid, link, forwardOnly)) retry = true;
-      } catch (e) {
-        this.host.log(`peers: bringing in ${branch} from ${remote} failed: ${(e as Error).message}`);
-        retry = true;
-      }
-    }
-    // Its spaces this person may read (0066): node.ts serves only those; taken only if this device's person and the
-    // sender's both read the space by the policy here (0071), so no one plants a made-up space in others' folders.
-    for (const { name: ref, oid } of await this.host.git.refs(`${PEER_SPACES}${remote}/`)) {
-      const m = new RegExp(`^${PEER_SPACES}${remote}/([0-9a-f]{32})/heads/(.+)$`).exec(ref);
-      if (!m) continue;
-      const [, id, branch] = m as unknown as [string, string, string];
-      const key = `${remote}/${ref}`;
-      const mineAccess = this.node.spaceAccess(this.node.myKey, id);
-      const theirsAccess = this.node.spaceAccess(link.key, id);
-      // Its operation not here yet: tried again once it may have come.
-      if (mineAccess === 'unknown' || theirsAccess === 'unknown') {
-        retry = true;
-        continue;
-      }
-      if (mineAccess === 'no' || theirsAccess === 'no') continue;
-      try {
-        if (await this.bringSpace(id, branch, oid, link, forwardOnly, key)) retry = true;
-      } catch (e) {
-        if (e instanceof NotBrought) {
-          if (this.notBrought.get(key) !== oid) this.host.log(`peers: ${remote}'s history of a space ${e.message}`);
-          this.notBrought.set(key, oid);
-          continue;
-        }
-        this.host.log(`peers: bringing in a space's ${branch} from ${remote} failed: ${(e as Error).message}`);
-        retry = true;
-      }
-    }
-    return retry;
-  }
-
-  /**
-   * Whether this device only takes a device's merges, that one making the merges of the two (0077). A server makes the
-   * merges (0099: it brings together work made apart, members never online at once), and a member takes its merges;
-   * between two others, people or servers, the lower key, as ever. Still one merger for each pair. Between two servers
-   * (0112), as between two people: the lower key, else both would merge each other's merges for ever.
-   */
-  private takesMergesOf(link: PeerLink): boolean {
-    const meServer = this.node.can(this.node.myKey, 'merge');
-    const themServer = this.node.can(link.key, 'merge');
-    return meServer === themServer ? link.key < this.node.myKey : themServer;
-  }
-
-  /**
-   * Whether work a device has (`oid`) is held already by another device connected here whose merges this one takes
-   * (takesMergesOf), as it said or as it was fetched (`tips`): that one merges this device's work with it, and this one
-   * takes its merge then, rather than making one of its own (0077). One merger for each pair was not enough: of three
-   * devices, the middle one merged the lowest's merges as they came to it from the highest, which took them as they
-   * were, and the lowest merged the middle one's merges; each made a merge the other lacked, and went on so for ever.
-   */
-  private async mergerHolds(link: PeerLink, oid: string, tips: (l: PeerLink, remote: string) => Promise<(string | null | undefined)[]>): Promise<boolean> {
-    for (const l of this.node.links.values()) {
-      if (l.key === link.key || !l.accepted || l.closed || !l.remote || l.hello?.workspace !== this.node.ws.id || !this.takesMergesOf(l)) continue;
-      for (const tip of new Set(await tips(l, l.remote))) {
-        // A commit said and not fetched yet is not here: not its ancestor, as far as git can tell.
-        if (tip && (tip === oid || (await this.host.git.isAncestor(oid, tip)))) return true;
-      }
-    }
-    return false;
+  syncAll(): Promise<string> {
+    return this.sync.syncAll();
   }
 
   /**
@@ -1028,99 +582,6 @@ export class Peers {
    */
   async onlyHere(): Promise<string[]> {
     return onlyHere(this.host.git, await this.node.heads());
-  }
-
-  /** Whether `mine` holds `theirs` already (nothing to bring in), or the commit is not here. */
-  private async holds(mine: string, theirs: string): Promise<boolean> {
-    return !!mine && (mine === theirs || (await this.host.git.isAncestor(theirs, mine)));
-  }
-
-  /** Bring a device's history of a space in (Host.bringSpace), as a branch is (bringBranch). Whether it waits for the policy. */
-  private async bringSpace(id: string, branch: string, oid: string, link: PeerLink, forwardOnly: boolean, key: string): Promise<boolean> {
-    const own = spaceRef(id, branch);
-    const mineNow = async () => (await this.host.git.commitAt(own)) ?? '';
-    if (await this.holds(await mineNow(), oid)) return false;
-    return this.host.serial(async () => {
-      // Closing: brought in no more (the write rules are let go of once syncs have stopped).
-      if (this.closed) return false;
-      const mine = await mineNow();
-      if (await this.holds(mine, oid)) return false;
-      // Merging differently (0071): as for branches, only the other makes the merges.
-      const merger = (l: PeerLink, remote: string) => this.host.git.commitAt(`${PEER_SPACES}${remote}/${id}/heads/${branch}`).then((fetched) => [l.spaces?.[`${id}/${branch}`], fetched]);
-      if (mine && !(await this.host.git.isAncestor(mine, oid)) && (forwardOnly || (await this.mergerHolds(link, oid, merger)))) {
-        if (forwardOnly && !this.waiting.has(key) && this.node.mergesDiffer(link.key)) this.host.log(`peers: ${link.remote} merges differently from this device (another version of kuraa?); its work in a space comes in once it has merged this device's`);
-        this.waiting.add(key);
-        return false;
-      }
-      this.waiting.delete(key);
-      const waits = await this.policyWaits(mine || null, oid, link.key);
-      try {
-        if (waits.length) throw new WaitingForPolicy(waits);
-        this.bringing = link.key;
-        const outcome = await this.host.bringSpace(id, branch, oid).finally(() => void (this.bringing = null));
-        this.waitingForPolicy.delete(key);
-        this.notBrought.delete(key);
-        if (outcome.kind !== 'same') {
-          this.lastBrought = Date.now();
-          this.host.log(`peers: brought in a space's ${branch} from ${link.remote}${describeOutcome(outcome)}`);
-        }
-        return false;
-      } catch (e) {
-        if (!(e instanceof WaitingForPolicy)) throw e;
-        this.askFor(link, e.heads);
-        if (!this.waitingForPolicy.has(key)) this.host.log(`peers: ${link.remote}'s work in a space is ${e.message}`);
-        this.waitingForPolicy.add(key);
-        return true;
-      }
-    });
-  }
-
-  /**
-   * Bring a device's commit into a branch (Host.bringBranch). `forwardOnly`: only
-   * if no merge is needed (the other device will make it, and this one take it then).
-   * The commit as checked, not its ref again (a fetch may move that meanwhile).
-   * Whether it waits for the workspace's policy (tried again).
-   */
-  private async bringBranch(branch: string, oid: string, link: PeerLink, forwardOnly: boolean): Promise<boolean> {
-    const mineNow = async () => (await this.host.git.resolve(`refs/heads/${branch}`)) ?? '';
-    // Held already: nothing to do, and nothing waits in the queue for it (0071).
-    if (await this.holds(await mineNow(), oid)) return false;
-    return this.host.serial(async () => {
-      if (this.closed) return false;
-      const current = await this.host.branchName();
-      const mine = await mineNow();
-      if (await this.holds(mine, oid)) return false;
-      const from = link.remote ?? branch;
-      // Or held by a device that merges this one's work (mergerHolds): its merge taken, once made.
-      const merger = (l: PeerLink, remote: string) => this.host.git.commitAt(`refs/remotes/${remote}/${branch}`).then((fetched) => [l.heads?.[branch], fetched]);
-      if (mine && !(await this.host.git.isAncestor(mine, oid)) && (forwardOnly || (await this.mergerHolds(link, oid, merger)))) {
-        if (forwardOnly && !this.waiting.has(`${from}/${branch}`) && this.node.mergesDiffer(link.key)) this.host.log(`peers: ${from} merges differently from this device (another version of kuraa?); its work on ${branch} comes in once it has merged this device's`);
-        this.waiting.add(`${from}/${branch}`);
-        return false;
-      }
-      this.waiting.delete(`${from}/${branch}`);
-      let outcome;
-      try {
-        // Waiting for the policy is known before the room's edits are committed for it (0071).
-        const waits = await this.policyWaits(mine || null, oid, link.key);
-        if (waits.length) throw new WaitingForPolicy(waits);
-        this.bringing = link.key;
-        outcome = await this.host.bringBranch(branch, oid).finally(() => void (this.bringing = null));
-      } catch (e) {
-        if (!(e instanceof WaitingForPolicy)) throw e;
-        this.askFor(link, e.heads);
-        // The policy travels with the records, which come with every hello: soon (retryLater, retryNow).
-        if (!this.waitingForPolicy.has(`${from}/${branch}`)) this.host.log(`peers: ${from}'s work on ${branch} is ${e.message}`);
-        this.waitingForPolicy.add(`${from}/${branch}`);
-        return true;
-      }
-      this.waitingForPolicy.delete(`${from}/${branch}`);
-      if (branch === current && outcome.kind !== 'same') {
-        this.lastBrought = Date.now();
-        this.host.log(`peers: brought in ${branch} from ${from}${describeOutcome(outcome)}`);
-      }
-      return false;
-    });
   }
 
   /** The workspace's people and devices, as this person manages them (0066, 0072, 0099, 0433, 0508): members.ts. */
@@ -1323,14 +784,12 @@ export class Peers {
     this.holdingClock.stop();
     this.elsewhere.stop();
     this.stopBudget();
-    for (const t of this.catchingUp.values()) clearTimeout(t);
-    for (const t of this.retries.values()) clearTimeout(t);
-    this.retries.clear();
+    this.sync.stop();
     this.stopRefs?.();
     this.data?.close();
     // Let fetches under way finish, but not hold closing up for long.
     let timer: NodeJS.Timeout | undefined;
-    await Promise.race([Promise.allSettled([...this.fetching.values(), ...this.fetchingData.values()]), new Promise((r) => (timer = setTimeout(r, 5000)))]);
+    await Promise.race([Promise.allSettled(this.sync.underWay()), new Promise((r) => (timer = setTimeout(r, 5000)))]);
     clearTimeout(timer);
     this.rooms?.close();
     await Promise.all([this.node.close(), judging?.catch(() => undefined)]);

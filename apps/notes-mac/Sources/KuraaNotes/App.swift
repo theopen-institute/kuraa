@@ -1,11 +1,14 @@
 // The notes app (0601's spike): one box to search or make a note, the notes holding what is typed below it, the chosen
 // note under them. Everything shown comes from the folder, read at start; sync starts after the first frame.
 //
-// Its settings, for the spike, from its environment:
+// Sync from the window (Sync menu, and the window's foot): an invite link for Kuraa or another notes app to join these
+// notes by, or another notes workspace joined by one (Host.swift). Its settings, for development, from its environment:
 //   KURAA_NOTES_DIR      the notes (default: ~/Library/Application Support/Kuraa Notes/Notes)
 //   KURAA_NOTES_DATA     its own data: its keys, apart from Kuraa's (default: … /Kuraa Notes/Data)
-//   KURAA_NOTES_BUNDLES  packages/host-bare/dist, where notes.bundle is; unset, no sync
+//   KURAA_NOTES_BUNDLES  where notes.bundle is (packages/host-bare/dist); unset, the app's own (Resources/host, put
+//                        there by scripts/make-app.mjs), else no sync
 //   KURAA_INVITE         an invite link to a workspace, joined where the notes' folder is not there yet
+//   KURAA_NOTES_JOIN     an invite link joined as Sync › Join a Workspace… joins one, once sync is up (to try it)
 import AppKit
 import SwiftUI
 
@@ -24,6 +27,9 @@ let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .u
 let notesFolder = env["KURAA_NOTES_DIR"].map { URL(fileURLWithPath: $0) } ?? support.appendingPathComponent("Notes")
 let dataFolder = env["KURAA_NOTES_DATA"].map { URL(fileURLWithPath: $0) } ?? support.appendingPathComponent("Data")
 let invite = env["KURAA_INVITE"]
+/** Where the host's bundle is: as said, else the app's own; none, and the app keeps notes without sync. */
+let bundlesFolder: URL? = env["KURAA_NOTES_BUNDLES"].map { URL(fileURLWithPath: $0) }
+  ?? Bundle.main.resourceURL.map { $0.appendingPathComponent("host") }.flatMap { FileManager.default.fileExists(atPath: $0.appendingPathComponent("notes.bundle").path) ? $0 : nil }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
   var host: NotesHost?
@@ -66,13 +72,32 @@ struct KuraaNotesApp: App {
           print("notes: first frame \(ms) ms after the process started; \(store.notes.count) notes read in \(String(format: "%.1f", store.loadMs)) ms")
           // After the first frame: nothing shown waits for sync.
           DispatchQueue.main.async {
-            if let bundles = env["KURAA_NOTES_BUNDLES"] {
-              host.start(folder: notesFolder, data: dataFolder, bundles: URL(fileURLWithPath: bundles), invite: invite)
+            if let bundlesFolder {
+              host.start(folder: notesFolder, data: dataFolder, bundles: bundlesFolder, invite: invite)
+              if let link = env["KURAA_NOTES_JOIN"] {
+                Task {
+                  do {
+                    try await host.untilReady()
+                    try await host.join(link)
+                    print("notes: joined")
+                  } catch {
+                    print("notes: \(error.localizedDescription)")
+                  }
+                }
+              }
+            } else {
+              print("notes: no notes.bundle (KURAA_NOTES_BUNDLES, or the app's Resources/host): not syncing")
             }
           }
         }
     }
     .defaultSize(width: 760, height: 640)
+    .commands {
+      CommandMenu("Sync") {
+        Button("Invite a Device…") { host.sheet = .invite }.disabled(!host.ready)
+        Button("Join a Workspace…") { host.sheet = .join }.disabled(bundlesFolder == nil || host.joining != nil)
+      }
+    }
   }
 }
 
@@ -126,13 +151,26 @@ struct NotesView: View {
       HStack {
         Text("\(store.shown.count) of \(store.notes.count) notes").foregroundStyle(.secondary)
         Spacer()
-        Text(host.said).foregroundStyle(.secondary)
+        Menu {
+          Button("Invite a Device…") { host.sheet = .invite }.disabled(!host.ready)
+          Button("Join a Workspace…") { host.sheet = .join }.disabled(bundlesFolder == nil || host.joining != nil)
+        } label: {
+          Text(host.joining ?? (bundlesFolder == nil ? "Not syncing" : host.said)).foregroundStyle(.secondary)
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize()
       }
       .font(.caption)
       .padding(.horizontal, 8)
       .padding(.vertical, 4)
     }
     .onAppear { focus = .search }
+    .sheet(item: $host.sheet) { sheet in
+      switch sheet {
+      case .invite: InviteSheet(host: host)
+      case .join: JoinSheet(host: host)
+      }
+    }
     .background(
       Button("") { focus = .search }.keyboardShortcut("l", modifiers: .command).hidden()
     )
@@ -143,5 +181,92 @@ struct NotesView: View {
     let i = store.shown.firstIndex { $0.file == store.selected } ?? (by > 0 ? -1 : store.shown.count)
     store.selected = store.shown[max(0, min(store.shown.count - 1, i + by))].file
     return .handled
+  }
+}
+
+/** Which of sync's dialogs is up. */
+enum SyncSheet: String, Identifiable {
+  case invite, join
+  var id: String { rawValue }
+}
+
+/** An invite link to these notes: for Kuraa (or another notes app) to join them by. */
+struct InviteSheet: View {
+  @ObservedObject var host: NotesHost
+  @Environment(\.dismiss) private var dismiss
+  @State private var link: String?
+  @State private var error: String?
+  @State private var copied = false
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      Text("Invite a device").font(.headline)
+      Text("Give this link to the device that is to have these notes. In Kuraa: File › Add a workspace… › Join from an invite link. It lets one device in, within 24 hours.")
+        .fixedSize(horizontal: false, vertical: true)
+      if let link {
+        HStack {
+          TextField("", text: .constant(link)).textFieldStyle(.roundedBorder).font(.system(.body, design: .monospaced))
+          Button(copied ? "Copied" : "Copy") {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(link, forType: .string)
+            copied = true
+          }
+        }
+      } else if let error {
+        Text(error).foregroundStyle(.red)
+      } else {
+        ProgressView().controlSize(.small)
+      }
+      HStack {
+        Spacer()
+        Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
+      }
+    }
+    .padding(20)
+    .frame(width: 480)
+    .task {
+      do { link = try await host.invite() } catch { self.error = error.localizedDescription }
+    }
+  }
+}
+
+/** Another notes workspace joined by an invite link, the notes here carried into it. */
+struct JoinSheet: View {
+  @ObservedObject var host: NotesHost
+  @Environment(\.dismiss) private var dismiss
+  @State private var link = ""
+  @State private var error: String?
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      Text("Join a workspace").font(.headline)
+      Text("Paste an invite link to a notes workspace, such as one this app made on another Mac. Your notes here are added to it and synced with it from then on; a copy of them as they are now is kept beside, in a folder “Notes before joining …”.")
+        .fixedSize(horizontal: false, vertical: true)
+      TextField("Invite link", text: $link).textFieldStyle(.roundedBorder).disabled(host.joining != nil)
+      if let error { Text(error).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true) }
+      HStack {
+        if let joining = host.joining {
+          ProgressView().controlSize(.small)
+          Text(joining).foregroundStyle(.secondary)
+        }
+        Spacer()
+        Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction).disabled(host.joining != nil)
+        Button("Join") {
+          error = nil
+          Task {
+            do {
+              try await host.join(link)
+              dismiss()
+            } catch {
+              self.error = error.localizedDescription
+            }
+          }
+        }
+        .keyboardShortcut(.defaultAction)
+        .disabled(link.trimmingCharacters(in: .whitespaces).isEmpty || host.joining != nil)
+      }
+    }
+    .padding(20)
+    .frame(width: 480)
   }
 }

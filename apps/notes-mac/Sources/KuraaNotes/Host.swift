@@ -2,62 +2,201 @@
 // so that nothing the app shows waits for it. Once it is ready the app saves through it, so that a save is never written
 // over what came meanwhile (merged with it); it commits what the app writes, syncs, and writes what other devices made,
 // which the app sees by watching the folder. On Bare's channel it says, a JSON object a line, that it is ready, how its
-// devices stand, whether saving is paused, and what it wrote of each save.
+// devices stand, whether saving is paused, what it wrote of each save, and the invite links asked of it.
+//
+// From the window (Sync menu): an invite link made, for Kuraa or another notes app to join these notes by; or another
+// workspace joined by one, the notes here carried into it (`join`).
 import BareKit
 import Foundation
+
+/** Why sync did what it did not, in words for the window. */
+struct SyncError: LocalizedError {
+  let message: String
+  var errorDescription: String? { message }
+}
 
 @MainActor
 final class NotesHost: ObservableObject {
   /** What the window's foot says of syncing. */
   @Published private(set) var said = "Not syncing yet"
+  /** Whether it is up (ready): an invite link can be made. */
+  @Published private(set) var ready = false
+  /** Joining another workspace, as it goes; nil when not. */
+  @Published private(set) var joining: String?
+  /** Which of sync's dialogs the window shows (App.swift). */
+  @Published var sheet: SyncSheet?
   /** The notes, which save through this host once it is ready. */
   weak var store: NoteStore?
   private var worklet: Worklet?
   private var ipc: IPC?
   private var started: Date?
+  /** Where it runs: the notes, the app's own data, the bundles (kept to start it again). */
+  private var place: (folder: URL, data: URL, bundles: URL)?
+  /** What it said last of failing: why a start or a join did not. */
+  private var failure: String?
+  private var readyWaiters: [CheckedContinuation<Void, Error>] = []
+  private var inviteWaiters: [CheckedContinuation<String, Error>] = []
+  private var exitWaiters: [CheckedContinuation<Void, Never>] = []
+  /** V8 set to keep less once, before the first worklet: a setting of the process's. */
+  private static var memorySet = false
 
   /**
-   * Started with the folder, the app's own data folder, and where the bundles are (`bundles`: packages/host-bare/dist in
-   * the spike); an invite link joins the workspace where the folder is not there yet.
+   * Started with the folder, the app's own data folder, and where the bundles are (in the app, its Resources/host; else
+   * packages/host-bare/dist); an invite link joins the workspace where the folder is not there yet.
    */
-  func start(folder: URL, data: URL, bundles: URL, invite: String?) {
+  func start(folder: URL, data: URL, bundles: URL, invite: String? = nil) {
     guard worklet == nil else { return }
+    place = (folder, data, bundles)
     started = Date()
+    failure = nil
     do {
       // V8 set to keep less (0601 §5): its heap about 11 MB smaller, the host's most held 71 → 55 MB, its ready a few
       // tens of ms later if at all. Before the first worklet starts.
-      Worklet.optimizeForMemory(true)
+      if !Self.memorySet {
+        Worklet.optimizeForMemory(true)
+        Self.memorySet = true
+      }
       let worklet = try Worklet()
       let ipc = try IPC(worklet: worklet)
       var arguments = [
         "KURAA_NOTES_DIR=\(folder.path)",
         "KURAA_NOTES_DATA=\(data.path)",
-        // libgit2 on the host's own thread, as the notes entry has it (build.mjs): no thread of libgit2's, and with it
-        // no git-worker.bundle.
+        // libgit2 alone, no git program beside it (as on a phone): its long calls on a thread of their own (build.mjs).
         "KURAA_GIT=libgit2-alone",
         "KURAA_DEVICE_NAME=\(Host.current().localizedName ?? "Mac") (notes)",
+        // The person the notes app is, where it is made a first time: named as this Mac's user is.
+        "KURAA_PERSON_NAME=\(NSFullUserName().isEmpty ? "Notes" : NSFullUserName())",
       ]
       if let invite { arguments.append("KURAA_INVITE=\(invite)") }
       try worklet.start(bundles.appendingPathComponent("notes.bundle"), arguments: arguments)
       self.worklet = worklet
       self.ipc = ipc
-      said = "Starting sync…"
+      said = invite == nil ? "Starting sync…" : "Joining…"
       Task { await listen(ipc) }
       Task {
         let code = await worklet.wait()
         print("host: worklet exited with \(code)")
-        self.said = "Sync stopped (\(code))"
-        self.store?.hostGone()
+        self.exited(worklet, code)
       }
     } catch {
       said = "Sync could not start: \(error)"
     }
   }
 
+  /** The worklet gone: every wait answered, the notes written by the app again. */
+  private func exited(_ w: Worklet, _ code: Int32) {
+    guard worklet === w else { return }
+    worklet = nil
+    ipc = nil
+    ready = false
+    if joining == nil { said = code == 0 ? "Sync stopped" : failure.map { "Sync failed: \($0)" } ?? "Sync stopped (\(code))" }
+    store?.hostGone()
+    let why = SyncError(message: failure ?? "Sync stopped (\(code))")
+    for c in readyWaiters { c.resume(throwing: why) }
+    for c in inviteWaiters { c.resume(throwing: why) }
+    for c in exitWaiters { c.resume() }
+    readyWaiters = []
+    inviteWaiters = []
+    exitWaiters = []
+  }
+
   /** Saved and stopped (the app quitting). */
   func close() async {
     guard let ipc else { return }
     try? await ipc.write(Data("{\"close\":true}\n".utf8))
+  }
+
+  /** Saved and stopped, and waited for: ended if it has not within 15 s. */
+  func stop() async {
+    guard let w = worklet else { return }
+    await close()
+    let ending = Task { @MainActor in
+      try? await Task.sleep(for: .seconds(15))
+      if self.worklet === w { w.terminate() }
+    }
+    await withCheckedContinuation { c in
+      if worklet !== w { c.resume() } else { exitWaiters.append(c) }
+    }
+    ending.cancel()
+  }
+
+  /** Until it is ready, or has failed (why, then). */
+  func untilReady() async throws {
+    if ready { return }
+    guard worklet != nil else { throw SyncError(message: failure ?? "Sync is not running") }
+    try await withCheckedThrowingContinuation { readyWaiters.append($0) }
+  }
+
+  /** An invite link to these notes, for one device to join by within `hours` (Kuraa, or another notes app). */
+  func invite(hours: Int = 24) async throws -> String {
+    guard let ipc, ready else { throw SyncError(message: "Sync is not running yet") }
+    let line = Data("{\"invite\":{\"hours\":\(hours)}}\n".utf8)
+    return try await withCheckedThrowingContinuation { c in
+      inviteWaiters.append(c)
+      Task {
+        do { try await ipc.write(line) } catch {
+          if !self.inviteWaiters.isEmpty { self.inviteWaiters.removeFirst().resume(throwing: error) }
+        }
+      }
+    }
+  }
+
+  /**
+   * Another workspace joined by an invite link, and the notes here carried into it: the host stopped (what was typed
+   * saved and committed first), the notes' folder set aside, the workspace joined where it was, then each note set aside
+   * added to it (one of the same name and other text kept beside, "… (this Mac)"), and committed and synced as any.
+   * Where the join fails, the folder set aside is put back as it was, and sync starts again on it. The folder set aside
+   * stays, beside, until the person removes it: nothing of theirs is deleted.
+   */
+  func join(_ link: String) async throws {
+    guard let place, let store else { throw SyncError(message: "Sync is not set up in this app") }
+    let fm = FileManager.default
+    joining = "Saving…"
+    defer { joining = nil }
+    store.writeEverything()
+    await stop()
+    let stamp = Date().formatted(.iso8601.year().month().day().time(includingFractionalSeconds: false)).replacingOccurrences(of: ":", with: ".")
+    let aside = place.folder.deletingLastPathComponent().appendingPathComponent("\(place.folder.lastPathComponent) before joining \(stamp)")
+    let had = fm.fileExists(atPath: place.folder.path)
+    if had { try fm.moveItem(at: place.folder, to: aside) }
+    store.reload()
+    joining = "Joining…"
+    start(folder: place.folder, data: place.data, bundles: place.bundles, invite: link.trimmingCharacters(in: .whitespacesAndNewlines))
+    do {
+      try await untilReady()
+    } catch {
+      // Put back as it was: what the join made of the folder in the Trash, the notes where they were.
+      await stop()
+      if fm.fileExists(atPath: place.folder.path) { try? fm.trashItem(at: place.folder, resultingItemURL: nil) }
+      if had { try? fm.moveItem(at: aside, to: place.folder) }
+      store.reload()
+      joining = nil
+      start(folder: place.folder, data: place.data, bundles: place.bundles)
+      throw SyncError(message: "Could not join: \(error.localizedDescription)")
+    }
+    joining = "Adding your notes…"
+    if had { carry(from: aside, into: place.folder) }
+    store.reload()
+  }
+
+  /** The notes in `from` added to `into`: one there by the same name with other text kept beside it, "… (this Mac)". */
+  private func carry(from: URL, into: URL) {
+    let fm = FileManager.default
+    let files = (try? fm.contentsOfDirectory(at: from, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
+    for src in files where NoteStore.kinds.contains(src.pathExtension.lowercased()) {
+      guard let text = try? String(contentsOf: src, encoding: .utf8) else { continue }
+      var dest = into.appendingPathComponent(src.lastPathComponent)
+      if let there = try? String(contentsOf: dest, encoding: .utf8) {
+        if there == text { continue }
+        let title = src.deletingPathExtension().lastPathComponent
+        var n = 1
+        repeat {
+          dest = into.appendingPathComponent("\(title) (this Mac\(n == 1 ? "" : " \(n)")).\(src.pathExtension)")
+          n += 1
+        } while fm.fileExists(atPath: dest.path)
+      }
+      do { try text.write(to: dest, atomically: true, encoding: .utf8) } catch { print("notes: could not carry \(src.lastPathComponent): \(error)") }
+    }
   }
 
   /** A note saved: the host writes it, merged with what came since `base` where the file has moved on (`saved`). */
@@ -87,7 +226,6 @@ final class NotesHost: ObservableObject {
         heard(line)
       }
     }
-    said = "Sync stopped"
   }
 
   private func heard(_ line: Data) {
@@ -97,8 +235,18 @@ final class NotesHost: ObservableObject {
       let ms = Int(Date().timeIntervalSince(started ?? Date()) * 1000)
       print("host: ready \(ms) ms after the worklet was started (inside: \(o["ms"] ?? "?") ms), memory \(o["memory"] ?? "?")")
       said = "Syncing"
+      ready = true
       // From now on the notes are saved through the host.
       store?.saver = { [weak self] file, base, text in self?.save(file, base: base, text: text) }
+      for c in readyWaiters { c.resume() }
+      readyWaiters = []
+    }
+    if let link = o["invite"] as? String, !inviteWaiters.isEmpty {
+      inviteWaiters.removeFirst().resume(returning: link)
+    }
+    if let error = o["error"] as? String {
+      print("host: error: \(error)")
+      if !inviteWaiters.isEmpty { inviteWaiters.removeFirst().resume(throwing: SyncError(message: error)) }
     }
     if let saved = o["saved"] as? [String: Any], let file = saved["path"] as? String, let text = saved["text"] as? String {
       store?.saved(file, text)
@@ -122,7 +270,11 @@ final class NotesHost: ObservableObject {
     }
     if let failed = o["failed"] as? String {
       print("host: failed: \(failed)")
-      said = "Sync failed: \(failed.split(separator: "\n").first ?? "")"
+      // Its first line, without the error's name where it has one.
+      let first = String(failed.split(separator: "\n").first ?? "")
+      let why = first.replacingOccurrences(of: #"^\w*Error: "#, with: "", options: .regularExpression)
+      failure = why
+      said = "Sync failed: \(why)"
     }
   }
 }

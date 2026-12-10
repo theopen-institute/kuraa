@@ -1,0 +1,145 @@
+// node apps/notes-mac/scripts/make-app.mjs [--no-build] [--adhoc | --sign <identity>] [--notarize] [--install]
+//
+// The notes app (0601) as a Mac app: apps/notes-mac/dist/Kuraa Notes.app, opened like any other. It carries its host
+// (packages/host-bare's notes.bundle, in Contents/Resources/host, with the 40-odd native addons the bundle loads from
+// beside it, as its header names them) and BareKit (Contents/Frameworks), so that it needs nothing of this repository
+// to run.
+//
+//   --no-build   the bundles and the Swift build as they are (else: node packages/host-bare/build.mjs, swift build -c release)
+//   --sign <id>  signed by that identity; by default this Mac's first "Developer ID Application" one, with the hardened
+//                runtime (V8 needs its JIT: entitlements.plist), each addon and the framework signed first
+//   --adhoc      signed by no one (`codesign -s -`): runs on this Mac, not elsewhere; no hardened runtime, which would
+//                refuse the addons (library validation needs a team)
+//   --notarize   sent to Apple's notary and stapled, for other Macs to open it: an App Store Connect key in
+//                APPLE_API_KEY (its .p8), APPLE_API_KEY_ID and APPLE_API_ISSUER, or a notarytool profile in
+//                APPLE_KEYCHAIN_PROFILE
+//   --install    copied to /Applications
+import { execFileSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import console from 'node:console';
+import { argv, env, execPath, exit } from 'node:process';
+import { fileURLToPath } from 'node:url';
+
+const APP_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
+const ROOT = join(APP_DIR, '../..');
+const DIST = join(ROOT, 'packages/host-bare/dist');
+const NAME = 'Kuraa Notes';
+const ID = 'org.kuraa.notes';
+const OUT = join(APP_DIR, 'dist', `${NAME}.app`);
+const has = (flag) => argv.includes(flag);
+const after = (flag) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] : undefined);
+const say = (m) => console.log(`make-app: ${m}`);
+const run = (cmd, args, o = {}) => execFileSync(cmd, args, { stdio: 'inherit', ...o });
+const read = (cmd, args) => execFileSync(cmd, args, { encoding: 'utf8' });
+
+// —— Built ——
+if (!has('--no-build')) {
+  say('building the host for Bare');
+  run(execPath, [join(ROOT, 'packages/host-bare/build.mjs')]);
+  say('building the app');
+  run('swift', ['build', '-c', 'release'], { cwd: APP_DIR });
+}
+const binary = join(APP_DIR, '.build/release/KuraaNotes');
+const framework = join(APP_DIR, '.build/release/BareKit.framework');
+for (const f of [binary, framework, join(DIST, 'notes.bundle')]) if (!existsSync(f)) throw new Error(`${f} is not there: build without --no-build`);
+
+// —— Put together ——
+say(`putting ${NAME}.app together`);
+rmSync(OUT, { recursive: true, force: true });
+const contents = join(OUT, 'Contents');
+for (const d of ['MacOS', 'Resources/host', 'Frameworks']) mkdirSync(join(contents, d), { recursive: true });
+cpSync(binary, join(contents, 'MacOS/KuraaNotes'));
+// The framework as it is, its links kept (ditto keeps them; a signature needs them).
+const fw = join(contents, 'Frameworks/BareKit.framework');
+run('ditto', [framework, fw]);
+// What linking needed, not running: its header and its stub (a signature refuses them at the framework's root).
+for (const p of ['Headers', 'BareKit.tbd', 'Versions/A/BareKit.tbd']) rmSync(join(fw, p), { recursive: true, force: true });
+// Apple silicon alone, as the addons are (prebuilds/darwin-arm64): BareKit's Intel half left out (93 → about 47 MB).
+const lib = join(fw, 'Versions/A/BareKit');
+if (read('lipo', ['-archs', lib]).trim().split(/\s+/).length > 1) run('lipo', [lib, '-thin', 'arm64', '-output', lib]);
+// Found from the app's Frameworks, not from beside the binary, where the Swift build put it.
+const rpaths = read('otool', ['-l', join(contents, 'MacOS/KuraaNotes')]);
+if (!rpaths.includes('@executable_path/../Frameworks')) run('install_name_tool', ['-add_rpath', '@executable_path/../Frameworks', join(contents, 'MacOS/KuraaNotes')]);
+
+// The host: its bundle, and each addon its header names, where it looks for them (beside it, "/../<path>").
+const host = join(contents, 'Resources/host');
+cpSync(join(DIST, 'notes.bundle'), join(host, 'notes.bundle'));
+const bundle = readFileSync(join(DIST, 'notes.bundle'));
+const nl = bundle.indexOf(10);
+const header = JSON.parse(bundle.subarray(nl + 1, bundle.indexOf(10, nl + 1)).toString());
+const addons = new Set();
+for (const resolved of Object.values(header.resolutions)) {
+  for (const to of Object.values(resolved)) if (to && typeof to === 'object' && typeof to.addon === 'string') addons.add(to.addon);
+}
+for (const a of addons) {
+  if (!a.startsWith('/../')) throw new Error(`an addon the bundle carries inside, not beside it: ${a}`);
+  const rel = a.slice('/../'.length);
+  if (!existsSync(join(DIST, rel))) throw new Error(`${rel} is not beside the bundle in ${DIST}: build again`);
+  mkdirSync(dirname(join(host, rel)), { recursive: true });
+  cpSync(join(DIST, rel), join(host, rel));
+}
+say(`${addons.size} addons carried`);
+
+const version = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version ?? '0.0.0';
+writeFileSync(join(contents, 'Info.plist'), `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>${NAME}</string>
+  <key>CFBundleDisplayName</key><string>${NAME}</string>
+  <key>CFBundleIdentifier</key><string>${ID}</string>
+  <key>CFBundleExecutable</key><string>KuraaNotes</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>${version}</string>
+  <key>CFBundleVersion</key><string>${version}</string>
+  <key>LSMinimumSystemVersion</key><string>14.0</string>
+  <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSPrincipalClass</key><string>NSApplication</string>
+  <key>NSLocalNetworkUsageDescription</key><string>Your notes sync with your other devices on this network.</string>
+</dict>
+</plist>
+`);
+
+// —— Signed ——
+const identities = read('security', ['find-identity', '-v', '-p', 'codesigning']);
+const identity = has('--adhoc') ? '-' : after('--sign') ?? /"(Developer ID Application: [^"]+)"/.exec(identities)?.[1] ?? '-';
+const hardened = identity !== '-';
+say(hardened ? `signing as ${identity}` : 'signing ad hoc (this Mac only)');
+const sign = (path, more = []) => run('codesign', ['--force', '--sign', identity, ...(hardened ? ['--options', 'runtime', '--timestamp'] : []), ...more, path], { stdio: ['ignore', 'ignore', 'inherit'] });
+for (const a of addons) sign(join(host, a.slice('/../'.length)));
+sign(join(contents, 'Frameworks/BareKit.framework'));
+const entitlements = join(APP_DIR, 'entitlements.plist');
+sign(join(contents, 'MacOS/KuraaNotes'), hardened ? ['--entitlements', entitlements] : []);
+sign(OUT, hardened ? ['--entitlements', entitlements] : []);
+run('codesign', ['--verify', '--deep', '--strict', OUT]);
+say('signature verified');
+
+// —— Notarized ——
+if (has('--notarize')) {
+  if (!hardened) throw new Error('--notarize needs a Developer ID signature, not --adhoc');
+  const auth = env.APPLE_KEYCHAIN_PROFILE
+    ? ['--keychain-profile', env.APPLE_KEYCHAIN_PROFILE]
+    : env.APPLE_API_KEY && env.APPLE_API_KEY_ID && env.APPLE_API_ISSUER
+      ? ['--key', env.APPLE_API_KEY, '--key-id', env.APPLE_API_KEY_ID, '--issuer', env.APPLE_API_ISSUER]
+      : null;
+  if (!auth) throw new Error('--notarize needs APPLE_API_KEY, APPLE_API_KEY_ID and APPLE_API_ISSUER, or APPLE_KEYCHAIN_PROFILE');
+  const zip = join(APP_DIR, 'dist', `${NAME}.zip`);
+  rmSync(zip, { force: true });
+  run('ditto', ['-c', '-k', '--keepParent', OUT, zip]);
+  say('sent to Apple\'s notary (a few minutes)');
+  run('xcrun', ['notarytool', 'submit', zip, ...auth, '--wait']);
+  run('xcrun', ['stapler', 'staple', OUT]);
+  rmSync(zip, { force: true });
+  say('notarized and stapled');
+}
+
+if (has('--install')) {
+  const to = `/Applications/${NAME}.app`;
+  rmSync(to, { recursive: true, force: true });
+  run('ditto', [OUT, to]);
+  say(`installed: ${to}`);
+}
+say(`made: ${OUT}`);
+exit(0);

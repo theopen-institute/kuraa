@@ -400,8 +400,21 @@ In this order, each its own step:
    hub (DevicePeople, your settings, 0479) in the notes host: what that costs it is to be measured.
 7. **Titles and files.** A title changed renames the file (a delete and an add to git); the same title made on two
    devices at once is two adds of one file. How each is resolved, and how the app shows a conflict git could not merge.
-8. **The app as an app.** A `.app` bundle carrying the host's bundles and their addons, signed and notarized; a hotkey
-   to bring it forward from anywhere; whether it stays in the menu bar.
+8. **The app as an app.** *Built (2026-12-10), but the hotkey and the menu bar:* `node apps/notes-mac/scripts/make-app.mjs`
+   makes `apps/notes-mac/dist/Kuraa Notes.app` (69 MB): the Swift build, BareKit (Apple silicon alone, as the addons
+   are), the notes bundle and the 40 addons its header names, in `Contents/Resources/host`, where the app looks when
+   `KURAA_NOTES_BUNDLES` is not set. Signed by this Mac's Developer ID with the hardened runtime (V8's JIT allowed:
+   `entitlements.plist`), each addon first; `--notarize` sends it to Apple's notary and staples it, `--install` copies it
+   to /Applications. A hotkey to bring it forward from anywhere, and whether it stays in the menu bar, to come.
+
+   **Sync from the window** (Sync menu, and the window's foot): *Invite a Device…* shows an invite link to these notes
+   (one device, 24 hours), for Kuraa's File › Add a workspace… › Join from an invite link, or another notes app; *Join a
+   Workspace…* joins one by its link, the notes here carried into it: the host stopped (what was typed saved and committed
+   first), the folder set aside beside it ("Notes before joining …", kept), the workspace joined where it was, each note set
+   aside added (one of the same name and other text beside it, "… (this Mac)"), committed and synced. A join that fails
+   puts the folder back. Only a notes workspace can be joined (the notes host refuses others), and Kuraa makes one only
+   by joining a notes app's, so the way between the two is the notes app's invite. The app's person is named as the Mac's
+   user (`NSFullUserName`), not yet one of their devices (6, above).
 9. **iPhone.** The same shape: BareKit is already there (0275), and background sync (0327) carries over.
 
 ## 6. The core's changes reviewed (2026-12-10)

@@ -108,6 +108,28 @@ describe('the notes host (0601)', () => {
     await until(() => git(kuraaDir, 'rev-parse', 'HEAD') === git(notesDir, 'rev-parse', 'HEAD'), 20_000, 'one history');
   });
 
+  it('lets Kuraa join the notes the notes app made, by its invite link', async () => {
+    // The notes app first, alone: its folder made a notes workspace, as its host does on its first start (notes.ts).
+    const notesDir = join(temp('app'), 'Notes');
+    mkdirSync(notesDir);
+    writeFileSync(join(notesDir, 'tides.md'), '# Tides\n\nThe tide was out.\n');
+    await initWorkspace(notesDir, 'Notes', { notes: true });
+    const bo = await createPerson('Bo', join(temp('bo'), 'person.json'));
+    notes = await startNotesHost({ dir: notesDir, types: [pandocMarkdown], peers: { bootstrap: testnet.bootstrap as never, signing: crypto.keyPair(), person: bo }, commitMs: 200, log: log('notes') });
+    // Its window's Invite a Device…, then Kuraa's Add a workspace… › Join from an invite link.
+    const invitation = await notes.peers!.inviteLink({ hours: 24, once: true });
+    const kuraaDir = join(temp('kuraa'), 'Notes');
+    const ada = await createPerson('Ada', join(temp('ada'), 'person.json'));
+    const signing = crypto.keyPair();
+    await joinWorkspace({ dir: kuraaDir, invitation, name: 'kuraa', person: ada, signing, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW });
+    expect(text(kuraaDir, 'tides.md')).toBe('# Tides\n\nThe tide was out.\n');
+    kuraa = await startHost({ dir: kuraaDir, peers: { bootstrap: testnet.bootstrap as never, signing, person: ada }, log: log('kuraa') });
+    // Kuraa reads it as a notes workspace (Markdown alone), merging as the notes host does.
+    expect(kuraa.host.mergeSignature).toBe(notes.mergeSignature);
+    writeFileSync(join(kuraaDir, 'gulls.md'), '# Gulls\n\nThree on the jetty.\n');
+    await until(() => text(notesDir, 'gulls.md') === '# Gulls\n\nThree on the jetty.\n', 30_000, 'Kuraa’s note in the app');
+  });
+
   it('saves what the app wrote merged with what came to the file since the app read it', async () => {
     const { notesDir } = await bothDevices();
     const read = text(notesDir, 'tides.md')!;

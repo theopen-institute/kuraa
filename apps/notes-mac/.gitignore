@@ -1,0 +1,5 @@
+# What Swift's package manager makes and fetches (0600).
+/.build/
+/.build-jsc/
+/.swiftpm/
+/Package.resolved

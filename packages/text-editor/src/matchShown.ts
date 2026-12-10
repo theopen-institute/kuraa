@@ -29,7 +29,7 @@ export function matchShown(): Plugin<DecorationSet> {
       apply(tr, set) {
         const asked = tr.getMeta(key) as { from: number; to: number } | null | undefined;
         if (asked === null) return DecorationSet.empty;
-        if (asked) return DecorationSet.create(tr.doc, [Decoration.inline(asked.from, asked.to, { class: 'search-match-shown' })]);
+        if (asked) return DecorationSet.create(tr.doc, [Decoration.inline(asked.from, asked.to, { class: 'editor-match-shown' })]);
         return set.map(tr.mapping, tr.doc);
       },
     },

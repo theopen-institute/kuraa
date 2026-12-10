@@ -3,7 +3,7 @@
 // once for each, and the way back from a document in a folder shown in a view of its own (0167).
 import { computed, type ShallowRef } from 'vue';
 import { browserStorage, type OpenIn } from '@kuraa-writer/page-kit';
-import type { Json } from '@kuraa-writer/feature-kit';
+import { FEATURE_CATEGORIES, type FeatureCategory, type Json } from '@kuraa-writer/feature-kit';
 import type { TreeFile } from './api.js';
 import type { FeatureHost } from './featureHost.js';
 import * as L from './layout.js';
@@ -120,8 +120,18 @@ export function useFolderViews(ctx: FolderViewsContext) {
     openFolderTab({ kind: 'folder', view: found.key, folder: '', paths: [...paths] }, how);
     return true;
   }
-  /** The folder views offered for files chosen together (0150). */
-  const selectionViews = () => fh.folderViews.value.filter((v) => v.view.selection === true);
+  /**
+   * The folder views offered for files chosen together (0150), by what their components do (0585's categories, in their
+   * order; one that says none last), so writing's (One text) is the first, before organising's (the graph, 0572), and
+   * not by the components' names.
+   */
+  const selectionViews = () => {
+    const rank = (v: (typeof fh.folderViews.value)[number]) => {
+      const at = FEATURE_CATEGORIES.indexOf(v.active.status.category as FeatureCategory);
+      return at < 0 ? FEATURE_CATEGORIES.length : at;
+    };
+    return fh.folderViews.value.filter((v) => v.view.selection === true).sort((a, b) => rank(a) - rank(b));
+  };
   /** The folder views offered for a folder (0142); where some say they are its only ones, those alone (0164: a set's list). */
   function offeredViews(folder: string) {
     const asks = (v: (typeof fh.folderViews.value)[number], q: 'offers' | 'only', absent: boolean) => {

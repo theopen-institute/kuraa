@@ -45,7 +45,8 @@ test('a component’s page part from a package: loaded by the page, sharing its 
     // Its line at the foot of the document's ⋯ menu.
     await page.getByTestId('document-menu-button').click();
     await expect(page.getByTestId('acme-hello')).toHaveText('Hello from a package');
-    expect(problems.filter((p) => /acme\.hello|component/i.test(p))).toEqual([]);
+    // Not a font's ("downloadable font: … used as component in glyph …", Firefox's sanitizer on a bundled face, 0561).
+    expect(problems.filter((p) => /acme\.hello|component/i.test(p) && !/downloadable font/i.test(p))).toEqual([]);
 
     // Served only from its own folder, and kept for good (a new version is another address).
     const ok = await page.request.get(`${hub.url}/components/acme.hello/1.2.3/client.mjs`);

@@ -45,7 +45,7 @@ test('the inspector beside the document: fields, notes, a bookmark, its history,
     const inspector = page.getByTestId('inspector');
     await expect(inspector).toBeVisible();
     // Each component's sections, in order; the history and the workspace's notes start shut.
-    await expect(inspector.locator('.inspector-heading')).toHaveText(['Synopsis', 'Details', 'Fields', 'Notes', 'Words', 'Bookmarks', 'History', 'Project notes', 'Project bookmarks']);
+    await expect(inspector.locator('.inspector-heading')).toHaveText(['Synopsis', 'Details', 'Fields', 'Notes', 'Words', 'Bookmarks', 'Local graph', 'History', 'Project notes', 'Project bookmarks']);
     await expect(page.getByTestId('words-section-count')).toHaveText('4');
 
     // Fields: a choice set, into the header; the checkbox's default shown faint, then checked.

@@ -81,6 +81,9 @@ for (const a of addons) {
 }
 say(`${addons.size} addons carried`);
 
+// Its icon, drawn (icon.swift: Kuraa's tile and pen, as lines of writing).
+run('swift', [join(APP_DIR, 'scripts/icon.swift'), join(contents, 'Resources/AppIcon.icns')]);
+
 const version = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version ?? '0.0.0';
 writeFileSync(join(contents, 'Info.plist'), `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -91,6 +94,7 @@ writeFileSync(join(contents, 'Info.plist'), `<?xml version="1.0" encoding="UTF-8
   <key>CFBundleIdentifier</key><string>${ID}</string>
   <key>CFBundleExecutable</key><string>KuraaNotes</string>
   <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
   <key>CFBundleShortVersionString</key><string>${version}</string>
   <key>CFBundleVersion</key><string>${version}</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>

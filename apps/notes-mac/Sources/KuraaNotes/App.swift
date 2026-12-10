@@ -9,7 +9,9 @@
 //                        there by scripts/make-app.mjs), else no sync
 //   KURAA_INVITE         an invite link to a workspace, joined where the notes' folder is not there yet
 //   KURAA_NOTES_JOIN     an invite link joined as Sync › Join a Workspace… joins one, once sync is up (to try it)
+//   KURAA_NOTES_BACKGROUND=1  started without coming forward or taking the keys (a script's run), no hotkey either
 import AppKit
+import Carbon.HIToolbox
 import SwiftUI
 
 /** When this process started, by the system's own account (so the time to the first frame includes everything). */
@@ -34,10 +36,20 @@ let bundlesFolder: URL? = env["KURAA_NOTES_BUNDLES"].map { URL(fileURLWithPath: 
 final class AppDelegate: NSObject, NSApplicationDelegate {
   var host: NotesHost?
   func applicationDidFinishLaunching(_ notification: Notification) {
+    // In the background where asked (scripted runs: never taking the keys from the app the person is typing in).
+    if env["KURAA_NOTES_BACKGROUND"] == "1" {
+      NSApp.setActivationPolicy(.accessory)
+      return
+    }
     NSApp.setActivationPolicy(.regular)
     NSApp.activate(ignoringOtherApps: true)
   }
-  func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+  /** Kept running with its window closed: syncing still, and brought back by its hotkey or the Dock. */
+  func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+  func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+    if !hasVisibleWindows { showNotes() }
+    return true
+  }
   /** The host saves and lets its devices go first (at most a few seconds). */
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     guard let host else { return .terminateNow }
@@ -63,10 +75,16 @@ struct KuraaNotesApp: App {
   }
 
   var body: some Scene {
-    WindowGroup("Notes") {
+    Window("Notes", id: "notes") {
       NotesView(store: store, host: host)
         .onAppear {
+          // Once: not again as the window is opened again.
+          guard !launched else { return }
+          launched = true
           delegate.host = host
+          if env["KURAA_NOTES_BACKGROUND"] != "1" {
+            hotKey = HotKey(code: UInt32(kVK_ANSI_N), modifiers: UInt32(controlKey | optionKey)) { toggleNotes() }
+          }
           host.store = store
           let ms = Int(Date().timeIntervalSince(processStart()) * 1000)
           print("notes: first frame \(ms) ms after the process started; \(store.notes.count) notes read in \(String(format: "%.1f", store.loadMs)) ms")
@@ -105,6 +123,11 @@ struct NotesView: View {
   @ObservedObject var store: NoteStore
   @ObservedObject var host: NotesHost
   @FocusState private var focus: Field?
+  @Environment(\.openWindow) private var openWindow
+  /** The note being given a new title, and the title typed. */
+  @State private var renaming: String?
+  @State private var newTitle = ""
+  @State private var renameError: String?
   enum Field { case search, editor }
 
   var body: some View {
@@ -122,26 +145,39 @@ struct NotesView: View {
       VSplitView {
         List(store.shown, selection: $store.selected) { note in
           HStack {
+            if note.clashes { Text("⚠︎").help("Two devices changed this note in ways that clash: open it to choose") }
             Text(note.title).lineLimit(1)
             Text(note.body.prefix(120).replacingOccurrences(of: "\n", with: " ")).foregroundStyle(.secondary).lineLimit(1)
             Spacer()
             Text(note.modified, format: .dateTime.day().month().hour().minute()).foregroundStyle(.secondary).font(.caption)
           }
           .tag(note.file)
-          .contextMenu { Button("Move to Trash") { store.delete(note.file) } }
+          .contextMenu {
+            Button("Rename…") {
+              renaming = note.file
+              newTitle = note.title
+            }
+            Button("Move to Trash") { store.delete(note.file) }
+          }
         }
         .frame(minHeight: 120)
         Group {
           if let file = store.selected {
-            TextEditor(text: Binding(get: { store.body(file) }, set: { store.edit(file, $0) }))
-              .font(.body)
-              .focused($focus, equals: .editor)
-              .onKeyPress(.escape) {
-                focus = .search
-                return .handled
+            VStack(spacing: 0) {
+              if let clash = Conflicts.of(store.body(file)).first {
+                ClashView(clash: clash, count: Conflicts.of(store.body(file)).count) { store.edit(file, $0(store.body(file))) }
               }
+              TextEditor(text: Binding(get: { store.body(file) }, set: { store.edit(file, $0) }))
+                .font(.body)
+                .focused($focus, equals: .editor)
+                .onKeyPress(.escape) {
+                  focus = .search
+                  return .handled
+                }
+            }
           } else {
-            Text(store.query.isEmpty ? "Type to search, or a title and Return to make a note" : "Return makes “\(store.query)”")
+            Text(store.query.isEmpty ? "Type to search, or a title and Return to make a note\n\n⌃⌥N brings your notes forward from anywhere" : "Return makes “\(store.query)”")
+              .multilineTextAlignment(.center)
               .foregroundStyle(.secondary)
               .frame(maxWidth: .infinity, maxHeight: .infinity)
           }
@@ -164,7 +200,26 @@ struct NotesView: View {
       .padding(.horizontal, 8)
       .padding(.vertical, 4)
     }
-    .onAppear { focus = .search }
+    .onAppear {
+      focus = .search
+      reopenNotes = { openWindow(id: "notes") }
+    }
+    .onReceive(NotificationCenter.default.publisher(for: .searchNotes)) { _ in focus = .search }
+    .alert("Rename note", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+      TextField("Title", text: $newTitle)
+      Button("Rename") {
+        if let file = renaming { renameError = store.rename(file, to: newTitle) }
+        renaming = nil
+      }
+      Button("Cancel", role: .cancel) { renaming = nil }
+    } message: {
+      Text("Its new title is its file’s name, on every device.")
+    }
+    .alert("Not renamed", isPresented: Binding(get: { renameError != nil }, set: { if !$0 { renameError = nil } })) {
+      Button("OK") { renameError = nil }
+    } message: {
+      Text(renameError ?? "")
+    }
     .sheet(item: $host.sheet) { sheet in
       switch sheet {
       case .invite: InviteSheet(host: host)

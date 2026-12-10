@@ -13,6 +13,8 @@ struct Note: Identifiable, Equatable {
   var title: String { (file as NSString).deletingPathExtension }
   /** Title and text folded (case and accents), for searching. */
   var folded: String
+  /** Whether it keeps edits of two devices that clash (Conflicts.swift): marked in the list. */
+  var clashes: Bool { body.contains(".conflict") && !Conflicts.of(body).isEmpty }
 
   init(file: String, body: String, modified: Date) {
     self.file = file
@@ -98,7 +100,7 @@ final class NoteStore: ObservableObject {
       selected = hit.file
       return hit.file
     }
-    let file = "\(title.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")).md"
+    let file = Self.fileName(title)
     let note = Note(file: file, body: "", modified: Date())
     notes.insert(note, at: 0)
     write(file, "")
@@ -127,6 +129,55 @@ final class NoteStore: ObservableObject {
     known[file] = nil
     try? FileManager.default.trashItem(at: folder.appendingPathComponent(file), resultingItemURL: nil)
     refilter()
+  }
+
+  /** A note's file name for a title: as typed, less what a file name cannot hold. */
+  nonisolated static func fileName(_ title: String, ext: String = "md") -> String {
+    "\(title.replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: "-")).\(ext)"
+  }
+
+  /**
+   * A note given another title: its file renamed (committed by the host as a rename, and so on every device), what is
+   * typed in it saved under its new name. Why not, in words, where it cannot be: no title, one another note has, or a
+   * save of it still being written.
+   */
+  func rename(_ file: String, to title: String) -> String? {
+    let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !title.isEmpty, !title.hasPrefix(".") else { return "A title is needed." }
+    let to = Self.fileName(title, ext: (file as NSString).pathExtension.isEmpty ? "md" : (file as NSString).pathExtension)
+    guard to != file else { return nil }
+    let caseOnly = to.compare(file, options: [.caseInsensitive]) == .orderedSame
+    if !caseOnly, notes.contains(where: { $0.title.compare(title, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }) {
+      return "A note “\(title)” is there already."
+    }
+    guard saving[file] == nil, !waiting.contains(file) else { return "It is being saved: try again in a moment." }
+    let typed = pending[file] != nil
+    pending[file]?.cancel()
+    pending[file] = nil
+    let fm = FileManager.default
+    let from = folder.appendingPathComponent(file), dest = folder.appendingPathComponent(to)
+    do {
+      if fm.fileExists(atPath: from.path) {
+        // A change of case alone, on a disk that ignores case: by way of another name.
+        if caseOnly {
+          let between = folder.appendingPathComponent(".\(UUID().uuidString).renaming")
+          try fm.moveItem(at: from, to: between)
+          try fm.moveItem(at: between, to: dest)
+        } else {
+          try fm.moveItem(at: from, to: dest)
+        }
+      }
+    } catch {
+      return "It could not be renamed: \(error.localizedDescription)"
+    }
+    let body = body(file)
+    known[to] = known.removeValue(forKey: file)
+    notes.removeAll { $0.file == file }
+    notes.insert(Note(file: to, body: body, modified: Date()), at: 0)
+    if typed || known[to] != body { write(to, body) }
+    refilter()
+    selected = to
+    return nil
   }
 
   /**

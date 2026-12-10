@@ -398,14 +398,25 @@ In this order, each its own step:
 6. **A device of its person.** The spike joins by an invite link, as a person of its own. A notes app on the owner's
    devices should be one of their devices (Settings › You › Add a device…, 0454), which needs the identity part of the
    hub (DevicePeople, your settings, 0479) in the notes host: what that costs it is to be measured.
-7. **Titles and files.** A title changed renames the file (a delete and an add to git); the same title made on two
-   devices at once is two adds of one file. How each is resolved, and how the app shows a conflict git could not merge.
-8. **The app as an app.** *Built (2026-12-10), but the hotkey and the menu bar:* `node apps/notes-mac/scripts/make-app.mjs`
+7. **Titles and files.** *Built (2026-12-10).* A note's menu has *Rename…*: its file renamed (refused where another note
+   has the title, or a save of it is being written; a change of case alone by way of another name), what is typed in it
+   saved under the new name, and the host commits the two paths together, which git and Kuraa's merge take as a move.
+   The same title made on two devices at once is two adds of one file, merged from nothing (`merging.ts`, as every
+   device merges): what both wrote alike once, what differs as a conflict. A conflict the merge keeps (format-pandoc's
+   `:::: {.conflict}` block, each device's version, and what both started from) is shown above the note as choices, not
+   as its markup (`Conflicts.swift`): *Keep this* for either version, or *Keep both*, each an edit saved and synced as any;
+   a note holding one is marked ⚠︎ in the list.
+8. **The app as an app.** *Built (2026-12-10), but the menu bar:* `node apps/notes-mac/scripts/make-app.mjs`
    makes `apps/notes-mac/dist/Kuraa Notes.app` (69 MB): the Swift build, BareKit (Apple silicon alone, as the addons
    are), the notes bundle and the 40 addons its header names, in `Contents/Resources/host`, where the app looks when
    `KURAA_NOTES_BUNDLES` is not set. Signed by this Mac's Developer ID with the hardened runtime (V8's JIT allowed:
    `entitlements.plist`), each addon first; `--notarize` sends it to Apple's notary and staples it, `--install` copies it
-   to /Applications. A hotkey to bring it forward from anywhere, and whether it stays in the menu bar, to come.
+   to /Applications. Its icon is drawn as it is made (`scripts/icon.swift`: Kuraa's tile and pen, as lines of writing).
+   **⌃⌥N** brings the notes forward from any app, the search box ready (a hot key of Carbon's, which asks no permission),
+   and puts them away when they are in front; the app keeps running, syncing, with its window closed, opened again by the
+   key or the Dock (`HotKey.swift`). The key is fixed for now. Whether it lives in the menu bar instead of the Dock, to
+   come. `KURAA_NOTES_BACKGROUND=1` starts it without coming forward (and without the key), for scripted runs: a run that
+   came forward once took what the person was typing in another app.
 
    **Sync from the window** (Sync menu, and the window's foot): *Invite a Device…* shows an invite link to these notes
    (one device, 24 hours), for Kuraa's File › Add a workspace… › Join from an invite link, or another notes app; *Join a

@@ -64,7 +64,7 @@ that removes kinds of bug, then moves out of the core, then the large files spli
 - **2C.** The policy evaluator from before the base (0078's, about 430 lines) retired for `policyInOrder(movingOrder(…))`.
 - **2D.** Every peer message checked once by its schema as it arrives (`PeerLink.deliver`); one JSON-lines framing; the
   signed texts still built outside the kernel moved into it. *The one JSON-lines framing done (desktop-robustness), in TypeScript and the notes app's writes.*
-- **2E.** The hub's routes in a table, each with its gate.
+- **2E.** The hub's routes in a table, each with its gate. *Done (hub-routes): `hub-routes.ts`, gates `token`, `owner`, `yours`, `seat`, `add`, checked by the table before a route reads what is sent; the hub's methods keep their own checks for their other callers.*
 - **2G.** The duplications: the two component contexts, the person callbacks, the app's own files, notes-host's copy of
   integrate, the desktop's and phone's entries, the data folder and keys in two languages. *The app's own files done (file-lookups, [0619](0619-the-apps-own-files-said-once.md)).*
 - **2H.** The wasted work: file lookups by Map in the client, `git status` by pathspec, spaces read by the commit's

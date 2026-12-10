@@ -10,7 +10,8 @@ import type { WorkspaceDocument, WorkspaceHere, WorkspacesChange, WorkspacesServ
 import { shownTypeFor } from '@kuraa-writer/kernel';
 import { readWorkspaceFile } from '@kuraa-writer/run-kit/node';
 import { HttpError, NotAllowed } from './errors.js';
-import { editablePath, featurePath, readPlain } from './features.js';
+import { readPlain } from './features.js';
+import { editablePath, featurePath } from './feature-paths.js';
 import type { Host } from './host.js';
 import { workspaceKeys } from './imports.js';
 

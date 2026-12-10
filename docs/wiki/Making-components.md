@@ -147,6 +147,7 @@ component that names it.
 | `@kuraa-writer/files/contract` | `files.rows` (what a drop onto a document's row in the file tree does), and what a tree's drag carries | page |
 | `@kuraa-writer/import/contract` | `import.sources` and `import.plans`: what Import… recognizes, and the folder it plans from it | page and host |
 | `@kuraa-writer/inspector/contract` | `inspector.sections` (a section of the inspector), and where notes are kept | page |
+| `@kuraa-writer/graph/contract` | The point a component gives colour groups to (`GRAPH_GROUPS`, `graph.groups` 1.0: a query, a colour and a name for each, drawn after the person's own groups, 0572 §1d) | page |
 | `@kuraa-writer/library/contract` | The service points `library.references` (the person's reference libraries, items, notes and citations) and `library.citing` (an editor's @, as an editor module asks its editor for it), and citing's types | page |
 | `@kuraa-writer/links/contract` | How a link names a heading (`pandocIdentifier`), and where each document id is (`IdLookup`) | page and host |
 | `@kuraa-writer/read-aloud/contract` | `read-aloud.voices` (a provider contract: a source of voices, contributed from a provider's person part: its voices, saying a passage, what it fetches first) and the service point `read-aloud.speech` (every source's voices, said, with the person's yes for each workspace) | host |

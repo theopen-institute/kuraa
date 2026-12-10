@@ -6,6 +6,7 @@ import type { OpenIn } from '@kuraa-writer/page-kit';
 import type { TreeFile } from './api.js';
 import type { ContextItem as MenuItem } from './ContextMenu.vue';
 import * as L from './layout.js';
+import { loadPeekHow, savePeekHow } from './peekHow.js';
 import { usePaneDrops, type Dragged, type Where } from './paneDrops.js';
 import { S } from './strings.js';
 
@@ -34,12 +35,14 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
   /**
    * Open something in the panes (0192): its tab shown where the pane has one; else in place of what the active pane's
    * tab shows (`here`, the way back kept), a tab of its own (`tab`), or beside (`beside`); in a group said, if one is.
-   * Or in a peek over them (0490: `side-peek`, `center-peek`). From a peek, a tab or a pane beside is the page's: the
-   * peek closed first.
+   * Or in a peek over them (0490: `side-peek`, `center-peek`; `peek`, shown as the last one was, 0595). From a peek, a
+   * tab or a pane beside is the page's: the peek closed first.
    */
   function openTarget(target: L.TabTarget, o: { in?: OpenIn; group?: string } = {}) {
-    if (o.in === 'side-peek' || o.in === 'center-peek') {
-      layout.value = L.peek(layout.value, target, o.in === 'side-peek' ? 'side' : 'center');
+    if (o.in === 'side-peek' || o.in === 'center-peek' || o.in === 'peek') {
+      const how = o.in === 'peek' ? loadPeekHow() : o.in === 'side-peek' ? 'side' : 'center';
+      layout.value = L.peek(layout.value, target, how);
+      savePeekHow(how);
       return;
     }
     if (!o.group && (o.in === 'tab' || o.in === 'beside') && inPeek()) layout.value = L.closePeek(layout.value);
@@ -80,10 +83,13 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
   function closePeek() {
     layout.value = L.closePeek(layout.value);
   }
-  /** The peek shown the other way (0490): at the page's right, or in its middle. */
+  /** The peek shown the other way (0490): at the page's right, or in its middle; the way the next `peek` shows (0595). */
   function turnPeek() {
     const p = layout.value.peek;
-    if (p) layout.value = { ...layout.value, peek: { ...p, how: p.how === 'side' ? 'center' : 'side' } };
+    if (!p) return;
+    const how = p.how === 'side' ? 'center' : 'side';
+    layout.value = { ...layout.value, peek: { ...p, how } };
+    savePeekHow(how);
   }
   /** What the peek shows, opened as a page (0490): in place of what the page shows, or beside it. */
   function unpeek(where: 'here' | 'beside') {

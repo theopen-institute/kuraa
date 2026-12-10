@@ -383,8 +383,9 @@ one; widened again, the panes come back as they were. In **Go to file** (⌘P), 
 name, with its keys.
 
 A **peek** opens a document over the page without leaving it: **Open in a side peek** (a sheet at the page's right) or
-**Open in a centre peek** (a card in its middle, the page dimmed), on a document's menu in the file tree, or on the
-bubble of a link to a document. What is in the peek is the open document, to write in as any other; links clicked in it
+**Open in a centre peek** (a card in its middle, the page dimmed), on a document's menu in the file tree; or **Peek** on
+the bubble of a link to a document, which shows it the way your last peek was shown, at the side at first
+([0595](../decisions/0595-a-links-one-peek.md)). What is in the peek is the open document, to write in as any other; links clicked in it
 open in it, ‹ going back. Its bar closes it (×), opens it as a page (in place of the one under it, ‹ back to that), in a
 pane beside, or shows it the other way. Esc, a click on the page or in the sidebar also close it. A peek is not kept when
 the app is reloaded ([0490](../decisions/0490-peeks-over-the-page.md)).

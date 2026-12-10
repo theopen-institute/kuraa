@@ -39,7 +39,7 @@ databases have, and the menus; ⌘ and ⌥ keep their meaning.
 
 - **A document's menu in the file tree**: *Open in a side peek* and *Open in a centre peek*, after *Open beside*.
 - **A link to a document** (0182: `doc:` links): the bubble beside the link the cursor is in (0250) has *Side peek* and
-  *Centre peek* after *Open*. Links to the web, or to a heading of the same document, have neither.
+  *Centre peek* after *Open* (since [0595](0595-a-links-one-peek.md), one *Peek*, shown as the last peek was). Links to the web, or to a heading of the same document, have neither.
 - **A set** (0142) says where its documents open when clicked: *Open in* **Page** (in place of the set, as before),
   **Side peek** or **Centre peek**, in its tools row, kept in its file as the list's `open` (`side-peek`,
   `center-peek`; unsaid: a page). ⌘-click and ⌥-click on its rows keep 0192's meaning.

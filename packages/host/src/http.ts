@@ -614,10 +614,11 @@ const historyRoutes: Route[] = [
 // You on this computer (peers/person.ts, 0035), where the one running the host uses it
 // (managePerson: a hub on loopback, 0047): this computer's signing key, your identity if it is here, and your keys
 // the workspace knows of.
-/** person.ts, its acts on keys bound to the host's person (personAt, 0479): never a default, which would be the first person's. */
+/** person.ts and holder.ts, their acts on keys bound to the host's person (personAt, 0479): never a default, which would be the first person's. */
 export const personKeys = async (host: Pick<PersonHere, 'options'>) => {
   const m = await import('./peers/person.js');
-  return { ...m, ...m.personAt(personFileOf(host)) };
+  const holder = await import('./peers/holder.js');
+  return { ...m, ...holder, ...m.personAt(personFileOf(host)) };
 };
 export const hostPerson = async (host: PersonHere) => {
   if (!host.options.managePerson) throw new HttpError(404, 'Your identity is managed only on the computer running this host, while it is not open to the network');

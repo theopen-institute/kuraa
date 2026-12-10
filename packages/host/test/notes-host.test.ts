@@ -12,7 +12,8 @@ import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { initWorkspace, joinWorkspace, startHost, type RunningHost } from '../src/index.js';
 import { askToBeYours, startNotesHost, type NotesHost } from '../src/notes-host.js';
 import { redeemPairing } from '../src/peers/pairing.js';
-import { createPerson, readDeviceRequest, readPerson, signingFile, signingKey, vouchFor } from '../src/peers/person.js';
+import { createPerson, readPerson, signingFile, signingKey, vouchFor } from '../src/peers/person.js';
+import { readDeviceRequest } from '../src/peers/holder.js';
 
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1);
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();

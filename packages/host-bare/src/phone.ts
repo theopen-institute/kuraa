@@ -27,6 +27,7 @@ import { standardLanguages } from '@kuraa-writer/language-en';
 import pandocFeature from '@kuraa-writer/render-pandoc';
 import pandocPackage from '@kuraa-writer/render-pandoc/package.json' with { type: 'json' };
 import { appPlatform, DeviceBudget, DeviceHub, DeviceMemory, DevicePeople, FIRST, gitProgramFlag, lastResort, refuseDownloads, SettingsStore, startHub, youDir, type HostTimings, type PersonStart } from '@kuraa-writer/host';
+import { jsonLines } from '@kuraa-writer/host/json-lines';
 import { bench } from './bench.js';
 import { moveWorkspaces } from './away.js';
 import { followMoved } from './folders.js';
@@ -139,28 +140,13 @@ const fromApp = appPlatform(ipc ? env.KURAA_PLATFORM : undefined, (call) => tell
  * What the app says, a JSON object a line: `{ device }`, the device's facts; `{ memory }`, memory short (0401);
  * `{ answer }`, its answer to a call.
  */
-function heard(text: string): void {
-  let o: unknown;
-  try {
-    o = JSON.parse(text);
-  } catch {
-    return;
-  }
+function heard(o: unknown): void {
   if (o && typeof o === 'object' && 'device' in o) budget.setFacts((o as { device: unknown }).device);
   else if (o && typeof o === 'object' && 'memory' in o) memory.short((o as { memory: unknown }).memory);
   else fromApp.answered(o);
 }
 
-if (ipc?.on) {
-  let said = Buffer.alloc(0);
-  ipc.on('data', (data) => {
-    said = Buffer.concat([said, data]);
-    for (let end = said.indexOf(10); end >= 0; end = said.indexOf(10)) {
-      heard(said.subarray(0, end).toString('utf8'));
-      said = said.subarray(end + 1);
-    }
-  });
-}
+if (ipc?.on) ipc.on('data', jsonLines(heard));
 
 async function main(): Promise<void> {
   const app = env.KURAA_APP_DIR;

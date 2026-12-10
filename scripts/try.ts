@@ -20,6 +20,8 @@
 // edits are real. Served by your pnpm dev at the same time, it says so and goes
 // on: two hosts on one workspace take each other's saves as outside changes, and
 // typing in one document through both at once can double or drop a little of it.
+// (Elsewhere a host refuses a workspace's folder a host in another process has
+// open, 0613 L8; this pnpm dev is told to share them: KURAA_SHARE_FOLDERS.)
 // --own gives it the worktree's own .dev-workspaces (a Scratch the first time).
 // Its desktop app keeps its preferences and list of workspaces in the worktree
 // (.try-desktop/), never with yours.
@@ -230,7 +232,7 @@ if (chosenMode === 'dev') {
   const port = await freePort();
   const url = `http://127.0.0.1:${port}/`;
   console.log(`[try] its pnpm dev at ${url} (${shared ? 'your pnpm dev\'s workspaces' : 'workspaces of its own'}: ${workspaces})`);
-  const child = spawn('pnpm', ['dev', '--port', String(port), ...served, ...extra], { cwd: wt.path, stdio: ['inherit', 'pipe', 'inherit'] });
+  const child = spawn('pnpm', ['dev', '--port', String(port), ...served, ...extra], { cwd: wt.path, stdio: ['inherit', 'pipe', 'inherit'], env: { ...process.env, ...(shared ? { KURAA_SHARE_FOLDERS: '1' } : {}) } });
   let opened = false;
   child.stdout.on('data', (chunk: Buffer) => {
     process.stdout.write(chunk);

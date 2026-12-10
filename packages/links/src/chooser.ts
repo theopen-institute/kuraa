@@ -5,7 +5,7 @@
 // imported into this one, and the link made to the import. A popover of the window's (0417): the shell places it at the
 // cursor, gives its field focus and the text it back, and closes it on Escape, a press elsewhere or another opened.
 import type { Elsewhere, NavigationFile, WindowTransient } from '@kuraa-writer/page-kit';
-import { documentHref, relativeTarget } from '@kuraa-writer/feature-kit/workspace';
+import { documentHref, isAppPath, relativeTarget } from '@kuraa-writer/feature-kit/workspace';
 import type { EditorView } from 'prosemirror-view';
 import { idFor, keep, kept, optionElement, optionsFor, titleOf, type LinkEditor, type Option, type PickerDeps } from './picker.js';
 import { S } from './strings.js';
@@ -99,7 +99,7 @@ export function chooseDocument(view: EditorView, ctx: LinkEditor, deps: PickerDe
     if (source && elsewhere) {
       // Another workspace's documents, by title (not its headings: those are asked of this workspace's host).
       const from = source;
-      if (!theirs.has(from)) theirs.set(from, elsewhere.documents(from).then((fs) => fs.filter((f) => !f.path.startsWith('.kuraa/')), () => []));
+      if (!theirs.has(from)) theirs.set(from, elsewhere.documents(from).then((fs) => fs.filter((f) => !isAppPath(f.path)), () => []));
       show([], S.looking);
       void theirs.get(from)!.then((fs) => {
         if (n !== asking || done()) return;

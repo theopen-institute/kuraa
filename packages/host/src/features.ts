@@ -20,7 +20,7 @@ import { lstat, mkdir, open, readdir, readFile, rm, rmdir } from 'node:fs/promis
 import { writeAtomic } from './files.js';
 import { isUtf8 } from 'node:buffer';
 import { dirname, join, posix } from 'node:path';
-import { documentOfFiles, HookBus, sourceMapOf, WORKSPACE_BIBLIOGRAPHY, type DocumentType, type HookEvent, type ParsedDocument, type ShownText } from '@kuraa-writer/kernel';
+import { documentOfFiles, HookBus, inAppFolder, sourceMapOf, WORKSPACE_BIBLIOGRAPHY, type DocumentType, type HookEvent, type ParsedDocument, type ShownText } from '@kuraa-writer/kernel';
 import {
   COMPANION_SUFFIX, COMPANIONS_FILE, FEATURE_ID, FEATURES_FILE, ORDER_FILE, OWN_NAME, SERVICE_NAME, KEPT_NAME, companionFolder, contributionsTo, documentOf, extendingProblem, inUseWith, ownFile, ownerOf, pointKey, requiresLoop,
   type WorkspaceContext, type FeatureEvent, type FeatureEvents, type WorkspacePart, type OutsideLinks, type OutsideLinkView,
@@ -1470,7 +1470,7 @@ export class HostFeatures {
     const workspaceFile = (given: string) => {
       const p = featurePath(given);
       if (p === null) throw new HttpError(400, `${given} is not a file in the workspace`);
-      if (/^\.git(\/|$)/.test(p) || CORE_STORED.has(asStored(p)) || /^\.kuraa(\/|$)/.test(p)) throw new HttpError(403, `${f.label} may not change ${p}`);
+      if (/^\.git(\/|$)/.test(p) || CORE_STORED.has(asStored(p)) || inAppFolder(p)) throw new HttpError(403, `${f.label} may not change ${p}`);
       return p;
     };
     // What it may do (0417 §9), as its manifest says: anything else refused, saying which entry it needs.

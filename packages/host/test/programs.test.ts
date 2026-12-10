@@ -1,7 +1,7 @@
 // Programs the host starts, through one module (0321): run, waited for, started, and where none starts (under Bare, a
 // phone's host) refused as a program that is not there.
 import { afterEach, describe, expect, it } from 'vitest';
-import { notOnThisDevice, programsHere, runProgram, runProgramSync, startProgram } from '../src/programs.js';
+import { endChildGroups, notOnThisDevice, programsHere, runProgram, runProgramSync, startProgram } from '../src/programs.js';
 
 const node = process.execPath;
 const asBare = () => Object.assign(globalThis, { Bare: {} });
@@ -34,6 +34,23 @@ describe('programs the host starts (0321)', () => {
     expect(Buffer.concat(out).toString()).toBe('echoed');
     const missing = startProgram('/no/such/program', []);
     await expect(new Promise((_, fail) => missing.on('error', fail))).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it.skipIf(process.platform === 'win32')('ends the groups of its own that it started, as it goes (0613 L9)', async () => {
+    // Apart, as git and Podman are (their own group), and as part of this one: only the first ended.
+    const apart = startProgram(node, ['-e', 'setTimeout(() => {}, 30000)'], { detached: true });
+    const within = startProgram(node, ['-e', 'setTimeout(() => {}, 30000)']);
+    try {
+      await Promise.all([apart, within].map((c) => new Promise((r) => c.once('spawn', r))));
+      const ended = new Promise<NodeJS.Signals | null>((done) => apart.once('exit', (_code, signal) => done(signal)));
+      expect(endChildGroups()).toBeGreaterThanOrEqual(1);
+      expect(await ended).toBe('SIGTERM');
+      expect(within.exitCode).toBeNull();
+      expect(within.signalCode).toBeNull();
+    } finally {
+      apart.kill('SIGKILL');
+      within.kill('SIGKILL');
+    }
   });
 
   it('starts none under Bare: each refused at once, as a program that is not there', async () => {

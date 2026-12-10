@@ -29,6 +29,7 @@
 import '@kuraa-writer/host/early';
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { jsonLines } from '@kuraa-writer/host/json-lines';
 import type { NotesHost } from '@kuraa-writer/host/notes';
 
 const began = Date.now();
@@ -130,25 +131,12 @@ async function heard(h: NotesHost, o: Heard): Promise<void> {
   }
 }
 
-/** Each JSON line from the app, in turn. */
+/** Each JSON line from the app, in turn: each line decoded whole (jsonLines), so a character split between chunks is kept. */
 function listen(h: NotesHost): void {
-  let buffered = '';
-  const take = (chunk: Uint8Array | string) => {
-    buffered += typeof chunk === 'string' ? chunk : Buffer.from(chunk).toString('utf8');
-    for (let nl = buffered.indexOf('\n'); nl >= 0; nl = buffered.indexOf('\n')) {
-      const text = buffered.slice(0, nl).trim();
-      buffered = buffered.slice(nl + 1);
-      if (!text) continue;
-      let o: unknown;
-      try {
-        o = JSON.parse(text);
-      } catch {
-        say(`not a line of JSON: ${text.slice(0, 80)}`);
-        continue;
-      }
-      heard(h, o as Heard).catch((e: Error) => tell({ error: e.message }));
-    }
-  };
+  const take = jsonLines((o) => void heard(h, o as Heard).catch((e: Error) => tell({ error: e.message })), {
+    notJson: (text) => say(`not a line of JSON: ${text.slice(0, 80)}`),
+    tooLong: (bytes) => say(`a line of ${bytes} bytes, too long to take: dropped`),
+  });
   if (ipc?.on) ipc.on('data', take);
   else process.stdin.on('data', take);
 }

@@ -26,6 +26,7 @@
 import { computed, createApp, h, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import type { PageContext, PageTabFrame } from '@kuraa-writer/page-kit';
 import { useForHost } from '@kuraa-writer/feature-ui';
+import { inAppFolder } from '@kuraa-writer/feature-kit/workspace';
 import { SHOWN_VIEW, type ShownPageLayer } from '@kuraa-writer/editor/contract';
 import { PDF_LINKS_SERVICE, type PdfLinkMatch, type PdfLinkService, type PdfLinkView } from './contract.js';
 import InkBar from './InkBar.vue';
@@ -281,7 +282,7 @@ function folders(): string[] {
   const up = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
   for (const f of props.tab.navigation.files()) for (let p = up(f.path); p && !all.has(p); p = up(p)) all.add(p);
   for (const f of props.tab.navigation.folders()) all.add(f.path);
-  return [...all].filter((p) => p && p !== '.kuraa' && !p.startsWith('.kuraa/')).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true }));
+  return [...all].filter((p) => p && !inAppFolder(p)).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true }));
 }
 
 /**

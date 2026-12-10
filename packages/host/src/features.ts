@@ -21,7 +21,7 @@ import { dirname } from 'node:path';
 import { sourceMapOf, type DocumentType, type ParsedDocument, type ShownText } from '@kuraa-writer/kernel';
 import { HookBus, type HookEvent } from './hook-bus.js';
 import {
-  COMPANION_SUFFIX, COMPANIONS_FILE, FEATURE_ID, FEATURES_FILE, OWN_NAME, SERVICE_NAME, companionFolder, documentOf, inUseWith, ownFile, ownerOf, pointKey, requiresLoop,
+  COMPANIONS_FILE, FEATURE_ID, FEATURES_FILE, OWN_NAME, SERVICE_NAME, companionFolder, documentOf, inUseWith, ownFile, ownerOf, pointKey, requiresLoop,
   type WorkspaceContext, type FeatureEvent, type FeatureEvents, type WorkspacePart, type OutsideLinks, type OutsideLinkView,
   type CompiledFolder, type ConvertedFile, type EditedDocument, type RenderOf, type ResolvedLinks, type FeatureHistory, type FeatureSettings, type FeatureStatus, type HostFeature, type Kept, type Json, type NewFile, type Person, type DeviceDataShelf,
   type Contribution,
@@ -42,6 +42,7 @@ import { checkFeatures, knownFeatures, type KnownFeature } from './feature-shape
 import { nameMatches } from './feature-paths.js';
 import { keptFormatFile, readPlain } from './feature-disk.js';
 import { contextFor } from './workspace-context.js';
+import { SLOT_WORDS, entriesOf, isObject, readRaw, readRecorded, type Entry } from './workspace-choices.js';
 import { KURAA_HOST_CREDENTIALS, KURAA_HOST_DOWNLOADS, KURAA_HOST_PERSON, type ComponentPort } from './component-base.js';
 
 /** What the host gives this module: as little of itself as it needs. */
@@ -165,29 +166,8 @@ export type Mine = Map<string, Set<string>>;
 /** What a workspace part is told: what happened (FeatureEvents), and its settings (`onSettings`). */
 type HostEvents = FeatureEvents & { settings: { settings: FeatureSettings } };
 
-/** One entry of .kuraa/features.json. */
-type Entry = { on?: boolean } & FeatureSettings;
-
-/** Each feature's entry in .kuraa/features.json, by its id: what is not one (the slots, `$slots`) passed over. */
-const entriesOf = (raw: Record<string, unknown>): Record<string, Entry> =>
-  Object.fromEntries(Object.entries(raw).filter(([id, e]) => FEATURE_ID.test(id) && isObject(e))) as Record<string, Entry>;
-
-/** What each of a workspace's slots does, in words, for the commit that chooses it (0417 §7). */
-const SLOT_WORDS: { readonly [slot in WorkspaceSlot]: string } = {
-  citing: 'citing',
-  search: 'the workspace’s search',
-  openLink: 'following links',
-  folderText: 'a folder’s text',
-  compileFolder: 'compiling folders',
-  sendBack: 'sending back what is beside an import',
-  draftText: 'a new document’s text',
-  renderLinks: 'links in what is rendered',
-};
-
 /** A promise, or anything that answers later as one does. */
 const isThenable = (v: unknown): v is PromiseLike<unknown> => !!v && (typeof v === 'object' || typeof v === 'function') && typeof (v as { then?: unknown }).then === 'function';
-
-const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
 /** A feature open for the workspace: its part, the bus it listens on, its context, and contributions made from it (contributeOpened). */
 interface OpenFeature {
@@ -630,7 +610,7 @@ export class HostFeatures {
     if (!(await this.port.canWrite(FEATURES_FILE))) throw new NotAllowed(`Only someone who may change ${FEATURES_FILE} chooses what does what for this workspace`);
     await this.port.serial(async () => {
       await this.port.requireWritable();
-      const raw = await this.readRaw();
+      const raw = await readRaw(this.port);
       if (!raw) throw new HttpError(409, `${FEATURES_FILE} is not valid JSON (it may hold a merge's conflict markers): mend it, then try again`);
       const slots = slotChoicesOf(raw[SLOTS_KEY], isWorkspaceSlot);
       if (slots[slot] === (feature ?? undefined)) return;
@@ -666,8 +646,8 @@ export class HostFeatures {
     if (this.closed) return;
     const before = this.entries;
     // A file that is not JSON (edited by hand, or merged outside the app with conflict markers) keeps what was last read.
-    const raw = await this.readRaw();
-    const recorded = await this.readRecorded();
+    const raw = await readRaw(this.port);
+    const recorded = await readRecorded(this.port);
     const me = await this.port.person().catch(() => null);
     // Closed meanwhile: nothing opened again after the host has closed its features.
     if (this.closed) return;
@@ -714,36 +694,6 @@ export class HostFeatures {
   }
 
   /**
-   * What .kuraa/features.json says, whole ({} where there is none): each feature's entry by its id, and the workspace's
-   * slots (`$slots`); null where it is not JSON, said in the log.
-   */
-  private async readRaw(): Promise<Record<string, unknown> | null> {
-    const text = await readPlain(this.port.resolvePath(FEATURES_FILE));
-    if (text === null) return {};
-    try {
-      const v = JSON.parse(text) as unknown;
-      if (!isObject(v)) throw new Error('not an object');
-      return v;
-    } catch {
-      this.port.log(`${FEATURES_FILE} is not valid JSON: features stay as they were last read until it is mended`);
-      return null;
-    }
-  }
-
-  /** The suffixes .kuraa/companions.json records ([] where there is none); null where it is not JSON. */
-  private async readRecorded(): Promise<string[] | null> {
-    const text = await readPlain(this.port.resolvePath(COMPANIONS_FILE));
-    if (text === null) return [];
-    try {
-      const v = JSON.parse(text) as { suffixes?: unknown };
-      return Array.isArray(v.suffixes) ? v.suffixes.filter((s): s is string => typeof s === 'string' && COMPANION_SUFFIX.test(s)) : [];
-    } catch {
-      this.port.log(`${COMPANIONS_FILE} is not valid JSON: the suffixes last read are kept until it is mended`);
-      return null;
-    }
-  }
-
-  /**
    * Turn a feature on or off for the workspace, or change its settings: written
    * to .kuraa/features.json and committed (with its companions' suffixes
    * recorded, once on), for everyone in the workspace. Who may change that file may.
@@ -759,7 +709,7 @@ export class HostFeatures {
     await this.port.serial(async () => {
       await this.port.requireWritable();
       // Never written over while it is not JSON: everyone else's choices are in it, to be mended, not lost.
-      const raw = await this.readRaw();
+      const raw = await readRaw(this.port);
       if (!raw) throw new HttpError(409, `${FEATURES_FILE} is not valid JSON (it may hold a merge's conflict markers): mend it, then try again`);
       // What is not a feature's entry (the slots, `$slots`) is kept as it is.
       const entries = raw as Record<string, Entry>;
@@ -776,7 +726,7 @@ export class HostFeatures {
       const next: Entry = { ...settings, ...(switched && on !== byDefault ? { on } : {}) };
       if (Object.keys(next).length) entries[id] = next;
       else delete entries[id];
-      const recorded = await this.readRecorded();
+      const recorded = await readRecorded(this.port);
       if (!recorded) throw new HttpError(409, `${COMPANIONS_FILE} is not valid JSON (it may hold a merge's conflict markers): mend it, then try again`);
       // Suffixes are only ever added: those recorded, and this feature's once it is on.
       const suffixes = [...new Set([...recorded, ...(on ? f.companions ?? [] : [])])].sort();

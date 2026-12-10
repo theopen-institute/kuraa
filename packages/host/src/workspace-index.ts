@@ -67,7 +67,8 @@ export class WorkspaceIndex {
     let stamp: string;
     if (live !== undefined) stamp = `room:${hashing('sha1').update(live).digest('hex')}`;
     else {
-      const st = await stat(this.host.resolvePath(path)).catch(() => null);
+      // A link (refused by resolvePath, as it throws) is not a document here: never the whole index failing for one.
+      const st = await Promise.resolve().then(() => stat(this.host.resolvePath(path))).catch(() => null);
       if (!st?.isFile()) return null;
       stamp = `file:${st.size}:${st.mtimeMs}`;
     }

@@ -220,6 +220,8 @@
           "workspace.delete",
           "workspace.live",
           "workspaces.styles",
+          "workspaces.read",
+          "workspaces.edit",
           "you.styles",
           "notify",
           "network"

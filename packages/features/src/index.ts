@@ -26,6 +26,7 @@
 //   @kuraa-writer/popup-menus   the page's menus drawn by the system, where the device offers it (0369)
 //   @kuraa-writer/haptics       moments felt as the device's taps, where it has them (0369; on by default)
 //   @kuraa-writer/notifications what happened while Kuraa was not in front, in the system's notifications (0391; on by default)
+//   @kuraa-writer/system-search your documents in the system's own search, Spotlight, where the device has one (0391, 0629; on by default)
 //   @kuraa-writer/quickopen     a file opened by a few letters of its title or name, ⌘P (0157; on by default)
 //   @kuraa-writer/words         the open document's words, live, and targets (0094; on by default)
 //   @kuraa-writer/details       a synopsis, label, status and keywords for each document (0094; on by default)
@@ -77,10 +78,11 @@ import { linksFeature } from '@kuraa-writer/links';
 import { devicesFeature } from '@kuraa-writer/devices';
 import { readAloudFeature } from '@kuraa-writer/read-aloud';
 import { coverFeature } from '@kuraa-writer/cover';
+import { systemSearchFeature } from '@kuraa-writer/system-search';
 import syncGitFeature from '@kuraa-writer/sync-git';
 import notificationsFeature from '@kuraa-writer/notifications';
 
-export const standardFeatures: HostFeature[] = [importFeature, notionImportFeature, obsidianImportFeature, compileFeature, previewFeature, searchFeature, quickOpenFeature, outlineFeature, publishFeature, notificationsFeature, wordsFeature, detailsFeature, inspectorFeature, corkboardFeature, graphFeature, setsFeature, shapesFeature, subdocumentsFeature, templatesFeature, annotationsFeature, commentsFeature, codingFeature, khaaniFeature, codeFeature, referencesFeature, libraryFeature, linksFeature, devicesFeature, readAloudFeature, coverFeature, syncGitFeature];
+export const standardFeatures: HostFeature[] = [importFeature, notionImportFeature, obsidianImportFeature, compileFeature, previewFeature, searchFeature, quickOpenFeature, outlineFeature, publishFeature, notificationsFeature, wordsFeature, detailsFeature, inspectorFeature, corkboardFeature, graphFeature, setsFeature, shapesFeature, subdocumentsFeature, templatesFeature, annotationsFeature, commentsFeature, codingFeature, khaaniFeature, codeFeature, referencesFeature, libraryFeature, linksFeature, devicesFeature, readAloudFeature, coverFeature, syncGitFeature, systemSearchFeature];
 
 // Their manifests (0403), apart: JSON alone, for the host to know Kuraa's own without loading their code.
 export { standardManifests } from './manifests.js';

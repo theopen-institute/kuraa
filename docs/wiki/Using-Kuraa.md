@@ -500,7 +500,8 @@ make inside a kind's folder (*Observations/Site A*) are yours and kept. Rename a
 Khaani keeps that kind's documents under the new name. Documents of no kind stay where they are
 ([0599](../decisions/0599-khaani-keeps-each-kind-in-its-folder.md)).
 
-Open, a document of a kind says so under its title, quietly (*Field memo*), then shows what its kind asks of it (the
+Open, a document of a kind says so under its title, quietly (*Field memo*), then, on the same line past a thin divider,
+shows what its kind asks of it, an empty one a dash, a click on its name going to its box (the
 **Shapes** component, [0586](../decisions/0586-shapes.md), [0594](../decisions/0594-a-documents-kind-under-its-title.md)):
 a field memo's **Observation**, a click opening it, × removing it, and **Choose an Observation…** listing the
 workspace's observations to link another; an observation's **Date** (a day, and a time of day if you want one) and

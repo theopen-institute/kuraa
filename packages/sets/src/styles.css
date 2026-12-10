@@ -209,7 +209,7 @@ label.sets-page-field .sets-page-name { color: var(--text); cursor: pointer; }
 /* A document of a set, in the inspector (0210): the set's columns, as the inspector's sections draw their fields. */
 .sets-section { display: grid; gap: var(--sp-10); }
 .sets-section-field { display: grid; gap: var(--sp-3); }
-.sets-section-field > span:first-child { color: var(--muted); font-size: var(--fs-12); }
+.sets-section-field > :is(span, label):first-child { color: var(--muted); font-size: var(--fs-12); }
 .sets-section-field input, .sets-section-field select, .sets-section-field textarea { font: inherit; min-width: 0; }
 .sets-section-quiet { margin: 0; color: var(--muted); font-size: var(--fs-12); }
 .sets-section-link { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; font-size: var(--fs-12); text-align: left; cursor: pointer; }

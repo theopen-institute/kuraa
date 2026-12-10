@@ -17,6 +17,10 @@ const ctx = props.ctx;
 const here = props.here;
 const path = here.path();
 
+/** A field's box's id, for its name's label: a press on the name goes to the box. */
+const fieldsId = `details-field-${Math.random().toString(36).slice(2, 9)}`;
+const idOf = (f: Property) => `${fieldsId}-${f.key}`;
+
 const fields = computed(() => fieldsOf(ctx));
 /** The header's fields as they were last read (raw), by key; null while it cannot be read. */
 const raw = ref<Record<string, unknown> | null>(null);
@@ -53,13 +57,14 @@ const settings = () => ctx.window.openSettings({ section: 'components', kind: 'f
   <p v-if="!raw && fields.length" class="details-section-quiet">{{ S.noHeader }}</p>
   <template v-else>
     <div v-for="f in fields" :key="f.key" :class="['details-section-field', 'details-custom', `details-custom-${f.type}`]" :data-testid="`details-field-${f.key}`">
-      <span :title="f.key">{{ f.name }}</span>
+      <label :for="idOf(f)" :title="f.key">{{ f.name }}</label>
       <FieldInput
         :kind="f.type"
         :value="valueOf(f).value"
         :imputed="valueOf(f).imputed"
         :options="f.options"
         :label="f.name"
+        :input-id="idOf(f)"
         :testid="`details-field-input-${f.key}`"
         @set="(v) => set(f, v)"
       />

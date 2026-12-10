@@ -8,6 +8,7 @@ import crypto from 'hypercore-crypto';
 import { HttpError } from './errors.js';
 import { writePrivate } from './keys.js';
 import { accountYouMessage } from './peers/records.js';
+import { withIdentityKey } from './peers/person.js';
 
 /** The server keeping this device's person's identity, and the address its account is by. */
 export interface ServerAccount {
@@ -103,4 +104,23 @@ export function offerYou(o: { origin: string; email: string; source: () => Promi
     }
     return false;
   })();
+}
+
+/** The header a request carries your account's password in (base64url of its UTF-8), for an act needing your identity's key. */
+export const ACCOUNT_PASSWORD_HEADER = 'x-kuraa-account-password';
+
+/**
+ * Answer a request with your identity's key lent by the server keeping it (0611), where the request carries your
+ * account's password (ACCOUNT_PASSWORD_HEADER): asked of the server, held for this request alone, never written, as a
+ * line pasted is (withIdentityLine). Without the header, as it is.
+ */
+export async function accountLentFor<T>(headers: Record<string, string | string[] | undefined>, personFile: string, act: () => Promise<T>): Promise<T> {
+  const given = headers[ACCOUNT_PASSWORD_HEADER];
+  if (typeof given !== 'string' || !given) return act();
+  const account = await readAccount(personFile);
+  if (!account) throw new HttpError(400, 'No server keeps your identity: there is no account password to give');
+  const password = Buffer.from(given, 'base64url').toString('utf8');
+  const { key } = await callAccount<{ key: string }>(account.server, '/key', { email: account.email, password });
+  if (typeof key !== 'string') throw new HttpError(502, `${account.server} did not give your identity’s key`);
+  return withIdentityKey(key, act);
 }

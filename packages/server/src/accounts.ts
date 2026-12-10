@@ -480,6 +480,16 @@ export class Accounts {
   }
 
   /**
+   * The identity's key lent to a device of its person's, by the password, for one act that needs it (approving a
+   * browser's sign-in, removing a device, saying a new name): held there for that request alone, as a line pasted is.
+   */
+  async lend(body: { email?: unknown; password?: unknown }): Promise<{ key: string }> {
+    const account = await this.signedIn(body.email, body.password);
+    this.o.log?.('accounts: an identity’s key lent to a device of its person’s, for an act');
+    return { key: account.key };
+  }
+
+  /**
    * A move back to a device of its person's begun, with the password: the key held here, and the recovery key where the
    * identity was made here, for the device to move the identity to keys of its own; and the devices to keep.
    */

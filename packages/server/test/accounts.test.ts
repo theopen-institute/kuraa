@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { accountYouMessage, resolveIdentity, verifyHex, vouchMessage, type KeyEvent } from '@kuraa-writer/host';
-import { createPerson, keepVouched, moveOffer, movedAway, readPerson, requestKey, signingFile, signingKey, takeFromServer } from '../../host/src/peers/person.js';
+import { createPerson, holdsIdentity, keepVouched, moveOffer, movedAway, readPerson, requestKey, signingFile, signingKey, takeFromServer, withIdentityKey } from '../../host/src/peers/person.js';
 import { Accounts, AccountRefused, emailOf, FREE_TRIES, PASSWORD_LEAST, type AccountsOptions } from '../src/accounts.js';
 import type { Mail } from '../src/mail.js';
 import { Web } from '../src/web.js';
@@ -179,6 +179,18 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const d = await device();
     await expect(x.a.signIn({ email: 'ada@example.org', password: PASSWORD, device: d.said('Phone') })).rejects.toEqual(refusal(400));
     await expect(x.a.signIn({ email: 'ada@example.org', password: 'a new password here', device: d.said('Phone') })).resolves.toMatchObject({ vouched: expect.any(Object) });
+  });
+
+  it('lends the identity’s key to a device for one act, by the password, held there for that act alone', async () => {
+    const x = accounts();
+    const laptop = await made(x);
+    await expect(x.a.lend({ email: 'ada@example.org', password: 'not the password' })).rejects.toEqual(refusal(400));
+    const { key } = await x.a.lend({ email: 'ada@example.org', password: PASSWORD });
+    expect(holdsIdentity((await readPerson(laptop.file))!)).toBe(false);
+    const during = await withIdentityKey(key, async () => readPerson(laptop.file));
+    expect(during && holdsIdentity(during)).toBe(true);
+    expect(holdsIdentity((await readPerson(laptop.file))!)).toBe(false);
+    expect(readFileSync(laptop.file, 'utf8')).not.toContain(key);
   });
 
   it('takes an identity from the device holding it (Move…), which lets its key go; the recovery key stays the person’s', async () => {

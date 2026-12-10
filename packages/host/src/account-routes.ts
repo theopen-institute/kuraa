@@ -152,7 +152,10 @@ export const accountRoutes: Route[] = [
     if (!p) throw new HttpError(404, 'You are not signed in on this device');
     if (keys.holdsIdentity(p)) throw new HttpError(409, 'Your identity is kept on this device already');
     const r = await callAccount<{ id: string; events: unknown; key: string; recovery: string | null; keep: string[] }>(account.server, '/move-out/start', { email: account.email, password });
-    const keep = [...new Set([...(Array.isArray(r.keep) ? r.keep.filter((k): k is string => typeof k === 'string') : []), ...(await keysKept(host, p.id))])];
+    // The devices the server vouched for, and those your workspaces know, but none removed since.
+    const gone = new Set((await keys.revokedKeys()).map((x) => x.key));
+    const vouched = Array.isArray(r.keep) ? r.keep.filter((k): k is string => typeof k === 'string' && !gone.has(k)) : [];
+    const keep = [...new Set([...vouched, ...(await keysKept(host, p.id))])];
     let events: unknown[] = [];
     await keys.identityAct('keep your identity on this device', () => keysDo(async () => void ({ events } = await keys.takeFromServer({ events: r.events, key: r.key, recovery: r.recovery ?? null }, keep))));
     let leftOnServer: string | undefined;

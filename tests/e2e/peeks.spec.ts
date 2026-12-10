@@ -1,6 +1,7 @@
 // Peeks over the page (docs/decisions/0490-peeks-over-the-page.md): a document opened from a file's menu in a side
 // peek or a centre peek, the page under it kept; closed by Esc, its × or a click on the page; opened as a page, its
-// way back kept; a set whose documents open in a peek, as its file says; never kept in the saved layout.
+// way back kept; a set whose documents open in a peek, as its file says; never kept in the saved layout; a link's one
+// Peek, shown as the last peek was (0596).
 import { expect, test, type Page } from '@playwright/test';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -106,4 +107,35 @@ test('a set whose documents open in a peek, as its file says', async ({ page }) 
   await page.getByTestId(`set-item-title:${folder}/march.md`).locator('..').click({ modifiers: [process.platform === 'darwin' ? 'Meta' : 'Control'] });
   await expect(peek).toBeHidden();
   await expect(page.getByTestId('tab-strip')).toBeVisible();
+});
+
+test("a link's one Peek, shown as the last peek was (0596)", async ({ page }) => {
+  const folder = `peek-link-${Date.now().toString(36)}`;
+  expect((await doc(`${folder}/light.md`, 'Lighthouse', 'The keeper climbs.')).status).toBe(201);
+  const id = /^kuraa-document-id: ([a-z0-9]{8})$/m.exec(await (await api(`/api/files?path=${encodeURIComponent(`${folder}/light.md`)}`)).text())?.[1];
+  expect(id).toBeTruthy();
+  expect((await doc(`${folder}/harbour.md`, 'Harbour', `Boats at dawn, by [doc:${id}](doc:${id}).`)).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  const peek = page.getByTestId('peek');
+  const under = page.getByTestId('pane').first();
+  const bubble = page.getByTestId('link-bubble');
+  await page.getByTestId(`file:${folder}/harbour.md`).click();
+  await expect(under.getByTestId('editor')).toHaveAttribute('contenteditable', 'true');
+
+  // One Peek, at the side at first.
+  await under.getByTestId('doc-link').click();
+  await expect(bubble.getByTestId('link-bubble-peek')).toHaveText('Peek');
+  await bubble.getByTestId('link-bubble-peek').click();
+  await expect(peek).toHaveAttribute('data-how', 'side');
+  await expect(peek.locator('h1.editor-title')).toHaveText('Lighthouse');
+
+  // Turned in its bar: the next one shows in the middle, after a reload too.
+  await page.getByTestId('peek-how').click();
+  await expect(peek).toHaveAttribute('data-how', 'center');
+  await page.getByTestId('peek-close').click();
+  await page.reload();
+  await page.getByTestId(`file:${folder}/harbour.md`).click();
+  await under.getByTestId('doc-link').click();
+  await bubble.getByTestId('link-bubble-peek').click();
+  await expect(peek).toHaveAttribute('data-how', 'center');
 });

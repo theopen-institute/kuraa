@@ -1,56 +1,96 @@
-// Notices (0391, step 1): what features and the core say the person should hear of while Kuraa is not in front, shown
-// as the system's notifications where the System notifications component is on for this device (a device's feature,
-// 0417 §10: Settings › Host) and the person has not turned the kind off (their settings: `features.notifications`). Shown through the device's own app (the
-// host's platform `notify`) where there is one; where there is none (a server, a browser's host), the workspace's
-// pages are told, and the component's client half shows it through the page's own. Said and forgotten.
-import { randomBytes } from './crypto.js';
-import { NOTIFICATIONS_FEATURE, noticeKindOn, noticeOf, type Notice } from '@kuraa-writer/feature-kit';
-import type { Platform, SystemNotification } from '@kuraa-writer/platform-kit';
+// The hub's notices (0391; 0628): what the person may want to hear of while Kuraa is not in front, told as events
+// (host-kit's `NOTICES`) to the listeners the features in use on this device contribute from their definitions: a
+// notice said (by a feature, `ctx.notice`, or by the device's app: an update ready), a render or run of this device's
+// that ended, the open workspaces' sync as the hub looked at it. The core names no component and decides nothing of
+// what becomes a notification (which kinds are wanted, how long a render must take, when trouble has lasted, the words):
+// the listener does, and shows it through the device's app (the platform's `notify`, which the core keeps) or tells its
+// own page parts of the workspace where the host has no app (a browser's). Said and forgotten.
+import { contributionsAsNewest, NOTICES, servedBy, type FeatureSettings, type HostFeature, type Json, type NoticeEvent, type NoticeListener, type NoticeWays } from '@kuraa-writer/host-kit';
+import type { Platform } from '@kuraa-writer/platform-kit';
+import { CORE_POINTS, manifestSchema } from './manifest-schema.js';
 import type { YouSettings } from './you.js';
 
 export interface NoticesOptions {
+  /** The host halves the hub is given (`HubOptions.hosts.features`), with their manifests. */
+  features: readonly HostFeature[];
+  manifests: readonly unknown[];
+  /** Whether a feature is in use on this device now (a device's as switched here, 0417 §10); false for every one on a server. */
+  on(id: string): boolean;
   /** The device's platform, as its app offers it to the host. */
   platform: Platform;
   /** Whose they are, on a device several people are signed in on (0479): `SystemNotification.person`. */
   person?(): string;
-  /** The person's settings, where the hub keeps them; null: none (each kind on). */
+  /** The person's settings, where the hub keeps them; null: none. */
   you(): Promise<YouSettings | null>;
-  /** Whether the component is on here (this device has it on: a device's feature, 0417 §10), the notice of a workspace or of none. */
-  on(workspace: string | null): boolean;
-  /** Tell a workspace's pages to show it (no notify of the host's own): false where none of them is open. */
-  tellPages(workspace: string, notification: SystemNotification): boolean;
+  /** Tell a feature's page parts open on a workspace: false where none of its pages is open. */
+  tellPages(workspace: string, feature: string, message: Json): boolean;
   log(message: string): void;
 }
 
-/** What became of a notice: shown by the system, told to the pages, or neither (`off`: not wanted; `unshown`: Kuraa is in front, or not allowed). */
-export type NoticeOutcome = 'shown' | 'told' | 'off' | 'unshown';
+/** A feature's settings for the person, as their settings keep them: none where they keep none. */
+function settingsOf(yours: YouSettings | null, id: string): FeatureSettings {
+  const v = yours?.features?.[id];
+  return v && typeof v === 'object' && !Array.isArray(v) ? (v as FeatureSettings) : {};
+}
 
 export class Notices {
-  constructor(private readonly o: NoticesOptions) {}
+  /** The features that listen, whatever is on: those whose manifest names the point at a version served, and says they may tell the person. */
+  private readonly all: { id: string; listener: NoticeListener }[];
 
-  /** A notice of a workspace's (a click opens its document), or of none (an update). */
-  async say(workspace: string | null, given: Notice): Promise<NoticeOutcome> {
-    const notice = noticeOf(given);
-    if (!notice || !this.o.on(workspace)) return 'off';
-    const you = await this.o.you().catch(() => null);
-    if (!noticeKindOn(you?.features?.[NOTIFICATIONS_FEATURE], notice.kind)) return 'off';
-    const person = this.o.person?.();
-    const n: SystemNotification = {
-      title: notice.title,
-      ...(notice.body ? { body: notice.body } : {}),
-      // Each with a tag: told to several pages at once (a browser's tabs), it is shown once.
-      tag: notice.tag ?? `${notice.kind}:${randomBytes(9).toString('base64url')}`,
-      ...(workspace ? { open: { workspace, ...(notice.path ? { path: notice.path } : {}), ...(person ? { person } : {}) } } : {}),
-      ...(person ? { person } : {}),
-    };
-    const notify = this.o.platform.get('notify');
-    if (notify) {
-      const shown = await notify.show(n).catch((e: Error) => {
-        this.o.log(`a notification could not be shown: ${e.message}`);
-        return false;
-      });
-      return shown ? 'shown' : 'unshown';
+  constructor(private readonly o: NoticesOptions) {
+    const named = new Map<string, { points: Record<string, string>; may: readonly string[] }>();
+    for (const m of o.manifests) {
+      const parsed = manifestSchema.safeParse(m);
+      if (!parsed.success) continue;
+      for (const id of parsed.data.brings?.features ?? []) named.set(id, { points: { ...parsed.data.uses, ...parsed.data.requires }, may: parsed.data.may ?? [] });
     }
-    return workspace && this.o.tellPages(workspace, n) ? 'told' : 'unshown';
+    this.all = [];
+    for (const f of o.features) {
+      // One written for an older major still served, wrapped into the newest's contract (0434 §4).
+      for (const c of contributionsAsNewest(CORE_POINTS, f.contributes)) {
+        if (c.point.id !== NOTICES.id || c.opened) continue;
+        const asked = named.get(f.id)?.points[NOTICES.id];
+        if (c.point.version !== NOTICES.version || !asked || !servedBy(CORE_POINTS.offered[NOTICES.id]!, CORE_POINTS.served[NOTICES.id], asked)) {
+          o.log(`the feature ${f.id} listens to ${NOTICES.id}, ${asked ? `at ${asked}, which this host does not serve` : 'which its manifest does not name'}: passed over`);
+          continue;
+        }
+        if (!named.get(f.id)?.may.includes('notify')) {
+          o.log(`the feature ${f.id} listens to ${NOTICES.id} without its manifest saying it may tell the person ("may": ["notify"]): passed over`);
+          continue;
+        }
+        const listener = c.contribution as NoticeListener;
+        if (typeof listener?.heard !== 'function') throw new Error(`The feature ${f.id}: what it contributes to ${NOTICES.id} has no heard(event, ways).`);
+        this.all.push({ id: f.id, listener });
+      }
+    }
+  }
+
+  /** Whether any feature in use on the device listens now: where none does, the hub looks for nothing to tell. */
+  get listening(): boolean {
+    return this.all.some((l) => this.o.on(l.id));
+  }
+
+  /** Tell every listener in use of an event, one after another; what one throws is logged. */
+  async tell(event: NoticeEvent): Promise<void> {
+    const now = this.all.filter((l) => this.o.on(l.id));
+    if (!now.length) return;
+    // The person's settings read once for the event, and only where a listener asks.
+    let yours: Promise<YouSettings | null> | undefined;
+    const notify = this.o.platform.get('notify') ?? null;
+    const person = this.o.person?.();
+    for (const { id, listener } of now) {
+      const ways: NoticeWays = {
+        ...(person ? { person } : {}),
+        settings: async () => settingsOf(await (yours ??= this.o.you().catch(() => null)), id),
+        notify,
+        tellPages: (workspace, message) => this.o.tellPages(workspace, id, message),
+        log: (m) => this.o.log(`${id}: ${m}`),
+      };
+      try {
+        await listener.heard(event, ways);
+      } catch (e) {
+        this.o.log(`${id}: told of a notice: ${(e as Error).message}`);
+      }
+    }
   }
 }

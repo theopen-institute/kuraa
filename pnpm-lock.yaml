@@ -2263,6 +2263,9 @@ importers:
       '@kuraa-writer/feature-kit':
         specifier: workspace:*
         version: link:../feature-kit
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
       '@kuraa-writer/page-kit':
         specifier: workspace:*
         version: link:../page-kit

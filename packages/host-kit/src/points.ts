@@ -55,6 +55,9 @@ export const POINTS = Object.freeze({
   // 1.1: a kind may make a repository for a new workspace (`make`, 0466). 1.2: and delete one it made, by the id the
   // site gave it (`make` → `id`, `delete`, 0544).
   'kuraa.backup-kinds': '1.2', // contribution point, passed on by kuraa.backups (now().kinds)
+  // What the hub tells of for the person to hear while Kuraa is not in front (0628): a notice said, a render or run done,
+  // the open workspaces' sync; the listeners a device's features contribute decide what becomes a notification.
+  'kuraa.notices': '1.0', // contribution point
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /**

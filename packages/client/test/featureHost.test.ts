@@ -1,4 +1,8 @@
 // How features stand, asked of the host: no answer is not "no features" (0189).
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick, ref, shallowRef } from 'vue';
 import { contribute, definePage, SHELL_CITING, SHELL_OPEN_LINK, SHELL_POPUP_MENUS, SHELL_SURFACES_2, type FeatureStatus } from '@kuraa-writer/page-kit';
@@ -22,6 +26,8 @@ describe('the features in use, as the host says', () => {
     let asked = 0;
     const api = shallowRef<HostApi>({
       slots: async () => ({}),
+      // No page parts: none asked for again (every timer is run below).
+      componentClients: async () => [],
       features: async () => {
         asked++;
         const next = answers.shift() ?? new Error('still down');
@@ -118,6 +124,64 @@ describe('the features in use, as the host says', () => {
     host.layoutCouldNotDraw('surface:nav.side');
     expect(host.fallback.value).toBe(true);
     host.dispose();
+  });
+});
+
+describe("components' page parts (0196, step 6)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it('are asked for again, a little later each time, until the host lists them and each has loaded (0613 L17)', async () => {
+    const realWait = globalThis.setTimeout;
+    /** Until a module is read from the disk (real time), the host's timers held. */
+    const until = async (cond: () => boolean) => {
+      for (let i = 0; i < 500 && !cond(); i++) await new Promise((r) => realWait(r, 10));
+      expect(cond()).toBe(true);
+    };
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const warned = (what: string) => warn.mock.calls.filter((c) => String(c[0]).includes(what)).length;
+    // A module of this page's origin (a file's, here) not there yet: the host restarting, say.
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-page-part-'));
+    const url = pathToFileURL(join(dir, 'part.mjs')).href;
+    vi.stubGlobal('location', { origin: new URL(url).origin });
+    let asked = 0;
+    const api = shallowRef<HostApi>({
+      baseUrl: 'http://host/',
+      slots: async () => ({}),
+      features: async () => [],
+      componentClients: async () => {
+        if (++asked === 1) throw new Error('down');
+        return [{ id: 'c', url }];
+      },
+    } as unknown as HostApi);
+    const host = useFeatureHost({
+      clients: () => ({}), api, ready: ref(true), person: () => ({ name: 'Ada', email: '', color: '#000' }), notify: () => undefined,
+      window: {} as never, openFile: () => undefined, openMatch: () => undefined, moveFile: async () => undefined, documentShown: () => false, typeOf: () => undefined,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(asked).toBe(1);
+    // The list not given: asked for again.
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(asked).toBe(2);
+    await until(() => warned('could not be loaded') === 1);
+    // Its module not loaded: not taken as tried, so loaded again later.
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(asked).toBe(3);
+    await until(() => warned('could not be loaded') === 2);
+    writeFileSync(join(dir, 'part.mjs'), 'export default {};\n');
+    await vi.advanceTimersByTimeAsync(4000);
+    expect(asked).toBe(4);
+    await until(() => warned('neither a page part') === 1);
+    // Loaded: not asked for again.
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(asked).toBe(4);
+    expect(warned('could not be loaded')).toBe(2);
+    host.dispose();
+    rmSync(dir, { recursive: true, force: true });
   });
 });
 

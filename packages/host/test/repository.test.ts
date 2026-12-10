@@ -107,8 +107,8 @@ describe('the repository through the git program', () => {
     mkdirSync(join(dir, 'drafts'));
     writeFileSync(join(dir, 'drafts', 'a[1].md'), 'A draft.\n');
     writeFileSync(join(dir, 'drafts', 'a1.md'), 'Not this one.\n');
-    const tree = await r.treeWithFiles(await r.head(), ['drafts/a[1].md'], join(dir, '.git', 'tmp'));
-    expect((await r.list(tree, { recursive: true })).map((e) => e.path)).toEqual(['drafts/a[1].md', 'notes.md']);
+    const made = await r.commitFiles({ base: await r.head(), changes: [{ path: 'drafts/a[1].md' }], message: 'A draft\n', tmpDir: join(dir, '.git', 'tmp') });
+    expect((await r.list(made!.tree, { recursive: true })).map((e) => e.path)).toEqual(['drafts/a[1].md', 'notes.md']);
     expect(git(dir, 'status', '--porcelain')).toBe('?? drafts/');
   });
 });

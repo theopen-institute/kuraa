@@ -26,10 +26,11 @@ import type { Duplex } from 'node:stream';
 import type { Config as EsConfig, Credential, Index as EsIndex, IndexEntry, RemoteCallbacks, IndexStage, Libgit, Odb as EsOdb, Repository as EsRepository, Status as EsStatus, StatusOptions } from '@kuraa-writer/git-native';
 import {
   NotHere, parseCommit,
-  type Change, type Commit, type Entry, type LogOptions, type Login, type NetworkOptions, type NetworkResult, type Quarantine, type Ref, type RefUpdate,
+  type Change, type Commit, type CommitFiles, type Entry, type LogOptions, type Login, type NetworkOptions, type NetworkResult, type Quarantine, type Ref, type RefUpdate,
   type Repository, type Served, type Signature, type Status, type TreeEntry,
 } from './repository.js';
 import type { GitProgram } from './gitProgram.js';
+import { commitFiles } from './commit-files.js';
 import { gather, LOOSE_LIMIT, looseIds, PACK_LIMIT, packsIn } from './housekeeping.js';
 import { readTree, type StoredEntry } from './peers/objectCheck.js';
 import { quarantineOf } from './quarantine.js';
@@ -774,13 +775,8 @@ export class LibgitRepository implements Repository {
     return (await this.odb()).write('Commit', raw);
   }
 
-  async writeSnapshot(files: { path: string; content?: Buffer; oid?: string }[], o: { message: string; committer: string; time: number }): Promise<string> {
-    const edits = new Map<string, Entry | null>();
-    for (const f of files) edits.set(f.path, { mode: '100644', oid: f.oid ?? (await this.writeBlob(f.content!)) });
-    const tree = await this.writeTree(null, edits);
-    // As fast-import makes it: the committer its author too, at UTC.
-    const who = `${o.committer} ${o.time} +0000`;
-    return this.writeRawCommit(Buffer.from(`tree ${tree}\nauthor ${who}\ncommitter ${who}\n\n${o.message}`, 'utf8'));
+  commitFiles(o: CommitFiles): Promise<{ commit: string; tree: string } | null> {
+    return commitFiles(this, (paths, s) => this.stagedFiles(paths, s), o);
   }
 
   async zip(tree: string, prefix: string): Promise<Buffer> {
@@ -1217,6 +1213,45 @@ export class LibgitRepository implements Repository {
   }
 
   /**
+   * The files at these paths staged (commit-files.ts, Stager): into the repository's index (`own`), written, or into
+   * one in memory read from `base`, in a repository opened for it alone (the repository's own is not touched), a file
+   * named taken there though ignored. Each as the index has it then, hashed once.
+   */
+  private async stagedFiles(paths: string[], o: { own: boolean; base: string | null }): Promise<Map<string, Entry>> {
+    let repo: EsRepository;
+    let index: EsIndex;
+    if (o.own) {
+      ({ repo, index } = await this.index());
+      this.stageInto(repo, index, paths);
+      this.locked(() => index.write());
+    } else {
+      await this.worktreeRepo();
+      repo = await this.lg.openRepository(this.dir);
+      index = this.lg.Index.inMemory();
+      if (o.base) index.readTree(repo.getTree(o.base));
+      repo.setIndex(index);
+      this.stageInto(repo, index, paths, { ignored: true });
+    }
+    const all = paths.map(workspacePath);
+    const out = new Map<string, Entry>();
+    const take = (e: IndexEntry | null) => {
+      if (e && stageOf(e) === 0) out.set(entryPath(e), { mode: e.mode.toString(8).padStart(6, '0'), oid: e.id });
+    };
+    // A file by its path; a folder's by looking at each entry (only where one is a folder here).
+    const folders = all.filter((p) => !p || isFolder(join(this.dir, p)));
+    for (const p of all) {
+      if (folders.includes(p)) continue;
+      const e = index.getByPath(p);
+      if (e && entryPath(e) === p) take(e);
+    }
+    if (folders.length) {
+      const under = within(folders);
+      for (const e of index.entries()) if (under(entryPath(e))) take(e);
+    }
+    return out;
+  }
+
+  /**
    * These paths into an index as `git add -A` takes them, each by its name alone (git.ts, stage): those gone
    * taken out first (after a rename in case alone, on a file system that ignores case, the new name's entries
    * would go with the old one's), then those here added, a folder's files under it, its files gone taken out.
@@ -1224,7 +1259,7 @@ export class LibgitRepository implements Repository {
    * the history has stays as it has it there, one new is not taken (0613 M3: every other device refuses a commit that
    * has one, as the outside sweep and the spaces leave them out); one gone is taken out, as any file gone is.
    */
-  private stageInto(repo: EsRepository, index: EsIndex, paths: string[]): void {
+  private stageInto(repo: EsRepository, index: EsIndex, paths: string[], o: { ignored?: boolean } = {}): void {
     const all = paths.map(workspacePath);
     const listed = new Map<string, Folder | null>();
     const present = all.filter((p) => !p || existsExactly(resolvePath(this.dir, p), listed));
@@ -1252,7 +1287,7 @@ export class LibgitRepository implements Repository {
           for (let at = p.indexOf('/'); at > 0; at = p.indexOf('/', at + 1)) if (holds(p.slice(0, at), 'file')) removeExactly(index, p.slice(0, at));
           if (holds(p, 'folder')) removeUnder(index, p);
         }
-        if (tracked || !repo.isPathIgnored(p)) index.addPath(p);
+        if (tracked || o.ignored || !repo.isPathIgnored(p)) index.addPath(p);
       } else folders.push(p);
     }
     if (!folders.length) return;
@@ -1307,19 +1342,6 @@ export class LibgitRepository implements Repository {
     return (await this.index()).index.writeTree();
   }
 
-  async treeWithFiles(base: string | null, paths: string[], _tmpDir?: string): Promise<string> {
-    // An index in memory, read from `base`, in a repository opened for it alone: the repository's own is not touched.
-    const tree = base ? await this.treeAt(base) : null;
-    if (base && !tree) throw new Error(`git has no tree at ${base}`);
-    await this.worktreeRepo();
-    const repo = await this.lg.openRepository(this.dir);
-    const index = this.lg.Index.inMemory();
-    if (tree) index.readTree(repo.getTree(tree));
-    repo.setIndex(index);
-    this.stageInto(repo, index, paths);
-    return index.writeTree();
-  }
-
   async checkoutFiles(rev: string, paths: string[]): Promise<void> {
     if (!paths.length) return;
     const commit = await this.commitAt(rev);
@@ -1367,13 +1389,11 @@ export class LibgitRepository implements Repository {
     // workspace staged as `.` read every file of it and asked JavaScript of each (230 ms for 3,000, where git's add -A
     // took 36: 0266).
     const changed = [...new Set((await this.status()).map((s) => s.path))];
-    const { repo, index } = await this.index();
-    if (changed.length) this.stageInto(repo, index, changed);
-    this.locked(() => index.write());
     const head = await this.head();
-    const tree = index.writeTree();
-    const commit = await this.writeCommit({ tree, parents: head ? [head] : [], message: cleanMessage(message) });
-    await this.setRef('HEAD', commit, { expect: head, reason: `commit${head ? '' : ' (initial)'}: ${message.split('\n')[0]}` });
+    await this.commitFiles({
+      base: head, changes: changed.map((path) => ({ path })), message: cleanMessage(message), always: true,
+      ref: 'HEAD', expect: head, reason: `commit${head ? '' : ' (initial)'}: ${message.split('\n')[0]}`,
+    });
   }
 
   // —— Other computers: the git program's ——
@@ -1619,6 +1639,15 @@ function statusList(repo: EsRepository, options: StatusOptions): { path: string;
 
 /** A path as the workspace names it: `/`-separated, no `./` before nor `/` after; the whole workspace ''. */
 const workspacePath = (p: string): string => p.replace(/\\/g, '/').replace(/^(\.\/)+|\/+$/g, '').replace(/^\.$/, '');
+
+/** Whether a folder is at a path (itself: not a link to one). */
+function isFolder(abs: string): boolean {
+  try {
+    return lstatSync(abs).isDirectory();
+  } catch {
+    return false;
+  }
+}
 
 /** Whether a link is at a path (itself, not what it points to); not where nothing is. */
 function isLink(abs: string): boolean {

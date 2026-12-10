@@ -1,13 +1,14 @@
 // Committing (0025, 0066, 0136): the workspace's own files onto its branch, a space's into its own history, a file
 // onto a branch not checked out by its ref alone; each signed where devices sync, with the trailers the host adds;
-// and whoever listens told when a branch moved.
+// and whoever listens told when a branch moved. Each commit made by the repository's one builder (commitFiles, 0613
+// 2B); what follows it the same for every one (committed).
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import { existsSync } from 'node:fs';
 import type { HostFeatures } from './features.js';
 import type { Peers } from './peers/peers.js';
 import { POLICY_TRAILER } from './peers/gate.js';
-import type { Entry, Repository } from './repository.js';
-import { commitSigned, signCommitObject, stageAfter } from './signing.js';
+import type { Repository } from './repository.js';
+import { signCommitObject } from './signing.js';
 import type { GitState } from './git-state.js';
 import type { Spaces } from './spaces.js';
 import { ownWords, oneLine } from './messages.js';
@@ -54,11 +55,24 @@ export class Committer {
   }
 
   /**
+   * What follows every commit the host makes (0613 2B), once: said in the log, other devices told a branch moved
+   * (refsChanged), housekeeping looked at, components told (the `commit` event), and the pages told of its files where
+   * they are the folder's (the branch checked out) and were not told already (`told`).
+   */
+  private committed(commit: string, paths: string[], said: string, o: { checkedOut: boolean; told?: boolean }): void {
+    this.host.log(`committed ${commit.slice(0, 7)} ${said}`);
+    this.refsChanged();
+    this.tidyNow();
+    void this.host.features.emit('commit', { commit, paths });
+    if (o.checkedOut && !o.told) this.host.filesChanged(paths);
+  }
+
+  /**
    * Commit files of spaces (0066), each in its own space's history: those of
    * `paths` in a space, and those in a space under a folder of them. Returns
    * the paths left for the workspace's own commit, and the last commit made.
    */
-  private async commitSpaces(paths: string[], message: string): Promise<{ rest: string[]; commit: string | null }> {
+  private async commitSpaces(paths: string[], message: string, o: { told?: boolean }): Promise<{ rest: string[]; commit: string | null }> {
     if (!this.host.spaces?.ids().length) return { rest: paths, commit: null };
     // Never a space file left for the workspace's own commit for want of a branch.
     const branch = await this.branchName();
@@ -67,13 +81,14 @@ export class Committer {
     const { inSpaces, rest } = await this.host.spaces.spacesOf(paths, branch);
     const bySpace = new Map<string, string[]>();
     for (const [f, id] of inSpaces) bySpace.set(id, [...(bySpace.get(id) ?? []), f]);
-    let commit: string | null = null;
-    for (const [id, files] of bySpace) commit = (await this.host.spaces.commit(id, branch, files.map((path) => ({ path })), message, (raw) => this.signRaw(raw))) ?? commit;
-    if (bySpace.size) {
-      await this.host.spaces.reread();
-      if (commit) this.host.log(`committed ${commit.slice(0, 7)} ${message.split('\n')[0]} (in a space)`);
+    const made: [string, string[]][] = [];
+    for (const [id, files] of bySpace) {
+      const commit = await this.host.spaces.commit(id, branch, files.map((path) => ({ path })), message, (raw) => this.signRaw(raw));
+      if (commit) made.push([commit, files]);
     }
-    return { rest, commit };
+    if (bySpace.size) await this.host.spaces.reread();
+    for (const [commit, files] of made) this.committed(commit, files, `${message.split('\n')[0]} (in a space)`, { checkedOut: true, told: o.told });
+    return { rest, commit: made.at(-1)?.[0] ?? null };
   }
 
   /**
@@ -84,13 +99,8 @@ export class Committer {
     // Never in the middle of a git operation, or with no branch checked out.
     await this.host.requireWritable();
     // A space's files, in its own history (0066); the rest, the workspace's own.
-    const all = paths;
-    const spaced = await this.commitSpaces(paths, withTrailers(message, coAuthors, [...extra, ...(await this.policyTrailer())]));
-    if (spaced.commit) {
-      this.refsChanged();
-      void this.host.features.emit('commit', { commit: spaced.commit, paths: all.filter((p) => !spaced.rest.includes(p)) });
-      if (!o.told) this.host.filesChanged(all.filter((p) => !spaced.rest.includes(p)));
-    }
+    const full = withTrailers(message, coAuthors, [...extra, ...(await this.policyTrailer())]);
+    const spaced = await this.commitSpaces(paths, full, o);
     paths = spaced.rest;
     if (!paths.length) return spaced.commit;
     // A path neither here nor in git (a merge took it away while its room was open) has nothing to commit, and git would refuse it.
@@ -103,23 +113,21 @@ export class Committer {
     const inIndex = new Set(gone.length ? await this.host.git.files({ paths: gone }) : []);
     paths = paths.filter((p) => here(p) || known(p, inIndex) || known(p, inHead));
     if (!paths.length) return spaced.commit;
-    await this.host.git.stage(paths);
-    if (!(await this.host.git.staged(paths))) return spaced.commit;
-    const full = withTrailers(message, coAuthors, [...extra, ...(await this.policyTrailer())]);
-    // Syncing with other devices: signed, so they can tell whose it is (signing.ts).
-    // Signed with this host's person's key if it keeps one, else its device's (0034).
-    if (this.host.peers) await commitSigned(this.host.git, paths, full, await this.host.peers.node.signingKey(), this.host.tmpDir, (m) => this.host.log(m));
-    // Else from the index, as a tree (0136): `git commit` would run this computer's hooks and sign with
-    // its key (one that fails or waits would stop every save), and look into a repository inside the workspace.
-    else await this.commitFromIndex(paths, full);
+    // As `git commit -- <paths>`: these as the working tree has them, staged once (the index brought up to date with
+    // them), the rest as HEAD has it; none where nothing changed. Made as a tree (0136): `git commit` would run this
+    // computer's hooks and sign with its key (one that fails or waits would stop every save), and look into a repository
+    // inside the workspace. Syncing with other devices: signed, so they can tell whose it is (signing.ts), with this
+    // host's person's key if it keeps one, else its device's (0034).
     const head = await this.host.git.head();
-    this.host.log(`committed ${head?.slice(0, 7)} ${message}`);
-    this.refsChanged();
-    this.tidyNow();
-    if (head) void this.host.features.emit('commit', { commit: head, paths });
+    const key = this.host.peers ? await this.host.peers.node.signingKey() : null;
+    const made = await this.host.git.commitFiles({
+      base: head, changes: paths.map((path) => ({ path })), message: `${full.trimEnd()}\n`, ref: 'HEAD', expect: head, tmpDir: this.host.tmpDir,
+      ...(key ? { sign: (raw: Buffer) => signCommitObject(raw, key) } : {}),
+    });
+    if (!made) return spaced.commit;
     // Every page told (0204): a file made, renamed or deleted here, or by whoever asked the API, or a room's edits.
-    if (!o.told) this.host.filesChanged(paths);
-    return head;
+    this.committed(made.commit, paths, message, { checkedOut: true, told: o.told });
+    return made.commit;
   }
 
   /**
@@ -134,21 +142,6 @@ export class Committer {
   }
 
   /**
-   * Commit these paths as they are in the working tree, from an index of their
-   * own (as commitSigned, unsigned): no hook of this computer's runs, nothing
-   * is signed with its key, and a rename in case alone, which
-   * `git commit -- <paths>` cannot make on a file system that ignores case, is made (0136).
-   */
-  private async commitFromIndex(paths: string[], message: string): Promise<void> {
-    const head = await this.host.git.head();
-    const tree = await this.host.git.treeWithFiles(head, paths, this.host.tmpDir);
-    const text = `${message.trimEnd()}\n`;
-    const commit = await this.host.git.writeCommit({ tree, parents: head ? [head] : [], message: text });
-    await this.host.git.setRef('HEAD', commit, { expect: head, reason: `commit: ${text.split('\n')[0]}` });
-    await stageAfter(this.host.git, paths, (m) => this.host.log(m));
-  }
-
-  /**
    * Commit a file's text onto a branch that is not checked out, by its ref alone:
    * the branch's tree with this file changed, a commit on top (signed, when
    * syncing with devices), and the ref moved only if it is still where it was.
@@ -159,27 +152,26 @@ export class Committer {
     // A space's file, in its space's history on that branch (0066), as that branch has it (0613 M1), not the branch
     // checked out: the spaces are read for the new branch before the old one's rooms are committed onto it.
     const space = o.space ?? (this.host.spaces?.ids().length ? (await this.host.spaces.historyOf(path, branch)).space : null);
+    const checkedOut = branch === (await this.branchName());
     if (space) {
       const commit = await this.host.spaces.commit(space, branch, [{ path, content: Buffer.from(text, 'utf8') }], message, (raw) => this.signRaw(raw));
       if (commit) {
         await this.host.spaces.reread();
-        this.refsChanged();
+        this.committed(commit, [path], `onto ${branch} (in a space): ${message.split('\n')[0]}`, { checkedOut });
       }
       return commit;
     }
     const ref = `refs/heads/${branch}`;
     const tip = await this.host.git.commitAt(ref);
     if (!tip) throw new Error(`The branch ${branch} is gone: the edits to ${path} are kept in its room`);
-    const before = (await this.host.git.list(tip, { paths: [path], mayFail: true })).find((e) => e.type === 'blob');
-    const blob = await this.host.git.writeBlob(text);
-    if (before?.oid === blob) return null;
-    const tree = await this.host.git.writeTree(tip, new Map<string, Entry | null>([[path, { mode: before?.mode ?? '100644', oid: blob }]]), this.host.tmpDir);
     const key = this.host.peers ? await this.host.peers.node.signingKey() : null;
-    const commit = await this.host.git.writeCommit({ tree, parents: [tip], message: `${message.trimEnd()}\n`, ...(key ? { sign: (raw: Buffer) => signCommitObject(raw, key) } : {}) });
-    await this.host.git.setRef(ref, commit, { expect: tip, reason: `commit: ${message.split('\n')[0]}` });
-    this.host.log(`committed ${commit.slice(0, 7)} onto ${branch} (not checked out): ${message.split('\n')[0]}`);
-    this.refsChanged();
-    return commit;
+    const made = await this.host.git.commitFiles({
+      base: tip, changes: [{ path, content: text }], message: `${message.trimEnd()}\n`, ref, expect: tip, tmpDir: this.host.tmpDir,
+      ...(key ? { sign: (raw: Buffer) => signCommitObject(raw, key) } : {}),
+    });
+    if (!made) return null;
+    this.committed(made.commit, [path], `onto ${branch} (not checked out): ${message.split('\n')[0]}`, { checkedOut });
+    return made.commit;
   }
 
   /**
@@ -212,9 +204,7 @@ export class Committer {
     if (!branch) throw new Error('No branch is checked out');
     const commit = await this.host.spaces.commit(id, branch, paths.map((path) => ({ path })), withTrailers(message, coAuthors, [...extra, ...(await this.policyTrailer())]), (raw) => this.signRaw(raw));
     await this.host.spaces.reread();
-    this.refsChanged();
-    if (commit) this.host.filesChanged(paths);
-    if (commit) this.host.log(`committed ${commit.slice(0, 7)} ${message} (in a space)`);
+    if (commit) this.committed(commit, paths, `${message} (in a space)`, { checkedOut: true });
     return commit;
   }
 
@@ -224,23 +214,25 @@ export class Committer {
    */
   async commitSpaceOn(id: string, branch: string, paths: string[], message: string): Promise<string | null> {
     const commit = await this.host.spaces.commit(id, branch, paths.map((path) => ({ path })), withTrailers(message, [], await this.policyTrailer()), (raw) => this.signRaw(raw));
-    if (commit) {
-      this.host.log(`committed ${commit.slice(0, 7)} onto ${branch} (in a space): ${message.split('\n')[0]}`);
-      this.refsChanged();
-    }
+    if (commit) this.committed(commit, paths, `onto ${branch} (in a space): ${message.split('\n')[0]}`, { checkedOut: false });
     return commit;
   }
 
-  /** Take a file out of the workspace's own branch, as a signed commit, leaving it in the working tree (for a space to take). */
+  /**
+   * Take a file out of the workspace's own branch, as a signed commit, leaving it in the working tree (for a space to
+   * take). Its caller tells the pages, and its rooms (space-moves.ts).
+   */
   async commitRemoval(path: string, message: string): Promise<void> {
     const head = await this.host.git.head();
     if (!head) return;
-    const tree = await this.host.git.writeTree(head, new Map([[path, null]]), this.host.tmpDir);
-    if (tree === (await this.host.git.treeAt(head))) return;
-    const commit = await this.host.git.writeCommit({ tree, parents: [head], message: `${message.trimEnd()}\n`, sign: (raw) => this.signRaw(raw) });
-    await this.host.git.setRef('HEAD', commit, { expect: head, reason: `commit: ${message.split('\n')[0]}` });
-    await this.host.git.unstage([path]);
-    this.host.log(`committed ${commit.slice(0, 7)} ${message.split('\n')[0]}`);
+    const made = await this.host.git.commitFiles({
+      base: head, changes: [{ path, content: null }], message: `${message.trimEnd()}\n`, sign: (raw) => this.signRaw(raw),
+      ref: 'HEAD', expect: head, tmpDir: this.host.tmpDir,
+    });
+    if (!made) return;
+    // Out of the index too, as far as it can be: the commit is made, and is told of (0613 L6).
+    await this.host.git.unstage([path]).catch((e: unknown) => this.host.log(`committed, but git's index could not be brought up to date for ${path}: ${(e as Error).message}`));
+    this.committed(made.commit, [path], message.split('\n')[0]!, { checkedOut: true, told: true });
   }
 }
 

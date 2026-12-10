@@ -6,17 +6,19 @@
 // tests' measure of libgit2, which answers as git does (repository-libgit.test.ts).
 import { createWriteStream } from 'node:fs';
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { randomBytes } from '../src/crypto.js';
 import type { Duplex } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { Git, killGroup, LITERAL_PATHS } from '../src/git.js';
 import type { Program } from '../src/programs.js';
 import {
-  parseCommit, type Change, type Commit, type Entry, type LogOptions, type NetworkOptions, type NetworkResult, type Ref,
+  parseCommit, type Change, type Commit, type CommitFiles, type Entry, type LogOptions, type NetworkOptions, type NetworkResult, type Ref,
   type Quarantine, type RefUpdate, type Repository, type Served, type Signature, type Status, type TreeEntry,
 } from '../src/repository.js';
 import { quarantineOf } from '../src/quarantine.js';
+import { commitFiles } from '../src/commit-files.js';
+import { existsExactly, nestedRepos } from '../src/worktree-paths.js';
 import { GitProgram } from '../src/gitProgram.js';
 
 const ID = /^[0-9a-f]{40}([0-9a-f]{24})?$/;
@@ -529,20 +531,41 @@ export class ProgramRepository implements Repository {
     return this.git.out(['hash-object', '-t', 'commit', '-w', '--stdin'], { input: raw });
   }
 
-  async writeSnapshot(files: { path: string; content?: Buffer; oid?: string }[], o: { message: string; committer: string; time: number }): Promise<string> {
-    const tmp = `refs/kuraa/tmp/snapshot-${process.pid}-${randomBytes(4).toString('hex')}`;
-    const message = Buffer.from(o.message);
-    const parts: Buffer[] = [Buffer.from(`commit ${tmp}\ncommitter ${o.committer} ${o.time} +0000\ndata ${message.length}\n`), message];
-    for (const f of files) {
-      if (f.oid) parts.push(Buffer.from(`M 100644 ${f.oid} ${f.path}\n`));
-      else parts.push(Buffer.from(`M 100644 inline ${f.path}\ndata ${f.content!.length}\n`), f.content!, Buffer.from('\n'));
+  async commitFiles(o: CommitFiles): Promise<{ commit: string; tree: string } | null> {
+    const tmpDir = o.tmpDir ?? join(await this.gitDir(), 'kuraa', 'tmp');
+    return commitFiles(this, (paths, s) => this.stagedFiles(paths, { ...s, tmpDir }), { ...o, tmpDir });
+  }
+
+  /** commitFiles' staging (commit-files.ts, Stager), by git's own: `add -A` into the index, or into one of its own read from `base` (forced, where ignored). */
+  private async stagedFiles(paths: string[], o: { own: boolean; base: string | null; tmpDir: string }): Promise<Map<string, Entry>> {
+    const listed = async (env: Record<string, string>) => {
+      const out = new Map<string, Entry>();
+      const whole = paths.some((p) => !p || p === '.');
+      const r = await this.git.run(['ls-files', '-s', '-z', ...(whole ? [] : ['--', ...paths])], { env: { ...env, ...LITERAL_PATHS } });
+      for (const line of zList(r.stdout)) {
+        const m = /^(\d{6}) ([0-9a-f]+) (\d)\t(.*)$/s.exec(line);
+        if (m && m[3] === '0') out.set(m[4]!, { mode: m[1]!, oid: m[2]! });
+      }
+      return out;
+    };
+    if (o.own) {
+      await this.git.stage(paths);
+      return listed({});
     }
-    parts.push(Buffer.from('\ndone\n'));
+    await mkdir(o.tmpDir, { recursive: true });
+    const index = join(o.tmpDir, `files-index-${process.pid}-${randomBytes(4).toString('hex')}`);
+    const env = { GIT_INDEX_FILE: index };
     try {
-      await this.git.run(['fast-import', '--quiet', '--done'], { input: Buffer.concat(parts) });
-      return await this.git.out(['rev-parse', '--verify', tmp]);
+      await this.git.run(o.base ? ['read-tree', o.base] : ['read-tree', '--empty'], { env });
+      const present = paths.filter((p) => existsExactly(resolve(this.dir, p)));
+      const gone = paths.filter((p) => !present.includes(p));
+      if (gone.length) await this.git.run(['rm', '-r', '-q', '--cached', '--ignore-unmatch', '--', ...gone], { env: { ...env, ...LITERAL_PATHS } });
+      const nested = nestedRepos(this.dir, present);
+      const mine = present.filter((p) => !nested.includes(p.replace(/\/+$/, '')));
+      if (mine.length) await this.git.run(['add', '-A', '-f', '--', ...mine.map((p) => `:(literal)${p}`), ...nested.map((n) => `:(exclude,literal)${n}`)], { env });
+      return await listed(env);
     } finally {
-      await this.git.run(['update-ref', '-d', tmp], { allowFail: true });
+      await rm(index, { force: true });
     }
   }
 
@@ -685,19 +708,6 @@ export class ProgramRepository implements Repository {
 
   indexTree(): Promise<string> {
     return this.git.out(['write-tree']);
-  }
-
-  async treeWithFiles(base: string | null, paths: string[], tmpDir: string): Promise<string> {
-    await mkdir(tmpDir, { recursive: true });
-    const index = join(tmpDir, `files-index-${process.pid}-${randomBytes(4).toString('hex')}`);
-    const env = { GIT_INDEX_FILE: index };
-    try {
-      await this.git.run(base ? ['read-tree', base] : ['read-tree', '--empty'], { env });
-      await this.git.stage(paths, { env });
-      return await this.git.out(['write-tree'], { env });
-    } finally {
-      await rm(index, { force: true });
-    }
   }
 
   async checkoutFiles(rev: string, paths: string[]): Promise<void> {

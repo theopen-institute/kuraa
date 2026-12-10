@@ -238,9 +238,12 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     // Signed: the object given back, stored as it is.
     const sign = (raw: Buffer) => Buffer.from(raw.toString().replace('\n\n', '\nkuraasig signed\n\n'));
     expect(await n.writeCommit({ ...commit, sign })).toBe(await p.writeCommit({ ...commit, sign }));
-    const files = [{ path: 'out/a.txt', content: Buffer.from('a\n') }, { path: 'out/b.txt', oid: blob }];
-    const snap = { message: 'Outputs\n', committer: 'Kuraa <outputs@kuraa>', time: 1700000000 };
-    expect(await n.writeSnapshot(files, snap)).toBe(await p.writeSnapshot(files, snap));
+    // A commit of these files and nothing else, with no parent (device data's), its files given as bytes or objects.
+    const who = { name: 'Kuraa', email: 'outputs@kuraa', time: 1700000000, zone: '+0000' };
+    const snap = { base: null, parents: [], changes: [{ path: 'out/a.txt', content: Buffer.from('a\n') }, { path: 'out/b.txt', entry: { mode: '100644', oid: blob } }], message: 'Outputs\n', author: who, committer: who, tmpDir: tmp };
+    const made = await n.commitFiles(snap);
+    expect(made).toEqual(await p.commitFiles(snap));
+    expect(git(dir, 'ls-tree', '-r', made!.commit)).toBe(`100644 blob ${git(dir, 'rev-parse', `${made!.commit}:out/a.txt`)}\tout/a.txt\n100644 blob ${blob}\tout/b.txt`);
   });
 
   it('bounds what building a pack holds in memory where nothing says otherwise, and the pack is whole (0401)', async () => {
@@ -445,11 +448,14 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     left();
     await n.stage(['.']);
     left();
-    // As a tree of the working tree's files, and a first commit of a folder holding one.
-    const tree = await n.treeWithFiles(await n.head(), ['new-link.md', 'linked', 'folder-link'], join(dir, '.git'));
-    const listed = git(dir, 'ls-tree', '-r', '--name-only', tree).split('\n');
+    // As a commit of the working tree's files from an index of its own (a space's), and a first commit of a folder
+    // holding one.
+    const made = await n.commitFiles({ base: await n.head(), changes: ['new-link.md', 'linked', 'folder-link', 'link.md'].map((path) => ({ path })), message: 'Links\n' });
+    const listed = git(dir, 'ls-tree', '-r', '--name-only', made!.tree).split('\n');
     expect(listed).toContain('linked/a.md');
     for (const p of ['new-link.md', 'linked/in.md', 'folder-link']) expect(listed).not.toContain(p);
+    // One the history has stays as it has it there.
+    expect(git(dir, 'ls-tree', made!.tree, 'link.md')).toBe(git(dir, 'ls-tree', 'HEAD', 'link.md'));
     const fresh = mkdtempSync(join(tmpdir(), 'kuraa-libgit-'));
     dirs.push(fresh);
     git(fresh, 'init', '-q', '-b', 'main');
@@ -465,7 +471,7 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     expect(names()).not.toContain('link.md');
   });
 
-  it('makes a tree of the working tree\'s files without touching the index', async () => {
+  it('commits the working tree\'s files from an index of its own without touching the repository\'s', async () => {
     const { p, n, pd, nd } = twins(history());
     inBoth([pd, nd], (d) => {
       writeFileSync(join(d, 'notes.md'), '# Notes\n\nThe tide turned.\n');
@@ -477,11 +483,45 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     });
     const head = (await p.head())!;
     const index = await p.indexTree();
+    const tree = async (r: Repository, base: string | null, paths: readonly string[]) => (await r.commitFiles({ base, changes: paths.map((path) => ({ path })), message: 'Files\n', always: true }))!.tree;
     for (const [base, paths] of [[head, ['notes.md', 'run.sh', 'drafts', 'new [1].md']], [null, ['notes.md', 'drafts']], [head, []]] as const) {
-      expect(await n.treeWithFiles(base, [...paths], join(nd, '.git')), JSON.stringify(paths)).toBe(await p.treeWithFiles(base, [...paths], join(pd, '.git')));
+      expect(await tree(n, base, paths), JSON.stringify(paths)).toBe(await tree(p, base, paths));
     }
     expect(await n.indexTree()).toBe(index);
     expect(gitStatus(nd)).toBe(gitStatus(pd));
+  });
+
+  it('commits files by one rule for modes, as git\'s core.fileMode says, from either index, and keeps a file\'s mode for bytes given (0613 2B)', async () => {
+    for (const fileMode of ['true', 'false']) {
+      const { p, n, pd, nd } = twins(history());
+      inBoth([pd, nd], (d) => {
+        git(d, 'config', 'core.fileMode', fileMode);
+        // notes.md made a script, run.sh one no longer, and a new script.
+        chmodSync(join(d, 'notes.md'), 0o755);
+        chmodSync(join(d, 'run.sh'), 0o644);
+        writeFileSync(join(d, 'new.sh'), '#!/bin/sh\n');
+        chmodSync(join(d, 'new.sh'), 0o755);
+      });
+      const trusted = fileMode === 'true' && process.platform !== 'win32';
+      const want = `${trusted ? '100755' : '100644'} notes.md\n${trusted ? '100644' : '100755'} run.sh\n${trusted ? '100755' : '100644'} new.sh`;
+      const modes = (d: string, rev: string) => ['notes.md', 'run.sh', 'new.sh'].map((f) => `${git(d, 'ls-tree', rev, f).split(' ')[0]} ${f}`).join('\n');
+      const files = ['notes.md', 'run.sh', 'new.sh'].map((path) => ({ path }));
+      const at = { ...ada, time: 1700000500 };
+      for (const [r, d] of [[p, pd], [n, nd]] as const) {
+        const head = (await r.head())!;
+        // From an index of its own (a space's), and from the repository's (the branch checked out).
+        const apart = await r.commitFiles({ base: head, changes: files, message: 'Modes\n', author: at, committer: at });
+        expect(modes(d, apart!.tree), `${fileMode} apart`).toBe(want);
+        const own = await r.commitFiles({ base: head, changes: files, message: 'Modes\n', author: at, committer: at, ref: 'HEAD', expect: head });
+        expect(modes(d, own!.commit), `${fileMode} own`).toBe(want);
+        expect(own!.tree).toBe(apart!.tree);
+        // Bytes given: the mode the base has there.
+        const bytes = await r.commitFiles({ base: own!.commit, changes: [{ path: 'run.sh', content: '#!/bin/sh\necho bye\n' }, { path: 'other.md', content: 'Other.\n' }], message: 'Bytes\n', author: at, committer: at });
+        expect(git(d, 'ls-tree', bytes!.tree, 'run.sh').split(' ')[0]).toBe(git(d, 'ls-tree', own!.commit, 'run.sh').split(' ')[0]);
+        expect(git(d, 'ls-tree', bytes!.tree, 'other.md').split(' ')[0]).toBe('100644');
+      }
+      expect(await n.head()).toBe(await p.head());
+    }
   });
 
   it('checks out files, branches, and moves the branch forward, as git checkout and merge --ff-only do', async () => {

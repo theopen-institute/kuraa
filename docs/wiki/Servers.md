@@ -220,6 +220,24 @@ people; `--acme-staging`, Let's Encrypt's service for trying it out. To try it o
 `pnpm web:build`, then `pnpm server --web-domain localhost --behind-proxy`, and open
 `http://localhost:4323` (browsers allow passkeys on `localhost` without HTTPS).
 
+### Accounts: an email address and a password
+
+*Being built ([decision 0610](../decisions/0610-a-server-keeps-accounts-by-email-and-password.md)): the server's side
+is there; the app does not use it yet.* With `--accounts`, a server with a web side keeps accounts: a person's
+identity, sealed so the server cannot open it, found by their email address and opened with their password. The
+address is proved first by a passcode the server mails to it; the password never reaches the server (OPAQUE: it keeps
+a record made from it). Nothing changes for a server without `--accounts`.
+
+```sh
+KURAA_SMTP='smtp://kuraa%40example.org:app-password@mail.example.org:587' \
+  kuraa-host server … --web-domain kuraa.example.org --accounts --mail-from 'Kuraa <kuraa@example.org>'
+```
+
+`--smtp` takes the mail server's address in place of `KURAA_SMTP` (but a flag is seen by anyone listing the
+computer's processes); `--account-domains example.org` keeps accounts to addresses at those domains. Accounts are
+kept in `accounts.json` in the server's folder, with the server's OPAQUE setup: back it up with the server's keys, as
+without it no account can be signed in to.
+
 ### Pages published
 
 A server with `--web-domain` also serves the pages its workspaces' members publish, to anyone with the link

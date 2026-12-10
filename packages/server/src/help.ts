@@ -71,6 +71,10 @@ export function serverTopics(run = 'kuraa-host server', base = 'server'): HelpTo
             ['--no-seat-credentials', 'Seats keep none of their people’s credentials.'],
             ['--push-key <file.p8>, --push-key-id <id>, --push-team <team>', 'The wake relay, for whoever holds the app’s push key: phones woken by the devices they sync with. All three together.'],
             ['--push-topic <topic>', 'The app’s push topic (default org.kuraa.ios).'],
+            ['--accounts', 'Keep accounts: people keep their identity here under an email address and a password, sealed so the server cannot open it. Takes --smtp and --mail-from.'],
+            ['--smtp <smtp://user:password@host:587>', 'The mail server accounts’ passcodes are sent by (or KURAA_SMTP, kept out of the process list).'],
+            ['--mail-from <address>', 'What accounts’ mail comes from (kuraa@example.org).'],
+            ['--account-domains <example.org,…>', 'Accounts only for addresses at these domains. Repeatable.'],
           ],
         },
         {

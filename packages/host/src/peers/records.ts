@@ -43,7 +43,7 @@ import { hashing } from '../crypto.js';
 import crypto from 'hypercore-crypto';
 import * as z from 'zod';
 import { eventHash, eventIdentity, keyEvent, type KeyEvent } from './kel.js';
-import { keyNameText, signedList, signedText, vouchText } from '@kuraa-writer/kernel/signed';
+import { accountDigestText, accountText, keyNameText, signedList, signedText, vouchText } from '@kuraa-writer/kernel/signed';
 import { entrySigned, policyOp, type PolicyEntry, type PolicyOp } from './policy.js';
 import { absent, commit, hexKey, parsed, signature } from './shapes.js';
 import { identityKey, verifyHex } from './keyKinds.js';
@@ -161,6 +161,9 @@ export const approveMessage = (server: string, code: string, seat: string, perso
  * say whether it has them in, and which key their seat has, so no one else learns either.
  */
 export const approveWhoMessage = (server: string, code: string, person: string) => Buffer.from(signedText('kuraa-approve-who', server, code, person));
+/** What an identity signs to keep an account on a server, and each new sealing of it (0610). */
+export const accountMessage = (server: string, email: string, person: string, version: number, record: string, wrap: string, vault: string) =>
+  Buffer.from(accountText(server, email, person, version, hashing('sha256').update(accountDigestText(record, wrap, vault)).digest('hex')));
 /**
  * What a device of a person's signs instead of their identity (0473 W3), with its own key, vouched for: who it is to a
  * server for one code there, and its approval of that sign-in into the place the identity approved there before. Told

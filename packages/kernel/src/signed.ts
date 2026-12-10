@@ -113,3 +113,13 @@ export const vouchText = (key: string, person: string, name: string, held = fals
  * (a browser's present key, 0174): what to call it, and the seat it signs in through (its key; '': none).
  */
 export const keyNameText = (key: string, person: string, name: string, seat = '') => signedText('kuraa-key-name', key, person, name, seat);
+
+/**
+ * What an identity signs to keep an account on a server (0610): the server (its key), the account's address, the
+ * identity, the vault's version, and a digest of what is kept under it (`accountDigest`). So a server keeps an account
+ * only for whoever holds the identity, and the sealed boxes only as they sealed them.
+ */
+export const accountText = (server: string, email: string, person: string, version: number, digest: string) => signedText('kuraa-account', server, email, person, version, digest);
+
+/** What is hashed for an account's digest: its OPAQUE record and its two sealed boxes, each base64url (no NUL). */
+export const accountDigestText = (record: string, wrap: string, vault: string) => signedText('kuraa-account-kept', record, wrap, vault);

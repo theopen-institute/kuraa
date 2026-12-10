@@ -36,6 +36,10 @@ export { Web } from './web.js';
 import { fromAcme, fromFiles, type Certificates } from './tls.js';
 import { Web } from './web.js';
 import { apnsSender, PushRelay, type PushOptions, type PushSender } from './push.js';
+import { Accounts } from './accounts.js';
+import { smtpMailer, type Mailer } from './mail.js';
+export { Accounts, accountSession, emailOf, type AccountShown } from './accounts.js';
+export type { Mail, Mailer } from './mail.js';
 
 /** Where a server keeps everything, unless told: its key, its workspaces, how it is reached. */
 export const defaultServerData = () => join(homedir(), '.kuraa', 'server-data');
@@ -125,6 +129,12 @@ export interface WebSideOptions {
   seatCredentials?: boolean;
   /** The wake relay (0400): the app's push key, where this server is the one that holds it (`--push-key` …). */
   push?: PushOptions;
+  /**
+   * Accounts (0610: `--accounts`): people keep their identity here under an email address and a password, sealed so the
+   * server cannot open it. Mail by SMTP (`--smtp`, `--mail-from`), or a test's mailer; addresses only at `domains`
+   * (`--account-domains`), or any.
+   */
+  accounts?: { smtp?: string; mailFrom?: string; domains?: string[]; mailer?: Mailer };
   /** Tests: how pushes are sent, in place of Apple's service. */
   pushSender?: PushSender;
   /** Tests: how soon a seat stops unused, and its hosts' timings. */
@@ -282,6 +292,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
   let site: Web | null = null;
   let relay: PushRelay | null = null;
   let apns: { close(): Promise<void> } | null = null;
+  let mail: { close(): void } | null = null;
   if (o.web) {
     const w = o.web;
     try {
@@ -310,7 +321,21 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
         relay = new PushRelay({ file: join(data, 'push-relay.json'), send: sender.send, log: o.log });
         o.log?.('web: the wake relay is on (/push/)');
       }
-      site = new Web({ push: relay, domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, seats, server: hub.hub, serverKey: key, secret: createHash('sha256').update('kuraa-web\0').update(signing.secretKey).digest(), name, release: o.version ?? null, log: o.log });
+      // Accounts (0610), where whoever runs it offers them: mail is how an address is proved, so none without it.
+      let accounts: Accounts | null = null;
+      if (w.accounts) {
+        const a = w.accounts;
+        let send = a.mailer;
+        if (!send) {
+          if (!a.smtp || !a.mailFrom) throw new Error('Accounts send mail: --accounts takes --smtp and --mail-from');
+          const smtp = await smtpMailer(a.smtp, a.mailFrom, o.log);
+          mail = smtp;
+          send = smtp.send;
+        }
+        accounts = new Accounts({ file: join(data, 'accounts.json'), mail: send, serverKey: key, name, origin, domains: a.domains, log: o.log });
+        o.log?.(`web: accounts are on${a.domains?.length ? `, for addresses at ${a.domains.join(', ')}` : ''}`);
+      }
+      site = new Web({ accounts, push: relay, domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, seats, server: hub.hub, serverKey: key, secret: createHash('sha256').update('kuraa-web\0').update(signing.secretKey).digest(), name, release: o.version ?? null, log: o.log });
       const at = await site.start();
       certs?.onChange((tls) => site!.setTls(tls));
       web = { origin, url: `${certs ? 'https' : 'http'}://${isLoopback(host) || host === '::' || host === '0.0.0.0' ? 'localhost' : host}:${at.port}`, seats, web: site };
@@ -318,6 +343,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
       await site?.close().catch(() => undefined);
       relay?.close();
       await apns?.close().catch(() => undefined);
+      mail?.close();
       await certs?.close().catch(() => undefined);
       await seats?.close().catch(() => undefined);
       await paired.close().catch(() => undefined);
@@ -345,6 +371,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
         await site?.close().catch(() => undefined);
         relay?.close();
         await apns?.close().catch(() => undefined);
+        mail?.close();
         await certs?.close().catch(() => undefined);
         await seats?.close().catch(() => undefined);
         await paired.close().catch(() => undefined);

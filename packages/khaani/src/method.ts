@@ -22,6 +22,8 @@ import { matchesOf, type Shape, type ShapeResult } from '@kuraa-writer/format-ki
 export const PROJECT_FILE = '.kuraa-khaani.yml';
 /** The header field naming a document's kind. */
 export const KIND_FIELD = 'khaani';
+/** The header field a new observation is dated by: the day it was made, on the writer's computer. */
+export const DATE_FIELD = 'khaani-date';
 
 export const KINDS = ['observation', 'field-memo', 'reading-response', 'literature-memo', 'concept-map', 'theory-memo'] as const;
 export type Kind = (typeof KINDS)[number];

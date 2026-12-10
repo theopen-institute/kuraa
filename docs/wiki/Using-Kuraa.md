@@ -468,7 +468,8 @@ Kuraa Khaani…** on ＋'s menu for a new one, by name ([0571](../decisions/0571
 
 A document is of a kind when its header says so (`khaani: field-memo`), and says what it was written from (`from:`, a
 link to each document by its id), so a renamed or moved document keeps its links. Clicked, a project shows as its
-**Khaani** dashboard, and only as that (no corkboard, outline or text): first the project in figures (its words,
+**Khaani** dashboard, and only as that (no corkboard, outline or text): first **New observation**, a field whose title and
+Enter make an observation and open it, dated in its header (`khaani-date`) by your computer's day; then the project in figures (its words,
 those written today and this week, days written in a row, and with Coding on its codes and coded passages), then five **Next steps**, a nudge rather than
 a list of everything (an observation with no field memo, a reading response with no literature memo or no `source:`, a
 concept map's argument with no theory memo, its sections left empty, a plan under its Next steps not yet ticked; and

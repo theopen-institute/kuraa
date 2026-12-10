@@ -502,6 +502,26 @@ In this order, each its own step:
    notes typed there committed by its own identity, and the host suspended as the app went to the background. Not yet:
    joined to the owner's other devices from the phone, rounds as the system grants them there, and the dialogs tried
    by hand.
+10. **A process of its own, measured** (2026-12-10, the owner's choice of next step; the Mac's load about 7). The same
+    `notes.bundle`, on a fresh folder, three rounds (alike within a few MB and 150 ms), its physical footprint
+    (`footprint`, what Activity Monitor shows):
+
+    | On a Mac (Apple silicon) | footprint | ready |
+    |---|---|---|
+    | the app's window alone, no host | 26 MB | — |
+    | the host in a worklet in the app (as built) | 70 MB, one process (71 twenty seconds on) | 590 ms from the worklet's start (320 inside) |
+    | the host a process of its own (Bare 1.39's runtime) | 62 MB, 65 twenty seconds on, beside the window's 26 | 465 ms from its start (170 inside) |
+
+    So apart, the two hold about 90 MB against 70 together: a second runtime, and no `optimizeForMemory` (BareKit's,
+    which turns on V8's lite mode among other things; Bare's runtime takes no V8 flags), which may also be why the host
+    is faster to start there (lite mode runs JavaScript without V8's optimizing compiler). What it would buy: the
+    window's process stays at 26 MB, and a crash in the host (a native addon's abort, as es-git's finalizer once was)
+    would end the host alone, which the app could start again, where now it ends the app. What it would cost: Bare's
+    runtime carried in place of BareKit's framework (47.8 MB against 46, both V8 for Apple silicon: the download about
+    the same), signed as a helper with the JIT entitlements the app has now; the host's lines over a pipe in place of
+    bare-kit's IPC (the host reads both already: `ipc` or standard input); and a Mac that differs from the phone, where
+    iOS lets an app start no process, so the host stays a worklet there, and the two apps' shared `Host.swift` would
+    start it two ways. Not built: the owner's to decide (below).
 
 ## 6. The core's changes reviewed (2026-12-10)
 
@@ -523,3 +543,5 @@ them open (both hosts). Lint keeps the peer layer and the notes host from loadin
 - Whether Kuraa shows the notes' workspace in some way of its own, or as any workspace.
 - Whether the notes host is a process of its own (Bare's runtime, carried in the app) in place of a worklet in the app's
   process: the same code, its memory kept apart from the window's, and the app's start untouched by it either way.
+  Measured (§5.10): about 20 MB more in all, the window's process at 26 MB, a crash in the host no longer the app's, on
+  the Mac alone (iOS starts no processes).

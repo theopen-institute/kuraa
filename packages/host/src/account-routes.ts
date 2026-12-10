@@ -14,24 +14,22 @@ import type { Context, Route } from './http.js';
 import { hostPerson, keysDo, keysKept, personChanged, personKeys, readChecked, send, youSource } from './http.js';
 import { body, given } from './input.js';
 import { HttpError } from './errors.js';
-import { personFileOf, type Host } from './host.js';
+import { personFileOf } from './host.js';
+import type { PersonHere } from './person-scope.js';
 import { callAccount, forgetAccount, keepAccount, keptAddress, offerYou, readAccount, serverInfo, serverOrigin, vaultOpenings, type ServerAccount } from './serverAccount.js';
 import type { Person } from './peers/person.js';
 import { isHexKey } from './peers/shapes.js';
 import type { VaultOpened } from './vault.js';
 
-const route = (method: Route['method'], path: string, handle: (c: Context) => Promise<void>): Route => ({ method, path, handle });
+const route = (method: Route['method'], path: string, handle: (c: Context<PersonHere>) => Promise<void>): Route<PersonHere> => ({ method, path, handle });
 
-const deviceName = async (host: Host) => (host.options.deviceName ? await host.options.deviceName() : 'A device');
+const deviceName = (host: PersonHere) => host.person.deviceName();
 
 /** Each copy started again with this device's new signing key (another identity's was here), as signing in again does. */
-async function comeBack(host: Host) {
-  if (host.options.comeBack) await host.options.comeBack();
-  else await host.comeBack();
-}
+const comeBack = (host: PersonHere) => host.person.comeBack();
 
 /** Your settings' workspace handed to the server keeping your identity, in the background (serverAccount.offerYou). */
-async function handYou(host: Host, origin: string, email: string, vaultOf?: string) {
+async function handYou(host: PersonHere, origin: string, email: string, vaultOf?: string) {
   const keys = await personKeys(host);
   const vault = vaultOf ? { person: vaultOf, vouched: () => keys.vouchedHere() } : undefined;
   void offerYou({ origin, email, source: () => youSource(host).then((y) => y ?? null), signing: () => keys.signingKey(), log: (m) => host.log(m), ...(vault ? { vault } : {}) });
@@ -44,7 +42,7 @@ const vaultCalls = () => import('./vault.js');
  * sealed there, the vault opened once to show it opens, the move to its key signed by both and kept by the server, and
  * this device's key let go of; vouched for by the vault's key from then on.
  */
-async function intoVault(host: Host, origin: string, email: string, proof: string, password: string, p: Person) {
+async function intoVault(host: PersonHere, origin: string, email: string, proof: string, password: string, p: Person) {
   const keys = await personKeys(host);
   const keep = await keysKept(host, p.id);
   const you = withoutSeal(await youSource(host));
@@ -61,7 +59,7 @@ async function intoVault(host: Host, origin: string, email: string, proof: strin
 }
 
 /** Your vault opened with its password, for `why` (0620): its key checked to be your identity's now, as this device knows it. */
-async function openYours(host: Host, account: ServerAccount, password: string, why: 'act' | 'move' | 'password'): Promise<VaultOpened> {
+async function openYours(host: PersonHere, account: ServerAccount, password: string, why: 'act' | 'move' | 'password'): Promise<VaultOpened> {
   const p = await (await personKeys(host)).readPerson();
   const { openVault } = await vaultCalls();
   const opened = await openVault({ origin: account.server, email: account.email, password, for: why, device: await deviceName(host), ...(p ? { person: p.id, current: p.publicKey.toString('hex') } : {}), ...(account.opaqueKey ? { pinned: account.opaqueKey } : {}), ...(host.options.opaque ? { opaque: host.options.opaque } : {}) });
@@ -73,7 +71,7 @@ async function openYours(host: Host, account: ServerAccount, password: string, w
  * Signing in with a vault (0620), where the address has one: opened, and this device's key vouched for by the key in
  * it, as the holder vouches (0454). Where the address and password open none, the login begun, for an account to be tried.
  */
-async function signInByVault(host: Host, origin: string, email: string, password: string, asked: { key: { publicKey: Buffer; secretKey: Buffer }; pending: boolean; file: string }): Promise<VaultOpened | { login?: string }> {
+async function signInByVault(host: PersonHere, origin: string, email: string, password: string, asked: { key: { publicKey: Buffer; secretKey: Buffer }; pending: boolean; file: string }): Promise<VaultOpened | { login?: string }> {
   const keys = await personKeys(host);
   const { openVault } = await vaultCalls();
   let opened: VaultOpened;
@@ -104,14 +102,14 @@ const Server = body({ server: given('server') });
 const ProofAndPassword = body({ server: given('server'), proof: given('proof'), password: given('password') });
 
 /** Where this device keeps an identity of its own: an account would set it aside, so it is moved instead. */
-async function notHeldHere(host: Host) {
+async function notHeldHere(host: PersonHere) {
   const keys = await personKeys(host);
   const p = await keys.readPerson();
   if (p && keys.holdsIdentity(p)) throw new HttpError(409, 'Your identity is kept on this device: move it to the server instead (Move to a server account…)');
   return keys;
 }
 
-export const accountRoutes: Route[] = [
+export const accountRoutes: Route<PersonHere>[] = [
   // Which server keeps your identity, and by which address; none where it is in your own control.
   route('GET', '/api/person/account', async ({ host, res }) => {
     await hostPerson(host);
@@ -187,7 +185,7 @@ export const accountRoutes: Route[] = [
       const opened = tried;
       if (asked.pending) await comeBack(host);
       const you = keys.youOf(opened.you);
-      if (you && host.options.youJoin) void host.options.youJoin(you).catch((e: Error) => host.log(`your settings: ${e.message}`));
+      if (you) void host.person.youJoin(you).catch((e: Error) => host.log(`your settings: ${e.message}`));
       else if (!you) await handYou(host, origin, opened.email, opened.person);
       await personChanged(host);
       host.log(`signed in with your vault on ${origin} (0620)`);
@@ -198,7 +196,7 @@ export const accountRoutes: Route[] = [
     await keepAccount(personFileOf(host), { server: origin, email: email.trim().toLowerCase() });
     if (asked.pending) await comeBack(host);
     const you = keys.youOf(r.you);
-    if (you && host.options.youJoin) void host.options.youJoin(you).catch((e: Error) => host.log(`your settings: ${e.message}`));
+    if (you) void host.person.youJoin(you).catch((e: Error) => host.log(`your settings: ${e.message}`));
     else if (!you) await handYou(host, origin, email.trim().toLowerCase());
     await personChanged(host);
     host.log(`signed in with your account on ${origin} (0611)`);
@@ -315,7 +313,7 @@ export const accountRoutes: Route[] = [
  * Your identity taken back from your vault (0620) to this device: opened, then moved to a key made here (takeFromServer:
  * no recovery key to rotate from, as the vault never had it), and the vault deleted on the log that shows it worthless.
  */
-async function outOfVault(host: Host, account: ServerAccount, password: string, p: Person) {
+async function outOfVault(host: PersonHere, account: ServerAccount, password: string, p: Person) {
   const keys = await personKeys(host);
   const opened = await openYours(host, account, password, 'move');
   const gone = new Set((await keys.revokedKeys()).map((x) => x.key));

@@ -1,4 +1,4 @@
-# 0623 · The device apps' glue said once
+# 0624 · The device apps' glue said once
 
 > Answers [0613](0613-what-the-core-review-of-10-december-found.md)'s 2G (the desktop's and the phone's entries, the
 > data folder and keys in two languages, Apple's services twice) and 2H (the desktop's reader thread, every launch

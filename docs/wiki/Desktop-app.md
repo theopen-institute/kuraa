@@ -196,7 +196,7 @@ manifest of it signed with the same key, and the fingerprint of the shell it run
 its pages, Node, git and the native addons (`scripts/shell-fingerprint.mjs`, built into the app). A copy
 whose shell has that fingerprint downloads the code into `<data>/code/<version>` and runs it from the next
 start, checking it again each time (its manifest's signature, and its files' sizes and times against those it kept as
-it hashed them, hashing them again where one differs: [0623](../decisions/0623-the-device-apps-glue-said-once.md));
+it hashed them, hashing them again where one differs: [0624](../decisions/0624-the-device-apps-glue-said-once.md));
 anything else (a change to the shell, a new Node) is the whole app.
 Code that does not start (it stops, or does not answer within two minutes, or its hub has not started five minutes
 after it was asked for) is marked bad: the app starts again with its own, and takes that release whole.

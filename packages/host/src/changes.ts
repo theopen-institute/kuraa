@@ -12,7 +12,7 @@
 //                                              headers); not needed where the upgrade had it as a bearer
 //                                              token (0170: a server's web side puts the seat's there)
 //   host → page  { type: 'ready', says }       let in: what changes from now on is said; `says`, what the feed
-//                                              says the changes of besides files and your settings (0621:
+//                                              says the changes of besides files and your settings (0622:
 //                                              peers, backups, downloads), for a page to read those only as it is
 //                                              told, not every few seconds; a host of an earlier release says none
 //                { type: 'files', at, paths }   files changed: their paths from the top (folders too), or
@@ -26,10 +26,10 @@
 //                                              device synced): every page, a document open or not
 //                { type: 'peers' }             the workspace's devices and people changed as /api/peers says them
 //                                              (one connected or gone, its branches moved, members, offers, whether
-//                                              it holds this device's work; 0621), to be read again
+//                                              it holds this device's work; 0622), to be read again
 //                { type: 'backups' }           your backups changed as /api/backups says them (one synced, failing,
-//                                              added, removed, a commit not yet in them; 0621)
-//                { type: 'downloads' }         a download changed (fetched, under way, failed, removed; 0475, 0621)
+//                                              added, removed, a commit not yet in them; 0622)
+//                { type: 'downloads' }         a download changed (fetched, under way, failed, removed; 0475, 0622)
 // A burst of changes is said once (a tenth of a second's), each kind once. A page that comes again after the host or the
 // network was away asks for the file list once: what changed meanwhile was said to no one.
 import type { IncomingMessage } from 'node:http';
@@ -40,7 +40,7 @@ import type { Json } from '@kuraa-writer/host-kit';
 /** Where the feed is, on the host's address (under /w/<id> on a hub). */
 export const CHANGES_PATH = '/changes';
 
-/** What else the feed says the changes of (0621), each as a message of that type: named in its `ready`. */
+/** What else the feed says the changes of (0622), each as a message of that type: named in its `ready`. */
 export const FEED_SAYS = ['peers', 'backups', 'downloads'] as const;
 export type FeedTopic = (typeof FEED_SAYS)[number];
 
@@ -74,7 +74,7 @@ export class ChangeFeed {
   private gathered: Set<string> | null = new Set();
   /** Whether files changed since the last message (gathered alone cannot say "any" from "none"). */
   private filesGathered = false;
-  /** The other kinds of change gathered for the next messages (0621). */
+  /** The other kinds of change gathered for the next messages (0622). */
   private readonly topics = new Set<FeedTopic>();
   private gathering: NodeJS.Timeout | null = null;
   private readonly alive: NodeJS.Timeout;
@@ -140,7 +140,7 @@ export class ChangeFeed {
   }
 
   /**
-   * The workspace's devices and people, your backups or the downloads changed (0621): said to every page, once for a
+   * The workspace's devices and people, your backups or the downloads changed (0622): said to every page, once for a
    * burst, for those showing them to read them again. Nothing gathered while no page listens: one that comes reads them.
    */
   told(what: FeedTopic): void {

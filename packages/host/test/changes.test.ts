@@ -142,7 +142,7 @@ describe('the change feed', () => {
     await until(() => page.said.some((m) => m.type === 'feature' && (m as { feature?: unknown }).feature === 'devices'), 10_000, 'the feature’s message told');
   });
 
-  it('says in letting a page in what else it says the changes of, and says each once for a burst, with no files (0621)', async () => {
+  it('says in letting a page in what else it says the changes of, and says each once for a burst, with no files (0622)', async () => {
     await start();
     const page = follow(host.url, host.token);
     await ready(page);
@@ -156,7 +156,7 @@ describe('the change feed', () => {
     expect(page.said.some((m) => m.type === 'files' || m.type === 'backups')).toBe(false);
   });
 
-  it('tells a page as your backups change: one added and synced, a save not yet in it (0621)', async () => {
+  it('tells a page as your backups change: one added and synced, a save not yet in it (0622)', async () => {
     const bare = temp('kuraa-changes-backup-');
     execFileSync('git', ['init', '-q', '--bare', '-b', 'main'], { cwd: bare });
     dir = makeRepo();
@@ -234,7 +234,7 @@ describe('the change feed through a hub', () => {
     expect(other.told('day-two.md')).toBe(false);
   });
 
-  it('tells a page as the workspace’s devices change: syncing turned on (0621)', async () => {
+  it('tells a page as the workspace’s devices change: syncing turned on (0622)', async () => {
     const dir = makeRepo();
     const host = await startHost({ dir, timings: FAST, invites: { peers: { bootstrap: testnet.bootstrap as never } } });
     running.push(host);

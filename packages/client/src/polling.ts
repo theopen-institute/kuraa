@@ -1,4 +1,4 @@
-// The workspace's devices and people, as its host says them: read as its change feed says they changed (0621), and once
+// The workspace's devices and people, as its host says them: read as its change feed says they changed (0622), and once
 // a minute besides, for what no event says (this computer's network, as it learns it); every 3 s from a host whose
 // feed does not say them (an earlier release's). Once for every section showing them at once (TanStack Query keeps one
 // answer for each host: forApi.ts, 0363).

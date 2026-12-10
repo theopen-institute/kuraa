@@ -491,7 +491,7 @@ export class Peers {
   private readonly started = Date.now();
 
   /**
-   * Told when what `status()` says may have changed (0621): a device connected or gone, its branches moved, the members,
+   * Told when what `status()` says may have changed (0622): a device connected or gone, its branches moved, the members,
    * its offers, whether it holds this device's work. The host says so on its change feed, for pages to read it again.
    */
   onStatus: (() => void) | null = null;

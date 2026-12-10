@@ -244,7 +244,7 @@ export interface NodeEvents {
   out?(why: string): void;
   /** A device does not hold these policy operations, asked for as its commits name them (gate.ts). */
   unheld?(link: PeerLink, ids: string[]): void;
-  /** What is only shown of a device changed (0621): a server's health, or which devices one reaches (0121). */
+  /** What is only shown of a device changed (0622): a server's health, or which devices one reaches (0121). */
   shown?(link: PeerLink): void;
 }
 

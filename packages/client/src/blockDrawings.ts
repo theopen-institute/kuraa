@@ -179,7 +179,7 @@ async function fetchNeeds(r: BlockRenderer): Promise<void> {
     if (!started.ok) throw new Error(started.message);
   }
   // Until the host says each is here, or that it failed: read again as it says one changed (useBlockDownloads, on its
-  // change feed: 0621); from a host whose feed does not say it, every second and a half besides, while this waits.
+  // change feed: 0622); from a host whose feed does not say it, every second and a half besides, while this waits.
   await new Promise<void>((resolve, reject) => {
     const host = d.host();
     const observer = new QueryObserver(q, { ...statesQuery(d), refetchInterval: pollUnlessFed(() => host, 'downloads', 1500) });

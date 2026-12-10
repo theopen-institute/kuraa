@@ -87,7 +87,7 @@ export interface BackupsOptions {
    */
   siteToken?(site: string): Promise<{ username: string; password: string } | null>;
   /**
-   * How the backups stand may have changed (0621): one syncing, synced or failing, one added or removed, a commit not
+   * How the backups stand may have changed (0622): one syncing, synced or failing, one added or removed, a commit not
    * yet in them. The host says so on its change feed, for a page showing them to read them again.
    */
   standing?(): void;

@@ -1,4 +1,4 @@
-# 0621 · Devices, backups and downloads on the change feed
+# 0622 · Devices, backups and downloads on the change feed
 
 > Answers [0613](0613-what-the-core-review-of-10-december-found.md)'s 2H ("polling replaced by the change feed").
 > Adds to [0204](0204-a-change-feed-for-every-page.md)'s feed three kinds of message and a word in its `ready`.

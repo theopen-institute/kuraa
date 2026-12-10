@@ -1,4 +1,4 @@
-// What each host's change feed says the changes of besides files (0621: its devices and people, your backups, the
+// What each host's change feed says the changes of besides files (0622: its devices and people, your backups, the
 // downloads), as its `ready` named them: what reads those of it reads them again as the feed says they changed, and every
 // few seconds only where it does not (a host of an earlier release, 0204: clients and hosts of other versions meet).
 import { ref } from 'vue';

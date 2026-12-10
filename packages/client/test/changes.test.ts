@@ -48,7 +48,7 @@ describe('following the change feed', () => {
     components();
   });
 
-  it('passes on what else the host’s feed says the changes of, and each change of them (0621); an older host’s, none', () => {
+  it('passes on what else the host’s feed says the changes of, and each change of them (0622); an older host’s, none', () => {
     const sockets: FakeSocket[] = [];
     const open = () => {
       const s = new FakeSocket();

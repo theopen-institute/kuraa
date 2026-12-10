@@ -11,7 +11,7 @@ between clients (Yjs over Hocuspocus), writes them back to the files, commits th
 who edited as a co-author, and merges changes made outside the app into the live session. Every
 page of a workspace is told when its files change, whatever it shows, through a change feed beside
 the rooms ([0204](../decisions/0204-a-change-feed-for-every-page.md)), and when its devices, your
-backups or its downloads do ([0621](../decisions/0621-devices-backups-and-downloads-on-the-change-feed.md)). A workspace stays an
+backups or its downloads do ([0622](../decisions/0622-devices-backups-and-downloads-on-the-change-feed.md)). A workspace stays an
 ordinary git repository that works with git, RStudio or any text editor. Departures from the
 design doc are recorded in the [decision records](../decisions/).
 

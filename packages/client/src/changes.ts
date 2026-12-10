@@ -2,9 +2,9 @@
 // says when the workspace's files change, to every page of it, a document open or not (the host's
 // changes.ts). Held as long as the workspace is shown: come again after the host restarts or the network
 // drops, sooner and sooner after it is back, and told that what changed meanwhile was said to no one. It says the
-// changes of the workspace's devices and people, your backups and the downloads too, where the host says it does (0621).
+// changes of the workspace's devices and people, your backups and the downloads too, where the host says it does (0622).
 
-/** What else a host's feed may say the changes of (0621): its `ready` names those it does (none, a host before it). */
+/** What else a host's feed may say the changes of (0622): its `ready` names those it does (none, a host before it). */
 export const FEED_TOPICS = ['peers', 'backups', 'downloads'] as const;
 export type FeedTopic = (typeof FEED_TOPICS)[number];
 
@@ -14,12 +14,12 @@ export interface ChangeListener {
   files(paths: string[] | null): void;
   /**
    * Let in: `first`, the first time; else again, after the host or the network was away (anything may have changed).
-   * `says`: what else this host's feed says the changes of (0621); none, a host of an earlier release.
+   * `says`: what else this host's feed says the changes of (0622); none, a host of an earlier release.
    */
   ready(first: boolean, says: FeedTopic[]): void;
   /** Your settings changed (0205), here or on another computer of yours: ask for them again. */
   you?(): void;
-  /** The workspace's devices and people, your backups or the downloads changed (0621): what shows them asks again. */
+  /** The workspace's devices and people, your backups or the downloads changed (0622): what shows them asks again. */
   told?(what: FeedTopic): void;
   /** A component told its client halves something about no document in particular (0305; 0298: its part for the person). */
   feature?(feature: string, message: unknown): void;

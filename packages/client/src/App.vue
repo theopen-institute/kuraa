@@ -1164,7 +1164,7 @@ const rooms = useRooms({
   me: (feature) => features.value.find((f) => f.feature.id === feature)?.status.me ?? null,
   committed: () => void historyKey.value++,
   filesChanged: () => treeSoon(),
-  // Where the change feed says it to every page (0621), not again from the room.
+  // Where the change feed says it to every page (0622), not again from the room.
   toolsChanged: () => void (fedBy(api.value, 'downloads') || toolsKey.value++),
   featureMessage: (feature, message, p) => fh.messages.emit(feature, message, p),
   outsideConflict: (savedAs, group) => outsideConflict(savedAs, group),

@@ -42,7 +42,7 @@ describe('your backups, as the page gives them', () => {
     expect(read).toHaveBeenCalledTimes(3);
   });
 
-  it('are read as the host’s change feed says they changed, not every few seconds, where it says so (0621)', async () => {
+  it('are read as the host’s change feed says they changed, not every few seconds, where it says so (0622)', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'] });
     const read = vi.fn(async () => backupsOf('one'));
     const api = { backups: read } as unknown as HostApi;

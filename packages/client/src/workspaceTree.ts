@@ -39,7 +39,7 @@ export interface WorkspaceTreeContext {
   loadYou: () => Promise<void>;
   /** What a component's host half told its client halves about no document in particular (0305), for them to hear. */
   featureMessage: (feature: string, message: Json) => void;
-  /** A download changed (0475), as the feed says (0621): what shows them asks again. */
+  /** A download changed (0475), as the feed says (0622): what shows them asks again. */
   toolsChanged: () => void;
 }
 
@@ -137,7 +137,7 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
   watch([api, ready], ([a, isReady], _was, onCleanup) => {
     if (!isReady) return;
     const host = a;
-    // Its devices and people, your backups, the downloads (0621): read again as the feed says they changed.
+    // Its devices and people, your backups, the downloads (0622): read again as the feed says they changed.
     const told = (what: FeedTopic) => {
       if (what === 'downloads') ctx.toolsChanged();
       else void queries.invalidateQueries({ queryKey: hostQueryKey(host, what) });

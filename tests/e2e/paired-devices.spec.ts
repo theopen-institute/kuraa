@@ -318,7 +318,7 @@ test('marks made on the device shown as your own layer: a highlight kept as your
   await page.getByTestId('file:paper.md').click();
   await expect(page.getByTestId('status')).toContainText('Connected');
   // Comments on for the workspace.
-  await openComponents(page);
+  await openComponents(page, 'workspace');
   const saved = page.waitForResponse((r) => r.url().endsWith('/api/features/annotations') && r.request().method() === 'PATCH');
   await page.getByTestId('feature-annotations').check();
   expect((await saved).status()).toBe(200);

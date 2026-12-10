@@ -18,6 +18,7 @@
 // and the person shows or types them there, so a page cannot sign a device of its own in as them.
 import { browserStorage, type BrowserStore } from '@kuraa-writer/feature-kit/storage';
 import type { BoundCommand } from './commands.js';
+import { folderName, pathForTitle } from './filenames.js';
 import type { ComponentKind } from './settingsSections.js';
 import { S } from './strings.js';
 
@@ -135,15 +136,22 @@ export function workspaceFor(given: string | undefined, list: readonly { id: str
 }
 
 /**
- * A new document's path: its title as a file name in the folder, with the extension of the kind New file makes
- * (`extension`, with its dot), and a number where taken.
+ * A new document's path, named as New file names one (the kernel's pathForTitle: its title's slug, never a name Windows
+ * reserves, a number where the folder has one by that name, case aside), with the extension of the kind New file makes
+ * (`extension`, with its dot), free of the workspace's `paths`. The folder the link names stays inside the workspace
+ * (no `..`), each of its names spelled as a folder there already is (case aside), else made safe as a folder's name is.
  */
-export function newPath(folder: string | undefined, title: string | undefined, taken: (path: string) => boolean, extension = '.md'): string {
-  const name = (title ?? '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\.+/, '').slice(0, 120) || S.links.untitled;
-  const at = (n: string) => (folder ? `${folder}/${n}${extension}` : `${n}${extension}`);
-  let path = at(name);
-  for (let i = 2; taken(path) && i < 1000; i++) path = at(`${name} ${i}`);
-  return path;
+export function newPath(folder: string | undefined, title: string | undefined, paths: readonly string[], extension = '.md'): string {
+  const folders = new Map<string, string>();
+  for (const p of paths) for (let at = p.indexOf('/'); at > 0; at = p.indexOf('/', at + 1)) folders.set(p.slice(0, at + 1).toLowerCase(), p.slice(0, at + 1));
+  const there = (dir: string) => folders.get(dir.toLowerCase());
+  let dir = '';
+  for (const part of (folder ?? '').split(/[\\/]+/)) {
+    if (!part || part === '.' || part === '..') continue;
+    const safe = `${dir}${folderName(part)}/`;
+    dir = there(`${dir}${part}/`) ?? there(safe) ?? safe;
+  }
+  return pathForTitle(title ?? '', extension, dir, [...paths]);
 }
 
 /** The command a link names: `feature:id`, else an id (or a label) any component's command has. */
@@ -163,8 +171,12 @@ export interface LinksContext {
   /** Settings opened at a place (0502). */
   openSettings(place: LinkPlace): void;
   createFile(path: string, content: string): Promise<unknown>;
+  /** The paths of the open workspace's files: a new document's is named free of them (newPath). */
+  paths(): readonly string[];
   /** The extension, with its dot, of the kind of document New file makes (its type's `defaultNew`). */
   newExtension(): string;
+  /** A new document's text with its title written in, as New file writes it (its kind's header), where it has one. */
+  titled?(text: string, title: string): string;
   appendToFile(path: string, text: string): Promise<unknown>;
   commands(): readonly BoundCommand[];
   run(command: BoundCommand): void;
@@ -220,8 +232,11 @@ export async function followLink(url: string, ctx: LinksContext): Promise<void> 
       case 'new': {
         if (!(await ctx.confirm(S.links.askNew(link.title || S.links.untitled, wsName), S.links.make))) return;
         if (!(await ctx.openIn(ws))) return;
-        const path = newPath(link.folder, link.title, (p) => ctx.exists(p), ctx.newExtension());
-        await ctx.createFile(path, link.text ? `${link.text}\n` : '');
+        const path = newPath(link.folder, link.title, ctx.paths(), ctx.newExtension());
+        // Its title kept as written, as New file keeps it, now that the file's name is its slug.
+        const text = link.text ? `${link.text}\n` : '';
+        const title = (link.title ?? '').replace(/\s+/g, ' ').trim();
+        await ctx.createFile(path, title && ctx.titled ? ctx.titled(text, title) : text);
         await ctx.openIn(ws, path);
         return;
       }

@@ -350,6 +350,22 @@ export class Accounts {
   }
 
   /**
+   * A browser signing in to this server with the account (0611; 0170's seat): the identity held here vouches for the
+   * seat's key, as the app does when it approves a browser's code, and for the browser's own key for changes (`present`,
+   * 0174) where it made one. `seatFor` says the seat's key for the person (refusing where no workspace here has them).
+   */
+  async vouchSeat(body: { email?: unknown; password?: unknown }, seatFor: (person: string) => Promise<string>, present?: string): Promise<{ vouched: Vouched; you?: unknown; presentProof?: string }> {
+    const account = await this.signedIn(body.email, body.password);
+    const seat = await seatFor(account.person);
+    const secret = Buffer.from(account.key, 'hex');
+    const vouched: Vouched = { id: account.person, name: account.name, personKey: secret.subarray(32).toString('hex'), events: account.events, proof: crypto.sign(vouchMessage(seat, account.person, account.name), secret).toString('hex') };
+    const presentProof = present && HEX64.test(present) ? crypto.sign(vouchMessage(present, account.person, account.name), secret).toString('hex') : undefined;
+    await this.tell(account.email, `A browser signed in to your account on ${this.o.name}`,
+      `A browser signed in to ${this.o.name} with your address and password, to your workspaces there.\n\nIf it was not you, reset your password, and remove the browser from your devices (Settings › You).`);
+    return { vouched, ...(account.you ? { you: account.you } : {}), ...(presentProof ? { presentProof } : {}) };
+  }
+
+  /**
    * An account's address changed, by its password and a proof of the new address (a passcode, as to make an account):
    * at once, both addresses mailed. Its person's devices that knew it by the old one find it by their identity's id, and
    * learn the new address from the server's answer.

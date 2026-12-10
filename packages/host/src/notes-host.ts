@@ -197,6 +197,20 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
     await this.peers?.node.resume().catch((e: Error) => this.log(`could not reach its devices again: ${e.message}`));
   }
 
+  /**
+   * A round in the background (a phone woken by the system to sync, 0327): its devices reached again, as coming back
+   * does, and waited on until it has taken their work and they its (PeerNode.settle), or `within` ms have gone. Going
+   * away again is the caller's (suspend), unless the app has come back meanwhile.
+   */
+  async round(within: number): Promise<{ met: number; settled: boolean; ms: number }> {
+    const started = Date.now();
+    await this.resume();
+    const node = this.peers?.node;
+    if (!node) return { met: 0, settled: false, ms: 0 };
+    const r = await node.settle(started + within).catch(() => ({ met: 0, settled: false }));
+    return { met: r.met, settled: r.settled, ms: Date.now() - started };
+  }
+
   /** A path changed on the disk: committed once it settles. */
   private heard(rel: string): void {
     if (this.closed || rel === '.git' || rel.startsWith('.git/')) return;

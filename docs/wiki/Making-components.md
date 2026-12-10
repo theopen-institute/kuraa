@@ -608,9 +608,10 @@ in each.
 ## Its group: category
 
 A feature's `category` says what it does for the writer, and so the group Settings › Components lists it under
-among a person's features, under *For you* ([0585](../decisions/0585-components-listed-by-what-they-are.md), step 4;
-[0592](../decisions/0592-components-say-where-they-are-relevant.md), step 3); a workspace's and a device's are listed in
-parts of their own, not grouped. It is one of a fixed list
+in the tab of its level, You, Workspace or Device, each group a card of its own
+([0585](../decisions/0585-components-listed-by-what-they-are.md), step 4;
+[0610](../decisions/0610-components-list-in-cards-and-groups.md), [0614](../decisions/0614-components-in-tabs-by-level.md)).
+It is one of a fixed list
 (`FEATURE_CATEGORIES` in `@kuraa-writer/feature-kit`), so that every component, Kuraa's own or yours, lands in a group
 people know:
 

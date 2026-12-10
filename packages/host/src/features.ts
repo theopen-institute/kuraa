@@ -40,7 +40,7 @@ import { featureCacheDir } from './computer-cache.js';
 import { stable } from './featureFiles.js';
 import { findRoute, overlapping, type FoundRoute } from './feature-routes.js';
 import { partScheduler, type PartScheduler } from './scheduler.js';
-import { CORE_FORMAT, FORMAT_FILE } from './workspaceFormat.js';
+import { FORMAT_FILE, coreKnows, coreWritten } from './workspaceFormat.js';
 import { checkedFetch, type NetworkRule } from './network.js';
 import { givenDownload } from './render-downloads.js';
 
@@ -89,6 +89,8 @@ export interface FeaturePort {
    * true })`); null where this host keeps nobody's.
    */
   keptYours?(feature: string, name: string): Kept | null;
+  /** Whether this is a notes workspace, opened as one (0601 §2): then this host knows, and writes, its kind's name. */
+  notes?(): boolean;
   serial<T>(fn: () => Promise<T>): Promise<T>;
   requireWritable(): Promise<void>;
   /** `.kuraa/format.json` made to require what the features on now write (0208). Inside serial(). */
@@ -1181,14 +1183,17 @@ export class HostFeatures {
   // ---------------------------------------------------------------------------
   // What a Kuraa must know to change the workspace (0208)
 
-  /** Whether this host knows a name `.kuraa/format.json` requires: the core's (a feature's kept files have `format`, 0417 §4). */
+  /**
+   * Whether this host knows a name `.kuraa/format.json` requires: the core's (a feature's kept files have `format`, 0417
+   * §4), the notes kind only where it opened the workspace as one (0601).
+   */
   knowsFormat(name: string): boolean {
-    return name in CORE_FORMAT;
+    return coreKnows(name, this.port.notes?.() ?? false);
   }
 
-  /** The names this host may write into the workspace: the core's. */
+  /** The names this host may write into the workspace: the core's, the notes kind only in a notes workspace. */
   formatWritten(): string[] {
-    return Object.keys(CORE_FORMAT);
+    return coreWritten(this.port.notes?.() ?? false);
   }
 
   /** Whether features matter to this workspace at all: any loaded, or companions recorded. */

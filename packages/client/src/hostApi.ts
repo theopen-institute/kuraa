@@ -287,10 +287,11 @@ export class HostApi {
   accountServer(server: string) { return this.json<AccountServer>('/api/person/account/server', { method: 'POST', body: JSON.stringify({ server }) }); }
   accountPasscode(server: string, email: string, reset = false) { return this.json<{ id: string }>('/api/person/account/passcode', { method: 'POST', body: JSON.stringify({ server, email, reset }) }); }
   accountConfirm(server: string, id: string, code: string) { return this.json<{ proof: string }>('/api/person/account/confirm', { method: 'POST', body: JSON.stringify({ server, id, code }) }); }
-  accountCreate(o: { server: string; email: string; proof: string; password: string; name: string }) { return this.json('/api/person/account/create', { method: 'POST', body: JSON.stringify(o) }); }
+  accountCreate(o: { server: string; email: string; proof: string; password: string; name: string; vault?: boolean }) { return this.json('/api/person/account/create', { method: 'POST', body: JSON.stringify(o) }); }
   accountSignIn(o: { server: string; email: string; password: string }) { return this.json('/api/person/account/sign-in', { method: 'POST', body: JSON.stringify(o) }); }
   accountReset(o: { server: string; proof: string; password: string }) { return this.json('/api/person/account/reset', { method: 'POST', body: JSON.stringify(o) }); }
-  accountMoveIn(o: { server: string; email: string; proof: string; password: string }) { return this.json('/api/person/account/move-in', { method: 'POST', body: JSON.stringify(o) }); }
+  accountMoveIn(o: { server: string; email: string; proof: string; password: string; vault?: boolean }) { return this.json('/api/person/account/move-in', { method: 'POST', body: JSON.stringify(o) }); }
+  accountPassword(o: { password: string; next: string }) { return this.json('/api/person/account/password', { method: 'POST', body: JSON.stringify(o) }); }
   accountChangeEmail(o: { proof: string; password: string }) { return this.json<{ account: ServerAccountInfo | null }>('/api/person/account/email', { method: 'POST', body: JSON.stringify(o) }); }
   accountMoveOut(password: string) { return this.json<{ recoveryMade: boolean; leftOnServer?: string }>('/api/person/account/move-out', { method: 'POST', body: JSON.stringify({ password }) }); }
   importPerson(line: string) { return this.json('/api/person/import', { method: 'POST', body: JSON.stringify({ line }) }); }

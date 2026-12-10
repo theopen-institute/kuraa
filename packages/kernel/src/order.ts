@@ -6,6 +6,7 @@
 // Pure functions over data: what a folder's `.kuraa-order` says is read by whoever calls them (feature-kit's
 // `parseOrder`), and passed in as `orders`.
 import { createdAt, untitledName } from './filenames.js';
+import { inAppFolder, KEEP_FILE } from './app-files.js';
 
 /**
  * A file as the order reads it: its path, and a document's title (null: it has none yet; absent for other files).
@@ -111,25 +112,15 @@ export type Orders = (folder: string) => readonly string[] | null;
 export type FolderTexts = (folder: string, names: readonly string[]) => string | null;
 
 /**
- * Folders the app keeps for itself, not shown in the sidebar: .kuraa holds the
- * workspace's run settings and package manifest, which the app manages (the
- * Packages panel) and commits. They stay ordinary files, for git and other tools.
- */
-const APP_FOLDERS = ['.kuraa'];
-const shown = (path: string) => !APP_FOLDERS.some((d) => path === d || path.startsWith(`${d}/`));
-
-/** git keeps no empty folders: a new folder holds this, which the sidebar does not show. */
-const PLACEHOLDER = '.gitkeep';
-
-/**
  * The workspace's files as folders, each one's children in the order shown; a
  * folder's own text (0147), where `texts` names one, kept as its `text`, not
- * among its children. The top level has none.
+ * among its children. The top level has none. Not the workspace's own folder, nor
+ * git's placeholder in a folder (app-files.ts).
  * @since feature-kit 5.0
  */
 export function buildTree<F extends OrderedFile>(files: readonly F[], orders: Orders = () => null, texts: FolderTexts = () => null): Folder<F> {
   const root: Folder<F> = { name: '', path: '', folders: new Map(), files: [], children: [] };
-  for (const f of files.filter((x) => shown(x.path))) {
+  for (const f of files.filter((x) => !inAppFolder(x.path))) {
     const parts = f.path.split('/');
     let dir = root;
     for (const part of parts.slice(0, -1)) {
@@ -140,7 +131,7 @@ export function buildTree<F extends OrderedFile>(files: readonly F[], orders: Or
       }
       dir = next;
     }
-    if (parts[parts.length - 1] !== PLACEHOLDER) dir.files.push(f);
+    if (parts[parts.length - 1] !== KEEP_FILE) dir.files.push(f);
   }
   const sort = (dir: Folder<F>) => {
     if (dir.path) {

@@ -345,9 +345,9 @@ export interface RulesInfo {
   /** Every file's and folder's permission (0069): its path (null: private, not one this device knows), who may change it, who reads what is made there. */
   permissions: { path: string | null; private: boolean; write: string[] | null; read: string[] | null }[];
   /**
-   * Clashes settled (0078), the latest first: changes made at the same time of
-   * which the one giving less counted; each in words, and whether this person
-   * may make the one that lost again (an admin, as the change needs).
+   * Clashes (0078), the latest first: changes that did not count where they
+   * fell in the order (0504); each in words, and whether this person may make
+   * the one that lost again (an admin, as the change needs).
    */
   clashes: ClashInfo[];
 }

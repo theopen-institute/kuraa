@@ -1,6 +1,7 @@
 // Git as others use it in this folder (0037, 0154, 0208): a branch switched or an operation under way outside the app,
 // followed: saving paused while git is busy and taken up after, rooms moved to the branch checked out, and what the
-// workspace requires of a Kuraa written where this host may write more.
+// workspace requires of a Kuraa written where this host may write more. And a commit made outside the app on the branch
+// checked out, told of (0613 M2), as one made in it is: to the other devices, the backups, the hub.
 import { mkdir, readFile, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { Relay, RoomMessage } from '@kuraa-writer/session/server';
@@ -25,7 +26,20 @@ export interface FollowGitPort {
 
 /** Git followed as others move it. */
 export class FollowGit {
-  constructor(private readonly host: Pick<Host, 'serial' | 'log' | 'readGitState' | 'spaces' | 'features' | 'git' | 'flushNow' | 'commitSoon' | 'filesChanged' | 'commitNow' | 'resolvePath' | 'peers' | 'commitPaths'>, private readonly port: FollowGitPort) {}
+  constructor(private readonly host: Pick<Host, 'serial' | 'log' | 'readGitState' | 'spaces' | 'features' | 'git' | 'flushNow' | 'commitSoon' | 'filesChanged' | 'commitNow' | 'resolvePath' | 'peers' | 'commitPaths' | 'refsChanged'>, private readonly port: FollowGitPort) {}
+
+  /** The commit the branch checked out was at when last looked at, or told of (undefined: neither yet). */
+  tip: string | null | undefined = undefined;
+
+  /**
+   * The refs were told of (Host.refsChanged): a commit the host made or brought in, told as made. Where the branch is
+   * now is taken for seen, so that its move is not told again (read at once: the host tells as soon as a ref moved).
+   */
+  refsTold(): void {
+    void this.host.git.head().then((tip) => {
+      this.tip = tip;
+    }, () => undefined);
+  }
 
   /** Where git was when last looked at. */
   gitState: GitState = { branch: null, operation: null };
@@ -98,6 +112,7 @@ export class FollowGit {
       return;
     }
     const resumed = !!pausedBecause(was);
+    await this.followTip(this.onBranch === st.branch);
     if (resumed) {
       this.host.log('saving again');
       for (const rec of this.port.rooms().values()) this.port.broadcast(rec, { type: 'save-status', at, state: 'ok', message: 'Saving again.' });
@@ -133,6 +148,22 @@ export class FollowGit {
       }
       this.host.filesChanged(null, { rooms: true });
     }
+  }
+
+  /**
+   * The tip of the branch checked out, moved since last looked at and not told of: a commit made outside the app
+   * (`git commit` in a terminal, another program's), or an operation's that has ended. Told, as the host's own are
+   * (0613 M2), on the branch it was looked at on; a branch switched alone tells nothing. Call inside serial().
+   */
+  private async followTip(sameBranch: boolean): Promise<void> {
+    const was = this.tip;
+    const tip = await this.host.git.head();
+    // Told meanwhile (refsTold): the host's own.
+    if (this.tip !== was) return;
+    this.tip = tip;
+    if (was === undefined || tip === was || !sameBranch) return;
+    this.host.log(`the branch checked out moved outside the app, to ${tip?.slice(0, 7) ?? 'nothing'}: told`);
+    this.host.refsChanged();
   }
 
   /**

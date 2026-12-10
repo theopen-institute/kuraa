@@ -288,6 +288,24 @@ export class Web {
         case '/move-out/finish':
           await accounts.moveOutFinish(body);
           return send(res, 200, { ok: true });
+        // Vaults this server cannot open (0620): OPAQUE's registration and login, the vault kept, deleted, its address.
+        case '/vault/register/start':
+          return send(res, 200, await accounts.vaults.registerStart(body));
+        case '/vault/register/finish':
+          return send(res, 201, await accounts.vaults.registerFinish(body));
+        case '/vault/open/start':
+          return send(res, 200, await accounts.vaults.openStart(body));
+        case '/vault/open/finish':
+          return send(res, 200, await accounts.vaults.openFinish(body));
+        case '/vault/keep':
+          await accounts.vaults.keep(body);
+          return send(res, 200, { ok: true });
+        case '/vault/remove':
+          return send(res, 200, await accounts.vaults.remove(body));
+        case '/vault/email':
+          return send(res, 200, await accounts.vaults.changeEmail(body));
+        case '/vault/you':
+          return send(res, 200, await accounts.vaults.keepYou(body));
       }
       return send(res, 404, { error: 'No such call' });
     } catch (e) {

@@ -13,10 +13,10 @@
 // workspace's own files alone and never commits a space's file to a branch.
 // Branches span spaces by name: a space without the branch checked out is read
 // at its `main`.
-import { lstat, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { lstat, mkdir, readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import type { Entry, Repository } from './repository.js';
-import { readNoFollow } from './files.js';
+import { readNoFollow, writeAtomic } from './files.js';
 
 export const SPACES = 'refs/spaces/';
 export const spaceRef = (id: string, branch: string) => `${SPACES}${id}/heads/${branch}`;
@@ -219,7 +219,8 @@ export class Spaces {
     const next = `${rest}${rest && !rest.endsWith('\n') ? '\n' : ''}${block}`;
     if (next === text) return;
     await mkdir(dirname(file), { recursive: true });
-    await writeFile(file, next);
+    // Whole or not at all: one cut short would let plain git see the files of spaces (0613 L7).
+    await writeAtomic(file, next);
   }
 
   /**

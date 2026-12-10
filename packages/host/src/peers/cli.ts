@@ -229,8 +229,8 @@ export async function peerCommand(argv: string[]): Promise<void> {
       if (!policy.rules.size) say('No rules: anyone in the workspace can change everything.');
       for (const [path, by] of [...policy.rules].sort()) say(`  ${path || '(everything)'}  ${by.map(words).join(', ')}`);
       for (const [g, entries] of policy.groups) if (g !== WORKSPACE) say(`group ${g}: ${[...entries].map(([w, r]) => `${words(w)} (${r})`).join(', ')}`);
-      // Changes made at the same time of which the one giving less counted (0078).
-      if (policy.clashes.length) say(`${policy.clashes.length} change${policy.clashes.length === 1 ? '' : 's'} made at the same time as another did not count (or counted narrowed): Settings › Workspace says which, and can make each again.`);
+      // Changes that did not count where they fell in the order (0078, 0504).
+      if (policy.clashes.length) say(`${policy.clashes.length} change${policy.clashes.length === 1 ? '' : 's'} did not count where ${policy.clashes.length === 1 ? 'it' : 'they'} fell in the order: Settings › Workspace says which and why, and can make each again.`);
       return;
     }
     case 'rule': {

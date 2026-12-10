@@ -6,6 +6,7 @@
 // an index, is workspace.ts's. Files shown as they are (0198) are searched by the text their format reads (0213: a
 // PDF's), as the host reads and keeps it; a line of it is a line of that text, said with the page it is on.
 import type { WorkspaceContext } from '@kuraa-writer/host-kit';
+import { isAppPath } from '@kuraa-writer/feature-kit/workspace';
 import type { Condition } from './keys.js';
 import { compile, PatternError, wholePattern, type Pattern } from './patterns.js';
 
@@ -161,17 +162,13 @@ export function badQuery(query: string): string | null {
   return !query.trim() || query.length > 500 || query.includes('\n') ? 'Search for words or a phrase of up to 500 characters, on one line' : null;
 }
 
-/**
- * The app's own files: in folders (0093: a folder's order, a manuscript's), about the folder, not in it; and the
- * workspace's own, in .kuraa (its settings, its codebook, its bibliography: 0195), which the file list leaves out too.
- */
-const appFile = (path: string) => path.startsWith('.kuraa/') || path.slice(path.lastIndexOf('/') + 1).startsWith('.kuraa-');
 /** Tables of data (0154): figures, not words to find, and often large. */
 const dataFile = (path: string) => /\.csv$/i.test(path);
 
 /** The files searched: those this device holds, not the app's own, tables of data, nor what is kept beside a document. */
 export async function searchable(ctx: WorkspaceContext): Promise<string[]> {
-  return (await ctx.list()).filter((p) => !appFile(p) && !dataFile(p) && ctx.belongsTo(p) === null).sort();
+  // The app's own (isAppPath): in folders, about the folder, not in it (0093); the workspace's, in .kuraa (0195).
+  return (await ctx.list()).filter((p) => !isAppPath(p) && !dataFile(p) && ctx.belongsTo(p) === null).sort();
 }
 
 /** A file's text as searched (`pages`: where each page starts, in a shown file's). */

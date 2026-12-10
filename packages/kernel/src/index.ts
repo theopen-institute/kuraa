@@ -10,6 +10,7 @@ export { countWords, liveWords, proseWords, targetOf, wordChange } from './words
 export { documentOfFiles, filesFolderOf, FILES_SUFFIX, isFormerLibraryChoice, isOwnFileName, movedBy, OWN_NAME, ownerOf, relativeTarget, rewriteReferences, workspacePath, WORKSPACE_BIBLIOGRAPHY, type Reference } from './references.js';
 export { charWidth, displayWidth } from './width.js';
 export { createdAt, createdStamp, folderName, pathForTitle, slugify, spokenDate, untitledName } from './filenames.js';
+export { APP_FOLDER, inAppFolder, isAppName, isAppPath, KEEP_FILE } from './app-files.js';
 export { arranged, buildTree, byShownName, draftNames, inOrder, nudgeName, placeName, shownName, type Child, type Folder, type FolderTexts, type OrderedFile, type Orders } from './order.js';
 export { bibliographyPaths, fieldIn, fieldNames, formerFieldName, KURAA_FIELD_PREFIX, kuraaField, writingFields } from './fields.js';
 export { DOC_SCHEME, DOCUMENT_ID, DOCUMENT_ID_FIELD, documentHref, documentIdFields, documentIdIn, documentIdOf, documentLinkOf, HEADING_ANCHOR, newDocumentId } from './doc-links.js';

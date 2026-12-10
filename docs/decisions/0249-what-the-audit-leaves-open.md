@@ -96,7 +96,8 @@ Each passed when run again alone; none is known to hide a bug, but each costs a 
 - **A commit made outside the app on another member's host reached the hub slowly.** In `hub.spec`, a git commit Bo
   made in his workspace's folder, not through the app, had not reached the hub's copy within 30 seconds; the spec now
   makes the change through the app. Worth finding whether a commit from outside is picked up and passed on as soon as
-  it should be.
+  it should be. *Found (0613 M2): it was not passed on until the next commit made in the app. The host now watches the
+  branches' refs and tells of a commit made outside the app on the branch checked out as of its own (repo-robustness).*
 
 ## Already in other records
 

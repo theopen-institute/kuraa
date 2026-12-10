@@ -16,7 +16,7 @@
 import { routeError } from '@kuraa-writer/feature-kit';
 import { contribute, defineHost, FOLDER_TEXT, orderFileOf, parseOrder, route, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import { arranged, byShownName, draftNames } from '@kuraa-writer/feature-kit/workspace';
-import { pathForTitle } from '@kuraa-writer/feature-kit/workspace';
+import { inAppFolder, isAppPath, KEEP_FILE, pathForTitle } from '@kuraa-writer/feature-kit/workspace';
 import { folderTextName, placeAfter } from './contract.js';
 import { GIVE_TEXT, NEIGHBOURS, SPLIT, TEXT, TEXTS } from './routes.js';
 import { S } from './strings.js';
@@ -26,8 +26,6 @@ export { folderTextName, isFolderText, nestedPlace, orderAfterNesting, placeAfte
 const folderOf = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '');
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 const bad = (p: string) => !p || p.startsWith('/') || p.split('/').some((s) => s === '..' || s === '.');
-/** The app's own files, and git's placeholder: never in a folder's order. */
-const hidden = (name: string) => name.startsWith('.kuraa') || name === '.gitkeep';
 
 /** A document as it is now: its open room's text, else its file's. */
 const textNow = async (ctx: WorkspaceContext, path: string): Promise<string | null> => (await ctx.live(path)) ?? (await ctx.read(path));
@@ -60,10 +58,11 @@ export async function shownNames(ctx: WorkspaceContext, folder: string, paths: r
     const rest = p.slice(prefix.length);
     const slash = rest.indexOf('/');
     if (slash >= 0) {
-      if (!hidden(rest.slice(0, slash))) folders.add(rest.slice(0, slash));
+      // Not the workspace's own folder, nor the app's own files and git's placeholder: never in a folder's order.
+      if (!inAppFolder(prefix + rest.slice(0, slash))) folders.add(rest.slice(0, slash));
       continue;
     }
-    if (hidden(rest)) continue;
+    if (isAppPath(p) || rest === KEEP_FILE) continue;
     const type = ctx.typeOf(p);
     const titled = type?.header?.title;
     files.push({ path: p, title: titled ? titled.read((await textNow(ctx, p)) ?? '') : null });

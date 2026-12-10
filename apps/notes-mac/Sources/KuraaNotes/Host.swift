@@ -53,6 +53,32 @@ struct SyncError: LocalizedError {
 final class NotesHost: ObservableObject {
   /** What the window's foot says of syncing. */
   @Published private(set) var said = "Not syncing yet"
+  /** The device that last held all this one's notes, and when (0551; a round in the background counts), if one has. */
+  @Published private(set) var lastSynced: Synced?
+  /** Whether any of its other devices is connected now. */
+  @Published private(set) var othersOnline = false
+
+  struct Synced: Equatable {
+    let name: String
+    let at: Date
+  }
+
+  /** When the notes last synced, in words, as of `now`: "Last synced with Kuraa 3 minutes ago"; nil if never. */
+  func syncedSaid(now: Date = Date(), short: Bool = false) -> String? {
+    guard let lastSynced else { return nil }
+    let f = RelativeDateTimeFormatter()
+    f.dateTimeStyle = .named
+    // Within the minute the foot is looked at again in: just now, not seconds that stand for a minute.
+    let when = now.timeIntervalSince(lastSynced.at) < 60 ? "just now" : f.localizedString(for: lastSynced.at, relativeTo: now)
+    return short ? "synced \(when)" : "Last synced with \(lastSynced.name) \(when)"
+  }
+
+  /** What the window's foot says of syncing: how it stands, and when it last synced while no other device is there. */
+  func footSaid(now: Date = Date()) -> String {
+    if let joining { return joining }
+    if bundlesFolder == nil { return "Not syncing" }
+    return [said, othersOnline ? nil : syncedSaid(now: now, short: true)].compactMap { $0 }.joined(separator: " · ")
+  }
   /** Whether it is up (ready): an invite link can be made. */
   @Published private(set) var ready = false
   /** Joining another workspace, as it goes; nil when not. */
@@ -77,6 +103,8 @@ final class NotesHost: ObservableObject {
   private var readyWaiters: [CheckedContinuation<Void, Error>] = []
   private var inviteWaiters: [CheckedContinuation<String, Error>] = []
   private var exitWaiters: [CheckedContinuation<Void, Never>] = []
+  /** The line last given the host to write (`send`): the next written after it. */
+  private var writing: Task<Void, Error>?
   /** V8 set to keep less once, before the first worklet: a setting of the process's. */
   private static var memorySet = false
 
@@ -127,6 +155,7 @@ final class NotesHost: ObservableObject {
     guard worklet === w else { return }
     worklet = nil
     ipc = nil
+    writing = nil
     ready = false
     if joining == nil { said = code == 0 ? "Sync stopped" : failure.map { "Sync failed: \($0)" } ?? "Sync stopped (\(code))" }
     store?.hostGone()
@@ -157,8 +186,9 @@ final class NotesHost: ObservableObject {
       return
     }
     if case .words = asking {} else { asking = .starting }
+    let written = send(Data("{\"yours\":true}\n".utf8), to: ipc)
     Task {
-      do { try await ipc.write(Data("{\"yours\":true}\n".utf8)) } catch { self.asking = .failed("\(error)") }
+      do { try await written.value } catch { self.asking = .failed("\(error)") }
     }
   }
 
@@ -171,7 +201,7 @@ final class NotesHost: ObservableObject {
   /** Saved and stopped (the app quitting). */
   func close() async {
     guard let ipc else { return }
-    try? await ipc.write(Data("{\"close\":true}\n".utf8))
+    try? await send(Data("{\"close\":true}\n".utf8), to: ipc).value
   }
 
   /** Saved and stopped, and waited for: ended if it has not within 15 s. */
@@ -289,8 +319,9 @@ final class NotesHost: ObservableObject {
     let line = Data("{\"invite\":{\"hours\":\(hours)}}\n".utf8)
     return try await withCheckedThrowingContinuation { c in
       inviteWaiters.append(c)
+      let written = send(line, to: ipc)
       Task {
-        do { try await ipc.write(line) } catch {
+        do { try await written.value } catch {
           if !self.inviteWaiters.isEmpty { self.inviteWaiters.removeFirst().resume(throwing: error) }
         }
       }
@@ -367,9 +398,24 @@ final class NotesHost: ObservableObject {
       return
     }
     line.append(10)
+    let written = send(line, to: ipc)
     Task {
-      do { try await ipc.write(line) } catch { self.store?.saveFailed(file, "\(error)") }
+      do { try await written.value } catch { self.store?.saveFailed(file, "\(error)") }
     }
+  }
+
+  /**
+   * A line for the host, written once the one before it has been (0613 M5): each written from a task of its own, two
+   * saves' lines could go in either order, or into each other where a write waits for room partway.
+   */
+  private func send(_ line: Data, to ipc: IPC) -> Task<Void, Error> {
+    let before = writing
+    let this = Task {
+      _ = await before?.result
+      try await ipc.write(line)
+    }
+    writing = this
+    return this
   }
 
   private func listen(_ ipc: IPC) async {
@@ -448,6 +494,10 @@ final class NotesHost: ObservableObject {
     if o.keys.contains("status") {
       if let s = o["status"] as? [String: Any], let devices = s["devices"] as? Int, let online = s["online"] as? Int {
         said = devices == 0 ? "No other devices yet" : online == 0 ? "Other devices offline" : "In sync with \(online) device\(online == 1 ? "" : "s")"
+        othersOnline = online > 0
+        if let synced = s["synced"] as? [String: Any], let name = synced["name"] as? String, let at = synced["at"] as? Double {
+          lastSynced = Synced(name: name, at: Date(timeIntervalSince1970: at / 1000))
+        }
       }
     }
     if let failed = o["failed"] as? String {

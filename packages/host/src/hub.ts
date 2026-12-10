@@ -91,7 +91,8 @@ import { YouKeeper, type YouKeeperOptions } from './youStore.js';
 import { YourWorkspaces, readSeatEntry, readSeatOffered, shownBackup, type ComputersKnown, type HeldHere, type Offered, type SeatEntry, type SeatOffered, type YoursNow } from './yourWorkspaces.js';
 import { NOT_A_COMPUTER, yoursAskMessage, yoursNonce, type YoursAsk } from './peers/yoursAsk.js';
 import { YourServers, type ServerShown } from './yourServers.js';
-import { homePersonFile, identityUnderApp, pastedFor, keysTogether, personAt, personFile, personHere, readIdentityLine, readRecoveryLine, revokedFile, revokedKeys, youOfLine, type KeysKnown, type PersonAt } from './peers/person.js';
+import { homePersonFile, identityUnderApp, pastedFor, keysTogether, personAt, personFile, personHere, readIdentityLine, readRecoveryLine, youOfLine, type KeysKnown, type PersonAt } from './peers/person.js';
+import { revokedFile, revokedKeys } from './peers/revoked.js';
 import { keepSealKey } from './sealing.js';
 import { backupSignIn, takeShared } from './shared-credentials.js';
 import { backupMakers, backupOffers, makeBackup, type BackupMade, type BackupOffer } from './backupMaking.js';
@@ -2985,7 +2986,7 @@ export class Hub {
    * gives it to the devices it reaches as it next syncs; kept with their name too, said everywhere once they are back),
    * and their credentials forgotten. Who they were; none where no identity is kept here.
    */
-  private async letKeysGo(given?: import('./peers/person.js').Revoked): Promise<NonNullable<Left['away']> | undefined> {
+  private async letKeysGo(given?: import('./peers/revoked.js').Revoked): Promise<NonNullable<Left['away']> | undefined> {
     const p = await this.keys.readPerson();
     const revoked = given ?? (await this.keys.ownRevocation());
     if (!p || !revoked) return undefined;

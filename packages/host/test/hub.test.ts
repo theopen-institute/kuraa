@@ -274,6 +274,8 @@ describe('a hub', () => {
     expect(named.headers['access-control-allow-origin']).toBe('http://dev.example:5173');
     // The identity's line pasted for one request may be sent from it too (0473 L11).
     expect(named.headers['access-control-allow-headers']).toContain('x-kuraa-identity');
+    // Every method the routes take, PUT too (0613 L4: the hub's settings, the device's, a workspace's files).
+    expect(named.headers['access-control-allow-methods']?.split(', ')).toEqual(expect.arrayContaining(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']));
     expect((await ask('/hub/api/workspaces', { host: `127.0.0.1:${port}`, origin: 'http://dev.example:5173' })).headers['access-control-allow-origin']).toBe('http://dev.example:5173');
     // Rooms: from its own origin, one named and the desktop app's files; not from another, nor at another name.
     const opens = (headers: Record<string, string>) => new Promise<boolean>((done) => {
@@ -455,6 +457,32 @@ describe('a hub', () => {
     await closing;
     expect(closed).toBe('closed');
     expect(passed).toBe(false);
+  });
+
+  it('holds nothing of a request to a workspace still opening from someone without the token, nor more than a request may send (0613 L3)', async () => {
+    const root = temp('kuraa-hub-');
+    let h = await hub(root);
+    for (const name of ['Thesis', 'Diary']) await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name }) });
+    await h.close();
+    running.splice(running.indexOf(h), 1);
+    h = await hub(root, h.token);
+    const port = new URL(h.url).port;
+    /** A body said to be large, never sent whole: answered at once, not read first, nor held till the workspace opens. */
+    const sent = (token: string, length: number) => new Promise<number | string>((done) => {
+      const req = request({ host: '127.0.0.1', port, path: '/w/diary/api/files', method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', 'content-length': String(length) } }, (res) => {
+        res.resume();
+        done(res.statusCode ?? 0);
+        req.destroy();
+      });
+      req.on('error', () => undefined);
+      req.write('{"');
+      setTimeout(() => done('still reading'), 2000);
+    });
+    const [stranger, large] = await Promise.all([sent('not-the-token', 1024), sent(h.token, 65 * 1024 * 1024)]);
+    expect(stranger).toBe(401);
+    expect(large).toBe(413);
+    // One with the token, of a size a request may be, still waits for the workspace and is answered by it.
+    expect((await call(h, '/w/diary/api/files', { method: 'POST', body: JSON.stringify({ path: 'late.md', content: '# Late\n' }) })).status).toBe(201);
   });
 
   it('says which workspaces a cloud storage service keeps, and moves one out, into its folder, where it opens again (0103)', async () => {
@@ -793,6 +821,13 @@ describe('the owner’s routes', () => {
       });
       expect(status, path).toBe(403);
     }
+    // A workspace's folder put away as it is taken off the list: the owner's alone, as deleting it is (0613 L1). Taken
+    // off the list, its folder kept, is anyone's.
+    await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Notes' }) });
+    expect((await call(h, '/hub/api/workspaces/notes?folder=away', { method: 'DELETE' })).status).toBe(403);
+    expect(existsSync(join(root, 'notes'))).toBe(true);
+    expect((await call(h, '/hub/api/workspaces/notes', { method: 'DELETE' })).status).toBe(200);
+    expect(existsSync(join(root, 'notes'))).toBe(true);
     // An id whose escapes are not UTF-8: a bad request, not the hub's fault.
     const own = await hub();
     expect((await call(own, '/hub/api/components/%E0', { method: 'DELETE' })).status).toBe(400);

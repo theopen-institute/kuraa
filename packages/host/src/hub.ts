@@ -51,7 +51,7 @@ import { gitInUse, libgitHere, repositoryAt } from './repositoryAt.js';
 import { KEPT_DAYS, keptFolderOf, putAway, sweepKept, type PutAway } from './putAway.js';
 import { keepToOwner, renameOver, reservedName, writeAtomic } from './files.js';
 import { serialQueue } from './serial.js';
-import { localUrl, personRequest, readBody, readChecked, redeemed, requestUrl, sameToken, send, serveStaticFrom, tokenOf, WORDS_SHOWN_HERE } from './http.js';
+import { localUrl, MAX_BODY, personRequest, readBody, readChecked, redeemed, requestUrl, sameToken, send, serveStaticFrom, tokenOf, WORDS_SHOWN_HERE } from './http.js';
 import { isPairCode } from './words.js';
 import { moveAcross, moveAllAcross, type MovedAcross, type MovedAllAcross } from './move-across.js';
 import type { OtherWorkspaces } from '@kuraa-writer/host-kit';
@@ -3203,8 +3203,10 @@ export class Hub {
     if (only && req.method === 'GET') return send(res, 200, { onlyHere: await this.onlyHereOf(only[1]!) });
     const one = /^\/hub\/api\/workspaces\/([a-z0-9-]+)$/.exec(url.pathname);
     if (one && req.method === 'DELETE') {
-      // `?folder=away` (0545): its folder put away too, to the Trash, else kept thirty days.
-      const went = await this.remove(one[1]!, { putAway: url.searchParams.get('folder') === 'away' });
+      // `?folder=away` (0545): its folder put away too, to the Trash, else kept thirty days: the owner's alone, as deleting is.
+      const putAway = url.searchParams.get('folder') === 'away';
+      if (putAway) this.mayOwn();
+      const went = await this.remove(one[1]!, { putAway });
       return send(res, 200, { ok: true, ...(went ? { went } : {}) });
     }
     throw new HttpError(404, `No route: ${route}`);
@@ -3376,14 +3378,38 @@ export class Hub {
     // reads as it ends is let go of, and whoever reads it after never hears it end.
     const opening = this.openingWait(id);
     if (!h && opening) {
+      // Held only for whoever may ask (0613 L3): the token checked first, as the workspace's host checks it (its token
+      // is the hub's), where it asks one, its API and git; and no more held than a request may send (MAX_BODY).
+      const at = new URL(path, 'http://hub').pathname;
+      const git = at === '/git' || at.startsWith('/git/');
+      if (req.method !== 'OPTIONS' && (git || at.startsWith('/api/')) && !sameToken(tokenOf(req, { git }), this.token)) {
+        corsHeaders(req, res, this.gate);
+        if (git) res.setHeader('www-authenticate', 'Basic realm="kuraa"');
+        return send(res, 401, { error: 'Unauthorized' });
+      }
+      const tooLarge = () => {
+        res.setHeader('connection', 'close');
+        send(res, 413, { error: 'Request too large' });
+        res.once('finish', () => req.destroy());
+      };
+      if (Number(req.headers['content-length'] ?? 0) > MAX_BODY) return tooLarge();
       const parts: Buffer[] = [];
-      req.on('data', (b: Buffer) => parts.push(b));
+      let size = 0;
+      let over = false;
+      req.on('data', (b: Buffer) => {
+        if (over) return;
+        size += b.length;
+        if (size <= MAX_BODY) return void parts.push(b);
+        over = true;
+        parts.length = 0;
+        tooLarge();
+      });
       const body = new Promise<Buffer>((done) => {
         req.once('end', () => done(Buffer.concat(parts)));
         req.once('close', () => done(Buffer.concat(parts)));
       });
       return void Promise.all([opening, body]).then(([, b]) => {
-        if (!res.destroyed) this.pass(heldRequest(req, b), res, id, path);
+        if (!over && !res.destroyed) this.pass(heldRequest(req, b), res, id, path);
       });
     }
     // Not the hub's (any longer: taken off, or left, since the page read the list): said so (noWorkspace), for the page

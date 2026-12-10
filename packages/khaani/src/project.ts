@@ -2,12 +2,12 @@
 // it is shown). Its documents, kinds and next steps (the host's, PROJECT), its codes (Coding's codebook, step 2), kept up
 // to date as the host says something changed; and what each of those views does: a document opened or made, a step
 // done, a kind given, a code chosen or made, another of the project's views shown.
-import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import { openIn, type PageContext, type TabNavigation } from '@kuraa-writer/page-kit';
-import { CODEBOOK_SERVICE, codesUnder, type CodebookCode } from '@kuraa-writer/coding/contract';
+import { CODEBOOK_SERVICE, codesUnder, type CodebookCode, type CodedPassage } from '@kuraa-writer/coding/contract';
 import { REFERENCE_SERVICE, type ReferenceItemView, type ReferenceMatch } from '@kuraa-writer/library/contract';
 import { codeSteps, KIND, KINDS, latestFirst, LINES, makeStep, mapCode, stepKind, titleFrom, type KhaaniDocument, type Kind, type LineId, type ProjectLibrary, type Step } from './method.js';
-import { MAP_CODE, MOVE_KINDS, NEW_DOCUMENT, PROJECT, SET_KIND, TAKE_DATES } from './routes.js';
+import { FOLD_MAP, MAP_CODE, MAP_NAME, MOVE_KINDS, NEW_DOCUMENT, PROJECT, SET_KIND, TAKE_DATES } from './routes.js';
 import { lastSeen, makeProjectCode, setProjectCode } from './store.js';
 import { SHAPES } from './shapes.js';
 import { S } from './strings.js';
@@ -18,6 +18,22 @@ const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 /** The pages a project's lines and kinds are seen on (client.ts's `shell.tabs` contributions), and what each is given. */
 export const LINE_PAGE = 'line';
 export const KIND_PAGE = 'kind';
+/** A project's codes' page (0607): `showPage(CODES_PAGE, { folder, title })`. */
+export const CODES_PAGE = 'codes';
+export interface CodesArg { folder: string; title: string }
+
+/**
+ * What each code was last called, and each concept map (by its id, else its path), as any of the project's views last
+ * saw them (0607: a code and its map renamed in tandem): one renamed elsewhere (Coding's Codes, the map's title edited)
+ * has the other renamed after it, once, by whichever view sees it first.
+ */
+const seenCodes = new Map<string, string>();
+const seenMaps = new Map<string, string>();
+/** Another workspace (the page part started again): what was seen of the last one's codes and maps forgotten. */
+export function forgetNames() {
+  seenCodes.clear();
+  seenMaps.clear();
+}
 export interface LineArg { folder: string; line: LineId; title: string }
 export interface KindArg { folder: string; kind: Kind; title: string }
 
@@ -270,6 +286,133 @@ export function useProject(ctx: PageContext, folder: string, nav: TabNavigation)
     if (label && codebook && root.value) await codebook.add(label, { broader: root.value.id });
   }
 
+  // ── The codes managed (0607) ──────────────────────────────────────────────
+  const notify = (e: unknown) => ctx.notify(ctx.explain(e).text, 'warn');
+  const mapKey = (m: KhaaniDocument) => m.id ?? m.path;
+  /** A code's concept maps: by its id, or by its name (as step 1 wrote it), or by a name it had (`was`). */
+  const mapsNaming = (c: CodebookCode, was?: string) => ofKind('concept-map').filter((m) => {
+    const said = m.code?.trim().toLowerCase();
+    return !!said && (m.code === c.id || said === c.label.toLowerCase() || (!!was && said === was.toLowerCase()));
+  });
+  /** A concept map named as its code, and made to name it by its id. Where it is now, or null where it was not. */
+  async function nameMap(path: string, title: string, code: string): Promise<string | null> {
+    const m = byPath.value.get(path);
+    if (m) seenMaps.set(mapKey(m), title);
+    try {
+      const r = await ctx.route(MAP_NAME, { body: { path, title, code } });
+      ctx.files.changed();
+      return r.path;
+    } catch (e) {
+      notify(e);
+      return null;
+    }
+  }
+  /** A code renamed, its concept map with it (one only: where it has several, they are said on the page, to be put right). */
+  async function renameCode(c: CodebookCode, label: string): Promise<boolean> {
+    const name = label.replace(/\s+/g, ' ').trim();
+    if (!codebook || !name || name === c.label) return false;
+    const maps = mapsNaming(c);
+    seenCodes.set(c.id, name);
+    if (!(await codebook.change(c.id, { label: name }))) {
+      seenCodes.set(c.id, c.label);
+      return false;
+    }
+    if (maps.length === 1) await nameMap(maps[0]!.path, name, c.id);
+    void load();
+    return true;
+  }
+  /** A code put under another of the project's (or at its top: under the project's code). */
+  async function moveCode(c: CodebookCode, under: string | null) {
+    if (!codebook || !root.value) return;
+    const to = under ?? root.value.id;
+    if (to === c.broader || to === c.id) return;
+    await codebook.change(c.id, { broader: to });
+  }
+  /**
+   * A code merged into another, as its synonym (0607): its passages counted as the other's, the codes under it under the
+   * other; its concept map folded into the other's (the other's kept), or, where the other has none, made the other's
+   * (named as it). What was done, in words.
+   */
+  async function mergeCode(c: CodebookCode, into: CodebookCode): Promise<string | null> {
+    if (!codebook) return null;
+    const mine = mapsNaming(c);
+    const theirs = mapsNaming(into);
+    if (!(await codebook.merge(c.id, into.id))) return null;
+    let said = S.merged(c.label, into.label);
+    try {
+      if (mine.length === 1 && theirs.length === 1) {
+        const r = await ctx.route(FOLD_MAP, { body: { from: mine[0]!.path, into: theirs[0]!.path } });
+        said = S.mergedMaps(c.label, into.label, r.pointed, r.left.length);
+      } else if (mine.length === 1 && !theirs.length) {
+        await nameMap(mine[0]!.path, into.label, into.id);
+        said = S.mergedMapKept(c.label, into.label);
+      }
+    } catch (e) {
+      notify(e);
+    }
+    ctx.files.changed();
+    void load();
+    return said;
+  }
+  /** New codes a code is split into (0607), under it (it becomes their category) or beside it: their ids, in order. */
+  async function splitCode(c: CodebookCode, labels: string[], under: boolean): Promise<string[]> {
+    if (!codebook) return [];
+    const ids: string[] = [];
+    for (const l of labels.map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean)) {
+      const id = await codebook.add(l, { broader: under ? c.id : (c.broader ?? root.value?.id) });
+      if (id) ids.push(id);
+    }
+    return ids;
+  }
+  /** A code's passages, as Retrieve lists them (its own, not those under it). */
+  const passagesOf = (id: string): Promise<CodedPassage[]> => (codebook ? codebook.passages(id) : Promise.resolve([]));
+  /** Passages of yours given another code; those in documents open said. How many were. */
+  async function recode(items: { path: string; id: string }[], into: CodebookCode): Promise<number> {
+    if (!codebook || !items.length) return 0;
+    try {
+      const r = await codebook.recode(items, into.id);
+      if (r.open.length) ctx.notify(S.recodeOpen(r.open.map(titleOf)), 'warn');
+      void codebook.counts().then((c) => (counts.value = c), () => undefined);
+      return r.recoded;
+    } catch (e) {
+      notify(e);
+      return 0;
+    }
+  }
+  /** A code made for a concept map naming none, named as it, and the map made to name it. */
+  async function codeForMap(m: KhaaniDocument) {
+    if (!codebook || !root.value) return;
+    const found = codes.value.find((c) => c.label.toLowerCase() === m.title.toLowerCase());
+    const id = found?.id ?? (await codebook.add(m.title, { broader: root.value.id }));
+    if (id) await setMapCode(m.path, id);
+  }
+  /** A code's concept map written: titled as the code, naming it. */
+  const writeMap = (c: CodebookCode) => make('concept-map', c.label, { code: c.id });
+
+  // A code and its map renamed in tandem (0607), wherever one of them was renamed: the other after it, once.
+  watch([allCodes, data], () => {
+    if (!codebook || !data.value || !root.value) return;
+    for (const c of codes.value) {
+      const was = seenCodes.get(c.id);
+      seenCodes.set(c.id, c.label);
+      if (was === undefined || was === c.label) continue;
+      for (const m of mapsNaming(c, was)) if (m.title === was) void nameMap(m.path, c.label, c.id);
+    }
+    for (const m of ofKind('concept-map')) {
+      const was = seenMaps.get(mapKey(m));
+      seenMaps.set(mapKey(m), m.title);
+      if (was === undefined || was === m.title) continue;
+      const c = mapCode(m, codes.value);
+      if (c && c.label === was && mapsNaming(c).length === 1) {
+        seenCodes.set(c.id, m.title);
+        void codebook.change(c.id, { label: m.title });
+      }
+    }
+  });
+  function showCodes(e?: MouseEvent) {
+    ctx.window.showPage(CODES_PAGE, { folder, title: S.pageTitle(S.codes, name) } satisfies CodesArg, { in: e ? openIn(e) : 'here' });
+  }
+
   /** What has been written from a document, by kind, in words. */
   function writtenLine(d: KhaaniDocument): string | null {
     const by = new Map<Kind, number>();
@@ -303,7 +446,7 @@ export function useProject(ctx: PageContext, folder: string, nav: TabNavigation)
   return {
     ctx, folder, name, data, load, chooseFrom, codebook, counts, root, codes, topCodes, documents, byPath, kindOf, ofKind, titleOf, mapsOf,
     everyStep, colourOf, open, showDashboard, showLine, showKind, busy, make, writeFrom, writtenOf, choosingCode, chooseCode, run, setKind, setMapCode, takeDates,
-    codeBusy, chooseProjectCode, makeOwnCode, addCode, writtenLine, mapLine, refs, sourceLabel, library, findItems, openLibrarySettings,
+    codeBusy, chooseProjectCode, makeOwnCode, addCode, writtenLine, allCodes, mapsNaming, nameMap, renameCode, moveCode, mergeCode, splitCode, passagesOf, recode, codeForMap, writeMap, showCodes, mapLine, refs, sourceLabel, library, findItems, openLibrarySettings,
   };
 }
 

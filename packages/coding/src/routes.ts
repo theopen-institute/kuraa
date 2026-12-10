@@ -88,6 +88,20 @@ export const RETRIEVE = defineRoute({
       quote: z.string().nullable(),
       at: z.object({ from: z.number(), to: z.number() }).nullable(),
       whole: z.boolean(),
+      /** Yours (this host's person's): one you may give another code (0607, RECODE). */
+      mine: z.boolean().optional(),
     }),
   ),
+});
+
+/**
+ * Codings of yours given another code (0607: a code split): each by its document and id. Only yours, in your own file
+ * beside each document; a document open here is left (its codings are kept in its room as it is edited): recode it
+ * there. How many were given it, and the documents left open.
+ */
+export const RECODE = defineRoute({
+  method: 'POST',
+  path: 'recode',
+  body: z.object({ into: z.string('into: a code’s id'), items: z.array(z.object({ path: z.string(), id: z.string() })).max(10000) }),
+  reply: z.object({ recoded: z.number(), open: z.array(z.string()) }),
 });

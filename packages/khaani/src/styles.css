@@ -152,6 +152,7 @@
 .khaani-figure { display: flex; flex-direction: column; gap: var(--sp-2); }
 .khaani-figure dt { color: var(--muted); font-size: var(--fs-12); }
 .khaani-figure dd { margin: 0; font-family: var(--title); font-size: var(--fs-24); font-weight: 400; font-variant-numeric: tabular-nums lining-nums; line-height: 1.1; }
+.khaani-figure-link { font: inherit; color: inherit; padding: 0; }
 .khaani-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* The observations' calendar (0602), under the quick starts: a month, a week, or the month's list. */
@@ -203,3 +204,39 @@
 .khaani-memos-copy { border: 1px solid var(--border); background: none; border-radius: var(--r-6); font: inherit; font-size: var(--fs-12); color: var(--text); padding: 0 var(--sp-6); cursor: pointer; }
 .khaani-memos-copy:hover { background: var(--hover, var(--selected)); }
 .khaani-memos-copy:disabled { opacity: 0.6; cursor: default; }
+
+/* The codes' page (0607): a table of the project's codes, each beside its concept map; panels to split and sort under a row. */
+.khaani-codes-bar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-12); font-size: var(--fs-12); color: var(--muted); margin-bottom: var(--sp-8); }
+.khaani-codes-bar label { display: flex; align-items: center; gap: var(--sp-6); }
+.khaani-codes-bar .khaani-add { margin-left: auto; }
+.khaani-code-table { display: flex; flex-direction: column; font-size: var(--fs-13); }
+.khaani-code-tr { display: grid; grid-template-columns: minmax(0, 2fr) minmax(5em, auto) minmax(0, 2fr) auto; align-items: baseline; gap: var(--sp-10); padding: var(--sp-4) var(--sp-6); border-bottom: 1px solid var(--border); border-radius: var(--r-6); }
+.khaani-code-th { font-size: var(--fs-12); color: var(--muted); border-bottom-color: transparent; }
+.khaani-code-tr.khaani-drop { background: var(--selected); }
+.khaani-code-tr[draggable='true'] { cursor: grab; }
+.khaani-code-name { display: flex; align-items: baseline; gap: var(--sp-6); min-width: 0; }
+.khaani-code-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: text; }
+.khaani-code-rename { max-width: 24em; }
+.khaani-code-synonyms { font-size: var(--fs-12); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.khaani-fold { flex: none; width: 1em; border: none; background: none; padding: 0; color: var(--muted); cursor: pointer; font: inherit; }
+.khaani-code-uses { text-align: right; white-space: nowrap; }
+.khaani-code-map { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-6); min-width: 0; }
+.khaani-code-mismatch { font-size: var(--fs-12); }
+.khaani-code-more { font-size: var(--fs-15); padding: 0 var(--sp-4); }
+.khaani-code-panel { display: flex; flex-direction: column; gap: var(--sp-6); margin: var(--sp-4) 0 var(--sp-10) var(--sp-24); padding: var(--sp-10) var(--sp-12); border: 1px solid var(--border); border-radius: var(--r-6); }
+.khaani-code-panel-head { margin: 0; font-weight: 600; }
+.khaani-code-panel label { display: flex; align-items: center; gap: var(--sp-6); font-size: var(--fs-12); }
+.khaani-code-panel-actions { display: flex; align-items: center; gap: var(--sp-10); }
+.khaani-sort-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-8); }
+.khaani-sort-item { display: flex; flex-direction: column; gap: var(--sp-3); }
+.khaani-sort-sent { opacity: 0.55; }
+.khaani-sort-quote { margin: 0; padding-left: var(--sp-8); border-left: 3px solid var(--border); white-space: pre-wrap; }
+.khaani-sort-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-6); font-size: var(--fs-12); }
+.khaani-sort-to { border: 1px solid var(--khaani-code); border-left-width: 4px; background: none; border-radius: var(--r-6); font: inherit; font-size: var(--fs-12); color: var(--text); padding: 0 var(--sp-6); cursor: pointer; }
+.khaani-sort-to:hover { background: var(--hover, var(--selected)); }
+.khaani-sort-to:disabled { opacity: 0.6; cursor: default; }
+/* Narrow: the uses and the map under the code's name. */
+@container (max-width: 560px) {
+  .khaani-code-tr { grid-template-columns: minmax(0, 1fr) auto; }
+  .khaani-code-th span:nth-child(3), .khaani-code-th span:nth-child(4) { display: none; }
+}

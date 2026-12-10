@@ -38,7 +38,7 @@
       "search.properties": "1.0"
     },
     "provides": {
-      "coding.codebook": "1.1",
+      "coding.codebook": "1.2",
       "coding.scopes": "1.0",
       "coding.links": "1.0"
     },

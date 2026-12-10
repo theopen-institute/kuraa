@@ -209,6 +209,21 @@ export function resolveCode(book: Codebook, id: string): Code | null {
 }
 
 /**
+ * A code's synonyms (0607): the names of the codes merged into it (and into those, all through), each once, but its own,
+ * in order of their names. A tag or a name typed that is one of them finds the code it was merged into.
+ */
+export function synonymsOf(book: Codebook, id: string): string[] {
+  const own = book.codes.find((c) => c.id === id)?.label.toLocaleLowerCase();
+  const out = new Map<string, string>();
+  for (const c of book.codes) {
+    if (!c.replacedBy || c.id === id || resolveCode(book, c.id)?.id !== id) continue;
+    const key = c.label.toLocaleLowerCase();
+    if (key !== own && !out.has(key)) out.set(key, c.label);
+  }
+  return [...out.values()].sort((a, b) => a.localeCompare(b));
+}
+
+/**
  * A code and every code under it (its children, theirs…), and those merged into
  * any of them. A code merged away counts only as what replaces it, whatever it
  * was under before.

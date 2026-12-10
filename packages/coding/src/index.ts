@@ -11,8 +11,9 @@ import { routeError } from '@kuraa-writer/feature-kit';
 import { z } from 'zod';
 import { contribute, contributeOpened, defineHost, route, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import { PROPERTIES, type PropertySource, type PropertyValues } from '@kuraa-writer/search/contract';
-import { HOST_KINDS, aboutOf, annotationsDocOf, annotationsOf, codeOf, creatorOf, findPassage, kindOf, readPage, textForFinding, type Item } from '@kuraa-writer/annotations/contract';
-import { CHANGE_CODEBOOK, CODEBOOK_NOW, CODED, COUNTS, RETRIEVE } from './routes.js';
+import { EXTENSION, HOST_KINDS, SUFFIX, aboutOf, annotationsDocOf, annotationsOf, codeOf, creatorOf, findPassage, isPage, kindOf, readPage, textForFinding, writePage, type Item } from '@kuraa-writer/annotations/contract';
+import type { Json } from '@kuraa-writer/feature-kit';
+import { CHANGE_CODEBOOK, CODEBOOK_NOW, CODED, COUNTS, RECODE, RETRIEVE } from './routes.js';
 import { CODEBOOK, TOP_CODEBOOK, codeAndBelow, mergeCodebooks, parseCodebook, randomId, readCodebook, resolveCode, randomColour, writeCodebook } from './codebook.js';
 
 export * from './codebook.js';
@@ -61,6 +62,25 @@ export function takes(item: Item): string | null | undefined {
   if (about?.kind !== 'passage' && about?.kind !== 'document') return 'A coding is of a passage, or of the file as a whole';
   if (!codeOf(item)) return 'A coding names its code';
   return null;
+}
+
+/**
+ * A coding given another code (0607): its classifying body's code, all else it says kept, modified now. Unchanged (the
+ * same object) where it is no coding, or names that code already.
+ */
+export function recoded(item: Item, into: string, now: string): Item {
+  if (kindOf(item) !== 'coding' || codeOf(item) === into) return item;
+  const swap = (b: Json): Json => (b && typeof b === 'object' && !Array.isArray(b) && typeof b.source === 'string' && (b.purpose === undefined || b.purpose === 'classifying') ? { ...b, source: into } : b);
+  const body = Array.isArray(item.body) ? (() => {
+    let done = false;
+    return item.body.map((b) => {
+      if (done) return b;
+      const s = swap(b);
+      done = s !== b;
+      return s;
+    });
+  })() : swap(item.body ?? null);
+  return { ...item, body, modified: now };
 }
 
 /**
@@ -262,19 +282,55 @@ export const codingFeature = defineHost({
         // every document coded with it as a whole (`whole`, first in its document).
         route(RETRIEVE, async ({ query: { code: wanted, below } }) => {
           const book = await codebook();
+          const me = ctx.me();
           if (!book.codes.some((c) => c.id === wanted)) throw routeError('not-found', 'No such code');
           const codes = below === '1' ? codeAndBelow(book, wanted) : new Set(book.codes.filter((c) => resolveCode(book, c.id)?.id === wanted || c.id === wanted).map((c) => c.id));
-          const rows: { path: string; person: string; id: string; code: string; by: string; created: string; quote: string | null; at: { from: number; to: number } | null; whole: boolean }[] = [];
+          const rows: { path: string; person: string; id: string; code: string; by: string; created: string; quote: string | null; at: { from: number; to: number } | null; whole: boolean; mine: boolean }[] = [];
           for (const c of await everyonesCodings(ctx)) {
             const id = codeOf(c.item);
             if (!id || !codes.has(id)) continue;
             const about = aboutOf(c.item);
             const at = about?.kind === 'passage' && c.docText !== null ? findPassage(c.docText, about) : null;
-            rows.push({ path: c.path, person: c.person, id: String(c.item.id), code: resolveCode(book, id)?.id ?? id, by: creatorOf(c.item), created: String(c.item.created ?? ''), quote: about?.kind === 'passage' ? about.exact : null, at, whole: about?.kind === 'document' });
+            rows.push({ path: c.path, person: c.person, id: String(c.item.id), code: resolveCode(book, id)?.id ?? id, by: creatorOf(c.item), created: String(c.item.created ?? ''), quote: about?.kind === 'passage' ? about.exact : null, at, whole: about?.kind === 'document', mine: !!me && c.person === me });
           }
           rows.sort((x, y) => x.path.localeCompare(y.path) || Number(y.whole) - Number(x.whole) || (x.at?.from ?? 0) - (y.at?.from ?? 0));
           return rows;
         }),
+        // Codings of yours given another code (0607: a code split), in your own file beside each document, one commit
+        // each. A document open here keeps its codings in its room as it is edited: left, and said, to be recoded there.
+        route(RECODE, ({ body: { into, items }, person }) => inTurn(async () => {
+          const me = ctx.me();
+          if (!me) throw routeError('conflict', 'You have no identity here yet, so nothing of yours can be changed');
+          const book = await codebook();
+          const target = resolveCode(book, into);
+          if (!target || target.deleted) throw routeError('not-found', 'No such code to give them');
+          const byDoc = new Map<string, Set<string>>();
+          for (const i of items) byDoc.set(i.path, (byDoc.get(i.path) ?? new Set()).add(i.id));
+          let recodedCount = 0;
+          const open: string[] = [];
+          const now = new Date().toISOString();
+          for (const [doc, ids] of byDoc) {
+            if (ctx.typeOf(doc) && (await ctx.live(doc)) !== null) {
+              open.push(doc);
+              continue;
+            }
+            const file = ctx.companionOf(doc, { suffix: SUFFIX, extension: EXTENSION });
+            let n = 0;
+            await ctx.edit(file, (text) => {
+              n = 0;
+              if (text === null || !isPage(text)) return text;
+              const out = readPage(text).map((item) => {
+                if (!ids.has(String(item.id))) return item;
+                const r = recoded(item, target.id, now);
+                if (r !== item) n++;
+                return r;
+              });
+              return n ? (writePage(out, me) ?? text) : text;
+            }, { message: `${doc.slice(doc.lastIndexOf('/') + 1)}: coded “${target.label}” instead`, by: person });
+            recodedCount += n;
+          }
+          return { recoded: recodedCount, open };
+        })),
       ],
     };
   },

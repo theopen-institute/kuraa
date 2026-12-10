@@ -177,6 +177,29 @@ export const MAP_CODE = defineRoute({
   reply: z.object({ path: z.string() }),
 });
 
+/**
+ * A concept map named as its code (0607: the two renamed in tandem), its filename following where it followed its
+ * title, and made to name the code by its id where one is given. Where it is now.
+ */
+export const MAP_NAME = defineRoute({
+  method: 'POST',
+  path: 'map-name',
+  body: z.object({ path: z.string('path: a concept map of the workspace'), title: z.string('title: what it is called now').min(1), code: z.string().optional() }),
+  reply: z.object({ path: z.string() }),
+});
+
+/**
+ * One concept map folded into another (0607: their codes merged as synonyms): each of its sections' content added to the
+ * other's, links to it by its id pointed at the other, and it deleted (undoable). How many documents' links were
+ * pointed, and those that link to it otherwise (by its path), left.
+ */
+export const FOLD_MAP = defineRoute({
+  method: 'POST',
+  path: 'fold-map',
+  body: z.object({ from: z.string('from: the concept map folded in'), into: z.string('into: the concept map kept') }),
+  reply: z.object({ pointed: z.number(), left: z.array(z.string()) }),
+});
+
 /** A document of a project given a kind (null: none). */
 export const SET_KIND = defineRoute({
   method: 'POST',

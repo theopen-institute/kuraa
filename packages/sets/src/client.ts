@@ -109,6 +109,7 @@ export const setsClient = definePage('sets', (ctx) => {
             return [{
               label: S.unmake,
               testid: 'context:unmake-set',
+              folderKind: 'unmake',
               run: () => void (async () => {
                 if (!(await ctx.window.confirm(S.unmakeAsk(nameOf(folder)), S.unmakeOk))) return;
                 try {
@@ -121,7 +122,7 @@ export const setsClient = definePage('sets', (ctx) => {
               })(),
             }];
           }
-          return [{ label: S.makeSet, testid: 'context:make-set', run: () => void make(ctx, folder) }];
+          return [{ label: S.makeSet, testid: 'context:make-set', folderKind: 'make', run: () => void make(ctx, folder) }];
         },
       }),
       contribute(KURAA_FILE_MARKS, {

@@ -103,6 +103,7 @@ export const khaaniPage = definePage('khaani', (ctx) => {
             return [{
               label: S.unmake,
               testid: 'context:unmake-khaani',
+              folderKind: 'unmake',
               run: () => void (async () => {
                 if (!(await ctx.window.confirm(S.unmakeAsk(nameOf(folder)), S.unmakeOk))) return;
                 try {
@@ -115,7 +116,7 @@ export const khaaniPage = definePage('khaani', (ctx) => {
               })(),
             }];
           }
-          return [{ label: S.make, testid: 'context:make-khaani', run: () => void makeProject(ctx, folder) }];
+          return [{ label: S.make, testid: 'context:make-khaani', folderKind: 'make', run: () => void makeProject(ctx, folder) }];
         },
       }),
       // Each project's library (0600), in Settings › Components › Kuraa Khaani: for everyone in the workspace, as its file is.

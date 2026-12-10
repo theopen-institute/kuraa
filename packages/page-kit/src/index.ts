@@ -760,6 +760,14 @@ export interface FeatureMenuItem {
    * @since shell.menus 2.1
    */
   addsFiles?: boolean;
+  /**
+   * It makes the folder one of a kind (0608: a document set, a templates folder, a Khaani project: `'make'`) or an
+   * ordinary folder again (`'unmake'`). In a folder's menu these are a group of their own, under a divider after
+   * Delete…, before the components' other items (Import…, Export…); a folder that is of a kind already is offered only
+   * its way back, never another kind's `'make'`. Elsewhere, and in shells before it, nothing.
+   * @since shell.menus 2.2
+   */
+  folderKind?: 'make' | 'unmake';
 }
 
 /**

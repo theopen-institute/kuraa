@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { ARRANGING, khaaniFeature } from '@kuraa-writer/khaani';
+import { ARRANGING, khaaniFeature, LATE } from '@kuraa-writer/khaani';
 import { shapesFeature } from '@kuraa-writer/shapes';
 import { startHost, type RunningHost } from '../src/index.js';
 
@@ -28,10 +28,21 @@ describe('Kuraa Khaani', () => {
   const post = (path: string, body: object) => json(`/api/features/khaani/${path}`, { method: 'POST', body: JSON.stringify({ ...body, by: ANA }) });
   const file = (p: string) => readFileSync(join(dir, p), 'utf8');
   // Documents kept in their kinds' folders (0599) only where a test asks: the others' stay where they put them.
+  // Projects read beforehand (0603) never: no reading meanwhile but each test's own.
   const was = { ...ARRANGING };
-  beforeAll(() => Object.assign(ARRANGING, { on: false, firstMs: 100, quietMs: 200 }));
-  afterEach(() => void (ARRANGING.on = false));
-  afterAll(() => Object.assign(ARRANGING, was));
+  const late = { ...LATE };
+  beforeAll(() => {
+    Object.assign(ARRANGING, { on: false, firstMs: 100, quietMs: 200 });
+    LATE.warmMs = -1;
+  });
+  afterEach(() => {
+    ARRANGING.on = false;
+    LATE.waitMs = late.waitMs;
+  });
+  afterAll(() => {
+    Object.assign(ARRANGING, was);
+    Object.assign(LATE, late);
+  });
 
   beforeEach(async () => {
     dir = mkdtempSync(join(tmpdir(), 'kuraa-khaani-'));
@@ -241,6 +252,20 @@ describe('Kuraa Khaani', () => {
     expect(w.days.reduce((n: number, d: { net: number }) => n + d.net, 0)).toBe(8);
     const p = await json('/api/features/khaani/project?folder=study');
     expect(p.documents.find((d: { path: string }) => d.path === 'study/notes/noon.md').words).toBe(3);
+  });
+
+  it('answers without when documents last changed where the history is not read in time, then with it; and reads a document again once it changed (0603)', async () => {
+    await post('project', { folder: 'study' });
+    LATE.waitMs = 0;
+    const dawn = (p: { documents: { path: string; title: string; changed: string | null }[] }) => p.documents.find((d) => d.path === 'study/notes/dawn.md')!;
+    expect(dawn(await json('/api/features/khaani/project?folder=study')).changed).toBeNull();
+    // Read on meanwhile, and known when next asked.
+    await expect.poll(async () => dawn(await json('/api/features/khaani/project?folder=study')).changed, { timeout: 10_000 }).not.toBeNull();
+
+    // What was read is read again once the document's text has changed.
+    writeFileSync(join(dir, 'study/notes/dawn.md'), '---\ntitle: Dawn, the stalls\nkhaani-type: observation\n---\n\nThe stalls go up, one by one.\n');
+    await expect.poll(async () => dawn(await json('/api/features/khaani/project?folder=study')).title, { timeout: 10_000 }).toBe('Dawn, the stalls');
+    expect(dawn(await json('/api/features/khaani/project?folder=study'))).toMatchObject({ words: 7 });
   });
 
   it('keeps each document of a kind in its kind’s folder, and follows a kind’s folder renamed (0599)', async () => {

@@ -222,7 +222,7 @@ Where two features offer to do the same thing (the workspace's search, citing, c
 here** in Settings › Host chooses its navigation and pop-up menus for that device alone. Kuraa's own does it
 until something else is chosen, and where only one feature offers, there is nothing to choose and nothing is shown
 (0417 §7).
-Keys of yours that a feature uses are entered there too, in the You tab under the feature: Header art's Unsplash
+Keys of yours that a feature uses are entered there too, on the feature's page under *Your keys*: Header art's Unsplash
 access key (**Your access key ›**; the picker's Unsplash tab sends you there). Each is checked as it is entered, kept
 on your computer with your other keys and pairings, never in a workspace, and on all your computers unless you untick **Use on all my computers** beside it (a pairing only once you allow it, [0440](../decisions/0440-credentials-on-all-your-computers-by-default.md)), sealed with a settings key only your computers have (each gets it sealed to a key of its own; a device you remove as lost or stolen, or a recovery, makes a new one, [0454](../decisions/0454-one-place-holds-your-identity.md)); a
 feature reaches only the sites its component names (0417, the credentials step).
@@ -459,7 +459,8 @@ named, *Due 12 Dec*; empty ones left out); press the values for a sheet of all i
 R Markdown), *field memos* (an observation's second draft, telling a story), *reading responses* (notes taken while
 reading), *literature memos* (writing that discusses a reading response), *concept maps* (the explanation of a code, in
 three sections: **Observations**, **Arguments** and **Next steps**) and *theory memos* (writing that grows from one of a
-concept map's arguments). Turn it on in Settings › Components, then right-click a folder for **Make a Khaani project**, or choose **Create
+concept map's arguments). It is the workspace's, as it organises its documents: turned on in Settings › Components,
+under *How “…” is organised*, by whoever may change the workspace's settings, it is there for everyone in it. Then right-click a folder for **Make a Khaani project**, or choose **Create
 Kuraa Khaani…** on ＋'s menu for a new one, by name ([0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)).
 
 A document is of a kind when its header says so (`khaani: field-memo`), and says what it was written from (`from:`, a
@@ -658,7 +659,8 @@ offer to, and removing it from the list; in the workspace) and **Host** ([0485](
 first the features switched for this device alone, as popup menus and the menu bar, with their settings, and which
 navigation is drawn here where there is more than one, kept on this computer or in this browser; then the host's
 settings, which only its owner changes, read-only in a browser signed in to a server), then **Components** (every
-component the host has; your personal backup is in its You tab, with its settings for the open workspace). Settings opens at
+component the host has, by whom each is for: yours, how the open workspace is organised, this device's, and the
+document formats; your personal backup is under *For you*, with its settings for the open workspace). Settings opens at
 **You**, however it is opened (**Settings…** in the menu of the workspace's name, ⌘, or Ctrl+,, ⌥⌘, or
 Ctrl+Alt+,), unless what opens it asks for another section: **Document settings…** and right-clicking a
 file open it at the document, a component's link at its own settings

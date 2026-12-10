@@ -607,7 +607,9 @@ in each.
 ## Its group: category
 
 A feature's `category` says what it does for the writer, and so the group Settings › Components lists it under
-([0585](../decisions/0585-components-listed-by-what-they-are.md), step 4). It is one of a fixed list
+among a person's features, under *For you* ([0585](../decisions/0585-components-listed-by-what-they-are.md), step 4;
+[0592](../decisions/0592-components-say-where-they-are-relevant.md), step 3); a workspace's and a device's are listed in
+parts of their own, not grouped. It is one of a fixed list
 (`FEATURE_CATEGORIES` in `@kuraa-writer/feature-kit`), so that every component, Kuraa's own or yours, lands in a group
 people know:
 
@@ -620,7 +622,7 @@ people know:
 | `"reading-aloud"` | Reading aloud | Read aloud and its voices |
 | `"in-and-out"` | Bringing in and sending out | Import, Export, Publish |
 | `"devices"` | Devices and copies | Devices, reMarkable, Personal backup |
-| `"system"` | The app itself (last, folded under *All*) | Editor, Sidebar, File tree, the device's menus |
+| `"system"` | The app itself (last, folded at first) | Sidebar, File tree, the theme editor; the Editor and the device's menus, in their own parts |
 
 A feature that says none is listed under *Other*, before the app's own. A part of another feature (a source, a voice,
 an import plan: one whose only required feature is another's) is listed with it, whatever its own says.

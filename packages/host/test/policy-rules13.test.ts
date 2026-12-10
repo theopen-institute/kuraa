@@ -1,9 +1,11 @@
 // The rules of 0121, as a workspace's owner says it is judged by them (`rules` 13): no one overrides what anyone ever
 // made an admin is, or an admin's or a server's join, by naming old parents (at the same time is the maker's to say),
 // but the owner; a space made with a nonce is its maker's ID; a link of its own key is joined by its holder alone.
+// Judged in one order (0504), here the order they were made in, as a base appends them: an operation naming old
+// parents falls where it came, after what was made before it (with no base, where its ID puts it: 0616).
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
-import { KNOWN_RULES, admittedGrantMessage, boundGrantMessage, evaluate, linkProofMessage, makeOp, readOp, spaceIdFor, type PolicyEntry, type PolicyOp } from '../src/peers/policy.js';
+import { KNOWN_RULES, admittedGrantMessage, boundGrantMessage, evaluateInOrder, linkProofMessage, makeOp, readOp, spaceIdFor, type PolicyEntry, type PolicyOp } from '../src/peers/policy.js';
 
 const WS = 'ab'.repeat(16);
 type Key = ReturnType<typeof crypto.keyPair>;
@@ -15,7 +17,7 @@ function history(rules: boolean) {
   const entries: PolicyEntry[] = [];
   const personOf = (k: string) => people.find((p) => hex(p.key) === k)?.id ?? null;
   const ctx = () => ({ workspace: WS, pin: entries[0]?.id ?? null, personOf });
-  const now = () => evaluate(entries, ctx());
+  const now = () => evaluateInOrder(entries, ctx());
   const add = (op: PolicyOp, key: Key, parents?: string[]) => {
     const e = makeOp(WS, op, parents ?? (op.t === 'genesis' ? [] : now().heads), key);
     entries.push(e);
@@ -48,14 +50,15 @@ describe('the rules of 0121: who may override whom', () => {
   });
 
   for (const rules of [false, true]) {
-    it(`${rules ? 'stops' : 'without them, lets'} an admin demote another admin by naming old parents`, () => {
+    it(`${rules ? 'with them' : 'without them too'}, stops an admin demoting another admin by naming old parents`, () => {
       const h = history(rules);
       const A = h.person();
       const B = h.person();
       const gA = h.add({ t: 'grant', group: 'workspace', who: A.id, role: 'admin' }, h.O.key);
       h.add({ t: 'grant', group: 'workspace', who: B.id, role: 'admin' }, h.O.key);
       h.add({ t: 'grant', group: 'workspace', who: B.id, role: 'member' }, A.key, [gA.id]);
-      expect(h.now().role(B.id)).toBe(rules ? 'admin' : 'member');
+      // In one order it falls after B was made an admin, which only the owner undoes (0070).
+      expect(h.now().role(B.id)).toBe('admin');
     });
   }
 
@@ -96,7 +99,7 @@ describe('the rules of 0121: who may override whom', () => {
     expect(h.now().role(P.id)).toBe('member');
   });
 
-  it('still settles honest operations at once as before: the owner overrides an admin, the less of two admins’ words on a member counts', () => {
+  it('settles honest operations at once by their order: the later of two admins’ words on a member, the owner over an admin', () => {
     const h = history(true);
     const A = h.person();
     const A2 = h.person();
@@ -104,10 +107,10 @@ describe('the rules of 0121: who may override whom', () => {
     const gA = h.add({ t: 'grant', group: 'workspace', who: A.id, role: 'admin' }, h.O.key);
     h.add({ t: 'grant', group: 'workspace', who: A2.id, role: 'admin' }, h.O.key);
     const gM = h.add({ t: 'grant', group: 'workspace', who: M.id, role: 'member' }, h.O.key);
-    // Two admins at once: one takes M out, the other (no change) says member. Out counts.
+    // Two admins at once: one takes M out, the other says member. The later counts (0616: no longer the one giving less).
     h.add({ t: 'revoke', group: 'workspace', who: M.id }, A.key, [gM.id]);
     h.add({ t: 'grant', group: 'workspace', who: M.id, role: 'member' }, A2.key, [gM.id]);
-    expect(h.now().role(M.id)).toBeNull();
+    expect(h.now().role(M.id)).toBe('member');
     // The owner, at the same time as A is made admin, makes A a member: the owner's word, the less, counts.
     h.add({ t: 'grant', group: 'workspace', who: A.id, role: 'member' }, h.O.key, [gA.id]);
     expect(h.now().role(A.id)).toBe('member');

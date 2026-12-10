@@ -25,6 +25,7 @@ import type { DeviceSource } from './hub.js';
 import type { Person } from './peers/person.js';
 import { ensureSealKey, seal, sealKeys, unsealAny } from './sealing.js';
 import { holderSetting, workspaceSetting, type StoredBackup, type StoredWorkspace } from './you.js';
+import { isHexKey } from './peers/shapes.js';
 
 /** The keys an entry may open with: the one sealed with now first, then those before it. One key: that alone. */
 type Keys = Buffer | readonly Buffer[];
@@ -88,7 +89,7 @@ export interface SeatEntry {
 }
 
 const isDevice = (v: unknown): v is { key: string; name: string } =>
-  !!v && typeof v === 'object' && /^[0-9a-f]{64}$/.test(String((v as { key?: unknown }).key)) && typeof (v as { name?: unknown }).name === 'string';
+  !!v && typeof v === 'object' && isHexKey(String((v as { key?: unknown }).key)) && typeof (v as { name?: unknown }).name === 'string';
 
 /** A list answered to a seat (0467), as the seat reads it: bounded, of the right shape; null where it is not. */
 export function readSeatOffered(v: unknown): SeatOffered[] | null {

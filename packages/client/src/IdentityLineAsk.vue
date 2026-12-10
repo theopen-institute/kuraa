@@ -42,8 +42,8 @@ function answer(with_: string | null): void {
   <ModalDialog v-if="asked" labelledby="identity-line-title" @escape="answer(null)" @backdrop="answer(null)">
     <!-- Your account's password, where a server keeps your identity (0611). -->
     <form v-if="asked.account" class="modal naming" data-testid="account-password-ask" @submit.prevent="answer(line || null)">
-      <h2 id="identity-line-title">{{ S.identityLine.accountTitle }}</h2>
-      <p class="naming-hint">{{ S.identityLine.accountAbout(hostOf(asked.account.server), asked.account.email) }}</p>
+      <h2 id="identity-line-title">{{ asked.account.vault ? S.identityLine.vaultTitle : S.identityLine.accountTitle }}</h2>
+      <p class="naming-hint">{{ (asked.account.vault ? S.identityLine.vaultAbout : S.identityLine.accountAbout)(hostOf(asked.account.server), asked.account.email) }}</p>
       <label class="field">
         <span>{{ S.serverAccount.password }}</span>
         <input v-model="line" v-focus type="password" autocomplete="current-password" data-testid="account-password-input">

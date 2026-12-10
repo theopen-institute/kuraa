@@ -2,7 +2,8 @@
 // it; an ID unpublished is gone for good; a publication outlives its publisher's place in the workspace.
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
-import { evaluate, hashedPath, makeOp, readOp, spaceIdFor, type PolicyEntry, type PolicyOp } from '../src/peers/policy.js';
+import { hashedPath, makeOp, readOp, spaceIdFor, type PolicyEntry, type PolicyOp } from '../src/peers/policy.js';
+import { evaluate } from './policyOf.js';
 
 const WS = 'ab'.repeat(16);
 type Key = ReturnType<typeof crypto.keyPair>;
@@ -111,7 +112,10 @@ describe('pages published (0268)', () => {
     expect(h.now().publications.size).toBe(0);
     expect(h.now().mayPublish(h.O.id, null)).toBe(false);
     h.add({ t: 'rules', v: 16 }, h.O.key);
-    // Judged again, its whole history, by the rules said: the owner's publication, made before, counts.
+    // Rules apply from where they fall in the order (0504; with no base too, 0616): the one made before still counts
+    // for nothing; one made after counts.
+    expect(h.now().publications.size).toBe(0);
+    h.add(publish('b.md'), h.O.key);
     expect(h.now().publications.size).toBe(1);
   });
 });

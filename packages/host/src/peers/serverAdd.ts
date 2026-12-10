@@ -25,6 +25,8 @@ import { verifyHex } from './keyKinds.js';
 import { IdentityKeyNeeded, type Vouched } from './person.js';
 import { vouchMessage } from './records.js';
 import { SECRET } from './serverLine.js';
+import * as z from 'zod';
+import { hexKey, isHexKey, isSignature, parsed } from './shapes.js';
 
 export { checkLine, newClaim, readServerLine, serverLine, type ServerLine } from './serverLine.js';
 
@@ -33,7 +35,6 @@ export const SERVER_ADD_PROTOCOL = 'kuraa-server-add/1';
 const EXCHANGE_MS = 20_000;
 /** Requests a server answers from one address in a minute. */
 const PER_MINUTE = 10;
-const ID = /^[0-9a-f]{64}$/;
 /** An identity's log, sent whole: at most this many events. */
 const MAX_EVENTS = 1000;
 
@@ -132,16 +133,13 @@ export function identityProof(hash: Buffer, who: IdentitySigner): AsIdentity {
   };
 }
 
-const HEX64 = /^[0-9a-f]{64}$/;
-const HEX128 = /^[0-9a-f]{128}$/;
-
 /**
  * An identity's word, checked (0451): its log whole and not in dispute, and its key now signed over this connection's
  * handshake hash. Null where not. Whether a later log replaced that key is the server's to see (people.ts).
  */
 export function checkIdentity(v: unknown, hash: Buffer | null): CheckedIdentity | null {
   const x = v as Partial<AsIdentity> | null;
-  if (!hash || !x || typeof x.name !== 'string' || !x.name.trim() || x.name.length > 200 || typeof x.proof !== 'string' || !/^[0-9a-f]{128}$/.test(x.proof)) return null;
+  if (!hash || !x || typeof x.name !== 'string' || !x.name.trim() || x.name.length > 200 || !isSignature(x.proof)) return null;
   if (!Array.isArray(x.events) || !x.events.length || x.events.length > MAX_EVENTS) return null;
   const events = x.events.map(readEvent);
   if (events.some((e) => !e)) return null;
@@ -151,7 +149,7 @@ export function checkIdentity(v: unknown, hash: Buffer | null): CheckedIdentity 
     // A device's word (0473 W1): its own key signed this connection, the identity vouched for that key, and the log
     // still keeps it.
     const d = x.device as Partial<AsDevice> | null;
-    if (!d || typeof d.key !== 'string' || !HEX64.test(d.key) || typeof d.personKey !== 'string' || typeof d.name !== 'string' || d.name.length > 200 || typeof d.vouch !== 'string' || !HEX128.test(d.vouch)) return null;
+    if (!d || !isHexKey(d.key) || typeof d.personKey !== 'string' || typeof d.name !== 'string' || d.name.length > 200 || !isSignature(d.vouch)) return null;
     if (!verifyHex(d.key, deviceProofMessage(hash, x.name), x.proof)) return null;
     if (!verifyHex(d.personKey, vouchMessage(d.key, state.id, d.name), d.vouch)) return null;
     if (!vouchCounts(state, d.personKey, d.key)) return null;
@@ -186,18 +184,18 @@ function channelOn(socket: NoiseSocket, onmessage: (m: unknown) => void, onclose
 /** A server's refusal of a word it could not check. */
 const UNCHECKED = 'your identity’s word for this could not be checked: update the app';
 
-/** A request as received, saying whose it is (0456: every one does), or null where it is not one. */
-function requestOf(m: unknown): (AddRequest & { as: AsIdentity }) | null {
-  if (!m || typeof m !== 'object') return null;
-  const r = m as Record<string, unknown>;
-  if (!r.as || typeof r.as !== 'object') return null;
-  const as = { as: r.as as AsIdentity };
-  if (r.t === 'add' && typeof r.link === 'string' && r.link.length <= 64 * 1024) return { t: 'add', link: r.link, by: typeof r.by === 'string' ? r.by.slice(0, 200) : '', ...as };
-  if (r.t === 'claim' && typeof r.claim === 'string' && SECRET.test(r.claim)) return { t: 'claim', claim: r.claim, ...as };
-  if (r.t === 'people' || r.t === 'admin-words') return { t: r.t, ...as };
-  if ((r.t === 'remove-admin' || r.t === 'owner') && typeof r.id === 'string' && ID.test(r.id)) return { t: r.t, id: r.id, ...as };
-  return null;
-}
+/** Whose a request is (0456: every one says): an identity's word, checked as a whole by checkIdentity. */
+const as = z.custom<AsIdentity>((v) => !!v && typeof v === 'object');
+/** A request as received, by its kind. */
+const request = z.discriminatedUnion('t', [
+  z.object({ t: z.literal('add'), link: z.string().max(64 * 1024), by: z.string().catch('').transform((by) => by.slice(0, 200)), as }),
+  z.object({ t: z.literal('claim'), claim: z.string().regex(SECRET), as }),
+  z.object({ t: z.enum(['people', 'admin-words']), as }),
+  z.object({ t: z.enum(['remove-admin', 'owner']), id: hexKey, as }),
+]);
+
+/** A request as received, saying whose it is, or null where it is not one. */
+const requestOf = (m: unknown): (AddRequest & { as: AsIdentity }) | null => parsed(request, m);
 
 export interface ListenOptions {
   /** DHT bootstrap servers (none: the public network), as the server's devices use. */

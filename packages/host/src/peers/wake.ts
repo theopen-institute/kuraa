@@ -5,6 +5,7 @@
 // every 20 minutes. Woken, the phone does its round (0327) and takes the work. Never written into the workspace: the
 // token is a device's own, told to the devices it syncs with, kept in `.git/kuraa/hints.json`.
 import { readHeads } from './link.js';
+import { isHexKey } from './shapes.js';
 
 /** Where a phone can be woken: its relay (https), and its token there. */
 export interface WakeAddress {
@@ -41,7 +42,7 @@ export function readWakes(v: unknown): Record<string, WakeHeard> {
   for (const [key, h] of Object.entries(v as Record<string, unknown>).slice(0, 1000)) {
     const w = readWake(h);
     const x = h as { heads?: unknown; at?: unknown };
-    if (/^[0-9a-f]{64}$/.test(key) && w && typeof x.at === 'number') out[key] = { ...w, heads: readHeads(x.heads) ?? {}, at: x.at };
+    if (isHexKey(key) && w && typeof x.at === 'number') out[key] = { ...w, heads: readHeads(x.heads) ?? {}, at: x.at };
   }
   return out;
 }

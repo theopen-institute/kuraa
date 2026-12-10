@@ -278,8 +278,8 @@ describe('a workspace’s policy, on a device (0066)', () => {
   });
 });
 
-describe('clashes, on a device (0078)', () => {
-  it('are said in words, and the one that lost is made again on purpose, after both', async () => {
+describe('clashes, on a device (0078; with no base, in one order: 0616)', () => {
+  it('are said in words, and the one refused is made again on purpose, after both', async () => {
     const { id } = repo();
     const { ws, me, myKey } = await founded(id);
     const b = inRecords(ws.id, bo, 'Bo');
@@ -288,22 +288,25 @@ describe('clashes, on a device (0078)', () => {
     await id.adminOp({ t: 'grant', group: 'workspace', who: b.person.id, role: 'admin' }, myKey);
     await id.adminOp({ t: 'grant', group: 'workspace', who: c.person.id, role: 'member' }, myKey);
     const base = (await id.policy()).heads;
-    // Bo takes Cy out as Ada, on another computer of hers that had not heard of it, makes Cy an admin.
-    const out = makeOp(ws.id, { t: 'revoke', group: 'workspace', who: c.person.id }, base, b.key);
+    // Bo takes Cy out as Ada, on another computer of hers that had not heard of it, makes Cy an admin. With no base,
+    // the two are put in one order by their IDs (0616): Ada's first here (Bo's cutoff chosen so), so Bo's falls where
+    // Cy is an admin, whom only the owner takes out.
     const up = makeOp(ws.id, { t: 'grant', group: 'workspace', who: c.person.id, role: 'admin' }, base, myKey);
+    let out = up;
+    for (let i = 0; out.id <= up.id; i++) out = makeOp(ws.id, { t: 'revoke', group: 'workspace', who: c.person.id, cutoff: [i.toString(16).padStart(40, '0')] }, base, b.key);
     const record = (e: typeof out) => signRecord({ kind: 'policy', workspace: ws.id, subject: e.id, op: e.op, parents: e.parents, signer: e.signer, proof: e.proof }, bo);
     await id.takeRecords([record(out), record(up)]);
     const policy = await id.policy();
-    expect(policy.role(c.person.id)).toBeNull();
-    expect(policy.clashes).toEqual([{ lost: up.id, won: out.id, why: 'less' }]);
+    expect(policy.role(c.person.id)).toBe('admin');
+    expect(policy.clashes).toEqual([{ lost: out.id, won: null, why: 'refused', refused: 'ownersOnly' }]);
     const { clashWords } = await import('../src/peers/clashes.js');
     const names = new Map([[me.id, 'Ada'], [b.person.id, 'Bo'], [c.person.id, 'Cy']]);
     const [said] = await clashWords(policy, await id.policyEntries(), (k) => id.personOfKey(k), names, me.id, (k) => k);
-    expect(said).toMatchObject({ lost: up.id, redo: true, words: 'You made Cy an admin while Bo took Cy out: Cy is out' });
-    // Bo, an admin but not the owner, may not make Cy an admin again.
+    expect(said).toMatchObject({ lost: out.id, redo: true, words: 'Bo took Cy out: it did not count, as only the owner makes and unmakes admins, and takes out a server' });
+    // Bo, an admin but not the owner, may not make it again.
     expect((await clashWords(policy, await id.policyEntries(), (k) => id.personOfKey(k), names, b.person.id, (k) => k))[0]!.redo).toBe(false);
-    await id.redo(up.id, myKey, []);
-    expect((await id.policy()).role(c.person.id)).toBe('admin');
+    await id.redo(out.id, myKey, []);
+    expect((await id.policy()).role(c.person.id)).toBeNull();
     await expect(id.redo('ab'.repeat(32), myKey, [])).rejects.toThrow('No such change');
   });
 });

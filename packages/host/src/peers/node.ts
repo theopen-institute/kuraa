@@ -1190,15 +1190,15 @@ export class PeerNode {
     }
     if (m.type === 'welcome') {
       // In parts (0615): its records, and as many messages of them after it, taken together.
-      const parts = Math.min(MAX_WELCOME_PARTS, typeof m.parts === 'number' && Number.isInteger(m.parts) && m.parts > 0 ? m.parts : 0);
+      const parts = Math.min(MAX_WELCOME_PARTS, m.parts ?? 0);
       if (!parts || !this.o.joining || link.accepted) return this.welcomed(link, m);
-      this.welcoming.set(link, { m, records: Array.isArray(m.records) ? [...m.records] : [], left: parts });
+      this.welcoming.set(link, { m, records: [...m.records], left: parts });
       return;
     }
     const welcoming = this.welcoming.get(link);
     if (welcoming) {
       // The rest of its welcome's records; once all have come (or anything else does), the welcome is taken.
-      if (m.type === 'records' && Array.isArray(m.records)) welcoming.records.push(...m.records.slice(0, MAX_RECORDS));
+      if (m.type === 'records') welcoming.records.push(...m.records.slice(0, MAX_RECORDS));
       if (m.type === 'records' && --welcoming.left > 0) return;
       this.welcoming.delete(link);
       await this.welcomed(link, { ...welcoming.m, records: welcoming.records });
@@ -1237,28 +1237,27 @@ export class PeerNode {
       if (link.hello?.workspace === this.ws.id) this.events.data?.(link, m.shelf, m.frame);
     }
     else if (m.type === 'records') {
-      if (link.hello?.workspace === this.ws.id && Array.isArray(m.records)) await this.takeRecords(link, m.records.slice(0, MAX_RECORDS));
-      if (link.hello?.workspace === this.ws.id && Array.isArray(m.unheld)) {
-        const ids = m.unheld.slice(0, 100).filter((x): x is string => typeof x === 'string' && /^[0-9a-f]{64}$/.test(x));
+      if (link.hello?.workspace === this.ws.id) await this.takeRecords(link, m.records.slice(0, MAX_RECORDS));
+      if (link.hello?.workspace === this.ws.id && m.unheld) {
+        const ids = m.unheld.slice(0, 100);
         const held = new Set((await this.identity.records()).filter((r) => r.kind === 'policy').map((r) => r.subject));
         if (ids.length) this.events.unheld?.(link, ids.filter((id) => !held.has(id)));
       }
     }
     else if (m.type === 'ops') {
-      if (link.hello?.workspace === this.ws.id && Array.isArray(m.ids)) await this.gossiping.asked(link, { ops: m.ids.slice(0, 100).filter((x): x is string => typeof x === 'string' && /^[0-9a-f]{64}$/.test(x)) });
+      if (link.hello?.workspace === this.ws.id) await this.gossiping.asked(link, { ops: m.ids.slice(0, 100) });
     }
     else if (m.type === 'want') {
-      if (link.hello?.workspace === this.ws.id && Array.isArray(m.have)) await this.gossiping.asked(link, { want: { have: m.have.slice(0, MAX_HAVE), reply: m.reply === true } });
+      if (link.hello?.workspace === this.ws.id) await this.gossiping.asked(link, { want: { have: m.have.slice(0, MAX_HAVE), reply: m.reply === true } });
     }
     else if (m.type === 'also') {
-      if (Array.isArray(m.entries)) this.tunnels.heardAlso(link, m.entries);
+      this.tunnels.heardAlso(link, m.entries);
     }
     else if (m.type === 'health') {
       // Only a server's word (0121): numbers shown in its view, nothing done by them; and where its web side is (0268).
-      const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : null);
       if (this.can(link.key, 'exposed')) {
         const web = webOriginOf(m.web);
-        link.health = { freeBytes: num(m.freeBytes), lastFetch: num(m.lastFetch), lowOnSpace: m.lowOnSpace === true, web };
+        link.health = { freeBytes: m.freeBytes ?? null, lastFetch: m.lastFetch ?? null, lowOnSpace: m.lowOnSpace === true, web };
         this.events.shown?.(link);
         // Where its pages published are (0268), kept for when it is not connected.
         if (web !== this.serverWeb.get(link.key)) {
@@ -1269,7 +1268,7 @@ export class PeerNode {
       }
     }
     else if (m.type === 'present') {
-      link.present = new Set((Array.isArray(m.keys) ? m.keys : []).filter((k): k is string => typeof k === 'string' && /^[0-9a-f]{64}$/.test(k)));
+      link.present = new Set(m.keys);
       await this.reaching.reach();
       this.events.shown?.(link);
     }
@@ -1310,7 +1309,7 @@ export class PeerNode {
     // A device on a newer release: told, so this one may update sooner (speaking the same protocol, it need not).
     // Which release it runs, to show (0155): a member's, kept while this runs; one that says none (not a release) has none.
     if (inWorkspace) {
-      if (typeof h.version === 'string' && isVersion(h.version)) this.releases.set(link.key, h.version);
+      if (h.version !== undefined && isVersion(h.version)) this.releases.set(link.key, h.version);
       else this.releases.delete(link.key);
     }
     if (inWorkspace) heardRelease(h.version);
@@ -1324,12 +1323,12 @@ export class PeerNode {
       // Told once the hello is taken in (work waiting for a device that offers it: 0368, step 5).
       setTimeout(() => this.events.offers?.(link), 0);
     }
-    const theirs = typeof h.protocol === 'number' && Number.isInteger(h.protocol) ? h.protocol : 1;
-    const theirMin = typeof h.minProtocol === 'number' && Number.isInteger(h.minProtocol) && h.minProtocol <= theirs ? h.minProtocol : theirs;
+    const theirs = h.protocol ?? 1;
+    const theirMin = h.minProtocol !== undefined && h.minProtocol <= theirs ? h.minProtocol : theirs;
     // A server of this workspace: what it runs, kept, whether or not the two sync (0293): an update of this device
     // that would leave it behind is warned of (serversLeftBehind).
     if (inWorkspace && h.workspace === this.ws.id && this.isServerDevice(link.key)) {
-      const release = typeof h.version === 'string' && isVersion(h.version) ? h.version : null;
+      const release = h.version !== undefined && isVersion(h.version) ? h.version : null;
       this.hintsStore.noteServer(link.key, { protocol: theirs, min: theirMin, release, updatesItself: h.updatesItself === true });
     }
     // Another protocol, but one both speak, for rules this workspace is judged by (0121): synced, as the older speaks.
@@ -1395,21 +1394,21 @@ export class PeerNode {
     // A device this one does not know to be in, showing it is (0072): of its records, those about it, taken only if
     // they show it is in, and it is judged again. Nothing else a stranger sends is kept, or passed on.
     // Only from one that has shown it knows the workspace's secret (0136): weighing costs, and no other sends any.
-    if (!member && same && link.belongs && Array.isArray(h.proof) && h.proof.length && this.admission.mayWeigh(link.key)) {
+    if (!member && same && link.belongs && h.proof?.length && this.admission.mayWeigh(link.key)) {
       const proven = await this.identity.proven(link.key, h.proof.slice(0, MAX_PROOF));
       if (proven.length) await this.takeRecords(link, proven);
       member = (await this.identity.members()).find((x) => x.key === link.key);
     }
     // One that may come back (0433), whose proof showed no new key: still out, and told so with the records that say
     // it (a device offline when its key was revoked never heard), so it says it was removed, and may sign in again.
-    if (!member && same && this.comingBack.has(link.key) && Array.isArray(h.proof)) {
+    if (!member && same && this.comingBack.has(link.key) && h.proof) {
       const told = await this.identity.revocationsOf(link.key);
       if (told.length) link.send({ type: 'records', records: told });
       return bye('this device was removed from the workspace');
     }
     // A device in already, joining again by a link (0099: a server whose join got as far as its join, then stopped,
     // tried again as the same device): welcomed as one let in is, so its join goes on, rather than waiting for ever.
-    if (member && same && typeof h.link === 'string' && typeof h.signer === 'string' && !link.accepted) await this.welcome(link);
+    if (member && same && h.link !== undefined && h.signer !== undefined && !link.accepted) await this.welcome(link);
     // Let in by a link here a moment ago, connecting again before its join came (0072). Not one out since (0433: its
     // key revoked a moment after it joined, it is heard out above, and not let in by the link it no longer counts by).
     const recently = this.admission.letIn.get(link.key);
@@ -1417,17 +1416,17 @@ export class PeerNode {
       member = { key: link.key, name: recently.name };
       // Still joining (it shows the link and its signing key, and knows no secret yet): its welcome went to the
       // connection it had, replaced meanwhile, so it is welcomed on this one, or it would wait for it in vain (0225).
-      if (typeof h.link === 'string' && typeof h.signer === 'string' && !link.belongs) await this.welcome(link);
+      if (h.link !== undefined && h.signer !== undefined && !link.belongs) await this.welcome(link);
     }
     if (!member) {
       // Shown to know the secret, but not yet what shows it is in (0136): that comes in a hello of its own, as this
       // device's said it did not know it (prove). Waited for, until let in or the time for that is over (connected).
       // A device that may come back (0433) shows the link it joined by, long used: its proof is waited for all the same.
-      if (same && link.belongs && !Array.isArray(h.proof) && (typeof h.link !== 'string' || this.comingBack.has(link.key))) {
+      if (same && link.belongs && !h.proof && (h.link === undefined || this.comingBack.has(link.key))) {
         link.hello = h;
         return;
       }
-      if (!same || typeof h.link !== 'string') return bye('not in this workspace');
+      if (!same || h.link === undefined) return bye('not in this workspace');
       const code = h.link;
       // One device let in by a link at a time here (0071): two at once by a link for one person would both
       // pass the check before either used it up.
@@ -1450,7 +1449,7 @@ export class PeerNode {
         // A link for one person lets one device in: used up, on record, so no other device lets anyone else in by it.
         if (l.once) await this.identity.useLink(l.id);
         // Let in by it, in the policy (admit): its holder's join counts, the link checked here, by this device's clock.
-        if (typeof h.signer === 'string') await this.identity.admit(l.id, h.signer, await this.signingKeyNow()).catch((e: Error) => this.o.log(`peers: could not say in the policy who was let in: ${e.message}`));
+        if (h.signer !== undefined) await this.identity.admit(l.id, h.signer, await this.signingKeyNow()).catch((e: Error) => this.o.log(`peers: could not say in the policy who was let in: ${e.message}`));
         return { l, name };
       });
       if ('why' in admitted) return bye(admitted.why);
@@ -1520,8 +1519,8 @@ export class PeerNode {
     if (!this.o.joining) return;
     // Let in by a server (0099): what it hands over is checked.
     let fromServer = false;
-    const records = Array.isArray(m.records) ? m.records : [];
-    let members = Array.isArray(m.members) ? m.members : [];
+    const records = m.records;
+    let members = m.members;
     if (!link.accepted) {
       const t = this.o.ticket;
       if (!t || !link.hello || link.hello.workspace !== this.ws.id) return;
@@ -1540,7 +1539,7 @@ export class PeerNode {
         return;
       }
       // By the name its welcome says: its hello says none to a device joining, which cannot show it knows the secret (0136).
-      const name = await this.identity.addRemote(link.key, typeof m.name === 'string' && m.name ? m.name : link.hello.name ?? 'device');
+      const name = await this.identity.addRemote(link.key, m.name || (link.hello.name ?? 'device'));
       if (!name) {
         // Removed, as this device's own records say: nothing joined through it, and said, not waited on in silence.
         this.o.log(`peers: ${saidByPeer(m.name ?? link.hello.name ?? 'a device')} (${link.key.slice(0, 8)}…) offered to let this device in, but it is out of the workspace; not joining through it`);
@@ -1554,7 +1553,7 @@ export class PeerNode {
     }
     // The workspace's secret, from the device that let this one in (the link did not carry it, 0050).
     if (!this.ws.secret) {
-      const secret = typeof m.secret === 'string' && /^[0-9a-f]{32,128}$/.test(m.secret) ? m.secret : null;
+      const secret = m.secret ?? null;
       // From a server (0099): the secret a person's device last made, as the records it sent say, where they say one.
       const ticket = this.o.ticket ? (() => { try { return decodeLink(this.o.ticket!); } catch { return undefined; } })() : undefined;
       if (secret && fromServer && !(await this.identity.secretMatches(records, this.ws.id, secret, ticket))) {

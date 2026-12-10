@@ -17,6 +17,7 @@ import type { AddAnswer, AddRequest, IdentitySigner, ServerPerson, ServerPeopleR
 import { checkLine, readServerLine, type ServerLine } from './peers/serverLine.js';
 import { ensureSealKey, seal, sealKeys, unsealAny } from './sealing.js';
 import { SERVER_KEY, serverSetting } from './you.js';
+import { isHexKey } from './peers/shapes.js';
 
 /** Talking to a server (the DHT, and Protomux with it): loaded only when first asked, as the peer layer is. */
 const talk = () => import('./peers/serverAdd.js');
@@ -147,7 +148,6 @@ const REACHED_MS = 60_000;
  * change made there, is answered in a moment rather than in seconds.
  */
 const WARM_MS = 2 * 60_000;
-const ID = /^[0-9a-f]{64}$/;
 
 /** The hub's side: your servers listed, paired, changed, removed, and handed links; their owner and admins (0451). */
 export class YourServers {
@@ -476,7 +476,7 @@ export class YourServers {
 
   /** An admin of a server of yours taken off (0451): the owner's; or yourself leaving (0456: the owner too). */
   async removeAdmin(serverKey: string, id: string): Promise<void> {
-    if (!ID.test(id)) throw new HttpError(400, 'Not an identity’s id');
+    if (!isHexKey(id)) throw new HttpError(400, 'Not an identity’s id');
     const o = await this.one(serverKey);
     await asYou(`take an admin off ${o.s.name}`, () => this.ask(o.s, o.person, { t: 'remove-admin', id }));
     if (id === o.person.id) await this.keepRole(o, o.s, null);
@@ -484,7 +484,7 @@ export class YourServers {
 
   /** An admin of a server of yours made its owner (0451): the owner's, who stays an admin. */
   async makeOwner(serverKey: string, id: string): Promise<void> {
-    if (!ID.test(id)) throw new HttpError(400, 'Not an identity’s id');
+    if (!isHexKey(id)) throw new HttpError(400, 'Not an identity’s id');
     const o = await this.one(serverKey);
     await asYou(`hand ${o.s.name} on to a new owner`, () => this.ask(o.s, o.person, { t: 'owner', id }));
     if (id !== o.person.id) await this.keepRole(o, o.s, 'admin');

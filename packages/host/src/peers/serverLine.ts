@@ -3,6 +3,7 @@
 // identity, one of its people). Apart from serverAdd.ts, which talks to the server, so that reading a line loads no
 // network.
 import { randomBytes } from '../crypto.js';
+import { isHexKey } from './shapes.js';
 
 const PREFIX = 'kuraa-server:';
 
@@ -18,7 +19,6 @@ export interface ServerLine {
   claim?: string;
 }
 
-const HEX64 = /^[0-9a-f]{64}$/;
 export const SECRET = /^[A-Za-z0-9_-]{43}$/;
 
 /** What a line holds, checked: null where it is not one. A pairing (0442's id and secret) is no longer read: left out. */
@@ -26,7 +26,7 @@ export function checkLine(v: unknown): ServerLine | null {
   if (!v || typeof v !== 'object') return null;
   const { name, key, at, claim } = v as Partial<Record<keyof ServerLine, unknown>>;
   if (typeof name !== 'string' || !name.trim() || name.length > 200) return null;
-  if (typeof key !== 'string' || !HEX64.test(key) || typeof at !== 'string' || !HEX64.test(at)) return null;
+  if (!isHexKey(key) || !isHexKey(at)) return null;
   if (claim !== undefined && (typeof claim !== 'string' || !SECRET.test(claim))) return null;
   return { name: name.trim(), key, at, ...(claim !== undefined ? { claim: claim as string } : {}) };
 }

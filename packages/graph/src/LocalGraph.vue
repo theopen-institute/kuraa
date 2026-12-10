@@ -98,8 +98,8 @@ const graph = computed<Graph | null>(() => {
         ? codesGraph(ws, coding.value, { ...s.filters, documents: true, orphans: false, search: '' })
         : { nodes: [], links: [] }
       : linksGraph(ws, coding.value, { ...s.filters, orphans: true, search: '' });
-  const title = ws.documents.find((d) => d.path === path)?.title;
-  const centre: GraphNode = { id: path, kind: 'document', label: title?.trim() || shownName(path), path, color: null, weight: 0 };
+  const doc = ws.documents.find((d) => d.path === path);
+  const centre: GraphNode = { id: path, kind: 'document', label: doc?.title?.trim() || shownName(path), path, color: null, weight: 0, fields: doc?.fields };
   return localGraph(whole, centre, s.around, s.filters.search);
 });
 const groupsKey = computed(() => JSON.stringify(settings.value.groups));

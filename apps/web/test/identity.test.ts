@@ -3,7 +3,7 @@
 // the passkey seals opens with that passkey's secret alone.
 import { describe, expect, it } from 'vitest';
 import { identityId as hostIdentityId, readEvent, resolve } from '../../../packages/host/src/peers/kel.js';
-import { checkVouched, readVouched } from '../../../packages/host/src/peers/person.js';
+import { checkVouched, readVouched } from '../../../packages/host/src/peers/approvals.js';
 import { readRecord, signRecord } from '../../../packages/host/src/peers/records.js';
 import { identityId, incept, keyFromSecret, newKey, rotate, seal, sealingKey, unseal, vouchFor, vouchPresent, type Inception, type KeyHex } from '../src/identity.js';
 

@@ -49,7 +49,11 @@ select.shapes-answer-control { min-width: 8ch; min-height: 1.6em; }
 .shapes-cue { display: flex; align-items: baseline; gap: var(--sp-8); margin: var(--sp-8) 0; padding: var(--sp-2) 0; border-top: 1px dashed var(--border); color: var(--muted); font: var(--fs-13)/1.4 var(--serif); user-select: none; }
 .shapes-cue-add { border: 0; background: none; padding: var(--sp-1) var(--sp-6); border-radius: var(--r-5); color: var(--accent); font: inherit; cursor: pointer; }
 .shapes-cue-add:hover, .shapes-cue-add:focus-visible { background: var(--accent-soft); }
-.ProseMirror .shapes-unexpected { box-shadow: -3px 0 0 var(--warn, var(--accent)); }
+/* A block out of its shape's place: a faint dotted line a little off its side, a nudge rather than an alarm (0612),
+   plain while the pointer is over it, where its title says why. */
+.ProseMirror .shapes-unexpected { position: relative; }
+.ProseMirror .shapes-unexpected::after { content: ''; position: absolute; inset-block: 0.3em; inset-inline-start: -0.45em; border-inline-start: 2px dotted var(--warn, var(--accent)); opacity: 0.45; pointer-events: none; transition: opacity 120ms; }
+.ProseMirror .shapes-unexpected:hover::after { opacity: 1; }
 .shapes-refusal { position: fixed; z-index: 1000; max-width: 24em; padding: var(--sp-4) var(--sp-8); border-radius: var(--r-5); background: var(--text); color: var(--bg, white); font: var(--fs-13)/1.4 var(--sans, sans-serif); pointer-events: none; box-shadow: 0 2px 8px rgb(0 0 0 / 0.2); }
 
 /* The page of shapes (step 4). */

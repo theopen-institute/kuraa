@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, daysInARow, firstDay, weekStart, wordsOverTime, writtenBetween, type ProjectWordsDay } from '../src/words.js';
+import { addDays, daysInARow, spokenDay, weekStart, writtenBetween, type ProjectWordsDay } from '../src/words.js';
 
 const days: ProjectWordsDay[] = [
   { date: '2026-12-01', net: 500, added: 500 },
@@ -35,17 +35,19 @@ describe('a Khaani project’s words', () => {
     expect(daysInARow(days, '2026-12-11')).toBe(0);
   });
 
-  it('works out the words there were each day from those there are now', () => {
-    const points = wordsOverTime(680, days, '2026-11-30', '2026-12-09');
-    expect(points.map((p) => p.words)).toEqual([0, 500, 500, 500, 500, 400, 400, 600, 650, 680]);
-    expect(points.at(-1)).toEqual({ date: '2026-12-09', words: 680, added: 30 });
-    expect(firstDay(days)).toBe('2026-12-01');
-  });
-
-  it('never goes below nought, nor counts a day dated ahead twice', () => {
-    // Words that were there before the history began (an import of files counted elsewhere): nought before, not below.
-    expect(wordsOverTime(100, days, '2026-11-30', '2026-12-09')[0]!.words).toBe(0);
-    const ahead = [...days, { date: '2026-12-10', net: 20, added: 20 }];
-    expect(wordsOverTime(700, ahead, '2026-12-08', '2026-12-09').map((p) => p.words)).toEqual([650, 680]);
+  it('says a day as a new document’s name says its moment', () => {
+    // 2026-12-10 is a Thursday.
+    const today = '2026-12-10';
+    expect(spokenDay('2026-12-10', today)).toBe('Today');
+    expect(spokenDay('2026-12-09', today)).toBe('Yesterday');
+    expect(spokenDay('2026-12-11', today)).toBe('Tomorrow');
+    expect(spokenDay('2026-12-08', today)).toBe('Tuesday');
+    expect(spokenDay('2026-12-05', today)).toBe('Last Saturday');
+    expect(spokenDay('2026-12-04', today)).toBe('Last Friday');
+    expect(spokenDay('2026-12-03', today)).toBe('December 3rd');
+    expect(spokenDay('2026-03-01', today)).toBe('March 1st');
+    expect(spokenDay('2026-11-22', today)).toBe('November 22nd');
+    expect(spokenDay('2026-11-12', today)).toBe('November 12th');
+    expect(spokenDay('2025-12-13', today)).toBe('December 13th, 2025');
   });
 });

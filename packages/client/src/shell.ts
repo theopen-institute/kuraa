@@ -199,6 +199,8 @@ export interface ServerAccountInfo {
   server: string;
   email: string;
   vault?: boolean;
+  /** When a vault was opened, and for what, as its server says now (0620): the latest last. */
+  openings?: { at: number; for: string; device?: string }[];
 }
 
 /** What a server says of its accounts (0611): its origin and name, the domains it keeps them for (null: any), the shortest password. */

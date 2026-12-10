@@ -121,6 +121,8 @@ export const keyNameText = (key: string, person: string, name: string, seat = ''
 export const accountYouText = (server: string, email: string, digest: string) => signedText('kuraa-account-you', server, email, digest);
 /** What a person's identity signs to tell the server keeping it that a device of theirs was removed (0611): the identity's id, the device's signing key. */
 export const accountGoneText = (server: string, person: string, key: string) => signedText('kuraa-account-gone', server, person, key);
+/** What a device of a person's signs to see when their vault was opened (0620): the server, the identity's id, the device's key, when (ms). */
+export const vaultOpeningsText = (server: string, person: string, key: string, at: string) => signedText('kuraa-vault-openings', server, person, key, at);
 
 /**
  * What the device holding a room's session lead signs as it hands it on (0246, 0613 L15), so that a device it reaches

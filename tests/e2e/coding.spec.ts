@@ -306,8 +306,9 @@ test('a link to a Khaani concept map made a code when its # is clicked: of the p
   await openComponents(page);
   for (const f of ['annotations', 'coding', 'khaani']) if (!(await page.getByTestId(`feature-${f}`).isChecked())) await settingsSave(page, `feature-${f}`, true, `/api/features/${f}`);
   await page.getByTestId('settings-close').click();
-  // A project's folder is its dashboard (0570), where its documents are opened.
+  // A project's folder is its dashboard (0570), where its documents are opened: one of no kind under *To tidy* (0606).
   await page.getByTestId(`folder:${folder}`).click();
+  await page.getByTestId('khaani-tidy').locator('summary').click();
   await page.getByRole('button', { name: 'visit', exact: true }).click();
   await expect(page.locator('.editor-scroll[data-features~="annotations"]')).toBeVisible();
   const editor = page.getByTestId('editor');

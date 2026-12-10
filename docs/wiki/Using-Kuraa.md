@@ -182,56 +182,89 @@ before the page sees it, so in Safari Kuraa's Settings are ⌥⌘, (the desktop 
 
 The sidebar, the file tree in it, Preview, Search, the Outline and **Running code** (the code session
 in the document's ⋯ menu, and **Packages…**) are **components**, each a feature
-on by default that you can turn off for yourself (Settings › Components, under *For you*): the core draws no
-navigation, only what is done to files, and with no layout on, a menu at the upper left (the
+on by default that you can turn off for yourself (Settings › Components, under *For you*). The core draws no
+navigation, only what is done to files; with no layout on, there is a menu at the upper left (the
 workspaces, **New file**, **Files…** and **Settings…**:
 [decisions 0087](../decisions/0087-navigation-is-made-of-components.md),
 [0089](../decisions/0089-preview-search-and-outline-are-components.md),
 [0092](../decisions/0092-running-code-is-a-component.md)). A component's keys are said once and bound
 by the core, which refuses keys something else has ([0091](../decisions/0091-the-feature-runtime-commands-and-places.md)).
+
+### Where each is on: you, the workspace or the device
+
 Each feature is switched at one level, by where it is relevant and to whom
-([0592](../decisions/0592-components-say-where-they-are-relevant.md)). Most are about **you**, ways of seeing and
-working that nobody else notices (Composition mode, Corkboard and outline, Search, Preview, Running code, the theme
-editor…): on or off for you in every workspace, in Settings › Components under *For you*, the same on all your
-devices or (**This device**) only here. A few are about **the workspace**, how it is organised or what its documents
-hold for everyone (Document details, Shapes, Document sets, Links, Annotations with Comments and Coding, Kuraa
-Khaani, Templates, Publish, the Editor): on or off for everyone in it, switched by whoever may change its settings,
-under *How “…” is organised*. A few are about **the device**: the menu bar, pop-up menus, taps
-felt on a phone and notifications. Each is on or off for the computer or phone you are on, in **Settings › This
-device**, which also holds their settings for it (which notifications this device shows: the kinds are yours, on
-every device). A feature the device cannot run (the menu bar in a browser, say) is not listed there ([0548](../decisions/0548-a-device-lists-what-it-can-run.md)).
+([0592](../decisions/0592-components-say-where-they-are-relevant.md)):
+
+- **You.** Most are ways of seeing and working that nobody else notices (Composition mode, Corkboard and outline,
+  Search, Preview, Running code, the theme editor…): on or off for you in every workspace, in Settings › Components
+  under *For you*, the same on all your devices or (**This device**) only here.
+- **The workspace.** A few are about how it is organised or what its documents hold for everyone (Document details,
+  Shapes, Document sets, Links, Annotations with Comments and Coding, Kuraa Khaani, Templates, Publish, the Editor):
+  on or off for everyone in it, switched by whoever may change its settings, under *How “…” is organised*.
+- **The device.** A few are about the computer or phone you are on: the menu bar, pop-up menus, taps felt on a phone
+  and notifications. Each is on or off there, in **Settings › This device**, which also holds their settings for it
+  (which notifications this device shows: the kinds are yours, on every device). A feature the device cannot run (the
+  menu bar in a browser, say) is not listed there ([0548](../decisions/0548-a-device-lists-what-it-can-run.md)).
+
+### The list in Settings › Components
+
 Settings › Components lists every component on one page, in parts by whom each is for
-([0592](../decisions/0592-components-say-where-they-are-relevant.md), step 3), each part with its one column of
-switches: **For you**; **How “Field notes” is organised** (the open workspace's, with how many of its features are on,
-and any it has on that this host lacks); **This device**, where any feature is the device's; **Document formats**, each
-with formatting as you type; then the blocks no feature brings and the downloads no component gives. Under *For you* the
-features are grouped by what each does for you (Writing, Organising, Research, Code and rendering, Reading aloud,
-Bringing in and sending out, Devices and copies), the app's own (Sidebar, File tree, the theme editor) last, folded
-until opened ([0585](../decisions/0585-components-listed-by-what-they-are.md), step 4). Beside **Components** in
-Settings' list, and at the head of it, how many are on for you and how many need attention (step 3): what keeps from
-working here (a feature waiting for one it needs, written for another version of Kuraa, refused, or whose code has
-nowhere to run), said in its row. Pressed, *need attention* lists only those, each with its switch; *Show all* lists
-everything again.
+([0592](../decisions/0592-components-say-where-they-are-relevant.md), step 3), each part a card with its one column of
+switches, and in each the features grouped by what each does
+([0610](../decisions/0610-components-list-in-cards-and-groups.md)):
+
+- **For you**, grouped by what each does for you (Writing, Organising, Research, Code and rendering, Reading aloud,
+  Bringing in and sending out, Devices and copies), the app's own (Sidebar, File tree, the theme editor) last, folded
+  until opened ([0585](../decisions/0585-components-listed-by-what-they-are.md), step 4);
+- **How “Field notes” is organised**: the open workspace's (Writing, Organising, Research, Bringing in and sending out,
+  The app itself), with how many of its features are on, and any it has on that this host lacks;
+- **This device**, where any feature is the device's (Code and rendering, The system);
+- **Document formats**, each with formatting as you type;
+- then the blocks no feature brings and the downloads no component gives.
+
 What only serves another component is listed with it, set in beneath it: Zotero and CSL JSON file under Reference
 libraries, Kokoro and Cloud voices under Read aloud, Notion and Obsidian import under Import, Comments and Coding under
 Annotations, reMarkable under Devices; each keeps its own switch. A feature's blocks are said in its row (Mermaid:
 *Draws \`\`\`mermaid blocks*), and only blocks no feature brings are listed under Blocks
 ([0585](../decisions/0585-components-listed-by-what-they-are.md)).
+
+### What needs attention
+
+Beside **Components** in Settings' list, and at the head of it, is how many are on for you and how many need attention
+([0585](../decisions/0585-components-listed-by-what-they-are.md), step 3): what keeps from working here (a feature
+waiting for one it needs, written for another version of Kuraa, refused, or whose code has nowhere to run), said in its
+row. Pressed, *need attention* lists only those, each with its switch; *Show all* lists everything again.
+
+### A component's page
+
+A component's name in Settings › Components opens its **page**, with everything about it: what it is, the feature it
+is part of and its parts, what keeps it from working, where it is on (the workspace, you, this device: each level with
+its switch, or who decides it where you may not change it), its settings for the workspace and for you, your keys for
+it, what it gives to running code, and its downloads ([0585](../decisions/0585-components-listed-by-what-they-are.md),
+steps 2 and 3). A device's feature's settings for the device stay in Settings › Host, its page leading there. Whether
+code in documents runs at all, and where, is on **Running code**'s page, for the host's owner.
+
+### Your keys for a component
+
+Keys of yours that a feature uses are entered on the feature's page, under *Your keys*: Header art's Unsplash
+access key (**Your access key ›**; the picker's Unsplash tab sends you there), for one. Each is checked as it is
+entered and kept on your computer with your other keys and pairings, never in a workspace. It is on all your computers
+unless you untick **Use on all my computers** beside it (a pairing only once you allow it,
+[0440](../decisions/0440-credentials-on-all-your-computers-by-default.md)), sealed with a settings key only your
+computers have (each gets it sealed to a key of its own; a device you remove as lost or stolen, or a recovery, makes a
+new one, [0454](../decisions/0454-one-place-holds-your-identity.md)). A feature reaches only the sites its component
+names (0417, the credentials step).
+
+### When two offer the same thing
+
 Where two features offer to do the same thing (the workspace's search, citing, compiling a folder, its navigation),
 **Which does it** in Settings › Workspace chooses the one that does, for everyone in the workspace; **Which does it
 here** in Settings › Host chooses its navigation and pop-up menus for that device alone. Kuraa's own does it
 until something else is chosen, and where only one feature offers, there is nothing to choose and nothing is shown
 (0417 §7).
-Keys of yours that a feature uses are entered there too, on the feature's page under *Your keys*: Header art's Unsplash
-access key (**Your access key ›**; the picker's Unsplash tab sends you there). Each is checked as it is entered, kept
-on your computer with your other keys and pairings, never in a workspace, and on all your computers unless you untick **Use on all my computers** beside it (a pairing only once you allow it, [0440](../decisions/0440-credentials-on-all-your-computers-by-default.md)), sealed with a settings key only your computers have (each gets it sealed to a key of its own; a device you remove as lost or stolen, or a recovery, makes a new one, [0454](../decisions/0454-one-place-holds-your-identity.md)); a
-feature reaches only the sites its component names (0417, the credentials step).
-A component's name in Settings › Components opens its **page**, with everything about it: what it is, the feature it
-is part of and its parts, what keeps it from working, where it is on (the workspace, you, this device: each level with
-its switch, or who decides it where you may not change it), its settings for the workspace and for you, your keys for
-it, what it gives to running code, and its downloads ([0585](../decisions/0585-components-listed-by-what-they-are.md),
-steps 2 and 3); a device's feature's settings for the device stay in Settings › Host, its page leading there. Whether
-code in documents runs at all, and where, is on **Running code**'s page, for the host's owner.
+
+### Components built on components
+
 A component may offer **extension points** of its own for others to build on, and its page in Settings › Components
 says what it needs, what it adds to and what adds to it; components use each other's code only
 through a `/contract` entry ([0146](../decisions/0146-components-own-extension-points.md)). How to write one is
@@ -430,7 +463,7 @@ it, and the local graph follows; the button at its top right shows the whole gra
 ## Document sets
 
 A **document set** is a folder whose documents are seen as one: right-click a folder for **Make a
-document set**, or choose **Create document set…** on ＋'s menu for a new one, by name ([0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)). Clicked, it shows as a **List**: a row
+document set**, or choose **Create document set…** on ＋'s menu for a new one, by name ([0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)). An ordinary folder's menu offers each kind (a document set, a templates folder, a Khaani project) together, after **Delete…**, and a folder that is one already offers only its way back to an ordinary folder ([0608](../decisions/0608-a-folder-of-a-kind-offered-its-way-back.md)). Clicked, it shows as a **List**: a row
 for each of its documents, with its title, its text below (an image by its description, and the images it has said
 first, as *2 images*; a - where there is nothing), and the set's columns, each a field of the
 documents' headers (a checkbox, text, a number, a date, a choice, tags), with a default for a document
@@ -514,6 +547,25 @@ be rewritten. Its words are in the project's total, but not counted as written (
 words today): only what you then change or add is, as its commit says it is a copy. A new document begins
 with what its kind requires: a concept map with its three headings.
 
+**Manage codes** (beside *Codes* on the Concepts page, or the number of codes on the dashboard) opens the project's
+**Codes** page, as qualitative software keeps its code system: every code under the project's, arranged as in the
+codebook (▾ folds the codes under one; folded, it says its uses with theirs), or **Most used**, or **By name**, with a
+search; **Show** narrows it to codes with no concept map, used once, not used, or whose map is to be put right. Each
+code says how often it is used (pressed: Retrieve), its synonyms (*= …*), and its concept map: the one that explains it
+(opened at a click), **Write one** where there is none, or a warning where it has several or one named otherwise (**Name
+it as the code**, **Name the code as it**). A code and its map go together: double-click a code's name (or **Rename…**
+in its ⋯ menu) and its map is renamed with it, its filename following where it followed the title; rename the map, or
+the code in Coding's Codes, and a Khaani page that sees it renames the other. **Put under…** (or drag one code onto
+another; onto the column heads for the project's top) arranges them. **Merge into…** makes a code a **synonym** of
+another: its passages, everyone's, count as the other's, the codes under it go under it, its name finds the other when
+typed after # or written as a #tag, and its concept map is folded into the other's (each section's content added to the
+same section, its loose locations under a category of its name, links to it pointed at the other; then deleted, which
+Undo brings back), or, where the other has none, becomes its map. **Split…** makes new codes, under it (it becomes
+their category) or beside it, and lists its passages: each one of yours is sent to one of them with a click, or left
+where it is (others' are shown, theirs to recode; one in a document open here is left, to be closed or recoded there).
+Concept maps naming none of the project's codes are at the foot, with **Make its code**
+([0609](../decisions/0609-a-khaani-projects-codes-managed.md)).
+
 Khaani keeps each kind in a folder of its own inside the project (*Observations*, *Field memos*, *Reading responses*,
 *Literature memos*, *Concept maps*, *Theory memos*): a document given a kind, or another, anywhere else in the project
 moves into its kind's folder a moment later, with its links, its tab and its own files following it, as moving it in the
@@ -536,6 +588,17 @@ changes). Where something is missing or out of place, a small dot follows the ki
 kinds, each with what puts it right (*Arguments is missing — Add Arguments*, adding the heading where it belongs). In the text, a missing section shows as a faint line where it belongs, with the same **Add**; a concept map
 keeps its three headings (deleting one is refused, and says why; their words are yours to change), and pressing Enter
 in its Observations list offers the observations and memos to link the new item to.
+
+Each of a concept map's three sections is a list of items (locations, claims, steps), and may be sorted into
+**categories** of your own: a heading inside the section, its items under it
+([0607](../decisions/0607-items-and-categories-in-place.md)). In the section you are writing in, its foot offers
+**＋ Claim** (or **＋ Location**, **＋ Step**) and **＋ Category**, and each category its own **＋ Claim**; a section
+with nothing in it yet shows them too. Enter at the end of a section's or a category's heading begins its first item.
+Point at an item or a category for its handle (⋮⋮) at its side: drag an item's to move it, or click either for a menu —
+move an item to another category, out of its own, up or down, or delete it; move a category up or down, remove it
+keeping what it holds, or delete it with everything in it. It is all still Markdown: a category is a `###` heading, its
+items a list, Next steps' items tasks (`- [ ]`). Any shape can ask for the same (a section part whose content names a
+list of items and a part with `heading: {}`, each with a `label:`), and gets the same controls.
 
 What each kind holds can be changed for a project. **Settings › Components › Shapes › Show the shapes…** lists every
 shape the workspace's documents may have: those its components bring and those written in it, each with which documents

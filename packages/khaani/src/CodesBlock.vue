@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The project's codes (0570 step 2), where its Concepts line begins: those under its code in the workspace's codebook,
 // each in its colour, under its parent, with its passages (pressed: Retrieve) and its concept maps; ＋ a code under the
-// project's. With no code of its own yet: one made, or chosen at the codebook's top.
+// project's; Manage codes, their own page (0609). With no code of its own yet: one made, or chosen at the codebook's top.
 import { nextTick, ref } from 'vue';
 import type { ProjectView } from './project.js';
 import { S } from './strings.js';
@@ -28,6 +28,7 @@ async function add() {
   <div class="khaani-kind khaani-codes" data-testid="khaani-codes">
     <header class="khaani-kind-head">
       <h4>{{ S.codes }} <span v-if="p.root.value" class="khaani-count">{{ p.codes.value.length }}</span></h4>
+      <button v-if="p.root.value" type="button" class="khaani-link khaani-quiet" :title="S.manageCodesAbout" data-testid="khaani-manage-codes" @click="p.showCodes($event)">{{ S.manageCodes }}</button>
       <button v-if="p.root.value" type="button" class="khaani-add" :title="S.addCode(p.root.value.label)" :aria-label="S.addCode(p.root.value.label)" @click="start">＋</button>
     </header>
     <p v-if="!p.codebook" class="khaani-muted">{{ S.codingOff }}</p>

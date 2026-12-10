@@ -25,14 +25,14 @@
       "kuraa.page": "6.0",
       "kuraa.page.files": "1.0",
       "kuraa.page.window": "1.0",
-      "shell.menus": "2.1",
+      "shell.menus": "2.2",
       "shell.settings": "1.0",
       "shell.tabs": "2.0"
     },
     "uses": {
       "kuraa.commit-line": "1.0",
       "kuraa.file-marks": "1.0",
-      "coding.codebook": "1.0",
+      "coding.codebook": "1.2",
       "coding.scopes": "1.0",
       "coding.links": "1.0",
       "editor.underTitle": "1.0",
@@ -40,7 +40,8 @@
       "shapes.workspace": "1.1",
       "shapes.set-aside": "1.0",
       "library.references": "1.0",
-      "graph.groups": "1.0"
+      "graph.groups": "1.0",
+      "kuraa.workspace-index": "1.0"
     },
     "may": ["workspace.edit", "workspace.header", "workspace.create", "workspace.move", "workspace.delete", "notify"]
   },

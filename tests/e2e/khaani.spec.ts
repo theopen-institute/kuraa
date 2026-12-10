@@ -1,7 +1,7 @@
 // Kuraa Khaani's dashboard (0570), in the app: a new observation from its Quick start, its title typed and Enter, opened
 // with the cursor in its text, as a new document is (0303), to be written at once.
 import { expect, test, type Page } from '@playwright/test';
-import { readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { E2E } from './env.js';
 import { openComponents } from './settings.js';
@@ -106,4 +106,114 @@ test('an observation with no date shows none, and takes one from another field, 
   await page.getByTestId('settings-close').click();
   expect(errors).toEqual([]);
   for (const p of [gate, tea, `${folder}/.kuraa-khaani.yml`]) await api(`/api/files?path=${encodeURIComponent(p)}`, { method: 'DELETE' });
+});
+
+test('a project’s codes managed: one renamed with its concept map, one merged as a synonym with its map folded in, one split and a passage sorted (0609)', async ({ page }) => {
+  // Three components turned on and off, a passage coded, three pages and four changes made: longer than one minute on a busy machine.
+  test.setTimeout(120_000);
+  const run = Date.now().toString(36);
+  const folder = `khaani-codes-${run}`;
+  const maps = `${folder}/Concept maps`;
+  const obs = `${folder}/Observations`;
+  const read = (p: string) => (existsSync(join(E2E.dir, p)) ? readFileSync(join(E2E.dir, p), 'utf8') : null);
+  const concepts = () => JSON.parse(read('.kuraa/codebook.jsonld') ?? '{"@graph":[]}')['@graph'].filter((n: { type: string }) => n.type === 'Concept') as { id: string; prefLabel: string; broader?: string; isReplacedBy?: string }[];
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`/?token=${E2E.token}&name=Ada`);
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  await openComponents(page);
+  for (const f of ['annotations', 'coding', 'khaani']) if (!(await page.getByTestId(`feature-${f}`).isChecked())) await settingsSave(page, `feature-${f}`, true, `/api/features/${f}`);
+  await page.getByTestId('settings-close').click();
+
+  // The project's code, and three under it, each explained by a concept map.
+  const add = async (label: string, broader?: string) => ((await (await api('/api/features/coding/codebook', { method: 'POST', body: JSON.stringify({ op: 'add', label, ...(broader ? { broader } : {}) }) })).json()) as { id: string }).id;
+  const root = await add(`Codes ${run}`);
+  const [care, respect, dignity] = [await add(`Care ${run}`, root), await add(`Respect ${run}`, root), await add(`Dignity ${run}`, root)];
+  const map = (title: string, id: string, code: string, body: string) => `---\ntitle: ${title}\nkuraa-document-id: ${id}\nkhaani-type: concept-map\ncode: ${code}\n---\n\n${body}`;
+  const visit = `${obs}/visit.md`;
+  const talk = `${obs}/talk.md`;
+  const later = `${obs}/later.md`;
+  for (const [p, content] of [
+    [`${folder}/.kuraa-khaani.yml`, `# Kuraa Khaani project\ncode: ${root}\n`],
+    [`${maps}/care-${run}.md`, map(`Care ${run}`, `care${run}`, care, '## Observations\n\n## Arguments\n\n## Next steps\n')],
+    [`${maps}/respect-${run}.md`, map(`Respect ${run}`, `resp${run}`, respect, `## Observations\n\n- [visit](doc:visit${run})\n\n## Arguments\n\n- Respect is earned\n`)],
+    [`${maps}/dignity-${run}.md`, map(`Dignity ${run}`, `dig${run}`, dignity, '## Observations\n\n## Arguments\n\n- Dignity is owed\n\n## Next steps\n')],
+    [visit, `---\nkuraa-document-id: visit${run}\nkhaani-type: observation\n---\n\nHer son visits. [respect](doc:resp${run})\n`],
+    [talk, '---\nkhaani-type: observation\n---\n\nShe spoke of her daughter.\n'],
+    [later, '---\nkhaani-type: observation\n---\n\nHer sister helps.\n'],
+  ]) {
+    expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: p, content }) })).status).toBe(201);
+  }
+
+  // A passage of one observation coded Care in its editor: yours, in your own file beside it, which names you.
+  await page.getByTestId(`folder:${folder}`).click();
+  await page.getByRole('button', { name: 'talk', exact: true }).click();
+  await expect(page.locator('.editor-scroll[data-features~="annotations"]')).toBeVisible();
+  await page.getByTestId('editor').locator('p', { hasText: 'daughter' }).selectText();
+  await page.keyboard.type('#');
+  await page.keyboard.type(`Care ${run}`);
+  await page.keyboard.press('Enter');
+  const own = () => (existsSync(join(E2E.dir, `${talk}.annotations`)) ? readdirSync(join(E2E.dir, `${talk}.annotations`)).find((n) => /^@[0-9a-f]{64}\.jsonld$/.test(n)) : undefined);
+  await expect.poll(own).toBeTruthy();
+  // Another, of an observation never opened here, written to your file beside it: one a split may move.
+  const page2 = JSON.parse(read(`${talk}.annotations/${own()}`)!) as { items: { target: { source: string; selector: unknown[] } }[] };
+  const item = { ...page2.items[0]!, id: 'urn:uuid:00000000-0000-4000-8000-0000000000aa', target: { source: 'later.md', selector: [{ type: 'TextQuoteSelector', exact: 'Her sister helps.' }] } };
+  mkdirSync(join(E2E.dir, `${later}.annotations`), { recursive: true });
+  writeFileSync(join(E2E.dir, `${later}.annotations/${own()}`), `${JSON.stringify({ ...page2, items: [item] }, null, 2)}\n`);
+
+  // The project's codes' page, from the Concepts page: each code beside its concept map.
+  await page.getByTestId(`folder:${folder}`).click();
+  await page.getByTestId('khaani-show-line:concepts').click();
+  await page.getByTestId('khaani-manage-codes').click();
+  const row = (label: string) => page.getByTestId(`khaani-code-row:${label}`);
+  for (const l of ['Care', 'Respect', 'Dignity']) await expect(row(`${l} ${run}`).getByTestId('khaani-code-map')).toHaveText(`${l} ${run}`);
+
+  // Renamed in its row: the code, and its map with it (its title, its filename, which followed the title).
+  await row(`Care ${run}`).locator('.khaani-code-label').dblclick();
+  await page.getByTestId('khaani-code-rename').fill(`Caring ${run}`);
+  await page.getByTestId('khaani-code-rename').press('Enter');
+  await expect.poll(() => concepts().find((c) => c.id === care)?.prefLabel).toBe(`Caring ${run}`);
+  await expect.poll(() => read(`${maps}/caring-${run}.md`)).toContain(`title: Caring ${run}`);
+  expect(read(`${maps}/care-${run}.md`)).toBeNull();
+  await expect(row(`Caring ${run}`).getByTestId('khaani-code-map')).toHaveText(`Caring ${run}`);
+
+  // Respect merged into Dignity: its synonym, its map folded into Dignity's (its location and argument added there), the
+  // link to it pointed at Dignity's, and it deleted.
+  await row(`Respect ${run}`).getByTestId('khaani-code-actions').click();
+  await page.getByRole('menuitem', { name: 'Merge into… (a synonym)' }).click();
+  await page.getByRole('menuitem', { name: `Dignity ${run}` }).click();
+  await expect(page.getByTestId('ask')).toContainText('folded into');
+  await page.getByTestId('ask').getByRole('button', { name: 'Merge' }).click();
+  await expect.poll(() => concepts().find((c) => c.id === respect)?.isReplacedBy).toBe(dignity);
+  await expect.poll(() => read(`${maps}/respect-${run}.md`)).toBeNull();
+  const folded = read(`${maps}/dignity-${run}.md`)!;
+  expect(folded).toContain(`- Dignity is owed\n- Respect is earned`);
+  expect(folded).toContain(`### Respect ${run}\n\n- [visit](doc:visit${run})`);
+  await expect.poll(() => read(visit)).toContain(`[respect](doc:dig${run})`);
+  await expect(row(`Respect ${run}`)).toHaveCount(0);
+  await expect(row(`Dignity ${run}`)).toContainText(`= Respect ${run}`);
+
+  // Caring split into two codes under it; its passages listed, one of yours sent to Kin, which is coded so now.
+  await row(`Caring ${run}`).getByTestId('khaani-code-actions').click();
+  await page.getByRole('menuitem', { name: 'Split…' }).click();
+  const split = page.getByTestId('khaani-code-split');
+  await split.locator('input.khaani-new').nth(0).fill(`Kin ${run}`);
+  await split.locator('input.khaani-new').nth(1).fill(`Paid ${run}`);
+  await split.getByRole('button', { name: 'Make them, then sort its passages' }).click();
+  await expect.poll(() => concepts().filter((c) => c.broader === care).map((c) => c.prefLabel).sort()).toEqual([`Kin ${run}`, `Paid ${run}`]);
+  const kin = concepts().find((c) => c.prefLabel === `Kin ${run}`)!.id;
+  const passage = page.getByTestId('khaani-sort-passage').filter({ hasText: 'Her sister helps.' });
+  await passage.getByTestId(`khaani-sort-to:Kin ${run}`).click();
+  await expect(passage).toContainText(`→ Kin ${run}`);
+  await expect.poll(() => JSON.parse(read(`${later}.annotations/${own()}`)!).items[0].body.source).toBe(kin);
+  await expect(row(`Kin ${run}`)).toBeVisible();
+  // The rename held: never followed back and forth between the code and its map, by this view or another.
+  expect(concepts().find((c) => c.id === care)?.prefLabel).toBe(`Caring ${run}`);
+  expect(read(`${maps}/caring-${run}.md`)).toContain(`title: Caring ${run}`);
+  await expect(row(`Caring ${run}`)).toBeVisible();
+
+  await openComponents(page);
+  for (const f of ['khaani', 'coding', 'annotations']) await settingsSave(page, `feature-${f}`, false, `/api/features/${f}`);
+  await page.getByTestId('settings-close').click();
+  expect(errors).toEqual([]);
 });

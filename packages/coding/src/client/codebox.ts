@@ -20,7 +20,12 @@ export type { ScreenBox };
 export interface Suggestion {
   code: Code;
   parents: string[];
+  /** Its synonyms (0609): the names of codes merged into it, by which it is found as by its own. */
+  also?: string[];
 }
+
+/** Whether what is typed is a code's name, or one of its synonyms (`tagKey`). */
+export const isNamed = (s: Suggestion, typed: string): boolean => [s.code.label, ...(s.also ?? [])].some((l) => tagKey(l) === tagKey(typed));
 
 export interface CodeBoxOptions {
   at: ScreenBox;
@@ -78,7 +83,7 @@ export function findCodes(all: Suggestion[], typed: string): Suggestion[] {
   const key = tagKey(wanted);
   const rank = (s: Suggestion) => {
     const l = s.code.label.toLowerCase();
-    return tagKey(l) === key ? 0 : l.startsWith(wanted) ? 1 : l.split(/[\s/-]+/).some((w) => w.startsWith(wanted)) ? 2 : l.includes(wanted) ? 3 : near(tagKey(l), key) ? 4 : 5;
+    return tagKey(l) === key || s.also?.some((a) => tagKey(a) === key) ? 0 : l.startsWith(wanted) ? 1 : l.split(/[\s/-]+/).some((w) => w.startsWith(wanted)) ? 2 : l.includes(wanted) ? 3 : near(tagKey(l), key) ? 4 : 5;
   };
   return all.map((s, i) => ({ s, r: rank(s), i })).filter((x) => x.r < 5).sort((a, b) => a.r - b.r || a.i - b.i).slice(0, MAX).map((x) => x.s);
 }
@@ -160,7 +165,7 @@ export function openCodeBox(o: CodeBoxOptions): () => void {
   function draw() {
     const typed = input.value.trim();
     const found = findCodes(o.codes(), typed);
-    const exact = found.findIndex((s) => tagKey(s.code.label) === tagKey(typed));
+    const exact = found.findIndex((s) => isNamed(s, typed));
     rows = found.map((s) => ({ kind: 'code' as const, s }));
     if (typed && exact < 0) rows.push({ kind: 'new', label: typed });
     if (!moved || selected >= rows.length) selected = exact >= 0 ? exact : typed ? rows.length - 1 : -1;
@@ -174,6 +179,9 @@ export function openCodeBox(o: CodeBoxOptions): () => void {
         const sw = el('span', 'coding-swatch');
         sw.style.background = r.s.code.color ?? '#888';
         item.append(sw, el('span', 'coding-codebox-label', r.s.code.label));
+        // Found by a synonym: the name typed said beside it, so a merged code is not taken for a lost one.
+        const by = typed && tagKey(r.s.code.label) !== tagKey(typed) ? r.s.also?.find((a) => tagKey(a) === tagKey(typed)) : undefined;
+        if (by) item.append(el('span', 'coding-codebox-parents', `= ${by}`));
         if (r.s.parents.length) item.append(el('span', 'coding-codebox-parents', r.s.parents.join(' › ')));
       } else item.append(el('span', 'coding-codebox-plus', '+'), el('span', 'coding-codebox-label', `New code “${r.label}”`));
       // Chosen with the mouse: before the input loses the focus (which would close the box).

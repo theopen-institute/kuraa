@@ -17,10 +17,10 @@ import { contribute, definePage, offer, SHELL_MENUS_2, SHELL_SURFACES_2, type Js
 import { EDITOR_PLUGINS, type EditorParts, type MarginItem } from '@kuraa-writer/editor/contract';
 import { KINDS, authorIn, button, codeOf, creator, el, namesOf, topAction, viewLink, whoMade, type ClientKind, type Item, type KindEditor, type PeopleContext, type Shown, type Store } from '@kuraa-writer/annotations/contract';
 import STYLES from '../styles.css?inline';
-import { CODEBOOK, codeTree, resolveCode, type Code, type Codebook } from '../codebook.js';
+import { CODEBOOK, codeTree, resolveCode, synonymsOf, type Code, type Codebook } from '../codebook.js';
 import { openCodeBox, openMenu, type Suggestion } from './codebox.js';
 import { shownFile } from './shown.js';
-import { CHANGE_CODEBOOK, CODEBOOK_NOW, CODED, COUNTS, RETRIEVE, type CodebookChange } from '../routes.js';
+import { CHANGE_CODEBOOK, CODEBOOK_NOW, CODED, COUNTS, RECODE, RETRIEVE, type CodebookChange } from '../routes.js';
 import { CODE_LINKS, CODE_SCOPES, CODEBOOK_SERVICE, codesUnder, type CodebookCode, type CodebookService, type CodeLink } from '../contract.js';
 import { codeLinksIn, linkRemoval, textWithout, type CodeLinkBlock } from '../links.js';
 import { tagKey, tagsOfLine, type Tag } from '../tags.js';
@@ -466,7 +466,8 @@ function suggestions(book: Codebook, path?: string): Suggestion[] {
       seen.add(up.id);
       if (!up.deleted) parents.unshift(up.label);
     }
-    return { code, parents };
+    const also = synonymsOf(book, code.id);
+    return { code, parents, ...(also.length ? { also } : {}) };
   });
 }
 
@@ -1205,7 +1206,22 @@ export const codingKind: ClientKind = {
 /** The codebook offered to other components (0570 step 2: `coding.codebook`), through its own context. */
 function codebookService(ctx: PageContext): CodebookService {
   const codes = codesOf(ctx);
-  const live = (c: Code): CodebookCode => ({ id: c.id, label: c.label, ...(c.broader ? { broader: c.broader } : {}), ...(c.definition ? { definition: c.definition } : {}), ...(c.color ? { color: c.color } : {}) });
+  const live = (c: Code): CodebookCode => {
+    const synonyms = synonymsOf(codes.book, c.id);
+    return { id: c.id, label: c.label, ...(c.broader ? { broader: c.broader } : {}), ...(c.definition ? { definition: c.definition } : {}), ...(c.color ? { color: c.color } : {}), ...(synonyms.length ? { synonyms } : {}) };
+  };
+  /** A change to the codebook (0609), the codebook kept and everyone told; whether it was made (said why where not). */
+  const changed = async (body: CodebookChange, failed: string): Promise<boolean> => {
+    try {
+      const r = await ctx.route(CHANGE_CODEBOOK, { body });
+      codes.book = r.book;
+      for (const fn of [...codes.listeners]) fn();
+      return true;
+    } catch (e) {
+      ctx.notify(`${failed}: ${ctx.explain(e).text}`, 'warn');
+      return false;
+    }
+  };
   return {
     codes: () => codeTree(codes.book).map(({ code }) => code).filter((c) => !c.deleted && !c.replacedBy).map(live),
     ready: () => (codes.loaded ? Promise.resolve() : new Promise<void>((done) => {
@@ -1228,6 +1244,10 @@ function codebookService(ctx: PageContext): CodebookService {
     coded: () => ctx.route(CODED),
     add: (label, o) => newCode(ctx, codes, label, undefined, o?.broader),
     retrieve: (id) => retrieve(id),
+    change: (id, o) => changed({ op: 'change', id, ...(o.label !== undefined ? { label: o.label } : {}), ...(o.broader !== undefined ? { broader: o.broader } : {}) }, 'The code was not changed'),
+    merge: (id, into) => changed({ op: 'merge', id, into }, 'The codes were not merged'),
+    passages: async (id) => (await ctx.route(RETRIEVE, { query: { code: id, below: '0' } })).map((r) => ({ path: r.path, id: r.id, by: r.by, quote: r.quote, at: r.at, whole: r.whole, mine: !!r.mine })),
+    recode: (items, into) => ctx.route(RECODE, { body: { items, into } }),
   };
 }
 

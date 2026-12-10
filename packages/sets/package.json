@@ -22,7 +22,7 @@
       "kuraa.page": "6.0",
       "kuraa.page.files": "1.0",
       "kuraa.page.window": "1.0",
-      "shell.menus": "2.1",
+      "shell.menus": "2.2",
       "shell.tabs": "2.0"
     },
     "uses": {

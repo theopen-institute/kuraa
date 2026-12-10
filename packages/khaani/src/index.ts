@@ -12,11 +12,12 @@
 //                and an id where one written from it has none (`setHeader`)
 //   it moves     a project's document of a kind into its kind's folder (`rename`, 0599)
 import { routeError } from '@kuraa-writer/feature-kit';
-import { COMMIT_LINE, contribute, defineHost, route, type FileChange, type WorkspaceContext } from '@kuraa-writer/host-kit';
+import { COMMIT_LINE, contribute, defineHost, route, WORKSPACE_INDEX_SERVICE, type FileChange, type WorkspaceContext } from '@kuraa-writer/host-kit';
+import { foldMap, linksPointed, pathRetitled } from './codes.js';
 import { documentHref, documentIdFields, documentIdIn, documentIdOf, newDocumentId, pathForTitle, proseWords } from '@kuraa-writer/feature-kit/workspace';
 import { historiesFrom, withEdited } from '@kuraa-writer/sets/contract';
 import { bodyFor, DATE_FIELD, dateFields, datedBy, datesSaid, isKind, KIND, KIND_FIELD, LOCATION_FIELD, OLD_KIND_FIELD, newProjectFile, PROJECT_FILE, projectFileOf, projectFolder, fieldValues, kindFrom, conceptMapFrom, readProject, withKindsFrom, withProjectCode, withProjectLibrary, workflow, type Step, type KhaaniDocument, type Kind, type Project, type ProjectLibrary } from './method.js';
-import { COPY_KINDS, TAKE_DATES, MAKE_PROJECT, MOVE_KINDS, MAP_CODE, MAPS, NEW_DOCUMENT, PROJECT, PROJECT_CODE, PROJECT_LIBRARY, PROJECT_WORDS, PROJECTS, SET_KIND, UNMAKE_PROJECT, WRITTEN_FROM } from './routes.js';
+import { COPY_KINDS, TAKE_DATES, MAKE_PROJECT, MOVE_KINDS, MAP_CODE, MAP_NAME, FOLD_MAP, MAPS, NEW_DOCUMENT, PROJECT, PROJECT_CODE, PROJECT_LIBRARY, PROJECT_WORDS, PROJECTS, SET_KIND, UNMAKE_PROJECT, WRITTEN_FROM } from './routes.js';
 import { ProjectWords } from './wordlog.js';
 import { arrange } from './arrange.js';
 import { checkShape, starterFields, type Shape } from '@kuraa-writer/format-kit/shapes';
@@ -275,6 +276,14 @@ export const khaaniFeature = defineHost({
     const changed = () => ctx.tell({ changed: true });
     const stops = (['save', 'rename', 'delete', 'merge', 'commit'] as const).map((e) => ctx.on(e, changed));
     const one = ctx.serial();
+    /** A concept map of the workspace, as it is now (its room's text where it is open): its text, header fields and title; refused where it is none. */
+    const conceptMap = async (path: string) => {
+      const type = ctx.typeOf(path);
+      const t = type?.header && (await ctx.list()).includes(path) ? ((await ctx.live(path)) ?? (await ctx.read(path))) : null;
+      const fields = t === null || !type ? null : readOf(ctx, path, type, t).fields;
+      if (t === null || !fields || fields[KIND_FIELD] !== 'concept-map') throw routeError('not-found', `${path} is not a concept map`);
+      return { text: t, fields, title: text(fields.title) ?? stemOf(path) };
+    };
     const changesOf = commitChanges(ctx);
     // When each document last changed, not waited for long (0603): the dashboard told again once it is known.
     const changes = lastChanges(ctx, changesOf, {
@@ -473,6 +482,41 @@ export const khaaniFeature = defineHost({
           ctx.tell({ changed: true });
           return { path: body.path };
         }),
+        // A concept map named as its code (0609), its filename following where it followed its title.
+        route(MAP_NAME, ({ body, person }) => one(async () => {
+          const map = await conceptMap(body.path);
+          const title = body.title.trim().replace(/\s+/g, ' ');
+          if (body.code && map.fields.code !== body.code) await ctx.setHeader(body.path, { code: body.code }, { message: `${nameOf(body.path)}: the code it explains`, by: person });
+          if (title === map.title) return { path: body.path };
+          const to = pathRetitled(body.path, map.title, title, await ctx.list());
+          await ctx.rename(body.path, to, { title, message: `Rename concept map ${map.title} to ${title}, as its code`, by: person });
+          ctx.tell({ changed: true });
+          return { path: to };
+        })),
+        // One concept map folded into another (0609), links to it pointed at the other, it deleted.
+        route(FOLD_MAP, ({ body, person }) => one(async () => {
+          if (body.from === body.into) throw routeError('bad-request', 'A concept map is folded into another, not itself');
+          const from = await conceptMap(body.from);
+          const into = await conceptMap(body.into);
+          const fromId = documentIdIn(from.fields);
+          const intoId = documentIdIn(into.fields);
+          const point = (t: string) => (fromId && intoId ? linksPointed(t, fromId, intoId) : t);
+          await ctx.edit(body.into, (t) => (t === null ? null : point(foldMap(t, from.text, from.title))), { message: `${into.title}: concept map ${from.title} folded in`, by: person });
+          // Links to it elsewhere, by its id, pointed at the one it went into; those by its path are left, and said.
+          const index = ctx.service(WORKSPACE_INDEX_SERVICE);
+          const linking = index ? (await index.linksTo(body.from)).map((d) => d.path) : [];
+          let pointed = 0;
+          const left: string[] = [];
+          for (const p of linking) {
+            if (p === body.from || p === body.into) continue;
+            const changed = await ctx.edit(p, (t) => (t === null ? null : point(t)), { message: `${nameOf(p)}: links to ${from.title} now to ${into.title}`, by: person });
+            if (changed) pointed++;
+            else left.push(p);
+          }
+          await ctx.remove(body.from, { message: `Delete concept map ${from.title}, folded into ${into.title}`, by: person });
+          ctx.tell({ changed: true });
+          return { pointed, left };
+        })),
         route(COPY_KINDS, ({ body, person }) => one(async () => {
           const folder = folderParam(body.folder);
           const file = projectFileOf(folder);

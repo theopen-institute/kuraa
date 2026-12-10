@@ -11,17 +11,23 @@
 //   number, a date, a checkbox, a choice), what is typed written into its span and nothing else. A long answer is its
 //   div, edited as text, drawn as a box.
 // - A new item in a part whose items start with a link (a concept map's location) offers the documents it may name.
-import { Plugin, PluginKey, type EditorState, type Transaction } from 'prosemirror-state';
+// - Items and their categories managed in place (0607), for any section whose part takes a list of items and named
+//   groups of them (./lists.ts): the section the caret is in (and any holding nothing yet) shows at its foot what may
+//   be added (*＋ Claim*, *＋ Category*); each item and category has a handle at its side, dragged to move an item,
+//   pressed for a menu (moved to another category, up, down; a category taken away with its items kept, or deleted);
+//   Enter at the end of a section's or category's heading begins its first item; a category not yet named says so.
+import { NodeSelection, Plugin, PluginKey, type EditorState, type Transaction } from 'prosemirror-state';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
-import { AddMarkStep, RemoveMarkStep, ReplaceStep } from 'prosemirror-transform';
+import { AddMarkStep, RemoveMarkStep, ReplaceStep, type Mapping } from 'prosemirror-transform';
 import type { Mark, Node } from 'prosemirror-model';
 import { watch } from 'vue';
-import type { PageContext } from '@kuraa-writer/page-kit';
+import type { PageContext, WindowMenuItem } from '@kuraa-writer/page-kit';
 import type { EditorDocument, EditorParts } from '@kuraa-writer/editor/contract';
 import type { DocumentSemantics, NodeAttributes } from '@kuraa-writer/format-kit';
 import { guardRefuses, shapePartName, type Shape, type ShapeField, type ShapeFinding, type ShapeMatch, type ShapePart } from '@kuraa-writer/format-kit/shapes';
 import { checkDocument, type Checked } from './check.js';
 import { chooseDocument } from './choose.js';
+import { addGroup, addItem, deleteGroup, deleteItem, everyHolder, groupParent, holderAt, holderName, holdersOf, itemHolder, itemName, itemUnderHeading, moveGroupBy, moveItem, moveItemBy, ungroup, type Holder } from './lists.js';
 import { repairEdit } from './repairs.js';
 import { known } from './store.js';
 import { S } from './strings.js';
@@ -43,8 +49,16 @@ interface ShapesState {
   kept: Range[];
   /** Each answer drawn as an input, its words now, by `<shape> <field>`. */
   answers: Map<string, string>;
+  /** The sections that take items and categories of them (0607), outermost first, mapped through edits until checked again. */
+  holders: Holder[];
   /** Edited since last checked. */
   stale: boolean;
+}
+
+/** A holder's places mapped through an edit. */
+function mapHolder(h: Holder, m: Mapping): Holder {
+  const r = (x: { from: number; to: number }) => ({ from: m.map(x.from, -1), to: m.map(x.to, 1) });
+  return { ...h, ...r(h), body: m.map(h.body, 1), ownEnd: m.map(h.ownEnd, -1), lists: h.lists.map(r), items: h.items.map(r), groups: h.groups.map((g) => mapHolder(g, m)) };
 }
 
 /** Where an answer in a paragraph is: an empty span, or the words its span is on. */
@@ -277,7 +291,188 @@ export function shapesEditor(ctx: PageContext, document: EditorDocument): Editor
         }
       }
     }
-    return { checked, decorations: DecorationSet.create(state.doc, decorations), kept, answers, stale: false };
+    const holders = holdersOf(checked, state.doc, sem!);
+    if (editable) {
+      for (const h of everyHolder(holders)) {
+        if (h.shape.guard === 'none') continue;
+        for (const item of h.items) decorations.push(Decoration.widget(item.from + 1, (view, getPos) => handle(view, getPos, 'item'), { key: `handle item ${item.from}`, side: -1, stopEvent: () => true, ignoreSelection: true }));
+        for (const g of h.groups) {
+          decorations.push(Decoration.widget(g.from + 1, (view, getPos) => handle(view, getPos, 'group'), { key: `handle group ${g.from}`, side: -1, stopEvent: () => true, ignoreSelection: true }));
+          if (!g.words.trim()) decorations.push(Decoration.node(g.from, g.body, { class: 'shapes-unnamed', 'data-placeholder': S.unnamed(shapePartName(g.shape, g.part)) }));
+        }
+      }
+    }
+    return { checked, decorations: DecorationSet.create(state.doc, decorations), kept, answers, holders, stale: false };
+  }
+
+  /** The holders as the document is now, checked afresh (what a control does is done to the document as it is). */
+  function holdersNow(state: EditorState): Holder[] {
+    return holdersOf(checkDocument(type, state.doc, path).checked, state.doc, sem!);
+  }
+
+  /** An edit made from a control, the editor given focus back; then, in a new item that starts with a link, its offer. */
+  function run(view: EditorView, tr: Transaction | null, h?: Holder) {
+    if (!tr) return;
+    view.dispatch(tr);
+    view.focus();
+    const part = h?.takes.items ? h.shape.parts[h.takes.items.part] : undefined;
+    if (part?.kind === 'item' && part.starts && view.state.selection.$head.parent.content.size === 0) void offerLink(view, part.starts.doclink);
+  }
+
+  /**
+   * What may be added at a holder's foot (0607): an item where its items end (*＋ Claim*), a category where it ends
+   * (*＋ Category*); one row where the two are one place.
+   */
+  function addRow(view: EditorView, getPos: () => number | undefined, words: { items: string | null; groups: string | null }): HTMLElement {
+    const page = view.dom.ownerDocument;
+    const root = page.createElement('div');
+    root.className = 'shapes-add';
+    root.contentEditable = 'false';
+    root.dataset.testid = 'shape-add';
+    const button = (role: 'items' | 'groups', label: string) => {
+      const b = page.createElement('button');
+      b.type = 'button';
+      b.className = 'shapes-add-button';
+      b.dataset.testid = role === 'items' ? 'shape-add-item' : 'shape-add-group';
+      b.textContent = label;
+      b.addEventListener('mousedown', (e) => e.preventDefault());
+      b.addEventListener('click', () => {
+        const at = getPos();
+        if (at === undefined) return;
+        const all = everyHolder(holdersNow(view.state));
+        // Its holder as the document is now: the innermost whose items end here, the outermost whose categories do.
+        const h = role === 'items' ? all.filter((x) => x.takes.items && x.ownEnd === at).pop() : all.find((x) => x.takes.groups.length && x.to === at);
+        if (!h) return;
+        run(view, role === 'items' ? addItem(view.state, sem!, h) : addGroup(view.state, sem!, h), role === 'items' ? h : undefined);
+      });
+      root.append(b);
+    };
+    if (words.items !== null) button('items', words.items);
+    if (words.groups !== null) button('groups', words.groups);
+    return root;
+  }
+
+  /** The rows of what may be added: in the section the caret is in, and in any holding nothing yet (a cue to what goes there). */
+  function rowDecorations(state: EditorState, holders: readonly Holder[]): Decoration[] {
+    const head = state.selection.head;
+    const out: Decoration[] = [];
+    const row = (at: number, side: number, words: { items: string | null; groups: string | null }) =>
+      out.push(Decoration.widget(at, (view, getPos) => addRow(view, getPos, words), { key: `add ${words.items ?? ''} ${words.groups ?? ''}`, side, stopEvent: () => true, ignoreSelection: true }));
+    for (const top of holders) {
+      if (top.shape.guard === 'none') continue;
+      const here = top.from <= head && head <= top.to;
+      for (const h of everyHolder([top])) {
+        if (!here && (h.items.length || h.groups.length)) continue;
+        const items = h.takes.items ? S.add(itemName(h)) : null;
+        const groups = h.takes.groups.length ? S.add(shapePartName(h.shape, h.takes.groups[0]!)) : null;
+        // A group's items before its holder's ＋ Category where both are at its end.
+        if (h.ownEnd === h.to) row(h.to, -2, { items, groups });
+        else {
+          if (items !== null) row(h.ownEnd, -2, { items, groups: null });
+          if (groups !== null) row(h.to, -1, { items: null, groups });
+        }
+      }
+    }
+    return out;
+  }
+
+  /** An item's or a category's handle: an item's dragged to move it; either pressed for a menu of what may be done with it. */
+  function handle(view: EditorView, getPos: () => number | undefined, what: 'item' | 'group'): HTMLElement {
+    const page = view.dom.ownerDocument;
+    const el = page.createElement('span');
+    el.className = `shapes-handle shapes-handle-${what}`;
+    el.contentEditable = 'false';
+    el.draggable = what === 'item';
+    el.dataset.testid = what === 'item' ? 'shape-item-handle' : 'shape-group-handle';
+    el.setAttribute('role', 'button');
+    const says = what === 'item' ? S.itemHandle : S.groupHandle;
+    el.setAttribute('aria-label', says);
+    el.title = says;
+    el.addEventListener('mousedown', (e) => {
+      if (what === 'group') e.preventDefault();
+    });
+    el.addEventListener('click', (e) => {
+      e.preventDefault();
+      const pos = getPos();
+      if (pos !== undefined) void (what === 'item' ? itemMenu(view, el, pos - 1) : groupMenu(view, el, pos - 1));
+    });
+    // Dragged, the item is selected and handed to the editor as what is moving: dropped, the editor moves it there.
+    el.addEventListener('dragstart', (e) => {
+      const pos = getPos();
+      if (pos === undefined || !e.dataTransfer) return;
+      const from = pos - 1;
+      const node = view.state.doc.nodeAt(from);
+      if (!node || !sem!.item?.(node)) return;
+      view.dispatch(view.state.tr.setSelection(NodeSelection.create(view.state.doc, from)));
+      const selection = view.state.selection as NodeSelection;
+      const slice = selection.content();
+      e.dataTransfer.clearData();
+      e.dataTransfer.setData('text/plain', node.textContent);
+      e.dataTransfer.effectAllowed = 'move';
+      const dom = view.nodeDOM(from);
+      if (dom instanceof HTMLElement) e.dataTransfer.setDragImage(dom, 0, 0);
+      (view as unknown as { dragging: { slice: typeof slice; move: boolean; node?: NodeSelection } | null }).dragging = { slice, move: true, node: selection };
+    });
+    return el;
+  }
+
+  /** An item's menu: moved to another category of its section (or out of its own), up or down, or deleted. */
+  async function itemMenu(view: EditorView, at: HTMLElement, from: number) {
+    const found = itemHolder(holdersNow(view.state), from);
+    if (!found) return;
+    const { holder, top } = found;
+    const item = holder.items.find((i) => i.from === from)!;
+    const $at = view.state.doc.resolve(from);
+    const parent = groupParent([top], holder.from);
+    const targets = everyHolder([top]).filter((h) => h !== holder && h.takes.items?.part === holder.takes.items?.part);
+    const go = (tr: Transaction | null) => run(view, tr);
+    // A category not yet named is called so.
+    const called = (h: Holder) => (h.words.trim() ? S.quoted(h.words.trim()) : h === top ? holderName(h) : S.unnamedOne(shapePartName(h.shape, h.part)));
+    // Only what can be done: no Move up for the first.
+    const moves: WindowMenuItem[] = [];
+    if ($at.index() > 0) moves.push({ label: S.moveUp, run: () => go(moveItemBy(view.state, item, -1)), testid: 'shape-move-up' });
+    if ($at.index() < $at.parent.childCount - 1) moves.push({ label: S.moveDown, run: () => go(moveItemBy(view.state, item, 1)), testid: 'shape-move-down' });
+    if (moves[0] && targets.length) moves[0].divided = true;
+    await ctx.window.menu(at, [
+      ...targets.map((h, i) => ({
+        label: parent && h.from === parent.from ? S.moveOutOf(called(holder)) : S.moveTo(called(h)),
+        run: () => go(moveItem(view.state, sem!, item, h)),
+        testid: `shape-move-to-${i}`,
+      })),
+      ...moves,
+      { label: S.deleteItem(itemName(holder)), run: () => go(deleteItem(view.state, item)), danger: true, divided: targets.length + moves.length > 0, testid: 'shape-delete' },
+    ]);
+  }
+
+  /** A category's menu: moved up or down, taken away with what it holds kept, or deleted with it. */
+  async function groupMenu(view: EditorView, at: HTMLElement, from: number) {
+    const holders = holdersNow(view.state);
+    const group = holderAt(holders, from);
+    const parent = groupParent(holders, from);
+    if (!group || !parent) return;
+    const i = parent.groups.findIndex((g) => g.from === from);
+    const name = shapePartName(group.shape, group.part);
+    const go = (tr: Transaction | null) => run(view, tr);
+    const moves: WindowMenuItem[] = [];
+    if (i > 0) moves.push({ label: S.moveUp, run: () => go(moveGroupBy(view.state, parent, group, -1)), testid: 'shape-move-up' });
+    if (i < parent.groups.length - 1) moves.push({ label: S.moveDown, run: () => go(moveGroupBy(view.state, parent, group, 1)), testid: 'shape-move-down' });
+    await ctx.window.menu(at, [
+      ...moves,
+      { label: S.ungroup(name), run: () => go(ungroup(view.state, sem!, parent, group)), divided: moves.length > 0, testid: 'shape-ungroup' },
+      { label: S.deleteGroup(name), run: () => go(deleteGroup(view.state, group)), danger: true, testid: 'shape-delete' },
+    ]);
+  }
+
+  /** Enter at the end of a holder's heading: its first item begun under it, where it takes items. */
+  function enterInHeading(view: EditorView): boolean {
+    const { $head, empty } = view.state.selection;
+    if (!empty || $head.depth !== 1 || !sem!.heading?.($head.parent) || $head.parentOffset !== $head.parent.content.size) return false;
+    const h = holderAt(holdersNow(view.state), $head.before());
+    if (!h?.takes.items || h.shape.guard === 'none') return false;
+    const tr = itemUnderHeading(view.state, sem!, h);
+    if (!tr) return false;
+    run(view, tr, h);
+    return true;
   }
 
   /** A missing section, shown where it belongs, with its repair. */
@@ -388,7 +583,7 @@ export function shapesEditor(ctx: PageContext, document: EditorDocument): Editor
         if (tr.getMeta(RECHECK)) return build(state);
         if (!tr.docChanged) return value;
         const map = (r: Range) => ({ from: tr.mapping.map(r.from, -1), to: tr.mapping.map(r.to, 1) });
-        return { ...value, decorations: value.decorations.map(tr.mapping, tr.doc), kept: value.kept.map(map), stale: true };
+        return { ...value, decorations: value.decorations.map(tr.mapping, tr.doc), kept: value.kept.map(map), holders: value.holders.map((h) => mapHolder(h, tr.mapping)), stale: true };
       },
     },
     filterTransaction(tr, state) {
@@ -415,11 +610,20 @@ export function shapesEditor(ctx: PageContext, document: EditorDocument): Editor
       return false;
     },
     props: {
-      decorations: (state) => key.getState(state)?.decorations ?? DecorationSet.empty,
+      decorations: (state) => {
+        const value = key.getState(state);
+        if (!value) return DecorationSet.empty;
+        if (!editable || !value.holders.length) return value.decorations;
+        return value.decorations.add(state.doc, rowDecorations(state, value.holders));
+      },
       // Before any keymap (the format's takes Enter to split the item): what the item is, asked as it is now.
       handleDOMEvents: {
         keydown(view, event) {
           if (editable && event.key === 'Enter' && !event.shiftKey && !event.metaKey && !event.ctrlKey && !event.altKey && !event.isComposing) {
+            if (enterInHeading(view)) {
+              event.preventDefault();
+              return true;
+            }
             const wanted = linkedItemAt(view.state);
             if (wanted) setTimeout(() => void offerLink(view, wanted), 0);
           }

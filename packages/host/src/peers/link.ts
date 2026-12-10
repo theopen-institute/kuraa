@@ -11,6 +11,7 @@ import c from 'compact-encoding';
 import type { SwarmConnection } from 'hyperswarm';
 import { z } from 'zod';
 import { commit, parsed } from './shapes.js';
+import { CHANNEL_NAME } from './data.js';
 import type { Offer } from './offers.js';
 
 /** What a channel's stream does, as its methods do it (ChannelStream). */
@@ -379,7 +380,7 @@ const refName = z.string().refine((name) => !!name && name.length <= 1000 && !na
   && !name.endsWith('.lock') && !name.includes('//') && !name.includes('@{') && !/[\x00-\x20\x7f~^:?*[\\]/.test(name));
 const heads = z.record(refName, commit);
 /** A shelf (its component's id) and a device's key. */
-const shelfKey = z.string().regex(/^[a-z][a-z0-9-]{0,40}(?:\.[a-z][a-z0-9-]{0,40})?\/[0-9a-f]{64}$/);
+const shelfKey = z.string().regex(new RegExp(`^${CHANNEL_NAME}/[0-9a-f]{64}$`));
 const data = z.record(shelfKey, commit);
 /** More entries than any device has (each is checked, so counted first). */
 const tooMany = (v: unknown) => !!v && typeof v === 'object' && Object.keys(v).length > 10_000;

@@ -114,6 +114,8 @@ struct KuraaNotesApp: App {
       CommandMenu("Sync") {
         Button("Invite a Device…") { host.sheet = .invite }.disabled(!host.ready)
         Button("Join a Workspace…") { host.sheet = .join }.disabled(bundlesFolder == nil || host.joining != nil)
+        Divider()
+        Button("Make This One of Your Devices…") { host.sheet = .yours }.disabled(!host.ready || host.whose?.vouched != false)
       }
     }
   }
@@ -190,6 +192,8 @@ struct NotesView: View {
         Menu {
           Button("Invite a Device…") { host.sheet = .invite }.disabled(!host.ready)
           Button("Join a Workspace…") { host.sheet = .join }.disabled(bundlesFolder == nil || host.joining != nil)
+          Divider()
+          Button("Make This One of Your Devices…") { host.sheet = .yours }.disabled(!host.ready || host.whose?.vouched != false)
         } label: {
           Text(host.joining ?? (bundlesFolder == nil ? "Not syncing" : host.said)).foregroundStyle(.secondary)
         }
@@ -224,6 +228,7 @@ struct NotesView: View {
       switch sheet {
       case .invite: InviteSheet(host: host)
       case .join: JoinSheet(host: host)
+      case .yours: YoursSheet(host: host)
       }
     }
     .background(
@@ -241,8 +246,59 @@ struct NotesView: View {
 
 /** Which of sync's dialogs is up. */
 enum SyncSheet: String, Identifiable {
-  case invite, join
+  case invite, join, yours
   var id: String { rawValue }
+}
+
+/**
+ * This app made one of its person's devices (0454): three words shown, typed in Kuraa where their identity is held
+ * (Settings › You › Add a device…). Kuraa must be in these notes first (Invite a Device…), so that the notes this app's
+ * own identity owned can be handed to theirs.
+ */
+struct YoursSheet: View {
+  @ObservedObject var host: NotesHost
+  @Environment(\.dismiss) private var dismiss
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      Text("Make this one of your devices").font(.headline)
+      Text("So far these notes have an identity of their own. Made one of your devices, they are yours, as on your other devices: in Kuraa, the notes this app made are yours to share and manage. Kuraa must have joined these notes first (Sync › Invite a Device…).")
+        .fixedSize(horizontal: false, vertical: true)
+      switch host.asking {
+      case .words(let words):
+        Text("In Kuraa, on the device that holds your identity: Settings › You › Add a device…, and type these words:")
+          .fixedSize(horizontal: false, vertical: true)
+        Text(words)
+          .font(.system(size: 26, weight: .medium, design: .rounded))
+          .textSelection(.enabled)
+          .frame(maxWidth: .infinity)
+          .padding(.vertical, 8)
+      case .done(let name):
+        Text("This is one of \(name)’s devices now. Sync starts again with its new key.").foregroundStyle(.secondary)
+      case .failed(let why):
+        Text(why).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+      case .starting, nil:
+        ProgressView().controlSize(.small)
+      }
+      HStack {
+        if case .failed = host.asking {
+          Button("Try Again") { host.askToBeYours() }
+        }
+        Spacer()
+        Button(isDone ? "Done" : "Close") { dismiss() }
+          .keyboardShortcut(.defaultAction)
+      }
+    }
+    .padding(20)
+    .frame(width: 480)
+    .onAppear { host.askToBeYours() }
+    .onDisappear { host.doneAsking() }
+  }
+
+  private var isDone: Bool {
+    if case .done = host.asking { return true }
+    return false
+  }
 }
 
 /** An invite link to these notes: for Kuraa (or another notes app) to join them by. */

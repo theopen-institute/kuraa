@@ -9,6 +9,20 @@
 import BareKit
 import Foundation
 
+/** Whose the notes app is: its person's name, and whether it is one of their devices (vouched for, 0454). */
+struct Whose: Equatable {
+  let name: String
+  let vouched: Bool
+}
+
+/** Asking to be one of its person's devices: the words not yet come, the words, whose it is now, or why not. */
+enum Asking: Equatable {
+  case starting
+  case words(String)
+  case done(String)
+  case failed(String)
+}
+
 /** Why sync did what it did not, in words for the window. */
 struct SyncError: LocalizedError {
   let message: String
@@ -25,6 +39,12 @@ final class NotesHost: ObservableObject {
   @Published private(set) var joining: String?
   /** Which of sync's dialogs the window shows (App.swift). */
   @Published var sheet: SyncSheet?
+  /** Whose the notes app is, once its host says: their name, and whether it is one of their devices or on its own. */
+  @Published private(set) var whose: Whose?
+  /** Asking to be one of its person's devices, as it goes; nil when not asking. */
+  @Published private(set) var asking: Asking?
+  /** Started again once it ends: its key new, once vouched for. */
+  private var startAgain = false
   /** The notes, which save through this host once it is ready. */
   weak var store: NoteStore?
   private var worklet: Worklet?
@@ -98,6 +118,35 @@ final class NotesHost: ObservableObject {
     readyWaiters = []
     inviteWaiters = []
     exitWaiters = []
+    if case .words = asking { asking = .failed(why.message) }
+    if asking == .starting { asking = .failed(why.message) }
+    // Vouched for: started again with its new key, as one of its person's devices.
+    if startAgain, let place {
+      startAgain = false
+      start(folder: place.folder, data: place.data, bundles: place.bundles)
+    }
+  }
+
+  /**
+   * Asking to be one of its person's devices (0454): its host shows three words (`asking`, .words), to be typed on the
+   * device holding their identity (Kuraa: Settings › You › Add a device…); once vouched for, it is theirs (.done), and
+   * the host starts again with its new key. Asked again while words stand: the same words.
+   */
+  func askToBeYours() {
+    guard let ipc, ready else {
+      asking = .failed("Sync is not running yet")
+      return
+    }
+    if case .words = asking {} else { asking = .starting }
+    Task {
+      do { try await ipc.write(Data("{\"yours\":true}\n".utf8)) } catch { self.asking = .failed("\(error)") }
+    }
+  }
+
+  /** The dialog closed: what it said is let go (words still standing go on standing until they expire). */
+  func doneAsking() {
+    if case .words = asking { return }
+    asking = nil
   }
 
   /** Saved and stopped (the app quitting). */
@@ -236,6 +285,9 @@ final class NotesHost: ObservableObject {
       print("host: ready \(ms) ms after the worklet was started (inside: \(o["ms"] ?? "?") ms), memory \(o["memory"] ?? "?")")
       said = "Syncing"
       ready = true
+      if let you = o["you"] as? [String: Any], let name = you["name"] as? String {
+        whose = Whose(name: name, vouched: you["vouched"] as? Bool ?? false)
+      }
       // From now on the notes are saved through the host.
       store?.saver = { [weak self] file, base, text in self?.save(file, base: base, text: text) }
       for c in readyWaiters { c.resume() }
@@ -247,6 +299,13 @@ final class NotesHost: ObservableObject {
     if let error = o["error"] as? String {
       print("host: error: \(error)")
       if !inviteWaiters.isEmpty { inviteWaiters.removeFirst().resume(throwing: SyncError(message: error)) }
+    }
+    if let words = o["yoursWords"] as? String { asking = .words(words) }
+    if let failed = o["yoursFailed"] as? String { asking = .failed(failed) }
+    if let yours = o["yours"] as? [String: Any], let name = yours["name"] as? String {
+      // The worklet ends now, to be started again (exited).
+      asking = .done(name)
+      startAgain = true
     }
     if let saved = o["saved"] as? [String: Any], let file = saved["path"] as? String, let text = saved["text"] as? String {
       store?.saved(file, text)

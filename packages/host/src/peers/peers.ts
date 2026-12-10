@@ -16,8 +16,7 @@ import { randomBytes } from '../crypto.js';
 // Of the host, its type alone (0601): what it passes on is taken where it is made, so the peer layer brings nothing of
 // the host's own (its formats, session server, HTTP server, hub) with it.
 import type { Host } from '../host.js';
-import { NotBrought, WaitingForPolicy } from '../merging.js';
-import { describeOutcome } from '../integrate.js';
+import { describeOutcome, NotBrought, WaitingForPolicy } from '../merging.js';
 import { gate, policyWaits, type GateResult } from './gate.js';
 import { NamesSeen } from './namesSeen.js';
 import { commitSigner } from '../signing.js';
@@ -34,7 +33,6 @@ import { PeerNode, saidByPeer, type NodeEvents } from './node.js';
 import type { Settling } from './baseKeeper.js';
 import { kuraaVersion } from './versions.js';
 import type { Via } from './connections.js';
-import { Rooms } from './rooms.js';
 import { DeviceData, dataRefs } from './deviceData.js';
 import type { KeysKnown, Person, Vouched } from './person.js';
 import type { PresentOptions } from './present.js';
@@ -438,9 +436,26 @@ export interface LinkInfo {
 /** A device's kuraa beside this one's, from the protocol it speaks; null: the same, or not known. */
 const versionOf = (p: number | undefined) => (p === undefined || p === PROTOCOL ? null : p > PROTOCOL ? 'newer' : 'older');
 
+/**
+ * What the peer layer asks of live editing across devices (rooms.ts, 0077), where its host has it: each link's coming
+ * and going told, its room messages handed on, which devices have a document open. The host makes it (Host.peerRooms),
+ * given the node (0601 §5 step 2); a host with no live editing gives none, and the peer layer then has no rooms.
+ */
+export interface PeerRooms {
+  connected(link: PeerLink): void;
+  disconnected(link: PeerLink): void;
+  message(link: PeerLink, raw: { type: 'room'; [k: string]: unknown }): void;
+  /** The devices in a session of this path now. */
+  devicesWith(path: string): PeerLink[];
+  close(): void;
+  /** A device opened a document here (told once a session of it starts with that device). */
+  onOpened: ((link: PeerLink, path: string) => void) | null;
+}
+
 export class Peers {
   readonly node: PeerNode;
-  readonly rooms: Rooms;
+  /** Live editing across devices, as the host made it (rooms.ts); null for a host with none. */
+  readonly rooms: PeerRooms | null;
   /** What each device keeps of its own for components, shared with the others (deviceData.ts, 0319): their shelves (host.shelves) joined to it while this runs; set once started. */
   data: DeviceData | null = null;
   private readonly fetching = new Map<string, Promise<void>>();
@@ -474,7 +489,7 @@ export class Peers {
   private readonly events: NodeEvents = {
     accepted: (link) => {
       if (this.opts.sayConnections) this.host.log(`peers: ${this.said(link)} connected`);
-      this.rooms.connected(link);
+      this.rooms?.connected(link);
       this.refsSaid.set(link, JSON.stringify([link.heads, link.spaces]));
       this.syncFrom(link);
       this.syncData(link);
@@ -483,7 +498,7 @@ export class Peers {
     },
     closed: (link) => {
       if (this.opts.sayConnections && link.accepted) this.host.log(`peers: ${this.said(link)} gone`);
-      this.rooms.disconnected(link);
+      this.rooms?.disconnected(link);
       this.yours.closed(link);
       if (!this.node.links.get(link.key)?.accepted) this.work.gone(link.key);
       // Whether it went with this device's latest work (0551), kept at once; a member's device behind starts afresh
@@ -526,7 +541,7 @@ export class Peers {
       this.unheld.set(link.key, had);
       this.retryNow();
     },
-    room: (link, m) => this.rooms.message(link, m),
+    room: (link, m) => this.rooms?.message(link, m),
     work: (link, m) => this.work.received(link, m),
     workStream: (link, ask, stream) => this.work.receivedStream(link, ask, stream),
     // A device said what it offers (a hello said again once its offers are made): runs waiting for one, sent (step 5).
@@ -538,7 +553,7 @@ export class Peers {
   /** A seat asking its person's computers for their workspaces, and answering such asking (0467, yoursAsk.ts). */
   readonly yours: YoursAsking;
 
-  constructor(private readonly host: Host, private readonly opts: PeerOptions, stateDir: string) {
+  constructor(private readonly host: Host, private readonly opts: PeerOptions, stateDir: string, rooms: ((node: PeerNode) => PeerRooms) | null = null) {
     this.yours = new YoursAsking(opts.yoursAnswer ?? null, (m) => this.host.log(m));
     this.node = opts.node ?? new PeerNode({
       dir: host.dir,
@@ -565,10 +580,9 @@ export class Peers {
       tunnelAfterMs: opts.tunnelAfterMs,
       ...this.memberOptions(),
     }, this.events);
-    this.rooms = new Rooms(host, this.node);
-    // A device opened a document: the runs of it under way here, so it shows them as they go on.
+    this.rooms = rooms?.(this.node) ?? null;
     // A device opening a document: each component told, to send it what it should have of it now (0062: runs under way).
-    this.rooms.onOpened = (link, path) => this.data?.opened(link.key, path);
+    if (this.rooms) this.rooms.onOpened = (link, path) => this.data?.opened(link.key, path);
     this.stateDir = stateDir;
     // Who may change what, where work comes in (0066).
     host.gate = (x, y, space, o) => this.gate(x, y, space ?? null, o?.ours ?? false);
@@ -921,7 +935,7 @@ export class Peers {
       announce: () => this.announce(DATA_ANNOUNCE_MS),
       // As it happens (0062): about a document, to the devices with it open; anything else, to every one.
       live: (shelf, frame, path) => {
-        const links = path ? this.rooms.devicesWith(path) : this.workspaceLinks();
+        const links = path ? (this.rooms?.devicesWith(path) ?? []) : this.workspaceLinks();
         for (const link of links) link.sendData(shelf, asBuffers(frame));
       },
       liveTo: (shelf, frame, device) => {
@@ -2254,7 +2268,7 @@ export class Peers {
     let timer: NodeJS.Timeout | undefined;
     await Promise.race([Promise.allSettled([...this.fetching.values(), ...this.fetchingData.values()]), new Promise((r) => (timer = setTimeout(r, 5000)))]);
     clearTimeout(timer);
-    this.rooms.close();
+    this.rooms?.close();
     await Promise.all([this.node.close(), judging?.catch(() => undefined)]);
     // Only now (0071): work a sync still brings in is judged by the write rules as ever.
     this.host.gate = null;

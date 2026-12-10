@@ -42,7 +42,7 @@ export interface SavingPort {
 
 /** Rooms saved. */
 export class Saving {
-  constructor(private readonly host: Pick<Host, 'resolvePath' | 'log' | 'readGitState' | 'peers' | 'textAt' | 'refFor' | 'commitPaths' | 'flushNow' | 'features' | 'commitSoon' | 'commitRoom' | 'commitNow' | 'commitIntoSpace' | 'typeFor' | 'timings' | 'serial' | 'relPath' | 'git' | 'filesChanged' | 'checkGit' | 'placeNew'>, private readonly port: SavingPort) {}
+  constructor(private readonly host: Pick<Host, 'resolvePath' | 'log' | 'readGitState' | 'peers' | 'peerRooms' | 'textAt' | 'refFor' | 'commitPaths' | 'flushNow' | 'features' | 'commitSoon' | 'commitRoom' | 'commitNow' | 'commitIntoSpace' | 'typeFor' | 'timings' | 'serial' | 'relPath' | 'git' | 'filesChanged' | 'checkGit' | 'placeNew'>, private readonly port: SavingPort) {}
 
   /**
    * Serialize the room to its file if the text changed. Only onto the branch the
@@ -159,7 +159,7 @@ export class Saving {
 
   async commitRoom(rec: RoomRecord, message?: string): Promise<string | null> {
     // A named version of a room another device leads: made there, where its text is written (0077).
-    if (message !== undefined && !leads(rec) && this.host.peers) return this.host.peers.rooms.askVersion(rec.room, message);
+    if (message !== undefined && !leads(rec) && this.host.peerRooms) return this.host.peerRooms.askVersion(rec.room, message);
     return this.host.serial(async () => {
       await this.host.flushNow(rec);
       return this.host.commitNow(rec, message);
@@ -259,7 +259,7 @@ export class Saving {
     // On the branch checked out, the file is now as committed (a commit, or nothing to commit).
     if (st.branch === rec.branch) rec.committedHash = rec.lastHash;
     if (!committed) {
-      if (rec.session) this.host.peers?.rooms.committed(rec.room);
+      if (rec.session) this.host.peerRooms?.committed(rec.room);
       return null;
     }
     rec.contributors.clear();
@@ -270,7 +270,7 @@ export class Saving {
     rec.lastCommitAt = new Date().toISOString();
     this.port.broadcast(rec, { type: 'committed', at: rec.lastCommitAt, commit: committed, message: text });
     // The devices in the session (and any other with the file open) hear of it: the next to lead builds on it.
-    if (rec.session) this.host.peers?.rooms.committed(rec.room);
+    if (rec.session) this.host.peerRooms?.committed(rec.room);
     return committed;
   }
 

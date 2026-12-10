@@ -505,3 +505,12 @@ export class WaitingForPolicy extends Error {
 
 /** Work another device has that is not brought in as it is, nor tried again until it changes (0071): a space's history whose first commits are refused. */
 export class NotBrought extends Error {}
+
+/** What a merge kept, for a message: "; 1 conflict kept in notes.md, …". Empty if it kept none. */
+export function describeOutcome(outcome: MergeOutcome): string {
+  let kept = '';
+  const n = outcome.conflicts.reduce((sum, c) => sum + c.count, 0);
+  if (n) kept = `; ${n} conflict${n === 1 ? '' : 's'} kept in ${outcome.conflicts.map((c) => c.path).join(', ')}, to choose between in the document`;
+  if (outcome.copies.length) kept += `; the other version of ${outcome.copies.length === 1 ? 'a file' : 'some files'} saved as ${outcome.copies.join(', ')}`;
+  return kept;
+}

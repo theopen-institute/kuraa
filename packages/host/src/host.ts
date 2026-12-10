@@ -45,10 +45,11 @@ import { WorkspaceIndex } from './workspace-index.js';
 import { runProviders } from './run-providers.js';
 import { createRequestHandler, sameToken, send } from './http.js';
 import { gateFor, upgradeAllowed, type RequestGate } from './origins.js';
-import { mergeSignature, NotBrought, WaitingForPolicy, type MergeOutcome } from './merging.js';
+import { describeOutcome, mergeSignature, NotBrought, WaitingForPolicy, type MergeOutcome } from './merging.js';
 import { pausedBecause, readGitState, type GitState } from './git-state.js';
 import { oneLine } from './messages.js';
 import type { Peers, PeerOptions } from './peers/peers.js';
+import type { Rooms } from './peers/rooms.js';
 import type { GateResult } from './peers/gate.js';
 import { Spaces } from './spaces.js';
 import type { MadeFrom } from './madefrom.js';
@@ -60,7 +61,7 @@ import { ShownTexts } from './shown-text.js';
 import { Committer, creditFor } from './committer.js';
 import { SpaceReads } from './space-reads.js';
 import { SpaceMoves } from './space-moves.js';
-import { describeOutcome, Integrator } from './integrate.js';
+import { Integrator } from './integrate.js';
 import { FileList, type FileFacts, type TreeEntry } from './file-list.js';
 import { deleteFile, renameFile } from './file-moves.js';
 import { FileMaking } from './file-making.js';
@@ -563,6 +564,8 @@ export class Host {
   });
   /** The workspace's other devices, when this host is one of them (see peers/). */
   peers: Peers | null = null;
+  /** Live editing across those devices (peers/rooms.ts, 0077): made by this host for its peers, there while they are (0601). */
+  peerRooms: Rooms | null = null;
   private closed = false;
   address: AddressInfo | null = null;
   /** Where workspace paths are on the disk: inside it, never .git, never through a link (workspace-paths.ts). */
@@ -929,7 +932,7 @@ export class Host {
           this.log(`could not save ${rec.path} while stopping (kept for next time): ${(e as Error).message}`);
         }
         clearTimers(rec);
-        if (rec.session) this.peers?.rooms.left(roomKey(rec), rec.baseCommit, this.sessions.roomVector(rec.room));
+        if (rec.session) this.peerRooms?.left(roomKey(rec), rec.baseCommit, this.sessions.roomVector(rec.room));
         if (leads(rec)) await this.saving.saveUnsaved(rec).catch(() => undefined);
       }
     });
@@ -1359,11 +1362,14 @@ export class Host {
     if (this.peers) return this.peers;
     if (this.peersStarting) return this.peersStarting;
     this.peersStarting = (async () => {
-      // Loaded only when on: it brings Hyperswarm and its native parts.
-      const { Peers } = await import('./peers/peers.js');
-      const peers = new Peers(this, options, join(await this.git.gitDir(), 'kuraa'));
+      // Loaded only when on: it brings Hyperswarm and its native parts. Live editing across devices is this host's,
+      // given to the peer layer, which brings none of it itself (0601 §5 step 2).
+      const [{ Peers }, { Rooms }] = await Promise.all([import('./peers/peers.js'), import('./peers/rooms.js')]);
+      let rooms: Rooms | null = null;
+      const peers = new Peers(this, options, join(await this.git.gitDir(), 'kuraa'), (node) => (rooms = new Rooms(this, node)));
       await peers.start();
       this.peers = peers;
+      this.peerRooms = rooms;
       this.peerOptions = options;
       return peers;
     })();
@@ -1387,6 +1393,7 @@ export class Host {
     const peers = this.peers;
     if (!peers || !(await peers.mayStartAfresh())) throw new HttpError(409, 'This device is in its workspace, or its key is no longer yours: there is nothing to start afresh');
     this.peers = null;
+    this.peerRooms = null;
     await peers.close();
     try {
       await peers.startAfresh();
@@ -1405,6 +1412,7 @@ export class Host {
     const peers = this.peers;
     if (!peers) return;
     this.peers = null;
+    this.peerRooms = null;
     try {
       await peers.close();
     } finally {

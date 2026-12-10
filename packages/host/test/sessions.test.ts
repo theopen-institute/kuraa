@@ -710,7 +710,7 @@ describe('a holder that writes nothing (0246)', () => {
     const before = session(h);
     // It commits nothing more, and pays no heed to being passed over.
     h.host.host.commitNow = async () => null;
-    const rooms = h.host.host.peers!.rooms;
+    const rooms = h.host.host.peerRooms!;
     const message = rooms.message.bind(rooms);
     rooms.message = (link, raw) => {
       if (raw.op !== 'pass') message(link, raw);

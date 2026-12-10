@@ -10,7 +10,7 @@ import { COMPANIONS_FILE, FEATURES_FILE } from '@kuraa-writer/host-kit';
 import { needed } from './committer.js';
 import { readNoFollow, readText, renameOver, TREE_READ_MOST, writeAtomic } from './files.js';
 import type { Host } from './host.js';
-import { mergeCommits, WaitingForPolicy, type MergeOutcome } from './merging.js';
+import { describeOutcome, mergeCommits, WaitingForPolicy, type MergeOutcome } from './merging.js';
 import { describeEdit } from './messages.js';
 import type { GateResult } from './peers/gate.js';
 import { fileSeen, leads, noteBase, type RoomRecord, type RoomTable } from './room-records.js';
@@ -29,7 +29,7 @@ export interface IntegratorPort {
 
 /** Work brought in, and merges made. */
 export class Integrator {
-  constructor(private readonly host: Pick<Host, 'merge' | 'integrate' | 'bringBranch' | 'git' | 'gate' | 'tmpDir' | 'mergeSignature' | 'resolvePath' | 'branchName' | 'flushNow' | 'commitNow' | 'textAt' | 'refFor' | 'typeFor' | 'commitPaths' | 'log' | 'requireWritable' | 'commitAll' | 'commitSoon' | 'checkAll' | 'peers' | 'refsChanged' | 'refreshName' | 'features' | 'seedOpenRooms' | 'checkGit' | 'dir' | 'filesChanged' | 'serial' | 'backups' | 'filesOfDocument' | 'carrySpaces' | 'rewriteReferences'>, private readonly port: IntegratorPort) {}
+  constructor(private readonly host: Pick<Host, 'merge' | 'integrate' | 'bringBranch' | 'git' | 'gate' | 'tmpDir' | 'mergeSignature' | 'resolvePath' | 'branchName' | 'flushNow' | 'commitNow' | 'textAt' | 'refFor' | 'typeFor' | 'commitPaths' | 'log' | 'requireWritable' | 'commitAll' | 'commitSoon' | 'checkAll' | 'peers' | 'peerRooms' | 'refsChanged' | 'refreshName' | 'features' | 'seedOpenRooms' | 'checkGit' | 'dir' | 'filesChanged' | 'serial' | 'backups' | 'filesOfDocument' | 'carrySpaces' | 'rewriteReferences'>, private readonly port: IntegratorPort) {}
 
   /**
    * Merge commits as every device does (see merging.ts), reading files with
@@ -185,7 +185,7 @@ export class Integrator {
       for (const rec of here) {
         if (members.includes(rec) || this.port.rooms().get(rec.key) !== rec) continue;
         noteBase(rec, outcome.commit);
-        if (rec.session) this.host.peers?.rooms.committed(rec.room);
+        if (rec.session) this.host.peerRooms?.committed(rec.room);
       }
       this.host.refsChanged();
       // The workspace may have been renamed on another device.
@@ -309,13 +309,4 @@ export class Integrator {
     const { changed: rewritten } = await this.host.rewriteReferences(moves);
     await this.host.commitPaths([...moves.flat(), ...rewritten], moves.length === 1 ? `Move ${moves[0]![0]} with its document` : `Move ${moves.length} files with their documents`);
   }
-}
-
-/** What a merge kept, for a message: "; 1 conflict kept in notes.md, …". Empty if it kept none. */
-export function describeOutcome(outcome: MergeOutcome): string {
-  let kept = '';
-  const n = outcome.conflicts.reduce((sum, c) => sum + c.count, 0);
-  if (n) kept = `; ${n} conflict${n === 1 ? '' : 's'} kept in ${outcome.conflicts.map((c) => c.path).join(', ')}, to choose between in the document`;
-  if (outcome.copies.length) kept += `; the other version of ${outcome.copies.length === 1 ? 'a file' : 'some files'} saved as ${outcome.copies.join(', ')}`;
-  return kept;
 }

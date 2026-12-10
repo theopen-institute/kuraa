@@ -32,8 +32,11 @@ account or a vault, never both):
   (which the server never has), bound to the identity's ID and the sealing's version (one more at each new password).
 - **The identity's log, its name, and the public half of the key sealed**: so the server can say whose it is, and check
   the move into it and the log that ends it.
-- **Each opening**, when and for what (signing in, an act, a move, a password changed), the last twenty; a device
-  signing in mailed to the address.
+- **Each opening**, when and for what (signing in, an act, a move, a password changed), the last twenty. Each mailed to
+  the address, whatever the device said it was for (anyone with the password could say anything), but the one that
+  shows a vault being made opens. Shown in Settings › You, under the vault's line (*Opened lately*), to a device of the
+  person's that asks for them signed with its key, vouched for by the key in the vault (`kuraa-vault-openings`: the
+  server, the identity, the device's key, when, within five minutes): so an opening the person did not make is seen.
 - Your settings' workspace (0611's), as a device of yours handed it, for devices that sign in after: checked by that
   device's vouch from the key sealed in the vault.
 
@@ -91,4 +94,3 @@ or a server gone.
 - **A browser** signs in to a vault's person as to anyone's in their own control: by an approval from one of their
   devices (0170), which asks the vault's password for it. Not by the address and password on the server's page (0611's
   *I have an account here*): that page is the server's, so it could take the password, and with it the vault.
-- **The openings shown in Settings › You** (0455): kept and given to each device that opens the vault, not yet shown.

@@ -1543,6 +1543,12 @@ export const S = {
     currentPassword: 'Password now',
     changePasswordGo: 'Change it',
     passwordChanged: 'Your vault’s password is changed. Use it on all your devices from now on.',
+    /** A vault's openings (0620), latest first: when, for what, and on which device where it said. */
+    openedLately: 'Opened lately',
+    openedLatelyAbout: 'Each opening is mailed to you too. One you did not make means someone has your password: take your identity back.',
+    opened: (when: string, why: string, device?: string) => `${when}, ${why}${device ? ` (${device})` : ''}`,
+    openedFor: (why: string) =>
+      ({ 'sign-in': 'to sign in', act: 'for something needing your identity’s key', move: 'to move your identity', password: 'to change its password', check: 'as it was made' } as Record<string, string>)[why] ?? why,
   },
   person: {
     notManagedHere: 'Your identity is managed only on the computer running this host, while it is not open to the network',

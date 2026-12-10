@@ -28,6 +28,8 @@ const bytes = z.custom<Buffer>((v) => v instanceof Uint8Array, 'not bytes');
 const id = z.string().max(ID_MOST);
 /** Branches, spaces or device data as a device says it has them (name → commit): read by readHeads and readData. */
 const refs = z.record(z.string(), z.string());
+// A field of any shape that may be left out is `z.unknown().optional()`: zod takes `z.unknown()` alone as one that must
+// be there (a hello without `wake` would have been dropped).
 
 const hello = z.looseObject({
   type: z.literal('hello'),
@@ -47,7 +49,7 @@ const hello = z.looseObject({
   packs: z.number().optional(),
   servesGit: z.boolean().optional(),
   offers: z.array(z.unknown()).optional(),
-  wake: z.unknown(),
+  wake: z.unknown().optional(),
   spaces: refs.optional(),
   data: refs.optional(),
   relay: z.string().optional(),
@@ -77,7 +79,7 @@ const session = z.string().min(1).max(SESSION_ID_MOST);
 const roomOps = {
   open: room('open', { session, sv: bytes.optional(), base: commit.nullish(), people: z.array(z.unknown()).optional(), was: z.string().max(SESSION_ID_MOST).optional(), leader: hexKey.nullish() }),
   sync: room('sync', { session, sv: bytes.optional(), update: bytes.optional(), base: commit.nullish(), people: z.array(z.unknown()).optional(), leader: hexKey.nullish() }),
-  update: room('update', { update: bytes, by: z.unknown(), origin: hexKey.optional() }),
+  update: room('update', { update: bytes, by: z.unknown().optional(), origin: hexKey.optional() }),
   awareness: room('awareness', { update: bytes }),
   close: room('close', { base: commit.nullish(), at: bytes.optional() }),
   base: room('base', { session, commit, sv: bytes.optional(), handover: z.boolean().optional(), at: bytes.optional(), by: hexKey.optional(), id: id.optional() }),
@@ -85,7 +87,7 @@ const roomOps = {
   state: room('state', { id, session: z.string().max(SESSION_ID_MOST).nullish(), state: bytes.optional(), base: commit.nullish() }),
   version: room('version', { id, message: z.string().max(2000), to: hexKey.optional(), from: hexKey.optional() }),
   versioned: room('versioned', { id, commit: commit.nullable(), to: hexKey.optional(), from: hexKey.optional() }),
-  view: room('view', { session, device: hexKey, seq: z.number(), sees: z.array(z.unknown()), holds: z.unknown(), leader: hexKey.nullish() }),
+  view: room('view', { session, device: hexKey, seq: z.number(), sees: z.array(z.unknown()), holds: z.unknown().optional(), leader: hexKey.nullish() }),
   views: room('views', { session, views: z.array(z.unknown()) }),
   lead: room('lead', { session, id, from: hexKey, to: hexKey, base: commit.nullish(), at: bytes.optional(), sig: signature.optional() }),
   pass: room('pass', { session, id, over: hexKey, to: hexKey, sig: signature.optional() }),
@@ -106,7 +108,7 @@ const kinds = {
   worked: z.looseObject({ type: z.literal('worked'), id, ok: z.boolean(), why: z.string().optional(), record: z.record(z.string(), z.unknown()).optional() }),
   'work-stop': z.looseObject({ type: z.literal('work-stop'), path: z.string().min(1) }),
   yours: z.looseObject({ type: z.literal('yours'), id: z.string().max(40), ask: z.unknown() }),
-  'yours-answer': z.looseObject({ type: z.literal('yours-answer'), id: z.string().max(40), ok: z.boolean(), why: z.string().optional(), answer: z.unknown() }),
+  'yours-answer': z.looseObject({ type: z.literal('yours-answer'), id: z.string().max(40), ok: z.boolean(), why: z.string().optional(), answer: z.unknown().optional() }),
   bye: z.looseObject({ type: z.literal('bye'), reason: z.string() }),
   room: z.looseObject({ type: z.literal('room'), op: z.string() }),
   data: z.looseObject({ type: z.literal('data'), shelf: z.string(), frame: z.object({ meta: z.record(z.string(), z.unknown()), data: z.array(bytes) }) }),

@@ -101,3 +101,5 @@ that removes kinds of bug, then moves out of the core, then the large files spli
 *`hub.ts`: `hub-device-services.ts` (notices, sync trouble, the system's search, wake), `hub-device-settings.ts` (the device's name, what it saves, its features and slots), `hub-components.ts`, `hub-person.ts` (PersonScope, your identity named, your keys), `hub-pass.ts` (requests and WebSockets handed to the workspaces' hosts) and `hub-yours.ts` (your workspaces and a seat's asks for them) split out (split-hub).*
 
 *person.ts: `approvals.ts` (the pure checks the server imports), `revoked.ts` (the revoked keys' file) and `holder.ts` (device and move requests, who holds your identity) split out (split-person).*
+
+*identity.ts: `workspaceSecret.ts` (the secret's life), `remotes.ts` (the devices in git config), `intake.ts` (records from another device taken), `policyMaking.ts` (the policy's operations made here) and `keyRecords.ts` (the records of people's keys made here) split out (split-identity).*

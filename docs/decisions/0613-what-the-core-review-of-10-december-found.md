@@ -105,3 +105,5 @@ that removes kinds of bug, then moves out of the core, then the large files spli
 *identity.ts: `workspaceSecret.ts` (the secret's life), `remotes.ts` (the devices in git config), `intake.ts` (records from another device taken), `policyMaking.ts` (the policy's operations made here) and `keyRecords.ts` (the records of people's keys made here) split out (split-identity).*
 
 *policy.ts: `judging.ts` (how the policy is worked out: evaluateInOrder, linearOrder, each operation refused or applied) and `policyOps.ts` (the operations as signed, hashed and checked for shape) split out (split-policy); no `policyView.ts`: what is left, the `Policy` and its types (about 470 lines), is the view.*
+
+*featureHost.ts: `shownFrame.ts` (a file shown as it is, 0474 §4), `componentClients.ts` (components' page parts loaded), `featureStatus.ts` (how features stand, the switches), `panels.ts` (surfaces as panels, opened and closed by id) and `featureCommands.ts` (commands, keys, the menus drawn from them) split out (split-featurehost).*

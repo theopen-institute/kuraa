@@ -444,6 +444,44 @@ describe('what the review of the host found', () => {
     expect(git(dir, 'log', '-1', '--format=%B')).toContain('Kuraa-Kind: autosave');
   });
 
+  it('a commit made outside the app is told of with no file open, and one of the host’s own once (0613 M2)', async () => {
+    await start();
+    let told = 0;
+    running.host.onRefsChanged(() => told++);
+    writeFileSync(join(dir, 'other.md'), '# Other\n\nCommitted in a terminal.\n');
+    await gitAsync(dir, 'commit', '-q', '-am', 'Outside the app');
+    await until(() => told > 0, 10_000, 'the commit made outside the app to be told of');
+    expect(logged.some((m) => /moved outside the app/.test(m))).toBe(true);
+    // One the host makes: told as made, and not again when it sees its branch moved.
+    const before = told;
+    expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: 'new.md', content: '# New\n' }) })).status).toBe(201);
+    await until(() => told > before, 5000, 'the host’s commit to be told of');
+    const once = told;
+    await sleep(800);
+    expect(told).toBe(once);
+  });
+
+  it('a commit whose index could not be brought up to date after its branch moved is still told of (0613 L6)', async () => {
+    await start();
+    const host = running.host;
+    let told = 0;
+    host.onRefsChanged(() => told++);
+    // Another program takes git's index.lock between the commit's staging and its index brought up to date after.
+    const repo = host.git as { stage: (paths: string[]) => Promise<void> };
+    const stage = repo.stage.bind(repo);
+    let calls = 0;
+    repo.stage = async (paths) => {
+      if (++calls === 2) throw new Error(`Unable to create '${join(dir, '.git', 'index.lock')}': File exists.`);
+      return stage(paths);
+    };
+    writeFileSync(join(dir, 'other.md'), '# Other\n\nChanged.\n');
+    const commit = await host.serial(() => host.commitPaths(['other.md'], 'Change other.md'));
+    expect(commit).toBe(git(dir, 'rev-parse', 'HEAD'));
+    expect(git(dir, 'log', '-1', '--format=%s')).toBe('Change other.md');
+    expect(told).toBeGreaterThan(0);
+    expect(logged.some((m) => /index could not be brought up to date for other\.md/.test(m))).toBe(true);
+  });
+
   it('nobody’s name or message adds a trailer of the host’s to a commit', async () => {
     await start();
     const refused = `Kuraa-Refused: ${'a'.repeat(40)} notes.md`;

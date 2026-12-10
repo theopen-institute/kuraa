@@ -420,6 +420,51 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     await take([['stage', [...Array.from({ length: 80 }, (_, i) => `many/m${i}.md`), 'drafts/deeper/c.md', 'notes.md']]]);
   });
 
+  it('never stages a link, which every other device refuses, but takes one gone out (0613 M3)', async () => {
+    const dir = history();
+    const n = new LibgitRepository(lg!, dir);
+    opened.push(n);
+    const staged = () => git(dir, 'ls-files', '-s').split('\n');
+    const names = () => staged().map((l) => l.split('\t')[1]);
+    const linkEntry = staged().find((l) => l.endsWith('\tlink.md'))!;
+    expect(linkEntry).toMatch(/^120000 /);
+    // New links: named, in a folder named, and the whole workspace; one the history has, pointed elsewhere.
+    symlinkSync('notes.md', join(dir, 'new-link.md'));
+    mkdirSync(join(dir, 'linked'));
+    writeFileSync(join(dir, 'linked', 'a.md'), 'A file beside a link.\n');
+    symlinkSync('../notes.md', join(dir, 'linked', 'in.md'));
+    symlinkSync('chapter one', join(dir, 'folder-link'));
+    rmSync(join(dir, 'link.md'));
+    symlinkSync('run.sh', join(dir, 'link.md'));
+    await n.stage(['new-link.md', 'linked', 'link.md', 'folder-link']);
+    const left = () => {
+      expect(names()).toContain('linked/a.md');
+      for (const p of ['new-link.md', 'linked/in.md', 'folder-link']) expect(names()).not.toContain(p);
+      expect(staged()).toContain(linkEntry);
+    };
+    left();
+    await n.stage(['.']);
+    left();
+    // As a tree of the working tree's files, and a first commit of a folder holding one.
+    const tree = await n.treeWithFiles(await n.head(), ['new-link.md', 'linked', 'folder-link'], join(dir, '.git'));
+    const listed = git(dir, 'ls-tree', '-r', '--name-only', tree).split('\n');
+    expect(listed).toContain('linked/a.md');
+    for (const p of ['new-link.md', 'linked/in.md', 'folder-link']) expect(listed).not.toContain(p);
+    const fresh = mkdtempSync(join(tmpdir(), 'kuraa-libgit-'));
+    dirs.push(fresh);
+    git(fresh, 'init', '-q', '-b', 'main');
+    writeFileSync(join(fresh, 'one.md'), 'One.\n');
+    symlinkSync('one.md', join(fresh, 'two.md'));
+    const f = new LibgitRepository(lg!, fresh, { GIT_AUTHOR_NAME: 'Cy', GIT_AUTHOR_EMAIL: 'cy@example.org', GIT_COMMITTER_NAME: 'Cy', GIT_COMMITTER_EMAIL: 'cy@example.org' });
+    opened.push(f);
+    await f.commitAll('Initialise workspace');
+    expect(git(fresh, 'ls-tree', '-r', '--name-only', 'HEAD')).toBe('one.md');
+    // One gone: taken out, as any file gone is.
+    rmSync(join(dir, 'link.md'));
+    await n.stage(['link.md']);
+    expect(names()).not.toContain('link.md');
+  });
+
   it('makes a tree of the working tree\'s files without touching the index', async () => {
     const { p, n, pd, nd } = twins(history());
     inBoth([pd, nd], (d) => {

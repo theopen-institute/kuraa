@@ -1220,7 +1220,9 @@ export class LibgitRepository implements Repository {
    * These paths into an index as `git add -A` takes them, each by its name alone (git.ts, stage): those gone
    * taken out first (after a rename in case alone, on a file system that ignores case, the new name's entries
    * would go with the old one's), then those here added, a folder's files under it, its files gone taken out.
-   * A repository inside the workspace is left out (0136), and what is ignored.
+   * A repository inside the workspace is left out (0136), and what is ignored. And a link (0037), never committed: one
+   * the history has stays as it has it there, one new is not taken (0613 M3: every other device refuses a commit that
+   * has one, as the outside sweep and the spaces leave them out); one gone is taken out, as any file gone is.
    */
   private stageInto(repo: EsRepository, index: EsIndex, paths: string[]): void {
     const all = paths.map(workspacePath);
@@ -1242,7 +1244,9 @@ export class LibgitRepository implements Repository {
     const folders: string[] = [];
     const holds = holding(index);
     for (const p of mine) {
-      if (p && !lstatSync(join(this.dir, p)).isDirectory()) {
+      const st = p ? lstatSync(join(this.dir, p)) : null;
+      if (st?.isSymbolicLink()) continue;
+      if (st && !st.isDirectory()) {
         const tracked = index.getByPath(p);
         if (!tracked || entryPath(tracked) !== p) {
           for (let at = p.indexOf('/'); at > 0; at = p.indexOf('/', at + 1)) if (holds(p.slice(0, at), 'file')) removeExactly(index, p.slice(0, at));
@@ -1261,7 +1265,7 @@ export class LibgitRepository implements Repository {
     removeFrom(index, (path) => under(path) && !inNested(path) && !existsExactly(join(this.dir, path), listed));
     index.addAll(everything ? ['*'] : folders, {
       disablePathspecMatch: !everything,
-      onMatch: ({ path }) => (path.endsWith('/') || inNested(path) || !under(path) ? 1 : 0),
+      onMatch: ({ path }) => (path.endsWith('/') || inNested(path) || !under(path) || isLink(join(this.dir, path)) ? 1 : 0),
     });
   }
 
@@ -1410,10 +1414,15 @@ export class LibgitRepository implements Repository {
     }
   }
 
-  async tidy(): Promise<void> {
+  async tidy(): Promise<boolean> {
     // libgit2 does not repack: git's own housekeeping where there is a git program (0248), Kuraa's where not (0256).
     await this.boundPacks();
-    if (this.program) return this.program.tidy();
+    if (this.program) {
+      // Opened again where packs were taken away: libgit2 keeps the packs it found open (0613 L21).
+      const gone = await this.program.tidy();
+      if (gone) this.reopen();
+      return gone;
+    }
     const limit = async (key: string, otherwise: number) => {
       const n = Number.parseInt((await this.setting(key)) ?? '', 10);
       return Number.isFinite(n) && n >= 0 ? n : otherwise;
@@ -1440,6 +1449,7 @@ export class LibgitRepository implements Repository {
     });
     // Opened again where packs were taken away: libgit2 keeps the packs it found open.
     if (done?.packsRemoved) this.reopen();
+    return !!done?.packsRemoved;
   }
 
   async letGo(): Promise<void> {
@@ -1609,6 +1619,15 @@ function statusList(repo: EsRepository, options: StatusOptions): { path: string;
 
 /** A path as the workspace names it: `/`-separated, no `./` before nor `/` after; the whole workspace ''. */
 const workspacePath = (p: string): string => p.replace(/\\/g, '/').replace(/^(\.\/)+|\/+$/g, '').replace(/^\.$/, '');
+
+/** Whether a link is at a path (itself, not what it points to); not where nothing is. */
+function isLink(abs: string): boolean {
+  try {
+    return lstatSync(abs).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
 
 /** Whether a path is one of these, or under one ('' is the whole workspace). */
 function within(paths: string[]): (path: string) => boolean {

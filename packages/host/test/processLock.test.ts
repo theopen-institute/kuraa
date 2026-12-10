@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { bootedAt, lockForProcess, lockHolder, takeLock } from '../src/processLock.js';
+import { bootedAt, holdFolder, holdShared, lockForProcess, lockHolder, takeLock } from '../src/processLock.js';
+import { initWorkspace, startHost } from '../src/index.js';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -65,5 +66,45 @@ describe('a lock held by one process', () => {
     }
     // None half made: what is there names its holder whole, from the moment it is there.
     expect(readdirSync(dirname(file))).toEqual(['it.lock']);
+  });
+
+  it('is shared by the holders in one process: taken by the first, let go of by the last, refused to another process (0613 L8)', async () => {
+    const file = lockIn();
+    const refused = (pid: number) => new Error(`held by ${pid}`);
+    const [a, b] = await Promise.all([holdShared(file, refused), holdShared(file, refused)]);
+    expect(readFileSync(file, 'utf8').split(' ')[0]).toBe(String(process.pid));
+    await a();
+    await a();
+    expect(readFileSync(file, 'utf8').split(' ')[0]).toBe(String(process.pid));
+    await b();
+    expect(readdirSync(dirname(file))).toEqual([]);
+    // Let go of and taken again at once: held after.
+    const c = await holdShared(file, refused);
+    const letting = c();
+    const d = await holdShared(file, refused);
+    await letting;
+    expect(readFileSync(file, 'utf8').split(' ')[0]).toBe(String(process.pid));
+    await d();
+    // Another process's: refused, and nothing changed.
+    writeFileSync(file, `${process.ppid} ${bootedAt()}\n`);
+    await expect(holdShared(file, refused)).rejects.toThrow(`held by ${process.ppid}`);
+    expect(readFileSync(file, 'utf8')).toBe(`${process.ppid} ${bootedAt()}\n`);
+  });
+
+  it('keeps a host in another process off a workspace\'s folder, saying so (0613 L8)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-lock-'));
+    dirs.push(dir);
+    await initWorkspace(dir, 'Held');
+    const gitDir = join(dir, '.git');
+    // Another process holds it (this one's parent, alive).
+    await (await holdFolder(gitDir))();
+    writeFileSync(join(gitDir, 'kuraa', 'host.lock'), `${process.ppid} ${bootedAt()}\n`);
+    await expect(startHost({ dir, run: { engines: [] }, watchFiles: false })).rejects.toThrow(/open in another Kuraa on this computer \(process \d+\)/);
+    // Let go of there: opened here, and let go of as the host closes.
+    rmSync(join(gitDir, 'kuraa', 'host.lock'));
+    const one = await startHost({ dir, run: { engines: [] }, watchFiles: false });
+    expect(readFileSync(join(gitDir, 'kuraa', 'host.lock'), 'utf8').split(' ')[0]).toBe(String(process.pid));
+    await one.close();
+    expect(readdirSync(join(gitDir, 'kuraa'))).not.toContain('host.lock');
   });
 });

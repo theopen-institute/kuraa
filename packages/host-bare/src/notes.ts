@@ -13,15 +13,16 @@
 //   KURAA_COMMIT_MS    how long a change rests before it is committed, in ms (2000), for tests
 //
 // It says, a JSON object a line, on Bare's channel to the app (bare-kit's worklet) or on its output (a process of
-// Bare's own): {ready, ms, you: {name, vouched}} once syncing, ms from its first line; {status} as its devices come and go; {invite} when
-// asked for one; {changed: paths} when it wrote what other devices made, and only then; {paused: why} when saving pauses
-// (why: words for the app) or goes again (null); {saved: {path, text}} once a note the app saved is written (text:
-// what was written, merged with what came meanwhile where the file had changed), or {saveFailed: {path, error}};
-// {log}; {failed}. It hears, the same way: {"save":{"path":"a.md","base":"…","text":"…"}}, a note to write (base: the
-// text the app last read of it, null for a new one: never written over what came since, NotesHost.save);
-// {"invite":{"hours":N}}; {"memory":true}, its memory said ({memory}); {"close":true}, saving first; {"yours":true}: to
-// be one of its person's devices (0454), three words said ({yoursWords}) for the device holding their identity, then,
-// once vouched for, {yours: {name}} and the worklet ends, to be started again with its new key ({yoursFailed} where refused).
+// Bare's own): {ready, ms, you: {name, vouched}} once syncing, ms from its first line; {status} as its devices come and
+// go; {invite} when asked for one; {changed: paths} when it wrote what other devices made, and only then; {paused: why}
+// when saving pauses (why: words for the app) or goes again (null); {saved: {path, text}} once a note the app saved is
+// written (text: what was written, merged with what came meanwhile where the file had changed), or {saveFailed: {path,
+// error}}; {log}; {failed}; {suspended} once suspended (Bare's suspend: a phone's app going to the background). It
+// hears, the same way: {"save":{"path":"a.md","base":"…","text":"…"}}, a note to write (base: the text the app last
+// read of it, null for a new one: never written over what came since, NotesHost.save); {"invite":{"hours":N}};
+// {"memory":true}, its memory said ({memory}); {"close":true}, saving first; {"yours":true}: to be one of its person's
+// devices (0454), three words said ({yoursWords}) for the device holding their identity, then, once vouched for,
+// {yours: {name}} and the worklet ends, to be started again with its new key ({yoursFailed} where refused).
 // First: libgit2's thread starts while the rest is evaluated (0358).
 import '@kuraa-writer/host/early';
 import { existsSync, mkdirSync } from 'node:fs';
@@ -32,7 +33,7 @@ const began = Date.now();
 const env = process.env;
 
 const bare = (globalThis as {
-  Bare?: { IPC?: { write(data: Uint8Array): void; on?(event: 'data', fn: (data: Uint8Array) => void): void } };
+  Bare?: { IPC?: { write(data: Uint8Array): void; on?(event: 'data', fn: (data: Uint8Array) => void): void }; on?(event: 'suspend' | 'resume', fn: () => void): void };
 }).Bare;
 const ipc = bare?.IPC;
 
@@ -182,6 +183,12 @@ async function main(): Promise<void> {
   const you = { name: person.name, vouched: !!(await notesHost.vouchedHere(file)) };
   tell({ ready: true, ms: Date.now() - began, peers: !!h.peers, you, memory: memory() });
   listen(h);
+  // A phone's app going to the background (it suspends the worklet): what changed committed, its devices let go of,
+  // then the app told ({suspended}), which lets the system stop it; back, its devices reached again.
+  bare?.on?.('suspend', () => {
+    void h.suspend().finally(() => tell({ suspended: true }));
+  });
+  bare?.on?.('resume', () => void h.resume());
   let last = '';
   const look = async () => {
     const s = await status(h).catch(() => null);

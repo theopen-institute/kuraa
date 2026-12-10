@@ -116,3 +116,8 @@ export async function askTell(message: string): Promise<void> {
 export async function askConfirm(message: string, ok: string = S.common.ok, danger = false): Promise<boolean> {
   return (await open(message, { ok, danger })) !== null;
 }
+
+/** Whether to connect to a host a link names that this browser does not know (M4, 0613), asked before the app starts. */
+export function askConnectTo(host: string): Promise<boolean> {
+  return askConfirm(S.connection.askOther(host), S.connection.connect);
+}

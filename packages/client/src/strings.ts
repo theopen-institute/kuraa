@@ -97,6 +97,9 @@ export const S = {
     onlineSyncing: 'Personal backup: syncing…',
     onlinePending: (n: number) => `Personal backup: ${count(n, 'save', 'saves')} not there yet`,
     onlineUpToDate: 'Personal backup: up to date',
+    /** A link naming a host this browser does not know (M4, 0613): asked before the page connects to it. */
+    askOther: (host: string) => `Connect to ${host}? The link you opened names this host, which this browser has not used before. Connect only if you trust it.`,
+    connect: 'Connect',
   },
 
   /** The banners at the top of the page while the connection is lost. */

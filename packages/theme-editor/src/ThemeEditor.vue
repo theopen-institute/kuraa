@@ -852,7 +852,7 @@ function saveToFile() {
           <p class="theme-editor-warn">{{ S.readableNot(unreadable.length) }}</p>
           <ul class="theme-editor-pairs" data-testid="theme-editor-unreadable">
             <li v-for="x in unreadable" :key="`${x.fore}/${x.back}`">
-              <span class="theme-editor-pair" :style="{ color: colours[x.fore], background: colours[x.back] }">Aa</span>
+              <span class="theme-editor-pair" :style="{ color: colours[x.fore], backgroundColor: colours[x.back] }">Aa</span>
               {{ S.pair(S.colours[x.fore], S.colours[x.back]) }}: {{ S.ratio(x.ratio, x.least) }}
             </li>
           </ul>

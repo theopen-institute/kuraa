@@ -202,7 +202,7 @@ function drop(target: string | null) {
             <span role="cell" class="khaani-code-name" :style="{ paddingLeft: flat ? '0' : `${r.code.depth * 16}px` }">
               <button v-if="!flat && r.children" type="button" class="khaani-fold" :aria-expanded="!folded.has(r.code.id)" :title="folded.has(r.code.id) ? S.unfold(r.code.label) : S.fold(r.code.label)" @click="toggle(r.code.id)">{{ folded.has(r.code.id) ? '▸' : '▾' }}</button>
               <span v-else class="khaani-fold" aria-hidden="true" />
-              <span class="khaani-code-swatch" :style="{ background: r.code.color ?? 'var(--muted)' }" />
+              <span class="khaani-code-swatch" :style="{ backgroundColor: r.code.color ?? 'var(--muted)' }" />
               <input
                 v-if="renaming === r.code.id"
                 ref="field"

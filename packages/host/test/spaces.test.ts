@@ -54,7 +54,7 @@ async function until(cond: () => boolean | Promise<boolean>, ms = 15_000, what =
 }
 
 /** Ada's workspace, on her one device: plans/ read by her and Bo alone (a space of its own). */
-async function workspace(features: HostFeature[] = []): Promise<{ h: RunningHost; dir: string; ada: Person; bo: Person }> {
+async function workspace(features: HostFeature[] = [], timings: NonNullable<Parameters<typeof startHost>[0]['timings']> = FAST): Promise<{ h: RunningHost; dir: string; ada: Person; bo: Person; again: (meanwhile: () => void) => Promise<RunningHost> }> {
   const people = temp('people');
   const ada = await createPerson('Ada', join(people, 'ada', 'person.json'));
   const bo = await createPerson('Bo', join(people, 'bo', 'person.json'));
@@ -65,10 +65,21 @@ async function workspace(features: HostFeature[] = []): Promise<{ h: RunningHost
   writeFileSync(join(dir, 'notes.md'), NOTES);
   git(dir, 'add', '-A');
   git(dir, 'commit', '-q', '-m', 'Initial');
-  const h = await startHost({ dir, features, timings: FAST, peers: { bootstrap: testnet.bootstrap as never, signing: crypto.keyPair(), person: ada } });
-  hosts.push(h);
+  const signing = crypto.keyPair();
+  const start = async () => {
+    const h = await startHost({ dir, features, timings, peers: { bootstrap: testnet.bootstrap as never, signing, person: ada } });
+    hosts.push(h);
+    return h;
+  };
+  const h = await start();
   await h.host.peers!.setPermissions('plans/', { read: [ada.id, bo.id] });
-  return { h, dir, ada, bo };
+  /** The host closed, `meanwhile` done, and a host started again on the workspace. */
+  const again = async (meanwhile: () => void) => {
+    await h.close();
+    meanwhile();
+    return start();
+  };
+  return { h, dir, ada, bo, again };
 }
 
 const api = (h: RunningHost, path: string, init: RequestInit = {}) =>
@@ -283,5 +294,120 @@ describe('a space’s files', () => {
     await new Promise((r) => setTimeout(r, 1000));
     expect(git(dir, 'log', '-p', '--all', '--', 'plans/party.md')).not.toContain('cake');
     expect(existsSync(join(dir, 'plans/party.md')) ? readFileSync(join(dir, 'plans/party.md'), 'utf8') : '').not.toContain('cake');
+  });
+
+  it('deleted and put back by an undo go back into their space, never onto the workspace’s own branch (0397, 0613 H1)', async () => {
+    const { h, dir } = await workspace();
+    await make(h, 'plans/party.md', '# Party\n\nThe surprise is on Friday.\n');
+    await make(h, 'plans/menu/cake.md', '# Cake\n');
+    const ref = spaceRef(dir);
+    const remove = async (path: string) => {
+      const res = await api(h, `/api/files?path=${encodeURIComponent(path)}`, { method: 'DELETE' });
+      expect(res.status).toBe(200);
+      return ((await res.json()) as { undo: string }).undo;
+    };
+    const restore = (undo: string) => api(h, '/api/files/restore', { method: 'POST', body: JSON.stringify({ undo }) });
+    // A file of the space.
+    const undo = await remove('plans/party.md');
+    expect(files(dir, ref)).toEqual(['plans/menu/cake.md']);
+    expect((await restore(undo)).status).toBe(200);
+    expect(files(dir, ref)).toEqual(['plans/menu/cake.md', 'plans/party.md']);
+    expect(h.host.spaceOf('plans/party.md')).not.toBeNull();
+    // A folder of its files.
+    const undoFolder = await remove('plans/menu');
+    expect(files(dir, ref)).toEqual(['plans/party.md']);
+    expect((await restore(undoFolder)).status).toBe(200);
+    expect(files(dir, ref)).toEqual(['plans/menu/cake.md', 'plans/party.md']);
+    // Nothing of them ever on the workspace's own branch; plain git sees nothing out of place.
+    expect(git(dir, 'log', '--format=%H', 'HEAD', '--', 'plans/')).toBe('');
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+  });
+
+  /** The space's `draft`, made from its `main` (`ref`) with these files changed (null: taken away). */
+  function spaceDraft(dir: string, ref: string, changes: Record<string, string | null>): void {
+    const id = /^refs\/spaces\/([0-9a-f]+)\//.exec(ref)![1]!;
+    const env = { ...process.env, GIT_INDEX_FILE: join(temp('index'), 'index') };
+    execFileSync('git', ['read-tree', ref], { cwd: dir, env });
+    for (const [path, text] of Object.entries(changes)) {
+      if (text === null) execFileSync('git', ['update-index', '--force-remove', path], { cwd: dir, env });
+      else execFileSync('git', ['update-index', '--add', '--cacheinfo', `100644,${execFileSync('git', ['hash-object', '-w', '--stdin'], { cwd: dir, input: text, encoding: 'utf8' }).trim()},${path}`], { cwd: dir, env });
+    }
+    const tree = execFileSync('git', ['write-tree'], { cwd: dir, env, encoding: 'utf8' }).trim();
+    git(dir, 'update-ref', `refs/spaces/${id}/heads/draft`, git(dir, 'commit-tree', tree, '-p', ref, '-m', 'Draft'));
+    git(dir, 'branch', 'draft');
+  }
+
+  it('follow a branch switched outside the app: never left for everyone, nor their old text committed onto the new branch (0066, 0613 H2)', async () => {
+    const { h, dir } = await workspace();
+    await make(h, 'plans/party.md', '# Party\n\nOn Friday.\n');
+    const ref = spaceRef(dir);
+    const draft = ref.replace(/\/main$/, '/draft');
+    spaceDraft(dir, ref, { 'plans/party.md': '# Party\n\nOn Saturday.\n', 'plans/guests.md': '# Guests\n\nBo, Cy.\n' });
+    // Changed in another program, and in no commit yet.
+    writeFileSync(join(dir, 'plans/party.md'), '# Party\n\nOn Friday, at eight.\n');
+    // Switched to draft outside the app: the space's draft in the folder, what was changed kept on main.
+    git(dir, 'checkout', '-q', 'draft');
+    await h.host.checkGit();
+    expect(readFileSync(join(dir, 'plans/party.md'), 'utf8')).toBe('# Party\n\nOn Saturday.\n');
+    expect(readFileSync(join(dir, 'plans/guests.md'), 'utf8')).toBe('# Guests\n\nBo, Cy.\n');
+    expect(git(dir, 'show', `${ref}:plans/party.md`)).toBe('# Party\n\nOn Friday, at eight.');
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+    // And back: main's, the guest list draft alone has taken away.
+    git(dir, 'checkout', '-q', 'main');
+    await h.host.checkGit();
+    expect(readFileSync(join(dir, 'plans/party.md'), 'utf8')).toBe('# Party\n\nOn Friday, at eight.\n');
+    expect(existsSync(join(dir, 'plans/guests.md'))).toBe(false);
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+    // A while for the outside sweep: nothing of the space on the workspace's own branches, each branch's text its own.
+    await new Promise((r) => setTimeout(r, 3000));
+    expect(git(dir, 'log', '--format=%H', 'main', 'draft', '--', 'plans/')).toBe('');
+    expect(git(dir, 'show', `${draft}:plans/party.md`)).toBe('# Party\n\nOn Saturday.');
+    expect(git(dir, 'show', `${ref}:plans/party.md`)).toBe('# Party\n\nOn Friday, at eight.');
+  });
+
+  it('follow a branch switched while the app was not running (0613 H2)', async () => {
+    const { h, dir, again } = await workspace();
+    await make(h, 'plans/party.md', '# Party\n\nOn Friday.\n');
+    const ref = spaceRef(dir);
+    spaceDraft(dir, ref, { 'plans/party.md': '# Party\n\nOn Saturday.\n', 'plans/guests.md': '# Guests\n\nBo, Cy.\n' });
+    // Switched while the app is not running.
+    const next = await again(() => git(dir, 'checkout', '-q', 'draft'));
+    expect(readFileSync(join(dir, 'plans/party.md'), 'utf8')).toBe('# Party\n\nOn Saturday.\n');
+    expect(readFileSync(join(dir, 'plans/guests.md'), 'utf8')).toBe('# Guests\n\nBo, Cy.\n');
+    expect(next.host.spaces.readFor()).toBe('draft');
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+    await new Promise((r) => setTimeout(r, 3000));
+    expect(git(dir, 'show', `${ref}:plans/party.md`)).toBe('# Party\n\nOn Friday.');
+    expect(git(dir, 'log', '--format=%H', 'main', 'draft', '--', 'plans/')).toBe('');
+  });
+
+  it('left in the folder from another branch are not taken for new files of everyone’s (0613 H2)', async () => {
+    const { h, dir } = await workspace([], { ...FAST, outsideCommitMs: 200 });
+    await make(h, 'plans/party.md', '# Party\n');
+    spaceDraft(dir, spaceRef(dir), { 'plans/guests.md': '# Guests\n\nBo, Cy.\n' });
+    // As a switch outside the app left it before (0613 H2): draft's guest list, on main.
+    writeFileSync(join(dir, 'plans/guests.md'), '# Guests\n\nBo, Cy.\n');
+    const tree = async () => ((await (await api(h, '/api/tree')).json()) as { files: { path: string; notSynced?: string }[] }).files;
+    await until(async () => !!(await tree()).find((f) => f.path === 'plans/guests.md')?.notSynced, 15_000, 'the guest list said not synced');
+    expect((await tree()).find((f) => f.path === 'plans/guests.md')!.notSynced).toMatch(/another branch/);
+    expect(git(dir, 'log', '--format=%H', 'main', 'draft', '--', 'plans/')).toBe('');
+  });
+
+  it('written in a room on a branch switched from outside the app are committed into their space there (0613 M1)', async () => {
+    // The room commits only when the branch is switched.
+    const { h, dir } = await workspace([], { ...FAST, idleCommitMs: 60_000, maxCommitMs: 120_000 });
+    await make(h, 'plans/party.md', '# Party\n\nOn Friday.\n');
+    const ref = spaceRef(dir);
+    // The space's draft has no party.
+    spaceDraft(dir, ref, { 'plans/party.md': null });
+    const c = await open(h, 'plans/party.md');
+    c.write(pandocMarkdown.parse('# Party\n\nOn Friday. Bo brings cake.\n').doc);
+    await until(() => h.host.liveRooms().some((r) => h.host.roomText(r.name)?.includes('cake')), 10_000, 'the cake in the room');
+    git(dir, 'checkout', '-q', 'draft');
+    await h.host.checkGit();
+    await until(() => git(dir, 'show', `${ref}:plans/party.md`).includes('cake'), 15_000, 'the cake in the space on main');
+    // Never on the workspace's own branches; nor in the folder, whose draft has no party.
+    expect(git(dir, 'log', '--format=%H', 'main', 'draft', '--', 'plans/')).toBe('');
+    expect(existsSync(join(dir, 'plans/party.md'))).toBe(false);
   });
 });

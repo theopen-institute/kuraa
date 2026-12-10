@@ -20,7 +20,9 @@
   UTF-8 (a Latin-1 `.bib`) are not opened for editing ([decision 0037](../decisions/0037-host-safety.md)).
 - While git is in the middle of an operation in the folder (a rebase, a merge with conflicts), or no
   branch is checked out, nothing is saved: edits wait in the app until it is done. A branch switched
-  outside the app moves open files to that branch's version, saving their edits on the old branch.
+  outside the app moves open files to that branch's version, saving their edits on the old branch; the
+  files fewer people read become that branch's too, which git alone does not switch (their changes not
+  yet saved are saved on the old branch), also where the branch was switched while the app was closed.
 - A change to who is in, or to who may do what, counts as soon as it arrives, but is settled only once most
   of the devices that settle the policy have it (the workspace's servers, else the owner's devices): until
   then, a change made elsewhere at the same time may still come before it. While those devices are away,

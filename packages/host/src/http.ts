@@ -24,7 +24,7 @@ import { oneLine } from './messages.js';
 import { HttpError, NotAllowed } from './errors.js';
 import { hasGitProgram } from './repositoryLibgit.js';
 import { renameOver } from './files.js';
-import { checkPortable, deleteFile, lexists, renameFile } from './file-moves.js';
+import { checkPortable, commitRestored, deleteFile, lexists, renameFile } from './file-moves.js';
 import { renderRoutes } from './render-routes.js';
 import { toolRoutes } from './tool-routes.js';
 import { credentialRoutes } from './credential-routes.js';
@@ -52,7 +52,7 @@ import { RepositoryNotDeleted } from './backups.js';
 import { create as contentDisposition } from 'content-disposition';
 
 /** The most a JSON request body may be. Files are made with their content in one, so it is generous. */
-const MAX_BODY = 64 * 1024 * 1024;
+export const MAX_BODY = 64 * 1024 * 1024;
 
 /** Nothing there (204): asked where there may be none, and there is none. */
 function send204(res: ServerResponse): void {
@@ -549,7 +549,8 @@ const fileRoutes: Route[] = [
       await host.requireWritable();
       const clashes = await host.deleted.clashes(undo);
       if (clashes.length) throw new HttpError(409, `${clashes[0]} is there again`);
-      return host.commitPaths(await host.deleted.putBack(undo), `Restore ${held.path}`);
+      // Each file into the history it was in: a space's never onto the workspace's own branch (0613 H1).
+      return commitRestored(host, undo, held);
     });
     const place = held.place;
     if (place) await followOrders(host, (orders) => ordersAfterRestore(orders, place.folder, place.name, place.after), `Order after restoring ${held.path}`);

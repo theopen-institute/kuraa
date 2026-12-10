@@ -13,6 +13,18 @@ export interface PresenceUser {
   color: string;
 }
 
+/** The colour shown for someone whose own is none, or not a colour. */
+export const NEUTRAL_COLOUR = '#888888';
+const COLOUR = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
+
+/**
+ * A peer's colour as the page may draw it (L5, 0613): `#rgb` or `#rrggbb` alone, else the neutral one. Each peer sets
+ * its own in the room's awareness, so it is checked as it comes in, never put into CSS as it was sent (`url(…)`).
+ */
+export function peerColour(color: unknown): string {
+  return typeof color === 'string' && COLOUR.test(color) ? color : NEUTRAL_COLOUR;
+}
+
 /** Messages the host sends to every client in a room. */
 export type RoomMessage =
   | { type: 'flushed'; at: string; hash: string }

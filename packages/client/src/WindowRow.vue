@@ -109,7 +109,7 @@ const emit = defineEmits<{ waiting: []; menu: [e: MouseEvent]; person: [] }>();
         :aria-expanded="menu ? menu.open : undefined"
         data-testid="window-person"
         @click="(e) => (menu ? emit('menu', e) : emit('person'))"
-      ><span class="window-monogram" :style="{ background: person.color, color: inkOn(person.color) }" aria-hidden="true">{{ initialOf(person.name) }}</span></button>
+      ><span class="window-monogram" :style="{ backgroundColor: person.color, color: inkOn(person.color) }" aria-hidden="true">{{ initialOf(person.name) }}</span></button>
     </div>
   </div>
 </template>

@@ -71,7 +71,7 @@ export class SpaceMoves {
           await rm(abs, { force: true });
         }
       }
-      await this.host.spaces.refresh(branch);
+      await this.host.spaces.reread();
       await this.host.checkAll();
       this.host.filesChanged(null, { rooms: true });
     }
@@ -154,7 +154,7 @@ export class SpaceMoves {
       if (target) await this.host.spaces.commit(target, branch, [{ path }], message(`Move ${path} here`), (raw) => this.port.signRaw(raw));
       if (from) await this.host.spaces.commit(from, branch, [{ path, content: null }], message(`Move ${path} to ${target ? 'another audience' : 'everyone in the workspace'}`), (raw) => this.port.signRaw(raw));
       else await this.port.commitRemoval(path, message(`Move ${path} to a narrower audience`));
-      await this.host.spaces.refresh(branch);
+      await this.host.spaces.reread();
       // Its room, open here, is for its new readers now: this person chose them.
       const rec = this.port.roomAt(branch, path);
       if (rec) rec.openedIn = target;
@@ -181,7 +181,7 @@ export class SpaceMoves {
     }
     const message = withTrailers(isFolder ? `Move ${from}/ to ${to}/` : `Rename ${from} to ${to}`, [], [...(await this.port.policyTrailer()), movedTrailer(from, to)]);
     for (const [id, changes] of bySpace) await this.host.spaces.commit(id, branch, changes, message, (raw) => this.port.signRaw(raw));
-    await this.host.spaces.refresh(branch);
+    await this.host.spaces.reread();
     this.host.refsChanged();
   }
 
@@ -205,7 +205,7 @@ export class SpaceMoves {
     const to = await this.host.git.treeAt(next);
     const gone = to ? (await this.host.git.changes(from, to).catch(() => [])).filter((c) => c.old && !c.new).map((c) => c.path) : [];
     if (!gone.length) return;
-    await this.host.spaces.refresh(await this.host.branchName());
+    await this.host.spaces.reread();
     const held = new Map(this.host.spaces.entries());
     let shown = false;
     for (const path of gone) {
@@ -282,7 +282,7 @@ export class SpaceMoves {
       await rm(abs, { force: true });
       throw e;
     }
-    await this.host.spaces.refresh(branch);
+    await this.host.spaces.reread();
     this.host.refsChanged();
     this.host.filesChanged([aside], { rooms: true });
     return aside;

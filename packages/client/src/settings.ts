@@ -44,6 +44,17 @@ export function hostOf(hostUrl: string): string {
   }
 }
 
+/**
+ * Whether this browser knows the host an address names (M4, 0613): the page's own (`page`, its origin), the host kept in
+ * its settings, or one it keeps a code for. A link naming any other is asked about before the page connects to it.
+ */
+export function knownHost(hostUrl: string, page: string): boolean {
+  const host = hostOf(hostUrl);
+  if (host === hostOf(page)) return true;
+  const stored = readStored();
+  return (!!stored.hostUrl && hostOf(stored.hostUrl) === host) || host in tokensOf(stored);
+}
+
 function readStored(): Stored {
   try {
     const v = JSON.parse(browserStorage().local.get(KEY) ?? '{}') as Stored;

@@ -199,7 +199,7 @@ onBeforeUnmount(() => gripDown?.());
         :aria-expanded="docMenuHere ? v.active && !!app.docMenu : undefined"
         data-testid="window-person"
         @click="(e) => (docMenuHere ? app.openDocMenu(e) : app.showYou())"
-      ><span class="window-monogram" :style="{ background: person.color, color: inkOn(person.color) }" aria-hidden="true">{{ initialOf(person.name) }}</span></button>
+      ><span class="window-monogram" :style="{ backgroundColor: person.color, color: inkOn(person.color) }" aria-hidden="true">{{ initialOf(person.name) }}</span></button>
       <!--
         With several panes (0192, 0489): at its top right, as it is pointed at, its grip (dragged, the pane moved; pressed,
         its menu) and its × (this one closed).

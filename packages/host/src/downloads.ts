@@ -1,10 +1,12 @@
-// What renderers fetch when first needed (decision 0135: pandoc, Typst; feature-kit's
-// Download), as the host offers them: listed with the tools (tools.ts),
-// downloaded and removed through the same routes, and offered to people when a
-// render needs one. Unlike the tools, they run in the host and no code of
-// anyone's runs with them, so they are downloadable whether or not code runs
-// here. Kept once per computer: one download (or removal) of each at a time, for
-// every host in this process, whoever asks for one under way joining it.
+// Downloads (0625): what components fetch when first needed, a service of the host's own. Renderers' (0135: pandoc,
+// Typst), shown types' services' (0428 §6: LibreOffice) and features' (0427 §5, `kuraa.host.downloads`: Kokoro's model)
+// are registered into it, each source saying which component it is of; it lists them, says how each stands, fetches,
+// removes and serves them (0475), and tells who listens as one changes. The tool routes (tool-routes.ts) and renders
+// use it as any other part of the host would; the Runner keeps only its tools (tools.ts), which run in an environment.
+//
+// Unlike the tools, downloads run in the host and no code of anyone's runs with them, so they are downloadable whether
+// or not code runs here. Kept once per computer: one download (or removal) of each at a time, for every host in this
+// process, whoever asks for one under way joining it; and every host's listeners told as one changes.
 import { readFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { DOWNLOAD_ID, SERVED_FILE, type Download, type DownloadState, type GivenDownload } from '@kuraa-writer/host-kit';
@@ -21,6 +23,19 @@ const failed = new Map<string, string>();
 /** Why none is fetched in this process, if none is (refuseDownloads). */
 let refused: string | null = null;
 
+/** Told as a download begins, moves on, ends, fails or is removed: every host in the process, at most a few times a second. */
+const listeners = new Set<() => void>();
+let telling: ReturnType<typeof setTimeout> | null = null;
+
+function changed(): void {
+  if (telling) return;
+  telling = setTimeout(() => {
+    telling = null;
+    for (const fn of [...listeners]) fn();
+  }, 250);
+  telling.unref?.();
+}
+
 /**
  * None fetched in this process, each saying why: a phone's (0221's step 8), as the App Store takes no app that fetches
  * code to run (its rule 2.5.2), and pandoc's, Typst's and LibreOffice's WebAssembly and ONNX Runtime are code.
@@ -29,8 +44,76 @@ export function refuseDownloads(why: string): void {
   refused = why;
 }
 
+/** One download and the component it is of (a feature's id, a format's), which Settings lists it under. */
+export interface Downloadable {
+  component: string | null;
+  download: Download;
+}
+
+type Started = { ok: boolean; message: string; done: Promise<ToolResult> };
+
+/**
+ * A host's downloads: what the sources registered into it declare, once each by id (components may declare the same
+ * one: its id is one download for the computer). The state each is in is the process's (above).
+ */
+export class Downloads {
+  private readonly sources = new Set<() => Downloadable[]>();
+
+  constructor(private readonly log: (m: string) => void) {}
+
+  /** A source of downloads, read each time they are listed (what is loaded may change). Returns its removal. */
+  register(source: () => Downloadable[]): () => void {
+    this.sources.add(source);
+    return () => this.sources.delete(source);
+  }
+
+  /** Every download, in the order the sources were registered, once each. */
+  list(): Downloadable[] {
+    const all = [...this.sources].flatMap((s) => s());
+    return all.filter((d, i) => all.findIndex((x) => x.download.id === d.download.id) === i);
+  }
+
+  get(id: string): Download | undefined {
+    return this.list().find((d) => d.download.id === id)?.download;
+  }
+
+  /** How each stands on this computer, in the tools' shape (the list `/api/tools` gives), with its component. */
+  states(): Promise<ToolInfo[]> {
+    return Promise.all(this.list().map(async (d) => ({ ...(await downloadInfo(d.download)), component: d.component })));
+  }
+
+  /** Start fetching one (or join its fetch under way); undefined for an id that is no download here. */
+  fetch(id: string): Started | undefined {
+    const d = this.get(id);
+    return d && startDownload(d, this.log);
+  }
+
+  /** Remove what was fetched of one; undefined for an id that is no download here. */
+  remove(id: string): Started | undefined {
+    const d = this.get(id);
+    return d && startRemove(d, this.log);
+  }
+
+  /** What to offer people for a download a render needs (0135): offered whether or not code runs here, as it runs none. */
+  offer(id: string): { tool: string; label: string; downloadBytes: number } | null {
+    const d = this.get(id);
+    return d ? { tool: d.id, label: d.label, downloadBytes: d.downloadBytes } : null;
+  }
+
+  /** A file of one that pages may load, at `/downloads/<id>/<file>` (serveDownloadFile). */
+  serve(req: IncomingMessage, res: ServerResponse): Promise<boolean> {
+    return serveDownloadFile((id) => this.get(id), req, res);
+  }
+
+  /** Told as any download changes (any host's: they are the computer's). Returns the way to stop. */
+  onChanged(fn: () => void): () => void {
+    listeners.add(fn);
+    return () => listeners.delete(fn);
+  }
+}
+
 /** One, as the app is told about it (the tools' shape). */
-export async function downloadInfo(d: Download): Promise<ToolInfo> {
+async function downloadInfo(d: Download): Promise<ToolInfo> {
   const b = busy.get(d.id);
   const here = b ? null : await d.present().catch(() => null);
   return {
@@ -52,14 +135,19 @@ export async function downloadInfo(d: Download): Promise<ToolInfo> {
 }
 
 /** Start downloading one (or join its download). */
-export function startDownload(d: Download, log: (m: string) => void): { ok: boolean; message: string; done: Promise<ToolResult> } {
+function startDownload(d: Download, log: (m: string) => void): Started {
   if (refused) return { ok: false, message: refused, done: Promise.resolve({ ok: false, message: refused, log: '' }) };
   const under = busy.get(d.id);
   if (under?.state === 'downloading') return { ok: true, message: `Downloading ${d.label}…`, done: under.done };
   if (under) return { ok: false, message: `${d.label} is being removed.`, done: under.done };
   failed.delete(d.id);
   const entry: Busy = { state: 'downloading', progress: `Downloading ${d.label}…`, done: Promise.resolve({ ok: false, message: '', log: '' }) };
-  entry.done = d.fetch({ progress: (m) => (entry.progress = m) }).then(
+  entry.done = d.fetch({
+    progress: (m) => {
+      entry.progress = m;
+      changed();
+    },
+  }).then(
     () => {
       log(`downloads: ${d.label} ${d.version} is on this computer`);
       return { ok: true, message: `${d.label} is on this computer.`, log: '' };
@@ -69,13 +157,17 @@ export function startDownload(d: Download, log: (m: string) => void): { ok: bool
       log(`downloads: ${d.label}: ${e.message}`);
       return { ok: false, message: e.message, log: '' };
     },
-  ).finally(() => busy.delete(d.id));
+  ).finally(() => {
+    busy.delete(d.id);
+    changed();
+  });
   busy.set(d.id, entry);
+  changed();
   return { ok: true, message: `Downloading ${d.label}…`, done: entry.done };
 }
 
 /** Remove what was fetched of one. */
-export function startRemove(d: Download, log: (m: string) => void): { ok: boolean; message: string; done: Promise<ToolResult> } {
+function startRemove(d: Download, log: (m: string) => void): Started {
   const under = busy.get(d.id);
   if (under) return { ok: false, message: `${d.label} is being ${under.state === 'downloading' ? 'downloaded' : 'removed'}.`, done: under.done };
   const entry: Busy = { state: 'removing', progress: null, done: Promise.resolve({ ok: false, message: '', log: '' }) };
@@ -85,8 +177,12 @@ export function startRemove(d: Download, log: (m: string) => void): { ok: boolea
       return { ok: true, message: `${d.label} is removed.`, log: '' };
     },
     (e: Error) => ({ ok: false, message: e.message, log: '' }),
-  ).finally(() => busy.delete(d.id));
+  ).finally(() => {
+    busy.delete(d.id);
+    changed();
+  });
   busy.set(d.id, entry);
+  changed();
   return { ok: true, message: `Removing ${d.label}…`, done: entry.done };
 }
 

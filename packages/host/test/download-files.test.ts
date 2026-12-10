@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import type { Download } from '@kuraa-writer/host-kit';
-import { serveDownloadFile } from '../src/render-downloads.js';
+import { serveDownloadFile } from '../src/downloads.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'kuraa-dl-'));
 const lib = join(dir, 'lib.js');

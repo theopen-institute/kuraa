@@ -35,8 +35,8 @@ import type { MemberRecord } from './records.js';
 import { GitTransfer } from './transfer.js';
 import { Access } from './access.js';
 import { HintsStore, type Hints } from './hints.js';
-import { readOffers, sameOffers, type Offer } from './offers.js';
-import { readWake, Wakes, type WakeAddress } from './wake.js';
+import type { Offer } from './offers.js';
+import type { WakeAddress } from './wake.js';
 import { Tunnels } from './tunnels.js';
 import { Reaching } from './reach.js';
 import { Announcing } from './announcing.js';
@@ -52,6 +52,7 @@ import { BEFORE_LET_IN, MIN_PROTOCOL, PROTOCOL, PeerLink, protocolsMeet, readHea
 import { dataRefs } from './data.js';
 import { Away } from './away.js';
 import { ServerWord } from './serverWord.js';
+import { Saying } from './saying.js';
 
 export interface NodeOptions {
   /** The repository's working tree. */
@@ -331,61 +332,34 @@ export class PeerNode {
     return this.hintsStore.data;
   }
 
-  /** What this device offers to do (0368), as its hello says: set by its host's peers (sayOffers). */
-  private offered: Offer[] = [];
-  /** What each link's device was last told this one offers, in a hello. */
-  private readonly offersSent = new WeakMap<PeerLink, unknown>();
+  /** What this device says of itself in its hellos as it changes (its offers, where it can be woken), and the phones it may wake (saying.ts). */
+  private readonly saying: Saying;
 
-  /** A hello for a link's device, sent, noting what it said this device offers. */
-  private sendHello(link: PeerLink): Promise<void> {
-    return this.helloFor(link).then((h) => {
-      this.offersSent.set(link, (h as { offers?: unknown }).offers);
-      link.send(h);
-    });
-  }
-
-  /** Where this device can be woken (0400), as its hello says: as it was when these peers started, then set by its hub (sayWake). */
-  private wakeAt: WakeAddress | null;
-  /** The phones this device may wake (0400), as their hellos said. */
-  private readonly wakes = new Wakes({
-    kept: () => this.hints.wakes,
-    save: () => this.hintsStore.save(),
-    log: (m) => this.logUnlessClosing(new Error(m)),
-  });
-
-  /**
-   * Where this device can be woken changed (0400): said again to every device it is paired with. Null: woken no more
-   * (0402: its person signing out), which each forgets as it hears. Settles once each hello is sent.
-   */
+  /** Where this device can be woken changed (0400): said again to every device it is paired with (saying.ts, sayWake). */
   sayWake(wake: WakeAddress | null): Promise<void> {
-    const w = wake && readWake(wake);
-    if (JSON.stringify(w) === JSON.stringify(this.wakeAt)) return Promise.resolve();
-    this.wakeAt = w;
-    const sent = [...this.links.values()].filter((l) => l.accepted && !l.closed).map((l) => this.sendHello(l).catch((e: Error) => this.logUnlessClosing(e)));
-    return Promise.all(sent).then(() => undefined);
+    return this.saying.sayWake(wake);
   }
 
-  /** What this device offers changed (0368): said again to every device it is paired with, if it differs. */
+  /** What this device offers changed (0368): said again to every device it is paired with, if it differs (saying.ts, sayOffers). */
   sayOffers(offers: Offer[]): void {
-    if (sameOffers(this.offered, offers)) return;
-    this.offered = offers;
-    for (const l of this.links.values()) if (l.accepted && !l.closed) void this.sendHello(l).catch((e: Error) => this.logUnlessClosing(e));
+    this.saying.sayOffers(offers);
   }
 
-  /**
-   * What another device of the workspace offers to do (0368): as its hello says, connected; else as it last said,
-   * with when; null where it never said.
-   */
+  /** What another device of the workspace offers to do (0368), live or as it last said (saying.ts, offersOf). */
   offersOf(key: string): { offers: Offer[]; at: number; live: boolean } | null {
-    const link = this.links.get(key);
-    if (link?.accepted && !link.closed && Array.isArray(link.hello?.offers)) return { offers: readOffers(link.hello.offers), at: Date.now(), live: true };
-    const heard = this.hints.offers[key];
-    return heard ? { ...heard, live: false } : null;
+    return this.saying.offersOf(key);
   }
 
   constructor(private readonly o: NodeOptions, events: NodeEvents = {}) {
     this.events = events;
-    this.wakeAt = readWake(o.wake?.() ?? null);
+    // What this device says of itself as it changes, and what it reaches of this node.
+    this.saying = new Saying({
+      links: () => this.links,
+      helloFor: (link) => this.helloFor(link),
+      hints: () => this.hints,
+      saveHints: () => this.hintsStore.save(),
+      logUnlessClosing: (e) => this.logUnlessClosing(e),
+    }, o.wake?.() ?? null);
     this.identity = new Identity(o.git, o.stateDir);
     this.identity.present = o.present?.signer ?? null;
     // Whom this device is for and its signing key, and what they reach of this node (becomeMember replaces options).
@@ -435,8 +409,8 @@ export class PeerNode {
       heads: () => this.heads(),
       signingKeyNow: () => this.signingKeyNow(),
       turnedAway: (link) => this.turnedAway.has(link),
-      offers: () => this.offered,
-      wake: () => this.wakeAt,
+      offers: () => this.saying.offered,
+      wake: () => this.saying.wakeAt,
     });
     // Who is in, passed on between devices, and what it reaches of this node.
     this.gossiping = new Gossip({
@@ -1138,7 +1112,7 @@ export class PeerNode {
     });
     // This device's hello goes first: nothing it says on this link (room messages, once it has let the
     // other in) may reach the other before it, or the other, not having let this one in yet, would drop it.
-    link.said = this.sendHello(link).catch((e: Error) => this.o.log(`peers: ${e.message}`));
+    link.said = this.saying.sendHello(link).catch((e: Error) => this.o.log(`peers: ${e.message}`));
   }
 
   /**
@@ -1212,7 +1186,7 @@ export class PeerNode {
       link.heads = readHeads(m.heads);
       link.spaces = readHeads(m.spaces);
       link.data = readData(m.data);
-      if (link.heads) this.wakes.refs(link.key, link.heads);
+      if (link.heads) this.saying.wakes.refs(link.key, link.heads);
       this.events.refs?.(link);
     }
     else if (m.type === 'room') this.events.room?.(link, m);
@@ -1298,7 +1272,7 @@ export class PeerNode {
     // says (a hello to a device it is paired with).
     // Where it can be woken (0400), kept with the branches it says, from a hello to a device it is paired with (one
     // that says its branches); one that says none is not woken.
-    if (inWorkspace && h.workspace === this.ws.id && h.heads !== undefined) this.wakes.heard(link.key, h.wake, readHeads(h.heads) ?? {});
+    if (inWorkspace && h.workspace === this.ws.id && h.heads !== undefined) this.saying.wakes.heard(link.key, h.wake, readHeads(h.heads) ?? {});
     if (inWorkspace && h.workspace === this.ws.id && h.offers !== undefined) {
       this.hintsStore.noteOffers(link.key, h.offers);
       // Told once the hello is taken in (work waiting for a device that offers it: 0368, step 5).
@@ -1466,10 +1440,7 @@ export class PeerNode {
     this.reaching.tellPresence();
     this.sayAlso(link);
     // Its hello said what this device offered before its offers were made (it was let in after they changed, 0368): said again.
-    void link.said.then(() => {
-      const sent = this.offersSent.get(link);
-      if (!link.closed && sent !== undefined && !sameOffers(readOffers(sent), this.offered)) return this.sendHello(link);
-    }).catch((e: Error) => this.logUnlessClosing(e));
+    this.saying.letIn(link);
   }
 
   /**
@@ -1625,7 +1596,7 @@ export class PeerNode {
     // Phones away that lack them, woken (0400): not one connected now (told just now), nor one out of the workspace.
     const here = new Set([...this.links.values()].filter((l) => l.accepted && !l.closed).map((l) => l.key));
     for (const k of this.removedKeys) here.add(k);
-    this.wakes.changed(heads, here);
+    this.saying.wakes.changed(heads, here);
   }
 
   /** Tell every connected device something. */

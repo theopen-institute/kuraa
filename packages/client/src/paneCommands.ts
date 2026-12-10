@@ -14,6 +14,8 @@ export interface PaneCommandsContext {
   layout: ShallowRef<L.Layout>;
   tabOf: (group: string) => L.Tab | null;
   files: Readonly<Ref<TreeFile[]>>;
+  /** The same, by path. */
+  fileByPath: Readonly<Ref<ReadonlyMap<string, TreeFile>>>;
   /** The components' pages and folder views in use (whose tabs are still there to go back to). */
   pages: () => { key: string }[];
   folderViews: () => { key: string }[];
@@ -103,7 +105,7 @@ export function usePaneCommands(ctx: PaneCommandsContext) {
   }
   /** Whether what a tab showed before is still there to go back to: its file, its folder view, its page (0192). */
   function stillThere(t: L.TabTarget): boolean {
-    if (t.kind === 'file') return files.value.some((f) => f.path === t.path);
+    if (t.kind === 'file') return ctx.fileByPath.value.has(t.path);
     if (t.kind === 'page') return ctx.pages().some((p) => p.key === t.page);
     return ctx.folderViews().some((v) => v.key === t.view) && (!t.folder || files.value.some((f) => f.path.startsWith(`${t.folder}/`)));
   }

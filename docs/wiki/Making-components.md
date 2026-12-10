@@ -247,6 +247,7 @@ functions over data, so a test runs them as they are, with no fake:
 | A document's id and links to it | `DOC_SCHEME`, `DOCUMENT_ID`, `documentIdOf`, `documentLinkOf` |
 | Imports and linkers | `IMPORTED_FROM`, `isImportPath`, `importOf`; `linkerOf`, `linkerFields`, `UNLINKED`, `whose`, `byView` |
 | The order of files | `buildTree` (a folder's own text, drafts, `.kuraa-order`'s order), `arranged`, `inOrder`, `draftNames`, `shownName`, `byShownName`, `placeName`, `nudgeName` |
+| The app's own files | `isAppPath` (the workspace's `.kuraa` folder and what is in it, `APP_FOLDER`, `inAppFolder`; files about their folder, named `.kuraa-`, `isAppName`), `KEEP_FILE` (a new folder's `.gitkeep`, which no list shows); 6.1, [decision 0619](../decisions/0619-the-apps-own-files-said-once.md) |
 | Words | `proseWords`, `liveWords`, `targetOf`, `wordChange` |
 | A quoted passage | `findQuote`, `readable`, `readableOf`, `readableQuote` |
 | Text merged | `mergeLines`, `diff3`, `hunksBy`, `countMarkers` |

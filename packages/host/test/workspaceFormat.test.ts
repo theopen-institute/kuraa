@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startHost, type RunningHost } from '../src/index.js';
+import { initWorkspace, startHost, type RunningHost } from '../src/index.js';
 import { FORMAT_FILE, formatPause, formatText, mergeFormatFile, requiredBy } from '../src/workspaceFormat.js';
 
 const FAST = { flushMs: 150, idleCommitMs: 500, maxCommitMs: 5000, dropMs: 400 };
@@ -112,5 +112,53 @@ describe('on a host', () => {
     expect(refused.status).toBe(409);
     expect(((await refused.json()) as { error: string }).error).toMatch(/cannot be read/);
     expect(format()).toContain('<<<<<<< HEAD');
+  });
+});
+
+describe('a notes workspace (0601 §2)', () => {
+  let dir: string;
+  let running: RunningHost | null = null;
+  const api = (path: string, init: RequestInit = {}) =>
+    fetch(running!.url + path, { ...init, headers: { authorization: `Bearer ${running!.token}`, 'content-type': 'application/json' } });
+  const make = (path: string, content = '# A\n') => api('/api/files', { method: 'POST', body: JSON.stringify({ path, content }) });
+  const format = () => readFileSync(join(dir, FORMAT_FILE), 'utf8');
+
+  afterEach(async () => {
+    await running?.close().catch(() => undefined);
+    running = null;
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  it('is made so by whoever makes it, and no other workspace is', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'kuraa-format-'));
+    for (const d of ['notes', 'other']) mkdirSync(join(dir, d));
+    await initWorkspace(join(dir, 'notes'), 'Notes', { notes: true });
+    await initWorkspace(join(dir, 'other'), 'Other');
+    expect(requiredBy(readFileSync(join(dir, 'notes', FORMAT_FILE), 'utf8'))).toEqual(['kuraa-fields', 'kuraa-notes']);
+    expect(requiredBy(readFileSync(join(dir, 'other', FORMAT_FILE), 'utf8'))).toEqual(['kuraa-fields']);
+  });
+
+  it('is opened with Markdown alone, saves there, and keeps saying what it is', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'kuraa-format-'));
+    await initWorkspace(dir, 'Notes', { notes: true });
+    running = await startHost({ dir, timings: FAST });
+    expect(running.host.registry.all().map((t) => t.id)).toEqual(['pandoc-markdown']);
+    expect(running.host.shown).toEqual([]);
+    expect((await make('a.md')).status).toBe(201);
+    // Not a document here, whatever a Kuraa reads it as elsewhere: merged by lines, as the notes app merges it.
+    expect(running.host.typeFor('b.Rmd')).toBeUndefined();
+    expect(requiredBy(format())).toEqual(['kuraa-fields', 'kuraa-notes']);
+  });
+
+  it('pauses saving in a workspace opened as any other once it says it is one, until opened again', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'kuraa-format-'));
+    await initWorkspace(dir, 'Notes');
+    running = await startHost({ dir, timings: FAST });
+    expect((await make('a.md')).status).toBe(201);
+    writeFileSync(join(dir, FORMAT_FILE), '{ "requires": ["kuraa-fields", "kuraa-notes"] }\n');
+    await until(async () => (await make('b.md')).status, (s) => s === 409, 'saving paused');
+    await running.close();
+    running = await startHost({ dir, timings: FAST });
+    await until(async () => (await make('c.md')).status, (s) => s === 201, 'saving as a notes workspace');
   });
 });

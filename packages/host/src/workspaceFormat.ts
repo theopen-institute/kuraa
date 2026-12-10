@@ -13,6 +13,7 @@
 // Kuraa is never left misreading what came after. The file only gains names, merged
 // as their union (`mergeFormatFile`), the same bytes on every device.
 import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import type { MergeResult } from '@kuraa-writer/kernel';
 import { stable } from './featureFiles.js';
 
@@ -26,7 +27,32 @@ export const FORMAT_NAME = /^(?:[a-z][a-z0-9.-]*:)?[a-z][a-z0-9-]*$/;
 export const CORE_FORMAT: Readonly<Record<string, string>> = {
   // Kuraa's own header fields named `kuraa-…`: a Kuraa from before reads no id, and gives a document a second one.
   'kuraa-fields': '0207',
+  // A notes workspace (NOTES): Markdown alone, so that every host there reads its files by the same types, and merges
+  // them alike. A Kuraa from before would read them by all of its own.
+  'kuraa-notes': '0601',
 };
+
+/**
+ * The name a notes workspace says it is one by (0601 §2): written only there, by whoever makes it (the notes app), and
+ * known only to a host started there as one, which has the types it holds (NOTES_TYPES) and no component on. A host
+ * that finds it come into a workspace it opened as any other pauses saving, as for any name it does not know, until
+ * the workspace is opened again.
+ */
+export const NOTES = 'kuraa-notes';
+
+/** The document types a notes workspace holds, by id: Markdown alone (0601 §2, the owner: "literally just markdown"). */
+export const NOTES_TYPES: readonly string[] = ['pandoc-markdown'];
+
+/** The core's names a host writes into a workspace it may change: every one, but the notes kind where it is not one. */
+export const coreWritten = (notes: boolean): string[] => Object.keys(CORE_FORMAT).filter((n) => n !== NOTES || notes);
+
+/** Whether a host knows a core name: the notes kind only in a notes workspace, opened as one. */
+export const coreKnows = (name: string, notes: boolean): boolean => name in CORE_FORMAT && (name !== NOTES || notes);
+
+/** Whether the workspace in `dir` is a notes workspace: its format file requires NOTES. */
+export async function isNotesWorkspace(dir: string): Promise<boolean> {
+  return (await readFormat((p) => join(dir, p)))?.includes(NOTES) ?? false;
+}
 
 /** The names a file's text requires: null where it cannot be read as such (not JSON, or `requires` not a list of names). */
 export function requiredBy(text: string): string[] | null {

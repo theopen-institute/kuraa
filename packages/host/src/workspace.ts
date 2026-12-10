@@ -6,7 +6,7 @@ import { readdir } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { readWorkspaceFile, writeWorkspaceFile } from '@kuraa-writer/run-kit/node';
 import { repositoryAt } from './repositoryAt.js';
-import { CORE_FORMAT, FORMAT_FILE, formatText } from './workspaceFormat.js';
+import { coreWritten, FORMAT_FILE, formatText } from './workspaceFormat.js';
 
 /**
  * Where a workspace keeps its name, the same on every device (decision 0061): a
@@ -92,13 +92,14 @@ export async function gitIdentity(dir: string): Promise<{ name: string; email: s
 
 /**
  * Make a folder a git repository and commit what is already in it, with its name (`workspaceName`: the workspace is
- * named by whoever makes it, 0061) and what a Kuraa must know to change it (0208).
+ * named by whoever makes it, 0061) and what a Kuraa must know to change it (0208): with `notes`, that it is a notes
+ * workspace (0601).
  */
-export async function initWorkspace(dir: string, workspaceName?: string): Promise<void> {
+export async function initWorkspace(dir: string, workspaceName?: string, o: { notes?: boolean } = {}): Promise<void> {
   dir = resolve(dir);
   if (workspaceName) await writeWorkspaceName(dir, cleanName(workspaceName));
   // What a Kuraa must know to change it (0208), in its first commit, where the folder says nothing of it already.
-  if ((await readWorkspaceFile(dir, FORMAT_FILE).catch(() => null)) === null) await writeWorkspaceFile(dir, FORMAT_FILE, formatText(Object.keys(CORE_FORMAT)));
+  if ((await readWorkspaceFile(dir, FORMAT_FILE).catch(() => null)) === null) await writeWorkspaceFile(dir, FORMAT_FILE, formatText(coreWritten(!!o.notes)));
   const who = await gitIdentity(dir);
   const name = who.name || 'Kuraa host';
   const email = who.email || 'host@kuraa.invalid';

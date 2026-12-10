@@ -110,7 +110,7 @@ async function main(): Promise<void> {
     await joinWorkspace({ dir, invitation: env.KURAA_INVITE, name: env.KURAA_DEVICE_NAME ?? 'notes', person, signing, bootstrap, log: say });
   } else if (!existsSync(join(dir, '.git'))) {
     mkdirSync(dir, { recursive: true });
-    await initWorkspace(dir, env.KURAA_WORKSPACE_NAME ?? 'Notes');
+    await initWorkspace(dir, env.KURAA_WORKSPACE_NAME ?? 'Notes', { notes: true });
   }
   const h = await startHost({
     dir,

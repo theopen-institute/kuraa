@@ -27,6 +27,7 @@ import { DeletedFiles } from './deleted-files.js';
 import { RoomCache } from './room-cache.js';
 import { serialQueue } from './serial.js';
 import { NAME_FILE, cleanName, initWorkspace, readWorkspaceName, writeWorkspaceName } from './workspace.js';
+import { NOTES_TYPES } from './workspaceFormat.js';
 import { extensionOf, newRunId, Runner, type RunOptions } from './runner.js';
 import { HostRuns } from './runs-service.js';
 import { DeviceData, DeviceShelves } from './deviceData.js';
@@ -210,6 +211,11 @@ export interface HostOptions {
    * standard list is @kuraa-writer/features). None by default: the host imports none.
    */
   features?: HostFeature[];
+  /**
+   * A notes workspace (0601 §2: its format file requires `kuraa-notes`), as startHost finds it: the host has the types it
+   * holds alone (NOTES_TYPES: Markdown) and no feature, whatever it is given, and knows the name.
+   */
+  notes?: boolean;
   /**
    * Whether one of the device's features is on here (0417 §10: Settings › Host), as the hub's settings say:
    * what runs code (0427 §6) is read only from those on. Absent, each as its manifest's `onByDefault` says.
@@ -604,11 +610,12 @@ export class Host {
     const identity = options.identity;
     this.git = repositoryAt(this.dir, {}, options.gitProgram === undefined ? {} : { program: options.gitProgram });
     if (identity) this.git.setAuthor(identity);
-    const formats = options.types ?? standardTypes;
+    // A notes workspace: Markdown alone, so that this host reads and merges its files as the notes app does (0601 §2).
+    const formats = (options.types ?? standardTypes).filter((t) => !options.notes || (!isShownType(t) && NOTES_TYPES.includes(t.id)));
     this.allTypes = formats.filter((t): t is DocumentType => !isShownType(t));
     this.shown = formats.filter(isShownType);
     for (const t of this.allTypes) this.registry.register(t);
-    this.features = new HostFeatures(this.featurePort(), options.features, options.manifests, options.points);
+    this.features = new HostFeatures(this.featurePort(), options.notes ? [] : options.features, options.manifests, options.points);
     // Features' file types (their companions, say): always on, and merged by, whether or not the feature is on (0082).
     const featureTypes = this.features.types();
     for (const t of featureTypes) this.registry.register(t);
@@ -1985,6 +1992,7 @@ export class Host {
 
   private featurePort(): import('./features.js').FeaturePort {
     return {
+      notes: () => !!this.options.notes,
       budget: () => this.budget.budget(),
       onBudget: (fn) => this.onBudget(fn),
       onMemoryLow: (fn) => this.onMemoryLow(fn),

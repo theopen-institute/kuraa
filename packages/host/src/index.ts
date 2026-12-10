@@ -3,6 +3,7 @@ import { Host, type CloseOptions, type HostOptions } from './host.js';
 import { withComponents } from './component-packages.js';
 import { localUrl } from './http.js';
 import { startLibgitThread } from './repositoryThreaded.js';
+import { isNotesWorkspace } from './workspaceFormat.js';
 
 export { Host, DEFAULT_TIMINGS, type CloseOptions, type CloseStep, type HostOptions, type HostTimings, type TreeEntry } from './host.js';
 export { HttpError } from './errors.js';
@@ -126,7 +127,9 @@ export async function startHost(given: StartOptions): Promise<RunningHost | Kept
   // The components named by package (0196): their features, formats and data, before the host is made.
   const options = await withComponents(given);
   const token = options.token ?? randomBytes(18).toString('base64url');
-  const host = new Host({ ...options, token });
+  // A notes workspace (0601 §2): opened as one, with Markdown alone, whatever this host was given.
+  const notes = options.notes ?? (await isNotesWorkspace(options.dir));
+  const host = new Host({ ...options, token, notes });
   const address = await host.start();
   const close = (o?: CloseOptions) => host.close(o);
   return address ? { host, url: localUrl(address), token, close } : { host, token, close };

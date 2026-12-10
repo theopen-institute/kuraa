@@ -72,6 +72,10 @@ themselves? I don't want formats pulled into the core."* They are already, and s
   Kuraa, and never used, would lock the notes host out the moment a component declares a name. A notes workspace says it
   is one (in `.kuraa/workspace.json`, its kind), and Kuraa, opening it, has nothing on there but the Markdown format, and
   offers nothing else to turn on: it then writes no name the notes host does not know. 0208 is not changed for it.
+  *Amended (2026-12-10, the owner choosing it, §5 step 2):* the kind is a 0208 name itself, `kuraa-notes`, in
+  `.kuraa/format.json`, not a field of `.kuraa/workspace.json`, which a Kuraa from before reads nothing of: such a Kuraa
+  would read a notes workspace's files by all of its types (an `.Rmd` as a document, merged by blocks, where the notes
+  host merges it by lines), and the name makes it pause saving there instead, and there alone.
 
 ## 3. The spike
 
@@ -231,6 +235,20 @@ In this order, each its own step:
    said in `.kuraa/format.json`: Pandoc Markdown's name, written by every host that has the format into each workspace
    it may change, as 0208's names are, the merge version moved if merging must read it. And a notes workspace's kind,
    with Kuraa turning on nothing there but the Markdown format.
+
+   *Amended (2026-12-10), the owner choosing it:* the kind alone, for now. Of the formats only Pandoc Markdown, and the
+   dialects made of it (R Markdown), merge their own way, and the notes host loads the Markdown format, so it merges a
+   `.md` as Kuraa does; the format's name, written into every workspace, would have every Kuraa up to 0.26 pause saving
+   in every one until updated, against a host without the Markdown format that there is not. It is written once there
+   is one. **Built**: `kuraa-notes` is a core name (`workspaceFormat.ts`, `NOTES`), every Kuraa from now on knows it, and
+   it is written only where a notes workspace is made (`initWorkspace(…, { notes: true })`, the notes app's). A host
+   finding it as it starts (`startHost`) opens the workspace as one (`HostOptions.notes`): the types it holds alone
+   (`NOTES_TYPES`, Markdown; no shown type) and no feature, whatever it was given, so the client, which offers new files
+   by the host's types and reads each file's type from it, offers nothing else, and the workspace's components list is
+   empty. A host that opened a workspace as any other, finding the name come into it, does not know it, and pauses
+   saving there until the workspace is opened again. Differing types between devices were already safe (merging.ts:
+   devices whose merge signatures differ do not both make merges, 0038); the kind keeps Kuraa's signature there the
+   notes host's, so that both may.
 3. **BareKit on JavaScriptCore.** Its framework is 3.2 MB against V8's 89 MB. In the spike it ran nothing, not even the
    three-line script (no line on the channel, no exit, the app's memory up to 200 MB), where V8's ran it at once: whether
    that is how the spike starts it, a fault in bare-kit 2.5.1's JavaScriptCore build on macOS, or the addons (built for

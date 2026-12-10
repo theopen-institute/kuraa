@@ -51,6 +51,7 @@ import { SAVING_BATTERY } from '../paces.js';
 import { BEFORE_LET_IN, MIN_PROTOCOL, PROTOCOL, PeerLink, protocolsMeet, readHeads, readData, type ControlMessage, type DataFrame } from './link.js';
 import { dataRefs } from './data.js';
 import { Away } from './away.js';
+import { ServerWord } from './serverWord.js';
 
 export interface NodeOptions {
   /** The repository's working tree. */
@@ -175,23 +176,6 @@ export function saidByPeer(x: unknown, max = 200): string {
   const s = String(x ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g, ' ');
   return s.length > max ? `${s.slice(0, max)}…` : s;
 }
-/**
- * A server's word for where its web side is (0268): an origin alone, `https://<domain>[:port]` (or plain HTTP on this
- * computer, for tests), nothing else; null if not one.
- */
-export function webOriginOf(x: unknown): string | null {
-  if (typeof x !== 'string' || x.length > 300) return null;
-  let u: URL;
-  try {
-    u = new URL(x);
-  } catch {
-    return null;
-  }
-  const local = u.protocol === 'http:' && (u.hostname === 'localhost' || u.hostname === '127.0.0.1');
-  if ((u.protocol !== 'https:' && !local) || u.username || u.password || u.origin !== x) return null;
-  return u.origin;
-}
-
 /** On a server, whose port anyone reaches (0112): a stranger's time to be let in, and how many may wait at once. */
 const SERVER_HELLO_MS = 15_000;
 const MAX_UNACCEPTED = 64;
@@ -275,6 +259,8 @@ export class PeerNode {
   private readonly transfer: GitTransfer;
   /** The app going to the background and coming back, and a round in the background (away.ts). */
   private readonly away: Away;
+  /** What the workspace's servers say of themselves: health, web sides, and which a release would leave behind (serverWord.ts). */
+  private readonly serverWord: ServerWord;
   // Kept for the firewall, which must answer at once; and for links let in before their device was out (isOut).
   private removedKeys = new Set<string>();
   /**
@@ -613,6 +599,17 @@ export class PeerNode {
       busy: () => this.transfer.busy(),
       log: (m) => this.o.log(m),
     });
+    // What the workspace's servers say of themselves, and what it reaches of this node.
+    this.serverWord = new ServerWord({
+      git: () => this.o.git,
+      identity: this.identity,
+      hints: () => this.hints,
+      isOut: (device) => this.removedKeys.has(device),
+      can: (device, cap) => this.can(device, cap),
+      isServerDevice: (device) => this.isServerDevice(device),
+      rulesVersion: () => this.access.policy?.rulesVersion ?? 12,
+      shown: (link) => this.events.shown?.(link),
+    });
     this.bridge = new GitBridge({
       stateDir: o.stateDir,
       // As much as it may, but never past the room on the disk less what is kept free (0121).
@@ -875,19 +872,9 @@ export class PeerNode {
     return this.net.publicAddress;
   }
 
-  /** Each server's web side as it last said (0268), by its device: what is kept in the repository's settings, up to date. */
-  private readonly serverWeb = new Map<string, string | null>();
-
-  /** The web sides of the workspace's servers (0268), as each last said: where its pages published are. */
-  async serverWebOrigins(): Promise<{ device: string; web: string }[]> {
-    const said = await this.o.git.settingsMatching('^kuraa-server\\..*\\.web$');
-    const out: { device: string; web: string }[] = [];
-    for (const [name, value] of said) {
-      const device = /^kuraa-server\.([0-9a-f]{64})\.web$/.exec(name)?.[1];
-      const web = webOriginOf(value);
-      if (device && web && this.isServerDevice(device)) out.push({ device, web });
-    }
-    return out.sort((a, b) => (a.web < b.web ? -1 : a.web > b.web ? 1 : 0));
+  /** The web sides of the workspace's servers (0268), as each last said (serverWord.ts, serverWebOrigins). */
+  serverWebOrigins(): Promise<{ device: string; web: string }[]> {
+    return this.serverWord.serverWebOrigins();
   }
 
   /**
@@ -1007,23 +994,9 @@ export class PeerNode {
     return this.access.isServerDevice(device);
   }
 
-  /**
-   * The servers of this workspace that a release speaking `release` would no longer sync with, and that will not follow
-   * it on their own (0293): each a server still, as the workspace's records say, that last said it does not update
-   * itself, and whose protocols do not meet the release's (by this workspace's rules, 0121). A server never heard
-   * from since this release is not known, and not listed.
-   */
-  async serversLeftBehind(release: { protocol: number; min: number }): Promise<{ key: string; name: string; release: string | null }[]> {
-    const rules = this.access.policy?.rulesVersion ?? 12;
-    const members = await this.identity.members();
-    const out: { key: string; name: string; release: string | null }[] = [];
-    for (const [key, s] of Object.entries(this.hints.servers)) {
-      const member = members.find((m) => m.key === key);
-      if (!member || this.removedKeys.has(key) || !this.isServerDevice(key) || s.updatesItself) continue;
-      if (protocolsMeet(release, { protocol: s.protocol, min: s.min }, rules)) continue;
-      out.push({ key, name: member.name, release: s.release });
-    }
-    return out;
+  /** The servers of this workspace that a release speaking `release` would leave behind (0293: serverWord.ts, serversLeftBehind). */
+  serversLeftBehind(release: { protocol: number; min: number }): Promise<{ key: string; name: string; release: string | null }[]> {
+    return this.serverWord.serversLeftBehind(release);
   }
 
   /** What a device does by its kind (0121: Policy.can), as the records said when the members last changed. */
@@ -1272,18 +1245,8 @@ export class PeerNode {
       this.tunnels.heardAlso(link, m.entries);
     }
     else if (m.type === 'health') {
-      // Only a server's word (0121): numbers shown in its view, nothing done by them; and where its web side is (0268).
-      if (this.can(link.key, 'exposed')) {
-        const web = webOriginOf(m.web);
-        link.health = { freeBytes: m.freeBytes ?? null, lastFetch: m.lastFetch ?? null, lowOnSpace: m.lowOnSpace === true, web };
-        this.events.shown?.(link);
-        // Where its pages published are (0268), kept for when it is not connected.
-        if (web !== this.serverWeb.get(link.key)) {
-          this.serverWeb.set(link.key, web);
-          const name = `kuraa-server.${link.key}.web`;
-          await (web ? this.o.git.setSetting(name, web) : this.o.git.unsetSetting(name)).catch(() => undefined);
-        }
-      }
+      // Only a server's word (0121), and where its web side is (0268): serverWord.ts.
+      await this.serverWord.health(link, m);
     }
     else if (m.type === 'present') {
       link.present = new Set(m.keys);

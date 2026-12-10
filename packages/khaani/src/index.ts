@@ -12,8 +12,8 @@ import { routeError } from '@kuraa-writer/feature-kit';
 import { COMMIT_LINE, contribute, defineHost, route, type FileChange, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import { documentHref, documentIdFields, documentIdIn, documentIdOf, newDocumentId, pathForTitle, proseWords } from '@kuraa-writer/feature-kit/workspace';
 import { historiesFrom, withEdited } from '@kuraa-writer/sets/contract';
-import { bodyFor, datedIn, isKind, KIND, KIND_FIELD, newProjectFile, PROJECT_FILE, projectFileOf, projectFolder, fieldValues, kindFrom, conceptMapFrom, readProject, withKindsFrom, withProjectCode, workflow, type Step, type KhaaniDocument, type Kind, type Project } from './method.js';
-import { COPY_KINDS, MAKE_PROJECT, MAP_CODE, MAPS, NEW_DOCUMENT, PROJECT, PROJECT_CODE, PROJECT_WORDS, PROJECTS, SET_KIND, UNMAKE_PROJECT } from './routes.js';
+import { bodyFor, DATE_FIELD, datedIn, isKind, KIND, KIND_FIELD, OLD_KIND_FIELD, newProjectFile, PROJECT_FILE, projectFileOf, projectFolder, fieldValues, kindFrom, conceptMapFrom, readProject, withKindsFrom, withProjectCode, workflow, type Step, type KhaaniDocument, type Kind, type Project } from './method.js';
+import { COPY_KINDS, MAKE_PROJECT, MOVE_KINDS, MAP_CODE, MAPS, NEW_DOCUMENT, PROJECT, PROJECT_CODE, PROJECT_WORDS, PROJECTS, SET_KIND, UNMAKE_PROJECT } from './routes.js';
 import { ProjectWords } from './wordlog.js';
 import { checkShape, starterFields, type Shape } from '@kuraa-writer/format-kit/shapes';
 import type { DocumentType } from '@kuraa-writer/format-kit';
@@ -186,7 +186,11 @@ export async function projectOf(ctx: WorkspaceContext, project: Project, changes
   // Documents of no kind whose field says one, as the project copies kinds from it: copied at a click.
   const from = project.kindsFrom;
   const said = from ? unkinded.filter((u) => kindFrom(u.fields, from)).length : 0;
-  const steps: Step[] = said && from ? [{ id: `copy:${from.field}`, text: `${said} ${said === 1 ? 'document says its' : 'documents say their'} kind in “${from.field}”`, about: project.folder, label: 'Copy their kinds', action: { copy: from.field } }, ...done.steps] : done.steps;
+  const copy: Step[] = said && from ? [{ id: `copy:${from.field}`, text: `${said} ${said === 1 ? 'document says its' : 'documents say their'} kind in “${from.field}”`, about: project.folder, label: 'Copy their kinds', action: { copy: from.field } }] : [];
+  // Documents whose kind is still in the field that said it before 0597, moved to the new one at a click.
+  const old = unkinded.filter((u) => isKind(u.fields[OLD_KIND_FIELD]?.[0])).length;
+  const move: Step[] = old ? [{ id: `move:${OLD_KIND_FIELD}`, text: `${old} ${old === 1 ? 'document says its' : 'documents say their'} kind in “${OLD_KIND_FIELD}”, now “${KIND_FIELD}”`, about: project.folder, label: `Move to “${KIND_FIELD}”`, action: { move: OLD_KIND_FIELD } }] : [];
+  const steps: Step[] = [...move, ...copy, ...done.steps];
   return { documents: done.documents, steps, unkinded };
 }
 
@@ -279,8 +283,9 @@ export const khaaniFeature = defineHost({
           ctx.tell({ changed: true });
           return { folder };
         })),
-        // A new document of a kind, in the kind's folder in the project: its header its title, its kind and what it
-        // was written from (by id: given one where it has none), its body what the kind begins with.
+        // A new document of a kind, in the kind's folder in the project: its header its title, its kind, what it was
+        // written from (by id: given one where it has none) and the day it is dated (the client's, whose day it is), its
+        // body what the kind begins with.
         route(NEW_DOCUMENT, ({ body, person }) => one(async () => {
           const project = await projectAt(folderParam(body.folder));
           const kind: Kind = body.kind;
@@ -309,6 +314,7 @@ export const khaaniFeature = defineHost({
           if (from) fields.from = [from];
           if (body.argument) fields.argument = body.argument.trim();
           if (body.code && kind === 'concept-map') fields.code = body.code;
+          if (body.date) fields[DATE_FIELD] = body.date;
           // Begun from its kind's shape, or the workspace's in its place where one applies to it (0586 step 4), and
           // recording its version where that shape says so.
           const inEffect = await ctx.service(SHAPES_SERVICE)?.shapes().catch(() => null);
@@ -362,6 +368,19 @@ export const khaaniFeature = defineHost({
           if (changes.length) await ctx.setHeaders(changes, { message: `Khaani kinds copied from “${body.from.field}” into ${changes.length} ${changes.length === 1 ? 'document' : 'documents'}`, by: person });
           ctx.tell({ changed: true });
           return { copied: changes.length };
+        })),
+        route(MOVE_KINDS, ({ body, person }) => one(async () => {
+          const folder = folderParam(body.folder);
+          const text = await ctx.read(projectFileOf(folder));
+          if (text === null) throw routeError('not-found', `${folder || 'The top level'} is not a Khaani project`);
+          const { unkinded } = await projectOf(ctx, readProject(folder, text));
+          const changes = unkinded.flatMap((u) => {
+            const kind = u.fields[OLD_KIND_FIELD]?.[0];
+            return isKind(kind) ? [{ path: u.path, fields: { [KIND_FIELD]: kind, [OLD_KIND_FIELD]: null } }] : [];
+          });
+          if (changes.length) await ctx.setHeaders(changes, { message: `Khaani kinds moved from “${OLD_KIND_FIELD}” to “${KIND_FIELD}” in ${changes.length} ${changes.length === 1 ? 'document' : 'documents'}`, by: person });
+          ctx.tell({ changed: true });
+          return { moved: changes.length };
         })),
         route(SET_KIND, async ({ body, person }) => {
           const type = ctx.typeOf(body.path);

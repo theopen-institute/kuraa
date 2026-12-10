@@ -16,6 +16,7 @@
     "allow-updates-size",
     "allow-closing-saved",
     "allow-closing-steps",
-    "allow-quit-now"
+    "allow-quit-now",
+    "allow-page-console"
   ]
 }

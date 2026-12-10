@@ -392,6 +392,25 @@ pub fn quit_now(app: AppHandle, webview: Webview) -> Result<(), String> {
     Ok(())
 }
 
+/// What a page says on its console (console.log, .warn, .error and the rest, and its uncaught errors), said on the app's
+/// stderr beside the host's log, where the app was started with KURAA_PAGE_CONSOLE (`pnpm edge --attach`): the whole
+/// app's output in one terminal. Without it the page is never told to send it (desktop.rs), and a line sent anyway is
+/// dropped. Async, so a page logging a lot never holds up the main thread.
+#[tauri::command]
+pub async fn page_console(webview: Webview, level: String, text: String) -> Result<(), String> {
+    if page_console_on() {
+        let level = if matches!(level.as_str(), "log" | "info" | "warn" | "error" | "debug") { level.as_str() } else { "log" };
+        let text: String = text.chars().take(20_000).collect();
+        eprintln!("[page {}] {level}: {text}", webview.label());
+    }
+    Ok(())
+}
+
+/// Whether the pages' consoles are said on stderr (KURAA_PAGE_CONSOLE set, and not to 0).
+pub fn page_console_on() -> bool {
+    std::env::var_os("KURAA_PAGE_CONSOLE").is_some_and(|v| !v.is_empty() && v != "0")
+}
+
 /// What a test asked the page to work out (testing.rs), answered. Only in the tests' build: a release has no such
 /// command, and no page is given it (0136).
 #[cfg(feature = "test-control")]

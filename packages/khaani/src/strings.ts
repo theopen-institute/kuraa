@@ -41,6 +41,8 @@ export const S = {
   datedHead: 'Date',
   add: (kind: string) => `New ${kind.toLowerCase()}`,
   titlePlaceholder: (kind: string) => `Title of the new ${kind.toLowerCase()}…`,
+  quickObservation: 'New observation',
+  quickObservationPlaceholder: 'What did you observe? A title, then Enter',
   none: (many: string) => `No ${many.toLowerCase()} yet.`,
   from: 'From',
   fromMissing: (x: number) => `${plural(x, 'link', 'links')} to a document not in the project`,
@@ -76,6 +78,7 @@ export const S = {
   kindOf: (value: string) => `The kind “${value}” says`,
   noKind: 'No kind',
   copyInto: (x: number) => `Copy into ${plural(x, 'document', 'documents')}`,
+  moved: (x: number) => `${plural(x, 'document', 'documents')} now ${x === 1 ? 'says its kind' : 'say their kinds'} in “khaani-type”.`,
   copied: (x: number, field: string) => `${plural(x, 'document', 'documents')} given ${x === 1 ? 'its kind' : 'their kinds'} from “${field}”.`,
   cancel: 'Cancel',
   // The dashboard's figures.

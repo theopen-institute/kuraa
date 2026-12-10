@@ -37,7 +37,7 @@ const claims = (m: KhaaniDocument) => claimsOf.value.get(m.path) ?? { claims: []
 function write(from: KhaaniDocument, kind: Kind, e: MouseEvent, argument?: string) {
   const s = makeStep(p.everyStep.value, from.path, kind, argument);
   if (s) void p.run(s, e);
-  else void p.make(kind, titleFrom(kind, from.title, argument), from.path, argument);
+  else void p.make(kind, titleFrom(kind, from.title, argument), { from: from.path, argument });
 }
 </script>
 

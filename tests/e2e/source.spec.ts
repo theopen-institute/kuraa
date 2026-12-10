@@ -66,6 +66,19 @@ test('edits in the source view reach the document and the file', async ({ browse
   await expect(editor.locator('strong')).toHaveText('deep');
 });
 
+test('⌥⌘S (Ctrl+Alt+S) shows the source, and the text again, from where you type', async ({ browser }) => {
+  const path = await create('# Notes\n\nThe tide was out.\n');
+  const page = await open(browser, 'Sam', path);
+  const editor = page.getByTestId('editor');
+  await editor.getByText('The tide was out.').click();
+  await page.keyboard.press('ControlOrMeta+Alt+s');
+  await expect(source(page)).toContainText('The tide was out.');
+  await source(page).locator('.cm-line', { hasText: 'The tide' }).click();
+  await page.keyboard.press('ControlOrMeta+Alt+s');
+  await expect(source(page)).toHaveCount(0);
+  await expect(editor.getByText('The tide was out.')).toBeVisible();
+});
+
 test('one person in the source view and one in the rich view, in the same paragraph, both keep their text', async ({ browser }) => {
   const path = await create('# Notes\n\nThe tide was out.\n\nLight rain all morning.\n');
   const ada = await open(browser, 'Ada', path);

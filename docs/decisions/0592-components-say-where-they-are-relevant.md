@@ -5,7 +5,7 @@ features is a workspace's, and so how Settings › Components is laid out
 ([0585](0585-components-listed-by-what-they-are.md)). Who may change a workspace's settings
 ([0201](0201-settings-the-hosts-the-workspaces-and-yours.md)) is unchanged.
 
-**Status: steps 1 to 3 built** (the contract; the levels moved; Settings › Components by level). Step 4 not yet.
+**Status: built** (the contract; the levels moved; Settings › Components by level; the wiki).
 
 > Asked for by the owner (2026-12-10): *"Components are still kind of a mess. I think the underlying reason is that the
 > semantics are wrong. Components themselves may need to declare where they are relevant and to whom. For example,
@@ -80,7 +80,7 @@ Components section.
    and its settings for the workspace, on its page); what was said before carried over: a feature you hid, off for
    you; a workspace's `on` for a feature now a person's, no longer read; *hidden for you* gone (built, below).
 3. **Settings › Components laid out by level**, as above, the filter gone (built, below).
-4. **The wiki**: *Using Kuraa*'s pages on Settings and on each feature, where they say who switches it.
+4. **The wiki**: *Using Kuraa*'s pages on Settings and on each feature, where they say who switches it (built, below).
 
 ### Step 1: the contract
 
@@ -141,6 +141,15 @@ Components section.
   (*Show all*), everything. What keeps a feature from working is said in its row wherever it is listed, where before
   *For you* and *For this device* left it out.
 - **Components from elsewhere**, its owner's, stays beneath the whole list, not beneath a page or *Needs attention*.
+
+### Step 4: the wiki
+
+*Using Kuraa* says, under Components, which features are yours, the workspace's and the device's, and how Settings ›
+Components is laid out (steps 2 and 3, with them); its overview of Settings names the parts; Kuraa Khaani says it is
+the workspace's, turned on for everyone by whoever may change its settings; keys are entered on a feature's page.
+*Working together* names the two Default or This device menus where they now are; *Running a host* says each person
+turns on the features they use, and each workspace those that organise it; *Making components* says the scope a
+manifest leaves unsaid (step 1) and that only a person's features are grouped by `category`.
 
 ## Not decided
 

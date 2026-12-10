@@ -13,12 +13,12 @@ import { COMMIT_LINE, contribute, defineHost, route, type FileChange, type Works
 import { documentHref, documentIdFields, documentIdIn, documentIdOf, newDocumentId, pathForTitle, proseWords } from '@kuraa-writer/feature-kit/workspace';
 import { historiesFrom, withEdited } from '@kuraa-writer/sets/contract';
 import { bodyFor, datedIn, isKind, KIND, KIND_FIELD, newProjectFile, PROJECT_FILE, projectFileOf, projectFolder, fieldValues, kindFrom, conceptMapFrom, readProject, withKindsFrom, withProjectCode, workflow, type Step, type KhaaniDocument, type Kind, type Project } from './method.js';
-import { COPY_KINDS, MAKE_PROJECT, MAP_CODE, NEW_DOCUMENT, PROJECT, PROJECT_CODE, PROJECT_WORDS, PROJECTS, SET_KIND, UNMAKE_PROJECT } from './routes.js';
+import { COPY_KINDS, MAKE_PROJECT, MAP_CODE, MAPS, NEW_DOCUMENT, PROJECT, PROJECT_CODE, PROJECT_WORDS, PROJECTS, SET_KIND, UNMAKE_PROJECT } from './routes.js';
 import { ProjectWords } from './wordlog.js';
-import { checkShape, type Shape } from '@kuraa-writer/format-kit/shapes';
+import { checkShape, starterFields, type Shape } from '@kuraa-writer/format-kit/shapes';
 import type { DocumentType } from '@kuraa-writer/format-kit';
 import { readsBody, SHAPE_VALUES, shapeId, shapeName, SHAPES, starterBody } from './shapes.js';
-import { basesOf, SHAPE_DEFINITIONS, SHAPES_SERVICE, shapeInPlaceOf } from '@kuraa-writer/shapes/contract';
+import { basesOf, inFolders, SHAPE_DEFINITIONS, SHAPES_SERVICE, shapeInPlaceOf } from '@kuraa-writer/shapes/contract';
 
 export * from './method.js';
 
@@ -106,7 +106,10 @@ export function lastChanges(ctx: WorkspaceContext, changesOf = commitChanges(ctx
 
 /** A project's documents of a kind, their links resolved, the next steps they leave; and those of no kind. */
 export async function projectOf(ctx: WorkspaceContext, project: Project, changes?: (paths: readonly string[]) => Promise<Map<string, string | null>>) {
-  const all = await readAll(ctx, project.folder);
+  const shapesService = ctx.service(SHAPES_SERVICE);
+  // Templates are set aside (0591 §3): a concept map saved as a template is no concept map of the project.
+  const aside = (await shapesService?.setAside?.().catch(() => null)) ?? [];
+  const all = (await readAll(ctx, project.folder)).filter((r) => !inFolders(r.path, aside));
   const byId = new Map<string, string>();
   for (const r of all) {
     const id = documentIdIn(r.fields);
@@ -115,7 +118,7 @@ export async function projectOf(ctx: WorkspaceContext, project: Project, changes
   const known = new Set(all.map((r) => r.path));
   // Each document's kind's shape (0586): its own, or the workspace's in its place where Shapes says one is (a project's
   // concept map extending Khaani's, step 4), with the ids it answers to for a link (its own and those it extends).
-  const inEffect = await ctx.service(SHAPES_SERVICE)?.shapes().catch(() => null);
+  const inEffect = await shapesService?.shapes().catch(() => null);
   const shapeOf = new Map<string, { shape: Shape; ids: string[] }>();
   for (const r of all) {
     const kind = r.fields[KIND_FIELD];
@@ -224,6 +227,25 @@ export const khaaniFeature = defineHost({
           }
           return { projects, codes };
         }),
+        // Each project's concept maps (0589), their headers alone: links to them in its documents made codes.
+        route(MAPS, async () => {
+          const folders = await projectFolders(ctx);
+          // A concept map saved as a template is none of the project's (0591 §3).
+          const aside = (await ctx.service(SHAPES_SERVICE)?.setAside?.().catch(() => null)) ?? [];
+          const maps: { folder: string; path: string; id: string; title: string; code: string | null }[] = [];
+          for (const p of await ctx.list()) {
+            if (inFolders(p, aside)) continue;
+            const folder = folders.filter((f) => !f || p.startsWith(`${f}/`)).sort((a, b) => b.length - a.length)[0];
+            const type = folder === undefined || ctx.belongsTo(p) !== null ? null : ctx.typeOf(p);
+            if (folder === undefined || !type?.header) continue;
+            const t = (await ctx.live(p)) ?? (await ctx.read(p, { maxBytes: 4_000_000 }));
+            const fields = t === null ? null : type.header.read(t);
+            const id = fields ? documentIdIn(fields) : null;
+            if (!fields || !id || fields[KIND_FIELD] !== 'concept-map') continue;
+            maps.push({ folder, path: p, id, title: text(fields.title) ?? stemOf(p), code: text(fields.code) });
+          }
+          return { maps };
+        }),
         route(PROJECT, async ({ query }) => {
           const folder = folderParam(query.folder);
           const t = await ctx.read(projectFileOf(folder));
@@ -287,10 +309,11 @@ export const khaaniFeature = defineHost({
           if (from) fields.from = [from];
           if (body.argument) fields.argument = body.argument.trim();
           if (body.code && kind === 'concept-map') fields.code = body.code;
-          const head = type.header.write('', fields);
-          // Begun from its kind's shape, or the workspace's in its place where one applies to it (0586 step 4).
+          // Begun from its kind's shape, or the workspace's in its place where one applies to it (0586 step 4), and
+          // recording its version where that shape says so.
           const inEffect = await ctx.service(SHAPES_SERVICE)?.shapes().catch(() => null);
           const shape = (inEffect && shapeInPlaceOf(inEffect, shapeId(kind), { path, fields, type: type.id })) || SHAPES[kind];
+          const head = type.header.write('', { ...fields, ...starterFields(shape) });
           const initial = bodyFor(kind, { argument: body.argument }) + starterBody(type, kind, shape);
           const made = await ctx.create([{ path, text: initial ? type.header.withBody(head, initial) : head }], { message: `Write ${KIND[kind].one.toLowerCase()} ${title}`, by: person });
           if (!made.created.length) throw routeError('conflict', made.skipped[0]?.why ?? `${path} was not made`);

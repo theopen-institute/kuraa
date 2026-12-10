@@ -4,9 +4,10 @@
 // opened; a document saved as a template; the folder's template for new
 // documents chosen, and ＋ with the folder shown beginning a document with it,
 // its title to type; the templates folder an ordinary one again, its documents
-// staying.
+// staying. With shapes (0591): a draft begun from its folder's shape, and a
+// document made from a shape by name in New from template….
 import { expect, test } from '@playwright/test';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { E2E } from './env.js';
 
@@ -82,4 +83,41 @@ test('a templates folder: new documents from its templates, a document saved as 
   await expect(page.getByTestId(`mark:templates:${kit}`)).toHaveCount(0);
   await expect.poll(() => existsSync(join(E2E.dir, `${kit}/.kuraa-templates.yml`))).toBe(false);
   expect(existsSync(join(E2E.dir, `${kit}/scene.md`))).toBe(true);
+});
+
+// Templates and shapes joined (0591): a shape applying to a folder begins New document there; a shape of the
+// workspace's chosen by a field's value is offered in New from template…, and begins the document made from it.
+test('shapes beside templates: a draft begun from its folder’s shape, a document made from a shape by name', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const visits = `visits-${id}`;
+  mkdirSync(join(E2E.dir, '.kuraa/shapes'), { recursive: true });
+  writeFileSync(join(E2E.dir, `.kuraa/shapes/visit-${id}.yml`), `id: visit-${id}\nname: Visit\napplies: { folder: ${visits} }\nbody: section(notes) any*\nparts:\n  notes: { heading: { words: [Notes], id: notes }, content: "any*" }\n`);
+  writeFileSync(join(E2E.dir, `.kuraa/shapes/talk-${id}.yml`), `id: talk-${id}\nname: Talk ${id}\napplies: { field: shape, is: talk-${id} }\nbody: section(questions) any*\nparts:\n  questions: { heading: { words: [Questions], id: questions }, content: "any*" }\n`);
+  expect((await doc(`${visits}/first.md`, '---\ntitle: First\n---\n\nAt dawn.\n')).status).toBe(201);
+
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  // New document in the folder the visit shape applies to: begun with its section, its title to type.
+  await page.getByTestId(`folder:${visits}`).click();
+  await page.getByRole('button', { name: 'New document', exact: true }).click();
+  await expect(page.getByTestId('editor')).toContainText('Notes');
+  await page.getByTestId('editor').locator('h1.editor-title').click();
+  await page.keyboard.type(`Second ${id}`);
+  const made = page.locator(`[role="treeitem"][aria-current="page"]`);
+  await expect(made).toHaveAttribute('data-path', new RegExp(`^${visits}/`));
+  const draftPath = (await made.getAttribute('data-path'))!;
+  await expect.poll(() => readIn(draftPath)).toContain(`title: Second ${id}`);
+  expect(readIn(draftPath)).toContain('## Notes {#notes}');
+
+  // New from template…: the talk shape offered after the templates, and a document made from it.
+  await page.getByTestId(`folder:${visits}`).click({ button: 'right' });
+  await page.getByTestId('context:new-from-template').click();
+  const dialog = page.getByTestId('new-from-template');
+  await dialog.getByTestId(`template-shape:talk-${id}`).check();
+  await dialog.getByTestId('template-title').fill('With the keeper');
+  await expect(dialog.getByTestId('template-path')).toContainText(`${visits}/with-the-keeper.md`);
+  await dialog.getByTestId('template-create').click();
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(() => readIn(`${visits}/with-the-keeper.md`)).toContain('title: With the keeper');
+  expect(readIn(`${visits}/with-the-keeper.md`)).toContain(`shape: talk-${id}`);
+  expect(readIn(`${visits}/with-the-keeper.md`)).toContain('## Questions {#questions}');
 });

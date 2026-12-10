@@ -18,7 +18,7 @@ const codings = (path: string): Coding[] => {
   return readdirSync(folder).filter((n) => /^@[0-9a-f]{64}\.jsonld$/.test(n)).flatMap((n) => JSON.parse(readFileSync(join(folder, n), 'utf8')).items).filter((i: { motivation: string }) => i.motivation === 'classifying');
 };
 const quoteOf = (c: Coding) => c.target.selector.find((s) => s.type === 'TextQuoteSelector')?.exact;
-const codebook = () => JSON.parse(readFileSync(join(E2E.dir, '.kuraa/codebook.jsonld'), 'utf8'))['@graph'].filter((n: { type: string }) => n.type === 'Concept') as { id: string; prefLabel: string; color?: string }[];
+const codebook = () => (existsSync(join(E2E.dir, '.kuraa/codebook.jsonld')) ? JSON.parse(readFileSync(join(E2E.dir, '.kuraa/codebook.jsonld'), 'utf8'))['@graph'] : []).filter((n: { type: string }) => n.type === 'Concept') as { id: string; prefLabel: string; color?: string }[];
 
 async function settingsSave(page: Page, testid: string, on: boolean, url: string) {
   const saved = page.waitForResponse((r) => r.url().endsWith(url) && r.request().method() === 'PATCH');
@@ -286,4 +286,83 @@ test('a #tag written in the text made a code when clicked: of the document as a 
   await page.getByTestId('settings-close').click();
   expect(errors).toEqual([]);
   await api(`/api/files?path=${encodeURIComponent(path)}`, { method: 'DELETE' });
+});
+
+test('a link to a Khaani concept map made a code when its # is clicked: of the paragraph above a line of links, or of the paragraph it is in (0589)', async ({ page }) => {
+  const run = Date.now().toString(36);
+  const folder = `khaani-${run}`;
+  const mapPath = `${folder}/dignity.md`;
+  const path = `${folder}/visit.md`;
+  const id = `map${run}`;
+  const MAP = `---\ntitle: dignity ${run}\nkuraa-document-id: ${id}\nkhaani: concept-map\n---\n\n## Observations\n`;
+  const TEXT = `She smiled when I came. [dignity ${run}](doc:${id}) Then she spoke.\n\nShe spoke of her grandson.\n\n[dignity ${run}](doc:${id})\n\nA [link elsewhere](https://example.org).\n`;
+  for (const [p, content] of [[`${folder}/.kuraa-khaani.yml`, '# Kuraa Khaani project\n'], [mapPath, MAP], [path, TEXT]]) {
+    expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: p, content }) })).status).toBe(201);
+  }
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`/?token=${E2E.token}&name=Ada`);
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  await openComponents(page);
+  for (const f of ['annotations', 'coding', 'khaani']) if (!(await page.getByTestId(`feature-${f}`).isChecked())) await settingsSave(page, `feature-${f}`, true, `/api/features/${f}`);
+  await page.getByTestId('settings-close').click();
+  // A project's folder is its dashboard (0570), where its documents are opened.
+  await page.getByTestId(`folder:${folder}`).click();
+  await page.getByRole('button', { name: 'visit', exact: true }).click();
+  await expect(page.locator('.editor-scroll[data-features~="annotations"]')).toBeVisible();
+  const editor = page.getByTestId('editor');
+  const read = () => readFileSync(join(E2E.dir, path), 'utf8');
+
+  // Recognised, and nothing changed: a # after each link to the concept map, none after another link.
+  const marks = editor.getByTestId('link-code');
+  await expect(marks).toHaveCount(2);
+  expect(read()).toBe(TEXT);
+  expect(codings(path)).toHaveLength(0);
+  const before = codebook().length;
+
+  // The line of one link: its #, the code box with the map's title; the paragraph above chosen, shown, coded; the line
+  // taken out of the text, and the map told the code it explains.
+  const box = page.getByTestId('codebox');
+  await marks.last().click();
+  await expect(box).toBeVisible();
+  await expect(box.getByTestId('codebox-input')).toHaveValue(`dignity ${run}`);
+  await box.getByTestId('codebox-place:passage').click();
+  await expect(box.getByTestId('codebox-place:passage')).toHaveText('The paragraph above');
+  await expect(editor.locator('.annotations-now', { hasText: 'She spoke of her grandson.' })).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(box).toHaveCount(0);
+  await expect(marks).toHaveCount(1);
+  await expect.poll(() => codings(path).length).toBe(1);
+  expect(codings(path).map(quoteOf)).toEqual(['She spoke of her grandson.']);
+  await expect.poll(read).not.toContain(`\n[dignity ${run}](doc:${id})\n`);
+  expect(codebook().length).toBe(before + 1);
+  const code = codebook().find((c) => c.prefLabel === `dignity ${run}`)!;
+  await expect.poll(() => readFileSync(join(E2E.dir, mapPath), 'utf8')).toContain(`code: ${code.id}`);
+
+  // The link in a paragraph's text: the map's code offered first; the paragraph it is in, without it, coded; the link
+  // taken out with the space before it.
+  await marks.first().click();
+  await expect(box.getByTestId('codebox-input')).toHaveValue(`dignity ${run}`);
+  await expect(box.getByTestId('codebox-code').first()).toContainText(`dignity ${run}`);
+  await expect(box.getByTestId('codebox-place:passage')).toHaveText('The paragraph');
+  await expect(box.getByTestId('codebox-place:passage')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Enter');
+  await expect(box).toHaveCount(0);
+  await expect(marks).toHaveCount(0);
+  await expect.poll(() => codings(path).length).toBe(2);
+  expect(codings(path).map(quoteOf).sort()).toEqual(['She smiled when I came. Then she spoke.', 'She spoke of her grandson.']);
+  await expect.poll(read).toContain('She smiled when I came. Then she spoke.\n');
+  expect(read()).toContain('[link elsewhere](https://example.org)');
+  expect(codebook().length).toBe(before + 1);
+
+  // Undo puts the link back, its # with it; its code stays given.
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(marks).toHaveCount(1);
+  expect(codings(path)).toHaveLength(2);
+
+  await openComponents(page);
+  for (const f of ['khaani', 'coding', 'annotations']) await settingsSave(page, `feature-${f}`, false, `/api/features/${f}`);
+  await page.getByTestId('settings-close').click();
+  expect(errors).toEqual([]);
+  for (const p of [path, mapPath, `${folder}/.kuraa-khaani.yml`]) await api(`/api/files?path=${encodeURIComponent(p)}`, { method: 'DELETE' });
 });

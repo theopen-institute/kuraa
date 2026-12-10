@@ -8,6 +8,7 @@
 // passage coded with a code, and those under it, across the workspace). A file shown as it is (./shown; 0511: a PDF):
 // its passages, and it as a whole, coded. A #tag written in the text (0584: a line of them, as Notion and Obsidian code
 // a page): marked, and clicked, made a code of the document as a whole or of the paragraph above, the tag then taken out.
+// A link a component says stands for a code (0589, `coding.links`: a link to a Khaani concept map) likewise, by a # after it.
 import { TextSelection } from 'prosemirror-state';
 import { UNDO_STEP } from '@kuraa-writer/prosemirror-kit';
 import { Decoration, type EditorView } from 'prosemirror-view';
@@ -20,7 +21,8 @@ import { CODEBOOK, codeTree, resolveCode, type Code, type Codebook } from '../co
 import { openCodeBox, openMenu, type Suggestion } from './codebox.js';
 import { shownFile } from './shown.js';
 import { CHANGE_CODEBOOK, CODEBOOK_NOW, CODED, COUNTS, RETRIEVE, type CodebookChange } from '../routes.js';
-import { CODE_SCOPES, CODEBOOK_SERVICE, codesUnder, type CodebookCode, type CodebookService } from '../contract.js';
+import { CODE_LINKS, CODE_SCOPES, CODEBOOK_SERVICE, codesUnder, type CodebookCode, type CodebookService, type CodeLink } from '../contract.js';
+import { codeLinksIn, linkRemoval, textWithout, type CodeLinkBlock } from '../links.js';
 import { tagKey, tagsOfLine, type Tag } from '../tags.js';
 
 const CODE_KEYS = 'Mod-Alt-u';
@@ -254,31 +256,44 @@ function removeTag(view: EditorView, label: string, near: number) {
   view.dispatch(tr.setMeta(UNDO_STEP, true));
 }
 
-/** Where a tag's code was last given (the document as a whole, or the paragraph above): offered first the next time. */
-let tagPlace: 'document' | 'passage' = 'document';
+/** Where a code made of something written was last given (the document as a whole, or a passage): offered first next time. */
+let writtenPlace: 'document' | 'passage' = 'document';
+
+/** Something written in the text that names a code (a #tag, 0584; a link that stands for one, 0589), to be made one. */
+interface Written {
+  /** Where it is in the text, shown meanwhile; and the element clicked, the box placed by it. */
+  at: { from: number; to: number };
+  element: HTMLElement;
+  /** The name the code box opens with. */
+  label: string;
+  /** The passage it codes, named in the box (`The paragraph above`), where there is one; else why there is none. */
+  passage: { name: string; range: { from: number; to: number } | null; quote: string; none: string };
+  /** Once the code is given (made, perhaps, first): it taken out of the text, and whoever is told of it. */
+  given(view: EditorView, id: string): void;
+}
 
 /**
- * The code box for a tag in the text (`tag`, of `line`), opened with its name: the code chosen or made is given where
- * chosen (the document as a whole, or the paragraph above), as yours, and the tag then taken out of the text. False
- * where it cannot be opened (no room).
+ * The code box for something written in the text that names a code (`Written`), opened with its name: the code chosen
+ * or made is given where chosen (the document as a whole, or the passage it codes), as yours, and what was written then
+ * taken out of the text (`given`). False where it cannot be opened (no room).
  */
-function openTagCoding(store: Doc, view: EditorView, line: TagLine, tag: Tag, element: HTMLElement): boolean {
+function openWrittenCoding(store: Doc, view: EditorView, w: Written): boolean {
   const { ctx } = store.base;
   const room = ctx.state;
   if (!room || view.isDestroyed) return false;
   store.base.closeOpen();
   const codes = codesOf(ctx);
-  const at = tagRange(line, tag);
-  const above = paragraphAbove(view.state.doc, line.pos);
-  const anchors = above ? { from: room.anchorAt(above.from, 1), to: room.anchorAt(above.to, -1) } : null;
-  const quote = above ? view.state.doc.textBetween(above.from, above.to, ' ') : '';
-  let place: 'document' | 'passage' = above ? tagPlace : 'document';
+  const { at, passage } = w;
+  const range = passage.range;
+  const anchors = range ? { from: room.anchorAt(range.from, 1), to: room.anchorAt(range.to, -1) } : null;
+  const quote = passage.quote;
+  let place: 'document' | 'passage' = range ? writtenPlace : 'document';
   const show = () => {
-    store.tag = { ...at, passage: place === 'passage' ? above : null };
+    store.tag = { ...at, passage: place === 'passage' ? range : null };
     store.base.redrawNow();
   };
   show();
-  const r = element.getBoundingClientRect();
+  const r = w.element.getBoundingClientRect();
   const closed = () => {
     store.closeBox = null;
     store.tag = null;
@@ -290,11 +305,11 @@ function openTagCoding(store: Doc, view: EditorView, line: TagLine, tag: Tag, el
     at: { left: r.left, top: r.top, bottom: r.bottom },
     point: false,
     whole: true,
-    initial: tag.label,
+    initial: w.label,
     places: {
       choices: [
         { id: 'document', label: 'The document', title: 'The document as a whole' },
-        { id: 'passage', label: 'The paragraph above', title: above ? `“${quote.length > 90 ? `${quote.slice(0, 90)}…` : quote}”` : 'There is no paragraph above this tag', disabled: !above },
+        { id: 'passage', label: passage.name, title: range ? `“${quote.length > 90 ? `${quote.slice(0, 90)}…` : quote}”` : passage.none, disabled: !range },
       ],
       chosen: place,
       change: (id) => {
@@ -305,7 +320,7 @@ function openTagCoding(store: Doc, view: EditorView, line: TagLine, tag: Tag, el
     codes: () => suggestions(codes.book, ctx.path),
     choose: (choice) => {
       const where = place;
-      if (above) tagPlace = where;
+      if (range) writtenPlace = where;
       closed();
       void ('id' in choice ? Promise.resolve(choice.id) : newCode(ctx, codes, choice.label, ctx.path)).then((id) => {
         const state = ctx.state;
@@ -316,13 +331,111 @@ function openTagCoding(store: Doc, view: EditorView, line: TagLine, tag: Tag, el
           state.update({ set: { [String(item.id)]: { item, ...anchors } as unknown as Json } });
           store.base.tell();
         } else if (!codeDocument(store, view, codes, id)) return;
-        removeTag(view, tag.label, at.from);
+        w.given(view, id);
       });
     },
     cancel: () => closed(),
   });
   store.base.tell();
   return true;
+}
+
+/** The code box for a tag in the text (`tag`, of `line`): given to the document as a whole or the paragraph above. */
+function openTagCoding(store: Doc, view: EditorView, line: TagLine, tag: Tag, element: HTMLElement): boolean {
+  const above = paragraphAbove(view.state.doc, line.pos);
+  const at = tagRange(line, tag);
+  return openWrittenCoding(store, view, {
+    at,
+    element,
+    label: tag.label,
+    passage: { name: 'The paragraph above', range: above, quote: above ? view.state.doc.textBetween(above.from, above.to, ' ') : '', none: 'There is no paragraph above this tag' },
+    given: (v) => removeTag(v, tag.label, at.from),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Links that stand for codes (0589): a link a component says is a code's (`coding.links`: a Khaani concept map's), as
+// notes from Notion code a passage by linking the page that explains the code. Marked by a # just after it; clicked,
+// the code box opens with the code's name, given to the document as a whole or to the passage the link codes (on a line
+// of links, the paragraph above; in a paragraph's text, that paragraph), and the link then taken out of the text.
+
+/** What the components contributing to `coding.links` say a link in a document stands for: the first to say. */
+function linkedCode(path: string | undefined, href: string): CodeLink | null {
+  if (!path || !ownCtx) return null;
+  for (const { value } of ownCtx.contributions(CODE_LINKS)) {
+    try {
+      const said = value.linked(path, href);
+      if (said) return said;
+    } catch {
+      // One that fails says nothing.
+    }
+  }
+  return null;
+}
+
+/** The document's links that stand for codes, by block (`codeLinksIn`); none where no component says of any. */
+function codeLinkBlocks(doc: Node, path: string | undefined): CodeLinkBlock[] {
+  if (!path || !ownCtx || !ownCtx.contributions(CODE_LINKS).length) return [];
+  return codeLinksIn(doc, (href) => linkedCode(path, href));
+}
+
+/** The passage a link codes, as it will be once the link is out of the text: the paragraph above a line of links, or the paragraph it is in. */
+function linkPassage(doc: Node, block: CodeLinkBlock, i: number): Written['passage'] {
+  if (block.alone) {
+    const above = paragraphAbove(doc, block.pos);
+    return { name: 'The paragraph above', range: above, quote: above ? doc.textBetween(above.from, above.to, ' ') : '', none: 'There is no paragraph above this link' };
+  }
+  const start = block.pos + 1;
+  const end = block.pos + block.size - 1;
+  const gone = linkRemoval(doc, block, i);
+  const quote = textWithout(doc, block, gone);
+  // Its ends where the text stays: a link at the paragraph's end (or start) is not part of what is coded.
+  const range = { from: gone.from <= start ? Math.min(end, gone.to) : start, to: gone.to >= end ? Math.max(start, gone.from) : end };
+  return { name: 'The paragraph', range: quote.trim() && range.to > range.from ? range : null, quote, none: 'The paragraph has no text but the link' };
+}
+
+/**
+ * A link that stands for a code taken out of the text, in one step (Undo puts it back): the link to the same address
+ * nearest where it was, as the text is now, with what goes with it (`linkRemoval`). Nothing where the document may not
+ * be changed.
+ */
+function removeCodeLink(view: EditorView, path: string, href: string, near: number) {
+  if (view.isDestroyed || !view.editable) return;
+  let best: { block: CodeLinkBlock; i: number; d: number } | null = null;
+  for (const block of codeLinkBlocks(view.state.doc, path)) {
+    for (const [i, l] of block.links.entries()) {
+      const d = Math.abs(l.from - near);
+      if (l.href === href && (!best || d < best.d)) best = { block, i, d };
+    }
+  }
+  if (!best) return;
+  const { from, to } = linkRemoval(view.state.doc, best.block, best.i);
+  // Its own undo step: given once the code is (made), it may land beside another edit (0537).
+  view.dispatch(view.state.tr.delete(from, to).setMeta(UNDO_STEP, true));
+}
+
+/** The code box for a link that stands for a code (the `i`th of `block`), opened with the code's name. */
+function openLinkCoding(store: Doc, view: EditorView, block: CodeLinkBlock, i: number, element: HTMLElement): boolean {
+  const { ctx } = store.base;
+  const link = block.links[i]!;
+  const codes = codesOf(ctx);
+  // The code it says it is already, by its name now (merged codes followed), else the name it gives.
+  const was = link.link.code ? resolveCode(codes.book, link.link.code) : null;
+  const label = was && !was.deleted ? was.label : link.link.label;
+  return openWrittenCoding(store, view, {
+    at: { from: link.from, to: link.to },
+    element,
+    label,
+    passage: linkPassage(view.state.doc, block, i),
+    given: (v, id) => {
+      try {
+        link.link.given?.(id);
+      } catch {
+        // Whoever said what it stands for is told; its failing changes nothing here.
+      }
+      removeCodeLink(v, ctx.path, link.href, link.from);
+    },
+  });
 }
 
 /**
@@ -529,11 +642,28 @@ function editor(base: Store): KindEditor {
   };
   const who = (g: Group) => [...new Set(g.list.map((s) => (s.mine ? 'you' : authorIn(ctx, s.item, s.person).name || 'someone')))];
   let mountedView: EditorView | null = null;
+  let linksStops: (() => void)[] = [];
   /** A tag in the text clicked (not a selection made over it, nor a click with a key held): its code box (0584). */
   const tagClicked = (e: MouseEvent) => {
     const view = mountedView;
     const element = e.target instanceof Element ? e.target.closest('.coding-hashtag') : null;
     if (!view || view.isDestroyed || !(element instanceof HTMLElement) || e.button !== 0 || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey) return;
+    // A link's # (0589): its code box, whatever the selection, as the # is no text to select.
+    if (element.classList.contains('coding-link-code')) {
+      e.preventDefault();
+      base.safely('make a link a code', undefined, () => {
+        const pos = view.posAtDOM(element, 0);
+        let best: { block: CodeLinkBlock; i: number; d: number } | null = null;
+        for (const block of codeLinkBlocks(view.state.doc, ctx.path)) {
+          for (const [i, l] of block.links.entries()) {
+            const d = Math.abs(l.to - pos);
+            if (!best || d < best.d) best = { block, i, d };
+          }
+        }
+        if (best && best.d <= 1) openLinkCoding(store, view, best.block, best.i, element);
+      });
+      return;
+    }
     if (!view.state.selection.empty) return;
     base.safely('make a tag a code', undefined, () => {
       const pos = view.posAtDOM(element, 0);
@@ -581,6 +711,14 @@ function editor(base: Store): KindEditor {
             const { from, to } = tagRange(l, t);
             const now = store.tag?.from === from;
             decos.push(Decoration.inline(from, to, { class: `coding-hashtag${now ? ' annotations-now' : ''}`, title: `Make “${t.label}” a code` }));
+          }
+        }
+        // Links that stand for codes (0589): each followed by a #, to be clicked; the link quiet, still a link. The one
+        // being made a code shown meanwhile.
+        for (const block of codeLinkBlocks(doc, ctx.path)) {
+          for (const l of block.links) {
+            if (store.tag?.from === l.from) decos.push(Decoration.inline(l.from, l.to, { class: 'annotations-now' }));
+            decos.push(Decoration.widget(l.to, () => linkCodeMark(l.link.label), { side: 1, key: `link-code:${l.href}:${l.link.label}`, ignoreSelection: true }));
           }
         }
         const passage = store.tag?.passage;
@@ -681,13 +819,29 @@ function editor(base: Store): KindEditor {
       codes.listeners.add(redraw);
       mountedView = view;
       view.dom.addEventListener('click', tagClicked);
+      // What links stand for, as those who say it come to know more (0589): the text drawn again.
+      linksStops = (ownCtx?.contributions(CODE_LINKS) ?? []).map(({ value }) => value.onChange?.(redraw) ?? (() => {}));
     },
     unmounted: () => {
       codes.listeners.delete(redraw);
       mountedView?.dom.removeEventListener('click', tagClicked);
       mountedView = null;
+      for (const stop of linksStops) stop();
+      linksStops = [];
     },
   };
+}
+
+/** The # after a link that stands for a code (0589): clicked, its code box; never text, so never the caret's. */
+function linkCodeMark(label: string) {
+  const s = document.createElement('span');
+  s.className = 'coding-hashtag coding-link-code';
+  s.contentEditable = 'false';
+  s.textContent = '#';
+  s.title = `Make “${label}” a code`;
+  s.dataset.testid = 'link-code';
+  s.addEventListener('mousedown', (e) => e.preventDefault());
+  return s;
 }
 
 /** A point coded, as it is shown while pointed at: a pin between two characters, in its code's colour. */

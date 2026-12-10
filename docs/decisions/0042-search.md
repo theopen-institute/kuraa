@@ -29,5 +29,5 @@ files; case; phrases that look like options or patterns; a room's unsaved text);
 `packages/client/test/compare.test.ts` (finding a match in the document as the editor shows it);
 `tests/e2e/search.spec.ts`.
 
-**Not yet:** regular expressions, whole words, replacing across files, and searching other branches
+**Not yet:** ~~regular expressions~~ ([0593](0593-search-by-regular-expressions-kept-live.md)), whole words, replacing across files, and searching other branches
 or past versions.

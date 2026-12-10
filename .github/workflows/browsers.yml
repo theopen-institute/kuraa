@@ -45,7 +45,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.test == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The whole suite in one engine: Chromium 26 minutes, WebKit and Firefox past 30 (2026-12-10, cancelled at it).
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:

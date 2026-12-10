@@ -4,7 +4,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { definePage, SPEND, type FeatureStatus } from '@kuraa-writer/page-kit';
-import { activeFeatures, chosenOn, FeatureContexts, FeatureMessages, pageFeatures, type FeatureApp } from '../src/features.js';
+import { activeFeatures, chosenOn, FeatureContexts, hiddenAsChoices, FeatureMessages, pageFeatures, type FeatureApp } from '../src/features.js';
 import { loadPersonFeatures, savePersonFeatures, useDeviceFeatures } from '../src/featureScopes.js';
 import type { HubApi } from '../src/hubApi.js';
 
@@ -28,18 +28,27 @@ describe('a person’s and a device’s features in use', () => {
   const all = [taps, menus, theme, words];
   const asFeature = pageFeatures();
   const clients = Object.fromEntries(all.map((s) => [s.id, asFeature(definePage(s.id, () => ({})))]));
-  const ids = (hidden: string[], choices = { person: {}, device: {} }) => activeFeatures(clients, all, hidden, new FeatureContexts(app, new FeatureMessages(), () => all), choices).map((f) => f.feature.id);
+  const ids = (choices = { person: {}, device: {} }) => activeFeatures(clients, all, new FeatureContexts(app, new FeatureMessages(), () => all), choices).map((f) => f.feature.id);
 
-  it('are as switched, else as on by default; hiding is a workspace’s features’ alone', () => {
+  it('are as switched, else as on by default; a workspace’s on for everyone in it (0592)', () => {
     expect(chosenOn(taps, { person: {}, device: {} })).toBe(true);
     expect(chosenOn(menus, { person: {}, device: {} })).toBe(false);
     expect(chosenOn(menus, { person: {}, device: { menus: true } })).toBe(true);
     // A person's switch is not a device's.
     expect(chosenOn(theme, { person: {}, device: { theme: false } })).toBe(true);
     expect(chosenOn(theme, { person: { theme: false }, device: {} })).toBe(false);
-    expect(ids([])).toEqual(['taps', 'theme', 'words']);
-    expect(ids(['taps', 'theme', 'words'])).toEqual(['taps', 'theme']);
-    expect(ids([], { person: { theme: false }, device: { taps: false, menus: true } })).toEqual(['menus', 'words']);
+    expect(ids()).toEqual(['taps', 'theme', 'words']);
+    expect(ids({ person: { theme: false, words: false }, device: { taps: false, menus: true } })).toEqual(['menus', 'words']);
+  });
+
+  it('carry over what someone hid before 0592: a person’s switched off where not switched already, a workspace’s let go', () => {
+    const graph = status('graph', { scope: 'person', onByDefault: true });
+    const list = [theme, words, graph];
+    expect(hiddenAsChoices(['graph', 'words', 'gone'], list, { theme: true })).toEqual({ theme: true, graph: false });
+    // Switched already: kept as it is; nothing to carry over, the same switches.
+    const chosen = { graph: true };
+    expect(hiddenAsChoices(['graph'], list, chosen)).toBe(chosen);
+    expect(hiddenAsChoices(['words'], list, chosen)).toBe(chosen);
   });
 
   it('a person’s: kept in the browser too, for where the hub keeps none of your settings', () => {

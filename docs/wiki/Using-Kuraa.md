@@ -182,19 +182,26 @@ before the page sees it, so in Safari Kuraa's Settings are ⌥⌘, (the desktop 
 
 The sidebar, the file tree in it, Preview, Search, the Outline and **Running code** (the code session
 in the document's ⋯ menu, and **Packages…**) are **components**, each a feature
-on by default that a workspace can turn off (Settings › Components, under *For this workspace*): the core draws no
+on by default that you can turn off for yourself (Settings › Components, under *For you*): the core draws no
 navigation, only what is done to files, and with no layout on, a menu at the upper left (the
 workspaces, **New file**, **Files…** and **Settings…**:
 [decisions 0087](../decisions/0087-navigation-is-made-of-components.md),
 [0089](../decisions/0089-preview-search-and-outline-are-components.md),
 [0092](../decisions/0092-running-code-is-a-component.md)). A component's keys are said once and bound
 by the core, which refuses keys something else has ([0091](../decisions/0091-the-feature-runtime-commands-and-places.md)).
-Not every feature is a workspace's to switch. A few are about **the device**: the menu bar, pop-up menus, taps
+Each feature is switched at one level, by where it is relevant and to whom
+([0592](../decisions/0592-components-say-where-they-are-relevant.md)). Most are about **you**, ways of seeing and
+working that nobody else notices (Composition mode, Corkboard and outline, Search, Preview, Running code, the theme
+editor…): on or off for you in every workspace, in Settings › Components under *For you*, the same on all your
+devices or (**This device**) only here. A few are about **the workspace**, how it is organised or what its documents
+hold for everyone (Document details, Shapes, Document sets, Links, Annotations with Comments and Coding, Kuraa
+Khaani, Templates, Publish, the Editor): on or off for everyone in it, switched by whoever may change its settings,
+under *For this workspace*. A few are about **the device**: the menu bar, pop-up menus, taps
 felt on a phone and notifications. Each is on or off for the computer or phone you are on, in **Settings › This
 device**, which also holds their settings for it (which notifications this device shows: the kinds are yours, on
-every device). A feature the device cannot run (the menu bar in a browser, say) is not listed there ([0548](../decisions/0548-a-device-lists-what-it-can-run.md)). A few are about **you**, as the theme editor is: on or off for you in every workspace, and with none
-open, in Settings › Components under *For you*. Settings › Components lists every component under **All**, each
-saying how it stands for you (on or off for the open workspace, hidden for you; on or off for you; on or off for this
+every device). A feature the device cannot run (the menu bar in a browser, say) is not listed there ([0548](../decisions/0548-a-device-lists-what-it-can-run.md)).
+Settings › Components lists every component under **All**, each
+saying how it stands for you (on or off for the open workspace; on or off for you; on or off for this
 device, or not used on it) with its one switch where it is switched
 ([0417](../decisions/0417-feature-5-shell-and-surfaces.md) §10). Its other choices show only those switched at one
 level: *For this workspace*, *For you*, *For this device*; and, while any do, **Needs attention**: what keeps from
@@ -335,6 +342,13 @@ into the templates folder, making a `Templates` folder where there is none. **Te
 chooses one for the folder: a new document made there (＋ with the folder shown) begins with its text, the title left for you
 to type, and nothing is saved until you type ([0211](../decisions/0211-templates.md)).
 
+Templates work with **shapes**, which say what a kind of document must hold. Where a folder has no template chosen and a
+shape applies to it, a new document there begins with what the shape requires: its headings, its fields. The shapes
+written in your workspace that you choose for a document by name are listed in **New from template…** and **Template for
+new documents…** after the templates. A template is checked against its shape as any document is, so you see where it no
+longer fits, but it is not counted as one of that kind elsewhere: a concept map saved as a template is not on the project's
+dashboard, nor offered when you link to a concept map ([0591](../decisions/0591-templates-and-shapes-joined.md)).
+
 ## A folder as one text
 
 Beside a folder's **Corkboard** and **Outline** is its **Text**: all the documents in it, all through it, one after
@@ -461,11 +475,12 @@ that writes something makes the new document, linked, in the kind's folder (*Fie
 kind makes one by a title (for a field memo, after asking which observation it is written from). A new document begins
 with what its kind requires: a concept map with its three headings.
 
-Open, a document of a kind shows what its kind asks of it under its title (the **Shapes** component,
-[0586](../decisions/0586-shapes.md)): a field memo's **Observation**, a click opening it, × removing it, and **Choose an Observation…**
-listing the workspace's observations to link another; and, where something is missing or out of place, how many things
-(*2 to put right*), opening to the list, each with what puts it right (**Add Arguments**, adding the heading where it
-belongs). In the text, a missing section shows as a faint line where it belongs, with the same **Add**; a concept map
+Open, a document of a kind says so under its title, quietly (*Field memo*), then shows what its kind asks of it (the
+**Shapes** component, [0586](../decisions/0586-shapes.md), [0594](../decisions/0594-a-documents-kind-under-its-title.md)):
+a field memo's **Observation**, a click opening it, × removing it, and **Choose an Observation…** listing the
+workspace's observations to link another. Click the kind to make it another (a concept map, say: its header's `khaani:`
+changes). Where something is missing or out of place, a small dot follows the kind, and the same menu lists it under the
+kinds, each with what puts it right (*Arguments is missing — Add Arguments*, adding the heading where it belongs). In the text, a missing section shows as a faint line where it belongs, with the same **Add**; a concept map
 keeps its three headings (deleting one is refused, and says why; their words are yours to change), and pressing Enter
 in its Observations list offers the observations and memos to link the new item to.
 
@@ -478,6 +493,12 @@ added, or one given as `null` taken away; whatever it does not say stays Khaani'
 in the documents it applies to (a concept map is still a concept map, for a link wanting one). Khaani follows it too: its new concept maps begin with the workspace's sections, and its next steps ask only for those. **New shape** begins one
 of the workspace's own, applied to the documents whose header says `shape:` its id, or those in a folder. A shape written
 with a component's own id is refused and said so, not preferred.
+
+A shape may also have its documents remember which version of it they were written to: given `record-version: true`,
+each new document of it says `shape-version: 2` (its version then) in its header. Nothing needs the field, and Khaani's
+own kinds leave it out. Where a document says an older version than the shape's now, the menu of its kind says
+so (*Written to version 1 of Concept map, which is at version 2 now*) beside what changed, and **Mark it as written to
+version 2** brings the number up. A document that does not fit its shape, for whatever reason, is always saved as it is.
 
 Each line and each kind has a page of its own: click a line's heading (*Field*), a kind's (*Observations*) or its *N
 more…* (⌘-click opens it in a tab; Back returns). A **line's page** sets each observation beside the field memos written
@@ -504,6 +525,14 @@ as a whole, or **The paragraph above** the tag (⌥↑ and ⌥↓ switch; the on
 code there, made where there is none (among the project's codes in a Kuraa Khaani project), and takes the tag out of
 the text; Undo puts it back ([0584](../decisions/0584-tags-in-the-text-made-codes.md)).
 
+In a Kuraa Khaani project, a link to one of the project's concept maps is read the same way, as notes from Notion often
+code a passage by linking the page that explains the code: a small **#** follows each such link, and the link stays a
+link. Click the # and the code box opens with the code the map explains (its `code:`), or, where it names none, the
+map's title. The places are **The document**, and **The paragraph above** for a line of nothing but links, or **The
+paragraph** the link is in. Enter gives the code there and takes the link out of the text (with the space before it);
+a concept map that named no code is made to name the one given. Undo puts the link back
+([0589](../decisions/0589-links-to-concept-maps-made-codes.md)).
+
 ## The sidebar and files
 
 With one tab open, the page runs to the window's top: along it, ‹ and ›, the formatting bar and the document's **⋯**,
@@ -524,7 +553,8 @@ name, with ▾ after it, is a menu: the workspace's other views, where it has so
 folder and what the views add (as **＋** right-clicked) ([decision 0156](../decisions/0156-the-sidebars-header.md),
 [0565](../decisions/0565-the-workspace-at-the-top.md), [0568](../decisions/0568-one-line-one-menu-one-button.md)).
 The name opens the menu of places: the workspaces; apart below them yours, the **Library** and **Devices** (and what other
-components add), the same whichever workspace is open; and **Settings…** at its foot, opened at You. At one of yours, the bar
+components add), the same whichever workspace is open; and **Settings…** at its foot, opened at You. The quiet gear at the
+top line's right opens Settings too ([decision 0590](../decisions/0590-settings-beside-the-workspace-name.md)). At one of yours, the bar
 above it says where what you do there goes, **Into** and the workspace, with its light: choose another there and it opens,
 and you stay where you are. Choosing a workspace in the header's menu shows its files. Which of yours you were at is kept
 for you, not for each workspace, and so is where you were in it: what you typed, the collection or the folders open, how
@@ -604,7 +634,10 @@ words, though its key is what is typed (*Importance to Mateo* for `importance-to
 [0538](../decisions/0538-search-shows-properties-by-name.md)), and by what other components add: an annotation's code
 (`code:harbour`), how many comments (`comments:>2`) ([0218](../decisions/0218-search-properties-from-other-components.md));
 a search saved under a name for everyone in the workspace, and shown as a list of what it finds with a column for each
-condition ([0220](../decisions/0220-saved-searches.md)); **Match case** for the exact text; a result opens the file at the match, [0042](../decisions/0042-search.md),
+condition ([0220](../decisions/0220-saved-searches.md)); a regular expression between slashes, `/sea(s|side)\b/`, beside
+words and conditions, whatever its case (RE2's syntax: no look-arounds or back-references), and what is found kept up to
+date as documents change ([0593](../decisions/0593-search-by-regular-expressions-kept-live.md)); **Match case** for the
+exact text, or a pattern alone in its case; a result opens the file at the match, [0042](../decisions/0042-search.md),
 [0154](../decisions/0154-search-by-words.md)) is opened by the magnifier above the files: its field, and what it finds
 below it (Escape, or ×, clears the field; Escape again goes back to the files: [0156](../decisions/0156-the-sidebars-header.md), [0190](../decisions/0190-the-sidebar-without-its-strip.md));
 CSV files are not searched. **⌘P** goes to a file by a few letters of its title, name or path

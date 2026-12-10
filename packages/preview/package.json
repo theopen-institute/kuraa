@@ -8,6 +8,7 @@
     "label": "Preview",
     "description": "The document rendered beside it, and saved as HTML, Word or PDF (⇧⌘R).",
     "onByDefault": true,
+    "scope": "person",
     "category": "code",
     "host": "./src/index.ts",
     "page": "./src/client.ts",

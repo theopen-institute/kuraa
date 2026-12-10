@@ -20,16 +20,16 @@ const started = (list: ActiveFeature[]): ActiveFeature[] => {
 };
 
 describe('features in the client', () => {
-  it('are used where the host has them on, the workspace too, and the person has not hidden them', () => {
+  it('are used where the host has them on, the workspace too, and a person’s where they have it on', () => {
     const a = page('a');
     const b = page('b');
     const old = page('c');
-    const all = [status('a', true), status('b', true), named('c', true, { requires: { 'kuraa.page': '99.0' } }), status('d', true), status('e', false)];
-    const list = activeFeatures({ a, b, c: old }, all, ['b'], new FeatureContexts(app, new FeatureMessages(), () => all));
+    const all = [status('a', true), { ...status('b', true), scope: 'person' as const }, named('c', true, { requires: { 'kuraa.page': '99.0' } }), status('d', true), status('e', false)];
+    const list = activeFeatures({ a, b, c: old }, all, new FeatureContexts(app, new FeatureMessages(), () => all), { person: { b: false }, device: {} });
     expect(list.map((f) => f.feature.id)).toEqual(['a']);
     // What they are told of how they stand is as it is now.
     let now = [status('a', true)];
-    const [f] = activeFeatures({ a }, now, [], new FeatureContexts(app, new FeatureMessages(), () => now));
+    const [f] = activeFeatures({ a }, now, new FeatureContexts(app, new FeatureMessages(), () => now));
     now = [{ ...status('a', true), settings: { label: 'x' } }];
     expect(f!.ctx.status().settings).toEqual({ label: 'x' });
     expect(f!.status.settings).toEqual({ label: 'x' });
@@ -39,14 +39,14 @@ describe('features in the client', () => {
     const a = page('a');
     let now = [status('a', true)];
     const contexts = new FeatureContexts(app, new FeatureMessages(), () => now);
-    const [first] = activeFeatures({ a }, now, [], contexts);
+    const [first] = activeFeatures({ a }, now, contexts);
     now = [{ ...status('a', true), settings: { more: true } }, status('b', true)];
-    const [again] = activeFeatures({ a }, now, [], contexts);
+    const [again] = activeFeatures({ a }, now, contexts);
     expect(again).toBe(first);
     expect(again!.ctx).toBe(first!.ctx);
     // Assumed (the host has not said yet): what it was assumed to be, until the host says.
     const assumed = new FeatureContexts(app, new FeatureMessages(), () => []);
-    const [x] = activeFeatures({ a }, [{ ...status('a', true), label: 'assumed' }], [], assumed);
+    const [x] = activeFeatures({ a }, [{ ...status('a', true), label: 'assumed' }], assumed);
     expect(x!.status.label).toBe('assumed');
   });
 
@@ -74,7 +74,7 @@ describe('features in the client', () => {
     let now = [status('greeter', true), calling, status('quiet', true)];
     let inUse: ReturnType<typeof activeFeatures> = [];
     const contexts = new FeatureContexts(app, new FeatureMessages(), () => now, () => inUse);
-    const use = () => (inUse = activeFeatures({ greeter, caller, quiet }, now, [], contexts));
+    const use = () => (inUse = activeFeatures({ greeter, caller, quiet }, now, contexts));
     started(use());
     const ctx = inUse.find((f) => f.feature.id === 'caller')!.ctx;
     // Made once, by the provider's page function, and the same each time it is asked.
@@ -110,7 +110,7 @@ describe('features in the client', () => {
     // As assumed until the host says: no manifest's points, none in use as the host has it.
     const assumed = [status('library', true), status('other', true)];
     const contexts = new FeatureContexts(app, new FeatureMessages(), () => [], () => []);
-    const [mine, theirs] = started(activeFeatures({ library, other }, assumed, [], contexts));
+    const [mine, theirs] = started(activeFeatures({ library, other }, assumed, contexts));
     const own = mine!.ctx.service<{ list(): string[] }>('library.references');
     expect(own?.list()).toEqual(['a']);
     expect(mine!.ctx.service('library.references')).toBe(own);
@@ -125,7 +125,7 @@ describe('features in the client', () => {
       named('old', true, { requires: { 'kuraa.page': '5.0' } }),
       named('plain', true, { requires: { 'kuraa.page': '6.0' } }),
     ];
-    const list = activeFeatures({ rows: page('rows'), old: page('old'), plain: page('plain'), unsaid: page('unsaid') }, [...all, status('unsaid', true)], [], new FeatureContexts(app, new FeatureMessages(), () => [...all, status('unsaid', true)]));
+    const list = activeFeatures({ rows: page('rows'), old: page('old'), plain: page('plain'), unsaid: page('unsaid') }, [...all, status('unsaid', true)], new FeatureContexts(app, new FeatureMessages(), () => [...all, status('unsaid', true)]));
     const ctx = (id: string) => list.find((f) => f.feature.id === id)!.ctx;
     expect(list.map((f) => f.feature.id)).toEqual(['rows', 'old', 'plain', 'unsaid']);
     // Refused, saying so, as each is used: the rest of its context is as it was.
@@ -144,7 +144,7 @@ describe('features in the client', () => {
       named('old', true, { requires: { 'kuraa.page': '5.0' } }),
       named('plain', true, { requires: { 'kuraa.page': '6.0' } }),
     ];
-    const list = activeFeatures({ both: page('both'), old: page('old'), plain: page('plain'), unsaid: page('unsaid') }, [...all, status('unsaid', true)], [], new FeatureContexts(app, new FeatureMessages(), () => [...all, status('unsaid', true)]));
+    const list = activeFeatures({ both: page('both'), old: page('old'), plain: page('plain'), unsaid: page('unsaid') }, [...all, status('unsaid', true)], new FeatureContexts(app, new FeatureMessages(), () => [...all, status('unsaid', true)]));
     const ctx = (id: string) => list.find((f) => f.feature.id === id)!.ctx;
     // Refused, saying so, as each is used (its file drags with its files), the rest of its context as it was.
     // Its point's version as it is now (1.1 since 0297's empty folders).
@@ -173,17 +173,19 @@ describe('features in the client', () => {
     expect(heard).toEqual([[{ n: 1 }, 'x.md']]);
   });
 
-  it('are not used while a feature they require is hidden by this person (0146)', () => {
+  it('are not used while a feature they require is switched off for this person (0146)', () => {
     const a = page('a');
     const b = page('b');
     const c = page('c');
-    // b requires a, c requires b: the host has them all on; hiding a takes b and c out of use here.
-    const all = [status('a', true), { ...status('b', true), requires: ['a'] }, { ...status('c', true), requires: ['b'] }];
+    // b requires a, c requires b: the host has them all on; a, a person's, switched off takes b and c out of use here.
+    const all = [{ ...status('a', true), scope: 'person' as const, onByDefault: true }, { ...status('b', true), requires: ['a'] }, { ...status('c', true), requires: ['b'] }];
     const contexts = new FeatureContexts(app, new FeatureMessages(), () => all);
-    expect(activeFeatures({ a, b, c }, all, [], contexts).map((f) => f.feature.id)).toEqual(['a', 'b', 'c']);
-    expect(activeFeatures({ a, b, c }, all, ['a'], contexts).map((f) => f.feature.id)).toEqual([]);
+    expect(activeFeatures({ a, b, c }, all, contexts).map((f) => f.feature.id)).toEqual(['a', 'b', 'c']);
+    expect(activeFeatures({ a, b, c }, all, contexts, { person: { a: false }, device: {} }).map((f) => f.feature.id)).toEqual([]);
+    // Settings says what they wait for.
+    expect(featureRelations(all, { a, b, c }, { person: { a: false }, device: {} }).get('b')!.waitingFor).toEqual(['a']);
     // A required feature the host does not list (not loaded) keeps it out of use too.
-    expect(activeFeatures({ c }, [{ ...status('c', true), requires: ['gone'] }], [], contexts)).toEqual([]);
+    expect(activeFeatures({ c }, [{ ...status('c', true), requires: ['gone'] }], contexts)).toEqual([]);
   });
 
   it('read what the features in use contribute to their own points through their context (0146)', () => {
@@ -191,18 +193,18 @@ describe('features in the client', () => {
     const rows = page('rows');
     const stars = page('stars', { contributes: [contribute(ROWS, { badge: (p: string) => `★ ${p}` })] });
     const broken = page('broken', { contributes: [contribute(ROWS, { badge: () => { throw new Error('no'); } })] });
-    const all = [named('rows', true, { provides: { 'rows.badges': '1.0' } }), named('stars', true, { uses: { 'rows.badges': '1.0' } }), named('broken', true, { uses: { 'rows.badges': '1.3' } }), status('unsaid', true)];
+    const all = [named('rows', true, { provides: { 'rows.badges': '1.0' } }), { ...named('stars', true, { uses: { 'rows.badges': '1.0' } }), scope: 'person' as const, onByDefault: true }, named('broken', true, { uses: { 'rows.badges': '1.3' } }), status('unsaid', true)];
     const unsaid = page('unsaid', { contributes: [contribute(ROWS, { badge: () => 'not asked' })] });
     const failed: string[] = [];
     let inUse: ActiveFeature[] = [];
     const withPoints: FeatureApp = { ...app, contributions: (f, point) => contributionsFor(f, all.find((s) => s.id === f.id)!.points, point, inUse, (from) => failed.push(from)) };
-    const list = started(activeFeatures({ rows, stars, broken, unsaid }, all, [], new FeatureContexts(withPoints, new FeatureMessages(), () => all)));
+    const list = started(activeFeatures({ rows, stars, broken, unsaid }, all, new FeatureContexts(withPoints, new FeatureMessages(), () => all)));
     inUse = list;
     const ctx = list[0]!.ctx;
     expect(ctx.contributions!(ROWS).map((c) => [c.from, c.value.badge('a.md')])).toEqual([['stars', '★ a.md'], ['broken', undefined]]);
     expect(failed).toEqual(['broken']);
-    // Hidden by this person, a feature's contributions are not asked for; nor one whose manifest does not name the point.
-    inUse = activeFeatures({ rows, stars, broken, unsaid }, all, ['stars'], new FeatureContexts(withPoints, new FeatureMessages(), () => all));
+    // Switched off for this person, a feature's contributions are not asked for; nor one whose manifest does not name the point.
+    inUse = activeFeatures({ rows, stars, broken, unsaid }, all, new FeatureContexts(withPoints, new FeatureMessages(), () => all), { person: { stars: false }, device: {} });
     expect(ctx.contributions!(ROWS).map((c) => c.from)).toEqual(['broken']);
     // A point its manifest does not provide is not its to read.
     expect(() => list[1]!.ctx.contributions!(ROWS)).toThrow(/stars asks for the contributions to rows\.badges 1\.0, which its manifest does not provide/);
@@ -244,7 +246,7 @@ describe('features in the client', () => {
     const newer = page('newer');
     const quiet = page('quiet');
     const all = [named('reader', true, { uses: { 'platform.speech': '1.0' } }), named('speller', true, { requires: { 'platform.spelling': '1.0' } }), named('newer', true, { requires: { 'platform.teleport': '1.0' } }), status('quiet', true)];
-    const list = activeFeatures({ reader, speller, newer, quiet }, all, [], new FeatureContexts(onMac, new FeatureMessages(), () => all));
+    const list = activeFeatures({ reader, speller, newer, quiet }, all, new FeatureContexts(onMac, new FeatureMessages(), () => all));
     // What it needs this device lacks (the spell checker), or this page does not know (a newer contract's): not started.
     expect(list.map((f) => f.feature.id)).toEqual(['reader', 'quiet']);
     const [r, q] = list;
@@ -255,17 +257,17 @@ describe('features in the client', () => {
     expect(() => r!.ctx.platform('spelling')).toThrow(/reader uses the device's spelling without its manifest saying so/);
     expect(() => q!.ctx.platform('speech')).toThrow(/quiet uses the device's speech without its manifest saying so/);
     // Settings says why, in people's words.
-    const relations = featureRelations(all, { reader, speller, newer, quiet }, [], mac);
+    const relations = featureRelations(all, { reader, speller, newer, quiet }, undefined, mac);
     expect(relations.get('speller')!.lacks).toEqual(["the system's spell checker"]);
     expect(relations.get('newer')!.lacks).toEqual(["the system's teleport"]);
     expect(relations.get('reader')!.lacks).toEqual([]);
     // A device offering a service at an older minor than the manifest names (0403): not started, the version said.
     const older = makePlatform({ popupMenus: '1.0' }, async () => null);
     const menus = [named('menus', true, { requires: { 'platform.popupMenus': '1.1' } })];
-    expect(activeFeatures({ menus: page('menus') }, menus, [], new FeatureContexts({ ...app, platform: () => older }, new FeatureMessages(), () => menus))).toEqual([]);
-    expect(featureRelations(menus, { menus: page('menus') }, [], older).get('menus')!.lacks).toEqual(["the system's menus 1.1"]);
+    expect(activeFeatures({ menus: page('menus') }, menus, new FeatureContexts({ ...app, platform: () => older }, new FeatureMessages(), () => menus))).toEqual([]);
+    expect(featureRelations(menus, { menus: page('menus') }, undefined, older).get('menus')!.lacks).toEqual(["the system's menus 1.1"]);
     // In a browser that offers nothing: the reader is used, and has no system voices.
-    const inBrowser = activeFeatures({ reader }, [status('reader', true)], [], new FeatureContexts(app, new FeatureMessages(), () => all));
+    const inBrowser = activeFeatures({ reader }, [status('reader', true)], new FeatureContexts(app, new FeatureMessages(), () => all));
     expect(inBrowser[0]!.ctx.platform('speech')).toBeNull();
   });
 

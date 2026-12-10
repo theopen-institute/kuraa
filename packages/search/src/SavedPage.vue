@@ -2,7 +2,8 @@
 // A saved search shown as a list (0220): a page of Search's own in the main area, named by the search. Every file the
 // search finds (up to a thousand: Search's list), its title and folder, and a column for each property a condition is
 // on with the file's value for it, as the results show them. A heading sorts by its column (again: the other way). A
-// row opens its file (⌘: in a tab). Searched again as the workspace's files change, and on Refresh.
+// row opens its file (⌘: in a tab). Searched again as the workspace's files change (their text too, as Search's host part
+// tells: 0593), and on Refresh.
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { openIn, type PageContext, type PageTabFrame } from '@kuraa-writer/page-kit';
 import { useForHost } from '@kuraa-writer/feature-ui';
@@ -32,12 +33,17 @@ const load = asked.load;
 const properties = useForHost<PropertyList>(['search', 'properties'], () => props.ctx.route(PROPERTIES), { freshMs: 15_000 });
 // The files changed: searched again, after a moment (several changes at once, one search).
 let timer: ReturnType<typeof setTimeout> | undefined;
-const stopChange = props.tab.navigation.onChange(() => {
+const later = () => {
   clearTimeout(timer);
   timer = setTimeout(() => void load(), 500);
+};
+const stopChange = props.tab.navigation.onChange(later);
+const stopMessage = props.ctx.onMessage((m) => {
+  if (m && typeof m === 'object' && !Array.isArray(m) && (m as { found?: unknown }).found) later();
 });
 onBeforeUnmount(() => {
   stopChange();
+  stopMessage();
   clearTimeout(timer);
 });
 
@@ -86,7 +92,8 @@ const columns = computed(() => [{ by: 'title', label: S.listTitle }, { by: 'fold
     <header class="search-saved-head">
       <h2 data-testid="saved-name">{{ name }}</h2>
       <code class="search-saved-query" data-testid="saved-query">{{ query }}</code>
-      <span v-if="result" class="search-saved-count" data-testid="saved-count">{{ result.files.length ? S.listFound(result.files.length, result.truncated) : S.listNothing }}</span>
+      <span v-if="result?.problem" class="search-saved-count search-problem" data-testid="saved-problem">{{ result.problem }}</span>
+      <span v-else-if="result" class="search-saved-count" data-testid="saved-count">{{ result.files.length ? S.listFound(result.files.length, result.truncated) : S.listNothing }}</span>
       <span v-else-if="loading" class="search-saved-count">{{ S.searching }}</span>
       <button type="button" class="search-saved-refresh" :disabled="loading" data-testid="saved-refresh" @click="load">{{ S.refresh }}</button>
     </header>

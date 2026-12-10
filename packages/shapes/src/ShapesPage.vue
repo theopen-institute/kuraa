@@ -105,7 +105,7 @@ async function make(base: string | null) {
             </span>
           </div>
           <p v-if="r.shape" class="shapes-says">
-            {{ applies(r.shape.applies) }} · {{ S.documents(r.count) }} · {{ S.guard[r.shape.guard] }}<template v-if="r.shape.extends"> · {{ S.extendsShape(known.shapes.get(r.shape.extends)?.name ?? r.shape.extends) }}</template>
+            {{ applies(r.shape.applies) }} · {{ S.documents(r.count) }} · {{ S.guard[r.shape.guard] }}<template v-if="r.shape.extends"> · {{ S.extendsShape(known.shapes.get(r.shape.extends)?.name ?? r.shape.extends) }}</template><template v-if="r.shape.recordVersion"> · {{ S.recordsVersion(r.shape.version) }}</template>
           </p>
           <ul v-if="r.problems.length" class="shapes-problems" data-testid="shapes-problems">
             <li v-for="(p, i) in r.problems" :key="i">{{ p.says }}</li>

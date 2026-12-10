@@ -137,6 +137,10 @@
       "type": "string",
       "description": "The shape it starts from."
     },
+    "record-version": {
+      "type": "boolean",
+      "description": "Whether its new documents record its version in their header (shape-version). Off unless said."
+    },
     "fields": {
       "type": "object",
       "additionalProperties": {

@@ -65,6 +65,7 @@ export const ACKNOWLEDGED: { group: AcknowledgedGroup; items: (Acknowledged | Co
       { component: 'MiniSearch' },
       { component: 'Kokoro' },
       { component: 'franc' },
+      { component: 're2js' },
     ],
   },
   {

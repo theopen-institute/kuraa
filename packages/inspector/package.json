@@ -8,6 +8,7 @@
     "label": "Inspector",
     "description": "A column beside the document with its synopsis, details, fields, words, notes, bookmarks and history.",
     "onByDefault": true,
+    "scope": "person",
     "category": "organising",
     "host": "./src/index.ts",
     "page": "./src/client.ts",

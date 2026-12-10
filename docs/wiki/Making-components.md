@@ -154,7 +154,7 @@ component that names it.
 | `@kuraa-writer/references/contract` | `references.sources` (a provider contract: a source of reference libraries, contributed from a provider's person part) and the service point `references.libraries` (the person's libraries, as they switched them) | host |
 | `@kuraa-writer/search/contract` | `search.properties`: properties a search can be narrowed by (`comments:>2`) | host |
 | `@kuraa-writer/sets/contract` | A document set's file and its properties' values, read as the set reads them (`readSet`, `coerce`), and each document's history as its columns | page and host |
-| `@kuraa-writer/shapes/contract` | The point a component gives its shapes to (`SHAPE_DEFINITIONS`, `shapes.definitions` 1.x: what a kind of document must hold, 0586), and the shapes read from what was given (`readShapes`, `shapesOf`; 1.1: the workspace's own, `.kuraa/shapes/<id>.yml`, `WORKSPACE_SHAPES`, laid over what they extend, `extendShape`, `basesOf`); `shapes.workspace` 1.0, the host's service of the shapes in effect (`SHAPES_SERVICE`, `shapeInPlaceOf`), for a component reading its own kinds as a workspace changed them | page and host |
+| `@kuraa-writer/shapes/contract` | The point a component gives its shapes to (`SHAPE_DEFINITIONS`, `shapes.definitions` 1.x: what a kind of document must hold, 0586), and the shapes read from what was given (`readShapes`, `shapesOf`; 1.1: the workspace's own, `.kuraa/shapes/<id>.yml`, `WORKSPACE_SHAPES`, laid over what they extend, `extendShape`, `basesOf`); `shapes.workspace` 1.0, the host's service of the shapes in effect (`SHAPES_SERVICE`, `shapeInPlaceOf`), for a component reading its own kinds as a workspace changed them; 1.1: the folders set aside (`setAside`), the shapes begun by name (`startable`) and what a new document begins with (`starter`); `shapes.set-aside` 1.0, folders whose documents are no documents of their shapes elsewhere (`SET_ASIDE`, `inFolders`: Templates gives its templates folders, 0591) | page and host |
 
 A document's id, the field it is kept in and a link's address are the workspace's, not Links': they are in
 `@kuraa-writer/feature-kit/workspace` (`DOCUMENT_ID_FIELD`, `documentIdIn`, `newDocumentId`, `documentHref`), with
@@ -584,16 +584,25 @@ page part's too, or in its host half's code.
 
 ## Where it is on: scope
 
-A feature's `scope` says who switches it on, and where it runs:
+A feature's `scope` says where it is relevant, and to whom, and so who switches it on
+([0592](../decisions/0592-components-say-where-they-are-relevant.md)). Ask: *if it is on for me and off for you, is
+your copy of the workspace wrong or incomplete?*
 
-- `"workspace"` (the default): on or off for everyone in a workspace, in Settings › Workspace.
-- `"person"`: on for you in every workspace, and with none open, in Settings › You. Its host part, if any, is a
-  `person` part alone.
-- `"device"`: on for this device, in Settings › Host (a menu bar, haptics, a language code runs in). Its host
-  part, if any, only contributes to the core's points for running code (`contributes`) and says what it rests on
-  (`acknowledges`).
+- `"workspace"`, where it is: it changes how a workspace is organised, or what its documents hold for everyone (the
+  fields documents carry, links by id, annotations kept beside documents, a codebook). Everyone in the workspace has
+  it or nobody does; whoever may change the workspace's settings switches it.
+- `"person"`, where nobody else would notice: a way of seeing or working with what is there (a view, a tool, a way of
+  writing). Each person switches it for themselves, in every workspace and with none open. Its host part may have a
+  part for the open workspace (`workspace`: what it reads, its routes) and one for the person (`person`), but no
+  `room` and no `companions`: what a workspace shares is the workspace's. It may have settings for a workspace too,
+  where what it does keeps to something the workspace's (Running code's packages), though no workspace switches it.
+- `"device"`, where it works with the device's hardware or system (a menu bar, haptics, a language code runs in): on
+  for this device. Its host part, if any, only contributes to the core's points for running code (`contributes`) and
+  says what it rests on (`acknowledges`).
 
-`onByDefault` is the default in each.
+A manifest that says none is a person's feature, unless its host half has a `room` or `companions`, which make it the
+workspace's. Say it anyway: it is the first thing a person is told about your component. `onByDefault` is the default
+in each.
 
 ## Its group: category
 

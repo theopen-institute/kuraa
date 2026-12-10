@@ -4,6 +4,8 @@
 // document against its shapes and shows what it finds under the title (./client.ts), and lists them in Settings.
 //
 //   its routes   GET shapes; POST id; POST make: ./routes.ts
+//   it offers    shapes.workspace 1.1: the shapes in effect, the folders set aside (`shapes.set-aside`: templates folders,
+//                0591), the shapes a document may be begun from by name, and what a new document begins with
 //   it writes    a document's id (`kuraa-document-id`, 0182), where a link to it is chosen and it has none; a new shape
 //                file of the workspace's, where one is asked for
 import { offer, routeError } from '@kuraa-writer/feature-kit';
@@ -11,10 +13,12 @@ import { defineHost, route, WORKSPACE_INDEX_SERVICE, type IndexedDocument, type 
 import { documentIdFields, documentIdIn, newDocumentId } from '@kuraa-writer/feature-kit/workspace';
 import { SHAPE_ID, type Shape } from '@kuraa-writer/format-kit/shapes';
 import { parse } from 'yaml';
-import { basesOf, readShapes, SHAPE_DEFINITIONS, SHAPES_SERVICE, shapesOf, WORKSPACE_SHAPES, type ShapeGiven, type ShapeProblem } from './contract.js';
+import { basesOf, inFolders, readShapes, SET_ASIDE, SHAPE_DEFINITIONS, SHAPES_SERVICE, shapesOf, WORKSPACE_SHAPES, type ShapeGiven, type ShapeProblem } from './contract.js';
+import { fieldOf, starterFor } from './start.js';
 import { DOCUMENT_ID, MAKE_SHAPE, SHAPES } from './routes.js';
 
-export { basesOf, extendShape, readShapes, SHAPE_DEFINITIONS, SHAPES_SERVICE, shapeInPlaceOf, shapesOf, WORKSPACE_SHAPES, type ShapesService, type ShapeDefinitions, type ShapeGiven, type ShapeProblem } from './contract.js';
+export { basesOf, extendShape, inFolders, readShapes, SET_ASIDE, SHAPE_DEFINITIONS, SHAPES_SERVICE, shapeInPlaceOf, shapesOf, WORKSPACE_SHAPES, type ShapesService, type ShapesSetAside, type ShapeDefinitions, type ShapeGiven, type ShapeProblem } from './contract.js';
+export { fieldOf, starterFor, starterText } from './start.js';
 
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
 
@@ -78,12 +82,14 @@ export function freeId(wanted: string, taken: (id: string) => boolean): string {
  * The documents a link may name or a shape applies to, by the index's fields and the document's type: each that
  * carries an id or has a shape, its path, id, title and shapes' ids, those its shapes extend among them (a document of
  * a project's concept map is a concept map, for a link wanting one). One with an id and no shape is still listed, so
- * that a link to it is a link to a document found (of no shape), not to one missing.
+ * that a link to it is a link to a document found (of no shape), not to one missing. One in a folder set aside (a
+ * template, 0591 §3) is not listed: it is no document of its shapes elsewhere.
  */
-export function documentsOf(shapes: ReadonlyMap<string, Shape>, documents: readonly IndexedDocument[], typeOf: (path: string) => string | undefined) {
+export function documentsOf(shapes: ReadonlyMap<string, Shape>, documents: readonly IndexedDocument[], typeOf: (path: string) => string | undefined, aside: readonly string[] = []) {
   const out: { path: string; id: string | null; title: string | null; shapes: string[] }[] = [];
   if (!shapes.size) return out;
   for (const d of documents) {
+    if (inFolders(d.path, aside)) continue;
     const own = shapesOf(shapes, { path: d.path, fields: d.fields, type: typeOf(d.path) }).map((s) => s.id);
     const of = [...new Set([...own, ...own.flatMap((id) => basesOf(shapes, id))])];
     if (of.length || d.id) out.push({ path: d.path, id: d.id, title: d.title, shapes: of });
@@ -111,16 +117,47 @@ export const shapesFeature = defineHost({
       clearTimeout(timer);
       timer = setTimeout(() => ctx.tell({ changed: true }), 400);
     };
-    const stops = [...(['save', 'rename', 'delete', 'merge', 'disk'] as const).map((e) => ctx.on(e, changed)), ctx.onContributions(changed)];
+    // A commit too: a folder set aside may have been made (a templates folder's file written).
+    const stops = [...(['save', 'rename', 'delete', 'merge', 'disk', 'commit'] as const).map((e) => ctx.on(e, changed)), ctx.onContributions(changed)];
+    // The folders the components in use set aside (0591 §3); one that fails sets nothing aside.
+    const aside = async (): Promise<string[]> => {
+      const out: string[] = [];
+      for (const c of ctx.contributions(SET_ASIDE)) {
+        try {
+          const folders = await c.value?.folders();
+          if (Array.isArray(folders)) out.push(...folders.filter((f): f is string => typeof f === 'string' && f !== ''));
+        } catch (e) {
+          ctx.log(`${c.from}: the folders it sets aside: ${(e as Error).message}`);
+        }
+      }
+      return [...new Set(out)];
+    };
+    const inEffect = async () => readShapes((await given()).given).shapes;
     return {
-      // The shapes in effect, for a component reading its own kinds as the workspace changed them (Khaani).
-      services: [offer(SHAPES_SERVICE, { shapes: async () => readShapes((await given()).given).shapes })],
+      services: [
+        offer(SHAPES_SERVICE, {
+          // The shapes in effect, for a component reading its own kinds as the workspace changed them (Khaani).
+          shapes: inEffect,
+          setAside: aside,
+          // The workspace's own shapes that apply by a field's value: begun by name, from New from template… (0591 §2).
+          startable: async () => {
+            const { given: list } = await given();
+            const shapes = readShapes(list).shapes;
+            const own = new Set(list.filter((g) => g.file).map((g) => (g.value && typeof g.value === 'object' ? (g.value as { id?: unknown }).id : null)));
+            return [...shapes.values()].filter((s) => own.has(s.id) && fieldOf(s)).map((s) => ({ id: s.id, name: s.name }));
+          },
+          starter: async (path: string, shape?: string) => {
+            const type = ctx.typeOf(path);
+            return type ? starterFor(await inEffect(), path, type, shape) : null;
+          },
+        }),
+      ],
       routes: [
         route(SHAPES, async () => {
           const { given: list, problems: unread } = await given();
           const { shapes, problems } = readShapes(list);
           const index = ctx.service(WORKSPACE_INDEX_SERVICE);
-          const documents = index && shapes.size ? documentsOf(shapes, await index.documents(), (p) => ctx.typeOf(p)?.id) : [];
+          const documents = index && shapes.size ? documentsOf(shapes, await index.documents(), (p) => ctx.typeOf(p)?.id, await aside()) : [];
           return { shapes: list, problems: [...unread, ...problems], documents };
         }),
         route(MAKE_SHAPE, async ({ body, person }) => {

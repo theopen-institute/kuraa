@@ -134,5 +134,5 @@ cut at spaces and punctuation alone. A page has the system's own ICU, always.
   *related documents*.
 - ~~Jumping to a document by its title~~: Quick open, ⌘P ([0157](0157-quick-open.md)).
 - **A language for each paragraph**: a document in two languages is stemmed in one.
-- **Narrowing a search**: by folder, by type, leaving out a word (`-word`), regular expressions,
+- **Narrowing a search**: by folder, by type, leaving out a word (`-word`), ~~regular expressions~~ ([0593](0593-search-by-regular-expressions-kept-live.md)),
   whole words; replacing across files; other branches and past versions.

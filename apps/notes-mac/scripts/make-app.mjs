@@ -107,7 +107,20 @@ const identities = read('security', ['find-identity', '-v', '-p', 'codesigning']
 const identity = has('--adhoc') ? '-' : after('--sign') ?? /"(Developer ID Application: [^"]+)"/.exec(identities)?.[1] ?? '-';
 const hardened = identity !== '-';
 say(hardened ? `signing as ${identity}` : 'signing ad hoc (this Mac only)');
-const sign = (path, more = []) => run('codesign', ['--force', '--sign', identity, ...(hardened ? ['--options', 'runtime', '--timestamp'] : []), ...more, path], { stdio: ['ignore', 'ignore', 'inherit'] });
+// Tried again where Apple's timestamp server does not answer ("A timestamp was expected but was not found"), as it now
+// and then does not.
+const sign = (path, more = []) => {
+  for (let tries = 1; ; tries++) {
+    try {
+      execFileSync('codesign', ['--force', '--sign', identity, ...(hardened ? ['--options', 'runtime', '--timestamp'] : []), ...more, path], { stdio: ['ignore', 'ignore', 'pipe'] });
+      return;
+    } catch (e) {
+      if (tries >= 4 || !/timestamp/i.test(String(e.stderr ?? ''))) throw new Error(`codesign failed for ${path}: ${String(e.stderr ?? e.message).trim()}`, { cause: e });
+      say(`no timestamp for ${path.split('/').pop()}: trying again`);
+      execFileSync('sleep', [String(tries * 2)]);
+    }
+  }
+};
 for (const a of addons) sign(join(host, a.slice('/../'.length)));
 sign(join(contents, 'Frameworks/BareKit.framework'));
 const entitlements = join(APP_DIR, 'entitlements.plist');

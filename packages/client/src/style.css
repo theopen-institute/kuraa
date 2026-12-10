@@ -1142,7 +1142,7 @@ button.device-tag:disabled { cursor: progress; }
 .component-tab[aria-selected='true'] { color: var(--text); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
 .component-tab:focus-visible { outline-offset: -2px; }
 /* How many in the tab need attention: a small count, in the warning's colour. */
-.component-tab-attention { min-width: 18px; padding: 0 var(--sp-4); border-radius: 9px; background: var(--warn); color: var(--bg); font-size: var(--fs-11); font-weight: 600; line-height: 18px; text-align: center; }
+.component-tab-attention { min-width: 18px; padding: 0 var(--sp-4); border-radius: var(--r-9); background: var(--warn); color: var(--bg); font-size: var(--fs-11); font-weight: 600; line-height: 18px; text-align: center; }
 /* The tab's content: whose its switches are, then each group a card of its own. */
 .component-tab-body { display: grid; min-width: 0; }
 .component-tab-body:focus-visible { outline: none; }

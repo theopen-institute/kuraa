@@ -17,9 +17,7 @@ import type { WakeAddress } from './wake.js';
 import type { SyncHost } from './sync-host.js';
 import { describeOutcome, NotBrought, WaitingForPolicy } from '../merging.js';
 import { gate, policyWaits, type GateResult } from './gate.js';
-import { NamesSeen } from './namesSeen.js';
 import { digestOf } from './gossip.js';
-import { changersFor, changersOf, changes, setChangers, setChanges, type Changers, type ChangersWork } from './changers.js';
 import { mergeTrailerValue } from '../merging.js';
 import { PEER_SPACES } from './transfer.js';
 import { spaceRef } from '../spaces.js';
@@ -32,8 +30,7 @@ import type { Via } from './connections.js';
 import type { DataChannel, PeerData } from './data.js';
 import type { KeysKnown, Person, Vouched } from './person.js';
 import type { PresentOptions } from './present.js';
-import { WORKSPACE, isGroupName, type JoinRole, type PolicyOp, type Role } from './policy.js';
-import { HttpError, NotAllowed } from '../errors.js';
+import type { JoinRole, Role } from './policy.js';
 import type { KeyPair } from '../keys.js';
 import { ANOTHER_COPY_HERE } from './identity.js';
 import type { Offer } from './offers.js';
@@ -45,8 +42,8 @@ import { YoursAsking, type YoursAnswerer } from './yoursAsk.js';
 import { join } from 'node:path';
 import type { RunRecord } from '@kuraa-writer/run-kit';
 import { paced, SAVING_BATTERY, type Paced } from '../paces.js';
-import type { MemberRecord } from './records.js';
 import { isHexKey } from './shapes.js';
+import { Members, type LinkInfo, type PeopleInfo } from './members.js';
 import { PathRules, type FileAccess, type PermissionsInfo, type PublicationsInfo, type RulesInfo } from './pathRules.js';
 
 /** Removing a device that signs with this computer's key: another copy of the workspace here (0138). Said by the command line too. */
@@ -267,67 +264,6 @@ export interface PeersStatus {
   settling: Settling | null;
 }
 
-/** How long after someone changed their name People says what it was (0292): a month. */
-export const RECENTLY_RENAMED = 30 * 24 * 60 * 60 * 1000;
-/** A name as people would read it: two that differ only in case, spacing or how a letter is written are one. */
-export const sameName = (name: string) => name.normalize('NFKC').toLocaleLowerCase().replace(/\s+/g, ' ').trim();
-/** What tells apart two people of one name (0292): the start of their identity ID. */
-export const idTag = (id: string) => id.slice(0, 6);
-
-/** The workspace's people, by its policy (0066). */
-export interface PeopleInfo {
-  /** Whether the workspace has a policy yet (no: every member has the same say, 0038). */
-  founded: boolean;
-  /** Whether this person may invite people, remove devices and change who is in it. */
-  admin: boolean;
-  /** The workspace's owner (0070); null: one from before that has none. */
-  owner: string | null;
-  /** Whether this person makes, unmakes and takes out admins: the owner. */
-  assignsAdmins: boolean;
-  /** This computer's key is held by a server (0174: a seat), under rules 14: it changes nothing about the workspace. */
-  held?: boolean;
-  /**
-   * Each person: `formerly`, the name they went by before, for a while after they changed it (0292: RECENTLY_RENAMED), never of you;
-   * `tag`, the start of their identity ID, where someone else here goes by the same name, to tell them apart.
-   */
-  people: { id: string; role: Role | 'owner'; name: string | null; devices: string[]; you: boolean; formerly?: string; tag?: string; changes?: boolean }[];
-  /**
-   * Who can change the workspace as a whole (0508, changers.ts): everyone in it; the people chosen (each person's
-   * `changes` says whether they are, an admin always), the rest reading only; or as a rule of another shape says,
-   * set under Permissions.
-   */
-  changers: Changers['state'];
-  /** The group of the people chosen, where they are (to name it in words, CHANGERS_WORDS, rather than by its name). */
-  changersGroup?: string;
-  /**
-   * The servers in the workspace (0099): each by its key, what its devices call
-   * themselves, its devices here, and whether this is one of them.
-   */
-  servers: { key: string; name: string; devices: string[]; you: boolean }[];
-  /** Whether this person invites and removes servers: the owner (0099). */
-  managesServers: boolean;
-  /** Servers taken out before, not blocked (0121): the owner may still block one whose key went astray since. */
-  formerServers: { key: string; name: string }[];
-  /**
-   * The latest removals (0072: people taken out, computers dropped; 0099:
-   * servers), each with the names of those whose devices hold it so far, and its policy entry's id (the view of it).
-   */
-  removals: { op: string; kind: 'person' | 'computer' | 'server' | 'server-out'; who: string; by: string | null; confirmedBy: string[] }[];
-}
-
-/** An invite link this device made, and whether it still lets people in. */
-export interface LinkInfo {
-  id: string;
-  created: number;
-  /** When it stops working (ms since 1970); 0: never. */
-  expires: number;
-  /** For one person: the first device it lets in uses it up. */
-  once: boolean;
-  state: 'active' | 'expired' | 'revoked' | 'used';
-  /** used: the name of whom it let in, where known. */
-  by?: string;
-}
-
 /** A device's kuraa beside this one's, from the protocol it speaks; null: the same, or not known. */
 const versionOf = (p: number | undefined) => (p === undefined || p === PROTOCOL ? null : p > PROTOCOL ? 'newer' : 'older');
 
@@ -473,6 +409,8 @@ export class Peers {
   readonly yours: YoursAsking;
   /** Who may change and read what, by path, and pages published (pathRules.ts). */
   private readonly paths: PathRules;
+  /** The workspace's people and devices, as this person manages them (members.ts). */
+  private readonly members: Members;
 
   /**
    * `given`: what the host gives the peer layer of its own, each made by it from what this gives (0601 §5): its live
@@ -513,7 +451,8 @@ export class Peers {
       tunnelAfterMs: opts.tunnelAfterMs,
       ...this.memberOptions(),
     }, this.events);
-    this.paths = new PathRules(host, this.node, { adminOp: (op) => this.adminOp(op) });
+    this.members = new Members(this.node, opts, stateDir);
+    this.paths = new PathRules(host, this.node, { adminOp: (op) => this.members.adminOp(op) });
     this.rooms = given.rooms?.(this.node) ?? null;
     // A device opening a document: each component told, to send it what it should have of it now (0062: runs under way).
     if (this.rooms) this.rooms.onOpened = (link, path) => this.data?.opened(link.key, path);
@@ -680,12 +619,6 @@ export class Peers {
   }
 
   private readonly stateDir: string;
-  /** The names this device has seen its people go by (0292): for "formerly …". */
-  private namesSeenStore: NamesSeen | null = null;
-  private get namesSeen(): NamesSeen {
-    return (this.namesSeenStore ??= new NamesSeen(this.stateDir));
-  }
-
   /** The workspace's write rules, applied to the commits `y` brings to `x` (gate.ts). */
   private async gate(x: string | null, y: string, space: string | null = null, ours = false): Promise<GateResult> {
     const ctx = await this.gateContext();
@@ -1324,251 +1257,53 @@ export class Peers {
     });
   }
 
-  /**
-   * Make an invite link (CLI: kuraa-host invite): for one person (`once`: the
-   * first device it lets in uses it up) or anyone with it, until it expires
-   * (`hours`; null: never) or is revoked.
-   */
-  async inviteLink(o: { hours: number | null; once: boolean; role?: JoinRole; group?: string; changes?: boolean }): Promise<string> {
-    // With the ways in besides the DHT this device knows: relays named, servers that take TCP (0053).
-    // Putting its holder in a group, signed by this person (0066): the workspace, as a member, unless it says otherwise.
-    const person = await this.node.me();
-    const group = o.group ?? (person && o.role !== 'server' ? await this.changersFor(o.role === 'admin', o.changes ?? true) : undefined);
-    const grant = person ? { key: await this.node.signingKeyNow(), group, role: o.role } : undefined;
-    // A link for a server (0099) lets one in.
-    const link = await this.node.identity.createLink(o.hours, o.role === 'server' || o.once, await this.node.linkHints(), grant);
-    // On record, so every member announces its topic while it lets people in (0050).
-    await this.node.membersChanged();
-    return link;
+  /** The workspace's people and devices, as this person manages them (0066, 0072, 0099, 0433, 0508): members.ts. */
+  inviteLink(o: { hours: number | null; once: boolean; role?: JoinRole; group?: string; changes?: boolean }): Promise<string> {
+    return this.members.inviteLink(o);
   }
 
-  /** What changers.ts changes (0508), as this person: the policy as it stands, and their operations. */
-  private changersWork(): ChangersWork {
-    return { policy: async () => (await this.node.policy()).policy, op: (op) => this.adminOp(op) };
+  setChangers(to: 'everyone' | 'chosen'): Promise<void> {
+    return this.members.setChangers(to);
   }
 
-  /** The group a link for a person puts its holder in, besides the workspace (0508, changers.ts). */
-  private changersFor(admin: boolean, may: boolean): Promise<string | undefined> {
-    return changersFor(this.changersWork(), admin, may);
+  setChanges(person: string, may: boolean): Promise<void> {
+    return this.members.setChanges(person, may);
   }
 
-  /** Who can change the workspace as a whole (0508): everyone in it, or the people chosen (changers.ts). */
-  async setChangers(to: 'everyone' | 'chosen'): Promise<void> {
-    await setChangers(this.changersWork(), to);
+  links(): Promise<LinkInfo[]> {
+    return this.members.links();
   }
 
-  /** Whether a person may change the workspace as a whole, or only read it (0508, changers.ts). An admin always may. */
-  async setChanges(person: string, may: boolean): Promise<void> {
-    await setChanges(this.changersWork(), person, may);
+  revokeLink(id: string): Promise<void> {
+    return this.members.revokeLink(id);
   }
 
-  /** The invite links this device made, and whether each still lets people in. */
-  async links(): Promise<LinkInfo[]> {
-    const revoked = await this.node.identity.revokedLinks();
-    const used = await this.node.identity.usedLinks();
-    // Whom a link for one person let in, by name, as the policy says (where it has their join yet).
-    const { policy } = await this.node.policy();
-    const names = new Map([...(await this.node.identity.people()).map((p) => [p.key, p.name] as const), ...(await this.node.identity.serverNames())]);
-    return (await this.node.identity.links()).map((l) => {
-      const who = policy.usedBy.get(l.id);
-      const by = who ? names.get(who) : undefined;
-      return {
-        id: l.id,
-        created: l.created,
-        expires: l.expires,
-        once: !!l.once,
-        state: used.includes(l.id) || who ? 'used' : revoked.includes(l.id) ? 'revoked' : l.expires && l.expires < Date.now() ? 'expired' : 'active',
-        ...(by?.trim() ? { by } : {}),
-      };
-    });
+  removeDevice(key: string, o?: { secret?: boolean }): Promise<{ revoked: boolean; key: string | null }> {
+    return this.members.removeDevice(key, o);
   }
 
-  /** Revoke an invite link, on record, and tell the other devices. */
-  async revokeLink(id: string): Promise<void> {
-    // Unlinked in the policy too (0066): no join by it counts after, whoever holds its grant.
-    await this.node.identity.revokeLink(id, await this.node.signingKeyNow());
-    await this.node.membersChanged();
+  removeServer(key: string, o?: { forGood?: boolean }): Promise<void> {
+    return this.members.removeServer(key, o);
   }
 
-  /**
-   * Remove a device from the workspace, for good, and tell the others: its own
-   * person (or an admin; the owner, for an admin's computer). It keeps its copy.
-   * Its signing key is revoked (one's own, where this computer keeps one's
-   * identity: in every workspace) or dropped here (0072), with the commits this
-   * device has; what it signs from now on counts for nothing. The workspace's
-   * secret is made anew, so the device, which knew the old one, can no longer
-   * find the others (0050). One's own whose key is revoked, not where `secret`
-   * is false (0433): it may then come back by signing in again on it. Whether
-   * its key was revoked, and the key it signed with.
-   */
-  async removeDevice(key: string, o: { secret?: boolean } = {}): Promise<{ revoked: boolean; key: string | null }> {
-    if (key === this.node.myKey) throw new Error('This is this device: another device removes it');
-    if (!(await this.node.identity.members()).some((m) => m.key === key)) throw new Error('No such device in this workspace');
-    // A server's device (0099): removing it would drop the whole server's key, for good. A server is taken out as one.
-    if (await this.node.identity.isServerDevice(key)) throw new NotAllowed('This is a server’s device: remove the server from its view under People instead');
-    // An admin, or the same person: one's own lost or retired computer (0068).
-    if (!(await this.node.identity.mayRemove(this.node.myKey, key))) throw new NotAllowed('Only an admin of this workspace (the owner, for an admin’s), or whoever it is, can remove a computer');
-    const target = await this.node.identity.signingKeyOf(key);
-    // Another copy of the workspace on this computer (0138): it signs with this computer's key, so removing it would
-    // block this computer itself, for good.
-    if (target && target === (await this.node.signingKeyNow()).publicKey.toString('hex')) throw new HttpError(409, ANOTHER_COPY_HERE);
-    // One's own: its signing key revoked too, if this computer keeps one's identity, so what it signs from now on is no one's.
-    const revoked = await this.revokeOwn(key);
-    if (!revoked && target) await this.node.identity.dropKey(target, await this.node.branchTips(), await this.node.signingKeyNow());
-    if (!revoked || o.secret !== false) await this.node.newSecret();
-    // Told first, with the others (it stops syncing once it takes the record); then let go of, in any case.
-    const link = this.node.links.get(key);
-    await this.node.membersChanged();
-    if (link) setTimeout(() => link.close(), 1000).unref();
-    return { revoked, key: target };
+  rename(name: string): Promise<void> {
+    return this.members.rename(name);
   }
 
-  /**
-   * Revoke the signing key of one of this person's own other computers (a lost
-   * or retired one), where this computer keeps their identity (person.ts), and
-   * say so in this workspace at once (with its cutoff); the person's other
-   * workspaces say so as they next sync. Whether it was revoked.
-   */
-  private async revokeOwn(device: string): Promise<boolean> {
-    const id = this.node.identity;
-    const me = (await this.node.person())?.id;
-    const key = await id.signingKeyOf(device);
-    if (!me || !key || (await id.personIdOf(device)) !== me || this.opts.person !== undefined) return false;
-    const { identityAct, IdentityNotConfirmed, personFile, readPerson, revokeKey } = await import('./person.js');
-    const file = this.opts.personFile ?? personFile();
-    const p = await readPerson(file);
-    if (!p || p.id !== me) return false;
-    try {
-      // Removed by its person, here: their presence asked where the key store keeps the identity (0578).
-      await identityAct('remove a device from yours', () => revokeKey(key, file));
-    } catch (e) {
-      // Declined: nothing is done, rather than the device dropped from this workspace alone.
-      if (e instanceof IdentityNotConfirmed) throw e;
-      return false;
-    }
-    await this.node.signingKey();
-    return true;
+  people(): Promise<PeopleInfo> {
+    return this.members.people();
   }
 
-  /**
-   * Take a server out of the workspace (0099), the owner's to do: as a person is
-   * taken out (a revoke, with the commits this device has), to be invited back
-   * by a new link if the owner chooses; or, `forGood` (its key lost or stolen), a
-   * drop of its key, after which no link lets that key in again. Either way the
-   * workspace's secret is made anew, so its devices can no longer find the others.
-   */
-  async removeServer(key: string, o: { forGood?: boolean } = {}): Promise<void> {
-    const { policy, me } = await this.node.policy();
-    // One taken out before stays the owner's to block (0121: its key may have gone astray since); not removed again.
-    const was = !policy.isServer(key) && (await this.node.identity.everServers()).has(key) && !policy.dropped.has(key);
-    if (!policy.isServer(key) && !(o.forGood && was)) throw new Error('No such server in this workspace');
-    if (!policy.isOwner(me)) throw new NotAllowed('Only the workspace’s owner removes a server');
-    const devices = (await this.node.identity.servers()).find((s) => s.key === key)?.devices.map((d) => d.key) ?? [];
-    if (o.forGood) await this.node.identity.dropKey(key, await this.node.branchTips(), await this.node.signingKeyNow());
-    else await this.adminOp({ t: 'revoke', group: WORKSPACE, who: key, cutoff: await this.node.branchTips() });
-    // Links for a server this device made and not yet used: unlinked, so the server does not come back by one (the
-    // owner makes a new one to invite it back).
-    for (const l of await this.links()) {
-      if (l.state !== 'active') continue;
-      const made = (await this.node.identity.links()).find((x) => x.id === l.id);
-      if (made?.server) await this.node.identity.revokeLink(l.id, await this.node.signingKeyNow());
-    }
-    await this.node.newSecret();
-    await this.node.membersChanged();
-    for (const d of devices) {
-      const link = this.node.links.get(d);
-      if (link) setTimeout(() => link.close(), 1000).unref();
-    }
+  makeOwner(person: string): Promise<void> {
+    return this.members.makeOwner(person);
   }
 
-  /** What this device is called, to people and to the devices of its workspace. */
-  async rename(name: string): Promise<void> {
-    if (!name.trim()) throw new Error('A device needs a name');
-    await this.node.identity.setDeviceName(name);
-    this.node.name = await this.node.identity.deviceName();
-    // Said in the records at once (syncPerson), so the others show the new name, not only those it pairs with later.
-    await this.node.signingKey();
-    await this.node.membersChanged();
+  setRole(person: string, role: Role): Promise<void> {
+    return this.members.setRole(person, role);
   }
 
-  /**
-   * The people of the workspace (0066), as its policy says: each with their role,
-   * their name as their identity says it, and their devices here; and whether
-   * this person may change who is in it.
-   */
-  async people(): Promise<PeopleInfo> {
-    const id = this.node.identity;
-    const { policy, me } = await this.node.policy();
-    const known = new Map((await id.people()).map((p) => [p.key, p]));
-    const servers = (await id.servers()).map((s) => ({ key: s.key, name: s.devices.map((d) => d.name).find(Boolean) ?? `${s.key.slice(0, 8)}…`, devices: s.devices.map((d) => d.key), you: s.key === me }));
-    // A person by their name; a server (0099), now or before, by what its devices call themselves.
-    const names = new Map([...[...known].map(([k, p]) => [k, p.name] as const), ...(await id.serverNames())]);
-    const nameOf = (k: string) => names.get(k) || `${k.slice(0, 8)}…`;
-    // What each went by before, where this device saw them change it (0292): noted as their names are read.
-    const renamed = await this.namesSeen.note(new Map(policy.people().flatMap((p) => (known.get(p.id)?.name ? [[p.id, known.get(p.id)!.name] as const] : []))));
-    // How many people here go by each name, told apart as people would not: case, spacing, how it is written (0292).
-    const alike = new Map<string, number>();
-    for (const p of policy.people()) {
-      const name = known.get(p.id)?.name;
-      if (name?.trim()) alike.set(sameName(name), (alike.get(sameName(name)) ?? 0) + 1);
-    }
-    const held = !id.present && policy.rulesVersion >= 14 && (await id.isHeld((await this.node.signingKeyNow()).publicKey.toString('hex')));
-    const changers = changersOf(policy);
-    return {
-      founded: policy.founded,
-      changers: changers.state,
-      ...(changers.state === 'chosen' ? { changersGroup: changers.group } : {}),
-      admin: policy.founded ? policy.isAdmin(me) : true,
-      ...(held ? { held } : {}),
-      // The owner (0070), and whether this person makes and unmakes admins (the owner).
-      owner: policy.owner,
-      assignsAdmins: policy.founded ? policy.mayAssignAdmins(me) : true,
-      people: policy.people().map((p) => {
-        const k = known.get(p.id);
-        // Not said of yourself: it is there so others know who you are, and you know what you were called.
-        const was = p.id === me ? undefined : renamed.get(p.id);
-        const formerly = was && was.from.trim() && Date.now() - was.at < RECENTLY_RENAMED ? was.from : null;
-        const tag = k?.name && (alike.get(sameName(k.name)) ?? 0) > 1 ? idTag(p.id) : null;
-        const can = policy.founded ? changes(policy, changers, p.id) : true;
-        return { id: p.id, role: (p.id === policy.owner ? 'owner' : p.role) as Role | 'owner', name: k?.name ?? null, devices: k?.devices ?? [], you: p.id === me, ...(formerly ? { formerly } : {}), ...(tag ? { tag } : {}), ...(can !== null ? { changes: can } : {}) };
-      }),
-      servers,
-      managesServers: policy.founded && policy.isOwner(me),
-      formerServers: policy.founded && policy.isOwner(me)
-        ? [...(await id.everServers())].filter((k) => !policy.servers.has(k) && !policy.dropped.has(k)).map((key) => ({ key, name: nameOf(key) }))
-        : [],
-      removals: (await id.confirmations()).map((r) => ({ op: r.op, kind: r.kind, who: nameOf(r.who), by: r.by ? nameOf(r.by) : null, confirmedBy: r.confirmedBy.map(nameOf) })),
-    };
-  }
-
-
-  /** Give the owner's role to someone in the workspace (the owner's to do, 0070): they stay an admin. */
-  async makeOwner(person: string): Promise<void> {
-    await this.adminOp({ t: 'owner', who: person });
-  }
-
-  /** Make a person of the workspace an admin, or a member (an admin's to do). */
-  async setRole(person: string, role: Role): Promise<void> {
-    const { policy } = await this.node.policy();
-    // An admin made a member where only the people chosen may change the workspace (0508): still among them, as an
-    // admin they could; whether they stay is for an admin to say after.
-    const c = policy.founded ? changersOf(policy) : null;
-    if (role === 'member' && c?.state === 'chosen' && policy.isAdmin(person) && !policy.groups.get(c.group)?.has(person)) {
-      await this.adminOp({ t: 'grant', group: c.group, who: person, role: 'member' });
-    }
-    await this.adminOp({ t: 'grant', group: WORKSPACE, who: person, role });
-  }
-
-  /**
-   * Take a person out of the workspace (an admin's to do; or anyone, themselves):
-   * their devices are out with them (0072), and the secret is made anew (0050).
-   */
-  async removePerson(person: string): Promise<void> {
-    const devices = (await this.node.identity.people()).find((p) => p.key === person)?.devices ?? [];
-    // With the commits this device has: what they made among them still counts, and nothing else (their cutoff).
-    await this.adminOp({ t: 'revoke', group: WORKSPACE, who: person, cutoff: await this.node.branchTips() });
-    if (devices.some((d) => d !== this.node.myKey)) await this.node.newSecret();
-    await this.node.membersChanged();
+  removePerson(person: string): Promise<void> {
+    return this.members.removePerson(person);
   }
 
   /** Who may change and read what, and pages published (0066, 0069, 0268): pathRules.ts. */
@@ -1632,117 +1367,40 @@ export class Peers {
     return this.paths.rules();
   }
 
-  /** Put someone in a group, or take them out (role null): an admin's of the group, or the workspace's. */
-  async setGroupRole(group: string, who: string, role: Role | null): Promise<void> {
-    if (!isGroupName(group)) throw new NotAllowed('A group’s name is lowercase letters, digits and dashes');
-    await this.adminOp(role ? { t: 'grant', group, who, role } : { t: 'revoke', group, who });
+  setGroupRole(group: string, who: string, role: Role | null): Promise<void> {
+    return this.members.setGroupRole(group, who, role);
   }
 
-  /** Make a clash's losing change again, on purpose, after both (0078): as this person's, if they may. */
-  async redo(op: string): Promise<void> {
-    if (!(await this.node.me())) throw new NotAllowed('This computer has no identity');
-    try {
-      await this.node.identity.redo(op, await this.node.signingKeyNow(), await this.node.branchTips());
-    } catch (e) {
-      throw new NotAllowed((e as Error).message);
-    }
-    await this.node.membersChanged();
+  redo(op: string): Promise<void> {
+    return this.members.redo(op);
   }
 
-  private async adminOp(op: Extract<PolicyOp, { t: 'grant' | 'revoke' | 'rule' | 'perm' | 'owner' }>): Promise<void> {
-    if (!(await this.node.me())) throw new NotAllowed('This computer has no identity');
-    try {
-      await this.node.identity.adminOp(op, await this.node.signingKeyNow());
-    } catch (e) {
-      throw new NotAllowed((e as Error).message);
-    }
-    await this.node.membersChanged();
+  mayStartAfresh(): Promise<boolean> {
+    return this.members.mayStartAfresh();
   }
 
-  /** Whether this copy may start afresh (0138): out of the workspace, as the person this computer's key is still said to be. */
-  async mayStartAfresh(): Promise<boolean> {
-    const person = await this.node.me();
-    return !!person && (await this.node.identity.mayStartAfresh(person.id, await this.node.signingKeyNow()));
+  mayComeBack(): Promise<boolean> {
+    return this.members.mayComeBack();
   }
 
-  /**
-   * Whether this copy would be in again with a new signing key (0433): out only because its own person, whose identity
-   * is kept here, revoked the key it signs with.
-   */
-  async mayComeBack(): Promise<boolean> {
-    const person = await this.node.person();
-    return !!person && (await this.node.identity.mayComeBackHere(person.id));
+  keysOf(person: string): Promise<KeysKnown> {
+    return this.members.keysOf(person);
   }
 
-  /**
-   * A person's signing keys as this workspace knows them (0433: your devices in Account), each with the names of the
-   * devices signing with it, whether a server holds it, and when one of them was last seen here (now, if connected);
-   * and their keys cut (revoked, or left behind).
-   */
-  async keysOf(person: string): Promise<KeysKnown> {
-    const { keys, cut, revoked } = await this.node.identity.keysOf(person);
-    return {
-      revoked,
-      keys: keys.map((k) => {
-        const seen = k.devices.map((d) => (this.node.links.get(d.key)?.accepted ? Date.now() : this.node.lastSeen(d.key))).filter((t): t is number => t !== null);
-        // Named by the devices signing with it; or, where none does (a browser's), as its person's identity said (0550).
-        const names = [...new Set(k.devices.map((d) => d.name).filter(Boolean))];
-        return { key: k.key, names: names.length ? names : k.said ? [k.said.name] : [], held: k.held, seen: seen.length ? Math.max(...seen) : null, within: k.said?.seat ?? null };
-      }),
-      cut,
-    };
+  lostHere(r: Parameters<Members['lostHere']>[0]): Promise<boolean> {
+    return this.members.lostHere(r);
   }
 
-  /**
-   * A key revoked as lost or stolen (0454): the revocation said here too, where this device is that person's (it may
-   * be the only one of theirs in this workspace), and the secret made anew where a device signs with it, unless one was
-   * made since the revocation by a device still in (another device's, after it in the base's order: 0517).
-   */
-  async lostHere(r: Pick<MemberRecord, 'person' | 'personKey' | 'subject' | 'proof' | 'at'> & { sig?: string }): Promise<boolean> {
-    if (!r.person || !r.personKey || !r.proof) return false;
-    if ((await this.node.me())?.id === r.person) {
-      await this.node.identity.revokeKey(r.person, r.personKey, r.subject, r.proof, await this.node.branchTips(), { lost: true });
-    }
-    // Only for a revocation that counts (0473 L4): not one by a key its identity replaced, nor of a key never theirs.
-    if (!(await this.node.identity.cutKeys()).has(r.subject)) return false;
-    // One made since by a device still in, which every device takes alike; not one the lost device made (0473 M7).
-    if (await this.node.identity.secretSince(r)) return false;
-    return this.secretAnewFor(r.subject);
+  secretAnewFor(key: string): Promise<boolean> {
+    return this.members.secretAnewFor(key);
   }
 
-  /**
-   * Make the workspace's secret anew where a device that signs with `key` is (0433: a device removed that may be in
-   * someone else's hands), so that it can no longer find the others; told to the members. Whether it was made. Not
-   * for this device's own key: the others would go on finding it by the new one.
-   */
-  async secretAnewFor(key: string): Promise<boolean> {
-    // Its revocation said here first (syncPerson), so the device is out, and never sent the new secret.
-    if (key === (await this.node.signingKey()).publicKey.toString('hex')) return false;
-    // In or out by now (its key revoked a moment ago, say): a device that last said it signs with it.
-    if (!(await this.node.identity.devicesSigningWith(key)).some((d) => d !== this.node.myKey)) return false;
-    await this.node.newSecret();
-    await this.node.membersChanged();
-    return true;
+  settleAgain(): Promise<void> {
+    return this.members.settleAgain();
   }
 
-  /**
-   * Start this copy afresh (0138): a workspace of its own, this person its
-   * owner (identity.ts, startAfresh). This device's syncing stops first; the
-   * host starts it again after, as a new workspace's (Host, startAfresh).
-   */
-  /**
-   * Begin settling the workspace's policy again (0504, step 4): the owner's, where settling has not moved for long
-   * (most of those it counts on gone, and not coming back). A new base carries on from the old one's order.
-   */
-  async settleAgain(): Promise<void> {
-    if (!(await this.node.identity.baseRecord())) throw new HttpError(409, 'This workspace has no base to settle its policy in yet');
-    await this.node.settleAgain();
-  }
-
-  async startAfresh(): Promise<void> {
-    if (!(await this.mayStartAfresh())) throw new HttpError(409, 'This device is in its workspace, or its key is no longer yours: there is nothing to start afresh');
-    const person = (await this.node.me())!;
-    await this.node.identity.startAfresh(person.id, await this.node.signingKeyNow());
+  startAfresh(): Promise<void> {
+    return this.members.startAfresh();
   }
 
   async status(): Promise<PeersStatus> {

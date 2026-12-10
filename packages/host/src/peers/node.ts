@@ -53,6 +53,7 @@ import { dataRefs } from './data.js';
 import { Away } from './away.js';
 import { ServerWord } from './serverWord.js';
 import { Saying } from './saying.js';
+import { saidByPeer } from './said.js';
 
 export interface NodeOptions {
   /** The repository's working tree. */
@@ -167,16 +168,6 @@ function addressOf(conn: unknown): string {
   return addr ? addressGroup(addr) : '';
 }
 
-/**
- * What another device said, fit to log or show (0112): a string, no control
- * characters (no new lines, no terminal escapes, so no forged log lines), and
- * not long.
- */
-export function saidByPeer(x: unknown, max = 200): string {
-  // And no characters that turn text around (0121: U+202A–202E, U+2066–2069), which can make a log line read otherwise.
-  const s = String(x ?? '').replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g, ' ');
-  return s.length > max ? `${s.slice(0, max)}…` : s;
-}
 /** On a server, whose port anyone reaches (0112): a stranger's time to be let in, and how many may wait at once. */
 const SERVER_HELLO_MS = 15_000;
 const MAX_UNACCEPTED = 64;

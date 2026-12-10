@@ -398,7 +398,8 @@ export async function startNotesHost(o: NotesHostOptions): Promise<NotesHost> {
 export async function askToBeYours(h: NotesHost, o: { file: string; name: string; bootstrap?: string[]; words: (code: string) => void }): Promise<{ name: string }> {
   const peers = h.peers;
   if (!peers) throw new Error('Not syncing yet');
-  const { deviceRequest, keepVouched, readPerson, readVouched, requestKey } = await import('./peers/person.js');
+  const { deviceRequest, keepVouched, readPerson, requestKey } = await import('./peers/person.js');
+  const { readVouched } = await import('./peers/approvals.js');
   const mine = await readPerson(o.file);
   const others = async () => (await peers.node.identity.people()).filter((p) => p.key !== mine?.id);
   if (!(await others()).length) {

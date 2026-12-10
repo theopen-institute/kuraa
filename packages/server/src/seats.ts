@@ -28,7 +28,7 @@ import { join } from 'node:path';
 import { standardFeatures, standardManifests } from '@kuraa-writer/features';
 import { standardLanguages } from '@kuraa-writer/language-en';
 import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds } from '@kuraa-writer/run-components';
-import { forSeat, keptKey, personKeys, startHub, WaitingSigner, writePrivate, type Hub, type KeyPair, type PeerOptions, type Person, type PresentVouch, type RunningHub, type SeatServer, type Vouched, type YouSource } from '@kuraa-writer/host';
+import { checkVouched, forSeat, keptKey, logGoesOn, personKeys, readPresentVouch, readVouched, resolveLog, startHub, WaitingSigner, writePrivate, type Hub, type KeyPair, type PeerOptions, type Person, type PresentVouch, type RunningHub, type SeatServer, type Vouched, type YouSource } from '@kuraa-writer/host';
 
 /**
  * How a seat is its person's: their identity elsewhere vouched for its key (their computer: `vouched`; their browser,
@@ -255,7 +255,6 @@ export class Seats {
    * seat to take from it; kept until approved again with another.
    */
   async approve(v: Vouched, pending: KeyPair, you: YouSource | null = null): Promise<SeatEntry> {
-    const { checkVouched, logGoesOn } = await personKeys();
     const e = await this.inTurn(LIST, async () => {
       let e = this.byPerson(v.id);
       const key = e ? await this.key(e.id) : pending;
@@ -289,11 +288,10 @@ export class Seats {
    * word for the seat's key (`pending`, marked held) and for a present key made there too; never a secret half.
    */
   async createFromBrowser(o: { events: unknown; seatVouch: unknown; present: unknown; pending: KeyPair }): Promise<{ seat: SeatEntry; undo(): Promise<void> }> {
-    const keys = await personKeys();
     const seatKey = o.pending.publicKey.toString('hex');
-    const v = keys.readVouched({ ...(o.seatVouch as object), events: o.events }, seatKey);
+    const v = readVouched({ ...(o.seatVouch as object), events: o.events }, seatKey);
     if (!v || !v.held || v.events.length !== 1) throw new Error('Your identity’s word for your place here cannot be read: start again');
-    const present = keys.readPresentVouch(o.present, v);
+    const present = readPresentVouch(o.present, v);
     if (!present) throw new Error('Your present key’s vouch cannot be read: start again');
     return this.inTurn(LIST, async () => {
       if (this.byPerson(v.id)) throw new Error('This identity has a place here already: sign in with your passkey');
@@ -331,7 +329,7 @@ export class Seats {
   async recoverInBrowser(o: { events: unknown; seatVouch: unknown; present: unknown }, { check = false }: { check?: boolean } = {}): Promise<SeatEntry> {
     const keys = await personKeys();
     const events = Array.isArray(o.events) ? o.events : [];
-    const state = keys.resolveLog(events);
+    const state = resolveLog(events);
     if (!state || state.disputed || state.events.length < 2) throw new Error('This recovery cannot be read: start again');
     const found = await this.seatOfIdentity(state.id);
     // Whether it has a place for that identity is not said before the recovery is shown to be of it as it is here (0473
@@ -344,9 +342,9 @@ export class Seats {
     if (!before || JSON.stringify(state.events.slice(0, before.length)) !== JSON.stringify(before) || state.events.length <= before.length) throw new Error(NOT_THIS_RECOVERY);
     const last = state.events[state.events.length - 1]!;
     if (last.t !== 'rot' || !last.keep.includes(key)) throw new Error('This recovery does not keep your place here: start again');
-    const v = keys.readVouched({ ...(o.seatVouch as object), events: state.events }, key);
+    const v = readVouched({ ...(o.seatVouch as object), events: state.events }, key);
     if (!v || !v.held || v.id !== seat.person) throw new Error('Your identity’s word for your place here cannot be read: start again');
-    const present = keys.readPresentVouch(o.present, v);
+    const present = readPresentVouch(o.present, v);
     if (!present) throw new Error('Your present key’s vouch cannot be read: start again');
     // Only asked whether it would be taken (0453, H3): nothing is written until its new passkey is made.
     if (check) return seat;
@@ -383,9 +381,8 @@ export class Seats {
   async vouched(id: string): Promise<Vouched | null> {
     const e = this.get(id);
     if (!e || e.kind === 'held') return null;
-    const keys = await personKeys();
     try {
-      return keys.readVouched(JSON.parse(await readFile(join(this.dir(id), 'vouch.json'), 'utf8')), (await this.key(id)).publicKey.toString('hex'));
+      return readVouched(JSON.parse(await readFile(join(this.dir(id), 'vouch.json'), 'utf8')), (await this.key(id)).publicKey.toString('hex'));
     } catch {
       return null;
     }
@@ -397,7 +394,7 @@ export class Seats {
    */
   async addPresent(id: string, given: unknown): Promise<void> {
     const v = await this.vouched(id);
-    const present = v && (await personKeys()).readPresentVouch(given, v);
+    const present = v && readPresentVouch(given, v);
     if (!present) throw new Error('This key’s vouch cannot be read: sign in again');
     await this.inTurn(id, async () => {
       const list = (await this.present(id)).filter((p) => p.key !== present.key);
@@ -700,7 +697,7 @@ export class Seats {
       if (!person) throw new Error('This seat’s identity cannot be read');
       who = { person, revokedFile: join(dir, 'revoked.json') };
     } else {
-      const vouched = keys.readVouched(JSON.parse(await readFile(join(dir, 'vouch.json'), 'utf8')), signing.publicKey.toString('hex'));
+      const vouched = readVouched(JSON.parse(await readFile(join(dir, 'vouch.json'), 'utf8')), signing.publicKey.toString('hex'));
       if (!vouched) throw new Error('This seat’s approval cannot be read: sign in again from your computer');
       // Their present keys (0174), one in each browser given one: changes to the workspace signed there, as they confirm.
       const present = await this.present(id);

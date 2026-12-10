@@ -1,7 +1,9 @@
 // The app's menu, as the Electron app's (main.ts's buildMenu), with Kuraa's items in it (0369, step 4): the app's own
 // are fixed here; Kuraa's are the page's commands, which the System menu bar component puts in it through the
 // platform's `menuBar` (`set_kuraa`), each in the menu it names, beside the app's own. Chosen, the page is told
-// (`kuraa:<id>`); a page leaving takes them away.
+// (`kuraa:<id>`); a page leaving takes them away. Each window's page its own (0613 L12: a person's window beside the
+// main one, 0479): the menu bar shows those of the Kuraa window last in front (people::front, its menu made again as
+// that changes), and a choice of one is told the page that put it there.
 //
 // The app's own: on a Mac, the app's menu (About, Check for Updates…, Services, Hide, Quit; Kuraa's Settings among
 // them); File (Kuraa's New Document and Add a workspace…, then Close Window); Edit's standard items, which the webview
@@ -15,6 +17,7 @@
 use crate::shell::{self, Shared};
 use crate::strings::menu as M;
 use serde_json::Value;
+use std::collections::HashMap;
 use std::sync::Mutex;
 use tauri::menu::{AboutMetadata, CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Manager, WebviewWindow, Wry};
@@ -38,8 +41,24 @@ struct KuraaMenu {
     items: Vec<Option<KuraaItem>>,
 }
 
-/// Kuraa's items, as the page last set them.
-static KURAA: Mutex<Vec<KuraaMenu>> = Mutex::new(Vec::new());
+/// Kuraa's items, as each window's page last set them, by the window's label.
+static KURAA: Mutex<Option<HashMap<String, Vec<KuraaMenu>>>> = Mutex::new(None);
+
+/// Kuraa's items of a window.
+fn of(label: &str) -> Vec<KuraaMenu> {
+    KURAA.lock().unwrap().as_ref().and_then(|k| k.get(label).cloned()).unwrap_or_default()
+}
+
+/// Kuraa's items the menu bar shows: the Kuraa window's last in front.
+fn shown() -> Vec<KuraaMenu> {
+    of(&crate::people::front())
+}
+
+/// Whether one of a window's items has this id (without `kuraa:`).
+fn has(label: &str, id: &str) -> bool {
+    of(label).iter().any(|m| m.items.iter().flatten().any(|i| i.id == id))
+}
+
 /// Before an item's id where the menu says it was chosen, apart from the app's own ids.
 const PREFIX: &str = "kuraa:";
 /// Kuraa's Undo and Redo (0398), first in Edit in place of the webview's own.
@@ -76,17 +95,21 @@ fn kuraa_menus(said: &Value) -> Vec<KuraaMenu> {
     out
 }
 
-/// Put Kuraa's items in the menu bar, in place of those before (0369, step 4).
-pub fn set_kuraa(app: &AppHandle, said: &Value) -> tauri::Result<()> {
+/// Put a window's Kuraa items in the menu bar, in place of those before (0369, step 4): shown while it is in front.
+pub fn set_kuraa(app: &AppHandle, label: &str, said: &Value) -> tauri::Result<()> {
     let menus = kuraa_menus(said);
     {
         let mut kuraa = KURAA.lock().unwrap();
-        if kuraa.is_empty() && menus.is_empty() {
+        let kuraa = kuraa.get_or_insert_with(HashMap::new);
+        let had = kuraa.get(label).is_some_and(|m| !m.is_empty());
+        if !had && menus.is_empty() {
             return Ok(());
         }
-        *kuraa = menus;
+        kuraa.insert(label.to_string(), menus);
     }
-    app.set_menu(build(app)?)?;
+    if label == crate::people::front() {
+        app.set_menu(build(app)?)?;
+    }
     Ok(())
 }
 
@@ -95,13 +118,13 @@ pub fn set_kuraa(app: &AppHandle, said: &Value) -> tauri::Result<()> {
 #[cfg(feature = "test-control")]
 pub fn has_kuraa(id: &str) -> bool {
     let Some(id) = id.strip_prefix(PREFIX) else { return false };
-    KURAA.lock().unwrap().iter().any(|m| m.items.iter().flatten().any(|i| i.id == id))
+    KURAA.lock().unwrap().iter().flat_map(|k| k.values()).flatten().any(|m| m.items.iter().flatten().any(|i| i.id == id))
 }
 
-/// Take Kuraa's items away: the page that set them is leaving.
-pub fn clear_kuraa(app: &AppHandle) {
-    let had = !std::mem::take(&mut *KURAA.lock().unwrap()).is_empty();
-    if had {
+/// Take a window's Kuraa items away: the page that set them is leaving.
+pub fn clear_kuraa(app: &AppHandle, label: &str) {
+    let had = KURAA.lock().unwrap().as_mut().and_then(|k| k.remove(label)).is_some_and(|m| !m.is_empty());
+    if had && label == crate::people::front() {
         if let Ok(menu) = build(app) {
             let _ = app.set_menu(menu);
         }
@@ -131,7 +154,7 @@ impl Items {
     }
     /// Kuraa's items for the menu of this id that `keep` keeps, by their ids.
     fn kuraa_where(&mut self, app: &AppHandle, menu: &str, keep: impl Fn(&str) -> bool) -> tauri::Result<&mut Self> {
-        let menus = KURAA.lock().unwrap().clone();
+        let menus = shown();
         for m in menus.iter().filter(|m| m.id == menu) {
             for i in &m.items {
                 match i {
@@ -164,7 +187,7 @@ const CLOSE_KEYS: &str = "CmdOrCtrl+W";
 /// close button would, so the main one kept in the menu bar (0244) hides. In a window of the app's own (Updates), ⌘W
 /// closes that window, whatever item has the keys (`chose_for`), as there is no tab in it (0444).
 fn close_window(app: &AppHandle) -> tauri::Result<MenuItem<Wry>> {
-    let taken = KURAA.lock().unwrap().iter().any(|m| m.items.iter().flatten().any(|i| i.accelerator.as_deref() == Some(CLOSE_KEYS)));
+    let taken = shown().iter().any(|m| m.items.iter().flatten().any(|i| i.accelerator.as_deref() == Some(CLOSE_KEYS)));
     MenuItem::with_id(app, "close-window", M::CLOSE_WINDOW, true, Some(if taken { "Shift+CmdOrCtrl+W" } else { CLOSE_KEYS }))
 }
 
@@ -222,7 +245,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     // Kuraa's Undo and Redo where the page has put them in (0398): the text's undo where it is typed, else the last
     // change to files; the webview's own, which knows only text it typed itself, where the page has not (the start).
     let undo = |id: &str| UNDO.contains(&id);
-    if KURAA.lock().unwrap().iter().any(|m| m.id == "edit" && m.items.iter().flatten().any(|i| undo(&i.id))) {
+    if shown().iter().any(|m| m.id == "edit" && m.items.iter().flatten().any(|i| undo(&i.id))) {
         edit.kuraa_where(app, "edit", undo)?;
     } else {
         edit.item(PredefinedMenuItem::undo(app, None)?).item(PredefinedMenuItem::redo(app, None)?);
@@ -251,7 +274,7 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
     menus.push(view.submenu(app, M::VIEW)?);
 
     // Kuraa's own menus, in the order the page gave them.
-    let own: Vec<(String, String)> = KURAA.lock().unwrap().iter().filter(|m| !OWN.contains(&m.id.as_str())).map(|m| (m.id.clone(), m.label.clone())).collect();
+    let own: Vec<(String, String)> = shown().iter().filter(|m| !OWN.contains(&m.id.as_str())).map(|m| (m.id.clone(), m.label.clone())).collect();
     for (id, label) in own {
         let mut items = Items::new();
         items.kuraa(app, &id)?;
@@ -481,7 +504,7 @@ fn focused(app: &AppHandle) -> Option<WebviewWindow<Wry>> {
 /// The keys an item of Kuraa's (`kuraa:<id>`) has in the menu bar.
 fn kuraa_keys(id: &str) -> Option<String> {
     let id = id.strip_prefix(PREFIX)?;
-    KURAA.lock().unwrap().iter().flat_map(|m| m.items.iter().flatten()).find(|i| i.id == id).and_then(|i| i.accelerator.clone())
+    shown().iter().flat_map(|m| m.items.iter().flatten()).find(|i| i.id == id).and_then(|i| i.accelerator.clone())
 }
 
 /// An item of the menu chosen, for the focused window.
@@ -514,8 +537,15 @@ pub fn chose_for(app: &AppHandle, id: &str, focused: Option<WebviewWindow<Wry>>)
     }
     // One of Kuraa's (0369, step 4): the page does it.
     if let Some(kuraa) = id.strip_prefix(PREFIX) {
-        // The page of the window in front: a person's (0479), else the main one's.
-        let to = focused.as_ref().map(|w| w.label().to_string()).filter(|l| crate::people::is_window(l)).unwrap_or_else(|| "main".into());
+        // The page that put it there (0613 L12): the Kuraa window in front's (a person's, 0479, or the main one's), whose
+        // items the menu bar shows; else whichever window's page has one by that id.
+        let front = focused.as_ref().map(|w| w.label().to_string()).filter(|l| l == "main" || crate::people::is_window(l)).unwrap_or_else(crate::people::front);
+        let to = if has(&front, kuraa) {
+            front
+        } else {
+            let labels: Vec<String> = KURAA.lock().unwrap().iter().flat_map(|k| k.keys().cloned()).collect();
+            labels.into_iter().find(|l| has(l, kuraa)).unwrap_or(front)
+        };
         crate::people::emit_to(app, &to, "platform", serde_json::json!({ "service": "menuBar", "event": "choose", "value": kuraa }));
         return;
     }

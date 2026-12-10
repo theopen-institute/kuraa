@@ -66,7 +66,7 @@ Joining a shared host or hub runs none of the app's own; the launcher leads back
 elsewhere) keeps the app running with its window closed, in the menu bar, the notification area or the
 system tray ([0244](../decisions/0244-kept-in-the-menu-bar.md)): closing the window hides it while
 your workspaces keep syncing, and Quit quits. The icon's menu opens the window again, opens your
-workspaces in your browser (**Open in Browser**: the address, with its access code, which the browser
+workspaces in your browser (**Open in Browser**: the address, with its access code after its `#`, never sent, which the browser
 then keeps, so a bookmark works after a restart too), and can open Kuraa at login, in the menu bar alone
 (`Kuraa --background`). On Linux it needs libayatana-appindicator (the `.deb` and `.rpm` recommend it);
 where the desktop shows no tray, opening Kuraa again shows its window.
@@ -196,7 +196,8 @@ manifest of it signed with the same key, and the fingerprint of the shell it run
 its pages, Node, git and the native addons (`scripts/shell-fingerprint.mjs`, built into the app). A copy
 whose shell has that fingerprint downloads the code into `<data>/code/<version>` and runs it from the next
 start, checking it again each time; anything else (a change to the shell, a new Node) is the whole app.
-Code that does not start is marked bad: the app starts again with its own, and takes that release whole.
+Code that does not start (it stops, or does not answer within two minutes, or its hub has not started five minutes
+after it was asked for) is marked bad: the app starts again with its own, and takes that release whole.
 
 Copies of the Electron app (Kuraa before 0.14) update through electron-updater from the release's
 `latest-mac.yml`, `latest.yml` and `latest-linux*.yml`, which name the same builds: each becomes this

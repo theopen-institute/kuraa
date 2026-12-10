@@ -327,9 +327,26 @@ impl Updates {
             *checking = true;
             *last = Some(Instant::now());
         }
+        // No longer checking once looking ends, or is dropped before it has (0613 L10: else none was looked for again,
+        // nor one downloading downloaded again, that session).
+        struct Checking<'a> {
+            updates: &'a Updates,
+            app: &'a AppHandle,
+            ended: bool,
+        }
+        impl Drop for Checking<'_> {
+            fn drop(&mut self) {
+                *self.updates.checking.lock().unwrap_or_else(|e| e.into_inner()) = false;
+                if !self.ended && matches!(self.updates.kind().as_deref(), Some("checking" | "downloading")) {
+                    self.updates.set(self.app, json!({ "kind": "failed", "message": "Looking for an update was stopped." }));
+                }
+            }
+        }
+        let mut checking = Checking { updates: self, app, ended: false };
         self.set(app, json!({ "kind": "checking" }));
         let result = self.look(app, asked).await;
-        *self.checking.lock().unwrap() = false;
+        checking.ended = true;
+        drop(checking);
         match result {
             Ok(Found::Nothing) => self.set(app, json!({ "kind": "none" })),
             Ok(Found::Held(about, servers)) => {

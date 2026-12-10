@@ -1159,4 +1159,61 @@ export function matchesOf(matches: readonly ShapeMatch[], part: string): ShapeMa
   return out;
 }
 
+// ── Dates said otherwise ────────────────────────────────────────────────────
+
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const pad2 = (n: number) => String(n).padStart(2, '0');
+/** A day that is one: its month 1–12, its day in that month. */
+const realDay = (y: number, m: number, d: number) => m >= 1 && m <= 12 && d >= 1 && d <= new Date(Date.UTC(y, m, 0)).getUTCDate();
+
+/**
+ * A value that says a date, as a date field writes one (0602): `2026-12-09`, or `2026-12-09 14:30` where `time` and it
+ * says a time of day. Read: ISO's (`2025-12-13`, `2025-12-13T10:20:00.000Z`, a moment with a zone said in this
+ * computer's time), a range's first (`2024-01-05 → 2024-01-08`), `2025/12/13`, and a month by name (`December 13,
+ * 2025 3:45 PM`, `13 Dec 2025`), with Notion's `@` before it. The whole value must be the date: words around one are
+ * not read for it. Null where it says none; a list, its first that does.
+ */
+export function dateIn(value: unknown, time = false): string | null {
+  if (Array.isArray(value)) {
+    for (const v of value) {
+      const d = dateIn(v, time);
+      if (d) return d;
+    }
+    return null;
+  }
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) return null;
+    // A day alone (YAML's `2025-12-13`, read as midnight in UTC): that day, wherever this computer is.
+    if (!value.getUTCHours() && !value.getUTCMinutes() && !value.getUTCSeconds() && !value.getUTCMilliseconds()) return value.toISOString().slice(0, 10);
+    return `${value.getFullYear()}-${pad2(value.getMonth() + 1)}-${pad2(value.getDate())}${time && (value.getHours() || value.getMinutes()) ? ` ${pad2(value.getHours())}:${pad2(value.getMinutes())}` : ''}`;
+  }
+  if (typeof value !== 'string') return null;
+  const s = value.trim().replace(/^@\s*/, '').split(/\s*(?:→|–|—| to )\s*/)[0]!.trim();
+  const out = (y: number, m: number, d: number, hh?: number, mm?: number) =>
+    realDay(y, m, d) ? `${y}-${pad2(m)}-${pad2(d)}${time && hh !== undefined && mm !== undefined && hh < 24 && mm < 60 ? ` ${pad2(hh)}:${pad2(mm)}` : ''}` : null;
+  // ISO's: a moment with its zone said is this computer's time there.
+  const iso = /^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?\s*(Z|[+-]\d{2}:?\d{2})?)?$/i.exec(s);
+  if (iso) {
+    const [, y, m, d, hh, mm, zone] = iso;
+    if (zone && realDay(+y!, +m!, +d!)) return dateIn(new Date(s.replace(' ', 'T')), time);
+    return out(+y!, +m!, +d!, hh === undefined ? undefined : +hh, mm === undefined ? undefined : +mm);
+  }
+  const slashed = /^(\d{4})\/(\d{1,2})\/(\d{1,2})$/.exec(s);
+  if (slashed) return out(+slashed[1]!, +slashed[2]!, +slashed[3]!);
+  // A month by name, before or after its day; a time of day after the year (`3:45 PM`, `15:45`).
+  const clock = String.raw`(?:,?\s+(?:at\s+)?(\d{1,2}):(\d{2})(?::\d{2})?\s*([ap]\.?m\.?)?)?`;
+  const named = new RegExp(String.raw`^(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,?\s+)?(?:([a-z]{3,})\.?\s+(\d{1,2})(?:st|nd|rd|th)?|(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]{3,})\.?),?\s+(\d{4})${clock}$`, 'i').exec(s);
+  if (!named) return null;
+  const monthName = (named[1] ?? named[4])!.toLowerCase();
+  const m = MONTHS.indexOf(monthName.slice(0, 3)) + 1;
+  if (!m || !('january february march april may june july august september october november december sept'.split(' ').some((full) => full.startsWith(monthName)))) return null;
+  let hh = named[6] === undefined ? undefined : +named[6];
+  const ampm = named[8]?.[0]?.toLowerCase();
+  if (hh !== undefined && ampm) {
+    if (hh < 1 || hh > 12) return null;
+    hh = (hh % 12) + (ampm === 'p' ? 12 : 0);
+  }
+  return out(+named[5]!, m, +(named[2] ?? named[3])!, hh, named[7] === undefined ? undefined : +named[7]);
+}
+
 export type { NodeAttributes };

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Under an open observation's title, where it is in a Khaani project (0602): the field memos written from it, each
+// Under an open observation's title, where it is in a Khaani project (0603): the field memos written from it, each
 // opened at a click, and ＋ Field memo, a new one begun as a copy of it (its second draft: its body, under a header of
 // the field memo's own, `from` linking back to it), opened to be rewritten. Nothing for any other document.
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';

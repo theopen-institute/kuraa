@@ -282,6 +282,14 @@ declare function shapePartName(shape: Shape, name: string): string;
 declare function guardRefuses(shape: Shape, before: ShapeResult, after: ShapeResult): ShapeFinding | null;
 /** Every match of a part, however deep. */
 declare function matchesOf(matches: readonly ShapeMatch[], part: string): ShapeMatch[];
+/**
+ * A value that says a date, as a date field writes one (0602): `2026-12-09`, or `2026-12-09 14:30` where `time` and it
+ * says a time of day. Read: ISO's (`2025-12-13`, `2025-12-13T10:20:00.000Z`, a moment with a zone said in this
+ * computer's time), a range's first (`2024-01-05 → 2024-01-08`), `2025/12/13`, and a month by name (`December 13,
+ * 2025 3:45 PM`, `13 Dec 2025`), with Notion's `@` before it. The whole value must be the date: words around one are
+ * not read for it. Null where it says none; a list, its first that does.
+ */
+declare function dateIn(value: unknown, time?: boolean): string | null;
 
-export { SHAPE_GUARDS, SHAPE_ID, SHAPE_VERSION_FIELD, appliesTo, checkShape, guardRefuses, matchesOf, readExpr, readShape, shapePartName, starterBlocks, starterFields, versionWritten };
+export { SHAPE_GUARDS, SHAPE_ID, SHAPE_VERSION_FIELD, appliesTo, checkShape, dateIn, guardRefuses, matchesOf, readExpr, readShape, shapePartName, starterBlocks, starterFields, versionWritten };
 export type { Shape, ShapeApplies, ShapeCheckInput, ShapeElement, ShapeExpr, ShapeField, ShapeFieldType, ShapeFinding, ShapeFindingCode, ShapeGuard, ShapeHeading, ShapeMatch, ShapePart, ShapeRepair, ShapeResult };

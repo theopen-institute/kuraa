@@ -1,5 +1,5 @@
-// A Khaani project's observations on a calendar (0602): each on the day it says it was observed (`khaani-date`, 0598),
-// shown a month, a week or a list at a time. What the dashboard's calendar works out, apart from how it is drawn
+// A Khaani project's observations on a calendar (0603): each on the day it says it was observed (`khaani-date`, 0598;
+// its `dated`, 0602, a time of day after the day where it says one), shown a month, a week or a list at a time. What the dashboard's calendar works out, apart from how it is drawn
 // (./ObservationCalendar.vue), so it can be tested on its own. Days are YYYY-MM-DD, where the writer is (./words.ts).
 import { addDays, weekStart } from './words.js';
 
@@ -15,17 +15,17 @@ export interface Placed<D> {
 }
 
 /**
- * Where an observation goes on the calendar: the day it was observed (`khaani-date`), else the latest day its header
- * names (an import's `created`, 0570's `dated`); null where it names none, counted apart as undated.
+ * Where an observation goes on the calendar: the day it was observed (its `dated`: `2026-12-10`, `2026-12-10 14:30`);
+ * null where it says none, counted apart as undated (0602 offers to date it from another field).
  */
-export function placeOf<D extends { observed?: string | null; dated?: string | null }>(doc: D): Placed<D> | null {
-  const said = doc.observed ?? null;
-  if (said) return { doc, day: said.slice(0, 10), time: said.length > 10 ? said.slice(11, 16) : null };
-  return doc.dated ? { doc, day: doc.dated, time: null } : null;
+export function placeOf<D extends { dated?: string | null }>(doc: D): Placed<D> | null {
+  const said = doc.dated;
+  if (!said || !/^\d{4}-\d{2}-\d{2}/.test(said)) return null;
+  return { doc, day: said.slice(0, 10), time: said.length > 10 ? said.slice(11, 16) : null };
 }
 
 /** Observations by day, each day's in the order they were observed (a time of day first, as it says; then by title). */
-export function byDay<D extends { title: string; observed?: string | null; dated?: string | null }>(docs: readonly D[]): { days: Map<string, Placed<D>[]>; undated: D[] } {
+export function byDay<D extends { title: string; dated?: string | null }>(docs: readonly D[]): { days: Map<string, Placed<D>[]>; undated: D[] } {
   const days = new Map<string, Placed<D>[]>();
   const undated: D[] = [];
   for (const doc of docs) {

@@ -5,17 +5,18 @@
 // document of a kind (written from another, its `from` filled in), gives a document a kind, and keeps each document of
 // a kind in its kind's folder (./arrange.ts, 0599).
 //
-//   its routes   GET projects, project?folder=, words?folder=, written?path=; POST project, new, kind, project-code, project-library, map-code, copy-kinds; DELETE project?folder=: ./routes.ts
+//   its routes   GET projects, project?folder=, words?folder=, written?path=; POST project, new, kind, project-code, project-library, map-code, copy-kinds, take-dates; DELETE project?folder=: ./routes.ts
 //   it keeps     what each commit wrote in a project's folder (./wordlog.ts), on this device
 //   it writes    files named .kuraa-khaani.yml (`names`), in their folders; new documents (`create`); a document's
-//                `khaani-type` field, a concept map's `code`, and an id where one written from it has none (`setHeader`)
+//                `khaani-type` field, a concept map's `code`, an observation's `khaani-date` taken from another field (0602),
+//                and an id where one written from it has none (`setHeader`)
 //   it moves     a project's document of a kind into its kind's folder (`rename`, 0599)
 import { routeError } from '@kuraa-writer/feature-kit';
 import { COMMIT_LINE, contribute, defineHost, route, type FileChange, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import { documentHref, documentIdFields, documentIdIn, documentIdOf, newDocumentId, pathForTitle, proseWords } from '@kuraa-writer/feature-kit/workspace';
 import { historiesFrom, withEdited } from '@kuraa-writer/sets/contract';
-import { bodyFor, DATE_FIELD, datedIn, isKind, KIND, KIND_FIELD, LOCATION_FIELD, observedIn, OLD_KIND_FIELD, newProjectFile, PROJECT_FILE, projectFileOf, projectFolder, fieldValues, kindFrom, conceptMapFrom, readProject, withKindsFrom, withProjectCode, withProjectLibrary, workflow, type Step, type KhaaniDocument, type Kind, type Project, type ProjectLibrary } from './method.js';
-import { COPY_KINDS, MAKE_PROJECT, MOVE_KINDS, MAP_CODE, MAPS, NEW_DOCUMENT, PROJECT, PROJECT_CODE, PROJECT_LIBRARY, PROJECT_WORDS, PROJECTS, SET_KIND, UNMAKE_PROJECT, WRITTEN_FROM } from './routes.js';
+import { bodyFor, DATE_FIELD, dateFields, datedBy, datesSaid, isKind, KIND, KIND_FIELD, LOCATION_FIELD, OLD_KIND_FIELD, newProjectFile, PROJECT_FILE, projectFileOf, projectFolder, fieldValues, kindFrom, conceptMapFrom, readProject, withKindsFrom, withProjectCode, withProjectLibrary, workflow, type Step, type KhaaniDocument, type Kind, type Project, type ProjectLibrary } from './method.js';
+import { COPY_KINDS, TAKE_DATES, MAKE_PROJECT, MOVE_KINDS, MAP_CODE, MAPS, NEW_DOCUMENT, PROJECT, PROJECT_CODE, PROJECT_LIBRARY, PROJECT_WORDS, PROJECTS, SET_KIND, UNMAKE_PROJECT, WRITTEN_FROM } from './routes.js';
 import { ProjectWords } from './wordlog.js';
 import { arrange } from './arrange.js';
 import { checkShape, starterFields, type Shape } from '@kuraa-writer/format-kit/shapes';
@@ -178,9 +179,9 @@ export async function projectOf(ctx: WorkspaceContext, project: Project, changes
       map: kind === 'concept-map' ? conceptMapFrom(checked, shape) : null,
       findings: checked.findings.map((f) => ({ code: f.code, says: f.says, part: f.part, ...(f.field ? { field: f.field } : {}) })),
       changed: null,
-      dated: datedIn(r.fields),
+      dated: datedBy(kind, r.fields),
+      datesSaid: kind === 'observation' ? datesSaid(r.fields) : null,
       words: r.words,
-      observed: kind === 'observation' ? observedIn(r.fields[DATE_FIELD]) : null,
       location: kind === 'observation' ? text(r.fields[LOCATION_FIELD]) : null,
     });
   }
@@ -196,7 +197,10 @@ export async function projectOf(ctx: WorkspaceContext, project: Project, changes
   // Documents whose kind is still in the field that said it before 0597, moved to the new one at a click.
   const old = unkinded.filter((u) => isKind(u.fields[OLD_KIND_FIELD]?.[0])).length;
   const move: Step[] = old ? [{ id: `move:${OLD_KIND_FIELD}`, text: `${old} ${old === 1 ? 'document says its' : 'documents say their'} kind in “${OLD_KIND_FIELD}”, now “${KIND_FIELD}”`, about: project.folder, label: `Move to “${KIND_FIELD}”`, action: { move: OLD_KIND_FIELD } }] : [];
-  const steps: Step[] = [...move, ...copy, ...done.steps];
+  // Observations not dated whose other field says when (0602: an import's `created-time`): dated from the likeliest at a click.
+  const dateField = dateFields(done.documents)[0];
+  const dates: Step[] = dateField ? [{ id: `dates:${dateField.field}`, text: `${dateField.documents} ${dateField.documents === 1 ? 'observation has' : 'observations have'} no date, and “${dateField.field}” says ${dateField.documents === 1 ? 'one' : 'theirs'}`, about: project.folder, label: `Date ${dateField.documents === 1 ? 'it' : 'them'} so`, action: { dates: dateField.field } }] : [];
+  const steps: Step[] = [...move, ...copy, ...dates, ...done.steps];
   return { documents: done.documents, steps, unkinded };
 }
 
@@ -303,7 +307,7 @@ export const khaaniFeature = defineHost({
           if (!title) throw routeError('bad-request', 'title: what the new document is called');
           const files = await ctx.list();
           let from: string | null = null;
-          // A copy (0602): the text it was written from, after its header, and its file's extension (an R Markdown observation copied as one).
+          // A copy (0603): the text it was written from, after its header, and its file's extension (an R Markdown observation copied as one).
           let copied: { body: string; extension: string } | null = null;
           if (body.copy && !body.from) throw routeError('bad-request', 'from: the document to copy');
           if (body.from) {
@@ -342,7 +346,7 @@ export const khaaniFeature = defineHost({
           ctx.tell({ changed: true });
           return { path };
         })),
-        // What has been written from a document (0602), in the project it is in: the documents whose `from` names it,
+        // What has been written from a document (0603), in the project it is in: the documents whose `from` names it,
         // by its id or its path written by hand. Templates set aside are none of the project's (0591 §3).
         route(WRITTEN_FROM, async ({ query }) => {
           const path = query.path;
@@ -432,6 +436,17 @@ export const khaaniFeature = defineHost({
           if (changes.length) await ctx.setHeaders(changes, { message: `Khaani kinds moved from “${OLD_KIND_FIELD}” to “${KIND_FIELD}” in ${changes.length} ${changes.length === 1 ? 'document' : 'documents'}`, by: person });
           ctx.tell({ changed: true });
           return { moved: changes.length };
+        })),
+        route(TAKE_DATES, ({ body, person }) => one(async () => {
+          const project = await projectAt(folderParam(body.folder));
+          const { documents } = await projectOf(ctx, project);
+          const changes = documents.flatMap((d) => {
+            const date = d.kind === 'observation' ? d.datesSaid?.[body.field] : undefined;
+            return date ? [{ path: d.path, fields: { [DATE_FIELD]: date } }] : [];
+          });
+          if (changes.length) await ctx.setHeaders(changes, { message: `Khaani observations dated from “${body.field}”: ${changes.length} ${changes.length === 1 ? 'document' : 'documents'}`, by: person });
+          ctx.tell({ changed: true });
+          return { dated: changes.length };
         })),
         route(SET_KIND, async ({ body, person }) => {
           const type = ctx.typeOf(body.path);

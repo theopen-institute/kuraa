@@ -500,12 +500,16 @@ make inside a kind's folder (*Observations/Site A*) are yours and kept. Rename a
 Khaani keeps that kind's documents under the new name. Documents of no kind stay where they are
 ([0599](../decisions/0599-khaani-keeps-each-kind-in-its-folder.md)).
 
-Open, a document of a kind says so under its title, quietly (*Field memo*), then shows what its kind asks of it (the
+Open, a document of a kind says so under its title, quietly (*Field memo*), then, on the same line past a thin divider,
+shows what its kind asks of it, an empty one a dash, a click on its name going to its box (the
 **Shapes** component, [0586](../decisions/0586-shapes.md), [0594](../decisions/0594-a-documents-kind-under-its-title.md)):
 a field memo's **Observation**, a click opening it, × removing it, and **Choose an Observation…** listing the
 workspace's observations to link another; an observation's **Date** (a day, and a time of day if you want one) and
 **Location** (a place, or the context it was made in), neither needed, kept in its header as `khaani-date:` and
-`khaani-location:` ([0598](../decisions/0598-an-observations-date-and-location.md)). Click the kind to make it another (a concept map, say: its header's `khaani-type:`
+`khaani-location:` ([0598](../decisions/0598-an-observations-date-and-location.md)). An observation with no date shows
+its Date empty; where another field of its header says when (a Notion import's `created-time: 2025-12-13`), **From
+created-time: 2025-12-13** beside it takes that date (**From another field…** where several do;
+[0602](../decisions/0602-an-observations-date-from-another-field.md)). Click the kind to make it another (a concept map, say: its header's `khaani-type:`
 changes). Where something is missing or out of place, a small dot follows the kind, and the same menu lists it under the
 kinds, each with what puts it right (*Arguments is missing — Add Arguments*, adding the heading where it belongs). In the text, a missing section shows as a faint line where it belongs, with the same **Add**; a concept map
 keeps its three headings (deleting one is refused, and says why; their words are yours to change), and pressing Enter
@@ -538,7 +542,12 @@ from, what was written from it, its words, and when it last changed. Both have t
 from the words), and **Copy into N documents** writes the kinds, leaving any document that has one alone. The project
 remembers it, so documents brought in later that say their kind the same way are a next step, copied with one click.
 Documents that still say their kind in `khaani:`, as Khaani wrote it before 0597, are a next step too, **Move to
-“khaani-type”**, which moves it in all of them at once.
+“khaani-type”**, which moves it in all of them at once. Observations with no date whose header says one in another
+field (an import's `created-time`) are a next step as well, dated from the field most of them have (a creation date
+before an edit's); the *Observations* page says how many have no date, offers each field that could date them, and
+**Date N observations** writes `khaani-date:` in each, leaving those that have one
+([0602](../decisions/0602-an-observations-date-from-another-field.md)). Today's date goes only on an observation made
+new.
 
 With Coding on, a project keeps its codes under a code of its own in the workspace's codebook, made with the project and
 named as its folder (one made before is offered on the dashboard: make it, or use a code already at the codebook's top).

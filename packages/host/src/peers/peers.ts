@@ -15,7 +15,7 @@ import type { WakeAddress } from './wake.js';
 import { randomBytes } from '../crypto.js';
 // Of the host, its type alone (0601): what it passes on is taken where it is made, so the peer layer brings nothing of
 // the host's own (its formats, session server, HTTP server, hub) with it.
-import type { Host } from '../host.js';
+import type { SyncHost } from './sync-host.js';
 import { describeOutcome, NotBrought, WaitingForPolicy } from '../merging.js';
 import { gate, policyWaits, type GateResult } from './gate.js';
 import { NamesSeen } from './namesSeen.js';
@@ -33,7 +33,7 @@ import { PeerNode, saidByPeer, type NodeEvents } from './node.js';
 import type { Settling } from './baseKeeper.js';
 import { kuraaVersion } from './versions.js';
 import type { Via } from './connections.js';
-import { DeviceData, dataRefs } from './deviceData.js';
+import { dataRefs, type DataChannel, type PeerData } from './data.js';
 import type { KeysKnown, Person, Vouched } from './person.js';
 import type { PresentOptions } from './present.js';
 import { PUBLISHING_RULES, WORKSPACE, hashedPath, isGroupName, isRulePath, isWriter, pathsAbove, type JoinRole, type Perm, type Policy, type PolicyOp, type Role } from './policy.js';
@@ -50,7 +50,7 @@ import { YoursAsking, type YoursAnswerer } from './yoursAsk.js';
 import { join } from 'node:path';
 import type { RunRecord } from '@kuraa-writer/session/server';
 import type { Publications } from '@kuraa-writer/page-kit';
-import { paced, SAVING_BATTERY, type Paced } from '../budget.js';
+import { paced, SAVING_BATTERY, type Paced } from '../paces.js';
 import type { MemberRecord } from './records.js';
 
 /** Removing a device that signs with this computer's key: another copy of the workspace here (0138). Said by the command line too. */
@@ -456,8 +456,10 @@ export class Peers {
   readonly node: PeerNode;
   /** Live editing across devices, as the host made it (rooms.ts); null for a host with none. */
   readonly rooms: PeerRooms | null;
-  /** What each device keeps of its own for components, shared with the others (deviceData.ts, 0319): their shelves (host.shelves) joined to it while this runs; set once started. */
-  data: DeviceData | null = null;
+  /** The host's maker of its device data, given (constructor): null where it gives none. */
+  private readonly makeData: ((channel: DataChannel) => PeerData) | null;
+  /** What each device keeps of its own for components, shared with the others (0319): the host's, made by what it gave (`makeData`) once started, carried on the channel this gives (data.ts); null in a host that gives none. */
+  data: PeerData | null = null;
   private readonly fetching = new Map<string, Promise<void>>();
   private readonly again = new Set<string>();
   /** Fetching device data from a device, beside its branches (0062); and asked again meanwhile. */
@@ -553,7 +555,18 @@ export class Peers {
   /** A seat asking its person's computers for their workspaces, and answering such asking (0467, yoursAsk.ts). */
   readonly yours: YoursAsking;
 
-  constructor(private readonly host: Host, private readonly opts: PeerOptions, stateDir: string, rooms: ((node: PeerNode) => PeerRooms) | null = null) {
+  /**
+   * `given`: what the host gives the peer layer of its own, each made by it from what this gives (0601 §5): its live
+   * editing across devices (`rooms`), and its devices' data (`data`, made as syncing starts). A host without them gives
+   * none.
+   */
+  constructor(
+    private readonly host: SyncHost,
+    private readonly opts: PeerOptions,
+    stateDir: string,
+    given: { rooms?: (node: PeerNode) => PeerRooms; data?: (channel: DataChannel) => PeerData } = {},
+  ) {
+    this.makeData = given.data ?? null;
     this.yours = new YoursAsking(opts.yoursAnswer ?? null, (m) => this.host.log(m));
     this.node = opts.node ?? new PeerNode({
       dir: host.dir,
@@ -580,7 +593,7 @@ export class Peers {
       tunnelAfterMs: opts.tunnelAfterMs,
       ...this.memberOptions(),
     }, this.events);
-    this.rooms = rooms?.(this.node) ?? null;
+    this.rooms = given.rooms?.(this.node) ?? null;
     // A device opening a document: each component told, to send it what it should have of it now (0062: runs under way).
     if (this.rooms) this.rooms.onOpened = (link, path) => this.data?.opened(link.key, path);
     this.stateDir = stateDir;
@@ -926,8 +939,7 @@ export class Peers {
     void this.waitingRuns.tryAll();
     this.waitingClock = paced(() => this.waitingRuns?.tryAll(), () => (this.savingBattery() ? SAVING_BATTERY.waitingMs : 60_000), 60_000);
     const identity = this.node.identity;
-    this.data = new DeviceData({
-      git: this.host.git,
+    this.data = this.makeData?.({
       myKey: this.node.myKey,
       signing: () => this.node.signingKey(),
       members: () => identity.members(),
@@ -943,8 +955,7 @@ export class Peers {
         return !!link && link.sendData(shelf, asBuffers(frame));
       },
       log: (m) => this.host.log(m),
-    });
-    this.host.shelves.attach(this.data);
+    }) ?? null;
     // Run outputs where they were kept before device data (0058; 0319): nothing reads them any more.
     for (const { name } of await this.host.git.refs('refs/kuraa/outputs/').catch(() => [])) await this.host.git.deleteRef(name, { mayFail: true });
   }
@@ -1864,7 +1875,7 @@ export class Peers {
     // (running nothing), by its type, as a server's say for a document that is Pandoc's Markdown (0428 §4: `toPandoc`)
     // and runs no code.
     const type = this.host.typeFor(path);
-    const renderer = this.host.runner.standaloneFor(path, type);
+    const renderer = this.host.runner?.standaloneFor(path, type);
     if (!(renderer ? renderer.formats.includes('html') : !!type?.toPandoc && !runsCode(type))) return no(type && runsCode(type) ? 'A document whose code runs cannot be published yet: a server runs no code.' : 'Only Markdown documents can be published.');
     if (!servers.length) return no('Pages are published by a server with a web address, and none of this workspace’s servers has one.');
     return { may: true, why: null };
@@ -2263,7 +2274,7 @@ export class Peers {
     for (const t of this.retries.values()) clearTimeout(t);
     this.retries.clear();
     this.stopRefs?.();
-    this.host.shelves.detach();
+    this.data?.close();
     // Let fetches under way finish, but not hold closing up for long.
     let timer: NodeJS.Timeout | undefined;
     await Promise.race([Promise.allSettled([...this.fetching.values(), ...this.fetchingData.values()]), new Promise((r) => (timer = setTimeout(r, 5000)))]);

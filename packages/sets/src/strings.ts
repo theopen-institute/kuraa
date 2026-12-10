@@ -14,7 +14,7 @@ export const S = {
   noColumnsHere: 'The set has no columns yet.',
   // Under a document's title (0375).
   pageLine: (name: string) => `The set ${name}’s fields`,
-  pageEmpty: 'Empty',
+  pageEmpty: '—',
   pageMore: (x: number) => `+${x}`,
   pageLess: 'Fewer',
   pageUnfold: 'Show every field the set puts here',

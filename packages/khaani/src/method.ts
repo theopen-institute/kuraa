@@ -21,7 +21,7 @@
 //                     source: …                 a reading response's: what it reads (a path, a URL, a Zotero link, a key)
 //                     code: urn:uuid:…          a concept map's: the code it explains (its id; its name, as step 1 wrote it, read too)
 import { isMap, parseDocument, stringify } from 'yaml';
-import { matchesOf, type Shape, type ShapeResult } from '@kuraa-writer/format-kit/shapes';
+import { dateIn, matchesOf, type Shape, type ShapeResult } from '@kuraa-writer/format-kit/shapes';
 
 export const PROJECT_FILE = '.kuraa-khaani.yml';
 /**
@@ -316,26 +316,17 @@ export interface KhaaniDocument {
   findings?: ShapeFindingSaid[];
   /** When it last changed (ISO 8601, UTC): its last commit, or now where it is changed and not committed yet; null where the history does not say. */
   changed?: string | null;
-  /** The latest day its header names (an import's `created`, an observation's `date`), or null. */
+  /**
+   * The day it is dated: an observation's `khaani-date` (a time of day after it where one is written), null where it has
+   * none (0602: never another field's, which is offered instead); another kind's, the latest day its header names.
+   */
   dated?: string | null;
+  /** An observation not dated: the dates its other fields say (0602: an import's `created-time`), by field; else null. */
+  datesSaid?: Record<string, string> | null;
   /** Its words, as its type counts them. */
   words?: number;
-  /** An observation's day, and time of day where it says one (`khaani-date`: `2026-12-10`, `2026-12-10 14:30`), or null. */
-  observed?: string | null;
   /** An observation's place (`khaani-location`), or null. */
   location?: string | null;
-}
-
-/**
- * An observation's `khaani-date` as written (0598): a day, and a time of day where it says one, as `2026-12-10` or
- * `2026-12-10 14:30` (a moment read as a date by YAML given back as its day); null where it says none that reads.
- */
-export function observedIn(v: unknown): string | null {
-  if (v instanceof Date && !Number.isNaN(v.getTime())) return v.toISOString().slice(0, 10);
-  if (typeof v !== 'string') return null;
-  const m = /^\s*(\d{4}-\d{2}-\d{2})(?:[ T](\d{1,2}):(\d{2}))?/.exec(v);
-  if (!m) return null;
-  return m[2] ? `${m[1]} ${m[2].padStart(2, '0')}:${m[3]}` : m[1]!;
 }
 
 /** The latest day a header's fields name (`2024-01-05`, a range's end, a moment's day), or null. */
@@ -354,6 +345,39 @@ export function datedIn(fields: Record<string, unknown>): string | null {
   return best;
 }
 
+// ── Dates taken from another field (an import's, 0602) ──────────────────────
+
+/** Fields no date is taken from: the document's own, and Kuraa's. */
+const NOT_DATES = new Set(['title', KIND_FIELD, OLD_KIND_FIELD, DATE_FIELD, 'kuraa-document-id', 'document-id', 'shape-version']);
+
+/** The day a document of a kind is dated by (see {@link KhaaniDocument.dated}). */
+export function datedBy(kind: Kind, fields: Record<string, unknown>): string | null {
+  return kind === 'observation' ? dateIn(fields[DATE_FIELD], true) : datedIn(fields);
+}
+
+/** An observation's dates said in its other fields, each as `khaani-date` takes one; null where it is dated, or none is said. */
+export function datesSaid(fields: Record<string, unknown>): Record<string, string> | null {
+  if (fields[DATE_FIELD] !== undefined && fields[DATE_FIELD] !== null && String(fields[DATE_FIELD]).trim() !== '') return null;
+  const out: Record<string, string> = {};
+  for (const [field, v] of Object.entries(fields)) {
+    if (NOT_DATES.has(field) || field.startsWith('kuraa-')) continue;
+    const d = dateIn(v, true);
+    if (d) out[field] = d;
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+/**
+ * The fields observations not dated could take their date from, each with how many say one: the likeliest first (the
+ * most; among as many, one saying when it was made, as Notion's `created-time`, then one called a date, then by name).
+ */
+export function dateFields(documents: readonly Pick<KhaaniDocument, 'datesSaid'>[]): { field: string; documents: number }[] {
+  const by = new Map<string, number>();
+  for (const d of documents) for (const field of Object.keys(d.datesSaid ?? {})) by.set(field, (by.get(field) ?? 0) + 1);
+  const rank = (f: string) => (/creat/i.test(f) ? 0 : /date|day|when/i.test(f) ? 1 : /edit|modif|updat/i.test(f) ? 3 : 2);
+  return [...by].map(([field, documents]) => ({ field, documents })).sort((a, b) => b.documents - a.documents || rank(a.field) - rank(b.field) || a.field.localeCompare(b.field));
+}
+
 /** Documents, latest first: last changed, then the day their header names, then by title. */
 export function latestFirst<D extends Pick<KhaaniDocument, 'title' | 'changed' | 'dated'>>(documents: readonly D[]): D[] {
   const desc = (a?: string | null, b?: string | null) => (a === b ? 0 : !a ? 1 : !b ? -1 : a < b ? 1 : -1);
@@ -368,7 +392,7 @@ export interface Step {
   /** The document it is about. */
   about: string;
   /** What does it: a document of a kind made from this one (an argument taken up), or the document opened. */
-  action: { make: Kind; from?: string; argument?: string; code?: string; title: string } | { open: string } | { code: string } | { copy: string } | { move: typeof OLD_KIND_FIELD };
+  action: { make: Kind; from?: string; argument?: string; code?: string; title: string } | { open: string } | { code: string } | { copy: string } | { move: typeof OLD_KIND_FIELD } | { dates: string };
   /** What the button says. */
   label: string;
 }
@@ -450,12 +474,12 @@ export function codeSteps(documents: readonly KhaaniDocument[], codes: readonly 
 
 // ── A line's and a kind's own pages ─────────────────────────────────────────
 
-/** The kind a next step is of: its document's, else the kind it makes, a code's a concept map's; null for one of the whole project (kinds copied or moved). */
+/** The kind a next step is of: its document's, else the kind it makes, a code's a concept map's; null for one of the whole project (kinds copied or moved, dates taken). */
 export function stepKind(step: Step, kindOf: (path: string) => Kind | undefined): Kind | null {
   const k = kindOf(step.about);
   if (k) return k;
   if ('make' in step.action) return step.action.make;
-  return 'copy' in step.action || 'move' in step.action ? null : 'concept-map';
+  return 'copy' in step.action || 'move' in step.action || 'dates' in step.action ? null : 'concept-map';
 }
 
 /** The next steps that are some kinds' work: about a document of one of them, or making one. */

@@ -201,11 +201,31 @@ In this order, each its own step:
       `settings.ts` in `peers/`, and of the host kit in `merging.ts` and `featureFiles.ts`. The host kit, and with it
       the kernel's entry (`any-ascii`, `date-fns`), comes now through device data alone (step 5).
    5. **Device data (0319)**, a service components are offered, carried on a channel the core gives, not built into
-      the peer layer.
+      the peer layer. **Built**: the channel is the peer layer's (`peers/data.ts`): the refs under `refs/kuraa/data/`,
+      said beside the branches and fetched apart, messages on a link's data channel, and what it knows of the devices
+      (`DataChannel`); it declares what it asks of what goes on it (`PeerData`: whether a device has data this one
+      lacks, taking what was fetched, a message come, a document opened, a device gone, closing), and is given a maker
+      of it, as it is given its rooms (step 2). Device data is the host's (`deviceData.ts`, beside its shelves), made
+      from the channel as syncing starts, its components' shelves joined to it then and let go of as it closes. What
+      components are given (`WorkspaceContext.deviceData`, the host kit's) is unchanged. 5.6 → 4.3 MB (469 modules),
+      none of the host kit, the kernel's entry, `any-ascii` or `date-fns`; lint refuses a value import of
+      `deviceData.ts` or the host kit in `peers/`. Left: the budget (`budget.ts`: the feature kit's budgets and the
+      platform kit's device facts, about 120 kB), zod and `fflate` (`repositoryLibgit.ts`, the host's git).
    6. **The host as an interface the peer layer is given** (what `peers.ts` takes of `Host` now), and a lint rule on
-      `peers/` refusing the imports the steps above took out, so that none comes back unseen.
+      `peers/` refusing the imports the steps above took out, so that none comes back unseen. **Built**: `SyncHost`
+      (`peers/sync-host.ts`) says what the peer layer asks of a host, each member typed for what it uses (of the
+      spaces, the budget and the runner only what it calls; the runner left out by a host that runs nothing), and
+      `Peers` is given one; `Host` is one as it is. The core's paces (`paced`, `SAVING_BATTERY`) are `paces.ts`'s,
+      which the budget gives on, so the peer layer reads them without the budget and with it the platform kit. Lint
+      now refuses `host.ts` in `peers/` but in `rooms.ts` (the host's live editing, kept there), its type too, and a
+      value import of the budget; each step's other refusals stand. 4.3 → 4.2 MB (466 modules).
 
-   Then the notes host on the sync core, measured again. zod, which the policy reads by (0.85 MB), is left for then.
+   So the sync core: 17.0 → 4.2 MB, 1,567 → 466 modules. Of what is left beside the peer layer's own (1.0 MB) and the
+   peer stack (Hypercore, Autobase, HyperDHT and theirs, about 1.7 MB): zod (0.85 MB), which the policy reads by;
+   `fflate` (`repositoryLibgit.ts`, the host's git); and the feature kit (75 kB), through `merging.ts` →
+   `featureFiles.ts`, which merges `.kuraa/features.json` and `.kuraa/companions.json` as JSON, Kuraa's workspace
+   files, which a notes host could give as a merge of its own. Then the notes host on the sync core, measured again.
+   zod is left for then.
 2. **The guards, before the notes host carries less than Kuraa's** (§2). Until then it is the whole host and knows every
    name, so nothing needs guarding; from the first notes host without some part, both must be there. A format's merge
    said in `.kuraa/format.json`: Pandoc Markdown's name, written by every host that has the format into each workspace

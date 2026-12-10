@@ -4,13 +4,18 @@ const a = (name: string) => `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name}`;
 
 export const S = {
   line: 'What this kind of document holds',
-  empty: 'Empty',
+  empty: '—',
   wanted: 'Needed',
   notFound: 'This document is not found',
   choose: (names: readonly string[]) => `Choose ${names.length ? list(names.map(a)) : 'a document'}…`,
   chooseMore: '＋',
   chooseLink: 'Choose…',
   unlink: (words: string) => `Take ${words} away`,
+  // A date not set, taken from another field (0602).
+  takeDate: (field: string, date: string) => `From ${field}: ${date}`,
+  takeDateFrom: 'From another field…',
+  dateIn: (field: string, date: string) => `${field}: ${date}`,
+  takeDateAbout: 'Set it to a date another field of this document says',
   noneToLink: (names: readonly string[]) => `There is no ${names.length ? list(names) : 'document'} to link to yet`,
   // Its kind (0594): named, a press offering the others and what it lacks.
   kindChange: (name: string) => `${name}: click to make it another kind`,

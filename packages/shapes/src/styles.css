@@ -13,8 +13,9 @@
 .shapes-choose { border: 0; background: none; padding: var(--sp-1) var(--sp-6); border-radius: var(--r-5); color: var(--accent); font: inherit; cursor: pointer; }
 .shapes-choose:hover, .shapes-choose:focus-visible { background: var(--accent-soft); }
 /* Its kind (0594): first, quiet small capitals, a press offering the others; a dot where it lacks something. */
-/* A row of its own: the shape's fields come below it (the owner, 2026-12-10, of an observation's date and location). */
-.shapes-kinds { display: inline-flex; flex-basis: 100%; align-items: baseline; gap: var(--sp-4); }
+/* Its fields follow on the same line, past a divider (the owner, 2026-12-10, of an observation's date and location). */
+.shapes-kinds { display: inline-flex; align-items: baseline; gap: var(--sp-4); }
+.shapes-divider { align-self: center; width: 1px; height: 1em; background: var(--border); }
 .shapes-kind { border: 0; background: none; padding: var(--sp-1) var(--sp-4); margin-left: calc(-1 * var(--sp-4)); border-radius: var(--r-5); color: var(--muted); font: inherit; font-variant-caps: all-small-caps; letter-spacing: 0.04em; white-space: nowrap; }
 .shapes-kinds .shapes-kind + .shapes-kind-sep + .shapes-kind { margin-left: 0; }
 button.shapes-kind { cursor: pointer; }
@@ -30,6 +31,8 @@ button.shapes-kind:hover, button.shapes-kind:focus-visible { background: var(--a
 /* A line of words (a place, say) as long as the line allows, not cut at a number's width. */
 .shapes-line .shapes-text .field-input > input:not([type='checkbox']) { max-width: min(40em, 100%); }
 .shapes-line .field-input > input::placeholder { color: var(--muted); font-style: italic; opacity: 1; }
+/* An empty date's placeholder (FieldInput's, over the box WebKit would fill with today): where the others' is. */
+.shapes-line .field-input-date-placeholder { padding: 0 calc(var(--sp-4) + 1px); font-style: italic; }
 
 /* In the text (0586 §7): fixed words quiet, an answer a box, a missing section a faint line, a block no part takes
    marked at its side, a refusal said where it happened. */

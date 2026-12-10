@@ -351,19 +351,22 @@ export default tseslint.config(
     rules: merge(...hostCore, noCrypto),
   },
   {
-    // The peer layer, the sync core to be (0601 §5): it takes of the host its type alone, and nothing it would bring
-    // with it (the formats, the session server, the HTTP server, the hub).
+    // The peer layer, the sync core (0601 §5): it is given a host as SyncHost, what it asks of one, and takes nothing
+    // of host.ts, nor anything it would bring with it (the formats, the session server, the HTTP server, the hub).
     // Live editing across devices (rooms.ts) is the host's, given to the peer layer (PeerRooms), which takes of it, and
     // of the session server, types alone.
     files: ['packages/host/src/peers/**'],
     ignores: ['packages/host/src/peers/rooms.ts'],
     rules: {
       '@typescript-eslint/no-restricted-imports': ['error', { paths: [
-        { name: '../host.js', allowTypeImports: true, message: 'The peer layer takes the host’s type alone (0601): take a value where it is made (merging.ts, integrate.ts), not through host.ts, which brings the rest of the host with it.' },
+        { name: '../host.js', message: 'The peer layer is given a host as SyncHost (sync-host.ts, 0601 §5 step 6), what it asks of one, and takes nothing of host.ts, not even its type: a value where it is made (merging.ts), what it asks of the host in SyncHost.' },
+        { name: '../budget.js', allowTypeImports: true, message: 'The budget brings the feature kit’s budgets and the platform kit’s device facts: the peer layer reads the core’s paces in paces.ts, and the budget through SyncHost (0601 §5 step 6).' },
         { name: '../integrate.js', allowTypeImports: true, message: 'Bringing work into the working tree is the host’s (Host.bringBranch, with its rooms): the peer layer takes its types alone (0601 §5 step 2); describeOutcome is merging.ts’s.' },
         { name: './rooms.js', allowTypeImports: true, message: 'Live editing across devices is the host’s (Host.peerRooms), given to the peer layer as PeerRooms (0601 §5 step 2): the peer layer takes its types alone.' },
         { name: '@kuraa-writer/session/server', allowTypeImports: true, message: 'The session server is live editing’s, the host’s (0601 §5 step 2): the peer layer takes its types alone.' },
         KERNEL_BY_PART,
+        { name: '../deviceData.js', allowTypeImports: true, message: 'The data each device keeps for components is the host’s (deviceData.ts), given to the peer layer as PeerData and carried on the channel it gives (data.ts, 0601 §5 step 5): the peer layer takes its types alone.' },
+        { name: '@kuraa-writer/host-kit', allowTypeImports: true, message: 'The host kit is the components’ (their host parts), and brings its credentials and the kernel’s entry: the peer layer takes its types alone (0601 §5 step 5).' },
         { name: '../settings.js', allowTypeImports: true, message: 'The settings are the host’s, and bring its runner and the run kit with them (0601 §5 step 4): the peer layer takes their types alone; what it keeps of a device (DEVICE_NAME_MAX) is its own (config.ts).' },
         { name: '@kuraa-writer/feature-kit', allowTypeImports: true, message: 'The feature kit is the components’; the peer layer takes its types alone (0601 §5 step 3): ownerOf is the kernel’s (@kuraa-writer/kernel/references).' },
       ] }],

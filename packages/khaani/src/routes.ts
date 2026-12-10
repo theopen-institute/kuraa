@@ -37,11 +37,11 @@ const KhaaniDocument = z.object({
   findings: z.array(z.object({ code: z.string(), says: z.string(), part: z.string().nullable(), field: z.string().optional() })).optional(),
   changed: z.string().nullable().optional(),
   dated: z.string().nullable().optional(),
+  /** An observation not dated: the dates its other fields say, by field (0602). */
+  datesSaid: z.record(z.string(), z.string()).nullable().optional(),
   /** Its words, as its type counts them. */
   words: z.number().optional(),
-  /** An observation's day, and time of day where it says one (`khaani-date`, 0598), for the dashboard's calendar (0602). */
-  observed: z.string().nullable().optional(),
-  /** An observation's place (`khaani-location`). */
+  /** An observation's place (`khaani-location`, 0598), for the dashboard's calendar (0603). */
   location: z.string().nullable().optional(),
 });
 
@@ -56,6 +56,7 @@ const Step = z.object({
     z.object({ code: z.string() }),
     z.object({ copy: z.string() }),
     z.object({ move: z.literal('khaani') }),
+    z.object({ dates: z.string() }),
   ]),
 });
 
@@ -134,7 +135,7 @@ export const NEW_DOCUMENT = defineRoute({
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'date: a day, as 2026-12-10').optional(),
     /**
      * Its text copied from what it is written from (`from`): a field memo begun as a second draft of its observation
-     * (0602), the observation's body, in its type, under the new document's own header.
+     * (0603), the observation's body, in its type, under the new document's own header.
      */
     copy: z.boolean().optional(),
   }),
@@ -142,7 +143,7 @@ export const NEW_DOCUMENT = defineRoute({
 });
 
 /**
- * What has been written from a document (0602: an observation's field memos, under its title), by the links naming it
+ * What has been written from a document (0603: an observation's field memos, under its title), by the links naming it
  * in `from`; and the project it is in, null for none.
  */
 export const WRITTEN_FROM = defineRoute({
@@ -204,4 +205,15 @@ export const MOVE_KINDS = defineRoute({
   path: 'move-kinds',
   body: z.object({ folder: z.string(FOLDER_SAID) }),
   reply: z.object({ moved: z.number() }),
+});
+
+/**
+ * The project's observations not dated (no `khaani-date`) given the date another of their fields says (0602: an
+ * import's `created-time`), as `khaani-date` takes one. How many were dated.
+ */
+export const TAKE_DATES = defineRoute({
+  method: 'POST',
+  path: 'take-dates',
+  body: z.object({ folder: z.string(FOLDER_SAID), field: z.string().min(1) }),
+  reply: z.object({ dated: z.number() }),
 });

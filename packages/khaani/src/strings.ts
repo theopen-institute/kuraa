@@ -99,6 +99,12 @@ export const S = {
   moved: (x: number) => `${plural(x, 'document', 'documents')} now ${x === 1 ? 'says its kind' : 'say their kinds'} in “khaani-type”.`,
   copied: (x: number, field: string) => `${plural(x, 'document', 'documents')} given ${x === 1 ? 'its kind' : 'their kinds'} from “${field}”.`,
   cancel: 'Cancel',
+  // Observations dated from another field (0602).
+  undated: (x: number) => `${plural(x, 'observation has', 'observations have')} no date.`,
+  dateFrom: 'Take it from',
+  dateOption: (field: string, documents: number) => `${field} (${plural(documents, 'observation', 'observations')})`,
+  dateInto: (x: number) => `Date ${plural(x, 'observation', 'observations')}`,
+  dated: (x: number, field: string) => `${plural(x, 'observation', 'observations')} dated from “${field}”.`,
   // The dashboard's figures.
   figures: 'The project in figures',
   totalWords: 'Words',
@@ -121,7 +127,7 @@ export const S = {
   writtenN: (x: number) => `${n(x)} written that day`,
   byKind: 'Words by kind',
   wordsHead: 'Words',
-  // The observations' calendar (0602), under the quick starts.
+  // The observations' calendar (0603), under the quick starts.
   calendar: 'Observations by day',
   calendarView: 'Show',
   calendarViews: { month: 'Month', week: 'Week', list: 'List' } as Record<'month' | 'week' | 'list', string>,
@@ -132,7 +138,7 @@ export const S = {
   calendarNone: (when: string) => `No observations in ${when}.`,
   calendarUndated: (x: number) => `${plural(x, 'observation says', 'observations say')} no day.`,
   calendarSeeAll: 'See every observation',
-  // Under an observation's title (0602): its field memos, and a new one begun as a copy of it.
+  // Under an observation's title (0603): its field memos, and a new one begun as a copy of it.
   fieldMemosOf: 'Field memos',
   copyToFieldMemo: '＋ Field memo',
   copyToFieldMemoAbout: 'A new field memo, begun as a copy of this observation (its second draft), linked back to it',

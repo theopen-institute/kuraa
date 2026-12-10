@@ -18,6 +18,10 @@ import { S } from './strings.js';
 
 const props = defineProps<{ ctx: PageContext; document: TitleDocument; folder: string }>();
 const ctx = props.ctx;
+
+/** A field's box's id, for its name's label: a press on the name goes to the box. */
+const fieldsId = `set-page-${Math.random().toString(36).slice(2, 9)}`;
+const idOf = (p: Property) => `${fieldsId}-${p.key}`;
 /** The document it is drawn under the title of. */
 const doc = props.document;
 const name = props.folder ? props.folder.slice(props.folder.lastIndexOf('/') + 1) : S.topLevel;
@@ -111,13 +115,14 @@ onBeforeUnmount(() => {
       :class="['sets-page-field', `sets-page-${p.type}`]"
       :data-testid="`set-page-field-${p.key}`"
     >
-      <span v-if="p.type !== 'checkbox'" class="sets-page-name" :title="p.key">{{ p.name }}</span>
+      <label v-if="p.type !== 'checkbox'" class="sets-page-name" :for="idOf(p)" :title="p.key">{{ p.name }}</label>
       <FieldInput
         :kind="p.type"
         :value="value(p).value"
         :imputed="value(p).imputed"
         :options="p.options"
         :label="p.name"
+        :input-id="idOf(p)"
         :placeholder="S.pageEmpty"
         :disabled="!raw || readOnly"
         :testid="`set-page-input-${p.key}`"

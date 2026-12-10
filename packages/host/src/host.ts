@@ -29,7 +29,7 @@ import { serialQueue } from './serial.js';
 import { NAME_FILE, cleanName, initWorkspace, readWorkspaceName, writeWorkspaceName } from './workspace.js';
 import { extensionOf, newRunId, Runner, type RunOptions } from './runner.js';
 import { HostRuns } from './runs-service.js';
-import { DeviceShelves } from './peers/deviceData.js';
+import { DeviceData, DeviceShelves } from './deviceData.js';
 import { Comments, Renders, type CompiledBook, type RenderFormat } from './renders.js';
 import { chunkHolding, whoCould } from './offers.js';
 import type { Asker, RenderAnswer, RenderAsk, WorkAnswer, WorkRun } from './peers/work.js';
@@ -1362,11 +1362,19 @@ export class Host {
     if (this.peers) return this.peers;
     if (this.peersStarting) return this.peersStarting;
     this.peersStarting = (async () => {
-      // Loaded only when on: it brings Hyperswarm and its native parts. Live editing across devices is this host's,
-      // given to the peer layer, which brings none of it itself (0601 §5 step 2).
+      // Loaded only when on: it brings Hyperswarm and its native parts. Live editing across devices, and the data each
+      // device keeps for components, are this host's, given to the peer layer, which brings neither itself (0601 §5
+      // steps 2 and 5): its components' shelves joined to the device data while syncing runs.
       const [{ Peers }, { Rooms }] = await Promise.all([import('./peers/peers.js'), import('./peers/rooms.js')]);
       let rooms: Rooms | null = null;
-      const peers = new Peers(this, options, join(await this.git.gitDir(), 'kuraa'), (node) => (rooms = new Rooms(this, node)));
+      const peers = new Peers(this, options, join(await this.git.gitDir(), 'kuraa'), {
+        rooms: (node) => (rooms = new Rooms(this, node)),
+        data: (channel) => {
+          const data = new DeviceData({ git: this.git, ...channel }, () => this.shelves.detach());
+          this.shelves.attach(data);
+          return data;
+        },
+      });
       await peers.start();
       this.peers = peers;
       this.peerRooms = rooms;

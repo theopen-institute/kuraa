@@ -1,26 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { addMonths, byDay, monthGrid, placeOf, span, step, weekOf } from '../src/calendar.js';
-import { observedIn } from '../src/method.js';
 
-describe('a Khaani project’s observations on a calendar (0602)', () => {
-  it('reads the day observed, and a time of day where it says one', () => {
-    expect(observedIn('2026-12-10')).toBe('2026-12-10');
-    expect(observedIn('2026-12-10 9:05')).toBe('2026-12-10 09:05');
-    expect(observedIn('2026-12-10T14:30')).toBe('2026-12-10 14:30');
-    expect(observedIn(new Date('2026-12-10T00:00:00Z'))).toBe('2026-12-10');
-    expect(observedIn('last Tuesday')).toBeNull();
-    expect(observedIn(undefined)).toBeNull();
-  });
-
-  it('places each on its day observed, else the day its header names; the rest undated', () => {
-    expect(placeOf({ observed: '2026-12-10 14:30', dated: '2026-12-12' })).toMatchObject({ day: '2026-12-10', time: '14:30' });
-    expect(placeOf({ observed: null, dated: '2024-01-05' })).toMatchObject({ day: '2024-01-05', time: null });
-    expect(placeOf({ observed: null, dated: null })).toBeNull();
+describe('a Khaani project’s observations on a calendar (0603)', () => {
+  it('places each on its day observed, a time of day where it says one; the rest undated', () => {
+    expect(placeOf({ dated: '2026-12-10 14:30' })).toMatchObject({ day: '2026-12-10', time: '14:30' });
+    expect(placeOf({ dated: '2024-01-05' })).toMatchObject({ day: '2024-01-05', time: null });
+    expect(placeOf({ dated: null })).toBeNull();
     const { days, undated } = byDay([
-      { title: 'Noon', observed: '2026-12-10 12:00' },
-      { title: 'All day', observed: '2026-12-10' },
-      { title: 'Dawn', observed: '2026-12-10 06:00' },
-      { title: 'Somewhere', observed: null },
+      { title: 'Noon', dated: '2026-12-10 12:00' },
+      { title: 'All day', dated: '2026-12-10' },
+      { title: 'Dawn', dated: '2026-12-10 06:00' },
+      { title: 'Somewhere', dated: null },
     ]);
     expect(days.get('2026-12-10')!.map((x) => x.doc.title)).toEqual(['All day', 'Dawn', 'Noon']);
     expect(undated.map((d) => d.title)).toEqual(['Somewhere']);

@@ -119,6 +119,8 @@
 .khaani-copy-values th { text-align: left; color: var(--muted); font-weight: 400; padding: 0 var(--sp-10) var(--sp-3) 0; }
 .khaani-copy-values td { padding: var(--sp-3) var(--sp-10) var(--sp-3) 0; }
 .khaani-copy-do { display: flex; align-items: center; gap: var(--sp-12); }
+/* Observations not dated (0602): one line, the date taken from a field chosen. */
+.khaani-dates { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--sp-10); max-width: none; font-size: var(--fs-13); }
 
 /* The project in figures (the dashboard's top): tiles of its words and codes; its words over time and by kind. */
 .khaani-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(6.75rem, 1fr)); gap: var(--sp-10); }

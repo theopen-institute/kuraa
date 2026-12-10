@@ -76,7 +76,7 @@ describe('Kuraa Khaani', () => {
     expect(p.steps.some((s: { about: string }) => s.about === 'study/notes/dawn.md')).toBe(false);
   });
 
-  it('begins a field memo as a copy of its observation, linked back, and says what was written from it (0602)', async () => {
+  it('begins a field memo as a copy of its observation, linked back, and says what was written from it (0603)', async () => {
     await post('project', { folder: 'study' });
     writeFileSync(join(dir, 'study/notes/dawn.md'), '---\ntitle: Dawn at the market\nkhaani-type: observation\nkhaani-date: 2026-12-09 05:40\nkhaani-location: Old market\n---\n\nThe stalls go up.\n\n## Later\n\nTea, then rain.\n');
     git(dir, 'commit', '-q', '-am', 'Dawn, dated');
@@ -96,7 +96,7 @@ describe('Kuraa Khaani', () => {
     expect(await json(`/api/features/khaani/written?path=${encodeURIComponent('study/notes/dawn.md')}`)).toEqual({ folder: 'study', written: [{ path, title: 'Dawn at the market, retold', kind: 'field-memo' }] });
     expect(await json('/api/features/khaani/written?path=loose.md')).toEqual({ folder: null, written: [] });
     const p = await json('/api/features/khaani/project?folder=study');
-    expect(p.documents.find((d: { path: string }) => d.path === 'study/notes/dawn.md')).toMatchObject({ observed: '2026-12-09 05:40', location: 'Old market', written: [path] });
+    expect(p.documents.find((d: { path: string }) => d.path === 'study/notes/dawn.md')).toMatchObject({ dated: '2026-12-09 05:40', location: 'Old market', written: [path] });
     expect((await api('/api/features/khaani/new', { method: 'POST', body: JSON.stringify({ folder: 'study', kind: 'field-memo', title: 'Nothing', copy: true, by: ANA }) })).status).toBe(400);
   });
 
@@ -205,6 +205,26 @@ describe('Kuraa Khaani', () => {
     await expect.poll(async () => (await json('/api/features/khaani/project?folder=study')).steps.find((s: { id: string }) => s.id === 'copy:type')?.text, { timeout: 10_000 }).toBe('1 document says its kind in “type”');
     p = await json('/api/features/khaani/project?folder=study');
     expect(p.project.kindsFrom.field).toBe('type');
+  });
+
+  it('dates observations from another field, an import’s, at a step, leaving those dated as they are (0602)', async () => {
+    writeFileSync(join(dir, 'study/a.md'), '---\ntitle: At the gate\nkhaani-type: observation\ncreated-time: 2025-12-13\nlast-edited-time: 2026-01-02\n---\n\nWords.\n');
+    writeFileSync(join(dir, 'study/b.md'), '---\ntitle: Dated\nkhaani-type: observation\nkhaani-date: 2025-11-01\ncreated-time: 2025-12-14\n---\n\nWords.\n');
+    writeFileSync(join(dir, 'study/c.md'), '---\ntitle: A memo\nkhaani-type: field-memo\ncreated-time: 2025-12-15\n---\n\nWords.\n');
+    await post('project', { folder: 'study' });
+    const p = await json('/api/features/khaani/project?folder=study');
+    const doc = (path: string) => p.documents.find((d: { path: string }) => d.path === path);
+    expect(doc('study/a.md')).toMatchObject({ dated: null, datesSaid: { 'created-time': '2025-12-13', 'last-edited-time': '2026-01-02' } });
+    expect(doc('study/b.md')).toMatchObject({ dated: '2025-11-01', datesSaid: null });
+    expect(doc('study/c.md')).toMatchObject({ dated: '2025-12-15', datesSaid: null });
+    expect(p.steps.find((s: { id: string }) => s.id.startsWith('dates:'))).toMatchObject({ id: 'dates:created-time', text: '1 observation has no date, and “created-time” says one', action: { dates: 'created-time' } });
+
+    expect(await post('take-dates', { folder: 'study', field: 'created-time' })).toEqual({ dated: 1 });
+    expect(file('study/a.md')).toContain('khaani-date: 2025-12-13');
+    expect(file('study/b.md')).toContain('khaani-date: 2025-11-01');
+    expect(file('study/c.md')).not.toContain('khaani-date');
+    const after = await json('/api/features/khaani/project?folder=study');
+    expect(after.steps.some((s: { id: string }) => s.id.startsWith('dates:'))).toBe(false);
   });
 
   it('moves kinds from the field that said them before, khaani:, to khaani-type:, at a step', async () => {

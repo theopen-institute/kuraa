@@ -1,7 +1,7 @@
 // The main area's panes (0178, 0192, 0489): a tree of splits and groups of tabs, each tab with its way back; panes
 // split either way or along an edge of the whole area, moved whole, swapped, and each kept room enough.
 import { describe, expect, it } from 'vitest';
-import { activate, beside, canGo, close, closeOthers, closePeek, closeWhere, fits, go, groupOrder, groupsShown, isSplit, join, move, movedTargets, moveGroup, moveToEdge, moveToSide, open, parse, peek, place, removeGroup, renamed, resize, retarget, shareBetween, shownTab, showPlace, single, split, splitEdge, swap, unjoin, unpeek, worked, type Layout, type TabTarget } from '../src/layout.js';
+import { activate, beside, canGo, carried, close, closeOthers, closePeek, closeWhere, fits, go, groupOrder, groupsShown, isSplit, join, move, movedTargets, moveGroup, moveToEdge, moveToSide, open, parse, peek, place, removeGroup, renamed, resize, retarget, shareBetween, shownTab, showPlace, single, split, splitEdge, swap, unjoin, unpeek, worked, type Layout, type TabTarget } from '../src/layout.js';
 
 const file = (path: string) => ({ kind: 'file' as const, path });
 const shownPath = (l: Layout, g = l.active) => {
@@ -160,6 +160,49 @@ describe('a component’s pages', () => {
     expect(paths(l)).toEqual(['a.md', 'page:library:item']);
     expect(shown(l).back?.length).toBe(1);
     expect(parse(JSON.stringify(l))).toEqual(l);
+  });
+});
+
+describe('a source carried into another workspace’s panes (0605)', () => {
+  const notebook: TabTarget = { kind: 'page', page: 'devices:document', arg: { device: 'rm', id: 'n1', title: 'Field notes' } };
+
+  it('beside the draft shown, in a tab of its own, the draft’s pane still the one worked in', () => {
+    const l = single(file('chapter.md'));
+    const a = l.active;
+    const { layout, tab } = carried(l, notebook);
+    expect(layout.active).toBe(a);
+    expect(paths(layout, a)).toEqual(['chapter.md']);
+    const [, b] = groupOrder(layout);
+    expect(paths(layout, b)).toEqual(['page:devices:document']);
+    expect(shown(layout, b).id).toBe(tab);
+  });
+
+  it('into the pane beside where there is one, not a third', () => {
+    let l = beside(single(file('a.md')), file('b.md'));
+    const [a, b] = groupOrder(l);
+    l = { ...l, active: a! };
+    const { layout, tab } = carried(l, notebook);
+    expect(groupOrder(layout)).toEqual([a, b]);
+    expect(layout.active).toBe(a);
+    expect(paths(layout, b)).toEqual(['b.md', 'page:devices:document']);
+    expect(shown(layout, b).id).toBe(tab);
+  });
+
+  it('in the active pane where it shows nothing (panes never opened)', () => {
+    const l = single();
+    const { layout, tab } = carried(l, notebook);
+    expect(groupOrder(layout)).toEqual([l.active]);
+    expect(shown(layout).id).toBe(tab);
+  });
+
+  it('where a tab of them shows it already, that tab shown, whatever its title says', () => {
+    let l = open(single(file('a.md')), { ...notebook, arg: { device: 'rm', id: 'n1', title: 'Old name' } }, { tab: true });
+    const had = shown(l).id;
+    l = open(l, file('a.md'));
+    const { layout, tab } = carried(l, notebook);
+    expect(tab).toBe(had);
+    expect(shown(layout).id).toBe(had);
+    expect(paths(layout)).toEqual(['a.md', 'page:devices:document']);
   });
 });
 

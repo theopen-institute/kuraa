@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { contribute, defineHost, type PersonContext } from '../../packages/host-kit/src/index.js';
 import { REFERENCE_SOURCES, type ReferenceItem, type ReferenceSource } from '../../packages/references/src/contract.js';
 import { pandocMarkdown } from '../../packages/format-pandoc/src/index.js';
-import { startHost, type RunningHost } from '../../packages/host/src/index.js';
+import { SettingsStore, startHost, startHub, type RunningHost } from '../../packages/host/src/index.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 import { markdownToNote as toNote, noteTitle, noteToMarkdown as toMarkdown, roundTrip as tripOf, type NoteWriting } from '../../packages/references-zotero/src/note.js';
 import { KEYS } from './env.js';
@@ -586,6 +586,63 @@ test('an item, whole, in the main area: its details, abstract, notes and files, 
   await expect(item).toHaveCount(0);
   await expect(page.getByTestId('editor')).toBeVisible();
   await expect(page.getByTestId('tab:hall-2017.pdf · A file of your library')).toBeVisible();
+});
+
+test('an item read beside the Library goes along when another workspace is chosen from Into ▾, and stays in the one left; chosen from the header’s menu, it does not (0605)', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  const base = mkdtempSync(join(tmpdir(), 'kuraa-e2e-references-into-'));
+  const app = join(base, 'app');
+  const hub = await startHub({
+    defaultRoot: join(base, 'workspaces'),
+    registry: join(app, 'workspaces.json'),
+    settings: new SettingsStore(join(app, 'settings.json'), {}, app),
+    staticDir: fileURLToPath(new URL('../../apps/web/dist', import.meta.url)),
+    hosts: { features: [...standardFeatures, testRefs], manifests: [...standardManifests, TEST_REFS], timings: { flushMs: 300, idleCommitMs: 1500, maxCommitMs: 10_000, dropMs: 1000 } },
+  });
+  try {
+    const thesis = await hub.hub.create('Thesis');
+    const field = await hub.hub.create('Field');
+    const spare = await hub.hub.create('Spare');
+    const added = await fetch(`${hub.url}/w/${thesis.id}/api/credentials`, { method: 'POST', headers: { authorization: `Bearer ${hub.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ name: KEY_NAME, secret: KEY }) });
+    expect(added.ok).toBe(true);
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Ana%20Lima&email=ana%40example.org`);
+    const name = page.getByTestId('workspace-name');
+    const menu = page.getByTestId('context-menu');
+    await page.getByTestId('workspace-switcher').click();
+    await menu.getByTestId(`workspace:${thesis.id}`).click();
+    await expect(name).toHaveText('Thesis');
+
+    // Hall's item, whole, in the main area, read beside the Library.
+    await showView(page, 'library:library');
+    const library = page.getByTestId('library-view');
+    await library.getByTestId('library-choose').selectOption({ label: 'My Library' });
+    await library.getByTestId('library-item:http://refs.test/items/HALL').getByRole('button', { name: /Hall/ }).click();
+    const item = page.getByTestId('item-page');
+    const heading = item.getByRole('heading', { name: 'The City as a Refuge', level: 1 });
+    await expect(heading).toBeVisible();
+
+    // Into ▾ Field: Field's panes, the item still in front of you, the Library still shown.
+    await page.getByTestId('sidebar-into-switcher').click();
+    await menu.getByTestId(`workspace:${field.id}`).click();
+    await expect(page.getByTestId('sidebar-into-name')).toHaveText('Field');
+    await expect(name).toHaveText('Library');
+    await expect(heading).toBeVisible();
+
+    // Into ▾ Thesis again: kept in the one left too.
+    await page.getByTestId('sidebar-into-switcher').click();
+    await menu.getByTestId(`workspace:${thesis.id}`).click();
+    await expect(page.getByTestId('sidebar-into-name')).toHaveText('Thesis');
+    await expect(heading).toBeVisible();
+
+    // The header's menu: a change of workspace, its panes as they were (none open in Spare), nothing carried.
+    await page.getByTestId('workspace-switcher').click();
+    await menu.getByTestId(`workspace:${spare.id}`).click();
+    await expect(name).toHaveText('Spare');
+    await expect(page.getByTestId('library-view')).toHaveCount(0);
+    await expect(item).toHaveCount(0);
+  } finally {
+    await hub.close();
+  }
 });
 
 test('the Library’s list goes on as it is scrolled: the next page asked for as its end comes near (0179)', async ({ page }) => {

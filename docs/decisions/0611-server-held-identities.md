@@ -75,6 +75,9 @@ it, the new one signs it too, and the old one lets its key go. The same, with a 
   (2^15, 8, 1), as 0432 chose for published pages.
 - **Answers alike**: making an account where one is, or resetting where none is, mails the address instead of a
   passcode, and answers the same; a wrong password and an address without an account are refused alike, and as slowly.
+- **A device removed** (a revocation, signed by the lent key) is told to the server too, signed by the identity
+  (`/auth/api/account/devices/forget`): it is no longer among the devices the account vouched for. Signing in again with
+  the password there, it does so with a new key, as signing in again does in your own control.
 - **Limits**: five wrong passwords at an address, then waits that double, up to a day; mail to an address at most once
   a minute and ten an hour; the server's limits per network address as for its other calls; the app's calls refused
   from another page's origin.
@@ -94,9 +97,6 @@ it, the new one signs it too, and the old one lets its key go. The same, with a 
 
 ## Not done yet
 
-- **The server's list of devices** it vouched for is not told of a device removed (the removal is a revocation, signed
-  by the lent key, which workspaces and Move… back honour); a device removed that signs in again with the password is
-  vouched for again, as signing in again does in your own control.
 - **Changing the address** of an account, and deleting one without moving the identity out.
 - A browser signing in to a server by its account (0170's seats) rather than through the app.
 

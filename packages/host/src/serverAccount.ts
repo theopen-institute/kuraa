@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { HttpError } from './errors.js';
 import { writePrivate } from './keys.js';
-import { accountYouMessage } from './peers/records.js';
+import { accountGoneMessage, accountYouMessage } from './peers/records.js';
 import { withIdentityKey } from './peers/person.js';
 
 /** The server keeping this device's person's identity, and the address its account is by. */
@@ -123,4 +123,21 @@ export async function accountLentFor<T>(headers: Record<string, string | string[
   const { key } = await callAccount<{ key: string }>(account.server, '/key', { email: account.email, password });
   if (typeof key !== 'string') throw new HttpError(502, `${account.server} did not give your identity’s key`);
   return withIdentityKey(key, act);
+}
+
+/**
+ * A device removed (0433) told to the server keeping your identity (0611), signed by the identity's key in hand for the
+ * removal: no longer among the devices it vouched for. Where no server keeps it, nothing; where the server cannot be
+ * told, said in the log (the revocation stands all the same, and Move… back keeps no device removed).
+ */
+export async function tellDeviceGone(personFile: string, key: string, identity: { secretKey: Buffer }, log: (m: string) => void): Promise<void> {
+  const account = await readAccount(personFile);
+  if (!account) return;
+  try {
+    const { key: server } = await serverInfo(account.server);
+    const sig = crypto.sign(accountGoneMessage(server, account.email, key), identity.secretKey).toString('hex');
+    await callAccount(account.server, '/devices/forget', { email: account.email, key, sig });
+  } catch (e) {
+    log(`your account: ${account.server} was not told of a device removed: ${(e as Error).message}`);
+  }
 }

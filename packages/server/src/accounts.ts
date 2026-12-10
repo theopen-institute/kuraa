@@ -21,7 +21,7 @@
 import { createHash, randomBytes, randomInt, scrypt as scryptCb, timingSafeEqual, type ScryptOptions } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
-import { accountYouMessage, incept, moveText, readEvent, resolveIdentity, verifyHex, vouchMessage, writePrivate, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
+import { accountGoneMessage, accountYouMessage, incept, moveText, readEvent, resolveIdentity, verifyHex, vouchMessage, writePrivate, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
 import type { Mailer } from './mail.js';
 
 /** How long a passcode works, and how many tries it takes; how long the proof it gives may be used. */
@@ -477,6 +477,24 @@ export class Accounts {
     await this.tell(m.email, `Your identity is kept on ${this.o.name}`,
       `Your Kuraa identity was moved to ${this.o.name}, from ${device.name}. Sign in with this address and your password on any device.\n\nWhoever runs ${this.o.name} could act as you; your recovery key, which stays yours, takes your identity back. You can move it back to a device of your own at any time (Settings › You).`);
     return { event };
+  }
+
+  /**
+   * A device of the person's removed (a revocation their identity signed, 0433), told here by the identity: no longer
+   * among the devices the account vouched for, so Move… back does not keep it and its signing in again is mailed as new.
+   */
+  async forgetDevice(body: { email?: unknown; key?: unknown; sig?: unknown }): Promise<{ forgotten: boolean }> {
+    const email = emailOf(body.email);
+    const account = email ? (await this.load())[email] : undefined;
+    if (!account || typeof body.key !== 'string' || !HEX64.test(body.key) || typeof body.sig !== 'string') throw new AccountRefused(403, 'Not signed by this account’s identity');
+    const personKey = Buffer.from(account.key, 'hex').subarray(32).toString('hex');
+    if (!verifyHex(personKey, accountGoneMessage(this.o.serverKey, account.email, body.key), body.sig)) throw new AccountRefused(403, 'Not signed by this account’s identity');
+    const before = account.devices.length;
+    account.devices = account.devices.filter((d) => d.key !== body.key);
+    if (account.devices.length === before) return { forgotten: false };
+    account.changed = this.now();
+    await this.save();
+    return { forgotten: true };
   }
 
   /**

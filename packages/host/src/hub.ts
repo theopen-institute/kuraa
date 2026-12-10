@@ -43,14 +43,13 @@ import { knownFeatures } from './feature-shape.js';
 import type { Acknowledgment } from '@kuraa-writer/kernel/acknowledgments';
 import { DEFAULT_POLICY } from '@kuraa-writer/run-kit';
 import { DEFAULT_TIMINGS, type CloseOptions, type CloseStep, type Host, type HostOptions } from './host.js';
-import type { PersonHere, PersonScope } from './person-scope.js';
 import { HttpError } from './errors.js';
 import { accountLentFor } from './serverAccount.js';
 import { gitInUse, libgitHere, repositoryAt } from './repositoryAt.js';
 import { KEPT_DAYS, keptFolderOf, putAway, sweepKept, type PutAway } from './putAway.js';
 import { keepToOwner, renameOver, reservedName, writeAtomic } from './files.js';
 import { serialQueue } from './serial.js';
-import { localUrl, MAX_BODY, redeemed, requestUrl, sameToken, send, tokenOf, WORDS_SHOWN_HERE } from './http.js';
+import { localUrl, MAX_BODY, redeemed, requestUrl, sameToken, send, tokenOf } from './http.js';
 import { isPairCode } from './peers/words.js';
 import { otherStylesOver } from './other-styles.js';
 import { Across } from './across.js';
@@ -62,6 +61,7 @@ import type { Notices } from './notices.js';
 import { DeviceServices } from './hub-device-services.js';
 import { DeviceSettings } from './hub-device-settings.js';
 import { HubComponents } from './hub-components.js';
+import { HubPerson } from './hub-person.js';
 import { corsHeaders, gateFor, isLoopback, upgradeAllowed, type RequestGate } from './origins.js';
 import { cleanName, initWorkspace, inspectFolder, readWorkspaceName } from './workspace.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
@@ -83,16 +83,15 @@ import { DeviceMemory, looksItself, watchAvailable } from './memory.js';
 import { cloudService } from './cloud.js';
 import { programsHere } from './programs.js';
 import { YouKeeper, type YouKeeperOptions } from './youStore.js';
-import { YourWorkspaces, readSeatEntry, readSeatOffered, shownBackup, type ComputersKnown, type HeldHere, type Offered, type SeatEntry, type SeatOffered, type YoursNow } from './yourWorkspaces.js';
+import { YourWorkspaces, readSeatEntry, readSeatOffered, shownBackup, type HeldHere, type Offered, type SeatEntry, type SeatOffered, type YoursNow } from './yourWorkspaces.js';
 import { NOT_A_COMPUTER, yoursAskMessage, yoursNonce, type YoursAsk } from './peers/yoursAsk.js';
 import { YourServers, type ServerShown } from './yourServers.js';
-import { homePersonFile, identityUnderApp, pastedFor, keysTogether, personAt, personFile, personHere, readIdentityLine, readRecoveryLine, revokedFile, revokedKeys, youOfLine, type KeysKnown, type PersonAt } from './peers/person.js';
-import { keepSealKey } from './sealing.js';
+import { homePersonFile, identityUnderApp, pastedFor, personAt, personFile, personHere, type PersonAt } from './peers/person.js';
 import { backupSignIn, takeShared } from './shared-credentials.js';
 import { backupMakers, backupOffers, makeBackup, type BackupMade, type BackupOffer } from './backupMaking.js';
 import { SettingsKeys } from './settingsKeys.js';
 import { readEveryKept } from './credentialed.js';
-import { credentialsIn, forgetCredentials, keyStorePrefix, useKeyStore } from './credentials.js';
+import { keyStorePrefix, useKeyStore } from './credentials.js';
 import type { Left, PeopleOnHub, SwitchOptions } from './deviceHub.js';
 import { errorBody } from './error-kinds.js';
 import { hubRequest, type HubOwn } from './hub-routes.js';
@@ -477,8 +476,6 @@ export class Hub {
   /** Your settings key, from one computer of yours to another (0454). */
   private settingsKeys: SettingsKeys | null = null;
   private yoursTimer: ReturnType<typeof setInterval> | undefined;
-  /** Your identity being named as your settings say (nameIdentity): one after another. */
-  private naming: Promise<void> = Promise.resolve();
   private readonly errors = new Map<string, string>();
   /** Workspaces opening, by id: what is asked of one waits for it (0103). */
   private readonly opening = new Map<string, Promise<void>>();
@@ -539,6 +536,10 @@ export class Hub {
     // Memory looked at by the host itself where no app says it is short (0401).
     if (looksItself()) this.stopMemoryWatch = watchAvailable(this.memory);
     this.platform = o.platform ?? NO_PLATFORM;
+    this.person = new HubPerson({
+      o, personFile: this.personFile, keys: this.keys, hosts: this.hosts, you: () => this.you, settingsKeys: () => this.settingsKeys, servers: () => this.servers,
+      peerOptions: () => this.peerOptions(), opaque: () => this.opaque, deviceName: () => this.deviceName(), rootFollowsPerson: () => this.rootFollowsPerson(), log: (m) => this.log(m),
+    });
     this.components = new HubComponents({
       o, serial: this.serial, mayOwn: () => this.mayOwn(), runsHere: (id) => this.device.runsHere(id), reconfigure: () => this.reconfigure(), settingsView: () => this.settingsView(), log: (m) => this.log(m),
     });
@@ -571,6 +572,9 @@ export class Hub {
 
   /** What the device's app offers the host of the platform (0391): nothing where there is no app. */
   readonly platform: Platform;
+
+  /** Its person across their workspaces (hub-person.ts): PersonScope, their identity named, their keys. */
+  private readonly person: HubPerson;
 
   /** The components it has (hub-components.ts): what runs code here, adding and taking them out, those an author is making. */
   private readonly components: HubComponents;
@@ -731,7 +735,7 @@ export class Hub {
           // The credentials you share among your computers (0206), taken in as they change: here, or from another.
           for (const h of this.hosts.values()) void takeShared(h.host).catch((e: Error) => this.log(`your shared credentials: ${e.message}`));
           // Your name, changed here or on another computer of yours: your identity's too (0292).
-          this.nameIdentity();
+          this.person.nameIdentity();
           // Opened, or changed: it says again what this computer holds, where it does not (0376); a workspace made before
           // then, open before your settings were, syncing first (0588).
           void this.syncAllMadeBefore().then(() => this.yours?.note());
@@ -743,7 +747,7 @@ export class Hub {
       this.settingsKeys = new SettingsKeys({
         store: () => (you.host ? you : null),
         signing: () => this.keys.signingKey(),
-        mine: () => this.yourKeysNow(),
+        mine: () => this.person.yourKeysNow(),
         person: this.personFile,
         // The key changed here: what this computer opens, sealed again with it.
         changed: async () => {
@@ -768,7 +772,7 @@ export class Hub {
           return (kind: string) => chosen[kind.split('.')[0]!] !== false;
         },
         heldIds: () => this.heldWorkspaceIds(),
-        computers: () => this.yourComputers(),
+        computers: () => this.person.yourComputers(),
         deleted: (id) => this.deletedElsewhere(id),
         log: (m) => this.log(m),
       });
@@ -791,7 +795,7 @@ export class Hub {
       // A new secret, a new name, you taken out: said within minutes, without waiting for anything else to change.
       this.yoursTimer = setInterval(() => void this.yours?.note(), 5 * 60_000);
       this.yoursTimer.unref?.();
-      void this.you.start().then(() => this.nameIdentity()).catch((e: Error) => this.log(`your settings: ${e.message}`));
+      void this.you.start().then(() => this.person.nameIdentity()).catch((e: Error) => this.log(`your settings: ${e.message}`));
     }
     // An identity line pasted for a request (0454), held for it alone, as it is passed on to a workspace's host too.
     // Or your identity's key lent by the server keeping it, for your account's password (0611).
@@ -947,7 +951,7 @@ export class Hub {
     const server = this.o.server ? { person: null } : {};
     // Where this device can be woken (0400): read by each workspace's peers as they start, whenever that is. And an
     // identity one of them made, there being none (0066): told here as one made from a page is, for your settings (0205).
-    const fromHub = { personFile: this.personFile, wake: () => this.services.wakeAt, personMade: () => void this.personChanged().catch((e: Error) => this.log(`your identity: ${e.message}`)) };
+    const fromHub = { personFile: this.personFile, wake: () => this.services.wakeAt, personMade: () => void this.person.personChanged().catch((e: Error) => this.log(`your identity: ${e.message}`)) };
     if (!this.o.settings) return { ...this.o.peers, ...server, ...fromHub };
     const s = fromSettings(this.o.settings.current).peers;
     // This device's name, as its person gave it (0332): every workspace takes it as it opens.
@@ -1020,11 +1024,8 @@ export class Hub {
     return { ...base, run: s.run, timings: s.timings };
   }
 
-  /** Your identity changed (made, imported, a key revoked): every workspace that syncs says so to its other devices now. */
-  private async personChanged(): Promise<void> {
-    await Promise.all([...this.hosts.values(), ...(this.you?.host ? [this.you.host] : [])].map((h) => h.host.peers?.node.signingKey().catch(() => undefined)));
-    await this.you?.personChanged().catch((e: Error) => this.log(`your settings: ${e.message}`));
-    // A person added to a device (0402): their new workspaces go in a folder by their name, now that it is known.
+  /** A person added to a device (0402): their new workspaces go in a folder by their name, now that it is known. */
+  private rootFollowsPerson(): void {
     if (!this.o.folder && typeof this.o.defaultRoot === 'function') {
       const root = this.rootFor();
       if (root !== this.rootDir) {
@@ -1032,159 +1033,6 @@ export class Hub {
         this.log(`new workspaces now go in ${root}`);
       }
     }
-    // Whose this hub is, named or made (0479, step 5): the app's windows and menus say the name.
-    this.o.people?.named?.();
-  }
-
-  /**
-   * Your identity named as your settings name you (0292): where they differ, the identity kept here takes the
-   * settings' name, and every workspace says it again, so People, comments and history show the name you chose.
-   * One at a time; nothing where no name is set or no identity is kept here.
-   */
-  private nameIdentity(): void {
-    this.naming = this.naming.then(async () => {
-      // Only read here (0582): the process keeping your settings names your identity.
-      if (!this.you?.host) return;
-      const name = (await this.you?.read())?.name?.trim();
-      if (!name) return;
-      const before = await this.keys.readPerson();
-      if (!before || before.name === name) return;
-      await this.keys.renamePerson(name);
-      this.log(`your identity is now named ${name}`);
-      await this.personChanged();
-    }).catch((e: Error) => this.log(`could not name your identity as your settings do: ${e.message}`));
-  }
-
-  /**
-   * Who acts for this hub's person across their workspaces (0613 2G: PersonScope): in every workspace here and your
-   * settings' store. Given each workspace's host (HostOptions.person), and your identity's routes on the hub itself.
-   */
-  private readonly personScope: PersonScope = {
-    personChanged: () => this.personChanged(),
-    knownKeys: (id) => this.knownKeys(id),
-    keysSeen: (id) => this.keysSeen(id),
-    secretsAnew: (key, except) => this.secretsAnew(key, except),
-    nameKey: (...a) => this.nameKey(...a),
-    recovered: () => this.recoveredHere(),
-    lostKey: (r) => this.lostKey(r),
-    settingsKeyAnew: async (except) => void (await this.settingsKeys?.anew(except)),
-    comeBack: () => this.comeBack(),
-    youSource: async () => (await this.you?.source()) ?? null,
-    youJoin: async (src) => this.you?.join(src),
-    deviceName: async () => (await this.deviceName()).name,
-  };
-
-  /**
-   * What answers your identity's routes on the hub itself (personRequest): no workspace's host, but whose identity it
-   * is, this hub's PersonScope, and its log, as each workspace's host has them.
-   */
-  private personHere(): PersonHere {
-    return {
-      options: {
-        managePerson: true,
-        personFile: this.personFile,
-        peers: this.peerOptions(),
-        // Pairing words' OPAQUE steps in the render page where this host has no WebAssembly (an iPhone's, 0430), as each
-        // workspace's host is given them: otherwise the words a phone with no workspace yet shows were never offered.
-        ...(this.opaque ? { opaque: this.opaque } : {}),
-      },
-      person: this.personScope,
-      log: (m: string) => this.log(m),
-    };
-  }
-
-  /** The signing keys any of this hub's workspaces knows to be this identity's. */
-  private async knownKeys(id: string): Promise<string[]> {
-    const all = await Promise.all([...this.hosts.values(), ...(this.you?.host ? [this.you.host] : [])].map(async (h) =>
-      (await h.host.peers?.node.identity.people().catch(() => []) ?? []).find((p) => p.key === id)?.keys ?? []));
-    return [...new Set(all.flat())];
-  }
-
-  /** The running hosts that may sync: every workspace's, and your settings' store's. */
-  private allHosts(): Host[] {
-    return [...this.hosts.values(), ...(this.you?.host ? [this.you.host] : [])].map((h) => h.host);
-  }
-
-  /**
-   * Your computers as this one knows them (0464), for which of them a workspace of yours is offered from: this one's
-   * signing key, those your identity removed (here, or as any workspace here says), and when your workspaces here last
-   * saw each. Null without your identity here.
-   */
-  private async yourComputers(): Promise<ComputersKnown | null> {
-    const o = this.peerOptions();
-    const person = o.person === null ? null : (o.person ?? (await this.keys.readPerson()));
-    if (!person) return null;
-    const node = this.you?.host?.host.peers?.node;
-    const self = node ? (await node.signingKeyNow()).publicKey.toString('hex') : undefined;
-    const about = await this.keysSeen(person.id);
-    const revoked = await revokedKeys(o.revokedFile ?? revokedFile(this.personFile)).catch(() => []);
-    return {
-      now: Date.now(),
-      self,
-      cut: new Set([...about.cut, ...revoked.map((r) => r.key)]),
-      seen: new Map(about.keys.map((k) => [k.key, k.seen])),
-    };
-  }
-
-  /**
-   * Your signing keys now (0454: whom your settings key is sealed to): this computer's, and those your workspaces know
-   * your identity vouched for, but those revoked or cut, and those a server holds (a seat's). Null without your identity.
-   */
-  private async yourKeysNow(): Promise<Set<string> | null> {
-    const given = this.peerOptions().person;
-    const p = given === null ? null : (given ?? (await this.keys.readPerson()));
-    if (!p) return null;
-    const seen = await this.keysSeen(p.id);
-    const out = new Set([...(await this.knownKeys(p.id)), (await this.keys.signingKey()).publicKey.toString('hex')]);
-    for (const k of seen.keys) if (k.held) out.delete(k.key);
-    for (const k of seen.cut) out.delete(k);
-    for (const r of await this.keys.revokedKeys()) out.delete(r.key);
-    return out;
-  }
-
-  /** What any of this hub's workspaces knows of this identity's keys (0433: your devices in Account), together. */
-  private async keysSeen(id: string): Promise<KeysKnown> {
-    return keysTogether(await Promise.all(this.allHosts().map(async (h) => (await h.peers?.keysOf(id).catch(() => null)) ?? { keys: [], cut: [] })));
-  }
-
-  /**
-   * The secret made anew in each workspace where a device that signs with `key` is (0433: one removed that may be in
-   * someone else's hands), and in your settings' store; `except`, one that made it already.
-   */
-  private async secretsAnew(key: string, except?: unknown): Promise<void> {
-    await Promise.all(this.allHosts().filter((h) => h !== except).map((h) => h.peers?.secretAnewFor(key).catch((e: Error) => this.log(`a new secret: ${e.message}`))));
-  }
-
-  /** What one of a person's keys is (0550), said in each workspace and your settings' store that has its vouch: how many. */
-  private async nameKey(person: string, personKey: string, key: string, name: string, seat: string | null, proof: string): Promise<number> {
-    const said = await Promise.all(this.allHosts().map((h) => h.peers?.node.identity.nameKey(person, personKey, key, name, seat, proof).catch((e: Error) => (this.log(`a key's name: ${e.message}`), false)) ?? false));
-    return said.filter(Boolean).length;
-  }
-
-  /**
-   * Your identity recovered here (0454: a recovery's clean-up): each server of yours told its log now, as it checks who
-   * asks, so the key the recovery replaced is refused there from then on, not only once you next use it.
-   */
-  private async recoveredHere(): Promise<void> {
-    const r = await this.servers?.tellAll();
-    if (r?.missed.length) this.log(`your servers not reached to tell them of your recovery: ${r.missed.join(', ')} (told the next time you use each)`);
-  }
-
-  /**
-   * A key revoked as lost or stolen, said in one of the workspaces here (0454): said in each of them, where this device
-   * is that person's, and each one's secret made anew where a device signs with the key. Your settings' key is made
-   * anew by the device that removed it (settingsKeyAnew), not by each that hears of it.
-   */
-  private lostSaid = new Set<string>();
-  private async lostKey(r: import('./peers/records.js').MemberRecord): Promise<void> {
-    if (this.lostSaid.has(r.subject)) return;
-    this.lostSaid.add(r.subject);
-    await Promise.all(this.allHosts().map((h) => h.peers?.lostHere(r).catch((e: Error) => this.log(`a device lost: ${e.message}`))));
-  }
-
-  /** Every workspace's syncing started again, and your settings' store's, as this device now signs (0433: signed in again). */
-  private async comeBack(): Promise<void> {
-    await Promise.all(this.allHosts().map((h) => h.comeBack().catch((e: Error) => this.log(`syncing again: ${e.message}`))));
   }
 
   /**
@@ -1273,7 +1121,7 @@ export class Hub {
         // A seat's person's credentials on their computers, by name (0539): said not here, none opened.
         ...(this.o.you?.seat ? { seatSees: async () => (await this.you?.seen()) ?? null } : {}),
         // Your identity's acts in every workspace here and your settings' store (0613 2G).
-        person: this.personScope,
+        person: this.person.personScope,
         // Never a seat's (0384): it has no key for what is sealed, and the server's own must never open it.
         // Shared only where your settings are kept, not read (0582): sealing one in changes them.
         youCredentials: () => (this.o.you?.seat || !this.you?.host ? null : this.you),
@@ -2460,12 +2308,12 @@ export class Hub {
     heldHere: () => this.heldHere(),
     heldWorkspaceIds: () => this.heldWorkspaceIds(),
     seatAnswered: (list) => void (this.seatAnswered = list),
-    keysHere: () => this.keysHere(),
-    signInAgain: (line) => this.signInAgain(line),
+    keysHere: () => this.person.keysHere(),
+    signInAgain: (line) => this.person.signInAgain(line),
     log: (m) => this.log(m),
     gate: () => this.gate,
     pass: (req, res, id, path) => this.pass(req, res, id, path),
-    personHere: () => this.personHere(),
+    personHere: () => this.person.personHere(),
     renderPages: () => this.components.renderPages,
   };
 
@@ -2622,7 +2470,7 @@ export class Hub {
    */
   async leave(o: SwitchOptions = {}): Promise<Left> {
     await this.services.stopWake();
-    const away = o.deleteKeys ? await this.letKeysGo(o.revocation).catch((e: Error) => (this.log(`your keys: ${e.message}`), undefined)) : undefined;
+    const away = o.deleteKeys ? await this.person.letKeysGo(o.revocation).catch((e: Error) => (this.log(`your keys: ${e.message}`), undefined)) : undefined;
     // Theirs alone (0479): the others signed in on this device keep their own.
     await this.services.clearNotifications();
     // The parts for them told (0629: the system's search stops giving, and forgets what it gave), a while at most.
@@ -2634,80 +2482,6 @@ export class Hub {
     // Last, so that nothing given since is left: the next person's hub gives its own anew.
     await this.services.clearSearch();
     return { dirs, ...(away ? { away } : {}) };
-  }
-
-  /**
-   * This device's signing key revoked by its person's identity, said now in every workspace (each keeps the word, and
-   * gives it to the devices it reaches as it next syncs; kept with their name too, said everywhere once they are back),
-   * and their credentials forgotten. Who they were; none where no identity is kept here.
-   */
-  private async letKeysGo(given?: import('./peers/person.js').Revoked): Promise<NonNullable<Left['away']> | undefined> {
-    const p = await this.keys.readPerson();
-    const revoked = given ?? (await this.keys.ownRevocation());
-    if (!p || !revoked) return undefined;
-    await this.keys.keepRevoked(revoked);
-    await this.personChanged();
-    const dir = dirname(this.personFile);
-    const credentials = await credentialsIn(dir);
-    await forgetCredentials(credentials);
-    this.log(`your keys: this device's revoked in every workspace; ${credentials.length} credential${credentials.length === 1 ? '' : 's'} forgotten`);
-    return { name: p.name, id: p.id, revoked: [revoked] };
-  }
-
-  /**
-   * What deleting the keys here would cost (0402, step 3): whether the recovery key is still here only (it goes with
-   * them), how many other devices or seats are known to hold the identity's keys, and the credentials kept here that do
-   * not come back from the person's other devices (not taken from their settings' store).
-   */
-  private async keysHere(): Promise<{ identity: boolean; recovery: 'here' | 'saved' | 'missing' | null; others: number; credentials: { name: string; account: string | null }[] }> {
-    const p = await this.keys.readPerson();
-    if (!p) return { identity: false, recovery: null, others: 0, credentials: [] };
-    const mine = (await this.keys.signingKey()).publicKey.toString('hex');
-    const revoked = new Set((await this.keys.revokedKeys()).map((r) => r.key));
-    const others = (await this.knownKeys(p.id)).filter((k) => k !== mine && !revoked.has(k)).length;
-    const credentials = (await credentialsIn(dirname(this.personFile))).filter((c) => !c.fromStore).map((c) => ({ name: c.name, account: c.account }));
-    return { identity: true, recovery: await this.keys.recoveryState(), others, credentials };
-  }
-
-  /**
-   * Signing in again where someone deleted their keys (0402, step 3): the words their other device shows, the identity's
-   * line, or its recovery key, each only theirs. Their identity kept here again, a new signing key for this device, and
-   * the workspaces kept for them used again; the revocation they left said everywhere.
-   */
-  private async signInAgain(typed: string): Promise<{ name: string }> {
-    const people = this.o.people;
-    const away = people?.away;
-    if (!people || !away) throw new HttpError(409, 'No one whose keys were deleted is signing in here');
-    const theirs = (who: { id: string; name: string }) => {
-      if (who.id !== away.id) throw new HttpError(400, `These are ${who.name || 'someone else'}’s keys, not ${away.name}’s: sign in with ${away.name}’s, or go back to Who is using Kuraa?`);
-    };
-    try {
-      if (typed.startsWith('kuraa-recovery:')) {
-        theirs(readRecoveryLine(typed));
-        const gone = new Set(away.revoked.map((r) => r.key));
-        await this.keys.recoverPerson(typed, (await this.knownKeys(away.id)).filter((k) => !gone.has(k)));
-        // A recovery: your settings key made anew (0454), as your store opens here; your servers told.
-        void this.settingsKeys?.anew([...gone]);
-        void this.recoveredHere().catch((e: Error) => this.log(`your servers: ${e.message}`));
-      } else {
-        // Words are shown on a device now, not typed for an identity (0454): only its line here.
-        if (isPairCode(typed)) throw new HttpError(400, WORDS_SHOWN_HERE);
-        const line = typed;
-        theirs(readIdentityLine(line));
-        await this.keys.importPerson(line);
-        const you = youOfLine(line);
-        if (you?.seal) await keepSealKey(you.seal, this.personFile);
-        if (you) void this.you?.join(you).catch((e: Error) => this.log(`your settings: ${e.message}`));
-      }
-    } catch (e) {
-      if (e instanceof HttpError) throw e;
-      throw new HttpError(400, (e as Error).message);
-    }
-    await people.arrived?.();
-    await this.personChanged();
-    const p = await this.keys.readPerson();
-    this.log(`${p?.name ?? away.name} signed in again on this device`);
-    return { name: p?.name ?? away.name };
   }
 
   async close(o: CloseOptions = {}): Promise<void> {
@@ -2732,7 +2506,7 @@ export class Hub {
     await this.serial(async () => undefined);
     // A workspace still opening is let finish, and closed with the others; your identity being named, too.
     await this.opened();
-    await this.naming;
+    await this.person.naming;
     const saves: Promise<void>[] = [];
     const stops = [...this.hosts.entries()].map(([id, h]) => {
       let saved!: () => void;

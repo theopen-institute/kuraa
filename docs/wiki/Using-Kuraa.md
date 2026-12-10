@@ -630,7 +630,8 @@ or as YAML; the Source view shows it as text ([decision 0021](../decisions/0021-
 
 The open document's **⋯** (its top-right corner) is a menu of what to do with it
 ([0074](../decisions/0074-the-document-menu-is-a-menu.md)): **Source** (the markdown, which you
-can edit there too, alongside others editing the rich view: [decision 0015](../decisions/0015-editable-source.md))
+can edit there too, alongside others editing the rich view: [decision 0015](../decisions/0015-editable-source.md);
+⌥⌘S, Ctrl+Alt+S, shows it or the text again)
 and **History**, ticked when shown; **Export…** (below); **Find and replace…**, **Outline**, **Insert
 table**; **Save version…**; its code session (**Run all**, **Restart**, **Packages…**); and
 **Permissions…**, **Document settings…** and **Markdown and shortcuts**, each with its keys; below

@@ -139,6 +139,28 @@ describe('reMarkable, as a device (0181)', () => {
     await expect(c.send!.file({ id: mine, version: hash, name: 'My own notes', folder: [] })).rejects.toThrow(/no longer in the Kuraa folder/);
   });
 
+  it('reads the root once for the calls of a round (0287), not once or twice for each, and again after a write of its own', async () => {
+    const linked = [cloud.pdf('One', PDF), cloud.pdf('Two', PDF), cloud.pdf('Three', PDF)];
+    const c = await open();
+    await c.send!.send(PDF, 'pdf', 'Sent', []);
+    // The send's copy of the library's list kept (and pruned, its first time: then hourly), in the background.
+    await new Promise((r) => setTimeout(r, 50));
+    // A round: each link looking for its document, the notebooks and what was sent listed.
+    const roots = (from: number) => cloud.requests(from).filter((r) => r.method === 'GET' && new URL(r.url).pathname === '/sync/v4/root').length;
+    const from = cloud.requests().length;
+    for (const id of linked) expect(await c.send!.find!(id)).toMatchObject({ id });
+    await c.captures!.list();
+    await c.send!.sent();
+    // The copy of the library's list kept as it was written, in the background.
+    await new Promise((r) => setTimeout(r, 50));
+    expect(roots(from)).toBeLessThanOrEqual(1);
+    // Something sent is found at once: the write made the listing stale.
+    const after = cloud.requests().length;
+    const more = await c.send!.send(PDF, 'pdf', 'Sent too', []);
+    expect((await c.send!.sent()).map((s) => s.id)).toContain(more.id);
+    expect(roots(after)).toBeGreaterThanOrEqual(1);
+  });
+
   // Since 0242 (run contract 2.0) the component writes where a document came from and draws its comments into it, not
   // the host. What it sends is the PDF the host made before, annotation by annotation (field-note-sent-before.json: the
   // host's withOrigin and withComments, summarised by pdfSummary, at the commit before they moved).

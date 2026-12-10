@@ -398,8 +398,14 @@ In this order, each its own step:
 6. **A device of its person.** The spike joins by an invite link, as a person of its own. A notes app on the owner's
    devices should be one of their devices (Settings › You › Add a device…, 0454), which needs the identity part of the
    hub (DevicePeople, your settings, 0479) in the notes host: what that costs it is to be measured.
-7. **Titles and files.** A title changed renames the file (a delete and an add to git); the same title made on two
-   devices at once is two adds of one file. How each is resolved, and how the app shows a conflict git could not merge.
+7. **Titles and files.** *Built (2026-12-10).* A note's menu has *Rename…*: its file renamed (refused where another note
+   has the title, or a save of it is being written; a change of case alone by way of another name), what is typed in it
+   saved under the new name, and the host commits the two paths together, which git and Kuraa's merge take as a move.
+   The same title made on two devices at once is two adds of one file, merged from nothing (`merging.ts`, as every
+   device merges): what both wrote alike once, what differs as a conflict. A conflict the merge keeps (format-pandoc's
+   `:::: {.conflict}` block, each device's version, and what both started from) is shown above the note as choices, not
+   as its markup (`Conflicts.swift`): *Keep this* for either version, or *Keep both*, each an edit saved and synced as any;
+   a note holding one is marked ⚠︎ in the list.
 8. **The app as an app.** *Built (2026-12-10), but the menu bar:* `node apps/notes-mac/scripts/make-app.mjs`
    makes `apps/notes-mac/dist/Kuraa Notes.app` (69 MB): the Swift build, BareKit (Apple silicon alone, as the addons
    are), the notes bundle and the 40 addons its header names, in `Contents/Resources/host`, where the app looks when

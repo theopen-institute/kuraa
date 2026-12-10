@@ -65,6 +65,13 @@ themselves? I don't want formats pulled into the core."* They are already, and s
   merged by lines alone and the host carrying no format, would make them plain `.txt` files, which Kuraa shows as text,
   not as documents.) What that format adds to the notes host is to be measured: in the spike's bundle `format-pandoc`
   is 130 kB and `yaml` 269 kB, its parser to be counted.
+- **A notes workspace holds Markdown alone, in Kuraa too.** The owner (2026-12-10): *"The notes app implements
+  literally just markdown. There's no need for anything else. If the full Kuraa app is browsing a notes workspace, this
+  constraint can be imposed there too."* A 0208 name stands for the whole workspace, not for the files it concerns, and
+  a host writes the names of what it may write as it opens a workspace, before it writes any of it. So a component on in
+  Kuraa, and never used, would lock the notes host out the moment a component declares a name. A notes workspace says it
+  is one (in `.kuraa/workspace.json`, its kind), and Kuraa, opening it, has nothing on there but the Markdown format, and
+  offers nothing else to turn on: it then writes no name the notes host does not know. 0208 is not changed for it.
 
 ## 3. The spike
 
@@ -161,8 +168,11 @@ In this order, each its own step:
    carried on a channel the core gives rather than built into the peer layer. Aim: a bundle near the floor's (3–4 MB,
    and the Markdown format's) and the host's memory near 70–90 MB, not 145. Split one module at a time, each merged on
    its own, as the host's other splits have been.
-2. **A format's merge said in `.kuraa/format.json`** (§2): Pandoc Markdown's name, written by every host that has the
-   format into each workspace it may change, as 0208's names are; the merge version moved if merging must read it.
+2. **The guards, before the notes host carries less than Kuraa's** (§2). Until then it is the whole host and knows every
+   name, so nothing needs guarding; from the first notes host without some part, both must be there. A format's merge
+   said in `.kuraa/format.json`: Pandoc Markdown's name, written by every host that has the format into each workspace
+   it may change, as 0208's names are, the merge version moved if merging must read it. And a notes workspace's kind,
+   with Kuraa turning on nothing there but the Markdown format.
 3. **BareKit on JavaScriptCore.** Its framework is 3.2 MB against V8's 89 MB. In the spike it ran nothing, not even the
    three-line script (no line on the channel, no exit, the app's memory up to 200 MB), where V8's ran it at once: whether
    that is how the spike starts it, a fault in bare-kit 2.5.1's JavaScriptCore build on macOS, or the addons (built for

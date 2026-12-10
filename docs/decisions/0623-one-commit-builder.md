@@ -1,4 +1,4 @@
-# 0622 · One commit builder
+# 0623 · One commit builder
 
 > Answers [0613](0613-what-the-core-review-of-10-december-found.md)'s 2B, and
 > [0249](0249-what-the-audit-leaves-open.md)'s "one commit builder". Adds to [0037](0037-host-safety.md) (links),

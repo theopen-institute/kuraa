@@ -3,7 +3,8 @@
 // changing nothing, acting in nothing, taken out by the owner's drop of its key.
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
-import { admittedGrantMessage, evaluate, makeOp, readOp, type JoinRole, type PolicyEntry, type PolicyOp } from '../src/peers/policy.js';
+import { admittedGrantMessage, evaluateInOrder, linearOrder, makeOp, readOp, type JoinRole, type PolicyEntry, type PolicyOp } from '../src/peers/policy.js';
+import { evaluate } from './policyOf.js';
 
 const WS = 'cd'.repeat(16);
 type Key = ReturnType<typeof crypto.keyPair>;
@@ -41,7 +42,9 @@ function history() {
     if (o.admitter !== null) add({ t: 'admit', link, key: hexOf(who) }, o.admitter ?? ada);
     return add({ t: 'join', group: 'workspace', role, link, once, granter: hexOf(granter), grant: grantFor(granter, link, role, once), expires: 0, issuer: ISSUER }, who, o.parents);
   };
-  return { entries, ctx, now, add, join, genesis };
+  /** The policy with `order` last, in that order (as a base might put them), and the rest before it, parents first. */
+  const inOrder = (order: PolicyEntry[]) => evaluateInOrder([...linearOrder(entries.filter((e) => !order.includes(e))), ...order], ctx());
+  return { entries, ctx, now, add, join, genesis, inOrder };
 }
 
 describe('servers in the policy (0099)', () => {
@@ -235,31 +238,38 @@ describe('servers in the policy (0099)', () => {
     expect(h.now().isServer(s.id)).toBe(false);
   });
 
-  it('lets a drop at the same time as a server’s join win, in any order', () => {
+  it('keeps a key dropped at the same time as its server’s join out, whichever comes first', () => {
     const h = history();
     const s = server();
     const at = h.now().heads;
     h.add({ t: 'admit', link: '1234123412341234', key: s.id }, ada, at);
     const afterAdmit = h.now().heads;
     // The owner drops the key, not having seen the join; the join, not having seen the drop.
-    h.add({ t: 'drop', key: s.id }, ada, afterAdmit);
-    h.join(s, ada, { link: '1234123412341234', admitter: null, parents: afterAdmit });
-    const p = h.now();
+    const drop = h.add({ t: 'drop', key: s.id }, ada, afterAdmit);
+    const join = h.join(s, ada, { link: '1234123412341234', admitter: null, parents: afterAdmit });
+    // The drop first: the join, by a key dropped, is refused. The join first: the drop takes the server out after it.
+    const p = h.inOrder([drop, join]);
     expect(p.isServer(s.id)).toBe(false);
-    expect(p.clashes.some((c) => c.why === 'dropped')).toBe(true);
+    expect(p.clashes).toEqual([{ lost: join.id, won: null, why: 'refused', refused: 'droppedKey' }]);
+    expect(h.inOrder([join, drop]).isServer(s.id)).toBe(false);
+    expect(h.now().isServer(s.id)).toBe(false);
     const again = evaluate([...h.entries].reverse(), h.ctx());
-    expect([...again.servers]).toEqual([...p.servers]);
-    expect(again.clashes).toEqual(p.clashes);
+    expect([...again.servers]).toEqual([...h.now().servers]);
+    expect(again.clashes).toEqual(h.now().clashes);
   });
 
-  it('lets an unlink at the same time as a server’s join win', () => {
+  it('refuses a server’s join after its link was unlinked; before it, the join stands (the owner takes the server out)', () => {
     const h = history();
     const s = server();
     h.add({ t: 'admit', link: '5678567856785678', key: s.id }, ada);
     const at = h.now().heads;
-    h.add({ t: 'unlink', link: '5678567856785678', group: 'workspace' }, ada, at);
-    h.join(s, ada, { link: '5678567856785678', admitter: null, parents: at });
-    expect(h.now().isServer(s.id)).toBe(false);
+    const unlink = h.add({ t: 'unlink', link: '5678567856785678', group: 'workspace' }, ada, at);
+    const join = h.join(s, ada, { link: '5678567856785678', admitter: null, parents: at });
+    const p = h.inOrder([unlink, join]);
+    expect(p.isServer(s.id)).toBe(false);
+    expect(p.clashes).toEqual([{ lost: join.id, won: null, why: 'refused', refused: 'unlinked' }]);
+    // An unlink takes back no join before it (0504; with no base, 0616).
+    expect(h.inOrder([join, unlink]).isServer(s.id)).toBe(true);
   });
 
   it('has several servers, each in by a link of its own', () => {
@@ -344,30 +354,28 @@ describe('the owner, in control of the workspace (0110)', () => {
     expect(p.mayRead(ada.id, cys)).toBe(false);
   });
 
-  it('gives no one a space by making it again at the same time: readers said together are those both name, else the owner alone (0112)', () => {
+  it('gives a space made again at the same time to whoever made it first in the order: the other is refused (0616)', () => {
     const h = history();
     h.add({ t: 'grant', group: 'workspace', who: bo.id, role: 'admin' }, ada);
     h.add({ t: 'grant', group: 'workspace', who: cy.id, role: 'member' }, ada);
     const before = h.now().heads;
     const cys = 'a1'.repeat(16);
-    h.add({ t: 'space', id: cys, audience: [cy.id] }, cy);
+    const cys1 = h.add({ t: 'space', id: cys, audience: [cy.id] }, cy);
     // Bo, an admin, "makes" Cy's space too, as if at the same time (his operation not after hers), naming the admins.
-    h.add({ t: 'space', id: cys, audience: ['admins'] }, bo, before);
-    const p = h.now();
-    // He reads nothing of it, nor does anyone but the owner; no one made it, so only the owner changes it.
+    const bos = h.add({ t: 'space', id: cys, audience: ['admins'] }, bo, before);
+    // As a base puts them, his after hers (he made it later): refused, not his to change.
+    const p = h.inOrder([cys1, bos]);
     expect(p.mayRead(bo.id, cys)).toBe(false);
-    expect(p.mayRead(cy.id, cys)).toBe(false);
+    expect(p.mayRead(cy.id, cys)).toBe(true);
     expect(p.mayRead(ada.id, cys)).toBe(true);
     expect(p.mayChangeSpace(bo.id, cys)).toBe(false);
-    expect(p.mayChangeSpace(ada.id, cys)).toBe(true);
-    // Naming Cy and himself, the same: only what both name, Cy.
-    const h2 = history();
-    h2.add({ t: 'grant', group: 'workspace', who: bo.id, role: 'admin' }, ada);
-    h2.add({ t: 'grant', group: 'workspace', who: cy.id, role: 'member' }, ada);
-    const before2 = h2.now().heads;
-    h2.add({ t: 'space', id: cys, audience: [cy.id] }, cy);
-    h2.add({ t: 'space', id: cys, audience: [bo.id, cy.id].sort() }, bo, before2);
-    expect(h2.now().spaces.get(cys)!.audience).toEqual([cy.id]);
+    expect(p.mayChangeSpace(cy.id, cys)).toBe(true);
+    expect(p.clashes).toEqual([{ lost: bos.id, won: null, why: 'refused', refused: 'notTheirs' }]);
+    // Put first (with no base, his ID lower), it is his, and Cy's is refused: what a space made with a nonce (0121)
+    // prevents, its ID its maker's.
+    const q = h.inOrder([bos, cys1]);
+    expect(q.mayChangeSpace(bo.id, cys)).toBe(true);
+    expect(q.clashes).toEqual([{ lost: cys1.id, won: null, why: 'refused', refused: 'notTheirs' }]);
   });
 
   it('lets only whoever made a space, or the owner, change who reads it: not another admin', () => {

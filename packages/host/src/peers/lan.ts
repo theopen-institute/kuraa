@@ -23,6 +23,7 @@
 import { keyedHashing } from '../crypto.js';
 import dgram from 'node:dgram';
 import { networkInterfaces } from 'node:os';
+import { isHexKey } from './shapes.js';
 
 /** The multicast group and port kuraa devices say where they are on (site-local: never routed beyond it). */
 export const LAN_GROUP = '239.255.77.77';
@@ -184,7 +185,7 @@ class LocalNetwork {
     } catch {
       return;
     }
-    if (typeof m?.k !== 'string' || !/^[0-9a-f]{64}$/.test(m.k) || !Number.isInteger(m.p) || m.p <= 0 || m.p > 65535 || !Array.isArray(m.t) || m.t.length > 32) return;
+    if (typeof m?.k !== 'string' || !isHexKey(m.k) || !Number.isInteger(m.p) || m.p <= 0 || m.p > 65535 || !Array.isArray(m.t) || m.t.length > 32) return;
     const tags = new Set(m.t.filter((t): t is string => typeof t === 'string'));
     for (const member of this.members) {
       if (member.key === m.k) continue;

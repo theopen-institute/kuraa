@@ -66,9 +66,10 @@ export function membersOf(records: MemberRecord[], workspace: string): BaseMembe
 }
 
 /**
- * The order a workspace from before moves into its base in (0504): who is who first, then the operations as evaluate()
- * judges them, each revocation and each mark of a held key after the last operation its maker had seen (where it cut
- * them off before: what counted counts); one that said none, last (it cut nothing). Each record once.
+ * The order a workspace from before moves into its base in (0504), and every device places what its base's order lacks
+ * in, or all its records where it has no base's order (0616): who is who first, then the operations parents first, then
+ * by ID (linearOrder), each revocation and each mark of a held key after the last operation its maker had seen (where
+ * it cut them off before: what counted counts); one that said none, last (it cut nothing). Each record once.
  */
 export function movingOrder(records: MemberRecord[], workspace: string): MemberRecord[] {
   const mine = records.filter((r) => r.workspace === workspace && BASE_KINDS.has(r.kind));

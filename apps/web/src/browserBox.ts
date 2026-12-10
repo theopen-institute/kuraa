@@ -8,7 +8,7 @@ import { x25519 } from '@noble/curves/ed25519.js';
 import { blake2b } from '@noble/hashes/blake2.js';
 import { hkdf } from '@noble/hashes/hkdf.js';
 import { sha256 } from '@noble/hashes/sha2.js';
-import { signedText } from '@kuraa-writer/kernel';
+import { boxText } from '@kuraa-writer/kernel/signed';
 import { fromBase64url, hex, unhex } from './bytes.js';
 import { sign, type KeyHex } from './identity.js';
 
@@ -29,7 +29,7 @@ export function boxOf(present: KeyHex): BrowserBox {
 /** The box key, and the present key's signature saying it is where to seal to it (as a computer's, settingsKeys.ts). */
 export async function boxSaid(present: KeyHex): Promise<{ key: string; box: string; proof: string }> {
   const box = hex(boxOf(present).publicKey);
-  return { key: present.publicKey, box, proof: await sign(utf8(signedText('kuraa-box', box)), present) };
+  return { key: present.publicKey, box, proof: await sign(utf8(boxText(box)), present) };
 }
 
 /** The key crypto_box derives from a shared secret: HSalsa20 over it and sixteen zero bytes. */

@@ -9,7 +9,8 @@ import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { commitSigned } from '../src/signing.js';
 import { gate, type GateContext } from '../src/peers/gate.js';
-import { evaluate, makeOp, Policy, type PolicyEntry, type PolicyOp } from '../src/peers/policy.js';
+import { makeOp, Policy, type PolicyEntry, type PolicyOp } from '../src/peers/policy.js';
+import { evaluate } from './policyOf.js';
 import { repositoryAt } from '../src/repositoryAt.js';
 import type { Repository } from '../src/repository.js';
 

@@ -29,8 +29,7 @@
 // steps run in the app's render page (0300), whose WebKit compiles it, by the `opaque` option. The steps are the same
 // either way, so the two sides need not run them alike.
 import { hkdf, keyedHashing, openWith, randomBytes, sameSecret, sealWith } from '../crypto.js';
-import type * as Opaque from '@serenity-kit/opaque';
-import type { OpaqueStep } from '@kuraa-writer/kernel/render-wire';
+import { opaqueSteps, type OpaqueRunner } from './opaque.js';
 import c from 'compact-encoding';
 import Hyperswarm, { type SwarmConnection } from 'hyperswarm';
 import Protomux from 'protomux';
@@ -76,33 +75,7 @@ const PEERS_TRIED = 4;
 const STRETCH = 'memory-constrained' as const;
 const USER = 'kuraa-pair';
 
-/** Runs one of OPAQUE's steps, as `side.function` of @serenity-kit/opaque: here, or where WebAssembly runs. */
-export type OpaqueRunner = (step: OpaqueStep, input: unknown) => Promise<unknown>;
-
-/** OPAQUE's steps run here: the module loaded only when first asked for, so a host without WebAssembly never loads it. */
-export const localOpaque: OpaqueRunner = async (step, input) => {
-  const lib = await import('@serenity-kit/opaque');
-  await lib.ready;
-  const [side, fn] = step.split('.') as ['server' | 'client', string];
-  return (lib[side] as unknown as Record<string, (i: unknown) => unknown>)[fn]!(input);
-};
-
-/** OPAQUE's steps as the exchange uses them, typed, run by `run`. */
-function stepsOf(run: OpaqueRunner = localOpaque) {
-  type S = typeof Opaque.server;
-  type C = typeof Opaque.client;
-  const step = <F extends (input: never) => unknown>(name: OpaqueStep) => (input: Parameters<F>[0]) => run(name, input) as Promise<ReturnType<F>>;
-  return {
-    createSetup: () => run('server.createSetup', undefined) as Promise<string>,
-    createRegistrationResponse: step<S['createRegistrationResponse']>('server.createRegistrationResponse'),
-    serverStartLogin: step<S['startLogin']>('server.startLogin'),
-    serverFinishLogin: step<S['finishLogin']>('server.finishLogin'),
-    startRegistration: step<C['startRegistration']>('client.startRegistration'),
-    finishRegistration: step<C['finishRegistration']>('client.finishRegistration'),
-    clientStartLogin: step<C['startLogin']>('client.startLogin'),
-    clientFinishLogin: step<C['finishLogin']>('client.finishLogin'),
-  };
-}
+export { localOpaque, opaqueSteps, type OpaqueRunner } from './opaque.js';
 
 /** A code: its nameplate (the first word, where the two meet) and its secret words. */
 export interface PairCode { nameplate: string; words: string[] }
@@ -211,7 +184,7 @@ export function offerPairing(kind: PairKind, line: string, o: PairOptions & { ms
   const timer = setTimeout(() => void end('expired'), o.ms ?? OFFER_MS);
   timer.unref?.();
 
-  const opaque = stepsOf(o.opaque);
+  const opaque = opaqueSteps(o.opaque);
   const ready = (async () => {
     const password = passwordOf(code);
     // The record, made here and kept here: the server's own registration of the password.
@@ -308,7 +281,7 @@ export class PairError extends Error {
 export async function redeemPairing(typed: string, o: PairOptions & { ms?: number; respond?: (kind: PairKind, line: string) => Promise<string> } = {}): Promise<{ kind: PairKind; line: string; last?: string }> {
   const code = parseCode(typed);
   if (!code) throw new PairError(`Not a pairing code: ${WORDS + 1} words, as maple guitar sunset`, 'code');
-  const opaque = stepsOf(o.opaque);
+  const opaque = opaqueSteps(o.opaque);
   const password = passwordOf(code);
   // The first offer's login begun before looking for it: where OPAQUE cannot run (no render page), said now.
   let first: Awaited<ReturnType<typeof opaque.clientStartLogin>> | null = await opaque.clientStartLogin({ password });

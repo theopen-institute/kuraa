@@ -10,6 +10,10 @@
 
 > Superseded in part by [0163](0163-legacy-gone-and-libraries.md): workspaces from before 0066 are
 > no longer founded again, and the operations retired here are no longer read.
+>
+> Restrictive wins and the narrowing below are superseded by [0504](0504-the-policy-settled.md) where a
+> workspace has a base, and by [0616](0616-one-evaluator-where-there-is-no-base.md) where it has none: each
+> change is judged by all before it in one order, one not allowed there refused (a clash, `refused`).
 
 The owner was shown a simplification of the policy: the one that gives less counts, always, and
 every time that decides something it is shown, not settled silently. Their answer:

@@ -21,13 +21,13 @@ import { FEATURE_ID, type DataMessage, type DeviceDataFile, type DeviceDataShelf
 import type { Repository } from './repository.js';
 import { signCommitObject, splitSignature, sshSigner } from './signing.js';
 import { DATA, dataRefs, fetchedFrom, type DataChannel, type PeerData } from './peers/data.js';
+import { isHexKey } from './peers/shapes.js';
 
 /** The most a shelf may hold, on any device, in bytes. */
 export const MAX_SHELF_BYTES = 65 * 1024 * 1024;
 /** The most one message sent as it happens may carry, in bytes (its fields and its bytes). */
 export const MAX_LIVE_BYTES = 8 * 1024 * 1024;
 
-const KEY = /^[0-9a-f]{64}$/;
 /** A shelf's name: its component's id (the channel's names are such: peers/data.ts). */
 export const SHELF = FEATURE_ID;
 
@@ -283,7 +283,7 @@ export class DeviceData implements PeerData {
   /** Something a connected device sent as it happened: for a shelf here, from a member, no larger than one is sent. */
   async receive(from: string, id: string, frame: LiveFrame): Promise<void> {
     const s = this.shelves.get(id);
-    if (!s || from === this.d.myKey || !KEY.test(from) || frameBytes(frame) > MAX_LIVE_BYTES) return;
+    if (!s || from === this.d.myKey || !isHexKey(from) || frameBytes(frame) > MAX_LIVE_BYTES) return;
     if (!(await this.d.members()).some((m) => m.key === from)) return;
     this.tell(s.messages, 'a message', from, frame);
   }

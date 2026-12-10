@@ -5,8 +5,10 @@ a password) and [0174](0174-keys-a-server-holds-change-no-one.md)'s browser vaul
 [0454](0454-one-place-holds-your-identity.md) allows. Uses OPAQUE as [0171](0171-pairing-words.md) and
 [0430](0430-pairing-words-opaque-in-the-render-page.md) run it.
 
-**Status: proposed (2026-12-07). Planned, not to be built before [0453](0453-identity-review-of-2026-12-07.md)'s fixes
-are in.** The owner: *"Let's start planning a server-vault model. If it can be done securely, let's use it for bug fixes
+**Status: built as [0620](0620-a-vault-the-server-cannot-open.md) (2026-12-10)**, a third way beside
+[0611](0611-server-held-identities.md)'s two, which settles its *To decide*; a browser is not yet opened by a passkey.
+Was: proposed (2026-12-07), planned, not to be built before [0453](0453-identity-review-of-2026-12-07.md)'s fixes
+are in. The owner: *"Let's start planning a server-vault model. If it can be done securely, let's use it for bug fixes
 too. Don't write any code yet."* Then, of how it is unlocked: *"yes"*, a password in the app and a passkey in a browser.
 
 ## What it is

@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./cli": "./src/cli.ts",
     "./early": "./src/libgitEarly.ts",
+    "./notes": "./src/notes-host.ts",
     "./shared-modules.json": "./shared-modules.json"
   },
   "dependencies": {

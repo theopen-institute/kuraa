@@ -155,22 +155,9 @@ export async function readEveryKept(host: Host): Promise<void> {
   for (const n of await everyNamed(host)) await keptOf(n).catch(() => null);
 }
 
-/** A site as tokens are kept by it: its host, with its port where it names one, in lower case; a file name on every system. */
-const SITE = /^[a-z0-9[][a-z0-9._[\]-]*$/;
-
-/**
- * The site of an https (or http) address (`github.com`, `git.example.org_8443`); null for any other address (SSH, a
- * folder): those take no token.
- */
-export function siteOf(url: string): string | null {
-  const m = /^https?:\/\/(?:[^@/]*@)?([^/?#]+)/i.exec(url.trim());
-  if (!m) return null;
-  const site = m[1]!.toLowerCase().replace(/:/g, '_');
-  return SITE.test(site) ? site : null;
-}
-
-/** A site as a person reads it: its port with a colon again. */
-export const shownSite = (site: string): string => site.replace(/_(\d+)$/, ':$1');
+/** Sites, as tokens are kept by them (sites.ts: what syncing reads without the credentials, 0601). */
+export { SITE, shownSite, siteOf } from './sites.js';
+import { SITE, shownSite, siteOf } from './sites.js';
 
 /** What a credential is called where it is shown: its component's name, and for one by site, the site. */
 export const labelOf = (n: Named): string => (n.asker.declared.perSite ? `${n.asker.label}: ${shownSite(n.id)}` : n.asker.label);

@@ -5,7 +5,7 @@ import { join, relative, sep } from 'node:path';
 import { HttpError } from './errors.js';
 import { madeFrom, missingFrom, putTogether, zipOf, type MadeFrom } from './madefrom.js';
 import type { Peers } from './peers/peers.js';
-import { REFUSED_TRAILER, trailers } from './peers/gate.js';
+import { notKeptAt } from './not-kept.js';
 import type { Repository } from './repository.js';
 import type { RoomRecord } from './room-records.js';
 import type { Spaces } from './spaces.js';
@@ -127,18 +127,7 @@ export class SpaceReads {
     const key = `${tip}\0${path}`;
     const had = this.notKeptMemo.get(key);
     if (had) return had;
-    const log = await this.host.git.log({ from: [tip], merges: 'only', max: 500, grep: `^${REFUSED_TRAILER}: ` });
-    const out: { commit: string; merge: string }[] = [];
-    const seen = new Set<string>();
-    for (const { oid: merge, message: body } of log) {
-      for (const v of trailers(body, REFUSED_TRAILER)) {
-        const m = /^([0-9a-f]{40,64}) (.+)$/.exec(v);
-        if (m && m[2] === path && !seen.has(m[1]!)) {
-          seen.add(m[1]!);
-          out.push({ commit: m[1]!, merge });
-        }
-      }
-    }
+    const out = await notKeptAt(this.host.git, tip, path);
     if (this.notKeptMemo.size > 200) this.notKeptMemo.clear();
     this.notKeptMemo.set(key, out);
     return out;

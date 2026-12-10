@@ -1,6 +1,6 @@
 // The workspace's repository as personal backups use it (backups.ts, 0422; before it, run-kit's SyncGit, 0221 step 2):
 // in Kuraa's terms, whatever git the device has.
-import { shownSite, siteOf } from './credentialed.js';
+import { shownSite, siteOf } from './sites.js';
 import type { Login, NetworkOptions, Repository } from './repository.js';
 
 /** What asking another computer said (a fetch, a push). */

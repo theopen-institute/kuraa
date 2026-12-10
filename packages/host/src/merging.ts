@@ -17,6 +17,7 @@ import { hashing } from './crypto.js';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import { mergeLines, countMarkers, type MergeResult, type MergeSide } from '@kuraa-writer/kernel/merge';
 import type { Entry, Repository } from './repository.js';
+import type { GateResult } from './peers/gate.js';
 import { mergeFeatureFile } from './featureFiles.js';
 import { FORMAT_FILE, mergeFormatFile } from './workspaceFormat.js';
 
@@ -514,4 +515,56 @@ export function describeOutcome(outcome: MergeOutcome): string {
   if (n) kept = `; ${n} conflict${n === 1 ? '' : 's'} kept in ${outcome.conflicts.map((c) => c.path).join(', ')}, to choose between in the document`;
   if (outcome.copies.length) kept += `; the other version of ${outcome.copies.length === 1 ? 'a file' : 'some files'} saved as ${outcome.copies.join(', ')}`;
   return kept;
+}
+
+/** Who may change what where work comes in (peers/gate.ts, 0066), as a host has it while it syncs: null where none judges. */
+export type MergeGate = ((x: string | null, y: string, space?: string | null, o?: { ours?: boolean }) => Promise<GateResult>) | null;
+
+/** What a merge as every device makes it is given: the repository, the gate, the types, and how this device merges. */
+export interface JudgedMerge {
+  git: Repository;
+  gate: MergeGate;
+  /** The type a file is read by when merging (every type the host has, on or not). */
+  typeFor(path: string, head: string): DocumentType | undefined;
+  tmpDir: string;
+  /** How this device merges (mergeSignature). */
+  signature: string;
+}
+
+/**
+ * Merge two commits as every device does (0025): the new commits on both sides judged by the gate where there is one
+ * (gate.ts judges those one side brings the other), whichever side this device is on, so that every device merging
+ * the same two commits keeps out the same changes and makes the same merge; then merged by the types (mergeCommits).
+ * Every host that brings work in merges by this: Kuraa's (integrate.ts) and the notes host (0601).
+ */
+export async function mergeJudged(m: JudgedMerge, x: string, y: string, space: string | null = null): Promise<MergeOutcome> {
+  const g = m.gate ? await judgeBoth(m, m.gate, x, y, space) : null;
+  if (g?.waitFor.length) throw new WaitingForPolicy(g.waitFor);
+  return mergeCommits(m.git, x, y, { typeFor: m.typeFor, tmpDir: m.tmpDir, keeps: g?.keeps, refused: g?.refused, signature: m.signature });
+}
+
+/**
+ * A file kept as it was keeps the side whose change was not refused; where both sides' were, it keeps its version
+ * where they meet.
+ */
+async function judgeBoth(m: JudgedMerge, gate: NonNullable<MergeGate>, x: string, y: string, space: string | null): Promise<GateResult> {
+  const [theirs, ours] = await Promise.all([gate(x, y, space), gate(y, x, space, { ours: true })]);
+  const waitFor = [...new Set([...theirs.waitFor, ...ours.waitFor])].sort();
+  if (waitFor.length) return { keeps: new Map(), refused: [], waitFor };
+  const keeps = new Map([...theirs.keeps, ...ours.keeps]);
+  const both = [...theirs.keeps.keys()].filter((p) => ours.keeps.has(p));
+  if (both.length) {
+    const base = await m.git.mergeBase(x, y);
+    for (const path of both) keeps.set(path, base ? await m.git.objectAt(base, path) : null);
+  }
+  const refused = [...theirs.refused, ...ours.refused].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.commit < b.commit ? -1 : a.commit > b.commit ? 1 : 0));
+  return { keeps, refused, waitFor: [] };
+}
+
+/** The tree of the merge of two commits as this device makes it, plainly (to check another's merge: peers/gate.ts). */
+export async function remakeMergeTree(m: Pick<JudgedMerge, 'git' | 'typeFor' | 'tmpDir'>, a: string, b: string): Promise<string> {
+  const outcome = await mergeCommits(m.git, a, b, { typeFor: m.typeFor, tmpDir: m.tmpDir });
+  const tree = await m.git.treeAt(outcome.commit);
+  if (tree === null) throw new Error(`git has no ${outcome.commit}`);
+  return tree;
 }

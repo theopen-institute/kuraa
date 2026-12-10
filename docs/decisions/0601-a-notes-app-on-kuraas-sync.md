@@ -395,9 +395,22 @@ In this order, each its own step:
    One save of a file at a time; a failed one tried again; with no host, the app writes as before. The app is told of a
    file changed (`{changed}`) only for what other devices made, never its own saves. Before a change is brought in, the
    notes the app wrote and the incoming work touches are committed first, each by itself.
-6. **A device of its person.** The spike joins by an invite link, as a person of its own. A notes app on the owner's
-   devices should be one of their devices (Settings › You › Add a device…, 0454), which needs the identity part of the
-   hub (DevicePeople, your settings, 0479) in the notes host: what that costs it is to be measured.
+6. **A device of its person.** *Built (2026-12-10).* The notes app starts as an identity of its own (named as the
+   Mac's user), so that it makes and syncs notes at once, with nothing to sign in to. Sync › *Make This One of Your
+   Devices…* makes it one of its person's devices as any device of theirs is (0454): it shows three words, typed in
+   Kuraa on the device holding their identity (Settings › You › Add a device…), which vouches for a signing key made
+   for the request (`askToBeYours`, the notes host's; the words shown once the offer can be found). None of the hub's
+   identity part was needed: the device's half of 0454 is person.ts's (`requestKey`, `keepVouched`) and pairing's,
+   and the notes host has the peer layer, which is all the rest asks of it. What the notes app's own identity owned
+   is handed to theirs first, while its key is still here: the workspace's owner's role (`makeOwner`), so that no
+   workspace is left owned by an identity no device keeps. So their identity must be in the notes already (Kuraa joined
+   them by Invite a Device…); where it is not, the app says so, and nothing changes. Then the app's identity is put
+   aside (`person.json.replaced-…`, as 0454 does), the worklet ends and starts again with its new key, and the window's
+   menu no longer offers it (its ready line says `you: {name, vouched}`). Tested: the words redeemed by Kuraa's
+   answer, Ada owner, the app's identity hers, and a note written after the restart in Kuraa's folder, under her new
+   key. Cost: the notes bundle 5.8 → 6.2 MB, nearly all OPAQUE's WebAssembly (434 KB), evaluated only once words are
+   asked for. Not done: a person's settings (0479's *your settings* workspace) are not read by the notes app; it has
+   none to show.
 7. **Titles and files.** *Built (2026-12-10).* A note's menu has *Rename…*: its file renamed (refused where another note
    has the title, or a save of it is being written; a change of case alone by way of another name), what is typed in it
    saved under the new name, and the host commits the two paths together, which git and Kuraa's merge take as a move.

@@ -371,9 +371,58 @@ export async function startNotesHost(o: NotesHostOptions): Promise<NotesHost> {
   return h;
 }
 
+/**
+ * This notes app asking to be one of its person's devices (0454, as any device of theirs: Kuraa's Add a device…): it
+ * shows three words (`words`), typed on the device holding their identity, which answers with its vouch for a signing
+ * key made here. The identity the notes app made for itself (it starts with one, to make and sync its notes at once)
+ * hands what it owns to theirs first, while its key is still here: the workspace's owner's role (`makeOwner`), so that no
+ * workspace is left owned by an identity no device keeps. So their identity must be in the workspace already (Kuraa
+ * joined it by the notes app's invite link); where it is not, the words are refused, and nothing changes. Kept then: the
+ * vouch and the identity's public half (keepVouched), the notes app's own identity put aside (person.json.replaced-…);
+ * the host is to start again (its signing key is new), as signing in again does.
+ */
+export async function askToBeYours(h: NotesHost, o: { file: string; name: string; bootstrap?: string[]; words: (code: string) => void }): Promise<{ name: string }> {
+  const peers = h.peers;
+  if (!peers) throw new Error('Not syncing yet');
+  const { deviceRequest, keepVouched, readPerson, readVouched, requestKey } = await import('./peers/person.js');
+  const mine = await readPerson(o.file);
+  const others = async () => (await peers.node.identity.people()).filter((p) => p.key !== mine?.id);
+  if (!(await others()).length) {
+    throw new Error('Invite Kuraa to these notes first (Sync › Invite a Device…): your identity has to be in them before this app can be one of your devices');
+  }
+  const asked = await requestKey(o.file);
+  const key = asked.key.publicKey.toString('hex');
+  const { offerPairing } = await import('./peers/pairing.js');
+  return new Promise((resolve, reject) => {
+    let made: { name: string } | null = null;
+    const offer = offerPairing('device', deviceRequest(key, o.name), {
+      bootstrap: o.bootstrap,
+      answer: async (reply) => {
+        const r = JSON.parse(reply) as { vouched?: unknown };
+        const vouched = readVouched(r.vouched, key);
+        if (!vouched) throw new Error('That answer does not vouch for this device’s key');
+        if (!(await others()).some((p) => p.key === vouched.id)) throw new Error(`${vouched.name} is not in these notes: invite Kuraa to them first`);
+        // What the notes app's own identity owns, handed to theirs while its key is here.
+        const { policy, me } = await peers.node.policy();
+        if (me && policy.founded && policy.isOwner(me)) await peers.makeOwner(vouched.id);
+        await keepVouched(r.vouched, asked, o.file);
+        made = { name: vouched.name };
+        h.log(`this app is one of ${vouched.name}’s devices now, vouched for by their identity’s holder (0454)`);
+        return JSON.stringify({ ok: true });
+      },
+    });
+    // Shown once findable by them: typed sooner, they would find no one.
+    void offer.ready.then(() => o.words(offer.code), () => undefined);
+    void offer.done.then((end) => {
+      if (made) resolve(made);
+      else reject(new Error(end === 'expired' ? 'The words were not typed in time: ask for new ones' : end === 'refused' ? 'The words were typed wrong too often: ask for new ones' : 'Stopped'));
+    });
+  });
+}
+
 // What the notes app needs beside, from this entry (`@kuraa-writer/host/notes`), not the host package's, which is Kuraa's.
 /** Make a folder a workspace (with `{ notes: true }`, a notes workspace) and join one by an invite link. */
 export { initWorkspace } from './workspace.js';
 export { joinWorkspace } from './peers/join.js';
 /** The device's person and signing key, kept in the app's own folder (KURAA_PERSON). */
-export { createPerson, personFile, readPerson, signingFile, signingKey, type Person } from './peers/person.js';
+export { createPerson, personFile, readPerson, signingFile, signingKey, vouchedHere, type Person } from './peers/person.js';

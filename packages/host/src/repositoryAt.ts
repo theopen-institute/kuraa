@@ -4,7 +4,7 @@ import { libgit, libgitError, libgitPath } from '@kuraa-writer/git-native';
 import { gitVersion } from './git.js';
 import { GitProgram } from './gitProgram.js';
 import type { Repository } from './repository.js';
-import { libgitThreads, ThreadedRepository } from './repositoryThreaded.js';
+import { libgitLongOnly, libgitThreads, longOnThread, ThreadedRepository } from './repositoryThreaded.js';
 import { LibgitRepository } from './repositoryLibgit.js';
 
 /**
@@ -70,7 +70,7 @@ export function gitInUse(program = programWanted): string {
     return (e as Error).message;
   }
   const with_ = mode.git === 'libgit2-alone' ? `alone${mode.why ? ` (${mode.why})` : ''}` : `the git program ${gitVersion()} beside it`;
-  return `libgit2, ${with_}, ${libgitThreads() ? 'on threads of its own' : "on the host's thread"} (${libgitPath() ?? "Bare's addon"})`;
+  return `libgit2, ${with_}, ${libgitThreads() ? 'on threads of its own' : libgitLongOnly() ? "on the host's thread, its long calls on one of their own" : "on the host's thread"} (${libgitPath() ?? "Bare's addon"})`;
 }
 
 /**
@@ -100,5 +100,7 @@ export function repositoryAt(dir: string, env: Record<string, string> = {}, o: {
   const program = git === 'libgit2-alone' ? null : GitProgram.at(dir, env);
   // On libgit2's own threads, so it never holds the host's (0266); in place where no worker can start here.
   if (libgitThreads()) return ThreadedRepository.at(dir, env, program);
+  // Or in place, its long calls alone on a thread, started for them (the notes host's, 0601).
+  if (libgitLongOnly()) return longOnThread(new LibgitRepository(lg, dir, env, program), env);
   return new LibgitRepository(lg, dir, env, program);
 }

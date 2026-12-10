@@ -10,7 +10,6 @@ import { digestOf } from './gossip.js';
 import type { Identity } from './identity.js';
 import { decodeLink, linkProofFor, withoutSecret } from './invite.js';
 import { MIN_PROTOCOL, PROTOCOL, ROOM_PROTOCOL, type ControlMessage, type PeerLink } from './link.js';
-import { dataRefs } from './data.js';
 import type { Offer } from './offers.js';
 import type { WakeAddress } from './wake.js';
 import { hasGitProgram } from '../repositoryLibgit.js';
@@ -30,6 +29,10 @@ export interface HellosContext {
   joining(): boolean;
   ticket(): string | undefined;
   merges(): string | undefined;
+  /** Whether it edits live with others (NodeOptions.rooms): its hello says room protocol 0 where not. */
+  rooms(): boolean;
+  /** Where its components' data is: none where it keeps none (NodeOptions.data). */
+  dataRefs(): Promise<Record<string, string>>;
   relays(): string[] | undefined;
   /** The spaces a device's person may read, and whether to tell it where to reach others (access.ts). */
   spaceHeads(device: string, listed?: Ref[]): Promise<Record<string, string>>;
@@ -81,7 +84,8 @@ export class Hellos {
       // others asks for what it lacks (want). Nothing for a device not known yet (it may never be let in).
       digest: paired ? same?.digest ?? digestOf(await this.ctx.identity.records()) : '',
       merges: this.ctx.merges() ?? '',
-      rooms: ROOM_PROTOCOL,
+      // Room protocol 0 where it edits nothing live (the notes host's, 0601): no device sends it a room's changes.
+      rooms: this.ctx.rooms() ? ROOM_PROTOCOL : 0,
       // Its branches, only to a device it is paired with (0071): anyone on the local network can connect.
       ...(paired ? { heads: same?.heads ?? (await this.ctx.heads()) } : {}),
       // That it serves packs of its own (packs.ts, 0227).
@@ -94,7 +98,7 @@ export class Hellos {
       ...(paired && this.ctx.wake() ? { wake: this.ctx.wake()! } : {}),
       // The spaces its person may read, as this device has them (0066): fetched when they differ.
       ...(paired ? { spaces: await this.ctx.spaceHeads(link.key, same?.spaces) } : {}),
-      ...(paired ? { data: same?.data ?? (await dataRefs(this.ctx.git())) } : {}),
+      ...(paired ? { data: same?.data ?? (await this.ctx.dataRefs()) } : {}),
       // For members only: how to reach this device besides the DHT (a device not known yet learns
       // nothing of it): the relay it offers and whether it is on a public address, the relays named in
       // its settings, where it takes TCP (a server), and its DHT node to start from.

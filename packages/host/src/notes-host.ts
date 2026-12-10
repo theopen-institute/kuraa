@@ -1,24 +1,28 @@
 // The notes app's host (0601): one notes workspace (Markdown alone, `kuraa-notes`), synced with its devices by the sync
-// core, and nothing else. The app owns the folder: it reads and writes the notes itself; this host commits what changed
-// there (a watcher, then `outsideCommitMs`), brings in what other devices made, merged as every device merges
-// (merging.ts: mergeJudged), and says what changed. No rooms (no live editing), no components, no runner, no port, no
-// spaces (a history of a space is not brought in). What it gives the peer layer is SyncHost's, its own.
+// core, and nothing else. The app owns the folder: it reads the notes itself, and saves them through this host
+// (`save`), which never writes over what came meanwhile; this host commits what changed there as Kuraa commits files
+// changed outside it (outside-files.ts: settled, and never the computer's own files, links, files too large, names
+// another computer cannot keep, or files its person may not change), brings in what other devices made, merged as
+// every device merges (merging.ts: mergeJudged), and says what came. No rooms (no live editing), no components, no
+// runner, no port, no spaces (a history of a space is not brought in). What it gives the peer layer is SyncHost's.
 //
 // Kuraa's host (host.ts) is the other host of the same core; the two meet in a notes workspace as two devices, and Kuraa
 // opens one with the same types (workspaceFormat.ts: NOTES_TYPES), so that both make merges alike.
 import { isUtf8 } from 'node:buffer';
-import { existsSync, lstatSync } from 'node:fs';
-import { mkdir } from 'node:fs/promises';
-import { join, resolve, sep } from 'node:path';
+import { existsSync, lstatSync, realpathSync } from 'node:fs';
+import { mkdir, readFile } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
 import type { DocumentType } from '@kuraa-writer/kernel';
+import { mergeLines, type MergeSide } from '@kuraa-writer/kernel/merge';
 import { TypeRegistry } from '@kuraa-writer/kernel/registry';
 import type { Budget } from '@kuraa-writer/feature-kit';
 import { Committer, needed, type CommitterHost } from './committer.js';
-import { readNoFollow, TREE_READ_MOST } from './files.js';
+import { readNoFollow, TREE_READ_MOST, writeAtomic } from './files.js';
 import { pausedBecause, readGitState, type GitState } from './git-state.js';
 import { mergeJudged, mergeSignature, NotBrought, remakeMergeTree, type JudgedMerge, type MergeGate, type MergeOutcome } from './merging.js';
 import { describeEdit } from './messages.js';
 import { notKeptAt } from './not-kept.js';
+import { OutsideFiles, type OutsideFilesHost } from './outside-files.js';
 import type { Peers, PeerOptions } from './peers/peers.js';
 import type { SyncHost } from './peers/sync-host.js';
 import type { Repository } from './repository.js';
@@ -26,7 +30,8 @@ import { repositoryAt } from './repositoryAt.js';
 import { serialQueue } from './serial.js';
 import { Spaces } from './spaces.js';
 import { watchTree, type TreeWatcher } from './watch.js';
-import { coreKnows, FORMAT_FILE } from './workspaceFormat.js';
+import { WorkspacePaths } from './workspace-paths.js';
+import { coreKnows, isNotesWorkspace } from './workspaceFormat.js';
 
 export interface NotesHostOptions {
   /** The notes' folder: a git working tree, a notes workspace. */
@@ -40,14 +45,19 @@ export interface NotesHostOptions {
   /** How long a change on the disk rests before it is committed, in ms (Kuraa's `outsideCommitMs`). */
   commitMs?: number;
   log?: (m: string) => void;
-  /** Files changed in the folder by this host (what came from other devices): the app reads them again. */
+  /** Files this host changed in the folder with what came from other devices: the app reads them again. */
   changed?: (paths: string[] | null) => void;
+  /** Saving paused (why, in words for the app), or going again (null): nothing is committed or synced meanwhile. */
+  paused?: (why: string | null) => void;
 }
 
 /** A device spends what it likes: the notes host has no budget of its own (Kuraa's hub keeps one: budget.ts). */
 const SPENDING: Budget = { battery: 'spend', data: 'spend', online: true };
 
-export class NotesHost implements SyncHost, CommitterHost {
+/** The two sides of a note the app saved over one that changed meanwhile, as its merge's conflicts name them. */
+const SAVED_SIDES: [MergeSide, MergeSide] = [{ by: 'This device' }, { by: 'Another device' }];
+
+export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
   readonly dir: string;
   readonly git: Repository;
   readonly mergeSignature: string;
@@ -56,13 +66,17 @@ export class NotesHost implements SyncHost, CommitterHost {
   readonly spaces: Spaces;
   readonly features = { emit: async () => undefined };
   readonly budget = { budget: () => SPENDING, onBudget: () => () => undefined };
+  readonly timings: { readonly outsideCommitMs: number };
   gate: MergeGate = null;
   peers: Peers | null = null;
   private readonly registry = new TypeRegistry();
   private readonly commits: Committer;
+  private readonly paths: WorkspacePaths;
+  /** What changed in the folder, committed as Kuraa commits what changed outside it (outside-files.ts). */
+  private readonly outside: OutsideFiles;
   private gitDirPath = '';
   private watcher: TreeWatcher | null = null;
-  private commitTimer: ReturnType<typeof setTimeout> | undefined;
+  private pausedWhy: string | null = null;
   private closed = false;
 
   constructor(private readonly o: NotesHostOptions) {
@@ -71,8 +85,12 @@ export class NotesHost implements SyncHost, CommitterHost {
     if (o.identity) this.git.setAuthor(o.identity);
     for (const t of o.types) this.registry.register(t);
     this.mergeSignature = mergeSignature(o.types);
+    this.timings = { outsideCommitMs: o.commitMs ?? 2000 };
+    this.paths = new WorkspacePaths(this.dir);
     this.spaces = new Spaces(this.git, this.dir, this.tmpDir);
     this.commits = new Committer(this);
+    // No room holds a file here: the app writes them all.
+    this.outside = new OutsideFiles(this, { held: () => false });
   }
 
   log(msg: string): void {
@@ -83,19 +101,27 @@ export class NotesHost implements SyncHost, CommitterHost {
     return join(this.gitDirPath || join(this.dir, '.git'), 'kuraa', 'tmp');
   }
 
-  resolvePath(path: string): string {
-    const abs = resolve(this.dir, path);
-    if (abs !== this.dir && !abs.startsWith(this.dir + sep)) throw new Error(`${path} is not in the workspace`);
-    return abs;
+  /** A path in the notes: never outside them, in .git, or through a link (workspace-paths.ts, 0037). */
+  resolvePath(path: string, o: { link?: 'self' } = {}): string {
+    return this.paths.resolve(path, o);
   }
 
-  /** What this host was told it changed: nothing to tell but the app, which reads the files again. */
-  filesChanged(paths: readonly string[] | null): void {
-    this.o.changed?.(paths ? [...paths] : null);
-  }
+  /**
+   * What this host's own commits tell: nothing, as the app made what they commit. What came from other devices is told
+   * as it is written (bringBranch), and only that.
+   */
+  filesChanged(): void {}
 
-  readGitState(): Promise<GitState> {
-    return readGitState(this.gitDirPath, (p) => this.resolvePath(p), (n) => coreKnows(n, true));
+  /** Saving paused, or going again: said to the app as it changes (paused). */
+  async readGitState(): Promise<GitState> {
+    const state = await readGitState(this.gitDirPath, (p) => this.resolvePath(p), (n) => coreKnows(n, true));
+    const why = pausedBecause(state);
+    if (why !== this.pausedWhy) {
+      this.pausedWhy = why;
+      if (why) this.log(why);
+      this.o.paused?.(why);
+    }
+    return state;
   }
 
   async requireWritable(): Promise<void> {
@@ -106,59 +132,129 @@ export class NotesHost implements SyncHost, CommitterHost {
   // ---------------------------------------------------------------------------
   // Starting and closing
 
-  /** Start: its repository looked at, what is on the disk committed, the folder watched, and syncing. */
+  /**
+   * Start: its repository looked at, syncing started, then what is on the disk committed and the folder watched, as
+   * Kuraa's host starts: so that every commit is signed (committer.ts signs once the peer layer is there), and other
+   * devices take it as this device's.
+   */
   async start(): Promise<void> {
     this.gitDirPath = await this.git.gitDir();
+    this.paths.realDir = realpathSync(this.dir);
     await mkdir(this.tmpDir, { recursive: true });
     await this.spaces.refresh(await this.branchName());
-    await this.serial(() => this.commitChanged()).catch((e: Error) => this.log(`could not commit what changed: ${e.message}`));
-    this.watcher = watchTree(this.dir, (rel) => this.heard(rel), (e) => this.log(`watching the notes failed: ${e.message}`));
     const { Peers } = await import('./peers/peers.js');
     const peers = new Peers(this, this.o.peers, join(this.gitDirPath, 'kuraa'));
-    await peers.start();
+    try {
+      await peers.start();
+    } catch (e) {
+      await peers.close().catch(() => undefined);
+      throw e;
+    }
     this.peers = peers;
+    this.watcher = watchTree(this.dir, (rel) => this.heard(rel), (e) => this.log(`watching the notes failed: ${e.message}`), {
+      skip: (rel) => rel === '.git' || rel.startsWith('.git/'),
+    });
+    // What changed while the app was not running: committed as the watcher would have, a moment after.
+    this.outside.soon(null);
   }
 
-  /** Close: what changed committed, syncing stopped. */
+  /** Close: what changed and has settled committed, syncing stopped. */
   async close(): Promise<void> {
     if (this.closed) return;
     this.closed = true;
-    clearTimeout(this.commitTimer);
     await this.watcher?.close();
-    await this.serial(() => this.commitChanged()).catch((e: Error) => this.log(`could not commit what changed: ${e.message}`));
+    await this.serial(() => this.outside.commit(null)).catch((e: Error) => this.log(`could not commit what changed: ${e.message}`));
+    this.outside.close();
     await this.peers?.close();
     this.peers = null;
   }
 
-  /** A path changed on the disk: committed once changes rest (git's own files and Kuraa's are not the app's). */
+  /** A path changed on the disk: committed once it settles. */
   private heard(rel: string): void {
-    if (this.closed || rel === '.git' || rel.startsWith(`.git${sep}`) || rel.startsWith('.git/')) return;
-    clearTimeout(this.commitTimer);
-    this.commitTimer = setTimeout(() => {
-      void this.serial(() => this.commitChanged()).catch((e: Error) => this.log(`could not commit what changed: ${e.message}`));
-    }, this.o.commitMs ?? 2000);
+    if (this.closed || rel === '.git' || rel.startsWith('.git/')) return;
+    this.outside.soon(rel || null);
   }
 
   // ---------------------------------------------------------------------------
-  // Committing what the app wrote
+  // Saving what the app wrote
 
-  /** Commit every change in the working tree: one commit, named for its note where it is one. Call inside serial(). */
-  async commitChanged(): Promise<string | null> {
-    if (pausedBecause(await this.readGitState())) return null;
-    const paths = [...new Set((await this.git.status()).map((s) => s.path).filter((p) => !!p))];
-    if (!paths.length) return null;
-    return this.commits.commitPaths(paths, await this.messageFor(paths));
+  /**
+   * Write a note the app saved, never over what came meanwhile (0037): where the file is no longer what the app last
+   * read of it (`base`, null for a note it made), what the app wrote is merged with what is there now, by the note's
+   * type, as every device merges it, and the merge written (with conflicts kept, each with both versions, where both
+   * changed the same words). Returns what was written, for the app to show where it differs from what it saved.
+   */
+  save(path: string, base: string | null, text: string): Promise<string> {
+    return this.serial(async () => {
+      const abs = this.resolvePath(path);
+      const there = existsSync(abs) ? await readFile(abs, 'utf8') : null;
+      let out = text;
+      if (there !== null && there !== base && there !== text) {
+        const type = this.typeFor(path);
+        const from = base ?? '';
+        out = (type?.merge ? type.merge(from, text, there, SAVED_SIDES) : mergeLines(from, text, there, SAVED_SIDES)).text;
+        this.log(`${path} changed while it was being edited here: what was saved merged with it`);
+      }
+      await mkdir(dirname(abs), { recursive: true });
+      await writeAtomic(abs, out);
+      return out;
+    });
   }
 
-  private async messageFor(paths: string[]): Promise<string> {
-    if (paths.length > 1) return `Edit ${paths.length} notes`;
-    const path = paths[0]!;
-    const abs = this.resolvePath(path);
-    const bytes = existsSync(abs) && lstatSync(abs).isFile() && lstatSync(abs).size <= TREE_READ_MOST ? await readNoFollow(abs) : null;
+  // ---------------------------------------------------------------------------
+  // What committing what changed asks of it (OutsideFilesHost, CommitterHost)
+
+  textAt(rev: string, path: string): Promise<string | null> {
+    return this.commits.textAt(rev, path);
+  }
+
+  /** A notes workspace has no spaces: everything is on its branch. */
+  refFor(): string {
+    return 'HEAD';
+  }
+
+  commitPaths(paths: string[], message: string, coAuthors: [] = [], extra: string[] = [], o: { told?: boolean } = {}): Promise<string | null> {
+    return this.commits.commitPaths(paths, message, coAuthors, extra, o);
+  }
+
+  commitIntoSpace(id: string): Promise<string | null> {
+    return Promise.reject(new Error(`A notes workspace has no spaces (${id})`));
+  }
+
+  /** No arranged folders here: the app orders the notes itself. */
+  placeNew(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  /** What to call a commit of one note the app changed: as Kuraa says it (Create, Edit, Delete, and where). */
+  private async messageFor(path: string): Promise<string> {
+    const abs = this.resolvePath(path, { link: 'self' });
+    const st = existsSync(abs) ? lstatSync(abs) : null;
+    const bytes = st?.isFile() && st.size <= TREE_READ_MOST ? await readNoFollow(abs) : null;
     const text = bytes && isUtf8(bytes) ? bytes.toString('utf8') : null;
     const was = await this.commits.textAt('HEAD', path);
-    if (text === null) return `${existsSync(abs) ? 'Edit' : 'Delete'} ${path.slice(path.lastIndexOf('/') + 1)}`;
+    if (text === null) return `${st ? 'Edit' : 'Delete'} ${path.slice(path.lastIndexOf('/') + 1)}`;
     return describeEdit(this.typeFor(path), path, was, text, []);
+  }
+
+  /**
+   * What the app changed that what comes changes too, committed before it comes, so that neither is written over (as
+   * Kuraa's host does: integrate.ts). The rest waits to settle, as ever; what comes takes no file it is in the way of.
+   */
+  private async commitInTheWay(head: string, theirs: string): Promise<void> {
+    const met = await this.git.mergeBase(head, theirs);
+    const touched = new Set((await this.git.changes(met ?? head, theirs).catch(() => [])).map((c) => c.path));
+    if (!touched.size) return;
+    for (const { path } of await this.git.status()) {
+      if (!path || !touched.has(path)) continue;
+      try {
+        // A file as it is here: one deleted here is not in git's way, and a link is never read (0037).
+        if (!lstatSync(this.resolvePath(path)).isFile()) continue;
+      } catch {
+        continue;
+      }
+      if (await this.commits.commitPaths([path], await this.messageFor(path), [], [], { told: true })) this.log(`${path} was changed here and in no commit: committed before the work that changes it too comes in`);
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -191,8 +287,8 @@ export class NotesHost implements SyncHost, CommitterHost {
   }
 
   /**
-   * Bring a commit into a branch, as every device merges: the checked-out one through the working tree, its changes
-   * committed first; others by their ref alone. Call inside serial().
+   * Bring a commit into a branch, as every device merges: the checked-out one through the working tree, what the app
+   * changed in its way committed first; others by their ref alone. Call inside serial().
    */
   async bringBranch(branch: string, ref: string): Promise<MergeOutcome> {
     const theirs = needed(await this.git.commitAt(ref), ref);
@@ -212,17 +308,21 @@ export class NotesHost implements SyncHost, CommitterHost {
     }
     // Not into the middle of someone's git operation, nor into a workspace it may not change (0208).
     await this.requireWritable();
+    let head = await this.git.head();
     // What the app wrote is anyone's work: committed, and merged with what comes (0037: never written over).
-    await this.commitChanged();
-    const head = await this.git.head();
+    if (head) {
+      await this.commitInTheWay(head, theirs);
+      head = await this.git.head();
+    }
     const outcome = head ? await mergeJudged(this.judged(), head, theirs) : { commit: theirs, kind: 'fast-forward' as const, conflicts: [], copies: [] };
     if (outcome.commit === head) return outcome;
     const r = await this.git.fastForward(outcome.commit);
     if (!r.ok) throw new Error(`Could not update the notes to ${outcome.commit.slice(0, 7)}: ${r.said}`);
     this.log(`${outcome.kind === 'merge' ? 'merged' : 'moved to'} ${outcome.commit.slice(0, 7)}${outcome.conflicts.length ? ` (conflicts kept in ${outcome.conflicts.map((c) => c.path).join(', ')})` : ''}`);
     this.commits.refsChanged();
+    // What came, told to the app, which reads those notes again.
     const diff = head ? (await this.git.changes(head, outcome.commit).catch(() => [])).map((c) => c.path) : null;
-    this.filesChanged(diff);
+    this.o.changed?.(diff);
     return outcome;
   }
 
@@ -255,11 +355,17 @@ export class NotesHost implements SyncHost, CommitterHost {
   }
 }
 
-/** Start the notes host on a notes workspace (FORMAT_FILE requires `kuraa-notes`; initWorkspace makes one). */
+/**
+ * Start the notes host on a notes workspace: one whose format file requires `kuraa-notes` (initWorkspace with
+ * `{ notes: true }` makes one). Refused on any other, which Kuraa reads by all its types, so the two would not merge
+ * alike (0601 §2): a notes app holds notes workspaces alone.
+ */
 export async function startNotesHost(o: NotesHostOptions): Promise<NotesHost> {
+  if (!(await isNotesWorkspace(resolve(o.dir)))) {
+    throw new Error(`${o.dir} is not a notes workspace: it is a Kuraa workspace of any kind, which the notes app does not hold (a notes workspace holds Markdown alone, and says so)`);
+  }
   const { startLibgitThread } = await import('./repositoryThreaded.js');
   startLibgitThread();
-  if (!existsSync(join(resolve(o.dir), FORMAT_FILE))) o.log?.(`${FORMAT_FILE} is missing: this is not a notes workspace yet`);
   const h = new NotesHost(o);
   await h.start();
   return h;

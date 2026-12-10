@@ -376,6 +376,10 @@ export default tseslint.config(
         { name: '@kuraa-writer/host-kit', allowTypeImports: true, message: 'The host kit is the components’ (their host parts), and brings its credentials and the kernel’s entry: the peer layer takes its types alone (0601 §5 step 5).' },
         { name: '../settings.js', allowTypeImports: true, message: 'The settings are the host’s, and bring its runner and the run kit with them (0601 §5 step 4): the peer layer takes their types alone; what it keeps of a device (DEVICE_NAME_MAX) is its own (config.ts).' },
         { name: '@kuraa-writer/feature-kit', allowTypeImports: true, message: 'The feature kit is the components’; the peer layer takes its types alone (0601 §5 step 3): ownerOf is the kernel’s (@kuraa-writer/kernel/references).' },
+        { name: '@kuraa-writer/feature-kit/workspace', allowTypeImports: true, message: 'A workspace’s components are the host’s: the peer layer takes their types alone (0601 §5 step 3).' },
+        { name: '../index.js', allowTypeImports: true, message: 'The host’s entry brings all of it: the peer layer takes what it needs from the module that has it (0601 §5).' },
+      ], patterns: [
+        { group: ['@kuraa-writer/host-kit/*'], allowTypeImports: true, message: 'The host kit is the components’ (their host parts): the peer layer takes its types alone (0601 §5 step 5).' },
       ] }],
     },
   },
@@ -467,6 +471,13 @@ export default tseslint.config(
       { selector: "ImportDeclaration[source.value='zod'] > :matches(ImportSpecifier[imported.name='z'], ImportDefaultSpecifier)", message: 'import * as z from \'zod\': zod\'s `z` holds the whole of it (every locale, JSON Schema both ways), which no bundle can then leave out; a namespace import lets it keep only what is used (817 → 217 kB in the notes host, 0601 §4).' },
       { selector: "ImportDeclaration[source.value='semver'] > :matches(ImportDefaultSpecifier, ImportNamespaceSpecifier)", message: 'The functions used, by their files (semver/functions/compare.js): semver’s entry brings all of it, ranges too (73 → 19 kB in the notes host, 0601 §4).' },
     ] },
+  },
+  {
+    // A type import that says so in full (`import type { X }`), not one inside braces (`import { type X }`): under
+    // verbatimModuleSyntax the second leaves `import 'x'` behind, which loads the module, and with it what the rules
+    // above keep out of the sync core and the notes host (0601 §5).
+    files: ['packages/host/src/peers/**', 'packages/host/src/merging.ts', 'packages/host/src/featureFiles.ts', 'packages/host/src/notes-host.ts', 'packages/host/src/outside-files.ts'],
+    rules: { '@typescript-eslint/no-import-type-side-effects': 'error' },
   },
   {
     // Spikes: scripts run by hand to answer a question (in Node, a page, a probe), kept as its evidence, not code

@@ -5,12 +5,13 @@
 import { isUtf8 } from 'node:buffer';
 import { lstat } from 'node:fs/promises';
 import type { Stats } from 'node:fs';
-import { pausedBecause } from './git-state.js';
-import { readNoFollow, TREE_READ_MOST, unportablePath } from './files.js';
-import type { Host } from './host.js';
+import type { DocumentType } from '@kuraa-writer/kernel';
+import { pausedBecause, type GitState } from './git-state.js';
+import { MAX_FILE_BYTES, readNoFollow, TREE_READ_MOST, unportablePath } from './files.js';
 import { describeEdit } from './messages.js';
-import type { RoomTable } from './room-records.js';
-import { MAX_FILE_BYTES } from './writing.js';
+import type { Peers } from './peers/peers.js';
+import type { Repository } from './repository.js';
+import type { Spaces } from './spaces.js';
 
 /**
  * Files the computer or a program makes for itself, never committed: Finder's folder settings and its copies of a
@@ -22,9 +23,31 @@ export const SYSTEM_FILE = /(^|\/)(\.DS_Store|Thumbs\.db|ehthumbs\.db|desktop\.i
 /** How long, at most, a sweep waits for git to finish an operation run outside the app before it looks again. */
 const PAUSED_RETRY_MS = 5000;
 
-/** What committing outside changes is given of the host's own: its rooms. */
+/**
+ * What committing outside changes asks of the host it commits for: Kuraa's (host.ts), and the notes app's
+ * (notes-host.ts, 0601), whose every change is made outside it, by the app.
+ */
+export interface OutsideFilesHost {
+  log(msg: string): void;
+  readonly git: Pick<Repository, 'status' | 'list' | 'hashFiles'>;
+  readonly spaces: Pick<Spaces, 'spaceOf' | 'entries' | 'refOf'>;
+  readonly peers: Pick<Peers, 'spaceForNew' | 'access'> | null;
+  readonly serial: <T>(fn: () => Promise<T>) => Promise<T>;
+  readonly timings: { readonly outsideCommitMs: number };
+  readGitState(): Promise<GitState>;
+  resolvePath(path: string, o?: { link?: 'self' }): string;
+  typeFor(path: string): DocumentType | undefined;
+  textAt(rev: string, path: string): Promise<string | null>;
+  refFor(path: string): string;
+  commitPaths(paths: string[], message: string, coAuthors: [], extra: string[], o: { told?: boolean }): Promise<string | null>;
+  commitIntoSpace(id: string, paths: string[], message: string): Promise<string | null>;
+  filesChanged(paths: readonly string[] | null): void;
+  placeNew(paths: readonly string[]): Promise<void>;
+}
+
+/** What committing outside changes is given of the host's own: whether a room holds a file (its room commits it). */
 export interface OutsideFilesPort {
-  rooms(): RoomTable;
+  held(path: string): boolean;
 }
 
 /** A file to commit: its path, and whether it is new (in no commit), changed or gone. */
@@ -43,7 +66,7 @@ export class OutsideFiles {
   private timer: NodeJS.Timeout | null = null;
   private closed = false;
 
-  constructor(private readonly host: Pick<Host, 'log' | 'git' | 'spaces' | 'peers' | 'features' | 'serial' | 'timings' | 'readGitState' | 'resolvePath' | 'typeFor' | 'textAt' | 'refFor' | 'commitPaths' | 'commitIntoSpace' | 'filesChanged' | 'placeNew'>, private readonly port: OutsideFilesPort) {}
+  constructor(private readonly host: OutsideFilesHost, private readonly port: OutsideFilesPort) {}
 
   /** Commit what changed at `path` (a file, or a folder's files), or everywhere (null), once it settles. */
   soon(path: string | null, ms = this.host.timings.outsideCommitMs): void {
@@ -102,7 +125,7 @@ export class OutsideFiles {
     const intoSpace = new Map<string, Found[]>();
     const unsettled: string[] = [];
     for (const f of found) {
-      if (SYSTEM_FILE.test(f.path) || this.held(f.path)) continue;
+      if (SYSTEM_FILE.test(f.path) || this.port.held(f.path)) continue;
       let st: Stats | null = null;
       try {
         st = await lstat(this.host.resolvePath(f.path, { link: 'self' }));
@@ -168,13 +191,6 @@ export class OutsideFiles {
       });
     }
     return out;
-  }
-
-  /** Whether a room holds the file (its own, or one a feature keeps beside its document: 0082): the room commits it. */
-  private held(path: string): boolean {
-    if (this.port.rooms().hasPath(path)) return true;
-    const doc = this.host.features.documentOf(path);
-    return !!doc && this.port.rooms().hasPath(doc);
   }
 
   /** Why a file is not committed, in words for the file list; null where it is. */

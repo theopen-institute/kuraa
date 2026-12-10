@@ -99,6 +99,16 @@ const fills = {
   },
 };
 
+// fflate (zips: the host's, a render's) as browsers have it: its Node build asks for worker_threads as it loads (its own
+// require, made by createRequire, so past lazyWorkers), for its asynchronous calls, which the host never makes; so a host
+// under Bare loaded bare-worker at start, whether or not it ever had a thread (0601). Its browser build asks for a Worker
+// only in those calls.
+const fflateBrowser = {
+  name: 'fflate-browser',
+  setup(b) {
+    b.onResolve({ filter: /^fflate$/ }, (args) => b.resolve('fflate/browser', { kind: args.kind, resolveDir: args.resolveDir }));
+  },
+};
 // Node's worker_threads, as Bare has it (bare-worker), loaded when first used, not when imported: bare-worker makes a
 // broadcast channel as it loads, on a SharedArrayBuffer, which Bare on JavaScriptCore has not ("Unsupported operation",
 // 0601 §5 step 3), so that a host there, with no thread of its own (KURAA_GIT_THREAD=0), never loads it.
@@ -179,7 +189,7 @@ async function bundle(name, source, start, more = []) {
     // Node's host halves; repositoryThreaded.ts, for a worker in TypeScript), which say so should one be reached here.
     define: { 'import.meta.url': '__kuraaMetaUrl', 'import.meta.dirname': '__dirname', 'import.meta.filename': '__filename', 'import.meta.resolve': '__kuraaMetaResolve' },
     banner: { js: "var __kuraaMetaUrl = 'file://' + __filename; var __kuraaMetaResolve = (s) => { throw new Error('import.meta.resolve(' + s + '): Node\\'s, not under Bare'); };" },
-    plugins: [lazyWorkers, fills, halves, ...more],
+    plugins: [lazyWorkers, fflateBrowser, fills, halves, ...more],
     logLevel: 'warning',
     // What each module adds, for esbuild's analyser (`esbuild --analyze`, or esbuild.github.io/analyze): <name>.meta.json.
     metafile: true,
@@ -275,10 +285,11 @@ await bundle('host', join(HERE, 'src/main.ts'), start);
 await bundle('phone', join(HERE, 'src/phone.ts'), start);
 // The notes app's host (src/notes.ts, 0601): one workspace synced, serving nothing; and the floor under it, the sync
 // stack alone (src/sync-floor-probe.ts), on a computer. The notes host runs libgit2 on the host's thread, not on a
-// thread of libgit2's (0266), unless the app asks for one (KURAA_GIT_THREAD=1): that thread is a second V8 of its own, about 25
-// MB of the notes host's memory (0601 §5), there to keep the host's thread free for live editing and the page, which
-// the notes host has neither of, and a notes workspace's git calls take milliseconds.
-const NOTES_ALONE = "if (process.env.KURAA_GIT_THREAD === undefined) process.env.KURAA_GIT_THREAD = '0'";
+// thread of libgit2's (0266), as a notes workspace's git calls take milliseconds and that thread is a second V8 of its
+// own, about 25 MB of the notes host's memory (0601 §5); but its long calls (housekeeping, a pack made for another
+// device) on a thread started for them and let go once idle (KURAA_GIT_THREAD=long), so that they never hold the host's
+// thread, the one that answers the app and the other devices. The app may ask for all on a thread (1) or none (0).
+const NOTES_ALONE = "if (process.env.KURAA_GIT_THREAD === undefined) process.env.KURAA_GIT_THREAD = 'long'";
 await bundle('notes', join(HERE, 'src/notes.ts'), [...start.slice(0, -2), NOTES_ALONE, ...start.slice(-2)]);
 if (!argv.includes('--ios')) await bundle('sync-floor-probe', join(HERE, 'src/sync-floor-probe.ts'), start);
 // What starting programs does under Bare (src/programs-probe.ts, 0366), for bare.test.ts: on a computer.

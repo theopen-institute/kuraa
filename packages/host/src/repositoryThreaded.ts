@@ -5,6 +5,10 @@
 //
 // What a worker cannot take stays here: serving git to git (a stream; the git program's, beside libgit2, where there
 // is one). Where no worker can start (a build that has none: setLibgitWorker), libgit2 runs here, as it did.
+//
+// Or the long calls alone on a thread (KURAA_GIT_THREAD=long, the notes host's, 0601): every other call in place, and
+// the worker started for a long one and let go once idle, so that no second engine is held for calls of milliseconds,
+// and housekeeping or a pack made for another device still never holds the host's thread.
 import { Worker } from 'node:worker_threads';
 import type { Duplex } from 'node:stream';
 import { NotHere, type Quarantine, type Repository, type Served } from './repository.js';
@@ -59,13 +63,27 @@ export function setLibgitWorker(where: string | URL | null): void {
   entry = where;
 }
 
-/** Whether repositories may be had off the host's thread here. */
+/** Whether repositories may be had off the host's thread here: every call on libgit2's threads. */
 export function libgitThreads(): boolean {
-  return entry !== null && process.env.KURAA_GIT_THREAD !== '0';
+  const asked = process.env.KURAA_GIT_THREAD;
+  return entry !== null && asked !== '0' && asked !== 'long';
 }
 
+/** Whether only the long calls go to a thread here, started for them and let go once idle (KURAA_GIT_THREAD=long). */
+export function libgitLongOnly(): boolean {
+  return entry !== null && process.env.KURAA_GIT_THREAD === 'long';
+}
+
+/** How long a thread started for the long calls alone is kept with none out (libgitLongOnly). */
+const LET_GO_MS = 30_000;
+
 class Thread {
+  constructor(
+    /** How long it is kept idle before its worker is let go; never, where null. */
+    private readonly letGo: () => number | null = () => null,
+  ) {}
   private worker: Worker | null = null;
+  private letGoTimer: ReturnType<typeof setTimeout> | null = null;
   private nextId = 1;
   private readonly calls = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void; fns: ((...a: unknown[]) => unknown)[] }>();
   private readonly streams = new Map<number, AsyncIterator<Uint8Array>>();
@@ -104,9 +122,22 @@ class Thread {
     return w;
   }
 
-  /** With no call out, never what keeps the process going: it ends when the host does. */
+  /** With no call out, never what keeps the process going: it ends when the host does; let go after a while, if asked. */
   private idle(): void {
-    if (!this.calls.size) (this.worker as { unref?: () => void } | null)?.unref?.();
+    if (this.calls.size) return;
+    (this.worker as { unref?: () => void } | null)?.unref?.();
+    const ms = this.letGo();
+    if (ms === null || !this.worker) return;
+    if (this.letGoTimer) clearTimeout(this.letGoTimer);
+    this.letGoTimer = setTimeout(() => {
+      this.letGoTimer = null;
+      const w = this.worker;
+      if (!w || this.calls.size) return;
+      // Its repositories stay in `opened`: a worker started again opens them again.
+      this.worker = null;
+      void w.terminate();
+    }, ms);
+    (this.letGoTimer as { unref?: () => void }).unref?.();
   }
 
   /** A repository the host opened, opened on this thread too: once (a long call asks for it each time). */
@@ -122,6 +153,8 @@ class Thread {
   }
 
   call(h: number, method: string, args: unknown[], wrap: (v: unknown) => unknown): Promise<unknown> {
+    if (this.letGoTimer) clearTimeout(this.letGoTimer);
+    this.letGoTimer = null;
     const w = this.start();
     const id = this.nextId++;
     const fns: ((...a: unknown[]) => unknown)[] = [];
@@ -193,9 +226,13 @@ class Thread {
   }
 }
 
+/** What marks an error as libgit2's, said by the worker, not the worker's own (longOnThread). */
+const SAID = Symbol('said by the worker');
+
 /** An error as the worker said it, made again: NotHere as itself, a code where it had one. */
 function rebuilt(w: WireError): Error {
-  const e: Error & { code?: string } = w.notHere ? Object.assign(new NotHere(''), { message: w.message }) : new Error(w.message);
+  const e: Error & { code?: string; [SAID]?: true } = w.notHere ? Object.assign(new NotHere(''), { message: w.message }) : new Error(w.message);
+  e[SAID] = true;
   if (!w.notHere) e.name = w.name;
   if (w.code !== undefined) e.code = w.code;
   return e;
@@ -210,7 +247,7 @@ function buffers(v: unknown): unknown {
   return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, buffers(x)]));
 }
 
-const threads = { every: new Thread(), long: new Thread() };
+const threads = { every: new Thread(), long: new Thread(() => (libgitLongOnly() ? LET_GO_MS : null)) };
 
 /**
  * libgit2's thread started as the host starts, not at its first call, so that it is ready by then (0358: a host under
@@ -316,4 +353,43 @@ export class ThreadedRepository {
     if (!this.program) throw new NotHere('Serving git over HTTP');
     return this.program.serveHttp(env, o);
   }
+}
+
+// —— In place, the long calls on a thread (KURAA_GIT_THREAD=long) ——
+
+/** Whether the thread for the long calls could not be had here: they are made in place from then on. */
+let longFailed = false;
+
+/**
+ * A repository at `dir` in place, its long calls (a pack made, housekeeping, a zip) made on libgit2's second thread,
+ * started for them and let go once idle (libgitLongOnly). A pack taken in and an unpack stay in place: theirs is a
+ * quarantine's repository, made here, and they go a piece at a time. Where the thread cannot be had (a worker that does
+ * not start: Bare on JavaScriptCore), in place, as the rest.
+ */
+export function longOnThread(repo: LibgitRepository, env: Record<string, string>): Repository {
+  const h = nextHandle++;
+  const opened = { t: 'open', h, dir: repo.dir, env, program: repo.program !== null } satisfies FromHost;
+  const onThread = new Set(['writePack', 'tidy', 'zip']);
+  const wrapped = new Proxy(repo, {
+    get: (target, key, receiver) => {
+      if (key === 'close') return () => (threads.long.close(h), target.close());
+      if (typeof key !== 'string' || !onThread.has(key)) return Reflect.get(target, key, receiver);
+      const here = (Reflect.get(target, key, receiver) as (...a: unknown[]) => Promise<unknown>).bind(target);
+      return async (...args: unknown[]) => {
+        if (longFailed) return here(...args);
+        try {
+          threads.long.open(opened);
+          return await threads.long.call(h, key, args, (v) => v);
+        } catch (e) {
+          // libgit2's failure, said by the worker, is the call's; the worker's own (it did not start, or stopped) is
+          // the thread's: made here, then and from then on.
+          if ((e as { [SAID]?: true })[SAID]) throw e;
+          longFailed = true;
+          return here(...args);
+        }
+      };
+    },
+  }) as unknown as Repository;
+  unheld.register(wrapped, h);
+  return wrapped;
 }

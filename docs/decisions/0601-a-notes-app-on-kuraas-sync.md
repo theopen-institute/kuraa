@@ -191,7 +191,12 @@ of memory, where a resident size is not), the workspace there already, three run
 So the notes entry runs libgit2 on the host's thread unless the app asks for its thread (`KURAA_GIT_THREAD=1`;
 `packages/host-bare/build.mjs`), and the app sets V8 to keep less before it starts the worklet (`Host.swift`). A notes
 workspace's git calls (a status, a commit, a merge of a note) take milliseconds, and the host's thread has nothing else
-that waits on them but the peers' messages. Syncing with Kuraa as before (sync-check.mjs: 2.4 s a change, one note
+that waits on them but the peers' messages and the app's. *Amended (2026-12-10, reviewed):* but its long calls
+(housekeeping every so many commits, a pack made for a device fetching, a zip) take seconds on a large workspace, and held
+that thread meanwhile: they go to a thread started for them and let go after 30 s idle (`KURAA_GIT_THREAD=long`, the
+notes entry's default; `longOnThread` in `repositoryThreaded.ts`), so the second V8 is there only while one runs; a
+pack taken in and an unpack stay in place (a quarantine's repository, a piece at a time). Where no worker starts
+(JavaScriptCore, below), they are made in place, as the rest. Syncing with Kuraa as before (sync-check.mjs: 2.4 s a change, one note
 changed in both merged alike). Left in the 52 MB beyond the worklet's 15: the JavaScript heap (about 25 MB used),
 RocksDB, Hyperswarm, libgit2 and the bundle's code.
 
@@ -362,8 +367,11 @@ In this order, each its own step:
      JavaScriptCore layer ([libjsc](https://github.com/holepunchto/libjsc)) has none (`Unsupported operation`): no
      worker starts, and since the host imported `node:worker_threads` as it loaded, nothing of it ran. Mended here: under
      Bare the build gives `node:worker_threads` as a module that loads `bare-worker` when first used
-     (`packages/host-bare/build.mjs`, `lazyWorkers`), so that a host there with libgit2 on its own thread
-     (`KURAA_GIT_THREAD=0`) never loads it. The notes host needs no thread of its own.
+     (`packages/host-bare/build.mjs`, `lazyWorkers`), so that a host there with libgit2 on the host's thread
+     (`KURAA_GIT_THREAD=0`) never loads it. The notes host needs no thread of its own. *Corrected (2026-12-10,
+     reviewed):* it still loaded it, at start: fflate (zips) asks for `worker_threads` as it loads, by a require of its
+     own (`createRequire`), past `lazyWorkers`. The build now takes fflate's browser build (`fflateBrowser`), which asks
+     for a worker only in the asynchronous calls the host never makes.
    - **es-git does not load** (Node-API, by napi-rs), for two faults of libjsc's, as it is on its main branch
      (2026-12-10), not only in bare-kit 2.5.1's. A class it defines (`js_define_class`) keeps `Object.prototype` as its
      `prototype`, its methods on an object of its own between the constructor and `Function.prototype`; napi-rs makes
@@ -380,10 +388,13 @@ In this order, each its own step:
    it, and the notes host's memory measured under each engine.
 4. **A cache of the notes.** Reading 5,000 files is most of the first frame's time beyond the framework's own 200 ms:
    all the notes kept in one file in the app's data, read at start, each checked against its file's date afterwards.
-5. **An edit and an incoming change at once.** The app writes a note whole. Where another device's change came into the
-   file since the app last read it, and the person has typed meanwhile, the spike writes over it (saying so in its log;
-   the history keeps theirs). To come: a three-way merge, by the host (it has git, and the app can tell it which version
-   the edit began from) or by the app.
+5. **An edit and an incoming change at once.** *Built (2026-12-10).* The app writes a note whole, through the host
+   (`{save: {path, base, text}}`, `base` the text it last read): where the file has moved on since (another device's
+   change brought in, an editor's), the host merges the two by the note's type, as a commit's merge would
+   (`NotesHost.save`), writes the result and says it (`{saved}`), and the app takes it where nothing was typed since.
+   One save of a file at a time; a failed one tried again; with no host, the app writes as before. The app is told of a
+   file changed (`{changed}`) only for what other devices made, never its own saves. Before a change is brought in, the
+   notes the app wrote and the incoming work touches are committed first, each by itself.
 6. **A device of its person.** The spike joins by an invite link, as a person of its own. A notes app on the owner's
    devices should be one of their devices (Settings › You › Add a device…, 0454), which needs the identity part of the
    hub (DevicePeople, your settings, 0479) in the notes host: what that costs it is to be measured.
@@ -392,6 +403,20 @@ In this order, each its own step:
 8. **The app as an app.** A `.app` bundle carrying the host's bundles and their addons, signed and notarized; a hotkey
    to bring it forward from anywhere; whether it stays in the menu bar.
 9. **iPhone.** The same shape: BareKit is already there (0275), and background sync (0327) carries over.
+
+## 6. The core's changes reviewed (2026-12-10)
+
+A review of this record's changes to the core found, and these were mended: the notes host committed what the app wrote
+without the checks Kuraa's host makes of a file changed outside it (the system's own files, `.DS_Store` and the like;
+files still being written; links; 50 MB; names other systems refuse; who may write where), now the same code, its host
+given as `OutsideFilesHost` (`outside-files.ts`); its commit of what changed while the app was closed was unsigned, made
+before the peers started (now after); it opened any folder, not only a notes workspace (`kuraa-notes`, now refused
+otherwise), and said nothing when a merge stopped it (`{paused}`); its watcher heard `.git` (now skipped); its hello
+offered live editing and components' data it has neither of (now room protocol 0, so no device sends it a room's
+changes, and no data read or announced: `NodeOptions.rooms`, `.data`); and a host whose peers failed to start left
+them open (both hosts). Lint keeps the peer layer and the notes host from loading what they take only types of
+(`no-import-type-side-effects`; the host kit's subpaths, the host's entry); `MAX_FILE_BYTES` moved to `files.ts`, as
+`writing.ts` brings zod's whole `z` (the notes host's JavaScript stays 3.8 MB).
 
 ## Not decided
 

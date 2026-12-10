@@ -38,20 +38,20 @@ import { Reaching } from './reach.js';
 import { Announcing } from './announcing.js';
 import { NetworkView } from './network.js';
 import { BaseKeeper, type Settling } from './baseKeeper.js';
-import { Gossip, MAX_HAVE, MAX_RECORDS } from './gossip.js';
+import { Gossip } from './gossip.js';
 import { Hellos } from './hellos.js';
 import { Admission } from './admission.js';
 import { Self } from './self.js';
 import { Connections, QUIET_MS, type Via } from './connections.js';
 import { SAVING_BATTERY } from '../paces.js';
-import { BEFORE_LET_IN, PeerLink, readHeads, readData, type ControlMessage, type DataFrame } from './link.js';
+import { BEFORE_LET_IN, PeerLink, type ControlMessage, type DataFrame } from './link.js';
 import { dataRefs } from './data.js';
 import { Away } from './away.js';
 import { ServerWord } from './serverWord.js';
 import { Saying } from './saying.js';
-import { saidByPeer } from './said.js';
 import { Welcomes } from './welcomes.js';
 import { Hearing } from './hearing.js';
+import { Inbox } from './inbox.js';
 
 export interface NodeOptions {
   /** The repository's working tree. */
@@ -263,6 +263,8 @@ export class PeerNode {
   }
   /** A device's hello heard: what it says of itself kept, and whether it is let in (hearing.ts). */
   private readonly hearing: Hearing;
+  /** Each message another device says, handed to what takes it (inbox.ts). */
+  private readonly inbox: Inbox;
   /** Devices met that speak another protocol (PROTOCOL), and which: they do not sync until updated (hearing.ts). */
   get versions(): Map<string, number> {
     return this.hearing.versions;
@@ -620,6 +622,23 @@ export class PeerNode {
       sayAlso: (link) => this.sayAlso(link),
       log: (m) => this.o.log(m),
       logUnlessClosing: (e) => this.logUnlessClosing(e),
+    });
+    // Each message another device says, handed to what takes it, and what it reaches of this node.
+    this.inbox = new Inbox({
+      identity: this.identity,
+      hearing: this.hearing,
+      welcomes: this.welcomes,
+      serverWord: this.serverWord,
+      saying: this.saying,
+      gossiping: this.gossiping,
+      tunnels: this.tunnels,
+      ws: () => this.ws,
+      events: () => this.events,
+      joining: () => !!this.o.joining,
+      isOut: (device) => this.removedKeys.has(device),
+      takeRecords: (link, records) => this.takeRecords(link, records),
+      reach: () => this.reaching.reach(),
+      log: (m) => this.o.log(m),
     });
     this.bridge = new GitBridge({
       stateDir: o.stateDir,
@@ -1174,72 +1193,9 @@ export class PeerNode {
     return !!hello && hello.merges !== (this.o.merges ?? '');
   }
 
-  private async message(link: PeerLink, m: ControlMessage): Promise<void> {
-    await link.said;
-    // Told to go (bye): nothing more it says is taken, in the moment before its link closes, but its own bye.
-    if (this.hearing.turnedAway.has(link) && m.type !== 'bye') return;
-    // A hello: what the device says of itself, and whether it is let in (hearing.ts).
-    if (m.type === 'hello') return this.hearing.take(link, m);
-    // A welcome, joining, and the records of its parts after it (welcomes.ts).
-    if (await this.welcomes.take(link, m)) return;
-    // Turned away, whether this device took the other in or not: a device joining has not yet (0072).
-    if (m.type === 'bye') {
-      // Logged from a device let in, or while joining (whoever turns this one away says why): not a stranger's words (0112).
-      const reason = saidByPeer(m.reason);
-      if (link.accepted || this.o.joining) this.o.log(`peers: ${saidByPeer(link.remote ?? link.hello?.name ?? link.key.slice(0, 8))} left: ${reason}`);
-      this.events.refused?.(link, reason);
-      link.close();
-      return;
-    }
-    if (!link.accepted) return;
-    // Out of the workspace since it was let in, and being let go of: only its asking for the records it lacks
-    // answered, so it learns it is out (answerWant: never the secret); nothing else it says is taken.
-    if (this.removedKeys.has(link.key) && m.type !== 'want') return;
-    if (m.type === 'refs') {
-      link.heads = readHeads(m.heads);
-      link.spaces = readHeads(m.spaces);
-      link.data = readData(m.data);
-      if (link.heads) this.saying.wakes.refs(link.key, link.heads);
-      this.events.refs?.(link);
-    }
-    else if (m.type === 'room') this.events.room?.(link, m);
-    else if (m.type === 'work' || m.type === 'worked' || m.type === 'work-stop') {
-      // Work asked of this device, or answered (0368): only between devices of this workspace, let in.
-      if (link.accepted && link.hello?.workspace === this.ws.id) this.events.work?.(link, m);
-    }
-    else if (m.type === 'yours' || m.type === 'yours-answer') {
-      // A seat asking a computer of its person's for their workspaces, or answered (0467): only between devices of this workspace (your settings'), let in.
-      if (link.hello?.workspace === this.ws.id) this.events.yours?.(link, m);
-    }
-    else if (m.type === 'data') {
-      if (link.hello?.workspace === this.ws.id) this.events.data?.(link, m.shelf, m.frame);
-    }
-    else if (m.type === 'records') {
-      if (link.hello?.workspace === this.ws.id) await this.takeRecords(link, m.records.slice(0, MAX_RECORDS));
-      if (link.hello?.workspace === this.ws.id && m.unheld) {
-        const ids = m.unheld.slice(0, 100);
-        const held = new Set((await this.identity.records()).filter((r) => r.kind === 'policy').map((r) => r.subject));
-        if (ids.length) this.events.unheld?.(link, ids.filter((id) => !held.has(id)));
-      }
-    }
-    else if (m.type === 'ops') {
-      if (link.hello?.workspace === this.ws.id) await this.gossiping.asked(link, { ops: m.ids.slice(0, 100) });
-    }
-    else if (m.type === 'want') {
-      if (link.hello?.workspace === this.ws.id) await this.gossiping.asked(link, { want: { have: m.have.slice(0, MAX_HAVE), reply: m.reply === true } });
-    }
-    else if (m.type === 'also') {
-      this.tunnels.heardAlso(link, m.entries);
-    }
-    else if (m.type === 'health') {
-      // Only a server's word (0121), and where its web side is (0268): serverWord.ts.
-      await this.serverWord.health(link, m);
-    }
-    else if (m.type === 'present') {
-      link.present = new Set(m.keys);
-      await this.reaching.reach();
-      this.events.shown?.(link);
-    }
+  /** A message from a device, taken (inbox.ts): as each link serves them, and as the tests hand them in. */
+  private message(link: PeerLink, m: ControlMessage): Promise<void> {
+    return this.inbox.take(link, m);
   }
 
   /** Signed records (records.ts): each taken if its signer may make it, whoever passed it on (gossip.ts, takeRecords). */

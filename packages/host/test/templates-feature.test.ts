@@ -147,7 +147,7 @@ describe('Templates', () => {
   });
 
   it('begins a draft in a folder with its template: its title to type, its fields and text, an id of its own; nothing on disk until something is typed', async () => {
-    expect((await send('POST', 'default', { folder: 'novel', template: 'Templates/scene.md' })).body).toEqual({ folder: 'novel', template: 'Templates/scene.md' });
+    expect((await send('POST', 'default', { folder: 'novel', template: 'Templates/scene.md' })).body).toEqual({ folder: 'novel', template: 'Templates/scene.md', shape: null });
     expect(read('novel/.kuraa-templates.yml')).toContain('new: Templates/scene.md');
     expect((await get('templates')).body.defaults).toEqual({ novel: 'Templates/scene.md' });
     const c = await draft('novel/untitled-ab12c.md');

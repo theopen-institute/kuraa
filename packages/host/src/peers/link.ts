@@ -164,11 +164,28 @@ const DATA_BACKED_UP_BYTES = 64 * 1024;
 /**
  * What may wait to be written to the other end while the connection is backed up, in bytes (messages, room changes,
  * run outputs; streams wait for it themselves): past this, it is not reading what it asks for, and the link is closed
- * (0225: a want saying it holds nothing, again and again, never read, filled this device's memory). The largest a
- * device of this kuraa sends is the records of a workspace at its limits (50,000 of who people are, 10,000
- * operations: some 50 MB), twice to a device joining (its welcome, then what it asks for): this is well above both.
+ * (0225: a want saying it holds nothing, again and again, never read, filled this device's memory). The most a
+ * device of this kuraa sends at once is the records of a workspace at its limits (50,000 of who people are, 10,000
+ * operations: some 40 MB), in messages of a few MB each (MAX_FRAME, 0615), twice to a device joining (its welcome,
+ * then what it asks for): this is well above both.
  */
 const MAX_BACKLOG = 256 * 1024 * 1024;
+/**
+ * The largest message sent, in bytes (0615). The connection (Hyperswarm's secret-stream) refuses a frame over 16 MiB
+ * (`256³ - 1` bytes) by destroying the stream: a message larger than that closed the link, and a device sending it
+ * again each time it connected (a welcome holding every record) was never let in. Records go in parts well under
+ * this (gossip.ts, inParts); anything still larger is not sent, and said, rather than the link closed.
+ */
+export const MAX_FRAME = 15 * 1024 * 1024;
+/**
+ * What a device may send before it is let in, or has shown it knows the workspace's secret (`belongs`), in bytes
+ * (0615): past it, the link is closed. Each message is parsed as it comes, before it is known whether it is from
+ * anyone: without this, a stranger could have this device parse 16 MiB frames on each of its 64 links waiting
+ * (node.ts, MAX_UNACCEPTED). A device in the workspace says two hellos before then, its first and one with what shows
+ * it is in (MAX_PROOF records of about 1 KB each, measured: a vouch 885 bytes, a key event 739), each some 200 KB
+ * at the most with its branches: this holds both, twice over.
+ */
+export const BEFORE_LET_IN = 1024 * 1024;
 /**
  * Messages from the other end waiting to be taken, one at a time (serve), past which the connection is read no more
  * until they are down to half: what it sends then waits at its end (protomux, the connection's own backpressure), not
@@ -195,8 +212,15 @@ interface RoomFrame { meta: Record<string, unknown> & { bin?: string[] }; data: 
 /** A component's message as it happens (deviceData.ts): its fields, and bytes (a run's plots) beside them. */
 export interface DataFrame { meta: Record<string, unknown>; data: Buffer[] }
 
-/** An encoding that notes how many bytes the last message it encoded took (PeerLink, backlog). */
-function measured<T>(e: Encoding<T>): Encoding<T> & { last: number } {
+/** A message larger than may be sent (MAX_FRAME): not sent. */
+class TooLarge extends Error {}
+
+/**
+ * An encoding that notes how many bytes the last message it encoded took (PeerLink, backlog), refuses one larger than
+ * may be sent (MAX_FRAME: before it is written, so nothing of it goes), and tells `taking` how large each message
+ * coming is before it is parsed (PeerLink, BEFORE_LET_IN).
+ */
+function measured<T>(e: Encoding<T>, taking: (bytes: number) => void): Encoding<T> & { last: number } {
   const m: Encoding<T> & { last: number } = {
     last: 0,
     preencode(state, v) {
@@ -204,9 +228,14 @@ function measured<T>(e: Encoding<T>): Encoding<T> & { last: number } {
       const at = s.end;
       e.preencode(state, v);
       m.last = s.end - at;
+      if (m.last > MAX_FRAME) throw new TooLarge(`${Math.round(m.last / 1024 / 1024)} MB`);
     },
     encode: (state, v) => e.encode(state, v),
-    decode: (state) => e.decode(state),
+    decode: (state) => {
+      const s = state as { start: number; end: number };
+      taking(s.end - s.start);
+      return e.decode(state);
+    },
   };
   return m;
 }
@@ -338,7 +367,20 @@ export type ControlMessage =
       linkProof?: string;
     }
   /** The answer to a joining device: what it needs to set itself up, and the records (the joining device checks who welcomed it by them). */
-  | { type: 'welcome'; name: string; members: { key: string; name: string }[]; branch: string; records: unknown[]; /** The workspace's secret: the link does not carry it (0050). */ secret?: string }
+  | {
+      type: 'welcome';
+      name: string;
+      members: { key: string; name: string }[];
+      branch: string;
+      records: unknown[];
+      /** The workspace's secret: the link does not carry it (0050). */
+      secret?: string;
+      /**
+       * Its records go on in this many records messages after it (0615): one message holds only so much (MAX_FRAME).
+       * None: all are here. A device of a release before takes those after as any records.
+       */
+      parts?: number;
+    }
   /** This device's branches changed, to these (name → commit): fetch them, unless this device has them already. */
   | { type: 'refs'; heads?: Record<string, string>; data?: Record<string, string>; spaces?: Record<string, string> }
   /** Signed membership records the other device lacks: just taken or made here, or asked for (want); `unheld`: policy operations asked for (ops) that it does not hold. */
@@ -391,22 +433,42 @@ export const readHeads = (v: unknown): Record<string, string> | null => (tooMany
 /** Device data as a device says it has it, checked: `<shelf>/<device key>` → commit; null if not said, or not so. */
 export const readData = (v: unknown): Record<string, string> | null => (tooMany(v) ? null : parsed(data, v));
 
+/** What a link is made with besides its connection (node.ts). */
+export interface LinkOptions {
+  /** What the other end may send before it is let in or shows it knows the secret, in bytes (BEFORE_LET_IN); Infinity: no limit (a device joining, which takes its welcome from a device it has not let in yet). */
+  beforeLetIn?: number;
+  /** Where to say what was not sent, or why the link was closed (0615). */
+  log?(m: string): void;
+}
+
 export class PeerLink {
   readonly key: string;
   private readonly mux: Protomux;
   private readonly control: Channel;
   private readonly send_: Message<unknown>;
-  private readonly rooms: Channel;
-  private readonly sendFrame: Message<RoomFrame>;
-  private readonly dataChannel: Channel;
-  private readonly sendDataFrame: Message<RoomFrame>;
+  /** The rooms and data channels, opened once the other end is let in (0615): none before. */
+  private rooms: Channel | null = null;
+  private sendFrame: Message<RoomFrame> | null = null;
+  private dataChannel: Channel | null = null;
+  private sendDataFrame: Message<RoomFrame> | null = null;
+  /** Resolved once the other end is let in (or the link closed): its rooms and data channels wait for it (pair). */
+  private letIn!: () => void;
+  private readonly whenLetIn = new Promise<void>((resolve) => (this.letIn = resolve));
   private readonly listeners = new Set<(m: ControlMessage) => void>();
   private gitHandler: ((service: string, protocol: string, stream: Duplex) => void) | null = null;
   private tunnelHandler: ((ask: TunnelAsk, stream: Duplex) => void) | null = null;
   private workHandler: ((ask: Record<string, unknown>, stream: Duplex) => void) | null = null;
   closed = false;
-  /** Set once the other end's hello has been accepted. */
-  accepted = false;
+  private accepted_ = false;
+  /** Set once the other end's hello has been accepted: its rooms and data channels are opened then (0615). */
+  get accepted(): boolean {
+    return this.accepted_;
+  }
+
+  set accepted(v: boolean) {
+    if (v && !this.accepted_ && !this.closed) this.openChannels();
+    this.accepted_ = v;
+  }
   /** The name it goes by here: its remote's name. */
   remote: string | null = null;
   hello: Extract<ControlMessage, { type: 'hello' }> | null = null;
@@ -434,16 +496,22 @@ export class PeerLink {
   private dataBacked = false;
   /** Sent while the connection was backed up and not yet written, in bytes: at most MAX_BACKLOG. */
   private backlog = 0;
-  /** The encodings of what is sent, each saying how large its last message was (backlog). */
-  private readonly sizes = { control: measured(c.json), rooms: measured(roomFrame), data: measured(roomFrame) };
+  /** The encodings of what is sent, each saying how large its last message was (backlog), and of what comes (taking). */
+  private readonly sizes = { control: measured(c.json, (n) => this.taking(n)), rooms: measured(roomFrame, (n) => this.taking(n)), data: measured(roomFrame, (n) => this.taking(n)) };
+  /** What the other end has sent before it was let in, in bytes (BEFORE_LET_IN). */
+  private before = 0;
+  private readonly beforeLetIn: number;
+  private readonly log: (m: string) => void;
   /** Messages from the other end waiting to be taken (serve), and the last of them. */
   private waiting = 0;
   private inbox: Promise<void> = Promise.resolve();
   /** The connection is read no more until the messages waiting are fewer (HOLD_AT). */
   private held = false;
 
-  constructor(readonly conn: SwarmConnection, private readonly onClose: () => void) {
+  constructor(readonly conn: SwarmConnection, private readonly onClose: () => void, o: LinkOptions = {}) {
     this.key = conn.remotePublicKey.toString('hex');
+    this.beforeLetIn = o.beforeLetIn ?? BEFORE_LET_IN;
+    this.log = o.log ?? (() => undefined);
     this.mux = Protomux.from(conn);
     // Written out: nothing waits (backlog). Every channel is told, as they share the connection.
     this.control = this.mux.createChannel({ protocol: CONTROL, onclose: () => this.close(), ondrain: () => void (this.backlog = 0) })!;
@@ -456,20 +524,11 @@ export class PeerLink {
       },
     });
     this.control.open();
-    this.rooms = this.mux.createChannel({ protocol: ROOMS })!;
-    this.sendFrame = this.rooms.addMessage({ encoding: this.sizes.rooms, onmessage: (f) => this.receiveFrame(f) });
-    this.rooms.open();
-    this.dataChannel = this.mux.createChannel({ protocol: DATA, ondrain: () => void (this.dataBacked = false) })!;
-    this.sendDataFrame = this.dataChannel.addMessage({
-      encoding: this.sizes.data,
-      onmessage: (f) => {
-        const m = f.meta as { shelf?: unknown; frame?: unknown } | null;
-        if (m && typeof m.shelf === 'string' && m.frame && typeof m.frame === 'object' && !Array.isArray(m.frame) && Array.isArray(f.data)) {
-          this.deliver({ type: 'data', shelf: m.shelf, frame: { meta: m.frame as Record<string, unknown>, data: f.data } });
-        }
-      },
-    });
-    this.dataChannel.open();
+    // Rooms and device data only with a device let in (0615), as streams are (below): opened at the other end first, the
+    // channel waits here, what comes on it held unread (protomux, as for any channel not yet opened at one end), and
+    // is taken once the device is let in, as it was sent; never let in, none of it is.
+    this.mux.pair({ protocol: ROOMS }, () => this.whenLetIn);
+    this.mux.pair({ protocol: DATA }, () => this.whenLetIn);
     // Streams only from a device let in (0136): opened for anyone, each took up to GIT_OVERRUN of what it was sent before
     // any request came to be refused (node.ts, serveGit, tunnelAsked), so a stranger had a device hold MAX_STREAMS times
     // that for as long as it was given to say hello. Not opened here, the channel is closed at the other end (protomux).
@@ -485,7 +544,58 @@ export class PeerLink {
   }
 
   send(m: ControlMessage): void {
-    if (!this.closed) this.sent(this.send_.send(m), this.sizes.control);
+    if (!this.closed) this.sending(() => this.send_.send(m), this.sizes.control, m.type);
+  }
+
+  /** The rooms and data channels, opened as the other end is let in (accepted). */
+  private openChannels(): void {
+    this.rooms = this.mux.createChannel({ protocol: ROOMS });
+    this.dataChannel = this.mux.createChannel({ protocol: DATA, ondrain: () => void (this.dataBacked = false) });
+    // The connection gone already: none.
+    if (this.rooms) {
+      this.sendFrame = this.rooms.addMessage({ encoding: this.sizes.rooms, onmessage: (f) => this.receiveFrame(f) });
+      this.rooms.open();
+    }
+    if (this.dataChannel) {
+      this.sendDataFrame = this.dataChannel.addMessage({
+        encoding: this.sizes.data,
+        onmessage: (f) => {
+          const m = f?.meta as { shelf?: unknown; frame?: unknown } | null;
+          if (m && typeof m.shelf === 'string' && m.frame && typeof m.frame === 'object' && !Array.isArray(m.frame) && Array.isArray(f.data)) {
+            this.deliver({ type: 'data', shelf: m.shelf, frame: { meta: m.frame as Record<string, unknown>, data: f.data } });
+          }
+        },
+      });
+      this.dataChannel.open();
+    }
+    this.letIn();
+  }
+
+  /**
+   * A message coming, of `bytes`, before it is parsed: from a device not let in, nor shown to know the workspace's
+   * secret, counted, and past BEFORE_LET_IN the link is closed, the message unparsed (0615).
+   */
+  private taking(bytes: number): void {
+    if (this.accepted_ || this.belongs || this.closed) return;
+    this.before += bytes;
+    if (this.before <= this.beforeLetIn) return;
+    this.log(`peers: ${this.key.slice(0, 8)}… sent more than ${Math.round(this.beforeLetIn / 1024)} KB before it was let in; closed`);
+    this.close();
+    // Not parsed (protomux, which ends the connection, closed already).
+    throw new Error('sent too much before it was let in');
+  }
+
+  /** Send, unless the message is too large to (MAX_FRAME): then said, not sent, and the link kept (0615). */
+  private sending(send: () => boolean, size: { last: number }, what: string): void {
+    let drained: boolean;
+    try {
+      drained = send();
+    } catch (e) {
+      if (!(e instanceof TooLarge)) throw e;
+      this.log(`peers: a ${what} message to ${this.key.slice(0, 8)}… was not sent: at ${e.message} it is larger than a connection carries`);
+      return;
+    }
+    this.sent(drained, size);
   }
 
   /**
@@ -504,7 +614,8 @@ export class PeerLink {
    * connection, so messages arrive in the order sent.
    */
   sendRoom(m: RoomMessage): void {
-    if (this.closed) return;
+    const frame = this.sendFrame;
+    if (this.closed || !frame) return;
     const meta: RoomFrame['meta'] = {};
     const bin: string[] = [];
     const data: Buffer[] = [];
@@ -514,27 +625,32 @@ export class PeerLink {
         data.push(Buffer.from(v.buffer, v.byteOffset, v.byteLength));
       } else meta[k] = v;
     }
-    this.sent(this.sendFrame.send({ meta: { ...meta, bin }, data }), this.sizes.rooms);
+    this.sending(() => frame.send({ meta: { ...meta, bin }, data }), this.sizes.rooms, `room ${typeof m.op === 'string' ? m.op : ''}`.trim());
   }
 
   /** Whether the other end takes device data as it happens: it runs a kuraa that has opened its channel. */
   get takesData(): boolean {
-    return !this.closed && this.dataChannel.opened;
+    return !this.closed && !!this.dataChannel?.opened;
   }
 
   /** Send a component's message (deviceData.ts), if the other end takes them; returns whether it was sent. */
   sendData(shelf: string, f: DataFrame): boolean {
-    if (!this.takesData) return false;
+    const frame = this.sendDataFrame;
+    if (!this.takesData || !frame) return false;
     // A slow connection (a relay, a tunnel): bytes are not piled up in memory for it; they come with the data ref.
     if (this.dataBacked && f.data.reduce((n, b) => n + b.length, 0) > DATA_BACKED_UP_BYTES) return false;
-    const drained = this.sendDataFrame.send({ meta: { shelf, frame: f.meta }, data: f.data });
-    if (!drained) this.dataBacked = true;
-    this.sent(drained, this.sizes.data);
-    return true;
+    let sent = false;
+    this.sending(() => {
+      const drained = frame.send({ meta: { shelf, frame: f.meta }, data: f.data });
+      sent = true;
+      if (!drained) this.dataBacked = true;
+      return drained;
+    }, this.sizes.data, `${shelf} data`);
+    return sent;
   }
 
   private receiveFrame(f: RoomFrame): void {
-    if (!f.meta || typeof f.meta !== 'object' || !Array.isArray(f.data)) return;
+    if (!f || !f.meta || typeof f.meta !== 'object' || !Array.isArray(f.data)) return;
     const { bin = [], ...m } = f.meta;
     if (!Array.isArray(bin)) return;
     bin.forEach((k, i) => {
@@ -757,6 +873,7 @@ export class PeerLink {
   close(): void {
     if (this.closed) return;
     this.closed = true;
+    this.letIn();
     this.conn.destroy();
     this.onClose();
   }

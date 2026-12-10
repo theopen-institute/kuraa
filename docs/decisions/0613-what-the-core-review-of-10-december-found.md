@@ -32,12 +32,12 @@ that removes kinds of bug, then moves out of the core, then the large files spli
 - **L3.** A request to a workspace still opening is buffered whole, before the token is checked, with no limit. *Done (hub-gates).*
 - **L4.** The hub's CORS reply does not allow PUT. *Done (hub-gates).*
 - **M8.** A session that runs out by time keeps its WebSocket (0249's item, worse on a shared computer). *Done (hub-gates).*
-- **M9.** A link not yet accepted can send 16 MiB frames, each parsed, on 64 links at once.
+- **M9.** A link not yet accepted can send 16 MiB frames, each parsed, on 64 links at once. *Done (link-frames, [0615](0615-frames-under-the-connections-limit-and-before-hello.md)).*
 
 ## 2. Sync
 
 - **H3.** `welcome` and `answerWant` send every record in one message; a frame over 16 MiB closes the link (secret-stream's
-  limit), so a workspace past about 25,000 records can no longer be joined, and a member can push it there.
+  limit), so a workspace past about 25,000 records can no longer be joined, and a member can push it there. *Done (link-frames, 0615).*
 - **M2.** A commit made outside the app on the branch checked out is never announced (0249's slow outside commit).
 - **M3.** Links (symlinks) get into the workspace's own commits through `stageInto`, and every other device refuses them.
 - **L6.** The index updated after HEAD moved can throw, and the commit is then never announced.

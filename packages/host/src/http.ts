@@ -29,7 +29,7 @@ import { renderRoutes } from './render-routes.js';
 import { toolRoutes } from './tool-routes.js';
 import { credentialRoutes } from './credential-routes.js';
 import { accountRoutes } from './account-routes.js';
-import { ACCOUNT_PASSWORD_HEADER, accountLentFor, tellDeviceGone } from './serverAccount.js';
+import { ACCOUNT_PASSWORD_HEADER, accountLentFor, callAccount, forgetAccount, readAccount, tellDeviceGone } from './serverAccount.js';
 import { keepSealKey } from './sealing.js';
 import { personRoute } from './person-parts.js';
 import { serveTyped } from './feature-routes.js';
@@ -663,6 +663,24 @@ export const keysKept = async (host: Host, id: string, more: string[] = []): Pro
 };
 /** Your settings' workspace as a device of it here knows it (0205), for the identity's line; none where not kept here. */
 export const youSource = async (host: Host) => (host.options.youSource ? await host.options.youSource().catch(() => null) : null) ?? undefined;
+/**
+ * Where a vault kept your identity (0620) and this device holds it now (recovered by your recovery key): the vault,
+ * worth nothing since, deleted by the server on the log that shows it, and this device no longer the vault's. Where the
+ * server cannot be told, said in the log (the vault opens to a key that acts as no one).
+ */
+async function vaultLeft(host: Host): Promise<void> {
+  const file = personFileOf(host);
+  const account = await readAccount(file);
+  const p = await (await personKeys(host)).readPerson();
+  if (!account?.vault || !p) return;
+  try {
+    await callAccount(account.server, '/vault/remove', { email: account.email, person: p.id, events: p.events });
+  } catch (e) {
+    host.log(`your vault on ${account.server} was not deleted: ${(e as Error).message}`);
+  }
+  await forgetAccount(file);
+}
+
 export const keysDo = async (fn: () => Promise<unknown>) => {
   try {
     await fn();
@@ -984,6 +1002,8 @@ const personRoutes: Route[] = [
     await settingsKeyAnew(host, [...drop]);
     // Each server of yours told the identity's log now, so it refuses the key the recovery replaced from then on.
     if (host.options.recovered) void host.options.recovered().catch((e: Error) => host.log(`your servers: ${e.message}`));
+    // A vault that kept it (0620), worthless now: deleted on the log that shows it, and this device no longer its.
+    await vaultLeft(host);
     send(res, 200, { person: await hostPerson(host) });
   }),
   // Signing in on a server (0170): the code a browser there shows, asked about, then approved: this identity vouches
@@ -1672,7 +1692,7 @@ export function createRequestHandler(host: Host) {
   // Or your identity's key lent by the server keeping it, for your account's password (0611).
   const pasted = (req: IncomingMessage, act: () => Promise<boolean>) => {
     const withLine = () => (req.headers['x-kuraa-identity'] ? personKeys(host).then((m) => m.pastedFor(req.headers, act)) : act());
-    return req.headers[ACCOUNT_PASSWORD_HEADER] ? accountLentFor(req.headers, personFileOf(host), withLine) : withLine();
+    return req.headers[ACCOUNT_PASSWORD_HEADER] ? accountLentFor(req.headers, personFileOf(host), withLine, host.options.opaque) : withLine();
   };
   return (req: IncomingMessage, res: ServerResponse): Promise<boolean> => pasted(req, () => handle(req, res)).catch((err: Error) => {
     if (!res.headersSent) send(res, err instanceof HttpError ? err.status : 500, errorBody(err));

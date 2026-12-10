@@ -9,11 +9,17 @@ import { HttpError } from './errors.js';
 import { writePrivate } from './keys.js';
 import { accountGoneMessage, accountYouMessage } from './peers/records.js';
 import { readPerson, withIdentityKey } from './peers/person.js';
+import type { OpaqueRunner } from './peers/opaque.js';
 
-/** The server keeping this device's person's identity, and the address its account is by. */
+/**
+ * The server keeping this device's person's identity, and the address its account is by. `vault`: in a vault it cannot
+ * open (0620), not an account; `opaqueKey`, the server's OPAQUE key as this device first knew it, another refused.
+ */
 export interface ServerAccount {
   server: string;
   email: string;
+  vault?: true;
+  opaqueKey?: string;
 }
 
 /** Where a device keeps which server keeps its person's identity: beside the person's file. */
@@ -23,7 +29,8 @@ export const accountFile = (personFile: string) => join(dirname(personFile), 'ac
 export async function readAccount(personFile: string): Promise<ServerAccount | null> {
   try {
     const v = JSON.parse(await readFile(accountFile(personFile), 'utf8')) as Partial<ServerAccount>;
-    return typeof v.server === 'string' && typeof v.email === 'string' ? { server: v.server, email: v.email } : null;
+    if (typeof v.server !== 'string' || typeof v.email !== 'string') return null;
+    return { server: v.server, email: v.email, ...(v.vault === true ? { vault: true as const } : {}), ...(typeof v.opaqueKey === 'string' ? { opaqueKey: v.opaqueKey } : {}) };
   } catch {
     return null;
   }
@@ -84,7 +91,7 @@ export async function serverInfo(origin: string): Promise<{ key: string; name: s
  * identity there vouched for: for your devices that sign in after this one, to take it from. Tried until the store is
  * open here (a first device founds it as its identity arrives), a few minutes at most; the server keeps the first.
  */
-export function offerYou(o: { origin: string; email: string; source: () => Promise<unknown>; signing: () => Promise<{ publicKey: Buffer; secretKey: Buffer }>; log: (m: string) => void; everyMs?: number; tries?: number }): Promise<boolean> {
+export function offerYou(o: { origin: string; email: string; source: () => Promise<unknown>; signing: () => Promise<{ publicKey: Buffer; secretKey: Buffer }>; log: (m: string) => void; everyMs?: number; tries?: number; vault?: { person: string; vouched: () => Promise<{ name: string; proof: string } | null> } }): Promise<boolean> {
   const every = o.everyMs ?? 5000;
   let left = o.tries ?? 36;
   return (async () => {
@@ -98,7 +105,12 @@ export function offerYou(o: { origin: string; email: string; source: () => Promi
           const { key: server } = await serverInfo(o.origin);
           const signing = await o.signing();
           const sig = crypto.sign(accountYouMessage(server, o.email, JSON.stringify(you)), signing.secretKey).toString('hex');
-          await callAccount(o.origin, '/you', { email: o.email, you, key: signing.publicKey.toString('hex'), sig });
+          const key = signing.publicKey.toString('hex');
+          // To a vault (0620): with this device's vouch by the key in it, as the server keeps no list of devices.
+          const v = o.vault && (await o.vault.vouched());
+          if (o.vault && !v) throw new Error('this device has no vouch from your identity’s key now');
+          if (o.vault && v) await callAccount(o.origin, '/vault/you', { email: o.email, person: o.vault.person, you, key, sig, vouch: v.proof, name: v.name });
+          else await callAccount(o.origin, '/you', { email: o.email, you, key, sig });
           return true;
         } catch (e) {
           o.log(`your account: your settings' workspace was not handed to ${o.origin}: ${(e as Error).message}`);
@@ -119,13 +131,22 @@ export const ACCOUNT_PASSWORD_HEADER = 'x-kuraa-account-password';
  * account's password (ACCOUNT_PASSWORD_HEADER): asked of the server, held for this request alone, never written, as a
  * line pasted is (withIdentityLine). Without the header, as it is.
  */
-export async function accountLentFor<T>(headers: Record<string, string | string[] | undefined>, personFile: string, act: () => Promise<T>): Promise<T> {
+export async function accountLentFor<T>(headers: Record<string, string | string[] | undefined>, personFile: string, act: () => Promise<T>, opaque?: OpaqueRunner): Promise<T> {
   const given = headers[ACCOUNT_PASSWORD_HEADER];
   if (typeof given !== 'string' || !given) return act();
   const account = await readAccount(personFile);
   if (!account) throw new HttpError(400, 'No server keeps your identity: there is no account password to give');
   const password = Buffer.from(given, 'base64url').toString('utf8');
-  const person = (await readPerson(personFile))?.id;
+  const p = await readPerson(personFile);
+  const person = p?.id;
+  // In a vault (0620): opened here with the password, the key in it checked to be the identity's now, and held as a
+  // key lent is.
+  if (account.vault) {
+    const { openVault } = await import('./vault.js');
+    const opened = await openVault({ origin: account.server, email: account.email, password, for: 'act', ...(person ? { person } : {}), ...(p ? { current: p.publicKey.toString('hex') } : {}), ...(account.opaqueKey ? { pinned: account.opaqueKey } : {}), ...(opaque ? { opaque } : {}) });
+    await keptAddress(personFile, account, opened.email);
+    return withIdentityKey(opened.key.secretKey.toString('hex'), act);
+  }
   const lent = await callAccount<{ key: string; email?: string }>(account.server, '/key', { email: account.email, password, ...(person ? { person } : {}) });
   if (typeof lent.key !== 'string') throw new HttpError(502, `${account.server} did not give your identity’s key`);
   await keptAddress(personFile, account, lent.email);
@@ -139,7 +160,8 @@ export async function accountLentFor<T>(headers: Record<string, string | string[
  */
 export async function tellDeviceGone(personFile: string, person: string, key: string, identity: { secretKey: Buffer }, log: (m: string) => void): Promise<void> {
   const account = await readAccount(personFile);
-  if (!account) return;
+  // A vault keeps no list of devices (0620): nothing to tell.
+  if (!account || account.vault) return;
   try {
     const { key: server } = await serverInfo(account.server);
     const sig = crypto.sign(accountGoneMessage(server, person, key), identity.secretKey).toString('hex');

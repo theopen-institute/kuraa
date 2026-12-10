@@ -34,17 +34,15 @@ import hcrypto from 'hypercore-crypto';
 import { existsSync, readFileSync, realpathSync, watch, type FSWatcher } from 'node:fs';
 import { cp, lstat, mkdir, readdir, readFile, rename, rm } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { deviceLabel, unnamedDevice } from './peers/config.js';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { standardTypes } from '@kuraa-writer/formats';
 import { standardFormatServices } from '@kuraa-writer/formats/host';
-import { HostFeatures } from './features.js';
 import { knownFeatures } from './feature-shape.js';
 import { acknowledgmentsOf, type Acknowledgment } from '@kuraa-writer/kernel/acknowledgments';
-import { CODE_POINTS, DEFAULT_POLICY, type RendererPage } from '@kuraa-writer/run-kit';
+import { DEFAULT_POLICY, type RendererPage } from '@kuraa-writer/run-kit';
 import { DEFAULT_TIMINGS, type CloseOptions, type CloseStep, type Host, type HostOptions } from './host.js';
 import type { PersonHere, PersonScope } from './person-scope.js';
 import { HttpError } from './errors.js';
@@ -58,12 +56,12 @@ import { isPairCode } from './peers/words.js';
 import { otherStylesOver } from './other-styles.js';
 import { Across } from './across.js';
 import { OpenHosts, WorkspacesHere } from './workspaces-here.js';
-import { z } from 'zod';
-import { DEFAULT_SAVE_CHOICES, SAVE_CHOICES, type SaveChoices } from '@kuraa-writer/feature-kit';
+import type { SaveChoices } from '@kuraa-writer/feature-kit';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
-import { isDeviceSlot, type FeatureStatus } from '@kuraa-writer/feature-kit';
+import type { FeatureStatus } from '@kuraa-writer/feature-kit';
 import type { Notices } from './notices.js';
 import { DeviceServices } from './hub-device-services.js';
+import { DeviceSettings } from './hub-device-settings.js';
 import { corsHeaders, gateFor, isLoopback, upgradeAllowed, type RequestGate } from './origins.js';
 import { cleanName, initWorkspace, inspectFolder, readWorkspaceName } from './workspace.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
@@ -542,6 +540,9 @@ export class Hub {
     // Memory looked at by the host itself where no app says it is short (0401).
     if (looksItself()) this.stopMemoryWatch = watchAvailable(this.memory);
     this.platform = o.platform ?? NO_PLATFORM;
+    this.device = new DeviceSettings({
+      o, serial: this.serial, hosts: this.hosts, you: () => this.you, budget: this.budget, reconfigure: () => this.reconfigure(), log: (m) => this.log(m),
+    });
     // The person's credentials in the system's key store (0391, step 4), where the app offers one: never a server's.
     const keyStore = o.server ? null : this.platform.get('keyStore');
     if (keyStore) useKeyStore(keyStore, (m) => this.log(m));
@@ -549,7 +550,7 @@ export class Hub {
     if (!o.server) identityUnderApp(!!o.platform);
     this.services = new DeviceServices({
       o, platform: this.platform, budget: this.budget, registry: this.registry, hosts: this.hosts,
-      list: () => this.list(), runsHere: (id) => this.runsHere(id), you: () => this.you, closing: () => this.closing, log: (m) => this.log(m),
+      list: () => this.list(), runsHere: (id) => this.device.runsHere(id), you: () => this.you, closing: () => this.closing, log: (m) => this.log(m),
     });
     this.notices = this.services.notices;
     this.budget.setChoices(this.saveChoices());
@@ -568,6 +569,9 @@ export class Hub {
 
   /** What the device's app offers the host of the platform (0391): nothing where there is no app. */
   readonly platform: Platform;
+
+  /** The device's own settings (hub-device-settings.ts): its name, what it saves, its features and slots. */
+  private readonly device: DeviceSettings;
 
   /** The device's own services (hub-device-services.ts): notices, sync trouble, the system's search, waking by push. */
   private readonly services: DeviceServices;
@@ -951,132 +955,54 @@ export class Hub {
     return this.o.settings?.current.deviceName ?? this.o.deviceName;
   }
 
-  /**
-   * This device's name (0332): as its person gave it, and whether they have (else what its workspaces call it, from the
-   * computer's name, and suggestions are the page's to make).
-   */
-  async deviceName(): Promise<{ name: string; chosen: boolean }> {
-    const chosen = this.o.settings?.current.deviceName ?? null;
-    if (chosen) return { name: chosen, chosen: true };
-    const node = [...this.hosts.values()].map((h) => h.host.peers?.node).find(Boolean);
-    return { name: node?.name ?? unnamedDevice(), chosen: false };
+  /** This device's name (0332), and whether its person gave it (hub-device-settings.ts). */
+  deviceName(): Promise<{ name: string; chosen: boolean }> {
+    return this.device.deviceName();
   }
 
-  /**
-   * Name this device (0332): kept in the settings, and taken at once by every workspace open (and your settings'),
-   * each telling its devices; those closed take it as they open.
-   */
-  async setDeviceName(given: string): Promise<{ name: string; chosen: boolean }> {
-    if (!this.o.settings) throw new HttpError(404, 'This host keeps no settings of its own');
-    const name = deviceLabel(given);
-    if (!name) throw new HttpError(400, 'A device needs a name');
-    const store = this.o.settings;
-    await this.serial(() => store.save({ ...store.saved, deviceName: name }));
-    const nodes = [...this.hosts.entries()].map(([id, h]) => [id, h.host.peers] as const);
-    await Promise.all([...nodes, ['your settings', this.you?.peers() ?? null] as const].map(async ([id, peers]) => {
-      if (!peers || peers.node.name === name) return;
-      await peers.rename(name).catch((e: Error) => this.log(`[${id}] could not take this device's new name: ${e.message}`));
-    }));
-    return { name, chosen: true };
+  /** Name this device (0332), in every workspace open. */
+  setDeviceName(given: string): Promise<{ name: string; chosen: boolean }> {
+    return this.device.setDeviceName(given);
   }
 
-  /** What this device saves (0389): its person's choices, each when the system asks (the default), always, or never. */
+  /** What this device saves (0389). */
   saveChoices(): SaveChoices {
-    const s = this.o.settings?.current;
-    return { saveBattery: s?.saveBattery ?? DEFAULT_SAVE_CHOICES.saveBattery, saveData: s?.saveData ?? DEFAULT_SAVE_CHOICES.saveData };
+    return this.device.saveChoices();
   }
 
-  /** Change what this device saves (0389): kept at once, nothing opened again. */
-  async setSaveChoices(given: unknown): Promise<SaveChoices> {
-    if (!this.o.settings) throw new HttpError(404, 'This host keeps no settings of its own');
-    const parsed = z.object({ saveBattery: z.enum(SAVE_CHOICES).optional(), saveData: z.enum(SAVE_CHOICES).optional() }, { error: 'What this device saves (saveBattery, saveData)' }).safeParse(given);
-    if (!parsed.success) throw new HttpError(400, 'Save battery and Save data are each system, always or never.');
-    const store = this.o.settings;
-    await this.serial(() => store.save({ ...store.saved, ...parsed.data }));
-    this.budget.setChoices(this.saveChoices());
-    return this.saveChoices();
+  /** Change what this device saves (0389). */
+  setSaveChoices(given: unknown): Promise<SaveChoices> {
+    return this.device.setSaveChoices(given);
   }
 
-  /**
-   * How each person's and device's feature stands with no workspace open (0417 §10): what the page runs, with none
-   * open, of those on for you or for this device. Made once for the components the hub has, again as they change.
-   */
+  /** How each person's and device's feature stands with no workspace open (0417 §10). */
   scopedFeatures(): FeatureStatus[] {
-    const key = [this.o.hosts?.features, this.o.hosts?.manifests] as const;
-    const was = this.scoped;
-    if (was && was.key[0] === key[0] && was.key[1] === key[1]) return was.list;
-    let list: FeatureStatus[] = [];
-    try {
-      list = HostFeatures.scoped(this.o.hosts?.features ?? [], this.o.hosts?.manifests ?? [], (m) => this.log(m));
-    } catch (e) {
-      this.log(`could not say how the features for you and this device stand: ${(e as Error).message}`);
-    }
-    this.scoped = { key, list };
-    return list;
+    return this.device.scopedFeatures();
   }
-  private scoped: { key: readonly [unknown, unknown]; list: FeatureStatus[] } | undefined;
 
-  /**
-   * The device's features as switched on or off here (0417 §10: Settings › Host), by id; null where the hub
-   * keeps no settings of its own (the page then keeps them).
-   */
+  /** The device's features as switched on or off here (0417 §10); null where the hub keeps no settings of its own. */
   deviceFeatures(): Record<string, boolean> | null {
-    return this.o.settings ? { ...this.o.settings.current.deviceFeatures } : null;
+    return this.device.deviceFeatures();
   }
 
-  /** What the device chose for its slots here (0417 §7: Settings › Host); null where the hub keeps no settings of its own. */
+  /** What the device chose for its slots here (0417 §7); null where the hub keeps no settings of its own. */
   deviceSlots(): Record<string, string> | null {
-    return this.o.settings ? { ...this.o.settings.current.deviceSlots } : null;
+    return this.device.deviceSlots();
   }
 
-  /** Choose what one of the device's slots takes here (0417 §7), or (null) Kuraa's own again: kept at once. */
-  async setDeviceSlot(slot: string, chosen: string | null): Promise<Record<string, string>> {
-    const store = this.o.settings;
-    if (!store) throw new HttpError(404, 'This host keeps no settings of its own');
-    if (!isDeviceSlot(slot)) throw new HttpError(400, `"${slot}" is not one of a device's slots`);
-    const next = { ...store.saved.deviceSlots };
-    if (chosen === null) delete next[slot];
-    else next[slot] = chosen;
-    await this.serial(() => store.save({ ...store.saved, deviceSlots: next }));
-    return this.deviceSlots() ?? {};
+  /** Choose what one of the device's slots takes here (0417 §7). */
+  setDeviceSlot(slot: string, chosen: string | null): Promise<Record<string, string>> {
+    return this.device.setDeviceSlot(slot, chosen);
   }
 
-  /** Whether one of the device's features is on here: as switched, else as its manifest's `onByDefault` says; never one not here. */
+  /** Whether one of the device's features is on here. */
   deviceFeatureOn(id: string): boolean {
-    const f = knownFeatures(this.o.hosts?.features, this.o.hosts?.manifests).find((x) => x.id === id && x.scope === 'device');
-    if (!f) return false;
-    return this.o.settings?.current.deviceFeatures[id] ?? f.onByDefault === true;
+    return this.device.deviceFeatureOn(id);
   }
 
-  /**
-   * Whether a feature's contributions to what runs code are read here (0427 §6): a device's as switched here, any
-   * other's where it is loaded.
-   */
-  private runsHere(id: string): boolean {
-    const f = knownFeatures(this.o.hosts?.features, this.o.hosts?.manifests).find((x) => x.id === id);
-    return !!f && (f.scope !== 'device' || this.deviceFeatureOn(id));
-  }
-
-  /**
-   * Switch one of the device's features on or off here (0417 §10): kept at once. Nothing is opened again, but for one
-   * whose host half gives what runs code (0427 §6: an engine, an environment, a tool, a renderer): every workspace, as
-   * the runner takes them as it starts.
-   */
-  async setDeviceFeature(id: string, on: boolean): Promise<Record<string, boolean>> {
-    const store = this.o.settings;
-    if (!store) throw new HttpError(404, 'This host keeps no settings of its own');
-    const f = knownFeatures(this.o.hosts?.features, this.o.hosts?.manifests).find((x) => x.id === id);
-    if (!f) throw new HttpError(404, `No feature "${id}" here`);
-    if (f.scope !== 'device') throw new HttpError(409, `${f.label} is not switched on for a device`);
-    // Said only where it differs from the feature's default, as a workspace's file says it (0087).
-    const next = { ...store.saved.deviceFeatures };
-    if (on === (f.onByDefault === true)) delete next[id];
-    else next[id] = on;
-    const runs = (this.o.hosts?.features ?? []).some((x) => x.id === id && (x.contributes ?? []).some((c) => CODE_POINTS.some((p) => p.point.id === c.point.id)));
-    await this.serial(async () => {
-      if ((await store.save({ ...store.saved, deviceFeatures: next })) && runs) await this.reconfigure();
-    });
-    return this.deviceFeatures() ?? {};
+  /** Switch one of the device's features on or off here (0417 §10). */
+  setDeviceFeature(id: string, on: boolean): Promise<Record<string, boolean>> {
+    return this.device.setDeviceFeature(id, on);
   }
 
   /** Every workspace's host options: `hosts`, with the settings applied where there are any. */
@@ -1100,7 +1026,7 @@ export class Hub {
    */
   private async loadComponents(): Promise<RunProviders | null> {
     try {
-      const c = runProviders(this.o.hosts?.features, this.o.hosts?.manifests, { on: (id) => this.runsHere(id) });
+      const c = runProviders(this.o.hosts?.features, this.o.hosts?.manifests, { on: (id) => this.device.runsHere(id) });
       this.loaded = { engines: [...c.engines.keys()], environments: [...c.environments.keys()] };
       this.renderPages = [...c.renderers.values()].flatMap((r) => (r.page ? [r.page] : []));
       return c;

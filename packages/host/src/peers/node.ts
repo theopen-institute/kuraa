@@ -42,7 +42,7 @@ import { Reaching } from './reach.js';
 import { Announcing } from './announcing.js';
 import { NetworkView } from './network.js';
 import { BaseKeeper, type Settling } from './baseKeeper.js';
-import { Gossip, MAX_HAVE, MAX_RECORDS, inParts } from './gossip.js';
+import { Gossip, MAX_HAVE, MAX_RECORDS } from './gossip.js';
 import { Hellos } from './hellos.js';
 import { Admission } from './admission.js';
 import { Self } from './self.js';
@@ -54,6 +54,7 @@ import { Away } from './away.js';
 import { ServerWord } from './serverWord.js';
 import { Saying } from './saying.js';
 import { saidByPeer } from './said.js';
+import { Welcomes } from './welcomes.js';
 
 export interface NodeOptions {
   /** The repository's working tree. */
@@ -182,12 +183,6 @@ const MAX_VERSIONS = 256;
  */
 const MAX_HELLOS_WAITING = 8;
 
-/**
- * The most parts of records a welcome is said to come in (0615: welcome, parts), each MAX_RECORDS at the most: more
- * than a workspace at its limits needs (60,000 records). Said more, the welcome is taken with this many.
- */
-const MAX_WELCOME_PARTS = 24;
-
 /** How long a device found out of the workspace is kept connected, so it hears so first, before it is let go of (letGo). */
 const LET_GO_MS = 1000;
 
@@ -253,6 +248,8 @@ export class PeerNode {
   private readonly away: Away;
   /** What the workspace's servers say of themselves: health, web sides, and which a release would leave behind (serverWord.ts). */
   private readonly serverWord: ServerWord;
+  /** A device let in by a link welcomed, and this one welcomed as it joins (welcomes.ts). */
+  private readonly welcomes: Welcomes;
   // Kept for the firewall, which must answer at once; and for links let in before their device was out (isOut).
   private removedKeys = new Set<string>();
   /**
@@ -416,7 +413,7 @@ export class PeerNode {
       logUnlessClosing: (e) => this.logUnlessClosing(e),
       isOut: (key) => this.removedKeys.has(key),
       joining: () => !!this.o.joining,
-      joinedIn: () => this.joinedIn,
+      joinedIn: () => this.welcomes.joinedIn,
       close: () => this.close(),
       dial: (key) => this.dial(key),
       letGo: (link) => this.letGo(link),
@@ -574,6 +571,32 @@ export class PeerNode {
       isServerDevice: (device) => this.isServerDevice(device),
       rulesVersion: () => this.access.policy?.rulesVersion ?? 12,
       shown: (link) => this.events.shown?.(link),
+    });
+    // Welcoming and being welcomed, and what it reaches of this node (becomeMember replaces options and events).
+    this.welcomes = new Welcomes({
+      identity: this.identity,
+      ws: () => this.ws,
+      adopted: (ws) => {
+        this.ws = ws;
+      },
+      name: () => this.name,
+      myKey: () => this.myKey,
+      joining: () => !!this.o.joining,
+      ticket: () => this.o.ticket,
+      branch: () => this.o.branch(),
+      parts: () => this.gossiping.parts,
+      takeRecords: (link, records) => this.takeRecords(link, records),
+      tellPresence: () => this.reaching.tellPresence(),
+      retopic: () => this.retopic(),
+      sayAgain: () => this.self.sayAgain(),
+      syncPerson: () => this.self.syncPerson(),
+      me: () => this.me(),
+      signingKeyNow: () => this.signingKeyNow(),
+      membersChanged: () => this.membersChanged(),
+      close: () => this.close(),
+      out: (why) => this.events.out?.(why),
+      welcomed: (link, m, fromServer) => this.events.welcome?.(link, m, fromServer),
+      log: (m) => this.o.log(m),
     });
     this.bridge = new GitBridge({
       stateDir: o.stateDir,
@@ -1034,9 +1057,6 @@ export class PeerNode {
     await writeAllowedSigners(this.o.git, join(this.o.stateDir, 'allowed_signers'), signers).catch((e: Error) => this.o.log(`peers: allowed signers: ${e.message}`));
   }
 
-  /** Joining: let in, and in the workspace with its own join (welcomed); before, records saying it is out wait for that. */
-  private joinedIn = false;
-
   /**
    * Whether to turn a device away before it says anything: a removed one. Only
    * devices that know the workspace's secret find it at all; any other device
@@ -1144,22 +1164,8 @@ export class PeerNode {
       }
       return this.hello(link, m);
     }
-    if (m.type === 'welcome') {
-      // In parts (0615): its records, and as many messages of them after it, taken together.
-      const parts = Math.min(MAX_WELCOME_PARTS, m.parts ?? 0);
-      if (!parts || !this.o.joining || link.accepted) return this.welcomed(link, m);
-      this.welcoming.set(link, { m, records: [...m.records], left: parts });
-      return;
-    }
-    const welcoming = this.welcoming.get(link);
-    if (welcoming) {
-      // The rest of its welcome's records; once all have come (or anything else does), the welcome is taken.
-      if (m.type === 'records') welcoming.records.push(...m.records.slice(0, MAX_RECORDS));
-      if (m.type === 'records' && --welcoming.left > 0) return;
-      this.welcoming.delete(link);
-      await this.welcomed(link, { ...welcoming.m, records: welcoming.records });
-      if (m.type === 'records') return;
-    }
+    // A welcome, joining, and the records of its parts after it (welcomes.ts).
+    if (await this.welcomes.take(link, m)) return;
     // Turned away, whether this device took the other in or not: a device joining has not yet (0072).
     if (m.type === 'bye') {
       // Logged from a device let in, or while joining (whoever turns this one away says why): not a stranger's words (0112).
@@ -1229,8 +1235,6 @@ export class PeerNode {
 
   /** Links this device said bye on: told nothing more (prove), and nothing more taken from (message). */
   private readonly turnedAway = new WeakSet<PeerLink>();
-  /** A welcome in parts (0615), with its records so far, and how many parts are still to come. */
-  private readonly welcoming = new WeakMap<PeerLink, { m: Extract<ControlMessage, { type: 'welcome' }>; records: unknown[]; left: number }>();
   /** Hellos taken from each link not let in yet (MAX_HELLOS_WAITING). */
   private readonly hellosWaiting = new WeakMap<PeerLink, number>();
 
@@ -1354,7 +1358,7 @@ export class PeerNode {
     }
     // A device in already, joining again by a link (0099: a server whose join got as far as its join, then stopped,
     // tried again as the same device): welcomed as one let in is, so its join goes on, rather than waiting for ever.
-    if (member && same && h.link !== undefined && h.signer !== undefined && !link.accepted) await this.welcome(link);
+    if (member && same && h.link !== undefined && h.signer !== undefined && !link.accepted) await this.welcomes.welcome(link);
     // Let in by a link here a moment ago, connecting again before its join came (0072). Not one out since (0433: its
     // key revoked a moment after it joined, it is heard out above, and not let in by the link it no longer counts by).
     const recently = this.admission.letIn.get(link.key);
@@ -1362,7 +1366,7 @@ export class PeerNode {
       member = { key: link.key, name: recently.name };
       // Still joining (it shows the link and its signing key, and knows no secret yet): its welcome went to the
       // connection it had, replaced meanwhile, so it is welcomed on this one, or it would wait for it in vain (0225).
-      if (h.link !== undefined && h.signer !== undefined && !link.belongs) await this.welcome(link);
+      if (h.link !== undefined && h.signer !== undefined && !link.belongs) await this.welcomes.welcome(link);
     }
     if (!member) {
       // Shown to know the secret, but not yet what shows it is in (0136): that comes in a hello of its own, as this
@@ -1404,7 +1408,7 @@ export class PeerNode {
       member = { key: link.key, name };
       await this.refresh();
       this.o.log(`peers: paired with ${name} (${link.key.slice(0, 8)}…), ${how}`);
-      await this.welcome(link);
+      await this.welcomes.welcome(link);
       // Not waited for, and so caught: it may still be going when this device closes (its folder gone, say).
       void this.membersChanged(link).catch((e: Error) => this.logUnlessClosing(e));
     }
@@ -1432,112 +1436,6 @@ export class PeerNode {
     this.sayAlso(link);
     // Its hello said what this device offered before its offers were made (it was let in after they changed, 0368): said again.
     this.saying.letIn(link);
-  }
-
-  /**
-   * Welcome a device let in by a link (heard): what it needs to set itself up, with the workspace's secret, which the
-   * link no longer carries (0050). Its records in parts (0615), the welcome holding as many as fit in one message
-   * (a device of a release before takes those whole), the rest in records messages after it, which a device of this
-   * release takes with the welcome, and one before takes as records from a device it has let in.
-   */
-  private async welcome(link: PeerLink): Promise<void> {
-    const members = (await this.identity.members()).filter((x) => x.key !== link.key);
-    const welcome = { type: 'welcome' as const, name: this.name, members: members.map((x) => ({ key: x.key, name: x.name })), branch: await this.o.branch(), secret: this.ws.secret };
-    const room = Math.max(0, this.gossiping.parts.welcome - Buffer.byteLength(JSON.stringify(welcome)));
-    const [first = [], ...rest] = inParts(await this.identity.records(), { ...this.gossiping.parts, first: room, firstMost: Infinity });
-    link.send({ ...welcome, records: first, ...(rest.length ? { parts: rest.length } : {}) });
-    for (const records of rest) link.send({ type: 'records', records });
-  }
-
-  /**
-   * A device let this one in (joining). The link's maker is paired already.
-   * Any other must show, by the records it sends, that
-   * the link's maker vouches for it (traced from the maker and the devices it
-   * came in through, as the link says, signed): someone who only knows the
-   * workspace's secret, from an old link, say, does not get to be the device
-   * this one starts from. Then its records are taken, and the members it names
-   * that are vouched for in the same way.
-   */
-  private async welcomed(link: PeerLink, m: Extract<ControlMessage, { type: 'welcome' }>): Promise<void> {
-    if (!this.o.joining) return;
-    // Let in by a server (0099): what it hands over is checked.
-    let fromServer = false;
-    const records = m.records;
-    let members = m.members;
-    if (!link.accepted) {
-      const t = this.o.ticket;
-      if (!t || !link.hello || link.hello.workspace !== this.ws.id) return;
-      const l = decodeLink(t);
-      // In the workspace, as the policy the link's genesis roots says (0072): someone who only knows its secret is not.
-      // In the workspace, a person's device or a server's (0099); a server's welcome is checked (its secret here, its
-      // first copy as it is fetched: join.ts), as a person's need not be.
-      const known = await this.identity.devicesIn(records, this.ws.id);
-      known.add(l.issuer.key);
-      const people = await this.identity.devicesIn(records, this.ws.id, { people: true });
-      people.add(l.issuer.key);
-      fromServer = !people.has(link.key);
-      if (!known.has(link.key)) {
-        this.o.log(`peers: ${saidByPeer(m.name ?? link.hello.name ?? 'a device')} (${link.key.slice(0, 8)}…) offered to let this device in, but the records it sent do not show it to be in the workspace; not joining through it`);
-        link.close();
-        return;
-      }
-      // By the name its welcome says: its hello says none to a device joining, which cannot show it knows the secret (0136).
-      const name = await this.identity.addRemote(link.key, m.name || (link.hello.name ?? 'device'));
-      if (!name) {
-        // Removed, as this device's own records say: nothing joined through it, and said, not waited on in silence.
-        this.o.log(`peers: ${saidByPeer(m.name ?? link.hello.name ?? 'a device')} (${link.key.slice(0, 8)}…) offered to let this device in, but it is out of the workspace; not joining through it`);
-        link.close();
-        return;
-      }
-      link.accepted = true;
-      link.remote = name;
-      members = members.filter((x) => known.has(x.key));
-      this.reaching.tellPresence();
-    }
-    // The workspace's secret, from the device that let this one in (the link did not carry it, 0050).
-    if (!this.ws.secret) {
-      const secret = m.secret ?? null;
-      // From a server (0099): the secret a person's device last made, as the records it sent say, where they say one.
-      const ticket = this.o.ticket ? (() => { try { return decodeLink(this.o.ticket!); } catch { return undefined; } })() : undefined;
-      if (secret && fromServer && !(await this.identity.secretMatches(records, this.ws.id, secret, ticket))) {
-        this.o.log(`peers: ${saidByPeer(link.hello?.name ?? link.key.slice(0, 8))} (a server) let this device in with a secret none of the workspace's people made; not joining through it`);
-        link.close();
-        return;
-      }
-      if (!secret) {
-        this.o.log(`peers: ${saidByPeer(link.hello?.name ?? link.key.slice(0, 8))} let this device in without the workspace's secret; not joining through it`);
-        link.close();
-        return;
-      }
-      await this.identity.adopt({ id: this.ws.id, secret, forkedFrom: this.ws.forkedFrom });
-      this.ws = { ...this.ws, secret };
-      void this.retopic();
-      // Who this device is, said now that it is in a workspace (0072): nothing could be before it had the secret.
-      this.self.sayAgain();
-      await this.self.syncPerson();
-    }
-    await this.takeRecords(link, records);
-    // Let in by a link that puts this person in a group: said in the policy (0066). A server (0099), by a link for one,
-    // says so itself, with its key: no person's.
-    const person = await this.me();
-    const asServer = !person && !!this.o.ticket && decodeLink(this.o.ticket).grant?.role === 'server';
-    if ((person || asServer) && this.o.ticket) {
-      await this.identity.joinPolicy(decodeLink(this.o.ticket), await this.signingKeyNow()).catch((e: Error) => this.o.log(`peers: could not join the workspace's policy: ${e.message}`));
-    }
-    // Out, its own join counted or not (0099): a key removed for good, or a link that did not let it back in.
-    if ((await this.identity.removed()).includes(this.myKey)) {
-      const key = (await this.signingKeyNow()).publicKey.toString('hex');
-      const why = (await this.identity.policy()).dropped.has(key)
-        ? 'this computer’s key was removed from the workspace for good (lost or stolen), so it cannot join with it again'
-        : 'this computer is out of the workspace, and the link did not let it back in';
-      this.o.log(`peers: ${why}`);
-      this.events.out?.(why);
-      await this.close();
-      return;
-    }
-    this.joinedIn = true;
-    if ((person || asServer) && this.o.ticket) void this.membersChanged().catch(() => undefined);
-    this.events.welcome?.(link, { ...m, members }, fromServer);
   }
 
   /**

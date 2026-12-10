@@ -468,11 +468,12 @@ that writes something makes the new document, linked, in the kind's folder (*Fie
 kind makes one by a title (for a field memo, after asking which observation it is written from). A new document begins
 with what its kind requires: a concept map with its three headings.
 
-Open, a document of a kind shows what its kind asks of it under its title (the **Shapes** component,
-[0586](../decisions/0586-shapes.md)): a field memo's **Observation**, a click opening it, × removing it, and **Choose an Observation…**
-listing the workspace's observations to link another; and, where something is missing or out of place, how many things
-(*2 to put right*), opening to the list, each with what puts it right (**Add Arguments**, adding the heading where it
-belongs). In the text, a missing section shows as a faint line where it belongs, with the same **Add**; a concept map
+Open, a document of a kind says so under its title, quietly (*Field memo*), then shows what its kind asks of it (the
+**Shapes** component, [0586](../decisions/0586-shapes.md), [0594](../decisions/0594-a-documents-kind-under-its-title.md)):
+a field memo's **Observation**, a click opening it, × removing it, and **Choose an Observation…** listing the
+workspace's observations to link another. Click the kind to make it another (a concept map, say: its header's `khaani:`
+changes). Where something is missing or out of place, a small dot follows the kind, and the same menu lists it under the
+kinds, each with what puts it right (*Arguments is missing — Add Arguments*, adding the heading where it belongs). In the text, a missing section shows as a faint line where it belongs, with the same **Add**; a concept map
 keeps its three headings (deleting one is refused, and says why; their words are yours to change), and pressing Enter
 in its Observations list offers the observations and memos to link the new item to.
 
@@ -488,7 +489,7 @@ with a component's own id is refused and said so, not preferred.
 
 A shape may also have its documents remember which version of it they were written to: given `record-version: true`,
 each new document of it says `shape-version: 2` (its version then) in its header. Nothing needs the field, and Khaani's
-own kinds leave it out. Where a document says an older version than the shape's now, its list of what to put right says
+own kinds leave it out. Where a document says an older version than the shape's now, the menu of its kind says
 so (*Written to version 1 of Concept map, which is at version 2 now*) beside what changed, and **Mark it as written to
 version 2** brings the number up. A document that does not fit its shape, for whatever reason, is always saved as it is.
 

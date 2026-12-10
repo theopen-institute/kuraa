@@ -580,11 +580,12 @@ describe('reference libraries on a host', () => {
     const file = join(dir, 'reading-notes.md');
     writeFileSync(file, readFileSync(file, 'utf8').replace('As argued', 'Now, as argued'));
     git(dir, 'commit', '-q', '-am', 'Edited');
-    // The listings not finding linked documents (which keeps its own list until files change: linked-documents.ts).
+    // The listings not finding linked documents (which keeps its own list until files change, listed through the host's
+    // files port: linked-documents.ts, not counted here).
     let listings = 0;
     const listFiles = running.host.listFiles.bind(running.host);
     vi.spyOn(running.host, 'listFiles').mockImplementation(() => {
-      if (!new Error().stack?.includes('linkedBy')) listings++;
+      listings++;
       return listFiles();
     });
     expect(await links()).toEqual([expect.objectContaining({ path: 'reading-notes.md', state: 'in-step' })]);

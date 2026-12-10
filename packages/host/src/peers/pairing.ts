@@ -34,7 +34,7 @@ import c from 'compact-encoding';
 import Hyperswarm, { type SwarmConnection } from 'hyperswarm';
 import Protomux from 'protomux';
 import crypto from 'hypercore-crypto';
-import { PAIR_CODE_WORDS, formatWords, parseWords, randomWords } from '../words.js';
+import { PAIR_CODE_WORDS, formatWords, parseWords, randomWords } from './words.js';
 import { bootstrapNode, useDht } from './dht.js';
 
 export const PAIR_PROTOCOL = 'kuraa-pair/1';

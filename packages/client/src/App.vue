@@ -696,10 +696,21 @@ function showConflicts(next: string) {
   docs.reveal(next, { kind: 'conflict' });
 }
 
-/** Close the open workspace's file and forget its files, before another is opened. */
-function leaveWorkspace() {
-  // The panes as they were stay kept for this workspace; nothing is open until the next one's are read.
-  leaveLayout();
+/**
+ * A tab one of yours opened (0429: a notebook from Devices, an item or its PDF from the Library): a page of a component
+ * that gives a view of the person's, which is the same whichever workspace is open.
+ */
+function fromYours(t: L.Tab): boolean {
+  if (t.kind !== 'page') return false;
+  const feature = t.page.slice(0, t.page.lastIndexOf(':'));
+  return views.value.some((v) => v.view.scope === 'person' && v.active.feature.id === feature);
+}
+
+/** Close the open workspace's file and forget its files, before another is opened; `carry`, as switchWorkspace's (0605). */
+function leaveWorkspace(o: { carry?: boolean } = {}) {
+  // The panes as they were stay kept for this workspace; nothing is open until the next one's are read, but what you
+  // were reading from one of yours, taken along where asked.
+  leaveLayout(o.carry ? fromYours : undefined);
   workspace.value = null;
   files.value = [];
 }
@@ -1111,7 +1122,7 @@ const { link, syncState, hubItems, openWorkspaceMenu, showTrouble } = useWorkspa
   coreMenu,
   notice,
   refreshTree: () => refreshTree(),
-  switchWorkspace: (id) => switchWorkspace(id),
+  switchWorkspace: (id, o) => switchWorkspace(id, o),
   addWorkspace: () => (addingWorkspace.value = true),
   openYours: (w) => openYours(w),
   openSettings: (place) => openSettingsAt(place),

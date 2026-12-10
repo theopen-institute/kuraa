@@ -26,7 +26,7 @@ import {
 } from 'rmapi-js/lazy';
 import { contribute, defineHost, type FeatureCredential, type PersonContext, type PersonPart } from '@kuraa-writer/host-kit';
 import { DEVICE_KINDS, type DeviceAccount, type DeviceConnection, type DeviceKind, type PdfOrigin, type PdfPage, type SentDocument } from '@kuraa-writer/devices/contract';
-import { clientCloud, clientLibraryWriter, clientWriter, sharedRefresh } from './cloud.js';
+import { clientCloud, clientLibraryWriter, clientWriter, sharedListing } from './cloud.js';
 import { withComments } from './comments.js';
 import { loadCore } from './core.js';
 import { KuraaFolder, LIMITS, pool, type Limits } from './folder.js';
@@ -39,7 +39,7 @@ export { escaped, notebookBlocks, notebookMarkdown } from './notebook.js';
 export { blankPage, drawnPage, typedText } from './pages.js';
 export { authorsOf, blankScene, editedPage, KURAA_AUTHOR, orderedRuns, pageForm } from './edit.js';
 export { KuraaFolder, TOP, LIMITS, joined, pagesOf, type Limits } from './folder.js';
-export { clientCloud, clientLibraryWriter, clientWriter, sharedRefresh, type Cloud, type LibraryWriter, type PageWriter } from './cloud.js';
+export { clientCloud, clientLibraryWriter, clientWriter, sharedListing, type Cloud, type LibraryWriter, type PageWriter } from './cloud.js';
 export { Scene, key, textUnits } from './scene.js';
 export { corePath, loadCore } from './core.js';
 export { drawable, withComments } from './comments.js';
@@ -129,6 +129,12 @@ export interface RemarkableDevice {
 /** How long a fresh listing of the library stands for the calls after it, unless the device says it changed (0287): a round's, not the next round's. */
 const REFRESH_MS = 10_000;
 
+/**
+ * How often the copy of the library's list is pruned of what the library no longer holds: pruning reads the root, so
+ * not after every call (as it was: a root read of its own for each, twice what reMarkable's cloud would take).
+ */
+const PRUNE_MS = 60 * 60_000;
+
 /** How many of the PDFs sent are read at once to learn where each came from (a first listing; each a whole file). */
 const ORIGIN_READS = 8;
 
@@ -164,10 +170,10 @@ export function remarkableDevice(o: DeviceOptions = {}): RemarkableDevice {
     if (!f) return Promise.reject(new Error('reMarkable: no way to the network was given.'));
     return f(url, init);
   }, o.pace ?? PACE);
-  /** What every client and request of the component is made with. */
-  const options = (): ClientOptions => ({
+  /** What every client and request of the component is made with (`fetch`: a connection's own, around the pace's). */
+  const options = (fetch: FetchFunction = pace.fetch): ClientOptions => ({
     ...(authHost ? { authHost } : {}), ...(rawHost ? { rawHost } : {}), ...(uploadHost ? { uploadHost } : {}),
-    fetch: pace.fetch, ...(o.connect ? { connect: o.connect } : {}),
+    fetch, ...(o.connect ? { connect: o.connect } : {}),
     requestTimeoutMs: limits.requestMs, maxTransientRetries: limits.retries, concurrency: limits.concurrency,
   });
   /** Pair with a one-time code: the device's token to keep, and whose account it reaches. */
@@ -224,6 +230,19 @@ export function remarkableDevice(o: DeviceOptions = {}): RemarkableDevice {
       const words = (e: unknown, what: string) => inWords(e, what, pace.until);
       // One client for the connection: it asks for a session when a call first needs one, and again as each expires.
       let made: Client | null = null;
+      // The library's listing, read once for the calls of a round, not once for each (0287): read again where the
+      // device says it changed (`changes`), or where Kuraa writes to the library (any request but a read, before and
+      // after it), so that a call after a write sees it.
+      const listing = sharedListing(async () => (await client()).listItems(), limits.fresh ?? REFRESH_MS);
+      const tracked: FetchFunction = async (url, init) => {
+        const writes = (init?.method ?? 'GET').toUpperCase() !== 'GET';
+        if (writes) listing.stale();
+        try {
+          return await pace.fetch(url, init);
+        } finally {
+          if (writes) listing.stale();
+        }
+      };
       // The library's copy of the library's small files (each by its hash), kept in the component's own folder on this
       // computer: listing a library of hundreds of items reads every one the first time (most of a minute on the
       // spike's), and after that only what changed, across restarts too. Documents' own files are not kept. A copy an
@@ -238,7 +257,7 @@ export function remarkableDevice(o: DeviceOptions = {}): RemarkableDevice {
         await loadCore();
         let c: Client;
         try {
-          c = new Client(DeviceToken.parse(credential), options());
+          c = new Client(DeviceToken.parse(credential), options(tracked));
         } catch (e) {
           throw words(e, 'when signing in');
         }
@@ -250,26 +269,34 @@ export function remarkableDevice(o: DeviceOptions = {}): RemarkableDevice {
         }
         return (made = c);
       };
+      /** When the copy was last pruned, and what was last written of it. */
+      let pruned = -Infinity;
+      let written = '';
       const keep = async () => {
         try {
           const c = made;
           if (!c) return;
-          // Only what the library still holds: given a while (it may read what it lacks), not waited on past it.
-          let timer: ReturnType<typeof setTimeout> | undefined;
-          await Promise.race([c.pruneCache().catch(() => undefined), new Promise((r) => (timer = setTimeout(r, 20_000)))]);
-          clearTimeout(timer);
-          // It names the person's documents: readable only by them, as their pairing is.
-          await writeFile(cacheFile, c.raw().dumpCache(), { mode: 0o600 });
+          // Only what the library still holds, now and then (PRUNE_MS): given a while (it may read what it lacks),
+          // not waited on past it.
+          if (Date.now() - pruned >= PRUNE_MS) {
+            pruned = Date.now();
+            let timer: ReturnType<typeof setTimeout> | undefined;
+            await Promise.race([c.pruneCache().catch(() => undefined), new Promise((r) => (timer = setTimeout(r, 20_000)))]);
+            clearTimeout(timer);
+          }
+          // Written where it changed. It names the person's documents: readable only by them, as their pairing is.
+          const dump = c.raw().dumpCache();
+          if (dump === written) return;
+          await writeFile(cacheFile, dump, { mode: 0o600 });
           await chmod(cacheFile, 0o600);
+          written = dump;
         } catch (e) {
           ctx.log(`reMarkable: could not keep the copy of the library's list: ${(e as Error).message}`);
         }
       };
       // Documents found anywhere (0251: a PDF linked, wherever the person keeps it), whose file and marks may be read.
       const found = new Set<string>();
-      // What changed asked of the cloud once for the calls of a round, not once for each (0287).
-      const refresh = sharedRefresh(client, limits.fresh ?? REFRESH_MS);
-      const folder = async () => new KuraaFolder(clientCloud(await client(), ctx.log, refresh), ctx.cacheDir, limits, o.dpi, found);
+      const folder = async () => new KuraaFolder(clientCloud(await client(), ctx.log, listing), ctx.cacheDir, limits, o.dpi, found);
       const stops = new Set<() => void>();
       // Where each document sent came from, as its PDF says: read once for each (what was sent never changes), kept
       // in the component's own folder on this computer across restarts.
@@ -531,7 +558,7 @@ export function remarkableDevice(o: DeviceOptions = {}): RemarkableDevice {
                   if (stopped) break;
                   wait = 5_000;
                   if (note.kind === 'reconnected' || !note.event.isFrom(c.deviceId)) {
-                    refresh.stale();
+                    listing.stale();
                     onChange();
                   }
                 }

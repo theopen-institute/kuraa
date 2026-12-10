@@ -5,8 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { Client } from 'rmapi-js/lazy';
-import { filePaceStore, Pace, retryAfter, sharedRefresh, type PaceLimits } from '../src/index.js';
+import { filePaceStore, Pace, retryAfter, sharedListing, type PaceLimits } from '../src/index.js';
 
 const LIMITS: PaceLimits = { first: 60_000, most: 15 * 60_000, mostAsked: 60 * 60_000, slowFor: 60 * 60_000, slow: 2 };
 const MIN = 60_000;
@@ -242,51 +241,70 @@ describe('one pause for every Kuraa on the computer holding the pairing', () => 
 });
 
 describe('a fresh listing shared by the calls of a round (0287)', () => {
-  const rigRefresh = () => {
+  const rigListing = () => {
     let t = 0;
-    let refreshes = 0;
+    let reads = 0;
     let gate: (() => void) | null = null;
     let hold = false;
-    const client = { refresh: async () => {
-      refreshes++;
+    let fail = false;
+    const listing = sharedListing(async () => {
+      reads++;
       if (hold) await new Promise<void>((r) => (gate = r));
-    } } as unknown as Client;
-    const refresh = sharedRefresh(async () => client, 10_000, () => t);
+      if (fail) throw new Error('refused');
+      return { read: reads };
+    }, 10_000, () => t);
     return {
-      refresh,
-      get refreshes() { return refreshes; },
+      list: (fresh = true) => listing(fresh),
+      stale: () => listing.stale(),
+      get reads() { return reads; },
       later: (ms: number) => void (t += ms),
       hold: () => void (hold = true),
       release: () => { hold = false; gate?.(); gate = null; },
+      failing: (f: boolean) => void (fail = f),
     };
   };
 
-  it('asks once for calls at once and calls soon after, and again once the time has passed', async () => {
-    const r = rigRefresh();
-    await Promise.all([r.refresh(), r.refresh(), r.refresh()]);
-    expect(r.refreshes).toBe(1);
+  it('reads once for calls at once and calls soon after, and again once the time has passed', async () => {
+    const r = rigListing();
+    const [a, b, c] = await Promise.all([r.list(), r.list(), r.list()]);
+    expect(r.reads).toBe(1);
+    expect(b).toBe(a);
+    expect(c).toBe(a);
     r.later(5_000);
-    await r.refresh();
-    expect(r.refreshes).toBe(1);
+    expect(await r.list()).toBe(a);
+    expect(r.reads).toBe(1);
     r.later(5_000);
-    await r.refresh();
-    expect(r.refreshes).toBe(2);
+    expect(await r.list()).toEqual({ read: 2 });
+    // Not fresh: the last read, however old.
+    r.later(60_000);
+    expect(await r.list(false)).toEqual({ read: 2 });
+    expect(r.reads).toBe(2);
   });
 
-  it('asks again where the device said it changed, even while one is going', async () => {
-    const r = rigRefresh();
-    await r.refresh();
-    r.refresh.stale();
-    await r.refresh();
-    expect(r.refreshes).toBe(2);
+  it('reads again where the device said it changed (or Kuraa wrote), even while one is going', async () => {
+    const r = rigListing();
+    await r.list();
+    r.stale();
+    await r.list(false);
+    expect(r.reads).toBe(2);
     // One going when the news comes: waited for, then one more.
     r.later(20_000);
     r.hold();
-    const first = r.refresh();
-    r.refresh.stale();
-    const second = r.refresh();
+    const first = r.list();
+    r.stale();
+    const second = r.list();
     r.release();
-    await Promise.all([first, second]);
-    expect(r.refreshes).toBe(4);
+    const [x, y] = await Promise.all([first, second]);
+    expect(r.reads).toBe(4);
+    expect(x).toEqual({ read: 3 });
+    expect(y).toEqual({ read: 4 });
+  });
+
+  it('keeps no read that failed', async () => {
+    const r = rigListing();
+    r.failing(true);
+    await expect(r.list()).rejects.toThrow('refused');
+    r.failing(false);
+    expect(await r.list()).toEqual({ read: 2 });
   });
 });

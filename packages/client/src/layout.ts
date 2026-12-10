@@ -171,6 +171,23 @@ export function beside(l: Layout, target: TabTarget | null, o: { tab?: boolean }
   return split(l, l.active, 'right', target ?? (shown ? targetOf(shown) : null));
 }
 
+/**
+ * A source carried into a workspace's panes as they are read (0605: one of yours shown, another workspace chosen from
+ * *Into ▾*): shown where a tab of theirs shows it already; else in the active pane where that shows nothing; else beside
+ * what it shows, in a tab of its own. The pane worked in stays the active one. With the tab that shows it.
+ */
+export function carried(l: Layout, target: TabTarget): { layout: Layout; tab: string } {
+  for (const gid of groupOrder(l)) {
+    const g = l.groups[gid]!;
+    const has = g.tabs.find((t) => sameTarget(t, target));
+    if (has) return { layout: withGroup(l, { ...g, shown: has.id }), tab: has.id };
+  }
+  const opened = shownTab(l.groups[l.active]) ? beside(l, target, { tab: true }) : open(l, target);
+  const next = { ...opened, active: l.active };
+  const at = groupOrder(next).map((gid) => shownTab(next.groups[gid])).find((t) => t && sameTarget(t, target));
+  return { layout: next, tab: at!.id };
+}
+
 /** Whether a tab has somewhere to go back to (-1) or forward to (1): somewhere `ok` says is still there. */
 export function canGo(t: Tab | null, dir: -1 | 1, ok: (target: TabTarget) => boolean = () => true): boolean {
   return !!t && (dir < 0 ? t.back : t.forward)?.some(ok) === true;

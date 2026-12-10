@@ -5,7 +5,7 @@
 // document of a kind (written from another, its `from` filled in), gives a document a kind, and keeps each document of
 // a kind in its kind's folder (./arrange.ts, 0599).
 //
-//   its routes   GET projects, project?folder=, words?folder=; POST project, new, kind, project-code, project-library, map-code, copy-kinds; DELETE project?folder=: ./routes.ts
+//   its routes   GET projects, project?folder=, words?folder=, written?path=; POST project, new, kind, project-code, project-library, map-code, copy-kinds; DELETE project?folder=: ./routes.ts
 //   it keeps     what each commit wrote in a project's folder (./wordlog.ts), on this device
 //   it writes    files named .kuraa-khaani.yml (`names`), in their folders; new documents (`create`); a document's
 //                `khaani-type` field, a concept map's `code`, and an id where one written from it has none (`setHeader`)
@@ -14,8 +14,8 @@ import { routeError } from '@kuraa-writer/feature-kit';
 import { COMMIT_LINE, contribute, defineHost, route, type FileChange, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import { documentHref, documentIdFields, documentIdIn, documentIdOf, newDocumentId, pathForTitle, proseWords } from '@kuraa-writer/feature-kit/workspace';
 import { historiesFrom, withEdited } from '@kuraa-writer/sets/contract';
-import { bodyFor, DATE_FIELD, datedIn, isKind, KIND, KIND_FIELD, OLD_KIND_FIELD, newProjectFile, PROJECT_FILE, projectFileOf, projectFolder, fieldValues, kindFrom, conceptMapFrom, readProject, withKindsFrom, withProjectCode, withProjectLibrary, workflow, type Step, type KhaaniDocument, type Kind, type Project, type ProjectLibrary } from './method.js';
-import { COPY_KINDS, MAKE_PROJECT, MOVE_KINDS, MAP_CODE, MAPS, NEW_DOCUMENT, PROJECT, PROJECT_CODE, PROJECT_LIBRARY, PROJECT_WORDS, PROJECTS, SET_KIND, UNMAKE_PROJECT } from './routes.js';
+import { bodyFor, DATE_FIELD, datedIn, isKind, KIND, KIND_FIELD, LOCATION_FIELD, observedIn, OLD_KIND_FIELD, newProjectFile, PROJECT_FILE, projectFileOf, projectFolder, fieldValues, kindFrom, conceptMapFrom, readProject, withKindsFrom, withProjectCode, withProjectLibrary, workflow, type Step, type KhaaniDocument, type Kind, type Project, type ProjectLibrary } from './method.js';
+import { COPY_KINDS, MAKE_PROJECT, MOVE_KINDS, MAP_CODE, MAPS, NEW_DOCUMENT, PROJECT, PROJECT_CODE, PROJECT_LIBRARY, PROJECT_WORDS, PROJECTS, SET_KIND, UNMAKE_PROJECT, WRITTEN_FROM } from './routes.js';
 import { ProjectWords } from './wordlog.js';
 import { arrange } from './arrange.js';
 import { checkShape, starterFields, type Shape } from '@kuraa-writer/format-kit/shapes';
@@ -180,6 +180,8 @@ export async function projectOf(ctx: WorkspaceContext, project: Project, changes
       changed: null,
       dated: datedIn(r.fields),
       words: r.words,
+      observed: kind === 'observation' ? observedIn(r.fields[DATE_FIELD]) : null,
+      location: kind === 'observation' ? text(r.fields[LOCATION_FIELD]) : null,
     });
   }
   if (changes) {
@@ -301,11 +303,15 @@ export const khaaniFeature = defineHost({
           if (!title) throw routeError('bad-request', 'title: what the new document is called');
           const files = await ctx.list();
           let from: string | null = null;
+          // A copy (0602): the text it was written from, after its header, and its file's extension (an R Markdown observation copied as one).
+          let copied: { body: string; extension: string } | null = null;
+          if (body.copy && !body.from) throw routeError('bad-request', 'from: the document to copy');
           if (body.from) {
             const source = body.from;
             const type = ctx.typeOf(source);
             if (!files.includes(source) || !type?.header) throw routeError('not-found', `${source} is not a document of the workspace`);
             const t = (await ctx.live(source)) ?? (await ctx.read(source)) ?? '';
+            if (body.copy) copied = { body: type.header.body(t), extension: /\.[^./]+$/.exec(source)?.[0] ?? '.md' };
             let id = documentIdIn(type.header.read(t));
             if (!id) {
               id = newDocumentId();
@@ -315,9 +321,9 @@ export const khaaniFeature = defineHost({
           }
           const inner = project.folders[kind];
           const where = [project.folder, inner].filter(Boolean).join('/');
-          const path = pathForTitle(title, '.md', where ? `${where}/` : '', files);
+          const path = pathForTitle(title, copied?.extension ?? '.md', where ? `${where}/` : '', files);
           const type = ctx.typeOf(path);
-          if (!type?.header) throw routeError('bad-request', 'Markdown documents cannot be made here');
+          if (!type?.header) throw routeError('bad-request', copied ? `${nameOf(body.from!)} cannot be copied: its kind of file has no header` : 'Markdown documents cannot be made here');
           const fields: Record<string, unknown> = { title, [KIND_FIELD]: kind };
           if (from) fields.from = [from];
           if (body.argument) fields.argument = body.argument.trim();
@@ -329,12 +335,33 @@ export const khaaniFeature = defineHost({
           const inEffect = await ctx.service(SHAPES_SERVICE)?.shapes().catch(() => null);
           const shape = (inEffect && shapeInPlaceOf(inEffect, shapeId(kind), { path, fields, type: type.id })) || SHAPES[kind];
           const head = type.header.write('', { ...fields, ...starterFields(shape) });
-          const initial = bodyFor(kind, { argument: body.argument }) + starterBody(type, kind, shape);
-          const made = await ctx.create([{ path, text: initial ? type.header.withBody(head, initial) : head }], { message: `Write ${KIND[kind].one.toLowerCase()} ${title}`, by: person });
+          const initial = copied ? copied.body : bodyFor(kind, { argument: body.argument }) + starterBody(type, kind, shape);
+          const message = copied ? `Write ${KIND[kind].one.toLowerCase()} ${title}, copied from ${body.from}` : `Write ${KIND[kind].one.toLowerCase()} ${title}`;
+          const made = await ctx.create([{ path, text: initial ? type.header.withBody(head, initial) : head }], { message, by: person });
           if (!made.created.length) throw routeError('conflict', made.skipped[0]?.why ?? `${path} was not made`);
           ctx.tell({ changed: true });
           return { path };
         })),
+        // What has been written from a document (0602), in the project it is in: the documents whose `from` names it,
+        // by its id or its path written by hand. Templates set aside are none of the project's (0591 §3).
+        route(WRITTEN_FROM, async ({ query }) => {
+          const path = query.path;
+          const folder = (await projectFolders(ctx)).filter((f) => !f || path.startsWith(`${f}/`)).sort((a, b) => b.length - a.length)[0];
+          if (folder === undefined) return { folder: null, written: [] };
+          const aside = (await ctx.service(SHAPES_SERVICE)?.setAside?.().catch(() => null)) ?? [];
+          const all = (await readAll(ctx, folder)).filter((r) => !inFolders(r.path, aside));
+          const self = all.find((r) => r.path === path);
+          const id = self ? documentIdIn(self.fields) : null;
+          const names = (f: string) => {
+            const target = documentIdOf(f.replace(/^<|>$/g, ''));
+            return target ? target === id : f === path;
+          };
+          const written = all
+            .filter((r) => r.path !== path && isKind(r.fields[KIND_FIELD]) && strings(r.fields.from).some(names))
+            .map((r) => ({ path: r.path, title: r.title, kind: r.fields[KIND_FIELD] as Kind }))
+            .sort((a, b) => a.title.localeCompare(b.title));
+          return { folder, written };
+        }),
         route(PROJECT_CODE, ({ body, person }) => one(async () => {
           const folder = folderParam(body.folder);
           const file = projectFileOf(folder);

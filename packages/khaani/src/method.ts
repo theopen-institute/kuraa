@@ -32,6 +32,8 @@ export const KIND_FIELD = 'khaani-type';
 export const OLD_KIND_FIELD = 'khaani';
 /** The header field a new observation is dated by: the day it was made, on the writer's computer. */
 export const DATE_FIELD = 'khaani-date';
+/** The header field an observation says where it was made in (0598). */
+export const LOCATION_FIELD = 'khaani-location';
 
 export const KINDS = ['observation', 'field-memo', 'reading-response', 'literature-memo', 'concept-map', 'theory-memo'] as const;
 export type Kind = (typeof KINDS)[number];
@@ -318,6 +320,22 @@ export interface KhaaniDocument {
   dated?: string | null;
   /** Its words, as its type counts them. */
   words?: number;
+  /** An observation's day, and time of day where it says one (`khaani-date`: `2026-12-10`, `2026-12-10 14:30`), or null. */
+  observed?: string | null;
+  /** An observation's place (`khaani-location`), or null. */
+  location?: string | null;
+}
+
+/**
+ * An observation's `khaani-date` as written (0598): a day, and a time of day where it says one, as `2026-12-10` or
+ * `2026-12-10 14:30` (a moment read as a date by YAML given back as its day); null where it says none that reads.
+ */
+export function observedIn(v: unknown): string | null {
+  if (v instanceof Date && !Number.isNaN(v.getTime())) return v.toISOString().slice(0, 10);
+  if (typeof v !== 'string') return null;
+  const m = /^\s*(\d{4}-\d{2}-\d{2})(?:[ T](\d{1,2}):(\d{2}))?/.exec(v);
+  if (!m) return null;
+  return m[2] ? `${m[1]} ${m[2].padStart(2, '0')}:${m[3]}` : m[1]!;
 }
 
 /** The latest day a header's fields name (`2024-01-05`, a range's end, a moment's day), or null. */

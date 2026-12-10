@@ -139,11 +139,11 @@ export function useProject(ctx: PageContext, folder: string, nav: TabNavigation)
 
   const busy = ref<string | null>(null);
   /** A new document of a kind, opened; an observation dated by the day it is here (`khaani-date`). Its path, or null where it was not made. */
-  async function make(kind: Kind, title: string, o: { from?: string; argument?: string; code?: string; source?: string } = {}): Promise<string | null> {
-    const { from, argument, code, source } = o;
+  async function make(kind: Kind, title: string, o: { from?: string; argument?: string; code?: string; source?: string; copy?: boolean } = {}): Promise<string | null> {
+    const { from, argument, code, source, copy } = o;
     const date = kind === 'observation' ? dayString(new Date()) : undefined;
     try {
-      const r = await ctx.route(NEW_DOCUMENT, { body: { folder, kind, title, ...(from ? { from } : {}), ...(argument ? { argument } : {}), ...(code ? { code } : {}), ...(source ? { source } : {}), ...(date ? { date } : {}) } });
+      const r = await ctx.route(NEW_DOCUMENT, { body: { folder, kind, title, ...(from ? { from } : {}), ...(argument ? { argument } : {}), ...(code ? { code } : {}), ...(source ? { source } : {}), ...(date ? { date } : {}), ...(copy ? { copy } : {}) } });
       ctx.files.changed();
       open(r.path);
       return r.path;

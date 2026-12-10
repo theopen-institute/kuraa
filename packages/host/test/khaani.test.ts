@@ -55,7 +55,7 @@ describe('Kuraa Khaani', () => {
   it('makes a project, and writes a field memo from an observation, linked by its id', async () => {
     expect(await json('/api/features/khaani/project?folder=study')).toMatchObject({ project: null });
     await post('project', { folder: 'study' });
-    expect(await json('/api/features/khaani/projects')).toEqual({ projects: ['study'], codes: {} });
+    expect(await json('/api/features/khaani/projects')).toEqual({ projects: ['study'], codes: {}, libraries: {} });
 
     let p = await json('/api/features/khaani/project?folder=study');
     expect(p.documents.map((d: { path: string; kind: string }) => [d.path, d.kind])).toEqual([['study/notes/dawn.md', 'observation']]);
@@ -74,6 +74,30 @@ describe('Kuraa Khaani', () => {
     const dawn = p.documents.find((d: { path: string }) => d.path === 'study/notes/dawn.md');
     expect(dawn.written).toEqual([path]);
     expect(p.steps.some((s: { about: string }) => s.about === 'study/notes/dawn.md')).toBe(false);
+  });
+
+  it('begins a field memo as a copy of its observation, linked back, and says what was written from it (0602)', async () => {
+    await post('project', { folder: 'study' });
+    writeFileSync(join(dir, 'study/notes/dawn.md'), '---\ntitle: Dawn at the market\nkhaani-type: observation\nkhaani-date: 2026-12-09 05:40\nkhaani-location: Old market\n---\n\nThe stalls go up.\n\n## Later\n\nTea, then rain.\n');
+    git(dir, 'commit', '-q', '-am', 'Dawn, dated');
+    expect(await json(`/api/features/khaani/written?path=${encodeURIComponent('study/notes/dawn.md')}`)).toEqual({ folder: 'study', written: [] });
+
+    const { path } = await post('new', { folder: 'study', kind: 'field-memo', title: 'Dawn at the market, retold', from: 'study/notes/dawn.md', copy: true });
+    const id = /kuraa-document-id: (\S+)/.exec(file('study/notes/dawn.md'))?.[1];
+    const memo = file(path);
+    expect(memo).toContain(`from:\n  - doc:${id}`);
+    expect(memo).toContain('khaani-type: field-memo');
+    expect(memo).toContain('The stalls go up.\n\n## Later\n\nTea, then rain.\n');
+    // The observation's own fields stay its own: a field memo is dated and placed by what it was written from.
+    expect(memo).not.toContain('khaani-date');
+    expect(memo).not.toContain('Old market');
+    expect(git(dir, 'log', '-1', '--format=%s', '--', path)).toBe('Write field memo Dawn at the market, retold, copied from study/notes/dawn.md');
+
+    expect(await json(`/api/features/khaani/written?path=${encodeURIComponent('study/notes/dawn.md')}`)).toEqual({ folder: 'study', written: [{ path, title: 'Dawn at the market, retold', kind: 'field-memo' }] });
+    expect(await json('/api/features/khaani/written?path=loose.md')).toEqual({ folder: null, written: [] });
+    const p = await json('/api/features/khaani/project?folder=study');
+    expect(p.documents.find((d: { path: string }) => d.path === 'study/notes/dawn.md')).toMatchObject({ observed: '2026-12-09 05:40', location: 'Old market', written: [path] });
+    expect((await api('/api/features/khaani/new', { method: 'POST', body: JSON.stringify({ folder: 'study', kind: 'field-memo', title: 'Nothing', copy: true, by: ANA }) })).status).toBe(400);
   });
 
   it('dates a new observation by the day the client says (khaani-date), and reads that day back', async () => {
@@ -150,7 +174,7 @@ describe('Kuraa Khaani', () => {
     await post('project-code', { folder: 'study', code: 'urn:uuid:root' });
     expect(file('study/.kuraa-khaani.yml')).toContain('code: urn:uuid:root');
     expect(file('study/.kuraa-khaani.yml')).toContain('observation: Observations');
-    expect(await json('/api/features/khaani/projects')).toEqual({ projects: ['study'], codes: { study: 'urn:uuid:root' } });
+    expect(await json('/api/features/khaani/projects')).toEqual({ projects: ['study'], codes: { study: 'urn:uuid:root' }, libraries: {} });
     const { path } = await post('new', { folder: 'study', kind: 'concept-map', title: 'Trust', code: 'urn:uuid:trust' });
     expect(file(path)).toContain('code: urn:uuid:trust');
     await post('map-code', { path, code: 'urn:uuid:credit' });

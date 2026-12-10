@@ -3,7 +3,7 @@
 // version its side speaks, in `window.__kuraaPlatform`, put before the bridge (desktop.rs, mobile.rs); each method is
 // a command of the app's (bridge.rs on a computer, mobile.rs on an iPhone, by the same names), which the
 // capabilities give to the pages they are for; what the app tells the page arrives by `platformTold`.
-import { accelerator } from './accelerator.js';
+import { accelerator, popupWithAccelerators } from './accelerator.js';
 import type { MenuBarMenu, PlatformBridge } from '@kuraa-writer/client';
 
 declare global {
@@ -30,6 +30,7 @@ const withAccelerators = (m: MenuBarMenu) => ({
   items: m.items.map((i) => (i ? { id: i.id, label: i.label, ...(accelerator(i.keys) ? { accelerator: accelerator(i.keys) } : {}), ...(i.disabled ? { disabled: true } : {}) } : null)),
 });
 
+
 /** Each service's methods, each a command of the app's. A service the app does not report is never asked. */
 const PLATFORM: { [service: string]: { [method: string]: (...args: unknown[]) => Promise<unknown> } } = {
   // The system's spell checker, for the editor's own menus (a table's), which take the place of the webview's.
@@ -49,7 +50,7 @@ const PLATFORM: { [service: string]: { [method: string]: (...args: unknown[]) =>
   },
   // The system's own menus for the page's (0369, step 4): shown at the page's point, the id chosen or null.
   popupMenus: {
-    show: (menu) => invoke<string | null>('popup_menu', { menu }),
+    show: (menu) => invoke<string | null>('popup_menu', { menu: popupWithAccelerators(menu) }),
   },
   // A tap felt (0369, step 4): an iPhone's Taptic Engine, with its weight or the notice's kind; a Mac's trackpad, which
   // has no feel for them and takes the kind of tap alone.

@@ -55,7 +55,14 @@ fn start_host(app: &AppHandle) -> Result<(), String> {
     // The version it says is the code's; its native addons are the code's own, beside it (0280).
     // No git of its own (0288): libgit2 is the code's, and the computer's own git program is used where there is one.
     // What the app offers its host of the platform (0391), each service at its version: the host takes those its side has.
-    let env = vec![("KURAA_APP_VERSION", running.version.clone()), ("KURAA_PLATFORM", bridge::platform_report().to_string())];
+    let mut env = vec![("KURAA_APP_VERSION", running.version.clone()), ("KURAA_PLATFORM", bridge::platform_report().to_string())];
+    // Where its data and its log are, as worked out here alone (0613 2G): the code downloaded to the folder it reads.
+    if let Some(data) = code::data_folder() {
+        env.push(("KURAA_USER_DATA", data.to_string_lossy().into_owned()));
+    }
+    if let Some(logs) = code::logs_folder() {
+        env.push(("KURAA_LOGS", logs.to_string_lossy().into_owned()));
+    }
     let on_event = {
         let app = app.clone();
         move |event: &str, message: &serde_json::Value| {

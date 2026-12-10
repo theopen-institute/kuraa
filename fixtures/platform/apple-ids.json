@@ -1,0 +1,41 @@
+{
+  "about": "What Kuraa's things are known by in Apple's services (0391, 0479), as the host says whose they are (packages/host/src/systemSearch.ts, personTag), and as the desktop app (apps/tauri/src-tauri/src: people.rs, notifications.rs, spotlight.rs) and the iPhone app (apps/ios/plugin/ios/Sources/Ids.swift) tell the system. One scheme in three languages: each tested against these strings (0613 2G).",
+  "personTag": [
+    { "folder": "", "tag": "first" },
+    { "folder": "0123456789abcdef", "tag": "0123456789abcdef" }
+  ],
+  "personOf": [
+    { "said": "first", "person": "first" },
+    { "said": "0123456789abcdef", "person": "0123456789abcdef" },
+    { "said": "a.b", "person": null },
+    { "said": "../x", "person": null },
+    { "said": "é", "person": null },
+    { "said": "", "person": null },
+    { "said": null, "person": null }
+  ],
+  "notificationId": [
+    { "tag": "sync:w1", "person": null, "unique": "5", "id": "kuraa-tag:sync:w1" },
+    { "tag": "sync:w1", "person": "first", "unique": "5", "id": "kuraa-tag:first:sync:w1" },
+    { "tag": null, "person": "0123456789abcdef", "unique": "5", "id": "kuraa:0123456789abcdef:5" },
+    { "tag": null, "person": null, "unique": "5", "id": "kuraa:5" }
+  ],
+  "notificationIsTheirs": [
+    { "id": "kuraa-tag:first:sync:w1", "person": "first", "theirs": true },
+    { "id": "kuraa:first:5", "person": "first", "theirs": true },
+    { "id": "kuraa-tag:sync:w1", "person": "first", "theirs": false },
+    { "id": "kuraa-tag:firstly:x", "person": "first", "theirs": false },
+    { "id": "kuraa-tag:0123456789abcdef:sync:w1", "person": "first", "theirs": false },
+    { "id": "other:first:5", "person": "first", "theirs": false }
+  ],
+  "searchId": [
+    { "workspace": "w1", "path": "a/b c+d.md", "person": null, "id": "kuraa://open?workspace=w1&path=a%2Fb%20c%2Bd.md" },
+    { "workspace": "w-1", "path": "é.md", "person": null, "id": "kuraa://open?workspace=w-1&path=%C3%A9.md" },
+    { "workspace": "w1", "path": "a.md", "person": "0123456789abcdef", "id": "kuraa://open?workspace=w1&path=a.md&person=0123456789abcdef" },
+    { "workspace": "w1", "path": "x~y_z.md", "person": "first", "id": "kuraa://open?workspace=w1&path=x~y_z.md&person=first" }
+  ],
+  "searchDomain": [
+    { "workspace": "w1", "person": null, "domain": "w1" },
+    { "workspace": "w1", "person": "first", "domain": "first.w1" },
+    { "workspace": "w1", "person": "0123456789abcdef", "domain": "0123456789abcdef.w1" }
+  ]
+}

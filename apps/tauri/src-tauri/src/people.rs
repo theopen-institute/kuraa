@@ -580,6 +580,19 @@ async fn sign_in_new(app: &AppHandle) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// The scheme's strings (0613 2G): one fixture, which the host's and the iPhone app's tests read too.
+    fn apple_ids() -> serde_json::Value {
+        serde_json::from_str(include_str!("../../../../fixtures/platform/apple-ids.json")).unwrap()
+    }
+
+    #[test]
+    fn a_person_is_told_the_system_by_the_tag_the_host_gives_them() {
+        for c in apple_ids()["personTag"].as_array().unwrap() {
+            let (folder, said) = (c["folder"].as_str().unwrap(), c["tag"].as_str().unwrap());
+            assert_eq!(tag(folder), said);
+            assert_eq!(folder_of(said).as_deref(), Some(folder));
+        }
+    }
 
     #[test]
     fn reads_who_is_signed_in_as_the_host_says_it() {

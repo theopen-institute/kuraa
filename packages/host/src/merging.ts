@@ -470,7 +470,6 @@ export async function mergeCommits(repo: Repository, x: string, y: string, opts:
       merged.edits.set(path, null);
     }
   }
-  const finalTree = await git.writeTree(merged.from, merged.edits, opts.tmpDir);
   const at = Math.max(t1, t2);
   const lines = [`Merge ${c1.slice(0, 7)} and ${c2.slice(0, 7)}`];
   // A file kept where it was moved to is said as kept too: a device making the merge again (plainly: peers/gate.ts) has
@@ -489,8 +488,13 @@ export async function mergeCommits(repo: Repository, x: string, y: string, opts:
   lines.push('', `Kuraa-Merge: ${mergeTrailerValue(opts.signature)}`);
   for (const x of (opts.refused ?? []).filter((r) => keeps.has(r.path))) lines.push(`Kuraa-Refused: ${x.commit} ${x.path}`);
   const by = { ...MERGE_AUTHOR, time: at, zone: '+0000' };
-  const commit = await git.writeCommit({ tree: finalTree, parents: [c1, c2], message: `${lines.join('\n')}\n`, author: by, committer: by, gitSigns: false });
-  return { commit, kind: 'merge', conflicts, copies };
+  // By the repository's one builder (0613 2B): the first side's tree with the merge's files set, never signed (every
+  // device makes the same one), no ref moved (its caller moves its branch).
+  const made = await git.commitFiles({
+    base: merged.from, parents: [c1, c2], changes: [...merged.edits].map(([path, entry]) => ({ path, entry })),
+    message: `${lines.join('\n')}\n`, author: by, committer: by, gitSigns: false, always: true, tmpDir: opts.tmpDir,
+  });
+  return { commit: made!.commit, kind: 'merge', conflicts, copies };
 }
 
 /** How many conflicts a file's text keeps, as its type counts them. */

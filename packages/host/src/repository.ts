@@ -105,6 +105,55 @@ export interface LogOptions {
   added?: boolean;
 }
 
+/**
+ * A file's change in a commit (commitFiles): these bytes (`content`), this object as it is (`entry`), taken out (either
+ * null), or, with neither, as the working tree has it now (a folder: the files under it; gone: taken out).
+ */
+export interface FileChange {
+  path: string;
+  content?: Buffer | string | null;
+  entry?: Entry | null;
+}
+
+/**
+ * A commit of files changed in a commit's tree (or a tree), made and stored and, where asked, a ref moved to it: the
+ * one way the host writes a commit (0613 2B). Its rules, the same for every commit (commit-files.ts):
+ * - a file from the working tree is taken as `stage` takes it, hashed once: into the repository's index where `ref`
+ *   is HEAD (the branch checked out, its index brought up to date with it), else into an index of its own read from
+ *   `base`, where a file named is taken though ignored (a space's are, from plain git: spaces.ts);
+ * - a link there is never taken (0037, 0613 M3): the base's entry at its path stays as it is;
+ * - a file's mode: from the working tree as git's `core.fileMode` says (where it is false, and on Windows, a file
+ *   keeps the base's mode, a new one 100644); bytes given keep the base's mode for that path, else 100644; an entry
+ *   given, as it is.
+ */
+export interface CommitFiles {
+  /** The commit (or tree) whose files the rest of the commit's are; null: none (a commit with no files but these). */
+  base: string | null;
+  /** Its parents; left out: `base`'s commit, or none. */
+  parents?: string[];
+  /** Each in turn: a later change to a path over an earlier one. */
+  changes: FileChange[];
+  /** As it is to be stored, its last line ended. */
+  message: string;
+  author?: Signature;
+  committer?: Signature;
+  /** Given the commit's object, gives it back signed: written once, signed (never stored unsigned). */
+  sign?: (raw: Buffer) => Buffer | Promise<Buffer>;
+  /** False: never signed by git's own settings (commit.gpgSign). */
+  gitSigns?: boolean;
+  /** The ref moved to it, only where it is `expect` (null: not there; left out: whatever it is); none where left out. */
+  ref?: string;
+  expect?: string | null;
+  /** The reflog's word for it; else `commit: <its first line>`. */
+  reason?: string;
+  /** Made even where its tree is the base's (a merge's, say); else none is (null). */
+  always?: boolean;
+  /** Asked of its tree before it is made: false, none is made (null). */
+  accept?: (tree: string) => boolean | Promise<boolean>;
+  /** Where a git that needs one keeps a temporary index. */
+  tmpDir?: string;
+}
+
 /** A process the repository started that something talks to (http-backend). */
 export interface Served {
   readonly stdin: Writable;
@@ -246,8 +295,11 @@ export interface Repository {
   }): Promise<string>;
   /** A commit's object stored as it is (made and signed elsewhere): its id. */
   writeRawCommit(raw: Buffer): Promise<string>;
-  /** A commit of these files and nothing else, with no parent: one write, however many files (outputs). */
-  writeSnapshot(files: { path: string; content?: Buffer; oid?: string }[], o: { message: string; committer: string; time: number }): Promise<string>;
+  /**
+   * A commit of files changed (CommitFiles, whose rules are every commit's), its ref moved where asked: the commit and
+   * its tree; null where none was made (its tree the base's, or not accepted).
+   */
+  commitFiles(o: CommitFiles): Promise<{ commit: string; tree: string } | null>;
   /** A tree as a zip, its files under `prefix/`. */
   zip(tree: string, prefix: string): Promise<Buffer>;
   /** How much the repository takes on disk, in bytes (null where it cannot say). */
@@ -300,12 +352,6 @@ export interface Repository {
   staged(paths: string[]): Promise<boolean>;
   /** The index written as a tree. */
   indexTree(): Promise<string>;
-  /**
-   * A tree: `base`'s (null: an empty one) with these paths as they are in the
-   * working tree (as `stage` takes them), from an index of its own: the
-   * repository's index is not touched.
-   */
-  treeWithFiles(base: string | null, paths: string[], tmpDir: string): Promise<string>;
   /** These paths as they are in a commit, written in the working tree and index. */
   checkoutFiles(rev: string, paths: string[]): Promise<void>;
   /** A branch made (or moved) at `start` and checked out. */

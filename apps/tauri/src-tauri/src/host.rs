@@ -5,23 +5,38 @@
 // this process's stderr. It asks the app too (0391: the platform for the host),
 // `{ call, service, method, args }`, which the app answers on its stdin
 // (`answer`).
+//
+// Three threads of its own (0613 2H): one reads its output, and only reads (answers handed to whoever asked, calls
+// handed to the async runtime); one hears what it says unasked, in turn (`on_event`, which may build a window: an answer
+// is never held up behind it), and then that it has gone; one writes to it, in turn, what is asked of it, so that
+// nothing asking waits on its pipe (a lock held over a blocking write had held up every other).
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::mpsc;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::sync::oneshot;
 
 type Reply = oneshot::Sender<Result<Value, String>>;
 
+/// What the host said unasked, or that it has gone (how), for the thread that hears it.
+enum Heard {
+    Event(String, Value),
+    Gone(String),
+}
+
 pub struct Host {
-    stdin: Mutex<Option<ChildStdin>>,
+    /// Lines for it, written in turn by its writer thread; none once it is let go of (its stdin then closes).
+    out: Mutex<Option<mpsc::Sender<String>>>,
     child: Mutex<Option<Child>>,
     next: AtomicU64,
     waiting: Mutex<HashMap<u64, Reply>>,
+    /// Its output closed: nothing more will be answered (set before those waiting are told).
+    closed: AtomicBool,
     /// Quitting: its going is expected.
     pub quitting: AtomicBool,
 }
@@ -57,12 +72,38 @@ impl Host {
         }
         let mut child = command.spawn()?;
         let stdout = child.stdout.take().expect("the host's output");
+        let mut stdin = child.stdin.take().expect("the host's input");
+        // Its writer: each line in turn, until it can no longer be written to, or is let go of (`out` dropped).
+        let (out, lines) = mpsc::channel::<String>();
+        std::thread::spawn(move || {
+            for line in lines {
+                if writeln!(stdin, "{line}").and_then(|_| stdin.flush()).is_err() {
+                    return;
+                }
+            }
+        });
         let host = Arc::new(Host {
-            stdin: Mutex::new(child.stdin.take()),
+            out: Mutex::new(Some(out)),
             child: Mutex::new(Some(child)),
             next: AtomicU64::new(1),
             waiting: Mutex::new(HashMap::new()),
+            closed: AtomicBool::new(false),
             quitting: AtomicBool::new(false),
+        });
+        // What it says unasked, heard in turn on a thread of its own, then that it has gone.
+        let (heard, hearing) = mpsc::channel::<Heard>();
+        std::thread::spawn(move || {
+            let mut on_exit = Some(on_exit);
+            for h in hearing {
+                match h {
+                    Heard::Event(event, v) => on_event(&event, &v),
+                    Heard::Gone(how) => {
+                        if let Some(on_exit) = on_exit.take() {
+                            on_exit(how);
+                        }
+                    }
+                }
+            }
         });
         let reader = host.clone();
         std::thread::spawn(move || {
@@ -75,7 +116,7 @@ impl Host {
                 if v.get("call").is_some_and(Value::is_u64) {
                     on_call(v);
                 } else if let Some(event) = v.get("event").and_then(Value::as_str) {
-                    on_event(event, &v);
+                    let _ = heard.send(Heard::Event(event.to_string(), v.clone()));
                 } else if let Some(id) = v.get("id").and_then(Value::as_u64) {
                     if let Some(tx) = reader.waiting.lock().unwrap().remove(&id) {
                         let r = match v.get("error").and_then(Value::as_str) {
@@ -86,11 +127,12 @@ impl Host {
                     }
                 }
             }
-            // Gone: whatever waits on it hears so.
+            // Gone: whatever waits on it hears so, and whatever asks from now on (`ask`).
+            reader.closed.store(true, Ordering::SeqCst);
             for (_, tx) in reader.waiting.lock().unwrap().drain() {
                 let _ = tx.send(Err("Kuraa's host stopped.".into()));
             }
-            on_exit(reader.how_it_went());
+            let _ = heard.send(Heard::Gone(reader.how_it_went()));
         });
         Ok(host)
     }
@@ -111,10 +153,16 @@ impl Host {
         }
     }
 
+    /// A line for it, handed to its writer: an error only where it can no longer be written to.
     fn send(&self, message: &Value) -> Result<(), String> {
-        let mut stdin = self.stdin.lock().unwrap();
-        let pipe = stdin.as_mut().ok_or("Kuraa's host has stopped.")?;
-        writeln!(pipe, "{message}").and_then(|_| pipe.flush()).map_err(|e| format!("Kuraa's host cannot be reached: {e}"))
+        let out = self.out.lock().unwrap();
+        let out = out.as_ref().ok_or("Kuraa's host has stopped.")?;
+        out.send(message.to_string()).map_err(|_| "Kuraa's host cannot be reached.".to_string())
+    }
+
+    /// Let go of its input: once what was handed to its writer is written, its stdin closes.
+    fn close_input(&self) {
+        self.out.lock().unwrap().take();
     }
 
     /// Ask it something, and wait for its answer.
@@ -128,6 +176,12 @@ impl Host {
         }
         message["id"] = json!(id);
         message["op"] = json!(op);
+        // Its output closed already, those waiting told (the reader sets `closed` before it tells them): this one would
+        // wait for ever.
+        if self.closed.load(Ordering::SeqCst) {
+            self.waiting.lock().unwrap().remove(&id);
+            return Err("Kuraa's host stopped.".into());
+        }
         if let Err(e) = self.send(&message) {
             self.waiting.lock().unwrap().remove(&id);
             return Err(e);
@@ -164,7 +218,7 @@ impl Host {
         let until = Instant::now() + wait;
         while Instant::now() < until && !cut.load(Ordering::SeqCst) {
             if let Ok(Some(_)) = child.try_wait() {
-                self.stdin.lock().unwrap().take();
+                self.close_input();
                 return;
             }
             std::thread::sleep(Duration::from_millis(50));
@@ -174,7 +228,7 @@ impl Host {
         }
         let _ = child.kill();
         let _ = child.wait();
-        self.stdin.lock().unwrap().take();
+        self.close_input();
     }
 }
 
@@ -191,4 +245,66 @@ fn describe(status: std::process::ExitStatus) -> String {
         }
     }
     format!("{status}")
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+
+    /// A host of the shell's: a script `sh` runs in place of Node, in a folder of the test's own.
+    fn script(name: &str, text: &str) -> (std::path::PathBuf, std::path::PathBuf) {
+        let dir = std::env::temp_dir().join(format!("kuraa-host-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("host.sh");
+        std::fs::write(&file, text).unwrap();
+        (dir, file)
+    }
+
+    #[test]
+    fn an_answer_is_not_held_up_behind_what_the_host_said_unasked() {
+        // It says something unasked (who is signed in), then answers what it is asked, then waits for its input to close.
+        let (dir, file) = script("event", "echo '@kuraa {\"event\":\"people\"}'\nread line\necho '@kuraa {\"id\":1,\"ok\":\"answered\"}'\nread line\n");
+        let (release, released) = mpsc::channel::<()>();
+        let released = Mutex::new(released);
+        let (gone, went) = mpsc::channel::<String>();
+        let host = Host::spawn(
+            Path::new("/bin/sh"),
+            &file,
+            &[],
+            &[],
+            // A window being built for it, which takes a while: until the test lets it go.
+            move |_, _| {
+                let _ = released.lock().unwrap().recv_timeout(Duration::from_secs(30));
+            },
+            |_| {},
+            move |how| {
+                let _ = gone.send(how);
+            },
+        )
+        .unwrap();
+        // Answered all the same, while that is under way (heard on the reader's thread, it had waited for it).
+        assert_eq!(tauri::async_runtime::block_on(host.ask("people", json!({}))), Ok(json!("answered")));
+        release.send(()).unwrap();
+        // Its input let go of, it ends: heard after what it said.
+        host.close_input();
+        assert!(went.recv_timeout(Duration::from_secs(10)).unwrap().starts_with("exit code"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn telling_a_host_that_does_not_read_waits_on_nothing() {
+        // It never reads its input: the pipe fills (64 KiB on a Mac and on Linux).
+        let (dir, file) = script("deaf", "sleep 30\n");
+        let host = Host::spawn(Path::new("/bin/sh"), &file, &[], &[], |_, _| {}, |_| {}, |_| {}).unwrap();
+        let line = "x".repeat(64 * 1024);
+        let begun = Instant::now();
+        // Each handed to its writer: a lock held over a write that blocks had held every other caller up for ever.
+        for _ in 0..8 {
+            assert!(host.log(&line));
+        }
+        assert!(begun.elapsed() < Duration::from_secs(5));
+        host.quit(Duration::from_millis(100), &AtomicBool::new(false));
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }

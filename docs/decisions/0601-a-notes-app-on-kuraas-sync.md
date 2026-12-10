@@ -457,6 +457,15 @@ In this order, each its own step:
    puts the folder back. Only a notes workspace can be joined (the notes host refuses others), and Kuraa makes one only
    by joining a notes app's, so the way between the two is the notes app's invite. The app's person is named as the Mac's
    user (`NSFullUserName`), not yet one of their devices (6, above).
+
+   **When it last synced** (2026-12-10, the owner's choice of next step), on the Mac and the iPhone alike: the sync
+   menus say *Last synced with Kuraa 3 minutes ago*, and the window's foot, while no other device is connected, *Other
+   devices offline · synced 3 minutes ago* (*just now* within the minute it is looked at again in). It is
+   [0551](0551-a-device-says-when-it-last-synced.md)'s time, the latest of its devices': when one last held all of this
+   device's notes, looked at each minute while connected and as it goes, so a round in the background counts; the
+   notes host says it with its status (`{status: {…, synced: {name, at}}}`). It is how a round on the phone, which the
+   system starts when it judges, is seen to have come. Tried on the iPhone Simulator: with Kuraa's host stopped, the
+   foot said when the two last synced.
 9. **iPhone.** *Spiked (2026-12-10, the owner's choice of next step).* `node apps/notes-ios/build.mjs` builds it
    (`--run` starts it on a Simulator without Simulator.app's window; `--device`, signed with `KURAA_APPLE_TEAM`;
    `--check`, unsigned). The same shape as the Mac's: its own Swift is one file (`apps/notes-ios/App/NotesApp.swift`:

@@ -71,7 +71,7 @@ that removes kinds of bug, then moves out of the core, then the large files spli
   integrate, the desktop's and phone's entries, the data folder and keys in two languages. *The app's own files done (file-lookups, [0619](0619-the-apps-own-files-said-once.md)).* *The two component contexts and the person callbacks done (component-contexts): one `componentBase` both contexts extend (`component-base.ts`; a notice refused as `NotAllowed` by both, a credential's declaration checked once, `onContributions` stopped with the part's others), and one `PersonScope` (`person-scope.ts`: the hub's, else the host's own) taken by `HostOptions.person` and by your identity's routes (`PersonHere`), no `Host` made up for them.*
 - **2H.** The wasted work: file lookups by Map in the client, `git status` by pathspec, spaces read by the commit's
   changes, header caches made one, references rewritten from the index, seats' sessions in memory, polling replaced by
-  the change feed, the desktop's reader thread. *File lookups by Map done (file-lookups).*
+  the change feed, the desktop's reader thread. *File lookups by Map done (file-lookups).* *Seats' sessions in memory, polling replaced by the change feed, and the hub's list's own ids done (feed-seats, [0622](0622-devices-backups-and-downloads-on-the-change-feed.md)).*
 
 ## 4. Out of the core, and kept apart within it
 

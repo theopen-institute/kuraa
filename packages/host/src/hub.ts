@@ -1525,11 +1525,15 @@ export class Hub {
     })), ...copying];
   }
 
-  /** Each workspace's own id, where it syncs (0394), by its id on the list: read again each time the list is asked for. */
+  /**
+   * Each workspace's own id, where it syncs (0394), by its id on the list: made again each time the list is asked for,
+   * an open one's as its devices have it, the repository's settings read only for one not open, or not syncing (0613 2H).
+   */
   private readonly ownIds = new Map<string, string>();
   private async readOwnIds(): Promise<void> {
     await Promise.all(this.entries.map(async (e) => {
-      const id = existsSync(e.dir) ? await repositoryAt(e.dir).setting('kuraa.workspace').catch(() => null) : null;
+      const open = this.hosts.get(e.id)?.host.peers?.node.ws.id;
+      const id = open ?? (existsSync(e.dir) ? await repositoryAt(e.dir).setting('kuraa.workspace').catch(() => null) : null);
       if (id) this.ownIds.set(e.id, id);
       else this.ownIds.delete(e.id);
     }));

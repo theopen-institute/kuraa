@@ -713,6 +713,8 @@ export class Host {
         // A repository Kuraa made, deleted with its backup where asked (0544): with the site's token, on a computer of
         // the person's own (not a seat's, on a server).
         ...(this.options.managePerson ? { siteToken: (site: string) => siteSignIn(this, `https://${site.replace(/_(\d+)$/, ':$1')}/`) } : {}),
+        // Said on the change feed (0622), for a page showing them to read them again.
+        standing: () => this.changes?.told('backups'),
       });
       this.backups = backups;
       this.onRefsChanged(() => backups.changed());
@@ -752,6 +754,8 @@ export class Host {
       broadcast: (path, message) => this.broadcastPath(path, message),
       broadcastAll: (message) => {
         for (const rec of this.records.values()) this.broadcast(rec, message);
+        // A download changed (0475): every page told on the change feed too (0622), a document open or not.
+        if (message.type === 'tools') this.changes?.told('downloads');
       },
       commit: async (paths, message, by) => {
         await this.serial(() => this.commitPaths(paths, message, creditFor(by)));
@@ -1389,6 +1393,8 @@ export class Host {
           return data;
         },
       });
+      // Its devices and people as they change, said on the change feed (0622).
+      peers.onStatus = () => this.changes?.told('peers');
       try {
         await peers.start();
       } catch (e) {
@@ -1399,6 +1405,8 @@ export class Host {
       this.peers = peers;
       this.peerRooms = rooms;
       this.peerOptions = options;
+      // Syncing on: /api/peers says so.
+      this.changes?.told('peers');
       return peers;
     })();
     try {

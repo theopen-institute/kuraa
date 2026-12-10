@@ -86,6 +86,11 @@ export interface BackupsOptions {
    * person's own alone. Absent: none is deleted from here.
    */
   siteToken?(site: string): Promise<{ username: string; password: string } | null>;
+  /**
+   * How the backups stand may have changed (0622): one syncing, synced or failing, one added or removed, a commit not
+   * yet in them. The host says so on its change feed, for a page showing them to read them again.
+   */
+  standing?(): void;
 }
 
 /** An address as a remote's name: github.com/ada/notes → online-ada-notes. */
@@ -154,7 +159,12 @@ export class Backups {
   private read(): Promise<Map<string, Target>> {
     const next = this.reading.then(() => this.readNow());
     this.reading = next.catch(() => undefined);
+    void next.then(() => this.standing(), () => undefined);
     return next;
+  }
+
+  private standing(): void {
+    if (!this.closed) this.o.standing?.();
   }
 
   /** The reads of the settings, one after another (read). */
@@ -329,6 +339,8 @@ export class Backups {
   /** Something was committed: push to every backup a while after the last such. */
   changed(): void {
     if (this.closed) return;
+    // A commit not in them yet (pending).
+    this.standing();
     clearTimeout(this.timer);
     this.timer = setTimeout(() => {
       void this.names()
@@ -412,6 +424,7 @@ export class Backups {
     const remote = t.remote;
     this.status.set(name, s);
     s.busy = true;
+    this.standing();
     try {
       let said = '';
       for (let i = 0; i < TRIES; i++) {
@@ -439,6 +452,7 @@ export class Backups {
       return fail((e as Error).message);
     } finally {
       s.busy = false;
+      this.standing();
     }
   }
 

@@ -2,8 +2,12 @@
 // (from a cache of them where there is one, NoteCache.swift), searched there as each key is typed, written back a
 // moment after typing stops, and read again where the folder changes under it (the host writing what other devices
 // made).
+#if os(macOS)
 import AppKit
 import CoreServices
+#else
+import UIKit
+#endif
 import Foundation
 
 struct Note: Identifiable, Equatable {
@@ -61,7 +65,9 @@ final class NoteStore: ObservableObject {
    * meanwhile (NotesHost.save: merged with it), and answers with what it wrote (`saved`). Unset, the app writes itself.
    */
   var saver: ((_ file: String, _ base: String?, _ text: String) -> Void)?
+  #if os(macOS)
   private var stream: FSEventStreamRef?
+  #endif
   nonisolated static let kinds: Set<String> = ["md", "txt", "markdown"]
 
   /**
@@ -93,12 +99,17 @@ final class NoteStore: ObservableObject {
     } else {
       cacheChanged()
     }
-    // Kept as the app goes behind others (put away by its hotkey), and as it quits.
+    // Kept as the app goes behind others (put away by its hotkey; a phone's, to the background), and as it quits.
     let center = NotificationCenter.default
-    center.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
+    #if os(macOS)
+    let away = NSApplication.didResignActiveNotification, quitting = NSApplication.willTerminateNotification
+    #else
+    let away = UIApplication.didEnterBackgroundNotification, quitting = UIApplication.willTerminateNotification
+    #endif
+    center.addObserver(forName: away, object: nil, queue: .main) { [weak self] _ in
       MainActor.assumeIsolated { self?.keepCache(now: false, soon: true) }
     }
-    center.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: .main) { [weak self] _ in
+    center.addObserver(forName: quitting, object: nil, queue: .main) { [weak self] _ in
       MainActor.assumeIsolated { self?.keepCache(now: true) }
     }
   }
@@ -382,6 +393,14 @@ final class NoteStore: ObservableObject {
     DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: work)
   }
 
+  /** What is typed and waiting written now, as it would be in a moment (a phone's app going to the background). */
+  func writeTyped() {
+    for (file, work) in pending {
+      work.cancel()
+      write(file, body(file))
+    }
+  }
+
   /** Everything typed written now, by the app itself, not through the host (it is about to stop: joining). */
   func writeEverything() {
     saver = nil
@@ -418,9 +437,11 @@ final class NoteStore: ObservableObject {
 
   /**
    * The folder above the notes watched, so that the notes' folder is seen when the host makes it (joining); only the
-   * files the system names as changed are read again, and only notes (a file of the notes' folder itself).
+   * files the system names as changed are read again, and only notes (a file of the notes' folder itself). On a phone
+   * there is no FSEvents: what the host writes it says (`changed`, Host.swift), and nothing else writes the folder.
    */
   private func watch() {
+    #if os(macOS)
     var context = FSEventStreamContext(version: 0, info: Unmanaged.passUnretained(self).toOpaque(), retain: nil, release: nil, copyDescription: nil)
     let callback: FSEventStreamCallback = { _, info, count, paths, _, _ in
       guard let info else { return }
@@ -433,10 +454,11 @@ final class NoteStore: ObservableObject {
     FSEventStreamSetDispatchQueue(s, DispatchQueue.main)
     FSEventStreamStart(s)
     stream = s
+    #endif
   }
 
   /** Files changed: each note among them read again where it differs from what this app knows (new, changed, gone). */
-  private func changedOnDisk(_ paths: [String]) {
+  func changedOnDisk(_ paths: [String]) {
     let top = folder.resolvingSymlinksInPath().path
     var files = Set<String>()
     for p in paths {

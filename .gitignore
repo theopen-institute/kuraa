@@ -35,3 +35,5 @@ packages/voice-kokoro/build/out/
 
 # The iOS app's build (apps/ios/build.mjs): the Xcode project, its resources and XcodeGen
 apps/ios/build/
+# The notes app for iPhone's build (apps/notes-ios/build.mjs): the same
+apps/notes-ios/build/

@@ -235,6 +235,24 @@ pub fn listen(_app: &tauri::AppHandle) {}
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// The scheme's strings (0613 2G): one fixture, which the host's and the iPhone app's tests read too.
+    fn apple_ids() -> serde_json::Value {
+        serde_json::from_str(include_str!("../../../../fixtures/platform/apple-ids.json")).unwrap()
+    }
+
+    #[test]
+    fn documents_are_known_as_on_the_iphone() {
+        let f = apple_ids();
+        for c in f["searchId"].as_array().unwrap() {
+            assert_eq!(id(c["workspace"].as_str().unwrap(), c["path"].as_str().unwrap(), c["person"].as_str()), c["id"].as_str().unwrap(), "{c}");
+        }
+        for c in f["searchDomain"].as_array().unwrap() {
+            assert_eq!(domain(c["workspace"].as_str().unwrap(), c["person"].as_str()), c["domain"].as_str().unwrap(), "{c}");
+        }
+        for c in f["personOf"].as_array().unwrap() {
+            assert_eq!(person_of(Some(&c["said"])), c["person"].as_str(), "{c}");
+        }
+    }
 
     #[test]
     fn a_document_is_known_by_the_link_that_opens_it() {

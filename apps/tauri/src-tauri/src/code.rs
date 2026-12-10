@@ -14,6 +14,12 @@
 // files match it; else the code it carries. Code that did not start is marked
 // bad (`bad` in its folder) and not run again.
 //
+// Its files are read whole and hashed as it is put in place, and the size and
+// time each was last written then kept beside them (`checked.json`); a start
+// after that hashes them again only where one is not as kept (0613 2H: every
+// start had read all of the code, some 100 MB). The manifest's signature is
+// still checked at each start, and nothing but the manifest's files may be there.
+//
 // Code is on trial at each start (`Trial`) until it has run a minute and its hub,
 // if asked for meanwhile, has started: its hello does nothing, and the hub starts
 // only when asked (`start`), so code that answers hello and then stops, or whose
@@ -24,13 +30,13 @@
 // tests' build) or a key to check signatures with (no KURAA_UPDATES).
 use base64::Engine;
 use minisign_verify::{PublicKey, Signature};
-use serde_json::Value;
+use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::fs;
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, UNIX_EPOCH};
 use tauri::{AppHandle, Manager};
 
 /// This shell's fingerprint, built in (scripts/build.mjs); none: it takes no code on its own.
@@ -39,6 +45,10 @@ pub const SHELL: Option<&str> = option_env!("KURAA_SHELL");
 const MANIFEST: &str = "manifest.json";
 const SIGNATURE: &str = "manifest.json.sig";
 const BAD: &str = "bad";
+/// Each file's size and the time it was last written, as they were when it was last hashed and found as released.
+const STAMP: &str = "checked.json";
+/// What a code folder has of its own, beside the code's files.
+const OWN: [&str; 4] = [MANIFEST, SIGNATURE, BAD, STAMP];
 /// How many versions of code are kept: the one running and the one before.
 const KEEP: usize = 2;
 
@@ -108,16 +118,33 @@ pub fn why_not(app: &AppHandle) -> Option<&'static str> {
     None
 }
 
-/// The app's data folder, as the host has it (src/host.ts, appDataFolder): KURAA_USER_DATA, else `kuraa` where
-/// the system keeps apps' data (the Electron app's userData, which this app keeps using).
+/// This system, as data_folder_for and logs_folder_for name it.
+const OS: &str = if cfg!(target_os = "macos") { "macos" } else if cfg!(windows) { "windows" } else { "linux" };
+
+/// The app's data folder: KURAA_USER_DATA, else `kuraa` where the system keeps apps' data (the Electron app's userData,
+/// which this app keeps using). Worked out here alone, and given the host it starts as KURAA_USER_DATA (desktop.rs:
+/// 0613 2G, where the host had worked it out again by the same rules in TypeScript).
 pub fn data_folder() -> Option<PathBuf> {
-    let os = if cfg!(target_os = "macos") { "macos" } else if cfg!(windows) { "windows" } else { "linux" };
-    data_folder_for(os, |name| std::env::var_os(name))
+    data_folder_for(OS, |name| std::env::var_os(name))
+}
+
+/// Where the host keeps its log (given it as KURAA_LOGS): on a Mac, with the person's own data, where the system keeps
+/// apps' logs (as Electron's app.getPath('logs')); else with the data, in `logs` (data given: the tests and `pnpm try`,
+/// whose log the tests read there).
+pub fn logs_folder() -> Option<PathBuf> {
+    logs_folder_for(OS, |name| std::env::var_os(name))
+}
+
+fn logs_folder_for(os: &str, var: impl Fn(&str) -> Option<std::ffi::OsString>) -> Option<PathBuf> {
+    let given = var("KURAA_USER_DATA").is_some_and(|v| !v.is_empty());
+    if os == "macos" && !given {
+        return var("HOME").filter(|v| !v.is_empty()).map(|home| PathBuf::from(home).join("Library").join("Logs").join("kuraa"));
+    }
+    data_folder_for(os, var).map(|d| d.join("logs"))
 }
 
 /// The data folder on a system (`macos`, `windows`, or another), its environment read through `var` (0243): a
-/// variable set but empty counts as not set, and XDG_CONFIG_HOME also where it is not absolute, as the XDG spec says
-/// (and the host does: src/dataFolder.ts).
+/// variable set but empty counts as not set, and XDG_CONFIG_HOME also where it is not absolute, as the XDG spec says.
 fn data_folder_for(os: &str, var: impl Fn(&str) -> Option<std::ffi::OsString>) -> Option<PathBuf> {
     let set = |name: &str| var(name).filter(|v| !v.is_empty());
     if let Some(given) = set("KURAA_USER_DATA") {
@@ -153,9 +180,9 @@ pub struct File {
 }
 
 /// Whether a file's path is one code may have: relative, plain names separated by `/`, inside its folder, and
-/// none of the folder's own (the manifest, its signature, the mark of bad code).
+/// none of the folder's own (the manifest, its signature, the mark of bad code, the stamp: OWN).
 fn safe_path(path: &str) -> bool {
-    if path.is_empty() || path.contains('\\') || path.contains(':') || path.starts_with('/') || [MANIFEST, SIGNATURE, BAD].contains(&path) {
+    if path.is_empty() || path.contains('\\') || path.contains(':') || path.starts_with('/') || OWN.contains(&path) {
         return false;
     }
     path.split('/').all(|part| !part.is_empty() && part != "." && part != "..")
@@ -248,15 +275,50 @@ pub fn check_files(dir: &Path, manifest: &Manifest) -> Result<(), String> {
             return Err(format!("{} is not as it was released", f.path));
         }
     }
+    only_the_codes(dir, manifest)
+}
+
+/// Whether nothing is in a folder of code but the manifest's files and the folder's own.
+fn only_the_codes(dir: &Path, manifest: &Manifest) -> Result<(), String> {
     for rel in files_in(dir)? {
-        if ![MANIFEST, SIGNATURE, BAD].contains(&rel.as_str()) && !manifest.files.iter().any(|f| f.path == rel) {
+        if !OWN.contains(&rel.as_str()) && !manifest.files.iter().any(|f| f.path == rel) {
             return Err(format!("{rel} is not the code's"));
         }
     }
     Ok(())
 }
 
-/// A folder of code as kept, if it is all it should be: its manifest signed, for this shell, its files as listed.
+/// The code's files as they are now (0613 2H), against the manifest they are of (its sha256): each one's size and the
+/// time it was last written, in nanoseconds. None where one is missing or not a file.
+fn stamp_of(dir: &Path, manifest_bytes: &[u8], manifest: &Manifest) -> Option<Value> {
+    let mut files = serde_json::Map::new();
+    for f in &manifest.files {
+        let meta = fs::symlink_metadata(dir.join(&f.path)).ok().filter(fs::Metadata::is_file)?;
+        let written = meta.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_nanos().to_string();
+        files.insert(f.path.clone(), json!([meta.len(), written]));
+    }
+    Some(json!({ "manifest": hex(&Sha256::digest(manifest_bytes)), "files": files }))
+}
+
+/// The stamp kept as the files were hashed and found as released. Kept or not, the code runs (it is hashed again).
+fn keep_stamp(dir: &Path, manifest_bytes: &[u8], manifest: &Manifest) {
+    if let Some(stamp) = stamp_of(dir, manifest_bytes, manifest) {
+        let _ = fs::write(dir.join(STAMP), stamp.to_string());
+    }
+}
+
+/// Whether the code's files are as they were when they were last hashed and found as released: the stamp kept then is
+/// theirs now. Enough, at a start, in place of hashing them again: the folder is the person's own, in their data,
+/// which only what runs as them can change (and what runs as them can change their data, their settings and their
+/// shell's start-up as well); what happens to a file by mischance (a disk's error, a copy cut short, an editor) changes
+/// its size or its time; and the manifest the stamp is of is checked against its signature at every start all the same.
+fn as_stamped(dir: &Path, manifest_bytes: &[u8], manifest: &Manifest) -> bool {
+    let Some(kept) = fs::read(dir.join(STAMP)).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()) else { return false };
+    stamp_of(dir, manifest_bytes, manifest).is_some_and(|now| now == kept)
+}
+
+/// A folder of code as kept, if it is all it should be: its manifest signed, for this shell, its files as listed (as
+/// stamped when they were last hashed, else hashed again and stamped).
 fn check_folder(dir: &Path, shell: &str, key: &str) -> Result<Manifest, String> {
     let bytes = fs::read(dir.join(MANIFEST)).map_err(|_| "no manifest".to_string())?;
     let signature = fs::read_to_string(dir.join(SIGNATURE)).map_err(|_| "no signature".to_string())?;
@@ -267,7 +329,12 @@ fn check_folder(dir: &Path, shell: &str, key: &str) -> Result<Manifest, String> 
     if dir.file_name().and_then(|n| n.to_str()) != Some(&manifest.version.to_string()) {
         return Err("kept under another version's name".into());
     }
+    if as_stamped(dir, &bytes, &manifest) {
+        only_the_codes(dir, &manifest)?;
+        return Ok(manifest);
+    }
     check_files(dir, &manifest)?;
+    keep_stamp(dir, &bytes, &manifest);
     Ok(manifest)
 }
 
@@ -509,7 +576,10 @@ pub fn install(dir: &Path, manifest_bytes: &[u8], signature: &str, archive: &[u8
         }
         fs::write(partial.join(MANIFEST), manifest_bytes).map_err(|e| e.to_string())?;
         fs::write(partial.join(SIGNATURE), signature).map_err(|e| e.to_string())?;
-        check_files(&partial, &manifest)
+        check_files(&partial, &manifest)?;
+        // As hashed now: a start need not hash it again while its files stay so (the folder's rename changes none).
+        keep_stamp(&partial, manifest_bytes, &manifest);
+        Ok(())
     })();
     if let Err(e) = unpacked {
         let _ = fs::remove_dir_all(&partial);
@@ -566,7 +636,7 @@ mod tests {
     }
 
     #[test]
-    fn the_data_folder_is_the_hosts() {
+    fn the_data_folder_and_the_log_by_the_systems_rules() {
         let env = |pairs: &'static [(&'static str, &'static str)]| move |name: &str| pairs.iter().find(|(k, _)| *k == name).map(|(_, v)| std::ffi::OsString::from(*v));
         let linux = |pairs: &'static [(&'static str, &'static str)]| data_folder_for("linux", env(pairs)).unwrap();
         // XDG_CONFIG_HOME empty, or not absolute: as not set (the host took an empty one as the current folder).
@@ -577,6 +647,10 @@ mod tests {
         assert_eq!(data_folder_for("macos", env(&[("HOME", "/Users/ada")])).unwrap(), PathBuf::from("/Users/ada/Library/Application Support/kuraa"));
         let win = data_folder_for("windows", env(&[("USERPROFILE", "C:/Users/ada"), ("APPDATA", "")])).unwrap();
         assert_eq!(win, PathBuf::from("C:/Users/ada").join("AppData").join("Roaming").join("kuraa"));
+        // The log: a Mac's where the system keeps apps' logs, with the person's own data; with the data where it is given.
+        assert_eq!(logs_folder_for("macos", env(&[("HOME", "/Users/ada")])).unwrap(), PathBuf::from("/Users/ada/Library/Logs/kuraa"));
+        assert_eq!(logs_folder_for("macos", env(&[("HOME", "/Users/ada"), ("KURAA_USER_DATA", "/tmp/d")])).unwrap(), PathBuf::from("/tmp/d/logs"));
+        assert_eq!(logs_folder_for("linux", env(&[("HOME", "/home/ada")])).unwrap(), PathBuf::from("/home/ada/.config/kuraa/logs"));
     }
 
     #[test]
@@ -639,6 +713,36 @@ mod tests {
         install(&dir, &bytes, &signature, &archive(FILES), "shell-for-tests", KEY).unwrap();
         fs::write(dir.join("9.9.9/web/extra.js"), "x").unwrap();
         assert!(!choose(&dir, "shell-for-tests", KEY, bundled()).0.downloaded());
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn code_is_hashed_again_only_where_a_file_is_not_as_stamped() {
+        let dir = temp("stamped");
+        let (bytes, signature) = signed("manifest.json");
+        install(&dir, &bytes, &signature, &archive(FILES), "shell-for-tests", KEY).unwrap();
+        let code = dir.join("9.9.9");
+        assert!(code.join(STAMP).exists(), "stamped as it was put in place");
+        // A byte changed, its size and its time put back as they were: the stamp is taken at its word, nothing read
+        // again (what only something running as the person can do, which could change their data as well).
+        let file = code.join("kuraa-desktop.mjs");
+        let written = fs::metadata(&file).unwrap().modified().unwrap();
+        fs::write(&file, "console.log('9.9.8')\n").unwrap();
+        fs::File::options().write(true).open(&file).unwrap().set_modified(written).unwrap();
+        assert!(choose(&dir, "shell-for-tests", KEY, bundled()).0.downloaded());
+        // Its time not put back: hashed again, and not run.
+        fs::File::options().write(true).open(&file).unwrap().set_modified(written + Duration::from_secs(1)).unwrap();
+        let (running, notes) = choose(&dir, "shell-for-tests", KEY, bundled());
+        assert!(!running.downloaded());
+        assert!(notes.iter().any(|n| n.contains("not as it was released")), "{notes:?}");
+        // Kept with no stamp (put in place by a shell before this one): hashed, and stamped then.
+        install(&dir, &bytes, &signature, &archive(FILES), "shell-for-tests", KEY).unwrap();
+        fs::remove_file(code.join(STAMP)).unwrap();
+        assert!(choose(&dir, "shell-for-tests", KEY, bundled()).0.downloaded());
+        assert!(code.join(STAMP).exists());
+        // A stamp of another manifest's is not this one's.
+        fs::write(code.join(STAMP), fs::read_to_string(code.join(STAMP)).unwrap().replace("\"manifest\":\"", "\"manifest\":\"0")).unwrap();
+        assert!(!as_stamped(&code, &bytes, &read_manifest(&bytes, &signature, KEY).unwrap()));
         let _ = fs::remove_dir_all(dir);
     }
 

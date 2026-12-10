@@ -36,21 +36,21 @@
 // was given them: --open, --join and --token say what to show first (`hello`);
 // the others set what runs, as there. Its data is the Electron app's, in the same
 // folder (preferences.json, workspaces.json), so moving from that app to this one
-// keeps everything; KURAA_USER_DATA puts it elsewhere (tests), KURAA_TIMINGS
-// shortens the host's timings (tests). It brings no git program of its own (0288).
+// keeps everything: the shell says where, in KURAA_USER_DATA, as it has worked it
+// out (code.rs, data_folder: one rule, in one language, 0613 2G), and where the
+// log is kept, in KURAA_LOGS. KURAA_TIMINGS shortens the host's timings (tests).
+// It brings no git program of its own (0288).
 // First: libgit2's thread starts while the rest is evaluated (0358).
 import '@kuraa-writer/host/early';
-import { createWriteStream, existsSync, mkdirSync, renameSync, statSync, type WriteStream } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { appDataFolder } from './dataFolder.js';
-import { format, parseArgs } from 'node:util';
-import { appPlatform, DeviceBudget, DeviceHub, DeviceMemory, DevicePeople, FIRST, defaultWorkspacesFolder, endChildGroups, gitIdentity, gitInUse, gitProgramFlag, inspectFolder, lastResort, lockForProcess, onNewerRelease, onNewerVersion, homePersonFile, setKuraaVersion, SettingsStore, startHub, useGitProgram, youDir, type CloseOptions, type HostTimings, type PersonStart, type RunningHub, type Settings } from '@kuraa-writer/host';
+import { parseArgs } from 'node:util';
+import { deviceEntry, DevicePeople, FIRST, defaultWorkspacesFolder, endChildGroups, gitIdentity, gitInUse, gitProgramFlag, inspectFolder, keepConsole, lockForProcess, onNewerRelease, onNewerVersion, homePersonFile, setKuraaVersion, SettingsStore, useGitProgram, type CloseOptions, type DeviceHubFor, type HostTimings, type PersonStart, type RunningHub, type Settings } from '@kuraa-writer/host';
 import { jsonLines } from '@kuraa-writer/host/json-lines';
 import { nodeFeatures, nodeManifests } from '@kuraa-writer/run-components';
 import { standardFeatures, standardManifests } from '@kuraa-writer/features';
 import { standardLanguages } from '@kuraa-writer/language-en';
-import { hubAddress, keepPort } from './address.js';
 
 const { values: flags } = parseArgs({
   args: process.argv.slice(2),
@@ -68,57 +68,25 @@ const { values: flags } = parseArgs({
 const list = (v: unknown): string[] | undefined => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : undefined);
 const text = (v: unknown): string | undefined => (typeof v === 'string' ? v : undefined);
 
-/** The app's data folder, as the shell has it too (dataFolder.ts). */
-export { appDataFolder };
-
-/** Where the log is kept: with the data when it is given (tests), else where the system keeps apps' logs (as Electron's app.getPath('logs')). */
-function logFolder(data: string): string {
-  if (!process.env.KURAA_USER_DATA && process.platform === 'darwin') return join(homedir(), 'Library', 'Logs', 'kuraa');
-  return join(data, 'logs');
+/** The app's data folder, as the shell has worked it out (code.rs, data_folder): only the shell starts this. */
+function dataFolder(): string {
+  const given = process.env.KURAA_USER_DATA;
+  if (given) return resolve(given);
+  console.error('[desktop] KURAA_USER_DATA, the app’s data folder, is not set: the app starts its host with it');
+  process.exit(2);
 }
-
-const DATA = appDataFolder();
-/** What the device saves (0389): the shell tells it the device's facts (`device`), before the hub starts as after. */
-const budget = new DeviceBudget();
-/** What the device says of its memory (0401): told by the shell where the system says it is short (a Mac's). */
-const memory = new DeviceMemory();
-/** What the app offers its host of the platform (0391), each call a line to the shell, answered on stdin. */
-const fromApp = appPlatform(process.env.KURAA_PLATFORM, (call) => tell(call));
-const LOG_MAX = 5 * 1024 * 1024;
-/** Where the log is (once kept). */
-let logFile: string | null = null;
-
-/** Keep what console.log and console.error say in the log file too (as the Electron app's log.ts). */
-function keepLog(): void {
-  let out: WriteStream;
-  try {
-    const dir = logFolder(DATA);
-    mkdirSync(dir, { recursive: true });
-    logFile = join(dir, 'kuraa.log');
-    if (existsSync(logFile) && statSync(logFile).size > LOG_MAX) renameSync(logFile, join(dir, 'kuraa.old.log'));
-    out = createWriteStream(logFile, { flags: 'a' });
-    out.on('error', () => undefined);
-  } catch {
-    return;
-  }
-  let written = 0;
-  const tee = (original: (...a: unknown[]) => void) => (...args: unknown[]) => {
-    original(...args);
-    if (written > LOG_MAX) return;
-    const line = `${new Date().toISOString()} ${format(...args)}\n`;
-    written += line.length;
-    out.write(line);
-  };
-  console.log = tee(console.log.bind(console));
-  console.error = tee(console.error.bind(console));
-}
+const DATA = dataFolder();
 
 /** A line to the shell. */
 function tell(message: object): void {
   process.stdout.write(`@kuraa ${JSON.stringify(message)}\n`);
 }
 
-keepLog();
+/**
+ * What the console says, kept in the log file too (as the Electron app's log.ts: deviceEntry.ts's keepConsole): where the shell
+ * says (KURAA_LOGS: on a Mac, where the system keeps apps' logs, as Electron's app.getPath('logs')), else with the data.
+ */
+const logFile = keepConsole({ file: join(process.env.KURAA_LOGS || join(DATA, 'logs'), 'kuraa.log') });
 const VERSION = process.env.KURAA_APP_VERSION || null;
 console.log(`[desktop] kuraa ${VERSION ?? '(from the repository)'} on ${process.platform} ${process.arch}`);
 
@@ -188,14 +156,14 @@ function holdData(): Promise<void> {
   return dataHeld;
 }
 
-async function startOwnHub(person: PersonStart): Promise<RunningHub> {
+/**
+ * A person's hub, as this app has it (the rest as every device's: deviceEntry.ts): once the data folder is held.
+ * The port and access code it had last time, so a browser it was opened in finds it again (0244); the same for
+ * everyone on the computer, whose page then only loads again as they switch (0402). Someone signed in beside the
+ * window's person (0479): an address of their own, kept in their data, so a page of theirs finds it again.
+ */
+async function hubFor(person: PersonStart): Promise<DeviceHubFor> {
   await holdData();
-  // The port and access code it had last time, so a browser it was opened in finds it again (0244); the same for
-  // everyone on the computer, whose page then only loads again as they switch (0402).
-  // Someone signed in beside the window's person (0479): an address of their own, kept in their data, so a page of
-  // theirs finds it again.
-  const kept = person.alongside ? join(person.data, 'hub-address.json') : ADDRESS;
-  const address = await hubAddress(kept);
   // The first person's preferences and list where they always were; each other's in their own folder of the app's data,
   // and their workspaces in a folder by their name beside the first person's (0402).
   const first = person.folder === FIRST;
@@ -203,55 +171,57 @@ async function startOwnHub(person: PersonStart): Promise<RunningHub> {
   // --workspaces keeps the list in that folder; otherwise it lives with the app's own data, so it survives choosing another folder.
   const custom = text(flags.workspaces);
   const engines = list(flags.engine);
-  const started = await startHub({
-    ...(custom ? { root: first ? custom : `${custom} (${person.label()})` } : { registry: join(person.data, 'workspaces.json') }),
-    // In the home folder, never Documents: iCloud keeps Documents on many Macs (0103). Another person's by their name,
-    // as it is once the welcome has made them one.
-    defaultRoot: first ? defaultWorkspacesFolder() : () => `${defaultWorkspacesFolder()} (${person.label()})`,
-    // Who is signed in, and their system's search record, in their own data: each person's documents theirs (0479).
-    ...(person.people ? { people: person.people, systemSearch: { file: join(person.data, '.kuraa-system-search.json'), owner: person.folder } } : {}),
-    // Loopback: the person using the app is its owner (Preferences, Open a folder…, identity, online copy).
-    host: '127.0.0.1',
-    port: address.port,
-    token: address.token,
-    settings: prefs,
-    // What the device saves (0389): told by the shell, kept across the hub's stops and starts.
-    budget,
-    memory,
-    // The app's platform, for the host (0391): the system's notifications, while no page is in front.
-    platform: fromApp.platform,
-    // The web client, served by the hub: the window shows it from there (0127).
-    staticDir: join(import.meta.dirname, 'web'),
-    // The Components folder (0196, step 8), in the app's data: each loaded as the hub starts, one that fails listed in
-    // Settings › Components rather than stopping the app; none of them, nor those named, with --without-components.
-    componentsDir: join(DATA, 'components'),
-    withoutComponents: flags['without-components'] === true,
-    // Your settings' workspace (0205), beside your identity.
-    you: { dir: youDir(person.file) },
-    // Whose hub it is (0479): their identity's file, never a default for the whole process.
-    personFile: person.file,
-    // What only flags set: more components, the sandbox, the Podman program, engines named; and tests' timings.
-    hosts: {
-      features: [...standardFeatures, ...nodeFeatures],
-      manifests: [...standardManifests, ...nodeManifests],
-      languages: standardLanguages,
-      run: {
-        ...(engines ? { engines } : {}),
-        components: list(flags.component) ?? [],
-        allowUnsandboxed: flags['allow-unsandboxed'] === true,
-        options: { podman: { podman: text(flags.podman) } },
+  return {
+    address: { keptIn: person.alongside ? join(person.data, 'hub-address.json') : ADDRESS },
+    hub: {
+      ...(custom ? { root: first ? custom : `${custom} (${person.label()})` } : { registry: join(person.data, 'workspaces.json') }),
+      // In the home folder, never Documents: iCloud keeps Documents on many Macs (0103). Another person's by their name,
+      // as it is once the welcome has made them one.
+      defaultRoot: first ? defaultWorkspacesFolder() : () => `${defaultWorkspacesFolder()} (${person.label()})`,
+      settings: prefs,
+      // The web client, served by the hub: the window shows it from there (0127).
+      staticDir: join(import.meta.dirname, 'web'),
+      // The Components folder (0196, step 8), in the app's data: each loaded as the hub starts, one that fails listed in
+      // Settings › Components rather than stopping the app; none of them, nor those named, with --without-components.
+      componentsDir: join(DATA, 'components'),
+      withoutComponents: flags['without-components'] === true,
+      // What only flags set: more components, the sandbox, the Podman program, engines named; and tests' timings.
+      hosts: {
+        features: [...standardFeatures, ...nodeFeatures],
+        manifests: [...standardManifests, ...nodeManifests],
+        languages: standardLanguages,
+        run: {
+          ...(engines ? { engines } : {}),
+          components: list(flags.component) ?? [],
+          allowUnsandboxed: flags['allow-unsandboxed'] === true,
+          options: { podman: { podman: text(flags.podman) } },
+        },
+        timings: testTimings(),
       },
-      timings: testTimings(),
+      log: (m: string) => console.log(`[hub] ${m}`),
     },
-    log: (m) => console.log(`[hub] ${m}`),
-  });
-  keepPort(kept, started.url, started.token);
-  console.log(`[desktop] hub ${started.url} on ${started.hub.root}`);
-  return started;
+  };
 }
 
-/** This app's hub: the signed-in person's (0402), one at a time. */
-const device = new DeviceHub({ people: PEOPLE, data: DATA, start: startOwnHub, registryOf: (data) => join(data, 'workspaces.json'), memory, changed: () => peopleChanged(), show: (folder) => tell({ event: 'show-person', folder }), log: (m) => console.log(`[desktop] ${m}`) });
+/**
+ * This app's hubs: the signed-in person's (0402), one at a time, and those signed in beside them (0479); what the
+ * device saves (0389) and its memory (0401), told by the shell, kept across their stops and starts; the app's platform
+ * for them (0391), each call a line to the shell, answered on stdin.
+ */
+const entry = deviceEntry({
+  people: PEOPLE,
+  data: DATA,
+  tell,
+  platform: process.env.KURAA_PLATFORM,
+  hubFor,
+  started: (_, h) => console.log(`[desktop] hub ${h.url} on ${h.hub.root}`),
+  registryOf: (data) => join(data, 'workspaces.json'),
+  changed: () => peopleChanged(),
+  show: (folder) => tell({ event: 'show-person', folder }),
+  log: (m) => console.log(`[desktop] ${m}`),
+});
+const { device, budget, memory } = entry;
+const fromApp = entry.platform;
 
 /**
  * Who is signed in (0479): the window's person, those beside them with their hubs' addresses and access codes (none
@@ -457,7 +427,7 @@ void onNewerVersion(() => tell({ event: 'newer' }));
 // One runs a newer release, speaking the same protocol (0099): looked for now too, as installed apps would later.
 void onNewerRelease(() => tell({ event: 'newer' }));
 // An error nothing caught: said, every workspace's edits saved that can be, and the app goes on; errors coming too fast quit, saving first.
-lastResort({ log: (m) => console.error(`[kuraa] ${m}`), save: async () => void (await Promise.all(device.all().map((h) => h.hub.saveAll()))), stop: () => void quit() });
+entry.bearErrors({ log: (m) => console.error(`[kuraa] ${m}`), stop: () => void quit() });
 // Signals stop it as quitting does (a terminal's Ctrl+C, the system shutting down).
 process.on('SIGINT', () => void quit());
 process.on('SIGTERM', () => void quit());

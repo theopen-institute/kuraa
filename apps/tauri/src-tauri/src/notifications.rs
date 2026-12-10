@@ -273,6 +273,22 @@ pub fn listen(_app: &tauri::AppHandle) {}
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// The scheme's strings (0613 2G): one fixture, which the host's and the iPhone app's tests read too.
+    fn apple_ids() -> serde_json::Value {
+        serde_json::from_str(include_str!("../../../../fixtures/platform/apple-ids.json")).unwrap()
+    }
+
+    #[test]
+    fn notifications_are_known_as_on_the_iphone() {
+        let f = apple_ids();
+        for c in f["notificationId"].as_array().unwrap() {
+            let unique: u128 = c["unique"].as_str().unwrap().parse().unwrap();
+            assert_eq!(request_id(c["tag"].as_str(), c["person"].as_str(), unique), c["id"].as_str().unwrap(), "{c}");
+        }
+        for c in f["notificationIsTheirs"].as_array().unwrap() {
+            assert_eq!(persons(c["id"].as_str().unwrap(), c["person"].as_str().unwrap()), c["theirs"].as_bool().unwrap(), "{c}");
+        }
+    }
 
     #[test]
     fn opens_only_a_workspace_named() {

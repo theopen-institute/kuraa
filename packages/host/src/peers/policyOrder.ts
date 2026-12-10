@@ -2,7 +2,8 @@
 // order says, and the order a workspace from before moves into it in. Pure: the same order gives every device the same
 // answer, as Autobase's `apply` needs (policyBase.ts).
 import { identitiesOf, policyInOrder, whoOf, devicesFrom } from './who.js';
-import { linearOrder, type Policy } from './policy.js';
+import type { Policy } from './policy.js';
+import { linearOrder } from './judging.js';
 import { latestEach } from './recordIndex.js';
 import { policyEntry, readRecord, rekeyOf, type MemberRecord, type RecordKind } from './records.js';
 import { oddIndexers, type BaseMembers, type OrderItem } from './policyBase.js';

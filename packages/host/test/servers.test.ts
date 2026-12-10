@@ -3,7 +3,8 @@
 // changing nothing, acting in nothing, taken out by the owner's drop of its key.
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
-import { admittedGrantMessage, evaluateInOrder, linearOrder, makeOp, readOp, type JoinRole, type PolicyEntry, type PolicyOp } from '../src/peers/policy.js';
+import { admittedGrantMessage, makeOp, readOp, type JoinRole, type PolicyEntry, type PolicyOp } from '../src/peers/policy.js';
+import { evaluateInOrder, linearOrder } from '../src/peers/judging.js';
 import { evaluate } from './policyOf.js';
 
 const WS = 'cd'.repeat(16);

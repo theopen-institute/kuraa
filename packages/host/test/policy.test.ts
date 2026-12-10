@@ -1,7 +1,8 @@
 // A workspace's policy: groups of admins and members, the same on every device (policy.ts, decision 0066).
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
-import { admittedGrantMessage, evaluateInOrder, hashedPath, linearOrder, makeOp, pathsAbove, permissionPaths, readOp, type PolicyEntry, type PolicyOp, type Role } from '../src/peers/policy.js';
+import { admittedGrantMessage, hashedPath, makeOp, pathsAbove, permissionPaths, readOp, type PolicyEntry, type PolicyOp, type Role } from '../src/peers/policy.js';
+import { evaluateInOrder, linearOrder } from '../src/peers/judging.js';
 import { evaluate } from './policyOf.js';
 
 const WS = 'ab'.repeat(16);

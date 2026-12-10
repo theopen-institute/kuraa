@@ -438,7 +438,9 @@ In this order, each its own step:
    to /Applications. Its icon is drawn as it is made (`scripts/icon.swift`: Kuraa's tile and pen, as lines of writing).
    **⌃⌥N** brings the notes forward from any app, the search box ready (a hot key of Carbon's, which asks no permission),
    and puts them away when they are in front; the app keeps running, syncing, with its window closed, opened again by the
-   key or the Dock (`HotKey.swift`). The key is fixed for now. Whether it lives in the menu bar instead of the Dock, to
+   key or the Dock (`HotKey.swift`). Other keys, or none, are chosen in *Settings…* (⌘,), by typing them (with ⌘, ⌃ or
+   ⌥; Esc leaves them as they were), kept in the app's defaults; keys another app holds are refused, in words, and the
+   keys before kept, and the window's hint names the keys chosen. Whether it lives in the menu bar instead of the Dock, to
    come. `KURAA_NOTES_BACKGROUND=1` starts it without coming forward (and without the key), for scripted runs: a run that
    came forward once took what the person was typing in another app.
 

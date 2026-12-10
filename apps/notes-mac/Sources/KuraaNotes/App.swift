@@ -83,7 +83,7 @@ struct KuraaNotesApp: App {
           launched = true
           delegate.host = host
           if env["KURAA_NOTES_BACKGROUND"] != "1" {
-            hotKey = HotKey(code: UInt32(kVK_ANSI_N), modifiers: UInt32(controlKey | optionKey)) { toggleNotes() }
+            HotkeyChoice.shared.start()
           }
           host.store = store
           let ms = Int(Date().timeIntervalSince(processStart()) * 1000)
@@ -118,12 +118,87 @@ struct KuraaNotesApp: App {
         Button("Make This One of Your Devices…") { host.sheet = .yours }.disabled(!host.ready || host.whose?.vouched != false)
       }
     }
+    // The app's menu's Settings… (⌘,).
+    Settings { SettingsView() }
+  }
+}
+
+/** The notes app's settings: the keys that bring the notes forward from anywhere. */
+struct SettingsView: View {
+  @ObservedObject private var choice = HotkeyChoice.shared
+  @State private var error: String?
+
+  var body: some View {
+    Form {
+      LabeledContent("Bring your notes forward:") {
+        ShortcutRecorder(shortcut: choice.shortcut) { error = choice.use($0) }
+      }
+      if let error {
+        Text(error).foregroundStyle(.red).fixedSize(horizontal: false, vertical: true)
+      }
+      Text("From any app. Pressed again with your notes in front, it puts them away.")
+        .foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+    .padding(20)
+    .frame(width: 440)
+  }
+}
+
+/**
+ * Keys chosen by typing them: the button pressed, then the keys (with ⌘, ⌃ or ⌥); Esc leaves them as they were. While
+ * keys are typed, the hotkey chosen now does not act.
+ */
+struct ShortcutRecorder: View {
+  let shortcut: Shortcut?
+  let chosen: (Shortcut?) -> Void
+  @State private var monitor: Any?
+  @State private var refused = false
+
+  var body: some View {
+    HStack {
+      Button(monitor != nil ? (refused ? "Hold ⌘, ⌃ or ⌥ too" : "Type the keys…") : shortcut?.label ?? "None") {
+        monitor == nil ? record() : stop()
+      }
+      .frame(minWidth: 130)
+      if monitor == nil {
+        if shortcut != nil { Button("Clear") { chosen(nil) } }
+        if shortcut != .standard { Button("Default") { chosen(.standard) } }
+      }
+    }
+    .onDisappear { stop() }
+  }
+
+  private func record() {
+    refused = false
+    HotkeyChoice.shared.pause()
+    monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in
+      if e.keyCode == UInt16(kVK_Escape) {
+        stop()
+        return nil
+      }
+      guard let s = Shortcut(e) else {
+        refused = true
+        NSSound.beep()
+        return nil
+      }
+      stop(resume: false)
+      chosen(s)
+      return nil
+    }
+  }
+
+  private func stop(resume: Bool = true) {
+    if let monitor { NSEvent.removeMonitor(monitor) }
+    monitor = nil
+    if resume { HotkeyChoice.shared.resume() }
   }
 }
 
 struct NotesView: View {
   @ObservedObject var store: NoteStore
   @ObservedObject var host: NotesHost
+  @ObservedObject private var hotkey = HotkeyChoice.shared
   @FocusState private var focus: Field?
   @Environment(\.openWindow) private var openWindow
   /** The note being given a new title, and the title typed. */
@@ -178,7 +253,7 @@ struct NotesView: View {
                 }
             }
           } else {
-            Text(store.query.isEmpty ? "Type to search, or a title and Return to make a note\n\n⌃⌥N brings your notes forward from anywhere" : "Return makes “\(store.query)”")
+            Text(store.query.isEmpty ? "Type to search, or a title and Return to make a note" + (hotkey.shortcut.map { "\n\n\($0.label) brings your notes forward from anywhere" } ?? "") : "Return makes “\(store.query)”")
               .multilineTextAlignment(.center)
               .foregroundStyle(.secondary)
               .frame(maxWidth: .infinity, maxHeight: .infinity)

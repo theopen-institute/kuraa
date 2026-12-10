@@ -9,6 +9,7 @@
 import BareKit
 import Foundation
 #if os(iOS)
+import BackgroundTasks
 import UIKit
 #endif
 
@@ -211,6 +212,58 @@ final class NotesHost: ObservableObject {
     worklet.resume()
     print("host: resumed")
   }
+
+  /** The system's task that wakes the app to sync (0327), as the Info.plist permits it (apps/notes-ios/build.mjs). */
+  nonisolated static let syncTask = "org.kuraa.notes.sync"
+  /** How many times the host has said it suspended, and that a round was done: what a round waits on. */
+  private var suspends = 0
+  private var rounds = 0
+
+  /** Ask the system to wake the app to sync, no sooner than 15 minutes from now (one asked for replaces the last). */
+  nonisolated static func scheduleSync() {
+    let request = BGAppRefreshTaskRequest(identifier: syncTask)
+    request.earliestBeginDate = Date(timeIntervalSinceNow: 15 * 60)
+    do {
+      try BGTaskScheduler.shared.submit(request)
+    } catch {
+      // The Simulator, or Background App Refresh turned off for the app in Settings: no rounds, as asked.
+      print("notes: not woken to sync: \(error)")
+    }
+  }
+
+  /**
+   * A round woken by the system to sync (0327): the host woken (Bare's wakeup) for as long as `ms`, to reach its
+   * devices, take their work and give them its own, then commit and idle again; done once it says so, or once the
+   * system takes back the time it gave (this task cancelled; the host idles at its deadline whatever it is doing).
+   * The host already started (the app started by the system for the round starts it first: NotesApp.swift).
+   */
+  func syncRound(ms: Int32 = 25_000) async {
+    Self.scheduleSync()
+    do { try await untilReady() } catch { return print("notes: woken to sync, but sync did not start: \(error.localizedDescription)") }
+    // In front (the person opened it as the round came): nothing to wake.
+    guard let worklet, UIApplication.shared.applicationState != .active else { return }
+    let began = Date()
+    if !suspended {
+      let was = suspends
+      suspended = true
+      worklet.suspend(linger: 25_000)
+      guard await waitFor(seconds: 10, { self.suspends > was }) else { return }
+    }
+    let was = rounds
+    worklet.wakeup(deadline: ms)
+    let done = await waitFor(seconds: TimeInterval(ms) / 1000 + 3) { self.rounds > was }
+    print("notes: round \(done ? "done" : "not done") in \(Int(Date().timeIntervalSince(began) * 1000)) ms\(Task.isCancelled ? ": the system took its time back" : "")")
+  }
+
+  /** Whether `holds` came to hold within so long, looked at every tenth of a second; no longer once this task is cancelled. */
+  private func waitFor(seconds: TimeInterval, _ holds: () -> Bool) async -> Bool {
+    let until = Date().addingTimeInterval(seconds)
+    while !holds() {
+      if Task.isCancelled || Date() >= until { return false }
+      try? await Task.sleep(for: .milliseconds(100))
+    }
+    return true
+  }
   #endif
 
   /** The host has committed and let its devices go: the system's time given back. */
@@ -340,8 +393,14 @@ final class NotesHost: ObservableObject {
     }
     if o["suspended"] as? Bool == true {
       print("host: suspended")
+      #if os(iOS)
+      suspends += 1
+      #endif
       suspendedNow()
     }
+    #if os(iOS)
+    if o["round"] != nil { rounds += 1 }
+    #endif
     if o["ready"] != nil {
       let ms = Int(Date().timeIntervalSince(started ?? Date()) * 1000)
       print("host: ready \(ms) ms after the worklet was started (inside: \(o["ms"] ?? "?") ms), memory \(o["memory"] ?? "?")")

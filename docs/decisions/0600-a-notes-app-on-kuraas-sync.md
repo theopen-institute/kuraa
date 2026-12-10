@@ -163,11 +163,29 @@ In this order, each its own step:
    from `@kuraa-writer/session/server` (`RunRecord`, `PresenceUser`) and `@kuraa-writer/page-kit` (`Publications`),
    `ownerOf` from `@kuraa-writer/feature-kit`, device data from `@kuraa-writer/host-kit`. Those as an interface the
    peer layer is given, `Host` one of its implementations and a small notes host another, with an entry of its own that
-   imports nothing else. Two moves first, each worth making whatever follows: `ownerOf`, the core's rule for a
-   person's own files, from the feature kit to the kernel; and device data (0319), a service components are offered,
-   carried on a channel the core gives rather than built into the peer layer. Aim: a bundle near the floor's (3–4 MB,
-   and the Markdown format's) and the host's memory near 70–90 MB, not 145. Split one module at a time, each merged on
-   its own, as the host's other splits have been.
+   imports nothing else. Aim: a bundle near the floor's (3–4 MB, and the Markdown format's) and the host's memory near
+   70–90 MB, not 145. Split one module at a time, each merged on its own, as the host's other splits have been. Measured
+   (esbuild's account of what `peers/peers.ts` brings in, before minifying: 17.0 MB, 1,567 modules), in this order:
+
+   1. **The peer layer takes nothing from `host.ts` but its type.** `peers.ts` imports `NotBrought`, `WaitingForPolicy`
+      and `describeOutcome` from `host.ts`, which only passes them on from `merging.ts` and `integrate.ts`; through
+      `host.ts` come the formats (PDF.js), the session server, the HTTP server, the hub, the drawing checker. From
+      where they are made: 17.0 → 7.1 MB.
+   2. **Live editing given to the peer layer, not imported by it.** `rooms.ts` (0077) brings the session server, Yjs,
+      y-prosemirror, ProseMirror, Hocuspocus and crossws (about 1.2 MB): the host gives the peer layer its rooms, a
+      host without rooms none.
+   3. **`ownerOf` in the kernel**, the core's rule for a person's own files, now the feature kit's; and the kernel taken
+      by what the peer layer uses of it, not its one entry, which brings `filenames.ts` and with it `any-ascii` and
+      `date-fns` (about 1.1 MB).
+   4. **Settings without the runner, merging without all of the host kit.** `peers/config.ts` → `settings.ts` →
+      `runner.ts` and the run kit; `integrate.ts` takes two file names of `@kuraa-writer/host-kit`, whose entry brings
+      its credentials.
+   5. **Device data (0319)**, a service components are offered, carried on a channel the core gives, not built into
+      the peer layer.
+   6. **The host as an interface the peer layer is given** (what `peers.ts` takes of `Host` now), and a lint rule on
+      `peers/` refusing the imports the steps above took out, so that none comes back unseen.
+
+   Then the notes host on the sync core, measured again. zod, which the policy reads by (0.85 MB), is left for then.
 2. **The guards, before the notes host carries less than Kuraa's** (§2). Until then it is the whole host and knows every
    name, so nothing needs guarding; from the first notes host without some part, both must be there. A format's merge
    said in `.kuraa/format.json`: Pandoc Markdown's name, written by every host that has the format into each workspace

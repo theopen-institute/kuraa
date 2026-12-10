@@ -198,6 +198,23 @@ project changes, no more than once in five seconds while someone types.
 The chart is drawn by hand (an SVG, no library in the page's shared modules): one series, so no legend, its title naming
 it; a recessive grid of three steps at round numbers; the accent's colour.
 
+## Quick start
+
+> The owner (2026-12-10): *"At the very top, I'd like to create two "quick start" widgets. The first is a quick way to
+> create new observations. It should be a simple text field. Filling it and pressing enter creates a new observation,
+> with that as its title. Fill in the khaani-date with the current date per the users system."*
+
+At the dashboard's very top, above its figures, a row of quick starts, each a thing begun in one line, side by side where
+there is room. The first, **New observation**: a field; its words and Enter make an observation of that title in the
+project's observations, and open it to be written, as ＋ at the kind does. The field is emptied once it is made, and keeps
+its words where it is not.
+
+Every new observation is dated, whichever way it is made (quick start, ＋, a step): its header's **`khaani-date`**, the
+day it is on the writer's computer, sent by the page (`date` in `POST new`, a day as `2026-12-10`), not the host's, which
+may be a server in another time zone. Written by the host as the header's other fields are; read back as any day in a
+header is, for the latest-first order and a kind page's Date. Only a new one: an observation already written is not
+dated after the fact, nor other kinds (a memo is dated by its history).
+
 ## Steps to come
 
 2. *(Built above.)* Still to come of it: a map's Observations offered from the passages coded with its code, in its

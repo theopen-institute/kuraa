@@ -81,7 +81,7 @@ that removes kinds of bug, then moves out of the core, then the large files spli
 4. A hub-level `kuraa.workspaces` service: imports across workspaces, system search and moves elsewhere on it.
 5. The server's own code out of the hub into `packages/server`.
 6. A narrow `WorkspaceFiles` port; drawings, shown text, outside links, linked documents, order and held deletes on it.
-7. The kernel's root export only what two devices must agree on; the rest under subpaths; HookBus and images out (0249).
+7. The kernel's root export only what two devices must agree on; the rest under subpaths; HookBus and images out (0249). *Done (kernel-root, [0630](0630-the-kernels-entry-what-two-devices-agree-on.md)).*
 8. The shell's leftovers: the editor's id, `nameInFiles`, the client's unused dependencies explained.
 9. The desktop's update hold and people's shape decided by the host.
 10. The desktop's bridge reached only through `ctx.platform`; `drag_out` kept to the workspaces' folders.

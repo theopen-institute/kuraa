@@ -45,9 +45,11 @@ that does it.
 0242 moved what the audit said to move now, and keeps *Left in the core for now* (the kernel reading a Pandoc header,
 the host's default list of formats). These are the rest of the audit's §6, none begun:
 
-- **`HookBus` out of the kernel**, into feature-kit's host half: only the host's features use it.
+- **`HookBus` out of the kernel**, into feature-kit's host half: only the host's features use it. *(Done:
+  [0630](0630-the-kernels-entry-what-two-devices-agree-on.md), into the host, its only user.)*
 - **Image cleaning out of the kernel** (`kernel/images.ts`, about 600 lines), which breaks the kernel's own "knows no
   format" rule: a shown type's `clean?(bytes)`. The core keeps refusing any image no type can clean (the 0108 promise).
+  *(Done: 0630, the image format's `clean`, kuraa.format 4.6.)*
 - **Engine settings as a declared schema**: an engine or environment says its settings and Preferences draws a form.
   Today `runCode: ['r']`, `rImages` and `--r-image` are the core's, and a third-party engine cannot be turned on from
   Preferences. Worth it when a second engine exists.

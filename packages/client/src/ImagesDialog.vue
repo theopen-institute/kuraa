@@ -6,13 +6,16 @@
 // large its history is now, and that what is added stays in it for good.
 import { computed, onBeforeUnmount, onMounted, reactive, ref, useTemplateRef } from 'vue';
 import type { ImageToAdd } from '@kuraa-writer/format-kit';
-import { LARGE_FILE_BYTES } from '@kuraa-writer/kernel';
+import type { ShownType } from '@kuraa-writer/kernel';
+import { LARGE_FILE_BYTES } from '@kuraa-writer/kernel/images';
 import { candidate, chosenChoice, MAX_SOURCE_BYTES, prepare, type ImageCandidate, type SizeChoice } from './imagePrep.js';
 import { S } from './strings.js';
 import ModalDialog from './ModalDialog.vue';
 
 const props = defineProps<{
   images: ImageToAdd[];
+  /** The shown types on: the one that cleans an image's kind removes its details (0630, the image format's). */
+  types: readonly ShownType[];
   /** How large the workspace's history is now, in bytes; null if not known. */
   storage?: () => Promise<number | null>;
   /** Each given a description (alt text), kept by the document they go into; not for files of their own (0209). */
@@ -25,7 +28,7 @@ const history = ref<number | null>(null);
 let closed = false;
 
 onMounted(() => {
-  for (const c of candidates) void prepare(c, () => closed).catch(() => (c.error = 'unreadable'));
+  for (const c of candidates) void prepare(c, () => closed, props.types).catch(() => (c.error = 'unreadable'));
   void props.storage?.().then((n) => (history.value = n), () => undefined);
 });
 onBeforeUnmount(() => {

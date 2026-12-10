@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findQuote } from '../src/index.js';
+import { findQuote } from '../src/readable.js';
 
 const text = 'The harbour wall held. The harbour wall fell in the storm of 1953, and the town rebuilt it.';
 

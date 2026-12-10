@@ -8,7 +8,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { crc32 } from 'node:zlib';
 import { startHost, type RunningHost } from '../src/index.js';
-import { folderImageName, safeImageName, sniffImage } from '../src/writing.js';
+import { isShownType, type ShownType } from '@kuraa-writer/kernel';
+import { standardTypes } from '@kuraa-writer/formats';
+import { cleanBy, folderImageName, NO_CLEANER, safeImageName, sniffImage } from '../src/writing.js';
 import { writeAtomic } from '../src/files.js';
 
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cfc0f01f0005000201a1d5e5a90000000049454e44ae426082', 'hex');
@@ -306,6 +308,42 @@ describe('a file written whole (0613 L7)', () => {
       expect(readFileSync(join(dir, 'image.png')).equals(SVG)).toBe(true);
       expect(readdirSync(dir)).toEqual(['image.png']);
     } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('an image cleaned by its format (0630)', () => {
+  it('is cleaned by the shown type that cleans its kind; where none here does, it is refused, or left out and said', async () => {
+    // The kernel no longer cleans: the image format's `clean` does, and the host asks the type of the file's name.
+    const imageFile = standardTypes.find((t): t is ShownType => isShownType(t) && t.id === 'image')!;
+    const seen: string[] = [];
+    const cleaner: ShownType = { ...imageFile, id: 'image-cleaner', clean: (b) => (seen.push('asked'), imageFile.clean!(b)) };
+    expect(cleanBy([cleaner], 'a/b.png', withChunk('tEXt', 'Author\0Ada'))).toMatchObject({ type: 'png', removed: ['author'] });
+    expect(seen).toEqual(['asked']);
+    expect(cleanBy([{ ...imageFile, clean: undefined }], 'a/b.png', PNG)).toBe('none');
+    expect(cleanBy([cleaner], 'a/b.pdf', PNG)).toBe('none');
+
+    // A host with no format that cleans images (no image format): none is kept, as 0108 promises.
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-no-cleaner-'));
+    git(dir, 'init', '-q', '-b', 'main');
+    git(dir, 'config', 'user.name', 'Test Host');
+    git(dir, 'config', 'user.email', 'host@example.org');
+    writeFileSync(join(dir, 'one.md'), '# One\n');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'Initial');
+    const running = await startHost({ dir, types: standardTypes.filter((t) => t.id !== 'image') });
+    try {
+      const post = (path: string, body: Buffer) => fetch(running.url + path, { method: 'POST', headers: { authorization: `Bearer ${running.token}` }, body: new Uint8Array(body) });
+      const res = await post('/api/images?doc=one.md&name=plot.png', PNG);
+      expect(res.status).toBe(415);
+      expect(await res.text()).toContain(NO_CLEANER);
+      const head = Buffer.from(`${JSON.stringify({ files: [{ path: 'plot.png', size: PNG.length }, { path: 'a.txt', size: 1 }] })}\n`);
+      const files = await post('/api/folder-files?folder=', Buffer.concat([head, PNG, Buffer.from('a')]));
+      expect(await files.json()).toMatchObject({ added: [{ path: 'a.txt' }], skipped: [{ path: 'plot.png', why: NO_CLEANER }] });
+      expect(existsSync(join(dir, 'plot.png'))).toBe(false);
+    } finally {
+      await running.close();
       rmSync(dir, { recursive: true, force: true });
     }
   });

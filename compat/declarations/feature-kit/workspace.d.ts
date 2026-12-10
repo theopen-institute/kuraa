@@ -218,47 +218,14 @@ declare const documentIdFields: (id: string) => Record<string, string | null>;
 /** A new document id: eight lowercase letters and digits, at random (36⁸, about 2.8 × 10¹²). @since feature-kit 5.0 */
 declare function newDocumentId(): string;
 
-/**
- * Text as a reader sees it, with where each of its characters is in what it was read from: whitespace one space,
- * typography plain. For a Markdown source, its markup is left out: the header, emphasis and code marks, heading,
- * quote and list marks at the start of a line, footnote marks, a link's address, escapes.
- * @since feature-kit 5.0
- */
-declare function readable(source: string, markdown?: boolean): {
-    text: string;
-    at: number[];
-};
-/**
- * A document's text as a reader sees it, read by its type (0298; Markdown's syntax, whatever the type, until then):
- * its blocks' text in order, its header left out (`header.block`, 0428 §2), typography plain, each character with where it is
- * in the source (`sourceMapOf`). A space between blocks, and for an inline node that is not text (a line break, an
- * image, a citation drawn as one: what it shows is not the document's text). Never throws: a type's parse never does.
- * @since feature-kit 5.0
- */
-declare function readableOf(type: DocumentType, source: string): {
-    text: string;
-    at: number[];
-};
-/** A highlight's text as a reader sees it: as `readable`, with a word broken over a line by a hyphen joined again. @since feature-kit 5.0 */
-declare function readableQuote(text: string): string;
-/** A passage found in a text: where it starts and ends, and how many of its characters were wrong (none: exactly). @since feature-kit 5.0 */
-interface FoundQuote {
-    start: number;
-    end: number;
-    errors: number;
-}
-/**
- * Where a quoted passage is in a text, both read as a reader sees them (`readable`, `readableQuote`): exactly, the
- * occurrence its prefix and suffix agree with best (the first, where neither is given); else, for a quote of 12
- * characters or more, approximately (approx-string-match, as Hypothesis finds passages: at most one character in
- * eight wrong), the fewest errors, then the nearest the start. Null where it is not there. The one way a passage is
- * found, for a device's highlight in a source, a comment's words in a render, a source's words in a PDF.
- * @since feature-kit 5.0
- */
-declare function findQuote(text: string, quote: string, context?: {
-    prefix?: string;
-    suffix?: string;
-}): FoundQuote | null;
+/** The images that can be added: those every browser shows, and SVG (only ever shown as an image). @since feature-kit 5.0 */
+type ImageType = 'png' | 'jpg' | 'gif' | 'webp' | 'svg';
+/** Each image type's MIME type. @since feature-kit 5.0 */
+declare const IMAGE_MIME: Record<ImageType, string>;
+/** The largest image that may be kept in a workspace (after its details are removed and it is made smaller, if it is). @since feature-kit 5.0 */
+declare const MAX_IMAGE_BYTES: number;
+/** The kind of image the bytes are, or null. An SVG must at least look like one. @since feature-kit 5.0 */
+declare function sniffImage(bytes: Uint8Array): ImageType | null;
 
 /** Who linked a document, as its header says. @since feature-kit 5.0 */
 interface Linker {
@@ -310,14 +277,47 @@ declare const isImportPath: (path: string) => boolean;
 /** What a header says of an import; null where it names none (no workspace, or no commit). @since feature-kit 5.0 */
 declare function importOf(fields: Record<string, unknown> | null | undefined): Imported | null;
 
-/** The images that can be added: those every browser shows, and SVG (only ever shown as an image). @since feature-kit 5.0 */
-type ImageType = 'png' | 'jpg' | 'gif' | 'webp' | 'svg';
-/** Each image type's MIME type. @since feature-kit 5.0 */
-declare const IMAGE_MIME: Record<ImageType, string>;
-/** The largest image that may be kept in a workspace (after its details are removed and it is made smaller, if it is). @since feature-kit 5.0 */
-declare const MAX_IMAGE_BYTES: number;
-/** The kind of image the bytes are, or null. An SVG must at least look like one. @since feature-kit 5.0 */
-declare function sniffImage(bytes: Uint8Array): ImageType | null;
+/**
+ * Text as a reader sees it, with where each of its characters is in what it was read from: whitespace one space,
+ * typography plain. For a Markdown source, its markup is left out: the header, emphasis and code marks, heading,
+ * quote and list marks at the start of a line, footnote marks, a link's address, escapes.
+ * @since feature-kit 5.0
+ */
+declare function readable(source: string, markdown?: boolean): {
+    text: string;
+    at: number[];
+};
+/**
+ * A document's text as a reader sees it, read by its type (0298; Markdown's syntax, whatever the type, until then):
+ * its blocks' text in order, its header left out (`header.block`, 0428 §2), typography plain, each character with where it is
+ * in the source (`sourceMapOf`). A space between blocks, and for an inline node that is not text (a line break, an
+ * image, a citation drawn as one: what it shows is not the document's text). Never throws: a type's parse never does.
+ * @since feature-kit 5.0
+ */
+declare function readableOf(type: DocumentType, source: string): {
+    text: string;
+    at: number[];
+};
+/** A highlight's text as a reader sees it: as `readable`, with a word broken over a line by a hyphen joined again. @since feature-kit 5.0 */
+declare function readableQuote(text: string): string;
+/** A passage found in a text: where it starts and ends, and how many of its characters were wrong (none: exactly). @since feature-kit 5.0 */
+interface FoundQuote {
+    start: number;
+    end: number;
+    errors: number;
+}
+/**
+ * Where a quoted passage is in a text, both read as a reader sees them (`readable`, `readableQuote`): exactly, the
+ * occurrence its prefix and suffix agree with best (the first, where neither is given); else, for a quote of 12
+ * characters or more, approximately (approx-string-match, as Hypothesis finds passages: at most one character in
+ * eight wrong), the fewest errors, then the nearest the start. Null where it is not there. The one way a passage is
+ * found, for a device's highlight in a source, a comment's words in a render, a source's words in a PDF.
+ * @since feature-kit 5.0
+ */
+declare function findQuote(text: string, quote: string, context?: {
+    prefix?: string;
+    suffix?: string;
+}): FoundQuote | null;
 
 export { APP_FOLDER, DOCUMENT_ID, DOCUMENT_ID_FIELD, DOC_SCHEME, IMAGE_MIME, IMPORTED_FROM, KEEP_FILE, KURAA_FIELD_PREFIX, MAX_IMAGE_BYTES, UNLINKED, arranged, buildTree, byShownName, byView, documentHref, documentIdFields, documentIdIn, documentIdOf, documentLinkOf, draftNames, fieldIn, fieldNames, findQuote, folderName, formerFieldName, importOf, inAppFolder, inOrder, isAppName, isAppPath, isImportPath, kuraaField, linkerFields, linkerOf, liveWords, newDocumentId, nudgeName, pathForTitle, placeName, proseWords, readable, readableOf, readableQuote, shownName, slugify, sniffImage, targetOf, untitledName, whose, wordChange, writingFields };
 export type { Child, Folder, FolderTexts, FoundQuote, ImageType, Imported, Linker, OrderedFile, Orders };

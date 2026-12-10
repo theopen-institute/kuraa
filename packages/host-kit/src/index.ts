@@ -6,7 +6,8 @@
 // credentials and downloads are points of their own (`kuraa.host.person`, `.credentials`, `.downloads`, 0434 §5): the
 // host gives each only to a feature whose manifest names it.
 import type { Node } from 'prosemirror-model';
-import type { Acknowledgment, DocumentType, ParsedDocument, ShownText, ShownType, SourceMap } from '@kuraa-writer/kernel';
+import type { DocumentType, ParsedDocument, ShownText, ShownType, SourceMap } from '@kuraa-writer/kernel';
+import type { Acknowledgment } from '@kuraa-writer/kernel/acknowledgments';
 import { RouteError, checked, contributionPoint, isBytes, servicePoint, type Offer, type ServicePoint, queryObject, queryString, type Anchor, type Budget, type BytesReply, type Contributed, type Contribution, type ContributionPoint, type FeatureSettings, type Json, type Notice, type Person, type RouteAnswer, type RouteArgs, type RouteDef, type RouteInput, type RouteReply, type StandardSchemaV1 } from '@kuraa-writer/feature-kit';
 import type { CredentialAccount, CredentialDeclaration } from './credentials.js';
 import type { Download, GivenDownload } from './downloads.js';

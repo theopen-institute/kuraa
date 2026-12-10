@@ -1,9 +1,12 @@
 // Images' details (0108): where a photo was taken, the camera, when, who, a
 // thumbnail, what is appended after the picture; found and removed in each kind
 // of image, the picture and what it needs to look the same (its colour profile,
-// its orientation, its looping) kept, and the same file again once clean.
+// its orientation, its looping) kept, and the same file again once clean. The image format's since 0630 (its type's
+// `clean`), the kernel's before.
 import { describe, expect, it } from 'vitest';
-import { cleanImage, sniffImage } from '../src/images.js';
+import { sniffImage } from '@kuraa-writer/format-kit';
+import { cleanImage } from '../src/clean.js';
+import { imageFile } from '../src/index.js';
 
 const b64 = (s: string) => new Uint8Array(Buffer.from(s, 'base64'));
 const bytes = (...parts: (Uint8Array | number[] | string)[]) => new Uint8Array(Buffer.concat(parts.map((p) => (typeof p === 'string' ? Buffer.from(p, 'latin1') : Buffer.from(p)))));
@@ -81,6 +84,11 @@ describe('images: sniffing', () => {
     expect(sniffImage(bytes('<?xml version="1.0"?>\n<svg xmlns="http://www.w3.org/2000/svg"/>'))).toBe('svg');
     expect(sniffImage(bytes('<html><body>not an image</body></html>'))).toBeNull();
     expect(sniffImage(bytes('hello'))).toBeNull();
+  });
+
+  it('is the image type\'s clean, which the host and the page ask (0630)', () => {
+    expect(imageFile.clean).toBe(cleanImage);
+    expect(imageFile.clean!(bytes('hello'))).toBeNull();
   });
 });
 

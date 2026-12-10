@@ -5,7 +5,7 @@
 // and puts in place of the block when the document is rendered (exports, Preview). Nothing of it is stored in the
 // document: without the renderer, a block is its text, as it was.
 
-import type { Acknowledgment } from '@kuraa-writer/kernel';
+import type { Acknowledgment } from '@kuraa-writer/kernel/acknowledgments';
 import { POINTS, versionParts } from './points.js';
 
 /**

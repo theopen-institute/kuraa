@@ -869,6 +869,7 @@ export const S = {
     resaved: 'Its file could not be read as it is, so it is saved again from its picture.',
     keptAsIs: 'Kept at its own size: GIFs and SVGs are not made smaller.',
     notImage: 'Not an image that can be added: PNG, JPEG, GIF, WebP or SVG.',
+    noCleaner: 'Images cannot be added here: none of its formats can remove their details.',
     unreadable: 'This image could not be read: its file may be damaged.',
     tooLarge: 'Larger than 20 MB, the most an image may be.',
     sourceTooLarge: (max: string) => `Larger than ${max}: too large to add, or to make smaller here.`,

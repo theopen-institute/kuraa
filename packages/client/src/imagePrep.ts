@@ -3,12 +3,13 @@
 // and smaller sizes to choose from, each with how large it would be as kept.
 //
 // A size's bytes are made here exactly as they are kept: its details removed by
-// the kernel's cleanImage, as the host removes them again (finding nothing
-// more). The image as it is keeps its file (pixels, colour profile, orientation,
+// the clean of the format that cleans its kind (0630: the image format's, on at
+// the host), as the host removes them again (finding nothing more). The image as it is keeps its file (pixels, colour profile, orientation,
 // animation); a smaller size is drawn again in a canvas from the decoded
 // picture, turned the right way up, in the same format, and so carries nothing
 // but its pixels (in sRGB: a canvas keeps no colour profile).
-import { cleanImage, IMAGE_MIME, MAX_IMAGE_BYTES, sniffImage, type ImageDetail, type ImageType } from '@kuraa-writer/kernel';
+import { shownTypeFor, type ShownType } from '@kuraa-writer/kernel';
+import { IMAGE_MIME, MAX_IMAGE_BYTES, sniffImage, type CleanedImage, type ImageDetail, type ImageType } from '@kuraa-writer/kernel/images';
 
 /** The longest sides offered, largest first: enough for a screen, a page, a column. */
 export const SMALLER_SIDES = [2560, 1600, 1024] as const;
@@ -50,7 +51,7 @@ export interface ImageCandidate {
   /** The longest side chosen (0: its own size); -1 until one can be. */
   chosen: number;
   /** Why it cannot be added, if it cannot (a key of S.images). */
-  error: 'notImage' | 'unreadable' | 'tooLarge' | 'sourceTooLarge' | null;
+  error: 'notImage' | 'noCleaner' | 'unreadable' | 'tooLarge' | 'sourceTooLarge' | null;
   /** Still being read. */
   reading: boolean;
 }
@@ -64,19 +65,26 @@ export function chosenChoice(c: ImageCandidate): SizeChoice | null {
   return c.choices.find((x) => x.longest === c.chosen && x.file) ?? null;
 }
 
+/** What removes an image's details in this page (0630): the clean of the shown type that cleans its kind, of these. */
+function cleanerFor(types: readonly ShownType[], kind: ImageType): ((bytes: Uint8Array) => CleanedImage | null) | null {
+  const type = shownTypeFor(types.filter((t) => t.clean), `image.${kind}`);
+  return type?.clean ? (bytes) => type.clean!(bytes) : null;
+}
+
 /**
  * Read a candidate and make its choices, changing it as it goes (it is the
  * dialog's reactive object): its own size first, then each smaller one in turn.
+ * `types`: the shown types on, whose `clean` removes an image's details.
  */
-export async function prepare(c: ImageCandidate, isClosed: () => boolean): Promise<void> {
+export async function prepare(c: ImageCandidate, isClosed: () => boolean, types: readonly ShownType[]): Promise<void> {
   try {
-    await read(c, isClosed);
+    await read(c, isClosed, types);
   } finally {
     c.reading = false;
   }
 }
 
-async function read(c: ImageCandidate, isClosed: () => boolean) {
+async function read(c: ImageCandidate, isClosed: () => boolean, types: readonly ShownType[]) {
   if (c.original.size > MAX_SOURCE_BYTES) {
     c.error = 'sourceTooLarge';
     return;
@@ -89,7 +97,12 @@ async function read(c: ImageCandidate, isClosed: () => boolean) {
     return;
   }
   c.preview = URL.createObjectURL(new Blob([bytes], { type: IMAGE_MIME[type] }));
-  const clean = cleanImage(bytes);
+  const cleaner = cleanerFor(types, type);
+  if (!cleaner) {
+    c.error = 'noCleaner';
+    return;
+  }
+  const clean = cleaner(bytes);
   if (clean) c.removed = clean.removed;
   c.asIs = type === 'gif' || type === 'svg';
 
@@ -115,7 +128,7 @@ async function read(c: ImageCandidate, isClosed: () => boolean) {
     else if (picture && !c.asIs) {
       // A file that could not be read as it is, but shows: saved again from its picture.
       c.resaved = true;
-      const made = await draw(picture, picture.width, picture.height, type);
+      const made = await draw(picture, picture.width, picture.height, type, cleaner);
       if (!made) {
         c.error = 'unreadable';
         return;
@@ -134,7 +147,7 @@ async function read(c: ImageCandidate, isClosed: () => boolean) {
     c.choices.push(...smaller);
     for (const choice of c.choices.slice(1)) {
       if (isClosed()) return;
-      const made = await draw(picture, choice.width, choice.height, type);
+      const made = await draw(picture, choice.width, choice.height, type, cleaner);
       // Reactive: change it through the candidate's own array.
       const x = c.choices.find((y) => y.longest === choice.longest)!;
       const full = c.choices[0]!.size ?? Infinity;
@@ -160,7 +173,7 @@ function own(c: ImageCandidate, bytes: Uint8Array<ArrayBuffer>, type: ImageType)
 }
 
 /** The picture drawn at a size, in its format, with its details removed; null if the browser cannot write the format. */
-async function draw(picture: ImageBitmap, width: number, height: number, type: ImageType): Promise<Uint8Array<ArrayBuffer> | null> {
+async function draw(picture: ImageBitmap, width: number, height: number, type: ImageType, clean: (bytes: Uint8Array) => CleanedImage | null): Promise<Uint8Array<ArrayBuffer> | null> {
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -173,7 +186,7 @@ async function draw(picture: ImageBitmap, width: number, height: number, type: I
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, mime, type === 'png' ? undefined : QUALITY));
   canvas.width = canvas.height = 0;
   if (!blob || blob.type !== mime) return null;
-  return cleanImage(new Uint8Array(await blob.arrayBuffer()))?.bytes ?? null;
+  return clean(new Uint8Array(await blob.arrayBuffer()))?.bytes ?? null;
 }
 
 /** An image's size as the page shows it (an SVG's from its width and height, or none). */

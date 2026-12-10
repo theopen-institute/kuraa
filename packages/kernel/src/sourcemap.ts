@@ -49,7 +49,7 @@ export function sourceMapOf(type: DocumentType, doc: Node, parsed: ParsedDocumen
 }
 
 /** A source map found by aligning each top-level block's text with its source range. */
-export function alignedSourceMap(doc: Node, parsed: ParsedDocument): SourceMap {
+function alignedSourceMap(doc: Node, parsed: ParsedDocument): SourceMap {
   const text = parsed.text;
   const blocks: BlockMap[] = [];
   const paired = parsed.blocks.length === doc.childCount;

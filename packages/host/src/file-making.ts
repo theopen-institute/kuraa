@@ -5,7 +5,7 @@ import { randomBytes } from './crypto.js';
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, rm, rmdir, writeFile as writeFileAsync } from 'node:fs/promises';
 import { basename, dirname, extname, join } from 'node:path';
-import { cleanImage, filesFolderOf, isOwnFileName } from '@kuraa-writer/kernel';
+import { filesFolderOf, isOwnFileName } from '@kuraa-writer/kernel';
 import type { PresenceUser } from '@kuraa-writer/session/server';
 import type { ConvertedFile } from '@kuraa-writer/host-kit';
 import { creditFor } from './committer.js';
@@ -14,17 +14,23 @@ import { HttpError } from './errors.js';
 import { present, unportablePath, writeAtomic } from './files.js';
 import type { Host } from './host.js';
 import { readOutput } from './renders.js';
+import { cleanBy } from './writing.js';
+
+/** The files kept only cleaned (0108): images, by their names. */
+const IMAGE_PATH = /\.(png|jpe?g|gif|webp|svg)$/i;
+const DAMAGED = 'an image whose details could not be found (it may be damaged)';
+const NOT_CLEANED = 'an image none of the formats here can remove the details of';
 
 /** The files the app makes. */
 export class FileMaking {
-  constructor(private readonly host: Pick<Host, 'options' | 'resolvePath' | 'peers' | 'log' | 'features' | 'typeFor' | 'serial' | 'runner' | 'requireWritable' | 'relPath' | 'git' | 'dir' | 'filesOfDocument' | 'filesChanged' | 'commitPaths' | 'commitIntoSpace' | 'makeFiles' | 'placeNew'>) {}
+  constructor(private readonly host: Pick<Host, 'options' | 'resolvePath' | 'peers' | 'log' | 'features' | 'typeFor' | 'serial' | 'runner' | 'requireWritable' | 'relPath' | 'git' | 'dir' | 'filesOfDocument' | 'filesChanged' | 'commitPaths' | 'commitIntoSpace' | 'makeFiles' | 'placeNew' | 'shown'>) {}
 
   /**
    * New files, all or none, in one commit for each space they go into (0116:
    * importing): documents, folders' orders, images and other files. Each must
    * be new (nothing overwritten), portable, and somewhere this host's person
-   * may write; an image is kept without its details (0108: cleanImage), and
-   * one whose details could not be found is left out, said in `skipped`.
+   * may write; an image is kept without its details (0108: its format's `clean`, 0630), and
+   * one whose details could not be found, or that no format here cleans, is left out, said in `skipped`.
    */
   async createFiles(files: { path: string; text?: string; bytes?: Uint8Array; copiedFrom?: string }[], o: { message: string; by?: PresenceUser | null; asIs?: boolean }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }> {
     if (!files.length) return { created: [], skipped: [] };
@@ -48,10 +54,10 @@ export class FileMaking {
       }
       let data: string | Uint8Array = f.text ?? f.bytes ?? '';
       // Moved from another workspace (0393): kept byte for byte, as it was there.
-      if (f.bytes && !o.asIs && /\.(png|jpe?g|gif|webp|svg)$/i.test(path)) {
-        const clean = cleanImage(f.bytes);
-        if (!clean) {
-          skipped.push({ path, why: 'an image whose details could not be found (it may be damaged)' });
+      if (f.bytes && !o.asIs && IMAGE_PATH.test(path)) {
+        const clean = cleanBy(this.host.shown, path, f.bytes);
+        if (!clean || clean === 'none') {
+          skipped.push({ path, why: clean ? NOT_CLEANED : DAMAGED });
           continue;
         }
         data = clean.bytes;
@@ -103,10 +109,10 @@ export class FileMaking {
       if (seen.has(path.toLowerCase())) throw new HttpError(400, `${path} is named twice`);
       seen.add(path.toLowerCase());
       let data: string | Uint8Array = f.text ?? f.bytes ?? '';
-      if (f.bytes && /\.(png|jpe?g|gif|webp|svg)$/i.test(path)) {
-        const clean = cleanImage(f.bytes);
-        if (!clean) {
-          skipped.push({ path, why: 'an image whose details could not be found (it may be damaged)' });
+      if (f.bytes && IMAGE_PATH.test(path)) {
+        const clean = cleanBy(this.host.shown, path, f.bytes);
+        if (!clean || clean === 'none') {
+          skipped.push({ path, why: clean ? NOT_CLEANED : DAMAGED });
           continue;
         }
         data = clean.bytes;

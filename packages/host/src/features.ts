@@ -20,7 +20,8 @@ import { lstat, mkdir, open, readdir, readFile, rm, rmdir } from 'node:fs/promis
 import { writeAtomic } from './files.js';
 import { isUtf8 } from 'node:buffer';
 import { dirname, join, posix } from 'node:path';
-import { documentOfFiles, HookBus, inAppFolder, sourceMapOf, WORKSPACE_BIBLIOGRAPHY, type DocumentType, type HookEvent, type ParsedDocument, type ShownText } from '@kuraa-writer/kernel';
+import { documentOfFiles, inAppFolder, sourceMapOf, WORKSPACE_BIBLIOGRAPHY, type DocumentType, type ParsedDocument, type ShownText } from '@kuraa-writer/kernel';
+import { HookBus, type HookEvent } from './hook-bus.js';
 import {
   COMPANION_SUFFIX, COMPANIONS_FILE, FEATURE_ID, FEATURES_FILE, ORDER_FILE, OWN_NAME, SERVICE_NAME, KEPT_NAME, companionFolder, documentOf, extendingProblem, inUseWith, ownFile, ownerOf, pointKey, requiresLoop,
   type WorkspaceContext, type FeatureEvent, type FeatureEvents, type WorkspacePart, type OutsideLinks, type OutsideLinkView,

@@ -4,7 +4,7 @@
 // (acknowledgments.ts), and beside them those of the components loaded: the hub's features and devices, and
 // the page's block renderers, each in its own words.
 import { computed, onBeforeUnmount, ref } from 'vue';
-import { acknowledgmentsOf, type Acknowledgment } from '@kuraa-writer/kernel';
+import { acknowledgmentsOf, type Acknowledgment } from '@kuraa-writer/kernel/acknowledgments';
 import type { HubApi } from './api.js';
 import { acknowledgmentGroups } from './acknowledgments.js';
 import { blockRenderers, onBlockRenderers } from './blockDrawings.js';

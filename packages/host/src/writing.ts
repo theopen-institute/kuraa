@@ -23,7 +23,8 @@ import { creditFor } from './committer.js';
 import { HttpError } from './errors.js';
 import { given, personOf, query } from './input.js';
 import { MAX_FILE_BYTES, present, unportablePath, writeAtomic } from './files.js';
-import { cleanImage, filesFolderOf, IMAGE_MIME, MAX_IMAGE_BYTES, relativeTarget, sniffImage as sniff, type ImageDetail } from '@kuraa-writer/kernel';
+import { filesFolderOf, relativeTarget, shownTypeFor, type ShownType } from '@kuraa-writer/kernel';
+import { IMAGE_MIME, MAX_IMAGE_BYTES, sniffImage as sniff, type CleanedImage, type ImageDetail } from '@kuraa-writer/kernel/images';
 
 export { MAX_IMAGE_BYTES };
 
@@ -60,6 +61,18 @@ export function workspaceFile(host: Host, path: string): { abs: string; rel: str
 export function sniffImage(bytes: Buffer): string | null {
   return sniff(bytes);
 }
+
+/**
+ * An image's bytes as kept (0108), cleaned by the shown type of this host that cleans a file of its name (0630: the image
+ * format's `clean`, no longer the kernel's): 'none' where no type here cleans it, null where it could not be read.
+ */
+export function cleanBy(shown: readonly ShownType[], path: string, bytes: Uint8Array): CleanedImage | null | 'none' {
+  const type = shownTypeFor(shown.filter((t) => t.clean), path);
+  return type?.clean ? type.clean(bytes) : 'none';
+}
+
+/** Said where no format here cleans an image (0630): the core keeps none it cannot clean (0108). */
+export const NO_CLEANER = 'Images cannot be added here: none of its formats can remove their details.';
 
 /** A filename safe on every computer the workspace goes to: lowercase words joined by dashes, with the image's extension. */
 export function safeImageName(name: string, ext: string): string {
@@ -107,7 +120,7 @@ export interface AddedImage {
  * and they are read by whoever reads it: in its space, where it is in one.
  */
 export async function addImage(host: Host, doc: string, name: string, given: Buffer, by?: { name: string; email: string; color: string } | null): Promise<AddedImage> {
-  const { bytes, ext, removed } = cleaned(given);
+  const { bytes, ext, removed } = cleaned(host, given);
   const docPath = host.relPath(doc);
   if (host.peers && !(await host.peers.access(docPath)).canWrite) throw new HttpError(403, `You may not change ${docPath}, so you cannot add to its files.`);
   const folder = filesFolderOf(docPath);
@@ -147,10 +160,12 @@ export async function addImage(host: Host, doc: string, name: string, given: Buf
 }
 
 /** An image checked and cleaned (0108): its bytes as kept and their kind, and what was removed; or refused, with why. */
-function cleaned(given: Buffer): { bytes: Buffer; ext: string; removed: ImageDetail[] } {
+function cleaned(host: Pick<Host, 'shown'>, given: Buffer): { bytes: Buffer; ext: string; removed: ImageDetail[] } {
   if (!given.length) throw new HttpError(400, 'The image is empty.');
-  if (!sniffImage(given)) throw new HttpError(415, 'Only PNG, JPEG, GIF, WebP and SVG images can be added.');
-  const clean = cleanImage(given);
+  const kind = sniff(given);
+  if (!kind) throw new HttpError(415, 'Only PNG, JPEG, GIF, WebP and SVG images can be added.');
+  const clean = cleanBy(host.shown, `image.${kind}`, given);
+  if (clean === 'none') throw new HttpError(415, NO_CLEANER);
   if (!clean) throw new HttpError(415, 'The image could not be read: its file may be damaged.');
   const bytes = Buffer.from(clean.bytes.buffer, clean.bytes.byteOffset, clean.bytes.byteLength);
   if (bytes.length > MAX_IMAGE_BYTES) throw new HttpError(413, 'The image is larger than 20 MB, the most an image may be.');
@@ -183,7 +198,7 @@ export function folderImageName(name: string, ext: string): string {
  * add files, into the space a file made there goes to, the other pages told.
  */
 export async function addImageToFolder(host: Host, folder: string, name: string, given: Buffer, by?: { name: string; email: string; color: string } | null): Promise<AddedFile> {
-  const { bytes, ext, removed } = cleaned(given);
+  const { bytes, ext, removed } = cleaned(host, given);
   const dir = folder.replace(/^\/+|\/+$/g, '') ? host.relPath(folder.replace(/\/+$/, '')) : '';
   const base = folderImageName(name, ext);
   const stem = base.slice(0, -(ext.length + 1));
@@ -291,7 +306,7 @@ export async function addFilesToFolder(host: Host, folder: string, files: FileTo
     let bytes = f.bytes;
     if (IMAGE_NAME.test(safe[safe.length - 1]!)) {
       try {
-        bytes = cleaned(bytes).bytes;
+        bytes = cleaned(host, bytes).bytes;
       } catch (e) {
         skipped.push({ path: f.path, why: e instanceof HttpError ? e.message : String(e) });
         continue;

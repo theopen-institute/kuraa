@@ -59,6 +59,10 @@
 .graph-colour::-moz-color-swatch { border: 0; border-radius: 50%; }
 .graph-new-group { align-self: stretch; padding: var(--sp-5) var(--sp-10); border-radius: var(--r-6); font: inherit; background: var(--accent); color: var(--bg); border: 0; cursor: pointer; font-weight: 600; }
 .graph-new-group:hover { filter: brightness(1.08); }
+.graph-given { display: flex; flex-direction: column; gap: var(--sp-5); padding-top: var(--sp-6); border-top: 1px solid var(--border); }
+.graph-given-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-3); color: var(--muted); font-size: var(--fs-12); }
+.graph-given-list li { display: flex; align-items: center; gap: var(--sp-6); }
+.graph-given-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; }
 
 .graph-zoom { position: absolute; z-index: 1; right: var(--sp-12); bottom: var(--sp-12); display: flex; gap: var(--sp-2); padding: var(--sp-2); border: 1px solid color-mix(in srgb, var(--border) 70%, transparent); border-radius: var(--r-8); background: color-mix(in srgb, var(--panel) 88%, transparent); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 

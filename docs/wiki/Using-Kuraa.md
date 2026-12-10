@@ -409,7 +409,9 @@ path). The pointer on a dot lights it and what it links with; drag a dot, drag t
 scroll or pinch (or + and −) to zoom, ⛶ or 0 to see everything; names show as you zoom in. Click a dot to open it (⌘ in
 a tab, ⌥ beside), or right-click it. The cog at the top right opens **Graph settings**: **Filters** (a search, `path:`
 for a path, `[field:value]` for a document's header, as `[khaani-type:observation]`; **Codes** to add each document's codes, **Attachments**, **Existing files only**, **Orphans**), **Groups**
-(a query and a colour: what it finds drawn in that colour; `[khaani-type:field-memo]` colours a project's field memos),
+(a query and a colour: what it finds drawn in that colour; `[khaani-type:field-memo]` colours a project's field memos;
+under yours, those components give, each with a switch: with Kuraa Khaani on, *Kuraa Khaani's kinds* draws each of its
+six kinds in its line's colour, after your own groups, [0572](../decisions/0572-the-graph.md) §1d),
 **Display** (arrows, when names fade in, the size of dots
 and lines) and **Forces** (how it is laid out). They are yours, for each workspace.
 

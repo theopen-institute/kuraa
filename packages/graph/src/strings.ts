@@ -50,6 +50,7 @@ export const S = {
   groupQueryLabel: 'What the group finds: words in a name, path: for a file’s path, or [field:value] for a document’s header, as [khaani-type:observation]',
   groupColour: 'The group’s colour',
   removeGroup: 'Remove group',
+  givenHelp: 'Colours a component gives, used after your own groups: a document one of yours finds keeps your colour',
   arrows: 'Arrows',
   textFade: 'Text fade threshold',
   nodeSize: 'Node size',

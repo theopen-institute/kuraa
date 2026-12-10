@@ -5,37 +5,38 @@
 //
 // Each feature has one context for as long as the page is open (FeatureContexts): how features stand changing is read
 // through it, never by making it anew, so a surface or view drawn stays drawn and a part started stays started.
-import { isBlockRenderer, isFormat, type Format } from '@kuraa-writer/format-kit';
-import { addBlockRenderer } from './blockDrawings.js';
-import { computed, ref, shallowRef, watch, type Ref } from 'vue';
+import type { Format } from '@kuraa-writer/format-kit';
+import { computed, ref, watch, type Ref } from 'vue';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import { NO_PLATFORM, type Platform } from '@kuraa-writer/platform-kit';
-import { KURAA_FILE_MARKS, SHELL_MENUS_2, SHELL_VIEWS, browserStorage, isPage, type Page, type CodeSession, type CoreHost, type FileMark, type NavigationFile, type Elsewhere, type FeatureMenuEntry, type FeatureMenuItem, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type Surface, type SurfaceFrame, type SurfaceNarrow, type WindowClosing, type DocumentMenuContext, type FeaturePoints, type OpenDocument, type RoomsService, type BlocksService, type NameInFiles, type DocumentRunner, type EditorCommand, type FormatsService, type Room } from '@kuraa-writer/page-kit';
-import { HOST_SLOT_POINTS, servicesByName, isDeviceSlot, isWorkspaceSlot, type DeviceSlot, type FeatureSettings, type Json, type SlotChoices, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
+import { KURAA_FILE_MARKS, SHELL_VIEWS, type Page, type CodeSession, type CoreHost, type FileMark, type NavigationFile, type Elsewhere, type FeatureStatus, type MatchTarget, type OpenIn, type PaletteCommand, type Person, type SearchField, type SettingsPlace, type Surface, type FeaturePoints, type OpenDocument, type RoomsService, type BlocksService, type NameInFiles, type DocumentRunner, type FormatsService, type Room } from '@kuraa-writer/page-kit';
+import { HOST_SLOT_POINTS, isDeviceSlot, isWorkspaceSlot, type DeviceSlot, type FeatureSettings, type Json, type WorkspaceSlot } from '@kuraa-writer/feature-kit';
 import { type SyncStateService } from '@kuraa-writer/page-kit';
-import { claimKeys, commandHelp, commandSlot, commandsOf, isCommandItem, isMenuNote, menuItem, normalKeys, type BoundCommand, type KeyOwner, type MenuLine } from './commands.js';
-import type { FilePlaces, FileSelection } from '@kuraa-writer/format-kit';
+import type { KeyOwner } from './commands.js';
 import type { EditorView } from 'prosemirror-view';
 import type { HostApi } from './api.js';
-import { EDITOR_FOOTER, SHOWN_PLACES, type FooterLine, type ShownParts, type ShownView } from '@kuraa-writer/editor/contract';
-import { contributedTo, contributes, ownTo, pointRefusals, providerFor, providersFor, slotProvided, surfaceToTurnOn, tabsOf, type Slot } from './pointsInUse.js';
-import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, loadHiddenFeatures, contributionsFor, namesPoint, pageFeatures, saveHiddenFeatures, type ActiveFeature, type FeatureApp, type FeatureChoices, type RunningFeature, type ShellWindow } from './features.js';
-import { loadPersonFeatures, savePersonFeatures, type DeviceFeatures } from './featureScopes.js';
+import { EDITOR_FOOTER, type FooterLine, type ShownView } from '@kuraa-writer/editor/contract';
+import { contributedTo, pointRefusals, providerFor, providersFor, slotProvided, surfaceToTurnOn, tabsOf, type Slot } from './pointsInUse.js';
+import { activeFeatures, FeatureContexts, featureRelations, FeatureMessages, contributionsFor, namesPoint, type ActiveFeature, type FeatureApp, type ShellWindow } from './features.js';
+import type { DeviceFeatures } from './featureScopes.js';
 import type { HubApi } from './hubApi.js';
-import { isNarrow, narrowForm, readSurfaces, type PanelPlace, type PlacedSurface, type Refusal, type SurfacePanel } from './surfaces.js';
-import { editorLayer, editorLayers, layerFor } from './editorLayer.js';
+import { readSurfaces, type Refusal } from './surfaces.js';
+import { editorLayer } from './editorLayer.js';
 import { explain } from './errors.js';
 import { addChunkDrawer } from './code.js';
 import { pageBackups } from './backupService.js';
 import { makeQueryClient } from './forApi.js';
 import { showHost } from '@kuraa-writer/feature-ui/queries';
 import type { QueryClient } from '@tanstack/vue-query';
-import { keyLabel, keyMatches } from './keys.js';
+import { keyLabel } from './keys.js';
 import { S } from './strings.js';
-import type { ContextItem } from './ContextMenu.vue';
 import type { PopupMenu } from '@kuraa-writer/platform-kit';
 import { SPEND, type Budget, type Moment } from '@kuraa-writer/page-kit';
-import { PAGE_SERVED, pageAsServed, unservedOnPage } from './pointsServed.js';
+import { useComponentClients } from './componentClients.js';
+import { useFeatureCommands } from './featureCommands.js';
+import { useFeatureStatus } from './featureStatus.js';
+import { SURFACE, usePanels } from './panels.js';
+import { useShownFrame } from './shownFrame.js';
 
 
 /** Kuraa's own render formats' names, for a host of an earlier release that does not say them (0196, step 9). */
@@ -173,177 +174,16 @@ export interface SlotOffer {
 /** The slots Settings offers a choice for in one scope (0417 §7): those more than one feature fills; one, or none, offers none. */
 export const offeredSlots = (offers: readonly SlotOffer[], scope: SlotOffer['scope']): SlotOffer[] => offers.filter((o) => o.scope === scope && o.candidates.length > 1);
 
-/** A surface open as a panel (`surface:<id>`), how many times it has been asked for (0089), and what it was last opened with (0417 §2). */
-type OpenPanel = { feature: string; panel: string; asks: number; arg?: Json };
-/** A panel open that can be shown now, with its feature in use and its surface as a panel. */
-export type ShownPanel = { active: ActiveFeature; panel: SurfacePanel; asks: number };
-
-/** Where a surface is shown with the document, listed under Show in its ⋯ menu as panels beside it are (0417 §2). */
-const SHOWN_BESIDE = new Set(['side', 'beside', 'over']);
-/** The inspector open on this device (0210): `feature:surface:<id>`, or nothing. */
-const INSPECTOR_KEY = 'kuraa:inspector';
-function readInspector(): OpenPanel | null {
-  const v = browserStorage().local.get(INSPECTOR_KEY);
-  const at = v ? v.indexOf(':') : -1;
-  return v && at > 0 ? { feature: v.slice(0, at), panel: v.slice(at + 1), asks: 0 } : null;
-}
-
 export function useFeatureHost(o: FeatureHostOptions) {
   const { api, ready } = o;
   // The host the page shows, said to feature-ui's cache (0524): what a component's part reads through useForHost is
   // kept under it, so an answer from the workspace shown before never lands on this one's.
   const stopShowingHost = showHost(() => api.value);
 
-  // How each feature stands for the open workspace: asked when it opens, and again when told something changed.
-  const status = shallowRef<FeatureStatus[]>([]);
-  /** The host has said how features stand for this workspace. */
-  const known = ref(false);
-  /** The features this person hid before 0592, until they are carried over to their switches (hiddenAsChoices, in App). */
-  const hidden = ref(loadHiddenFeatures());
-  /** The features for you switched on or off (0417 §10), as this page has them: yours, kept as your settings are. */
-  const personChosen = shallowRef<Record<string, boolean>>(loadPersonFeatures());
-  /** Which features for you and for this device are switched on or off. */
-  const choices = computed((): FeatureChoices => ({ person: personChosen.value, device: o.device?.choices() ?? {} }));
-  /** How the features for you and for this device stand with no workspace open, as the hub says (0417 §10). */
-  const scopedStatus = shallowRef<FeatureStatus[]>([]);
-  /** What the open workspace chose for its slots (0417 §7), as its host says: asked with how features stand. */
-  const workspaceSlots = shallowRef<SlotChoices>({});
-  watch(() => o.hub?.() ?? null, (hub) => {
-    if (!hub) return;
-    hub.scopedFeatures().then((list) => {
-      if ((o.hub?.() ?? null) === hub && list && JSON.stringify(list) !== JSON.stringify(scopedStatus.value)) scopedStatus.value = list;
-    }, () => undefined);
-  }, { immediate: true });
   const messages = new FeatureMessages();
-  let asked = 0;
-  /** Asking again after the host did not answer (0189): how long until then, and the timer. */
-  let retryMs = 0;
-  let retry: ReturnType<typeof setTimeout> | undefined;
-  async function load() {
-    const at = api.value;
-    const n = ++asked;
-    clearTimeout(retry);
-    let list: FeatureStatus[];
-    let slots: SlotChoices;
-    try {
-      [list, slots] = await Promise.all([at.features(), at.slots()]);
-    } catch (e) {
-      // No answer is not "no features": what is drawn stays as it is (or as assumed, until the host has said), and the
-      // host is asked again, a little later each time. Taken as none, every feature stopped, navigation went and every
-      // open document was opened again, until something else happened to ask.
-      if (at !== api.value || n !== asked) return;
-      retryMs = Math.min(retryMs ? retryMs * 2 : 1000, 30_000);
-      console.warn(`[kuraa] the host did not say how features stand; asking again in ${retryMs / 1000}s`, e);
-      retry = setTimeout(() => {
-        if (at === api.value && n === asked) void load();
-      }, retryMs);
-      return;
-    }
-    if (at !== api.value || n !== asked) return;
-    retryMs = 0;
-    // Only a change is taken: the same answer keeps what is drawn from it.
-    if (JSON.stringify(list) !== JSON.stringify(status.value)) status.value = list;
-    if (JSON.stringify(slots) !== JSON.stringify(workspaceSlots.value)) workspaceSlots.value = slots;
-    known.value = true;
-  }
-  /**
-   * Components' page parts the host serves (0196, step 6), loaded once each for this page: a module of this page's
-   * origin (the only scripts its policy lets run), its default export a page part (definePage) or a list of them, which
-   * import what the page shares (its import map). The app's own, built into the page, come first where both have an id.
-   */
-  const loaded = shallowRef<Record<string, Page>>({});
-  /** The page modules loaded, or being loaded now: one that failed to load is taken off, to be tried again. */
-  const tried = new Set<string>();
-  /** Asking again for the page parts after the host did not list them or one did not load: as `load`'s (0189). */
-  let clientsRetryMs = 0;
-  let clientsRetry: ReturnType<typeof setTimeout> | undefined;
-  // Each page part run as a record of 5.0's shape (0417 §3: its contributions, services and styles while it runs).
   const momentListeners = new Set<(m: Moment) => void>();
-  const asFeature = pageFeatures();
-  const clients = (): Record<string, RunningFeature> => Object.fromEntries(Object.entries({ ...loaded.value, ...o.clients() }).map(([id, page]) => [id, asFeature(page)]));
-  async function loadClients(at: HostApi): Promise<void> {
-    clearTimeout(clientsRetry);
-    let list: { id: string; url: string; requires?: { [point: string]: string }; uses?: { [point: string]: string } }[];
-    /** A part not loaded this time that may load another: asked again a little later each time, as `load` is. */
-    let failed = false;
-    try {
-      list = await at.componentClients();
-    } catch {
-      failed = true;
-      list = [];
-    }
-    const add: Record<string, Page> = {};
-    const formats: Format[] = [];
-    for (const { id, url, requires, uses } of list) {
-      const href = new URL(url, at.baseUrl).href;
-      if (tried.has(href)) continue;
-      tried.add(href);
-      // The core's points its manifest requires that this page does not serve, newest or an older major (0403: a page
-      // may be another version than its host, the app's showing a server's; 0434 §2): its module not used, saying which.
-      const unserved = unservedOnPage(requires);
-      if (unserved.length) {
-        console.warn(`[kuraa] the component ${id}'s page part was written for ${unserved.map(([p, v]) => `${p} ${v}`).join(', ')}; this page offers ${unserved.map(([p]) => `${p} ${PAGE_SERVED.offered[p] ?? `${PAGE_SERVED.served[p]?.join(', ')} alone`}`).join(', ')}: not used`);
-        continue;
-      }
-      if (new URL(href).origin !== location.origin) {
-        console.warn(`[kuraa] the component ${id}'s page part is not loaded: it is from another host than this page`);
-        continue;
-      }
-      try {
-        const mod = (await import(/* @vite-ignore */ href)) as { default?: unknown };
-        const given = mod.default ?? mod;
-        for (const f of Array.isArray(given) ? given : [given]) {
-          if (isPage(f) && requires && !requires['kuraa.page']) {
-            // Its manifest says its page part brings block renderers alone (0475): a page part it gives is not used.
-            console.warn(`[kuraa] the component ${id}'s page module gives a page part (definePage), but its manifest does not require "kuraa.page": not used`);
-          } else if (isPage(f)) {
-            // A feature's page part (0417 §3: definePage).
-            // In the majors its manifest names (0434 §4): through the translations where one is older than the newest.
-            add[f.id] = pageAsServed(f, { requires, uses });
-          } else if (isBlockRenderer(f)) {
-            // A block renderer (0196, step 12): drawn in the editor from now on, where its version is one this page serves.
-            addBlockRenderer(f, id);
-          } else if (isFormat(f)) {
-            // A format's page half (its type, and its editor or view); the services it offers other formats only those
-            // under its component's id (0426 step 6), as a feature's.
-            const services = f.services ? Object.fromEntries(Object.entries(servicesByName(f.services) ?? {}).filter(([name]) => name.startsWith(`${id}.`))) : undefined;
-            formats.push(services ? { ...f, services } : f);
-          } else console.warn(`[kuraa] the component ${id}'s page module gives something that is neither a page part (definePage), a format (defineFormat) nor a block renderer (defineBlockRenderer)`);
-        }
-      } catch (e) {
-        // Not loaded (the host restarting, the network gone a moment): not taken as tried, so asked for again.
-        tried.delete(href);
-        failed = true;
-        console.warn(`[kuraa] the component ${id}'s page module could not be loaded`, e);
-      }
-    }
-    if (Object.keys(add).length) loaded.value = { ...loaded.value, ...add };
-    if (formats.length && o.formats) o.formats.value = [...o.formats.value, ...formats];
-    if (at !== api.value || !ready.value) return;
-    if (!failed) {
-      clientsRetryMs = 0;
-      return;
-    }
-    clientsRetryMs = Math.min(clientsRetryMs ? clientsRetryMs * 2 : 1000, 30_000);
-    clearTimeout(clientsRetry);
-    clientsRetry = setTimeout(() => {
-      if (at === api.value && ready.value) void loadClients(at);
-    }, clientsRetryMs);
-  }
-  watch([api, ready], () => {
-    clearTimeout(clientsRetry);
-    clientsRetryMs = 0;
-    if (ready.value) void loadClients(api.value);
-  }, { immediate: true });
-
-  watch([api, ready], () => {
-    clearTimeout(retry);
-    retryMs = 0;
-    status.value = [];
-    workspaceSlots.value = {};
-    known.value = false;
-    if (ready.value) void load();
-  }, { immediate: true });
+  const { clients, stop: stopClients } = useComponentClients(o);
+  const { status, known, hidden, personChosen, choices, workspaceSlots, load, settled, statusNow, scoped, turn, setHidden, setPersonChoices, stop: stopStatus } = useFeatureStatus(o);
 
   /** Told when the host says a tool changed (downloaded, removed): components that follow tools (0089). */
   const toolListeners = new Set<() => void>();
@@ -521,14 +361,6 @@ export function useFeatureHost(o: FeatureHostOptions) {
   };
   /** Told, by feature, when the page parts in use change, so contributions to its points may have (0146). */
   const contributionListeners = new Map<string, Set<() => void>>();
-  /** The host has said how features stand for the open workspace. */
-  const settled = computed(() => known.value && ready.value);
-  /**
-   * How features stand now: as the open workspace's host says, once it has; until then, and with none open, the features
-   * for you and for this device as the hub says (0417 §10), so that those on run there too, and run on across a change of
-   * workspace, as both list them.
-   */
-  const statusNow = computed(() => (settled.value ? status.value : scopedStatus.value));
   // The page parts in use offer each other services (0298): those of `features`, as they stand when one is asked for.
   const contexts = new FeatureContexts(app, messages, () => statusNow.value, (): readonly ActiveFeature[] => features.value);
 
@@ -545,8 +377,6 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const citing = computed(() => slotProvided('citing', provider('citing')?.given ?? null));
   /** The page parts in use, for their parts of Settings: since 0592 those in use, as none is hidden for one person. */
   const forSettings = features;
-  /** The features for you and for this device (0417 §10), as they stand now: for Settings › Components and Settings › Host. */
-  const scoped = computed(() => statusNow.value.filter((s) => (s.scope ?? 'workspace') !== 'workspace'));
   /** How each feature stands with the others (0146): what it needs, adds to, and what builds on it, for Settings › Components. */
   // With what the shell refused of each (0417 §2: keys others have, surfaces it cannot place).
   const relations = computed(() => {
@@ -574,23 +404,6 @@ export function useFeatureHost(o: FeatureHostOptions) {
       }
     }
   });
-  /** Turn a feature on or off for the workspace (Settings › Components), and follow it once it is. */
-  async function turn(id: string, on: boolean) {
-    const at = api.value;
-    const s = await at.setFeature(id, { on }, o.person());
-    if (at !== api.value) return;
-    o.notify(on ? S.features.turnedOn(s.label) : S.features.turnedOff(s.label));
-    await load();
-  }
-  function setHidden(ids: string[]) {
-    hidden.value = ids;
-    saveHiddenFeatures(ids);
-  }
-  /** The features for you switched on or off, whole (yours from another computer, or changed here): kept in this browser too. */
-  function setPersonChoices(switches: Record<string, boolean>) {
-    personChosen.value = switches;
-    savePersonFeatures(switches);
-  }
 
   // The page alone (0120): asked by a component (composition mode); the app hides all else and goes full screen.
   const pageAlone = ref(false);
@@ -608,218 +421,11 @@ export function useFeatureHost(o: FeatureHostOptions) {
     }
   }
 
-  // Surfaces placed as panels (0082, 0089; 0417 §2): one beside the document at a time, and any over it (the Outline).
-  const side = shallowRef<OpenPanel | null>(null);
-  const over = shallowRef<OpenPanel[]>([]);
-  // The inspector (0210): a column of its own beside the side panel, one at a time, open until closed, and
-  // remembered on this device (`feature:surface:<id>`), so it is there again after a reload or in another workspace.
-  const inspector = shallowRef<OpenPanel | null>(readInspector());
-  watch(inspector, (open) => {
-    if (open) browserStorage().local.set(INSPECTOR_KEY, `${open.feature}:${open.panel}`);
-    else browserStorage().local.remove(INSPECTOR_KEY);
-  });
-  // The shell's surfaces (0417 §2): what the features in use contribute to `shell.surfaces`, read as what is in use
-  // changes. Those in `side`, `beside`, `foot`, `over` and `dialog` are placed as panels, by `surface:<id>` among their
-  // feature's, one at a time in each place of the layer; the one in navigation in its slot (`navigation`); those over
-  // an editor in that editor's layer (editorLayer.ts).
-  const surfacesRead = computed(() => readSurfaces(features.value));
-  const surfaces = computed(() => surfacesRead.value.surfaces);
-  const surfaceById = (id: string) => surfaces.value.find((x) => x.surface.id === id);
-  const SURFACE = 'surface:';
-  /** Each surface placed as a panel, made once for it (so what is drawn is not drawn again as how features stand changes). */
-  const asPanels = new WeakMap<Surface, SurfacePanel>();
-  /** How each surface placed as a panel was last closed (by `feature:panel`), for its stop. */
-  const closings = new Map<string, WindowClosing>();
-  const PANEL_PLACE: { readonly [place: string]: PanelPlace } = { dialog: 'dialog', over: 'over', beside: 'side', side: 'inspector', foot: 'foot' };
-  function surfacePanel(placed: PlacedSurface): SurfacePanel | null {
-    const { active, surface } = placed;
-    const place = PANEL_PLACE[surface.place.layer ?? surface.place.region ?? ''];
-    if (!place) return null;
-    let made = asPanels.get(surface);
-    if (!made) {
-      const panel = `${SURFACE}${surface.id}`;
-      const record = () => [side.value, inspector.value, ...over.value].find((x) => x?.feature === active.feature.id && x.panel === panel) ?? null;
-      made = {
-        id: panel,
-        label: surface.label,
-        about: surface.about ?? 'workspace',
-        ...(surface.shown ? { shown: true } : {}),
-        ...(surface.versions ? { versions: true } : {}),
-        ...(surface.icon ? { icon: surface.icon } : {}),
-        place,
-        mount(element, panelCtx) {
-          const frame: SurfaceFrame = {
-            id: surface.id,
-            arg: () => record()?.arg,
-            // Opened again while open: each ask after the one it was opened with.
-            onShown: (fn) => {
-              let seen = record()?.asks ?? 0;
-              return panelCtx.onAsk(() => {
-                const now = record();
-                if (!now || now.asks <= seen) return;
-                seen = now.asks;
-                fn(now.arg);
-              });
-            },
-            close: () => closeSurface(surface.id, 'done'),
-            narrow: () => isNarrow(surface),
-            editor: null,
-            navigation: null,
-            document: {
-              path: () => panelCtx.path(),
-              view: () => panelCtx.view(),
-              state: () => panelCtx.state(),
-              header: () => panelCtx.header(),
-              sync: () => panelCtx.document(),
-              opened: () => panelCtx.open(),
-              onChange: (fn) => panelCtx.onDocument(fn),
-              showVersion: (v) => panelCtx.showVersion(v),
-              shownVersion: () => panelCtx.shownVersion(),
-            },
-            hold: (on) => panelCtx.holdOpen(on),
-          };
-          const stop = surface.mount(element, frame);
-          return () => {
-            const key = `${active.feature.id}:${panel}`;
-            const how = closings.get(key) ?? 'away';
-            closings.delete(key);
-            stop?.(how);
-          };
-        },
-      };
-      asPanels.set(surface, made);
-      ofPanels.set(made, surface);
-    }
-    return made;
-  }
-  const ofPanels = new WeakMap<SurfacePanel, Surface>();
-  /** A panel's narrow form (0417 §2): for its frame's look on a small screen. */
-  const panelNarrow = (panel: SurfacePanel): SurfaceNarrow | null => {
-    const surface = ofPanels.get(panel);
-    return surface ? narrowForm(surface) : null;
-  };
-  const findPanel = (feature: string, panel: string): SurfacePanel | undefined => {
-    if (!panel.startsWith(SURFACE)) return undefined;
-    const placed = surfaceById(panel.slice(SURFACE.length));
-    return placed && placed.active.feature.id === feature ? surfacePanel(placed) ?? undefined : undefined;
-  };
-  /** Whether a panel may be shown now: a workspace's always; a document's with a document, beside a shown file where it says so (0214), or beside a version of it where it says so (0317). */
-  const panelHere = (panel: SurfacePanel) => panel.about !== 'document' || o.documentShown() || (!!panel.shown && !!o.fileShown?.())
-    || (!!panel.versions && !!o.versionShown?.());
-  /** Whether a command may be used now: a document's with a document; a surface's where it may be shown. */
-  const commandHere = (c: BoundCommand) => {
-    if (c.about !== 'document') return true;
-    if (o.documentShown()) return true;
-    // A surface's about the document (beside a shown file, or a version, where it says so).
-    const panel = c.surface ? findPanel(c.feature, `${SURFACE}${c.surface}`) : undefined;
-    return !!panel && panelHere(panel);
-  };
-  function shown(open: OpenPanel | null): ShownPanel | null {
-    if (!open) return null;
-    const active = features.value.find((f) => f.feature.id === open.feature);
-    const panel = active ? findPanel(open.feature, open.panel) : undefined;
-    if (!active || !panel || !panelHere(panel)) return null;
-    return { active, panel, asks: open.asks };
-  }
-  const sidePanel = computed(() => shown(side.value));
-  const inspectorPanel = computed(() => {
-    const p = shown(inspector.value);
-    return p?.panel.place === 'inspector' ? p : null;
-  });
-  const overPanels = computed(() => over.value.map(shown).filter((p): p is ShownPanel => !!p && p.panel.place !== 'dialog' && p.panel.place !== 'foot'));
-  /** At the foot of the page (0120): a count, a status. */
-  const footPanels = computed(() => over.value.map(shown).filter((p): p is ShownPanel => !!p && p.panel.place === 'foot'));
-  /** Dialogs (0092): over the whole page, each as it was asked for. */
-  const dialogPanels = computed(() => over.value.map(shown).filter((p): p is ShownPanel => !!p && p.panel.place === 'dialog'));
-  function panelOpen(feature: string, panel: string): boolean {
-    const same = (s: ShownPanel | null) => s?.active.feature.id === feature && s.panel.id === panel;
-    return same(sidePanel.value) || same(inspectorPanel.value) || overPanels.value.some(same) || dialogPanels.value.some(same) || footPanels.value.some(same);
-  }
-  /**
-   * Ask for a surface placed as a panel: open it (beside the document, in place of the one there, or over it), or ask
-   * it again if it is open, with what it is opened with (`arg`).
-   */
-  function askPanel(feature: string, panel: string, arg?: Json) {
-    o.panelAsked?.();
-    const spec = findPanel(feature, panel);
-    if (!spec) return;
-    const same = (x: OpenPanel | null) => x?.feature === feature && x.panel === panel;
-    const again = (x: OpenPanel): OpenPanel => ({ ...x, asks: x.asks + 1, arg });
-    const first: OpenPanel = { feature, panel, asks: 1, ...(arg !== undefined ? { arg } : {}) };
-    if (spec.place === 'inspector') {
-      const was = inspector.value;
-      inspector.value = was && same(was) && inspectorPanel.value ? again(was) : first;
-    } else if (spec.place === 'over' || spec.place === 'dialog' || spec.place === 'foot') {
-      const was = over.value.find(same);
-      over.value = was ? over.value.map((x) => (x === was ? again(x) : x)) : [...over.value, first];
-    } else {
-      const was = side.value;
-      side.value = was && same(was) && sidePanel.value ? again(was) : first;
-    }
-  }
-  /** Close a panel, if it is open, its surface told how (0417 §2: `escape`, `away`, `replaced`, `done`). */
-  function closePanel(feature: string, panel: string, how: WindowClosing = 'done') {
-    if (panelOpen(feature, panel)) closings.set(`${feature}:${panel}`, how);
-    if (side.value?.feature === feature && side.value.panel === panel) side.value = null;
-    if (inspector.value?.feature === feature && inspector.value.panel === panel) inspector.value = null;
-    over.value = over.value.filter((x) => !(x.feature === feature && x.panel === panel));
-  }
-  /**
-   * A surface opened by its id (0417 §2), with what to open it with: in its place, the one before in its place of the
-   * layer closed (`replaced`), and in the dialog layer the window's popovers and dialogs too; told again where it is
-   * open. Nothing where no surface in use has that id, or its narrow form is `hidden` and the window is that narrow.
-   */
-  function openSurface(id: string, arg?: Json, how?: { editor?: EditorView }): void {
-    const placed = surfaceById(id) ?? (navigation.value?.surface?.id === id ? { surface: navigation.value.surface } : null);
-    if (!placed) {
-      console.warn(`[kuraa] no surface in use is "${id}": not opened`);
-      return;
-    }
-    const { surface } = placed;
-    if (narrowForm(surface) === 'hidden' && isNarrow(surface)) return;
-    const { layer, region } = surface.place;
-    if (region === 'navigation') {
-      // Navigation's is the one in use, chosen in its slot (0417 §7): opened, it is shown.
-      if (navigation.value?.surface?.id === id) o.showNavigation?.();
-      return;
-    }
-    if (!('active' in placed)) return;
-    if (layer === 'over-editor') {
-      const target = layerFor(how?.editor, o.documentView?.());
-      if (!target) console.warn(`[kuraa] the surface ${id} goes over an editor, and none is shown: not opened`);
-      target?.open(placed, arg);
-      return;
-    }
-    if (layer === 'dialog' || layer === 'over') {
-      for (const other of surfaces.value) {
-        if (other.surface.id !== id && other.surface.place.layer === layer) closePanel(other.active.feature.id, `${SURFACE}${other.surface.id}`, 'replaced');
-      }
-      if (layer === 'dialog' && !surfaceOpen(id)) o.window.closeTransients?.();
-    }
-    askPanel(placed.active.feature.id, `${SURFACE}${id}`, arg);
-  }
-  /** A surface closed by its id, where it is open (over every editor; navigation put away). */
-  function closeSurface(id: string, how: WindowClosing = 'done'): void {
-    if (navigation.value?.surface?.id === id) {
-      o.hideNavigation?.();
-      return;
-    }
-    const placed = surfaceById(id);
-    if (!placed || placed.surface.place.region === 'navigation') return;
-    if (placed.surface.place.layer === 'over-editor') {
-      for (const l of editorLayers()) l.close(id, how);
-    } else {
-      closePanel(placed.active.feature.id, `${SURFACE}${id}`, how);
-    }
-  }
-  /** Whether a surface is open: navigation's shown, over any editor, or placed as a panel. */
-  function surfaceOpen(id: string): boolean {
-    if (navigation.value?.surface?.id === id) return o.navigationShown?.() ?? true;
-    const placed = surfaceById(id);
-    if (!placed || placed.surface.place.region === 'navigation') return false;
-    if (placed.surface.place.layer === 'over-editor') return editorLayers().some((l) => l.isOpen(id));
-    return panelOpen(placed.active.feature.id, `${SURFACE}${id}`);
-  }
+  const {
+    surfacesRead, surfaces, surfaceById, findPanel, panelHere, panelNarrow,
+    sidePanel, inspectorPanel, overPanels, dialogPanels, footPanels, askPanel, closePanel, panelOpen,
+    openSurface, closeSurface, surfaceOpen,
+  } = usePanels(o, { features, navigation: () => navigation.value });
   /** The workspace's search (0156): the slot's provider (0417 §7). Navigation draws its field, and shows what it finds. */
   const search = computed(() => {
     const p = provider('search');
@@ -865,53 +471,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
     .filter(({ surface: x }) => x.place.region === 'beside' && (x.about ?? 'workspace') === 'workspace' && x.icon)
     .map(({ active, surface: x }) => ({ feature: active.feature.id, id: `${SURFACE}${x.id}`, label: x.label, keys: commands.value.find((c) => c.surface === x.id)?.keys, icon: x.icon! })));
 
-  /** A feature's group, as its contributions to `shell.menus` say it (the first that does): its sheet's heading, its menus'. */
-  const groupOf = (f: ActiveFeature): string | undefined => ownTo(f, SHELL_MENUS_2).find((m) => m.group !== undefined)?.group;
-  // Commands (0091): each feature's, and one for each of its surfaces with keys and its views, with their keys bound
-  // once (the first to claim keys has them; keys the app or a format has are never taken), filling menu items that name
-  // them, and on the sheet. Each feature's from the shell's points (0417 §1: `shell.menus`, its search from
-  // `shell.search`).
-  const allCommands = computed<BoundCommand[]>(() => features.value.flatMap((f) => commandsOf(f.feature, groupOf(f) ?? f.status.label, {
-    menus: ownTo(f, SHELL_MENUS_2),
-    // Only the slot's search has its keys (0417 §7).
-    search: search.value?.active === f ? search.value.spec : null,
-    surfaces: surfaces.value.filter((x) => x.active === f).map((x) => x.surface),
-    documentPath: () => o.documentPath?.() ?? null,
-    views: contributedTo([f], SHELL_VIEWS).map((x) => x.value),
-  })));
-  // One keyboard map (0417 §2, 0418 §4): the app's keys and the formats' first, then each feature's, surfaces' among
-  // them, in the order features are listed; a claim on keys something has already is refused as the feature comes into
-  // use, said in the console and in Settings › Components.
-  // Each command's keys as you changed them (0526), or as its feature says them; none where you gave those to another.
-  const chosen = computed(() => allCommands.value.map((c): BoundCommand => {
-    const keys = o.shortcutOf ? o.shortcutOf(commandSlot(c), c.keys) || undefined : c.keys;
-    return { ...c, keys, ...(c.keys ? { initialKeys: c.keys } : {}) };
-  }));
-  const claimed = computed(() => claimKeys(chosen.value, o.takenKeys?.() ?? []));
-  /** The commands, those refused their keys without them (they are still done from menus). */
-  const commands = computed(() => {
-    const refused = new Set(claimed.value.refused.map((r) => r.command));
-    return chosen.value.map((c) => (refused.has(c) ? { ...c, keys: undefined } : c));
-  });
-  /**
-   * Keys as a component names them, as they are now (0526): a command's, as it said them, the keys it has now (none: '');
-   * any other, an editor module's say, as the page has it.
-   */
-  function shownKeys(keys: string): string {
-    const n = normalKeys(keys);
-    const c = commands.value.find((x) => x.initialKeys && normalKeys(x.initialKeys) === n);
-    if (c) return c.keys ?? '';
-    return o.shownKeys?.(keys) ?? keys;
-  }
-  const said = new Set<string>();
-  watch(() => claimed.value.refused, (refused) => {
-    for (const { command: c, by } of refused) {
-      const k = `${c.feature}:${c.id}:${c.keys}`;
-      if (said.has(k)) continue;
-      said.add(k);
-      console.warn(`[kuraa] the feature ${c.feature}'s command ${c.id} is not bound to ${c.keys}: ${by} has those keys`);
-    }
-  }, { immediate: true });
+  const { commands, claimed, shownKeys, editorCommandList, runCommand, commandKey, featureCommandList, menuLines, menuItems, documentMenu, fileMenu, help } = useFeatureCommands(o, { features, search, surfaces, surfaceById, findPanel, panelHere, openSurface, closeSurface, surfaceOpen, askSearch, askView });
   const saidSurface = new Set<string>();
   /** What is refused of the features' contributions to the shell's other points (its views among them), the editor's and file marks. */
   const pointsRefused = computed(() => pointRefusals(features.value));
@@ -929,49 +489,6 @@ export function useFeatureHost(o: FeatureHostOptions) {
     ...pointsRefused.value,
     ...claimed.value.refused.map(({ command: c, by }) => ({ feature: c.feature, text: S.features.keysRefused(keyLabel(c.keys!), c.label, by) })),
   ]);
-  /** The `editor` commands (0091), each by its feature and id: an editor binds those with keys while it has the focus. */
-  const editorCommandList = computed((): EditorCommand[] => commands.value.filter((c) => c.about === 'editor').map((c) => ({ feature: c.feature, id: c.id, label: c.label, ...(c.keys ? { keys: c.keys } : {}) })));
-
-  function runCommand(c: BoundCommand) {
-    if (c.surface) openSurface(c.surface);
-    else if (c.search) askSearch();
-    else if (c.view) askView(`${c.feature}:${c.view}`);
-    else if (c.about === 'editor') o.runEditorCommand?.(c.feature, c.id);
-    else if (!commandHere(c)) return;
-    else c.run?.();
-  }
-  /**
-   * A key pressed on the page that a command answers to: done. A surface's keys open it; if it is open, close it, or
-   * ask it again where it does not toggle (0089, 0417 §2). An `editor` one's, pressed outside the editor (which does it
-   * itself), is done in the open document's editor, where it is shown and the command applies (0313: ⌘F with the
-   * focus elsewhere). True if it was a command's.
-   */
-  function commandKey(e: KeyboardEvent): boolean {
-    for (const c of commands.value) {
-      if (!c.keys || !keyMatches(e, c.keys)) continue;
-      if (c.about === 'editor') {
-        if (!o.documentShown() || !o.runEditorCommand?.(c.feature, c.id)) continue;
-        e.preventDefault();
-        return true;
-      }
-      // A document's command waits for a document (the keys do nothing without one).
-      if (!commandHere(c)) return false;
-      e.preventDefault();
-      if (c.surface) {
-        // A surface's keys open it, and close it while it is open where it toggles (0417 §2).
-        if (surfaceOpen(c.surface) && surfaceById(c.surface)?.surface.opens?.toggle !== false) closeSurface(c.surface);
-        else openSurface(c.surface);
-      } else if (c.search) {
-        askSearch();
-      } else if (c.view) {
-        askView(`${c.feature}:${c.view}`);
-      } else {
-        c.run?.();
-      }
-      return true;
-    }
-    return false;
-  }
   /**
    * A menu of the page's drawn another way (0369, step 4: the System pop-up menus): by the slot's provider (0417 §7, this
    * device's choice); null where none draws it (the page draws it).
@@ -995,62 +512,6 @@ export function useFeatureHost(o: FeatureHostOptions) {
         console.error('[kuraa] a feature failed on a moment', e);
       }
     }
-  }
-  /**
-   * Every feature's commands that may be used now, by name (0192: Go to file's, after `>`): a document's and
-   * the editor's only while a document is shown; Go to file's own dialog, and a search's field, not among them.
-   */
-  function featureCommandList(): PaletteCommand[] {
-    return commands.value
-      // Not a surface's that is open (Go to file's own, listing them).
-      .filter((c) => !c.search && (c.about === 'editor' ? o.documentShown() : commandHere(c)) && !(c.surface && surfaceOpen(c.surface)))
-      .map((c) => ({ id: `${c.feature}:${c.id}`, label: c.label, keys: c.keys, group: c.group, run: () => runCommand(c) }));
-  }
-  /** A feature's menu entries as lines to draw: a command named by its label, keys and what it does (0091); notes as they are. */
-  function menuLines(feature: string, entries: FeatureMenuEntry[]): MenuLine[] {
-    return entries.flatMap((e) => menuItem(e, (id) => commands.value.find((c) => c.feature === feature && c.id === id), runCommand) ?? []);
-  }
-  /** A feature's menu entries as items, where a menu has no lines of words (a file's, ＋). */
-  function menuItems(feature: string, entries: FeatureMenuEntry[]): FeatureMenuItem[] {
-    return menuLines(feature, entries).filter((l): l is FeatureMenuItem => !isMenuNote(l));
-  }
-
-  /**
-   * What features add to the open document's ⋯ menu (0192): their surfaces shown with the document, together under
-   * Show, each ticked while it is open; and the rest, each feature's lines in a group of their own, those of features with one heading on the
-   * shortcuts sheet (Preview's and the Outline's) together. Made as the menu opens, each given the open document (0423
-   * §3: as its surface gave it, none while it opens), its live view and header (0094: its words).
-   */
-  function documentMenu(path: string, type: DocumentType, source: boolean, doc: OpenDocument | null): { panels: (FeatureMenuItem & { checked: boolean })[]; groups: MenuLine[][] } {
-    const panels: (FeatureMenuItem & { checked: boolean })[] = [];
-    const groups = new Map<string, MenuLine[]>();
-    for (const f of features.value) {
-      let entries: FeatureMenuEntry[];
-      try {
-        // Its entries from `shell.menus` (0417 §1), each given the document.
-        const document: DocumentMenuContext = { path, type, source, view: () => doc?.view() ?? null, header: () => doc?.header() ?? null, opened: () => doc };
-        entries = ownTo(f, SHELL_MENUS_2).flatMap((m) => m.documentMenu?.(document) ?? []);
-      } catch (e) {
-        console.error(`[kuraa] the feature ${f.feature.id} could not add to the menu`, e);
-        continue;
-      }
-      const find = (id: string) => commands.value.find((c) => c.feature === f.feature.id && c.id === id);
-      const lines: MenuLine[] = [];
-      for (const e of entries) {
-        const c = isCommandItem(e) ? find(e.command) : undefined;
-        const line = menuItem(e, find, runCommand);
-        if (!line) continue;
-        // A surface beside the document, in the side column or over it under Show (0417 §2); one that is a dialog, a
-        // thing to do, with the rest.
-        const surface = c?.surface ? surfaceById(c.surface)?.surface : undefined;
-        if (surface && !isMenuNote(line) && SHOWN_BESIDE.has(surface.place.region ?? surface.place.layer ?? '')) panels.push({ ...line, checked: surfaceOpen(surface.id) });
-        else lines.push(line);
-      }
-      if (!lines.length) continue;
-      const key = groupOf(f) ?? `feature:${f.feature.id}`;
-      groups.set(key, [...(groups.get(key) ?? []), ...lines]);
-    }
-    return { panels, groups: [...groups.values()] };
   }
   /** Lines features add to the ⋯ menu's foot (`editor.footer`), above whether it is saved (0094: its word count). */
   function documentFooter(path: string, type: DocumentType, source: boolean, doc: OpenDocument | null): FooterLine[] {
@@ -1083,17 +544,6 @@ export function useFeatureHost(o: FeatureHostOptions) {
       return false;
     }
   }
-  /** Items features add to a file's right-click menu (0417 §1: `shell.menus`). */
-  function fileMenu(path: string): ContextItem[] {
-    return features.value.flatMap((f) => {
-      try {
-        return menuItems(f.feature.id, ownTo(f, SHELL_MENUS_2).flatMap((m) => m.fileMenu?.(path) ?? [])).map((i) => ({ label: i.label, run: i.run, testid: i.testid, ...(i.makes ? { makes: true } : {}), ...(i.addsFiles ? { addsFiles: true } : {}), ...(i.folderKind ? { folderKind: i.folderKind } : {}) }));
-      } catch (e) {
-        console.error(`[kuraa] the feature ${f.feature.id} could not add to a file's menu`, e);
-        return [];
-      }
-    });
-  }
   /** Features' marks on a file or folder (0093; `kuraa.file-marks`, 0417 §6), for whatever shows files. */
   function fileMarks(path: string): FileMark[] {
     return contributedTo(features.value, KURAA_FILE_MARKS).flatMap(({ active, value }) => {
@@ -1106,106 +556,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
       }
     });
   }
-  /** Their lines on the Markdown and shortcuts sheet, as editor modules' are given: their commands' keys, then their own lines. */
-  const help = computed(() => Object.fromEntries(features.value.flatMap((f) => {
-    const lines = [...commandHelp(commands.value.filter((c) => c.feature === f.feature.id), { keyless: true }), ...ownTo(f, SHELL_MENUS_2).flatMap((m) => m.help ?? [])];
-    return lines.length ? [[`feature:${f.feature.id}`, { help: lines }]] : [];
-  })));
 
-  /**
-   * A file shown as it is, open, with the places its view names in it (0202): each contribution to `shown.places` of the
-   * features in use started on it, and again as the features in use change; each guarded, so one that fails keeps no
-   * other from it. Returns how to stop them all (the file closed).
-   */
-  function shownFile(path: string, type: string, places: FilePlaces, layer: HTMLElement): () => void {
-    const host = api.value;
-    let started: { id: string; shown: ShownParts | null; stop: (() => void) | null }[] = [];
-    let bar: HTMLElement | null = null;
-    const hideBar = () => {
-      bar?.remove();
-      bar = null;
-    };
-    /**
-     * The passage selected (0215): one bar above it with what every feature offers for it (Highlight, Comment, Quote),
-     * in the order the features are; none where none offers anything. An action chosen hides it.
-     */
-    const showBar = (sel: FileSelection | null) => {
-      hideBar();
-      if (!sel || sel.to <= sel.from || !places.text.slice(sel.from, sel.to).trim()) return;
-      const items = started.flatMap((s) => {
-        try {
-          return s.shown?.selectionActions?.(sel) ?? [];
-        } catch (e) {
-          console.error(`[kuraa] the feature ${s.id} offered nothing for a selection in ${path}`, e);
-          return [];
-        }
-      });
-      if (!items.length) return;
-      const at = layer.getBoundingClientRect();
-      const b = document.createElement('div');
-      b.className = 'shown-selection-bar';
-      b.dataset.testid = 'shown-selection-bar';
-      b.setAttribute('role', 'toolbar');
-      for (const item of items) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.textContent = item.label;
-        if (item.testid) button.dataset.testid = item.testid;
-        if (item.title) button.title = item.title;
-        button.disabled = !!item.disabled;
-        // Not taking the selection away as it is pressed.
-        button.addEventListener('mousedown', (e) => e.preventDefault());
-        button.addEventListener('click', () => {
-          hideBar();
-          try {
-            item.run();
-          } catch (e) {
-            console.error(`[kuraa] ${item.label} failed in ${path}`, e);
-          }
-        });
-        b.append(button);
-      }
-      b.style.left = `${Math.max(4, sel.rect.left - at.left)}px`;
-      b.style.top = `${Math.max(4, sel.rect.top - at.top - 34)}px`;
-      layer.append(b);
-      bar = b;
-    };
-    const stopAll = () => {
-      hideBar();
-      for (const s of started) {
-        try {
-          s.stop?.();
-        } catch (e) {
-          console.error(`[kuraa] the feature ${s.id} did not stop on ${path}`, e);
-        }
-        places.mark(s.id, []);
-      }
-      started = [];
-      layer.replaceChildren();
-    };
-    const start = () => {
-      stopAll();
-      for (const { active, value } of contributedTo(features.value, SHOWN_PLACES)) {
-        try {
-          const shown = value.open({
-            path, type, places, layer,
-            companions: async (suffix) => (await host.companions(path, suffix).catch(() => [])).map((c) => ({ person: c.person, text: c.text })),
-          });
-          started.push({ id: active.feature.id, shown, stop: shown?.stop ? () => shown.stop!() : null });
-        } catch (e) {
-          console.error(`[kuraa] the feature ${active.feature.id} could not act on ${path}`, e);
-        }
-      }
-    };
-    start();
-    const offSelection = places.onSelection(showBar);
-    const unwatch = watch(() => features.value.filter((f) => contributes(f, SHOWN_PLACES)).map((f) => f.feature.id).join(' '), start);
-    return () => {
-      offSelection();
-      unwatch();
-      stopAll();
-    };
-  }
+  const { shownFile } = useShownFrame({ api, features });
 
   /** A page part's points as its manifest passed with it says them (Kuraa's own), for before the host has said. */
   const manifestPoints = computed(() => {
@@ -1272,8 +624,8 @@ export function useFeatureHost(o: FeatureHostOptions) {
   }, { immediate: true });
   function dispose() {
     stopShowingHost();
-    clearTimeout(retry);
-    clearTimeout(clientsRetry);
+    stopStatus();
+    stopClients();
     for (const [id, fn] of activated) stop(id, fn);
     activated.clear();
     failedToStart.clear();

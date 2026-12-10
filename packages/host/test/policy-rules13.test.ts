@@ -5,7 +5,9 @@
 // parents falls where it came, after what was made before it (with no base, where its ID puts it: 0616).
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
-import { KNOWN_RULES, admittedGrantMessage, boundGrantMessage, evaluateInOrder, linkProofMessage, makeOp, readOp, spaceIdFor, type PolicyEntry, type PolicyOp } from '../src/peers/policy.js';
+import { KNOWN_RULES } from '../src/peers/policy.js';
+import { admittedGrantMessage, boundGrantMessage, linkProofMessage, makeOp, readOp, spaceIdFor, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
+import { evaluateInOrder } from '../src/peers/judging.js';
 
 const WS = 'ab'.repeat(16);
 type Key = ReturnType<typeof crypto.keyPair>;

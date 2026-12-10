@@ -4,7 +4,8 @@
 // records set back as they were and those refused remembered. Part of Identity (identity.ts), which it reaches through
 // IntakeContext.
 import { judge, readRecord, type MemberRecord, type RecordKind, type Standing } from './records.js';
-import { PolicyTooLarge, type Policy } from './policy.js';
+import type { Policy } from './policy.js';
+import { PolicyTooLarge } from './judging.js';
 import type { SerialQueue } from '../serial.js';
 import type { KeyPair } from '../keys.js';
 import type { Member, WorkspaceIdentity } from './config.js';

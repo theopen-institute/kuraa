@@ -2,7 +2,8 @@
 // fell in the order (0504), each said with why ("You took Dee out: it did not
 // count, as they were already out"), for Settings › Workspace, with whether this
 // person may make the one that lost again.
-import { WORKSPACE, type ClashWhy, type Policy, type PolicyEntry, type PolicyOp, type Refusal } from './policy.js';
+import { WORKSPACE, type ClashWhy, type Policy, type Refusal } from './policy.js';
+import type { PolicyEntry, PolicyOp } from './policyOps.js';
 
 /** A clash as the app shows it. */
 export interface ClashInfo {

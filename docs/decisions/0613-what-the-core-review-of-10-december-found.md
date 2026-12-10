@@ -103,3 +103,9 @@ that removes kinds of bug, then moves out of the core, then the large files spli
 *person.ts: `approvals.ts` (the pure checks the server imports), `revoked.ts` (the revoked keys' file) and `holder.ts` (device and move requests, who holds your identity) split out (split-person).*
 
 *identity.ts: `workspaceSecret.ts` (the secret's life), `remotes.ts` (the devices in git config), `intake.ts` (records from another device taken), `policyMaking.ts` (the policy's operations made here) and `keyRecords.ts` (the records of people's keys made here) split out (split-identity).*
+
+*policy.ts: `judging.ts` (how the policy is worked out: evaluateInOrder, linearOrder, each operation refused or applied) and `policyOps.ts` (the operations as signed, hashed and checked for shape) split out (split-policy); no `policyView.ts`: what is left, the `Policy` and its types (about 470 lines), is the view.*
+
+*featureHost.ts: `shownFrame.ts` (a file shown as it is, 0474 §4), `componentClients.ts` (components' page parts loaded), `featureStatus.ts` (how features stand, the switches), `panels.ts` (surfaces as panels, opened and closed by id) and `featureCommands.ts` (commands, keys, the menus drawn from them) split out (split-featurehost).*
+
+*node.ts: `away.ts` (suspend, resume, a round in the background), `serverWord.ts` (a server's health and web side, the servers a release would leave behind), `saying.ts` (offers and wake said in hellos, the phones it may wake), `said.ts` (saidByPeer), `welcomes.ts` (welcoming and being welcomed, in parts), `hearing.ts` (a hello heard: let in or turned away) and `inbox.ts` (the message dispatch) split out (split-node); the start, the connections and the constructor's wiring stay.*

@@ -2,6 +2,8 @@
 // first, then by ID (linearOrder, as movingOrder places them), each judged by all before it (evaluateInOrder). The
 // tests' stand-in for who.ts's policyInOrder over movingOrder, with who is who given (`ctx`) rather than read from
 // records.
-import { evaluateInOrder, linearOrder, type Policy, type PolicyContext, type PolicyEntry } from '../src/peers/policy.js';
+import type { Policy } from '../src/peers/policy.js';
+import type { PolicyEntry } from '../src/peers/policyOps.js';
+import { evaluateInOrder, linearOrder, type PolicyContext } from '../src/peers/judging.js';
 
 export const evaluate = (entries: PolicyEntry[], ctx: PolicyContext): Policy => evaluateInOrder(linearOrder(entries), ctx);

@@ -395,15 +395,23 @@ export function shapesEditor(ctx: PageContext, document: EditorDocument): Editor
       const value = key.getState(state);
       const shapes = value?.checked.map((c) => c.shape).filter((s) => s.guard !== 'none') ?? [];
       if (!shapes.length || quiet(tr, state, value!.kept)) return true;
-      const before = checkDocument(type, state.doc, path, { shapes }).checked;
-      const after = checkDocument(type, tr.doc, path, { shapes }).checked;
-      for (let i = 0; i < before.length; i++) {
-        const f = guardRefuses(before[i]!.shape, before[i]!.result, after[i]!.result);
-        if (!f) continue;
-        if (view) tell(view, refusal(before[i]!.shape, f));
-        return false;
+      // A check that fails lets the edit through: what a shape keeps is never worth an edit lost, and nothing here
+      // stands between a document and its saving (0586 §7).
+      let refused: { shape: Shape; finding: ShapeFinding } | null = null;
+      try {
+        const before = checkDocument(type, state.doc, path, { shapes }).checked;
+        const after = checkDocument(type, tr.doc, path, { shapes }).checked;
+        for (let i = 0; i < before.length && !refused; i++) {
+          const f = guardRefuses(before[i]!.shape, before[i]!.result, after[i]!.result);
+          if (f) refused = { shape: before[i]!.shape, finding: f };
+        }
+      } catch (e) {
+        console.warn('[shapes] the guard could not check an edit; let through', e);
+        return true;
       }
-      return true;
+      if (!refused) return true;
+      if (view) tell(view, refusal(refused.shape, refused.finding));
+      return false;
     },
     props: {
       decorations: (state) => key.getState(state)?.decorations ?? DecorationSet.empty,

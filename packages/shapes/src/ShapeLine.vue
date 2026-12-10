@@ -9,7 +9,7 @@ import type { PageContext } from '@kuraa-writer/page-kit';
 import type { TitleDocument } from '@kuraa-writer/editor/contract';
 import FieldInput from '@kuraa-writer/feature-ui/FieldInput.vue';
 import { documentIdOf } from '@kuraa-writer/format-kit';
-import type { Shape, ShapeField, ShapeFinding } from '@kuraa-writer/format-kit/shapes';
+import { SHAPE_VERSION_FIELD, versionWritten, type Shape, type ShapeField, type ShapeFinding } from '@kuraa-writer/format-kit/shapes';
 import { checkDocument, type Checked } from './check.js';
 import { chooseDocument, shapeNames } from './choose.js';
 import { repairEdit } from './repairs.js';
@@ -66,6 +66,23 @@ const shown = computed(() => {
   }
   return out;
 });
+
+/**
+ * The version of a shape the document says it was written to, brought up to `version`: a number where it is of one
+ * shape and says it so; else a list by id, each of its shapes' versions as it said them.
+ */
+function setVersion(shape: Shape, version: number) {
+  const header = doc.header();
+  if (!header || readOnly.value) return;
+  const had = fields.value[SHAPE_VERSION_FIELD];
+  if (checked.value.length <= 1 && (typeof had !== 'object' || had === null)) return void header.set({ [SHAPE_VERSION_FIELD]: version });
+  const each: Record<string, number> = {};
+  for (const c of checked.value) {
+    const w = versionWritten(fields.value, c.shape.id);
+    if (w !== null && !Number.isNaN(w)) each[c.shape.id] = w;
+  }
+  header.set({ [SHAPE_VERSION_FIELD]: { ...each, [shape.id]: version } });
+}
 
 /** A field's values as written, a list (one value, or a list). */
 const valuesOf = (v: unknown): string[] => (Array.isArray(v) ? v : v === undefined || v === null || v === '' ? [] : [v]).map((x) => String(x).trim()).filter(Boolean);
@@ -136,6 +153,7 @@ function repairLabel(shape: Shape, f: ShapeFinding): string | null {
   if (!r || readOnly.value) return null;
   if (r.t === 'add-section') return S.addSection(r.heading);
   if (r.t === 'restore-text') return S.putBack;
+  if (r.t === 'set-version') return S.markVersion(r.version);
   const field = shape.fields.find((x) => x.id === r.field);
   return field?.type.kind === 'doclink' ? S.chooseLink : null;
 }
@@ -149,6 +167,7 @@ function repair(shape: Shape, f: ShapeFinding, at: HTMLElement) {
     if (field) void choose(field, at);
     return;
   }
+  if (r.t === 'set-version') return setVersion(shape, r.version);
   const tr = repairEdit(view.state, type, shape, r);
   if (tr) view.dispatch(tr);
 }

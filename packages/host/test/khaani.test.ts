@@ -75,6 +75,7 @@ describe('Kuraa Khaani', () => {
     await post('project', { folder: 'study' });
     const { path } = await post('new', { folder: 'study', kind: 'concept-map', title: 'Trust' });
     expect(file(path)).toMatch(/## Observations \{#observations\}\n\n## Arguments \{#arguments\}\n\n## Next steps \{#next-steps\}\n/);
+    expect(file(path)).not.toContain('shape-version');
     await post('kind', { path: 'study/loose.md', kind: 'reading-response' });
     expect(file('study/loose.md')).toContain('khaani: reading-response');
     const p = await json('/api/features/khaani/project?folder=study');
@@ -88,6 +89,8 @@ describe('Kuraa Khaani', () => {
     mkdirSync(join(dir, '.kuraa/shapes'), { recursive: true });
     writeFileSync(join(dir, '.kuraa/shapes/concept-map.yml'), [
       'id: concept-map',
+      'version: 2',
+      'record-version: true',
       'extends: khaani.concept-map',
       'body: any* section(observations) any* section(gaps) any* section(next-steps) any*',
       'parts:',
@@ -106,6 +109,14 @@ describe('Kuraa Khaani', () => {
     const map = p.documents.find((d: { path: string }) => d.path === path);
     expect(map.findings.map((f: { part: string | null }) => f.part)).not.toContain('arguments');
     expect(p.steps.map((s: { label: string }) => s.label)).not.toContain('Fill in Arguments');
+    // Its version recorded, as that shape says: one written to an older one said so, and still read.
+    expect(file(path)).toContain('shape-version: 2');
+    writeFileSync(join(dir, path), file(path).replace('shape-version: 2', 'shape-version: 1'));
+    git(dir, 'commit', '-q', '-am', 'An older map');
+    const later = await json('/api/features/khaani/project?folder=study');
+    const older = later.documents.find((d: { path: string }) => d.path === path);
+    expect(older.findings.map((f: { says: string }) => f.says)).toContain('Written to version 1 of Concept map, which is at version 2 now');
+    expect(older.map.missing).toEqual([]);
   });
 
   it('keeps a project’s code in its file, and a concept map’s code in its header', async () => {

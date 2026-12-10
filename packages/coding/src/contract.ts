@@ -2,7 +2,9 @@
 // as a service in the page (`PagePart.services`): a feature that says it uses it (`uses: { "coding.codebook": "1.0" }`)
 // has it, while Coding is in use, from `ctx.service(CODEBOOK_SERVICE)`. And it gives a point, `coding.scopes`, where a
 // component says, for a document, under which code its codes are kept (a Khaani project's, 0570): the code box then
-// offers only the codes under it, and makes a new code there. No framework and no state of Coding's.
+// offers only the codes under it, and makes a new code there. And `coding.links`, where a component says that a link in
+// a document stands for a code (a Khaani concept map's, 0589): Coding marks it, to be made a code where it is, as a #tag
+// written in the text is (0584). No framework and no state of Coding's.
 import { contributionPoint, servicePoint } from '@kuraa-writer/feature-kit';
 
 /** A code, as the service gives it: one in use (not deleted, not merged into another). */
@@ -60,6 +62,30 @@ export interface CodeScope {
 
 /** `coding.scopes` 1.x, a contribution point: `contribute(CODE_SCOPES, { within })`. */
 export const CODE_SCOPES = contributionPoint<CodeScope>('coding.scopes', 1);
+
+/** What a link in a document stands for, as `CodeLinks.linked` says: a code, by name, perhaps one there already. @since coding.links 1.0 */
+export interface CodeLink {
+  /** The name the code box opens with (a concept map's title): the code of that name is offered first, or made. */
+  label: string;
+  /** The code it is already, where it says one (a concept map's `code:`): its id, its name then offered first instead. */
+  code?: string | null;
+  /** Told once a code is given for the link (made, perhaps, first): its id. A concept map naming none is made to name it. */
+  given?(code: string): void;
+}
+
+/** `coding.links` 1.x: links in a document that stand for codes (0589). @since coding.links 1.0 */
+export interface CodeLinks {
+  /**
+   * What a link in a document (its path) stands for, by its address as written (`doc:k7f3q2`), or null to say nothing
+   * of it. Asked as the text is drawn, so answered from what is known now; `onChange` says when that is more.
+   */
+  linked(path: string, href: string): CodeLink | null;
+  /** Be told when what it says may have changed: the text is drawn again. Returns how to stop. */
+  onChange?(fn: () => void): () => void;
+}
+
+/** `coding.links` 1.x, a contribution point: `contribute(CODE_LINKS, { linked, onChange })`. */
+export const CODE_LINKS = contributionPoint<CodeLinks>('coding.links', 1);
 
 /** The codes under a code, all through (not it), in the order given; [] where it is not among them. */
 export function codesUnder<C extends { id: string; broader?: string }>(codes: readonly C[], root: string): C[] {

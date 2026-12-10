@@ -13,7 +13,7 @@ import { COMMIT_LINE, contribute, defineHost, route, type FileChange, type Works
 import { documentHref, documentIdFields, documentIdIn, documentIdOf, newDocumentId, pathForTitle, proseWords } from '@kuraa-writer/feature-kit/workspace';
 import { historiesFrom, withEdited } from '@kuraa-writer/sets/contract';
 import { bodyFor, datedIn, isKind, KIND, KIND_FIELD, newProjectFile, PROJECT_FILE, projectFileOf, projectFolder, fieldValues, kindFrom, conceptMapFrom, readProject, withKindsFrom, withProjectCode, workflow, type Step, type KhaaniDocument, type Kind, type Project } from './method.js';
-import { COPY_KINDS, MAKE_PROJECT, MAP_CODE, NEW_DOCUMENT, PROJECT, PROJECT_CODE, PROJECT_WORDS, PROJECTS, SET_KIND, UNMAKE_PROJECT } from './routes.js';
+import { COPY_KINDS, MAKE_PROJECT, MAP_CODE, MAPS, NEW_DOCUMENT, PROJECT, PROJECT_CODE, PROJECT_WORDS, PROJECTS, SET_KIND, UNMAKE_PROJECT } from './routes.js';
 import { ProjectWords } from './wordlog.js';
 import { checkShape, starterFields, type Shape } from '@kuraa-writer/format-kit/shapes';
 import type { DocumentType } from '@kuraa-writer/format-kit';
@@ -223,6 +223,22 @@ export const khaaniFeature = defineHost({
             if (code) codes[folder] = code;
           }
           return { projects, codes };
+        }),
+        // Each project's concept maps (0589), their headers alone: links to them in its documents made codes.
+        route(MAPS, async () => {
+          const folders = await projectFolders(ctx);
+          const maps: { folder: string; path: string; id: string; title: string; code: string | null }[] = [];
+          for (const p of await ctx.list()) {
+            const folder = folders.filter((f) => !f || p.startsWith(`${f}/`)).sort((a, b) => b.length - a.length)[0];
+            const type = folder === undefined || ctx.belongsTo(p) !== null ? null : ctx.typeOf(p);
+            if (folder === undefined || !type?.header) continue;
+            const t = (await ctx.live(p)) ?? (await ctx.read(p, { maxBytes: 4_000_000 }));
+            const fields = t === null ? null : type.header.read(t);
+            const id = fields ? documentIdIn(fields) : null;
+            if (!fields || !id || fields[KIND_FIELD] !== 'concept-map') continue;
+            maps.push({ folder, path: p, id, title: text(fields.title) ?? stemOf(p), code: text(fields.code) });
+          }
+          return { maps };
         }),
         route(PROJECT, async ({ query }) => {
           const folder = folderParam(query.folder);

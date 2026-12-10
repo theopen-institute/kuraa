@@ -510,6 +510,14 @@ as a whole, or **The paragraph above** the tag (⌥↑ and ⌥↓ switch; the on
 code there, made where there is none (among the project's codes in a Kuraa Khaani project), and takes the tag out of
 the text; Undo puts it back ([0584](../decisions/0584-tags-in-the-text-made-codes.md)).
 
+In a Kuraa Khaani project, a link to one of the project's concept maps is read the same way, as notes from Notion often
+code a passage by linking the page that explains the code: a small **#** follows each such link, and the link stays a
+link. Click the # and the code box opens with the code the map explains (its `code:`), or, where it names none, the
+map's title. The places are **The document**, and **The paragraph above** for a line of nothing but links, or **The
+paragraph** the link is in. Enter gives the code there and takes the link out of the text (with the space before it);
+a concept map that named no code is made to name the one given. Undo puts the link back
+([0589](../decisions/0589-links-to-concept-maps-made-codes.md)).
+
 ## The sidebar and files
 
 With one tab open, the page runs to the window's top: along it, ‹ and ›, the formatting bar and the document's **⋯**,

@@ -15,6 +15,9 @@ const ConceptMap = z.object({
   asked: z.array(z.enum(SECTIONS)).optional(),
 });
 
+/** The reference library a project's reading responses read from (method.ts, ProjectLibrary; 0600). */
+const ProjectLibrary = z.object({ source: z.string().min(1), id: z.string().min(1), name: z.string() });
+
 /** Where kinds are copied from (method.ts, KindsFrom). */
 const KindsFrom = z.object({ field: z.string(), values: z.record(z.string(), Kind) });
 
@@ -75,7 +78,7 @@ export const PROJECT = defineRoute({
   path: 'project',
   query: z.object({ folder: z.string(FOLDER_SAID) }),
   reply: z.object({
-    project: z.object({ folder: z.string(), code: z.string().nullable(), kindsFrom: KindsFrom.nullable(), folders: z.record(Kind, z.string()) }).nullable(),
+    project: z.object({ folder: z.string(), code: z.string().nullable(), kindsFrom: KindsFrom.nullable(), library: ProjectLibrary.nullable(), folders: z.record(Kind, z.string()) }).nullable(),
     documents: z.array(KhaaniDocument),
     steps: z.array(Step),
     /** Its documents of no kind yet: each with its header's fields as text, to copy a kind from. */
@@ -131,6 +134,14 @@ export const PROJECT_CODE = defineRoute({
   method: 'POST',
   path: 'project-code',
   body: z.object({ folder: z.string(FOLDER_SAID), code: z.string().nullable() }),
+  reply: z.object({ folder: z.string() }),
+});
+
+/** A project's reference library set (0600: its reading responses' items found and linked from it alone), or taken away (null). */
+export const PROJECT_LIBRARY = defineRoute({
+  method: 'POST',
+  path: 'project-library',
+  body: z.object({ folder: z.string(FOLDER_SAID), library: ProjectLibrary.nullable() }),
   reply: z.object({ folder: z.string() }),
 });
 

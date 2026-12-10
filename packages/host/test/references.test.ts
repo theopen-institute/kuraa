@@ -266,8 +266,14 @@ describe('reference libraries on a host', () => {
       ['http://refs.test/items/HALL', 'My Library'],
       ['http://refs.test/items/HALE', 'Refuge group'],
     ]);
+    // One library named (0600: a Khaani project's group): that one alone; one the key does not reach, none, saying why.
+    const inGroup = async (library: string) => (await api(`/api/references/search?q=hal&source=refs&library=${encodeURIComponent(library)}`)).json() as Promise<{ items: { id: string }[]; reason?: string }>;
+    expect((await inGroup('lib/2')).items.map((i) => i.id)).toEqual(['http://refs.test/items/HALE']);
+    expect(await inGroup('lib/9')).toEqual({ items: [], reason: expect.stringMatching(/does not reach/) });
 
     expect((await choose('refs', 'lib/2', { on: false })).status).toBe(200);
+    // The group named, switched off: none of the others instead, and why.
+    expect(await inGroup('lib/2')).toEqual({ items: [], reason: expect.stringMatching(/“Refuge group” is switched off/) });
     const one = await search('hal');
     // One library: no library named.
     expect(one.items).toEqual([{ id: 'http://refs.test/items/HALL', key: 'hall2017city', authors: ['Hall'], year: '2017', title: 'The City as a Refuge' }]);

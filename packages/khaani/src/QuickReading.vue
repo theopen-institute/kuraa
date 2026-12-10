@@ -3,7 +3,8 @@
 // reference libraries (the Library's, where it is in use), listed under the field. Enter alone makes a reading response
 // of that title, reading nothing yet; one of the items chosen (↓ and Enter, or clicked) makes it from the item: its title
 // the item's, its `source` the item's address, and, where the library lets Kuraa add notes, a new note on the item made
-// from it and linked to it (the Library's New note from this document), kept in step both ways.
+// from it and linked to it (the Library's New note from this document), kept in step both ways. Where the project names
+// a library (0600: a Zotero group), items are found in it alone, so only its items are linked; chosen beside the label.
 import { computed, onBeforeUnmount, ref } from 'vue';
 import type { ReferenceMatch } from '@kuraa-writer/library/contract';
 import type { ProjectView } from './project.js';
@@ -19,6 +20,10 @@ const PAUSE = 150;
 const draft = ref('');
 const making = ref(false);
 const matches = ref<ReferenceMatch[]>([]);
+/** Why nothing can be found, where nothing can (the project's library not reached, no key): said under the field. */
+const reason = ref<string | null>(null);
+/** The project's library, by name; null for every library of the writer's. */
+const libraryName = computed(() => props.p.library.value?.name ?? null);
 /** The item chosen with ↓ ↑, or -1: none, Enter makes a new one. */
 const active = ref(-1);
 const open = computed(() => matches.value.length > 0);
@@ -33,6 +38,7 @@ function typed() {
   if (!refs || text.length < 2) {
     asked++;
     matches.value = [];
+    reason.value = null;
     return;
   }
   timer = setTimeout(() => void look(text), PAUSE);
@@ -40,8 +46,11 @@ function typed() {
 async function look(text: string) {
   const n = ++asked;
   try {
-    const r = await refs!.search(text);
-    if (n === asked) matches.value = r.items.slice(0, LISTED);
+    const r = await props.p.findItems(text);
+    if (n !== asked) return;
+    matches.value = r.items.slice(0, LISTED);
+    // Only where a library was named: with none, a reason is the Library's own (no key yet), said where it is set.
+    reason.value = !r.items.length && libraryName.value ? (r.reason ?? null) : null;
   } catch {
     if (n === asked) matches.value = [];
   }
@@ -61,6 +70,7 @@ function move(by: number) {
 function close() {
   asked++;
   matches.value = [];
+  reason.value = null;
   active.value = -1;
 }
 
@@ -101,7 +111,17 @@ async function made(make: () => Promise<string | null>) {
 
 <template>
   <div class="khaani-quick-one" data-kind="reading-response">
-    <label class="khaani-quick-label" :for="`${uid}-input`">{{ S.quickReading }}</label>
+    <div class="khaani-quick-label-row">
+      <label class="khaani-quick-label" :for="`${uid}-input`">{{ S.quickReading }}</label>
+      <button
+        v-if="refs"
+        type="button"
+        class="khaani-link khaani-quick-library"
+        :title="S.chooseLibrary"
+        data-testid="khaani-quick-reading-library"
+        @click="p.chooseLibrary($event.currentTarget as HTMLElement)"
+      >{{ S.readsFrom }} {{ libraryName ?? S.everyLibrary.toLowerCase() }}</button>
+    </div>
     <div class="khaani-quick-find">
       <input
         :id="`${uid}-input`"
@@ -112,7 +132,7 @@ async function made(make: () => Promise<string | null>) {
         :aria-expanded="open"
         :aria-controls="`${uid}-list`"
         :aria-activedescendant="active >= 0 ? `${uid}-${active}` : undefined"
-        :placeholder="refs ? S.quickReadingPlaceholder : ''"
+        :placeholder="refs ? S.quickReadingPlaceholder(libraryName) : ''"
         :readonly="making"
         data-testid="khaani-quick-reading"
         @input="typed"
@@ -139,6 +159,7 @@ async function made(make: () => Promise<string | null>) {
         </li>
       </ul>
     </div>
-    <p v-if="open && active < 0" class="khaani-muted khaani-quick-hint">{{ S.quickReadingHint(draft.trim()) }}</p>
+    <p v-if="open && active < 0" class="khaani-muted khaani-quick-hint">{{ S.quickReadingHint(draft.trim(), libraryName) }}</p>
+    <p v-else-if="reason" class="khaani-muted khaani-quick-hint" data-testid="khaani-quick-reading-reason">{{ reason }}</p>
   </div>
 </template>

@@ -8,6 +8,7 @@
     "label": "Obsidian import",
     "description": "Brings in an Obsidian vault, or any folder of Markdown notes, with [[links]] and embeds kept. Import… on a folder’s menu.",
     "onByDefault": true,
+    "scope": "workspace",
     "category": "in-and-out",
     "host": "./src/index.ts",
     "page": "./src/client.ts",

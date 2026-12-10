@@ -9,6 +9,7 @@
     "label": "Find and replace",
     "description": "Find words in the open document, and replace them (⌘F).",
     "onByDefault": true,
+    "scope": "workspace",
     "category": "writing",
     "page": "./src/client.ts",
     "brings": {

@@ -8,6 +8,7 @@
     "label": "Search",
     "description": "Search every file of the workspace (⇧⌘F).",
     "onByDefault": true,
+    "scope": "workspace",
     "category": "organising",
     "host": "./src/index.ts",
     "page": "./src/client.ts",

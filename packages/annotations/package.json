@@ -7,6 +7,7 @@
     "id": "annotations",
     "label": "Annotations",
     "description": "Each person’s annotations on documents, kept beside the document, never in it.",
+    "scope": "workspace",
     "category": "research",
     "host": "./src/index.ts",
     "page": "./src/client.ts",

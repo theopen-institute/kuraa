@@ -14,7 +14,6 @@ import { join } from 'node:path';
 import type { Repository } from '../repository.js';
 import { makeFolderIn, reservedName } from '../files.js';
 import { keptKey, type KeyPair } from '../keys.js';
-import { DEVICE_NAME_MAX } from '../settings.js';
 
 export interface Member {
   /** The remote's name: `laptop`. */
@@ -37,6 +36,9 @@ export const KURAA_SCHEME = 'kuraa://';
 export const hex = /^[0-9a-f]+$/;
 
 /** A name a git remote can have: letters, digits, dots, dashes; not empty. */
+/** The longest name a device may be given (0332). The settings check a name by it (settings.ts). */
+export const DEVICE_NAME_MAX = 60;
+
 /** A device's name as its person wrote it, made safe to keep and show (0332): one line, trimmed, not too long. */
 export function deviceLabel(name: string): string {
   return name.normalize('NFC').replace(/[\u0000-\u001f\u007f-\u009f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, DEVICE_NAME_MAX);

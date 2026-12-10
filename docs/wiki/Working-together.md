@@ -218,7 +218,8 @@ with an email address…** (in *Sign in here*, and in the welcome) signs in with
 account (the address proved by a passcode mailed to it), and the server vouches for each device you sign in on; a
 forgotten password is reset by a passcode, at once. Whoever runs that server could act as you: it is your choice.
 Where something needs your identity's key, your account's password is asked for instead of its line: the server lends
-the key for that one act.
+the key for that one act. **Change its address…**, beside the server's name, moves the account to another address of
+yours, proved by a passcode.
 **Move your identity to a server account…** takes one held on this device there (your recovery key stays yours), and
 **Keep your identity on this device instead…** takes it back, to keys only this device has, the account deleted. From the command line, `pnpm host
 person [create | export | import | recovery [saved] | recover <recovery key> | revoke <key>]`;

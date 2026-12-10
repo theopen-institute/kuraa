@@ -8,7 +8,7 @@ import crypto from 'hypercore-crypto';
 import { HttpError } from './errors.js';
 import { writePrivate } from './keys.js';
 import { accountGoneMessage, accountYouMessage } from './peers/records.js';
-import { withIdentityKey } from './peers/person.js';
+import { readPerson, withIdentityKey } from './peers/person.js';
 
 /** The server keeping this device's person's identity, and the address its account is by. */
 export interface ServerAccount {
@@ -30,6 +30,11 @@ export async function readAccount(personFile: string): Promise<ServerAccount | n
 }
 
 export const keepAccount = (personFile: string, a: ServerAccount) => writePrivate(accountFile(personFile), JSON.stringify(a));
+
+/** The account's address as the server says it now, kept where another device of the person's changed it (0611). */
+export async function keptAddress(personFile: string, account: ServerAccount, said: unknown): Promise<void> {
+  if (typeof said === 'string' && said && said !== account.email) await keepAccount(personFile, { ...account, email: said });
+}
 export const forgetAccount = (personFile: string) => rm(accountFile(personFile), { force: true });
 
 /** A server's address as typed (its domain, or https://…), as the origin its account calls are at; refused if it is not one. */
@@ -120,9 +125,11 @@ export async function accountLentFor<T>(headers: Record<string, string | string[
   const account = await readAccount(personFile);
   if (!account) throw new HttpError(400, 'No server keeps your identity: there is no account password to give');
   const password = Buffer.from(given, 'base64url').toString('utf8');
-  const { key } = await callAccount<{ key: string }>(account.server, '/key', { email: account.email, password });
-  if (typeof key !== 'string') throw new HttpError(502, `${account.server} did not give your identity’s key`);
-  return withIdentityKey(key, act);
+  const person = (await readPerson(personFile))?.id;
+  const lent = await callAccount<{ key: string; email?: string }>(account.server, '/key', { email: account.email, password, ...(person ? { person } : {}) });
+  if (typeof lent.key !== 'string') throw new HttpError(502, `${account.server} did not give your identity’s key`);
+  await keptAddress(personFile, account, lent.email);
+  return withIdentityKey(lent.key, act);
 }
 
 /**
@@ -130,13 +137,13 @@ export async function accountLentFor<T>(headers: Record<string, string | string[
  * removal: no longer among the devices it vouched for. Where no server keeps it, nothing; where the server cannot be
  * told, said in the log (the revocation stands all the same, and Move… back keeps no device removed).
  */
-export async function tellDeviceGone(personFile: string, key: string, identity: { secretKey: Buffer }, log: (m: string) => void): Promise<void> {
+export async function tellDeviceGone(personFile: string, person: string, key: string, identity: { secretKey: Buffer }, log: (m: string) => void): Promise<void> {
   const account = await readAccount(personFile);
   if (!account) return;
   try {
     const { key: server } = await serverInfo(account.server);
-    const sig = crypto.sign(accountGoneMessage(server, account.email, key), identity.secretKey).toString('hex');
-    await callAccount(account.server, '/devices/forget', { email: account.email, key, sig });
+    const sig = crypto.sign(accountGoneMessage(server, person, key), identity.secretKey).toString('hex');
+    await callAccount(account.server, '/devices/forget', { email: account.email, person, key, sig });
   } catch (e) {
     log(`your account: ${account.server} was not told of a device removed: ${(e as Error).message}`);
   }

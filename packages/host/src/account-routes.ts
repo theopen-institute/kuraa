@@ -10,7 +10,7 @@ import { hostPerson, keysDo, keysKept, personChanged, personKeys, readChecked, s
 import { body, given } from './input.js';
 import { HttpError } from './errors.js';
 import { personFileOf, type Host } from './host.js';
-import { callAccount, forgetAccount, keepAccount, offerYou, readAccount, serverInfo, serverOrigin } from './serverAccount.js';
+import { callAccount, forgetAccount, keepAccount, keptAddress, offerYou, readAccount, serverInfo, serverOrigin } from './serverAccount.js';
 
 const route = (method: Route['method'], path: string, handle: (c: Context) => Promise<void>): Route => ({ method, path, handle });
 
@@ -115,6 +115,20 @@ export const accountRoutes: Route[] = [
     await callAccount(serverOrigin(server), '/reset', { proof, password });
     send(res, 200, { ok: true });
   }),
+  // The account's address changed (0611): the new one proved by a passcode (as to make an account), with the password.
+  // Your other devices find the account by your identity's id until they learn the new address from the server.
+  route('POST', '/api/person/account/email', async ({ host, req, res }) => {
+    await hostPerson(host);
+    const { proof, password } = await readChecked(req, body({ proof: given('proof'), password: given('password') }));
+    const file = personFileOf(host);
+    const account = await readAccount(file);
+    if (!account) throw new HttpError(404, 'No server keeps your identity');
+    const p = await (await personKeys(host)).readPerson();
+    const r = await callAccount<{ email: string }>(account.server, '/email', { email: account.email, password, proof, ...(p ? { person: p.id } : {}) });
+    await keptAddress(file, account, r.email);
+    host.log(`your account's address on ${account.server} was changed (0611)`);
+    send(res, 200, { account: await readAccount(file) });
+  }),
   // The bridge from your control to the server's: your identity moved from this device (which keeps it) to a key the
   // server made, as 0454's Move… to another device; this device goes on as one vouched for. Your recovery key stays yours.
   route('POST', '/api/person/account/move-in', async ({ host, req, res }) => {
@@ -151,7 +165,7 @@ export const accountRoutes: Route[] = [
     const p = await keys.readPerson();
     if (!p) throw new HttpError(404, 'You are not signed in on this device');
     if (keys.holdsIdentity(p)) throw new HttpError(409, 'Your identity is kept on this device already');
-    const r = await callAccount<{ id: string; events: unknown; key: string; recovery: string | null; keep: string[] }>(account.server, '/move-out/start', { email: account.email, password });
+    const r = await callAccount<{ id: string; events: unknown; key: string; recovery: string | null; keep: string[] }>(account.server, '/move-out/start', { email: account.email, password, person: p.id });
     // The devices the server vouched for, and those your workspaces know, but none removed since.
     const gone = new Set((await keys.revokedKeys()).map((x) => x.key));
     const vouched = Array.isArray(r.keep) ? r.keep.filter((k): k is string => typeof k === 'string' && !gone.has(k)) : [];

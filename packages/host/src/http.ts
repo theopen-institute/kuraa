@@ -877,7 +877,7 @@ const personRoutes: Route[] = [
       await keys.revokeKey(key, { lost: elsewhere === true });
       // The server keeping your identity told too (0611), by the key in hand for this act.
       const p = await keys.readPerson();
-      if (p) await tellDeviceGone(personFileOf(host), key, await keys.identityKey(p), (m) => host.log(m));
+      if (p) await tellDeviceGone(personFileOf(host), p.id, key, await keys.identityKey(p), (m) => host.log(m));
     }));
     // Said first (the device is out, and so never sent the secret), then, if it may be in someone else's hands
     // (0433), each workspace it is in made a secret anew, so it can no longer find the others.

@@ -268,6 +268,8 @@ export class Web {
           return send(res, 200, await accounts.moveInStart(body));
         case '/move-in/finish':
           return send(res, 201, await accounts.moveInFinish(body));
+        case '/email':
+          return send(res, 200, await accounts.changeEmail(body));
         case '/devices/forget':
           return send(res, 200, await accounts.forgetDevice(body));
         case '/key':

@@ -1515,6 +1515,12 @@ export const S = {
     moveOutGo: 'Keep it here',
     movedOut: 'Your identity is kept on this device now. If you keep its line in a password manager, copy it again.',
     movedOutRecovery: 'Your identity is kept on this device now, with a new recovery key: save it somewhere safe (Your identity, below).',
+    changeEmail: 'Change its address…',
+    changeEmailTitle: 'Change your account’s address',
+    changeEmailExplain: (server: string) => `The new address is proved by a passcode mailed to it; then your password. ${server} mails both addresses, and your other devices learn the new one as they next ask it for something.`,
+    changeEmailGo: 'Change it',
+    emailChanged: (email: string) => `Your account’s address is ${email} now. Sign in with it from now on.`,
+    newEmail: 'New email address',
     leftOnServer: (server: string, why: string) => `${server} did not delete your account (${why}). Nothing it kept can act as you, but ask whoever runs it to delete it.`,
   },
   person: {

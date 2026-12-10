@@ -226,6 +226,8 @@ export interface AccountShell {
   reset(o: { server: string; proof: string; password: string }): Promise<string | null>;
   /** Your identity moved from this device, which keeps it, to an account on the server. */
   moveIn(o: { server: string; email: string; proof: string; password: string }): Promise<string | null>;
+  /** The account's address changed, the new one proved (`proof`), by its password; the account as it is now. */
+  changeEmail(o: { proof: string; password: string }): Promise<string | null>;
   /** Your identity taken back from the server to this device; whether a new recovery key was made, and whether the server kept the account all the same. */
   moveOut(password: string): Promise<{ recoveryMade: boolean; leftOnServer?: string } | string>;
 }

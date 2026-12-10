@@ -28,7 +28,7 @@ test('a new observation from the Quick start opens with the cursor in its text (
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(`/?token=${E2E.token}&name=Ada`);
   await expect(page.getByTestId('status')).toContainText('Connected');
-  await openComponents(page);
+  await openComponents(page, 'workspace');
   if (!(await page.getByTestId('feature-khaani').isChecked())) await settingsSave(page, 'feature-khaani', true, '/api/features/khaani');
   await page.getByTestId('settings-close').click();
   await page.getByTestId(`folder:${folder}`).click();
@@ -44,7 +44,7 @@ test('a new observation from the Quick start opens with the cursor in its text (
   await expect(editor).toContainText('Stalls of fish.');
   await expect(editor.locator('.editor-title')).toHaveText(`At the market ${run}`);
 
-  await openComponents(page);
+  await openComponents(page, 'workspace');
   await settingsSave(page, 'feature-khaani', false, '/api/features/khaani');
   await page.getByTestId('settings-close').click();
   expect(errors).toEqual([]);
@@ -69,7 +69,7 @@ test('an observation with no date shows none, and takes one from another field, 
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(`/?token=${E2E.token}&name=Ada`);
   await expect(page.getByTestId('status')).toContainText('Connected');
-  await openComponents(page);
+  await openComponents(page, 'workspace');
   if (!(await page.getByTestId('feature-khaani').isChecked())) await settingsSave(page, 'feature-khaani', true, '/api/features/khaani');
   await page.getByTestId('settings-close').click();
   await page.getByTestId(`folder:${folder}`).click();
@@ -101,7 +101,7 @@ test('an observation with no date shows none, and takes one from another field, 
   await expect(page.getByTestId('khaani-dates')).toHaveCount(0);
   expect(await text(gate)).toContain('khaani-date: 2025-12-13');
 
-  await openComponents(page);
+  await openComponents(page, 'workspace');
   await settingsSave(page, 'feature-khaani', false, '/api/features/khaani');
   await page.getByTestId('settings-close').click();
   expect(errors).toEqual([]);
@@ -121,7 +121,7 @@ test('a project’s codes managed: one renamed with its concept map, one merged 
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(`/?token=${E2E.token}&name=Ada`);
   await expect(page.getByTestId('status')).toContainText('Connected');
-  await openComponents(page);
+  await openComponents(page, 'workspace');
   for (const f of ['annotations', 'coding', 'khaani']) if (!(await page.getByTestId(`feature-${f}`).isChecked())) await settingsSave(page, `feature-${f}`, true, `/api/features/${f}`);
   await page.getByTestId('settings-close').click();
 
@@ -212,7 +212,7 @@ test('a project’s codes managed: one renamed with its concept map, one merged 
   expect(read(`${maps}/caring-${run}.md`)).toContain(`title: Caring ${run}`);
   await expect(row(`Caring ${run}`)).toBeVisible();
 
-  await openComponents(page);
+  await openComponents(page, 'workspace');
   for (const f of ['khaani', 'coding', 'annotations']) await settingsSave(page, `feature-${f}`, false, `/api/features/${f}`);
   await page.getByTestId('settings-close').click();
   expect(errors).toEqual([]);

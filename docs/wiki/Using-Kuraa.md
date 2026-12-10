@@ -182,7 +182,7 @@ before the page sees it, so in Safari Kuraa's Settings are ⌥⌘, (the desktop 
 
 The sidebar, the file tree in it, Preview, Search, the Outline and **Running code** (the code session
 in the document's ⋯ menu, and **Packages…**) are **components**, each a feature
-on by default that you can turn off for yourself (Settings › Components, under *For you*). The core draws no
+on by default that you can turn off for yourself (Settings › Components, in the *You* tab). The core draws no
 navigation, only what is done to files; with no layout on, there is a menu at the upper left (the
 workspaces, **New file**, **Files…** and **Settings…**:
 [decisions 0087](../decisions/0087-navigation-is-made-of-components.md),
@@ -196,11 +196,11 @@ Each feature is switched at one level, by where it is relevant and to whom
 ([0592](../decisions/0592-components-say-where-they-are-relevant.md)):
 
 - **You.** Most are ways of seeing and working that nobody else notices (Composition mode, Corkboard and outline,
-  Search, Preview, Running code, the theme editor…): on or off for you in every workspace, in Settings › Components
-  under *For you*, the same on all your devices or (**This device**) only here.
+  Search, Preview, Running code, the theme editor…): on or off for you in every workspace, in Settings › Components'
+  *You* tab, the same on all your devices or (**This device**) only here.
 - **The workspace.** A few are about how it is organised or what its documents hold for everyone (Document details,
   Shapes, Document sets, Links, Annotations with Comments and Coding, Kuraa Khaani, Templates, Publish, the Editor):
-  on or off for everyone in it, switched by whoever may change its settings, under *How “…” is organised*.
+  on or off for everyone in it, switched by whoever may change its settings, in the *Workspace* tab.
 - **The device.** A few are about the computer or phone you are on: the menu bar, pop-up menus, taps felt on a phone
   and notifications. Each is on or off there, in **Settings › This device**, which also holds their settings for it
   (which notifications this device shows: the kinds are yours, on every device). A feature the device cannot run (the
@@ -208,19 +208,20 @@ Each feature is switched at one level, by where it is relevant and to whom
 
 ### The list in Settings › Components
 
-Settings › Components lists every component on one page, in parts by whom each is for
-([0592](../decisions/0592-components-say-where-they-are-relevant.md), step 3), each part a card with its one column of
-switches, and in each the features grouped by what each does
+Settings › Components has a tab for each level a feature is switched at, **You**, **Workspace** and **Device**
+([0614](../decisions/0614-components-in-tabs-by-level.md)), each feature in the one where its switch is; it opens at
+You, and a tab with something that needs attention says how many. Under each tab, a line says whose its switches are,
+then each group is a card of its own, its name and how many as its heading, folded and unfolded from there
 ([0610](../decisions/0610-components-list-in-cards-and-groups.md)):
 
-- **For you**, grouped by what each does for you (Writing, Organising, Research, Code and rendering, Reading aloud,
-  Bringing in and sending out, Devices and copies), the app's own (Sidebar, File tree, the theme editor) last, folded
-  until opened ([0585](../decisions/0585-components-listed-by-what-they-are.md), step 4);
-- **How “Field notes” is organised**: the open workspace's (Writing, Organising, Research, Bringing in and sending out,
-  The app itself), with how many of its features are on, and any it has on that this host lacks;
-- **This device**, where any feature is the device's (Code and rendering, The system);
-- **Document formats**, each with formatting as you type;
-- then the blocks no feature brings and the downloads no component gives.
+- **You**: grouped by what each does for you (Writing, Organising, Research, Code and rendering, Reading aloud,
+  Bringing in and sending out, Devices and copies); then **Document formats**, each with formatting as you type, and
+  the blocks no feature brings; the app's own (Sidebar, File tree, the theme editor) last, folded until opened
+  ([0585](../decisions/0585-components-listed-by-what-they-are.md), step 4);
+- **Workspace**: the open workspace's (Writing, Organising, Research, Bringing in and sending out, The app itself), with
+  how many of its features are on, and first any it has on that this host lacks;
+- **Device**: the device's (Code and rendering, The system), then the downloads no component gives and, for whoever
+  runs the host, components added from elsewhere.
 
 What only serves another component is listed with it, set in beneath it: Zotero and CSL JSON file under Reference
 libraries, Kokoro and Cloud voices under Read aloud, Notion and Obsidian import under Import, Comments and Coding under
@@ -233,7 +234,8 @@ Annotations, reMarkable under Devices; each keeps its own switch. A feature's bl
 Beside **Components** in Settings' list, and at the head of it, is how many are on for you and how many need attention
 ([0585](../decisions/0585-components-listed-by-what-they-are.md), step 3): what keeps from working here (a feature
 waiting for one it needs, written for another version of Kuraa, refused, or whose code has nowhere to run), said in its
-row. Pressed, *need attention* lists only those, each with its switch; *Show all* lists everything again.
+row. Pressed, *need attention* lists only those, in place of the tabs, each with its switch; *Show all* brings the
+tabs back.
 
 ### A component's page
 
@@ -498,7 +500,7 @@ R Markdown), *field memos* (an observation's second draft, telling a story), *re
 reading), *literature memos* (writing that discusses a reading response), *concept maps* (the explanation of a code, in
 three sections: **Observations**, **Arguments** and **Next steps**) and *theory memos* (writing that grows from one of a
 concept map's arguments). It is the workspace's, as it organises its documents: turned on in Settings › Components,
-under *How “…” is organised*, by whoever may change the workspace's settings, it is there for everyone in it. Then right-click a folder for **Make a Khaani project**, or choose **Create
+in the *Workspace* tab, by whoever may change the workspace's settings, it is there for everyone in it. Then right-click a folder for **Make a Khaani project**, or choose **Create
 Kuraa Khaani…** on ＋'s menu for a new one, by name ([0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)).
 
 A document is of a kind when its header says so (`khaani-type: field-memo`; Khaani's own fields are named `khaani-…`,
@@ -784,8 +786,8 @@ offer to, and removing it from the list; in the workspace) and **Host** ([0485](
 first the features switched for this device alone, as popup menus and the menu bar, with their settings, and which
 navigation is drawn here where there is more than one, kept on this computer or in this browser; then the host's
 settings, which only its owner changes, read-only in a browser signed in to a server), then **Components** (every
-component the host has, by whom each is for: yours, how the open workspace is organised, this device's, and the
-document formats; your personal backup is under *For you*, with its settings for the open workspace). Settings opens at
+component the host has, in a tab for each level: You (with the document formats), Workspace and Device; your
+personal backup is under *You*, with its settings for the open workspace). Settings opens at
 **You**, however it is opened (**Settings…** in the menu of the workspace's name, ⌘, or Ctrl+,, ⌥⌘, or
 Ctrl+Alt+,), unless what opens it asks for another section: **Document settings…** and right-clicking a
 file open it at the document, a component's link at its own settings

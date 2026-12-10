@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SettingsStore, startHost, startHub } from '../../packages/host/src/index.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
-import { openSettings, unfoldAppsOwn } from './settings.js';
+import { componentsTab, openSettings, unfoldAppsOwn } from './settings.js';
 import { openYourSettings } from './sidebar.js';
 
 const STATIC = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));
@@ -71,10 +71,12 @@ test('Settings › Host: its features this device runs, each with its settings h
     await page.getByTestId('settings-tab-host').click();
     await expect(page.getByTestId('device-feature-notifications')).not.toBeChecked();
 
-    // Not the workspace's to switch: in Components, switched under This device (0592, step 3); not among how the
-    // workspace is organised.
+    // Not the workspace's to switch: in Components, switched under the Device tab (0592, step 3; 0614); not under
+    // the Workspace tab, how the workspace is organised.
     await page.getByTestId('settings-tab-components').click();
+    await componentsTab(page, 'device');
     await expect(page.getByTestId('components-device').getByTestId('feature-this-device-notifications')).not.toBeChecked();
+    await componentsTab(page, 'workspace');
     const organised = page.getByTestId('components-workspace');
     await expect(organised.getByTestId('component:feature:editor')).toBeVisible();
     await expect(organised.getByTestId('component:feature:notifications')).toHaveCount(0);
@@ -136,7 +138,7 @@ test('a person’s feature with no workspace open: the theme editor offered in S
     await expect(page.getByTestId('theme-editor')).toHaveCount(0);
     await expect(page.getByTestId('settings-theme')).toBeVisible();
 
-    // Off for you, in Components, under For you, among the app's own: no longer offered.
+    // Off for you, in Components, under the You tab, among the app's own: no longer offered.
     await page.getByTestId('settings-tab-components').click();
     await unfoldAppsOwn(page);
     const mine = page.getByTestId('feature-person-theme-editor');

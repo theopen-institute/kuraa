@@ -9,7 +9,7 @@ import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SettingsStore, startHub, type RunningHub } from '../../packages/host/src/index.js';
 import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds } from '../../packages/run-components/src/index.js';
-import { openSettings } from './settings.js';
+import { componentsTab, openSettings } from './settings.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 
 const STATIC = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));
@@ -60,9 +60,14 @@ test('Settings in the browser: a wrong value refused, no kind of document turned
     await expect(switches.getByTestId('components-formats').getByTestId('component:format:rmarkdown')).toBeVisible();
     // Said at the head of the list as beside its name.
     await expect(switches.getByTestId('components-count')).toHaveText(/^\d+ on\b/);
-    // In parts by whom each is for (0592, step 3), each with its one column: yours; the workspace's.
-    await expect(switches.getByTestId('components-you').getByTestId('column:you')).toBeVisible();
-    await expect(switches.getByTestId('components-workspace').getByTestId('column:workspace')).toBeVisible();
+    // A tab for each level a feature is switched at (0614), the tab saying whose the switches are: yours, shown first;
+    // the workspace's.
+    await expect(switches.getByTestId('components-tab:you')).toHaveAttribute('aria-selected', 'true');
+    await expect(switches.getByTestId('components-you')).toBeVisible();
+    await componentsTab(page, 'workspace');
+    await expect(switches.getByTestId('components-tab:workspace')).toHaveAttribute('aria-selected', 'true');
+    await expect(switches.getByTestId('components-you')).toHaveCount(0);
+    await componentsTab(page, 'you');
     // Whether code runs, and where: on Running code's page (0585, step 3), its owner's.
     await page.getByTestId('open-component-code').click();
     await expect(page.getByTestId('component-page:code').getByTestId('components-run').getByTestId('pref-run')).toBeVisible();

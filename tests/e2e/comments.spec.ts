@@ -22,7 +22,7 @@ const annotations = (path: string): { motivation: string; body: { value: string 
 };
 
 async function annotationsOn(page: Page, on: boolean) {
-  await openComponents(page);
+  await openComponents(page, 'workspace');
   const box = page.getByTestId('feature-annotations');
   const saved = page.waitForResponse((r) => r.url().endsWith('/api/features/annotations') && r.request().method() === 'PATCH');
   if (on) await box.check();
@@ -148,7 +148,7 @@ test('comments: on a passage and on the document, replied to, edited, kept besid
   await expect(panel).toHaveCount(0);
 
   // Comments off on their own (a component on the annotations base, 0299): nothing of them shown.
-  await openComponents(page);
+  await openComponents(page, 'workspace');
   let saved = page.waitForResponse((r) => r.url().endsWith('/api/features/comments') && r.request().method() === 'PATCH');
   await page.getByTestId('feature-comments').uncheck();
   expect((await saved).status()).toBe(200);
@@ -160,7 +160,7 @@ test('comments: on a passage and on the document, replied to, edited, kept besid
   await editor.locator('p', { hasText: 'council' }).selectText();
   // Nothing beside the selection: coding is off here too.
   await expect(page.getByTestId('selection-actions')).toHaveCount(0);
-  await openComponents(page);
+  await openComponents(page, 'workspace');
   saved = page.waitForResponse((r) => r.url().endsWith('/api/features/comments') && r.request().method() === 'PATCH');
   await page.getByTestId('feature-comments').check();
   expect((await saved).status()).toBe(200);

@@ -31,6 +31,14 @@
 .khaani-quick-label { font-size: var(--fs-13, 13px); font-weight: 600; }
 .khaani-quick-label-row { display: flex; align-items: baseline; gap: var(--sp-10); flex-wrap: wrap; }
 .khaani-quick-library { font-size: var(--fs-12); }
+/* Its settings (Settings › Components › Kuraa Khaani): each project's library. */
+.khaani-settings { display: grid; gap: var(--sp-16); }
+.khaani-setting { display: grid; gap: var(--sp-4); }
+.khaani-setting > span:first-child { font-size: var(--fs-12); }
+.khaani-setting-about { color: var(--muted); font-size: var(--fs-12); margin: 0; }
+.khaani-library-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: var(--sp-8); align-items: center; }
+.khaani-library-project { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.khaani-library-row select { font: inherit; min-width: 0; }
 
 /* Next steps: what can be done, each with what does it. */
 .khaani-next { background: color-mix(in srgb, var(--accent) 6%, var(--panel)); border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--border)); border-radius: var(--r-6); padding: var(--sp-12) var(--sp-14); }

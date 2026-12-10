@@ -474,10 +474,11 @@ Enter make an observation and open it, dated in its header (`khaani-date`) by yo
 reading response**, whose words find items in your reference libraries as you type: Enter alone makes a reading
 response of that title, while an item chosen from the list (↓ and Enter, or a click) makes one reading it (`source:`, the
 item's address) and, where your library lets Kuraa add notes, a new note on the item linked to it, kept in step both
-ways. **Found in …** beside its label ties the project to one library, a Zotero group shared by everyone in the
-project, say ([0600](../decisions/0600-a-khaani-projects-zotero-group.md)): kept in the project's file, so it is the
-same for everyone, items are then found and linked from that library alone (none, and why, where your key does not
-reach it or it is switched off in Settings › Components › Reference libraries); **Every library of yours** unties it.
+ways. A project may be tied to one library, a Zotero group shared by everyone in the project, say, in Settings ›
+Components › Kuraa Khaani (*Each project's library*; [0600](../decisions/0600-a-khaani-projects-zotero-group.md)),
+whose name beside *New reading response* opens it there: kept in the project's file, so it is the same for everyone,
+items are then found and linked from that library alone (none, and why, where your key does not reach it or it is
+switched off in Settings › Components › Reference libraries); **Every library of yours** unties it.
 Then the project in figures (its words,
 those written today and this week, days written in a row, and with Coding on its codes and coded passages), then five **Next steps**, a nudge rather than
 a list of everything (an observation with no field memo, a reading response with no literature memo or no `source:`, a

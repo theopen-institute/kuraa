@@ -14,7 +14,7 @@ import { routeError } from '@kuraa-writer/feature-kit';
 import { COMMIT_LINE, contribute, defineHost, route, type FileChange, type WorkspaceContext } from '@kuraa-writer/host-kit';
 import { documentHref, documentIdFields, documentIdIn, documentIdOf, newDocumentId, pathForTitle, proseWords } from '@kuraa-writer/feature-kit/workspace';
 import { historiesFrom, withEdited } from '@kuraa-writer/sets/contract';
-import { bodyFor, DATE_FIELD, datedIn, isKind, KIND, KIND_FIELD, OLD_KIND_FIELD, newProjectFile, PROJECT_FILE, projectFileOf, projectFolder, fieldValues, kindFrom, conceptMapFrom, readProject, withKindsFrom, withProjectCode, withProjectLibrary, workflow, type Step, type KhaaniDocument, type Kind, type Project } from './method.js';
+import { bodyFor, DATE_FIELD, datedIn, isKind, KIND, KIND_FIELD, OLD_KIND_FIELD, newProjectFile, PROJECT_FILE, projectFileOf, projectFolder, fieldValues, kindFrom, conceptMapFrom, readProject, withKindsFrom, withProjectCode, withProjectLibrary, workflow, type Step, type KhaaniDocument, type Kind, type Project, type ProjectLibrary } from './method.js';
 import { COPY_KINDS, MAKE_PROJECT, MOVE_KINDS, MAP_CODE, MAPS, NEW_DOCUMENT, PROJECT, PROJECT_CODE, PROJECT_LIBRARY, PROJECT_WORDS, PROJECTS, SET_KIND, UNMAKE_PROJECT } from './routes.js';
 import { ProjectWords } from './wordlog.js';
 import { arrange } from './arrange.js';
@@ -231,11 +231,13 @@ export const khaaniFeature = defineHost({
         route(PROJECTS, async () => {
           const projects = await projectFolders(ctx);
           const codes: Record<string, string> = {};
+          const libraries: Record<string, ProjectLibrary> = {};
           for (const folder of projects) {
-            const code = readProject(folder, (await ctx.read(projectFileOf(folder))) ?? '').code;
+            const { code, library } = readProject(folder, (await ctx.read(projectFileOf(folder))) ?? '');
             if (code) codes[folder] = code;
+            if (library) libraries[folder] = library;
           }
-          return { projects, codes };
+          return { projects, codes, libraries };
         }),
         // Each project's concept maps (0589), their headers alone: links to them in its documents made codes.
         route(MAPS, async () => {

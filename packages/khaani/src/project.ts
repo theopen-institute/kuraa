@@ -3,11 +3,11 @@
 // to date as the host says something changed; and what each of those views does: a document opened or made, a step
 // done, a kind given, a code chosen or made, another of the project's views shown.
 import { computed, onBeforeUnmount, ref, shallowRef } from 'vue';
-import { openIn, type PageContext, type TabNavigation, type WindowChoice } from '@kuraa-writer/page-kit';
+import { openIn, type PageContext, type TabNavigation } from '@kuraa-writer/page-kit';
 import { CODEBOOK_SERVICE, codesUnder, type CodebookCode } from '@kuraa-writer/coding/contract';
 import { REFERENCE_SERVICE, type ReferenceItemView, type ReferenceMatch } from '@kuraa-writer/library/contract';
 import { codeSteps, KIND, KINDS, LINES, mapCode, stepKind, type KhaaniDocument, type Kind, type LineId, type ProjectLibrary, type Step } from './method.js';
-import { MAP_CODE, MOVE_KINDS, NEW_DOCUMENT, PROJECT, PROJECT_LIBRARY, SET_KIND } from './routes.js';
+import { MAP_CODE, MOVE_KINDS, NEW_DOCUMENT, PROJECT, SET_KIND } from './routes.js';
 import { makeProjectCode, setProjectCode } from './store.js';
 import { SHAPES } from './shapes.js';
 import { S } from './strings.js';
@@ -62,49 +62,13 @@ export function useProject(ctx: PageContext, folder: string, nav: TabNavigation)
   }
   /** The library the project's reading responses read from (0600: a Zotero group); null: every library of the writer's. */
   const library = computed((): ProjectLibrary | null => data.value?.project?.library ?? null);
+  /** Where the project's library is chosen (0600): Settings › Components › Kuraa Khaani. */
+  const openLibrarySettings = () => ctx.window.openSettings({ section: 'components', kind: 'features', id: 'khaani' });
   /** Items of the project's library matching what was typed (of every library of the writer's, where it names none), and why none, where none can be. */
   async function findItems(text: string): Promise<{ items: ReferenceMatch[]; reason?: string }> {
     if (!refs) return { items: [] };
     const lib = library.value;
     return refs.search(text, lib ? { library: { source: lib.source, id: lib.id } } : undefined);
-  }
-  /** The project's library chosen among the writer's switched on (or every one of theirs, `null`), by `at`; written into the project's file. */
-  async function chooseLibrary(at: HTMLElement | null) {
-    if (!refs) return;
-    let sources: Awaited<ReturnType<typeof refs.sources>>;
-    try {
-      sources = await refs.sources();
-    } catch (e) {
-      return ctx.notify(ctx.explain(e).text, 'warn');
-    }
-    const now = library.value;
-    const several = sources.length > 1;
-    // Each choice by a key of its own: `choose` gives null for none chosen.
-    const EVERY = '*';
-    const keyOf = (l: { source: string; id: string }) => `${l.source}\n${l.id}`;
-    const named = new Map<string, ProjectLibrary>();
-    const choices: WindowChoice<string>[] = [{ label: S.everyLibrary, value: EVERY, checked: !now, testid: 'khaani-library:every' }];
-    for (const src of sources) {
-      src.libraries.forEach((l, i) => {
-        const lib = { source: src.id, id: l.id, name: l.name };
-        named.set(keyOf(lib), lib);
-        choices.push({ label: several ? `${l.name} (${src.label})` : l.name, value: keyOf(lib), checked: !!now && keyOf(now) === keyOf(lib), divided: i === 0, testid: `khaani-library:${l.name}` });
-      });
-    }
-    // The library named, though this writer's key does not reach it (or it is off here): kept, said as it was named.
-    if (now && !named.has(keyOf(now))) {
-      named.set(keyOf(now), now);
-      choices.splice(1, 0, { label: S.unreached(now.name), value: keyOf(now), checked: true, divided: true, testid: `khaani-library:${now.name}` });
-    }
-    const chosen = await ctx.window.choose(choices, at ? { at } : undefined);
-    if (chosen === null || chosen === (now ? keyOf(now) : EVERY)) return;
-    const next = chosen === EVERY ? null : named.get(chosen)!;
-    try {
-      await ctx.route(PROJECT_LIBRARY, { body: { folder, library: next } });
-      void load();
-    } catch (e) {
-      ctx.notify(ctx.explain(e).text, 'warn');
-    }
   }
   const stopCodes = codebook?.onChange(() => (allCodes.value = codebook.codes())) ?? (() => {});
   void codebook?.ready().then(() => (allCodes.value = codebook.codes()));
@@ -298,7 +262,7 @@ export function useProject(ctx: PageContext, folder: string, nav: TabNavigation)
   return {
     ctx, folder, name, data, load, chooseFrom, codebook, counts, root, codes, topCodes, documents, byPath, kindOf, ofKind, titleOf, mapsOf,
     everyStep, colourOf, open, showDashboard, showLine, showKind, busy, make, choosingCode, chooseCode, run, setKind, setMapCode,
-    codeBusy, chooseProjectCode, makeOwnCode, addCode, writtenLine, mapLine, refs, sourceLabel, library, findItems, chooseLibrary,
+    codeBusy, chooseProjectCode, makeOwnCode, addCode, writtenLine, mapLine, refs, sourceLabel, library, findItems, openLibrarySettings,
   };
 }
 

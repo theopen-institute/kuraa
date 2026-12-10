@@ -5,13 +5,15 @@ import { shallowRef } from 'vue';
 import type { PageContext } from '@kuraa-writer/page-kit';
 import { documentLinkOf } from '@kuraa-writer/feature-kit/workspace';
 import { CODEBOOK_SERVICE, codesUnder, type CodeLink } from '@kuraa-writer/coding/contract';
-import { mapCode } from './method.js';
-import { MAKE_PROJECT, MAP_CODE, MAPS, PROJECT_CODE, PROJECTS } from './routes.js';
+import { mapCode, type ProjectLibrary } from './method.js';
+import { MAKE_PROJECT, MAP_CODE, MAPS, PROJECT_CODE, PROJECT_LIBRARY, PROJECTS } from './routes.js';
 import { S } from './strings.js';
 
 export const projects = shallowRef<ReadonlySet<string>>(new Set());
 /** Each project's code (step 2), by its folder: its codes are those under it. */
 export let projectCodes: Readonly<Record<string, string>> = {};
+/** Each project's library (0600), by its folder, where it names one: Settings › Components › Kuraa Khaani shows them. */
+export const projectLibraries = shallowRef<Readonly<Record<string, ProjectLibrary>>>({});
 
 /** The project a document is in (the deepest, where one is in another), or null. */
 export function projectOf(path: string): string | null {
@@ -27,6 +29,7 @@ export async function load(ctx: PageContext): Promise<void> {
     const r = await ctx.route(PROJECTS);
     if (n !== asked) return;
     projectCodes = r.codes;
+    projectLibraries.value = r.libraries;
     const next = new Set(r.projects);
     if (next.size !== projects.value.size || [...next].some((p) => !projects.value.has(p))) {
       projects.value = next;
@@ -63,6 +66,15 @@ export async function makeProjectCode(ctx: PageContext, folder: string): Promise
 export async function setProjectCode(ctx: PageContext, folder: string, code: string | null): Promise<void> {
   await ctx.route(PROJECT_CODE, { body: { folder, code } });
   projectCodes = code ? { ...projectCodes, [folder]: code } : Object.fromEntries(Object.entries(projectCodes).filter(([f]) => f !== folder));
+}
+
+/** A project's library set (0600; null: every library of the writer's), written into its file: known here at once. */
+export async function setProjectLibrary(ctx: PageContext, folder: string, library: ProjectLibrary | null): Promise<void> {
+  await ctx.route(PROJECT_LIBRARY, { body: { folder, library } });
+  const next = { ...projectLibraries.value };
+  if (library) next[folder] = library;
+  else delete next[folder];
+  projectLibraries.value = next;
 }
 
 /** A folder made a project, with a code of its own where Coding is in use: shown as its dashboard at once. */
@@ -174,6 +186,7 @@ export function forget(): void {
   asked++;
   projects.value = new Set();
   projectCodes = {};
+  projectLibraries.value = {};
   mapsAsked++;
   maps = null;
   mapsStale = true;

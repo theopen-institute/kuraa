@@ -6,6 +6,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { E2E, KEYS } from './env.js';
 import { openYourSettings } from './sidebar.js';
+import { unfoldAppsOwn } from './settings.js';
 
 const api = (path: string, init: RequestInit = {}) =>
   fetch(`${E2E.url}${path}`, { ...init, headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' } });
@@ -19,7 +20,7 @@ async function sidebarForYou(page: Page, on: boolean): Promise<void> {
     await page.getByTestId('fallback-settings').click();
   } else await openYourSettings(page);
   await page.getByTestId('settings-tab-components').click();
-  await page.getByTestId('show:you').click();
+  await unfoldAppsOwn(page);
   const mine = page.getByTestId('feature-person-sidebar');
   if (on) await mine.check();
   else await mine.uncheck();

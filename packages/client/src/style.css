@@ -653,7 +653,6 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 .component-about { font-size: var(--fs-12_5); color: var(--muted); overflow-wrap: anywhere; }
 .component-unavailable { color: var(--warn); }
 /* How a row stands for you (0585, step 3): under its name in All and Needs attention. */
-.component-standing { font-size: var(--fs-12_5); color: var(--text); }
 .components-count { margin: 0 0 var(--sp-6); }
 .component-warn { font-weight: 400; color: var(--warn); }
 .components-note code { font-size: var(--fs-12); }
@@ -1097,23 +1096,15 @@ button.device-tag:disabled { cursor: progress; }
 .components-part { gap: var(--sp-10); }
 /* Host's This device card: its heading as the other cards' (a legend's), without an h4's margins over the gap. */
 .settings-device .components-part > h4 { margin: 0; font-size: var(--fs-15); }
-/* A tab for each kind it has, with how many (0104): kept in view against the top of the scrolling content (its padding, 20px, above, covered),
-   one line high (scrolled sideways where they do not fit), the column heads kept in view beneath it (--kinds-h). */
-.components-part { --kinds-h: 38px; }
-.component-kinds { position: sticky; top: -20px; z-index: 2; display: flex; gap: var(--sp-2); height: var(--kinds-h); background: var(--surface); box-shadow: 0 -20px 0 var(--surface); border-bottom: 1px solid var(--border); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
-.component-kinds::-webkit-scrollbar { display: none; }
-/* A problem said above the tabs clears that cover, which would hide its last line. */
-.components-part > .error-line { margin-bottom: calc(20px - var(--sp-10)); }
-.component-kind-tab { flex: none; display: inline-flex; align-items: center; gap: var(--sp-6); border: 0; border-radius: var(--r-6) var(--r-6) 0 0; background: none; color: var(--muted); padding: 0 var(--sp-12); font-size: var(--fs-13_5); white-space: nowrap; }
-.component-kind-tab:hover:not(:disabled) { color: var(--text); }
-.component-kind-tab[aria-selected='true'] { color: var(--text); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
-.component-kind-tab:focus-visible { outline-offset: -2px; }
-.component-kind-attention { color: var(--warn); }
-/* A tier (0201, step 1b): whose its decisions are, then a section for each kind it decides about. */
-.component-tier-about { margin: 12px 0 4px; }
-.component-tier > .component-panel + .component-panel { margin-top: 18px; padding-top: var(--sp-14); border-top: 1px solid var(--border); }
-.component-kind-n { color: var(--muted); font-weight: 400; font-size: var(--fs-12); font-variant-numeric: tabular-nums; }
-/* The kind shown: its name and how many are on, what it is, its owner's switches, then each component. */
+/* The list's parts (0592, step 3): each level's features, then the formats, each with what it is, a line between them. Its column
+   heads kept in view against the top of the scrolling content (its padding, 20px, above, covered: --kinds-h none). */
+.components-part { --kinds-h: 0px; }
+.component-tier-about { margin: 0; }
+.components-part > .component-panel + .component-panel { margin-top: 18px; padding-top: var(--sp-6); border-top: 1px solid var(--border); }
+/* Needs attention, at the head (0585 §5): pressed, only those are listed. */
+.components-attention { border: 0; background: none; padding: 0; font: inherit; color: var(--warn); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.components-attention[aria-pressed='true'] { color: var(--accent, var(--text)); }
+/* A part: its name and how many are on, what it is, then each component. */
 .component-panel { display: grid; gap: var(--sp-4); min-width: 0; }
 .component-kind-intro { display: grid; gap: var(--sp-6); padding: var(--sp-10) 0 var(--sp-8); }
 .component-kind-intro .flag { color: var(--warn); }

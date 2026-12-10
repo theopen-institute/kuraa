@@ -210,7 +210,7 @@ test('a key added and its libraries switched under Components, and @ citing from
   await expect(page.getByTestId('file:paper.md')).toBeVisible();
 
   // Settings › Components: References' panel says the source has no key yet, and leads to its provider's row.
-  await openComponents(page, 'features', 'you');
+  await openComponents(page);
   await page.getByTestId('open-component-references').click();
   let panel = page.getByTestId('feature-you-references');
   await expect(panel.getByTestId('references:refs')).toContainText('Add your Refs key');
@@ -274,7 +274,7 @@ test('a key added and its libraries switched under Components, and @ citing from
   await page.keyboard.press('Escape');
 
   // The group switched off: no longer offered.
-  await openComponents(page, 'features', 'you');
+  await openComponents(page);
   await page.getByTestId('open-component-references').click();
   await page.getByTestId('references-on:lib/2').uncheck();
   await expect(page.getByTestId('references-on:lib/2')).not.toBeChecked();
@@ -674,7 +674,7 @@ test('the Library without a key, or with every library off, links to where that 
   await panel.getByTestId('references-on:lib/2').uncheck();
   await expect(panel.getByTestId('references-on:lib/2')).not.toBeChecked();
   await page.getByTestId('subpanel-back').click();
-  await expect(page.getByTestId('show:all')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('components-you')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('settings-window')).toHaveCount(0);
   await expect(library.getByTestId('library-empty')).toHaveText('Every library your key reaches is switched off, in Settings › Components › Reference libraries.');

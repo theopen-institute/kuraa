@@ -43,7 +43,6 @@ async function openComponents(page: Page, component: string): Promise<void> {
   await openSettings(page);
   await page.getByTestId('settings-tab-you').click();
   await page.getByTestId('settings-tab-components').click();
-  await page.getByTestId('show:all').click();
   await expect(page.getByTestId('components')).toBeVisible();
   await page.getByTestId(`open-component-${component}`).click();
   await expect(page.getByTestId('component-tools')).toBeVisible();

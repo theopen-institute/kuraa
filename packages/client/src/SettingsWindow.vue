@@ -46,7 +46,7 @@ import { S } from './strings.js';
 import HelpTip from './HelpTip.vue';
 import ModalDialog from './ModalDialog.vue';
 import SettingsDocument from './SettingsDocument.vue';
-import SettingsComponents, { type ComponentsAvailable, type ComponentsShow } from './SettingsComponents.vue';
+import SettingsComponents, { type ComponentsAvailable } from './SettingsComponents.vue';
 import SettingsDevice from './SettingsDevice.vue';
 import type { SlotOffer } from './featureHost.js';
 import ComponentsElsewhere from './ComponentsElsewhere.vue';
@@ -158,8 +158,8 @@ const hostForm = useHostSettings(props.hub, props.canChangeSettings, () => emit(
 
 /** How many components are on for you, and how many need attention (0585, step 3; SettingsComponents says, once it knows). */
 const available = ref<ComponentsAvailable | null>(null);
-/** What Components shows (0585, step 3): components from elsewhere beneath it only under All, with no component's page open. */
-const componentsShow = ref<ComponentsShow | null>('all');
+/** Whether Components shows its whole list (0592, step 3): components from elsewhere beneath it only then, not under a page or Needs attention. */
+const componentsListed = ref(true);
 /** This device's features (0417 §10), and how many are on. */
 const deviceFeatures = computed(() => (props.scopedFeatures ?? []).filter((x) => x.scope === 'device'));
 const devicesOn = computed(() => deviceFeatures.value.filter((x) => chosenOn(x, props.featureChoices ?? { person: {}, device: {} })).length);
@@ -401,12 +401,12 @@ function onEscape() {
             :editors-off="editorsOff"
             @editors-off="(ids) => emit('editorsOff', ids)"
             @available="(a) => (available = a)"
-            @show="(t) => (componentsShow = t)"
+            @listed="(l) => (componentsListed = l)"
             @host="section = 'host'"
           />
           <SettingsAcknowledgments v-if="section === 'acknowledgments'" :hub="hub" />
-          <!-- Components from elsewhere (0196, step 8): its owner's to see, add and remove; at the foot of All (0585, step 3). -->
-          <ComponentsElsewhere v-if="section === 'components' && hostForm.editable.value && componentsShow === 'all'" :hub="hub" :shell="shell" :form="hostForm" />
+          <!-- Components from elsewhere (0196, step 8): its owner's to see, add and remove; at the foot of the list (0585, step 3). -->
+          <ComponentsElsewhere v-if="section === 'components' && hostForm.editable.value && componentsListed" :hub="hub" :shell="shell" :form="hostForm" />
         </div>
       </div>
 

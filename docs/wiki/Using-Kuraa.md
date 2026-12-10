@@ -196,20 +196,22 @@ editor…): on or off for you in every workspace, in Settings › Components und
 devices or (**This device**) only here. A few are about **the workspace**, how it is organised or what its documents
 hold for everyone (Document details, Shapes, Document sets, Links, Annotations with Comments and Coding, Kuraa
 Khaani, Templates, Publish, the Editor): on or off for everyone in it, switched by whoever may change its settings,
-under *For this workspace*. A few are about **the device**: the menu bar, pop-up menus, taps
+under *How “…” is organised*. A few are about **the device**: the menu bar, pop-up menus, taps
 felt on a phone and notifications. Each is on or off for the computer or phone you are on, in **Settings › This
 device**, which also holds their settings for it (which notifications this device shows: the kinds are yours, on
 every device). A feature the device cannot run (the menu bar in a browser, say) is not listed there ([0548](../decisions/0548-a-device-lists-what-it-can-run.md)).
-Settings › Components lists every component under **All**, each
-saying how it stands for you (on or off for the open workspace; on or off for you; on or off for this
-device, or not used on it) with its one switch where it is switched
-([0417](../decisions/0417-feature-5-shell-and-surfaces.md) §10). Its other choices show only those switched at one
-level: *For this workspace*, *For you*, *For this device*; and, while any do, **Needs attention**: what keeps from
+Settings › Components lists every component on one page, in parts by whom each is for
+([0592](../decisions/0592-components-say-where-they-are-relevant.md), step 3), each part with its one column of
+switches: **For you**; **How “Field notes” is organised** (the open workspace's, with how many of its features are on,
+and any it has on that this host lacks); **This device**, where any feature is the device's; **Document formats**, each
+with formatting as you type; then the blocks no feature brings and the downloads no component gives. Under *For you* the
+features are grouped by what each does for you (Writing, Organising, Research, Code and rendering, Reading aloud,
+Bringing in and sending out, Devices and copies), the app's own (Sidebar, File tree, the theme editor) last, folded
+until opened ([0585](../decisions/0585-components-listed-by-what-they-are.md), step 4). Beside **Components** in
+Settings' list, and at the head of it, how many are on for you and how many need attention (step 3): what keeps from
 working here (a feature waiting for one it needs, written for another version of Kuraa, refused, or whose code has
-nowhere to run), each saying why. Beside **Components** in Settings' list, and at the head of it, how many are on for
-you and how many need attention ([0585](../decisions/0585-components-listed-by-what-they-are.md), step 3). The features are grouped by what each does for you (Writing, Organising, Research, Code and rendering, Reading aloud,
-Bringing in and sending out, Devices and copies), the app's own (Editor, Sidebar, File tree, the device's menus) last
-and, under *All*, folded until opened (step 4).
+nowhere to run), said in its row. Pressed, *need attention* lists only those, each with its switch; *Show all* lists
+everything again.
 What only serves another component is listed with it, set in beneath it: Zotero and CSL JSON file under Reference
 libraries, Kokoro and Cloud voices under Read aloud, Notion and Obsidian import under Import, Comments and Coding under
 Annotations, reMarkable under Devices; each keeps its own switch. A feature's blocks are said in its row (Mermaid:

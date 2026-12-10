@@ -281,7 +281,7 @@ test('a device paired under Components, and a document sent to it from Export', 
   await expect(panel.getByTestId('send-to-tablet')).toHaveCount(0);
 
   // Settings › Components: its pairing on its provider's page (0585), what pairing reaches said first.
-  await openComponents(page, 'features', 'you');
+  await openComponents(page);
   await expect(page.getByTestId(`feature-key-${PAIRING}`)).toContainText('Not added yet.');
   await page.getByTestId('open-component-test-tablet').click();
   const sub = page.getByTestId(`credential:${PAIRING}`);
@@ -610,7 +610,7 @@ test('drawing and erasing on the tablet’s pages from the Devices view (0252, s
   await expect(nb.getByTestId('ink-bar')).toHaveCount(0);
 
   // Switched on in Settings › Components, in Devices' own panel: the notebook open is read again, with the pen.
-  await openComponents(page, 'features', 'you');
+  await openComponents(page);
   await page.getByTestId('open-component-devices').click();
   const sub = page.getByTestId('feature-you-devices');
   await expect(sub.getByTestId('devices-writes')).not.toBeChecked();
@@ -689,7 +689,7 @@ test('drawing and erasing on the tablet’s pages from the Devices view (0252, s
   await expect(first.locator('.format-pdf-overlay [data-testid="device-page"]')).not.toHaveClass(/devices-page-ink-editing/);
 
   // Switched off: no pen again.
-  await openComponents(page, 'features', 'you');
+  await openComponents(page);
   await page.getByTestId('open-component-devices').click();
   await page.getByTestId('feature-you-devices').getByTestId('devices-writes').uncheck();
   await page.keyboard.press('Escape');
@@ -821,7 +821,7 @@ test('folders made and things moved to the trash from the Devices view (0390): o
     await expect(library.getByTestId('devices-trash')).toHaveCount(0);
 
     // Switched on in Settings › Components, in Devices' panel, said there; the view takes it at once.
-    await openComponents(page, 'features', 'you');
+    await openComponents(page);
     await page.getByTestId('open-component-devices').click();
     const sub = page.getByTestId('feature-you-devices');
     await expect(sub.getByTestId('devices-writes-about')).toContainText('make folders and move things to its trash');

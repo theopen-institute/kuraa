@@ -5,7 +5,7 @@ features is a workspace's, and so how Settings › Components is laid out
 ([0585](0585-components-listed-by-what-they-are.md)). Who may change a workspace's settings
 ([0201](0201-settings-the-hosts-the-workspaces-and-yours.md)) is unchanged.
 
-**Status: steps 1 and 2 built** (the contract; the levels moved). Steps 3 and 4 not yet.
+**Status: steps 1 to 3 built** (the contract; the levels moved; Settings › Components by level). Step 4 not yet.
 
 > Asked for by the owner (2026-12-10): *"Components are still kind of a mess. I think the underlying reason is that the
 > semantics are wrong. Components themselves may need to declare where they are relevant and to whom. For example,
@@ -79,7 +79,7 @@ Components section.
 2. **The levels moved**: Kuraa's own features as the table says, and the page following (a person's feature's switch
    and its settings for the workspace, on its page); what was said before carried over: a feature you hid, off for
    you; a workspace's `on` for a feature now a person's, no longer read; *hidden for you* gone (built, below).
-3. **Settings › Components laid out by level**, as above, the filter gone.
+3. **Settings › Components laid out by level**, as above, the filter gone (built, below).
 4. **The wiki**: *Using Kuraa*'s pages on Settings and on each feature, where they say who switches it.
 
 ### Step 1: the contract
@@ -124,6 +124,23 @@ Components section.
   only a page part (Find, Outline, the file tree) runs there as before, harmlessly.
 - **Running code's packages** stay the workspace's, on its page, its feature now a person's (step 1's settings for a
   workspace). *Using Kuraa* says who switches what.
+
+### Step 3: Settings › Components by level
+
+- **Parts, not a filter.** 0585's filter (*All*, *For this workspace*, *For you*, *For this device*) is gone, and with
+  it each row's line saying how it stands (*On for “Field notes”*, *Off for you*): the part a row is in says whose its
+  switch is, and the switch whether it is on. One page lists, in order: **For you**, grouped by what each does, the
+  app's own folded at the foot (as *All* folded them), with Default or This device (0486) beside its name; **How
+  “Field notes” is organised** (*This workspace* with none open), flat, how many of its features are on beside its
+  name, and those it has on that this host lacks; **This device**, where any feature is a device's; **Document
+  formats**, each with formatting as you type, and Default or This device beside it; then the blocks no feature
+  brings, and the downloads no component gives. Each part has its one column, and a line under its name saying for
+  whom it is.
+- **Needs attention** is the count at the head (*34 on · 2 need attention*): pressed, only those are listed, as a part
+  of their own, each with its switch where it is switched (the one column of every level that is left); pressed again
+  (*Show all*), everything. What keeps a feature from working is said in its row wherever it is listed, where before
+  *For you* and *For this device* left it out.
+- **Components from elsewhere**, its owner's, stays beneath the whole list, not beneath a page or *Needs attention*.
 
 ## Not decided
 

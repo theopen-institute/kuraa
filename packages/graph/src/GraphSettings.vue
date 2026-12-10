@@ -4,10 +4,10 @@
 // for the view to keep them. The local graph's Filters say how far it reaches (Depth, Incoming, Outgoing and Neighbor
 // links), and leave out what it has no use for (Orphans; codes alone, used together).
 import { computed } from 'vue';
-import { GROUP_COLOURS, type Section, type ViewSettings, type Which } from './settings.js';
+import { GROUP_COLOURS, type Given, type Section, type ViewSettings, type Which } from './settings.js';
 import { S } from './strings.js';
 
-const props = defineProps<{ which: Which; coding: boolean; local?: boolean }>();
+const props = defineProps<{ which: Which; coding: boolean; local?: boolean; given?: readonly Given[] }>();
 const settings = defineModel<ViewSettings>('settings', { required: true });
 const emit = defineEmits<{ keep: []; restore: []; close: [] }>();
 const keep = () => emit('keep');
@@ -24,6 +24,12 @@ function addGroup() {
 }
 function removeGroup(i: number) {
   settings.value.groups = settings.value.groups.filter((_, j) => j !== i);
+  keep();
+}
+/** A component's colour groups (0572 §1d) switched on or off here. */
+const givenOn = (from: string) => !settings.value.givenOff.includes(from);
+function flipGiven(from: string) {
+  settings.value.givenOff = givenOn(from) ? [...settings.value.givenOff, from] : settings.value.givenOff.filter((x) => x !== from);
   keep();
 }
 
@@ -134,6 +140,16 @@ const sections: { id: Section; label: string }[] = [
             </button>
           </div>
           <button type="button" class="graph-new-group" @click="addGroup">{{ S.newGroup }}</button>
+          <!-- Those components give (Khaani's kinds), after the person's own: a switch for each component's, and what each finds. -->
+          <div v-for="g in given ?? []" :key="g.from" class="graph-given" :data-testid="`graph-given:${g.from}`">
+            <label class="graph-row" :title="S.givenHelp">
+              <span>{{ g.label }}</span>
+              <button type="button" role="switch" class="graph-switch" :aria-checked="givenOn(g.from)" :aria-label="g.label" @click="flipGiven(g.from)" />
+            </label>
+            <ul v-if="givenOn(g.from)" class="graph-given-list">
+              <li v-for="x in g.groups" :key="x.query" :title="x.query"><span class="graph-given-dot" :style="{ background: x.color }" />{{ x.label }}</li>
+            </ul>
+          </div>
         </template>
         <template v-else>
           <label v-if="sec.id === 'display'" class="graph-row">

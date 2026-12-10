@@ -2129,6 +2129,9 @@ importers:
       '@kuraa-writer/format-kit':
         specifier: workspace:*
         version: link:../format-kit
+      '@kuraa-writer/graph':
+        specifier: workspace:*
+        version: link:../graph
       '@kuraa-writer/host-kit':
         specifier: workspace:*
         version: link:../host-kit

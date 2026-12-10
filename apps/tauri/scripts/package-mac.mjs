@@ -19,7 +19,8 @@
 //                                             signer, TAURI_SIGNING_PRIVATE_KEY) and latest-darwin-<arch>.json,
 //                                             this platform's part of the release's latest.json (updater-manifest.mjs)
 //
-//   node scripts/package-mac.mjs [--test]   (--test: the app the tests drive: signed, nothing more)
+//   node scripts/package-mac.mjs [--test | --app]   (--test: the app the tests drive; --app: the app alone, as
+//                                                   pnpm edge wants it: either signed, nothing more)
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -31,6 +32,7 @@ const APP_DIR = resolve(import.meta.dirname, '..');
 const TAURI = join(APP_DIR, 'src-tauri');
 const ROOT = resolve(APP_DIR, '../..');
 const test = argv.includes('--test');
+const appOnly = test || argv.includes('--app');
 const version = JSON.parse(readFileSync(join(ROOT, 'apps/tauri/package.json'), 'utf8')).version;
 const app = join(TAURI, 'target/release/bundle/macos/Kuraa.app');
 if (!existsSync(app)) throw new Error(`No app at ${app}: run tauri build first (scripts/build.mjs)`);
@@ -72,7 +74,7 @@ sign(join(app, 'Contents/MacOS/node'), ['--entitlements', entitlements]);
 sign(app);
 execFileSync('codesign', ['--verify', '--deep', '--strict', app], { stdio: 'inherit' });
 stdout.write(`package: signed ${identity === '-' ? 'ad hoc (no KURAA_SIGN_IDENTITY)' : `as ${identity}`}: ${inside.length} programs and libraries inside, Node, the app\n`);
-if (test) exit(0);
+if (appOnly) exit(0);
 
 /** Notarizing's credentials, as notarytool takes them; null: none. */
 function notaryArgs() {

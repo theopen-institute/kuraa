@@ -291,6 +291,38 @@ In this order, each its own step:
    three-line script (no line on the channel, no exit, the app's memory up to 200 MB), where V8's ran it at once: whether
    that is how the spike starts it, a fault in bare-kit 2.5.1's JavaScriptCore build on macOS, or the addons (built for
    Bare's V8) is to be found out. If it runs, the app's download goes from about 50 MB to about 10.
+
+   *Found out (2026-12-10), with a probe of the two engines
+   ([apps/notes-mac/probe](../../apps/notes-mac/probe/Package.swift): a worklet started with a script or a bundle, what
+   it says on its channel, the process's memory):* **not yet: three faults, none of them Kuraa's, one of which only
+   Bare's JavaScriptCore layer can mend.**
+   - **The engine runs.** A three-line script says its line in 3 ms, the process holding 31 MB. What ran nothing in the
+     spike was most likely the script: `BareKit.IPC`, which is not there, where it is `Bare.IPC`; Bare aborts on an
+     error left uncaught, and under BareKit says nothing of it (not on stderr, not in the system's log), so a script's
+     mistake and an engine's fault look the same. The probe's V8 build aborted on the same script alike.
+   - **The notes host's bundle evaluates as quickly as under V8:** 169 ms, warm, and the host at its first git call by
+     300 ms. Every native addon on Bare's own API loads (sodium, udx, RocksDB, fs-native-extensions, quickbit,
+     simdle).
+   - **No threads.** `bare-worker` makes a broadcast channel as it loads, on a SharedArrayBuffer, and Bare's
+     JavaScriptCore layer ([libjsc](https://github.com/holepunchto/libjsc)) has none (`Unsupported operation`): no
+     worker starts, and since the host imported `node:worker_threads` as it loaded, nothing of it ran. Mended here: under
+     Bare the build gives `node:worker_threads` as a module that loads `bare-worker` when first used
+     (`packages/host-bare/build.mjs`, `lazyWorkers`), so that a host there with libgit2 on its own thread
+     (`KURAA_GIT_THREAD=0`) never loads it. The notes host needs no thread of its own.
+   - **es-git does not load** (Node-API, by napi-rs), for two faults of libjsc's, as it is on its main branch
+     (2026-12-10), not only in bare-kit 2.5.1's. A class it defines (`js_define_class`) keeps `Object.prototype` as its
+     `prototype`, its methods on an object of its own between the constructor and `Function.prototype`; napi-rs makes
+     each iterator class's prototype inherit `Iterator.prototype` (`Object.setPrototypeOf`), which `Object.prototype`
+     refuses (`Cannot set prototype of immutable prototype object`). That one can be stepped around: with no global
+     `Iterator` while the addon loads, napi-rs leaves it out (tried; es-git's iterators stay iterable, without the
+     iterator helpers, which the host does not call on them). The other cannot: libjsc's `js_define_properties` makes
+     no getter or setter, and fails on any property with one (`Failed to register class DiffStats`); es-git's classes
+     have many. Without libgit2 the host opens no workspace (0346).
+
+   So JavaScriptCore waits on libjsc: accessors in `js_define_properties` (made through `Object.defineProperty`), and a
+   class's own `prototype` in `js_define_class`. Until then V8 (46 MB for Apple silicon alone, 16 MB compressed). Then:
+   the probe again against the bare-kit-swift that carries the fix, the `Iterator` step-around if napi-rs still needs
+   it, and the notes host's memory measured under each engine.
 4. **A cache of the notes.** Reading 5,000 files is most of the first frame's time beyond the framework's own 200 ms:
    all the notes kept in one file in the app's data, read at start, each checked against its file's date afterwards.
 5. **An edit and an incoming change at once.** The app writes a note whole. Where another device's change came into the

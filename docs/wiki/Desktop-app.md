@@ -19,7 +19,9 @@ pnpm edge:ios                           # on a Mac: local main's iPhone app, bui
 **`pnpm edge`** runs the app as local `main` has it, as you, in place of the downloaded one (`scripts/edge.mjs`). It
 builds `main` in a worktree of its own (`~/Library/Caches/kuraa-edge`, or `KURAA_EDGE_DIR`; the checkout it is run
 from is left alone), quits the Kuraa that is running, which saves and commits first, and opens the build. The build
-has the downloaded app's bundle id and data (below), never updates itself and is not notarized. Signed with the
+has the downloaded app's bundle id and data (below), never updates itself and is not notarized; its shell is compiled
+without the release's whole-program optimizing, and it makes none of the release's downloads (DMG, zip), which keeps
+each build shorter. Signed with the
 keychain's Developer ID Application certificate (or `KURAA_SIGN_IDENTITY`), as the downloaded app is, it reads that
 app's Keychain items without asking; signed ad hoc, the Keychain asks after each build. It says the last release's
 version. Quitting it and opening the downloaded app goes back to the release, though data written by newer code may

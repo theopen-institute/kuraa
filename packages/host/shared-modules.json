@@ -127,6 +127,10 @@
       "page": true
     },
     {
+      "name": "@kuraa-writer/graph/contract",
+      "page": true
+    },
+    {
       "name": "@kuraa-writer/library/contract",
       "page": true
     },

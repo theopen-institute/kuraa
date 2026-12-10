@@ -34,7 +34,7 @@ The point of the component is the **workflow**: at every moment it shows what ca
 ## Step 1 (built): the kinds, their links, a project, and its dashboard
 
 **A kind is a header field, not a file format.** A document of any type with header fields (Markdown, R Markdown,
-0123) is of a kind when its header says so: `khaani: field-memo`. Observation data in R Markdown is then an observation
+0123) is of a kind when its header says so: `khaani: field-memo` (`khaani-type: field-memo` since [0597](0597-khaani-type.md)). Observation data in R Markdown is then an observation
 as a Markdown one is, nothing else to convert, and a document becomes one of the kinds, or stops being one, by one field.
 New formats were weighed (an `.observation.md` type each) and not taken: six types would each need the editor's,
 Preview's, Compile's and search's support, for what one field says.
@@ -244,7 +244,8 @@ a notice says why no note was added.
 4. **A sidebar of the method's own** (the owner: *"may also require a specialized sidebar format"*): the six kinds and
    their next steps beside the page, for a document open as for the project.
 5. **Observation data's own shape**: what an observational engagement records (when, where, who), as the owner's
-   teaching settles it.
+   teaching settles it. Begun in [0598](0598-an-observations-date-and-location.md): `khaani-date:` (a day, a time of day
+   if wanted) and `khaani-location:`, neither needed, shown under the kind.
 
 **The six kinds' mandatory structure** (a field memo's Observation, a concept map's three sections and its
 Observations of links with comments) is to be said as shapes, [0586](0586-shapes.md): Khaani's six kinds are

@@ -12,6 +12,7 @@ pnpm --filter @kuraa-writer/tauri build:test   # the app the desktop tests drive
 pnpm test:e2e --project tauri           # those tests (KURAA_TAURI_BUILT=1: the app built already)
 node apps/tauri/scripts/test-linux.mjs  # the same on Linux, in a Podman container, from any computer
 pnpm edge                               # on a Mac: local main's app, built and opened as your own
+pnpm edge --attach                      # the same, run in this terminal, with all its output and its pages' consoles
 pnpm edge:ios                           # on a Mac: local main's iPhone app, built and installed on your iPhone
 ```
 
@@ -23,6 +24,13 @@ keychain's Developer ID Application certificate (or `KURAA_SIGN_IDENTITY`), as t
 app's Keychain items without asking; signed ad hoc, the Keychain asks after each build. It says the last release's
 version. Quitting it and opening the downloaded app goes back to the release, though data written by newer code may
 not read the same there. `--no-open` builds it only.
+
+**`pnpm edge --attach`** runs the build in the terminal instead of opening it: everything the app says is shown there
+(the host's log, which it also keeps in `~/Library/Logs/kuraa/kuraa.log`, and the app's own messages), and so is each
+page's console (`console.log`, warnings, errors and uncaught errors, each line starting `[page main]`), which otherwise
+only the Web Inspector shows (⌥⌘J). Ctrl-C quits the app as Quit does, saving and committing first; a second Ctrl-C
+leaves it running without its output. The pages' consoles reach the terminal because the app is started with
+`KURAA_PAGE_CONSOLE=1`, which works for any build run from a terminal (`KURAA_PAGE_CONSOLE=1 Kuraa.app/Contents/MacOS/Kuraa`).
 
 **`pnpm edge:ios`** does the same for the iPhone (`scripts/edge-ios.mjs`): it builds local `main` in a worktree of its
 own (`~/Library/Caches/kuraa-edge-ios`, or `KURAA_EDGE_IOS_DIR`), with libgit2 for iOS the first time and after it

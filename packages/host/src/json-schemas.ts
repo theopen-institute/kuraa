@@ -176,6 +176,7 @@ export function shapeJsonSchema(): Record<string, unknown> {
       max: { type: 'number', description: 'A number’s most value; how many links or tags at most.' },
       step: { type: 'number', exclusiveMinimum: 0, description: 'A number’s steps.' },
       values: { type: 'array', items: { type: ['string', 'number'] }, minItems: 1, description: 'A select’s values.' },
+      time: { enum: ['optional', true, false], description: 'A date: a time of day may follow it (2026-12-09 14:30).' },
       id: { type: 'string', description: 'A field in the body: its id, as its span or div has it (`[42]{#age .field}`).' },
     },
     required: ['type'],

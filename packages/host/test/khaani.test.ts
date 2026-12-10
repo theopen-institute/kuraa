@@ -34,7 +34,7 @@ describe('Kuraa Khaani', () => {
     git(dir, 'config', 'user.name', 'Test Host');
     git(dir, 'config', 'user.email', 'host@example.org');
     mkdirSync(join(dir, 'study/notes'), { recursive: true });
-    writeFileSync(join(dir, 'study/notes/dawn.md'), '---\ntitle: Dawn at the market\nkhaani: observation\n---\n\nThe stalls go up.\n');
+    writeFileSync(join(dir, 'study/notes/dawn.md'), '---\ntitle: Dawn at the market\nkhaani-type: observation\n---\n\nThe stalls go up.\n');
     writeFileSync(join(dir, 'study/loose.md'), '---\ntitle: A loose note\n---\n\nWords.\n');
     git(dir, 'add', '-A');
     git(dir, 'commit', '-q', '-m', 'Initial');
@@ -63,7 +63,7 @@ describe('Kuraa Khaani', () => {
     const id = /kuraa-document-id: (\S+)/.exec(file('study/notes/dawn.md'))?.[1];
     expect(id).toBeTruthy();
     expect(file(path)).toContain(`from:\n  - doc:${id}`);
-    expect(file(path)).toContain('khaani: field-memo');
+    expect(file(path)).toContain('khaani-type: field-memo');
 
     p = await json('/api/features/khaani/project?folder=study');
     const dawn = p.documents.find((d: { path: string }) => d.path === 'study/notes/dawn.md');
@@ -98,7 +98,7 @@ describe('Kuraa Khaani', () => {
     expect(file(path)).toMatch(/## Observations \{#observations\}\n\n## Arguments \{#arguments\}\n\n## Next steps \{#next-steps\}\n/);
     expect(file(path)).not.toContain('shape-version');
     await post('kind', { path: 'study/loose.md', kind: 'reading-response' });
-    expect(file('study/loose.md')).toContain('khaani: reading-response');
+    expect(file('study/loose.md')).toContain('khaani-type: reading-response');
     const p = await json('/api/features/khaani/project?folder=study');
     expect(p.unkinded).toEqual([]);
     expect(p.project.code).toBeNull();
@@ -158,17 +158,17 @@ describe('Kuraa Khaani', () => {
     writeFileSync(join(dir, 'study/a.md'), '---\ntitle: At the gate\ntype: Observation\n---\n\nWords.\n');
     writeFileSync(join(dir, 'study/b.md'), '---\ntitle: The gate, retold\ntype: Field memo\n---\n\nWords.\n');
     writeFileSync(join(dir, 'study/c.md'), '---\ntitle: Errands\ntype: Errand\n---\n\nWords.\n');
-    writeFileSync(join(dir, 'study/d.md'), '---\ntitle: Already one\nkhaani: concept-map\ntype: Observation\n---\n\nWords.\n');
+    writeFileSync(join(dir, 'study/d.md'), '---\ntitle: Already one\nkhaani-type: concept-map\ntype: Observation\n---\n\nWords.\n');
     await post('project', { folder: 'study' });
     let p = await json('/api/features/khaani/project?folder=study');
     expect(p.unkinded.find((u: { path: string }) => u.path === 'study/a.md').fields).toMatchObject({ title: ['At the gate'], type: ['Observation'] });
 
     const r = await post('copy-kinds', { folder: 'study', from: { field: 'type', values: { Observation: 'observation', 'Field memo': 'field-memo' } } });
     expect(r).toEqual({ copied: 2 });
-    expect(file('study/a.md')).toContain('khaani: observation');
-    expect(file('study/b.md')).toContain('khaani: field-memo');
-    expect(file('study/c.md')).not.toContain('khaani:');
-    expect(file('study/d.md')).toContain('khaani: concept-map');
+    expect(file('study/a.md')).toContain('khaani-type: observation');
+    expect(file('study/b.md')).toContain('khaani-type: field-memo');
+    expect(file('study/c.md')).not.toContain('khaani-type:');
+    expect(file('study/d.md')).toContain('khaani-type: concept-map');
     expect(file('study/.kuraa-khaani.yml')).toContain(['kindsFrom:', '  field: type', '  values:', '    Observation: observation', '    Field memo: field-memo'].join('\n'));
 
     // One brought in later, saying its kind as the others did: a next step, which copies it.
@@ -178,16 +178,33 @@ describe('Kuraa Khaani', () => {
     expect(p.project.kindsFrom.field).toBe('type');
   });
 
+  it('moves kinds from the field that said them before, khaani:, to khaani-type:, at a step', async () => {
+    writeFileSync(join(dir, 'study/a.md'), '---\ntitle: At the gate\nkhaani: observation\n---\n\nWords.\n');
+    writeFileSync(join(dir, 'study/b.md'), '---\ntitle: Not a kind\nkhaani: errand\n---\n\nWords.\n');
+    await post('project', { folder: 'study' });
+    const p = await json('/api/features/khaani/project?folder=study');
+    expect(p.steps[0]).toMatchObject({ id: 'move:khaani', text: '1 document says its kind in “khaani”, now “khaani-type”', action: { move: 'khaani' } });
+    expect(p.unkinded.map((u: { path: string }) => u.path)).toContain('study/a.md');
+
+    expect(await post('move-kinds', { folder: 'study' })).toEqual({ moved: 1 });
+    expect(file('study/a.md')).toContain('khaani-type: observation');
+    expect(file('study/a.md')).not.toMatch(/^khaani:/m);
+    expect(file('study/b.md')).toContain('khaani: errand');
+    const after = await json('/api/features/khaani/project?folder=study');
+    expect(after.steps.some((s: { id: string }) => s.id === 'move:khaani')).toBe(false);
+    expect(after.documents.find((d: { path: string }) => d.path === 'study/a.md')?.kind).toBe('observation');
+  });
+
   it('counts a project’s words, and those written in it each day, from the history', async () => {
     await post('project', { folder: 'study' });
     const commitOn = (date: string, message: string) =>
       execFileSync('git', ['commit', '-q', '-m', message], { cwd: dir, env: { ...process.env, GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date } });
-    writeFileSync(join(dir, 'study/notes/noon.md'), '---\ntitle: Noon\nkhaani: observation\n---\n\nThe crowd thins out now.\n');
+    writeFileSync(join(dir, 'study/notes/noon.md'), '---\ntitle: Noon\nkhaani-type: observation\n---\n\nThe crowd thins out now.\n');
     writeFileSync(join(dir, 'elsewhere.md'), '---\ntitle: Not the project’s\n---\n\nSeven words that are not the project’s.\n');
     git(dir, 'add', '-A');
     commitOn('2026-12-05T10:00:00+01:00', 'Noon');
     // Rewritten: two words fewer, three written.
-    writeFileSync(join(dir, 'study/notes/noon.md'), '---\ntitle: Noon\nkhaani: observation\n---\n\nNobody stays long.\n');
+    writeFileSync(join(dir, 'study/notes/noon.md'), '---\ntitle: Noon\nkhaani-type: observation\n---\n\nNobody stays long.\n');
     git(dir, 'add', '-A');
     commitOn('2026-12-07T09:00:00+01:00', 'Noon, again');
 

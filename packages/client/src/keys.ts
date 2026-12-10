@@ -51,6 +51,11 @@ export const APP_KEY_DEFAULTS = {
    */
   back: isMac() ? 'Ctrl-Mod-ArrowLeft' : 'Alt-ArrowLeft',
   forward: isMac() ? 'Ctrl-Mod-ArrowRight' : 'Alt-ArrowRight',
+  /**
+   * The open document's source, or its text again: ⌥⌘S (Ctrl+Alt+S), S for source, as the app's own ⌥⌘ keys are (a new
+   * document's ⌥⌘N); where Source is in the View menu and Go to file's list, as there.
+   */
+  source: 'Mod-Alt-s',
   undo: 'Mod-z',
   redo: 'Mod-Shift-z',
   /** A code chunk's, where a component draws it (0322): the contract's, as it says them. */

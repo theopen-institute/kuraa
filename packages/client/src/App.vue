@@ -54,7 +54,7 @@ import { useYoursOpener } from './openedYours.js';
 import { useWorkspaceKeys, WORKSPACE_KEYS } from './workspaceKeys.js';
 import { ensureIdentity, personShellFor } from './hostPerson.js';
 import { APP_KEY_DEFAULTS, APP_KEYS, keyLabel, keyMatches, type AppKeyName } from './keys.js';
-import { APP_SLOTS, CORE_KEYLESS, useShortcuts } from './shortcuts.js';
+import { APP_SLOTS, CORE_BY_LIST, useShortcuts } from './shortcuts.js';
 import { dialogOpen } from './focus.js';
 import { S } from './strings.js';
 import { untitledName } from './filenames.js';
@@ -987,7 +987,7 @@ const appKeys = useAppKeys({
   fileUndo: (redo) => fileActions.value?.undo(redo) ?? false,
   // One of the app's commands without keys at first, by the keys you gave it (0526), where it can be done now.
   coreKey: (e) => {
-    const c = commandList().find((x) => (CORE_KEYLESS as readonly string[]).includes(x.id) && x.keys && keyMatches(e, x.keys));
+    const c = commandList().find((x) => CORE_BY_LIST.includes(x.id) && x.keys && keyMatches(e, x.keys));
     c?.run();
     return !!c;
   },

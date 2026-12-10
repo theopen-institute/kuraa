@@ -7,7 +7,7 @@ import { openIn, type PageContext, type TabNavigation } from '@kuraa-writer/page
 import { CODEBOOK_SERVICE, codesUnder, type CodebookCode } from '@kuraa-writer/coding/contract';
 import { REFERENCE_SERVICE, type ReferenceItemView } from '@kuraa-writer/library/contract';
 import { codeSteps, KIND, KINDS, LINES, mapCode, stepKind, type KhaaniDocument, type Kind, type LineId, type Step } from './method.js';
-import { MAP_CODE, NEW_DOCUMENT, PROJECT, SET_KIND } from './routes.js';
+import { MAP_CODE, MOVE_KINDS, NEW_DOCUMENT, PROJECT, SET_KIND } from './routes.js';
 import { makeProjectCode, setProjectCode } from './store.js';
 import { SHAPES } from './shapes.js';
 import { S } from './strings.js';
@@ -145,10 +145,11 @@ export function useProject(ctx: PageContext, folder: string, nav: TabNavigation)
   /** The concept map whose code is being chosen (a step's, or its card's). */
   const choosingCode = ref<string | null>(null);
   const chooseCode = (path: string) => (choosingCode.value = path);
-  /** A step done: a document made from another, one opened, a map's code to choose, kinds copied (`copy`, the view's). */
+  /** A step done: a document made from another, one opened, a map's code to choose, kinds copied (`copy`, the view's) or moved to the field 0597 named. */
   async function run(step: Step, e: MouseEvent, copy?: () => void) {
     if ('open' in step.action) return open(step.action.open, e);
     if ('copy' in step.action) return copy?.();
+    if ('move' in step.action) return moveKinds(step);
     if (!('make' in step.action)) return void (choosingCode.value = step.action.code);
     if (busy.value) return;
     busy.value = step.id;
@@ -159,6 +160,19 @@ export function useProject(ctx: PageContext, folder: string, nav: TabNavigation)
     }
   }
 
+  async function moveKinds(step: Step) {
+    if (busy.value) return;
+    busy.value = step.id;
+    try {
+      const r = await ctx.route(MOVE_KINDS, { body: { folder } });
+      ctx.notify(S.moved(r.moved));
+      void load();
+    } catch (e) {
+      ctx.notify(ctx.explain(e).text, 'warn');
+    } finally {
+      busy.value = null;
+    }
+  }
   async function setKind(path: string, kind: string) {
     if (!(KINDS as readonly string[]).includes(kind)) return;
     try {

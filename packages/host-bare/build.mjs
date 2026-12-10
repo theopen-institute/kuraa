@@ -2,6 +2,7 @@
 //
 //   <name>.cjs     each entry and what it uses, bundled by esbuild as CommonJS, so the packer sees every require; Node's
 //                  modules, and the native addons, left to be found where it runs
+//   <name>.meta.json   esbuild's account of <name>.cjs: what each module adds to it (0601 §4 read the notes host's by it)
 //   <name>-entry.cjs   Bare's entry: Node's globals (bare-node-runtime), settings given as NAME=value arguments put in
 //                  the environment (an app passes no environment), then it
 //   <name>.bundle  all of it in one file (bare-pack), Node's module names mapped to Bare's (bare-node-runtime's map),
@@ -164,7 +165,7 @@ const deferred = ['bufferutil', 'utf-8-validate'];
 /** One of the entries: `source` bundled as `name`.cjs, with its entry (`start`: what runs before it); `more` plugins. */
 async function bundle(name, source, start, more = []) {
   say(`bundling ${name}`);
-  await build({
+  const made = await build({
     entryPoints: [source],
     outfile: join(OUT, `${name}.cjs`),
     bundle: true,
@@ -180,7 +181,10 @@ async function bundle(name, source, start, more = []) {
     banner: { js: "var __kuraaMetaUrl = 'file://' + __filename; var __kuraaMetaResolve = (s) => { throw new Error('import.meta.resolve(' + s + '): Node\\'s, not under Bare'); };" },
     plugins: [lazyWorkers, fills, halves, ...more],
     logLevel: 'warning',
+    // What each module adds, for esbuild's analyser (`esbuild --analyze`, or esbuild.github.io/analyze): <name>.meta.json.
+    metafile: true,
   });
+  writeFileSync(join(OUT, `${name}.meta.json`), JSON.stringify(made.metafile));
   writeFileSync(join(OUT, `${name}-entry.cjs`), [...start, `require('./${name}.cjs')`, ''].join('\n'));
 }
 

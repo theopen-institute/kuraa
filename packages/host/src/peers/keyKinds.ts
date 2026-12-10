@@ -9,7 +9,7 @@
 // The chip signs as it will; the signature is made low before it is kept (`lowS`).
 import { p256 } from '@noble/curves/nist.js';
 import crypto from 'hypercore-crypto';
-import { z } from 'zod';
+import * as z from 'zod';
 
 /** An Ed25519 key, hex. */
 export const ED25519_KEY = /^[0-9a-f]{64}$/;

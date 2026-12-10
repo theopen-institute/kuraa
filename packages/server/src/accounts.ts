@@ -14,8 +14,14 @@
 //   without signing in, then waits that double, up to a day; every address alike, whether it has an account or not.
 // - A login gives a session for ten minutes, to seal the boxes again (a new password, a new vault) or delete the
 //   account. Its token is made from OPAQUE's session key on both sides and never sent by the server.
-import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+// - A reset, for a forgotten password: a passcode mailed, then a wait (48 hours unless whoever runs the server says),
+//   mailed of with a link that stops it, and stopped by signing in with the password. At its end a *recoverable*
+//   account (where the server offers them, and its person chose it) is opened: the server keeps its vault key sealed
+//   with a key of its own (`accounts-escrow.key`), so whoever runs it could open it too, which its person was told. A
+//   *sealed* account (the default) is deleted, so the address can make a new one: the server has nothing that opens it.
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
 import type * as Opaque from '@serenity-kit/opaque';
 import { accountMessage, readEvent, resolveIdentity, verifyHex, writePrivate, type KeyEvent } from '@kuraa-writer/host';
 import type { Mailer } from './mail.js';
@@ -33,6 +39,10 @@ export const SESSION_MS = 10 * 60_000;
 export const FREE_LOGINS = 5;
 const FIRST_WAIT_MS = 60_000;
 const MOST_WAIT_MS = 24 * 60 * 60_000;
+/** How long a reset waits, unless whoever runs the server says (`--account-reset-wait`). */
+export const RESET_WAIT_MS = 48 * 60 * 60_000;
+/** How long after its wait a reset may still be finished (by the device that began it). */
+export const RESET_KEPT_MS = 24 * 60 * 60_000;
 /** Mail to one address: one a minute, ten an hour. */
 const MAIL_GAP_MS = 60_000;
 const MAIL_AN_HOUR = 10;
@@ -68,6 +78,18 @@ export interface Account {
   log: KeyEvent[];
   made: number;
   changed: number;
+  /** A recoverable account's vault key, sealed with the server's own escrow key (base64url); none: sealed. */
+  escrow?: string;
+  /** A reset under way. */
+  reset?: Reset;
+}
+
+/** A reset under way: when it began and may be finished, and its two tokens' hashes (hex): to finish it, and to stop it. */
+export interface Reset {
+  started: number;
+  until: number;
+  token: string;
+  stop: string;
 }
 
 /** What an account says of itself to whoever runs the server (`server accounts`): never its boxes. */
@@ -76,6 +98,9 @@ export interface AccountShown {
   person: string;
   made: number;
   changed: number;
+  recoverable: boolean;
+  /** When a reset under way may be finished. */
+  resetUntil?: number;
 }
 
 export interface AccountsOptions {
@@ -89,12 +114,22 @@ export interface AccountsOptions {
   origin: string;
   /** Addresses only at these domains (`--account-domains`); none: any. */
   domains?: string[];
+  /** Recoverable accounts offered (`--account-recovery`): their vault key kept by the server, opened at a reset's end. */
+  recovery?: boolean;
+  /** How long a reset waits (`--account-reset-wait`, in hours; RESET_WAIT_MS unless said). */
+  resetWaitMs?: number;
+  /** Where the server's escrow key is kept (default: accounts-escrow.key beside `file`). */
+  escrowFile?: string;
   log?: (m: string) => void;
   now?: () => number;
 }
 
+/** What a passcode, and the proof it gives, are for: making an account, or resetting one. */
+type Purpose = 'make' | 'reset';
+
 interface Passcode {
   email: string;
+  purpose: Purpose;
   /** The passcode's hash; none where the address has an account already (mailed so: no passcode works). */
   hash: Buffer | null;
   made: number;
@@ -122,6 +157,38 @@ const token = () => randomBytes(24).toString('base64url');
  */
 export const accountSession = (sessionKey: string) => createHmac('sha256', Buffer.from(sessionKey, 'base64url')).update('kuraa-account-session').digest('base64url');
 
+/** AES-256-GCM: the nonce (12 bytes), the text and its tag (16), as base64url. */
+function sealWith(key: Buffer, plain: Buffer, aad: string): string {
+  const nonce = randomBytes(12);
+  const c = createCipheriv('aes-256-gcm', key, nonce);
+  c.setAAD(Buffer.from(aad));
+  const text = Buffer.concat([c.update(plain), c.final()]);
+  return Buffer.concat([nonce, text, c.getAuthTag()]).toString('base64url');
+}
+
+function openWith(key: Buffer, sealed: string, aad: string): Buffer | null {
+  try {
+    const b = Buffer.from(sealed, 'base64url');
+    if (b.length < 28) return null;
+    const d = createDecipheriv('aes-256-gcm', key, b.subarray(0, 12));
+    d.setAAD(Buffer.from(aad));
+    d.setAuthTag(b.subarray(b.length - 16));
+    return Buffer.concat([d.update(b.subarray(12, b.length - 16)), d.final()]);
+  } catch {
+    return null;
+  }
+}
+
+const vaultAad = (person: string) => `kuraa-account-vault\0${person}`;
+const escrowAad = (email: string, person: string) => `kuraa-account-escrow\0${email}\0${person}`;
+
+/**
+ * An account's vault as a device seals it (0610): AES-256-GCM with the vault key (32 bytes), bound to the identity. The
+ * server opens one only to check that a recoverable account's vault key opens its vault.
+ */
+export const sealVault = (key: Buffer, plain: Buffer, person: string): string => sealWith(key, plain, vaultAad(person));
+export const openVault = (key: Buffer, sealed: string, person: string): Buffer | null => openWith(key, sealed, vaultAad(person));
+
 /** An email address as an account is named by: trimmed, lower-cased; null for anything that is not one. */
 export function emailOf(v: unknown): string | null {
   if (typeof v !== 'string') return null;
@@ -143,7 +210,8 @@ export class Accounts {
   private lib: Promise<typeof Opaque> | null = null;
   private readonly passcodes = new Map<string, Passcode>();
   /** Proofs and sessions by their token's hash (hex): what the server keeps of them is no use to whoever reads it. */
-  private readonly proofs = new Map<string, { email: string; made: number }>();
+  private readonly proofs = new Map<string, { email: string; made: number; purpose: Purpose }>();
+  private escrowKey: Promise<Buffer> | null = null;
   private readonly sessions = new Map<string, { email: string; made: number }>();
   private readonly logins = new Map<string, { email: string; state: string; made: number }>();
   /** Logins begun at each address since it last signed in, and until when it waits. */
@@ -199,8 +267,54 @@ export class Accounts {
   }
 
   /** What the server tells the app of its accounts (in `/auth/api/info`). */
-  get offered(): { domains: string[] | null } {
-    return { domains: this.domains };
+  get offered(): { domains: string[] | null; recoverable: boolean; resetWaitHours: number } {
+    return { domains: this.domains, recoverable: this.o.recovery === true, resetWaitHours: this.resetWait() / 3_600_000 };
+  }
+
+  private resetWait(): number {
+    return this.o.resetWaitMs ?? RESET_WAIT_MS;
+  }
+
+  /** The server's own key for recoverable accounts' vault keys: made the first time one is kept, and kept apart. */
+  private escrow(): Promise<Buffer> {
+    const file = this.o.escrowFile ?? join(dirname(this.o.file), 'accounts-escrow.key');
+    this.escrowKey ??= (async () => {
+      try {
+        const kept = Buffer.from((await readFile(file, 'utf8')).trim(), 'hex');
+        if (kept.length === 32) return kept;
+        throw new Error(`${file} is not a key`);
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
+      }
+      const made = randomBytes(32);
+      await writePrivate(file, made.toString('hex'));
+      return made;
+    })();
+    return this.escrowKey;
+  }
+
+  /** A recoverable account's vault key, opened with the server's escrow key: null where it does not open. */
+  private async unescrow(a: Account): Promise<Buffer | null> {
+    return a.escrow ? openWith(await this.escrow(), a.escrow, escrowAad(a.email, a.person)) : null;
+  }
+
+  /**
+   * What an account keeps of its vault key, as its person chooses (`recover`): its key, given to be kept (checked to
+   * open its vault); false, none (sealed); not said, as it was, if it still opens the vault.
+   */
+  private async escrowFor(email: string, person: string, vault: string, recover: unknown, had?: Account): Promise<string | undefined> {
+    if (recover === false) return undefined;
+    if (recover === undefined || recover === null) {
+      if (!had?.escrow) return undefined;
+      const key = await this.unescrow(had);
+      if (key && openVault(key, vault, person)) return had.escrow;
+      throw new AccountRefused(400, 'This account is recoverable, and the key the server keeps does not open the new vault: give its key (recover), or make it sealed (recover: false)');
+    }
+    if (!this.o.recovery) throw new AccountRefused(403, 'This server does not offer recoverable accounts');
+    const key = typeof recover === 'string' && BASE64URL.test(recover) ? Buffer.from(recover, 'base64url') : null;
+    if (key?.length !== 32) throw new AccountRefused(400, 'Not a vault key');
+    if (!openVault(key, vault, person)) throw new AccountRefused(400, 'That key does not open the vault');
+    return sealWith(await this.escrow(), key, escrowAad(email, person));
   }
 
   private async send(to: string, subject: string, body: string): Promise<void> {
@@ -222,24 +336,35 @@ export class Accounts {
   }
 
   /**
-   * A passcode mailed to an address, to make an account with: the id it is confirmed by. Where the address has an
-   * account already, it is mailed so, and no passcode works: the answer is the same.
+   * A passcode mailed to an address, to make an account with, or to reset its account: the id it is confirmed by. Where
+   * the address has an account already (to make one), or none (to reset one), it is mailed so, and no passcode works:
+   * the answer is the same.
    */
-  async passcode(raw: unknown): Promise<{ id: string; expires: number }> {
+  async passcode(raw: unknown, purpose: Purpose = 'make'): Promise<{ id: string; expires: number }> {
     const email = this.allowed(raw);
     const kept = await this.load();
     if (!this.mayMail(email)) throw new AccountRefused(429, 'A passcode was sent to this address a moment ago: look for it, or wait a minute');
     const id = token();
     const made = this.now();
-    if (kept.accounts[email]) {
-      keepAtMost(this.passcodes, id, { email, hash: null, made, tries: 0 });
-      await this.send(email, `You have an account on ${this.o.name}`,
-        `Someone, perhaps you, asked to make an account on ${this.o.name} with this address. There is one already: sign in with your password.\n\nIf it was not you, you need do nothing: nothing has changed.`);
+    const account = kept.accounts[email];
+    const hours = Math.round(this.resetWait() / 3_600_000);
+    if (purpose === 'make' ? account : !account) {
+      keepAtMost(this.passcodes, id, { email, purpose, hash: null, made, tries: 0 });
+      await (purpose === 'make'
+        ? this.send(email, `You have an account on ${this.o.name}`,
+          `Someone, perhaps you, asked to make an account on ${this.o.name} with this address. There is one already: sign in with your password.\n\nIf it was not you, you need do nothing: nothing has changed.`)
+        : this.send(email, `No account on ${this.o.name}`,
+          `Someone, perhaps you, asked to reset the password of an account on ${this.o.name} with this address. There is none: you can make one.\n\nIf it was not you, you need do nothing.`));
     } else {
       const code = String(randomInt(0, 100_000_000)).padStart(8, '0');
-      keepAtMost(this.passcodes, id, { email, hash: sha256(code), made, tries: 0 });
+      keepAtMost(this.passcodes, id, { email, purpose, hash: sha256(code), made, tries: 0 });
+      const what = purpose === 'make'
+        ? `to make an account on ${this.o.name}`
+        : account!.escrow
+          ? `to reset the password of your account on ${this.o.name}. Once it is typed, the reset waits ${hours} hours, and this address is told how to stop it, before the device that asked can open your account`
+          : `to reset your account on ${this.o.name}. Its identity is sealed with your password, which no one can bring back: once this is typed, and after ${hours} hours' wait, the account is deleted so that you can make a new one. Your identity stays on your devices, and your recovery key still works`;
       await this.send(email, `${code} is your passcode for ${this.o.name}`,
-        `Your passcode to make an account on ${this.o.name} is:\n\n    ${code}\n\nIt works for ten minutes. If you did not ask for it, you need do nothing: no account is made without it. No one from Kuraa will ever ask you for it.`);
+        `Your passcode ${what}:\n\n    ${code}\n\nIt works for ten minutes. If you did not ask for it, you need do nothing: nothing happens without it. No one from Kuraa will ever ask you for it.`);
     }
     return { id, expires: made + PASSCODE_MS };
   }
@@ -254,7 +379,7 @@ export class Accounts {
       this.passcodes.delete(id as string);
       const proof = token();
       const made = this.now();
-      keepAtMost(this.proofs, sha256(proof).toString('hex'), { email: p.email, made });
+      keepAtMost(this.proofs, sha256(proof).toString('hex'), { email: p.email, made, purpose: p.purpose });
       return { proof, expires: made + PROOF_MS };
     }
     if (p.tries >= PASSCODE_TRIES) {
@@ -277,7 +402,7 @@ export class Accounts {
     if (typeof body.proof === 'string') {
       const key = sha256(body.proof).toString('hex');
       const p = this.proofs.get(key);
-      if (!p || now - p.made > PROOF_MS) throw new AccountRefused(401, 'Confirm your address again: ask for a new passcode');
+      if (!p || p.purpose !== 'make' || now - p.made > PROOF_MS) throw new AccountRefused(401, 'Confirm your address again: ask for a new passcode');
       if (kept.accounts[p.email]) throw new AccountRefused(409, 'This address has an account here already: sign in');
       return { email: p.email, proof: key };
     }
@@ -318,27 +443,31 @@ export class Accounts {
    * A registration finished: a new account kept (by a proof, used up), or an account's new password (by a session, the
    * same identity's). The identity signs what is kept.
    */
-  async registerFinish(body: { proof?: unknown; session?: unknown; record?: unknown; wrap?: unknown; vault?: unknown; log?: unknown; sig?: unknown }): Promise<{ version: number }> {
+  async registerFinish(body: { proof?: unknown; session?: unknown; record?: unknown; wrap?: unknown; vault?: unknown; log?: unknown; sig?: unknown; recover?: unknown }): Promise<{ version: number; recoverable: boolean }> {
     const who = await this.who(body);
     const record = text(body.record, 'a registration record', MESSAGE_MOST);
     const wrap = text(body.wrap, 'a sealed key', WRAP_MOST);
     const vault = text(body.vault, 'a sealed vault', VAULT_MOST);
     const version = (who.account?.version ?? 0) + 1;
     const { person, log } = this.signedBy(who.email, version, record, wrap, vault, body.log, body.sig, who.account);
+    const escrow = await this.escrowFor(who.email, person, vault, body.recover, who.account);
     const kept = await this.load();
     // Checked again after the awaits: two finishes of one proof at once keep one account.
     if (who.proof && (!this.proofs.delete(who.proof) || kept.accounts[who.email])) throw new AccountRefused(409, 'This address has an account here already: sign in');
     if (who.account && kept.accounts[who.email] !== who.account) throw new AccountRefused(409, 'The account changed meanwhile: sign in again');
     const now = this.now();
-    kept.accounts[who.email] = { email: who.email, person, record, wrap, vault, version, log, made: who.account?.made ?? now, changed: now };
+    // A new password ends any reset: it was what a reset was for, or the person signed in with the old one.
+    kept.accounts[who.email] = { email: who.email, person, record, wrap, vault, version, log, made: who.account?.made ?? now, changed: now, ...(escrow ? { escrow } : {}) };
     await this.save();
-    this.o.log?.(who.account ? `accounts: a password changed` : `accounts: an account made`);
+    this.o.log?.(who.account ? `accounts: a password changed` : `accounts: an account made${escrow ? ', recoverable' : ''}`);
     await this.send(who.email, who.account ? `Your password on ${this.o.name} was changed` : `Your account on ${this.o.name}`,
       who.account
         ? `The password of your account on ${this.o.name} was changed, from a device that signed in with the old one.\n\nIf it was not you, sign in on a device of yours and change it again, and see the devices in Settings › You.`
-        : `An account on ${this.o.name} was made with this address. Your Kuraa identity is kept there, sealed with your password, which the server never sees and cannot open.\n\nIf it was not you, tell whoever runs ${this.o.name}.`,
+        : escrow
+          ? `An account on ${this.o.name} was made with this address. Your Kuraa identity is kept there, sealed with your password, which the server never sees.\n\nYou made it recoverable: if you forget your password, this address can reset it, after a wait it is told of. So whoever runs ${this.o.name} could open it too.\n\nIf it was not you, tell whoever runs ${this.o.name}.`
+          : `An account on ${this.o.name} was made with this address. Your Kuraa identity is kept there, sealed with your password, which the server never sees and cannot open.\n\nIf it was not you, tell whoever runs ${this.o.name}.`,
     ).catch(() => undefined);
-    return { version };
+    return { version, recoverable: !!escrow };
   }
 
   /** How long an address waits before it may begin another login (ms; 0: not at all). */
@@ -390,6 +519,8 @@ export class Accounts {
     }
     this.begun.delete(l.email);
     keepAtMost(this.sessions, sha256(accountSession(sessionKey)).toString('hex'), { email: l.email, made: this.now() });
+    // Signing in with the password stops a reset: whoever began it, the password's holder is here.
+    if (account.reset) await this.endReset(account, 'as you signed in with your password');
     return { person: account.person, wrap: account.wrap, vault: account.vault, version: account.version, log: account.log };
   }
 
@@ -397,7 +528,7 @@ export class Accounts {
    * The boxes sealed again, by a session (a new vault: a new settings key, the identity moved; or the vault key sealed
    * again): the next version only, so a device behind is refused rather than putting back what another replaced.
    */
-  async seal(body: { session?: unknown; wrap?: unknown; vault?: unknown; version?: unknown; log?: unknown; sig?: unknown }): Promise<{ version: number }> {
+  async seal(body: { session?: unknown; wrap?: unknown; vault?: unknown; version?: unknown; log?: unknown; sig?: unknown; recover?: unknown }): Promise<{ version: number; recoverable: boolean }> {
     const { account } = await this.who({ session: body.session ?? null });
     const had = account!;
     const wrap = text(body.wrap, 'a sealed key', WRAP_MOST);
@@ -405,11 +536,20 @@ export class Accounts {
     if (body.version !== had.version + 1) throw new AccountRefused(409, 'The account was sealed again meanwhile: sign in again', { version: had.version });
     const { person, log } = this.signedBy(had.email, had.version + 1, had.record, wrap, vault, body.log, body.sig, had);
     if (person !== had.person) throw new AccountRefused(403, 'Not this account’s identity');
+    const escrow = await this.escrowFor(had.email, person, vault, body.recover, had);
     const kept = await this.load();
     if (kept.accounts[had.email] !== had) throw new AccountRefused(409, 'The account changed meanwhile: sign in again');
-    kept.accounts[had.email] = { ...had, wrap, vault, version: had.version + 1, log, changed: this.now() };
+    const { escrow: _was, ...rest } = had;
+    kept.accounts[had.email] = { ...rest, wrap, vault, version: had.version + 1, log, changed: this.now(), ...(escrow ? { escrow } : {}) };
     await this.save();
-    return { version: had.version + 1 };
+    if (!!escrow !== !!had.escrow) {
+      await this.send(had.email, escrow ? `Your account on ${this.o.name} is recoverable` : `Your account on ${this.o.name} is sealed`,
+        escrow
+          ? `Your account on ${this.o.name} was made recoverable: if you forget your password, this address can reset it, after a wait it is told of. So whoever runs ${this.o.name} could open it too.`
+          : `Your account on ${this.o.name} was made sealed: only your password opens it now, and a forgotten password can no longer be reset by mail.`,
+      ).catch(() => undefined);
+    }
+    return { version: had.version + 1, recoverable: !!escrow };
   }
 
   /** An account deleted by its holder, signed in. */
@@ -435,7 +575,97 @@ export class Accounts {
   /** The accounts, for whoever runs the server: address, identity, when made and changed. */
   async list(): Promise<AccountShown[]> {
     const kept = await this.load();
-    return Object.values(kept.accounts).map(({ email, person, made, changed }) => ({ email, person, made, changed })).sort((a, b) => a.email.localeCompare(b.email));
+    return Object.values(kept.accounts)
+      .map(({ email, person, made, changed, escrow, reset }) => ({ email, person, made, changed, recoverable: !!escrow, ...(reset ? { resetUntil: reset.until } : {}) }))
+      .sort((a, b) => a.email.localeCompare(b.email));
+  }
+
+  /**
+   * A reset begun, by an address proved for it: it may be finished, by the token given, once it has waited. The address
+   * is mailed a link that stops it; signing in with the password stops it too. One at a time: another is refused while
+   * one waits, so it cannot be put off by asking again.
+   */
+  async resetStart(proofRaw: unknown): Promise<{ token: string; until: number; recoverable: boolean }> {
+    const kept = await this.load();
+    const key = typeof proofRaw === 'string' ? sha256(proofRaw).toString('hex') : '';
+    const p = this.proofs.get(key);
+    if (!p || p.purpose !== 'reset' || this.now() - p.made > PROOF_MS) throw new AccountRefused(401, 'Confirm your address again: ask for a new passcode');
+    const account = kept.accounts[p.email];
+    if (!account) {
+      this.proofs.delete(key);
+      throw new AccountRefused(404, 'There is no account at this address: make one');
+    }
+    const now = this.now();
+    if (account.reset && now <= account.reset.until + RESET_KEPT_MS) throw new AccountRefused(409, 'A reset of this account is under way already', { until: account.reset.until });
+    this.proofs.delete(key);
+    const finish = token();
+    const stop = token();
+    const until = now + this.resetWait();
+    account.reset = { started: now, until, token: sha256(finish).toString('hex'), stop: sha256(stop).toString('hex') };
+    await this.save();
+    this.o.log?.(`accounts: a reset begun${account.escrow ? '' : ' (a sealed account: deleted at its end)'}`);
+    const at = new Date(until).toUTCString();
+    await this.send(account.email, `A reset of your account on ${this.o.name} has begun`,
+      `Someone, perhaps you, typed the passcode sent to this address to reset your account on ${this.o.name}. ${
+        account.escrow
+          ? `Unless it is stopped, the device that asked can open your account, and your Kuraa identity, from ${at}.`
+          : `Unless it is stopped, your account is deleted at ${at}, so that a new one can be made with this address. Your identity stays on your devices.`
+      }\n\nIf it was not you, stop it now: open ${this.o.origin}/auth/account/stop?t=${stop}\nor sign in with your password on any device. Then change your email password: someone else has read your mail.`,
+    ).catch(() => undefined);
+    return { token: finish, until, recoverable: !!account.escrow };
+  }
+
+  private async accountByReset(field: 'token' | 'stop', raw: unknown): Promise<Account | null> {
+    if (typeof raw !== 'string' || !BASE64URL.test(raw)) return null;
+    const hash = sha256(raw).toString('hex');
+    return Object.values((await this.load()).accounts).find((a) => a.reset?.[field] === hash) ?? null;
+  }
+
+  /** A reset stopped (`why`, as its mail says), its address told. */
+  private async endReset(account: Account, why: string): Promise<void> {
+    delete account.reset;
+    await this.save();
+    this.o.log?.('accounts: a reset stopped');
+    await this.send(account.email, `The reset of your account on ${this.o.name} was stopped`,
+      `The reset of your account on ${this.o.name} was stopped, ${why}. Nothing has changed.`).catch(() => undefined);
+  }
+
+  /** A reset stopped, by the link mailed or by the device that began it: whether there was one. */
+  async resetStop(raw: unknown): Promise<boolean> {
+    const account = (await this.accountByReset('stop', raw)) ?? (await this.accountByReset('token', raw));
+    if (!account) return false;
+    await this.endReset(account, 'from the link sent to this address, or by the device that began it');
+    return true;
+  }
+
+  /**
+   * A reset finished, once it has waited, by the device that began it. A recoverable account: opened (the vault key
+   * given, with what it keeps, and a session to set a new password by). A sealed one: deleted.
+   */
+  async resetFinish(raw: unknown): Promise<{ deleted: true } | { person: string; key: string; wrap: string; vault: string; version: number; log: KeyEvent[]; session: string }> {
+    const account = await this.accountByReset('token', raw);
+    if (!account?.reset) throw new AccountRefused(404, 'This reset was stopped, or never was: start again');
+    const now = this.now();
+    if (now < account.reset.until) throw new AccountRefused(425, 'This reset is still waiting', { until: account.reset.until });
+    if (now > account.reset.until + RESET_KEPT_MS) {
+      delete account.reset;
+      await this.save();
+      throw new AccountRefused(404, 'This reset was not finished in time: start again');
+    }
+    if (!account.escrow) {
+      await this.removeAddress(account.email);
+      await this.send(account.email, `Your account on ${this.o.name} was deleted`,
+        `Your account on ${this.o.name} was deleted at the end of a reset, so that a new one can be made with this address. Your identity stays on your devices.`).catch(() => undefined);
+      return { deleted: true };
+    }
+    const key = await this.unescrow(account);
+    if (!key) throw new AccountRefused(500, 'The key this server kept for the account does not open it (accounts-escrow.key lost or changed): it can only be deleted');
+    const session = token();
+    keepAtMost(this.sessions, sha256(session).toString('hex'), { email: account.email, made: now });
+    this.o.log?.('accounts: a recoverable account opened by a reset');
+    await this.send(account.email, `Your account on ${this.o.name} was opened by a reset`,
+      `Your account on ${this.o.name} was opened at the end of a reset, by the device that began it, to set a new password.\n\nIf it was not you, recover your identity with your recovery key on a device of yours, and tell whoever runs ${this.o.name}.`).catch(() => undefined);
+    return { person: account.person, key: key.toString('base64url'), wrap: account.wrap, vault: account.vault, version: account.version, log: account.log, session };
   }
 
   /** Passcodes, proofs, logins, sessions and counts gone stale. */

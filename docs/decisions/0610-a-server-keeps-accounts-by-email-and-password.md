@@ -6,11 +6,16 @@ beside a password: the address proved by a **passcode** sent to it, and a way ba
 [0170](0170-signing-in-to-a-server-from-a-browser.md)'s *no open sign-up, no password, no email* for a server whose
 operator turns accounts on; one that does not is as before.
 
-**Status: proposed (2026-12-10); step 1 (the server's side) built on its branch.**
+**Status: proposed (2026-12-10); recoverable accounts decided by the owner; steps 1 and 4 (the server's side of
+accounts and of resets) built on its branch.**
 
 > The owner (2026-12-10): *"I would like to investigate the possibility of using servers as identity management
 > platforms. This would allow people to use more conventional email+password/passcode combinations to create and
 > recover accounts. Investigate what would be involved with this and begin work on making it possible."*
+>
+> Then, of recovery by email needing a server that could open the account: *"yes, recovering an account from a
+> password reset is a less secure way forward and requires trust in the server. That's why this is an optional
+> implementation, not a requirement. Please go forward with that anyway."*
 
 ## What there is now
 
@@ -75,21 +80,42 @@ of account, the person choosing:
 | | **Sealed** (the default) | **Recoverable** (where the operator offers it) |
 | --- | --- | --- |
 | Who can open it | Only the password | The password, or the server after a reset by email |
-| Password forgotten | Back by another device of yours or the recovery key, then a new password; else the account is deleted by a reset by email, and you start again | A reset by email: a passcode, then a **wait** (48 hours) during which every device of yours and the address are told, and signing in with the password, or *That wasn't me* on any device, stops it; then a new password |
+| Password forgotten | Back by another device of yours or the recovery key, then a new password; else the account is deleted by a reset by email, after the same wait, and you start again | A reset by email: a passcode, then a **wait** (48 hours unless the operator says) during which the address is told, with a link that stops it, and signing in with the password stops it too; then the device that began it opens the account and sets a new password |
 | What the operator could do | Nothing with it; guess at weak passwords from its files | Act as you, as any conventional provider can |
 | Against an operator gone bad | Holds | Your recovery key, if you kept it, still takes the identity back (it is never in the escrow); the wait gives your devices time to see it |
 
 A recoverable account keeps the vault key, besides the password's box, sealed with a key the server keeps apart
-(`accounts-escrow.key`, beside its signing key), released only at the end of a reset's wait. The choice is said
+(`accounts-escrow.key`, beside `accounts.json`), released only at the end of a reset's wait. The choice is said
 plainly where it is made: *The server's operator could open a recoverable account. Choose it only on a server you
-trust as you would your email provider.*
+trust as you would your email provider.* It is the person's, at making the account or later (a new sealing with
+the key, or without it), and can be undone: a sealed account's server keeps nothing that opens it.
+
+### A reset, as built (step 4)
+
+- **Asked**: the address and a passcode, as for making an account (`/reset`, then `/confirm`). An address with no
+  account is mailed so, and answered as one with one. The passcode's mail says what a reset does to this account:
+  opens it after the wait, or deletes it.
+- **Begun** (`/reset/start`): the device that began it is given a token to finish it with; the address is mailed when
+  it can be finished and a link that stops it (`/auth/account/stop?t=…`: a page with a button, as mail scanners open
+  links; the token in the link is what allows it). One reset at a time, so asking again cannot put one off.
+- **Stopped**: by that link, by the device that began it, or by signing in with the password; the address is told.
+- **Finished** (`/reset/finish`), after the wait and within a day of it: a recoverable account is opened (its vault
+  key, its sealed boxes and log, and a session to set a new password by, which ends the reset); a sealed one deleted.
+  Early, 425 and when.
+- **The vault's form** is fixed by this step, as the server checks that a recoverable account's key opens it:
+  AES-256-GCM, the nonce (12 bytes), the text and its tag, base64url, bound to the identity
+  (`kuraa-account-vault\0<identity>`). A key that does not open the vault is refused, and a new vault sealed with a
+  new key must bring that key, or make the account sealed: a reset never ends on a key that opens nothing.
+- **Devices told** of a reset (*That wasn't me* on any of them) comes with the app (step 2): the server now tells the
+  address alone.
 
 ## Mail
 
 A server with accounts sends mail (`--smtp smtp://user:password@host:587`, `--mail-from`), by Nodemailer, as
 established and as widely used as any. What it sends: the passcode; a mail when an account is made; a mail when someone
 asks to make one under an address that has one already (*you have an account here: sign in, or reset your password*),
-so the server's answers are alike for both; a reset begun, and done. Each address gets at most one mail a minute and
+so the server's answers are alike for both; a reset asked for at an address with none; a reset begun, stopped and
+done; an account made recoverable or sealed again. Each address gets at most one mail a minute and
 ten an hour, and each network address its share (0170's limit), so the server cannot be used to flood a mailbox.
 
 ## Which servers offer it
@@ -97,7 +123,7 @@ ten an hour, and each network address its share (0170's limit), so the server ca
 Off unless whoever runs the server says so (`--accounts`, with a web side and `--smtp`), as roles are (0451): a
 server that does not is unchanged. `--account-domains example.org,…` keeps it to addresses at those domains (an
 institute's own server); with none, any address. Recoverable accounts are a second choice of the operator's
-(`--accounts recoverable`). An account is kept until deleted (by its holder, by a sealed reset, or `server accounts
+(`--account-recovery`); `--account-reset-wait <hours>` sets the wait (48 unless said, 1 to 720). An account is kept until deleted (by its holder, by a sealed reset, or `server accounts
 delete <address>` at the shell); `server accounts` lists them, by address and identity, nothing else.
 
 ## What it holds against, and what not
@@ -129,14 +155,16 @@ As 0455's table, with:
    render page (0430).
 3. **Browsers**: the server's sign-in page takes an address and password beside the passkey, for a browser-only
    person, whose identity is then their account's.
-4. **Recoverable accounts and resets**, if the owner wants them: the escrow, the wait, *That wasn't me*.
+4. **Recoverable accounts and resets** (the server's side built, this branch): the escrow, the wait, the reset's
+   calls and the page that stops one; `--account-recovery`, `--account-reset-wait`. The app's side (choosing it, the
+   reset, *That wasn't me*) comes with step 2.
 5. **The server as a directory** (later, its own record): People › Add by email address: an invite mailed by the
    server to an address, which finds the person's identity where they have an account.
 
 ## To decide (the owner's)
 
-1. **Recoverable accounts at all**, and the wait (48 hours proposed). Without them, "recover by email" is only the
-   sealed reset: start again.
+1. ~~Recoverable accounts at all~~: yes, offered by the operator and chosen by the person (above). The wait: 48
+   hours unless the operator says.
 2. **Who may make an account** on a server that offers them: anyone with an address (proposed, `--account-domains` to
    narrow it), or only people already in its workspaces or invited by email.
 3. **The stretching**: OPAQUE's `memory-constrained` Argon2id (64 MiB, about a second on a laptop; proposed, as a phone

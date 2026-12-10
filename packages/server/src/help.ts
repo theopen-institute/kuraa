@@ -75,6 +75,8 @@ export function serverTopics(run = 'kuraa-host server', base = 'server'): HelpTo
             ['--smtp <smtp://user:password@host:587>', 'The mail server accounts’ passcodes are sent by (or KURAA_SMTP, kept out of the process list).'],
             ['--mail-from <address>', 'What accounts’ mail comes from (kuraa@example.org).'],
             ['--account-domains <example.org,…>', 'Accounts only for addresses at these domains. Repeatable.'],
+            ['--account-recovery', 'Offer recoverable accounts: a forgotten password reset by mail, as the server keeps their key (so you could open them). Each person chooses.'],
+            ['--account-reset-wait <hours>', 'How long a reset waits, its address told how to stop it (default 48).'],
           ],
         },
         {

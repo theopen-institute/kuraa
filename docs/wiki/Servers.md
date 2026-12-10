@@ -238,6 +238,18 @@ computer's processes); `--account-domains example.org` keeps accounts to address
 kept in `accounts.json` in the server's folder, with the server's OPAQUE setup: back it up with the server's keys, as
 without it no account can be signed in to.
 
+A forgotten password is reset by mail: a passcode, then a wait of 48 hours (`--account-reset-wait <hours>` to change
+it), during which the address is mailed a link that stops it, and signing in with the password stops it too. What a
+reset ends in is the person's choice of account:
+
+- **Sealed** (the default): only the password opens it, and the server cannot. A reset deletes the account, so the
+  address can make a new one; the identity stays on the person's devices.
+- **Recoverable**, where the server offers them (`--account-recovery`): the server keeps the account's key, sealed
+  with one of its own (`accounts-escrow.key`, beside `accounts.json`), and at a reset's end opens the account to the
+  device that began it, which sets a new password. So whoever runs the server could open these accounts too; each
+  person is told so when they choose one. Back up `accounts-escrow.key` with the rest: without it a recoverable
+  account can still be signed in to, but no longer reset.
+
 ### Pages published
 
 A server with `--web-domain` also serves the pages its workspaces' members publish, to anyone with the link

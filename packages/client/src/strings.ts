@@ -1480,7 +1480,7 @@ export const S = {
     open: 'Sign in with an email address…',
     openAbout: 'On a server that keeps your identity for you',
     title: 'Sign in with an email address',
-    about: 'A server that offers accounts keeps your identity for you: you sign in on any device with your email address and a password. Whoever runs the server could act as you, so choose one you trust. You can move your identity to a device of your own at any time.',
+    about: 'A server that offers accounts keeps your identity for you, or a vault of yours it cannot open: you sign in on any device with your email address and a password. You can move your identity to a device of your own at any time.',
     server: 'Server',
     serverPlaceholder: 'kuraa.example.org',
     serverGo: 'Continue',
@@ -1510,7 +1510,7 @@ export const S = {
     moveIn: 'Move your identity to a server account…',
     moveInAbout: 'Sign in on any device with an email address and a password',
     moveInTitle: 'Move your identity to a server account',
-    moveInExplain: 'The server keeps your identity from then on, and you sign in on any device with your email address and a password. Whoever runs the server could act as you. Your recovery key stays yours: with it, you can always take your identity back.',
+    moveInExplain: 'The server keeps your identity from then on, or a vault of yours it cannot open, and you sign in on any device with your email address and a password. Your recovery key stays yours: with it, you can always take your identity back.',
     moveInGo: 'Move it there',
     movedIn: (server: string) => `Your identity is kept by ${server} now. Sign in on your other devices with your email address and password.`,
     moveOut: 'Keep your identity on this device instead…',
@@ -1546,7 +1546,7 @@ export const S = {
     /** A vault's openings (0620), latest first: when, for what, and on which device where it said. */
     openedLately: 'Opened lately',
     openedLatelyAbout: 'Each opening is mailed to you too. One you did not make means someone has your password: take your identity back.',
-    opened: (when: string, why: string, device?: string) => `${when}, ${why}${device ? ` (${device})` : ''}`,
+    opened: (when: string, why: string, device?: string) => `${when.charAt(0).toUpperCase()}${when.slice(1)}, ${why}${device ? ` (${device})` : ''}`,
     openedFor: (why: string) =>
       ({ 'sign-in': 'to sign in', act: 'for something needing your identity’s key', move: 'to move your identity', password: 'to change its password', check: 'as it was made' } as Record<string, string>)[why] ?? why,
   },

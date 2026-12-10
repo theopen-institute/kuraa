@@ -10,7 +10,7 @@ import { CODEBOOK_SERVICE, type CodedDocument } from '@kuraa-writer/coding/contr
 import { codesGraph, groupColour, linksGraph, localGraph, shownName, type Coding, type Graph, type GraphNode, type Workspace } from './model.js';
 import { GraphRenderer } from './renderer.js';
 import GraphSettings from './GraphSettings.vue';
-import { defaults, LOCAL, localWhich, viewOf, withLocalWhich, withView, type ViewSettings, type Which } from './settings.js';
+import { defaults, givenGroups, groupsInForce, LOCAL, localWhich, viewOf, withLocalWhich, withView, type ViewSettings, type Which } from './settings.js';
 import { GRAPH } from './routes.js';
 import { S } from './strings.js';
 
@@ -102,8 +102,10 @@ const graph = computed<Graph | null>(() => {
   const centre: GraphNode = { id: path, kind: 'document', label: doc?.title?.trim() || shownName(path), path, color: null, weight: 0, fields: doc?.fields };
   return localGraph(whole, centre, s.around, s.filters.search);
 });
-const groupsKey = computed(() => JSON.stringify(settings.value.groups));
-const colourOf = (n: GraphNode) => groupColour(settings.value.groups, n);
+// Colour groups components give (0572 §1d: Khaani's kinds), after the person's own.
+const given = givenGroups(page);
+const groupsKey = computed(() => JSON.stringify([settings.value.groups, settings.value.givenOff]));
+const colourOf = (n: GraphNode) => groupColour(groupsInForce(settings.value, given), n);
 
 const stage = useTemplateRef<HTMLDivElement>('stage');
 let renderer: GraphRenderer | null = null;
@@ -184,7 +186,7 @@ const ariaLabel = computed(() => (graph.value ? S.localCanvas(graph.value.nodes.
       <button v-if="!settings.shown" type="button" class="graph-cog" :title="S.settings" :aria-label="S.settings" data-testid="graph-settings" @click="showSettings(true)">
         <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 5.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 0 0 0-4.8Zm5.6 3.5.1-1.1-.1-1.1 1.3-1-1.3-2.3-1.5.6a5 5 0 0 0-1.9-1.1L10 1.5H6l-.2 1.6a5 5 0 0 0-1.9 1.1l-1.5-.6L1.1 5.9l1.3 1-.1 1.1.1 1.1-1.3 1 1.3 2.3 1.5-.6a5 5 0 0 0 1.9 1.1l.2 1.6h4l.2-1.6a5 5 0 0 0 1.9-1.1l1.5.6 1.3-2.3Z" /></svg>
       </button>
-      <GraphSettings v-else v-model:settings="settings" :which="which" :coding="!!codebook" local @keep="keep" @restore="restore" @close="showSettings(false)" />
+      <GraphSettings v-else v-model:settings="settings" :which="which" :coding="!!codebook" :given="given" local @keep="keep" @restore="restore" @close="showSettings(false)" />
 
       <div class="graph-zoom">
         <button type="button" class="graph-icon" :title="S.fit" :aria-label="S.fit" @click="renderer?.fit()">

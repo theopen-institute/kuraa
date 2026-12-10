@@ -4,17 +4,19 @@
 // codes under its code); links to its concept maps made codes when asked (0589: `coding.links`); under an observation's title, its
 // field memos and a new one copied from it (0604: `editor.underTitle`). Each a contribution to its point (0417 §3).
 //
-// Sealed (0426): it imports only what the page shares (the kit, `/workspace`, feature-ui, Coding's contract, Vue) and its own files (yaml
+// Sealed (0426): it imports only what the page shares (the kit, `/workspace`, feature-ui, Coding's and Graph's contracts, Vue) and its own files (yaml
 // built in); its look is its own (`styles`, from styles.css, every class it draws starting "khaani-").
 import { createApp, type Component } from 'vue';
 import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS_2, SHELL_SETTINGS, SHELL_TABS_2, type FeatureMenuItem, type FileMark } from '@kuraa-writer/page-kit';
 import { CODE_LINKS, CODE_SCOPES } from '@kuraa-writer/coding/contract';
 import { EDITOR_UNDER_TITLE } from '@kuraa-writer/editor/contract';
+import { GRAPH_GROUPS } from '@kuraa-writer/graph/contract';
 import Dashboard from './Dashboard.vue';
 import FieldMemoLine from './FieldMemoLine.vue';
 import KhaaniSettings from './KhaaniSettings.vue';
 import KindPage from './KindPage.vue';
 import LinePage from './LinePage.vue';
+import { KIND, KIND_COLOUR, KIND_FIELD, KINDS } from './method.js';
 import { KIND_PAGE, LINE_PAGE } from './project.js';
 import { UNMAKE_PROJECT } from './routes.js';
 import { forget, linkedCode, load, makeProject, mapsChanged, onMapsChange, projectCodes, projectKnown, projectOf, projects } from './store.js';
@@ -52,6 +54,11 @@ export const khaaniPage = definePage('khaani', (ctx) => {
         // A project is its dashboard (as a set is its list, 0164): not a corkboard, an outline or one text too.
         only: (folder) => projects.value.has(folder),
         mount: (element, tab) => drawn(Dashboard, { ctx, tab }, element),
+      }),
+      // Each kind its own colour in the graph (0572 §1d), as the person's Groups would give it, after theirs.
+      contribute(GRAPH_GROUPS, {
+        label: S.graphGroups,
+        groups: KINDS.map((k) => ({ query: `[${KIND_FIELD}:${k}]`, color: KIND_COLOUR[k], label: KIND[k].many })),
       }),
       // Under an observation's title (0604): its field memos, and a new one begun as its copy. Whether it is one is
       // known once drawn (its header); any other document's line takes no room.

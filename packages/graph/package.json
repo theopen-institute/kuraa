@@ -29,12 +29,31 @@
       "inspector.sections": "1.0",
       "kuraa.workspace-index": "1.0"
     },
+    "provides": {
+      "graph.groups": "1.0"
+    },
     "may": ["notify"]
   },
   "exports": {
     ".": "./src/index.ts",
     "./package.json": "./package.json",
-    "./client": "./src/client.ts"
+    "./client": "./src/client.ts",
+    "./contract": "./src/contract.ts"
+  },
+  "files": [
+    "dist"
+  ],
+  "publishConfig": {
+    "access": "public",
+    "exports": {
+      "./contract": {
+        "types": "./dist/contract.d.ts",
+        "import": "./dist/contract.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsup && node ../../scripts/contract-types.mjs graph"
   },
   "dependencies": {
     "@kuraa-writer/coding": "workspace:*",

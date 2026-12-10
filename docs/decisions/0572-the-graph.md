@@ -85,8 +85,24 @@ a folder's own. Two things follow, in the core, for any such choice:
   (its component off) no other is shown in its place, and the asker is told (false), as the dashboard then says to turn
   Graph on in Settings › Components. Before, the one last shown for a selection stood in.
 
-Not done: the graph coloured by the project's kinds without the person's Groups; the dashboard's kinds are drawn in the
-colours the person gives them under Graph settings › Groups (`[khaani-type:observation]`, …), as anywhere else.
+## 1d. Groups a component gives: Khaani's kinds coloured
+
+Asked for by the owner (the same day: *"colour the graph by kind automatically"*). The graph gives a point,
+`graph.groups` 1.0 (`@kuraa-writer/graph/contract`, `GRAPH_GROUPS`), where a component gives colour groups of its own:
+a label for them together and each group's query (as Groups takes one), colour (`#rrggbb`) and name. Kuraa Khaani gives
+its six kinds (`[khaani-type:observation]`, …), each in its line's hue as the dashboard draws it, deep for the kind
+written first-hand (observation, reading response, concept map), lighter for what is written from it (field memo,
+literature memo, theory memo): a line's two read as one and apart.
+
+- **After the person's own groups:** a document one of theirs finds keeps their colour, so nothing they set is undone.
+- **Listed under Groups, each component's with a switch** (*Kuraa Khaani's kinds*), and what each group is called beside
+  its colour; switched off, it is off for that graph in that workspace (`givenOff` among the graph's settings, yours, as
+  the rest are). On at first: the colours come without anything to set.
+- Every graph has them where Khaani is on: the workspace's, a folder's, a project's, and the local graph.
+
+Weighed: Graph reading `khaani-type` itself would tie it to one component; Khaani writing groups into the person's
+settings would put them where the person would have to keep them, and lose them on Restore. A point keeps both sealed
+(0426), and is open to any component with kinds of its own to show.
 
 ## 2. As Obsidian draws it
 

@@ -258,7 +258,8 @@ export interface TabNavigation {
    * Show several files and folders chosen (0150: a folder's ending in `/`) in
    * the main area, together, in a folder view that offers selections
    * (`FolderTab.selection`; `view` as `feature:view`, else the one last shown
-   * for a selection, else the first). Whether it was: false where none does.
+   * for a selection, else the first). Whether it was: false where none does,
+   * or where the view asked for is not there (no other shown in its place).
    */
   showFiles(paths: string[], view?: string, o?: { in?: OpenIn }): boolean;
   /** The files and folders shown together in the main area, if they are (0150), for navigation to mark them. */

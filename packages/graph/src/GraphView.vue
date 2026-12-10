@@ -22,7 +22,10 @@ const selection = tab.selection();
 const scope = { folder, selection };
 
 const nameOf = (p: string) => p.slice(p.lastIndexOf('/') + 1);
-const title = computed(() => (selection ? S.chosen : folder ? nameOf(folder) : nav.workspaceName() || S.top));
+// A folder chosen alone (a Khaani project's Graph, 0572 §1c) is named as the folder is.
+const lone = selection?.length === 1 ? selection[0] : undefined;
+const alone = lone?.endsWith('/') ? lone.slice(0, -1) : null;
+const title = computed(() => (alone ? nameOf(alone) : selection ? S.chosen : folder ? nameOf(folder) : nav.workspaceName() || S.top));
 const views = computed(() => tab.folderViews());
 /** Another view of the same folder, or of the same files chosen. */
 function switchTo(view: string) {

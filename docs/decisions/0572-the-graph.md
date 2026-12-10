@@ -72,6 +72,22 @@ The host sends each document's fields as words (text, numbers and yes/no, a list
 path and title. Only the graph reads them so: the workspace's index, and Links' list of what links to a document, still
 read links in a document's text alone.
 
+## 1c. A Kuraa Khaani project's graph
+
+Asked for by the owner (2026-12-10): a Khaani project is shown only as its dashboard (0570: its view says it is the
+project's only one, 0164's rule), so the Graph view, offered beside a folder's other views, was never offered for a
+project. Rather than loosen that rule, the dashboard has a **Graph** button by the project's name: it shows the
+project's folder, chosen alone, in the Graph view, as files chosen together are (0150), whose views are not narrowed by
+a folder's own. Two things follow, in the core, for any such choice:
+
+- **A folder chosen alone is named as the folder is**, in its pane's tab and at the graph's top, not *1 chosen*.
+- **A view asked for by name for files chosen (`showFiles(paths, view)`) is that view or none:** where it is not there
+  (its component off) no other is shown in its place, and the asker is told (false), as the dashboard then says to turn
+  Graph on in Settings › Components. Before, the one last shown for a selection stood in.
+
+Not done: the graph coloured by the project's kinds without the person's Groups; the dashboard's kinds are drawn in the
+colours the person gives them under Graph settings › Groups (`[khaani-type:observation]`, …), as anywhere else.
+
 ## 2. As Obsidian draws it
 
 Its look and handling follow Obsidian's graph view, the owner's guide:

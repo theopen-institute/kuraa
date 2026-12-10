@@ -7,7 +7,7 @@
 // (Coding's `coding.codebook`) where the Concepts line begins. Kinds copied from another field (an import's), each of its
 // values given a kind, for the documents of no kind yet.
 import { computed, ref } from 'vue';
-import type { FolderTabFrame, PageContext } from '@kuraa-writer/page-kit';
+import { openIn, type FolderTabFrame, type PageContext } from '@kuraa-writer/page-kit';
 import CodesBlock from './CodesBlock.vue';
 import DocCard from './DocCard.vue';
 import FigureTiles from './FigureTiles.vue';
@@ -33,6 +33,8 @@ const { data } = p;
 const figures = useFigures(ctx, p);
 const views = computed(() => tab.folderViews());
 
+/** The Graph component's view of documents and their links (0572), by its key. */
+const GRAPH_VIEW = 'graph:links';
 /** A kind's latest documents shown on the dashboard; the rest on its own page. */
 const LATEST = 3;
 const latest = (k: Kind) => latestFirst(p.ofKind(k)).slice(0, LATEST);
@@ -67,6 +69,13 @@ async function copyKinds(from: KindsFrom) {
     ctx.notify(ctx.explain(e).text, 'warn');
   }
 }
+/**
+ * The project as a graph (0572 §1c): its folder, chosen alone, in the Graph view, as files chosen together are shown,
+ * since a project's only folder view is its dashboard. Where the Graph component is off, said so.
+ */
+function showGraph(e: MouseEvent) {
+  if (!nav.showFiles([`${folder}/`], GRAPH_VIEW, { in: openIn(e) })) ctx.notify(S.graphOff, 'warn');
+}
 /** The copy step done: kinds copied as the project's file says. */
 function copySaved() {
   const saved = data.value?.project?.kindsFrom;
@@ -79,6 +88,7 @@ function copySaved() {
     <header class="khaani-head">
       <h2>{{ p.name }}</h2>
       <span v-if="data?.project" class="khaani-summary">{{ S.documents(data.documents.length) }}</span>
+      <button v-if="data?.project" type="button" class="khaani-graph" data-testid="khaani-graph" :title="S.graphHelp" @click="showGraph">{{ S.graph }}</button>
       <div v-if="views.length > 1" class="khaani-views" role="group">
         <button v-for="v in views" :key="v.key" type="button" :aria-pressed="v.key === tab.viewKey()" @click="v.key !== tab.viewKey() && nav.showFolder(folder, v.key)">{{ v.label }}</button>
       </div>

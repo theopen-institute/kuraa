@@ -487,6 +487,14 @@ that writes something makes the new document, linked, in the kind's folder (*Fie
 kind makes one by a title (for a field memo, after asking which observation it is written from). A new document begins
 with what its kind requires: a concept map with its three headings.
 
+Khaani keeps each kind in a folder of its own inside the project (*Observations*, *Field memos*, *Reading responses*,
+*Literature memos*, *Concept maps*, *Theory memos*): a document given a kind, or another, anywhere else in the project
+moves into its kind's folder a moment later, with its links, its tab and its own files following it, as moving it in the
+file list would; so do those already out of place when a folder is made a project (a Notion import, say). Folders you
+make inside a kind's folder (*Observations/Site A*) are yours and kept. Rename a kind's folder in the file list and
+Khaani keeps that kind's documents under the new name. Documents of no kind stay where they are
+([0599](../decisions/0599-khaani-keeps-each-kind-in-its-folder.md)).
+
 Open, a document of a kind says so under its title, quietly (*Field memo*), then shows what its kind asks of it (the
 **Shapes** component, [0586](../decisions/0586-shapes.md), [0594](../decisions/0594-a-documents-kind-under-its-title.md)):
 a field memo's **Observation**, a click opening it, × removing it, and **Choose an Observation…** listing the

@@ -62,7 +62,9 @@ list's `[x]` one done. A section missing or empty is a next step itself.
 (**Make a Khaani project**), undone there (**No longer a Khaani project**, documents untouched). Its documents are those
 anywhere in the folder, in folders inside it too, whose header names a kind. The file says where new documents of each
 kind are put, folders inside the project's (`folders:`; unsaid, *Observations*, *Field memos*, *Reading responses*,
-*Literature memos*, *Concept maps*, *Theory memos*); what else it says is kept as written.
+*Literature memos*, *Concept maps*, *Theory memos*); what else it says is kept as written. (*Revised* by
+[0599](0599-khaani-keeps-each-kind-in-its-folder.md): where each kind's documents are kept, every document of a kind
+moved into its kind's folder.)
 
 **The dashboard is the project's folder view** (`khaani:dashboard`), the only one for a project's folder, as a set's
 list is for a set (0164): no corkboard, outline or text beside it (*revised* the same day; the owner: *"when selecting

@@ -702,6 +702,14 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
               <button type="button" class="link" data-testid="account-change-email" @click="changing = 'email'; sub = 'account'">{{ S.serverAccount.changeEmail }}</button>
               <button v-if="account.vault" type="button" class="link" data-testid="account-change-password" @click="changing = 'password'; sub = 'account'">{{ S.serverAccount.changePassword }}</button>
             </p>
+            <!-- A vault's openings (0620), latest first: so one you did not make is seen. -->
+            <details v-if="me.identity.keyHere === null && account?.vault && account.openings?.length" class="person-advanced" data-testid="vault-openings">
+              <summary>{{ S.serverAccount.openedLately }}</summary>
+              <p class="menu-facts">{{ S.serverAccount.openedLatelyAbout }}</p>
+              <ul class="person-keys">
+                <li v-for="o in [...account.openings].reverse().slice(0, 10)" :key="o.at">{{ S.serverAccount.opened(ago(o.at), S.serverAccount.openedFor(o.for), o.device) }}</li>
+              </ul>
+            </details>
             <p v-else-if="me.identity.keyHere === null" class="menu-facts" data-testid="identity-key-elsewhere">{{ S.account.identityKeyElsewhere(holderName) }}</p>
             <!-- Renamed while its key is in the system's key store (0578): said by it once you confirm it is you. -->
             <div v-if="me.identity.nameToSay" class="account-warning" data-testid="name-to-say">

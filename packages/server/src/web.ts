@@ -306,6 +306,8 @@ export class Web {
           return send(res, 200, await accounts.vaults.changeEmail(body));
         case '/vault/you':
           return send(res, 200, await accounts.vaults.keepYou(body));
+        case '/vault/openings':
+          return send(res, 200, await accounts.vaults.openings(body));
       }
       return send(res, 404, { error: 'No such call' });
     } catch (e) {

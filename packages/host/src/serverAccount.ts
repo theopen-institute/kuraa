@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { HttpError } from './errors.js';
 import { writePrivate } from './keys.js';
-import { accountGoneMessage, accountYouMessage } from './peers/records.js';
+import { accountGoneMessage, accountYouMessage, vaultOpeningsMessage } from './peers/records.js';
 import { readPerson, withIdentityKey } from './peers/person.js';
 import type { OpaqueRunner } from './peers/opaque.js';
 
@@ -58,10 +58,10 @@ export function serverOrigin(address: unknown): string {
 }
 
 /** One of the server's account calls: its answer, or why not in its words (a status the page can say). */
-export async function callAccount<T = Record<string, unknown>>(origin: string, call: string, body: unknown): Promise<T> {
+export async function callAccount<T = Record<string, unknown>>(origin: string, call: string, body: unknown, ms = 30_000): Promise<T> {
   let r: Response;
   try {
-    r = await fetch(`${origin}/auth/api/account${call}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) });
+    r = await fetch(`${origin}/auth/api/account${call}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(ms) });
   } catch (e) {
     throw new HttpError(502, `${origin} did not answer: ${(e as Error).message}`);
   }
@@ -168,5 +168,35 @@ export async function tellDeviceGone(personFile: string, person: string, key: st
     await callAccount(account.server, '/devices/forget', { email: account.email, person, key, sig });
   } catch (e) {
     log(`your account: ${account.server} was not told of a device removed: ${(e as Error).message}`);
+  }
+}
+
+/** When a vault was opened, and for what (0620): the device's word, and its name where it gave one. */
+export interface VaultOpening {
+  at: number;
+  for: string;
+  device?: string;
+}
+
+/**
+ * When your vault was opened, as the server keeping it says (0620), asked by this device: signed with its key, vouched
+ * for by the key in the vault. Null where it cannot say just now (offline, or this device has no vouch from that key);
+ * a few seconds at most, as Settings › You waits on it.
+ */
+export async function vaultOpenings(personFile: string, account: ServerAccount, o: { person: string; signing: { publicKey: Buffer; secretKey: Buffer }; vouched: { name: string; proof: string } | null }): Promise<VaultOpening[] | null> {
+  if (!account.vault || !o.vouched) return null;
+  try {
+    const { key: server } = await serverInfo(account.server);
+    const key = o.signing.publicKey.toString('hex');
+    const at = Date.now();
+    const sig = crypto.sign(vaultOpeningsMessage(server, o.person, key, at), o.signing.secretKey).toString('hex');
+    const r = await callAccount<{ email?: unknown; openings?: unknown }>(account.server, '/vault/openings', { email: account.email, person: o.person, key, vouch: o.vouched.proof, name: o.vouched.name, at, sig }, 5000);
+    await keptAddress(personFile, account, r.email);
+    if (!Array.isArray(r.openings)) return null;
+    return r.openings
+      .filter((x): x is VaultOpening => !!x && typeof (x as VaultOpening).at === 'number' && typeof (x as VaultOpening).for === 'string')
+      .map((x) => ({ at: x.at, for: x.for, ...(typeof x.device === 'string' ? { device: x.device } : {}) }));
+  } catch {
+    return null;
   }
 }

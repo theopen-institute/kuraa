@@ -89,8 +89,15 @@ describe('vaults in the app', { timeout: 120_000 }, () => {
     // An act needing the identity's key: done with the password, the vault opened for it; held for that request alone.
     expect((await call(phone, '/api/person/export')).status).toBe(428);
     expect((await call(phone, '/api/person/export', undefined, lent('not the password'))).status).toBe(400);
+    const mailed = s.mails.length;
     expect((await call(phone, '/api/person/export', undefined, lent(PASSWORD))).status).toBe(200);
     expect((await call(phone, '/api/person/export')).status).toBe(428);
+    // Each opening mailed, whatever it said it was for; and seen from the laptop, in Settings › You.
+    expect(s.mails.slice(mailed).map((m) => m.subject)).toEqual([expect.stringMatching(/opened your vault/)]);
+    const seen = await json<{ account: { openings: { for: string }[] } }>(await call(laptop, '/api/person/account'));
+    expect(seen.account.openings.map((o) => o.for)).toEqual(['check', 'sign-in', 'act']);
+    // Not to anyone else: an ask not signed by a device the vault's key vouched for is refused.
+    expect((await fetch(`${s.server}/auth/api/account/vault/openings`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'ada@example.org', key: 'ab'.repeat(32), vouch: '00'.repeat(64), name: 'Ada', at: s.clock.now, sig: '00'.repeat(64) }) })).status).toBe(403);
 
     // The password changed on the phone: the old one opens nothing, the new one opens it, on the laptop too.
     expect((await call(phone, '/api/person/account/password', { password: PASSWORD, next: NEXT })).status).toBe(200);

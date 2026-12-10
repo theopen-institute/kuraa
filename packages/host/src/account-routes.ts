@@ -15,7 +15,7 @@ import { hostPerson, keysDo, keysKept, personChanged, personKeys, readChecked, s
 import { body, given } from './input.js';
 import { HttpError } from './errors.js';
 import { personFileOf, type Host } from './host.js';
-import { callAccount, forgetAccount, keepAccount, keptAddress, offerYou, readAccount, serverInfo, serverOrigin, type ServerAccount } from './serverAccount.js';
+import { callAccount, forgetAccount, keepAccount, keptAddress, offerYou, readAccount, serverInfo, serverOrigin, vaultOpenings, type ServerAccount } from './serverAccount.js';
 import type { Person } from './peers/person.js';
 import { isHexKey } from './peers/shapes.js';
 import type { VaultOpened } from './vault.js';
@@ -115,7 +115,16 @@ export const accountRoutes: Route[] = [
   // Which server keeps your identity, and by which address; none where it is in your own control.
   route('GET', '/api/person/account', async ({ host, res }) => {
     await hostPerson(host);
-    send(res, 200, { account: await readAccount(personFileOf(host)) });
+    const file = personFileOf(host);
+    const account = await readAccount(file);
+    // A vault's openings (0620), as its server says them now: so one you did not make is seen.
+    if (account?.vault) {
+      const keys = await personKeys(host);
+      const p = await keys.readPerson();
+      const openings = p ? await vaultOpenings(file, account, { person: p.id, signing: await keys.signingKey(), vouched: await keys.vouchedHere() }) : null;
+      return send(res, 200, { account: { ...((await readAccount(file)) ?? account), ...(openings ? { openings } : {}) } });
+    }
+    send(res, 200, { account });
   }),
   // What a server says of its accounts: whether it keeps them, for which addresses, the least a password may be.
   route('POST', '/api/person/account/server', async ({ host, req, res }) => {

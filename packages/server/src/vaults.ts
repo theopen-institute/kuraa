@@ -14,7 +14,7 @@
 import { readFile } from 'node:fs/promises';
 import { createHmac, randomBytes } from 'node:crypto';
 import * as opaque from '@serenity-kit/opaque';
-import { resolveIdentity, verifyHex, accountYouMessage, vouchMessage, writePrivate, type KeyEvent } from '@kuraa-writer/host';
+import { resolveIdentity, verifyHex, accountYouMessage, vaultOpeningsMessage, vouchMessage, writePrivate, type KeyEvent } from '@kuraa-writer/host';
 import { AccountRefused, HEX64, MOVE_MS, keepAtMost, logOf, sha256, token, youOf, type Accounts } from './accounts.js';
 
 /** OPAQUE's key stretching for vaults: Argon2id, 64 MiB and three passes (about a second a guess on a laptop). */
@@ -27,6 +27,16 @@ const SEALED_MOST = 4096;
 /** What a vault was opened for, as the device says it. */
 export type OpenedFor = 'sign-in' | 'act' | 'move' | 'password' | 'check';
 const FOR: readonly OpenedFor[] = ['sign-in', 'act', 'move', 'password', 'check'];
+/** What each opening was for, as its mail says it. */
+const OPENED_FOR: Record<OpenedFor, string> = {
+  'sign-in': 'to sign in, and is one of your devices now',
+  act: 'for something that needs your identity’s key (adding or removing a device, approving a sign-in, a new name)',
+  move: 'to move your identity out of the vault',
+  password: 'to change its password',
+  check: 'to see that it opens',
+};
+/** How far from now a device's word for when it asks may be. */
+const ASKED_MS = 5 * 60_000;
 
 /** A vault, as kept: nothing in it opens the identity without the password. */
 export interface Vault {
@@ -258,9 +268,12 @@ export class Vaults {
     this.accounts.rightAt(v.email);
     v.openings = [...v.openings, { at: this.now(), for: l.for, ...(l.device ? { device: l.device } : {}) }].slice(-OPENINGS_KEPT);
     await this.save();
-    if (l.for === 'sign-in' && !v.pending) {
-      await this.accounts.tell(v.email, `${l.device ?? 'A device'} opened your vault on ${this.o.name}`,
-        `${l.device ?? 'A device'} opened the vault keeping your Kuraa identity on ${this.o.name}, with your password, and is one of your devices now.\n\nIf it was not you, someone has your password: take your identity back with your recovery key, or move it to a device of yours (Settings › You).`);
+    // Each opening mailed, whatever it says it is for (a device's word, which anyone with the password could choose),
+    // but the one that shows a vault being made opens.
+    if (!v.pending) {
+      const who = l.device ?? 'A device';
+      await this.accounts.tell(v.email, `${who} opened your vault on ${this.o.name}`,
+        `${who} opened the vault keeping your Kuraa identity on ${this.o.name}, with your password, ${OPENED_FOR[l.for]}.\n\nIf it was not you, someone has your password: take your identity back with your recovery key, or move it to a device of yours (Settings › You).`);
     }
     const opened = token();
     keepAtMost(this.opened, sha256(opened).toString('hex'), { email: v.email, made: this.now() });
@@ -339,6 +352,20 @@ export class Vaults {
     v.you = you;
     await this.save();
     return { kept: true };
+  }
+
+  /**
+   * When the vault was opened, and for what, for a device of its person's (0620): signed by that device's key, vouched
+   * for by the key sealed in the vault, a moment ago. So an opening the person did not make is seen.
+   */
+  async openings(body: { email?: unknown; person?: unknown; key?: unknown; vouch?: unknown; name?: unknown; at?: unknown; sig?: unknown }): Promise<{ email: string; openings: Vault['openings'] }> {
+    const v = await this.find(body.email, body.person);
+    const refused = new AccountRefused(403, 'Not a device of this vault’s person');
+    if (!v || v.pending || typeof body.key !== 'string' || !HEX64.test(body.key) || typeof body.vouch !== 'string' || typeof body.name !== 'string' || typeof body.sig !== 'string') throw refused;
+    if (typeof body.at !== 'number' || Math.abs(this.now() - body.at) > ASKED_MS) throw new AccountRefused(400, 'This device’s clock is too far from the server’s');
+    if (!verifyHex(v.key, vouchMessage(body.key, v.person, body.name), body.vouch)) throw refused;
+    if (!verifyHex(body.key, vaultOpeningsMessage(this.o.serverKey, v.person, body.key, body.at), body.sig)) throw refused;
+    return { email: v.email, openings: v.openings };
   }
 
   /** The vaults, for whoever runs the server: address, identity, name, when made. */

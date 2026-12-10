@@ -14,7 +14,8 @@ import { createPerson, exportPerson, importPerson, readPerson, readRecoveryLine,
 import { eventHash, identityId, incept, move, readEvent, rotate, type KeyEvent } from '../src/peers/kel.js';
 import { edSigner } from '../src/peers/keyKinds.js';
 import { keyFromSecret } from '../src/keys.js';
-import { KNOWN_RULES, makeOp } from '../src/peers/policy.js';
+import { KNOWN_RULES } from '../src/peers/policy.js';
+import { makeOp } from '../src/peers/policyOps.js';
 import { commitSigned, commitSigner, sshPublicKey, writeAllowedSigners } from '../src/signing.js';
 import { Git } from '../src/git.js';
 import { repositoryAt } from '../src/repositoryAt.js';

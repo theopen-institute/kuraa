@@ -21,7 +21,8 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import crypto from 'hypercore-crypto';
 import { clashWords } from '../src/peers/clashes.js';
-import { CHANGES_WORKSPACE, admittedGrantMessage, makeOp, WORKSPACE, type JoinRole, type Policy, type PolicyEntry, type PolicyOp, type Role } from '../src/peers/policy.js';
+import { WORKSPACE, type Policy, type Role } from '../src/peers/policy.js';
+import { CHANGES_WORKSPACE, admittedGrantMessage, makeOp, type JoinRole, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
 import { evaluateInOrder, linearOrder, type PolicyContext } from '../src/peers/judging.js';
 import { evaluate } from './policyOf.js';
 

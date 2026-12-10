@@ -16,6 +16,8 @@
 //   updateHold whether to hold a release (its `version`, `protocol`, `min`; `anyway`: the person said Update Anyway)
 //              for the servers of the workspaces it would no longer sync with that do not update themselves (0293,
 //              update-hold.ts): { hold, servers: [{ workspace, server, release }] }, the week's hold kept here
+//   workspaceFolders  the folders of the workspaces of every hub running here: files dragged out are carried only from
+//              within them (0469, 0613 §4.10)
 //   device     what the device says of its power and network (0389: the platform's `device` facts), told by the
 //              shell as they change, and once at start: the hub's budget made from them (unanswered)
 //   budget     what the device may spend now (0389): { battery, data, online }, the facts with this device's choices
@@ -360,6 +362,9 @@ const OPS: Record<string, (r: Request) => Promise<unknown>> = {
       },
       { version: text(r.version) ?? '', protocol: r.protocol, min: r.min, anyway: r.anyway === true },
     ),
+  // The workspaces' folders, of every hub running here (the window's person's and those beside them): the shell carries
+  // files dragged out of a page only from within them (0469, 0613 §4.10).
+  workspaceFolders: async () => [device.current, ...device.alongside.values()].flatMap((h) => h?.hub.list().map((w) => w.path) ?? []),
   device: async (r) => {
     budget.setFacts(r.facts);
     return null;

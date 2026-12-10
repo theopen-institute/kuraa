@@ -131,7 +131,7 @@ function tagKey(e: KeyboardEvent) {
           v-if="colourOf"
           type="button"
           class="field-input-tag-dot"
-          :style="{ background: colourOf(t) ?? 'var(--muted)' }"
+          :style="{ backgroundColor: colourOf(t) ?? 'var(--muted)' }"
           :title="`Colour of ${t}`"
           :aria-label="`Colour of ${t}`"
           :disabled="disabled"

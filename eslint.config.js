@@ -109,7 +109,16 @@ export default tseslint.config(
   {
     files: ['**/*.vue'],
     languageOptions: { parserOptions: { parser: tseslint.parser, extraFileExtensions: ['.vue'], sourceType: 'module' } },
-    rules: { 'vue/multi-word-component-names': 'off', 'no-undef': 'off' }, // TypeScript checks names
+    rules: {
+      'vue/multi-word-component-names': 'off',
+      'no-undef': 'off', // TypeScript checks names
+      // A colour bound as `backgroundColor`, never the `background` shorthand (L5, 0613): a string that came from someone
+      // else and is not a colour (`url(…)`) is then dropped, not fetched by everyone who sees it.
+      'vue/no-restricted-syntax': ['error', {
+        selector: "VAttribute[directive=true][key.name.name='bind'][key.argument.name='style'] Property[key.name='background']:not([value.type='Literal'])",
+        message: 'Bind a colour as backgroundColor, not background: a string not a colour (url(…)) is then dropped, not fetched (0613, L5).',
+      }],
+    },
   },
   {
     rules: {

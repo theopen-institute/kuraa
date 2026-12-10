@@ -6,7 +6,7 @@ import { relativePositionToAbsolutePosition, ySyncPluginKey } from 'y-prosemirro
 import { Plugin } from 'prosemirror-state';
 import type { EditorView } from 'prosemirror-view';
 import type { Awareness } from 'y-protocols/awareness';
-import type { PresenceUser } from './model.js';
+import { peerColour, type PresenceUser } from './model.js';
 
 /** The awareness field that says a person is typing: true from their first change until a moment after their last. */
 export const TYPING_FIELD = 'typing';
@@ -64,7 +64,7 @@ export function caretBuilder(awareness: Awareness): (user: { color?: string }, c
     caret.className = 'ProseMirror-yjs-cursor';
     caret.contentEditable = 'false';
     caret.dataset.client = String(clientId);
-    caret.style.borderColor = user.color ?? '#888';
+    caret.style.borderColor = peerColour(user.color);
     caret.classList.toggle(CARET_TYPING, typingIn(awareness, clientId));
     return caret;
   };
@@ -137,7 +137,7 @@ export function presencePlugin(awareness: Awareness, shown: (clientId: number) =
           if (avatar.title !== name) avatar.title = name;
           const letter = monogram(name);
           if (avatar.textContent !== letter) avatar.textContent = letter;
-          avatar.style.backgroundColor = user.color ?? '#888';
+          avatar.style.backgroundColor = peerColour(user.color);
           seen.add(clientId);
           placed.push({ key: clientId, top: coords.top, bottom: coords.bottom });
         }

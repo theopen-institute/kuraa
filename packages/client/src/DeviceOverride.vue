@@ -51,7 +51,7 @@ function set() {
     <span class="device-badge" :title="S.settings.hereAbout">{{ S.settings.here }}</span>
     <span v-if="kind === 'choices'">{{ S.settings.otherDevicesChoices }}</span>
     <span v-else-if="!theirs">{{ S.settings.otherDevicesNone }}</span>
-    <span v-else>{{ S.settings.otherDevicesUse }} <span v-if="kind === 'colour'" class="device-swatch" :style="{ background: theirs }" /><strong>{{ theirs }}</strong>.</span>
+    <span v-else>{{ S.settings.otherDevicesUse }} <span v-if="kind === 'colour'" class="device-swatch" :style="{ backgroundColor: theirs }" /><strong>{{ theirs }}</strong>.</span>
     <button type="button" class="link" :data-testid="`use-yours-${setting}`" @click="toggle(false)">{{ kind === 'choices' ? S.settings.useThose : S.settings.useThat }}</button>
   </p>
 </template>

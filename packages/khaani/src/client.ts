@@ -1,19 +1,19 @@
 // Kuraa Khaani's page part (0570): a project's folder marked in the file tree and shown, when clicked, as its dashboard
 // (a folder view offered for projects, and the only one for them: no corkboard, outline or text); a folder made a project, or an
 // ordinary folder again, from its menu, or a new one made from the top level's (＋'s: Create Kuraa Khaani…, 0571); a project's documents coded with its codes alone (step 2: `coding.scopes`, the
-// codes under its code). Each a contribution to its point (0417 §3).
+// codes under its code); links to its concept maps made codes when asked (0589: `coding.links`). Each a contribution to its point (0417 §3).
 //
 // Sealed (0426): it imports only what the page shares (the kit, `/workspace`, feature-ui, Coding's contract, Vue) and its own files (yaml
 // built in); its look is its own (`styles`, from styles.css, every class it draws starting "khaani-").
 import { createApp, type Component } from 'vue';
 import { contribute, definePage, KURAA_FILE_MARKS, SHELL_MENUS_2, SHELL_TABS_2, type FeatureMenuItem, type FileMark } from '@kuraa-writer/page-kit';
-import { CODE_SCOPES } from '@kuraa-writer/coding/contract';
+import { CODE_LINKS, CODE_SCOPES } from '@kuraa-writer/coding/contract';
 import Dashboard from './Dashboard.vue';
 import KindPage from './KindPage.vue';
 import LinePage from './LinePage.vue';
 import { KIND_PAGE, LINE_PAGE } from './project.js';
 import { UNMAKE_PROJECT } from './routes.js';
-import { forget, load, makeProject, projectCodes, projectKnown, projectOf, projects } from './store.js';
+import { forget, linkedCode, load, makeProject, mapsChanged, onMapsChange, projectCodes, projectKnown, projectOf, projects } from './store.js';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';
 
@@ -32,7 +32,10 @@ function drawn(view: Component, props: Record<string, unknown>, element: HTMLEle
 export const khaaniPage = definePage('khaani', (ctx) => {
   forget();
   void load(ctx);
-  ctx.onMessage(() => void load(ctx));
+  ctx.onMessage(() => {
+    void load(ctx);
+    mapsChanged();
+  });
   return {
     contributes: [
       // A project seen whole: its next steps, its three lines of work.
@@ -55,6 +58,12 @@ export const khaaniPage = definePage('khaani', (ctx) => {
           const folder = projectOf(path);
           return folder === null ? null : (projectCodes[folder] ?? null);
         },
+      }),
+      // Links to the project's concept maps, in its documents (0589): each stands for the code its map explains, to be made
+      // one where it is, as a #tag can (Coding marks it); the map, naming no code yet, told the one given.
+      contribute(CODE_LINKS, {
+        linked: (path, href) => linkedCode(ctx, path, href),
+        onChange: onMapsChange,
       }),
       contribute(SHELL_MENUS_2, {
         fileMenu(path): FeatureMenuItem[] {

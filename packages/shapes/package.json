@@ -8,6 +8,7 @@
     "label": "Shapes",
     "description": "What a kind of document must hold, as components or the workspace define it: its fields shown under the title, each edited as its type says (a link to a document chosen from those it may name), and what the document lacks, with a way to put it right.",
     "onByDefault": true,
+    "scope": "workspace",
     "category": "organising",
     "host": "./src/index.ts",
     "page": "./src/client.ts",

@@ -6,6 +6,7 @@
     "id": "acme.cloud",
     "label": "Cloud",
     "description": "Says hello from a package.",
+    "scope": "workspace",
     "host": "./host.mjs",
     "brings": {
       "features": ["acme.cloud"]

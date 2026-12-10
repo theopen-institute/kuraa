@@ -8,6 +8,7 @@
     "label": "Corkboard and outline",
     "description": "A folder’s documents as index cards or an outline: drag to arrange them, and edit synopses and statuses in place.",
     "onByDefault": true,
+    "scope": "workspace",
     "category": "organising",
     "host": "./src/index.ts",
     "page": "./src/client.ts",

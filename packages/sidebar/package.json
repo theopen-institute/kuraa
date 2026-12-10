@@ -8,6 +8,7 @@
     "label": "Sidebar",
     "description": "Navigation down the left: the workspace, its connection, and the ways of seeing its files.",
     "onByDefault": true,
+    "scope": "workspace",
     "category": "system",
     "page": "./src/client.ts",
     "brings": {

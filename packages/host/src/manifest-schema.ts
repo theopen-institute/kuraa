@@ -116,7 +116,7 @@ export const manifestSchema = z
       scope: z
         .enum(SCOPES, { error: SCOPE })
         .optional()
-        .describe('Where the feature it brings is switched on (0417 §10): "workspace" (the default: by everyone in a workspace, in its .kuraa/features.json), "person" (for you, in every workspace and with none open, in Settings › Components), "device" (for this device, in Settings › Components and Settings › Host). A device’s feature’s host half only contributes (an engine, an environment, a tool, a renderer: 0427 §6); a person’s has only a part for the person.'),
+        .describe('Where the feature it brings is relevant, and to whom, so where it is switched on (0417 §10, 0591): "workspace" (it changes how a workspace is organised, or what its documents hold for everyone: everyone in it has it or nobody does, switched by whoever may change its .kuraa/features.json), "person" (a way of seeing or working that nobody else notices: each person switches it, for every workspace and with none open), "device" (it works with this device’s hardware or system: switched for this device). Absent, "person", unless its host half keeps a room or companions, which a workspace shares. A device’s feature’s host half only contributes (an engine, an environment, a tool, a renderer: 0427 §6); a person’s has no room and no companions.'),
       category: z
         .enum(FEATURE_CATEGORIES, { error: CATEGORY })
         .optional()
@@ -260,19 +260,31 @@ export function manifestProblem(m: unknown, packageName: string | null, points: 
 }
 
 /**
- * What a feature's host part may not be for its scope (0417 §10), after the feature's name, or null: a device's feature
- * has only its contributions (0427 §6: what runs code on the device, an engine, an environment, a tool, a renderer) and
- * what it rests on, as data; what it does for the person is on the page of the device it is on. A person's has a part
- * for the person alone, nothing of a workspace (its part, its room, its companions).
+ * Where a feature is relevant, and to whom (0591): its manifest's `scope` where it says one. Where it says none, a
+ * person's, the reading that changes nothing for anyone else, unless its host half keeps a room or companions, which a
+ * workspace shares: then the workspace's. A host half given with no manifest at all (a test's) is a workspace's.
+ */
+export function scopeOf(said: FeatureScope | undefined, half: Partial<HostFeature> | undefined, manifest = true): FeatureScope {
+  if (said) return said;
+  if (!manifest) return 'workspace';
+  return half && (half.room !== undefined || half.companions !== undefined) ? 'workspace' : 'person';
+}
+
+/**
+ * What a feature's host part may not be for its scope (0417 §10, 0591), after the feature's name, or null: a device's
+ * feature has only its contributions (0427 §6: what runs code on the device, an engine, an environment, a tool, a
+ * renderer) and what it rests on, as data; what it does for the person is on the page of the device it is on. A
+ * person's may have a part for the open workspace (what it reads of it, its routes) and one for the person, but no room
+ * and no companions: what everyone in a workspace shares is the workspace's, there for all of them or for none.
  */
 export function scopeProblem(f: Partial<HostFeature>, scope: FeatureScope): string | null {
   if (scope === 'workspace') return null;
-  const workspace = (['workspace', 'room', 'companions'] as const).filter((k) => f[k] !== undefined);
   if (scope === 'device') {
     const more = Object.keys(f).filter((k) => !['id', 'contributes', 'acknowledges'].includes(k) && f[k as keyof HostFeature] !== undefined);
     return more.length ? `: a device's feature ("scope": "device") has no host part but what it contributes ("contributes") and rests on ("acknowledges"), not ${more.map((k) => `"${k}"`).join(', ')}: what it does for the person is on the page of the device it is on.` : null;
   }
-  return workspace.length ? `: a person's feature ("scope": "person") has no ${workspace.map((k) => `"${k}"`).join(', ')}: it is on for them in every workspace, and with none open, so its host part is its part for the person ("person") alone.` : null;
+  const shared = (['room', 'companions'] as const).filter((k) => f[k] !== undefined);
+  return shared.length ? `: a person's feature ("scope": "person") has no ${shared.map((k) => `"${k}"`).join(', ')}: what everyone in a workspace shares is the workspace's ("scope": "workspace"), there for all of them or for none.` : null;
 }
 
 

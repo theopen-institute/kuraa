@@ -8,6 +8,7 @@
     "label": "Running code",
     "description": "The document’s code session in its menu (Run all, Interrupt, Restart), the workspace’s packages, and runs shared with your other devices.",
     "onByDefault": true,
+    "scope": "workspace",
     "category": "code",
     "host": "./src/index.ts",
     "page": "./src/client.ts",

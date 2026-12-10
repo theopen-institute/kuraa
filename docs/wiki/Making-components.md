@@ -584,16 +584,25 @@ page part's too, or in its host half's code.
 
 ## Where it is on: scope
 
-A feature's `scope` says who switches it on, and where it runs:
+A feature's `scope` says where it is relevant, and to whom, and so who switches it on
+([0591](../decisions/0591-components-say-where-they-are-relevant.md)). Ask: *if it is on for me and off for you, is
+your copy of the workspace wrong or incomplete?*
 
-- `"workspace"` (the default): on or off for everyone in a workspace, in Settings › Workspace.
-- `"person"`: on for you in every workspace, and with none open, in Settings › You. Its host part, if any, is a
-  `person` part alone.
-- `"device"`: on for this device, in Settings › Host (a menu bar, haptics, a language code runs in). Its host
-  part, if any, only contributes to the core's points for running code (`contributes`) and says what it rests on
-  (`acknowledges`).
+- `"workspace"`, where it is: it changes how a workspace is organised, or what its documents hold for everyone (the
+  fields documents carry, links by id, annotations kept beside documents, a codebook). Everyone in the workspace has
+  it or nobody does; whoever may change the workspace's settings switches it.
+- `"person"`, where nobody else would notice: a way of seeing or working with what is there (a view, a tool, a way of
+  writing). Each person switches it for themselves, in every workspace and with none open. Its host part may have a
+  part for the open workspace (`workspace`: what it reads, its routes) and one for the person (`person`), but no
+  `room` and no `companions`: what a workspace shares is the workspace's. It may have settings for a workspace too,
+  where what it does keeps to something the workspace's (Running code's packages), though no workspace switches it.
+- `"device"`, where it works with the device's hardware or system (a menu bar, haptics, a language code runs in): on
+  for this device. Its host part, if any, only contributes to the core's points for running code (`contributes`) and
+  says what it rests on (`acknowledges`).
 
-`onByDefault` is the default in each.
+A manifest that says none is a person's feature, unless its host half has a `room` or `companions`, which make it the
+workspace's. Say it anyway: it is the first thing a person is told about your component. `onByDefault` is the default
+in each.
 
 ## Its group: category
 

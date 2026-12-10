@@ -9,14 +9,12 @@ import { droppedTree, type DocumentVersion, type DocumentVersionFrame, type Open
 import { NO_PLATFORM } from '@kuraa-writer/platform-kit';
 import { MENU_DRAWER, PLATFORM_KEY } from './webPlatform.js';
 import { LONG_PRESS_MENU } from './longPress.js';
-import { followDragsOut } from './dragOut.js';
 import { takePastedFiles } from './pastedFiles.js';
 import { BUDGET, useDeviceBudget } from './budget.js';
-import { fileTypeChoices } from './tree.js';
-import { DOCUMENT_ID_FIELD, documentIdIn, workspacePath, type DocumentType } from '@kuraa-writer/kernel';
+import { workspacePath, type DocumentType } from '@kuraa-writer/kernel';
 import type { TreeFile, WorkspaceInfo } from './api.js';
-import { askConfirm, askConfirmChecked, askText } from './ask.js';
-import { followLink, linkTo, linksAllowed, setLinksAllowed } from './appLinks.js';
+import { askConfirm, askText } from './ask.js';
+import { useExternalOpen } from './externalOpen.js';
 import { isComplete, loadSettings, saveSettings, type Settings } from './settings.js';
 import { loadFormatBar, saveEditorsOff, saveFormatBar } from './editor-choices.js';
 import { useNameInFiles } from './nameInFiles.js';
@@ -718,105 +716,29 @@ const { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, open
   historyKey,
 });
 
-/**
- * A workspace opened from outside the page (0391: a notification clicked, a link from another app): switched to where
- * another is open, waited for, and a document in it opened: whether it is open. One this hub does not list is not.
- */
-async function openIn(id: string, p?: string): Promise<boolean> {
-  if (chosen.value !== id) {
-    if (!hub.value?.some((w) => w.id === id)) return false;
-    await switchWorkspace(id);
-  }
-  const open = () => chosen.value === id && !!workspace.value;
-  if (!open()) {
-    await new Promise<void>((resolve) => {
-      const timer = setTimeout(() => (stop(), resolve()), 30_000);
-      const stop = watch(open, (now) => {
-        if (!now) return;
-        clearTimeout(timer);
-        stop();
-        resolve();
-      });
-    });
-  }
-  if (!open()) return false;
-  if (p) await openAtText(p);
-  return true;
-}
-
-// A notification clicked (0391): its workspace, and its document; someone else's signed in here not opened in this
-// window's person's (0479).
-const stopNoticeOpen = props.shell.platform?.get('notify')?.onOpen?.(({ workspace: id, path: p, person }) => {
-  void (async () => {
-    const w = person ? await hubApi.value.whose({ person }).catch(() => 'mine' as const) : 'mine';
-    if (w === 'mine') return void (await openIn(id, p));
-    if (w) notify(S.links.theirs(w.name), 'warn');
-  })();
+// A workspace and a document opened from outside the page (0391: a notification clicked, a link from another app), a
+// file's row dragged out of it (0469), and a link to the open document copied (0502) (externalOpen.ts).
+const { copyLink } = useExternalOpen({
+  platform: () => props.shell.platform,
+  hubApi: () => hubApi.value,
+  workspaces: () => hub.value,
+  chosen: () => chosen.value,
+  workspace: () => workspace.value,
+  api: () => api.value,
+  switchWorkspace: (id) => switchWorkspace(id),
+  openAtText: (p) => openAtText(p),
+  files: () => files.value,
+  fileByPath: () => fileByPath.value,
+  registry: () => registry.value,
+  person,
+  fh,
+  openSettingsAt: (place) => openSettingsAt(place),
+  refreshTree: () => refreshTree(),
+  path: () => path.value,
+  document: () => activeDoc.value,
+  fileName: () => fileName.value,
+  notify,
 });
-if (stopNoticeOpen) onBeforeUnmount(stopNoticeOpen);
-
-// A workspace file's row dragged out of the page, into the Finder or another app, copies the file there (0469): where
-// the app gives drags files and the workspace is on this computer.
-onBeforeUnmount(
-  followDragsOut({
-    service: () => (workspace.value?.opensFiles ? (props.shell.platform?.get('dragOut') ?? null) : null),
-    where: (p) => api.value.dragOut(p),
-  }),
-);
-
-// Links to Kuraa from other apps (0391, step 2: appLinks.ts), one at a time, in the order they came.
-let following = Promise.resolve();
-const stopLinks = props.shell.platform?.get('links')?.onLink((url) => {
-  following = following.then(() =>
-    followLink(url, {
-      workspaces: () => hub.value ?? [],
-      current: () => chosen.value,
-      whose: (o) => hubApi.value.whose(o),
-      openIn,
-      exists: (p) => fileByPath.value.has(p),
-      // By its id (0182), as a `doc:` link in a document is followed: the Links component's, where it is on.
-      openDocument: (id) => fh.openLink(`doc:${id}`, null),
-      openSettings: (place) => openSettingsAt(place),
-      createFile: async (p, content) => {
-        await api.value.createFile(p, content);
-        await refreshTree();
-      },
-      paths: () => files.value.map((f) => f.path),
-      newExtension: () => fileTypeChoices(registry.value).find((c) => c.isDefault)?.extension ?? '.md',
-      titled: (text, title) => {
-        const kind = fileTypeChoices(registry.value).find((c) => c.isDefault);
-        const header = kind ? registry.value.get(kind.id)?.header?.title : undefined;
-        return header ? header.write(text, title) : text;
-      },
-      appendToFile: (p, text) => api.value.appendToFile(p, text, { name: settings.value.name, email: settings.value.email }),
-      commands: () => fh.commands.value,
-      run: (c) => fh.runCommand(c),
-      confirm: async (message, ok) => {
-        if (linksAllowed()) return true;
-        const said = await askConfirmChecked(message, ok, S.links.dontAsk);
-        if (said.yes && said.checked) setLinksAllowed(true);
-        return said.yes;
-      },
-      notify,
-    }),
-  );
-});
-if (stopLinks) onBeforeUnmount(stopLinks);
-
-/** A link to the open document on the clipboard (0502): its workspace by name, the same on each device; by its id where it has one. */
-async function copyLink() {
-  const p = path.value;
-  const ws = workspace.value?.name;
-  if (!p || !ws) return;
-  const h = activeDoc.value?.header() ?? null;
-  const doc = h ? documentIdIn({ [DOCUMENT_ID_FIELD]: h.get(DOCUMENT_ID_FIELD) ?? h.get('document-id') }) : null;
-  try {
-    await navigator.clipboard.writeText(linkTo({ workspace: ws, path: p, doc }));
-    notify(S.links.copied(fileName.value || p));
-  } catch {
-    notify(S.links.notCopied, 'warn');
-  }
-}
 
 // The Settings window (0060, 0064): opened at what is asked for, else at You (0483; settingsWindow.ts).
 const { settingsOpen, settingsSection, settingsAt, settingsYouAt, settingsAsked, openSettings, openSettingsAt, hostSettingsSaved } = useSettingsWindow({ docMenu });

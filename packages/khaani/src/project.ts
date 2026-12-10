@@ -23,16 +23,22 @@ export const CODES_PAGE = 'codes';
 export interface CodesArg { folder: string; title: string }
 
 /**
- * What each code was last called, and each concept map (by its id, else its path), as any of the project's views last
- * saw them (0607: a code and its map renamed in tandem): one renamed elsewhere (Coding's Codes, the map's title edited)
- * has the other renamed after it, once, by whichever view sees it first.
+ * How often each code was followed by its map, or its map by it (0607: renamed in tandem), lately: a code followed
+ * more than twice in ten seconds is followed no more until then, so that two views, or two devices, that see the
+ * two names in different orders can never rename them back and forth.
  */
-const seenCodes = new Map<string, string>();
-const seenMaps = new Map<string, string>();
-/** Another workspace (the page part started again): what was seen of the last one's codes and maps forgotten. */
+const followed = new Map<string, number[]>();
+const FOLLOW = { times: 2, ms: 10_000 };
+function mayFollow(code: string): boolean {
+  const now = Date.now();
+  const recent = (followed.get(code) ?? []).filter((t) => now - t < FOLLOW.ms);
+  if (recent.length >= FOLLOW.times) return false;
+  followed.set(code, [...recent, now]);
+  return true;
+}
+/** Another workspace (the page part started again): what was followed in the last one forgotten. */
 export function forgetNames() {
-  seenCodes.clear();
-  seenMaps.clear();
+  followed.clear();
 }
 export interface LineArg { folder: string; line: LineId; title: string }
 export interface KindArg { folder: string; kind: Kind; title: string }
@@ -288,6 +294,19 @@ export function useProject(ctx: PageContext, folder: string, nav: TabNavigation)
 
   // ── The codes managed (0607) ──────────────────────────────────────────────
   const notify = (e: unknown) => ctx.notify(ctx.explain(e).text, 'warn');
+  /**
+   * What each code and each concept map (by its id, else its path) was called when this view last looked (0607): a
+   * name changed since, here, is a rename to follow. This view's own, as its replies come in order (one asked at a
+   * time, the latest kept): another view's older reply is never taken for a rename back.
+   */
+  const seenCodes = new Map<string, string>();
+  const seenMaps = new Map<string, string>();
+  /**
+   * Renames this view has made, not yet seen in its own replies: a code's or a map's name awaited. Until it comes, what
+   * this view sees of it (a reply asked before the rename) is no rename to follow.
+   */
+  const awaitedCodes = new Map<string, string>();
+  const awaitedMaps = new Map<string, string>();
   const mapKey = (m: KhaaniDocument) => m.id ?? m.path;
   /** A code's concept maps: by its id, or by its name (as step 1 wrote it), or by a name it had (`was`). */
   const mapsNaming = (c: CodebookCode, was?: string) => ofKind('concept-map').filter((m) => {
@@ -295,15 +314,17 @@ export function useProject(ctx: PageContext, folder: string, nav: TabNavigation)
     return !!said && (m.code === c.id || said === c.label.toLowerCase() || (!!was && said === was.toLowerCase()));
   });
   /** A concept map named as its code, and made to name it by its id. Where it is now, or null where it was not. */
-  async function nameMap(path: string, title: string, code: string): Promise<string | null> {
+  async function nameMap(path: string, title: string, code: string, o: { quiet?: boolean } = {}): Promise<string | null> {
     const m = byPath.value.get(path);
-    if (m) seenMaps.set(mapKey(m), title);
+    if (m) awaitedMaps.set(mapKey(m), title);
     try {
       const r = await ctx.route(MAP_NAME, { body: { path, title, code } });
       ctx.files.changed();
       return r.path;
     } catch (e) {
-      notify(e);
+      if (m) awaitedMaps.delete(mapKey(m));
+      // Followed (`quiet`): another view, or the page that renamed the code, may have renamed and moved it already.
+      if (!o.quiet) notify(e);
       return null;
     }
   }
@@ -312,9 +333,9 @@ export function useProject(ctx: PageContext, folder: string, nav: TabNavigation)
     const name = label.replace(/\s+/g, ' ').trim();
     if (!codebook || !name || name === c.label) return false;
     const maps = mapsNaming(c);
-    seenCodes.set(c.id, name);
+    awaitedCodes.set(c.id, name);
     if (!(await codebook.change(c.id, { label: name }))) {
-      seenCodes.set(c.id, c.label);
+      awaitedCodes.delete(c.id);
       return false;
     }
     if (maps.length === 1) await nameMap(maps[0]!.path, name, c.id);
@@ -393,19 +414,35 @@ export function useProject(ctx: PageContext, folder: string, nav: TabNavigation)
   watch([allCodes, data], () => {
     if (!codebook || !data.value || !root.value) return;
     for (const c of codes.value) {
+      const awaited = awaitedCodes.get(c.id);
+      if (awaited !== undefined) {
+        if (c.label !== awaited) continue;
+        awaitedCodes.delete(c.id);
+        seenCodes.set(c.id, c.label);
+        continue;
+      }
       const was = seenCodes.get(c.id);
       seenCodes.set(c.id, c.label);
       if (was === undefined || was === c.label) continue;
-      for (const m of mapsNaming(c, was)) if (m.title === was) void nameMap(m.path, c.label, c.id);
+      const maps = mapsNaming(c, was).filter((m) => m.title === was);
+      if (maps.length === 1 && mayFollow(c.id)) void nameMap(maps[0]!.path, c.label, c.id, { quiet: true });
     }
     for (const m of ofKind('concept-map')) {
-      const was = seenMaps.get(mapKey(m));
-      seenMaps.set(mapKey(m), m.title);
+      const key = mapKey(m);
+      const awaited = awaitedMaps.get(key);
+      if (awaited !== undefined) {
+        if (m.title !== awaited) continue;
+        awaitedMaps.delete(key);
+        seenMaps.set(key, m.title);
+        continue;
+      }
+      const was = seenMaps.get(key);
+      seenMaps.set(key, m.title);
       if (was === undefined || was === m.title) continue;
       const c = mapCode(m, codes.value);
-      if (c && c.label === was && mapsNaming(c).length === 1) {
-        seenCodes.set(c.id, m.title);
-        void codebook.change(c.id, { label: m.title });
+      if (c && c.label === was && mapsNaming(c).length === 1 && !awaitedCodes.has(c.id) && mayFollow(c.id)) {
+        awaitedCodes.set(c.id, m.title);
+        void codebook.change(c.id, { label: m.title }).then((ok) => ok || awaitedCodes.delete(c.id));
       }
     }
   });

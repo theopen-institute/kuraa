@@ -109,6 +109,8 @@ test('an observation with no date shows none, and takes one from another field, 
 });
 
 test('a project’s codes managed: one renamed with its concept map, one merged as a synonym with its map folded in, one split and a passage sorted (0607)', async ({ page }) => {
+  // Three components turned on and off, a passage coded, three pages and four changes made: longer than one minute on a busy machine.
+  test.setTimeout(120_000);
   const run = Date.now().toString(36);
   const folder = `khaani-codes-${run}`;
   const maps = `${folder}/Concept maps`;
@@ -205,6 +207,10 @@ test('a project’s codes managed: one renamed with its concept map, one merged 
   await expect(passage).toContainText(`→ Kin ${run}`);
   await expect.poll(() => JSON.parse(read(`${later}.annotations/${own()}`)!).items[0].body.source).toBe(kin);
   await expect(row(`Kin ${run}`)).toBeVisible();
+  // The rename held: never followed back and forth between the code and its map, by this view or another.
+  expect(concepts().find((c) => c.id === care)?.prefLabel).toBe(`Caring ${run}`);
+  expect(read(`${maps}/caring-${run}.md`)).toContain(`title: Caring ${run}`);
+  await expect(row(`Caring ${run}`)).toBeVisible();
 
   await openComponents(page);
   for (const f of ['khaani', 'coding', 'annotations']) await settingsSave(page, `feature-${f}`, false, `/api/features/${f}`);

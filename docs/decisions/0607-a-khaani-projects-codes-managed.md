@@ -79,8 +79,14 @@ adds is the concept map beside each code, which none of them has: the code's exp
   retitled, a map folded, links pointed; routes `map-name` (title, filename following, `code:`; `ctx.rename` with its
   title) and `fold-map` (the kept map edited through its room where it is open, links found from the workspace's index,
   `kuraa.workspace-index` 1.0, each document edited, the other removed); the project view's `renameCode`, `moveCode`,
-  `mergeCode`, `splitCode`, `recode`, and the tandem watch, which remembers each code's and map's name as last seen, for
-  every view of the page at once, forgotten as another workspace is opened.
+  `mergeCode`, `splitCode`, `recode`, and the tandem watch. Each view remembers each code's and map's name as **it**
+  last saw them, and follows only a change it sees itself: its replies come in order, so a name never goes back in
+  it. (A first build remembered them for every view at once: a view still holding an older reply took the map's old
+  title for a new rename and renamed the code back, the other view followed the code, and the two flipped the names
+  thousands of times until the host stopped answering; its browser test found it.) A rename a view makes itself is
+  awaited in its replies: until its own data shows the new name, what it sees of that code or map (a reply asked
+  before) is no rename to follow. And a code followed more than twice in
+  ten seconds is followed no more until then, so no two views or devices can ever do that again.
 
 ## Not done
 

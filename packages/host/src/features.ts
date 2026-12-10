@@ -1792,9 +1792,15 @@ export class HostFeatures {
         // Else a person part's (0427 §5): where it runs for this host's person, whatever this workspace has on.
         return (this.port.personService?.(point, providers) as T | undefined) ?? null;
       }) as WorkspaceContext['service'],
-      edit: async (path, change, o) => {
-        may('workspace.edit', `changes ${path}`);
-        if (/^\.git(\/|$)/.test(path)) throw new HttpError(403, `${f.label} may not change ${path}`);
+      edit: async (given, change, o) => {
+        may('workspace.edit', `changes ${given}`);
+        // As the host will write it (featurePath), and never the repository's nor the core's own files (0613 L2): its
+        // list of components, run.json, a folder's order. The workspace's bibliography is the one it is there for (0196).
+        const path = featurePath(given);
+        if (path === null) throw new HttpError(400, `${given} is not a file in the workspace`);
+        const stored = asStored(path);
+        const core = (CORE_STORED.has(stored) && stored !== asStored(WORKSPACE_BIBLIOGRAPHY)) || stored.slice(stored.lastIndexOf('/') + 1) === asStored(ORDER_FILE);
+        if (/^\.git(\/|$)/.test(stored) || core) throw new HttpError(403, `${f.label} may not change ${path}`);
         return this.port.edit(path, change, { message: o.message, by: o.by ?? null, ...(o.files ? { files: o.files } : {}) });
       },
     };

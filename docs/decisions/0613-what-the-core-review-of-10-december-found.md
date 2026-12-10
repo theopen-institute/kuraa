@@ -17,26 +17,27 @@ that removes kinds of bug, then moves out of the core, then the large files spli
 ## 1. Privacy and security
 
 - **H1.** Undoing a delete commits a space's file onto the workspace's own branch: the delete took it out of its space,
-  so on its way back `spaceOf` no longer knows it (`http.ts` restore, `deleted-files.ts` `putBack`).
+  so on its way back `spaceOf` no longer knows it (`http.ts` restore, `deleted-files.ts` `putBack`). *Done (spaces-history).*
 - **H2.** A branch switched outside the app never rewrites the spaces' files (0066 promises it does): the old branch's
   stay, are no longer excluded, and the outside sweep commits them to everyone, or the old bytes onto the space's new
-  branch.
-- **M1.** `commitToBranch` asks the spaces of the branch checked out, not the room's.
-- **2A**, for all three: one `historyOf(path, branch)` in `spaces.ts` that every writer asks.
-- **M4.** A link (`?host=…&token=…`) points the web page at any server, which can then ask for the identity line.
+  branch. *Done (spaces-history).*
+- **M1.** `commitToBranch` asks the spaces of the branch checked out, not the room's. *Done (spaces-history).*
+- **2A**, for all three: one `historyOf(path, branch)` in `spaces.ts` that every writer asks. *Done (spaces-history).*
+- **M4.** A link (`?host=…&token=…`) points the web page at any server, which can then ask for the identity line. *Done (page-checks).*
 - **L5.** A peer's presence colour is bound to CSS `background` unchecked (`url(…)` fetched by every viewer); the same
-  for annotation and workspace colours in components.
-- **L1.** Putting a workspace's folder away is not owner-only, though deleting the workspace is.
-- **L2.** `ctx.edit` lets a component change the core's own files (`.kuraa/features.json`, `run.json`, order files).
-- **L3.** A request to a workspace still opening is buffered whole, before the token is checked, with no limit.
-- **L4.** The hub's CORS reply does not allow PUT.
-- **M8.** A session that runs out by time keeps its WebSocket (0249's item, worse on a shared computer).
-- **M9.** A link not yet accepted can send 16 MiB frames, each parsed, on 64 links at once. *Done (link-frames).*
+  for annotation and workspace colours in components. *Done (page-checks); the components' colours were
+  already checked where read (comments' `--kuraa-mark`, codebooks, graph groups), now bound as `backgroundColor` too.*
+- **L1.** Putting a workspace's folder away is not owner-only, though deleting the workspace is. *Done (hub-gates).*
+- **L2.** `ctx.edit` lets a component change the core's own files (`.kuraa/features.json`, `run.json`, order files). *Done (hub-gates).*
+- **L3.** A request to a workspace still opening is buffered whole, before the token is checked, with no limit. *Done (hub-gates).*
+- **L4.** The hub's CORS reply does not allow PUT. *Done (hub-gates).*
+- **M8.** A session that runs out by time keeps its WebSocket (0249's item, worse on a shared computer). *Done (hub-gates).*
+- **M9.** A link not yet accepted can send 16 MiB frames, each parsed, on 64 links at once. *Done (link-frames, [0615](0615-frames-under-the-connections-limit-and-before-hello.md)).*
 
 ## 2. Sync
 
 - **H3.** `welcome` and `answerWant` send every record in one message; a frame over 16 MiB closes the link (secret-stream's
-  limit), so a workspace past about 25,000 records can no longer be joined, and a member can push it there. *Done (link-frames).*
+  limit), so a workspace past about 25,000 records can no longer be joined, and a member can push it there. *Done (link-frames, 0615).*
 - **M2.** A commit made outside the app on the branch checked out is never announced (0249's slow outside commit).
 - **M3.** Links (symlinks) get into the workspace's own commits through `stageInto`, and every other device refuses them.
 - **L6.** The index updated after HEAD moved can throw, and the commit is then never announced.

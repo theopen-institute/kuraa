@@ -537,7 +537,8 @@ none). Each page's next steps are five, a nudge rather than a list of everything
 reading response with no literature memo or no `source:`, a concept map's argument with no theory memo, its sections
 left empty, a plan under its Next steps not yet ticked; and what a document lacks of its kind's shape: a field memo
 with no observation in its `from:`, an item under a map's Observations that does not start with a link to an
-observation or a memo, a link to a document of another kind), each with a button that does it. Above both kinds of a
+observation or a memo (nor follows one: the nearest paragraph before its list that starts with a link, or a category heading
+that is one, counts for every item of the list, [0612](../decisions/0612-a-link-said-once-for-a-list.md)), a link to a document of another kind), each with a button that does it. Above both kinds of a
 line, each kind's name opens a table of every one of them, and ＋ makes one by a title. A step
 that writes something makes the new document, linked, in the kind's folder (*Field memos*, …) and opens it; ＋ at a
 kind asks which observation a new field memo is written from. Under an observation's

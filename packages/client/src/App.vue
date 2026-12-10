@@ -1803,7 +1803,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       @person="openSettings('you')"
     />
     <!-- Whose window this is, where several people are signed in, each in a window of their own (0479): their colour (in the window's row instead where it is drawn, 0514). -->
-    <div v-if="severalSignedIn && !rowShown" class="person-band" :style="{ background: settings.color }" :title="settings.name" data-testid="person-band" />
+    <div v-if="severalSignedIn && !rowShown" class="person-band" :style="{ backgroundColor: settings.color }" :title="settings.name" data-testid="person-band" />
     <!-- The page alone (0120) left on a touch screen (0349): its keyboard has no Escape, and an iPhone no full screen to leave. -->
     <button v-if="pageAlone" type="button" class="page-alone-leave" :aria-label="S.app.leavePageAloneLabel" data-testid="page-alone-leave" @click="fh.setPageAlone(false)">{{ S.app.leavePageAlone }}</button>
     <div v-if="rejected" class="banner warn" role="alert" data-testid="rejected-banner">
@@ -1984,7 +1984,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
             :title="S.app.hereNow(rowOthers.map((o) => o.name))"
             data-testid="window-others"
           >
-            <span v-for="(o, i) in rowOthers.slice(0, 4)" :key="i" class="window-monogram" :style="{ background: o.color, color: inkOn(o.color) }">{{ initialOf(o.name) }}</span>
+            <span v-for="(o, i) in rowOthers.slice(0, 4)" :key="i" class="window-monogram" :style="{ backgroundColor: o.color, color: inkOn(o.color) }">{{ initialOf(o.name) }}</span>
           </span>
         </div>
       </main>

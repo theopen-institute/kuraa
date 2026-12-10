@@ -1,7 +1,8 @@
 // Settings kept in the browser: an access code is only ever sent to the host it
 // was given for, whatever a link or the address says.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadSettings, saveSettings, hostOf } from '../src/settings.js';
+import { loadSettings, saveSettings, hostOf, knownHost } from '../src/settings.js';
+import { mayAskIdentityLine } from '../src/identityLine.js';
 
 const store = new Map<string, string>();
 vi.stubGlobal('localStorage', {
@@ -53,5 +54,28 @@ describe('access codes, by host', () => {
   it('knows a host by its origin', () => {
     expect(hostOf('http://127.0.0.1:4321/')).toBe('http://127.0.0.1:4321');
     expect(hostOf('HTTPS://Example.org:443/w/x')).toBe('https://example.org');
+  });
+});
+
+describe('hosts this browser knows (M4, 0613)', () => {
+  beforeEach(() => store.clear());
+
+  it('knows the page’s own host, the host kept, and those it keeps a code for; no other', () => {
+    expect(knownHost('https://page.example/w/1', 'https://page.example')).toBe(true);
+    expect(knownHost('http://127.0.0.1:4321', 'https://page.example')).toBe(false);
+    saveSettings({ ...ANN, hostUrl: 'http://127.0.0.1:4321', token: 'one' });
+    saveSettings({ ...ANN, hostUrl: 'https://two.example/', token: 'two' });
+    expect(knownHost('http://127.0.0.1:4321/', 'https://page.example')).toBe(true);
+    expect(knownHost('https://TWO.example', 'https://page.example')).toBe(true);
+    expect(knownHost('https://evil.example', 'https://page.example')).toBe(false);
+  });
+
+  it('asks for the identity line only for the page’s own host', () => {
+    expect(mayAskIdentityLine('https://page.example/w/abc', 'https://page.example')).toBe(true);
+    expect(mayAskIdentityLine('https://evil.example', 'https://page.example')).toBe(false);
+    expect(mayAskIdentityLine('http://127.0.0.1:4322', 'http://127.0.0.1:4321')).toBe(false);
+    // A page with no origin of its own (opened from a file) asks no host.
+    expect(mayAskIdentityLine('http://127.0.0.1:4321', 'null')).toBe(false);
+    expect(mayAskIdentityLine('http://127.0.0.1:4321', null)).toBe(false);
   });
 });

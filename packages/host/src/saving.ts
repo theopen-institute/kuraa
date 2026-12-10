@@ -235,7 +235,9 @@ export class Saving {
           const before = await this.host.textAt(`refs/heads/${rec.branch}`, rec.path);
           text = describeEdit(rec.type, rec.path, before, now, people.map((u) => u.name));
         }
-        committed = await this.port.commits().commitToBranch(rec.branch, rec.path, now, withTrailers(text, people, [...extra, ...(await this.port.commits().policyTrailer())]));
+        // Never for more readers than it was opened for, or made for (0066): its space's, whatever its branch has now.
+        const opened = { space: rec.madeInSpace ?? rec.openedIn };
+        committed = await this.port.commits().commitToBranch(rec.branch, rec.path, now, withTrailers(text, people, [...extra, ...(await this.port.commits().policyTrailer())]), opened);
         fileSeen(rec, now);
         rec.dirty = false;
         // This person's own files written from the room before the branch was switched (0082): onto its branch too, and
@@ -243,7 +245,7 @@ export class Saving {
         for (const c of companions) {
           const abs = this.host.resolvePath(c);
           const own = existsSync(abs) ? await readFile(abs, 'utf8') : null;
-          if (own !== null) committed = (await this.port.commits().commitToBranch(rec.branch, c, own, withTrailers(text, people, [...extra, ...(await this.port.commits().policyTrailer())]))) ?? committed;
+          if (own !== null) committed = (await this.port.commits().commitToBranch(rec.branch, c, own, withTrailers(text, people, [...extra, ...(await this.port.commits().policyTrailer())]), opened)) ?? committed;
           if (await this.host.git.has(`HEAD:${c}`)) await this.host.git.checkoutFiles('HEAD', [c]);
           else await this.host.features.removeOwn(c);
           rec.companions.delete(c);

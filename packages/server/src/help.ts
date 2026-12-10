@@ -165,6 +165,15 @@ export function serverTopics(run = 'kuraa-host server', base = 'server'): HelpTo
       see: [cmd('people'), cmd('join')],
     },
     {
+      command: cmd('accounts'),
+      group: 'Server',
+      summary: 'The accounts it keeps, and the identities in its control',
+      usage: [`${cmd('accounts')} [--data <folder>]`],
+      about: ['Each by its email address, its person’s name, the first characters of their identity’s id, how many devices it vouched for, and since when. Never a key or a password. Kept only where it runs with --accounts.'],
+      options: [{ flags: [DATA] }],
+      see: [cmd('people')],
+    },
+    {
       command: cmd('people'),
       group: 'Server',
       summary: 'Its owner and admins, by identity',

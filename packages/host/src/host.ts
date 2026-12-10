@@ -526,6 +526,7 @@ export class Host {
     broadcast: (rec, message) => this.broadcast(rec, message),
     checkOutside: (rec) => this.outside.checkOutside(rec),
     ensureRecord: (path) => this.opener.ensureRecord(path),
+    commitSpaceOn: (id, branch, paths, message) => this.commits.commitSpaceOn(id, branch, paths, message),
   });
   /** Rooms closed for good, their file gone (room-closing.ts): given the host, and these of its own. */
   private readonly closing: RoomClosing = new RoomClosing(this, {
@@ -673,7 +674,10 @@ export class Host {
     this.following.gitState = await this.readGitState();
     this.following.onBranch = this.following.gitState.branch;
     this.spaces = new Spaces(this.git, this.dir, this.tmpDir);
-    await this.spaces.refresh(this.following.onBranch);
+    // Read for the branch their files in the folder are laid out for: one switched from while no host ran is followed
+    // once this host can commit, below (0613 H2).
+    const laidOut = pausedBecause(this.following.gitState) ? undefined : await this.spaces.laidOutFor();
+    await this.spaces.refresh(laidOut ?? this.following.onBranch);
     // The core's services (0196, step 10) before any feature opens: one that starts work as it opens (keeping links
     // in step, hearing a device) asks for them then. Each made only when asked, from what the host has by then.
     // The workspace's documents linked outside it (0191), for the features that keep links.
@@ -890,6 +894,8 @@ export class Host {
       this.leavePersonParts = await joinPersonParts(this);
     }
     if (this.options.peers) await this.startPeers(this.options.peers === true ? {} : this.options.peers);
+    // Before what rooms wrote is written again: a branch switched while no host ran, its files of spaces made its own.
+    if (laidOut !== undefined) await this.serial(() => this.following.followSpacesLaidOutFor(laidOut));
     // What a host before this one wrote from its rooms and did not commit (0136): committed now, not when someone next opens it.
     await this.serial(() => this.saving.commitWrittenBefore()).catch((e) => this.log(`could not commit what was written before the host last stopped: ${(e as Error).message}`));
     // What changed outside the app while it was not running (0373): committed as the watcher would have, a moment after.

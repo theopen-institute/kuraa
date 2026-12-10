@@ -767,10 +767,14 @@ export class Seats {
    */
   async sweepNow(): Promise<void> {
     const now = Date.now();
-    for (const [id, r] of this.running) {
+    for (const [id, r] of [...this.running]) {
       if (!r.sockets && now - r.seen > (this.o.idleMs ?? IDLE_MS)) {
         await this.stop(id);
         this.log(`${this.get(id)?.name ?? id}'s seat stopped, unused`);
+      } else if (r.sockets) {
+        // Sessions run out by time too (unused, or at their most), with nothing ending them (0613 M8, 0249): the rooms
+        // they opened closed then, as on signing out, or a cookie taken would go on editing as long as its page is open.
+        await this.sessionsEnded(id);
       }
     }
     for (const e of [...this.entries]) {

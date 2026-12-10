@@ -21,7 +21,7 @@
 import { createHash, randomBytes, randomInt, scrypt as scryptCb, timingSafeEqual, type ScryptOptions } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
-import { accountYouMessage, incept, moveText, readEvent, resolveIdentity, verifyHex, vouchMessage, writePrivate, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
+import { accountGoneMessage, accountYouMessage, incept, moveText, readEvent, resolveIdentity, verifyHex, vouchMessage, writePrivate, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
 import type { Mailer } from './mail.js';
 
 /** How long a passcode works, and how many tries it takes; how long the proof it gives may be used. */
@@ -328,13 +328,17 @@ export class Accounts {
   }
 
   /** The account at an address whose password is `password`; refused alike for a wrong one and for no account. */
-  private async signedIn(raw: unknown, password: unknown): Promise<Account> {
-    const email = emailOf(raw);
-    if (!email || typeof password !== 'string' || password.length > PASSWORD_MOST) throw new AccountRefused(400, 'That address and password do not match');
+  private async signedIn(raw: unknown, password: unknown, person?: unknown): Promise<Account> {
+    const given = emailOf(raw);
+    if (!given || typeof password !== 'string' || password.length > PASSWORD_MOST) throw new AccountRefused(400, 'That address and password do not match');
+    // A device of the person's that knew the account by an address since changed: found by its identity's id, which it
+    // knows, the password asked all the same; the wrong tries counted against the account's address, whichever was given.
+    const accounts = await this.load();
+    const account = accounts[given] ?? (typeof person === 'string' && HEX64.test(person) ? Object.values(accounts).find((a) => a.person === person) : undefined);
+    const email = account?.email ?? given;
     const w = this.wrong.get(email);
     const wait = Math.max(0, (w?.until ?? 0) - this.now());
     if (wait) throw new AccountRefused(429, 'Too many wrong passwords at this address: wait, then try again', { retryAfter: Math.ceil(wait / 1000) });
-    const account = (await this.load())[email];
     if (account && (await passwordIs(account.password, password))) {
       this.wrong.delete(email);
       return account;
@@ -343,6 +347,30 @@ export class Accounts {
     const n = (w?.n ?? 0) + 1;
     keepAtMost(this.wrong, email, { n, last: this.now(), until: n >= FREE_TRIES ? this.now() + Math.min(MOST_WAIT_MS, FIRST_WAIT_MS * 2 ** (n - FREE_TRIES)) : 0 });
     throw new AccountRefused(400, 'That address and password do not match');
+  }
+
+  /**
+   * An account's address changed, by its password and a proof of the new address (a passcode, as to make an account):
+   * at once, both addresses mailed. Its person's devices that knew it by the old one find it by their identity's id, and
+   * learn the new address from the server's answer.
+   */
+  async changeEmail(body: { email?: unknown; password?: unknown; person?: unknown; proof?: unknown }): Promise<{ email: string }> {
+    const account = await this.signedIn(body.email, body.password, body.person);
+    const email = this.useProof(body.proof, 'make');
+    const accounts = await this.load();
+    if (accounts[email]) throw new AccountRefused(409, 'That address has an account here already');
+    const old = account.email;
+    delete accounts[old];
+    account.email = email;
+    account.changed = this.now();
+    accounts[email] = account;
+    this.wrong.delete(old);
+    await this.save();
+    this.o.log?.('accounts: an account’s address changed');
+    await this.tell(old, `Your account on ${this.o.name} has a new address`,
+      `The address of your account on ${this.o.name} was changed to ${email}. Sign in with that address from now on.\n\nIf it was not you, someone has your password: tell whoever runs ${this.o.name}.`);
+    await this.tell(email, `Your account on ${this.o.name}`, `This is the address of your account on ${this.o.name} now. Sign in with it and your password.`);
+    return { email };
   }
 
   /** The identity's vouch for a device's key, as the holder gives it (0454), and the device kept among the account's. */
@@ -480,11 +508,41 @@ export class Accounts {
   }
 
   /**
+   * A device of the person's removed (a revocation their identity signed, 0433), told here by the identity: no longer
+   * among the devices the account vouched for, so Move… back does not keep it and its signing in again is mailed as new.
+   */
+  async forgetDevice(body: { email?: unknown; person?: unknown; key?: unknown; sig?: unknown }): Promise<{ forgotten: boolean }> {
+    const email = emailOf(body.email);
+    const accounts = await this.load();
+    // By its address, or by its identity's id where the address changed since (the signature is the identity's either way).
+    const account = (email ? accounts[email] : undefined) ?? Object.values(accounts).find((a) => a.person === body.person);
+    if (!account || typeof body.key !== 'string' || !HEX64.test(body.key) || typeof body.sig !== 'string') throw new AccountRefused(403, 'Not signed by this account’s identity');
+    const personKey = Buffer.from(account.key, 'hex').subarray(32).toString('hex');
+    if (!verifyHex(personKey, accountGoneMessage(this.o.serverKey, account.person, body.key), body.sig)) throw new AccountRefused(403, 'Not signed by this account’s identity');
+    const before = account.devices.length;
+    account.devices = account.devices.filter((d) => d.key !== body.key);
+    if (account.devices.length === before) return { forgotten: false };
+    account.changed = this.now();
+    await this.save();
+    return { forgotten: true };
+  }
+
+  /**
+   * The identity's key lent to a device of its person's, by the password, for one act that needs it (approving a
+   * browser's sign-in, removing a device, saying a new name): held there for that request alone, as a line pasted is.
+   */
+  async lend(body: { email?: unknown; password?: unknown; person?: unknown }): Promise<{ key: string; email: string }> {
+    const account = await this.signedIn(body.email, body.password, body.person);
+    this.o.log?.('accounts: an identity’s key lent to a device of its person’s, for an act');
+    return { key: account.key, email: account.email };
+  }
+
+  /**
    * A move back to a device of its person's begun, with the password: the key held here, and the recovery key where the
    * identity was made here, for the device to move the identity to keys of its own; and the devices to keep.
    */
-  async moveOutStart(body: { email?: unknown; password?: unknown }): Promise<{ id: string; events: KeyEvent[]; key: string; recovery: string | null; keep: string[] }> {
-    const account = await this.signedIn(body.email, body.password);
+  async moveOutStart(body: { email?: unknown; password?: unknown; person?: unknown }): Promise<{ id: string; events: KeyEvent[]; key: string; recovery: string | null; keep: string[] }> {
+    const account = await this.signedIn(body.email, body.password, body.person);
     const id = token();
     keepAtMost(this.movesOut, sha256(id).toString('hex'), { email: account.email, made: this.now() });
     return { id, events: account.events, key: account.key, recovery: account.recovery, keep: account.devices.map((d) => d.key) };

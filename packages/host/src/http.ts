@@ -24,11 +24,12 @@ import { oneLine } from './messages.js';
 import { HttpError, NotAllowed } from './errors.js';
 import { hasGitProgram } from './repositoryLibgit.js';
 import { renameOver } from './files.js';
-import { checkPortable, deleteFile, lexists, renameFile } from './file-moves.js';
+import { checkPortable, commitRestored, deleteFile, lexists, renameFile } from './file-moves.js';
 import { renderRoutes } from './render-routes.js';
 import { toolRoutes } from './tool-routes.js';
 import { credentialRoutes } from './credential-routes.js';
 import { accountRoutes } from './account-routes.js';
+import { ACCOUNT_PASSWORD_HEADER, accountLentFor, tellDeviceGone } from './serverAccount.js';
 import { keepSealKey } from './sealing.js';
 import { personRoute } from './person-parts.js';
 import { serveTyped } from './feature-routes.js';
@@ -51,7 +52,7 @@ import { RepositoryNotDeleted } from './backups.js';
 import { create as contentDisposition } from 'content-disposition';
 
 /** The most a JSON request body may be. Files are made with their content in one, so it is generous. */
-const MAX_BODY = 64 * 1024 * 1024;
+export const MAX_BODY = 64 * 1024 * 1024;
 
 /** Nothing there (204): asked where there may be none, and there is none. */
 function send204(res: ServerResponse): void {
@@ -548,7 +549,8 @@ const fileRoutes: Route[] = [
       await host.requireWritable();
       const clashes = await host.deleted.clashes(undo);
       if (clashes.length) throw new HttpError(409, `${clashes[0]} is there again`);
-      return host.commitPaths(await host.deleted.putBack(undo), `Restore ${held.path}`);
+      // Each file into the history it was in: a space's never onto the workspace's own branch (0613 H1).
+      return commitRestored(host, undo, held);
     });
     const place = held.place;
     if (place) await followOrders(host, (orders) => ordersAfterRestore(orders, place.folder, place.name, place.after), `Order after restoring ${held.path}`);
@@ -872,7 +874,12 @@ const personRoutes: Route[] = [
     await hostPerson(host);
     const { key, elsewhere } = await readChecked(req, body({ key: given('key'), elsewhere: z.boolean().optional() }));
     const keys = await personKeys(host);
-    await keys.identityAct('remove a device from yours', () => keysDo(async () => keys.revokeKey(key, { lost: elsewhere === true })));
+    await keys.identityAct('remove a device from yours', () => keysDo(async () => {
+      await keys.revokeKey(key, { lost: elsewhere === true });
+      // The server keeping your identity told too (0611), by the key in hand for this act.
+      const p = await keys.readPerson();
+      if (p) await tellDeviceGone(personFileOf(host), p.id, key, await keys.identityKey(p), (m) => host.log(m));
+    }));
     // Said first (the device is out, and so never sent the secret), then, if it may be in someone else's hands
     // (0433), each workspace it is in made a secret anew, so it can no longer find the others.
     await personChanged(host);
@@ -1662,7 +1669,11 @@ export function requestUrl(req: IncomingMessage): URL | null {
 
 export function createRequestHandler(host: Host) {
   // An identity line pasted for this request (0454), held for it alone.
-  const pasted = (req: IncomingMessage, act: () => Promise<boolean>) => (req.headers['x-kuraa-identity'] ? personKeys(host).then((m) => m.pastedFor(req.headers, act)) : act());
+  // Or your identity's key lent by the server keeping it, for your account's password (0611).
+  const pasted = (req: IncomingMessage, act: () => Promise<boolean>) => {
+    const withLine = () => (req.headers['x-kuraa-identity'] ? personKeys(host).then((m) => m.pastedFor(req.headers, act)) : act());
+    return req.headers[ACCOUNT_PASSWORD_HEADER] ? accountLentFor(req.headers, personFileOf(host), withLine) : withLine();
+  };
   return (req: IncomingMessage, res: ServerResponse): Promise<boolean> => pasted(req, () => handle(req, res)).catch((err: Error) => {
     if (!res.headersSent) send(res, err instanceof HttpError ? err.status : 500, errorBody(err));
     return true;

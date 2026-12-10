@@ -23,6 +23,9 @@ export const SYSTEM_FILE = /(^|\/)(\.DS_Store|Thumbs\.db|ehthumbs\.db|desktop\.i
 /** How long, at most, a sweep waits for git to finish an operation run outside the app before it looks again. */
 const PAUSED_RETRY_MS = 5000;
 
+/** Why a new file is not committed where a space keeps one at its path on another branch (0613 H2). */
+const KEPT_ELSEWHERE = 'Not synced: fewer people read a file of this name on another branch. Rename it to sync it';
+
 /**
  * What committing outside changes asks of the host it commits for: Kuraa's (host.ts), and the notes app's
  * (notes-host.ts, 0601), whose every change is made outside it, by the app.
@@ -30,7 +33,7 @@ const PAUSED_RETRY_MS = 5000;
 export interface OutsideFilesHost {
   log(msg: string): void;
   readonly git: Pick<Repository, 'status' | 'list' | 'hashFiles'>;
-  readonly spaces: Pick<Spaces, 'spaceOf' | 'entries' | 'refOf'>;
+  readonly spaces: Pick<Spaces, 'spaceOf' | 'entries' | 'refOf' | 'ids' | 'readFor' | 'historyOf' | 'keptElsewhere'>;
   readonly peers: Pick<Peers, 'spaceForNew' | 'access'> | null;
   readonly serial: <T>(fn: () => Promise<T>) => Promise<T>;
   readonly timings: { readonly outsideCommitMs: number };
@@ -112,12 +115,21 @@ export class OutsideFiles {
   async commit(scope: string[] | null): Promise<string[]> {
     if (this.closed) return [];
     // Not into the middle of someone's rebase or merge, nor with no branch checked out: looked at again once it is done.
-    if (pausedBecause(await this.host.readGitState())) {
+    const at = await this.host.readGitState();
+    if (pausedBecause(at)) {
+      this.again(scope, PAUSED_RETRY_MS);
+      return [];
+    }
+    // Nor while the files of spaces are still the branch's switched from (FollowGit lays them out): looked at again then.
+    const spaces = this.host.spaces?.ids().length ? this.host.spaces : null;
+    if (spaces && spaces.readFor() !== at.branch) {
       this.again(scope, PAUSED_RETRY_MS);
       return [];
     }
     const inScope = (p: string) => !scope || scope.some((s) => p === s || p.startsWith(`${s}/`));
     const found = await this.changed(inScope);
+    // A new file at a path a space keeps on another branch: one of its files left here, never everyone's (0613 H2).
+    const elsewhere = spaces ? await spaces.keptElsewhere(found.filter((f) => f.kind === 'new').map((f) => f.path)) : new Set<string>();
     const was = new Map([...this.notSynced].filter(([p]) => inScope(p)));
     for (const p of was.keys()) this.notSynced.delete(p);
     const settleMs = this.host.timings.outsideCommitMs;
@@ -144,7 +156,12 @@ export class OutsideFiles {
         this.notSynced.set(f.path, why);
         continue;
       }
-      const space = f.kind === 'new' && this.host.peers && !this.host.spaces?.spaceOf(f.path) ? await this.host.peers.spaceForNew(f.path) : null;
+      if (f.kind === 'new' && elsewhere.has(f.path)) {
+        this.notSynced.set(f.path, KEPT_ELSEWHERE);
+        continue;
+      }
+      // In no history on this branch: where its folder's readers say (0069), as a file made there in the app.
+      const space = f.kind === 'new' && this.host.peers && !(spaces && (await spaces.historyOf(f.path, at.branch)).space) ? await this.host.peers.spaceForNew(f.path) : null;
       if (space) intoSpace.set(space, [...(intoSpace.get(space) ?? []), f]);
       else own.push(f);
     }

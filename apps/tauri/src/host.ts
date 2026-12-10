@@ -29,7 +29,8 @@
 // Unasked: `newer` (a device runs a newer kuraa: the shell looks for an update); `data` (data may be spent again, 0389:
 // an update not downloaded while it was saved is downloaded now); `saved`
 // (quitting, every workspace's edits are written and committed: what is left may be cut short, 0131).
-// Its stdin closing (the shell gone) stops it as `quit` does.
+// Its stdin closing (the shell gone) stops it as `quit` does, gone within a minute however far that has got (0613 L9).
+// Its hubs hold the data folder (`hub.lock`): a start while one before is still closing waits for it to go.
 //
 // It takes the Electron app's flags (main.ts), which the shell passes on as it
 // was given them: --open, --join and --token say what to show first (`hello`);
@@ -42,10 +43,10 @@ import '@kuraa-writer/host/early';
 import { createWriteStream, existsSync, mkdirSync, renameSync, statSync, type WriteStream } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { createInterface } from 'node:readline';
 import { appDataFolder } from './dataFolder.js';
 import { format, parseArgs } from 'node:util';
-import { appPlatform, DeviceBudget, DeviceHub, DeviceMemory, DevicePeople, FIRST, defaultWorkspacesFolder, gitIdentity, gitInUse, gitProgramFlag, inspectFolder, lastResort, onNewerRelease, onNewerVersion, homePersonFile, setKuraaVersion, SettingsStore, startHub, useGitProgram, youDir, type CloseOptions, type HostTimings, type PersonStart, type RunningHub, type Settings } from '@kuraa-writer/host';
+import { appPlatform, DeviceBudget, DeviceHub, DeviceMemory, DevicePeople, FIRST, defaultWorkspacesFolder, endChildGroups, gitIdentity, gitInUse, gitProgramFlag, inspectFolder, lastResort, lockForProcess, onNewerRelease, onNewerVersion, homePersonFile, setKuraaVersion, SettingsStore, startHub, useGitProgram, youDir, type CloseOptions, type HostTimings, type PersonStart, type RunningHub, type Settings } from '@kuraa-writer/host';
+import { jsonLines } from '@kuraa-writer/host/json-lines';
 import { nodeFeatures, nodeManifests } from '@kuraa-writer/run-components';
 import { standardFeatures, standardManifests } from '@kuraa-writer/features';
 import { standardLanguages } from '@kuraa-writer/language-en';
@@ -160,7 +161,35 @@ const ADDRESS = join(DATA, 'hub-address.json');
  */
 const PEOPLE = process.env.KURAA_PERSON ? undefined : new DevicePeople(join(dirname(homePersonFile()), 'people.json'), [DATA]);
 
+/**
+ * The app's data folder held by this process's hubs (0613 L9: `hub.lock`), taken as the first starts: a hub of a start
+ * before, still closing after its shell went (it has SHELL_GONE_MS), is waited for, so that two never work on one
+ * person's workspaces at once. One still there well after it should have gone is started beside, as before, and said.
+ */
+let dataHeld: Promise<void> | null = null;
+/** How to let the data folder go, once held. */
+let releaseData: (() => Promise<void>) | null = null;
+function holdData(): Promise<void> {
+  dataHeld ??= (async () => {
+    const file = join(DATA, 'hub.lock');
+    mkdirSync(DATA, { recursive: true });
+    const until = Date.now() + SHELL_GONE_MS + 15_000;
+    for (let said = false; ; said = true) {
+      const took = await lockForProcess(file);
+      if ('release' in took) {
+        releaseData = took.release;
+        return;
+      }
+      if (Date.now() > until) return console.error(`[desktop] the hub of process ${took.heldBy} has still not closed: started beside it`);
+      if (!said) console.log(`[desktop] waiting for the hub of process ${took.heldBy} to finish closing`);
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  })().catch((e: Error) => console.error(`[desktop] the data folder could not be held: ${e.message}`));
+  return dataHeld;
+}
+
 async function startOwnHub(person: PersonStart): Promise<RunningHub> {
+  await holdData();
   // The port and access code it had last time, so a browser it was opened in finds it again (0244); the same for
   // everyone on the computer, whose page then only loads again as they switch (0402).
   // Someone signed in beside the window's person (0479): an address of their own, kept in their data, so a page of
@@ -262,12 +291,36 @@ const ensureHub = (): Promise<RunningHub> => device.ensure();
 /** The hub stopped: it flushes and commits open rooms; one still starting is stopped once it has. */
 const stopHub = (o: CloseOptions = {}): Promise<void> => device.stop(o);
 
+/**
+ * How long the hub is given to stop once the shell has gone (its end of stdin closed: 0613 L9), with no one left to cut
+ * it short as the shell's Quit Now does: then this process goes, whatever it is still doing.
+ */
+const SHELL_GONE_MS = 60_000;
+
+/** This process gone: what it started apart (git's, Podman's groups) ended, the data folder let go of. */
+async function leave(code: number): Promise<never> {
+  const ended = endChildGroups();
+  if (ended) console.log(`[desktop] ended ${ended} program${ended === 1 ? '' : 's'} still running`);
+  await releaseData?.().catch(() => undefined);
+  process.exit(code);
+}
+
 let quitting: Promise<never> | null = null;
-/** Stop the hub (writing and committing what is pending), and go; the shell told once everything is saved (0131), and each workspace's step (0412). */
-function quit(): Promise<never> {
+let deadline: ReturnType<typeof setTimeout> | null = null;
+/**
+ * Stop the hub (writing and committing what is pending), and go; the shell told once everything is saved (0131), and
+ * each workspace's step (0412). `within`: gone by then however far stopping has got.
+ */
+function quit(within?: number): Promise<never> {
+  if (within !== undefined && !deadline) {
+    deadline = setTimeout(() => {
+      console.error(`[desktop] the hub had not stopped ${within / 1000} s after the shell went: gone without it`);
+      void leave(1);
+    }, within);
+  }
   quitting ??= stopHub({ saved: () => tell({ event: 'saved' }), step: (s) => tell({ event: 'closing', ...s }) })
     .catch((e: Error) => console.error(`[desktop] stopping the hub: ${e.message}`))
-    .then(() => process.exit(0));
+    .then(() => leave(0));
   return quitting;
 }
 
@@ -375,21 +428,21 @@ const OPS: Record<string, (r: Request) => Promise<unknown>> = {
   quit: () => quit(),
 };
 
-createInterface({ input: process.stdin }).on('line', (line) => {
-  let r: Request;
-  try {
-    r = JSON.parse(line) as Request;
-  } catch {
-    console.error(`[desktop] not understood from the shell: ${line.slice(0, 200)}`);
-    return;
-  }
+const fromShell = jsonLines((said) => {
+  if (!said || typeof said !== 'object') return console.error(`[desktop] not understood from the shell: ${JSON.stringify(said).slice(0, 200)}`);
+  const r = said as Request;
   const op = OPS[r.op ?? ''];
   if (!op) return tell({ id: r.id, error: `No such request: ${String(r.op)}` });
   op(r).then(
     (ok) => tell({ id: r.id, ok: ok ?? null }),
     (e: Error) => tell({ id: r.id, error: e.message }),
   );
-}).on('close', () => void quit());
+}, {
+  notJson: (text) => console.error(`[desktop] not understood from the shell: ${text}`),
+  tooLong: (bytes) => console.error(`[desktop] a line from the shell of ${bytes} bytes, too long to take: dropped`),
+});
+// The shell gone (its end of stdin closed): stopped as quitting does, within a minute, as no one is left to cut it short.
+process.stdin.on('data', fromShell).on('end', () => void quit(SHELL_GONE_MS)).on('close', () => void quit(SHELL_GONE_MS));
 
 // Data may be spent again (0389): the shell told, which downloads an update it did not while data was saved.
 let dataSaved = budget.budget().data === 'save';

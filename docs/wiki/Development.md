@@ -45,7 +45,8 @@ pnpm try words desktop            # its desktop app, with data of its own
 A name is the worktree's folder or branch, or the start of only one. Its packages are installed
 first. Its `pnpm dev` serves your `pnpm dev`'s workspaces, the main checkout's `.dev-workspaces`
 (its list and its settings), so a branch is tried on what you work with, and what you do there is
-kept. If your `pnpm dev` is serving them at the same time, it says so and goes on: both hosts save
+kept. If your `pnpm dev` is serving them at the same time, it says so and goes on (`pnpm try` alone shares a
+workspace's folder with another Kuraa: anywhere else the second refuses it, 0618): both hosts save
 to them, each taking the other's saves as changes made outside the app, so typing in one document
 through both at once can double or drop a little of it (git keeps every version committed).
 `--own` gives the branch the worktree's own `.dev-workspaces` instead. Its desktop app keeps its

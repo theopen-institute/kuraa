@@ -139,6 +139,26 @@ fn start_host(app: &AppHandle) -> Result<(), String> {
     };
     let host = Host::spawn(&node(), &script, &args, &env, on_event, on_call, on_exit).map_err(|e| format!("Kuraa's host could not start: {e}"))?;
     let _ = shell.host.set(host.clone());
+    // Code on trial that neither answers nor stops (0613 M6): late, it has not started, as if it had stopped.
+    {
+        let app = app.clone();
+        let shell = shell.clone();
+        let host = host.clone();
+        tauri::async_runtime::spawn(async move {
+            loop {
+                tokio::time::sleep(std::time::Duration::from_secs(5)).await;
+                let now = Instant::now();
+                if !shell.trial.on_trial(now) || shell.stopped.load(Ordering::SeqCst) || shell.quitting.load(Ordering::SeqCst) || host.quitting.load(Ordering::SeqCst) {
+                    return;
+                }
+                if let Some(why) = shell.trial.overdue(now) {
+                    shell::log(&app, format!("[code] {} on trial: {why}", code::running(&app).version));
+                    failed_to_start(&app, why);
+                    return;
+                }
+            }
+        });
+    }
     // What the device says of its power and network, said so far (0389): the host told at once, then as it changes.
     device::tell_host(&host);
     for note in code::notes() {
@@ -207,7 +227,13 @@ async fn look_now(app: &AppHandle) {
     }
     shell::log(app, "[updates] Kuraa did not start: looking for a release that fixes it");
     let shell = app.state::<Shared>().inner().clone();
-    let _ = tokio::time::timeout(std::time::Duration::from_secs(5 * 60), shell.updates.look_now(app)).await;
+    // Looking and downloading in a task of their own, only the wait cut short (0613 L10): dropped by the timeout, they
+    // had left updating "checking", and no update was looked for again that session.
+    let looking = {
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move { shell.updates.look_now(&app).await })
+    };
+    let _ = tokio::time::timeout(std::time::Duration::from_secs(5 * 60), looking).await;
 }
 
 /// Code downloaded did not start (0145): it stopped, or its hello or its hub's start failed, while on trial (code.rs,
@@ -305,12 +331,15 @@ pub fn kuraa_window(app: &AppHandle, label: &str, url: WebviewUrl, visible: bool
         .on_page_load(move |w, payload| {
             let label = w.label().to_string();
             match payload.event() {
-                PageLoadEvent::Started if people::is_window(&label) => people::loading(&label),
+                PageLoadEvent::Started if people::is_window(&label) => {
+                    people::loading(&label);
+                    crate::menu::clear_kuraa(w.app_handle(), &label);
+                }
                 PageLoadEvent::Finished if people::is_window(&label) => people::loaded(w.app_handle(), &label),
                 PageLoadEvent::Started => {
                     loading.page_loading();
                     // Kuraa's items in the menu bar were the page's that is leaving (0369, step 4).
-                    crate::menu::clear_kuraa(w.app_handle());
+                    crate::menu::clear_kuraa(w.app_handle(), &label);
                 }
                 PageLoadEvent::Finished => loading.page_loaded(w.app_handle(), payload.url()),
             }

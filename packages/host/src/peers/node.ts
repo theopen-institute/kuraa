@@ -1651,35 +1651,54 @@ export class PeerNode {
 
   /** Whether the app is away (suspend): no links, its DHT node quiet, until it is back. */
   private suspended = false;
+  /** What was asked last: away (suspend) or back (resume). Each turn looks at it again after its waits (0613 L13). */
+  private wantAway = false;
+  /** Suspending and resuming, one turn at a time, in the order asked (0613 L13): never a transport resumed under a suspend. */
+  private turning: Promise<void> = Promise.resolve();
+
+  private turn(fn: () => Promise<void>): Promise<void> {
+    const run = this.turning.then(fn);
+    this.turning = run.catch(() => undefined);
+    return run;
+  }
 
   /**
    * The app going to the background (a phone's, 0221's step 8): every link closed, and Hyperswarm's connections, its
    * discovery and the DHT node suspended (as it asks, before the system stops the process): nothing is left seeming
    * open that the other end has already given up on. resume undoes it.
    */
-  async suspend(): Promise<void> {
-    if (this.closing || this.suspended) return;
-    this.suspended = true;
-    this.reaching.letGo();
-    for (const link of this.links.values()) link.close();
-    // Each transport let go of (0360): the DHT's, and the TCP listener and the local network's socket, which a phone's
-    // system may take from a process in the background, so they would not be listening on its return.
-    for (const t of this.transports()) await t.suspend().catch((e: Error) => this.o.log(`peers: could not let go of ${t.name}: ${e.message}`));
+  suspend(): Promise<void> {
+    this.wantAway = true;
+    return this.turn(async () => {
+      // Back meanwhile (resume asked after this): nothing to undo.
+      if (this.closing || this.suspended || !this.wantAway) return;
+      this.suspended = true;
+      this.reaching.letGo();
+      for (const link of this.links.values()) link.close();
+      // Each transport let go of (0360): the DHT's, and the TCP listener and the local network's socket, which a phone's
+      // system may take from a process in the background, so they would not be listening on its return.
+      for (const t of this.transports()) await t.suspend().catch((e: Error) => this.o.log(`peers: could not let go of ${t.name}: ${e.message}`));
+    });
   }
 
   /** Back from the background: each transport again, the workspace's devices dialled as at the start. */
-  async resume(): Promise<void> {
-    if (this.closing || !this.suspended) return;
-    this.suspended = false;
-    // Each stage of it said, with how long it has taken: reaching devices again waits for all of it (0327).
-    for (const t of this.transports()) {
-      if (this.closing) return;
-      await t.resume().catch((e: Error) => this.o.log(`peers: could not take up ${t.name} again: ${e.message}`));
-    }
-    if (this.closing) return;
-    for (const m of await this.devicesToDial()) this.dial(m.key);
-    await this.connections.dialKnown();
-    this.lookAgain();
+  resume(): Promise<void> {
+    this.wantAway = false;
+    return this.turn(async () => {
+      if (this.closing || !this.suspended || this.wantAway) return;
+      this.suspended = false;
+      // Each stage of it said, with how long it has taken: reaching devices again waits for all of it (0327).
+      for (const t of this.transports()) {
+        if (this.closing) return;
+        await t.resume().catch((e: Error) => this.o.log(`peers: could not take up ${t.name} again: ${e.message}`));
+      }
+      // Away again meanwhile (0613 L13): no device dialled, as that suspend comes next.
+      if (this.closing || this.wantAway) return;
+      for (const m of await this.devicesToDial()) this.dial(m.key);
+      if (this.closing || this.wantAway) return;
+      await this.connections.dialKnown();
+      this.lookAgain();
+    });
   }
 
   /**

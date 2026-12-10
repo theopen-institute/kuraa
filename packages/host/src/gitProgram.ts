@@ -13,6 +13,7 @@ import { devNull } from 'node:os';
 import { join } from 'node:path';
 import type { Duplex } from 'node:stream';
 import { Git, gitEnv, killGroup, spawnGit } from './git.js';
+import { packsIn } from './housekeeping.js';
 import type { NetworkOptions, NetworkResult, Served, Signature } from './repository.js';
 
 /** A credential helper answering git's `get` with the sign-in in KURAA_LOGIN_USER and KURAA_LOGIN_TOKEN (network). */
@@ -132,10 +133,14 @@ export class GitProgram {
     return this.network(['push', '--porcelain', remote, ...refspecs], o);
   }
 
-  async tidy(): Promise<void> {
+  async tidy(): Promise<boolean> {
     // As git fetch does when it is done: only where due, and in the background or not as the settings say (a
-    // server's, 0099: not).
+    // server's, 0099: not). Whether packs went, by those there before (one in the background may take them later).
+    const objects = join(await this.git.gitDir(), 'objects');
+    const before = packsIn(objects).map((p) => p.name);
     await this.git.run(['gc', '--auto', '--quiet'], { allowFail: true });
+    const after = new Set(packsIn(objects).map((p) => p.name));
+    return before.some((p) => !after.has(p));
   }
 
   serveFetch(stream: Duplex, o: { hidden: string[] }): Promise<void> {

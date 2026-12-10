@@ -38,32 +38,32 @@ that removes kinds of bug, then moves out of the core, then the large files spli
 
 - **H3.** `welcome` and `answerWant` send every record in one message; a frame over 16 MiB closes the link (secret-stream's
   limit), so a workspace past about 25,000 records can no longer be joined, and a member can push it there. *Done (link-frames, 0615).*
-- **M2.** A commit made outside the app on the branch checked out is never announced (0249's slow outside commit).
-- **M3.** Links (symlinks) get into the workspace's own commits through `stageInto`, and every other device refuses them.
-- **L6.** The index updated after HEAD moved can throw, and the commit is then never announced.
+- **M2.** A commit made outside the app on the branch checked out is never announced (0249's slow outside commit). *Done (repo-robustness).*
+- **M3.** Links (symlinks) get into the workspace's own commits through `stageInto`, and every other device refuses them. *Done (repo-robustness); 0618.*
+- **L6.** The index updated after HEAD moved can throw, and the commit is then never announced. *Done (repo-robustness).*
 - **L7.** Files written whole without `writeAtomic`: `.kuraa-order`, pasted images, `.git/info/exclude`, room marks, and
-  two more.
-- **L8.** Nothing keeps two hosts off one workspace's folder.
-- **L20.** A commit signed by `git commit-tree` (`commit.gpgsign`) has no time limit.
-- **L21.** Packs deleted by `tidy` stay mapped in the other libgit2 thread.
-- **M5.** The notes app's worklet decodes each chunk as UTF-8 on its own, so a character split between two is lost.
-- **M6.** Downloaded code that never answers is never marked bad.
-- **M7.** A join or copy ending after its hub closed opens a host nobody closes.
+  two more. *Done (repo-robustness).*
+- **L8.** Nothing keeps two hosts off one workspace's folder. *Done (repo-robustness); 0618.*
+- **L20.** A commit signed by `git commit-tree` (`commit.gpgsign`) has no time limit. *Not a bug: `git commit-tree` does not read `commit.gpgsign` (plumbing: only `-S` signs; tried with git 2.55), so it never waits on a pinentry. But so it never signs either: where the git program is, Kuraa's own commits are not GPG-signed, though 0285 and 0346 say they are. Left for the owner (signing them would want this time limit then).*
+- **L21.** Packs deleted by `tidy` stay mapped in the other libgit2 thread. *Done (repo-robustness).*
+- **M5.** The notes app's worklet decodes each chunk as UTF-8 on its own, so a character split between two is lost. *Done (desktop-robustness): one JSON-lines reader, `@kuraa-writer/host/json-lines`, for the notes and phone worklets and the desktop's hub; the notes app's lines written one after another.*
+- **M6.** Downloaded code that never answers is never marked bad. *Done (desktop-robustness): code on trial late to answer (2 min) or to start its hub (5 min) has not started.*
+- **M7.** A join or copy ending after its hub closed opens a host nobody closes. *Done (lifecycle, [0617](0617-a-lead-handed-on-signed-and-a-hub-closing-stops-its-joins.md)).*
 - **L9–L12, L23.** The desktop: a dead shell leaves its hub closing without end; update checks stopped by a timeout; the
   platform's versions behind platform-kit's; links and menu bar items reaching the wrong person's window; joined pages
-  given the dictionary and speech; the hub's token in a browser's history.
+  given the dictionary and speech; the hub's token in a browser's history. *Done (desktop-robustness). Of L9, `clearLocks` runs only on a server, which holds its folder alone (`server.lock`): not a bug on the desktop; its hubs now hold the data folder (`hub.lock`) and go a minute after the shell, their programs' groups ended.*
 - **L13–L15.** The peers: resume racing suspend; an append to the base that failed never tried again; `lead` and `pass`
-  taken unsigned from any writer.
+  taken unsigned from any writer. *Done (lifecycle, 0617).*
 - **L16–L19, L22.** The shell and the hub: caret places lost on switching workspace; a component's page part that
   failed to load never tried again; links from other apps naming files by rules of their own; stale answers after a
-  switch; closed hubs kept reachable. *L16–L19 done (shell-fixes).*
+  switch; closed hubs kept reachable. *L16–L19 done (shell-fixes); L22 done (lifecycle).*
 
 ## 3. Structure that removes kinds of bug
 
 - **2B.** One commit builder (0249 counted six; there are eight), in `Repository`, with one rule for links and modes.
 - **2C.** The policy evaluator from before the base (0078's, about 430 lines) retired for `policyInOrder(movingOrder(…))`.
 - **2D.** Every peer message checked once by its schema as it arrives (`PeerLink.deliver`); one JSON-lines framing; the
-  signed texts still built outside the kernel moved into it.
+  signed texts still built outside the kernel moved into it. *The one JSON-lines framing done (desktop-robustness), in TypeScript and the notes app's writes.*
 - **2E.** The hub's routes in a table, each with its gate.
 - **2G.** The duplications: the two component contexts, the person callbacks, the app's own files, notes-host's copy of
   integrate, the desktop's and phone's entries, the data folder and keys in two languages. *The app's own files done (file-lookups, [0619](0619-the-apps-own-files-said-once.md)).*

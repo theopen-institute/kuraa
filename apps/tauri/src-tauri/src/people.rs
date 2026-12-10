@@ -167,6 +167,7 @@ pub fn told(app: &AppHandle, message: &Value) {
             let _ = w.destroy();
         }
         state().titles.remove(&l);
+        crate::menu::clear_kuraa(app, &l);
     }
     for b in open {
         if let Some((url, token)) = &b.hub {

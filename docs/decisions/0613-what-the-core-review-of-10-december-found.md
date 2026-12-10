@@ -66,10 +66,10 @@ that removes kinds of bug, then moves out of the core, then the large files spli
   signed texts still built outside the kernel moved into it. *The one JSON-lines framing done (desktop-robustness), in TypeScript and the notes app's writes.*
 - **2E.** The hub's routes in a table, each with its gate.
 - **2G.** The duplications: the two component contexts, the person callbacks, the app's own files, notes-host's copy of
-  integrate, the desktop's and phone's entries, the data folder and keys in two languages. *The app's own files done (file-lookups, [0619](0619-the-apps-own-files-said-once.md)).*
+  integrate, the desktop's and phone's entries, the data folder and keys in two languages. *The app's own files done (file-lookups, [0619](0619-the-apps-own-files-said-once.md)).* *The desktop's and phone's entries, the data folder and keys in two languages, and Apple's services' ids (golden strings) done (device-entries, [0623](0623-the-device-apps-glue-said-once.md)).*
 - **2H.** The wasted work: file lookups by Map in the client, `git status` by pathspec, spaces read by the commit's
   changes, header caches made one, references rewritten from the index, seats' sessions in memory, polling replaced by
-  the change feed, the desktop's reader thread. *File lookups by Map done (file-lookups).*
+  the change feed, the desktop's reader thread. *File lookups by Map done (file-lookups).* *The desktop's reader thread (and its writes), and the code hashed at every launch, done (device-entries, 0623).*
 
 ## 4. Out of the core, and kept apart within it
 

@@ -309,29 +309,7 @@ final class DeviceWatch {
   }
 }
 
-/** What a link's words may have as they are: the rest is percent-encoded, `+` too, which a page reads as a space. */
-private let unreserved = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
-
-/** A `kuraa:` link of an action and its words (0391), each given only where it says something. */
-/**
- * Whose a document or notification is, as the host says it (0479): a word of letters and digits naming a person on the
- * phone; nil where it says none (or anything else).
- */
-func personOf(_ said: Any?) -> String? {
-  guard let p = said as? String, !p.isEmpty, p.unicodeScalars.allSatisfy({ $0.isASCII && CharacterSet.alphanumerics.contains($0) }) else { return nil }
-  return p
-}
-
-func kuraaLink(_ action: String, _ items: [(String, String?)]) -> URL? {
-  var c = URLComponents()
-  c.scheme = "kuraa"
-  c.host = action
-  let given = items.compactMap { k, v in
-    v.flatMap { $0.isEmpty ? nil : $0.addingPercentEncoding(withAllowedCharacters: unreserved).map { URLQueryItem(name: k, value: $0) } }
-  }
-  if !given.isEmpty { c.percentEncodedQueryItems = given }
-  return c.url
-}
+// personOf and kuraaLink: Ids.swift, with the ids below (tested against the desktop app's, 0613 2G).
 
 /**
  * The system's search (0391, step 3: `searchIndex`): CoreSpotlight's index of the app's own, each document given by
@@ -344,12 +322,12 @@ func kuraaLink(_ action: String, _ items: [(String, String?)]) -> URL? {
 enum SystemSearch {
   /** What a document is known by: the link that opens it, and whose it is where it is someone's (0479). */
   static func id(_ workspace: String, _ path: String, _ person: String? = nil) -> String? {
-    kuraaLink("open", [("workspace", workspace), ("path", path), ("person", person)])?.absoluteString
+    AppleIds.document(workspace, path, person)
   }
 
   /** The domain a workspace's documents are kept in: their person's within it, where they are someone's (0479). */
   static func domain(_ workspace: String, _ person: String?) -> String {
-    person.map { "\($0).\(workspace)" } ?? workspace
+    AppleIds.domain(workspace, person)
   }
 
   static func put(_ items: [[String: Any]], done: @escaping (String?) -> Void) {
@@ -686,16 +664,12 @@ final class SystemNotifications: NSObject, UNUserNotificationCenterDelegate {
    * person's where it is someone's (0479), so that a tag is theirs alone and theirs are taken away alone.
    */
   static func requestId(_ tag: String?, _ person: String?) -> String {
-    let whose = person.map { "\($0):" } ?? ""
-    return tag.map { "kuraa-tag:\(whose)\($0)" } ?? "kuraa:\(whose)\(UUID().uuidString)"
+    AppleIds.notification(tag, person, unique: UUID().uuidString)
   }
 
   /** Whether a notification, by what it is known by, is this person's (requestId). */
   static func persons(_ id: String, _ person: String) -> Bool {
-    for start in ["kuraa-tag:", "kuraa:"] where id.hasPrefix(start) {
-      return id.dropFirst(start.count).hasPrefix("\(person):")
-    }
-    return false
+    AppleIds.notificationIsTheirs(id, person)
   }
 
   /** What a click opens, as the contract says it: `{ workspace, path?, person? }` (whose, 0479), or nil. */

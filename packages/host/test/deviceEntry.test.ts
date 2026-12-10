@@ -1,11 +1,12 @@
-// Where the desktop app's hub listens, kept from one start to the next (address.ts, decision 0244): the same port
-// while it is free, the same access code, kept readable by this user alone.
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+// What a device's app does alike around its hubs (deviceEntry.ts, 0613 2G): where a hub listens, kept from one start to
+// the next (0244), a computer's and a phone's alike: the same port while it is free, the same access code, kept whole and
+// readable by this user alone; and the console kept in a log.
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { hubAddress, keepPort, portFree } from '../src/address.js';
+import { hubAddress, keepConsole, keepPort, portFree } from '../src/deviceEntry.js';
 
 const dirs: string[] = [];
 const servers: Server[] = [];
@@ -37,7 +38,7 @@ async function free(): Promise<number> {
   return port;
 }
 
-describe("the desktop hub's address", () => {
+describe("a device hub's address", () => {
   it('the first time: any port, and a code made and kept for this user alone', async () => {
     const f = file();
     const first = await hubAddress(f);
@@ -74,5 +75,29 @@ describe("the desktop hub's address", () => {
     expect(got.token).not.toBe('short');
     writeFileSync(f, 'not JSON');
     expect((await hubAddress(f)).port).toBe(0);
+  });
+});
+
+describe("a device's log", () => {
+  const levels = ['log', 'info', 'warn', 'error', 'debug'] as const;
+  const was = Object.fromEntries(levels.map((l) => [l, console[l]]));
+  afterEach(() => {
+    for (const l of levels) console[l] = was[l]!;
+  });
+
+  it('keeps what the console says in its file and gives it to the app, a large one put aside first', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-log-'));
+    dirs.push(dir);
+    const file = join(dir, 'host.log');
+    writeFileSync(file, 'x'.repeat(200));
+    // Quiet here: what is said goes on to the console as it was.
+    for (const l of levels) console[l] = () => undefined;
+    const told: [string, string][] = [];
+    expect(keepConsole({ file, also: (line, level) => told.push([line, level]), max: 100 })).toBe(file);
+    console.log('one %s', 'two', { three: 3 });
+    console.warn('careful');
+    expect(told).toEqual([['one two { three: 3 }', 'log'], ['careful', 'warn']]);
+    expect(readFileSync(join(dir, 'host.old.log'), 'utf8')).toBe('x'.repeat(200));
+    await expect.poll(() => (existsSync(file) ? readFileSync(file, 'utf8') : '')).toMatch(/^\S+ one two \{ three: 3 \}\n\S+ careful\n$/);
   });
 });

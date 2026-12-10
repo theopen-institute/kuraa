@@ -8,12 +8,18 @@
     "label": "Search",
     "description": "Search every file of the workspace (⇧⌘F).",
     "onByDefault": true,
+    "scope": "person",
     "category": "organising",
     "host": "./src/index.ts",
     "page": "./src/client.ts",
-    "runtimes": ["node", "bare"],
+    "runtimes": [
+      "node",
+      "bare"
+    ],
     "brings": {
-      "features": ["search"]
+      "features": [
+        "search"
+      ]
     },
     "requires": {
       "kuraa.host": "6.0",
@@ -27,7 +33,10 @@
     "provides": {
       "search.properties": "1.0"
     },
-    "may": ["workspace.edit", "workspace.delete"]
+    "may": [
+      "workspace.edit",
+      "workspace.delete"
+    ]
   },
   "exports": {
     ".": "./src/index.ts",
@@ -59,6 +68,7 @@
     "@orama/stemmers": "^3.1.18",
     "franc": "^6.2.0",
     "minisearch": "^7.2.0",
+    "re2js": "^2.10.0",
     "vue": "^3.5.45",
     "yaml": "^2.9.1",
     "zod": "4.6.7"

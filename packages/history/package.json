@@ -9,6 +9,7 @@
     "label": "History",
     "description": "The open document’s versions, its saves grouped into editing sessions, and versions saved by name.",
     "onByDefault": true,
+    "scope": "person",
     "category": "organising",
     "page": "./src/client.ts",
     "brings": {

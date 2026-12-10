@@ -33,7 +33,8 @@ const running = await startHost({
   host: '127.0.0.1',
   token: E2E.token,
   run: { engines: ['r'], allowInstalls: true, dataDir: join(E2E.dir, '..', 'kuraa-e2e-rdata') },
-  // The standard features (annotations) and the example ones (0082; mark lengths builds on marks, 0146), off until a test turns them on for the workspace.
+  // The standard features (annotations) and the example ones (0082; mark lengths builds on marks, 0146), off until a test turns them on: marks for the
+  // workspace, mark lengths (keeping nothing, a person's: 0592) for you.
   features: [...standardFeatures, ...nodeFeatures, marksFeature, markLengthsFeature],
   // Their manifests (0403), the example's as its author would write them: their names, its point, and the other's
   // contribution to it.

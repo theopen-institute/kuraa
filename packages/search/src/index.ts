@@ -11,6 +11,8 @@
 //                POST searches { save: { name, query } } | { remove: name }   one saved, or taken away
 //                each defined once in ./routes.ts, for the host part and its pages
 //   it writes    .kuraa-searches.yml, the workspace's saved searches (0220)
+//   it tells     { found: true }: what a search finds may have changed (0593), a document written from its room, a
+//                merge, the disk; pages showing one search again. { searches: true }: the saved searches changed
 import { routeError } from '@kuraa-writer/feature-kit';
 import { defineHost, route } from '@kuraa-writer/host-kit';
 import { badQuery, searchExact } from './search.js';
@@ -27,12 +29,15 @@ export { SEARCHES_FILE } from './savedFile.js';
 
 /** The index is built this long after a workspace opens: not in the way of its opening. */
 const BUILD_AFTER_MS = 2000;
+/** Pages are told that what is found may have changed at most this often (0593): a room writes every few seconds as it is typed in. */
+export const TELL_FOUND_MS = 500;
 
 export const searchFeature = defineHost({
   id: 'search',
   acknowledges: [
     { name: 'MiniSearch', licence: 'MIT', url: 'https://lucaong.github.io/minisearch/', about: 'Searching a workspace.', group: 'documents' },
     { name: 'franc', licence: 'MIT', url: 'https://github.com/wooorm/franc', about: 'Telling which language a text is in, so that search suits it.', group: 'documents' },
+    { name: 're2js', licence: 'MIT', url: 'https://github.com/le0pard/re2js', about: 'Searching by regular expressions, in time that keeps in step with the text.', group: 'documents' },
   ],
   // Properties other components add (0218).
   // The workspace's saved searches (0220).
@@ -42,7 +47,22 @@ export const searchFeature = defineHost({
   migrate: (_from, ctx) => ctx.kept(KEPT).remove(),
   workspace(ctx) {
     const index = new WorkspaceIndex(ctx);
+    // What is found kept live (0593): pages showing a search are told, a moment after files change, to ask again.
+    let foundTimer: ReturnType<typeof setTimeout> | undefined;
+    const tellFound = () => {
+      if (foundTimer) return;
+      foundTimer = setTimeout(() => {
+        foundTimer = undefined;
+        ctx.tell({ found: true });
+      }, TELL_FOUND_MS);
+      foundTimer.unref?.();
+    };
     const stops = [
+      ctx.on('save', tellFound),
+      ctx.on('merge', tellFound),
+      ctx.on('disk', tellFound),
+      ctx.on('rename', tellFound),
+      ctx.on('delete', tellFound),
       ctx.on('open', ({ path }) => index.opened(path)),
       ctx.on('save', ({ path, text }) => index.saved(path, text)),
       ctx.on('merge', ({ paths }) => index.changed(paths)),
@@ -92,6 +112,7 @@ export const searchFeature = defineHost({
       ],
       async close() {
         clearTimeout(timer);
+        clearTimeout(foundTimer);
         for (const stop of stops) stop();
         await index.close();
       },

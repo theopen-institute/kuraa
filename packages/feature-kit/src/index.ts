@@ -106,9 +106,11 @@ export function ownerOf(path: string): string | null {
 export type FeatureSettings = { [key: string]: Json };
 
 /**
- * Where a feature is switched on (0417 §10, its manifest's `scope`): for a workspace, by everyone in it (the default, in
- * its .kuraa/features.json); for a person, in every workspace and with none open (Settings › Components, kept with
- * their settings); for this device (Settings › Host, kept on it).
+ * Where a feature is relevant, and to whom, so where it is switched on (0417 §10, 0592, its manifest's `scope`): a
+ * workspace's changes how it is organised or what its documents hold for everyone, switched for everyone in it (in its
+ * .kuraa/features.json); a person's is a way of seeing or working that nobody else notices, switched by each person in
+ * every workspace and with none open (kept with their settings), the reading of a manifest that says none; a device's
+ * works with the device's hardware or system, switched for this device (kept on it).
  */
 export type FeatureScope = 'workspace' | 'person' | 'device';
 

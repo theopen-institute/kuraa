@@ -9,7 +9,7 @@ document is), [0428](0428-format-4-a-formats-meaning-the-editors-look.md) §3 (a
 [0375](0375-a-sets-fields-under-the-title.md) (the line under the title), [0211](0211-templates.md) (templates) and
 [0426](0426-every-component-sealed.md) (sealed components). Its first user is [0570](0570-kuraa-khaani.md), Kuraa Khaani.
 
-**Status: decided; all four steps built (the checker, Khaani's six kinds as shapes; the line under the title, the Shapes component and its point, documents made from their shape; the guard, cues and answers drawn in the text; shapes written in a workspace, `extends`, and the page of them).**
+**Status: decided; all four steps built (the checker, Khaani's six kinds as shapes; the line under the title, the Shapes component and its point, documents made from their shape; the guard, cues and answers drawn in the text; shapes written in a workspace, `extends`, and the page of them), and, after them, a document's version of its shape recorded where its shape says so.**
 
 > Asked by the owner (2026-12-09), of Khaani's six kinds of writing: *"The six writing formats are all fundamentally
 > md documents. But, I would like to provide some mandatory structure to them. Field Memos, for example, have an
@@ -132,6 +132,8 @@ body: any*
   applies to: *an Observation* is *a document `khaani.observation` applies to*) and `code` (a code of the codebook).
   `required`, `min`, `max`, and `under: true` to show it on the line under the title (§6). Sets and shapes then
   share one vocabulary of fields.
+- **`version`** (from 1) is the shape's own, said in a finding about it; **`record-version: true`** has its new documents
+  say in their header which version they were written to (`shape-version: 1`, §9). Off unless said.
 - **`body`** and each part's **`content`** are content expressions: names of parts and of what semantics says
   (§4), with `?`, `*`, `+`, `{n,m}`, `|` and brackets, as ProseMirror's are, matched over a part's blocks in order.
   `any` is any block; `any*` says more may follow. A part matches as written: nothing extra between or after unless
@@ -222,8 +224,10 @@ A pure checker in a shared module of the core (host, page and sealed components 
 Matching aligns as a forgiving parser does, not stopping at the first misfit: what fits is matched, and the findings are
 the fewest that explain the rest, so one extra paragraph is one finding, not every part after it.
 
-It changes nothing: no file is rewritten for a shape, and a document that does not fit opens, edits, syncs and
-exports as any other. Checking runs in the page on the open document as it changes (after a pause), and in the host
+It changes nothing: no file is rewritten for a shape, and a document that does not fit opens, edits, saves, syncs and
+exports as any other. **Nothing stands between a document and its saving** (the owner: *"if a document doesn't match
+a shape, it should never be prevented from saving"*): the host saves a document without asking any component, and
+tells them only after (Shapes' own checks run on that word); what the editor holds is saved as it is, fitting or not. Checking runs in the page on the open document as it changes (after a pause), and in the host
 where documents are read (a dashboard's, a set's), kept per commit as other readings are.
 
 ## 6. Shown
@@ -243,7 +247,9 @@ component's code runs there:
 - **An edit is refused only when it would break what holds**: a part matched before and not after (a required
   heading deleted, a required field emptied), the person's own edits only. What arrives from others, from a merge, or
   by Undo and Redo is let through, and a document that came in not fitting stays editable: only what holds is
-  guarded. A refusal says why, once, where it happened (*Arguments belongs to every concept map*).
+  guarded. A refusal says why, once, where it happened (*Arguments belongs to every concept map*). It refuses a keystroke,
+  never a save: what the document holds is saved as it is, and a check that fails (a fault in it) lets the edit
+  through, so a shape can never cost an edit or keep one from being saved.
 - **Cues and repairs in place**: a missing part shown as a faint line where it belongs, with its repair; a block a part
   does not take, marked at its side.
 - **Pickers inside parts**: a new item in a part whose items start with a `doclink` opens the `[[` picker, its list
@@ -268,7 +274,10 @@ core (`kuraa.prosemirror`, a minor version), with the guard, cues and pickers as
 A new document of a shape begins with what it requires, in order: its headings with their ids
 (`## Observations {#observations}`, so renaming or translating its words does not lose it), its required fields in its
 header, an empty task list where one is required, its fixed parts' words and its fields empty. Khaani's hand-written skeletons (`bodyFor`) go. A template (0211)
-may name the shape it is of, so New from template… still checks what it makes.
+may name the shape it is of, so New from template… still checks what it makes. (As built by
+[0591](0591-templates-and-shapes-joined.md): a template names no shape of its own, carrying what makes its shape apply,
+and is checked by it; it is set aside from the documents of its shape; and a draft begins with its shape where its
+folder names no template.)
 
 ## 9. Where shapes come from
 
@@ -305,10 +314,24 @@ may name the shape it is of, so New from template… still checks what it makes.
     it (the sections its shape asks for, `ConceptMap.asked`: a section taken away is not asked for among the next
     steps), and a new one begun from it; without Shapes, its own six.
 
-**A shape's `version`** is said in each finding. A document written to an older one is checked against the
-current one; where they differ, repairs are offered, never applied unasked. *Not built in step 4:* a document does not
-yet record the version it was written to, so every document is checked against the current shape, and what no longer
-fits is said with its repairs as any finding is (Not decided, below).
+**A shape's `version`** is said in a finding about it, and **a document may record the one it was written to**,
+optionally (the owner: *"record the version in a header field, but only optionally"*; built after step 4):
+
+- **Only where its shape says so.** A shape with `record-version: true` begins its new documents with
+  `shape-version: <its version>` in their header (format-kit's `starterFields`: Khaani's ＋, from the shape in its
+  kind's place). Khaani's six do not, so their documents' headers stay as they were; a workspace's shape extending one
+  may (`record-version` is laid over as any other key).
+- **Never asked for.** A document without the field is checked against the shape as it is now, with nothing said of
+  it; the field is never a finding by its absence, and a document is never given one unasked.
+- **Said where it differs.** A document written to an older version (or a newer one, a shape gone back, or one from
+  elsewhere) is still checked against the shape as it is now, and one more finding says so (*Written to version 1 of
+  Concept map, which is at version 3 now*; `shape-version`, `ShapeResult.written`), beside what no longer fits with
+  its repairs, never applied unasked. Its own repair, **Mark it as written to version 3**, brings the number up, once
+  the person has seen to the rest. A value that is not a whole number is said, with the same repair.
+- **One number, or one per shape.** `shape-version: 2` speaks for each shape the document has, as nearly every
+  document has one; a document of several writes them by id (`shape-version: { khaani.concept-map: 2, survey: 1 }`,
+  `versionWritten`), and the repair writes that form where the document has more than one shape.
+- **Never guarded**: the number may be changed or taken away whatever the shape's `guard`.
 
 ## 10. Steps
 
@@ -366,11 +389,12 @@ fits is said with its repairs as any finding is (Not decided, below).
      item, and writes the link and `: ` there. Asked before Enter: an empty item is read more cheaply as `any`.
 4. **Shapes written in a workspace.** *Built.* `.kuraa/shapes/`, `extends`, the page of them, as §9 says.
 
-## Not decided
+After the four steps: **a document's version of its shape**, recorded where its shape says `record-version: true`, and
+said where it differs (§9; format-kit's `versionWritten`, `starterFields`, the finding `shape-version` and the repair
+`set-version`); and nothing standing between a document and its saving, the guard letting an edit through where its
+check fails (§5, §7).
 
-- **A document's version of its shape.** Whether a document records the version of the shape it was written to (a
-  header field, written as it is made), so that a finding can say a shape changed since; until then, the current shape
-  is the only one, and its findings carry their repairs.
+## Not decided
 
 - **Links to less than a document.** For now a `doclink` names a whole document (the owner: *"For now, we can just
   link to whole docs. Passages may come later"*); a link to a heading in one (`doc:k7f3q2#the-harbour`, 0182) is read

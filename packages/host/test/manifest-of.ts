@@ -4,7 +4,7 @@
 type Points = { [point: string]: string };
 
 /** The manifest of a component bringing these features, its points as given (each `major.minor`). */
-export function manifestOf(features: string | string[], points: { requires?: Points; uses?: Points; provides?: Points; may?: string[]; hosts?: string[]; onByDefault?: boolean; label?: string; scope?: 'workspace' | 'person' | 'device' } = {}) {
+export function manifestOf(features: string | string[], points: { requires?: Points; uses?: Points; provides?: Points; may?: string[]; hosts?: string[]; onByDefault?: boolean; label?: string; scope?: 'workspace' | 'person' | 'device' | null } = {}) {
   const ids = typeof features === 'string' ? [features] : features;
   return {
     id: ids[0]!,
@@ -18,7 +18,8 @@ export function manifestOf(features: string | string[], points: { requires?: Poi
     // What people see of the feature is its manifest's (0417 §4): its name, and on by default, where the test's feature is.
     ...(points.label !== undefined ? { label: points.label } : {}),
     ...(points.onByDefault !== undefined ? { onByDefault: points.onByDefault } : {}),
-    // Where it is switched on (0417 §10), where the test says.
-    ...(points.scope !== undefined ? { scope: points.scope } : {}),
+    // Where it is switched on (0417 §10): a workspace's, where the test says none, as a test's feature is switched for the
+    // workspace it tests (0592 reads a manifest saying none as a person's); `null`, none said.
+    ...(points.scope !== null ? { scope: points.scope ?? 'workspace' } : {}),
   };
 }

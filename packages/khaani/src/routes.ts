@@ -58,6 +58,16 @@ export const PROJECTS = defineRoute({
   reply: z.object({ projects: z.array(z.string()), codes: z.record(z.string(), z.string()) }),
 });
 
+/**
+ * The concept maps of every project (0589), from their headers alone: each one's project, path, id, title and the code
+ * it says it explains, as written (an id, or a name). For links to them in the projects' documents, made codes.
+ */
+export const MAPS = defineRoute({
+  method: 'GET',
+  path: 'maps',
+  reply: z.object({ maps: z.array(z.object({ folder: z.string(), path: z.string(), id: z.string(), title: z.string(), code: z.string().nullable() })) }),
+});
+
 /** A project: where its kinds go, its documents and their links, the next steps they leave, and its documents of no kind yet. Null for a folder that is not one. */
 export const PROJECT = defineRoute({
   method: 'GET',

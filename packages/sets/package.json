@@ -8,6 +8,7 @@
     "label": "Document sets",
     "description": "A folder’s documents seen as one: a list of them with properties from their headers (a checkbox, a date, a choice…), filtered and sorted.",
     "onByDefault": true,
+    "scope": "workspace",
     "category": "organising",
     "host": "./src/index.ts",
     "page": "./src/client.ts",

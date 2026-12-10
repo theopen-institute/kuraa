@@ -1,15 +1,17 @@
 <script setup lang="ts">
-// Under an open document's title (0586 §6): its shapes' fields that say `under: true`, each edited as its type says
-// (a link to a document chosen from those of the shapes it names; a text, a number, a date, a choice as the inspector
-// edits them), and what the document lacks of its shapes, counted, each with a way to put it right where one is plain
-// (a section added, fixed words put back, a link chosen). Checked here, on the document as it is being edited, by
+// Under an open document's title (0586 §6): what kind of document it is, its shape's name (0594), a press on it
+// offering the other kinds its header field may name and what the document lacks of its shape, each with a way to put
+// it right where one is plain (a section added, fixed words put back, a link chosen); then its shapes' fields that say
+// `under: true`, each edited as its type says (a link to a document chosen from those of the shapes it names; a text, a
+// number, a date, a choice as the inspector edits them). Checked here, on the document as it is being edited, by
 // format-kit's checker; nothing is changed but by a press. Nothing drawn where no shape applies.
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import type { PageContext } from '@kuraa-writer/page-kit';
 import type { TitleDocument } from '@kuraa-writer/editor/contract';
 import FieldInput from '@kuraa-writer/feature-ui/FieldInput.vue';
 import { documentIdOf } from '@kuraa-writer/format-kit';
-import type { Shape, ShapeField, ShapeFinding } from '@kuraa-writer/format-kit/shapes';
+import { appliesTo, SHAPE_VERSION_FIELD, versionWritten, type Shape, type ShapeField, type ShapeFinding } from '@kuraa-writer/format-kit/shapes';
+import { basesOf } from './contract.js';
 import { checkDocument, type Checked } from './check.js';
 import { chooseDocument, shapeNames } from './choose.js';
 import { repairEdit } from './repairs.js';
@@ -67,6 +69,23 @@ const shown = computed(() => {
   return out;
 });
 
+/**
+ * The version of a shape the document says it was written to, brought up to `version`: a number where it is of one
+ * shape and says it so; else a list by id, each of its shapes' versions as it said them.
+ */
+function setVersion(shape: Shape, version: number) {
+  const header = doc.header();
+  if (!header || readOnly.value) return;
+  const had = fields.value[SHAPE_VERSION_FIELD];
+  if (checked.value.length <= 1 && (typeof had !== 'object' || had === null)) return void header.set({ [SHAPE_VERSION_FIELD]: version });
+  const each: Record<string, number> = {};
+  for (const c of checked.value) {
+    const w = versionWritten(fields.value, c.shape.id);
+    if (w !== null && !Number.isNaN(w)) each[c.shape.id] = w;
+  }
+  header.set({ [SHAPE_VERSION_FIELD]: { ...each, [shape.id]: version } });
+}
+
 /** A field's values as written, a list (one value, or a list). */
 const valuesOf = (v: unknown): string[] => (Array.isArray(v) ? v : v === undefined || v === null || v === '' ? [] : [v]).map((x) => String(x).trim()).filter(Boolean);
 /** A link's target as written: `doc:k7f3q2`, `[doc:k7f3q2](doc:k7f3q2)`, `<doc:k7f3q2>`. */
@@ -122,13 +141,47 @@ function inputValue(f: ShapeField): InputValue {
 /** A field empty that must not be. */
 const wanting = (f: ShapeField) => f.required && !valuesOf(fields.value[f.id]).length && fields.value[f.id] !== false;
 
-// ── What it lacks ─────────────────────────────────────────────────────────
+// ── Its kind, and what it lacks ───────────────────────────────────────────
 
-const findings = computed(() => checked.value.flatMap(({ shape, result }) => result.findings.map((f) => ({ shape, finding: f }))));
-const open = ref(false);
-watch(() => findings.value.length, (n) => {
-  if (!n) open.value = false;
-});
+/** What a document lacks of each of its shapes. */
+const findingsOf = (shape: Shape) => checked.value.find((c) => c.shape === shape)?.result.findings ?? [];
+const lacking = (shape: Shape) => findingsOf(shape).length > 0;
+
+/** The header field a shape applies to this document by, and the value it has there (none: by its folder or type). */
+function appliedBy(shape: Shape): { field: string; is: string } | null {
+  for (const a of shape.applies) if ('field' in a && appliesTo({ ...shape, applies: [a] }, { path, fields: fields.value })) return a;
+  return null;
+}
+
+/**
+ * The kinds the document may be made instead (0594): for each other value of the field its shape applies by, the shape
+ * in effect for it (a workspace's in place of the one it extends), in the order shapes are known.
+ */
+function otherKinds(shape: Shape): { is: string; shape: Shape }[] {
+  const by = appliedBy(shape);
+  if (!by) return [];
+  const all = known.value.shapes;
+  const byValue = new Map<string, Shape[]>();
+  for (const s of all.values()) {
+    for (const a of s.applies) {
+      if (!('field' in a) || a.field !== by.field || a.is === by.is) continue;
+      byValue.set(a.is, [...(byValue.get(a.is) ?? []), s]);
+    }
+  }
+  return [...byValue].map(([is, shapes]) => {
+    const replaced = new Set(shapes.flatMap((s) => basesOf(all, s.id)));
+    return { is, shape: shapes.find((s) => !replaced.has(s.id)) ?? shapes[0]! };
+  });
+}
+
+/** The document made of another kind: its field's value that names this one, the other's (in a list, in its place). */
+function setKind(shape: Shape, is: string) {
+  const by = appliedBy(shape);
+  const header = doc.header();
+  if (!by || !header || readOnly.value) return;
+  const had = fields.value[by.field];
+  header.set({ [by.field]: Array.isArray(had) ? had.map((x) => (String(x) === by.is ? is : x)) : is });
+}
 
 /** What a finding's repair is called, where it has one this line can do. */
 function repairLabel(shape: Shape, f: ShapeFinding): string | null {
@@ -136,6 +189,7 @@ function repairLabel(shape: Shape, f: ShapeFinding): string | null {
   if (!r || readOnly.value) return null;
   if (r.t === 'add-section') return S.addSection(r.heading);
   if (r.t === 'restore-text') return S.putBack;
+  if (r.t === 'set-version') return S.markVersion(r.version);
   const field = shape.fields.find((x) => x.id === r.field);
   return field?.type.kind === 'doclink' ? S.chooseLink : null;
 }
@@ -149,13 +203,53 @@ function repair(shape: Shape, f: ShapeFinding, at: HTMLElement) {
     if (field) void choose(field, at);
     return;
   }
+  if (r.t === 'set-version') return setVersion(shape, r.version);
   const tr = repairEdit(view.state, type, shape, r);
   if (tr) view.dispatch(tr);
+}
+
+/** Whether a press on a shape's name offers anything: another kind, or what the document lacks. */
+const offers = (shape: Shape) => (!readOnly.value && otherKinds(shape).length > 0) || lacking(shape);
+
+type Chosen = { kind: string } | { finding: ShapeFinding };
+
+/** Its kind pressed: the kinds it may be instead, its own ticked, then what it lacks, each put right where it can be. */
+async function chooseKind(shape: Shape, at: HTMLElement) {
+  const others = readOnly.value ? [] : otherKinds(shape);
+  const kinds = others.length ? [{ is: appliedBy(shape)!.is, shape }, ...others] : [];
+  const findings = findingsOf(shape);
+  const items = [
+    ...kinds.map((k) => ({ label: k.shape.name, value: { kind: k.is } as Chosen, checked: k.shape === shape, testid: `shape-kind-${k.is}` })),
+    ...findings.map((f, i) => {
+      const r = repairLabel(shape, f);
+      return { label: r ? S.lacksWithRepair(f.says, r) : f.says, value: { finding: f } as Chosen, disabled: !r, divided: i === 0 && kinds.length > 0, testid: `shape-repair-${i}` };
+    }),
+  ];
+  const chosen = await ctx.window.choose(items, { at });
+  if (!chosen) return;
+  if ('kind' in chosen) {
+    if (chosen.kind !== appliedBy(shape)?.is) setKind(shape, chosen.kind);
+  } else repair(shape, chosen.finding, at);
 }
 </script>
 
 <template>
-  <div v-if="shown.length || findings.length" :class="['shapes-line', { 'shapes-line-open': open }]" role="group" :aria-label="S.line" data-testid="shape-line">
+  <div v-if="checked.length" class="shapes-line" role="group" :aria-label="S.line" data-testid="shape-line">
+    <span class="shapes-kinds">
+      <template v-for="(c, i) in checked" :key="c.shape.id">
+        <span v-if="i" class="shapes-kind-sep" aria-hidden="true">·</span>
+        <button
+          v-if="offers(c.shape)"
+          type="button"
+          :class="['shapes-kind', { 'shapes-kind-lacking': lacking(c.shape) }]"
+          :title="lacking(c.shape) ? S.kindLacking(c.shape.name, findingsOf(c.shape).length) : S.kindChange(c.shape.name)"
+          aria-haspopup="menu"
+          data-testid="shape-kind"
+          @click="chooseKind(c.shape, $event.currentTarget as HTMLElement)"
+        >{{ c.shape.name }}</button>
+        <span v-else class="shapes-kind" data-testid="shape-kind">{{ c.shape.name }}</span>
+      </template>
+    </span>
     <span v-for="f in shown" :key="f.id" :class="['shapes-field', `shapes-${f.type.kind}`, { 'shapes-wanting': wanting(f) }]" :data-testid="`shape-field-${f.id}`">
       <span class="shapes-name">{{ f.label }}</span>
       <template v-if="f.type.kind === 'doclink'">
@@ -183,25 +277,5 @@ function repair(shape: Shape, f: ShapeFinding, at: HTMLElement) {
         @set="(v) => setField(f, v)"
       />
     </span>
-    <button
-      v-if="findings.length"
-      type="button"
-      class="shapes-count"
-      :aria-expanded="open"
-      data-testid="shape-findings"
-      @click="open = !open"
-    >{{ S.findings(findings.length) }}</button>
-    <ul v-if="open && findings.length" class="shapes-findings" data-testid="shape-findings-list">
-      <li v-for="(x, i) in findings" :key="i" class="shapes-finding">
-        <span>{{ checked.length > 1 ? `${x.shape.name}: ` : '' }}{{ x.finding.says }}</span>
-        <button
-          v-if="repairLabel(x.shape, x.finding)"
-          type="button"
-          class="shapes-repair"
-          :data-testid="`shape-repair-${i}`"
-          @click="repair(x.shape, x.finding, $event.currentTarget as HTMLElement)"
-        >{{ repairLabel(x.shape, x.finding) }}</button>
-      </li>
-    </ul>
   </div>
 </template>

@@ -13,7 +13,7 @@ export const S = {
   /** A folder's menu, and the top level's: the template its new documents begin with (step 2). */
   chooseDefault: 'Template for new documents…',
   defaultHeading: (where: string | null) => (where ? `New documents in ${q(where)} begin with` : 'New documents at the top level begin with'),
-  defaultNote: 'New documents here begin with the template’s text. New file… still makes a blank one.',
+  defaultNote: 'New documents here begin with the template’s text, or what the shape requires. New file… still makes a blank one.',
   blank: 'Nothing: a blank document',
   save: 'Save',
   defaultSet: (template: string, where: string | null) => `New documents ${where ? `in ${q(where)}` : 'at the top level'} begin with ${q(template)}.`,
@@ -26,6 +26,8 @@ export const S = {
   /** The dialog. */
   heading: (where: string | null) => (where ? `New from template in ${q(where)}` : 'New from template'),
   chooseTemplate: 'Template',
+  /** The shapes offered after the templates (0591 §2): a document begun with what its shape requires. */
+  shapesGroup: 'Shapes',
   titleLabel: 'Title',
   titlePlaceholder: 'Title of the new document',
   savedAs: 'Saved as',
@@ -37,6 +39,7 @@ export const S = {
   loading: 'Finding templates…',
   /** The host's words. */
   notTemplate: (path: string) => `${path} is not a template here.`,
+  notShape: (id: string) => `${id} is not a shape a document can be begun from here.`,
   alreadyFolder: (folder: string) => `${folder} is a templates folder already.`,
   notFolder: (folder: string) => `${folder} is not a templates folder.`,
   topLevel: 'The top level cannot be a templates folder: make a folder for them.',

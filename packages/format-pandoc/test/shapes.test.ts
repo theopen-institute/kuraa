@@ -2,7 +2,7 @@
 // trees and semantics. A concept map's three sections and its locations; a field memo's Observation; a questionnaire's
 // fixed words and typed answers; and the alignment's one finding for one thing out of place.
 import { describe, expect, it } from 'vitest';
-import { appliesTo, checkShape, guardRefuses, matchesOf, readExpr, readShape, starterBlocks, type Shape, type ShapeResult } from '@kuraa-writer/format-kit/shapes';
+import { appliesTo, checkShape, guardRefuses, matchesOf, readExpr, readShape, SHAPE_VERSION_FIELD, starterBlocks, starterFields, versionWritten, type Shape, type ShapeResult } from '@kuraa-writer/format-kit/shapes';
 import { pandocMarkdown as md } from '../src/index.js';
 
 const shapeOf = (value: unknown): Shape => {
@@ -343,5 +343,51 @@ I agree to be quoted []{#consent .field}
       expect(refuses({ ...FORM_SHAPE, guard: 'none' }, FILLED, FILLED.replace('Answer every', 'Answer some'))).toBeNull();
       expect(doc(FILLED).doc.childCount).toBeGreaterThan(0);
     });
+  });
+});
+
+describe('the version a document was written to (optional)', () => {
+  const V3 = { ...CONCEPT_MAP, version: 3 };
+  const withVersion = (v: string) => MAP.replace('khaani: concept-map\n', `khaani: concept-map\nshape-version: ${v}\n`);
+
+  it('is recorded only where the shape says so', () => {
+    expect(readShape({ id: 'a', body: 'any*' }).shape!.recordVersion).toBeUndefined();
+    const { shape, problems } = readShape({ id: 'a', version: 2, 'record-version': true, body: 'any*' });
+    expect(problems).toEqual([]);
+    expect(starterFields(shape!)).toEqual({ [SHAPE_VERSION_FIELD]: 2 });
+    expect(starterFields(V3)).toEqual({});
+    expect(readShape({ id: 'a', 'record-version': 'yes' }).problems).toEqual(['Its record-version is neither true nor false']);
+  });
+
+  it('is read as a number, or by id for a document of several shapes', () => {
+    expect(versionWritten({}, 'a')).toBeNull();
+    expect(versionWritten({ 'shape-version': 2 }, 'a')).toBe(2);
+    expect(versionWritten({ 'shape-version': '2' }, 'a')).toBe(2);
+    expect(versionWritten({ 'shape-version': { a: 2, b: 5 } }, 'b')).toBe(5);
+    expect(versionWritten({ 'shape-version': { a: 2 } }, 'b')).toBeNull();
+    expect(versionWritten({ 'shape-version': 'two' }, 'a')).toBeNaN();
+  });
+
+  it('says nothing where it says none, or the shape’s own', () => {
+    expect(says(check(V3, MAP))).toEqual([]);
+    expect(check(V3, MAP).written).toBeNull();
+    expect(says(check(V3, withVersion('3')))).toEqual([]);
+  });
+
+  it('says an older or newer one, checking against the shape as it is now, with a repair to bring it up', () => {
+    const older = check(V3, withVersion('1'));
+    expect(older.written).toBe(1);
+    expect(says(older)).toEqual(['shape-version: Written to version 1 of Concept map, which is at version 3 now']);
+    expect(older.findings[0]!.repair).toEqual({ t: 'set-version', version: 3 });
+    expect(says(check(V3, withVersion('4')))).toEqual(['shape-version: Written to version 4 of Concept map, newer than its version 3 here']);
+    expect(says(check(V3, withVersion('soon')))[0]).toMatch(/^field-value: /);
+    // Still checked as it is: a section missing is said too.
+    expect(says(check(V3, withVersion('1').replace('## Arguments {#arguments}', 'Arguments')))).toContain('shape-version: Written to version 1 of Concept map, which is at version 3 now');
+  });
+
+  it('is never kept by the guard: a number changed or taken away is let through', () => {
+    const before = check(V3, withVersion('3'));
+    expect(guardRefuses({ ...V3, guard: 'content' }, before, check(V3, withVersion('1')))).toBeNull();
+    expect(guardRefuses({ ...V3, guard: 'content' }, check(V3, withVersion('1')), check(V3, MAP))).toBeNull();
   });
 });

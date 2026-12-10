@@ -85,17 +85,12 @@ test('a feature: on for the workspace, in the document, its panel, menus and set
   await expect(page.getByTestId('help')).toContainText('Show the marks in this document');
   await page.keyboard.press('Escape');
 
-  // Hidden for you (in this browser; Components' You column): gone from the page, on for everyone else.
+  // The workspace's (0592: what it keeps is beside the workspace's documents, for everyone in it): not one to switch
+  // for yourself, so not listed under For you.
   await openComponents(page, 'features', 'you');
-  await page.getByTestId('feature-shown-marks').uncheck();
+  await expect(page.getByTestId('component:feature:search')).toBeVisible();
+  await expect(page.getByTestId('component:feature:marks')).toHaveCount(0);
   await page.getByTestId('settings-close').click();
-  await expect(page.getByTestId('feature-mark')).toHaveCount(0);
-  await expect(page.getByTestId('editor').locator('.marks-mark')).toHaveCount(0);
-  expect(marksIn(path)).toHaveLength(1);
-  await openComponents(page, 'features', 'you');
-  await page.getByTestId('feature-shown-marks').check();
-  await page.getByTestId('settings-close').click();
-  await expect(page.getByTestId('feature-mark')).toHaveCount(1);
 
   // Its settings for the workspace, drawn by it on its page in Settings › Components (0585), opened from its name.
   await openComponents(page);
@@ -125,7 +120,8 @@ test('a feature: on for the workspace, in the document, its panel, menus and set
 
 test('Settings says which components build on which (0146)', async ({ page }) => {
   await page.goto(`/?token=${E2E.token}&name=Ada`);
-  await openComponents(page);
+  // Under All: Marks the workspace's (kept beside documents), Mark lengths a person's (0592: its manifest says none, and it keeps nothing).
+  await openComponents(page, 'features', 'all');
   // Mark lengths contributes to a point of the marks example's own: each says so on its page (0585), whether or not
   // either is on.
   await page.getByTestId('open-component-marks').click();

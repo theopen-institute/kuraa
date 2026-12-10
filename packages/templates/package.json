@@ -8,6 +8,7 @@
     "label": "Templates",
     "description": "Start new documents from templates. Make any folder a templates folder from its menu, or save a document as a template.",
     "onByDefault": true,
+    "scope": "workspace",
     "category": "writing",
     "host": "./src/index.ts",
     "page": "./src/client.ts",
@@ -25,7 +26,9 @@
     },
     "uses": {
       "kuraa.draft-text": "1.0",
-      "kuraa.file-marks": "1.0"
+      "kuraa.file-marks": "1.0",
+      "shapes.set-aside": "1.0",
+      "shapes.workspace": "1.1"
     },
     "may": ["workspace.edit", "workspace.create", "workspace.delete", "notify"]
   },
@@ -39,6 +42,7 @@
     "@kuraa-writer/feature-kit": "workspace:*",
     "@kuraa-writer/host-kit": "workspace:*",
     "@kuraa-writer/page-kit": "workspace:*",
+    "@kuraa-writer/shapes": "workspace:*",
     "vue": "^3.5.45",
     "yaml": "^2.9.1",
     "zod": "4.6.7"

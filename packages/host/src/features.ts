@@ -35,7 +35,7 @@ import type { Node } from 'prosemirror-model';
 import { z } from 'zod';
 import { creditFor } from './committer.js';
 import { HttpError, NotAllowed } from './errors.js';
-import { CORE_POINTS, manifestSchema, scopeProblem, serves, type Manifest } from './manifest-schema.js';
+import { CORE_POINTS, manifestSchema, scopeOf, scopeProblem, serves, type Manifest } from './manifest-schema.js';
 import { featureCacheDir } from './computer-cache.js';
 import { stable } from './featureFiles.js';
 import { findRoute, overlapping, type FoundRoute } from './feature-routes.js';
@@ -300,14 +300,15 @@ export function knownFeatures(features: readonly HostFeature[] = [], manifests: 
     const parsed = manifestSchema.safeParse(m);
     if (parsed.success) for (const id of parsed.data.brings?.features ?? []) named.set(id, parsed.data);
   }
-  const said = (m: Manifest | undefined) => ({
+  const said = (m: Manifest | undefined, half?: HostFeature) => ({
     ...(m?.label !== undefined ? { label: m.label } : {}),
     ...(m?.description !== undefined ? { description: m.description } : {}),
     ...(m?.onByDefault !== undefined ? { onByDefault: m.onByDefault } : {}),
     ...(m?.category !== undefined ? { category: m.category } : {}),
-    scope: m?.scope ?? 'workspace',
+    // Where it says none, a person's (0592), unless what it keeps is the workspace's; a host half with no manifest, a test's, a workspace's.
+    scope: scopeOf(m?.scope, half, m !== undefined),
   });
-  const halves = new Map(features.map((f): [string, KnownFeature] => [f.id, { ...f, label: f.id, ...said(named.get(f.id)) }]));
+  const halves = new Map(features.map((f): [string, KnownFeature] => [f.id, { ...f, label: f.id, ...said(named.get(f.id), f) }]));
   // In the manifests' order (the order components are listed), each a host half or, with none, its manifest's alone;
   // then any host half given without a manifest.
   const out: KnownFeature[] = [];
@@ -492,6 +493,8 @@ export class HostFeatures {
   /** Features open for the workspace, by id: each one's session, and what it listens to (told after things happen). */
   private readonly open = new Map<string, OpenFeature>();
   private closed = false;
+  /** Asked how features stand with no workspace open (`scoped`, 0417 §10). */
+  private noWorkspace = false;
   /** This host's person (refresh): whose own files are written here. */
   private me: string | null = null;
   /** The refresh under way, the next waiting for it (0189). */
@@ -791,10 +794,11 @@ export class HostFeatures {
   /**
    * The workspace has it on: its entry says so, or says nothing of a feature on by default (0087). A person's or a
    * device's feature is not the workspace's to say (0417 §10): its entry, if any, is not read, and the page says whether
-   * it is on for you or for this device.
+   * it is on for you or for this device; with no workspace open (`scoped`), not one whose host half has a part for the
+   * workspace (0592), as it has none to work on.
    */
   private onForWorkspace(id: string): boolean {
-    if (this.scopeOf(id) !== 'workspace') return true;
+    if (this.scopeOf(id) !== 'workspace') return !(this.noWorkspace && this.loaded.get(id)?.workspace !== undefined);
     const said = this.entries[id]?.on;
     return typeof said === 'boolean' ? said : this.loaded.get(id)?.onByDefault === true;
   }
@@ -814,17 +818,18 @@ export class HostFeatures {
 
   /**
    * Its settings for the workspace, as its parts are given them: what its schema makes of its entry in
-   * .kuraa/features.json (`HostFeature.settings`, 0417 §4), else the entry, without `on`; none for a person's or a
-   * device's.
+   * .kuraa/features.json (`HostFeature.settings`, 0417 §4), else the entry, without `on`. A person's feature has them
+   * too, where what it does keeps to something of the workspace's (0592: Running code's packages), though the workspace
+   * does not switch it; a device's has none.
    */
   settings(id: string): FeatureSettings {
-    if (this.scopeOf(id) !== 'workspace') return {};
+    if (this.scopeOf(id) === 'device') return {};
     return this.parsed.get(id) ?? this.keptSettings(id);
   }
 
   /** Its settings as the workspace keeps them: its entry, without `on` (what the page is told, and changes). */
   keptSettings(id: string): FeatureSettings {
-    if (this.scopeOf(id) !== 'workspace') return {};
+    if (this.scopeOf(id) === 'device') return {};
     const { on: _on, ...rest } = this.entries[id] ?? {};
     return rest as FeatureSettings;
   }
@@ -837,7 +842,7 @@ export class HostFeatures {
   private async parseSettings(): Promise<void> {
     for (const f of this.loaded.values()) {
       const schema = f.settings;
-      if (!schema || this.scopeOf(f.id) !== 'workspace') continue;
+      if (!schema || this.scopeOf(f.id) === 'device') continue;
       const kept = this.keptSettings(f.id);
       try {
         const r = await schema['~standard'].validate(kept);
@@ -1004,12 +1009,14 @@ export class HostFeatures {
    * Turn a feature on or off for the workspace, or change its settings: written
    * to .kuraa/features.json and committed (with its companions' suffixes
    * recorded, once on), for everyone in the workspace. Who may change that file may.
+   * A person's feature has settings for the workspace (0592), never its switch.
    */
   async setWorkspace(id: string, change: { on?: boolean; settings?: FeatureSettings }, by: Person | null): Promise<FeatureStatus> {
     const f = this.loaded.get(id);
     if (!f) throw new HttpError(404, `No feature "${id}" here`);
-    // A person's or a device's (0417 §10): not switched for a workspace, nor given its settings.
-    if (f.scope !== 'workspace') throw new HttpError(409, `${f.label} is switched on ${f.scope === 'person' ? 'for each person, in Settings › Components, under For you' : 'for each device, in Settings › Host'}, not for a workspace`);
+    // A person's or a device's (0417 §10): not switched for a workspace; a device's not given its settings either.
+    if (f.scope === 'device' || (f.scope === 'person' && change.on !== undefined)) throw new HttpError(409, `${f.label} is switched on ${f.scope === 'person' ? 'for each person, in Settings › Components, under For you' : 'for each device, in Settings › Host'}, not for a workspace`);
+    const switched = f.scope === 'workspace';
     if (!(await this.port.canWrite(FEATURES_FILE))) throw new NotAllowed(`Only someone who may change ${FEATURES_FILE} turns features on and off for this workspace`);
     await this.port.serial(async () => {
       await this.port.requireWritable();
@@ -1027,7 +1034,8 @@ export class HostFeatures {
       const byDefault = f.onByDefault === true;
       const on = change.on ?? (typeof was.on === 'boolean' ? was.on : byDefault);
       // Said only where it differs from the feature's default (0087): a feature on by default is turned off with `"on": false`.
-      const next: Entry = { ...settings, ...(on !== byDefault ? { on } : {}) };
+      // A person's: its settings alone, any `on` once written for it dropped, as no workspace switches it (0592).
+      const next: Entry = { ...settings, ...(switched && on !== byDefault ? { on } : {}) };
       if (Object.keys(next).length) entries[id] = next;
       else delete entries[id];
       const recorded = await this.readRecorded();
@@ -1087,11 +1095,13 @@ export class HostFeatures {
   /**
    * How each person's and device's feature stands with no workspace open (0417 §10: GET /hub/api/features), for the
    * page to run those on for you or for this device there too: what the features and manifests given say, nothing
-   * read of a workspace. A feature they require that is a workspace's is not on without one.
+   * read of a workspace. A feature they require that is a workspace's is not on without one; nor is a person's whose
+   * host half has a part for the open workspace (0592: Corkboard, Search), with none to work on.
    */
   static scoped(features: HostFeature[], manifests: readonly unknown[], log: (message: string) => void): FeatureStatus[] {
     const known = new HostFeatures({ log } as Pick<FeaturePort, 'log'> as FeaturePort, features, manifests);
     known.closed = true;
+    known.noWorkspace = true;
     known.entries = Object.fromEntries([...known.loaded.values()].filter((f) => f.scope === 'workspace').map((f) => [f.id, { on: false }]));
     return [...known.loaded.values()].filter((f) => f.scope !== 'workspace').map((f) => known.statusOf(f, false));
   }

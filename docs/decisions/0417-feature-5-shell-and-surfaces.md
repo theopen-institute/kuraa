@@ -932,6 +932,10 @@ from the code, as it works out the points.
 
 ### 10. Scope: device, person, workspace
 
+*Since [0592](0592-components-say-where-they-are-relevant.md):* a manifest saying none is a person's (unless its host
+half keeps a room or companions), and a person's feature may have a part for the workspace, and settings for one; a
+workspace's is one that changes how the workspace is organised.
+
 The manifest says where a feature is switched on (0418 §8):
 
 - `"scope": "workspace"`: the default, as today;

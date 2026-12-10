@@ -1,7 +1,8 @@
 // Scope (0417 §10): where a feature is switched on, its manifest's `scope`. A workspace's in its .kuraa/features.json, as
-// before; a person's and a device's not by any workspace (an entry there is not read, and the workspace's switch refuses
-// them), their host parts held to what the scope allows (a device's none, a person's its part for the person alone),
-// said as a component is loaded; how they stand with no workspace open, for the page to run them there too; and a
+// before; a person's and a device's not by any workspace (an entry's `on` there is not read, and the workspace's switch
+// refuses them, though a person's keeps settings there, 0592), their host parts held to what the scope allows (a
+// device's none, a person's nothing a workspace shares), said as a component is loaded; a manifest saying none read as a
+// person's (0592); how they stand with no workspace open, for the page to run them there too; and a
 // device's switched on this device, kept by its hub, which its notices follow.
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
@@ -51,24 +52,36 @@ describe('scope in the manifest (0417 §10)', () => {
     expect(manifestProblem({ id: 'acme.sepia', theme: './theme.json', requires: { 'kuraa.theme': '1.0' }, scope: 'device' }, null)).toMatch(/"scope", "category"\) but brings none/);
   });
 
-  it('refuses a device’s feature with a host part, and a person’s with a workspace’s part, saying why', () => {
+  it('refuses a device’s feature with a host part, and a person’s with what a workspace shares, saying why', () => {
     const taps = defineHost({ id: 'taps', person: () => ({}) });
     expect(() => new HostFeatures({ log } as never, [taps], [manifestOf('taps', { scope: 'device' })])).toThrow(/the feature "taps": a device's feature \("scope": "device"\) has no host part/);
+    const shared = defineHost({ id: 'mine', workspace: () => ({}), companions: ['.mine'] });
+    expect(() => new HostFeatures({ log } as never, [shared], [manifestOf('mine', { scope: 'person' })])).toThrow(/a person's feature \("scope": "person"\) has no "companions": what everyone in a workspace shares is the workspace's/);
+    // A part for the open workspace and one for the person are what a person's may have (0592).
     const mine = defineHost({ id: 'mine', workspace: () => ({}), person: () => ({}) });
-    expect(() => new HostFeatures({ log } as never, [mine], [manifestOf('mine', { scope: 'person' })])).toThrow(/a person's feature \("scope": "person"\) has no "workspace": .*its part for the person \("person"\) alone/);
-    // Its part for the person alone is what a person's may have.
-    expect(() => new HostFeatures({ log } as never, [defineHost({ id: 'mine', person: () => ({}) })], [manifestOf('mine', { scope: 'person' })])).not.toThrow();
+    expect(() => new HostFeatures({ log } as never, [mine], [manifestOf('mine', { scope: 'person' })])).not.toThrow();
+  });
+
+  it('is a person’s where the manifest says none, but the workspace’s where its host half keeps what a workspace shares (0592)', () => {
+    const reads = defineHost({ id: 'reads', workspace: () => ({}) });
+    const keeps = defineHost({ id: 'keeps', workspace: () => ({}), companions: ['.keeps'] });
+    const known = new HostFeatures({ log } as never, [reads, keeps], [manifestOf('reads', { scope: null }), manifestOf('keeps', { scope: null }), pageOnly('page')]);
+    expect(['reads', 'keeps', 'page'].map((id) => known.scopeOf(id))).toEqual(['person', 'workspace', 'person']);
+    // A host half given with no manifest at all, a test's, is a workspace's, as before.
+    expect(new HostFeatures({ log } as never, [defineHost({ id: 'bare', workspace: () => ({}) })], []).scopeOf('bare')).toBe('workspace');
   });
 
   it('refuses a component whose host half is not what its scope allows, as it is loaded (and so as check loads it)', async () => {
     const at = temp('kuraa-scope-component-');
-    const cases = [['device', /a device's feature \("scope": "device"\) has no host part/], ['person', /a person's feature \("scope": "person"\) has no "workspace"/]] as const;
+    const cases = [['device', /a device's feature \("scope": "device"\) has no host part/], ['person', /a person's feature \("scope": "person"\) has no "companions"/]] as const;
     for (const [scope, said] of cases) {
       const dir = join(at, scope);
       cpSync(join(import.meta.dirname, 'fixtures', 'acme-cloud'), dir, { recursive: true });
       const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { kuraa: Record<string, unknown> };
       pkg.kuraa.scope = scope;
       writeFileSync(join(dir, 'package.json'), JSON.stringify(pkg));
+      // What a workspace shares: its companions.
+      writeFileSync(join(dir, 'host.mjs'), "export default { id: 'acme.cloud', workspace: () => ({}), companions: ['.cloud'] };\n");
       const loaded = await loadComponents([dir], { tolerant: true, from: 'folder' });
       expect(loaded.components[0]!.problem).toMatch(said);
       expect(loaded.features).toEqual([]);
@@ -89,7 +102,7 @@ describe('a person’s and a device’s feature for a workspace (0417 §10)', ()
     writeFileSync(join(dir, '.kuraa', 'features.json'), JSON.stringify({ taps: { on: false, strong: true }, theme: { on: false } }));
     git('add', '-A');
     git('commit', '-q', '-m', 'Initial');
-    const running: RunningHost = await startHost({ dir, timings: FAST, features: [], manifests: [pageOnly('taps', { scope: 'device', onByDefault: true }), pageOnly('theme', { scope: 'person' }), pageOnly('words', { onByDefault: true })] });
+    const running: RunningHost = await startHost({ dir, timings: FAST, features: [], manifests: [pageOnly('taps', { scope: 'device', onByDefault: true }), pageOnly('theme', { scope: 'person' }), pageOnly('words', { scope: 'workspace', onByDefault: true })] });
     closing.push(() => running.close());
     const json = async (path: string, init: RequestInit = {}) => {
       const r = await fetch(`${running.url}${path}`, { ...init, headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json' } });
@@ -103,12 +116,20 @@ describe('a person’s and a device’s feature for a workspace (0417 §10)', ()
     expect(features.find((f) => f.id === 'words')!.scope).toBeUndefined();
     expect(await json('/api/features/taps', { method: 'PATCH', body: JSON.stringify({ on: false }) })).toEqual({ status: 409, body: { error: 'taps is switched on for each device, in Settings › Host, not for a workspace' } });
     expect((await json('/api/features/theme', { method: 'PATCH', body: JSON.stringify({ on: false }) })).body.error).toBe('theme is switched on for each person, in Settings › Components, under For you, not for a workspace');
+    // A person's has settings for the workspace all the same (0592: Running code's packages), never its switch: the
+    // `on` a workspace from before wrote for it dropped as they are saved.
+    const changed = await json('/api/features/theme', { method: 'PATCH', body: JSON.stringify({ settings: { packages: ['dplyr'] } }) });
+    expect(changed.status).toBe(200);
+    expect(changed.body).toMatchObject({ on: true, scope: 'person', settings: { packages: ['dplyr'] } });
+    expect(JSON.parse(readFileSync(join(dir, '.kuraa', 'features.json'), 'utf8')).theme).toEqual({ packages: ['dplyr'] });
+    // A device's has none.
+    expect((await json('/api/features/taps', { method: 'PATCH', body: JSON.stringify({ settings: { strong: false } }) })).status).toBe(409);
   });
 
   it('stands with no workspace open as the features and manifests say: on, but where it requires a workspace’s', () => {
     const scoped = HostFeatures.scoped([], [
       pageOnly('taps', { scope: 'device', onByDefault: true }),
-      pageOnly('marks', { provides: { 'marks.notes': '1.0' } }),
+      pageOnly('marks', { scope: 'workspace', provides: { 'marks.notes': '1.0' } }),
       pageOnly('notes', { scope: 'person', requires: { 'marks.notes': '1.0' } }),
       pageOnly('theme', { scope: 'person' }),
     ], log);
@@ -116,13 +137,20 @@ describe('a person’s and a device’s feature for a workspace (0417 §10)', ()
     expect(scoped[1]!.requires).toContain('marks');
     expect(scoped[0]).toMatchObject({ onByDefault: true, mayChange: false, settings: {} });
   });
+
+  it('is off with no workspace open where a person’s has a part for the workspace, with nothing to work on (0592)', () => {
+    const cards = defineHost({ id: 'cards', workspace: () => ({}) });
+    const yours = defineHost({ id: 'yours', person: () => ({}) });
+    const scoped = HostFeatures.scoped([cards, yours], [manifestOf('cards', { scope: 'person', onByDefault: true }), manifestOf('yours', { scope: 'person', onByDefault: true }), pageOnly('find', { scope: 'person', onByDefault: true })], log);
+    expect(scoped.map((s) => [s.id, s.on])).toEqual([['cards', false], ['yours', true], ['find', true]]);
+  });
 });
 
 describe('a device’s features, switched on this device (0417 §10)', () => {
   it('are kept by the hub, apart from its other settings; said with no workspace open; its notices follow them', async () => {
     const base = temp('kuraa-scope-hub-');
     const app = join(base, 'app');
-    const manifests = [pageOnly('notifications', { scope: 'device', onByDefault: true }), pageOnly('theme', { scope: 'person', onByDefault: true }), pageOnly('words', { onByDefault: true })];
+    const manifests = [pageOnly('notifications', { scope: 'device', onByDefault: true }), pageOnly('theme', { scope: 'person', onByDefault: true }), pageOnly('words', { scope: 'workspace', onByDefault: true })];
     const h: RunningHub = await startHub({ defaultRoot: join(base, 'workspaces'), registry: join(app, 'workspaces.json'), settings: new SettingsStore(join(app, 'settings.json'), {}, app), hosts: { timings: FAST, features: [], manifests } });
     closing.push(() => h.close());
     const call = async (path: string, init: RequestInit = {}) => {

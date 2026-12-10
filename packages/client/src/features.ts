@@ -1,7 +1,6 @@
 // Features in the page (docs/decisions/0082-annotations.md; 0417 §3): their page parts (definePage), which the shell
 // passes (mountApp's `features`) and components bring, used only where the host has the feature loaded and on for the
-// workspace, and this person has not hidden it; a person's or a device's feature where it is on for you or this device
-// (0417 §10). Each part is run as a record of 5.0's shape (RunningFeature): its contributions, its services and its
+// workspace; a person's or a device's feature where it is on for you or this device (0417 §10, 0592). Each part is run as a record of 5.0's shape (RunningFeature): its contributions, its services and its
 // styles while it runs. What it is given (PageContext) is made here, from what the app gives: the host's API, you,
 // notices, the window's primitives, the workspace's files, and what the core gives every part.
 import { POINTS, browserStorage, contributionsTo, versionParts, inUseWith, passedOver, type Contributed, type Contribution, type CoreHost, type CoreService, type ContributionPoint, type Extending, type FeatureWindow, type NavigationFile, type Elsewhere, type FeaturePoints, type FeatureStatus, type Json, type MatchTarget, type Moment, type Budget, type OpenIn, type PaletteCommand, type Person, type SettingsPlace, type Page, type PageContext, type PageDrag, type PageFiles, type PagePart, type PageWindow, type FileMark, KURAA_ROOMS, type RoomsService, KURAA_BLOCKS, KURAA_FORMATS, type BlocksService, type DocumentFiles, type EditorCommand, type FormatsService, type ProviderSlot, type ShellProviders } from '@kuraa-writer/page-kit';
@@ -72,7 +71,10 @@ export function featureNotServed(points: FeaturePoints | undefined): string | nu
 /** What the device must offer for a feature to be any use (0369): the platform's points its manifest requires (0403). */
 const platformNeeds = (points: FeaturePoints | undefined): { [point: string]: string } => Object.fromEntries(Object.entries(points?.requires ?? {}).filter(([p]) => p.startsWith('platform.')));
 
-/** The features this person has hidden, in this browser (Settings › Components, You). */
+/**
+ * The features this person hid, in this browser, before 0592: read only to carry them over (hiddenAsChoices), as a
+ * workspace's feature is no longer hidden for one person, and one that was hidden is now a person's, switched off.
+ */
 export function loadHiddenFeatures(): string[] {
   try {
     const v = JSON.parse(browserStorage().local.get(HIDDEN_KEY) ?? '[]') as unknown;
@@ -289,21 +291,32 @@ export function chosenOn(status: Pick<FeatureStatus, 'id' | 'scope' | 'onByDefau
   return scope === 'workspace' || (choices[scope][status.id] ?? status.onByDefault === true);
 }
 
+/**
+ * The features someone hid before 0592, carried over to their switches for themselves: each hidden one that is now a
+ * person's, switched off for them where they had not switched it already; a workspace's no longer hidden (it is how
+ * the workspace is organised, there for everyone in it), and one this host does not have let go. The switches as they
+ * were where nothing changes.
+ */
+export function hiddenAsChoices(hidden: readonly string[], status: readonly Pick<FeatureStatus, 'id' | 'scope'>[], chosen: Readonly<Record<string, boolean>>): Readonly<Record<string, boolean>> {
+  const off = hidden.filter((id) => status.find((s) => s.id === id)?.scope === 'person' && chosen[id] === undefined);
+  return off.length ? { ...chosen, ...Object.fromEntries(off.map((id) => [id, false])) } : chosen;
+}
+
 /** Page parts passed over for their version, said once each in the console (0189). */
 const saidOtherVersion = new Set<string>();
 
 /**
  * The page parts to use: written for a page contract this page serves, with their feature loaded and on for the
- * workspace, and not hidden by this person, nor any feature it requires (0146: the host has already counted those
- * that are off), and with all this device offers that its manifest requires (0369, 0403: `platform.menuBar`). In the
- * order the host lists them. A person's or a device's feature (0417 §10) is on as switched for you or for this device
- * (`choices`), not hidden.
+ * workspace, and every feature it requires (0146: the host has already counted those that are off), and with all this
+ * device offers that its manifest requires (0369, 0403: `platform.menuBar`). In the order the host lists them. A
+ * person's or a device's feature (0417 §10) is on as switched for you or for this device (`choices`); a workspace's for
+ * everyone in it, as it is how the workspace is organised (0592: no longer hidden for one person).
  */
-export function activeFeatures(parts: Record<string, RunningFeature>, status: FeatureStatus[], hidden: string[], contexts: FeatureContexts, choices: FeatureChoices = NO_CHOICES): ActiveFeature[] {
+export function activeFeatures(parts: Record<string, RunningFeature>, status: FeatureStatus[], contexts: FeatureContexts, choices: FeatureChoices = NO_CHOICES): ActiveFeature[] {
   const by = new Map(status.map((s) => [s.id, s]));
   const usable = (x: string) => {
     const s = by.get(x);
-    return !!s?.on && ((s.scope ?? 'workspace') === 'workspace' ? !hidden.includes(x) : chosenOn(s, choices));
+    return !!s?.on && chosenOn(s, choices);
   };
   const inUse = (id: string) => inUseWith(id, usable, (x) => by.get(x)?.requires);
   const out: ActiveFeature[] = [];
@@ -326,7 +339,7 @@ export function activeFeatures(parts: Record<string, RunningFeature>, status: Fe
 export interface FeatureRelations {
   /** The features it requires (those providing the points of others' its manifest requires, as the host says). */
   needs: string[];
-  /** Of those, what is off here, or hidden by you: why it is not in use. */
+  /** Of those, what is off here, or switched off for you or this device: why it is not in use. */
   waitingFor: string[];
   /** The features whose points it contributes to, on either part. */
   addsTo: string[];
@@ -351,7 +364,7 @@ const fromKey = (key: string): { id: string; version: number } => ({ id: key.sli
  * gave while it runs). A contribution reaches only a point on its own part; which part offers a point the manifest
  * does not say, so each is taken to.
  */
-export function featureRelations(status: FeatureStatus[], parts: Record<string, RunningFeature>, hidden: string[] = [], platform: Platform = NO_PLATFORM): Map<string, FeatureRelations> {
+export function featureRelations(status: FeatureStatus[], parts: Record<string, RunningFeature>, choices: FeatureChoices = NO_CHOICES, platform: Platform = NO_PLATFORM): Map<string, FeatureRelations> {
   const label = (id: string) => status.find((s) => s.id === id)?.label ?? id;
   const owner = (point: string) => point.slice(0, point.indexOf('.'));
   // Its own points, as its manifest says them (0403), each in its major: the manifest does not say which part offers
@@ -367,7 +380,10 @@ export function featureRelations(status: FeatureStatus[], parts: Record<string, 
   const out = new Map<string, FeatureRelations>();
   for (const s of status) {
     const needs = (s.requires ?? []).map(label);
-    const waitingFor = (s.requires ?? []).filter((r) => !status.find((x) => x.id === r)?.on || hidden.includes(r)).map(label);
+    const waitingFor = (s.requires ?? []).filter((r) => {
+      const x = status.find((y) => y.id === r);
+      return !x?.on || !chosenOn(x, choices);
+    }).map(label);
     const same = (a: { id: string; version: number }, b: { id: string; version: number }) => a.id === b.id && a.version === b.version;
     const addsTo = new Set<string>();
     const builtOnBy = new Set<string>();

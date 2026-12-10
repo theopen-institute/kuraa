@@ -2630,6 +2630,9 @@ importers:
       minisearch:
         specifier: ^7.2.0
         version: 7.2.0
+      re2js:
+        specifier: ^2.10.0
+        version: 2.10.0
       vue:
         specifier: ^3.5.45
         version: 3.5.45(typescript@6.0.3)
@@ -6740,6 +6743,10 @@ packages:
 
   random-array-iterator@1.0.0:
     resolution: {integrity: sha512-u7xCM93XqKEvPTP6xZp2ehttcAemKnh73oKNf1FvzuVCfpt6dILDt1Kxl1LeBjm2iNIeR49VGFhy4Iz3yOun+Q==}
+
+  re2js@2.10.0:
+    resolution: {integrity: sha512-/P6FNnLbHjXJMRF1dPoZoVTyHvFcuVhbDpzml9DPMlbeErYlZ18GueAaG9GhYhAm/9AN7i7Y6crmDrLX0DeJ4Q==}
+    engines: {node: '>=20.0.0'}
 
   readdirp@5.1.1:
     resolution: {integrity: sha512-Kko+Y5XQ6fM+Ce3dq3m9YGxnacYZYl9cA1wZjaF3Vbry2L3i1qVg8+CAgNPsXRArPMUMCaOR7oa9Nqntc43JKA==}
@@ -11804,6 +11811,8 @@ snapshots:
   raf-schd@4.0.3: {}
 
   random-array-iterator@1.0.0: {}
+
+  re2js@2.10.0: {}
 
   readdirp@5.1.1: {}
 

@@ -51,6 +51,7 @@ export const SEARCH = defineRoute({
     total: z.number().nullable().optional(),
     conditions: z.array(Condition).optional(),
     reading: z.number().optional(),
+    problem: z.string().optional(),
   }),
 });
 

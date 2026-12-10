@@ -127,6 +127,62 @@ test('search finds a regular expression between slashes, and keeps what it finds
   await expect(input).toHaveValue(`/reef-\\d+-${id}/`);
 });
 
+test('a result opens its file with the match marked in the middle of the page, from one match to the next (0595)', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const word = `lagoon${id}`;
+  const doc = `runs/centre-${id}.md`;
+  const filler = (n: number) => 'A filler paragraph about the shore and the tide coming in.\n\n'.repeat(n);
+  const other = `runs/centre-other-${id}.md`;
+  const content = `---\ntitle: Lagoon ${id}\n---\n\n${filler(30)}The first ${word} was shallow.\n\n${filler(30)}The second ${word} was deep.\n\n${filler(30)}`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: doc, content }) })).status).toBe(201);
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path: other, content: 'Something else.\n' }) })).status).toBe(201);
+
+  await page.goto(`/?token=${E2E.token}&name=Searcher&email=s%40example.org`);
+  await expect(page.getByTestId(`file:${doc}`)).toBeVisible();
+  await page.keyboard.press(`${MOD}+Shift+F`);
+  const panel = page.getByTestId('search-panel');
+  await page.getByTestId('search-input').fill(word);
+  await expect(panel.getByTestId('search-summary')).toHaveText('Found in 1 file.');
+  await expect(panel.getByTestId(`search-file:${doc}`).getByTestId('search-match')).toHaveCount(2);
+  const marked = page.getByTestId('editor').locator('.search-match-shown');
+  /** Where the marked match's middle is, as a share of the height of what the page shows (0.5: its middle). */
+  const where = () => marked.evaluate((m) => {
+    let s = m.parentElement;
+    while (s && !['auto', 'scroll'].includes(getComputedStyle(s).overflowY)) s = s.parentElement;
+    const box = s!.getBoundingClientRect();
+    const r = m.getBoundingClientRect();
+    return Math.round(((r.top + r.bottom) / 2 - box.top) / box.height * 100) / 100;
+  });
+  const lines = panel.getByTestId(`search-file:${doc}`).getByTestId('search-match');
+
+  // Opened at the first: marked, selected, in the middle.
+  await lines.nth(0).click();
+  await expect(marked).toHaveText(word);
+  await expect(page.getByTestId('editor').locator('p', { hasText: 'shallow' }).locator('.search-match-shown')).toHaveCount(1);
+  await expect.poll(where).toBeGreaterThan(0.4);
+  expect(await where()).toBeLessThan(0.6);
+  // The document already open: the second, far below, the first no longer marked.
+  await lines.nth(1).click();
+  await expect(page.getByTestId('editor').locator('p', { hasText: 'deep' }).locator('.search-match-shown')).toHaveCount(1);
+  await expect(marked).toHaveCount(1);
+  await expect.poll(where).toBeGreaterThan(0.4);
+  expect(await where()).toBeLessThan(0.6);
+  await expect.poll(() => page.evaluate(() => window.getSelection()?.toString())).toBe(word);
+  // Another file opened, then the first match: the place the document was left at is put back as it opens again, and
+  // the match is shown over it.
+  await page.getByTestId('sidebar-back').click();
+  await page.getByTestId(`file:${other}`).click();
+  await expect(page.getByTestId('editor')).toContainText('Something else.');
+  await page.keyboard.press(`${MOD}+Shift+F`);
+  await lines.nth(0).click();
+  await expect(page.getByTestId('editor').locator('p', { hasText: 'shallow' }).locator('.search-match-shown')).toHaveCount(1);
+  await expect.poll(where).toBeGreaterThan(0.4);
+  expect(await where()).toBeLessThan(0.6);
+  // A click in the text: the mark goes.
+  await page.getByTestId('editor').locator('p', { hasText: 'shallow' }).click();
+  await expect(marked).toHaveCount(0);
+});
+
 test('search lists the best files first, and more of them when asked', async ({ page }) => {
   const id = Date.now().toString(36);
   const word = `limpet${id}`;

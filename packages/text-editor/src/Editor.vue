@@ -27,6 +27,7 @@ import { baseKeymap } from 'prosemirror-commands';
 import { gapCursor } from 'prosemirror-gapcursor';
 import { DELIBERATE_EDIT, type FormatEditor } from '@kuraa-writer/prosemirror-kit';
 import { caretPlace } from './caretPlace.js';
+import { centreOn, matchShown, showMatch } from './matchShown.js';
 import { CITING_SERVICE, editorContext, historyKeys, nodeViewsFor, questionsOf } from './editing.js';
 import { cursorOnOpening, headerPlugins, openHeader } from './docHeader.js';
 import { SourceEditor } from './SourceEditor.js';
@@ -443,8 +444,9 @@ function restorePlace(v: EditorView, place: Place) {
   if (scroller.value) scroller.value.scrollTop = place.scroll;
   // Again once the formatting bar over the text is back (0396): drawn as the editor is, a moment after this, it makes
   // the text's box shorter and its top lower; set before it, a place near the end was clamped short of where it was.
+  // Not where something was asked to be shown as it opened (a search's match, 0595), which is shown over it.
   void nextTick(() => {
-    if (scroller.value && view.value === v) scroller.value.scrollTop = place.scroll;
+    if (scroller.value && view.value === v && !revealAsked) scroller.value.scrollTop = place.scroll;
   });
 }
 
@@ -597,7 +599,8 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     // Read-only as one rule (0066): no change made on this page reaches the document while the person may not change it.
     const guard = readOnlyGuard(() => !!readOnly.value, pm.isRemote);
     // Where the line being written sits on the screen (caretPlace.ts, 0558): out of the bottom quarter, and kept where it is as the text is laid out anew.
-    const state = EditorState.create({ schema: type.schema, plugins: [...pm.plugins(), guard, ...plugins, blackClipboard(type.schema), escapeUntaken(), caretPlace()] });
+    // A search's match shown marked, in the middle of the page (matchShown.ts, 0595).
+    const state = EditorState.create({ schema: type.schema, plugins: [...pm.plugins(), guard, ...plugins, blackClipboard(type.schema), escapeUntaken(), caretPlace(), matchShown()] });
     // A document's language is its own: none until its header or its words say (0274).
     declaredLanguage = null;
     shownLanguage = null;
@@ -861,7 +864,17 @@ function applyReveal() {
   pendingReveal = null;
   if (!range) return;
   v.focus();
-  v.dispatch(v.state.tr.setSelection(selectionFor(v.state.doc, range)).scrollIntoView());
+  // Marked, selected and in the middle of the page (0595), not scrolled only as far as it takes to be in sight (at the
+  // page's edge). Again a frame later, while it is still as shown: what the page draws as the document opens (the
+  // formatting bar, the place it was last left at, a tab's) may move it meanwhile. Later layout (a picture loaded) keeps
+  // it where it is on the screen (caretPlace.ts).
+  const selection = selectionFor(v.state.doc, range);
+  v.dispatch(showMatch(v.state.tr.setSelection(selection), range));
+  centreOn(v, range);
+  const shown = v.state;
+  requestAnimationFrame(() => {
+    if (!v.isDestroyed && view.value === v && v.state.selection.eq(shown.selection) && v.state.doc.eq(shown.doc)) centreOn(v, { from: v.state.selection.from, to: v.state.selection.to });
+  });
 }
 watch(view, applyReveal, { flush: 'post' });
 // A range of the file's text to show selected, once the document is open (a feature's openFile: 0082).

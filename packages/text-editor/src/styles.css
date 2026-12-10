@@ -276,6 +276,10 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 /* The caret in the accent; what is chosen tinted with it (0558). */
 .editor-prose { caret-color: var(--accent); }
 .editor-prose ::selection { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+/* A search's match shown (0595): find's current match's colour, flashed brighter as it is come to, until the text is clicked or typed in. */
+.search-match-shown { background: rgb(250 160 21 / 0.45); border-radius: var(--r-2); box-shadow: 0 0 0 2px rgb(250 160 21 / 0.45); animation: search-match-shown 1.2s ease-out; }
+@keyframes search-match-shown { 0%, 30% { background: rgb(250 160 21 / 0.9); box-shadow: 0 0 0 4px rgb(250 160 21 / 0.6); } }
+@media (prefers-reduced-motion: reduce) { .search-match-shown { animation: none; } }
 /* The cursor between two blocks it can't be in (two tables, two code blocks): a short line, blinking as the caret does,
    halfway down the space below the block before it (the 1em under a table or a code block). */
 .editor-prose .ProseMirror-gapcursor { display: none; pointer-events: none; position: absolute; }

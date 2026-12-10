@@ -55,12 +55,16 @@ interface ShapeHeading {
     id: string | null;
     words: string[];
 }
-/** A named part of a shape. */
+/**
+ * A named part of a shape. A section or an item may say what it is called, for people (`label: Claim`; `called`,
+ * @since 4.5): what a control adding one says (*＋ Claim*), else its heading's words, else its name.
+ */
 type ShapePart = {
     name: string;
     kind: 'section';
     heading: ShapeHeading;
     content: ShapeExpr | null;
+    called?: string | null;
 } | {
     name: string;
     kind: 'item';
@@ -68,6 +72,7 @@ type ShapePart = {
         doclink: string[];
     } | null;
     content: ShapeExpr | null;
+    called?: string | null;
 } | {
     name: string;
     kind: 'div';
@@ -280,6 +285,20 @@ declare function shapePartName(shape: Shape, name: string): string;
  * stays editable: only what held is kept.
  */
 declare function guardRefuses(shape: Shape, before: ShapeResult, after: ShapeResult): ShapeFinding | null;
+/**
+ * What a section takes, read from its content expression (0607): the items of its lists (the part they are, and
+ * whether the first list it names is a task list), and the sections it takes as named groups of them (a section part
+ * whose heading names neither words nor an id: any heading, its words the group's name). What a control adding one
+ * offers, for any shape; nothing where its part says no content.
+ */
+interface ShapeTakes {
+    items: {
+        part: string;
+        task: boolean;
+    } | null;
+    groups: string[];
+}
+declare function partTakes(shape: Shape, name: string): ShapeTakes;
 /** Every match of a part, however deep. */
 declare function matchesOf(matches: readonly ShapeMatch[], part: string): ShapeMatch[];
 /**
@@ -291,5 +310,5 @@ declare function matchesOf(matches: readonly ShapeMatch[], part: string): ShapeM
  */
 declare function dateIn(value: unknown, time?: boolean): string | null;
 
-export { SHAPE_GUARDS, SHAPE_ID, SHAPE_VERSION_FIELD, appliesTo, checkShape, dateIn, guardRefuses, matchesOf, readExpr, readShape, shapePartName, starterBlocks, starterFields, versionWritten };
-export type { Shape, ShapeApplies, ShapeCheckInput, ShapeElement, ShapeExpr, ShapeField, ShapeFieldType, ShapeFinding, ShapeFindingCode, ShapeGuard, ShapeHeading, ShapeMatch, ShapePart, ShapeRepair, ShapeResult };
+export { SHAPE_GUARDS, SHAPE_ID, SHAPE_VERSION_FIELD, appliesTo, checkShape, dateIn, guardRefuses, matchesOf, partTakes, readExpr, readShape, shapePartName, starterBlocks, starterFields, versionWritten };
+export type { Shape, ShapeApplies, ShapeCheckInput, ShapeElement, ShapeExpr, ShapeField, ShapeFieldType, ShapeFinding, ShapeFindingCode, ShapeGuard, ShapeHeading, ShapeMatch, ShapePart, ShapeRepair, ShapeResult, ShapeTakes };

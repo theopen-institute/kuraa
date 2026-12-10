@@ -78,7 +78,7 @@ interface Acknowledgment {
 type PointVersion = `${number}.${number}`;
 /** format-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.format': "4.4";
+    readonly 'kuraa.format': "4.5";
     readonly 'kuraa.block': "1.2";
 }>;
 /**

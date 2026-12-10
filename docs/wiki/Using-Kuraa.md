@@ -537,6 +537,17 @@ kinds, each with what puts it right (*Arguments is missing — Add Arguments*, a
 keeps its three headings (deleting one is refused, and says why; their words are yours to change), and pressing Enter
 in its Observations list offers the observations and memos to link the new item to.
 
+Each of a concept map's three sections is a list of items (locations, claims, steps), and may be sorted into
+**categories** of your own: a heading inside the section, its items under it
+([0607](../decisions/0607-items-and-categories-in-place.md)). In the section you are writing in, its foot offers
+**＋ Claim** (or **＋ Location**, **＋ Step**) and **＋ Category**, and each category its own **＋ Claim**; a section
+with nothing in it yet shows them too. Enter at the end of a section's or a category's heading begins its first item.
+Point at an item or a category for its handle (⋮⋮) at its side: drag an item's to move it, or click either for a menu —
+move an item to another category, out of its own, up or down, or delete it; move a category up or down, remove it
+keeping what it holds, or delete it with everything in it. It is all still Markdown: a category is a `###` heading, its
+items a list, Next steps' items tasks (`- [ ]`). Any shape can ask for the same (a section part whose content names a
+list of items and a part with `heading: {}`, each with a `label:`), and gets the same controls.
+
 What each kind holds can be changed for a project. **Settings › Components › Shapes › Show the shapes…** lists every
 shape the workspace's documents may have: those its components bring and those written in it, each with which documents
 it applies to, how many, how firmly it is kept, and anything wrong in it. **Change for this workspace** on one of

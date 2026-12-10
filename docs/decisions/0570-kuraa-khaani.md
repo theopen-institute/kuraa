@@ -56,7 +56,9 @@ from: [doc:k7f3q2, doc:p0x9ab]
 **A concept map's three sections are its headings.** A new concept map begins with `## Observations`, `## Arguments`
 and `## Next steps`. What the dashboard reads of one: under Observations, each `###` heading a category and the list
 items under it its locations; under Arguments, each list item a claim; under Next steps, each list item a plan, a task
-list's `[x]` one done. A section missing or empty is a next step itself.
+list's `[x]` one done. A section missing or empty is a next step itself. (*Extended* by
+[0607](0607-items-and-categories-in-place.md): Arguments and Next steps take categories too, and each section's items
+and categories are added, moved and taken away in place.)
 
 **A project is a folder with a file in it,** `.kuraa-khaani.yml`, as a set is (0142): made from the folder's menu
 (**Make a Khaani project**), undone there (**No longer a Khaani project**, documents untouched). Its documents are those

@@ -430,7 +430,7 @@ it, and the local graph follows; the button at its top right shows the whole gra
 ## Document sets
 
 A **document set** is a folder whose documents are seen as one: right-click a folder for **Make a
-document set**, or choose **Create document set…** on ＋'s menu for a new one, by name ([0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)). Clicked, it shows as a **List**: a row
+document set**, or choose **Create document set…** on ＋'s menu for a new one, by name ([0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)). An ordinary folder's menu offers each kind (a document set, a templates folder, a Khaani project) together, after **Delete…**, and a folder that is one already offers only its way back to an ordinary folder ([0608](../decisions/0608-a-folder-of-a-kind-offered-its-way-back.md)). Clicked, it shows as a **List**: a row
 for each of its documents, with its title, its text below (an image by its description, and the images it has said
 first, as *2 images*; a - where there is nothing), and the set's columns, each a field of the
 documents' headers (a checkbox, text, a number, a date, a choice, tags), with a default for a document

@@ -17,7 +17,8 @@ export type ErrorKind =
   | 'exists'
   | 'not-found'
   | 'timeout'
-  | 'not-confirmed';
+  | 'not-confirmed'
+  | 'newer-data';
 
 /** Node's error codes (an errno's, or a network call's), by kind. */
 const BY_CODE: Record<string, ErrorKind> = {
@@ -36,6 +37,8 @@ const BY_CODE: Record<string, ErrorKind> = {
   EHOSTUNREACH: 'remote-unreachable',
   // The person did not say it was them when the system asked (0578: person.ts, IdentityNotConfirmed).
   KURAA_NOT_CONFIRMED: 'not-confirmed',
+  // Data a newer Kuraa wrote (0644: newerData.ts): this one is to be updated, nothing is damaged.
+  KURAA_NEWER_DATA: 'newer-data',
 };
 
 /**

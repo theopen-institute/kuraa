@@ -101,3 +101,19 @@ export function saveSettings(s: Settings): void {
 }
 
 export const isComplete = (s: Settings) => Boolean(s.name && s.hostUrl && s.token);
+
+/** The name this browser kept for the page's person (0173), as it is now; '' where none. */
+export function keptName(): string {
+  const name = readStored().name;
+  return typeof name === 'string' ? name : '';
+}
+
+/**
+ * Whether the name in `s` is one this browser kept alone (0637): none given for this page now (`overrides` or
+ * `defaults`: a link's, the app's, git's) says it. Such a name may be someone else's, kept by a folder or an address
+ * that is now another person's.
+ */
+export function nameOnlyKept(s: Settings, overrides: Partial<Settings> = {}, defaults: Partial<Settings> = {}): boolean {
+  const name = s.name.trim();
+  return !!name && name === keptName().trim() && name !== (overrides.name ?? '').trim() && name !== (defaults.name ?? '').trim();
+}

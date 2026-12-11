@@ -198,7 +198,7 @@ Each a merge of its own.
    - **Someone new** (here, and the People menu's **New Window As › Someone New…**): a folder of no one's signed in
      beside the others (`DevicePeople.signInNew`), never one another person is using or someone new is in, whose hub's
      welcome makes them (its *Who is using Kuraa?* without those signed in already, who have windows of their own).
-     Someone new who leaves before saying who they are is signed out as the app next starts, their folder free again.
+     Someone new who leaves before saying who they are is signed out as the app next starts, their folder free again (let go of since [0637](0637-someone-new-starts-afresh.md), never given to the next).
    - **Found in use** (2026-12-08): a window whose hub memory had closed said *Cannot reach the host* with nothing to
      bring it back, and its Sign Out… was in that same unreachable page; a second **Someone New…** made a second
      someone new beside the first. Now the shell tells the host whose window is in front (`DeviceHub.front`): theirs is

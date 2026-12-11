@@ -82,6 +82,52 @@ describe('the people on a device', () => {
     expect((await people.list()).map((p) => [p.name, p.signedIn])).toEqual([['Ada', false], ['Grace', true]]);
   });
 
+  it('never gives a folder someone was in to another, letting go of those no one is in (0637)', async () => {
+    const base = temp();
+    const root = join(base, 'kuraa');
+    const data = join(base, 'data');
+    const people = new DevicePeople(join(root, 'people.json'), [data]);
+    await createPerson('Ada', people.personFileOf(FIRST));
+    // Someone new who left before saying who they are, as a device kept them before 0637: listed, no one signed in to it.
+    const left = '0123456789abcdef';
+    const withLeft = (r = people.read()) => writeFileSync(people.file, JSON.stringify({ ...r, people: [...r.people, { folder: left, added: 1 }] }));
+    withLeft();
+    mkdirSync(people.folderOf(left), { recursive: true });
+    mkdirSync(DevicePeople.dataOf(data, left), { recursive: true });
+
+    // Someone new: a new folder, the one left let go of, with the app's for it (its hub's address among it).
+    const fresh = await people.signInNew();
+    expect(fresh).not.toBe(left);
+    expect(people.read().people.map((p) => p.folder)).toEqual([FIRST, fresh]);
+    expect(existsSync(people.folderOf(left))).toBe(false);
+    expect(existsSync(DevicePeople.dataOf(data, left))).toBe(false);
+
+    // Signed out before saying who they are: theirs let go of too.
+    mkdirSync(DevicePeople.dataOf(data, fresh), { recursive: true });
+    expect(await people.signOutAlso(fresh)).toBe(true);
+    expect(people.read().people.map((p) => p.folder)).toEqual([FIRST]);
+    expect(existsSync(people.folderOf(fresh))).toBe(false);
+    expect(existsSync(DevicePeople.dataOf(data, fresh))).toBe(false);
+
+    // Someone made beside the others is kept as they sign out.
+    const grace = await people.signInNew();
+    await createPerson('Grace', people.personFileOf(grace));
+    await people.signOutAlso(grace);
+    expect(people.read().people.map((p) => p.folder)).toEqual([FIRST, grace]);
+
+    // As the app starts: one left over let go of, and nothing else.
+    withLeft();
+    expect(await people.tidy()).toEqual([left]);
+    expect(await people.tidy()).toEqual([]);
+    expect(people.read().people.map((p) => p.folder)).toEqual([FIRST, grace]);
+
+    // The window's person signing out: a new folder, the one left over not taken.
+    withLeft();
+    const empty = await people.signOut();
+    expect([FIRST, grace, left]).not.toContain(empty);
+    expect(people.read().people.map((p) => p.folder)).toEqual([FIRST, grace, empty]);
+  });
+
   it('keeps someone whose keys were deleted by name, their folder theirs, until they are back or forgotten', async () => {
     const base = temp();
     const root = join(base, 'kuraa');
@@ -565,13 +611,17 @@ describe('signing someone else in from a page (0479, step 5)', () => {
       expect(another).not.toBe(n.folder);
       await people.signOutAlso(another);
 
-      // The app started again before they said who they are: signed out, their folder free for the next.
+      // The app started again before they said who they are: signed out, their folder let go of, never given to the
+      // next someone new (0637: what their page kept by it would be taken for the next one's).
       await device.stop();
       await device.ensure();
       await device.settled();
       expect(people.alsoSignedIn()).toEqual([grace]);
       expect([...device.alongside.keys()]).toEqual([grace]);
-      expect(await people.signInNew()).toBe(n.folder);
+      expect(people.read().people.map((p) => p.folder)).not.toContain(n.folder);
+      expect(existsSync(people.folderOf(n.folder))).toBe(false);
+      expect(existsSync(DevicePeople.dataOf(data, n.folder))).toBe(false);
+      expect(await people.signInNew()).not.toBe(n.folder);
     } finally {
       await device.stop();
     }

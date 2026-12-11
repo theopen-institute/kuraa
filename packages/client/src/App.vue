@@ -15,7 +15,7 @@ import { workspacePath } from '@kuraa-writer/kernel';
 import type { TreeFile, WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { useExternalOpen } from './externalOpen.js';
-import { isComplete, loadSettings, saveSettings, type Settings } from './settings.js';
+import { defaultSettings, isComplete, loadSettings, nameOnlyKept, saveSettings, type Settings } from './settings.js';
 import { loadFormatBar, saveEditorsOff, saveFormatBar } from './editor-choices.js';
 import { useNameInFiles } from './nameInFiles.js';
 import { useFormats } from './formats.js';
@@ -153,6 +153,14 @@ const { hubApi, workspaces: hub, canAdd, canOpenFolder, canChangeSettings, owner
 const askingWho = ref(editingSettings.value && !settings.value.name && !!settings.value.hostUrl && !!settings.value.token);
 if (askingWho.value) void whoFromHub().finally(() => (askingWho.value = false));
 
+/** A name kept here that the host has no identity for (0637): let go of, with what was kept with it, and the welcome shown. */
+function askWhoAgain() {
+  const s = { ...settings.value, name: '', email: '', color: defaultSettings().color };
+  saveSettings(s);
+  settings.value = s;
+  editingSettings.value = true;
+}
+
 async function whoFromHub() {
   const who = await askHubWho(hubApi.value);
   if (!who || !editingSettings.value || settings.value.name) return;
@@ -189,10 +197,20 @@ onBeforeUnmount(deviceBudget.stop);
 provide(BUDGET, deviceBudget);
 const savingBattery = () => deviceBudget.budget().battery === 'save';
 
-// You on this computer: an identity made for you from your name, the first time there is one (0038).
+// You on this computer: an identity made for you from your name, the first time there is one (0038). Never from a
+// name this browser kept alone, where the host has no identity (0637): it may be someone else's, kept by a folder or an
+// address that is now another person's (someone new who left before saying who they are). Asked again instead: the
+// welcome, with nothing of theirs in it.
+let nameUnasked = nameOnlyKept(settings.value, props.overrides, props.defaults) ? settings.value.name : null;
 watch(() => [settings.value.name, ready.value] as const, ([name, isReady]) => {
   if (!isReady || !name.trim()) return;
-  void personShellFor(api.value).then((p) => p && ensureIdentity(p, name)).catch(() => undefined);
+  const unasked = name === nameUnasked;
+  nameUnasked = null;
+  void personShellFor(api.value).then(async (p) => {
+    if (!p) return;
+    if (unasked && !(await p.get()).identity) return askWhoAgain();
+    await ensureIdentity(p, name);
+  }).catch(() => undefined);
 }, { immediate: true });
 
 // The open workspace: what the host says of it, its files, and the file open.

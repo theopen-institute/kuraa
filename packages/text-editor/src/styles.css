@@ -115,6 +115,8 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 .editor-at-cursor button:hover, .editor-at-cursor button:focus-visible { background: var(--accent-soft); }
 /* The file from disk while its room connects: read, not yet typed in. */
 .editor-preview { cursor: default; }
+/* Typed in while the room connects (0652): a page of text, as the live editor is. */
+.editor-preview.editor-preview-typed { cursor: text; }
 .editor-chunk-output, .editor-code-node-header { cursor: default; }
 /* The column (0274): so many characters of the document's face, its margins growing with the pane; a theme's width in rem (1.1) where it gives one.
    Its top clear of what floats over it (the tab's ‹ › and the ⋯, 8px down and 26px tall): the title well below them. */

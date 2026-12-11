@@ -40,7 +40,9 @@ Backspace straight afterwards undoes the conversion. The full list is in
 each button's keys in its tooltip, and hidden or shown again from the document's ⋯ menu
 ([decision 0396](../decisions/0396-a-formatting-bar-over-the-text.md)). It fades while you type and comes back when you
 move the pointer, select text or leave the text; **Fade the formatting bar while you type**, in Settings › Components,
-yours, Editor, turns that off ([decision 0525](../decisions/0525-a-quiet-formatting-bar.md)). Lists numbered by letters
+yours, Editor, turns that off ([decision 0525](../decisions/0525-a-quiet-formatting-bar.md)). A document can be typed
+in, the bar over it, as soon as its text shows, even while it is still connecting to a server far away
+([decision 0652](../decisions/0652-typed-in-as-it-opens.md)). Lists numbered by letters
 or Roman numerals in a file (`a)`, `(ii)`, `B.  `, `#.`) are lists in the editor as they are to Pandoc, and keep their
 numbering; a paragraph you type starting `a) ` stays a paragraph, and is saved so that Pandoc reads it as one too
 ([decision 0522](../decisions/0522-lettered-lists-as-pandoc-reads-them.md)).

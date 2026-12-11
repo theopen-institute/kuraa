@@ -104,7 +104,7 @@ test('an empty document says how to start; ⌘/ lists the cues and keys, from th
   await expect(sheet).toHaveCount(0);
 });
 
-test('a file shows at once from disk while its room connects; then it can be typed in', async ({ page }) => {
+test('a file shows at once from disk while its room connects, typed in at once (0652), the bar over it; typing goes on in the live editor', async ({ page }) => {
   const path = `runs/preview-${Date.now().toString(36)}.md`;
   await create(path, '# Preview\n\nRead before the room is ready.\n');
   await openApp(page);
@@ -120,13 +120,42 @@ test('a file shows at once from disk while its room connects; then it can be typ
   await expect(previewed).toContainText('Read before the room is ready.');
   await expect(page.getByText('Opening')).toHaveCount(0);
   await expect(page.getByTestId('editor')).toBeHidden();
+  // The formatting bar is there with the text, and it can be typed in before the room is.
+  await expect(page.getByTestId('format-bar-top')).toBeVisible();
+  await page.getByTestId('editor-preview-text').getByText('Read before').click();
+  await page.keyboard.press(KEYS.lineEnd);
+  await page.keyboard.type(' Early.');
+  await expect(previewed).toContainText('Read before the room is ready. Early.');
   release();
   await expect(page.getByTestId('editor')).toBeVisible();
   await expect(previewed).toHaveCount(0);
-  await page.getByTestId('editor').getByText('Read before').click();
-  await page.keyboard.press(KEYS.lineEnd);
+  // What was typed is in the live editor, its cursor where it was: typing goes on there.
+  await expect(page.getByTestId('editor')).toBeFocused();
   await page.keyboard.type(' Typed.');
-  await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8'), { timeout: 10_000 }).toContain('Read before the room is ready. Typed.');
+  await expect(page.getByTestId('editor')).toContainText('Read before the room is ready. Early. Typed.');
+  await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8'), { timeout: 10_000 }).toContain('Read before the room is ready. Early. Typed.');
+});
+
+test('typed in as it opened, then left before its room connected (0652): what was typed is kept', async ({ page }) => {
+  const path = `runs/preview-left-${Date.now().toString(36)}.md`;
+  const other = `runs/preview-other-${Date.now().toString(36)}.md`;
+  await create(path, '# Left\n\nTyped as it opened.\n');
+  await create(other, '# Elsewhere\n');
+  await openApp(page);
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  await page.route(`**/api/rooms?path=${encodeURIComponent(path)}*`, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.getByTestId(`file:${path}`).click();
+  await page.getByTestId('editor-preview-text').getByText('Typed as').click();
+  await page.keyboard.press(KEYS.lineEnd);
+  await page.keyboard.type(' Kept.');
+  await page.getByTestId(`file:${other}`).click();
+  await expect(page.getByTestId('editor')).toContainText('Elsewhere');
+  release();
+  await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8'), { timeout: 10_000 }).toContain('Typed as it opened. Kept.');
 });
 
 test('tasks: a box to tick by a click, "- [ ] " and "[x] " typed, a new one after Enter, kept when pasted', async ({ page }) => {

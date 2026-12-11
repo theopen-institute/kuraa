@@ -19,14 +19,15 @@
 //                 build/export/Kuraa Notes.ipa; with --upload, sent to App Store Connect instead, for TestFlight (an
 //                 app record for org.kuraa.notes made there first), as Kuraa's iPhone app is (apps/ios/build.mjs)
 //
-// Signing (--device, --archive) is automatic: Xcode makes the certificates and profiles it needs. Its settings, as
-// Kuraa's iPhone app takes them:
+// Signing (--device, --archive) is automatic: Xcode makes the certificates and profiles it needs, as the account
+// signed in to Xcode (Settings › Accounts) may. Its settings, as Kuraa's iPhone app takes them:
 //   KURAA_APPLE_TEAM   your Apple team's ID
 //   APPLE_API_KEY, APPLE_API_KEY_ID, APPLE_API_ISSUER  an App Store Connect API key (the .p8's path, its ID, its
-//                      issuer): how xcodebuild signs in to make profiles and to upload (needed for --upload)
-//   KURAA_NOTES_PROFILE  the name of an App Store provisioning profile for org.kuraa.notes on this Mac, for --archive:
-//                      signed by hand with it and the Apple Distribution certificate in the keychain, where the API key
-//                      is of the Developer role, which may not make distribution profiles or certificates
+//                      issuer), to upload with (--upload): the .ipa Xcode exported, sent by altool, so that a key of
+//                      the Developer role, which may make no distribution profiles or certificates, is enough
+//   KURAA_NOTES_PROFILE  the name of an App Store provisioning profile for org.kuraa.notes on this Mac, made by hand
+//                      (not one Xcode manages), for --archive: signed with it and the Apple Distribution certificate in
+//                      the keychain, and sent by xcodebuild as it exports, where no account is signed in to Xcode
 //   KURAA_NOTES_BUILD  the build number (CFBundleVersion); else the number of commits to HEAD, which only grows on main
 //
 // Needs Xcode with an iOS Simulator runtime, and libgit2 built for iOS (node packages/git-native/build/build-es-git.mjs
@@ -190,7 +191,7 @@ const xcodebuild = (args) => run('xcodebuild', [
   '-derivedDataPath', DERIVED,
   // Signed by hand (a profile named): with it and the distribution certificate; else Xcode makes what it needs.
   ...(profile ? ['CODE_SIGN_STYLE=Manual', 'CODE_SIGN_IDENTITY=Apple Distribution', `PROVISIONING_PROFILE_SPECIFIER=${profile}`] : []),
-  ...(signed && !profile ? ['-allowProvisioningUpdates', ...apiKey] : []),
+  ...(signed && !profile ? ['-allowProvisioningUpdates'] : []),
   '-quiet',
   ...args,
 ]);
@@ -201,11 +202,13 @@ if (mode === 'archive') {
   const archive = join(OUT, 'KuraaNotes.xcarchive');
   rmSync(archive, { recursive: true, force: true });
   xcodebuild(['-configuration', 'Release', '-destination', 'generic/platform=iOS', '-archivePath', archive, 'archive']);
-  // Exported for the App Store: an .ipa here, or sent to App Store Connect (--upload), where TestFlight takes it.
+  // Exported for the App Store: an .ipa here, then sent to App Store Connect (--upload), where TestFlight takes it;
+  // signed by hand, sent by xcodebuild as it exports.
+  const sendsItself = upload && !!profile;
   const exportOptions = join(OUT, 'ExportOptions.plist');
   writeFileSync(exportOptions, plist({
     method: 'app-store-connect',
-    destination: upload ? 'upload' : 'export',
+    destination: sendsItself ? 'upload' : 'export',
     teamID: team,
     ...(profile
       ? { signingStyle: 'manual', signingCertificate: 'Apple Distribution', provisioningProfiles: { [ID]: profile } }
@@ -215,8 +218,13 @@ if (mode === 'archive') {
   }));
   const exported = join(OUT, 'export');
   rmSync(exported, { recursive: true, force: true });
-  run('xcodebuild', ['-exportArchive', '-archivePath', archive, '-exportOptionsPlist', exportOptions, '-exportPath', exported, '-allowProvisioningUpdates', ...apiKey]);
-  say(upload ? `sent to App Store Connect: ${NAME} ${version} (${build}), in TestFlight once Apple has processed it` : `exported: ${join(exported, `${NAME}.ipa`)}`);
+  run('xcodebuild', ['-exportArchive', '-archivePath', archive, '-exportOptionsPlist', exportOptions, '-exportPath', exported, ...(profile ? [] : ['-allowProvisioningUpdates']), ...(sendsItself ? apiKey : [])]);
+  const ipa = join(exported, `${NAME}.ipa`);
+  if (upload && !sendsItself) {
+    say('sending it to App Store Connect');
+    run('xcrun', ['altool', '--upload-app', '-f', ipa, '-t', 'ios', '--apiKey', env.APPLE_API_KEY_ID, '--apiIssuer', env.APPLE_API_ISSUER, '--p8-file-path', env.APPLE_API_KEY]);
+  }
+  say(upload ? `sent to App Store Connect: ${NAME} ${version} (${build}), in TestFlight once Apple has processed it` : `exported: ${ipa}`);
 } else {
   const sdk = mode === 'simulator' ? 'iphonesimulator' : 'iphoneos';
   say(`building for ${{ simulator: 'the iOS Simulator', device: 'an iPhone', check: 'an iPhone, unsigned' }[mode]}`);

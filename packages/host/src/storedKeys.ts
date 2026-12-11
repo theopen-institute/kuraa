@@ -17,7 +17,8 @@ import { readFile, rename, rm } from 'node:fs/promises';
 import { basename, dirname, resolve } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { systemKeyStore } from './credentials.js';
-import { createOnly, keyFromSecret, keyJson, writePrivate, type KeyPair } from './keys.js';
+import { createOnly, damagedKey, keyFromSecret, keyJson, writePrivate, type KeyPair } from './keys.js';
+import { KEY_FORMAT, NewerData, writtenByNewer } from './newerData.js';
 import { deviceKeysInStore, IdentityNotConfirmed, keyStorePlace } from './peers/person.js';
 
 /** The name in the key store of a key kept in `file` (beside its person's): `<prefix><kind>/<id>`, or `<prefix><kind>`. */
@@ -126,8 +127,11 @@ export async function readPair(file: string, k: StoredPair): Promise<KeyPair | n
   if (!v) return null;
   const damaged = (): null => {
     if (k.damaged === 'replace') return null;
-    throw new Error(`The key in ${file} is damaged. It is left as it is; move it aside to make a new one (its device or computer will be a new one to the others).`);
+    throw damagedKey(file);
   };
+  // A form this code does not know is a newer Kuraa's (0644): said so, and never written over, even a box key.
+  const usable = typeof v.keyStore === 'string' || typeof v.secretKey === 'string';
+  if (writtenByNewer(v, { fields: ['publicKey', 'secretKey', 'keyStore'], usable })) throw new NewerData(file);
   if (typeof v.keyStore === 'string') {
     const secret = await secretInStore(v.keyStore, file, k.confirm ? { confirm: k.confirm } : {});
     if (secret === null) {
@@ -149,7 +153,7 @@ async function pairBody(file: string, pair: KeyPair, k: StoredPair, named: boole
   const pub = pair.publicKey.toString('hex');
   const name = storeName(file, k.kind, pub);
   if (goesInStore(file, named) && (await keepInStore(name, pair.secretKey.toString('hex'), file))) {
-    return { body: JSON.stringify({ publicKey: pub, keyStore: name }), stored: name };
+    return { body: JSON.stringify({ publicKey: pub, keyStore: name, format: KEY_FORMAT }), stored: name };
   }
   return { body: keyJson(pair), stored: null };
 }

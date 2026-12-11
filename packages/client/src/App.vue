@@ -61,6 +61,7 @@ import { S } from './strings.js';
 import type { AppProps } from './types.js';
 import { addBlockRenderer, blocksService, useBlockDownloads } from './blockDrawings.js';
 import ErrorBanner from './ErrorBanner.vue';
+import { explain, newerData } from './errors.js';
 import FileActions from './FileActions.vue';
 import FallbackMenu from './FallbackMenu.vue';
 import FilesList from './FilesList.vue';
@@ -142,12 +143,14 @@ const welcomeServer = shallowRef<string | null>(null);
 const { error, notice, fail, notify } = useNotices();
 
 // The host's workspaces, and the one open (see workspaces.ts).
-const { hubApi, workspaces: hub, canAdd, canOpenFolder, canChangeSettings, ownerOff, folder: workspacesFolder, known: hubKnown, chosen, ready, api, load: loadHub, whileUnderWay } = useWorkspaces({
+const { hubApi, workspaces: hub, canAdd, canOpenFolder, canChangeSettings, ownerOff, folder: workspacesFolder, newer: hubNewer, known: hubKnown, chosen, ready, api, load: loadHub, whileUnderWay } = useWorkspaces({
   settings,
   active: () => !editingSettings.value,
   preferred: () => props.shell.workspace,
   onError: (message) => (error.value = message),
 });
+/** Every workspace here cannot be opened (0644): each said with why, in place of a list that would seem empty. */
+const noneOpens = computed(() => !!hub.value?.length && hub.value.every((w) => !!w.error));
 // Someone kept on this device whose page kept no name in this browser (0402): chosen in Who is using Kuraa?, or the
 // app's hub at a new address (a browser keeps a page's storage by its address, and the desktop app's hub takes a new
 // port each run). The hub knows them: their name, email and colour from their settings it keeps (0205), else their
@@ -1564,7 +1567,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       <strong>{{ status.saving.state === 'paused' ? S.saving.paused : S.saving.failing }}.</strong> {{ status.saving.message }}
       <template v-if="status.saving.state === 'failing'"> {{ S.saving.retrying }}</template>
     </div>
-    <ErrorBanner v-if="error" :error="error"><button type="button" @click="error = null">{{ S.common.dismiss }}</button></ErrorBanner>
+    <ErrorBanner v-if="error && !(hubNewer && newerData(error))" :error="error"><button type="button" @click="error = null">{{ S.common.dismiss }}</button></ErrorBanner>
 
     <div
       :class="['panes', { 'side-open': !!sidePanel, 'edge-open': !!inspectorPanel, 'no-layout': !layoutMount || navAway, 'nav-hidden': navHidden && !!layoutMount, 'nav-drawer': navDrawer, 'nav-full': navDrawer && navForm === 'full' }]"
@@ -1624,8 +1627,17 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
           @person="openSettings('you')"
         />
         <div v-if="hub && chosen === null && hubKnown" class="empty">
-          <div class="no-workspace" data-testid="no-workspace">
-            <h2>{{ hub.length ? S.app.chooseWorkspace : S.app.noWorkspaces }}</h2>
+          <!-- Last opened by a newer Kuraa (0644): said once, in place of a list that would seem empty; the app looks for its update. -->
+          <div v-if="hubNewer" class="no-workspace" data-testid="no-workspace">
+            <h2>{{ S.app.newerTitle }}</h2>
+            <p data-testid="newer-data">{{ S.app.newerSaid }}</p>
+          </div>
+          <div v-else class="no-workspace" data-testid="no-workspace">
+            <h2>{{ !hub.length ? S.app.noWorkspaces : noneOpens ? S.app.cannotOpenTitle : S.app.chooseWorkspace }}</h2>
+            <!-- None can be opened: each with why, in plain words (0644), rather than a list that seems empty. -->
+            <ul v-if="noneOpens" class="cannot-open" data-testid="cannot-open">
+              <li v-for="w in hub" :key="w.id">{{ S.app.cannotOpenOne(w.name, explain(w.error).text) }}</li>
+            </ul>
             <p v-if="canAdd">{{ S.app.workspaceIs }}</p>
             <p v-else>{{ S.app.noneOpen }}</p>
             <div v-if="canAdd" class="actions">

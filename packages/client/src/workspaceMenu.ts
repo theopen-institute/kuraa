@@ -96,7 +96,7 @@ export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActi
         ? w.copy ? S.workspaceSwitcher.copyStep(w.copy.step, S.addWorkspace.howFar(w.copy.copied)) : S.workspaceSwitcher.opening
         : null;
       return {
-        label: `${label(w)}${w.error ? S.workspaceSwitcher.cannotOpen : ''}${w.cloud ? S.workspaceSwitcher.inCloud(w.cloud) : ''}`,
+        label: `${label(w)}${w.newer ? S.workspaceSwitcher.needsNewer : w.error ? S.workspaceSwitcher.cannotOpen : ''}${w.cloud ? S.workspaceSwitcher.inCloud(w.cloud) : ''}`,
         checked: !s.unchecked && w.id === s.current,
         run: () => act.switch(w.id),
         testid: `workspace:${w.id}`,

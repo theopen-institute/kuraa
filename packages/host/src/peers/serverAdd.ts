@@ -218,8 +218,17 @@ export type AddRequest =
 export const identityOnly = (r: AddRequest, me: string): boolean =>
   r.t === 'admin-words' || r.t === 'owner' || (r.t === 'remove-admin' && r.id !== me) || r.t === 'set-settings' || r.t === 'leave' || r.t === 'invite' || r.t === 'resend-invite';
 
-/** The server's answer. */
-export type AddAnswer =
+/**
+ * What every answer but a refusal says beside it (0645): the server's name as it is now, as its pairing words would
+ * carry it (its --name, else its domain or address). None from a server before 0645; checked as a line's name is
+ * (serverLine.ts, checkName) where it is taken.
+ */
+export interface Named {
+  name?: string;
+}
+
+/** The server's answer but a refusal. */
+type Answered =
   | { t: 'joining' }
   | { t: 'claimed'; role: ServerPeopleRole }
   | { t: 'people'; owner: ServerPerson | null; admins: ServerPerson[]; you: ServerPeopleRole | null; /** The release it runs; none from one before it said so, or run from the repository. */ release?: string }
@@ -228,8 +237,10 @@ export type AddAnswer =
   | { t: 'about'; about: ServerAbout }
   | { t: 'accounts'; accounts: ServerAccountsShown }
   | { t: 'invited'; invitation: ServerInvitationShown }
-  | { t: 'done' }
-  | { t: 'refused'; message: string };
+  | { t: 'done' };
+
+/** The server's answer: its name beside it (0645), or a refusal. */
+export type AddAnswer = (Answered & Named) | { t: 'refused'; message: string };
 
 const ANSWERS = new Set(['joining', 'claimed', 'people', 'words', 'settings', 'about', 'accounts', 'invited', 'done']);
 

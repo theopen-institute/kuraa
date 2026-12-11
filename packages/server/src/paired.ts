@@ -9,6 +9,7 @@
 //   (only a link for a server, the workspace's owner's, lets it in); the rest are the roles' own.
 // - Its settings and how it stands (0638, settings.ts): shown to its owner and admins; changed, a test mail sent,
 //   restarted and a workspace let go of by its owner (changing them, and letting one go, as their identity).
+// - Its name as it is now, beside each answer (0645): what its line would carry, a new name taking effect as it starts.
 // - Its accounts (0642): listed to its owner and admins; someone invited by its owner, as their identity.
 // - No one paired: it takes workspaces by `server join` alone, run from its shell, as it always did.
 import { randomBytes } from 'node:crypto';
@@ -231,8 +232,17 @@ export class Paired {
     return { id, code: offer.code, expires: now + OFFER_MS };
   }
 
-  /** What to answer a request from a computer, as the identity it is from (`who`, checked over the connection by serverAdd.ts). */
+  /**
+   * What to answer a request from a computer, as the identity it is from (`who`, checked over the connection by
+   * serverAdd.ts): its name as it is now beside every answer but a refusal (0645), so the app keeps the name it shows
+   * as the server's, every computer of its person's too, rather than the one its pairing words carried.
+   */
   async answer(r: AddRequest, who: CheckedIdentity): Promise<AddAnswer> {
+    const a = await this.answered(r, who);
+    return a.t === 'refused' ? a : { ...a, name: this.o.name };
+  }
+
+  private async answered(r: AddRequest, who: CheckedIdentity): Promise<AddAnswer> {
     // Its log as kept here too, so a key a recovery replaced is refused.
     const me = await this.people.seen(who, (await serverAdds()).withKnownLog);
     // A device of the person's (0473 W1): not one they removed, and for routine requests alone.

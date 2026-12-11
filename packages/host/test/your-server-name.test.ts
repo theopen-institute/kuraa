@@ -1,0 +1,95 @@
+// A server's name follows the server (0645): each answer says its name as it is now, and the entry kept in your
+// settings takes it where it differs, sealed as before, its role kept beside it; an answer saying none, or no name this
+// app takes, leaves it as it was. The server itself is stood in for: its answers are given here.
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { AddAnswer } from '../src/peers/serverAdd.js';
+import type { Person } from '../src/peers/person.js';
+
+const answers: AddAnswer[] = [];
+vi.mock('../src/peers/serverAdd.js', async (original) => ({
+  ...(await original<typeof import('../src/peers/serverAdd.js')>()),
+  holdDht: async () => async () => undefined,
+  askServer: async () => {
+    const a = answers.shift();
+    if (!a) throw new Error('No answer given');
+    return a;
+  },
+}));
+
+const { YourServers, openServer, sealServer } = await import('../src/yourServers.js');
+const { ensureSealKey } = await import('../src/sealing.js');
+
+const dirs: string[] = [];
+afterEach(() => {
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  answers.length = 0;
+});
+
+const KEY = 'ab'.repeat(32);
+const AT = 'cd'.repeat(32);
+
+/** Ada's servers on one computer: her settings' store as a record, one server in it as paired by `kuraa.mateo.lol`. */
+async function setUp() {
+  const dir = mkdtempSync(join(tmpdir(), 'kuraa-server-name-'));
+  dirs.push(dir);
+  const personFile = join(dir, 'person.json');
+  const key = await ensureSealKey(personFile);
+  const kept: Record<string, string> = {};
+  const changes: Record<string, string | null>[] = [];
+  const store = {
+    servers: async () => ({ ...kept }),
+    changeServers: async (change: Record<string, string | null>) => {
+      changes.push(change);
+      for (const [k, v] of Object.entries(change)) {
+        if (v === null) delete kept[k];
+        else kept[k] = v;
+      }
+    },
+  };
+  kept[KEY] = sealServer(key, { name: 'kuraa.mateo.lol', key: KEY, at: AT, newWorkspaces: true, paired: 1, role: 'owner' });
+  const ada = { name: 'Ada', id: 'ee'.repeat(32), publicKey: Buffer.alloc(32), secretKey: Buffer.alloc(64, 1) } as unknown as Person;
+  const servers = new YourServers({ store: () => store, person: async () => ada, personFile, redeem: async () => '', bootstrap: () => undefined, log: () => undefined });
+  /** The entry as sealed in the store, opened. */
+  const sealed = () => openServer(key, KEY, kept[KEY]!);
+  return { servers, sealed, changes };
+}
+
+const people = (o: { you?: 'owner' | 'admin'; name?: unknown } = {}): AddAnswer =>
+  ({ t: 'people', owner: null, admins: [], you: o.you ?? 'owner', ...(o.name !== undefined ? { name: o.name } : {}) }) as AddAnswer;
+
+describe('a server’s name, as it says it (0645)', () => {
+  it('takes the name a server says as it answers, sealed in your settings with its role; one saying none, or no name, leaves it', async () => {
+    const { servers, sealed, changes } = await setUp();
+
+    // Its domain changed, and it says so as You asks whether it is reached; its role there changed too.
+    answers.push(people({ you: 'admin', name: 'kuraa.theopen.institute' }));
+    expect(await servers.status(KEY)).toMatchObject({ name: 'kuraa.theopen.institute', reached: true, role: 'admin' });
+    expect(sealed()).toMatchObject({ name: 'kuraa.theopen.institute', role: 'admin', newWorkspaces: true, paired: 1 });
+    expect((await servers.list())!.map((s) => s.name)).toEqual(['kuraa.theopen.institute']);
+
+    // Renamed from its settings, and restarted: its People… answer says the new name.
+    answers.push(people({ you: 'admin', name: 'Mateo’s server' }));
+    await servers.people(KEY, { fresh: true });
+    expect(sealed()).toMatchObject({ name: 'Mateo’s server', role: 'admin' });
+
+    // Said the same again: nothing written.
+    const written = changes.length;
+    answers.push(people({ you: 'admin', name: 'Mateo’s server' }));
+    await servers.people(KEY, { fresh: true });
+    expect(changes.length).toBe(written);
+
+    // A server before 0645, saying no name; one saying what is not a name: the name kept stays.
+    answers.push(people({ you: 'admin' }));
+    await servers.people(KEY, { fresh: true });
+    for (const name of ['', '   ', 'x'.repeat(201), 42]) {
+      answers.push(people({ you: 'admin', name }));
+      await servers.people(KEY, { fresh: true });
+    }
+    expect(sealed()).toMatchObject({ name: 'Mateo’s server', role: 'admin' });
+    expect(changes.length).toBe(written);
+    expect(answers).toEqual([]);
+  });
+});

@@ -17,6 +17,8 @@ export interface HubWorkspace {
   peers: boolean;
   /** Why it is not open, if it is not. */
   error?: string;
+  /** It is not open as a newer Kuraa wrote what it needs (0644): this one is to be updated. */
+  newer?: true;
   /** It is still opening (0103): what is asked of it waits until it has. */
   opening?: boolean;
   /** The cloud storage service keeping its folder ("iCloud Drive"), if one does (0103). */
@@ -85,6 +87,8 @@ export interface YourServerPeople {
 
 /** Whether a server of yours answered just now (0520), with your role there as it said. */
 export interface YourServerStatus {
+  /** Its name as now kept (0645): as it said just now, where it says one. */
+  name?: string;
   reached: boolean;
   role: 'owner' | 'admin' | null;
   /** Why it was not reached; or, reached, what it refused. */
@@ -259,6 +263,8 @@ export interface HubList {
   ownerOff?: string;
   /** Where new workspaces go (and one moved out of a cloud service's folder), where people may add them. */
   folder?: string;
+  /** A newer Kuraa wrote this device's data (0644): nothing of it opens until this one is updated. */
+  newer?: true;
 }
 
 /** The owner's settings (the host's settings.ts), as the Preferences dialog edits them. */

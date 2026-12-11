@@ -21,14 +21,20 @@ export interface ServerLine {
 
 export const SECRET = /^[A-Za-z0-9_-]{43}$/;
 
+/** A server's name as a line, or an answer (0645), may say it: trimmed, not empty, at most 200 characters. Null where not. */
+export function checkName(v: unknown): string | null {
+  return typeof v === 'string' && v.trim() && v.length <= 200 ? v.trim() : null;
+}
+
 /** What a line holds, checked: null where it is not one. A pairing (0442's id and secret) is no longer read: left out. */
 export function checkLine(v: unknown): ServerLine | null {
   if (!v || typeof v !== 'object') return null;
   const { name, key, at, claim } = v as Partial<Record<keyof ServerLine, unknown>>;
-  if (typeof name !== 'string' || !name.trim() || name.length > 200) return null;
+  const called = checkName(name);
+  if (!called) return null;
   if (!isHexKey(key) || !isHexKey(at)) return null;
   if (claim !== undefined && (typeof claim !== 'string' || !SECRET.test(claim))) return null;
-  return { name: name.trim(), key, at, ...(claim !== undefined ? { claim: claim as string } : {}) };
+  return { name: called, key, at, ...(claim !== undefined ? { claim: claim as string } : {}) };
 }
 
 /** A line its words carried, read: null where it is not a server's, or carries no claim (a server before 0456). */

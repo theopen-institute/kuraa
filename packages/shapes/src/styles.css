@@ -86,3 +86,6 @@ select.shapes-answer-control { min-width: 8ch; min-height: 1.6em; }
 .shapes-handle:hover { opacity: 1; background: var(--accent-soft); color: var(--accent); }
 @media (hover: none) { .shapes-handle { opacity: 0.45; } }
 .ProseMirror .shapes-unnamed::before { content: attr(data-placeholder); color: var(--muted); font-weight: normal; pointer-events: none; float: inline-start; height: 0; }
+
+/* A touch screen (0342): the page of shapes is the app's controls, not text; none of its words selected. */
+@media (hover: none) { .shapes-page { -webkit-user-select: none; user-select: none; } }

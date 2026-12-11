@@ -154,6 +154,7 @@ const own = computed<Item[]>(() => [
       @pointer-down-outside="outside"
       @focus-outside.prevent
       @keydown.tab.prevent="close"
+      @contextmenu.prevent
     >
       <template v-for="(group, g) in groups" :key="g">
         <DropdownMenuSeparator v-if="g" class="menu-divider" />

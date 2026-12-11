@@ -18,7 +18,7 @@ import { KURAA_DOCUMENTS, openIn, type FolderTabFrame, type NavigationFile, type
 import { buildTree, placeName, type Folder } from '@kuraa-writer/feature-kit/workspace';
 import { useForHost } from '@kuraa-writer/feature-ui';
 import { OPEN_AS, isInnate, type DocumentSet, type Filter, type Property } from './set.js';
-import { filtered, isFinished, parseInput, shown, sorted, usedValues, valueOf, type FilterKind, type SetItem } from './values.js';
+import { fieldsFor, filtered, isFinished, parseInput, shown, sorted, usedValues, valueOf, type FilterKind, type SetItem } from './values.js';
 import SetColumns from './SetColumns.vue';
 import SetFilters from './SetFilters.vue';
 import SetFields from './SetFields.vue';
@@ -467,12 +467,20 @@ function withWriting(list: SetItem[]): SetItem[] {
 // Each answer as it comes, the same or not (the values being written laid over it); a failure said where the list would
 // be while there is none yet (to ask again), else as a notice, the list as it was.
 let first = true;
+/**
+ * The documents added here (0388) that no answer has had yet, by path, as the host made them: laid over each answer
+ * until one has them, or one asked after they were made has come, so that none goes as an answer asked before it was
+ * made comes, and comes back with the next.
+ */
+const made = new Map<string, SetItem>();
 function took() {
   const r = asked.value.value;
   if (!r) return;
   // While the set's own changes are on their way, what is shown is what was asked for.
   if (!saving) set.value = r.set;
-  items.value = withWriting(r.items);
+  // Those added here and not yet in an answer (one asked before each was made) kept, so none goes and comes back.
+  for (const p of r.items) made.delete(p.path);
+  items.value = withWriting(made.size ? [...r.items, ...made.values()] : r.items);
   // A set just made here, with no columns yet: its columns, to choose them. Only then: one left without columns
   // opens as its list, the columns behind their button.
   if (first && takeJustMade(folder) && r.set && !r.set.properties.length) void nextTick(() => dropDown('columns'));
@@ -576,39 +584,60 @@ function revert(e: Event, i: SetItem, key: string) {
 const options = computed(() => new Map(properties.value.filter((p) => p.type === 'select' || p.type === 'tags').map((p) => [p.key, usedValues(items.value, p.key, p.type, p.options)])));
 const optionsOf = (p: Property) => options.value.get(p.key) ?? [];
 
-// A new document, by its title, at the foot: the field kept for the next, after Enter. Left for somewhere else
-// on the page (a click away, Tab), what was typed is added all the same, the focus left where it went.
+// A new document, by its title, at the foot: shown at once as Enter is pressed, the field emptied for the next, kept
+// for it (0388). Each is added in turn, as typed: shown meanwhile as being added (`adding`), then as the document it
+// is, as the host made it, until the list says so too (`made`). Left for somewhere else on the page (a click away,
+// Tab), what was typed is added all the same, the focus left where it went.
 const newTitle = ref('');
 const newField = ref<HTMLInputElement | null>(null);
-const adding = ref(false);
+/** Those typed and not yet made, in the order they were. */
+const adding = ref<{ key: number; title: string }[]>([]);
+let addingKey = 0;
+let adds: Promise<unknown> = Promise.resolve();
 /** The field left: added, unless the window itself lost the focus (another app), the field then as it was. */
 function addOnLeave() {
-  if (document.hasFocus()) void addItem(false);
+  if (document.hasFocus()) addItem();
 }
-async function addItem(again = true) {
-  const t = newTitle.value.trim();
-  if (!t || adding.value) return;
-  adding.value = true;
+function addItem() {
+  const title = newTitle.value.trim().replace(/\s+/g, ' ');
+  if (!title) return;
+  const a = { key: ++addingKey, title };
+  adding.value = [...adding.value, a];
+  newTitle.value = '';
+  // The field where it is seen still, the row being added above it.
+  void nextTick(() => {
+    if (document.activeElement === newField.value) newField.value?.scrollIntoView({ block: 'nearest' });
+  });
+  adds = adds.then(() => add(a));
+}
+async function add(a: { key: number; title: string }) {
+  // By its key: what the ref holds is its reactive copy, not `a`.
+  const done = () => (adding.value = adding.value.filter((x) => x.key !== a.key));
   try {
     // The conditions as shown, a value typed into one a moment ago too: the host gives the new one what they set (0278).
     clearTimeout(saveTimer);
     flush();
     await chain;
-    const { path } = await ctx.route(ADD_ITEM, { body: { folder, title: t } });
-    newTitle.value = '';
+    const { path } = await ctx.route(ADD_ITEM, { body: { folder, title: a.title } });
+    // As the host made it: its title and what the list's conditions set; the rest of what it is, the host's word to come.
+    const s = set.value;
+    const item: SetItem = { path, title: a.title, fields: s ? fieldsFor(s.list.filters, s.properties, a.title) : {}, body: '' };
+    if (!items.value.some((x) => x.path === path)) {
+      made.set(path, item);
+      items.value = [...items.value, item];
+    }
     fresh.value = [...fresh.value.filter((p) => p !== path), path];
+    done();
     ctx.files.changed();
-    await load();
-    // The field again where it is seen, the row just added above it (enabled again first, so it takes the focus).
-    adding.value = false;
-    if (!again) return;
-    await nextTick();
-    newField.value?.focus();
-    newField.value?.scrollIntoView({ block: 'nearest' });
+    // The host's word from the first answer asked after it was made (one gone meanwhile, gone here too).
+    void load().then(() => {
+      if (!asked.error.value && made.delete(path)) took();
+    });
   } catch (e) {
+    done();
     ctx.notify(ctx.explain(e).text, 'warn');
-  } finally {
-    adding.value = false;
+    // What was typed, back where it was typed, unless something else is being typed there now.
+    if (!newTitle.value) newTitle.value = a.title;
   }
 }
 
@@ -966,11 +995,25 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
           </template>
         </div>
 
-        <p v-if="!items.length" class="sets-muted sets-empty">{{ S.empty }}</p>
-        <p v-else-if="!rows.length" class="sets-muted sets-empty" data-testid="set-none-shown">{{ finishedCount ? S.allFinished : S.noneShown }}</p>
+        <p v-if="!items.length && !adding.length" class="sets-muted sets-empty">{{ S.empty }}</p>
+        <p v-else-if="!rows.length && !adding.length" class="sets-muted sets-empty" data-testid="set-none-shown">{{ finishedCount ? S.allFinished : S.noneShown }}</p>
+
+        <!-- Those typed and not yet made (0388): shown at once, as being added, where they will be. -->
+        <div
+          v-for="a in adding"
+          :key="`adding:${a.key}`"
+          class="sets-row sets-fresh sets-adding"
+          :title="S.adding"
+          :role="narrow ? 'listitem' : 'row'"
+          aria-busy="true"
+          :data-testid="`set-adding:${a.title}`"
+        >
+          <span v-if="narrow" class="sets-item-title sets-card-title"><span class="sets-card-title-text">{{ a.title }}</span></span>
+          <span v-else role="cell" class="sets-cell" :style="{ gridColumn: `${titleColumn} / span 1` }"><input :value="a.title" readonly tabindex="-1" :aria-label="S.title" /></span>
+        </div>
 
         <form class="sets-row sets-new" @submit.prevent="addItem()">
-          <input ref="newField" v-model="newTitle" :style="narrow ? undefined : { gridColumn: `${titleColumn} / span 1` }" :placeholder="S.newItem" :aria-label="S.newItemLabel" :disabled="adding" data-testid="set-new" @keydown.up="toRowAbove" @blur="addOnLeave" />
+          <input ref="newField" v-model="newTitle" :style="narrow ? undefined : { gridColumn: `${titleColumn} / span 1` }" :placeholder="S.newItem" :aria-label="S.newItemLabel" data-testid="set-new" @keydown.up="toRowAbove" @blur="addOnLeave" />
         </form>
       </div>
       <p v-if="finishedCount" class="sets-finished" data-testid="set-finished">

@@ -106,6 +106,7 @@ describe.skipIf(!lg)('housekeeping without the git program', () => {
   });
 
   it('says whether packs were taken away, by itself or by the git program, and is opened again then (0613 L21)', async () => {
+    const windows = process.platform === 'win32';
     const { dir, objects, repo } = repository();
     git(dir, 'repack', '-q', '-a', '-d');
     for (let i = 0; i < 3; i++) {
@@ -118,8 +119,9 @@ describe.skipIf(!lg)('housekeeping without the git program', () => {
     // Not due: none taken away.
     expect(await repo.tidy()).toBe(false);
     git(dir, 'config', 'gc.autoPackLimit', '2');
-    expect(await repo.tidy()).toBe(true);
-    expect(packsIn(objects).length).toBeLessThan(4);
+    // On Windows a pack libgit2 holds open cannot be taken away: left, and gathered again later (housekeeping.ts).
+    expect(await repo.tidy()).toBe(!windows);
+    if (!windows) expect(packsIn(objects).length).toBeLessThan(4);
     expect(await repo.commitAt('HEAD~2')).toBe(git(dir, 'rev-parse', 'HEAD~2'));
     // By git's own housekeeping, where there is the program (gc --auto, in the foreground here).
     for (let i = 0; i < 3; i++) {

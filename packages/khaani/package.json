@@ -41,7 +41,8 @@
       "shapes.set-aside": "1.0",
       "library.references": "1.0",
       "graph.groups": "1.0",
-      "kuraa.workspace-index": "1.0"
+      "kuraa.workspace-index": "1.0",
+      "kuraa.format": "4.5"
     },
     "may": ["workspace.edit", "workspace.header", "workspace.create", "workspace.move", "workspace.delete", "notify"]
   },

@@ -66,7 +66,7 @@ export async function onNewerVersion(fn: (protocol?: number, workspace?: string)
 export function serverAdds() {
   return import('./peers/serverAdd.js');
 }
-export type { AddAnswer, AddRequest, CheckedIdentity, IdentitySigner, ServerLine, ServerPerson, ServerPeopleRole } from './peers/serverAdd.js';
+export type { AddAnswer, AddRequest, CheckedIdentity, IdentitySigner, ServerAbout, ServerAccountsShown, ServerInvitationShown, ServerLine, ServerPerson, ServerPeopleRole, ServerSettingKey, ServerSettingsChange, ServerSettingsChanged, ServerSettingsShown, ServerSmtpShown, ServerWorkspaceShown } from './peers/serverAdd.js';
 
 /** Pairing words (0171): a line offered as three words, or fetched by them (loaded only when called). */
 export function pairingWords() {
@@ -94,7 +94,7 @@ export { lockForProcess, processAlive } from './processLock.js';
 export { endChildGroups } from './programs.js';
 // A seat's person's present key (0174, step 2): changes to the workspace signed in their browser.
 export { WaitingSigner, type PresentOptions, type PresentVouch } from './peers/present.js';
-export { accountGoneMessage, accountYouMessage, approveMessage, keyNameMessage, vaultOpeningsMessage, vouchMessage } from './peers/records.js';
+export { accountGoneMessage, accountYouMessage, approveMessage, keyNameMessage, vouchMessage } from './peers/records.js';
 // An identity's log, made, read and followed (0611: a server keeping identities makes them, and takes them in by a move).
 export { incept, moveText, readEvent, resolve as resolveIdentity, vouchCounts, type KeyEvent, type UnsignedMove } from './peers/kel.js';
 

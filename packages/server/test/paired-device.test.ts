@@ -41,9 +41,9 @@ describe('a server asked from a device of yours (0473 W1)', () => {
     // Pairing words taken on the laptop: Ada the owner, as her identity.
     const claim = newClaim();
     await paired.people.offerClaim(claim, 'person', Date.now() + 60_000);
-    expect(await ask({ t: 'claim', claim }, laptop)).toEqual({ t: 'claimed', role: 'owner' });
-    expect(await ask({ t: 'people' }, laptop)).toEqual({ t: 'people', owner: { id: ada.id, name: 'Ada' }, admins: [], you: 'owner' });
-    expect(await ask({ t: 'add', link: 'kuraa-invite:x', by: 'Laptop' }, laptop)).toEqual({ t: 'joining' });
+    expect(await ask({ t: 'claim', claim }, laptop)).toEqual({ t: 'claimed', role: 'owner', name: 'Shelf' });
+    expect(await ask({ t: 'people' }, laptop)).toEqual({ t: 'people', owner: { id: ada.id, name: 'Ada' }, admins: [], you: 'owner', name: 'Shelf' });
+    expect(await ask({ t: 'add', link: 'kuraa-invite:x', by: 'Laptop' }, laptop)).toEqual({ t: 'joining', name: 'Shelf' });
     expect(joined).toEqual(['kuraa-invite:x']);
 
     // Bob an admin; from the laptop, Ada can neither hand on nor take away a role, nor offer admin words.
@@ -54,7 +54,7 @@ describe('a server asked from a device of yours (0473 W1)', () => {
       expect(await ask(r, laptop)).toEqual({ t: 'refused', message: expect.stringMatching(/needs your identity/) });
     }
     // Her identity can.
-    expect(await ask({ t: 'remove-admin', id: bob.id }, ada)).toEqual({ t: 'done' });
+    expect(await ask({ t: 'remove-admin', id: bob.id }, ada)).toEqual({ t: 'done', name: 'Shelf' });
 
     // The laptop removed from her devices, as a workspace the server holds says: refused.
     revoked.add(devHex);
@@ -62,7 +62,7 @@ describe('a server asked from a device of yours (0473 W1)', () => {
     revoked.clear();
 
     // Leaving her own role is hers from any device of hers.
-    expect(await ask({ t: 'remove-admin', id: ada.id }, laptop)).toEqual({ t: 'done' });
+    expect(await ask({ t: 'remove-admin', id: ada.id }, laptop)).toEqual({ t: 'done', name: 'Shelf' });
     expect(paired.people.list()).toEqual({ owner: null, admins: [] });
   });
 });

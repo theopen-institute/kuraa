@@ -4,7 +4,10 @@
 //   kuraa://open?workspace=…&doc=…             a document by its id (0182: Links gives them), found wherever it was moved
 //   kuraa://settings?section=…&kind=…&id=…     Settings at a place (0502: 0183's), nothing changed
 //   kuraa://settings?section=you&open=…        and in You, Add a device… (`add-device`), for a browser on a server
-//                                              (`add-browser`, `&server=` its address), or Sign in here (`sign-in`)
+//                                              (`add-browser`, `&server=` its address), or Sign in here (`sign-in`,
+//                                              with a server account at `&server=`, 0642: as its page links to it)
+//   kuraa://account?ask=…&code=…               a server's page sending you back (0643), your passkey used there: its
+//                                              code, to what this app asked it (accountAsk.ts); no use to any other
 //
 // Each may say whose it is (`&person=`, a search result's on a device several people are signed in on, 0479): one of
 // someone else's is not opened in this window's person's, nor one of a workspace another person signed in here has.
@@ -15,8 +18,11 @@
 // Any web page may open a link, so what changes something (new, add, command) is asked about first, naming what and
 // where, until the person says not to on this device; opening is not, nor is Settings opened at a place. Pairing words
 // and a server's code are never in a link, nor filled in from one (0502): a link opens where they are shown or typed,
-// and the person shows or types them there, so a page cannot sign a device of its own in as them.
+// and the person shows or types them there, so a page cannot sign a device of its own in as them. A server page's code
+// (0643) is taken only by the ask this app made and waits on, with the secret only it holds: a link from anywhere else
+// finds nothing waiting.
 import { browserStorage, type BrowserStore } from '@kuraa-writer/feature-kit/storage';
+import { handBack } from './accountAsk.js';
 import type { BoundCommand } from './commands.js';
 import { folderName, pathForTitle } from './filenames.js';
 import type { ComponentKind } from './settingsSections.js';
@@ -40,6 +46,7 @@ export type LinkPlace =
 export type KuraaLink = { person?: string } & (
   | { action: 'open'; workspace?: string; path?: string; doc?: string }
   | { action: 'settings'; place: LinkPlace }
+  | { action: 'account'; ask: string; code: string }
   | { action: 'new'; workspace?: string; folder?: string; title?: string; text?: string }
   | { action: 'add'; workspace?: string; path: string; text: string }
   | { action: 'command'; workspace?: string; path?: string; id: string }
@@ -77,6 +84,12 @@ export function parseLink(url: string): KuraaLink | null {
       const folder = q('folder')?.replace(/^\/+|\/+$/g, '');
       return at({ action, ...(folder ? { folder } : {}), ...(q('title') ? { title: q('title') } : {}), ...(q('text') ? { text: q('text') } : {}) }) as KuraaLink;
     }
+    // A server's page sending you back (0643): an ask's id and its code, as the server makes them.
+    case 'account': {
+      const ask = q('ask');
+      const code = q('code')?.replace(/\D/g, '');
+      return ask && /^[A-Za-z0-9_-]{16,64}$/.test(ask) && code?.length === 8 ? { action, ask, code } : null;
+    }
     case 'add':
       return path && q('text') ? (at({ action, path, text: q('text') }) as KuraaLink) : null;
     case 'command':
@@ -93,7 +106,7 @@ function placeOf(q: (k: string) => string | undefined): LinkPlace | null {
   if (section === 'you') {
     const open = q('open')?.toLowerCase() as YouPart | undefined;
     if (open && !YOU_PARTS.includes(open)) return null;
-    const server = open === 'add-browser' ? serverAddress(q('server')) : undefined;
+    const server = open === 'add-browser' || open === 'sign-in' ? serverAddress(q('server')) : undefined;
     return { section, ...(open ? { open } : {}), ...(server ? { server } : {}) };
   }
   if (section === 'components') {
@@ -197,6 +210,8 @@ const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1).replace(/
 export async function followLink(url: string, ctx: LinksContext): Promise<void> {
   const link = parseLink(url);
   if (!link) return ctx.notify(S.links.notUnderstood, 'warn');
+  // A server's page sending you back (0643): to the ask waiting for it here, if one is.
+  if (link.action === 'account') return void (handBack(link.ask, link.code) || ctx.notify(S.links.noAsk, 'warn'));
   const list = ctx.workspaces();
   const whose = (o: { workspace?: string; person?: string }) => (ctx.whose ? ctx.whose(o).catch(() => 'mine' as const) : Promise.resolve('mine' as const));
   // Saying whose it is (0479): someone else's signed in here is theirs, not opened in this window's person's.

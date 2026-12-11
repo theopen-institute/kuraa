@@ -9,7 +9,7 @@ import type { Settings } from './settings.js';
 import type { Shell } from './shell.js';
 import { S } from './strings.js';
 import type { Notice } from './types.js';
-import { noteHereQuietly, openedEntry } from './openedYours.js';
+import { noteHereQuietly, openedEntryNow } from './openedYours.js';
 
 export interface WorkspaceActionsContext {
   hubApi: Readonly<Ref<HubApi>>;
@@ -64,6 +64,11 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
     if (id === chosen.value) return;
     const w = hub.value?.find((x) => x.id === id);
     if (w?.error) {
+      // Last opened by a newer Kuraa (0644): nothing is wrong with it, so it is said so, never offered to be taken off.
+      if (w.newer) {
+        ctx.error.value = S.app.newerSaid;
+        return;
+      }
       // It cannot be chosen, so this is the place to take it off the list (where the host allows it).
       if (!canAdd.value) {
         ctx.error.value = S.app.cannotOpenWorkspace(w.name, w.error);
@@ -165,7 +170,8 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
       });
       try {
         // Listed (as opening) from as its copy begins, not once it is here: a copy may take minutes.
-        const added = await ctx.whileUnderWay(hubApi.value.openYours(w.id, openedEntry(w.id))).finally(following);
+        // What it is copied by opened in this browser where it can be (0583), even from a list kept since before (0649).
+        const added = await ctx.whileUnderWay(openedEntryNow(hubApi.value, w.id).then((entry) => hubApi.value.openYours(w.id, entry))).finally(following);
         if (chosen.value === from) {
           leaveWorkspace();
           await ctx.loadHub(added.id);

@@ -228,7 +228,8 @@ export class ServerPart implements ServerRole {
    * the members' devices connected of those it knows, when work last came in
    * from one, and how much room its folder takes.
    */
-  private async status(): Promise<{ id: string; name: string; in: boolean; out?: string; online: number; devices: number; lastBrought: number | null; bytes: number | null }[]> {
+  /** Each workspace it holds: its members, latest work and size (`server status`, and its owner's app: 0638). */
+  async status(): Promise<{ id: string; name: string; in: boolean; out?: string; online: number; devices: number; lastBrought: number | null; bytes: number | null }[]> {
     return Promise.all((await this.listing()).map(async (w) => {
       const m = await this.members(w.id);
       return { id: w.id, name: w.name, in: w.in, ...(w.out ? { out: w.out } : {}), online: m.online, devices: m.devices, lastBrought: m.brought, bytes: await this.sizeOf(w.path) };

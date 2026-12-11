@@ -1,8 +1,9 @@
 // Signing in to a Kuraa server from a browser (docs/decisions/0170-signing-in-to-a-server-from-a-browser.md):
 // with a passkey; the first time, approved by the person's Kuraa app (a short code), or joining from
 // an invite link (their identity made on the server, their recovery key made here and kept by them);
-// a lost passkey replaced with that recovery key. And, signed in (/auth/account), their passkeys,
-// approving another browser, and signing out. Plain DOM: this page is small, and runs before the app.
+// a lost passkey replaced with that recovery key. Accounts here (0611, 0643): signed in to by their passkey, made once
+// their address is proved, and approving what the Kuraa app asks to do as them. And, signed in (/auth/account), their
+// passkeys, approving another browser, and signing out. Plain DOM: this page is small, and runs before the app.
 import './auth.css';
 import { browserSupportsWebAuthn, startAuthentication, startRegistration, type PublicKeyCredentialCreationOptionsJSON, type PublicKeyCredentialRequestOptionsJSON, type RegistrationResponseJSON } from '@simplewebauthn/browser';
 import { parseRecoveryLine, recoveryLine, type RecoveryKey } from './recoveryKey.js';
@@ -12,7 +13,7 @@ import { TAB_KEYS, openKeys } from './present.js';
 import { forgetSignedOut, forgetUnscoped, retired } from './signout.js';
 
 const root = document.getElementById('auth')!;
-let server: { name: string; domain: string; signedIn: boolean; accounts?: { domains: string[] | null; passwordLeast: number } | null } = { name: 'this server', domain: location.hostname, signedIn: false };
+let server: { name: string; domain: string; signedIn: boolean; accounts?: { domains: string[] | null; byInvitation?: boolean } | null } ={ name: 'this server', domain: location.hostname, signedIn: false };
 /** Signing in as on a shared or public computer (0173): nothing kept in this browser, signed out sooner, no passkey left here. */
 let shared = false;
 
@@ -42,7 +43,7 @@ const errorLine = () => el('p', { className: 'error', role: 'alert' });
 async function call<T>(path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST'): Promise<T> {
   const res = await fetch(`/auth/api${path}`, { method, headers: body === undefined ? {} : { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body), credentials: 'same-origin' });
   const answer = (await res.json().catch(() => ({}))) as T & { error?: string; confirm?: boolean };
-  if (!res.ok) throw Object.assign(new Error(answer.error ?? `The server answered ${res.status}`), { confirm: answer.confirm === true, status: res.status });
+  if (!res.ok) throw Object.assign(new Error(answer.error ?? `The server answered ${res.status}`), { confirm: answer.confirm === true, status: res.status, answer });
   return answer;
 }
 
@@ -136,8 +137,8 @@ function start(): void {
     el('h2', { textContent: 'First time here?' }),
     el('div', { className: 'stack' },
       button('I use the Kuraa app on my computer', pair, { testid: 'auth-pair' }),
-      // An account here (0611): this server keeps the identity, and approves this browser itself.
-      server.accounts ? button('I have an account here (email and password)', byAccount, { testid: 'auth-account' }) : null,
+      // An account here (0611, 0643): this server keeps the identity, and approves this browser itself.
+      server.accounts ? button('I have an account here', byAccount, { testid: 'auth-account' }) : null,
       button('I have an invite link', join, { testid: 'auth-join' }),
     ),
     el('hr'),
@@ -194,6 +195,222 @@ async function adopt(given: Given | null): Promise<void> {
 async function keepForTab(keys: Unsealed): Promise<void> {
   const { seat } = await call<{ seat: string }>('/me');
   makeBrowserStorage({ scope: seat, shared: false }).tab.set(TAB_KEYS, JSON.stringify(keys));
+}
+
+// --- Accounts here, by passkey (0643) ----------------------------------------
+//
+// No password anywhere: an account signs in by its passkey, made on this page once its address is proved (a passcode
+// mailed, or the owner's invitation); a passkey lost is replaced the same way. The Kuraa app asks this page to approve
+// what it does as the account (signing in, an act by the identity kept here, a move, a new address): the page answers
+// with a code, given back to the app on this computer by a kuraa:// link, or typed there.
+
+const accountCall = <T>(path: string, body: unknown): Promise<T> => call<T>(`/account${path}`, body);
+
+/** What the page is told of an app's ask: what for, from which device, and whose (an identity's name, where it names one). */
+interface AskShown { for: 'sign-in' | 'act' | 'move-in' | 'move-out' | 'email'; device: string; name: string | null; expires: number }
+
+/** An app's ask approved: its code, and the identity asking where it named one (so the link opens that person's window). */
+interface Approved { code: string; person?: string }
+
+/** What signing a browser in by an account answers: as a pairing approved, signed in with that passkey. */
+interface AccountPaired { state: 'account' | 'signed-in'; name: string; credential: string; present?: Approval['present'] }
+
+const shownCode = (code: string) => `${code.slice(0, 4)} ${code.slice(4)}`;
+
+/** An account's passkey used: `app`, an app's ask approved by it; `pair`, this browser signed in by it. */
+async function accountPasskeyUsed<T>(extra: { app?: string; pair?: string }): Promise<T> {
+  const { challenge, options } = await accountCall<{ challenge: string; options: PublicKeyCredentialRequestOptionsJSON }>('/passkey/use', extra.app ? { ask: extra.app } : {});
+  const response = await startAuthentication({ optionsJSON: options });
+  return accountCall<T>('/passkey/used', { challenge, response, ...extra });
+}
+
+/** An account's passkey made by an address proved: a new account (with its name), a passkey lost, or a move here. */
+async function accountPasskeyMade<T>(proof: string, name: string | null, extra: { app?: string; pair?: string }): Promise<T> {
+  const { challenge, options } = await accountCall<{ challenge: string; options: PublicKeyCredentialCreationOptionsJSON }>('/passkey/new', { proof });
+  const response = await createPasskey(options);
+  return keptOrForgotten(options, response, () => accountCall<T>('/passkey/made', { challenge, response, proof, ...(name ? { name } : {}), ...extra }));
+}
+
+/** An address proved by a passcode mailed to it: the proof, and whether it has an account here. */
+type Proved = { proof: string; account: boolean; email: string };
+
+/** The address asked for, and a passcode mailed to it; `then` once it is typed. */
+function byEmail(o: { heading: string; about: string; back: () => void; then: (p: Proved) => Promise<void> }): void {
+  const err = errorLine();
+  const email = el('input', { type: 'email', autocomplete: 'email', required: true, dataset: { testid: 'auth-email' } });
+  const send = el('button', { type: 'submit', className: 'primary', textContent: 'Send me a passcode', dataset: { testid: 'auth-send-passcode' } });
+  const form = el('form', { className: 'stack' }, el('label', {}, 'Email address', email), send, err);
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    busy(send, err, async () => {
+      const address = email.value.trim();
+      const { id } = await accountCall<{ id: string }>('/passcode', { email: address });
+      passcodeTyped(id, address, o);
+    })();
+  };
+  show(el('h1', { textContent: o.heading }), el('p', { className: 'muted', textContent: o.about }), form, button('Back', o.back, { link: true }));
+}
+
+function passcodeTyped(id: string, email: string, o: Parameters<typeof byEmail>[0]): void {
+  const err = errorLine();
+  const code = el('input', { inputMode: 'numeric', autocomplete: 'one-time-code', required: true, dataset: { testid: 'auth-passcode' } });
+  const go = el('button', { type: 'submit', className: 'primary', textContent: 'Continue', dataset: { testid: 'auth-passcode-go' } });
+  const form = el('form', { className: 'stack' }, el('label', {}, 'Passcode', code), go, err);
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    busy(go, err, async () => {
+      const r = await accountCall<{ proof: string; account: boolean }>('/confirm', { id, code: code.value.replace(/\D/g, '') });
+      await o.then({ proof: r.proof, account: r.account, email });
+    })();
+  };
+  show(
+    el('h1', { textContent: 'Look for your passcode' }),
+    el('p', { className: 'muted', textContent: `It was mailed to ${email}, and works for ten minutes. No one from Kuraa will ever ask you for it.` }),
+    form,
+    button('Use another address', () => byEmail(o), { link: true }),
+  );
+}
+
+/** A name for a new account, as others will see it; `then` with it. */
+function nameFor(o: { heading: string; about: string; name?: string; label: string; back: () => void; then: (name: string) => Promise<void> }): void {
+  const err = errorLine();
+  const name = el('input', { autocomplete: 'name', required: true, value: o.name ?? '', dataset: { testid: 'auth-name' } });
+  const go = el('button', { type: 'submit', className: 'primary', textContent: o.label, dataset: { testid: 'auth-make-account' } });
+  const form = el('form', { className: 'stack' }, el('label', {}, 'Your name, as others will see it', name), go, err);
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    busy(go, err, async () => {
+      if (!name.value.trim()) throw new Error('Your name, please.');
+      await o.then(name.value.trim());
+    })();
+  };
+  show(el('h1', { textContent: o.heading }), el('p', { className: 'muted', textContent: o.about }), form, button('Back', o.back, { link: true }));
+}
+
+// --- Approving the Kuraa app ---------------------------------------------------
+
+const ASKED_FOR: Record<AskShown['for'], string> = {
+  'sign-in': 'sign in to your account here',
+  act: 'make a change with your identity, which this server keeps',
+  'move-in': 'move its identity here, to an account of its own',
+  'move-out': 'take your identity off this server, into the app',
+  email: 'give your account a new email address',
+};
+
+/** `/auth/app#ask=…`: an app's ask, approved by the account's passkey (or for a move here, a new address's). */
+async function approveApp(): Promise<void> {
+  const ask = new URLSearchParams(location.hash.slice(1)).get('ask') ?? '';
+  const again = () => void approveApp();
+  let asked: AskShown;
+  try {
+    asked = await accountCall<AskShown>('/ask/show', { ask });
+  } catch (e) {
+    show(
+      el('h1', { textContent: 'Approve Kuraa' }),
+      el('p', { className: 'error', role: 'alert', textContent: (e as Error).message }),
+      el('p', { className: 'muted', textContent: 'Asks are approved within ten minutes, once: start again in Kuraa.' }),
+    );
+    return;
+  }
+  const err = errorLine();
+  const head = [
+    el('h1', { textContent: asked.name ? `Approve Kuraa, ${asked.name}` : 'Approve Kuraa' }),
+    el('p', {}, 'Kuraa on ', el('strong', { textContent: asked.device || 'a device' }), ` asks to ${ASKED_FOR[asked.for]} on ${server.name}.`),
+    el('p', { className: 'muted', textContent: 'Approve it only if you asked for this just now, in Kuraa on this device.' }),
+  ];
+  // A move here is approved by the address the account will have: proved by a passcode, then its passkey made.
+  if (asked.for === 'move-in') {
+    const go = button('Continue with my email address', () => byEmail({
+      heading: 'Your account’s address',
+      about: `The address your account on ${server.name} will have. A passcode is mailed to it.`,
+      back: again,
+      then: async (p) => {
+        if (p.account) throw new Error('This address has an account here already: use another, or sign in to that account instead.');
+        handBack(ask, await accountPasskeyMade<Approved>(p.proof, null, { app: ask }));
+      },
+    }), { primary: true, testid: 'auth-app-email' });
+    show(...head, el('div', { className: 'stack' }, go, err));
+    return;
+  }
+  const use = button('Approve with my passkey', () => undefined, { primary: true, testid: 'auth-app-passkey' });
+  const byAddress = button(asked.for === 'sign-in' ? 'No passkey here yet, or no account? Use your email address' : 'Lost your passkey? Use your email address', () => byEmail({
+    heading: asked.for === 'sign-in' ? `Your account on ${server.name}` : 'A new passkey',
+    about: asked.for === 'sign-in'
+      ? `A passcode is mailed to your address. With an account, you make a passkey for it on this device; without one, you make your account${server.accounts?.byInvitation ? ', if its owner invited you' : ''}.`
+      : 'A passcode is mailed to your account’s address, and you make a new passkey for it on this device.',
+    back: again,
+    then: async (p) => {
+      if (p.account) return handBack(ask, await accountPasskeyMade<Approved>(p.proof, null, { app: ask }));
+      if (asked.for !== 'sign-in') throw new Error('There is no account at this address here.');
+      nameFor({
+        heading: 'Make your account',
+        about: `On ${server.name}, for ${p.email}, with a passkey on this device to sign in by.`,
+        label: 'Make my account',
+        back: again,
+        then: async (name) => handBack(ask, await accountPasskeyMade<Approved>(p.proof, name, { app: ask })),
+      });
+    },
+  }), { link: true, testid: 'auth-app-email' });
+  use.onclick = busy(use, err, async () => {
+    try {
+      handBack(ask, await accountPasskeyUsed<Approved>({ app: ask }));
+    } catch (e) {
+      // The account has no passkey yet (made with a password before 0643): one is made by its address.
+      if ((e as { answer?: { noPasskey?: boolean } }).answer?.noPasskey) byAddress.click();
+      else throw e;
+    }
+  });
+  show(...head, el('div', { className: 'stack' }, use, err), byAddress);
+}
+
+/** An ask approved: its code given back to the app by a link it opens on this computer, and shown to type. */
+function handBack(ask: string, r: Approved): void {
+  const link = new URL('kuraa://account');
+  link.searchParams.set('ask', ask);
+  link.searchParams.set('code', r.code);
+  if (r.person) link.searchParams.set('person', r.person);
+  const href = link.toString();
+  show(
+    el('h1', { textContent: 'Approved' }),
+    el('p', { textContent: 'Kuraa goes on now. If it does not, go back to it and type this code there:' }),
+    el('div', { className: 'code', textContent: shownCode(r.code), dataset: { testid: 'auth-app-code' } }),
+    el('p', {}, el('a', { href, textContent: 'Open Kuraa again', dataset: { testid: 'auth-app-open' } })),
+    el('p', { className: 'muted', textContent: 'You can close this page. The code works once, for ten minutes, and only in the Kuraa that asked.' }),
+  );
+  location.href = href;
+}
+
+// --- An invitation from this server's owner (0642) ----------------------------
+
+/** `/auth/invitation#email&name&invite`: the account made here, with its passkey; then signed in to from Kuraa. */
+function invitation(): void {
+  const said = new URLSearchParams(location.hash.slice(1));
+  const email = said.get('email') ?? '';
+  const invite = said.get('invite') ?? '';
+  nameFor({
+    heading: `Your invitation to ${server.name}`,
+    about: `For ${email}. Your account is made with a passkey on this device, which signs you in to it: in Kuraa, and here.`,
+    name: said.get('name') ?? '',
+    label: 'Make my account',
+    back: start,
+    then: async (name) => {
+      const { proof } = await accountCall<{ proof: string }>('/invitation', { email, invite });
+      const made = await accountPasskeyMade<{ name: string }>(proof, name, {});
+      invited(made.name);
+    },
+  });
+}
+
+function invited(name: string): void {
+  const open = el('a', { href: `kuraa://settings?section=you&open=sign-in&server=${encodeURIComponent(location.origin)}`, className: 'button primary', textContent: 'Open Kuraa', dataset: { testid: 'auth-open-in-kuraa' } });
+  const get = el('a', { href: 'https://github.com/theopen-institute/kuraa/releases/latest', textContent: 'get Kuraa', target: '_blank', rel: 'noopener' });
+  show(
+    el('h1', { textContent: `Welcome, ${name}` }),
+    el('p', {}, `Your account on ${server.name} is made. In Kuraa, sign in to it under `, el('strong', { textContent: 'Settings › You › Sign in with a server account…' }), ', with this server’s address:'),
+    el('p', { className: 'key', textContent: location.origin }),
+    el('div', { className: 'stack' }, open),
+    el('p', { className: 'muted' }, 'No Kuraa on this computer yet? First ', get, '. Or, once a workspace here has you in, sign in to this server in your browser with “I have an account here”.'),
+  );
 }
 
 /** Settings › You › Add a device… › A browser, on a server, in the Kuraa app (0502): this server's address, never its code. */
@@ -255,7 +472,7 @@ function pair(): void {
   });
 }
 
-/** Approved (by the app, a browser, or an account): signed in for this visit on a shared computer, else a passkey made. */
+/** Approved (by the app, or a browser): signed in for this visit on a shared computer, else a passkey made. */
 async function approved(id: string, s: Approval, present: KeyHex, box: { privateKey: CryptoKey }): Promise<void> {
   const given = await keysGiven(s, present, box);
   // A shared computer: approved is signed in, with no passkey made here (0173); its keys kept for this tab.
@@ -269,39 +486,52 @@ async function approved(id: string, s: Approval, present: KeyHex, box: { private
 
 // --- An account here (0611) -------------------------------------------------
 //
-// Where this server keeps accounts, and so the identities of those who made one: their address and password, and the
-// identity kept here approves this browser as the app would approve its code (its key for changes too). Then a passkey,
-// as after any approval, or signed in for this visit on a shared computer.
+// Where this server keeps accounts, and so the identities of those who made one: the account's passkey (0643), and the
+// identity kept here approves this browser as the app would approve its code (its key for changes too); that passkey
+// signs in here from then on. No passkey on this device (or one lost): one made by the account's address, proved by a
+// passcode. Signed in for this visit alone on a shared computer, where no passkey is made.
 
 function byAccount(): void {
   const err = errorLine();
-  const email = el('input', { type: 'email', autocomplete: 'username', required: true, dataset: { testid: 'auth-account-email' } });
-  const password = el('input', { type: 'password', autocomplete: 'current-password', required: true, dataset: { testid: 'auth-account-password' } });
-  const go = el('button', { type: 'submit', className: 'primary', textContent: 'Sign in', dataset: { testid: 'auth-account-go' } });
-  const form = el('form', { className: 'stack' },
-    el('label', {}, 'Email address', email),
-    el('label', {}, 'Password', password),
-    go,
-    err,
-  );
-  form.onsubmit = (e) => {
-    e.preventDefault();
-    busy(go, err, async () => {
-      // This browser's own key, and a one-time key for keys to be sealed for it, as when the app approves it.
-      const present = await newKey();
-      const box = await newBox();
-      const { id } = await call<{ id: string }>('/pair', { shared, present: present.publicKey, box: box.publicKey });
-      await call(`/pair/${id}/account`, { email: email.value, password: password.value });
-      await approved(id, await call<Approval>(`/pair/${id}`), present, box);
-    })();
-  };
+  const use = button('Sign in with my passkey', () => undefined, { primary: true, testid: 'auth-account-passkey' });
+  use.onclick = busy(use, err, () => signedInByAccount((pair) => accountPasskeyUsed<AccountPaired>({ pair })));
+  const byAddress = button('No passkey on this device? Use your email address', () => byEmail({
+    heading: 'A passkey for your account',
+    about: `A passcode is mailed to your account’s address, and you make a passkey for it on this device.`,
+    back: byAccount,
+    then: async (p) => {
+      if (!p.account) throw new Error(`There is no account at this address on ${server.name}. Make one in the Kuraa app, or with the link in your invitation.`);
+      await signedInByAccount((pair) => accountPasskeyMade<AccountPaired>(p.proof, null, { pair }));
+    },
+  }), { link: true, testid: 'auth-account-email' });
   show(
     el('h1', { textContent: `Sign in to ${server.name}` }),
-    el('p', { className: 'muted', textContent: `With the address and password of your account on ${server.name}, which keeps your identity.` }),
-    form,
-    el('p', { className: 'muted' }, 'Forgot your password? Reset it in the Kuraa app (Settings › You › Sign in with an email address…).'),
+    el('p', { className: 'muted', textContent: `With the passkey of your account on ${server.name}, which keeps your identity.` }),
+    el('div', { className: 'stack' }, use, err),
+    // A passkey made on a shared computer would stay there for the next person.
+    shared ? el('p', { className: 'muted', textContent: 'On a shared computer, use a passkey on your phone or a security key.' }) : byAddress,
     button('Back', start, { link: true }),
   );
+}
+
+/**
+ * This browser signed in by its account: a pairing asked for just before (its own key, and a one-time key for keys to
+ * be sealed for it, as when the app approves it), approved by the account's passkey in `by`; then its keys sealed by
+ * that passkey, or kept for this tab on a shared computer.
+ */
+async function signedInByAccount(by: (pair: string) => Promise<AccountPaired>): Promise<void> {
+  const present = await newKey();
+  const box = await newBox();
+  const { id } = await call<{ id: string }>('/pair', { shared, present: present.publicKey, box: box.publicKey });
+  const s = await by(id);
+  const given = await keysGiven({ state: s.state, present: s.present }, present, box);
+  await adopt(given);
+  if (s.state === 'signed-in') {
+    if (given) await keepForTab(given.keys);
+    return intoApp();
+  }
+  if (given) return lockKeys(s.credential, given.keys, intoApp);
+  intoApp();
 }
 
 function makePasskey(pairing: string, name: string, options: PublicKeyCredentialCreationOptionsJSON, given: Given | null): void {
@@ -617,6 +847,9 @@ void (async () => {
   // And what an earlier release kept here for no one in particular.
   await forgetUnscoped();
   server = { ...server, ...(await call<typeof server>('/info').catch(() => ({}))) };
+  // An invitation from this server's mail (0642), and the app's asks (0643): whether or not this browser is signed in here.
+  if (location.pathname.startsWith('/auth/invitation')) return invitation();
+  if (location.pathname.startsWith('/auth/app')) return approveApp();
   if (location.pathname.startsWith('/auth/account')) {
     if (!server.signedIn) return start();
     return account().catch(() => start());

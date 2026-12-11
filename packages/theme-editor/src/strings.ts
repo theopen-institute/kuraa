@@ -113,10 +113,12 @@ export const S = messages('theme-editor', {
     document: 'A document’s text, as you write and read it. The same in light and dark.',
     interface: 'The app around your documents: the sidebar, menus, bars and dialogs. The same in light and dark.',
   } as Record<SizeGroup, string>,
-  sizes: { 'doc-text': 'Size', 'doc-leading': 'Line spacing', 'doc-measure': 'Line length', 'doc-paragraph': 'Paragraph spacing', 'doc-headings': 'Headings', 'ui-text': 'Text', radius: 'Corners', density: 'Spacing' } as Record<ThemeSize, string>,
+  sizes: { 'doc-text': 'Size', 'doc-leading': 'Line spacing', 'doc-measure': 'Line length', 'doc-paragraph': 'Paragraph spacing', 'doc-above': 'Space above', 'doc-below': 'Space below', 'doc-headings': 'Headings', 'ui-text': 'Text', radius: 'Corners', density: 'Spacing' } as Record<ThemeSize, string>,
   sizeShown: {
     'doc-text': message('{n, number} px', 'n'), 'doc-leading': message('{n, number, ::.00}', 'n'), 'doc-measure': message('{n, number} characters', 'n'),
     'doc-paragraph': message('{n, number, ::.00} em', 'n'),
+    // The room above a document's text and below it, in hundredths of the window's height (0648).
+    'doc-above': message('{n, plural, =0 {none} other {{n, number}% of the window}}', 'n'), 'doc-below': message('{n, number}% of the window', 'n'),
     // Factors, as a share of the app's own.
     'doc-headings': message('{n, number, ::percent}', 'n'), 'ui-text': message('{n, number, ::percent}', 'n'),
     radius: message('{n, plural, =0 {square} other {{n, number, ::percent}}}', 'n'), density: message('{n, number, ::percent}', 'n'),

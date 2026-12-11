@@ -30,7 +30,7 @@ import { renderRoutes } from './render-routes.js';
 import { toolRoutes } from './tool-routes.js';
 import { credentialRoutes } from './credential-routes.js';
 import { accountRoutes } from './account-routes.js';
-import { ACCOUNT_PASSWORD_HEADER, accountLentFor, callAccount, forgetAccount, readAccount, tellDeviceGone } from './serverAccount.js';
+import { ACCOUNT_GRANT_HEADER, accountLentFor, callAccount, forgetAccount, readAccount, tellDeviceGone } from './serverAccount.js';
 import { keepSealKey } from './sealing.js';
 import { personRoute } from './person-parts.js';
 import { serveTyped } from './feature-routes.js';
@@ -657,8 +657,8 @@ export const keysKept = async (host: PersonHere, id: string, more: string[] = []
 /** Your settings' workspace as a device of it here knows it (0205), for the identity's line; none where not kept here. */
 export const youSource = async (host: PersonHere) => (await host.person.youSource().catch(() => null)) ?? undefined;
 /**
- * Where a server kept your identity, in an account (0611) or a vault (0620), and this device holds it now (recovered by
- * your recovery key): the account or vault, worth nothing since, deleted by the server on the log that shows it, and
+ * Where a server kept your identity, in an account (0611), and this device holds it now (recovered by
+ * your recovery key): the account, worth nothing since, deleted by the server on the log that shows it, and
  * this device no longer its. Where the server cannot be told, said in the log (what it kept acts as no one now).
  */
 async function serverLeft(host: PersonHere): Promise<void> {
@@ -667,9 +667,9 @@ async function serverLeft(host: PersonHere): Promise<void> {
   const p = await (await personKeys(host)).readPerson();
   if (!account || !p) return;
   try {
-    await callAccount(account.server, account.vault ? '/vault/remove' : '/remove', { email: account.email, person: p.id, events: p.events });
+    await callAccount(account.server, '/remove', { email: account.email, person: p.id, events: p.events });
   } catch (e) {
-    host.log(`your ${account.vault ? 'vault' : 'account'} on ${account.server} was not deleted: ${(e as Error).message}`);
+    host.log(`your account on ${account.server} was not deleted: ${(e as Error).message}`);
   }
   await forgetAccount(file);
 }
@@ -991,7 +991,7 @@ const personRoutes: Route<PersonHere>[] = [
     await settingsKeyAnew(host, [...drop]);
     // Each server of yours told the identity's log now, so it refuses the key the recovery replaced from then on.
     void host.person.recovered().catch((e: Error) => host.log(`your servers: ${e.message}`));
-    // An account or a vault that kept it (0611, 0620), worthless now: deleted on the log that shows it, and this device
+    // An account that kept it (0611), worthless now: deleted on the log that shows it, and this device
     // no longer its.
     await serverLeft(host);
     send(res, 200, { person: await hostPerson(host) });
@@ -1677,10 +1677,10 @@ export function requestUrl(req: IncomingMessage): URL | null {
 
 export function createRequestHandler(host: Host) {
   // An identity line pasted for this request (0454), held for it alone.
-  // Or your identity's key lent by the server keeping it, for your account's password (0611).
+  // Or your identity's key lent by the server keeping it, for your passkey used on its page (0611, 0643).
   const pasted = (req: IncomingMessage, act: () => Promise<boolean>) => {
     const withLine = () => (req.headers['x-kuraa-identity'] ? personKeys(host).then((m) => m.pastedFor(req.headers, act)) : act());
-    return req.headers[ACCOUNT_PASSWORD_HEADER] ? accountLentFor(req.headers, personFileOf(host), withLine, host.options.opaque) : withLine();
+    return req.headers[ACCOUNT_GRANT_HEADER] ? accountLentFor(req.headers, personFileOf(host), withLine) : withLine();
   };
   return (req: IncomingMessage, res: ServerResponse): Promise<boolean> => pasted(req, () => handle(req, res)).catch((err: Error) => {
     if (!res.headersSent) send(res, err instanceof HttpError ? err.status : 500, errorBody(err));

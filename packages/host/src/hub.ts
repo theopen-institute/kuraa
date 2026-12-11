@@ -89,6 +89,8 @@ import { readEveryKept } from './credentialed.js';
 import { keyStorePrefix, useKeyStore } from './credentials.js';
 import type { Left, PeopleOnHub, SwitchOptions } from './deviceHub.js';
 import { errorBody } from './error-kinds.js';
+import { isNewerData, markDataFormat, NewerData, unknownDataFormat } from './newerData.js';
+import { heardNewerData } from './peers/versions.js';
 import { hubRequest, type HubOwn } from './hub-routes.js';
 import { startLibgitThread } from './repositoryThreaded.js';
 
@@ -233,6 +235,12 @@ export interface HubOptions {
    * person (its owner, an admin, or neither), for Settings › You › Your servers in their browser.
    */
   seatServer?: () => SeatServer | null;
+  /**
+   * A seat's (0649): the file where the list of your workspaces your computers or your browser last gave it is kept, so
+   * it is still had after the seat stops and starts again: by their names and where each is, as its server saw them
+   * when given (0467), beside the seat's own keys, never in your settings. Without it, kept in memory alone.
+   */
+  seatListed?: string;
   log?: (m: string) => void;
 }
 
@@ -376,6 +384,8 @@ export interface HubWorkspace {
   peers: boolean;
   /** Why it is not open, if it is not. */
   error?: string;
+  /** It is not open as a newer Kuraa wrote this device's data, or its own (0644): this one is to be updated. */
+  newer?: true;
   /** It is still opening (the hub answers meanwhile, 0103): what is asked of it waits. */
   opening?: boolean;
   /** The cloud storage service keeping its folder ("iCloud Drive"), if one does (0103). */
@@ -411,6 +421,8 @@ export interface HubList {
   ownerOff?: string;
   /** Where new workspaces go, and one moved out of a cloud service's folder (0103): for the owner, where workspaces may be added. */
   folder?: string;
+  /** A newer Kuraa wrote this device's data (0644): nothing of it is opened until this one is updated. */
+  newer?: true;
 }
 
 /** What GET /hub/api/folders answers: the folders in one, to choose one from. */
@@ -464,6 +476,14 @@ export class Hub {
   private settingsKeys: SettingsKeys | null = null;
   private yoursTimer: ReturnType<typeof setInterval> | undefined;
   private readonly errors = new Map<string, string>();
+  /** Those not open as a newer Kuraa wrote what they need (0644), by id. */
+  private readonly newer = new Set<string>();
+  /**
+   * What a newer Kuraa wrote in `~/.kuraa` that this one does not know (0644: its format.json): where it is, nothing
+   * of it is opened, nor your identity's routes answered, until this Kuraa is updated. Your settings found newer too.
+   */
+  private newerData: NewerData | null = null;
+  private youNewer = false;
   /** Workspaces opening, by id: what is asked of one waits for it (0103). */
   private readonly opening = new Map<string, Promise<void>>();
   /** The cloud storage service keeping each workspace's folder, by id, where one does (0103). */
@@ -668,6 +688,37 @@ export class Hub {
     this.o.log?.(m);
   }
 
+  /** Your settings not opened: said; written by a newer Kuraa (0644), said in the list too, and its update looked for. */
+  private youFailed(e: Error): void {
+    this.log(`your settings: ${e.message}`);
+    if (!isNewerData(e)) return;
+    this.youNewer = true;
+    heardNewerData();
+  }
+
+  /**
+   * `~/.kuraa` checked before anything in it is read (0644): where a newer Kuraa wrote what this one does not know, it
+   * is said once and nothing of it is opened; otherwise what this Kuraa may write there is said there first. Not where
+   * this hub only reads your settings (pnpm dev beside the app, 0582): it writes nothing of yours.
+   */
+  private async checkDataFormat(): Promise<void> {
+    const dir = dirname(homePersonFile());
+    const unknown = await unknownDataFormat(dir);
+    if (unknown.length) {
+      this.newerData = new NewerData();
+      this.log(`~/.kuraa was last used by a newer Kuraa (it needs ${unknown.join(', ')}): nothing of it is opened until this one is updated`);
+      heardNewerData();
+      return;
+    }
+    if (this.o.you?.readOnly) return;
+    await markDataFormat(dir).catch((e: Error) => this.log(`~/.kuraa: what this Kuraa writes there not said: ${e.message}`));
+  }
+
+  /** A newer Kuraa's data here (0644), where it is: your identity's routes refuse with it. */
+  newerDataHere(): NewerData | null {
+    return this.newerData;
+  }
+
   async start(): Promise<AddressInfo> {
     // Headless (0099): a server serves no app, until people sign in to one somehow.
     if (this.o.server && this.o.staticDir) throw new Error('A server serves no app: it is headless for now');
@@ -675,6 +726,7 @@ export class Hub {
     // The person's folder (`~/.kuraa`: their keys, settings and servers' data) opened by them alone (0579), however it was
     // made: a copy of it holds what opens their settings. Not a folder development names (`KURAA_PERSON`, the tests').
     if (!process.env.KURAA_PERSON) await keepToOwner(dirname(homePersonFile())).catch((e: Error) => this.log(`~/.kuraa: not made private: ${e.message}`));
+    await this.checkDataFormat();
     // The environments loaded, so that a setting naming one no longer there is passed over.
     if (this.o.settings || this.renderPage) await this.components.loadComponents();
     if (this.o.folder) {
@@ -714,7 +766,8 @@ export class Hub {
           [...this.hosts.values()][0]?.host.yourSettingsChanged?.();
         },
       });
-      void this.you.start().catch((e: Error) => this.log(`your settings: ${e.message}`));
+      // Not where a newer Kuraa wrote this device's data (0644): nothing of it opened.
+      if (!this.newerData) void this.you.start().catch((e: Error) => this.youFailed(e));
     } else if (this.o.you && this.owner && !this.o.server) {
       this.you = new YouKeeper({
         // A seat of yours asking for your workspaces (0467): answered by this computer, which can open their list.
@@ -796,11 +849,11 @@ export class Hub {
       // A new secret, a new name, you taken out: said within minutes, without waiting for anything else to change.
       this.yoursTimer = setInterval(() => void this.yours?.note(), 5 * 60_000);
       this.yoursTimer.unref?.();
-      void this.you.start().then(() => this.person.nameIdentity()).catch((e: Error) => this.log(`your settings: ${e.message}`));
+      if (!this.newerData) void this.you.start().then(() => this.person.nameIdentity()).catch((e: Error) => this.youFailed(e));
     }
     // An identity line pasted for a request (0454), held for it alone, as it is passed on to a workspace's host too.
-    // Or your identity's key lent by the server keeping it, for your account's password (0611).
-    this.server = createServer((req, res) => void accountLentFor(req.headers, this.personFile, () => pastedFor(req.headers, () => this.handle(req, res)), this.opaque).catch((err: Error) => {
+    // Or your identity's key lent by the server keeping it, for your passkey used on its page (0611, 0643).
+    this.server = createServer((req, res) => void accountLentFor(req.headers, this.personFile, () => pastedFor(req.headers, () => this.handle(req, res))).catch((err: Error) => {
       if (!res.headersSent) send(res, err instanceof HttpError ? err.status : 500, errorBody(err));
     }));
     this.server.on('upgrade', (req, socket, head) => this.passing.upgrade(req, socket as import('node:net').Socket, head));
@@ -1077,6 +1130,7 @@ export class Hub {
     try {
       // No host started once the hub closes (0613 M7): close() closes those it has, and none after; a joined node let go of.
       if (this.closing) throw new Error(CLOSING);
+      if (this.newerData) throw this.newerData;
       if (!init && !existsSync(e.dir)) throw new Error(`Its folder is gone: ${e.dir}`);
       await this.claimFolder(e.dir);
       // A server's settings for the folder (0099: its git's), before its host starts.
@@ -1140,6 +1194,7 @@ export class Hub {
       // Where this device can be woken (0400), told in its hellos (peers made by joining took no peer options).
       if (this.services.wakeAt) h.host.peers?.node.sayWake(this.services.wakeAt);
       this.errors.delete(e.id);
+      this.newer.delete(e.id);
       // Said, for whoever watches its output: which workspace is open, and whether it syncs with other devices.
       this.log(`[${e.id}] open: ${e.name}${h.host.peers ? ', syncing with its devices' : ''}`);
       // Listed for your other computers (0376), as it opens here; one made before then syncing first (0588).
@@ -1148,6 +1203,11 @@ export class Hub {
       // Its host never took the joined node: let it go (the next start connects anew).
       await joined?.close();
       this.errors.set(e.id, (err as Error).message);
+      // Written by a newer Kuraa (0644): said so in the list, and the app looks for its update at once.
+      if (isNewerData(err)) {
+        this.newer.add(e.id);
+        heardNewerData();
+      } else this.newer.delete(e.id);
       this.log(`[${e.id}] could not open: ${(err as Error).message}`);
     }
   }
@@ -1173,6 +1233,7 @@ export class Hub {
       canChangeSettings: this.owner && !!this.o.settings,
       ...(this.owner ? {} : { ownerOff: this.ownerOff }),
       ...(this.owner && this.canAdd ? { folder: this.root } : {}),
+      ...(this.newerData || this.youNewer ? { newer: true as const } : {}),
     };
   }
 
@@ -1182,6 +1243,7 @@ export class Hub {
     return [...this.entries.map((e) => ({
       id: e.id, name: e.name, path: e.dir, peers: !!this.hosts.get(e.id)?.host.peers,
       ...(this.errors.has(e.id) ? { error: this.errors.get(e.id) } : {}),
+      ...(this.newer.has(e.id) ? { newer: true as const } : {}),
       ...(this.opening.has(e.id) ? { opening: true } : {}),
       ...(this.clouds.has(e.id) ? { cloud: this.clouds.get(e.id) } : {}),
       ...(this.ownIds.has(e.id) ? { workspace: this.ownIds.get(e.id) } : {}),
@@ -2135,7 +2197,7 @@ export class Hub {
     seatServers: () => this.seatServers(),
     heldHere: () => this.yourWorkspaces.heldHere(),
     heldWorkspaceIds: () => this.yourWorkspaces.heldWorkspaceIds(),
-    seatAnswered: (list) => void (this.yourWorkspaces.seatAnswered = list),
+    seatAnswered: (list) => this.yourWorkspaces.seatListedNow(list),
     keysHere: () => this.person.keysHere(),
     signInAgain: (line) => this.person.signInAgain(line),
     log: (m) => this.log(m),

@@ -520,8 +520,10 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
         chmodSync(join(d, 'new.sh'), 0o755);
       });
       const trusted = fileMode === 'true' && process.platform !== 'win32';
-      const want = `${trusted ? '100755' : '100644'} notes.md\n${trusted ? '100644' : '100755'} run.sh\n${trusted ? '100755' : '100644'} new.sh`;
-      const modes = (d: string, rev: string) => ['notes.md', 'run.sh', 'new.sh'].map((f) => `${git(d, 'ls-tree', rev, f).split(' ')[0]} ${f}`).join('\n');
+      const modes = (d: string, rev: string) => ['notes.md', 'run.sh', 'new.sh'].map((f) => `${git(d, 'ls-tree', rev, f).split(' ')[0] || '100644'} ${f}`).join('\n');
+      // Not trusted, each keeps the base's mode (a new file 100644): the base's run.sh is 100755 only where git took the
+      // bit it was given (not on Windows, whose git add records none).
+      const want = trusted ? '100755 notes.md\n100644 run.sh\n100755 new.sh' : modes(pd, 'HEAD');
       const files = ['notes.md', 'run.sh', 'new.sh'].map((path) => ({ path }));
       const at = { ...ada, time: 1700000500 };
       for (const [r, d] of [[p, pd], [n, nd]] as const) {

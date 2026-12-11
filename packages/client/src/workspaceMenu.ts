@@ -96,7 +96,7 @@ export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActi
         ? w.copy ? S.workspaceSwitcher.copyStep(w.copy.step, S.addWorkspace.howFar(w.copy.copied)) : S.workspaceSwitcher.opening
         : null;
       return {
-        label: `${label(w)}${w.error ? S.workspaceSwitcher.cannotOpen : ''}${w.cloud ? S.workspaceSwitcher.inCloud(w.cloud) : ''}`,
+        label: `${label(w)}${w.newer ? S.workspaceSwitcher.needsNewer : w.error ? S.workspaceSwitcher.cannotOpen : ''}${w.cloud ? S.workspaceSwitcher.inCloud(w.cloud) : ''}`,
         checked: !s.unchecked && w.id === s.current,
         run: () => act.switch(w.id),
         testid: `workspace:${w.id}`,
@@ -127,6 +127,8 @@ export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActi
     ...(s.canAdd && s.elsewhereAsk ? [{
       label: S.workspaceSwitcher.askYours,
       run: () => act.add(),
+      // An action, not a workspace (0649): ↓ and the accent colour, as Add a workspace… is.
+      fetches: true,
       testid: 'workspace-yours-ask',
     }] : []),
     ...(s.canAdd ? [{ label: S.workspaceSwitcher.add, run: () => act.add(), testid: 'workspace-add', adds: true }] : []),

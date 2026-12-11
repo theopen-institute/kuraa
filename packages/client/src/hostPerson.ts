@@ -80,15 +80,13 @@ export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
     account: {
       get: () => api.serverAccount().catch(() => null),
       server: (address) => answered(() => api.accountServer(address)),
-      passcode: (server, email, reset) => answered(() => api.accountPasscode(server, email, reset)),
-      confirm: (server, id, code) => answered(() => api.accountConfirm(server, id, code)),
-      create: (o) => attempt(() => api.accountCreate(o)),
+      ask: (o) => answered(() => api.accountAsk(o)),
+      passcode: (email) => answered(() => api.accountPasscode(email)),
+      confirm: (id, code) => answered(() => api.accountConfirm(id, code)),
       signIn: (o) => attempt(() => api.accountSignIn(o)),
-      reset: (o) => attempt(() => api.accountReset(o)),
       moveIn: (o) => attempt(() => api.accountMoveIn(o)),
       changeEmail: (o) => attempt(() => api.accountChangeEmail(o)),
-      changePassword: (o) => attempt(() => api.accountPassword(o)),
-      moveOut: (password) => answered(() => api.accountMoveOut(password)),
+      moveOut: (grant) => answered(() => api.accountMoveOut(grant)),
     },
     pairing: { start: () => api.offerPairing('device'), state: (id) => api.pairingState(id), cancel: (id) => api.cancelPairing(id) },
     moving: { start: () => api.offerPairing('move'), state: (id) => api.pairingState(id), cancel: (id) => api.cancelPairing(id) },
@@ -129,8 +127,17 @@ export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
  * Settings. What you save is then marked as yours, without your asking.
  */
 export async function ensureIdentity(person: PersonShell, name: string): Promise<void> {
-  if (!name.trim() || (await person.get()).identity) return;
+  if (!name.trim() || name.trim() === unconfirmed || (await person.get()).identity) return;
   await person.create(name.trim());
+}
+
+/**
+ * A name the page's browser kept alone (0637), not yet known to be its host's person's: no identity is made from it,
+ * wherever asked (App.vue, Settings › You), until the page has asked its host. Null once it has.
+ */
+let unconfirmed: string | null = null;
+export function nameUnconfirmed(name: string | null): void {
+  unconfirmed = name?.trim() || null;
 }
 
 /** You on this computer, through the host where it allows; null where it does not. */

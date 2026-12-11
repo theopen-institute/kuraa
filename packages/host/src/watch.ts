@@ -26,6 +26,11 @@ export interface WatchTreeOptions {
   skip?: (rel: string) => boolean;
   /** Paths neither told nor looked at, by path from the top. */
   ignore?: (rel: string) => boolean;
+  /**
+   * Every folder watched (chokidar's first scan done). A change made before then may never be told (on Linux the
+   * folder it was made in was not yet watched): what matters of it is to be looked at now.
+   */
+  ready?: () => void;
 }
 
 /** Errors that end watching: out of watches (Linux, a large folder) or of files open. Others are one path's, gone or not readable. */
@@ -62,6 +67,9 @@ export function watchTree(given: string, changed: (rel: string) => void, failed:
   w.on('all', (_event, path) => {
     const r = rel(path);
     if (!over && r) changed(r);
+  });
+  if (o.ready) w.once('ready', () => {
+    if (!over) o.ready!();
   });
   w.on('error', (e) => {
     if (over || !ENDS.has((e as NodeJS.ErrnoException).code ?? '')) return;

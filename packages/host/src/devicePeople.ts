@@ -16,6 +16,11 @@
 // fills (a new person, or one signed in from another device). Choosing someone kept here leaves that empty folder,
 // which is let go of.
 //
+// A folder with no one in it is never kept for another (0637): signing out and Someone new each take a new one, and
+// one no one is signed in to any more is let go of, with the app's for it. What a page kept in its browser for a
+// folder's person (their name among it) is kept by the folder (0402), and a folder given to someone else would give
+// it to them: a window that took someone new's left-over name for theirs made them an identity by it, unasked.
+//
 // Someone who deleted their keys as they signed out (step 3) stays listed by name (`away`), their folder kept for them
 // with their settings' store and workspaces: signing in again from another device or with their recovery key uses them
 // again. The revocation of the signing key this device had for them is kept with their name, and said in each workspace
@@ -175,20 +180,31 @@ export class DevicePeople {
   }
 
   /**
-   * Someone new signed in beside whoever is in the window (0479, step 5): a folder no one is in (one left free, or a new
-   * one), for their hub's welcome to make them in. Its folder.
+   * Someone new signed in beside whoever is in the window (0479, step 5): a new folder, never one someone was in before
+   * (0637), for their hub's welcome to make them in. Its folder.
    */
   async signInNew(): Promise<string> {
     const r = this.read();
-    let folder = r.people.find((p) => p.folder !== r.signedIn && !r.also?.includes(p.folder) && !this.holds(p.folder, r))?.folder;
-    if (folder === undefined) {
-      folder = randomBytes(8).toString('hex');
-      r.people.push({ folder, added: Date.now() });
-    }
+    const dropped = this.dropEmpty(r);
+    const folder = this.added(r);
     await mkdir(this.folderOf(folder), { recursive: true, mode: 0o700 });
     r.also = [...(r.also ?? []), folder];
     await this.write(r);
+    for (const f of dropped) await this.letGo(f);
     return folder;
+  }
+
+  /**
+   * Folders with no one in them that no one is signed in to (0637), let go of: someone new who left before saying who
+   * they are, or a device's left from before 0637 kept them for the next. As the app starts. Those let go of.
+   */
+  async tidy(): Promise<string[]> {
+    const r = this.read();
+    const dropped = this.dropEmpty(r);
+    if (!dropped.length) return [];
+    await this.write(r);
+    for (const f of dropped) await this.letGo(f);
+    return dropped;
   }
 
   /** Whether someone is in a folder: an identity there, or kept for someone away. False for someone new, not yet made. */
@@ -196,13 +212,18 @@ export class DevicePeople {
     return this.holds(folder);
   }
 
-  /** Sign out someone signed in beside the window's person (0479); nothing of theirs is touched. Whether they were. */
+  /**
+   * Sign out someone signed in beside the window's person (0479); nothing of theirs is touched. Someone new who had not
+   * said who they are has no one's folder: it is let go of (0637). Whether they were signed in.
+   */
   async signOutAlso(folder: string): Promise<boolean> {
     const r = this.read();
     if (!r.also?.includes(folder)) return false;
     r.also = r.also.filter((f) => f !== folder);
     if (!r.also.length) delete r.also;
+    const dropped = this.dropEmpty(r);
     await this.write(r);
+    for (const f of dropped) await this.letGo(f);
     return true;
   }
 
@@ -256,7 +277,8 @@ export class DevicePeople {
   /**
    * Forget someone whose keys were deleted: off the list, their folder and their own data let go of (their workspaces
    * are the app's to remove first). The first person's folder is the device's too: what is theirs in it goes (their
-   * settings' store), and it is free for whoever signs in next.
+   * settings' store); it stays listed, empty, but is not given to anyone else (0637: their page's storage is kept by
+   * it, scope '', and never set apart).
    */
   async forget(folder: string): Promise<void> {
     const r = this.read();
@@ -291,27 +313,43 @@ export class DevicePeople {
   }
 
   /**
-   * Sign out: signed in as a folder with no identity in it (one kept here empty, else a new one), as on the device's
-   * first run. Returns that folder. Nothing of whoever signed out is touched.
+   * Sign out: signed in as a new folder, with no identity in it, as on the device's first run (never one someone was in
+   * before, 0637). Returns that folder; the window's own, where no one was in it. Nothing of whoever signed out is touched.
    */
   async signOut(): Promise<string> {
     const r = this.read();
     if (!this.holds(r.signedIn, r)) return r.signedIn;
-    // Not the folder of someone new signed in beside, still saying who they are (0479).
-    let folder = r.people.find((p) => !this.holds(p.folder, r) && !r.also?.includes(p.folder))?.folder;
-    if (folder === undefined) {
-      folder = randomBytes(8).toString('hex');
-      r.people.push({ folder, added: Date.now() });
-    }
+    const dropped = this.dropEmpty(r);
+    const folder = this.added(r);
     await mkdir(this.folderOf(folder), { recursive: true, mode: 0o700 });
     r.signedIn = folder;
     await this.write(r);
+    for (const f of dropped) await this.letGo(f);
     return folder;
   }
 
   private async write(r: PeopleRecord): Promise<void> {
     await mkdir(this.root, { recursive: true });
     await writeAtomic(this.file, `${JSON.stringify(r, null, 2)}\n`);
+  }
+
+  /** A folder added to the record: its name new, never one listed (0637). */
+  private added(r: PeopleRecord): string {
+    let folder: string;
+    do folder = randomBytes(8).toString('hex');
+    while (r.people.some((p) => p.folder === folder));
+    r.people.push({ folder, added: Date.now() });
+    return folder;
+  }
+
+  /**
+   * Folders with no one in them and no one signed in to them, off the record (0637); the first person's stays, as the
+   * record always has it. Those dropped, for `letGo` once the record is written.
+   */
+  private dropEmpty(r: PeopleRecord): string[] {
+    const empty = r.people.filter((p) => p.folder !== FIRST && p.folder !== r.signedIn && !r.also?.includes(p.folder) && !this.holds(p.folder, r)).map((p) => p.folder);
+    if (empty.length) r.people = r.people.filter((p) => !empty.includes(p.folder));
+    return empty;
   }
 
   /** A folder no one is in, let go of: its own, and the app's for it. */

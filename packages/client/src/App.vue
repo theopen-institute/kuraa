@@ -15,7 +15,7 @@ import { workspacePath } from '@kuraa-writer/kernel';
 import type { TreeFile, WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { useExternalOpen } from './externalOpen.js';
-import { isComplete, loadSettings, saveSettings, type Settings } from './settings.js';
+import { defaultSettings, isComplete, loadSettings, nameOnlyKept, saveSettings, type Settings } from './settings.js';
 import { loadFormatBar, saveEditorsOff, saveFormatBar } from './editor-choices.js';
 import { useNameInFiles } from './nameInFiles.js';
 import { useFormats } from './formats.js';
@@ -53,7 +53,7 @@ import { useElsewhere, whoFromHub as askHubWho } from './elsewhere.js';
 import { useYou, type YouKey } from './you.js';
 import { useYoursOpener } from './openedYours.js';
 import { useWorkspaceKeys, WORKSPACE_KEYS } from './workspaceKeys.js';
-import { ensureIdentity, personShellFor } from './hostPerson.js';
+import { ensureIdentity, nameUnconfirmed, personShellFor } from './hostPerson.js';
 import { APP_KEY_DEFAULTS, APP_KEYS, keyLabel, keyMatches, type AppKeyName } from './keys.js';
 import { APP_SLOTS, CORE_BY_LIST, useShortcuts } from './shortcuts.js';
 import { dialogOpen } from './focus.js';
@@ -61,6 +61,7 @@ import { S } from './strings.js';
 import type { AppProps } from './types.js';
 import { addBlockRenderer, blocksService, useBlockDownloads } from './blockDrawings.js';
 import ErrorBanner from './ErrorBanner.vue';
+import { explain, newerData } from './errors.js';
 import FileActions from './FileActions.vue';
 import FallbackMenu from './FallbackMenu.vue';
 import FilesList from './FilesList.vue';
@@ -136,22 +137,34 @@ const settings = shallowRef<Settings>(loadSettings(props.overrides, props.defaul
 const editingSettings = ref(!isComplete(settings.value));
 /** Your name as the author of the files you export (0458): the renders' setting, carried among your settings (`you`). */
 const nameInFiles = useNameInFiles({ name: () => settings.value.name, changed: (on) => you.change({ nameInFiles: on }) });
+/** A server a sign-in link names while the welcome is shown (0642, 0643): its sign-in opened there. */
+const welcomeServer = shallowRef<string | null>(null);
 // What went wrong last, and a note (notices.ts).
 const { error, notice, fail, notify } = useNotices();
 
 // The host's workspaces, and the one open (see workspaces.ts).
-const { hubApi, workspaces: hub, canAdd, canOpenFolder, canChangeSettings, ownerOff, folder: workspacesFolder, known: hubKnown, chosen, ready, api, load: loadHub, whileUnderWay } = useWorkspaces({
+const { hubApi, workspaces: hub, canAdd, canOpenFolder, canChangeSettings, ownerOff, folder: workspacesFolder, newer: hubNewer, known: hubKnown, chosen, ready, api, load: loadHub, whileUnderWay } = useWorkspaces({
   settings,
   active: () => !editingSettings.value,
   preferred: () => props.shell.workspace,
   onError: (message) => (error.value = message),
 });
+/** Every workspace here cannot be opened (0644): each said with why, in place of a list that would seem empty. */
+const noneOpens = computed(() => !!hub.value?.length && hub.value.every((w) => !!w.error));
 // Someone kept on this device whose page kept no name in this browser (0402): chosen in Who is using Kuraa?, or the
 // app's hub at a new address (a browser keeps a page's storage by its address, and the desktop app's hub takes a new
 // port each run). The hub knows them: their name, email and colour from their settings it keeps (0205), else their
 // identity's name, so the welcome is not asked again, nor shown while the hub is asked.
 const askingWho = ref(editingSettings.value && !settings.value.name && !!settings.value.hostUrl && !!settings.value.token);
 if (askingWho.value) void whoFromHub().finally(() => (askingWho.value = false));
+
+/** A name kept here that the host has no identity for (0637): let go of, with what was kept with it, and the welcome shown. */
+function askWhoAgain() {
+  const s = { ...settings.value, name: '', email: '', color: defaultSettings().color };
+  saveSettings(s);
+  settings.value = s;
+  editingSettings.value = true;
+}
 
 async function whoFromHub() {
   const who = await askHubWho(hubApi.value);
@@ -189,11 +202,24 @@ onBeforeUnmount(deviceBudget.stop);
 provide(BUDGET, deviceBudget);
 const savingBattery = () => deviceBudget.budget().battery === 'save';
 
-// You on this computer: an identity made for you from your name, the first time there is one (0038).
-watch(() => [settings.value.name, ready.value] as const, ([name, isReady]) => {
-  if (!isReady || !name.trim()) return;
+// You on this computer: an identity made for you from your name, the first time there is one (0038). Once the hub is
+// known, a workspace open or not (0637): someone new has none, and their welcome made no identity until Settings › You
+// was opened, or a workspace joined made one named as git names whoever runs the computer (0066).
+watch(() => [settings.value.name, hubKnown.value] as const, ([name, isKnown]) => {
+  if (!isKnown || !name.trim()) return;
   void personShellFor(api.value).then((p) => p && ensureIdentity(p, name)).catch(() => undefined);
 }, { immediate: true });
+// Never from a name this browser kept alone, where the host has no identity (0637): it may be someone else's, kept by a
+// folder or an address that is now another person's (someone new who left before saying who they are). Held back from
+// the start (no identity made from it here or in Settings › You), the host asked, with a workspace open or not; and
+// where it has none, asked again: the welcome, with nothing of theirs in it.
+if (nameOnlyKept(settings.value, props.overrides, props.defaults)) {
+  nameUnconfirmed(settings.value.name);
+  void personShellFor(api.value).then(async (p) => {
+    if (p && !(await p.get()).identity) askWhoAgain();
+    nameUnconfirmed(null);
+  }).catch(() => undefined);
+}
 
 // The open workspace: what the host says of it, its files, and the file open.
 const workspace = shallowRef<WorkspaceInfo | null>(null);
@@ -756,7 +782,11 @@ const { copyLink } = useExternalOpen({
   registry: () => registry.value,
   person,
   fh,
-  openSettingsAt: (place) => openSettingsAt(place),
+  // A server's sign-in link (0642, 0643), while the welcome is shown: its sign-in opened there.
+  openSettingsAt: (place) => {
+    if (editingSettings.value && place.section === 'you' && place.open === 'sign-in' && place.server) welcomeServer.value = place.server;
+    else openSettingsAt(place);
+  },
   refreshTree: () => refreshTree(),
   path: () => path.value,
   document: () => activeDoc.value,
@@ -1537,7 +1567,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       <strong>{{ status.saving.state === 'paused' ? S.saving.paused : S.saving.failing }}.</strong> {{ status.saving.message }}
       <template v-if="status.saving.state === 'failing'"> {{ S.saving.retrying }}</template>
     </div>
-    <ErrorBanner v-if="error" :error="error"><button type="button" @click="error = null">{{ S.common.dismiss }}</button></ErrorBanner>
+    <ErrorBanner v-if="error && !(hubNewer && newerData(error))" :error="error"><button type="button" @click="error = null">{{ S.common.dismiss }}</button></ErrorBanner>
 
     <div
       :class="['panes', { 'side-open': !!sidePanel, 'edge-open': !!inspectorPanel, 'no-layout': !layoutMount || navAway, 'nav-hidden': navHidden && !!layoutMount, 'nav-drawer': navDrawer, 'nav-full': navDrawer && navForm === 'full' }]"
@@ -1597,8 +1627,17 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
           @person="openSettings('you')"
         />
         <div v-if="hub && chosen === null && hubKnown" class="empty">
-          <div class="no-workspace" data-testid="no-workspace">
-            <h2>{{ hub.length ? S.app.chooseWorkspace : S.app.noWorkspaces }}</h2>
+          <!-- Last opened by a newer Kuraa (0644): said once, in place of a list that would seem empty; the app looks for its update. -->
+          <div v-if="hubNewer" class="no-workspace" data-testid="no-workspace">
+            <h2>{{ S.app.newerTitle }}</h2>
+            <p data-testid="newer-data">{{ S.app.newerSaid }}</p>
+          </div>
+          <div v-else class="no-workspace" data-testid="no-workspace">
+            <h2>{{ !hub.length ? S.app.noWorkspaces : noneOpens ? S.app.cannotOpenTitle : S.app.chooseWorkspace }}</h2>
+            <!-- None can be opened: each with why, in plain words (0644), rather than a list that seems empty. -->
+            <ul v-if="noneOpens" class="cannot-open" data-testid="cannot-open">
+              <li v-for="w in hub" :key="w.id">{{ S.app.cannotOpenOne(w.name, explain(w.error).text) }}</li>
+            </ul>
             <p v-if="canAdd">{{ S.app.workspaceIs }}</p>
             <p v-else>{{ S.app.noneOpen }}</p>
             <div v-if="canAdd" class="actions">
@@ -1789,7 +1828,6 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
     <DocumentMenu
       v-if="docMenu && path && type && !viewing"
       :anchor="docMenu.anchor"
-      :shared="sharedWithDevices"
       :read-only="readOnly"
       :name="fileName"
       :type="type"
@@ -1804,7 +1842,6 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       @toggle-format-bar="setFormatBar(!formatBar)"
       @help="toggleHelp"
       @settings="openSettings('document')"
-      @permissions="openPermissions(path!)"
       @remove="void fileActions?.remove(path!)"
       @close="docMenu = null"
     />
@@ -1845,6 +1882,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :owner-off="ownerOff"
       :path="path && type && !viewing && !drafts.has(path) ? path : null"
       :doc-name="path && type && !viewing && !drafts.has(path) ? fileName : null"
+      :shared="sharedWithDevices"
       :header="header"
       :opening="!!path && !drafts.has(path) && !activeView"
       :document-view="() => activeDoc?.view() ?? null"
@@ -1908,6 +1946,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :cancellable="isComplete(settings)"
       :api="api"
       :hub="hubApi"
+      :account-server="welcomeServer"
       @cancel="editingSettings = false"
       @save="(s, device, workspaces) => { useSettings(s); editingSettings = false; if (device) nameDevice(device); void you.load(); if (workspaces?.length) void copyYours(workspaces); }"
     />

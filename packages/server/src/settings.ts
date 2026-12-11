@@ -1,0 +1,292 @@
+// A server's settings, changed from the app by its owner (decision 0638): kept in `settings.json` in its folder, read
+// as it starts. A flag on its command line wins over what is kept here, and the app shows such a setting as fixed there;
+// `autoUpdate` alone is the other way about, as the service it was installed as gives --auto-update to every start.
+//
+// What may be set here is what cannot cut the app off from the server: its name, accounts and their mail, what seats
+// keep, how long a removed workspace's copy is kept, and whether it updates itself. Its ports, addresses, certificates
+// and folder stay on its command line.
+//
+// A setting saved takes effect as the server next starts (the app offers to restart it, where a service starts it
+// again). One that would stop it starting (accounts with no mail) is refused as it is saved, and said and left out if
+// it is found so as it starts: nothing set from the app keeps the server from starting.
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import * as z from 'zod';
+import { writePrivate, type ServerSettingKey, type ServerSettingsChange, type ServerSettingsChanged, type ServerSettingsShown, type ServerSmtpShown } from '@kuraa-writer/host';
+import { isMailFrom, smtpMailer } from './mail.js';
+
+/** What may be set from the app, as kept. */
+export interface ServerSettings {
+  /** What it is called to people: in pairing words, on its sign-in page, in the app (default: its domain or computer). */
+  name?: string;
+  /** Accounts (0611), with what they need: the addresses allowed (none: any), the mail's sender and its SMTP server. */
+  accounts?: boolean;
+  accountDomains?: string[];
+  /** Accounts made only by those its owner invites (0642). */
+  accountsByInvitation?: boolean;
+  mailFrom?: string;
+  /** An smtp:// or smtps:// address, its user and password in it. Never said back to the app, only where it goes. */
+  smtp?: string;
+  /** What seats may keep (0382, 0385): their people's personal backups, their credentials. */
+  seatBackups?: boolean;
+  seatCredentials?: boolean;
+  /** How long a workspace's copy is kept once its owner takes the server out (0112). */
+  keepRemovedDays?: number;
+  /** Whether a release updates itself (0052, 0284). */
+  autoUpdate?: boolean;
+}
+
+export type SettingKey = ServerSettingKey;
+export type { ServerSettingsChange, ServerSettingsShown };
+export const SETTING_KEYS: readonly SettingKey[] = ['name', 'accounts', 'accountDomains', 'accountsByInvitation', 'mailFrom', 'smtp', 'seatBackups', 'seatCredentials', 'keepRemovedDays', 'autoUpdate'];
+/** Accounts' own: given on the command line (--accounts), all of them are the command line's. */
+export const ACCOUNT_KEYS: readonly SettingKey[] = ['accounts', 'accountDomains', 'accountsByInvitation', 'mailFrom', 'smtp'];
+
+/** A change made, kept with the settings: when, by whom, which (never what to: a password is among them). */
+export type SettingsChanged = ServerSettingsChanged;
+
+/** How many changes are kept to show. */
+const CHANGES_KEPT = 20;
+export const DEFAULT_KEEP_REMOVED_DAYS = 7;
+/** How long a test mail is waited for. */
+const TEST_MAIL_MS = 12_000;
+
+/** An SMTP server as the app is shown it: the parts, its password said only as there or not. */
+export type SmtpShown = ServerSmtpShown;
+
+const HOST = /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i;
+const DOMAIN = /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i;
+
+/** A change, as the server takes it from the app: anything else refused. */
+export const settingsChange = z.object({
+  name: z.string().trim().min(1).max(80).nullable().optional(),
+  accounts: z.boolean().optional(),
+  accountDomains: z.array(z.string().trim().toLowerCase().regex(DOMAIN, 'Not a domain')).max(20).optional(),
+  accountsByInvitation: z.boolean().optional(),
+  mailFrom: z.string().trim().max(300).refine(isMailFrom, 'Not an address to send mail from (kuraa@example.org, or "Kuraa <kuraa@example.org>")').nullable().optional(),
+  smtp: z.object({
+    host: z.string().trim().regex(HOST, 'Not a mail server’s address'),
+    port: z.number().int().min(1).max(65535),
+    user: z.string().max(300),
+    password: z.string().max(1000).optional(),
+    secure: z.boolean().optional(),
+  }).nullable().optional(),
+  seatBackups: z.boolean().optional(),
+  seatCredentials: z.boolean().optional(),
+  keepRemovedDays: z.number().int().min(0).max(3650).optional(),
+  autoUpdate: z.boolean().optional(),
+}).strict();
+
+/** An SMTP server's address made from its parts: its user and password encoded, as a URL needs. */
+export function smtpAddress(s: { host: string; port: number; user: string; password: string; secure?: boolean }): string {
+  const who = s.user ? `${encodeURIComponent(s.user)}${s.password ? `:${encodeURIComponent(s.password)}` : ''}@` : '';
+  return `${s.secure ? 'smtps' : 'smtp'}://${who}${s.host}:${s.port}`;
+}
+
+/** An SMTP server's address in its parts; null where it is not one. */
+export function smtpParts(url: string): (SmtpShown & { passwordText: string }) | null {
+  try {
+    const u = new URL(url);
+    if (u.protocol !== 'smtp:' && u.protocol !== 'smtps:') return null;
+    const secure = u.protocol === 'smtps:';
+    const password = decodeURIComponent(u.password);
+    return { host: u.hostname, port: Number(u.port) || (secure ? 465 : 587), user: decodeURIComponent(u.username), secure, password: !!password, passwordText: password };
+  } catch {
+    return null;
+  }
+}
+
+interface Kept {
+  v: 1;
+  settings: ServerSettings;
+  changes: SettingsChanged[];
+}
+
+const keptShape = z.object({
+  name: z.string().min(1).max(80).optional().catch(undefined),
+  accounts: z.boolean().optional().catch(undefined),
+  accountDomains: z.array(z.string()).optional().catch(undefined),
+  accountsByInvitation: z.boolean().optional().catch(undefined),
+  mailFrom: z.string().optional().catch(undefined),
+  smtp: z.string().optional().catch(undefined),
+  seatBackups: z.boolean().optional().catch(undefined),
+  seatCredentials: z.boolean().optional().catch(undefined),
+  keepRemovedDays: z.number().int().min(0).optional().catch(undefined),
+  autoUpdate: z.boolean().optional().catch(undefined),
+});
+
+const fileOf = (data: string) => join(data, 'settings.json');
+
+/** What is kept in a server's folder: its settings, and the changes made to them. Nothing where there is no file. */
+export function readServerSettings(data: string): Kept {
+  const file = fileOf(data);
+  if (!existsSync(file)) return { v: 1, settings: {}, changes: [] };
+  try {
+    const v = JSON.parse(readFileSync(file, 'utf8')) as Partial<Kept>;
+    const settings = Object.fromEntries(Object.entries(keptShape.parse(v.settings ?? {})).filter(([, x]) => x !== undefined)) as ServerSettings;
+    const changes = (Array.isArray(v.changes) ? v.changes : []).filter((c): c is SettingsChanged => !!c && typeof c.at === 'number' && !!c.by && typeof c.by.id === 'string' && typeof c.by.name === 'string' && Array.isArray(c.what)).slice(0, CHANGES_KEPT);
+    return { v: 1, settings, changes };
+  } catch {
+    // Not readable: as if none, said by whoever starts it (startingSettings).
+    return { v: 1, settings: {}, changes: [] };
+  }
+}
+
+/** What the server starts with: what is kept, but what cannot be used, said and left out. */
+export function startingSettings(data: string, o: { web: boolean; log?: (m: string) => void }): ServerSettings {
+  const s = { ...readServerSettings(data).settings };
+  if (s.accounts) {
+    if (!o.web) {
+      o.log?.('settings: accounts are on, but this server has no web side (--web-domain): left off');
+      delete s.accounts;
+    } else if (!s.smtp || !s.mailFrom) {
+      o.log?.('settings: accounts are on, but no mail server or sender is set: left off until both are (Settings › You › Your servers, in the app)');
+      delete s.accounts;
+    }
+  }
+  return s;
+}
+
+export interface SettingsOptions {
+  data: string;
+  /** Given on its command line, which wins. */
+  fixed: SettingKey[];
+  /** What it started with, flags and kept settings together: the fixed ones shown as they are. */
+  applied: ServerSettings;
+  web: boolean;
+  released: boolean;
+  /** Where a service starts it again: how it stops to be started again (saving everything first). */
+  restart?: () => void;
+  log?: (m: string) => void;
+}
+
+/** A server's settings while it runs: shown to its owner and admins, changed by its owner. */
+export class ServerSettingsFile {
+  /** As kept when it started: what is saved since is pending. */
+  private readonly atStart: ServerSettings;
+
+  constructor(private readonly o: SettingsOptions) {
+    this.atStart = readServerSettings(o.data).settings;
+  }
+
+  get canRestart(): boolean {
+    return !!this.o.restart;
+  }
+
+  /** Stop to be started again by its service; refused where nothing would start it again. */
+  restart(): void {
+    if (!this.o.restart) throw new Error('This server was started by hand, not as a service: start it again where it runs');
+    this.o.restart();
+  }
+
+  /** What is in use or will be: a fixed setting as the command line gave it, else as saved. */
+  private now(): ServerSettings {
+    const kept = readServerSettings(this.o.data).settings;
+    const out: ServerSettings = { ...kept };
+    for (const k of this.o.fixed) {
+      const v = this.o.applied[k];
+      if (v === undefined) delete out[k];
+      else (out as Record<string, unknown>)[k] = v;
+    }
+    return out;
+  }
+
+  shown(): ServerSettingsShown {
+    const kept = readServerSettings(this.o.data);
+    const s = this.now();
+    const smtp = s.smtp ? smtpParts(s.smtp) : null;
+    const pending = SETTING_KEYS.filter((k) => !this.o.fixed.includes(k) && JSON.stringify(kept.settings[k] ?? null) !== JSON.stringify(this.atStart[k] ?? null));
+    return {
+      name: s.name ?? null,
+      accounts: !!s.accounts,
+      accountDomains: s.accountDomains ?? [],
+      accountsByInvitation: !!s.accountsByInvitation,
+      mailFrom: s.mailFrom ?? null,
+      smtp: smtp ? { host: smtp.host, port: smtp.port, user: smtp.user, secure: smtp.secure, password: smtp.password } : null,
+      seatBackups: s.seatBackups !== false,
+      seatCredentials: s.seatCredentials !== false,
+      keepRemovedDays: s.keepRemovedDays ?? DEFAULT_KEEP_REMOVED_DAYS,
+      autoUpdate: s.autoUpdate ?? !!this.o.applied.autoUpdate,
+      fixed: [...this.o.fixed],
+      web: this.o.web,
+      released: this.o.released,
+      pending,
+      canRestart: this.canRestart,
+      changes: kept.changes,
+    };
+  }
+
+  /**
+   * A change from the app, by the owner: refused where it touches a setting given on the command line, or would leave
+   * accounts on without mail; else kept, with who made it, for the next start. What is shown then.
+   */
+  async change(given: unknown, by: { id: string; name: string }): Promise<ServerSettingsShown> {
+    const parsed = settingsChange.safeParse(given);
+    if (!parsed.success) throw new Error(`Not a change this server takes: ${parsed.error.issues[0]?.message ?? 'unreadable'}`);
+    const c = parsed.data as ServerSettingsChange;
+    const asked = Object.keys(c) as SettingKey[];
+    const fixed = asked.filter((k) => this.o.fixed.includes(k));
+    if (fixed.length) throw new Error(`Set on the server’s command line, so changed only there: ${fixed.join(', ')}`);
+    const kept = readServerSettings(this.o.data);
+    const next: ServerSettings = { ...kept.settings };
+    const set = <K extends SettingKey>(k: K, v: ServerSettings[K] | null | undefined) => {
+      if (v === undefined) return;
+      if (v === null) delete next[k];
+      else next[k] = v;
+    };
+    set('name', c.name);
+    set('accounts', c.accounts);
+    if (c.accountDomains !== undefined) set('accountDomains', c.accountDomains.length ? [...new Set(c.accountDomains)] : null);
+    if (c.accountsByInvitation !== undefined) set('accountsByInvitation', c.accountsByInvitation || null);
+    set('mailFrom', c.mailFrom);
+    if (c.smtp === null) delete next.smtp;
+    else if (c.smtp) {
+      // The password left out: the one kept, where the server is the same one, by the same user.
+      const before = next.smtp ? smtpParts(next.smtp) : null;
+      const same = before && before.host === c.smtp.host.toLowerCase() && before.user === c.smtp.user;
+      const password = c.smtp.password ?? (same ? before.passwordText : '');
+      next.smtp = smtpAddress({ ...c.smtp, host: c.smtp.host.toLowerCase(), password });
+    }
+    set('seatBackups', c.seatBackups);
+    set('seatCredentials', c.seatCredentials);
+    set('keepRemovedDays', c.keepRemovedDays);
+    set('autoUpdate', c.autoUpdate);
+    if (next.accounts) {
+      if (!this.o.web) throw new Error('Accounts need a web side: start the server with --web-domain');
+      if (!next.smtp || !next.mailFrom) throw new Error('Accounts send mail: set a mail server and an address to send from first');
+    }
+    const what = SETTING_KEYS.filter((k) => JSON.stringify(next[k] ?? null) !== JSON.stringify(kept.settings[k] ?? null));
+    if (!what.length) return this.shown();
+    const changes = [{ at: Date.now(), by: { id: by.id, name: by.name.slice(0, 200) }, what }, ...kept.changes].slice(0, CHANGES_KEPT);
+    await writePrivate(fileOf(this.o.data), `${JSON.stringify({ v: 1, settings: next, changes } satisfies Kept, null, 1)}\n`);
+    this.o.log?.(`settings: ${by.name} (${by.id.slice(0, 8)}) changed ${what.join(', ')}: in effect once the server starts again`);
+    return this.shown();
+  }
+
+  /** A mail sent by the mail server set (saved, or the command line's), to see that it works: why not, where it did not. */
+  async testMail(to: string): Promise<void> {
+    if (!/^[^\s@<>]+@[^\s@<>]+$/.test(to) || to.length > 254) throw new Error('Not an email address');
+    const s = this.now();
+    if (!s.smtp || !s.mailFrom) throw new Error('Set a mail server and an address to send from first');
+    const { smtp, mailFrom } = s;
+    let mailer: { send: (m: { to: string; subject: string; text: string }) => Promise<void>; close(): void } | null = null;
+    let timer: NodeJS.Timeout | undefined;
+    let over = false;
+    try {
+      // Within the app's wait for an answer (20 seconds): a mail server that does not answer is said so, not waited on.
+      const late = new Promise<never>((_, reject) => (timer = setTimeout(() => reject(new Error(`The mail server did not answer within ${TEST_MAIL_MS / 1000} seconds`)), TEST_MAIL_MS)));
+      await Promise.race([late, (async () => {
+        const m = await smtpMailer(smtp, mailFrom);
+        // Given up on meanwhile: let go of at once.
+        if (over) return m.close();
+        mailer = m;
+        await m.send({ to, subject: `A test from ${s.name ?? 'your Kuraa server'}`, text: 'This mail was sent from Kuraa’s server settings, to see that its mail server works. Accounts’ passcodes are sent the same way.\n' });
+      })()]);
+      this.o.log?.(`settings: a test mail sent to ${to.replace(/^(.).*@/, '$1…@')}`);
+    } finally {
+      over = true;
+      clearTimeout(timer);
+      (mailer as { close(): void } | null)?.close();
+    }
+  }
+}

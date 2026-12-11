@@ -138,6 +138,7 @@ export const shellStrings = {
     dontAsk: 'Don’t ask again on this device (Settings › This computer)',
     added: (doc: string) => `Added to “${doc}”.`,
     notUnderstood: 'A link from another app was not understood.',
+    noAsk: 'A server’s page sent you back, but nothing here is waiting for it now: start again in Kuraa.',
     noWorkspace: (name: string) => `A link from another app names a workspace that is not here: ${name}.`,
     theirs: (name: string | null) => `That is ${name ? `${name}’s` : 'someone else’s'}, who is signed in on this device too: it is not opened in yours.`,
     noneOpen: 'A link from another app names no workspace, and none is open.',
@@ -177,6 +178,12 @@ export const shellStrings = {
     noWorkspaces: 'No workspaces yet',
     workspaceIs: 'A folder of documents, with every version kept. Make one, or join one with an invite link.',
     noneOpen: 'None of this host’s workspaces can be opened now.',
+    /** Every workspace here was last opened by a newer Kuraa (0644): what is said in place of an empty list. */
+    newerTitle: 'Update Kuraa to open your workspaces',
+    newerSaid: 'Your workspaces were last opened by a newer Kuraa. Update this one to open them: nothing in them is lost.',
+    /** Workspaces here that cannot be opened, none of them for a newer Kuraa: each with why. */
+    cannotOpenTitle: 'Your workspaces cannot be opened',
+    cannotOpenOne: (name: string, why: string) => `${name}: ${why}`,
     addWorkspace: 'Add a workspace…',
     openFolder: 'Open a folder…',
     /** The quiet button where navigation was, while it is hidden (0168): the sidebar, or another surface (0424). */
@@ -378,6 +385,8 @@ export const shellStrings = {
     link: 'This is a link to somewhere else. The app does not open or follow links.',
     timeout: 'That took too long and was stopped. Try again.',
     notConfirmed: 'Nothing was done, as you did not confirm it was you. Try again, and confirm when your device asks (Touch ID or your password, say).',
+    /** Data a newer Kuraa wrote (0644): nothing is damaged, this Kuraa is older. */
+    newerData: 'This was last opened by a newer Kuraa. Update this one to open it: nothing is lost.',
     generic: 'Something went wrong.',
   }, 'errors'),
 };

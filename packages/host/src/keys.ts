@@ -10,6 +10,7 @@ import { dirname, resolve } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { makeFolderIn, writeAtomic } from './files.js';
 import { isSignature } from './peers/shapes.js';
+import { KEY_FORMAT, NewerData, writtenByNewer } from './newerData.js';
 
 export interface KeyPair { publicKey: Buffer; secretKey: Buffer }
 
@@ -26,9 +27,13 @@ export function keyFromSecret(secret: unknown): KeyPair | null {
   return { secretKey, publicKey: secretKey.subarray(32) };
 }
 
-/** The key's file as kept: both halves, hex. */
+/** The key's file as kept: both halves, hex, and the form it is in (0644: KEY_FORMAT). */
 export const keyJson = (k: KeyPair, extra: Record<string, unknown> = {}) =>
-  JSON.stringify({ ...extra, publicKey: k.publicKey.toString('hex'), secretKey: k.secretKey.toString('hex') });
+  JSON.stringify({ ...extra, publicKey: k.publicKey.toString('hex'), secretKey: k.secretKey.toString('hex'), format: KEY_FORMAT });
+
+/** What a key file that is not some newer Kuraa's (newerData.ts) and that this code cannot use is said to be. */
+export const damagedKey = (file: string): Error =>
+  new Error(`The key in ${file} is damaged. It is left as it is; move it aside to make a new one (its device or computer will be a new one to the others).`);
 
 /** Each file's writes from this process, in the order made: the last of them, settled. */
 const privateWrites = new Map<string, Promise<void>>();
@@ -93,13 +98,19 @@ async function readKey(file: string): Promise<KeyPair | null> {
     if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null;
     throw new Error(`Could not read the key in ${file}: ${(e as Error).message}`, { cause: e });
   }
-  let k: KeyPair | null = null;
+  let v: unknown;
   try {
-    const v = JSON.parse(text) as { publicKey?: unknown; secretKey?: unknown };
-    k = keyFromSecret(v.secretKey);
-    if (k && v.publicKey !== undefined && v.publicKey !== k.publicKey.toString('hex')) k = null;
-  } catch { /* damaged, below */ }
-  if (!k) throw new Error(`The key in ${file} is damaged. It is left as it is; move it aside to make a new one (its device or computer will be a new one to the others).`);
+    v = JSON.parse(text);
+  } catch {
+    throw damagedKey(file);
+  }
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw damagedKey(file);
+  const kept = v as { publicKey?: unknown; secretKey?: unknown };
+  let k = keyFromSecret(kept.secretKey);
+  if (k && kept.publicKey !== undefined && kept.publicKey !== k.publicKey.toString('hex')) k = null;
+  // A form this code does not know is a newer Kuraa's (0644): said so, never damaged, and never to be moved aside.
+  if (writtenByNewer(kept as Record<string, unknown>, { fields: ['publicKey', 'secretKey'], usable: !!k })) throw new NewerData(file);
+  if (!k) throw damagedKey(file);
   return k;
 }
 

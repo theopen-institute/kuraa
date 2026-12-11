@@ -130,4 +130,6 @@ server).
 ## Not decided
 
 - **More for admins**: listing the server's workspaces, its status, having it leave one. For later, if missed.
+  *Built by [0638](0638-a-servers-settings-from-the-app.md)*: its owner and admins see its status and workspaces, and
+  its owner has it leave one and changes its settings.
 - **A seat's identity** (a browser signed in to the server) has no role of its own: a seat makes no workspaces (0170).

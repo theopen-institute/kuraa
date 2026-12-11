@@ -32,7 +32,7 @@ everyone reads everything; only admins invite people, remove devices, make other
 members or take them out, and say who may change a file or folder (Workspace settings' **Permissions**, below its **Groups**; a
 file's or folder's **Permissions…**, or `pnpm host rule chapters/ Ada group:editors`; `rules` lists
 them, `group` manages groups). Where nothing is said, anyone may change it. A document you may not
-change opens read only, saying who may; you can still select its words and comment on them, as yours. A change by anyone else (made outside the app) is kept out
+change opens read only, marked **Read only** at its top right, its tooltip saying who may; you can still select its words and comment on them, as yours. A change by anyone else (made outside the app) is kept out
 where it comes in: every device's merge keeps its own version of the file, and the change stays in
 the file's history, listed as *not kept*, to read and for someone who may change it to restore; its
 maker is told ([0072](../decisions/0072-ranks-devices-and-changes-not-kept.md)). Changes to the
@@ -52,8 +52,8 @@ change past the rules. How every device works the policy out, and how it travels
 only the people an admin chooses, at the top of Workspace settings' **Permissions**. Choosing changes no
 one's say at once (everyone in it then is ticked); an admin unticks whoever should only read, and an invite
 link says **Read and change** or **Only read** for whoever joins by it. Someone who only reads sees
-everything and comments, as theirs, but whatever they change reaches no one else; above each document they
-are told so, and which admin to ask. Admins can always change things. Whoever joins by a link made before
+everything and comments, as theirs, but whatever they change reaches no one else; each document is marked
+**Read only** at its top right, its tooltip saying which admin to ask ([0639](../decisions/0639-read-only-a-quiet-mark.md)). Admins can always change things. Whoever joins by a link made before
 the choice can only read until they are ticked. Behind it is an ordinary group (`can-change`) and the
 whole workspace's Default permission naming it and the admins, which the app shows as people ticked;
 where the Default permission names anyone else, it says so and leaves it to that permission. Wherever you

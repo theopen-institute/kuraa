@@ -214,7 +214,7 @@ as you from another device**, folded beside it, shows this device's words (or ta
 pasted, which holds it here), and asks once more before it replaces an identity already here. A device
 without your identity's key asks for its line, pasted for that one act, where something needs it.
 **Or a server keeps it** ([0611](../decisions/0611-server-held-identities.md)), where one offers accounts: **Sign in
-with an email address…** (in *Sign in here*, and in the welcome) signs in with your address and a password, or makes an
+with an email address…** (in *Sign in here*, and as *Use a server account* in the welcome) signs in with your address and a password, or makes an
 account (the address proved by a passcode mailed to it), and the server vouches for each device you sign in on; a
 forgotten password is reset by a passcode, at once. Whoever runs that server could act as you: it is your choice.
 Where something needs your identity's key, your account's password is asked for instead of its line: the server lends

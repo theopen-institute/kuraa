@@ -8,7 +8,9 @@ import { list, listOf, quote } from './wording.js';
 export const identityStrings = {
   /** This device's name (0332): asked when Kuraa first starts here, and in Settings › You. */
   device: messages('core', {
-    label: 'This device’s name, seen by everyone in your workspaces',
+    label: 'This device’s name',
+    /** Beneath it (0640). */
+    about: 'So you and others can tell your devices apart.',
     /** A suggestion: your first name and the device's kind. */
     suggestion: (first: string, kind: string) => `${first}’s ${kind}`,
     kinds: { iphone: 'iPhone', ipad: 'iPad', phone: 'phone', tablet: 'tablet', mac: 'Mac', pc: 'PC', computer: 'computer' },

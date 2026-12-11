@@ -2,8 +2,8 @@
 // An EPUB of the workspace, read (0460): fetched from the host, opened by foliate-js and laid out a page at a time
 // (in two columns where the pane is wide) or as one scrolled column, in the app's colour, in a size of type chosen.
 // Above it: its title, its contents to go to a heading, ‹ › a page (the arrow keys, Page Up and Down; a swipe on a
-// touch screen), how far through it is, the type smaller or larger, and one button saying Pages or Scroll, clicked for
-// the other. Where it was left, and how it was read, kept with its tab. Its fetch stopped if it is closed first; a
+// touch screen; heard anywhere in it, the book given the keys back after each of its controls), how far through it
+// is, the type smaller or larger, and one button saying Pages or Scroll, clicked for the other. Where it was left, and how it was read, kept with its tab. Its fetch stopped if it is closed first; a
 // failure said, with Try again; a book that is locked (DRM) or cannot be read said so. Nothing in it runs
 // (./book.ts); a link to the web opens in the browser.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef } from 'vue';
@@ -108,6 +108,8 @@ async function load() {
     // Where it was left; else where its text starts (past a cover and front matter, where the book says so).
     await v.init({ lastLocation: cfi, showTextStart: !cfi });
     ready.value = view === v;
+    // The keys the book's, where nothing else has them (a row of the binder clicked to open it keeps them).
+    if (ready.value && (!document.activeElement || document.activeElement === document.body)) toBook();
   } catch {
     if (view === v) {
       close();
@@ -170,8 +172,24 @@ function move(how: (v: View) => Promise<unknown>) {
   moving = moving.then(() => (view === v ? how(v) : undefined)).catch(() => undefined);
 }
 
+/**
+ * The keys given to the book, so the arrows turn its pages after one of its controls is used: a button keeps the
+ * focus where it was clicked (or, in WebKit, leaves it wherever it was, outside the book), and the contents its own
+ * arrows choose a heading with.
+ */
+function toBook() {
+  holder.value?.focus({ preventScroll: true });
+}
+
+/** A page turned by its button, the keys left with the book. */
+function turn(how: (v: View) => Promise<unknown>) {
+  move(how);
+  toBook();
+}
+
 function goTo(href: string) {
   if (href) move((v) => v.goTo(href));
+  toBook();
 }
 
 /** Pages to Scroll, or back. */
@@ -179,18 +197,22 @@ function toggleFlow() {
   flow.value = flow.value === 'paginated' ? 'scrolled' : 'paginated';
   look();
   keep();
+  toBook();
 }
 
 function resize(by: 1 | -1) {
   size.value = stepSize(size.value, by);
   look();
   keep();
+  toBook();
 }
 
+/** A key pressed anywhere in the reader, its bar too (a button does nothing with an arrow), or in the book's pages. */
 function key(e: KeyboardEvent) {
   if (!view || e.metaKey || e.ctrlKey || e.altKey) return;
   const t = e.target as HTMLElement | null;
-  if (t && (t.isContentEditable || /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(t.tagName))) return;
+  // The contents choose a heading with the arrows; a field moves its caret.
+  if (t && (t.isContentEditable || /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName))) return;
   if (e.key === 'ArrowLeft') move((v) => v.goLeft());
   else if (e.key === 'ArrowRight') move((v) => v.goRight());
   else if (e.key === 'PageUp' && flow.value === 'paginated') move((v) => v.prev());
@@ -207,7 +229,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="root" class="format-epub-file" data-testid="epub-file">
+  <div ref="root" class="format-epub-file" data-testid="epub-file" @keydown="key">
     <div class="format-epub-bar">
       <span class="format-epub-title" :title="ctx.name" data-testid="epub-file-title">{{ title ?? ctx.name }}</span>
       <template v-if="ready">
@@ -222,8 +244,8 @@ onBeforeUnmount(() => {
           <option value="" disabled>{{ S.contents }}</option>
           <option v-for="(l, i) in lines" :key="i" :value="l.href">{{ INDENT.repeat(l.depth) + l.label }}</option>
         </select>
-        <button type="button" :title="S.prev" :aria-label="S.prev" data-testid="epub-file-prev" @click="move((v) => v.goLeft())">‹</button>
-        <button type="button" :title="S.next" :aria-label="S.next" data-testid="epub-file-next" @click="move((v) => v.goRight())">›</button>
+        <button type="button" :title="S.prev" :aria-label="S.prev" data-testid="epub-file-prev" @click="turn((v) => v.goLeft())">‹</button>
+        <button type="button" :title="S.next" :aria-label="S.next" data-testid="epub-file-next" @click="turn((v) => v.goRight())">›</button>
         <span class="muted format-epub-where" data-testid="epub-file-where">{{ where }}</span>
         <template v-if="!fixed">
           <button type="button" :aria-label="S.smaller" :title="S.smaller" :disabled="size <= MIN_SIZE" data-testid="epub-file-smaller" @click="resize(-1)">A−</button>
@@ -243,6 +265,6 @@ onBeforeUnmount(() => {
     </div>
     <p v-else-if="unreadable" class="format-epub-failed" role="alert" data-testid="epub-file-unreadable">{{ unreadable === 'locked' ? S.locked : S.damaged }}</p>
     <!-- The book's own element (foliate-js's <foliate-view>) is put in here once it is open. -->
-    <div v-show="!failed && !unreadable" ref="holder" class="format-epub-pane" tabindex="0" :aria-label="title ?? ctx.name" data-testid="epub-file-book" @keydown="key" />
+    <div v-show="!failed && !unreadable" ref="holder" class="format-epub-pane" tabindex="0" :aria-label="title ?? ctx.name" data-testid="epub-file-book" />
   </div>
 </template>

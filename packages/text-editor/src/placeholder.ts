@@ -32,7 +32,7 @@ export function emptyAt(doc: PMNode, header?: (node: PMNode) => boolean): number
 /**
  * A document with nothing but its header: the paragraph to type in made below it, the cursor in it, as a click on the
  * placeholder's line makes it. Not a step of its own to undo (`history`: false), where it is made for the person, not
- * by them (the cursor put in a document opened, 0547). Whether it was made.
+ * by them (the cursor put in a document opened, 0641). Whether it was made.
  */
 export function paragraphBelowHeader(view: EditorView, o: { history?: boolean } = {}): boolean {
   const block = defaultBlock(view.state.schema);

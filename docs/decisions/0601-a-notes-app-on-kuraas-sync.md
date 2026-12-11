@@ -507,12 +507,14 @@ In this order, each its own step:
 
    **For TestFlight** (2026-12-10): `--archive` builds it for the App Store and exports it (`build/export/Kuraa
    Notes.ipa`), `--archive --upload` sends it to App Store Connect, as Kuraa's iPhone app goes (the same settings:
-   `KURAA_APPLE_TEAM`, an App Store Connect API key to upload, `KURAA_NOTES_PROFILE` to sign by hand where the key may
-   not make distribution profiles; the build number the commits to HEAD, `KURAA_NOTES_BUILD` otherwise); it carries
-   Kuraa's privacy manifest (the same core, so the same reasons: file dates, the system's boot time, disk space, its
-   settings). Tried: archived and exported on the owner's Mac, signed with their Apple Distribution certificate and the
-   App Store profile Xcode made for `org.kuraa.notes` (18.9 MB). Not uploaded: App Store Connect takes a build only for
-   an app it has a record of, which the owner makes (as Kuraa Notes, §1).
+   `KURAA_APPLE_TEAM`, an App Store Connect API key to upload, `KURAA_NOTES_PROFILE` to sign by hand with a profile made
+   by hand; the build number the commits to HEAD, `KURAA_NOTES_BUILD` otherwise); it carries Kuraa's privacy manifest
+   (the same core, so the same reasons: file dates, the system's boot time, disk space, its settings). Signed by Xcode
+   (the account signed in to it), the .ipa it exports is sent by `altool` with the API key, as a key of the Developer
+   role may make no distribution profile, and a profile Xcode manages may not be named to sign by hand. Uploaded
+   (2026-12-11, once the owner had made its App Store Connect record, as Kuraa Notes): 0.1 (4675), signed with their
+   Apple Distribution certificate and the App Store profile Xcode made for `org.kuraa.notes`, in TestFlight once Apple
+   has processed it.
 10. **A process of its own, measured** (2026-12-10, the owner's choice of next step; the Mac's load about 7). The same
     `notes.bundle`, on a fresh folder, three rounds (alike within a few MB and 150 ms), its physical footprint
     (`footprint`, what Activity Monitor shows):

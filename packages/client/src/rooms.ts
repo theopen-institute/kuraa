@@ -180,7 +180,7 @@ export function useRooms(ctx: RoomsContext) {
      * Moved to the room that replaced this one. A branch switched (`why`): the old room stays, on its branch, and edits
      * on their way still reach it. Otherwise (another device's room taken in its place, or the room started again): the
      * old one is gone, and the edits the host did not have are carried into the new one; nothing opens the old one
-     * again, so its cache here goes. Whoever opened it opens the document again.
+     * again, so its cache here goes once the new one has them (its settle). Whoever opened it opens the document again.
      */
     const replaced = async (why: string | null) => {
       const c = conn;
@@ -188,7 +188,10 @@ export function useRooms(ctx: RoomsContext) {
       moving = true;
       if (why) await c.settled(2000);
       const unsent = why ? null : prosemirrorBinding(c, type.schema).unsent();
-      if (!why) c.forget();
+      // Closed, its cache kept: the new room lets it go once it has taken in what is carried (settle). Forgotten here,
+      // a page loaded again before then (as a reconnect lands just before the reload) lost what was typed offline: the
+      // carried edits held only in memory, the cache that held them gone (polish.spec's offline reload, in WebKit).
+      if (!why) c.destroy();
       if (unsent) carry(path, { type: type.id, ...unsent });
       if (!closed) tell(told.replaced);
     };

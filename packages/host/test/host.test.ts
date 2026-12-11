@@ -258,6 +258,28 @@ describe('host', () => {
     await until(() => a.read().textContent.includes(`Light ${two}`), 15_000, 'the outside change in the room');
   });
 
+  it('a document changed and changed back is not edited: not modified now, its toucher not credited with the next change', async () => {
+    // Opening a document can send its room an update that changes nothing (as an edit undone does): it was listed as
+    // edited (a set's Modified said now, while History had no change), and its toucher credited with whoever's came next.
+    const { room } = await roomFor('notes.md');
+    const a = await connect('notes.md', ALICE);
+    const opened = a.read();
+    a.write(insertAt(opened, 'Light rain', 'x'));
+    await until(() => (running.host.roomText(room) ?? '').includes('xLight rain'), 5000, 'the edit at the host');
+    a.write(opened);
+    await until(() => running.host.roomText(room) === NOTES, 5000, 'the edit undone at the host');
+    const edited = () => (running.host as unknown as { editedDocuments(): Promise<{ path: string }[]> }).editedDocuments();
+    expect(await edited()).toEqual([]);
+    // Its save finds nothing to commit, and lets go of who touched it.
+    await until(() => !running.host.roomContributors(room).length, 5000, 'nobody credited');
+    expect(git(dir, 'rev-list', '--count', 'HEAD', '--', 'notes.md')).toBe('1');
+
+    const b = await connect('notes.md', BOB);
+    b.write(insertAt(b.read(), 'The tide', 'Bob: '));
+    await until(() => git(dir, 'log', '-1', '--format=%B').includes('Co-authored-by: Bob'), 15_000, 'commit');
+    expect(git(dir, 'log', '-1', '--format=%B')).not.toContain('Alice');
+  });
+
   it('M4: commits with co-authors, lists history and shows an earlier version', async () => {
     const a = await connect('notes.md', ALICE);
     const b = await connect('notes.md', BOB);

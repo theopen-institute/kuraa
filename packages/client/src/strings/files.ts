@@ -3,8 +3,11 @@
 // it draws, and a document linked outside the workspace. Each section made with `messages('core', …, '<section>')`
 // (0269), so a language pack may give its plain strings; strings.ts puts them together as `S`.
 import { message, messages } from '@kuraa-writer/language-kit';
-import { keyLabel } from '../keys.js';
+import { keyLabel, touchOnly } from '../keys.js';
 import { count, dateTime, listOf, quote } from './wording.js';
+
+/** ⌘Z (Ctrl+Z) after "you can undo it", as a key to press; on a touch screen none, undone by its Undo instead (0349). */
+const undoKeys = (): string => (touchOnly() ? '' : ` (${keyLabel('Mod-z')})`);
 
 export const filesStrings = {
   editor: messages('core', {
@@ -23,11 +26,11 @@ export const filesStrings = {
 
   versions: messages('core', {
     restorePaused: (why: string) => `${why} Restore the version once it is done.`,
-    restoreAsk: (date: string) => `Make the document read as it did on ${date}? You can undo it (${keyLabel('Mod-z')}).`,
+    restoreAsk: (date: string) => `Make the document read as it did on ${date}? You can undo it${undoKeys()}.`,
     restore: 'Restore',
     cannotRestore: 'The document cannot be changed here now, so the version was not restored.',
     restored: (date: string) => `Restored the version of ${date}.`,
-    useOutsideAsk: (name: string) => `Make the document read as ${name}? You can undo it (${keyLabel('Mod-z')}).`,
+    useOutsideAsk: (name: string) => `Make the document read as ${name}? You can undo it${undoKeys()}.`,
     useOutside: 'Use this version',
     usedOutside: 'The document now reads as the outside edit.',
     date: dateTime,
@@ -59,7 +62,7 @@ export const filesStrings = {
     renameFolderTo: 'Rename folder to',
     newFolder: 'New folder',
     deleteFolderAsk: (name: string, files: number) =>
-      `Delete the folder ${quote(name)}${files ? ` and ${count(files, 'file', 'files')} in it` : ''}? It goes for everyone; you can undo it (${keyLabel('Mod-z')}).`,
+      `Delete the folder ${quote(name)}${files ? ` and ${count(files, 'file', 'files')} in it` : ''}? It goes for everyone; you can undo it${undoKeys()}.`,
     conflicts: (n: number) => count(n, 'conflict', 'conflicts'),
     untitled: (path: string) => `${path}: no title yet (Rename… or Document settings… gives it one)`,
   }, 'tree'),

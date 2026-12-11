@@ -214,7 +214,10 @@ label.sets-page-field .sets-page-name { color: var(--text); cursor: pointer; }
 .sets-section-quiet { margin: 0; color: var(--muted); font-size: var(--fs-12); }
 .sets-section-link { border: 0; background: none; padding: 0; color: var(--accent); font: inherit; font-size: var(--fs-12); text-align: left; cursor: pointer; }
 .sets-section-link:hover { text-decoration: underline; }
-/* A touch screen (0347): a row holds fields, so it keeps their long press, but not the callout of the row's own. */
+/* A touch screen (0342, 0347): the view is the app's controls, not text. Its head (the title, how many documents),
+   its tools and its rows select none of their words, a long press on a row being its menu; the fields in a row keep
+   their own long press, as the client's styles give it back to what is typed in. No callout of a row's own. */
 @media (hover: none) {
+  .sets-view { -webkit-user-select: none; user-select: none; }
   .sets-row { -webkit-touch-callout: none; }
 }

@@ -240,3 +240,7 @@
   .khaani-code-tr { grid-template-columns: minmax(0, 1fr) auto; }
   .khaani-code-th span:nth-child(3), .khaani-code-th span:nth-child(4) { display: none; }
 }
+
+/* A touch screen (0342): the project's pages (the dashboard, a line's, a kind's, the codes') are the app's controls, not
+   text: none of their words selected; what is typed in keeps its long press, as the client's styles give it back. */
+@media (hover: none) { .khaani-view { -webkit-user-select: none; user-select: none; } }

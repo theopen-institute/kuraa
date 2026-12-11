@@ -24,7 +24,7 @@
     },
     "uses": {
       "kuraa.notices": "1.0",
-      "platform.notify": "1.0"
+      "platform.notify": "1.3"
     },
     "may": ["notify"]
   },

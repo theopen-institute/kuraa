@@ -143,6 +143,12 @@ const PC_NAMES: Record<string, string> = {
   Escape: 'Esc', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', ' ': 'Space',
 };
 
+/**
+ * Whether this is a touch screen with nothing to point with, as the styles' `(hover: none)` tells it: a phone or tablet,
+ * whose keyboard (if any) is mostly not there, so its words name no keys, as its menus show none (0349).
+ */
+export const touchOnly = (): boolean => typeof matchMedia === 'function' && matchMedia('(hover: none)').matches;
+
 /** A key as people read it: '⇧⌘F' on a Mac, 'Ctrl+Shift+F' elsewhere ('' for none). */
 export function keyLabel(spec: string, mac = isMac()): string {
   if (!spec) return '';

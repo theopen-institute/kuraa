@@ -1145,7 +1145,7 @@
       "settings.hereAbout": "Set differently on this device: a change to it here stays here.",
       "settings.host": "Host address",
       "settings.name": "Your name",
-      "settings.nameAbout": "Shown to other users of this workspace and saved with your changes.",
+      "settings.nameAbout": "Shown to other users of your workspaces and saved with your changes.",
       "settings.nameChangeAbout": "Everyone in your workspaces will see the new name.",
       "settings.newHere": "I am new to Kuraa",
       "settings.otherDevicesChoices": "Your other devices use your usual choices.",

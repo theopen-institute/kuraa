@@ -19,7 +19,7 @@ and they need to use that to log in."*
   to say, it is left out. The fields then stand under **How others see you**.
 - **Each field says what it is for**, beneath it, in the welcome and in Settings › You alike (the section's help
   sentence about name, colour and co-author, said three times, is dropped for it):
-  - *Your name*: shown to other users of this workspace and saved with your changes.
+  - *Your name*: shown to other users of your workspaces and saved with your changes.
   - *Email (optional)*: saved with each change you make, in the workspace's history, so your work stays credited to
     you; left blank, you are credited by name only. This is what the host does with it: the author and
     `Co-authored-by` lines of each commit.

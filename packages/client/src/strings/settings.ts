@@ -21,7 +21,7 @@ export const settingsStrings = {
     welcomeRecovery: 'Kuraa made you a recovery key, kept on this device only. Save it somewhere else from Settings › You: if this device is lost, your recovery key is lost with it.',
     name: 'Your name',
     /** Beneath your name, in the welcome and Settings › You (0640). */
-    nameAbout: 'Shown to other users of this workspace and saved with your changes.',
+    nameAbout: 'Shown to other users of your workspaces and saved with your changes.',
     /** Your name changed in Settings, before it is saved (0292). */
     nameChangeAbout: 'Everyone in your workspaces will see the new name.',
     changeName: 'Change name',

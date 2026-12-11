@@ -41,6 +41,7 @@ import { usePanes } from './panes.js';
 import { useDocumentTabs } from './documentTabs.js';
 import { usePaneCommands } from './paneCommands.js';
 import { useTabPlaces } from './tabPlaces.js';
+import { makeShellState, provideShellState } from './shellState.js';
 import { useBrowserTrail } from './browserTrail.js';
 import { useFolderViews } from './folderViews.js';
 import { useNavigationLayout } from './navigationLayout.js';
@@ -303,6 +304,29 @@ const inviting = shallowRef<{ syncing: boolean } | null>(null);
 // panels, menu items, help, layouts and views: the features' runtime (featureHost.ts).
 // Here they are only placed.
 const person = () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color });
+// The window's shared state (0635: shellState.ts), provided here at the root: what composables took one option line
+// each, and what later ones give (the file list asked again, a file opened, drafts, renames, the tabs following one).
+// New composables take it; older ones switch over one at a time, as a chat edits them.
+const shellState = provideShellState(makeShellState({
+  hubApi,
+  hub,
+  api,
+  ready,
+  chosen,
+  editingSettings,
+  workspace,
+  files,
+  fileByPath,
+  layout,
+  path,
+  settings,
+  error,
+  notice,
+  fail,
+  notify,
+  person,
+  savingBattery,
+}));
 /** Whoever is told when what can be done may have changed (0369, step 4: the System menu bar). */
 const commandListeners = new Set<() => void>();
 /**
@@ -923,21 +947,12 @@ const { mainView, mainPage, showPage, pageMountOf, showFolder, showFiles, crumbs
 // New files: a document at once with no file until something is written in it (0097), a blank one where nothing is
 // open; files dropped or chosen, added as files of their own (0209, 0297) (newFiles.ts).
 const { textFocus, madeHere, created, drafts, askedDrafts, openDraft, newDocumentFolder, newDocument, blankPage, addFiles, pickFiles } = useNewFiles({
-  api,
   shell: props.shell,
-  files,
-  ready,
-  editingSettings,
-  path,
   mainView,
   mainPage,
   fileActions: () => fileActions.value,
   shownFolder: () => shownFolderView.value?.folder,
   readOnly: () => readOnly.value,
-  select: (p, how) => select(p, how),
-  refreshTree: () => refreshTree(),
-  notice,
-  person,
   shownTypes: () => shownTypes.value,
   mayMakeIn: (folder) => mayMake.mayMakeIn(folder),
 });
@@ -972,23 +987,10 @@ function openDocumentSettings(next: string) {
 
 // The workspace's file list as the page has it: asked as it opens and as the host says its files changed (0204), the
 // answers that overlap told apart (0134), the tabs of files gone closed; a move shown at once (workspaceTree.ts).
-const { refreshTree, layoutRestored, treeSoon, shownDrawn, movedAtOnce } = useWorkspaceTree({
-  api,
-  ready,
-  editingSettings,
-  workspace,
-  files,
+const { refreshTree, treeSoon, shownDrawn, movedAtOnce } = useWorkspaceTree({
   folderMarks,
   orders,
-  error,
-  fail,
-  layout,
-  path: () => path.value,
   openPaths: () => openPaths(),
-  select: (p) => select(p),
-  isDraft: (p) => drafts.value.has(p),
-  renaming: () => renaming,
-  settleCutOff: (now, shown) => settleCutOff(now, shown),
   shownAt: (p) => shownAt(p),
   loadFeatures: () => fh.load(),
   loadYou: () => {
@@ -1026,14 +1028,7 @@ const { link, syncState, hubItems, openWorkspaceMenu, showTrouble } = useWorkspa
 
 // Files renamed or moved here or elsewhere, followed by their tabs; edits carried to a renamed file's editor (0136,
 // 0178) (renames.ts).
-const { renaming, settleCutOff, followGone, filesApi } = useRenames({
-  api,
-  fileByPath,
-  layout,
-  refreshTree: () => refreshTree(),
-  followRename: (from, to, skip) => followRename(from, to, skip),
-  keepLayout: () => keepLayout(),
-});
+const { followGone, filesApi } = useRenames();
 
 // Documents' rooms, the core's (0423 §4: `kuraa.rooms`): connected here, each one's standing kept for the shell, what
 // the host says in them handled here, what was typed carried across a replaced room or a rename (rooms.ts). Each
@@ -1106,17 +1101,11 @@ const roomsService: RoomsService = {
 
 // The panes and where you were in each tab, kept for you in this browser per workspace (0178): read as a workspace is
 // shown, followed through a rename or move, put back as a tab is shown (tabPlaces.ts).
-const { tabPlace, keepPlace, keepDocumentPlace, followRename, placeOf, folderScrolled, keepLayout, leaveLayout, holdLayout, panesOf } = useTabPlaces({
-  api,
-  chosen,
-  layout,
+const { tabPlace, keepPlace, keepDocumentPlace, placeOf, folderScrolled, leaveLayout, holdLayout, panesOf } = useTabPlaces({
   tabOf,
   placeKey,
   placeKeyOf,
   keepPlaces: () => docs.keepPlaces(),
-  drafts,
-  renaming: () => renaming,
-  layoutRestored,
 });
 // At a phone's width (0294): the drawer goes once the active pane shows something else, but not for another workspace
 // chosen in it, which stays open to go on in. What its panes show as it opens (as kept for it, tabs of files gone
@@ -1301,6 +1290,8 @@ const { openTarget, select, openFolderTab, activateGroup, showTab, closeTab, sti
   area: () => (panesArea.value ? { w: panesArea.value.clientWidth, h: panesArea.value.clientHeight } : null),
   noRoom: () => notify(S.panes.noRoom),
 });
+// A file opened, for the composables made before this that open one (the file list, new files: shellState.ts).
+shellState.give({ select });
 // The browser's own Back and Forward (0395): through the places seen in this window, not out of Kuraa (browserTrail.ts).
 // Made after the panes are read (useTabPlaces), so that it sees another workspace's only once they are.
 useBrowserTrail({

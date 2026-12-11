@@ -1,37 +1,27 @@
 // The open workspace's file list as the page has it (App.vue's): asked of the host as it opens and as it says its
 // files changed (0204's feed), the answers that overlap told apart (0134), the tabs of files gone closed (0178, 0136),
 // and a move shown at once while the host makes it (0093).
-import { onBeforeUnmount, shallowRef, watch, type Ref, type ShallowRef } from 'vue';
-import type { HostApi, TreeFile, WorkspaceInfo } from './api.js';
+import { onBeforeUnmount, shallowRef, watch, type ShallowRef } from 'vue';
 import type { Json } from '@kuraa-writer/page-kit';
 import { useQueryClient } from '@tanstack/vue-query';
 import { followChanges, type FeedTopic } from './changes.js';
 import { feedSays } from './feedSays.js';
 import { hostQueryKey } from './forApi.js';
 import * as L from './layout.js';
+import { useShellState } from './shellState.js';
 
+/**
+ * The window's shared state (0635) gives the rest: the host, whether the workspace is open and whether your settings are
+ * being edited (nothing is asked meanwhile), the workspace as its host says it and its files, what went wrong, the panes
+ * and the open document; a file opened, the new documents with no file yet (0097), the renames and moves made here that
+ * the host has not answered yet and those cut off, settled by a file list, late-bound.
+ */
 export interface WorkspaceTreeContext {
-  api: Readonly<Ref<HostApi>>;
-  /** Whether the workspace is open, and whether the person's settings are being edited (nothing is asked meanwhile). */
-  ready: Readonly<Ref<boolean>>;
-  editingSettings: Readonly<Ref<boolean>>;
-  /** The open workspace as its host says it, its files, folders with permissions of their own, folders' orders. */
-  workspace: ShallowRef<WorkspaceInfo | null>;
-  files: ShallowRef<TreeFile[]>;
+  /** Folders with permissions of their own, folders' orders. */
   folderMarks: ShallowRef<{ path: string; readers?: string; writers?: string }[]>;
   orders: ShallowRef<Record<string, string[]>>;
-  error: Ref<unknown>;
-  fail: (e: unknown) => void;
-  layout: ShallowRef<L.Layout>;
-  /** The open document, and the files shown in the panes now. */
-  path: () => string | null;
+  /** The files shown in the panes now. */
   openPaths: () => string[];
-  select: (p: string) => void;
-  /** A new document with no file yet (0097). */
-  isDraft: (p: string) => boolean;
-  /** Renames and moves made here that the host has not answered yet; those cut off, settled by a file list. */
-  renaming: () => Iterable<{ from: string }>;
-  settleCutOff: (now: Set<string>, shown: Set<string>) => void;
   /** A file shown as it is (0198: a PDF), drawn again when it changes. */
   shownAt: (p: string) => unknown;
   /** Which features are on asked again; your settings asked again (0205). */
@@ -43,8 +33,11 @@ export interface WorkspaceTreeContext {
   toolsChanged: () => void;
 }
 
+/** Gives the window's shared state the file list asked again, and the panes read as kept (refreshTree, layoutRestored). */
 export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
-  const { api, ready, editingSettings, files, folderMarks, orders, layout, openPaths } = ctx;
+  const state = useShellState();
+  const { api, ready, editingSettings, files, layout } = state;
+  const { folderMarks, orders, openPaths } = ctx;
   const queries = useQueryClient();
 
   // Refreshes overlap (a file made here, work arriving from another device): an
@@ -63,7 +56,7 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
   };
   async function refreshTree(selectPath?: string | null) {
     const asked = api.value;
-    const from = ctx.path();
+    const from = state.path.value;
     const n = ++treeAsked;
     try {
       const [ws, tree] = await Promise.all([asked.workspace(), asked.tree()]);
@@ -71,11 +64,11 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
       if (n > treeShown) {
         treeShown = n;
         const before = new Set(files.value.map((f) => f.path));
-        ctx.workspace.value = ws;
+        state.workspace.value = ws;
         files.value = tree.files;
         folderMarks.value = tree.folders ?? [];
         orders.value = tree.orders ?? {};
-        ctx.error.value = null;
+        state.error.value = null;
         // Tabs of files gone close (0178): those kept from before, whose files may have gone since (deleted, renamed,
         // on another device or while the page was away); and those not shown, whose files went since the list before.
         // A file shown is told of by its editor, which follows it where it went (followGone). Nothing left open is a
@@ -84,12 +77,12 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
         const shown = new Set(openPaths());
         const kept = restored;
         restored = false;
-        ctx.settleCutOff(now, shown);
+        state.settleCutOff(now, shown);
         // Not a file being renamed or moved here, the host not having answered yet: it has often done so already, so
         // the list no longer has it (since 0204's feed, the list is asked again as the host commits); its tabs follow it
         // once it answers, or, cut off, from the next list (settleCutOff). Closed now, they were lost.
-        const moving = (p: string) => [...ctx.renaming()].some((m) => p === m.from || p.startsWith(`${m.from}/`));
-        layout.value = L.closeWhere(layout.value, (t) => t.kind === 'file' && !ctx.isDraft(t.path) && !moving(t.path) && !now.has(t.path) && (kept || (before.has(t.path) && !shown.has(t.path))));
+        const moving = (p: string) => [...state.renaming()].some((m) => p === m.from || p.startsWith(`${m.from}/`));
+        layout.value = L.closeWhere(layout.value, (t) => t.kind === 'file' && !state.drafts().has(t.path) && !moving(t.path) && !now.has(t.path) && (kept || (before.has(t.path) && !shown.has(t.path))));
         // Files chosen together and shown (0150), none of them here now (moved to another workspace, deleted): closed
         // too, as nothing is left to show.
         const here = (p: string) => (p.endsWith('/') ? tree.files.some((f) => f.path.startsWith(p)) : now.has(p));
@@ -98,9 +91,9 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
         void ctx.loadFeatures();
       }
       // Only if nothing else was opened meanwhile: a late answer does not take the person back to what they left (0134).
-      if (selectPath && ctx.path() === from) ctx.select(selectPath);
+      if (selectPath && state.path.value === from) state.select(selectPath);
     } catch (e) {
-      if (asked === api.value) ctx.fail(e);
+      if (asked === api.value) state.fail(e);
     }
   }
 
@@ -201,5 +194,6 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
     treeShown = ++treeAsked;
   }
 
+  state.give({ refreshTree, layoutRestored });
   return { refreshTree, layoutRestored, treeSoon, shownDrawn, movedAtOnce };
 }

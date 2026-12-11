@@ -1,14 +1,17 @@
-// Kuraa's own English as a pack, from the English in the code (0269): every component's `strings.ts` that makes its
-// words with `messages()`, loaded, and what they registered written out. For `pnpm english`, which writes en.json, and
+// Kuraa's own English as a pack, from the English in the code (0269): every component's `strings.ts` (and `strings/*.ts`)
+// that makes its words with `messages()`, loaded, and what they registered written out. For `pnpm english`, which writes en.json, and
 // the test that keeps en.json the same as the code. Node only: not part of the package's exports.
 import { globSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { sourcePack, type LanguagePack } from '@kuraa-writer/language-kit';
 
-/** The repository's tables of words that are translated: each `strings.ts` that makes its words with `messages()`. */
+/**
+ * The repository's tables of words that are translated: each `strings.ts` that makes its words with `messages()`, and
+ * each table of a `strings/` folder (0613 §5: the core's, split by section), whether strings.ts imports it or not.
+ */
 export function sourceFiles(root: string): string[] {
-  return globSync('packages/*/src/strings.ts', { cwd: root })
+  return globSync(['packages/*/src/strings.ts', 'packages/*/src/strings/*.ts'], { cwd: root })
     .map((f) => f.split('\\').join('/'))
     .filter((f) => /\bmessages\(/.test(readFileSync(join(root, f), 'utf8')))
     .sort();

@@ -1,0 +1,95 @@
+# 0635 · The window's shared state, `ShellState`, taken by composables one at a time
+
+> Begins what [0613](0613-what-the-core-review-of-10-december-found.md) §5 left of `App.vue` ("the one `ShellState`
+> provided at the root"), the simpler way the owner chose: the state and its rule now, the four composables that needed
+> each other switched to it, the rest as chats edit them. Carries on the split of App.vue into composables (0613 §2–§5,
+> [0629](0629-the-persons-workspaces-a-service.md), [0631](0631-the-shells-leftovers-the-desktops-policy-and-its-bridge.md)).
+
+**Status: accepted; begun. The switch-over is ongoing work (below: what is left).**
+
+## What it was
+
+App.vue builds the window from about 41 composables (`useX(...)`), and handed most of them the same things by hand,
+about 47 option lines: the hub and the open workspace's host, whether it is open, the workspace chosen, its files and
+`fileByPath`, the panes, your settings, `notice`/`fail`/`notify`, you, `savingBattery`. Four needed each other in a
+cycle, the file list (`workspaceTree.ts`), new files (`newFiles.ts`), renames (`renames.ts`) and the tabs' places
+(`tabPlaces.ts`): each needed what a later one made (`refreshTree`, `select`, the drafts, the renames on their way,
+`followRename`, `keepLayout`), so App.vue threaded lambdas between them (`refreshTree: () => refreshTree()`, and so on).
+
+## What it is now
+
+**`packages/client/src/shellState.ts`.** A `ShellState` interface:
+
+- **Shared members**, made by App.vue and held from the start: `hubApi`, `hub`, `api`, `ready`, `chosen`,
+  `editingSettings`, `workspace`, `files`, `fileByPath`, `layout`, `path` (the open document), `settings`, `error`,
+  `notice`, `fail`, `notify`, `person`, `savingBattery`.
+- **Late-bound members**, given by the composable that makes them as it is made (`state.give({ … })`): `refreshTree`
+  and `layoutRestored` (the file list), `drafts()` (new files), `renaming()` and `settleCutOff` (renames),
+  `followRename` and `keepLayout` (the tabs' places), `select` (the pane commands, given by App.vue). Each is a function
+  bound at the call, so a composable may take it apart as it is made; one called before it is given throws, naming it.
+
+App.vue makes it (`makeShellState`) once the panes and `person` are there, and provides it at its root
+(`provideShellState`). A composable takes it with `useShellState()`: in App.vue's own setup (where `inject` sees only
+what a parent provided, the state is found by the component that provided it), in any component under it (`inject`),
+and nowhere else, where it throws saying so. A test calling a composable outside a component makes one with
+`testShellState({ … })` (no workspace, no files, one empty pane, late members doing nothing, until given) and calls the
+composable inside `withShellState(state, () => …)`.
+
+**Switched to it:** `useWorkspaceTree`, `useNewFiles`, `useRenames` (which takes no options now) and `useTabPlaces`.
+Each takes only what is its own as options, and gives its late members. App.vue lost 34 option lines and the lambdas of
+the cycle. Behaviour is the same: each member is the same ref or function as before, and each late one was called, as
+before, only after the composable that gives it was made.
+
+## The rule
+
+- **A new composable takes `ShellState`** (`useShellState()`) for what it holds, and options only for what is its own.
+  What a later composable gives that an earlier one needs becomes a late-bound member, not a lambda threaded by App.vue.
+- **An older composable switches over when a chat is already editing it** for another reason: one at a time, each in
+  its own merge, its test (if it has one) given `withShellState`. **Never a sweep** through them all: other chats work in
+  these files, and a sweep would touch every one at once for nothing a person sees.
+- A switched composable is crossed off the list below, in this record.
+
+## What is left (as of this record)
+
+Composables still given shared state by hand in App.vue, with what they take of it. Made **before** the state, as
+parts of it, and so staying as they are unless the state is made earlier: `useNotices`, `useWorkspaces` (`settings`,
+`editingSettings`, `error`), `usePanes`, `useDeviceBudget` (`hubApi`); and `useFormats` (`workspace`), `useNameInFiles`
+(`settings`), `useElsewhere` (`hubApi`, `hub`, `chosen`, `person`) and `useDocumentTabs` (`layout`; the drafts), made
+before it too.
+
+Made after it, to switch over:
+
+- `useDeviceFeatures`: `hubApi`.
+- `useFeatureHost`: `api`, `hubApi`, `hub`, `ready`, `workspace`, `files`, `fileByPath`, `path`, `settings`, `notify`,
+  `person`; `refreshTree` as lambdas.
+- `usePageAlone`: `path`.
+- `usePaneAccess`: `api`, `hub`, `ready`, `workspace`, `layout`, `person`, `savingBattery`; the drafts.
+- `useWorkspaceActions`: `api`, `hubApi`, `hub`, `chosen`, `ready`, `workspace`, `settings`, `error`, `fail`,
+  `notice`; `refreshTree`.
+- `useExternalOpen`: `api`, `hubApi`, `hub`, `chosen`, `workspace`, `files`, `fileByPath`, `path`, `notify`, `person`;
+  `refreshTree`.
+- `useWorkspaceKeys`: `hub`, `chosen`, `ready`.
+- `useYou`: `hubApi`, `hub`, `settings`, `person`. `useYoursOpener`: `hubApi`. `useThemeKeeper`: `api`.
+- `useAppKeys`: `ready`, `layout`, `notice`.
+- `useFolderViews`: `layout`; `select` (through `openTarget`).
+- `useMayMake`: `api`, `savingBattery`.
+- `usePeopleSignedIn`: `hubApi`.
+- `useWorkspaceSync`: `hubApi`, `api`, `hub` (as arranged), `chosen`, `ready`, `notice`, `savingBattery`; `refreshTree`.
+- `useRooms`: `api`, `settings`, `workspace`, `fileByPath`, `savingBattery`.
+- `useBlockDownloads`: `api`.
+- `useListedFiles`: `files`, `fileByPath`, `path`, `workspace`; the drafts.
+- `useShownFiles`: `api`, `fileByPath`, `person`.
+- `useDocumentNotices`: `notice`, `path`.
+- `useVersions`: `api`, `layout`, `path`, `notice`, `fail`.
+- `usePaneCommands`: `layout`, `files`, `fileByPath`, `notify` (it gives `select`, which App.vue gives the state now).
+- `useBrowserTrail`: `layout`, `hub`, `ready`.
+- `useAppCommands`: `layout`, `path`.
+- `usePaneViews`: `layout`, `api`, `workspace`; the drafts.
+- `useWindowRow`: `layout`, `editingSettings`, `notice`, `settings`.
+
+## Also here
+
+language-en's `sources.ts`, which finds the words `pnpm english` writes into en.json, globbed only
+`packages/*/src/strings.ts`: the core's sections split into `packages/client/src/strings/*.ts` (0613 §5) were in en.json
+only because strings.ts imports them. It globs `packages/*/src/strings/*.ts` too now, so a section strings.ts no longer
+imports (or `common` leaving strings.ts) keeps its words. en.json is unchanged by it.

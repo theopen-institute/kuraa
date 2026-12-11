@@ -288,6 +288,8 @@ export class Web {
         case '/move-out/finish':
           await accounts.moveOutFinish(body);
           return send(res, 200, { ok: true });
+        case '/remove':
+          return send(res, 200, await accounts.remove(body));
         // Vaults this server cannot open (0620): OPAQUE's registration and login, the vault kept, deleted, its address.
         case '/vault/register/start':
           return send(res, 200, await accounts.vaults.registerStart(body));

@@ -1,0 +1,26 @@
+Kuraa-Release: v0.27.0
+
+## New
+
+- **Passkeys, not passwords** (0643): an account a server keeps for you is signed in to with a passkey, on the server's own page. When Kuraa needs your account (to sign in, to move your identity, to change your address), it opens that page, you approve with your passkey, and the page hands Kuraa back a code. Passwords are gone everywhere, and so are vaults: there are two ways to keep your identity, on your own devices or in a server's account.
+- **A server's settings from the app** (0638): **Settings…** on a server's row under Settings › You › Your servers. Its owner and admins see how it runs, what it holds and its last changes; its owner changes its name, accounts and mail (with a test mail), what seats keep, how long a removed workspace is kept, and whether it updates itself, and can restart it. A setting given on the server's command line still wins, and says so.
+- **People added by a server's owner** (0642): under **People with accounts**, the owner adds a person by their email address, and the server mails them an invitation to make their account. A server can take accounts **only from people its owner invites**.
+
+## Changed
+
+- **The welcome says what Kuraa is** (0640): your writing is kept on this device and synced directly with your other devices and the people you share with, with no account needed. *What should we call you?* is gone, and each field says what it is for: your email is saved with each change in a workspace's history, so your work stays credited to you. Beneath *Start writing*: **Sign in from another device**, and **Use a server account**.
+- **A document opens at the start of its text** (0641), below its title, whether it has text or not.
+- **Read only is a quiet mark** at the document's top right (0639), not a green bar over it; why, and whom to ask, is in its tooltip.
+- The menu bar setting is now **Commands in the menu bar**, and says what it does.
+
+## Fixed
+
+- What you typed while offline is no longer lost when the page is loaded again just as it reconnects.
+- Someone new starts afresh (0637): a new person is never given a folder left by someone else, a name left in a browser no longer makes an identity of its own, and a new person's identity is made as soon as the welcome is saved.
+
+## Updating
+
+- **Update your servers with your apps.** A server's accounts work by passkey from this version on: an app on 0.26 cannot sign in to an account on a 0.27 server, nor this app to one on 0.26. Servers that update themselves take this release within hours.
+- An account made with a password keeps its identity: the first time its server's page asks, make a passkey there, proving your address by the code mailed to it.
+- **A vault is let go of with this release.** If your identity was in one, recover it with your recovery key, then keep it on your own devices or move it to an account.
+- Devices on 0.26 sync with this version as before.

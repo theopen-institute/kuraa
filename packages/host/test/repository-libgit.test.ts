@@ -335,6 +335,11 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
       writeFileSync(join(d, 'notes.md'), '# Notes\n\nThe tide turned.\n');
       writeFileSync(join(d, 'new [1].md'), 'A name git would take as a pattern.\n');
       writeFileSync(join(d, 'new1.md'), 'The name that pattern matches.\n');
+      // Names libgit2 reads otherwise as pathspecs: # a comment (no path at all), ! a negation.
+      writeFileSync(join(d, '#ideas.md'), 'A note named as a tag.\n');
+      writeFileSync(join(d, '!loud.md'), 'A note named as a shout.\n');
+      mkdirSync(join(d, '#tags'));
+      writeFileSync(join(d, '#tags', 'one.md'), 'one\n');
       rmSync(join(d, 'run.sh'));
       mkdirSync(join(d, 'drafts', 'deeper'), { recursive: true });
       writeFileSync(join(d, 'drafts', 'a.md'), 'a\n');
@@ -351,7 +356,7 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     expect(sorted(await n.status())).toEqual(sorted(await p.status()));
     expect(sorted(await n.status({ quiet: true }))).toEqual(sorted(await p.status({ quiet: true })));
     // Asked of some paths alone (0613 2H: the outside sweep's), each by its name, a folder's files under it.
-    for (const paths of [['drafts'], ['drafts/deeper', 'notes.md', 'run.sh'], ['new [1].md'], ['new [1].md', 'drafts'], ['inner', 'build'], ['draft'], []]) {
+    for (const paths of [['drafts'], ['drafts/deeper', 'notes.md', 'run.sh'], ['new [1].md'], ['new [1].md', 'drafts'], ['inner', 'build'], ['draft'], ['#ideas.md'], ['#ideas.md', 'notes.md'], ['!loud.md', 'drafts'], ['#tags'], []]) {
       expect(sorted(await n.status({ paths })), JSON.stringify(paths)).toEqual(sorted(await p.status({ paths })));
     }
     expect((await n.status({ paths: ['drafts'] })).map((s) => s.path).sort()).toEqual(['drafts/a.md', 'drafts/deeper/b.md']);
@@ -366,6 +371,11 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
       writeFileSync(join(d, 'notes.md'), '# Notes\n\nThe tide turned.\n');
       writeFileSync(join(d, 'new [1].md'), 'A name git would take as a pattern.\n');
       writeFileSync(join(d, 'new1.md'), 'The name that pattern matches.\n');
+      // Names libgit2 reads otherwise as pathspecs: # a comment (no path at all), ! a negation.
+      writeFileSync(join(d, '#ideas.md'), 'A note named as a tag.\n');
+      writeFileSync(join(d, '!loud.md'), 'A note named as a shout.\n');
+      mkdirSync(join(d, '#tags'));
+      writeFileSync(join(d, '#tags', 'one.md'), 'one\n');
       rmSync(join(d, 'run.sh'));
       rmSync(join(d, 'chapter one', 'scene.md'));
       mkdirSync(join(d, 'drafts', 'deeper'), { recursive: true });
@@ -379,6 +389,8 @@ describe.skipIf(!lg)('the repository through libgit2, against the git program', 
     for (const r of [p, n]) expect(await r.staged(['notes.md'])).toBe(false);
     const steps: [string, string[]][] = [
       ['stage', ['notes.md', 'new [1].md', 'run.sh']],
+      ['stage', ['#ideas.md', '!loud.md']],
+      ['stage', ['#tags']],
       ['stage', ['drafts', 'chapter one', 'gone.md']],
       ['unstage', ['drafts/deeper']],
       ['unstage', ['nothing.md']],

@@ -135,6 +135,19 @@ test('an EPUB of the workspace opens from the file list and is read by its pages
   await expect.poll(() => chapterWith(page, 'The Homecoming').then(Boolean)).toBe(true);
   await expect(contents).toHaveValue(/c2\.xhtml$/);
 
+  // The arrow keys turn its pages, the keys the book's again after its contents or a button of its bar were used.
+  const percent = async () => Number((await where.textContent())?.replace('%', ''));
+  const start = await percent();
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(percent).toBeGreaterThan(start);
+  const right = await percent();
+  await view.getByTestId('epub-file-prev').click();
+  await expect.poll(percent).toBe(start);
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(percent).toBe(right);
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(percent).toBe(start);
+
   // Its type larger; then scrolled, not turned.
   const fontSize = async () => (await chapterWith(page, 'The Homecoming'))?.evaluate(() => getComputedStyle(document.documentElement).fontSize);
   const was = parseFloat((await fontSize())!);

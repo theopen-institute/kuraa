@@ -129,8 +129,17 @@ export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
  * Settings. What you save is then marked as yours, without your asking.
  */
 export async function ensureIdentity(person: PersonShell, name: string): Promise<void> {
-  if (!name.trim() || (await person.get()).identity) return;
+  if (!name.trim() || name.trim() === unconfirmed || (await person.get()).identity) return;
   await person.create(name.trim());
+}
+
+/**
+ * A name the page's browser kept alone (0637), not yet known to be its host's person's: no identity is made from it,
+ * wherever asked (App.vue, Settings › You), until the page has asked its host. Null once it has.
+ */
+let unconfirmed: string | null = null;
+export function nameUnconfirmed(name: string | null): void {
+  unconfirmed = name?.trim() || null;
 }
 
 /** You on this computer, through the host where it allows; null where it does not. */

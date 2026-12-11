@@ -1,7 +1,7 @@
 // Settings kept in the browser: an access code is only ever sent to the host it
 // was given for, whatever a link or the address says.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadSettings, saveSettings, hostOf, knownHost } from '../src/settings.js';
+import { loadSettings, saveSettings, hostOf, knownHost, nameOnlyKept } from '../src/settings.js';
 import { mayAskIdentityLine } from '../src/identityLine.js';
 
 const store = new Map<string, string>();
@@ -77,5 +77,23 @@ describe('hosts this browser knows (M4, 0613)', () => {
     // A page with no origin of its own (opened from a file) asks no host.
     expect(mayAskIdentityLine('http://127.0.0.1:4321', 'null')).toBe(false);
     expect(mayAskIdentityLine('http://127.0.0.1:4321', null)).toBe(false);
+  });
+});
+
+describe('a name kept in this browser alone (0637)', () => {
+  beforeEach(() => store.clear());
+
+  it('tells a name only kept here from one given for the page now', () => {
+    // Nothing kept: a name given by a link or the app (git's) is given, and none is no name at all.
+    expect(nameOnlyKept(loadSettings({}, { name: 'Ada' }), {}, { name: 'Ada' })).toBe(false);
+    expect(nameOnlyKept(loadSettings())).toBe(false);
+    // Kept, and nothing given for the page: only kept (someone new's left-over name, in the welcome they left).
+    saveSettings({ ...ANN, hostUrl: 'http://127.0.0.1:4321', token: 'one' });
+    expect(nameOnlyKept(loadSettings())).toBe(true);
+    // The same name given now as well (the app's, git's), or a link's: given.
+    expect(nameOnlyKept(loadSettings({}, { name: 'Ann' }), {}, { name: 'Ann' })).toBe(false);
+    expect(nameOnlyKept(loadSettings({ name: 'Bo' }), { name: 'Bo' })).toBe(false);
+    // Another given as a default: the kept one wins, and was given by no one now.
+    expect(nameOnlyKept(loadSettings({}, { name: 'Bo' }), {}, { name: 'Bo' })).toBe(true);
   });
 });

@@ -79,3 +79,6 @@
 .graph-local .graph-hover { left: var(--sp-6); bottom: var(--sp-6); }
 .graph-local-note { position: absolute; left: 0; right: 0; bottom: var(--sp-10); margin: 0; padding: 0 var(--sp-12); text-align: center; color: var(--muted); font-size: var(--fs-12); pointer-events: none; }
 .graph-depth { float: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* A touch screen (0342): the graph and its settings are the app's controls, not text; none of their words selected. */
+@media (hover: none) { .graph-view { -webkit-user-select: none; user-select: none; } }

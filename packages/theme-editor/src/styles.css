@@ -31,7 +31,7 @@ button.theme-editor-active { background: var(--accent-soft); border-color: var(-
 /* Its value's column as wide as the longest value ("80 characters"), in the value's own type, so none runs into Kuraa's. */
 .theme-editor-size { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto auto; gap: var(--sp-6); align-items: center; font-size: var(--fs-13); }
 .theme-editor-size input[type='range'] { width: 100%; min-width: 0; accent-color: var(--accent); }
-.theme-editor-size output { font: 12.5px var(--mono); font-variation-settings: var(--mono-axes); color: var(--muted); white-space: nowrap; min-width: 13ch; }
+.theme-editor-size output { font: 12.5px var(--mono); font-variation-settings: var(--mono-axes); color: var(--muted); white-space: nowrap; min-width: 17ch; }
 .theme-editor-size output.theme-editor-given { color: var(--text); }
 /* A face's axes (0561) under its sample, each a slider as a size is. */
 .theme-editor-axes { grid-column: 2; display: grid; gap: var(--sp-2); }

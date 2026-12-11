@@ -25,6 +25,8 @@ const SIZE_ABOUT: Record<string, string> = {
   'doc-leading': 'A document’s line spacing, a multiple of its text’s size',
   'doc-measure': 'A document’s line length, in characters of its face',
   'doc-paragraph': 'The space between a document’s paragraphs, in em of its text',
+  'doc-above': 'The room above a document’s text, in hundredths of the window’s height (12 Kuraa’s own)',
+  'doc-below': 'The room below a document’s text, in hundredths of the window’s height (50 Kuraa’s own)',
 };
 
 /** A theme's JSON file (the "theme" a manifest names), as `themeProblem` takes it. */

@@ -3,13 +3,12 @@
 // folder's Add files…, added as files of their own (0209, 0297).
 import { computed, ref, watch, type Ref } from 'vue';
 import type { ShownType } from '@kuraa-writer/kernel';
-import type { HostApi, TreeFile } from './api.js';
 import { chooseImages, confirmFiles } from './chooseImages.js';
 import type FileActions from './FileActions.vue';
 import { fileOf } from './webPlatform.js';
 import type { Shell } from './shell.js';
+import { useShellState } from './shellState.js';
 import { S } from './strings.js';
-import type { Notice } from './types.js';
 
 /** The most a file added to a folder may be (0297), as the host has it: said here before it is sent. */
 const MAX_FILE_BYTES = 50 * 1024 * 1024;
@@ -22,15 +21,13 @@ const MAX_FILES = 2000;
 const LOT_BYTES = 40 * 1024 * 1024;
 const LOT_FILES = 200;
 
+/**
+ * The window's shared state (0635) gives the rest: the host, its files, whether the workspace is open and whether your
+ * settings are being edited, the open document, the note, you; the file list asked again and a file opened, late-bound.
+ */
 export interface NewFilesContext {
-  api: Readonly<Ref<HostApi>>;
   shell: Shell;
-  files: Readonly<Ref<TreeFile[]>>;
-  /** Whether the workspace is open, and whether the person's settings are being edited. */
-  ready: Readonly<Ref<boolean>>;
-  editingSettings: Readonly<Ref<boolean>>;
-  /** What the active pane shows: a document, a folder in a view, a component's page. */
-  path: Readonly<Ref<string | null>>;
+  /** What else the active pane shows: a folder in a view, a component's page. */
   mainView: Readonly<Ref<unknown>>;
   mainPage: Readonly<Ref<unknown>>;
   /** What can be done to files (0087), once it is drawn. */
@@ -39,18 +36,16 @@ export interface NewFilesContext {
   shownFolder: () => string | undefined;
   /** Whether the active pane's file may not be changed by this person (0066): a new document is not made beside it. */
   readOnly: () => boolean;
-  select: (p: string, how?: { in: 'tab'; group?: string }) => void;
-  refreshTree: () => Promise<void>;
-  notice: Ref<Notice | null>;
-  person: () => { name: string; email: string; color?: string };
   /** The shown types on: the one that cleans an image's kind removes its details before it is added (0630). */
   shownTypes: () => readonly ShownType[];
   /** Whether you may make a file in a folder (0508, mayMake.ts): no blank page, and no files added, where you may not. */
   mayMakeIn?: (folder: string) => Promise<boolean>;
 }
 
+/** Gives the window's shared state the new documents with no file yet (drafts). */
 export function useNewFiles(ctx: NewFilesContext) {
-  const { api, path, notice } = ctx;
+  const state = useShellState();
+  const { api, path, notice, files, ready, editingSettings, person } = state;
 
   /** A new document, to open with the cursor at the start of its text (0303). */
   const textFocus = ref<string | null>(null);
@@ -79,9 +74,9 @@ export function useNewFiles(ctx: NewFilesContext) {
   function openDraft(p: string, how?: { in: 'tab'; group?: string }) {
     drafts.value = new Set([...drafts.value, p]);
     if (!makingBlank) askedDrafts.value = new Set([...askedDrafts.value, p]);
-    ctx.select(p, how);
+    state.select(p, how);
   }
-  watch(ctx.files, (list) => {
+  watch(files, (list) => {
     if (!drafts.value.size) return;
     const made = new Set(list.map((f) => f.path));
     const left = [...drafts.value].filter((p) => !made.has(p));
@@ -126,8 +121,8 @@ export function useNewFiles(ctx: NewFilesContext) {
     if (path.value && drafts.value.has(path.value)) return;
     void makeBlank();
   }
-  const nothingOpen = () => ctx.ready.value && !path.value && !ctx.mainView.value && !ctx.mainPage.value && !!ctx.fileActions() && !ctx.editingSettings.value;
-  watch([ctx.ready, path, ctx.mainView, ctx.mainPage, ctx.fileActions], () => {
+  const nothingOpen = () => ready.value && !path.value && !ctx.mainView.value && !ctx.mainPage.value && !!ctx.fileActions() && !editingSettings.value;
+  watch([ready, path, ctx.mainView, ctx.mainPage, ctx.fileActions], () => {
     if (nothingOpen()) void makeBlank(nothingOpen);
   });
 
@@ -158,7 +153,7 @@ export function useNewFiles(ctx: NewFilesContext) {
     const empties = emptyFolders.map((path) => ({ path }));
     // A dropped folder's name taken where it goes: the next number free, as the host numbers a file's.
     const under = folder ? `${folder}/` : '';
-    const there = new Set(ctx.files.value.filter((f) => f.path.startsWith(under)).map((f) => f.path.slice(under.length).split('/')[0]!.toLowerCase()));
+    const there = new Set(files.value.filter((f) => f.path.startsWith(under)).map((f) => f.path.slice(under.length).split('/')[0]!.toLowerCase()));
     const tops = new Map<string, string>();
     // A file's path names its folder first, where it has one; an empty folder's path is all folder.
     const ofFolders = [...items.filter((x) => x.path.includes('/')), ...empties];
@@ -219,7 +214,7 @@ export function useNewFiles(ctx: NewFilesContext) {
       const these = folders.splice(0, Math.max(0, LOT_FILES - lot.length));
       if (!lot.length && !these.length) continue;
       try {
-        const done = await asked.addFolderFiles(folder, lot, ctx.person(), these);
+        const done = await asked.addFolderFiles(folder, lot, person(), these);
         // Each added (or there already) by the path it was sent with; the rest left out, said.
         for (const f of done.added) added.push({ i: lot.find((x) => x.path === f.from)?.i ?? items.length, path: f.path });
         for (const f of done.skipped) said(f.path, f.why);
@@ -232,7 +227,7 @@ export function useNewFiles(ctx: NewFilesContext) {
     if (asked !== api.value) return added.map((a) => a.path);
     for (const im of chosen ?? []) {
       try {
-        added.push({ i: images.find((x) => x.file.name === im.name)?.i ?? items.length, path: (await asked.addFolderImage(folder, im.name, im.file, ctx.person())).path });
+        added.push({ i: images.find((x) => x.file.name === im.name)?.i ?? items.length, path: (await asked.addFolderImage(folder, im.name, im.file, person())).path });
       } catch (e) {
         said(im.name, e instanceof Error ? e.message : String(e));
       }
@@ -240,9 +235,9 @@ export function useNewFiles(ctx: NewFilesContext) {
     // In the order they came (images were added last).
     const added1 = added.sort((a, b) => a.i - b.i).map((a) => a.path);
     if (asked !== api.value) return added1;
-    if (added1.length) await ctx.refreshTree();
-    const opened = added1.find((p) => ctx.files.value.find((f) => f.path === p)?.type);
-    if (opened) ctx.select(opened);
+    if (added1.length) await state.refreshTree();
+    const opened = added1.find((p) => files.value.find((f) => f.path === p)?.type);
+    if (opened) state.select(opened);
     tell();
     return added1;
   }
@@ -254,5 +249,6 @@ export function useNewFiles(ctx: NewFilesContext) {
     if (picked.length) await addFiles(folder, await Promise.all(picked.map(fileOf)));
   }
 
+  state.give({ drafts: () => drafts.value });
   return { textFocus, madeHere, created, drafts, askedDrafts, openDraft, newDocumentFolder, newDocument, blankPage, addFiles, pickFiles };
 }

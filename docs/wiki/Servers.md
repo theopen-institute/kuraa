@@ -95,7 +95,7 @@ every device of yours (it is kept, sealed, in your settings), with your role bes
 
 - **A dot before its name** says whether this device reaches it, asked as You opens: pulsing while it asks, coloured
   where the server answered, orange with *not reached · check again* where it did not (hover for why; click it to
-  ask again, and it says *checking…* until the server answers, up to 15 seconds). A server that answered anything in the last minute is not asked again, as it takes only ten requests a
+  ask again, and it says *checking…* until the server answers, up to 15 seconds). A server that answered anything in the last minute is not asked again, as it takes only thirty requests a
   minute from one address.
 - **The version it runs**, such as *0.25.2*, is beside your role, as the server said it when it was last asked: a
   server says it from the release after 0.26.1 on, and one run from the repository says none. (Workspace settings
@@ -110,10 +110,43 @@ every device of yours (it is kept, sealed, in your settings), with your role bes
   asks each server as it opens), its answer then shows at once while it is asked again. **Only the owner** makes admins (**Add an admin…** shows
   words to pass on), takes them off (**Remove…**), and hands the role to one of them (**Make owner…**), staying an
   admin.
+- **Settings…** shows the server's settings and how it stands, and **only the owner** changes them
+  ([0638](../decisions/0638-a-servers-settings-from-the-app.md)); see *Its settings, from the app* below.
 - After your identity is recovered, each server is marked *look at its people* until you open **People…**: whoever
   had your identity's key before may have changed who runs it, and the recovery does not undo that there.
 - **Remove…** on the server itself takes you off it there. If you were its owner, it is left with no owner: its
   admins stay, and its command line changes the rest.
+
+#### Its settings, from the app
+
+*[Decision 0638](../decisions/0638-a-servers-settings-from-the-app.md).* **Settings…** beside a server of yours shows,
+to its owner and its admins:
+
+- **Its settings**, which its owner changes: its **name** (in pairing words, on its sign-in page and in the app; by
+  default its domain or the computer's name), how many **days** it keeps a workspace it was taken out of (7), whether it
+  **updates itself**, what **seats** may keep (people's personal backups, their credentials), and **accounts** with
+  their mail: on or off, the addresses allowed, the address mail is sent from, and the mail server (host, port, user,
+  password, TLS from the start). **Send a test mail** tries the mail server saved. Any mail server that takes SMTP will
+  do, such as Mailgun's, SendGrid's, Postmark's or Amazon SES's.
+- **How it stands**: the release it runs, since when, its free disk, and each workspace it holds (devices connected,
+  when work last came in, its size), with **Let go…** for its owner, as `server remove` there: the server is still one
+  of the workspace's members until the workspace's owner takes it out.
+- **The last changes** to its settings, by whom and which (never what to).
+
+A setting is saved in `settings.json` in the server's folder and takes effect **when the server restarts**: the panel
+says which are waiting, with **Restart…** where a service runs it (it waits for a workspace it is copying, and the
+service starts it again); started by hand, restart it where it runs. Changing settings and letting a workspace go need
+the device keeping your identity, as making admins does; seeing them, the test mail and restarting do not.
+
+**The command line wins.** A setting given by a flag (`--name`, `--keep-removed-days`, `--no-seat-backups`,
+`--no-seat-credentials`, or `--accounts` with its `--smtp`, `--mail-from` and `--account-domains`) is shown as set
+there and not changed from the app. Updating itself is the other way about: it is offered in the app only where its
+service was installed with `--auto-update`, and the app can turn it off there (and on again). Its ports, addresses,
+certificates and folder are the command line's alone: nothing set from the app can keep it from starting, and accounts
+are refused without a mail server and a sender, or left off and said in its log if it finds them so as it starts.
+
+The SMTP password is never shown or sent back: the panel says one is kept, and leaving the field empty keeps it. It is
+kept in `settings.json`, readable only by the server's user, as `accounts.json` is.
 
 Your device reaches the server for this over the DHT (as pairing words do), not its command port, which stays on its
 own computer. `server pair` starts listening there anew each time it shows words, and shows them once they are
@@ -216,7 +249,7 @@ kuraa.example.org {
 (`--trust-proxy 10.0.0.0/8`, `--trust-proxy fd00::/8`; given again for more), whose word for the browser's
 address it takes, through a chain of such proxies too (it counts tries at signing in by that address, an IPv6
 one by its /64); `--name`, what it is called to
-people; `--acme-staging`, Let's Encrypt's service for trying it out. To try it on this computer:
+people (or set from the app); `--acme-staging`, Let's Encrypt's service for trying it out. To try it on this computer:
 `pnpm web:build`, then `pnpm server --web-domain localhost --behind-proxy`, and open
 `http://localhost:4323` (browsers allow passkeys on `localhost` without HTTPS).
 
@@ -235,7 +268,9 @@ KURAA_SMTP='smtp://kuraa%40example.org:app-password@mail.example.org:587' \
 ```
 
 `--smtp` takes the mail server's address in place of `KURAA_SMTP` (but a flag is seen by anyone listing the
-computer's processes); `--account-domains example.org` keeps accounts to addresses at those domains.
+computer's processes); `--account-domains example.org` keeps accounts to addresses at those domains. Or turn accounts
+on, with their mail server, from the app: **Settings… › Accounts** beside the server under Your servers (above), with
+**Send a test mail** to try it.
 `kuraa-host server accounts` lists them (address, name, how many devices, since when), and the vaults, never a key or
 a password.
 

@@ -7,13 +7,16 @@
 // - It listens on the DHT under a key pair made from its signing key (serverAdd.ts). Each request says whose it is (an
 //   identity, signed over its connection): `add` joins by the link, as `server join` would, for the owner or an admin
 //   (only a link for a server, the workspace's owner's, lets it in); the rest are the roles' own.
+// - Its settings and how it stands (0638, settings.ts): shown to its owner and admins; changed, a test mail sent,
+//   restarted and a workspace let go of by its owner (changing them, and letting one go, as their identity).
 // - No one paired: it takes workspaces by `server join` alone, run from its shell, as it always did.
 import { randomBytes } from 'node:crypto';
 import { rm } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
-import { pairingWords, serverAdds, type AddAnswer, type AddRequest, type CheckedIdentity, type KeyPair, type OfferEnd, type PairOffer, type ServerPeopleRole } from '@kuraa-writer/host';
+import { pairingWords, serverAdds, type AddAnswer, type AddRequest, type CheckedIdentity, type KeyPair, type OfferEnd, type PairOffer, type ServerAbout, type ServerPeopleRole } from '@kuraa-writer/host';
 import { CLAIM_MS, ServerPeople, type ClaimRole, type PeopleShown } from './people.js';
+import type { ServerSettingsFile } from './settings.js';
 
 export interface PairedOptions {
   /** The server's folder: people.json kept there. */
@@ -33,6 +36,12 @@ export interface PairedOptions {
   keyRevoked?: (key: string) => Promise<boolean>;
   /** The release it runs (none: from the repository), said with its people to its owner and admins (Settings › You). */
   release?: string | null;
+  /** Its settings (0638): shown to its owner and admins, changed, tried and restarted by its owner. */
+  settings?: ServerSettingsFile;
+  /** How it stands (0638): its release, since when it runs, its disk, and each workspace it holds. */
+  about?: () => Promise<ServerAbout>;
+  /** A workspace's copy let go of (0638), as `server remove` does: the server is still in it until its owner takes it out. */
+  leave?: (workspace: string) => Promise<void>;
   log?: (m: string) => void;
 }
 
@@ -51,7 +60,10 @@ const ANNOUNCE_MS = 60_000;
  */
 const CLAIM_WAIT_MS = 2 * 60_000;
 
-const IDENTITY_ONLY = 'changing this server’s owner or admins needs your identity: do it on the device keeping it';
+const IDENTITY_ONLY = 'changing who runs this server, or how, needs your identity: do it on the device keeping it';
+const NOT_HERE = 'this server does not do that yet: update it';
+/** How soon a restart asked for begins: its answer given time to reach the app first. */
+const RESTART_AFTER_MS = 1000;
 const NO_ROLE = 'you are not this server’s owner or one of its admins (or no longer): pair it again (kuraa-host server pair, there)';
 
 /** A small JSON body (at most 4 KB), or {} where there is none. */
@@ -222,7 +234,7 @@ export class Paired {
     // A device of the person's (0473 W1): not one they removed, and for routine requests alone.
     if (me.device) {
       if (await this.o.keyRevoked?.(me.key).catch(() => false)) return { t: 'refused', message: 'this device was removed from your devices: ask from one still yours' };
-      if (r.t === 'admin-words' || r.t === 'owner' || (r.t === 'remove-admin' && r.id !== me.id)) return { t: 'refused', message: IDENTITY_ONLY };
+      if ((await serverAdds()).identityOnly(r, me.id)) return { t: 'refused', message: IDENTITY_ONLY };
     }
     const role = this.people.roleOf(me.id);
     if (r.t !== 'add') return this.answerAs(r, me, role);
@@ -253,6 +265,9 @@ export class Paired {
     }
     if (!role) return { t: 'refused', message: NO_ROLE };
     if (r.t === 'people') return { t: 'people', ...this.people.list(), you: role, ...(this.o.release ? { release: this.o.release } : {}) };
+    // Its settings and how it stands (0638): for its owner and admins alike to see.
+    if (r.t === 'settings') return this.o.settings ? { t: 'settings', settings: this.o.settings.shown() } : { t: 'refused', message: NOT_HERE };
+    if (r.t === 'about') return this.o.about ? { t: 'about', about: await this.o.about() } : { t: 'refused', message: NOT_HERE };
     // Anyone may leave (0456: the owner too, leaving the server with none); the rest is the owner's.
     if (r.t === 'remove-admin' && r.id === me.id) {
       await this.people.remove(me.id);
@@ -268,7 +283,34 @@ export class Paired {
       await this.people.remove(r.id);
       return { t: 'done' };
     }
-    await this.people.makeOwner(r.id);
+    if (r.t === 'owner') {
+      await this.people.makeOwner(r.id);
+      return { t: 'done' };
+    }
+    // How it runs (0638): the owner's.
+    if (r.t === 'leave') {
+      if (!this.o.leave) return { t: 'refused', message: NOT_HERE };
+      await this.o.leave(r.workspace);
+      this.o.log?.(`people: ${me.name}, its owner, had it let go of workspace ${r.workspace}`);
+      return { t: 'done' };
+    }
+    const settings = this.o.settings;
+    if (!settings) return { t: 'refused', message: NOT_HERE };
+    if (r.t === 'set-settings') return { t: 'settings', settings: await settings.change(r.change, me) };
+    if (r.t === 'test-mail') {
+      await settings.testMail(r.to);
+      return { t: 'done' };
+    }
+    // Restarted: its answer first, then it stops, saving everything, for its service to start it again.
+    if (!settings.canRestart) return { t: 'refused', message: 'this server was started by hand, not as a service: start it again where it runs' };
+    this.o.log?.(`settings: ${me.name}, its owner, restarted it`);
+    setTimeout(() => {
+      try {
+        settings.restart();
+      } catch (e) {
+        this.o.log?.(`settings: could not restart: ${(e as Error).message}`);
+      }
+    }, RESTART_AFTER_MS);
     return { t: 'done' };
   }
 

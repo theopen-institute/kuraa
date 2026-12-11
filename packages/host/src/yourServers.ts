@@ -13,7 +13,7 @@
 import { hkdf } from './crypto.js';
 import { HttpError } from './errors.js';
 import type { Person, Vouched } from './peers/person.js';
-import type { AddAnswer, AddRequest, IdentitySigner, ServerPerson, ServerPeopleRole } from './peers/serverAdd.js';
+import type { AddAnswer, AddRequest, IdentitySigner, ServerAbout, ServerPerson, ServerPeopleRole, ServerSettingsChange, ServerSettingsShown } from './peers/serverAdd.js';
 import { checkLine, readServerLine, type ServerLine } from './peers/serverLine.js';
 import { ensureSealKey, seal, sealKeys, unsealAny } from './sealing.js';
 import { SERVER_KEY, serverSetting } from './you.js';
@@ -138,7 +138,7 @@ const CLAIM_ASK_MS = 60_000;
 /** How long a server is given to answer whether it is reached (0520): sooner than a routine request, as a page waits on it. */
 const STATUS_ASK_MS = 15_000;
 /**
- * How long a server reached is said to be without asking it again (0520): a server takes ten requests a minute from
+ * How long a server reached is said to be without asking it again (0520): a server takes thirty requests a minute from
  * one address (serverAdd.ts), which You opened a few times should not spend before People… or a hand-off.
  */
 const REACHED_MS = 60_000;
@@ -232,15 +232,16 @@ export class YourServers {
    * is not reached.
    */
   private async ask(s: ServerLine, person: Person, request: AddRequest, ms?: number): Promise<AddAnswer> {
-    const { askServer, ServerAskError } = await talk();
+    const { askServer, ServerAskError, identityOnly } = await talk();
     // Its owner and admins as last said are not shown again once a request may change them (a claim, an admin taken
     // off, the owner handed on).
-    if (request.t !== 'people' && request.t !== 'add' && request.t !== 'admin-words') this.saidPeople.delete(s.at);
+    if (request.t === 'claim' || request.t === 'remove-admin' || request.t === 'owner') this.saidPeople.delete(s.at);
     await this.keepWarm();
     try {
       // What the server takes from your identity alone (0451: an admin's words, the owner handed on, another admin taken
-      // off): as it, its key read for the act (0578); anything else as this device, where its key is not in hand.
-      const identity = request.t === 'admin-words' || request.t === 'owner' || (request.t === 'remove-admin' && request.id !== person.id);
+      // off; 0638: its settings changed, a workspace let go of): as it, its key read for the act (0578); anything else as
+      // this device, where its key is not in hand.
+      const identity = identityOnly(request, person.id);
       const a = await askServer(s.at, request, { bootstrap: this.o.bootstrap(), name: s.name, as: await this.signer(person, identity), ...(ms ? { ms } : {}) });
       const at = Date.now();
       this.heard.set(s.at, { at });
@@ -488,5 +489,56 @@ export class YourServers {
     const o = await this.one(serverKey);
     await asYou(`hand ${o.s.name} on to a new owner`, () => this.ask(o.s, o.person, { t: 'owner', id }));
     if (id !== o.person.id) await this.keepRole(o, o.s, 'admin');
+  }
+
+  /** A server's settings (0638), as its owner and admins may see them. */
+  async settings(serverKey: string): Promise<ServerSettingsShown> {
+    const o = await this.one(serverKey);
+    let a: AddAnswer;
+    try {
+      a = await this.ask(o.s, o.person, { t: 'settings' });
+    } catch (e) {
+      await this.noRole(o, e);
+      throw e;
+    }
+    if (a.t !== 'settings') throw new HttpError(502, `“${o.s.name}” gave an answer this app does not read: update it`);
+    return a.settings;
+  }
+
+  /** A server's settings changed (0638): its owner's, as their identity; in effect once it starts again. */
+  async setSettings(serverKey: string, change: ServerSettingsChange): Promise<ServerSettingsShown> {
+    const o = await this.one(serverKey);
+    const a = await asYou(`change the settings of ${o.s.name}`, () => this.ask(o.s, o.person, { t: 'set-settings', change }));
+    if (a.t !== 'settings') throw new HttpError(502, `“${o.s.name}” gave an answer this app does not read: update it`);
+    return a.settings;
+  }
+
+  /** A mail sent by a server's mail server (0638), to see that it works: why not, refused (400), where it did not. */
+  async testMail(serverKey: string, to: string): Promise<void> {
+    const o = await this.one(serverKey);
+    await this.ask(o.s, o.person, { t: 'test-mail', to });
+  }
+
+  /** A server restarted (0638), where its service starts it again: its owner's. */
+  async restart(serverKey: string): Promise<void> {
+    const o = await this.one(serverKey);
+    await this.ask(o.s, o.person, { t: 'restart' });
+    // Not reached for a moment: asked afresh, not said as reached a moment ago.
+    this.heard.delete(o.s.at);
+  }
+
+  /** How a server stands (0638): its release, since when it runs, its disk, each workspace it holds. */
+  async about(serverKey: string): Promise<ServerAbout> {
+    const o = await this.one(serverKey);
+    const a = await this.ask(o.s, o.person, { t: 'about' });
+    if (a.t !== 'about') throw new HttpError(502, `“${o.s.name}” gave an answer this app does not read: update it`);
+    return a.about;
+  }
+
+  /** A workspace's copy let go of by a server (0638), as `server remove` there: its owner's, as their identity. */
+  async leave(serverKey: string, workspace: string): Promise<void> {
+    if (!/^[a-z0-9][a-z0-9-]{0,99}$/.test(workspace)) throw new HttpError(400, 'Not a workspace’s id on a server');
+    const o = await this.one(serverKey);
+    await asYou(`have ${o.s.name} let go of a workspace`, () => this.ask(o.s, o.person, { t: 'leave', workspace }));
   }
 }

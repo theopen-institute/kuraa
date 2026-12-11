@@ -93,6 +93,56 @@ export interface YourServerStatus {
   release?: string;
 }
 
+/** What a server's owner may set from the app (0638). */
+export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'mailFrom' | 'smtp' | 'seatBackups' | 'seatCredentials' | 'keepRemovedDays' | 'autoUpdate';
+
+/** A server's settings as its owner and admins are shown them (0638): its SMTP password never, only whether it has one. */
+export interface YourServerSettings {
+  name: string | null;
+  accounts: boolean;
+  accountDomains: string[];
+  mailFrom: string | null;
+  smtp: { host: string; port: number; user: string; secure: boolean; password: boolean } | null;
+  seatBackups: boolean;
+  seatCredentials: boolean;
+  keepRemovedDays: number;
+  autoUpdate: boolean;
+  /** Given on its command line, which wins: not changed from the app. */
+  fixed: ServerSettingKey[];
+  /** It has a web side, where accounts and seats are of use. */
+  web: boolean;
+  /** It runs a release, which may update itself. */
+  released: boolean;
+  /** Saved since it started: in effect once it starts again. */
+  pending: ServerSettingKey[];
+  /** A service starts it again: it may be restarted from the app. */
+  canRestart: boolean;
+  /** The changes made, latest first: when, by whom, which settings. */
+  changes: { at: number; by: ServerPerson; what: ServerSettingKey[] }[];
+}
+
+/** A change to a server's settings (0638): null puts one back; an SMTP password left out is kept. */
+export interface YourServerSettingsChange {
+  name?: string | null;
+  accounts?: boolean;
+  accountDomains?: string[];
+  mailFrom?: string | null;
+  smtp?: { host: string; port: number; user: string; password?: string; secure?: boolean } | null;
+  seatBackups?: boolean;
+  seatCredentials?: boolean;
+  keepRemovedDays?: number;
+  autoUpdate?: boolean;
+}
+
+/** How a server stands (0638): its release, since when it runs, its disk, each workspace it holds. */
+export interface YourServerAbout {
+  release: string | null;
+  started: number;
+  service: boolean;
+  disk: { free: number; total: number } | null;
+  workspaces: { id: string; name: string; in: boolean; out?: string; online: number; devices: number; lastBrought: number | null; bytes: number | null }[];
+}
+
 /** A server of yours handed a new workspace as it was made (0442), and why not where it was not. */
 export interface ServerGiven {
   key: string;
@@ -547,6 +597,36 @@ export class HubApi extends HostApi {
   /** An admin taken off the server (0451): its owner's; or yourself, leaving (0456: the owner too). */
   async yourServerRemoveAdmin(key: string, id: string): Promise<void> {
     await this.json(`/hub/api/servers/${key}/people/${id}`, { method: 'DELETE' });
+  }
+
+  /** A server's settings (0638): for its owner and admins. */
+  async yourServerSettings(key: string): Promise<YourServerSettings> {
+    return (await this.json<{ settings: YourServerSettings }>(`/hub/api/servers/${key}/settings`)).settings;
+  }
+
+  /** A server's settings changed (0638): its owner's, as their identity; in effect once it starts again. */
+  async setYourServerSettings(key: string, change: YourServerSettingsChange): Promise<YourServerSettings> {
+    return (await this.json<{ settings: YourServerSettings }>(`/hub/api/servers/${key}/settings`, { method: 'PATCH', body: JSON.stringify({ change }) })).settings;
+  }
+
+  /** A mail sent by the server's mail server, to see that it works (0638): refused, with why, where it did not. */
+  async yourServerTestMail(key: string, to: string): Promise<void> {
+    await this.json(`/hub/api/servers/${key}/test-mail`, { method: 'POST', body: JSON.stringify({ to }) });
+  }
+
+  /** The server restarted, where its service starts it again (0638): its owner's. */
+  async restartYourServer(key: string): Promise<void> {
+    await this.json(`/hub/api/servers/${key}/restart`, { method: 'POST' });
+  }
+
+  /** How the server stands (0638): for its owner and admins. */
+  async yourServerAbout(key: string): Promise<YourServerAbout> {
+    return (await this.json<{ about: YourServerAbout }>(`/hub/api/servers/${key}/about`)).about;
+  }
+
+  /** A workspace's copy let go of by the server (0638): its owner's. */
+  async yourServerLeave(key: string, workspace: string): Promise<void> {
+    await this.json(`/hub/api/servers/${key}/leave/${workspace}`, { method: 'POST' });
   }
 
   /** One of the hub's workspaces (its id here) handed to a server of yours, which joins it. */

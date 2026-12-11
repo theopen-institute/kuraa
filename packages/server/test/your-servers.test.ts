@@ -65,7 +65,7 @@ async function computer(ada: Person, name: string) {
 }
 
 async function server(): Promise<RunningServer> {
-  const s = await startServer({ data: tmp('data'), port: 0, peerPort: 0, dhtPort: 0, bootstrap: testnet.bootstrap as never });
+  const s = await startServer({ data: tmp('data'), port: 0, peerPort: 0, dhtPort: 0, bootstrap: testnet.bootstrap as never, settings: { fixed: [], applied: {}, released: false } });
   running.push(s);
   return s;
 }
@@ -162,6 +162,22 @@ describe('your servers (0442)', () => {
     const made = await studio.call<{ servers?: { key: string; error?: string }[] }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Sketches', servers: [s.key] }) });
     expect(made.body.servers).toEqual([{ key: s.key, name: bobs.body.server.name }]);
     await until(async () => (await listServer(s.data)).some((w) => w.name === 'Sketches' && w.in), 90_000, 'the server to hold Sketches');
+
+    // Its settings and how it stands (0638): seen by both, changed by Ada alone; Sketches let go of at her word.
+    type Settings = { settings: { name: string | null; pending: string[]; changes: { by: { id: string } }[] } };
+    expect((await studio.call<Settings>(`/hub/api/servers/${s.key}/settings`)).body.settings).toMatchObject({ name: null, pending: [] });
+    const refused = await studio.call<{ error: string }>(`/hub/api/servers/${s.key}/settings`, { method: 'PATCH', body: JSON.stringify({ change: { name: 'Bob’s' } }) });
+    expect(refused).toMatchObject({ status: 400, body: { error: expect.stringMatching(/only the server’s owner/) } });
+    const named = await laptop.call<Settings>(`/hub/api/servers/${s.key}/settings`, { method: 'PATCH', body: JSON.stringify({ change: { name: 'Lab' } }) });
+    expect(named.status).toBe(200);
+    expect(named.body.settings).toMatchObject({ name: 'Lab', pending: ['name'], changes: [{ by: { id: ada.id } }] });
+    type About = { about: { workspaces: { id: string; name: string; in: boolean }[] } };
+    const about = await studio.call<About>(`/hub/api/servers/${s.key}/about`);
+    const sketches = about.body.about.workspaces.find((w) => w.name === 'Sketches');
+    expect(sketches).toMatchObject({ in: true });
+    expect((await studio.call(`/hub/api/servers/${s.key}/leave/${sketches!.id}`, { method: 'POST' })).status).toBe(400);
+    expect((await laptop.call(`/hub/api/servers/${s.key}/leave/${sketches!.id}`, { method: 'POST' })).status).toBe(200);
+    expect((await listServer(s.data)).some((w) => w.name === 'Sketches')).toBe(false);
 
     // The role handed to Bob: Ada shown as an admin now, on her side too.
     expect((await laptop.call(`/hub/api/servers/${s.key}/people/${bob.id}/owner`, { method: 'POST' })).status).toBe(200);

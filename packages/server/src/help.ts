@@ -30,6 +30,7 @@ export function serverTopics(run = 'kuraa-host server', base = 'server'): HelpTo
         `Members reach it on 5872: TCP for their connections, UDP for its DHT node. Open both in its firewall. With --public-address, members are told where it is, so devices on networks that block UDP reach it too. Its own API (--port 4322) stays on this computer: the commands below use it, reading its address and access code from its folder.`,
         `With --web-domain, people in its workspaces sign in from a browser, each to a seat of their own; HTTPS from Let’s Encrypt, certificates of your own, or a proxy in front. Without it, it is headless.`,
         `Its commands ask the one running, or read its folder: join, list, status, remove, key, pair, people, owner, unadmin and new-key (${run} help <command> says how each works).`,
+        'Its owner, paired from the app, can set its name, accounts and their mail, what seats keep, how long a removed workspace is kept, and whether it updates itself (Settings › You › Your servers › Settings…), kept in settings.json in its folder. A flag given here wins over what is set there.',
       ],
       options: [
         {

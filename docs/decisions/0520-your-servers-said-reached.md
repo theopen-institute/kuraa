@@ -16,7 +16,7 @@ server with your role there but said nothing of whether it could be reached unti
   `GET /hub/api/servers/<key>/status` asks it who its people are (`people`, as People… does), with 15 seconds to answer,
   as every server since 0451 answers that. Reached where it answers or refuses: a refusal is its word. Your role is
   kept as it says, so a server that no longer counts you shows *not paired* there and then.
-- **Not asked again within a minute of answering anything.** A server takes ten requests a minute from one address
+- **Not asked again within a minute of answering anything.** A server takes ten requests a minute from one address (thirty since [0638](0638-a-servers-settings-from-the-app.md))
   (`serverAdd.ts`); You opened a few times should not spend them before People… or a workspace handed to it. The hub
   keeps, by server, when it last answered a request of any kind, and says it reached meanwhile without asking.
 

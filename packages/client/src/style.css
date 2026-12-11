@@ -707,7 +707,20 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 .workspace-move button:hover:not(:disabled) { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
 .workspace-move button:disabled { opacity: 0.3; cursor: default; }
 /* Settings › You › Your servers (0442): each by name, its New workspaces box, Remove…; Pair a server… beneath. */
-.your-servers { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: var(--sp-4) var(--sp-10); }
+.your-servers { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto auto; align-items: center; gap: var(--sp-4) var(--sp-10); }
+/* A server's settings (0638): its form, how it stands, its workspaces. */
+.your-server-settings { display: grid; gap: var(--sp-8); }
+.your-server-settings h4 { margin: var(--sp-8) 0 0; font-size: var(--fs-13); }
+.your-server-settings-form { display: grid; gap: var(--sp-8); }
+.your-server-settings .check { display: flex; gap: var(--sp-6); align-items: center; }
+.your-server-smtp { display: grid; grid-template-columns: minmax(0, 2fr) minmax(5em, 1fr); gap: var(--sp-8) var(--sp-10); }
+.your-server-test-mail { display: flex; flex-wrap: wrap; gap: var(--sp-6) var(--sp-10); align-items: flex-end; }
+.your-server-test-mail .field { flex: 1 1 14em; min-width: 0; }
+.your-server-pending { display: flex; flex-wrap: wrap; gap: var(--sp-6) var(--sp-10); align-items: center; white-space: normal; }
+.your-server-workspaces { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); }
+.your-server-workspaces li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-10); }
+.your-server-workspaces li > span:first-child { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.your-server-changes ul { margin: var(--sp-4) 0 0; padding-left: var(--sp-16); }
 .your-server-people { display: grid; gap: var(--sp-6); }
 .your-server-people ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); }
 .your-server-people li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-6) var(--sp-10); }

@@ -8,7 +8,8 @@
 //   a computer connects to it by that key (HyperDHT's connect: Noise, so only the server answers as it, and no one
 //   else reads what is said).
 // - One message each way, JSON on a Protomux channel, each saying whose it is: `add` (the link) answered `joining` or
-//   `refused`; and 0451's `claim`, `people`, `admin-words`, `remove-admin` and `owner`.
+//   `refused`; 0451's `claim`, `people`, `admin-words`, `remove-admin` and `owner`; and 0638's `settings`,
+//   `set-settings`, `test-mail`, `restart`, `about` and `leave`.
 // - Whose (`as`, 0451): an identity's name, its log, and its key's signature over this connection's handshake hash, so
 //   a signature taken from one connection says nothing on another. From a device of yours not keeping the identity
 //   (0473 W1), the device's own signing key signs, its vouch from the identity said beside it: the server counts it
@@ -33,8 +34,8 @@ export { checkLine, newClaim, readServerLine, serverLine, type ServerLine } from
 export const SERVER_ADD_PROTOCOL = 'kuraa-server-add/1';
 /** How long one exchange may take once asked. */
 const EXCHANGE_MS = 20_000;
-/** Requests a server answers from one address in a minute. */
-const PER_MINUTE = 10;
+/** Requests a server answers from one address in a minute (0638: thirty, as its owner's settings ask more than 0451's ten allowed). */
+const PER_MINUTE = 30;
 /** An identity's log, sent whole: at most this many events. */
 const MAX_EVENTS = 1000;
 
@@ -91,6 +92,86 @@ export interface ServerPerson {
   name: string;
 }
 
+/** A server's setting its owner may change from the app (0638). */
+export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'mailFrom' | 'smtp' | 'seatBackups' | 'seatCredentials' | 'keepRemovedDays' | 'autoUpdate';
+
+/** A server's SMTP server as the app is shown it (0638): where it goes and as whom, its password only said as set. */
+export interface ServerSmtpShown {
+  host: string;
+  port: number;
+  user: string;
+  secure: boolean;
+  password: boolean;
+}
+
+/** A change to a server's settings, as it keeps it (0638): when, by whom, which. */
+export interface ServerSettingsChanged {
+  at: number;
+  by: ServerPerson;
+  what: ServerSettingKey[];
+}
+
+/** A server's settings as its owner and admins are shown them (0638). */
+export interface ServerSettingsShown {
+  name: string | null;
+  accounts: boolean;
+  accountDomains: string[];
+  mailFrom: string | null;
+  smtp: ServerSmtpShown | null;
+  seatBackups: boolean;
+  seatCredentials: boolean;
+  keepRemovedDays: number;
+  autoUpdate: boolean;
+  /** Given on its command line, which wins: not changed from the app. */
+  fixed: ServerSettingKey[];
+  /** It has a web side, where accounts and seats are of use. */
+  web: boolean;
+  /** It runs a release, which may update itself. */
+  released: boolean;
+  /** Saved since it started: in effect once it starts again. */
+  pending: ServerSettingKey[];
+  /** A service starts it again: it may be restarted from the app. */
+  canRestart: boolean;
+  changes: ServerSettingsChanged[];
+}
+
+/** A change to a server's settings, as its owner sends it (0638): null puts one back; an SMTP password left out is kept. */
+export interface ServerSettingsChange {
+  name?: string | null;
+  accounts?: boolean;
+  accountDomains?: string[];
+  mailFrom?: string | null;
+  smtp?: { host: string; port: number; user: string; password?: string; secure?: boolean } | null;
+  seatBackups?: boolean;
+  seatCredentials?: boolean;
+  keepRemovedDays?: number;
+  autoUpdate?: boolean;
+}
+
+/** A workspace a server holds, as its owner and admins are shown it (0638, as `server status` says it: 0112). */
+export interface ServerWorkspaceShown {
+  id: string;
+  name: string;
+  in: boolean;
+  out?: string;
+  online: number;
+  devices: number;
+  lastBrought: number | null;
+  bytes: number | null;
+}
+
+/** How a server stands, as its owner and admins are shown it (0638). */
+export interface ServerAbout {
+  release: string | null;
+  /** Since when it runs (ms since 1970). */
+  started: number;
+  /** Run by a service (it is started again when it stops), not by hand. */
+  service: boolean;
+  /** Its disk: free and in all, in bytes; null where the system does not say. */
+  disk: { free: number; total: number } | null;
+  workspaces: ServerWorkspaceShown[];
+}
+
 /** A request, as a computer of yours sends it (`as` added as it is sent, signed over the connection). */
 export type AddRequest =
   | { t: 'add'; link: string; by: string; as?: AsIdentity }
@@ -98,7 +179,18 @@ export type AddRequest =
   | { t: 'people'; as?: AsIdentity }
   | { t: 'admin-words'; as?: AsIdentity }
   | { t: 'remove-admin'; id: string; as?: AsIdentity }
-  | { t: 'owner'; id: string; as?: AsIdentity };
+  | { t: 'owner'; id: string; as?: AsIdentity }
+  // Its settings and how it stands (0638): asked by its owner and admins; changed, tried, restarted and left by its owner.
+  | { t: 'settings'; as?: AsIdentity }
+  | { t: 'set-settings'; change: ServerSettingsChange; as?: AsIdentity }
+  | { t: 'test-mail'; to: string; as?: AsIdentity }
+  | { t: 'restart'; as?: AsIdentity }
+  | { t: 'about'; as?: AsIdentity }
+  | { t: 'leave'; workspace: string; as?: AsIdentity };
+
+/** What a server takes from your identity alone, not a device of yours (0451, 0638): who runs it, and how. */
+export const identityOnly = (r: AddRequest, me: string): boolean =>
+  r.t === 'admin-words' || r.t === 'owner' || (r.t === 'remove-admin' && r.id !== me) || r.t === 'set-settings' || r.t === 'leave';
 
 /** The server's answer. */
 export type AddAnswer =
@@ -106,10 +198,12 @@ export type AddAnswer =
   | { t: 'claimed'; role: ServerPeopleRole }
   | { t: 'people'; owner: ServerPerson | null; admins: ServerPerson[]; you: ServerPeopleRole | null; /** The release it runs; none from one before it said so, or run from the repository. */ release?: string }
   | { t: 'words'; code: string; expires: number }
+  | { t: 'settings'; settings: ServerSettingsShown }
+  | { t: 'about'; about: ServerAbout }
   | { t: 'done' }
   | { t: 'refused'; message: string };
 
-const ANSWERS = new Set(['joining', 'claimed', 'people', 'words', 'done']);
+const ANSWERS = new Set(['joining', 'claimed', 'people', 'words', 'settings', 'about', 'done']);
 
 /** What an identity signs for a request on a connection (0451): the protocol, the connection's handshake hash, its name. */
 const proofMessage = (hash: Buffer, name: string) => Buffer.concat([Buffer.from(`${SERVER_ADD_PROTOCOL}\0as\0`), hash, Buffer.from(name, 'utf8')]);
@@ -192,6 +286,11 @@ const request = z.discriminatedUnion('t', [
   z.object({ t: z.literal('claim'), claim: z.string().regex(SECRET), as }),
   z.object({ t: z.enum(['people', 'admin-words']), as }),
   z.object({ t: z.enum(['remove-admin', 'owner']), id: hexKey, as }),
+  // 0638: the change itself is the server's to check (settings.ts there), each setting by its own rule.
+  z.object({ t: z.enum(['settings', 'restart', 'about']), as }),
+  z.object({ t: z.literal('set-settings'), change: z.record(z.string(), z.unknown()), as }),
+  z.object({ t: z.literal('test-mail'), to: z.string().max(254), as }),
+  z.object({ t: z.literal('leave'), workspace: z.string().regex(/^[a-z0-9][a-z0-9-]{0,99}$/), as }),
 ]);
 
 /** A request as received, saying whose it is, or null where it is not one. */

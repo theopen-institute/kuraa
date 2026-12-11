@@ -70,6 +70,7 @@ import { fileURLToPath } from 'node:url';
 import { EMPTY_TOKEN, closest, gitInUse, gitWarning, helpFor, helpWanted, lastResort, onNewerRelease, onNewerVersion, parseOrExplain, startTip, type HelpTopic } from '@kuraa-writer/host';
 import { serverTopics } from './help.js';
 import { autoUpdate, runsAsService, uncountStart, type ServerBuild } from './selfupdate.js';
+import { ACCOUNT_KEYS, DEFAULT_KEEP_REMOVED_DAYS, startingSettings, type ServerSettings, type SettingKey } from './settings.js';
 import { LockHeld, defaultServerData, joinServer, listServer, ownerServer, pairServer, peopleServer, readAddress, removeFromServer, retireServerKey, serverKey, startAfresh, startServer, statusServer, unadminServer, PEER_PORT, SERVER_PORT } from './index.js';
 
 export interface ServerCliOptions {
@@ -269,6 +270,13 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
     }, 60_000).unref();
     void starting.catch(() => undefined).then(() => server?.close()).then(() => process.exit(0), (e: Error) => fail(`stopping failed: ${e.message}`));
   };
+  // Restarting (to update, or asked from the app: 0638) waits for a join under way (an hour at most): else it would be
+  // cut off, half done (0099). Its service starts it again.
+  const whenIdle = (fn: () => void, since = Date.now()) => {
+    if (!server || !server.hub.hub.joinsUnderWay || Date.now() - since > 3600_000) return fn();
+    setTimeout(() => whenIdle(fn, since), 5000).unref();
+  };
+  const restart = () => whenIdle(() => stop('asked to restart, from the app'));
   process.on('SIGINT', () => stop('SIGINT'));
   process.on('SIGTERM', () => stop('SIGTERM'));
   // An error nothing caught (lastresort.ts): one thrown, and it stops, to be started again by its service; promises no
@@ -290,6 +298,38 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   if (values.accounts && (!smtp || !values['mail-from'])) fail('Accounts send mail: --accounts takes --smtp (or KURAA_SMTP) and --mail-from', 2);
   const forAccounts = (['account-domains', 'smtp', 'mail-from'] as const).find((f) => values[f] !== undefined);
   if (!values.accounts && forAccounts) fail(`--${forAccounts} is for accounts: give --accounts too`, 2);
+  // What its owner set from the app (0638), kept in its folder: a flag given here wins, and the app shows that setting
+  // as fixed. Accounts given here (--accounts) bring their mail with them, so all four are the command line's.
+  const kept = startingSettings(data, { web: !!values['web-domain'], log: say });
+  const flagUpdates = !!(o.autoUpdate || values['auto-update'] || values['auto-update-all']);
+  const fixed: SettingKey[] = [
+    ...(values.name ? ['name' as const] : []),
+    ...(values.accounts ? ACCOUNT_KEYS : []),
+    ...(values['no-seat-backups'] ? ['seatBackups' as const] : []),
+    ...(values['no-seat-credentials'] || values['no-seat-devices'] ? ['seatCredentials' as const] : []),
+    ...(values['keep-removed-days'] !== undefined ? ['keepRemovedDays' as const] : []),
+    // Updating itself is the other way about: its service gives --auto-update to every start, and the app may turn it
+    // off there (and on again). Where it was not installed so, it is not offered: a launcher not told counts no failed
+    // starts, and would not go back to the release before.
+    ...(!flagUpdates || !o.released ? ['autoUpdate' as const] : []),
+  ];
+  const called = values.name ?? kept.name;
+  const accounts = values.accounts
+    ? { smtp, mailFrom: values['mail-from'], domains: (values['account-domains'] ?? []).flatMap((d) => d.split(',')).map((d) => d.trim()).filter(Boolean) }
+    : kept.accounts ? { smtp: kept.smtp, mailFrom: kept.mailFrom, domains: kept.accountDomains ?? [] } : null;
+  const seatBackups = values['no-seat-backups'] ? false : kept.seatBackups;
+  const seatCredentials = values['no-seat-credentials'] || values['no-seat-devices'] ? false : kept.seatCredentials;
+  const keepRemovedDays = values['keep-removed-days'] !== undefined ? whole('keep-removed-days', values['keep-removed-days'], 0) ?? DEFAULT_KEEP_REMOVED_DAYS : kept.keepRemovedDays;
+  const updates = flagUpdates && !!o.released && kept.autoUpdate !== false;
+  if (flagUpdates && o.released && kept.autoUpdate === false) say('--auto-update: turned off from the app (its settings), so it does not update itself');
+  const applied: ServerSettings = {
+    ...(called ? { name: called } : {}),
+    ...(accounts ? { accounts: true, mailFrom: accounts.mailFrom, smtp: accounts.smtp, ...(accounts.domains.length ? { accountDomains: accounts.domains } : {}) } : {}),
+    ...(seatBackups === false ? { seatBackups } : {}),
+    ...(seatCredentials === false ? { seatCredentials } : {}),
+    ...(keepRemovedDays !== undefined ? { keepRemovedDays } : {}),
+    autoUpdate: updates,
+  };
   if (values['web-domain'] && !existsSync(join(staticDir, 'auth.html'))) fail(`No web client with a sign-in page in ${staticDir}: build it (pnpm web:build), or name one with --static`, 2);
   // Its access code: an empty one (KURAA_TOKEN= left empty in the service's file) is refused, as it would let anyone in.
   const token = values.token ?? process.env.KURAA_TOKEN;
@@ -308,10 +348,10 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
         ...(values['trust-proxy'] ? { trustProxy: values['trust-proxy'] } : {}),
         ...(values['acme-email'] ? { email: values['acme-email'] } : {}),
         ...(values['acme-staging'] ? { staging: true } : {}),
-        ...(values.name ? { name: values.name } : {}),
-        ...(values['no-seat-backups'] ? { seatBackups: false } : {}),
-        ...(values['no-seat-credentials'] || values['no-seat-devices'] ? { seatCredentials: false } : {}),
-        ...(values.accounts ? { accounts: { smtp, mailFrom: values['mail-from'], domains: (values['account-domains'] ?? []).flatMap((d) => d.split(',')).map((d) => d.trim()).filter(Boolean) } } : {}),
+        ...(called ? { name: called } : {}),
+        ...(seatBackups === false ? { seatBackups: false } : {}),
+        ...(seatCredentials === false ? { seatCredentials: false } : {}),
+        ...(accounts ? { accounts } : {}),
         ...(values['push-key'] ? { push: { keyFile: values['push-key'], keyId: values['push-key-id']!, team: values['push-team']!, topic: values['push-topic'] ?? 'org.kuraa.ios' } } : {}),
       }
     : undefined;
@@ -329,9 +369,12 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
     bootstrap: values.bootstrap,
     relays: values.relay,
     log: say,
-    ...(values['keep-removed-days'] !== undefined ? { keepRemovedDays: whole('keep-removed-days', values['keep-removed-days'], 0) ?? 7 } : {}),
+    ...(keepRemovedDays !== undefined ? { keepRemovedDays } : {}),
+    ...(called ? { name: called } : {}),
     version: o.released?.build.version ?? null,
-    updates: !(o.autoUpdate || values['auto-update'] || values['auto-update-all']) || !o.released ? 'off' : 'on',
+    updates: updates ? 'on' : 'off',
+    // Its settings, as the app shows and changes them (0638); where a service starts it again, how it restarts.
+    settings: { fixed, applied, released: !!o.released, ...(runsAsService() ? { restart: () => restart() } : {}) },
     ...(web ? { web } : {}),
     // Rendering for the members' devices, without code (0368, step 4).
     ...(values['render-for'] === undefined ? {} : { renderFor: values['render-for'] === 'members' ? 'members' as const : fail(`--render-for takes members, not "${values['render-for']}"`) }),
@@ -376,18 +419,8 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
 
   // Save everything, then exit (for its service to start it again, after an update). A signal often comes twice
   // at once (the terminal and a supervisor): repeats are let go; a second a moment later exits at once.
-  if (o.autoUpdate || values['auto-update'] || values['auto-update-all']) {
-    if (!o.released) say('--auto-update: this server runs from the repository; update it with git pull');
-    else {
-      // Restarting to update waits for a join under way (an hour at most): else it would be cut off, half done (0099).
-      const running = server;
-      const whenIdle = (fn: () => void, since = Date.now()) => {
-        if (!running.hub.hub.joinsUnderWay || Date.now() - since > 3600_000) return fn();
-        setTimeout(() => whenIdle(fn, since), 5000).unref();
-      };
-      autoUpdate({ ...o.released, log: say, restart: () => whenIdle(() => stop('update')), newer: (fn) => void onNewerVersion(fn), newerRelease: (fn) => void onNewerRelease(fn) });
-    }
-  }
+  if (flagUpdates && !o.released) say('--auto-update: this server runs from the repository; update it with git pull');
+  if (updates && o.released) autoUpdate({ ...o.released, log: say, restart: () => whenIdle(() => stop('update')), newer: (fn) => void onNewerVersion(fn), newerRelease: (fn) => void onNewerRelease(fn) });
 }
 
 /** All of standard input, as text. */

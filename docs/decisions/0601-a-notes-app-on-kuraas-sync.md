@@ -19,6 +19,8 @@ What the spike found to do next is in *Next* below.
 
 ## 1. What is decided
 
+- **Its name is Kuraa Notes** (the owner's, 2026-12-11): on the Mac and the iPhone, and for the App Store, its own and
+  not the name of the app it follows.
 - **An app of its own, in Swift.** macOS first. Its window is native (SwiftUI and AppKit), with no web view, so that it
   opens as fast as a native app does.
 - **The app owns its folder.** The notes are text files in a folder: one note to a file, its title the file's name.
@@ -510,7 +512,7 @@ In this order, each its own step:
    Kuraa's privacy manifest (the same core, so the same reasons: file dates, the system's boot time, disk space, its
    settings). Tried: archived and exported on the owner's Mac, signed with their Apple Distribution certificate and the
    App Store profile Xcode made for `org.kuraa.notes` (18.9 MB). Not uploaded: App Store Connect takes a build only for
-   an app it has a record of, which the owner makes (its name, below, first).
+   an app it has a record of, which the owner makes (as Kuraa Notes, §1).
 10. **A process of its own, measured** (2026-12-10, the owner's choice of next step; the Mac's load about 7). The same
     `notes.bundle`, on a fresh folder, three rounds (alike within a few MB and 150 ms), its physical footprint
     (`footprint`, what Activity Monitor shows):
@@ -550,5 +552,4 @@ them open (both hosts). Lint keeps the peer layer and the notes host from loadin
 
 ## Not decided
 
-- Its name, which is its own, not the name of the app it follows.
 - Whether Kuraa shows the notes' workspace in some way of its own, or as any workspace.

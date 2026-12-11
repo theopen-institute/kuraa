@@ -18,6 +18,13 @@ export default class FlakyTests {
     const d = test.diagnostic();
     if (!d?.flaky) return;
     const file = relative(this.root, test.module.moduleId);
-    process.stdout.write(`::warning file=${file},title=Flaky test::${escape(`${test.fullName}: passed on try ${d.retryCount + 1}`)}\n`);
+    // What each try that failed said, and how long it ran: vitest's own output shows only the try that passed, and a
+    // flake is fixed by knowing which wait ran out (0341).
+    const failed = test.attempts().filter((a) => a.state === 'failed').map((a) => {
+      const error = a.errors?.[0];
+      const said = error ? (error.message ?? String(error)).split('\n')[0] : 'no error said';
+      return `try ${a.retryIndex + 1} failed after ${Math.round(a.duration)} ms: ${said}`;
+    });
+    process.stdout.write(`::warning file=${file},title=Flaky test::${escape([`${test.fullName}: passed on try ${d.retryCount + 1}`, ...failed].join('\n'))}\n`);
   }
 }

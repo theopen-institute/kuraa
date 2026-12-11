@@ -136,7 +136,9 @@ jobs:
           ref=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG")
           : > notes.md
           if [ "$(jq -r .object.type <<<"$ref")" = tag ]; then
-            gh api "repos/$GITHUB_REPOSITORY/git/tags/$(jq -r .object.sha <<<"$ref")" --jq .message | sed '1,/^$/d' | node scripts/release-notes-part.mjs kuraa > notes.md
+            gh api "repos/$GITHUB_REPOSITORY/git/tags/$(jq -r .object.sha <<<"$ref")" --jq .message | sed '1,/^$/d' > tagged.md
+            # From a file, not a pipe: the script read its input at once, and a pipe not yet written to failed it (EAGAIN, v0.26.5).
+            node scripts/release-notes-part.mjs kuraa < tagged.md > notes.md
           fi
           if [ -s notes.md ]; then notes=(--notes-file notes.md); else notes=(--generate-notes); fi
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag "${notes[@]}" --title "Kuraa ${TAG#v}" $pre
@@ -359,7 +361,8 @@ jobs:
           ref=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG")
           : > "$RUNNER_TEMP/notes.md"
           if [ "$(jq -r .object.type <<<"$ref")" = tag ]; then
-            gh api "repos/$GITHUB_REPOSITORY/git/tags/$(jq -r .object.sha <<<"$ref")" --jq .message | sed '1,/^$/d' | node scripts/release-notes-part.mjs kuraa > "$RUNNER_TEMP/notes.md"
+            gh api "repos/$GITHUB_REPOSITORY/git/tags/$(jq -r .object.sha <<<"$ref")" --jq .message | sed '1,/^$/d' > "$RUNNER_TEMP/tagged.md"
+            node scripts/release-notes-part.mjs kuraa < "$RUNNER_TEMP/tagged.md" > "$RUNNER_TEMP/notes.md"
           fi
       # Earlier releases' notes, each from its tag as above (0296): a copy several releases behind shows them all. The
       # merge keeps the older ones, not pre-releases, newest first, 20 at most.
@@ -370,7 +373,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/history"
           git for-each-ref --format='%(objecttype) %(refname:strip=2)' 'refs/tags/v*' | while read -r type tag; do
             [ "$type" = tag ] && [ "$tag" != "$TAG" ] || continue
-            git tag -l --format='%(contents)' "$tag" | sed '1,/^$/d' | node scripts/release-notes-part.mjs kuraa > "$RUNNER_TEMP/history/$tag.md"
+            git tag -l --format='%(contents)' "$tag" | sed '1,/^$/d' > "$RUNNER_TEMP/tagged.md"
+            node scripts/release-notes-part.mjs kuraa < "$RUNNER_TEMP/tagged.md" > "$RUNNER_TEMP/history/$tag.md"
           done
       - run: node apps/tauri/scripts/updater-manifest.mjs merge manifests
         env:
@@ -752,7 +756,8 @@ jobs:
           ref=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG")
           : > part.md
           if [ "$(jq -r .object.type <<<"$ref")" = tag ]; then
-            gh api "repos/$GITHUB_REPOSITORY/git/tags/$(jq -r .object.sha <<<"$ref")" --jq .message | sed '1,/^$/d' | node scripts/release-notes-part.mjs notes > part.md
+            gh api "repos/$GITHUB_REPOSITORY/git/tags/$(jq -r .object.sha <<<"$ref")" --jq .message | sed '1,/^$/d' > tagged.md
+            node scripts/release-notes-part.mjs notes < tagged.md > part.md
           fi
           {
             if [ -s part.md ]; then cat part.md; echo; fi

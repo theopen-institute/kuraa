@@ -1164,7 +1164,7 @@
       "settings.yoursAskAbout": "This server can’t see which workspaces are on your other devices. Ask them, and confirm with your passkey.",
       "settings.yoursAskAgain": "Ask again…",
       "settings.yoursAskNoKey": "This browser has no key of yours to confirm with, so your other devices can’t be asked from here. Sign in here again from the Kuraa app.",
-      "settings.yoursAsked": "As your other devices answered.",
+      "settings.yoursAsked": "As your other devices last answered.",
       "settings.yoursAskedNone": "Your other devices have no workspace that isn’t here already.",
       "settings.yoursAsking": "Asking…",
       "settings.yoursCopy": "Copy here…",

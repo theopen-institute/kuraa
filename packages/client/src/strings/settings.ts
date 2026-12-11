@@ -90,7 +90,7 @@ export const settingsStrings = {
     yoursAsk: 'Ask your other devices…',
     yoursAskAgain: 'Ask again…',
     yoursAsking: 'Asking…',
-    yoursAsked: 'As your other devices answered.',
+    yoursAsked: 'As your other devices last answered.',
     yoursAskedNone: 'Your other devices have no workspace that isn’t here already.',
     yoursAskNoKey: 'This browser has no key of yours to confirm with, so your other devices can’t be asked from here. Sign in here again from the Kuraa app.',
     yoursAskConnected: (names: string[]) => `Connected to ${list(names)}.`,

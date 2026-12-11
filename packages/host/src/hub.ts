@@ -235,6 +235,12 @@ export interface HubOptions {
    * person (its owner, an admin, or neither), for Settings › You › Your servers in their browser.
    */
   seatServer?: () => SeatServer | null;
+  /**
+   * A seat's (0649): the file where the list of your workspaces your computers or your browser last gave it is kept, so
+   * it is still had after the seat stops and starts again: by their names and where each is, as its server saw them
+   * when given (0467), beside the seat's own keys, never in your settings. Without it, kept in memory alone.
+   */
+  seatListed?: string;
   log?: (m: string) => void;
 }
 
@@ -2191,7 +2197,7 @@ export class Hub {
     seatServers: () => this.seatServers(),
     heldHere: () => this.yourWorkspaces.heldHere(),
     heldWorkspaceIds: () => this.yourWorkspaces.heldWorkspaceIds(),
-    seatAnswered: (list) => void (this.yourWorkspaces.seatAnswered = list),
+    seatAnswered: (list) => this.yourWorkspaces.seatListedNow(list),
     keysHere: () => this.person.keysHere(),
     signInAgain: (line) => this.person.signInAgain(line),
     log: (m) => this.log(m),

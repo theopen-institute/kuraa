@@ -657,19 +657,19 @@ export const keysKept = async (host: PersonHere, id: string, more: string[] = []
 /** Your settings' workspace as a device of it here knows it (0205), for the identity's line; none where not kept here. */
 export const youSource = async (host: PersonHere) => (await host.person.youSource().catch(() => null)) ?? undefined;
 /**
- * Where a vault kept your identity (0620) and this device holds it now (recovered by your recovery key): the vault,
- * worth nothing since, deleted by the server on the log that shows it, and this device no longer the vault's. Where the
- * server cannot be told, said in the log (the vault opens to a key that acts as no one).
+ * Where a server kept your identity, in an account (0611) or a vault (0620), and this device holds it now (recovered by
+ * your recovery key): the account or vault, worth nothing since, deleted by the server on the log that shows it, and
+ * this device no longer its. Where the server cannot be told, said in the log (what it kept acts as no one now).
  */
-async function vaultLeft(host: PersonHere): Promise<void> {
+async function serverLeft(host: PersonHere): Promise<void> {
   const file = personFileOf(host);
   const account = await readAccount(file);
   const p = await (await personKeys(host)).readPerson();
-  if (!account?.vault || !p) return;
+  if (!account || !p) return;
   try {
-    await callAccount(account.server, '/vault/remove', { email: account.email, person: p.id, events: p.events });
+    await callAccount(account.server, account.vault ? '/vault/remove' : '/remove', { email: account.email, person: p.id, events: p.events });
   } catch (e) {
-    host.log(`your vault on ${account.server} was not deleted: ${(e as Error).message}`);
+    host.log(`your ${account.vault ? 'vault' : 'account'} on ${account.server} was not deleted: ${(e as Error).message}`);
   }
   await forgetAccount(file);
 }
@@ -991,8 +991,9 @@ const personRoutes: Route<PersonHere>[] = [
     await settingsKeyAnew(host, [...drop]);
     // Each server of yours told the identity's log now, so it refuses the key the recovery replaced from then on.
     void host.person.recovered().catch((e: Error) => host.log(`your servers: ${e.message}`));
-    // A vault that kept it (0620), worthless now: deleted on the log that shows it, and this device no longer its.
-    await vaultLeft(host);
+    // An account or a vault that kept it (0611, 0620), worthless now: deleted on the log that shows it, and this device
+    // no longer its.
+    await serverLeft(host);
     send(res, 200, { person: await hostPerson(host) });
   }),
   // Signing in on a server (0170): the code a browser there shows, asked about, then approved: this identity vouches

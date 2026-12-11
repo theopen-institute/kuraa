@@ -221,7 +221,8 @@ Where something needs your identity's key, your account's password is asked for 
 the key for that one act. **Change its address…**, beside the server's name, moves the account to another address of
 yours, proved by a passcode.
 **Move your identity to a server account…** takes one held on this device there (your recovery key stays yours), and
-**Keep your identity on this device instead…** takes it back, to keys only this device has, the account deleted.
+**Keep your identity on this device instead…** takes it back, to keys only this device has, the account deleted; so
+does recovering your identity with your recovery key, where the account kept it.
 **Or a vault the server cannot open** ([0620](../decisions/0620-a-vault-the-server-cannot-open.md)): where the server
 offers it, making an account or moving your identity to one asks **Who can open it**, the server or *only you*. In a
 vault, your identity's key is sealed on your device with your password, which never leaves it; each device opens the

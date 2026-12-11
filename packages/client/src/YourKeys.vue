@@ -216,7 +216,7 @@ watch(sub, (open) => {
 // person. Each asking a place of its own, so the same link followed again opens it again.
 /** Sign in here unfolded, by a link. */
 const signInOpen = ref(false);
-/** A server a sign-in link names (0639, 0640): Sign in with a server account opened there. */
+/** A server a sign-in link names (0642, 0643): Sign in with a server account opened there. */
 const accountAt = ref<string | null>(null);
 watch(sub, (open) => {
   if (open !== 'account') accountAt.value = null;
@@ -227,7 +227,7 @@ watch(
   () => props.at,
   async (at) => {
     if (!at) return;
-    // A server's sign-in link (0639, 0640), where this device has no identity yet: Sign in with a server account, there.
+    // A server's sign-in link (0642, 0643), where this device has no identity yet: Sign in with a server account, there.
     if (at.open === 'sign-in' && at.server) {
       // Who you are here, known first: whether this device has an identity says what the link does.
       // (Where it never comes, a browser on a server with no identity of its own here, not waited on past ten seconds.)

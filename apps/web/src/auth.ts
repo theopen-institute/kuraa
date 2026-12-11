@@ -1,7 +1,7 @@
 // Signing in to a Kuraa server from a browser (docs/decisions/0170-signing-in-to-a-server-from-a-browser.md):
 // with a passkey; the first time, approved by the person's Kuraa app (a short code), or joining from
 // an invite link (their identity made on the server, their recovery key made here and kept by them);
-// a lost passkey replaced with that recovery key. Accounts here (0611, 0640): signed in to by their passkey, made once
+// a lost passkey replaced with that recovery key. Accounts here (0611, 0643): signed in to by their passkey, made once
 // their address is proved, and approving what the Kuraa app asks to do as them. And, signed in (/auth/account), their
 // passkeys, approving another browser, and signing out. Plain DOM: this page is small, and runs before the app.
 import './auth.css';
@@ -137,7 +137,7 @@ function start(): void {
     el('h2', { textContent: 'First time here?' }),
     el('div', { className: 'stack' },
       button('I use the Kuraa app on my computer', pair, { testid: 'auth-pair' }),
-      // An account here (0611, 0640): this server keeps the identity, and approves this browser itself.
+      // An account here (0611, 0643): this server keeps the identity, and approves this browser itself.
       server.accounts ? button('I have an account here', byAccount, { testid: 'auth-account' }) : null,
       button('I have an invite link', join, { testid: 'auth-join' }),
     ),
@@ -197,7 +197,7 @@ async function keepForTab(keys: Unsealed): Promise<void> {
   makeBrowserStorage({ scope: seat, shared: false }).tab.set(TAB_KEYS, JSON.stringify(keys));
 }
 
-// --- Accounts here, by passkey (0640) ----------------------------------------
+// --- Accounts here, by passkey (0643) ----------------------------------------
 //
 // No password anywhere: an account signs in by its passkey, made on this page once its address is proved (a passcode
 // mailed, or the owner's invitation); a passkey lost is replaced the same way. The Kuraa app asks this page to approve
@@ -355,7 +355,7 @@ async function approveApp(): Promise<void> {
     try {
       handBack(ask, await accountPasskeyUsed<Approved>({ app: ask }));
     } catch (e) {
-      // The account has no passkey yet (made with a password before 0640): one is made by its address.
+      // The account has no passkey yet (made with a password before 0643): one is made by its address.
       if ((e as { answer?: { noPasskey?: boolean } }).answer?.noPasskey) byAddress.click();
       else throw e;
     }
@@ -380,7 +380,7 @@ function handBack(ask: string, r: Approved): void {
   location.href = href;
 }
 
-// --- An invitation from this server's owner (0639) ----------------------------
+// --- An invitation from this server's owner (0642) ----------------------------
 
 /** `/auth/invitation#email&name&invite`: the account made here, with its passkey; then signed in to from Kuraa. */
 function invitation(): void {
@@ -486,7 +486,7 @@ async function approved(id: string, s: Approval, present: KeyHex, box: { private
 
 // --- An account here (0611) -------------------------------------------------
 //
-// Where this server keeps accounts, and so the identities of those who made one: the account's passkey (0640), and the
+// Where this server keeps accounts, and so the identities of those who made one: the account's passkey (0643), and the
 // identity kept here approves this browser as the app would approve its code (its key for changes too); that passkey
 // signs in here from then on. No passkey on this device (or one lost): one made by the account's address, proved by a
 // passcode. Signed in for this visit alone on a shared computer, where no passkey is made.
@@ -847,7 +847,7 @@ void (async () => {
   // And what an earlier release kept here for no one in particular.
   await forgetUnscoped();
   server = { ...server, ...(await call<typeof server>('/info').catch(() => ({}))) };
-  // An invitation from this server's mail (0639), and the app's asks (0640): whether or not this browser is signed in here.
+  // An invitation from this server's mail (0642), and the app's asks (0643): whether or not this browser is signed in here.
   if (location.pathname.startsWith('/auth/invitation')) return invitation();
   if (location.pathname.startsWith('/auth/app')) return approveApp();
   if (location.pathname.startsWith('/auth/account')) {

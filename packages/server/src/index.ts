@@ -141,10 +141,10 @@ export interface WebSideOptions {
   push?: PushOptions;
   /**
    * Accounts (0611: `--accounts`): people may keep their identity here, in the server's control, and sign in with a
-   * passkey made on its page (0640). Mail by SMTP (`--smtp`, `--mail-from`), or a test's mailer; addresses only at `domains`
+   * passkey made on its page (0643). Mail by SMTP (`--smtp`, `--mail-from`), or a test's mailer; addresses only at `domains`
    * (`--account-domains`), or any.
    */
-  accounts?: { smtp?: string; mailFrom?: string; domains?: string[]; mailer?: Mailer; /** Only those its owner invites (0639). */ byInvitation?: boolean };
+  accounts?: { smtp?: string; mailFrom?: string; domains?: string[]; mailer?: Mailer; /** Only those its owner invites (0642). */ byInvitation?: boolean };
   /** Tests: how pushes are sent, in place of Apple's service. */
   pushSender?: PushSender;
   /** Tests: how soon a seat stops unused, and its hosts' timings. */
@@ -296,7 +296,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     ...(o.settings?.restart ? { restart: o.settings.restart } : {}),
     log: o.log,
   });
-  // Its accounts (0611), where its web side keeps them: made below, asked of by its owner and admins (0639).
+  // Its accounts (0611), where its web side keeps them: made below, asked of by its owner and admins (0642).
   let accounts: Accounts | null = null;
   const paired = new Paired({
     settings,

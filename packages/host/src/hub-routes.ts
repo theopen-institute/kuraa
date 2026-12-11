@@ -533,7 +533,7 @@ const serverRoutes: HubRoute[] = [
     await servers.leave(c.params[0]!, c.params[1]!);
     return send(c.res, 200, { ok: true });
   }),
-  // Its accounts and invitations (0639): listed for its owner and admins; someone invited, again, or not, by its owner.
+  // Its accounts and invitations (0642): listed for its owner and admins; someone invited, again, or not, by its owner.
   route('GET', /^\/hub\/api\/servers\/([0-9a-f]{64})\/accounts$/, 'owner', async (c) => {
     const servers = serversOr404(c);
     if (servers) return send(c.res, 200, { accounts: await servers.accounts(c.params[0]!) });

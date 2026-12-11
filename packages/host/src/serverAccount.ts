@@ -114,7 +114,7 @@ export function offerYou(o: { origin: string; email: string; source: () => Promi
 }
 
 /**
- * The header a request carries a grant in (0640), for an act needing your identity's key: the ask, the code the server's
+ * The header a request carries a grant in (0643), for an act needing your identity's key: the ask, the code the server's
  * page showed and the secret the app kept, joined by dots (each of letters, digits, `-` and `_`).
  */
 export const ACCOUNT_GRANT_HEADER = 'x-kuraa-account-grant';
@@ -129,7 +129,7 @@ export function grantOf(given: unknown): { ask: string; code: string; secret: st
 
 /**
  * Answer a request with your identity's key lent by the server keeping it (0611), where the request carries a grant
- * (ACCOUNT_GRANT_HEADER: your passkey used on the server's page, 0640): asked of the server, held for this request
+ * (ACCOUNT_GRANT_HEADER: your passkey used on the server's page, 0643): asked of the server, held for this request
  * alone, never written, as a line pasted is (withIdentityLine). Without the header, as it is.
  */
 export async function accountLentFor<T>(headers: Record<string, string | string[] | undefined>, personFile: string, act: () => Promise<T>): Promise<T> {

@@ -397,8 +397,8 @@ or one less) and two or more show together as one text, a folder chosen with all
 ## Panes and tabs
 
 The main area is **one page**: a click (in the file tree, on a card, a search's result, a link) opens a document in its
-place, with the cursor at the end of its text, ready to go on writing, or in its title where it has none
-([decision 0547](../decisions/0547-a-document-opens-where-it-is-written-on.md)); **‹** at its top left
+place, with the cursor at the start of its text, below its title, as a new document has it
+([decision 0641](../decisions/0641-a-document-opens-at-the-start-of-its-text.md)); **‹** at its top left
 (⌃⌘←, Alt+← elsewhere, or a mouse's back button) goes back, where you were in it. **⌘-click** (Ctrl-click) opens it in a **tab** of its own, the tabs drawn while there are several, in the
 window's row while there is one pane and along each pane's top with several
 ([0514](../decisions/0514-the-windows-row.md), [0564](../decisions/0564-the-row-only-with-tabs.md)); **⌥-click** (Alt-click),

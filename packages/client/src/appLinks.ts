@@ -5,8 +5,8 @@
 //   kuraa://settings?section=…&kind=…&id=…     Settings at a place (0502: 0183's), nothing changed
 //   kuraa://settings?section=you&open=…        and in You, Add a device… (`add-device`), for a browser on a server
 //                                              (`add-browser`, `&server=` its address), or Sign in here (`sign-in`,
-//                                              with a server account at `&server=`, 0639: as its page links to it)
-//   kuraa://account?ask=…&code=…               a server's page sending you back (0640), your passkey used there: its
+//                                              with a server account at `&server=`, 0642: as its page links to it)
+//   kuraa://account?ask=…&code=…               a server's page sending you back (0643), your passkey used there: its
 //                                              code, to what this app asked it (accountAsk.ts); no use to any other
 //
 // Each may say whose it is (`&person=`, a search result's on a device several people are signed in on, 0479): one of
@@ -19,7 +19,7 @@
 // where, until the person says not to on this device; opening is not, nor is Settings opened at a place. Pairing words
 // and a server's code are never in a link, nor filled in from one (0502): a link opens where they are shown or typed,
 // and the person shows or types them there, so a page cannot sign a device of its own in as them. A server page's code
-// (0640) is taken only by the ask this app made and waits on, with the secret only it holds: a link from anywhere else
+// (0643) is taken only by the ask this app made and waits on, with the secret only it holds: a link from anywhere else
 // finds nothing waiting.
 import { browserStorage, type BrowserStore } from '@kuraa-writer/feature-kit/storage';
 import { handBack } from './accountAsk.js';
@@ -84,7 +84,7 @@ export function parseLink(url: string): KuraaLink | null {
       const folder = q('folder')?.replace(/^\/+|\/+$/g, '');
       return at({ action, ...(folder ? { folder } : {}), ...(q('title') ? { title: q('title') } : {}), ...(q('text') ? { text: q('text') } : {}) }) as KuraaLink;
     }
-    // A server's page sending you back (0640): an ask's id and its code, as the server makes them.
+    // A server's page sending you back (0643): an ask's id and its code, as the server makes them.
     case 'account': {
       const ask = q('ask');
       const code = q('code')?.replace(/\D/g, '');
@@ -210,7 +210,7 @@ const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1).replace(/
 export async function followLink(url: string, ctx: LinksContext): Promise<void> {
   const link = parseLink(url);
   if (!link) return ctx.notify(S.links.notUnderstood, 'warn');
-  // A server's page sending you back (0640): to the ask waiting for it here, if one is.
+  // A server's page sending you back (0643): to the ask waiting for it here, if one is.
   if (link.action === 'account') return void (handBack(link.ask, link.code) || ctx.notify(S.links.noAsk, 'warn'));
   const list = ctx.workspaces();
   const whose = (o: { workspace?: string; person?: string }) => (ctx.whose ? ctx.whose(o).catch(() => 'mine' as const) : Promise.resolve('mine' as const));

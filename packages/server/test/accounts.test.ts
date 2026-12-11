@@ -1,4 +1,4 @@
-// Accounts (0611, 0640): identities in a server's control, signed in to by passkeys, never a password. An address proved
+// Accounts (0611, 0643): identities in a server's control, signed in to by passkeys, never a password. An address proved
 // by a passcode; the identity made and held here; a device vouched for by an app's ask, approved on the page by the
 // account's passkey (its code given back to that app, its secret never leaving it); answers alike for addresses with an
 // account and without. And the bridge between the two ways of keeping an identity, both ways: moved here from the

@@ -9,7 +9,7 @@
 //   (only a link for a server, the workspace's owner's, lets it in); the rest are the roles' own.
 // - Its settings and how it stands (0638, settings.ts): shown to its owner and admins; changed, a test mail sent,
 //   restarted and a workspace let go of by its owner (changing them, and letting one go, as their identity).
-// - Its accounts (0639): listed to its owner and admins; someone invited by its owner, as their identity.
+// - Its accounts (0642): listed to its owner and admins; someone invited by its owner, as their identity.
 // - No one paired: it takes workspaces by `server join` alone, run from its shell, as it always did.
 import { randomBytes } from 'node:crypto';
 import { rm } from 'node:fs/promises';
@@ -44,7 +44,7 @@ export interface PairedOptions {
   about?: () => Promise<ServerAbout>;
   /** A workspace's copy let go of (0638), as `server remove` does: the server is still in it until its owner takes it out. */
   leave?: (workspace: string) => Promise<void>;
-  /** Its accounts (0611), where its web side keeps them as it runs: listed, and people invited (0639). */
+  /** Its accounts (0611), where its web side keeps them as it runs: listed, and people invited (0642). */
   accounts?: () => Accounts | null;
   log?: (m: string) => void;
 }
@@ -297,7 +297,7 @@ export class Paired {
       await this.people.makeOwner(r.id);
       return { t: 'done' };
     }
-    // Someone invited, an invitation sent again or called off (0639): the owner's, where accounts are on as it runs.
+    // Someone invited, an invitation sent again or called off (0642): the owner's, where accounts are on as it runs.
     if (r.t === 'invite' || r.t === 'resend-invite' || r.t === 'cancel-invite') {
       const a = this.o.accounts?.();
       if (!a) return { t: 'refused', message: this.o.accounts ? 'accounts are not on here as it runs: turn them on in its settings, and restart it' : NOT_HERE };

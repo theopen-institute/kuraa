@@ -6,7 +6,7 @@ other device is vouched for): **a server, by an account with an email address an
 operator turns accounts on; one that does not is as before. Sets aside, for now, [0455](0455-your-identity-in-a-server-vault.md)'s
 vault that the server cannot open: a third way, perhaps, later.
 
-**Status: changed by [0640](0640-passkeys-not-passwords.md): a passkey on the server's page, not a password.** Decided by the owner (2026-12-10); built and merged (the server's accounts, the app's routes, Settings › You
+**Status: changed by [0643](0643-passkeys-not-passwords.md): a passkey on the server's page, not a password.** Decided by the owner (2026-12-10); built and merged (the server's accounts, the app's routes, Settings › You
 and the welcome); then the identity's key lent for an act, and the operator's list.**
 
 > The owner (2026-12-10): *"I would like to investigate the possibility of using servers as identity management

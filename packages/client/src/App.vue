@@ -136,7 +136,7 @@ const settings = shallowRef<Settings>(loadSettings(props.overrides, props.defaul
 const editingSettings = ref(!isComplete(settings.value));
 /** Your name as the author of the files you export (0458): the renders' setting, carried among your settings (`you`). */
 const nameInFiles = useNameInFiles({ name: () => settings.value.name, changed: (on) => you.change({ nameInFiles: on }) });
-/** A server a sign-in link names while the welcome is shown (0639, 0640): its sign-in opened there. */
+/** A server a sign-in link names while the welcome is shown (0642, 0643): its sign-in opened there. */
 const welcomeServer = shallowRef<string | null>(null);
 // What went wrong last, and a note (notices.ts).
 const { error, notice, fail, notify } = useNotices();
@@ -779,7 +779,7 @@ const { copyLink } = useExternalOpen({
   registry: () => registry.value,
   person,
   fh,
-  // A server's sign-in link (0639, 0640), while the welcome is shown: its sign-in opened there.
+  // A server's sign-in link (0642, 0643), while the welcome is shown: its sign-in opened there.
   openSettingsAt: (place) => {
     if (editingSettings.value && place.section === 'you' && place.open === 'sign-in' && place.server) welcomeServer.value = place.server;
     else openSettingsAt(place);

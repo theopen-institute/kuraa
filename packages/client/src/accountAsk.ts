@@ -1,4 +1,4 @@
-// Your passkey used on a server's page, for the app (docs/decisions/0640): the app asks the server (an ask: what for,
+// Your passkey used on a server's page, for the app (docs/decisions/0643): the app asks the server (an ask: what for,
 // and the hash of a secret it keeps), opens the server's page in the browser, where its person uses their passkey (or
 // proves their address and makes one), and the page hands back a code: by a link (`kuraa://account?ask=…&code=…`) that
 // brings the app forward, or typed, where links do not reach the app (a browser of its own, the app in a browser). The

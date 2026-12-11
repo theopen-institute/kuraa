@@ -136,7 +136,7 @@ export interface YourServerSettingsChange {
   autoUpdate?: boolean;
 }
 
-/** Someone invited to make an account on a server (0639). */
+/** Someone invited to make an account on a server (0642). */
 export interface YourServerInvitation {
   email: string;
   name: string;
@@ -145,7 +145,7 @@ export interface YourServerInvitation {
   expires: number;
 }
 
-/** A server's accounts and invitations (0639), for its owner and admins: `on`, accounts on as it runs. */
+/** A server's accounts and invitations (0642), for its owner and admins: `on`, accounts on as it runs. */
 export interface YourServerAccounts {
   on: boolean;
   byInvitation: boolean;
@@ -648,17 +648,17 @@ export class HubApi extends HostApi {
     await this.json(`/hub/api/servers/${key}/leave/${workspace}`, { method: 'POST' });
   }
 
-  /** A server's accounts and invitations (0639): for its owner and admins. */
+  /** A server's accounts and invitations (0642): for its owner and admins. */
   async yourServerAccounts(key: string): Promise<YourServerAccounts> {
     return (await this.json<{ accounts: YourServerAccounts }>(`/hub/api/servers/${key}/accounts`)).accounts;
   }
 
-  /** Someone invited to make an account on the server (0639): its owner's; the invitation mailed. */
+  /** Someone invited to make an account on the server (0642): its owner's; the invitation mailed. */
   async inviteToYourServer(key: string, email: string, name: string): Promise<YourServerInvitation> {
     return (await this.json<{ invitation: YourServerInvitation }>(`/hub/api/servers/${key}/invitations`, { method: 'POST', body: JSON.stringify({ email, name }) })).invitation;
   }
 
-  /** An invitation sent again with a new link, or called off (0639): its owner's. */
+  /** An invitation sent again with a new link, or called off (0642): its owner's. */
   async yourServerInvitation(key: string, email: string, act: 'resend' | 'cancel'): Promise<void> {
     await this.json(`/hub/api/servers/${key}/invitations/${act}`, { method: 'POST', body: JSON.stringify({ email }) });
   }

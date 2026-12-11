@@ -9,7 +9,7 @@
 //   else reads what is said).
 // - One message each way, JSON on a Protomux channel, each saying whose it is: `add` (the link) answered `joining` or
 //   `refused`; 0451's `claim`, `people`, `admin-words`, `remove-admin` and `owner`; and 0638's `settings`,
-//   `set-settings`, `test-mail`, `restart`, `about` and `leave`; 0639's `accounts`, `invite`, `resend-invite` and
+//   `set-settings`, `test-mail`, `restart`, `about` and `leave`; 0642's `accounts`, `invite`, `resend-invite` and
 //   `cancel-invite`.
 // - Whose (`as`, 0451): an identity's name, its log, and its key's signature over this connection's handshake hash, so
 //   a signature taken from one connection says nothing on another. From a device of yours not keeping the identity
@@ -175,7 +175,7 @@ export interface ServerAbout {
   workspaces: ServerWorkspaceShown[];
 }
 
-/** Someone invited to make an account on a server (0639), as its owner and admins are shown it: never its link. */
+/** Someone invited to make an account on a server (0642), as its owner and admins are shown it: never its link. */
 export interface ServerInvitationShown {
   email: string;
   name: string;
@@ -184,7 +184,7 @@ export interface ServerInvitationShown {
   expires: number;
 }
 
-/** A server's accounts (0611) and invitations (0639), as its owner and admins are shown them: never a key or a passkey. */
+/** A server's accounts (0611) and invitations (0642), as its owner and admins are shown them: never a key or a passkey. */
 export interface ServerAccountsShown {
   /** Accounts are on as it runs (saved on and not yet restarted: not). */
   on: boolean;
@@ -208,7 +208,7 @@ export type AddRequest =
   | { t: 'restart'; as?: AsIdentity }
   | { t: 'about'; as?: AsIdentity }
   | { t: 'leave'; workspace: string; as?: AsIdentity }
-  // Its accounts (0639): listed for its owner and admins; someone invited, an invitation sent again or called off by its owner.
+  // Its accounts (0642): listed for its owner and admins; someone invited, an invitation sent again or called off by its owner.
   | { t: 'accounts'; as?: AsIdentity }
   | { t: 'invite'; email: string; name: string; as?: AsIdentity }
   | { t: 'resend-invite'; email: string; as?: AsIdentity }

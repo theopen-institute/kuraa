@@ -991,6 +991,8 @@ button.device-tag:disabled { cursor: progress; }
 /* Signing in from another device instead (0386): below the welcome's questions, set apart from them. */
 .welcome-other-device { margin-top: var(--sp-4); }
 .welcome-sign-in .welcome-question { margin: 0; }
+/* What a field of yours is for (0640), beneath it. */
+.field-about { margin: 0; }
 
 /* Notes with something to do (an outside edit to open or compare, an update to restart for): the buttons on a
    line below the words, the first at the left and the last (the one to do) at the right. */
@@ -1217,6 +1219,16 @@ button.device-tag:disabled { cursor: progress; }
 .doc-status .feature-status { display: flex; align-items: center; min-width: 0; }
 .document-menu-button { position: absolute; top: 8px; right: 12px; z-index: 15; border: 1px solid transparent; background: none; color: var(--muted); font-size: var(--fs-18); line-height: 1; padding: var(--sp-2) var(--sp-8) var(--sp-6); border-radius: var(--r-6); }
 .document-menu-button:hover, .document-menu-button[aria-expanded='true'] { color: var(--text); background: var(--selected); border-color: var(--border); }
+/* A document read only (0639): a quiet mark at its top right, beside the ⋯ or the window's monogram where one is there,
+   clear of a pane's grip and × where there are several; why, in its tooltip. */
+.read-only-mark { position: absolute; top: 10px; right: 12px; z-index: 15; display: inline-flex; align-items: center; gap: var(--sp-4); padding: var(--sp-2) var(--sp-8); border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--muted); font-size: var(--fs-12); line-height: 1.4; cursor: default; user-select: none; }
+.read-only-mark:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.centre-stack:has(> .document-menu-button) .read-only-mark, .pane-body:has(> .pane-person) .read-only-mark { right: 48px; }
+.pane-group:not(.alone) .read-only-mark { right: 108px; }
+@media (pointer: coarse) {
+  .centre-stack:has(> .document-menu-button) .read-only-mark, .pane-body:has(> .pane-person) .read-only-mark { right: 56px; }
+  .pane-group:not(.alone) .read-only-mark { right: 144px; }
+}
 /* The way back from a document in a set (0167): the folders it is in, at its top left, opposite the ⋯. */
 .document-crumbs { position: absolute; top: 8px; left: 16px; z-index: 15; max-width: calc(100% - 80px); display: flex; align-items: center; gap: var(--sp-6); flex-wrap: wrap; padding: var(--sp-2) var(--sp-6); margin-left: -6px; border-radius: var(--r-6); background: var(--surface); color: var(--muted); font-size: var(--fs-14); }
 /* Back and forward in the tab (0192), at its top left, opposite the ⋯: the only pane's always (0564), else while there is somewhere to go. */

@@ -22,7 +22,7 @@ export interface ServerSettings {
   /** Accounts (0611), with what they need: the addresses allowed (none: any), the mail's sender and its SMTP server. */
   accounts?: boolean;
   accountDomains?: string[];
-  /** Accounts made only by those its owner invites (0639). */
+  /** Accounts made only by those its owner invites (0642). */
   accountsByInvitation?: boolean;
   mailFrom?: string;
   /** An smtp:// or smtps:// address, its user and password in it. Never said back to the app, only where it goes. */

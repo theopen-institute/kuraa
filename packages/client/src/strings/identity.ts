@@ -8,7 +8,9 @@ import { list, listOf, quote } from './wording.js';
 export const identityStrings = {
   /** This device's name (0332): asked when Kuraa first starts here, and in Settings › You. */
   device: messages('core', {
-    label: 'This device’s name, seen by everyone in your workspaces',
+    label: 'This device’s name',
+    /** Beneath it (0640). */
+    about: 'So you and others can tell your devices apart.',
     /** A suggestion: your first name and the device's kind. */
     suggestion: (first: string, kind: string) => `${first}’s ${kind}`,
     kinds: { iphone: 'iPhone', ipad: 'iPad', phone: 'phone', tablet: 'tablet', mac: 'Mac', pc: 'PC', computer: 'computer' },
@@ -229,7 +231,7 @@ export const identityStrings = {
     label: 'Your identity line',
     placeholder: 'kuraa-id:…',
     use: 'Use it',
-    /** Where a server keeps your identity (0611): its key lent for this act, by your passkey used on its page (0640). */
+    /** Where a server keeps your identity (0611): its key lent for this act, by your passkey used on its page (0643). */
     accountTitle: 'Confirm with your passkey',
     accountAbout: (server: string, email: string) => `${server} keeps your identity, and this needs its key. Confirm it is you with your passkey on ${server}’s page (${email}): it lends the key to this device for this alone, and it is kept nowhere.`,
   }, 'identityLine'),
@@ -240,7 +242,7 @@ export const identityStrings = {
     confirm: 'Confirm with passkey',
   }, 'present'),
 
-  /** Your identity in a server's control (0611): an account, signed in to with a passkey on the server's page (0640), and Move… both ways. */
+  /** Your identity in a server's control (0611): an account, signed in to with a passkey on the server's page (0643), and Move… both ways. */
   serverAccount: messages('core', {
     open: 'Sign in with a server account…',
     openAbout: 'On a server that keeps your identity for you',
@@ -260,7 +262,7 @@ export const identityStrings = {
     /** Where the server keeps it, said as it is chosen (0611). */
     byServerAbout: 'Whoever runs the server could act as you, and so could anyone who reads your mail: a lost passkey is replaced by a passcode mailed to you.',
     signedIn: (server: string) => `Signed in. ${server} keeps your identity.`,
-    /** Your passkey used on the server's page (0640): what for, then waiting for the page to send you back, or its code typed. */
+    /** Your passkey used on the server's page (0643): what for, then waiting for the page to send you back, or its code typed. */
     approveAbout: (server: string, what: string) => `This goes on at ${server}, in your browser: ${what}. Kuraa goes on once the page sends you back here.`,
     approveWhat: (kind: string) =>
       ({
@@ -499,7 +501,7 @@ export const identityStrings = {
     workspaceLine: (online: number, devices: number, last: string | null, size: string | null) =>
       [`${online} of ${devices} device${devices === 1 ? '' : 's'} connected`, last ? `last work ${last}` : null, size].filter(Boolean).join(' · '),
     takenOut: (why: string | null) => (why ? 'Taken out: its copy goes within the minute' : 'Joining'),
-    /** Its accounts (0639): those made, those invited, and Add a person…. */
+    /** Its accounts (0642): those made, those invited, and Add a person…. */
     people: 'People with accounts',
     accountsOff: 'Accounts are not on as it runs. Turn them on above, and restart it.',
     noAccounts: 'No accounts yet.',

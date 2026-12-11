@@ -1,4 +1,4 @@
-// Invitations (0639, 0640): someone invited by a server's owner, mailed a link to the server's page, where they make
+// Invitations (0642, 0643): someone invited by a server's owner, mailed a link to the server's page, where they make
 // their account with a passkey; the invitation a proof of the address, as a passcode is, until an account is made at
 // it. Accounts by invitation alone: a passcode to make one mailed only to an address invited, the answer the same.
 import { afterEach, describe, expect, it } from 'vitest';
@@ -42,7 +42,7 @@ function linkIn(m: Mail, kind: 'invitation'): URLSearchParams {
 /** The passkey made on the invitation's page, as the web side keeps it. */
 const passkey: Passkey = { id: 'bea-passkey', publicKey: 'AA', counter: 0, created: 1, lastUsed: null, label: 'Firefox on Linux' };
 
-describe('invitations (0639)', { timeout: 60_000 }, () => {
+describe('invitations (0642)', { timeout: 60_000 }, () => {
   it('invited, mailed a link that proves the address; the account made by it, the invitation gone; one with an account refused', async () => {
     const x = accounts();
     const shown = await x.a.invite({ email: ' Bea@Example.org ', name: 'Bea Lane' }, ada);

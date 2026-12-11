@@ -27,7 +27,9 @@ test('the first run welcomes you and asks your name; the menu changes it', async
   const path = await createNotes();
   await page.goto('/');
   await expect(page.getByRole('dialog', { name: 'Welcome to Kuraa' })).toBeVisible();
-  await expect(page.getByText('What should we call you?')).toBeVisible();
+  await expect(page.getByText('How others see you')).toBeVisible();
+  // The email says why it is asked (0640).
+  await expect(page.getByText('so your work stays credited to you')).toBeVisible();
   await expect(page.getByLabel('Your name')).toBeFocused();
   // No link brought the host's address and access code, so they are asked for too.
   await expect(page.getByLabel('Host address')).toHaveValue(E2E.url);
@@ -207,7 +209,7 @@ test('the first run signs you in from another device of yours instead, with no i
   await welcome.getByTestId('welcome-other-device').click();
   // In place of the questions: the words, and a way back to them.
   await expect(welcome.getByLabel('Your name')).toHaveCount(0);
-  await expect(welcome.getByText('Sign in from your other device')).toBeVisible();
+  await expect(welcome.getByText('Sign in from another device')).toBeVisible();
   // This device's words shown, asking to be vouched for: not typed here.
   await expect(welcome.getByTestId('pairing-code')).toHaveText('maple guitar sunset');
   expect(asked).toEqual([{ kind: 'device' }]);

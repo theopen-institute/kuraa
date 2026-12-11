@@ -26,7 +26,7 @@ const props = defineProps<{
   cancellable: boolean;
   api?: HostApi;
   hub?: HubApi;
-  /** A server a sign-in link names (0639, 0640): the welcome signs in there. */
+  /** A server a sign-in link names (0642, 0643): the welcome signs in there. */
   accountServer?: string | null;
 }>();
 /** `workspaces`: your workspaces on your other devices, ticked as the welcome signed you in, to copy here (0387). */
@@ -45,10 +45,13 @@ const askDevice = computed(() => welcome.value && props.shell.managesHost && !pr
  * business (0170).
  */
 const person = shallowRef<PersonShell | null>(null);
-/** Signing in from another device, in place of the welcome's questions; at once, where a link named a server (0639). */
-const signingIn = ref(!!props.accountServer);
+/**
+ * Signing in from another device, or by a server's account (0640), in place of the welcome's questions; by an account
+ * at once, where a link named a server (0642).
+ */
+const signingIn = ref<'device' | 'account' | null>(props.accountServer ? 'account' : null);
 watch(() => props.accountServer, (g) => {
-  if (g) signingIn.value = true;
+  if (g) signingIn.value = 'account';
 });
 /** The others kept on this device (0402), by name: whoever is using it may be one of them. */
 const others = shallowRef<(PersonHere & { name: string })[]>([]);
@@ -133,9 +136,10 @@ function onEscape() {
           <p v-if="switchError" class="menu-facts person-error" role="status">{{ switchError }}</p>
         </fieldset>
         <template v-if="!signingIn">
-          <p class="welcome-question">{{ S.settings.welcomeQuestion }}</p>
-          <p class="muted">{{ S.settings.welcomeAbout }}</p>
+          <!-- What Kuraa is where this device keeps your work (0640): no one else to be asking. -->
+          <p v-if="shell.managesHost" class="muted" data-testid="welcome-about">{{ S.settings.welcomeAbout }}</p>
           <p v-if="recoveryOnlyHere" class="muted" data-testid="welcome-recovery">{{ S.settings.welcomeRecovery }}</p>
+          <p class="welcome-question">{{ S.settings.welcomeYou }}</p>
         </template>
       </template>
       <h2 v-else id="settings-title">{{ S.settings.title }}</h2>
@@ -145,9 +149,10 @@ function onEscape() {
         :hub="hub"
         :initial="initial"
         :ask-device="askDevice"
+        :way="signingIn"
         :at="accountServer ?? null"
         @save="(s, device, workspaces) => emit('save', s, device, workspaces)"
-        @back="signingIn = false"
+        @back="signingIn = null"
       />
       <template v-else>
         <SettingsForm
@@ -167,7 +172,16 @@ function onEscape() {
           :title="S.settings.haveKuraa"
           :about="S.settings.haveKuraaAbout"
           testid="welcome-other-device"
-          @open="signingIn = true"
+          @open="signingIn = 'device'"
+        />
+        <!-- A server's account (0611, 0620), signed in to or made: a way of its own, as anyone may make one (0640). -->
+        <SubpanelLink
+          v-if="person?.account"
+          class="welcome-other-device"
+          :title="S.settings.useServer"
+          :about="S.settings.useServerAbout"
+          testid="welcome-server-account"
+          @open="signingIn = 'account'"
         />
       </template>
     </div>

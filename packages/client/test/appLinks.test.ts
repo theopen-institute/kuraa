@@ -54,14 +54,14 @@ describe('links to Kuraa (0391)', () => {
     });
     expect(parseLink('kuraa://settings?open=add-browser&server=javascript%3Aalert(1)')).toEqual({ action: 'settings', place: { section: 'you', open: 'add-browser' } });
     expect(parseLink('kuraa://settings?open=add-device&server=https%3A%2F%2Fa.org')).toEqual({ action: 'settings', place: { section: 'you', open: 'add-device' } });
-    // A server's page opens Sign in with a server account at its address (0639, 0640); anything else given is not read.
+    // A server's page opens Sign in with a server account at its address (0642, 0643); anything else given is not read.
     const ask = 'AbCdEfGhIjKlMnOpQrStUv';
     expect(parseLink(`kuraa://settings?section=you&open=sign-in&server=https%3A%2F%2Fw.org&email=Ann%40W.org&invite=${ask}`)).toEqual({
       action: 'settings',
       place: { section: 'you', open: 'sign-in', server: 'https://w.org' },
     });
     expect(parseLink('kuraa://settings?open=sign-in')).toEqual({ action: 'settings', place: { section: 'you', open: 'sign-in' } });
-    // A server's page sending you back (0640): an ask's id and its eight-digit code, spaces and all; else nothing.
+    // A server's page sending you back (0643): an ask's id and its eight-digit code, spaces and all; else nothing.
     expect(parseLink(`kuraa://account?ask=${ask}&code=1234%205678&person=${'ab'.repeat(32)}`)).toEqual({ action: 'account', ask, code: '12345678' });
     expect(parseLink(`kuraa://account?ask=${ask}&code=123`)).toBeNull();
     expect(parseLink('kuraa://account?ask=short&code=12345678')).toBeNull();

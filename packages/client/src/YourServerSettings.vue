@@ -8,7 +8,7 @@
 // - Send a test mail tries the mail server saved, so whoever sets accounts up knows they will work.
 // - How it stands: its release, since when it runs, its disk, each workspace it holds (Let go… for its owner), and the
 //   last changes made to its settings, by whom.
-// - Its accounts (0639): those made, and those invited, with Add a person… for its owner (an address and a name,
+// - Its accounts (0642): those made, and those invited, with Add a person… for its owner (an address and a name,
 //   mailed an invitation whose link opens Kuraa with them filled in), and each invitation sent again or called off.
 import { computed, onMounted, ref, shallowRef } from 'vue';
 import { askConfirm } from './ask.js';
@@ -22,7 +22,7 @@ const props = defineProps<{ hub: HubApi; server: YourServer }>();
 const T = S.yourServerSettings;
 const settings = shallowRef<YourServerSettings | null>(null);
 const about = shallowRef<YourServerAbout | null>(null);
-/** Its accounts and invitations (0639); null until it answers, or where it does not (a server before 0639). */
+/** Its accounts and invitations (0642); null until it answers, or where it does not (a server before 0642). */
 const accounts = shallowRef<YourServerAccounts | null>(null);
 const adding = ref(false);
 const newEmail = ref('');
@@ -78,7 +78,7 @@ onMounted(async () => {
     const [s, a] = await Promise.all([props.hub.yourServerSettings(props.server.key), props.hub.yourServerAbout(props.server.key)]);
     fill(s);
     about.value = a;
-    // Asked after: the request limit is per address, and a server before 0639 refuses it (nothing then shown).
+    // Asked after: the request limit is per address, and a server before 0642 refuses it (nothing then shown).
     accounts.value = s.web ? await props.hub.yourServerAccounts(props.server.key).catch(() => null) : null;
   } catch (e) {
     error.value = e;
@@ -175,7 +175,7 @@ async function leave(w: YourServerAbout['workspaces'][number]) {
   });
 }
 
-/** Someone invited (0639): mailed a link that opens Kuraa with their address and name filled in. */
+/** Someone invited (0642): mailed a link that opens Kuraa with their address and name filled in. */
 function invite() {
   const email = newEmail.value.trim();
   if (!email) return;
@@ -316,7 +316,7 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
     </template>
     <ErrorBanner v-else-if="error" :error="error" inline />
 
-    <!-- Its accounts and invitations (0639). -->
+    <!-- Its accounts and invitations (0642). -->
     <template v-if="accounts">
       <h4>{{ T.people }}</h4>
       <p v-if="!accounts.on" class="muted components-note">{{ T.accountsOff }}</p>

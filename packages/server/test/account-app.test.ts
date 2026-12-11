@@ -1,4 +1,4 @@
-// Accounts in the app (0611, 0640): a host's routes (/api/person/account/…) against a server's web side keeping
+// Accounts in the app (0611, 0643): a host's routes (/api/person/account/…) against a server's web side keeping
 // accounts, as Settings › You and the welcome use them, and the server's page approving what they ask, by the account's
 // passkey (a software authenticator here). An account made on the page, signed in to on two devices; an act needing
 // the identity's key done there by a grant; the identity taken back to a device, then moved to an account again. No
@@ -209,7 +209,7 @@ describe('accounts in the app', { timeout: 60_000 }, () => {
     expect(s.mails.at(-1)!.subject).toMatch(/was deleted/);
   });
 
-  it('makes an account from an invitation on the page, its token as the mail’s link gives it, then signs in from the app (0639)', async () => {
+  it('makes an account from an invitation on the page, its token as the mail’s link gives it, then signs in from the app (0642)', async () => {
     const s = await serverWithAccounts();
     const browser = page(s);
     await s.accounts.invite({ email: 'cy@example.org', name: 'Cy' }, { id: 'owner', name: 'The owner' });

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Your identity in a server's control (docs/decisions/0611-server-held-identities.md, 0640), the page's half: an account
+// Your identity in a server's control (docs/decisions/0611-server-held-identities.md, 0643), the page's half: an account
 // on a server, signed in to with a passkey on the server's own page (AccountApprove.vue), never a password. By `mode`:
 //
 // - sign-in: where this device has no identity yet. The server's address first (it says whether it keeps accounts);

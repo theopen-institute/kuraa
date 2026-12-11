@@ -207,10 +207,10 @@ export interface AccountServer {
   accounts: { domains: string[] | null; byInvitation?: boolean };
 }
 
-/** What the app asks a server's page to approve with your passkey (0640). */
+/** What the app asks a server's page to approve with your passkey (0643). */
 export type AccountAskFor = 'sign-in' | 'act' | 'move-in' | 'move-out' | 'email';
 
-/** Your passkey's approval on a server's page, as the app gives it (0640): the ask, the code the page showed, and the app's own secret. */
+/** Your passkey's approval on a server's page, as the app gives it (0643): the ask, the code the page showed, and the app's own secret. */
 export interface AccountGrant {
   ask: string;
   code: string;
@@ -218,7 +218,7 @@ export interface AccountGrant {
 }
 
 /**
- * Your identity in a server's control (0611, 0640): an account there, made on the server's own page with a passkey, and
+ * Your identity in a server's control (0611, 0643): an account there, made on the server's own page with a passkey, and
  * each device signed in by that passkey used on the page (an ask, approved there, its code given back here); and Move…
  * both ways, from this device to the server, and back. Each act answers an error message where it failed.
  */

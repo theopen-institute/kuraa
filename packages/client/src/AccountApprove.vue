@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Your passkey used on a server's page, for something here (docs/decisions/0640, accountAsk.ts): Continue in your
+// Your passkey used on a server's page, for something here (docs/decisions/0643, accountAsk.ts): Continue in your
 // browser asks the server, opens its page, and waits; the page sends you back by a link, or its code is typed here. The
 // grant (the ask, its code, the secret kept here) is given back (`granted`), for what asked to go on with.
 import { computed, onBeforeUnmount, ref } from 'vue';

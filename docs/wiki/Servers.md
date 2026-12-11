@@ -257,7 +257,7 @@ people (or set from the app); `--acme-staging`, Let's Encrypt's service for tryi
 
 ### Accounts: an email address and a passkey
 
-*Decisions [0611](../decisions/0611-server-held-identities.md) and [0640](../decisions/0640-passkeys-not-passwords.md).*
+*Decisions [0611](../decisions/0611-server-held-identities.md) and [0643](../decisions/0643-passkeys-not-passwords.md).*
 With `--accounts`, a server with a web side keeps accounts, and the identities of the people who choose one: **in the
 server's control**, beside the usual way of keeping your identity on a device of your own. There are no passwords: an
 account signs in by a **passkey**, made and used on the server's own page (`/auth/app`), as a passkey belongs to the
@@ -279,7 +279,7 @@ on, with their mail server, from the app: **Settings… › Accounts** beside th
 **Send a test mail** to try it.
 `kuraa-host server accounts` lists them (address, name, how many devices and passkeys, since when), never a key.
 
-**Adding people** ([0639](../decisions/0639-people-added-by-a-servers-owner.md)): in **Settings… › People with
+**Adding people** ([0642](../decisions/0642-people-added-by-a-servers-owner.md)): in **Settings… › People with
 accounts**, the server's owner gives an address and, if they like, a name, and the server mails an invitation at once,
 with a link that works for fourteen days (**Send again** for a new one, **Call off** to take it back). With **Only
 people the owner invites** set in Accounts (or `--accounts-by-invitation`), no one else can make an account there: an
@@ -303,7 +303,7 @@ A person can move their identity between the two ways at any time, from Settings
 an account (*Move your identity to a server account…*), their recovery key staying theirs; or back to a device of
 theirs (*Keep your identity on this device instead…*), which moves it to keys of its own, so that nothing the server
 kept is any use; the account is deleted then. Someone who would rather not trust a server with their identity keeps it
-on a device of their own: there are no vaults ([0640](../decisions/0640-passkeys-not-passwords.md) undid 0620's).
+on a device of their own: there are no vaults ([0643](../decisions/0643-passkeys-not-passwords.md) undid 0620's).
 
 ### Pages published
 

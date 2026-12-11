@@ -1,5 +1,5 @@
-// Your identity in a server's control (docs/decisions/0611-server-held-identities.md, 0640): the app's half. An account
-// is made on the server's own page, with a passkey (0640: no passwords); each device of yours signs in by asking the
+// Your identity in a server's control (docs/decisions/0611-server-held-identities.md, 0643): the app's half. An account
+// is made on the server's own page, with a passkey (0643: no passwords); each device of yours signs in by asking the
 // server (an ask), its person approving on that page with their passkey, and giving back the code the page shows with
 // the secret only the app asking holds (a grant): the server vouches for the device then (0454: it is the identity's
 // holder). The same grant lends the identity's key for an act, changes the account's address, and bridges the two ways
@@ -37,7 +37,7 @@ function withoutSeal(you: unknown): Record<string, unknown> | undefined {
   return rest;
 }
 
-/** A grant as the app gives it (0640): its ask, the code the page showed, and the secret only the app has. */
+/** A grant as the app gives it (0643): its ask, the code the page showed, and the secret only the app has. */
 const Grant = z.object({ ask: z.string().min(1).max(100), code: z.string().min(1).max(20), secret: z.string().min(16).max(200) });
 
 /** Where this device keeps an identity of its own: an account would set it aside, so it is moved instead. */
@@ -70,7 +70,7 @@ export const accountRoutes: Route<PersonHere>[] = [
     if (!info.accounts) throw new HttpError(404, `${info.name} keeps no accounts`);
     send(res, 200, { server: origin, name: info.name, accounts: info.accounts });
   }),
-  // An ask (0640): for the server's page to approve, by its person's passkey. To sign in or move your identity in, at
+  // An ask (0643): for the server's page to approve, by its person's passkey. To sign in or move your identity in, at
   // the server given; else at the one keeping your identity, for it. The page's address to open, and the ask's id; the
   // secret's hash alone goes to the server, the secret staying with the app asking.
   route('POST', '/api/person/account/ask', async ({ host, req, res }) => {
@@ -104,7 +104,7 @@ export const accountRoutes: Route<PersonHere>[] = [
     if (you) void host.person.youJoin(you).catch((e: Error) => host.log(`your settings: ${e.message}`));
     else await handYou(host, origin, r.email);
     await personChanged(host);
-    host.log(`signed in with your account on ${origin} (0611, 0640)`);
+    host.log(`signed in with your account on ${origin} (0611, 0643)`);
     send(res, 200, { person: await hostPerson(host) });
   }),
   // A passcode mailed to a new address for your account, and typed: the proof it gives.

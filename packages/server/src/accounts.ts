@@ -1,9 +1,9 @@
-// Accounts a server keeps (docs/decisions/0611-server-held-identities.md, 0640): identities in server control, beside
+// Accounts a server keeps (docs/decisions/0611-server-held-identities.md, 0643): identities in server control, beside
 // those in their people's control. The server holds the identity's key (0454: the one place that holds it), and its
-// person signs in with a passkey made on this server's page (0640: no passwords), or a passcode mailed to the address:
+// person signs in with a passkey made on this server's page (0643: no passwords), or a passcode mailed to the address:
 //
 // - Made on the server's page (apps/web auth.ts): the address proved by a passcode mailed to it (eight digits, ten
-//   minutes, five tries) or by an invitation (0639), then a name and a passkey; the identity is made here, its key and
+//   minutes, five tries) or by an invitation (0642), then a name and a passkey; the identity is made here, its key and
 //   its recovery key kept here.
 // - A device of theirs signing in (the app): it asks the server (an *ask*), opens the server's page in a browser, where
 //   its person uses their passkey (or proves the address and makes one), and the page hands back a one-time code
@@ -19,7 +19,7 @@
 // - Moved back to a device of theirs: the server gives the key it holds (and the recovery key, where it made the
 //   identity), and the device moves the identity to a key of its own (after a rotation to a recovery key of its own,
 //   where the server had theirs), so nothing the server keeps is worth anything after; then the account is deleted.
-// - Invited by the server's owner (0639): an address and a name, mailed a link to the server's page, where its person
+// - Invited by the server's owner (0642): an address and a name, mailed a link to the server's page, where its person
 //   makes their passkey. Where the server makes accounts by invitation alone, a passcode to make one is mailed only to an
 //   address invited.
 //
@@ -38,7 +38,7 @@ export const PASSCODE_TRIES = 5;
 export const PROOF_MS = 30 * 60_000;
 /** How long between a move's two steps (in, or out). */
 export const MOVE_MS = 5 * 60_000;
-/** How long an app's ask waits to be approved on the page and its code given back (0640), and the tries at its code. */
+/** How long an app's ask waits to be approved on the page and its code given back (0643), and the tries at its code. */
 export const ASK_MS = 10 * 60_000;
 const ASK_TRIES = 5;
 /** Mail to one address: one a minute, ten an hour. */
@@ -76,7 +76,7 @@ export interface Account {
   key: string;
   /** Its recovery key's secret half, where the identity was made here; none where it came from its person's device. */
   recovery: string | null;
-  /** The passkeys its person signs in with (0640), made on this server's page; none until they make one. */
+  /** The passkeys its person signs in with (0643), made on this server's page; none until they make one. */
   passkeys?: Passkey[];
   devices: AccountDevice[];
   /** The person's settings' workspace, as a device of theirs handed it here, for those that sign in after. */
@@ -95,7 +95,7 @@ export interface AccountShown {
   made: number;
 }
 
-/** An invitation to make an account (0639), as kept: its token's hash alone, so whoever reads the file cannot use it. */
+/** An invitation to make an account (0642), as kept: its token's hash alone, so whoever reads the file cannot use it. */
 export interface Invitation {
   email: string;
   name: string;
@@ -125,7 +125,7 @@ export interface SignedIn {
 }
 
 /**
- * What an app asks the page to approve (0640): signing a device in, an act needing the identity's key (lent for it),
+ * What an app asks the page to approve (0643): signing a device in, an act needing the identity's key (lent for it),
  * moving an identity here (its address proved there, and a passkey made), or back to a device, or a new address.
  */
 export type AskFor = 'sign-in' | 'act' | 'move-in' | 'move-out' | 'email';
@@ -150,7 +150,7 @@ interface AppAsk {
 /** What the page shows of an ask: what it is for, the device asking, and whose account it must be. */
 /**
  * An ask approved on the page: the code to give back to the app, and the identity asking where it names one (the
- * link back opens that person's window: 0640).
+ * link back opens that person's window: 0643).
  */
 export interface Approved { code: string; person?: string }
 
@@ -161,7 +161,7 @@ export interface AskShown {
   expires: number;
 }
 
-/** A grant as the app gives it (0640): the ask, the code the page showed, and the secret only the app has. */
+/** A grant as the app gives it (0643): the ask, the code the page showed, and the secret only the app has. */
 interface Grant {
   ask?: unknown;
   code?: unknown;
@@ -179,7 +179,7 @@ export interface AccountsOptions {
   origin: string;
   /** Addresses only at these domains (`--account-domains`); none: any. */
   domains?: string[];
-  /** Accounts made only by those its owner invited (0639: `--accounts-by-invitation`, or set from the app). */
+  /** Accounts made only by those its owner invited (0642: `--accounts-by-invitation`, or set from the app). */
   byInvitation?: boolean;
   log?: (m: string) => void;
   now?: () => number;
@@ -273,7 +273,7 @@ export class Accounts {
     return this.o.now?.() ?? Date.now();
   }
 
-  /** The accounts and the invitations (0639), as kept in one file. */
+  /** The accounts and the invitations (0642), as kept in one file. */
   private both(): Promise<{ accounts: Record<string, Account>; invitations: Record<string, Invitation> }> {
     this.kept ??= (async () => {
       try {
@@ -352,7 +352,7 @@ export class Accounts {
     const email = this.allowed(raw);
     const account = await this.taken(email);
     const purpose: Purpose = mode === 'address' ? 'address' : account ? 'sign-in' : 'make';
-    // By invitation alone (0639): an address not invited is mailed so, and answered as any other.
+    // By invitation alone (0642): an address not invited is mailed so, and answered as any other.
     const uninvited = purpose === 'make' && !!this.o.byInvitation && !(await this.invitationFor(email));
     if (!this.mayMail(email)) throw new AccountRefused(429, 'A passcode was sent to this address a moment ago: look for it, or wait a minute');
     const id = token();
@@ -416,7 +416,7 @@ export class Accounts {
     return p && this.now() - p.made <= PROOF_MS ? { email: p.email, purpose: p.purpose } : null;
   }
 
-  // --- Passkeys (0640) -------------------------------------------------------
+  // --- Passkeys (0643) -------------------------------------------------------
 
   /** The account a passkey signs in to, with the passkey as kept. */
   async byCredential(id: unknown): Promise<{ account: Account; passkey: Passkey } | null> {
@@ -489,7 +489,7 @@ export class Accounts {
     return account;
   }
 
-  // --- Asks: an app's request, approved on the page (0640) -------------------
+  // --- Asks: an app's request, approved on the page (0643) -------------------
 
   /**
    * An app asks for something its person approves on this server's page: what for, the device (as it names itself),
@@ -539,7 +539,7 @@ export class Accounts {
   }
 
   /**
-   * An identity's move here approved on the page (0640): its new address proved, as to make an account, and the passkey
+   * An identity's move here approved on the page (0643): its new address proved, as to make an account, and the passkey
    * made there for it, kept with the account once the move is made.
    */
   async approveMoveIn(id: unknown, proof: unknown, passkey: Passkey): Promise<Approved> {
@@ -804,9 +804,9 @@ export class Accounts {
     return { removed: true };
   }
 
-  // --- Invitations (0639) ----------------------------------------------------
+  // --- Invitations (0642) ----------------------------------------------------
 
-  /** A link to this server's page for an invitation (0639): what it carries is after `#`, never sent to the server, nor in its logs. */
+  /** A link to this server's page for an invitation (0642): what it carries is after `#`, never sent to the server, nor in its logs. */
   pageLink(said: Record<string, string>): string {
     return `${this.o.origin.replace(/\/$/, '')}/auth/invitation#${new URLSearchParams(said).toString()}`;
   }
@@ -818,7 +818,7 @@ export class Accounts {
   }
 
   /**
-   * Someone invited by the server's owner (0639): an address and their name, mailed a link to the server's page, where
+   * Someone invited by the server's owner (0642): an address and their name, mailed a link to the server's page, where
    * they make their passkey. Refused for an address with an account already; one invited before is invited afresh.
    */
   async invite(given: { email?: unknown; name?: unknown }, by: { id: string; name: string }): Promise<InvitationShown> {
@@ -874,7 +874,7 @@ export class Accounts {
   }
 
   /**
-   * An invitation's link opened on the page (0639): a proof that the address is its person's, as a passcode gives, to
+   * An invitation's link opened on the page (0642): a proof that the address is its person's, as a passcode gives, to
    * make an account with, and the name it was invited by. The invitation stays until an account is made at the address,
    * so a step that fails can be tried again.
    */

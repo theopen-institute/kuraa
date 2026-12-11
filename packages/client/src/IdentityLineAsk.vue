@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Your identity's line, asked for one act (0454, identityLine.ts): pasted, used for that request, and forgotten. Where a
-// server keeps your identity (0611), your passkey on its page (0640, AccountApprove.vue), for the server to lend its key
+// server keeps your identity (0611), your passkey on its page (0643, AccountApprove.vue), for the server to lend its key
 // for that request alone.
 import { onBeforeUnmount, ref } from 'vue';
 import { S } from './strings.js';
@@ -45,7 +45,7 @@ const granted = (grant: AccountGrant) => answer(grantLine(grant));
 
 <template>
   <ModalDialog v-if="asked" labelledby="identity-line-title" @escape="answer(null)" @backdrop="answer(null)">
-    <!-- Your passkey on the server's page, where a server keeps your identity (0611, 0640). -->
+    <!-- Your passkey on the server's page, where a server keeps your identity (0611, 0643). -->
     <div v-if="asked.account" class="modal naming" data-testid="account-passkey-ask">
       <h2 id="identity-line-title">{{ S.identityLine.accountTitle }}</h2>
       <p class="naming-hint">{{ S.identityLine.accountAbout(hostOf(asked.account.server), asked.account.email) }}</p>

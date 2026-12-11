@@ -1,7 +1,7 @@
-# 0640 · Passkeys, not passwords: an account approved on its server's page; no vaults
+# 0643 · Passkeys, not passwords: an account approved on its server's page; no vaults
 
 > Changes [0611](0611-server-held-identities.md)'s accounts (no password: a passkey, used on the server's page) and
-> [0639](0639-people-added-by-a-servers-owner.md)'s mail (an invitation makes the account on the page; a passcode's
+> [0642](0642-people-added-by-a-servers-owner.md)'s mail (an invitation makes the account on the page; a passcode's
 > mail carries no link). Undoes [0620](0620-a-vault-the-server-cannot-open.md): no vaults. Keeps
 > [0170](0170-signing-in-to-a-server-from-a-browser.md)'s *no password* for every server, accounts or not.
 
@@ -40,14 +40,14 @@ where 0611 carried a password.
 an account from before this), on the page: the address is proved by a passcode mailed to it (as 0611), then a passkey
 is made (resident, user-verified, with PRF as a seat's: 0174). The page's passcode proves whichever the address is:
 one with an account (a passkey added; the address mailed so) or one without (an account made, with a name), unless
-accounts are by invitation (0639) and it was not invited. A new address for an account is proved by a passcode of its
+accounts are by invitation (0642) and it was not invited. A new address for an account is proved by a passcode of its
 own kind (`address`), which makes no account, so it cannot pass by an owner's invitation. An account keeps up to twenty
 passkeys.
 
 **Moving an identity here** is approved by the address the account will have and the passkey made for it there,
 never by an existing account's passkey; the passkey is kept once the move is made.
 
-**An invitation** (0639) opens the page at `/auth/invitation#…`: a name, and the account is made with a passkey on
+**An invitation** (0642) opens the page at `/auth/invitation#…`: a name, and the account is made with a passkey on
 that device. Then the person signs in to it in Kuraa (Settings › You › **Sign in with a server account…**, the page's
 **Open Kuraa** link opening it with the server's address), or in the browser once a workspace there has them in.
 
@@ -58,7 +58,7 @@ the seat's own sign-in before that is refused with a message to use *I have an a
 
 **What goes.** Passwords and their scrypt, wrong-try counting and resets (a passkey is not guessed, and a lost one is
 replaced by the address); vaults, OPAQUE on the server for them, *Who can open it*, *Opened lately* and their mail; the
-host's create, reset, password and invitation routes for accounts, and 0639's links that filled in an address, an
+host's create, reset, password and invitation routes for accounts, and 0642's links that filled in an address, an
 invitation or a passcode in the app. A passcode's mail carries no link: the passcode is typed where it was asked for.
 OPAQUE stays for pairing words (0171, 0430).
 

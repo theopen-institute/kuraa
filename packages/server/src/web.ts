@@ -158,7 +158,7 @@ interface Asked {
   shared?: boolean;
   /** Their passkey asked for again, by a session of this seat (`/confirm`): not a question a passkey is made by. */
   confirm?: true;
-  /** An account's passkey asked for (0640): answered by one of an account's, not a seat's. */
+  /** An account's passkey asked for (0643): answered by one of an account's, not a seat's. */
   account?: true;
   /** A recovery in the browser, checked and waiting for its passkey (0453, H3): taken only once that is made. */
   recovery?: { events: unknown; seatVouch: unknown; present: unknown };
@@ -257,7 +257,7 @@ export class Web {
   }
 
   /**
-   * An account's calls (0611, 0640), each a POST of JSON: some asked by a person's app (an ask, and what its grant lets
+   * An account's calls (0611, 0643), each a POST of JSON: some asked by a person's app (an ask, and what its grant lets
    * it do), some by this server's own page (a passcode, an invitation, a passkey made or used for an account).
    */
   private async account(req: IncomingMessage, res: ServerResponse, accounts: Accounts, call: string, method: string): Promise<void> {
@@ -270,10 +270,10 @@ export class Web {
           return send(res, 202, await accounts.passcode(body.email, body.address === true ? 'address' : 'any'));
         case '/confirm':
           return send(res, 200, await accounts.confirm(body.id, body.code));
-        // An invitation's link (0639), on the page: a proof of the address, as a passcode confirmed gives.
+        // An invitation's link (0642), on the page: a proof of the address, as a passcode confirmed gives.
         case '/invitation':
           return send(res, 200, await accounts.acceptInvitation(body));
-        // An app's ask (0640), and what the page shows of it.
+        // An app's ask (0643), and what the page shows of it.
         case '/ask':
           return send(res, 201, accounts.ask(body));
         case '/ask/show':
@@ -292,7 +292,7 @@ export class Web {
           const said = accounts.proofSays(body.proof);
           if (!said || said.purpose === 'address') throw new AccountRefused(401, 'Confirm your address again: ask for a new passcode');
           const { passkey } = await this.registered(typeof body.challenge === 'string' ? body.challenge : '', body.response, req);
-          // Moving an identity here (0640): approved by its new address, the passkey kept with the account once moved.
+          // Moving an identity here (0643): approved by its new address, the passkey kept with the account once moved.
           if (said.purpose === 'make' && typeof body.app === 'string' && (await accounts.askShown(body.app)).for === 'move-in') {
             return send(res, 200, await accounts.approveMoveIn(body.app, body.proof, passkey));
           }
@@ -334,7 +334,7 @@ export class Web {
   }
 
   /**
-   * An account's passkey asked for on the page (0640): for an app's ask naming an identity, one of that account's own;
+   * An account's passkey asked for on the page (0643): for an app's ask naming an identity, one of that account's own;
    * else any (the browser finds it: no address to type). User verification asked for: it lends the identity's key.
    */
   private async accountAuthentication(accounts: Accounts, ask: unknown): Promise<{ challenge: string; options: unknown }> {
@@ -367,7 +367,7 @@ export class Web {
     return found;
   }
 
-  /** The options a browser makes an account's passkey by (0640), for the address a proof says (not used up yet). */
+  /** The options a browser makes an account's passkey by (0643), for the address a proof says (not used up yet). */
   private async accountRegistration(accounts: Accounts, proof: unknown): Promise<{ challenge: string; options: unknown }> {
     const said = accounts.proofSays(proof);
     if (!said || said.purpose === 'address') throw new AccountRefused(401, 'Confirm your address again: ask for a new passcode');
@@ -720,7 +720,7 @@ export class Web {
         const r = response as AuthenticationResponseJSON | undefined;
         if (!asked || !r || typeof r.id !== 'string') return send(res, 400, { error: 'This took too long: start again' });
         const found = await this.o.seats.findPasskey(r.id);
-        // An account's passkey (0640) not yet signed in to a place here: by “I have an account here”, which makes it one.
+        // An account's passkey (0643) not yet signed in to a place here: by “I have an account here”, which makes it one.
         if (!found && (await this.o.accounts?.byCredential(r.id))) return send(res, 409, { error: 'This is your account’s passkey: sign in with it under “I have an account here” the first time', account: true });
         if (!found) return send(res, 403, { error: 'This passkey does not sign in to this server (removed, or made for another)' });
         const v = await verifyAuthenticationResponse({
@@ -1078,7 +1078,7 @@ export class Web {
   }
 
   /**
-   * A browser's code approved by an account here (0611), its passkey used or made on the page (0640): the identity this
+   * A browser's code approved by an account here (0611), its passkey used or made on the page (0643): the identity this
    * server keeps vouches for the seat's key (and the browser's own key, where it made one), as the app would approving
    * the code, and the browser is signed in with that passkey, which signs in to the seat from then on too (one passkey
    * for a person here, not two). The page then seals its keys with it, or (a shared computer) keeps them for the tab.

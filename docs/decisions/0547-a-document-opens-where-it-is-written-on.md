@@ -3,7 +3,7 @@
 > Adds to [0178](0178-panes-and-tabs.md) (a tab goes back to where you were in it) and [0303](0303-a-new-document-starts-in-its-text.md)
 > (a new document starts in its text), which both stay as they are.
 
-**Status: asked for by the owner (2026-12-08); built.** The owner: *"When you open a document, it should
+**Status: superseded by [0641](0641-a-document-opens-at-the-start-of-its-text.md)** (the cursor at the start of the text, never the title; the exceptions below stay). Asked for by the owner (2026-12-08); built. The owner: *"When you open a document, it should
 automatically put the cursor either in the title or, if there's already a title, at the end of the text."* Asked
 whether a new document (no title yet) should then start in its title, against 0303: keep 0303.
 

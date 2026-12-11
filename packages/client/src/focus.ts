@@ -30,7 +30,7 @@ export function focusPlace(): FocusPlace {
  * Focusing an editable element puts the caret at its start in Firefox, and the
  * editor (ProseMirror) takes that as the person's move: what they typed next, or
  * an image just added, would go at the top of the document. Not scrolled to: the page stays where the person had it
- * (a text's caret out of sight, where it opened, 0547, is not brought into view by a dialog closed).
+ * (a text's caret out of sight, scrolled away from since it opened, is not brought into view by a dialog closed).
  */
 export function focusBack(place: FocusPlace): void {
   place.el?.focus({ preventScroll: true });

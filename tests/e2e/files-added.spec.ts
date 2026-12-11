@@ -158,7 +158,7 @@ test('files and a folder pasted on a folder\'s row are added to it; pasted outsi
   const errors = await open(page);
   const row = page.getByTestId(`folder:${folder}`);
   await expect(row).toBeVisible({ timeout: 15_000 });
-  // The blank document nothing open is, opened with its cursor in it (0547): before the row is focused, else, opening
+  // The blank document nothing open is, opened with its cursor in it (0641): before the row is focused, else, opening
   // late, it takes the focus and the paste is its.
   await expect(page.getByTestId('editor')).toBeFocused();
 

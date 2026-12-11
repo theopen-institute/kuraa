@@ -1677,7 +1677,7 @@ export function requestUrl(req: IncomingMessage): URL | null {
 
 export function createRequestHandler(host: Host) {
   // An identity line pasted for this request (0454), held for it alone.
-  // Or your identity's key lent by the server keeping it, for your passkey used on its page (0611, 0640).
+  // Or your identity's key lent by the server keeping it, for your passkey used on its page (0611, 0643).
   const pasted = (req: IncomingMessage, act: () => Promise<boolean>) => {
     const withLine = () => (req.headers['x-kuraa-identity'] ? personKeys(host).then((m) => m.pastedFor(req.headers, act)) : act());
     return req.headers[ACCOUNT_GRANT_HEADER] ? accountLentFor(req.headers, personFileOf(host), withLine) : withLine();

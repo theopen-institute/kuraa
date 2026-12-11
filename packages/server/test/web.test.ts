@@ -733,7 +733,7 @@ describe('a server’s web side (0170)', () => {
   }, 60_000);
 });
 
-describe('a server keeping accounts (0611, 0640)', () => {
+describe('a server keeping accounts (0611, 0643)', () => {
   it('signs a browser in with an account’s passkey, the identity moved there from the app, approving it as the app would', async () => {
     const mails: Mail[] = [];
     const { h: a } = await desktop('Ada');

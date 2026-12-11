@@ -60,7 +60,7 @@ export class HostApi {
       } catch { /* not JSON */ }
       // An act needing your identity's key, kept nowhere here (0454): asked for the line, then asked again with it, once.
       const headers = (init.headers ?? {}) as Record<string, string>;
-      // Where a server keeps your identity (0611), your passkey on its page instead (0640), for the server to lend its key.
+      // Where a server keeps your identity (0611), your passkey on its page instead (0643), for the server to lend its key.
       if (res.status === 428 && (body as { needIdentity?: unknown } | undefined)?.needIdentity === true && !headers[IDENTITY_LINE_HEADER] && !headers[ACCOUNT_GRANT_HEADER]) {
         const account = await this.serverAccount().catch(() => null);
         const given = await identityLineFor(msg, this.baseUrl, account, (o) => this.accountAsk(o).catch((e: Error) => e.message));
@@ -285,7 +285,7 @@ export class HostApi {
   /** The server keeping your identity (0611), where one does; else null. */
   serverAccount() { return this.json<{ account: ServerAccountInfo | null }>('/api/person/account').then((r) => r.account); }
   accountServer(server: string) { return this.json<AccountServer>('/api/person/account/server', { method: 'POST', body: JSON.stringify({ server }) }); }
-  /** An ask for a server's page to approve by your passkey (0640): the page's address, the ask's id, and the server. */
+  /** An ask for a server's page to approve by your passkey (0643): the page's address, the ask's id, and the server. */
   accountAsk(o: { server?: string; for: AccountAskFor; hash: string }) { return this.json<{ id: string; url: string; server: string }>('/api/person/account/ask', { method: 'POST', body: JSON.stringify(o) }); }
   accountPasscode(email: string) { return this.json<{ id: string }>('/api/person/account/passcode', { method: 'POST', body: JSON.stringify({ email }) }); }
   accountConfirm(id: string, code: string) { return this.json<{ proof: string }>('/api/person/account/confirm', { method: 'POST', body: JSON.stringify({ id, code }) }); }

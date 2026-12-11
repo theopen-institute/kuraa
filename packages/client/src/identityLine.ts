@@ -2,7 +2,7 @@
 // store, or beside the app that keeps it, as `pnpm dev` is), an act that needs it (vouching for a device, approving a
 // sign-in, removing a device) is answered 428 with `needIdentity`. The page asks for the line (IdentityLineAsk.vue) and
 // asks again with it in a header, for that request alone: it is kept nowhere, not in the page's storage, not after.
-// Where a server keeps your identity (0611), your passkey on the server's page instead (0640): the grant it gives, in a
+// Where a server keeps your identity (0611), your passkey on the server's page instead (0643): the grant it gives, in a
 // header, for the host to ask the server for the key with, held for that request alone in the same way.
 import { hostOf } from './settings.js';
 import type { AccountShell, ServerAccountInfo } from './shell.js';

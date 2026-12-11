@@ -4,7 +4,7 @@ Builds [0455](0455-your-identity-in-a-server-vault.md)'s vault as a third mode b
 [0611](0611-server-held-identities.md)'s two (your own control; a server's account), and settles what 0455 left to
 decide. Uses OPAQUE as [0171](0171-pairing-words.md) and [0430](0430-pairing-words-opaque-in-the-render-page.md) run it.
 
-**Status: undone by [0640](0640-passkeys-not-passwords.md) (2026-12-11): no vaults, no passwords.** Was: asked for by the owner (2026-12-10); built. After 0611 was built, the owner chose, of what was left: *"Start
+**Status: undone by [0643](0643-passkeys-not-passwords.md) (2026-12-11): no vaults, no passwords.** Was: asked for by the owner (2026-12-10); built. After 0611 was built, the owner chose, of what was left: *"Start
 the vault (0455)"*. 0611 had set it aside: *"We can explore other identity management modes later, but now we have two:
 user control, and server control."*
 

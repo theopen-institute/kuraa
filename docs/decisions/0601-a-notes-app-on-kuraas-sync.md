@@ -440,18 +440,19 @@ In this order, each its own step:
    to /Applications. Its icon is drawn as it is made (`scripts/icon.swift`: Kuraa's tile and pen, as lines of writing).
    **⌃⌥N** brings the notes forward from any app, the search box ready (a hot key of Carbon's, which asks no permission),
    and puts them away when they are in front; the app keeps running, syncing, with its window closed, opened again by the
-   key or its menu-bar icon (`HotKey.swift`). Other keys, or none, are chosen in *Settings…* (⌘,), by typing them
+   key or its Dock icon (`HotKey.swift`). Other keys, or none, are chosen in *Settings…* (⌘,), by typing them
    (with ⌘, ⌃ or ⌥; Esc leaves them as they were), kept in the app's defaults; keys another app holds are refused, in
    words, and the keys before kept, and the window's hint names the keys chosen.
 
-   It lives in the menu bar, not the Dock (the owner's choice, 2026-12-10): no Dock icon (`LSUIElement`), and an icon in
-   the menu bar whose menu has what the Dock and the app's menu gave (Show Notes with its keys, how sync stands, the
-   Sync dialogs, Settings…, Quit); ⌘, and the editing keys still reach the window through the app's menu, unseen. Its
-   notes stay in its own folder by default, not one the person sees (the owner's choice, 2026-12-10).
-   `KURAA_NOTES_BACKGROUND=1` starts it without coming forward (and without the key or the menu-bar icon), for
-   scripted runs: a run that came forward once took what the person was typing in another app.
+   It is an app as others are, its icon in the Dock and its menus in the menu bar, with no icon of its own there (the
+   owner's choice, 2026-12-11, in place of their first, 2026-12-10, of an icon in the menu bar and none in the Dock):
+   its window comes back by its Dock icon, its keys, or Window › Notes; how sync stands, when it last synced, and sync's
+   dialogs are in its Sync menu; Settings… and Quit in its app menu. Its notes stay in its own folder by default, not one
+   the person sees (the owner's choice, 2026-12-10). `KURAA_NOTES_BACKGROUND=1` starts it without coming forward (and
+   without the key, or a Dock icon), for scripted runs: a run that came forward once took what the person was typing in
+   another app.
 
-   **Sync from the window** (the menu-bar icon's menu, and the window's foot): *Invite a Device…* shows an invite link to these notes
+   **Sync from the window** (its Sync menu, and the window's foot): *Invite a Device…* shows an invite link to these notes
    (one device, 24 hours), for Kuraa's File › Add a workspace… › Join from an invite link, or another notes app; *Join a
    Workspace…* joins one by its link, the notes here carried into it: the host stopped (what was typed saved and committed
    first), the folder set aside beside it ("Notes before joining …", kept), the workspace joined where it was, each note set
@@ -507,12 +508,16 @@ In this order, each its own step:
 
    **For TestFlight** (2026-12-10): `--archive` builds it for the App Store and exports it (`build/export/Kuraa
    Notes.ipa`), `--archive --upload` sends it to App Store Connect, as Kuraa's iPhone app goes (the same settings:
-   `KURAA_APPLE_TEAM`, an App Store Connect API key to upload, `KURAA_NOTES_PROFILE` to sign by hand where the key may
-   not make distribution profiles; the build number the commits to HEAD, `KURAA_NOTES_BUILD` otherwise); it carries
-   Kuraa's privacy manifest (the same core, so the same reasons: file dates, the system's boot time, disk space, its
-   settings). Tried: archived and exported on the owner's Mac, signed with their Apple Distribution certificate and the
-   App Store profile Xcode made for `org.kuraa.notes` (18.9 MB). Not uploaded: App Store Connect takes a build only for
-   an app it has a record of, which the owner makes (as Kuraa Notes, §1).
+   `KURAA_APPLE_TEAM`, an App Store Connect API key to upload, `KURAA_NOTES_PROFILE` to sign by hand with a profile made
+   by hand; the build number the commits to HEAD, `KURAA_NOTES_BUILD` otherwise); it carries Kuraa's privacy manifest
+   (the same core, so the same reasons: file dates, the system's boot time, disk space, its settings). Signed by Xcode
+   (the account signed in to it), the .ipa it exports is sent by `altool` with the API key, as a key of the Developer
+   role may make no distribution profile, and a profile Xcode manages may not be named to sign by hand. Uploaded
+   (2026-12-11, once the owner had made its App Store Connect record, as Kuraa Notes): 0.1 (4675), signed with their
+   Apple Distribution certificate and the App Store profile Xcode made for `org.kuraa.notes`, in TestFlight once Apple
+   has processed it. Since [0636](0636-kuraa-notes-released-with-kuraa.md), released with Kuraa, at its version, as a
+   release of its own (`notes-v<version>`) where it changed: the Mac app notarized into it, the iPhone app to
+   TestFlight.
 10. **A process of its own, measured** (2026-12-10, the owner's choice of next step; the Mac's load about 7). The same
     `notes.bundle`, on a fresh folder, three rounds (alike within a few MB and 150 ms), its physical footprint
     (`footprint`, what Activity Monitor shows):

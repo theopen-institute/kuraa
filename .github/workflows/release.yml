@@ -34,6 +34,25 @@
 #   failed  says the release was not published, if a job failed or the run was
 #           cancelled
 #
+# Kuraa Notes (0601) is released with it, at its version, as a release of its own
+# here, notes-v<version> (0636), where it changed since its last
+# (scripts/notes-changed.mjs); else not at all:
+#
+#   notes   whether it changed
+#   notes-draft  a draft release for it, never the latest (installed apps and
+#           servers look at the latest), with the notes' "## Kuraa Notes"
+#           section (scripts/release-notes-part.mjs), which Kuraa's leave out
+#   notes-mac  the Mac app, signed with the Developer ID and notarized, zipped,
+#           added to its draft
+#   notes-ios  the iPhone app, sent to App Store Connect for TestFlight;
+#           notes-publish does not wait for it
+#   notes-publish  its draft, once Kuraa's is published; its tag is made then,
+#           on the release commit
+#
+# Kuraa's publish waits for none of them: a failure of Kuraa Notes holds back no
+# release of Kuraa. Its draft stays a draft, without its tag, so the next release
+# of Kuraa releases it (it has still changed since its last).
+#
 # Each release is one deployment to the `release` environment, which says how it
 # stands: made in progress by draft (linking to this run), and again by a re-run's jobs, a success once publish
 # has published it (linking to the release), a failure if it was not. The jobs
@@ -98,6 +117,12 @@ jobs:
     outputs:
       deployment: ${{ steps.deployment.outputs.id }}
     steps:
+      # Only the script that leaves Kuraa Notes' section out of the notes (0636).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.tag.outputs.tag }}
+          sparse-checkout: scripts/release-notes-part.mjs
+          sparse-checkout-cone-mode: false
       # Made once, here: the three builds each add to it, rather than each making one.
       - name: A draft release for the tag
         env:
@@ -105,12 +130,13 @@ jobs:
         run: |
           pre=""
           case "$TAG" in *-*) pre="--prerelease" ;; esac
-          # The notes written before releasing (0261): the tag's message below its first line ("Kuraa <version>").
+          # The notes written before releasing (0261): the tag's message below its first line ("Kuraa <version>"),
+          # but for its "## Kuraa Notes" section, Kuraa Notes' own release's (0636).
           # A tag without them (made by hand, or lightweight): GitHub's, from the pull requests merged.
           ref=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG")
           : > notes.md
           if [ "$(jq -r .object.type <<<"$ref")" = tag ]; then
-            gh api "repos/$GITHUB_REPOSITORY/git/tags/$(jq -r .object.sha <<<"$ref")" --jq .message | sed '1,/^$/d' > notes.md
+            gh api "repos/$GITHUB_REPOSITORY/git/tags/$(jq -r .object.sha <<<"$ref")" --jq .message | sed '1,/^$/d' | node scripts/release-notes-part.mjs kuraa > notes.md
           fi
           if [ -s notes.md ]; then notes=(--notes-file notes.md); else notes=(--generate-notes); fi
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag "${notes[@]}" --title "Kuraa ${TAG#v}" $pre
@@ -323,7 +349,8 @@ jobs:
           pattern: manifest-*
           path: manifests
           merge-multiple: true
-      # The notes in the tag's message (0261), as the draft job takes them: for latest.json, which the app shows (0262).
+      # The notes in the tag's message (0261), as the draft job takes them (without Kuraa Notes' section, 0636): for
+      # latest.json, which the app shows (0262).
       - name: The release's notes, from its tag
         shell: bash
         env:
@@ -332,7 +359,7 @@ jobs:
           ref=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG")
           : > "$RUNNER_TEMP/notes.md"
           if [ "$(jq -r .object.type <<<"$ref")" = tag ]; then
-            gh api "repos/$GITHUB_REPOSITORY/git/tags/$(jq -r .object.sha <<<"$ref")" --jq .message | sed '1,/^$/d' > "$RUNNER_TEMP/notes.md"
+            gh api "repos/$GITHUB_REPOSITORY/git/tags/$(jq -r .object.sha <<<"$ref")" --jq .message | sed '1,/^$/d' | node scripts/release-notes-part.mjs kuraa > "$RUNNER_TEMP/notes.md"
           fi
       # Earlier releases' notes, each from its tag as above (0296): a copy several releases behind shows them all. The
       # merge keeps the older ones, not pre-releases, newest first, 20 at most.
@@ -343,7 +370,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/history"
           git for-each-ref --format='%(objecttype) %(refname:strip=2)' 'refs/tags/v*' | while read -r type tag; do
             [ "$type" = tag ] && [ "$tag" != "$TAG" ] || continue
-            git tag -l --format='%(contents)' "$tag" | sed '1,/^$/d' > "$RUNNER_TEMP/history/$tag.md"
+            git tag -l --format='%(contents)' "$tag" | sed '1,/^$/d' | node scripts/release-notes-part.mjs kuraa > "$RUNNER_TEMP/history/$tag.md"
           done
       - run: node apps/tauri/scripts/updater-manifest.mjs merge manifests
         env:
@@ -664,7 +691,266 @@ jobs:
           url=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json url --jq .url)
           gh api "repos/$GITHUB_REPOSITORY/deployments/$ID/statuses" -f state=success -f environment_url="$url" -f log_url="$RUN" -f description="Kuraa ${TAG#v} published" > /dev/null
 
-  # Not published: a job failed, or the run was cancelled. The deployment says so (the release stays a draft).
+  # Kuraa Notes (0601, 0636): whether it changed since its last release, the newest notes-v<version> tag in the release
+  # commit's history (scripts/notes-changed.mjs: its apps, what builds them, what its host's bundle is made of). All of
+  # the history and its tags; the packages installed, as esbuild reads them to say what the bundle is made of.
+  notes:
+    needs: tag
+    if: needs.tag.outputs.tag != ''
+    runs-on: ubuntu-latest
+    outputs:
+      release: ${{ steps.changed.outputs.release }}
+      since: ${{ steps.changed.outputs.since }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.tag.outputs.tag }}
+          fetch-depth: 0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Whether Kuraa Notes changed
+        id: changed
+        run: node scripts/notes-changed.mjs
+
+  # Its release, a draft until notes-publish: titled "Kuraa Notes <version>", its tag notes-<tag> made on the release
+  # commit once published, and never the latest release (installed copies of Kuraa, and servers, take the latest as
+  # theirs). Its notes the "## Kuraa Notes" section of the release's (scripts/release-notes-part.mjs), then what it was
+  # released with and where to get it. A re-run keeps a draft there.
+  notes-draft:
+    needs: [tag, notes]
+    if: needs.notes.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.tag.outputs.tag }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.tag.outputs.tag }}
+          sparse-checkout: scripts/release-notes-part.mjs
+          sparse-checkout-cone-mode: false
+      - name: A draft release for Kuraa Notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+          SINCE: ${{ needs.notes.outputs.since }}
+        run: |
+          name="notes-$TAG"
+          v="${TAG#v}"
+          if draft=$(gh release view "$name" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2> /dev/null); then
+            if [ "$draft" = true ]; then echo "$name is drafted already: kept."; exit 0; fi
+            echo "::error::$name is published already."
+            exit 1
+          fi
+          pre=""
+          case "$TAG" in *-*) pre="--prerelease" ;; esac
+          ref=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG")
+          : > part.md
+          if [ "$(jq -r .object.type <<<"$ref")" = tag ]; then
+            gh api "repos/$GITHUB_REPOSITORY/git/tags/$(jq -r .object.sha <<<"$ref")" --jq .message | sed '1,/^$/d' | node scripts/release-notes-part.mjs notes > part.md
+          fi
+          {
+            if [ -s part.md ]; then cat part.md; echo; fi
+            echo "Released with [Kuraa $v](https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG), at its version.${SINCE:+ Changed since [$SINCE](https://github.com/$GITHUB_REPOSITORY/releases/tag/$SINCE).}"
+            echo
+            echo "- **Mac** (Apple silicon, macOS 14 or later): Kuraa-Notes-$v-mac-arm64.zip, below; open it and move Kuraa Notes to Applications."
+            echo "- **iPhone**: on TestFlight."
+          } > notes.md
+          gh release create "$name" --repo "$GITHUB_REPOSITORY" --draft --target "$SHA" --title "Kuraa Notes $v" --notes-file notes.md --latest=false $pre
+
+  # The Mac app (apps/notes-mac/scripts/make-app.mjs): its host built for Bare with the pinned libgit2, put together,
+  # signed with the Developer ID (the hardened runtime) and notarized, as Kuraa's desktop app is; zipped (ditto keeps
+  # its links and signature) and added to its draft. Apple silicon alone, as its addons are.
+  notes-mac:
+    needs: [tag, notes-draft]
+    environment:
+      name: release
+      deployment: false
+    permissions:
+      contents: write
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      TAG: ${{ needs.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.tag.outputs.tag }}
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # As pnpm install does, but failing where there is none: the notes host's git.
+      - name: libgit2, as pinned
+        run: node packages/git-native/build/use-pin.mjs
+      - name: The Developer ID certificate, in a keychain
+        env:
+          MAC_CERTIFICATE_P12: ${{ secrets.MAC_CERTIFICATE_P12 }}
+          MAC_CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+        run: |
+          set -eu
+          kc="$RUNNER_TEMP/kuraa-notes.keychain-db"
+          pw=$(openssl rand -hex 24)
+          security create-keychain -p "$pw" "$kc"
+          security set-keychain-settings -lut 21600 "$kc"
+          security unlock-keychain -p "$pw" "$kc"
+          printf '%s' "$MAC_CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$kc" -P "$MAC_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$pw" "$kc" > /dev/null
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          id=$(security find-identity -v -p codesigning "$kc" | sed -n 's/.*"\(Developer ID Application:[^"]*\)".*/\1/p' | head -1)
+          if [ -z "$id" ]; then echo "::error::No Developer ID Application certificate in MAC_CERTIFICATE_P12"; exit 1; fi
+          echo "KURAA_SIGN_IDENTITY=$id" >> "$GITHUB_ENV"
+      - name: Apple's API key, as the file notarizing reads
+        env:
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: printf '%s' "$APPLE_API_KEY_P8" > "$RUNNER_TEMP/apple-api-key.p8"
+      - name: Made, signed and notarized
+        env:
+          APPLE_API_KEY: ${{ runner.temp }}/apple-api-key.p8
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: node apps/notes-mac/scripts/make-app.mjs --sign "$KURAA_SIGN_IDENTITY" --notarize
+      - name: Zipped, added to its draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          zip="Kuraa-Notes-${TAG#v}-mac-arm64.zip"
+          ditto -c -k --keepParent "apps/notes-mac/dist/Kuraa Notes.app" "$zip"
+          gh release upload "notes-$TAG" --repo "$GITHUB_REPOSITORY" --clobber "$zip"
+          echo "**Kuraa Notes (Mac):** $zip added to notes-$TAG." >> "$GITHUB_STEP_SUMMARY"
+
+  # The iPhone app (apps/notes-ios/build.mjs), archived for the App Store and sent to App Store Connect, where TestFlight
+  # takes it, as Kuraa's iPhone app is (the ios job above): signed by hand with the same Apple Distribution certificate,
+  # and an App Store profile for org.kuraa.notes the owner made (NOTES_APP_STORE_PROFILE); xcodebuild sends it as it
+  # exports. Its build number the release commit's count of commits. Without the certificate or the profile in the
+  # environment's secrets, it sends nothing and says so. Not needed by notes-publish.
+  notes-ios:
+    needs: [tag, notes-draft]
+    environment:
+      name: release
+      deployment: false
+    # Xcode 27's image, as the ios job's (ITMS-90725).
+    runs-on: xcode-27
+    timeout-minutes: 90
+    env:
+      TAG: ${{ needs.tag.outputs.tag }}
+    steps:
+      - name: Whether it can be signed
+        env:
+          IOS_DISTRIBUTION_P12: ${{ secrets.IOS_DISTRIBUTION_P12 }}
+          NOTES_APP_STORE_PROFILE: ${{ secrets.NOTES_APP_STORE_PROFILE }}
+        run: |
+          if [ -z "$IOS_DISTRIBUTION_P12" ] || [ -z "$NOTES_APP_STORE_PROFILE" ]; then
+            echo "::warning::No IOS_DISTRIBUTION_P12 or NOTES_APP_STORE_PROFILE in the release environment's secrets: Kuraa Notes for iPhone was not sent to TestFlight (decision 0636 says how to add them)."
+            echo "NOTES_IOS_SKIP=1" >> "$GITHUB_ENV"
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.NOTES_IOS_SKIP != '1'
+        with:
+          ref: ${{ needs.tag.outputs.tag }}
+          # The build number is the count of commits to the release commit: all of them.
+          fetch-depth: 0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: env.NOTES_IOS_SKIP != '1'
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: env.NOTES_IOS_SKIP != '1'
+        with:
+          node-version: 24
+          cache: pnpm
+      - if: env.NOTES_IOS_SKIP != '1'
+        run: pnpm install --frozen-lockfile
+      # libgit2 for an iPhone and for the Simulator, as the ios job builds it, from the same cache.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: env.NOTES_IOS_SKIP != '1'
+        with:
+          path: |
+            packages/git-native/build/work/es-git/target
+            ~/.cargo/registry
+          key: es-git-ios-xcode-27-${{ hashFiles('packages/git-native/build/sources.json', 'packages/git-native/build/es-git.patch', 'packages/git-native/build/build-es-git.mjs') }}
+          restore-keys: es-git-ios-xcode-27-
+      - name: libgit2 for iOS
+        if: env.NOTES_IOS_SKIP != '1'
+        run: |
+          node packages/git-native/build/build-es-git.mjs --target aarch64-apple-ios
+          node packages/git-native/build/build-es-git.mjs --target aarch64-apple-ios-sim
+      - name: The Apple Distribution certificate and Kuraa Notes' App Store profile
+        if: env.NOTES_IOS_SKIP != '1'
+        env:
+          IOS_DISTRIBUTION_P12: ${{ secrets.IOS_DISTRIBUTION_P12 }}
+          IOS_DISTRIBUTION_PASSWORD: ${{ secrets.IOS_DISTRIBUTION_PASSWORD }}
+          NOTES_APP_STORE_PROFILE: ${{ secrets.NOTES_APP_STORE_PROFILE }}
+        run: |
+          set -eu
+          kc="$RUNNER_TEMP/kuraa-notes-ios.keychain-db"
+          pw=$(openssl rand -hex 24)
+          security create-keychain -p "$pw" "$kc"
+          security set-keychain-settings -lut 21600 "$kc"
+          security unlock-keychain -p "$pw" "$kc"
+          printf '%s' "$IOS_DISTRIBUTION_P12" | base64 --decode > "$RUNNER_TEMP/distribution.p12"
+          security import "$RUNNER_TEMP/distribution.p12" -k "$kc" -P "$IOS_DISTRIBUTION_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          rm "$RUNNER_TEMP/distribution.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$pw" "$kc" > /dev/null
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          if ! security find-identity -v -p codesigning "$kc" | grep -q '"Apple Distribution:'; then
+            echo "::error::No Apple Distribution certificate in IOS_DISTRIBUTION_P12"
+            exit 1
+          fi
+          profile="$RUNNER_TEMP/kuraa-notes.mobileprovision"
+          printf '%s' "$NOTES_APP_STORE_PROFILE" | base64 --decode > "$profile"
+          security cms -D -i "$profile" > "$RUNNER_TEMP/profile.plist"
+          uuid=$(plutil -extract UUID raw "$RUNNER_TEMP/profile.plist")
+          name=$(plutil -extract Name raw "$RUNNER_TEMP/profile.plist")
+          team=$(plutil -extract TeamIdentifier.0 raw "$RUNNER_TEMP/profile.plist")
+          for dir in "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" "$HOME/Library/MobileDevice/Provisioning Profiles"; do
+            mkdir -p "$dir"
+            cp "$profile" "$dir/$uuid.mobileprovision"
+          done
+          echo "Profile: $name ($uuid), team $team, until $(plutil -extract ExpirationDate raw "$RUNNER_TEMP/profile.plist")"
+          { echo "KURAA_NOTES_PROFILE=$name"; echo "KURAA_APPLE_TEAM=$team"; } >> "$GITHUB_ENV"
+      - name: Apple's API key, as the upload reads it
+        if: env.NOTES_IOS_SKIP != '1'
+        env:
+          APPLE_API_KEY_P8: ${{ secrets.APPLE_API_KEY_P8 }}
+        run: printf '%s' "$APPLE_API_KEY_P8" > "$RUNNER_TEMP/apple-api-key.p8"
+      - name: Archived and sent to App Store Connect
+        if: env.NOTES_IOS_SKIP != '1'
+        env:
+          APPLE_API_KEY: ${{ runner.temp }}/apple-api-key.p8
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: node apps/notes-ios/build.mjs --archive --upload
+      - name: Said in the run's summary
+        if: env.NOTES_IOS_SKIP != '1'
+        run: echo "**Kuraa Notes (iPhone):** ${TAG#v} ($(git rev-list --count HEAD)) sent to App Store Connect; in TestFlight once Apple has processed it." >> "$GITHUB_STEP_SUMMARY"
+
+  # Its draft published once Kuraa's is (publish) and its Mac app is in it; not the latest release, which stays Kuraa's.
+  # Its tag, notes-<tag>, is made now, on the release commit: the next release compares with it.
+  notes-publish:
+    needs: [tag, publish, notes-draft, notes-mac]
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.tag.outputs.tag }}
+    permissions:
+      contents: write
+    steps:
+      - name: Publish Kuraa Notes' release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release edit "notes-$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest=false
+          echo "**Kuraa Notes:** $(gh release view "notes-$TAG" --repo "$GITHUB_REPOSITORY" --json url --jq .url) published." >> "$GITHUB_STEP_SUMMARY"
+
+  # Not published: a job failed, or the run was cancelled. The deployment says so (the release stays a draft). Kuraa
+  # Notes' jobs are not among those: a failure of theirs leaves Kuraa's release as it is.
   failed:
     needs: [tag, draft, build, manifests, server-key, server, server-sign, publish]
     if: always() && needs.draft.outputs.deployment != '' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))

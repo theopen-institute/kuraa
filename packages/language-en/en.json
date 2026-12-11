@@ -830,6 +830,7 @@
       "permissions.anyoneChoice": "Anyone in the workspace",
       "permissions.asAbove": "As the folder above says",
       "permissions.chooseSomeone": "Choose who can change it.",
+      "permissions.documentTitle": "Who can read this document, and who can change it",
       "permissions.everything": "everything in the workspace",
       "permissions.folderReadAbout": "Only those chosen, and the workspace’s owner, get this folder’s files on their devices. Whoever is added later gets them with their history; whoever is taken out keeps what they had.",
       "permissions.inherit": "As its folder or the workspace says",

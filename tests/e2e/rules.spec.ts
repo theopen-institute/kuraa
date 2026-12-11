@@ -161,7 +161,7 @@ test('an admin says who can change a document; to someone else it is read only, 
   }
 });
 
-test('from a document’s ⋯ menu: an admin says only she can change it; then back to what the workspace says', async ({ browser }) => {
+test('from a document’s settings: an admin says only she can change it; then back to what the workspace says', async ({ browser }) => {
   test.setTimeout(120_000);
   const testnet = await createTestnet(3);
   const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
@@ -193,9 +193,10 @@ test('from a document’s ⋯ menu: an admin says only she can change it; then b
     const bo = await open(b, 'Bo');
     await expect.poll(async () => (await a.host.peers!.people()).people.length, { timeout: 20_000 }).toBe(2);
 
-    // Ada, from the document's ⋯ menu: only she can change it.
+    // Ada, from the document's settings (0646): only she can change it.
     await ada.getByTestId('document-menu-button').click();
-    await ada.getByTestId('menu-permissions').click();
+    await ada.getByTestId('menu-document').click();
+    await ada.getByTestId('document-permissions').click();
     const dialog = ada.getByTestId('permissions-dialog');
     await expect(dialog.getByTestId('permissions-write')).toContainText('As its folder or the workspace says (anyone in the workspace)');
     await dialog.getByTestId('write-me').check();
@@ -207,7 +208,8 @@ test('from a document’s ⋯ menu: an admin says only she can change it; then b
     // Bo: read only; his Permissions… says who can change it, and that admins say.
     await expect(bo.getByTestId('read-only')).toContainText('Only Ada can change this document', { timeout: 20_000 });
     await bo.getByTestId('document-menu-button').click();
-    await bo.getByTestId('menu-permissions').click();
+    await bo.getByTestId('menu-document').click();
+    await bo.getByTestId('document-permissions').click();
     const his = bo.getByTestId('permissions-dialog');
     await expect(his.getByTestId('writers-now')).toContainText('Ada, by the rule for notes.md');
     await expect(his).toContainText('Only the workspace’s admins say who can change what');
@@ -216,7 +218,8 @@ test('from a document’s ⋯ menu: an admin says only she can change it; then b
 
     // Ada sets it back: as the workspace says (no rule of its own). Bo can change it again.
     await ada.getByTestId('document-menu-button').click();
-    await ada.getByTestId('menu-permissions').click();
+    await ada.getByTestId('menu-document').click();
+    await ada.getByTestId('document-permissions').click();
     await dialog.getByTestId('write-inherit').check();
     await dialog.getByTestId('permissions-save').click();
     await expect(dialog).toBeHidden();

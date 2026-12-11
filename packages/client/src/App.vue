@@ -1828,7 +1828,6 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
     <DocumentMenu
       v-if="docMenu && path && type && !viewing"
       :anchor="docMenu.anchor"
-      :shared="sharedWithDevices"
       :read-only="readOnly"
       :name="fileName"
       :type="type"
@@ -1843,7 +1842,6 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       @toggle-format-bar="setFormatBar(!formatBar)"
       @help="toggleHelp"
       @settings="openSettings('document')"
-      @permissions="openPermissions(path!)"
       @remove="void fileActions?.remove(path!)"
       @close="docMenu = null"
     />
@@ -1884,6 +1882,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :owner-off="ownerOff"
       :path="path && type && !viewing && !drafts.has(path) ? path : null"
       :doc-name="path && type && !viewing && !drafts.has(path) ? fileName : null"
+      :shared="sharedWithDevices"
       :header="header"
       :opening="!!path && !drafts.has(path) && !activeView"
       :document-view="() => activeDoc?.view() ?? null"

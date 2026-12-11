@@ -205,9 +205,11 @@ const savingBattery = () => deviceBudget.budget().battery === 'save';
 // You on this computer: an identity made for you from your name, the first time there is one (0038). Once the hub is
 // known, a workspace open or not (0637): someone new has none, and their welcome made no identity until Settings › You
 // was opened, or a workspace joined made one named as git names whoever runs the computer (0066).
+// Made from the name as it is once the host answers, not as it was when asked: a kept name let go of meanwhile (below,
+// askWhoAgain, which then lets go of its hold too) made an identity of it all the same, someone else's name, unasked.
 watch(() => [settings.value.name, hubKnown.value] as const, ([name, isKnown]) => {
   if (!isKnown || !name.trim()) return;
-  void personShellFor(api.value).then((p) => p && ensureIdentity(p, name)).catch(() => undefined);
+  void personShellFor(api.value).then((p) => (p && settings.value.name === name ? ensureIdentity(p, name) : undefined)).catch(() => undefined);
 }, { immediate: true });
 // Never from a name this browser kept alone, where the host has no identity (0637): it may be someone else's, kept by a
 // folder or an address that is now another person's (someone new who left before saying who they are). Held back from

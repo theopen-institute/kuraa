@@ -2,21 +2,10 @@
 // host has answered, and kept where it is going meanwhile; one cut off unanswered settled by the next file list; a
 // file shown renamed or deleted elsewhere followed once its room says so (0136, 0178). The edits its room had that the
 // host never did are carried to the room at its new path by the core's rooms (rooms.ts).
-import { computed, type Ref, type ShallowRef } from 'vue';
-import { ApiError, type HostApi, type TreeFile } from './api.js';
+import { computed } from 'vue';
+import { ApiError } from './api.js';
 import * as L from './layout.js';
-
-export interface RenamesContext {
-  api: Readonly<Ref<HostApi>>;
-  /** The host's list of files, by path. */
-  fileByPath: Readonly<Ref<ReadonlyMap<string, TreeFile>>>;
-  layout: ShallowRef<L.Layout>;
-  refreshTree: () => Promise<void>;
-  /** The tabs, and where the person was in each, follow a file or folder renamed or moved (tab places). */
-  followRename: (from: string, to: string, skip?: (t: L.Tab) => boolean) => void;
-  /** The panes kept for this browser (with the renames not yet answered as made). */
-  keepLayout: () => void;
-}
+import { useShellState } from './shellState.js';
 
 /**
  * Renames and moves made here that the host has not answered yet: their tabs follow them once it has (filesApi),
@@ -27,8 +16,13 @@ export interface RenamesContext {
 /** A rename or move asked of the host: `cut` once its request is cut off unanswered. */
 export interface Renaming { from: string; to: string; cut?: boolean }
 
-export function useRenames(ctx: RenamesContext) {
-  const { api, fileByPath, layout, refreshTree, followRename, keepLayout } = ctx;
+/**
+ * Takes the window's shared state (0635): the host, its files by path, the panes; the file list asked again, and the
+ * tabs following a rename and the panes kept (tabPlaces.ts), late-bound. Gives it the renames on their way.
+ */
+export function useRenames() {
+  const state = useShellState();
+  const { api, fileByPath, layout, refreshTree, followRename, keepLayout } = state;
 
   const renaming = new Set<Renaming>();
   /** Renames whose answer never came, settled by a file list: the tabs follow where it was made; kept as they are where not. */
@@ -96,5 +90,6 @@ export function useRenames(ctx: RenamesContext) {
       },
     }) as typeof a;
   });
+  state.give({ renaming: () => renaming, settleCutOff });
   return { renaming, settleCutOff, followGone, filesApi };
 }

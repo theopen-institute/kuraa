@@ -27,7 +27,8 @@
       "editor.underTitle": "1.0",
       "shell.settings": "1.0",
       "shell.tabs": "2.0",
-      "kuraa.workspace-index": "1.0"
+      "kuraa.workspace-index": "1.0",
+      "kuraa.format": "4.5"
     },
     "provides": {
       "shapes.definitions": "1.1",

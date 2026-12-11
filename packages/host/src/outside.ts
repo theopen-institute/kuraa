@@ -72,6 +72,9 @@ export class OutsideChanges {
         // The host's own temporary files, gone (renamed over their file) before the watcher can look: each would have it
         // read the whole folder again, to learn what became of a name it never knew (chokidar 6).
         ignore: (rel) => TEMPORARY_NAME.test(rel),
+        // A commit or a switch made while the folders were still being watched (a large folder takes a while on Linux,
+        // where each is watched by itself) is heard nowhere: git looked at once they all are (0613 M2).
+        ready: () => void this.host.checkGit(),
       });
     } catch (err) {
       this.host.log(`file watching unavailable: ${err}`);

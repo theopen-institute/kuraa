@@ -76,6 +76,8 @@ export interface HearingContext {
   tellPresence(): void;
   /** Tell a device which of this computer's other workspaces it is in (tunnels.ts, sayAlso). */
   sayAlso(link: PeerLink): void;
+  /** Where this device's branches are, told a device let in that missed their moving while it was not (node.ts, refsMissed). */
+  refsMissed(link: PeerLink): void;
   log(m: string): void;
   logUnlessClosing(e: Error): void;
 }
@@ -298,5 +300,8 @@ export class Hearing {
     this.ctx.sayAlso(link);
     // Its hello said what this device offered before its offers were made (it was let in after they changed, 0368): said again.
     this.ctx.saying.letIn(link);
+    // Its hello said where this device's branches were before they moved, and their moving was said only to devices let
+    // in: said now, or it would think itself up to date with this one until they moved again.
+    this.ctx.refsMissed(link);
   }
 }

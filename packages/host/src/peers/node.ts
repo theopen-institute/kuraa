@@ -621,6 +621,7 @@ export class PeerNode {
       sayHealth: (link) => this.transfer.sayHealth(link),
       tellPresence: () => this.reaching.tellPresence(),
       sayAlso: (link) => this.sayAlso(link),
+      refsMissed: (link) => void this.refsMissed(link).catch((e: Error) => this.logUnlessClosing(e)),
       log: (m) => this.o.log(m),
       logUnlessClosing: (e) => this.logUnlessClosing(e),
     });
@@ -1289,15 +1290,38 @@ export class PeerNode {
     return this.o.data === false ? Promise.resolve({}) : dataRefs(this.o.git);
   }
 
+  /**
+   * Links not let in yet when this device's branches moved (broadcastRefs): their hello may have gone before the move,
+   * saying where the branches were, and nothing said it since. Told as each is let in (refsMissed).
+   */
+  private readonly refsUnsaid = new WeakSet<PeerLink>();
+
   /** Tell every connected device where this one's branches and device data are, and the spaces each may read (0066). */
   async broadcastRefs(heads: Record<string, string>, data: Record<string, string>): Promise<void> {
     // The spaces read once, and each device told those its person may read (0071: not once for each device).
     const listed = await this.o.git.refs(SPACES);
-    for (const link of this.links.values()) if (link.accepted && !this.removedKeys.has(link.key)) link.send({ type: 'refs', heads, data, spaces: await this.access.spaceHeads(link.key, listed) });
+    for (const link of this.links.values()) {
+      if (this.removedKeys.has(link.key)) continue;
+      if (link.accepted) link.send({ type: 'refs', heads, data, spaces: await this.access.spaceHeads(link.key, listed) });
+      else if (!link.closed) this.refsUnsaid.add(link);
+    }
     // Phones away that lack them, woken (0400): not one connected now (told just now), nor one out of the workspace.
     const here = new Set([...this.links.values()].filter((l) => l.accepted && !l.closed).map((l) => l.key));
     for (const k of this.removedKeys) here.add(k);
     this.saying.wakes.changed(heads, here);
+  }
+
+  /**
+   * A device let in on a link this device's branches moved while it was not (refsUnsaid): told where they are now. Its
+   * hello there said where they were before, and the device, thinking itself up to date, would fetch nothing until
+   * they moved again (your workspaces, 0376: an entry written once, never read on your other computer).
+   */
+  private async refsMissed(link: PeerLink): Promise<void> {
+    if (!this.refsUnsaid.delete(link)) return;
+    await link.said;
+    const [heads, data] = await Promise.all([this.heads(), this.dataRefs()]);
+    if (link.closed || this.removedKeys.has(link.key)) return;
+    link.send({ type: 'refs', heads, data, spaces: await this.access.spaceHeads(link.key) });
   }
 
   /** Tell every connected device something. */

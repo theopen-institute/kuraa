@@ -22,6 +22,8 @@ import { dirname, join, resolve } from 'node:path';
 import semver from 'semver';
 import table from '@kuraa-writer/host/shared-modules.json' with { type: 'json' };
 import { loadComponents, manifestProblem, repositoryAt, startHost, type RunningHost } from '@kuraa-writer/host';
+import { standardTypes } from '@kuraa-writer/formats';
+import { standardFormatServices } from '@kuraa-writer/formats/host';
 import { importProblems } from './built.js';
 import { classProblems } from './classes.js';
 import { KIT_POINTS, KIT_RETIRED, KITS } from './kits.js';
@@ -179,7 +181,7 @@ export async function startTestHost(o: { components: string[]; files?: { [path: 
   }
   let running: RunningHost;
   try {
-    running = await startHost({ dir, features: [], run: { engines: [], components: o.components.map((c) => resolve(c)) } });
+    running = await startHost({ dir, types: standardTypes, formatServices: standardFormatServices, features: [], run: { engines: [], components: o.components.map((c) => resolve(c)) } });
   } catch (e) {
     rmSync(dir, { recursive: true, force: true });
     throw e;

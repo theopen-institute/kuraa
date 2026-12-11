@@ -18,7 +18,7 @@ import { contribute, defineHost, type PersonContext } from '@kuraa-writer/host-k
 import { REFERENCE_SOURCES, type CslItem, type ReferenceItem, type ReferenceSource } from '@kuraa-writer/references/contract';
 import referencesFeature from '@kuraa-writer/references';
 import referencesPackage from '@kuraa-writer/references/package.json' with { type: 'json' };
-import { startHost, type HostTimings, type RunningHost } from '../src/index.js';
+import { startHost, type HostTimings, type RunningHost } from './kuraa-host.js';
 import { libraryFeature } from '@kuraa-writer/library';
 import { fileFeature } from '@kuraa-writer/references-file';
 import filePackage from '@kuraa-writer/references-file/package.json' with { type: 'json' };

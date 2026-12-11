@@ -20,6 +20,8 @@ import { gzipSync } from 'node:zlib';
 import crypto from 'hypercore-crypto';
 import createTestnet from 'hyperdht/testnet.js';
 import { initWorkspace, personKeys, startHost } from '@kuraa-writer/host';
+import { standardTypes } from '@kuraa-writer/formats';
+import { standardFormatServices } from '@kuraa-writer/formats/host';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DIST = join(HERE, 'dist');
@@ -190,7 +192,7 @@ async function main(): Promise<void> {
   const person = await keys.createPerson('Measure', join(ROOT, 'source-person.json'));
   const sourceDir = join(ROOT, 'source');
   cpSync(large, sourceDir, { recursive: true });
-  const source = await startHost({ dir: sourceDir, timings: FAST, peers: { bootstrap: testnet.bootstrap as never, person, signing: crypto.keyPair() } });
+  const source = await startHost({ dir: sourceDir, types: standardTypes, formatServices: standardFormatServices, timings: FAST, peers: { bootstrap: testnet.bootstrap as never, person, signing: crypto.keyPair() } });
   try {
     for (const runtime of ['node', 'bare'] as Runtime[]) {
       const first = await start(runtime, { KURAA_HOST_DIR: join(mkdtempSync(join(ROOT, 'first-')), 'w') });

@@ -144,17 +144,18 @@ and why, for a later round:
   focus, the panes' bodies as drop targets and `paneStyle` (about 50). And the one `ShellState` provided at the root
   (not a move): the shared refs (hub and api, ready, the workspace, files, layout, settings, notices, the person) in
   one place, with late-bound members for what later composables give (`refreshTree`, `select`, drafts), as tree, new
-  files, renames and tab places need each other; then each composable taking it, one a merge.
+  files, renames and tab places need each other; then each composable taking it, one a merge. *Begun ([0635](0635-the-windows-shared-state-shellstate.md), shell-state): the state provided, the four of the cycle
+  switched; the rest as chats edit them, listed there.*
 - **`featureHost.ts`** (754): navigation with the starting of parts (`navFeatures`, `startable`, the activation watch,
   `navigationSurfaces`, `navigation`, `fallback`, `slotOffers`). The options, `coreHost` and the `app` object hold the
   file together and stay.
 - **`strings.ts`** (74): `common` (used by about 40 files) and `connectionLabel` stay; each section's functions become a
   `message()` (plurals, lists, dates through `Intl`), 0269 step 2, a section at a time. language-en's sources.ts finds
   the core's words by `packages/*/src/strings.ts` and the word `messages(`: were `common` to leave strings.ts, en.json
-  would lose the core's words without a sound; `strings/*.ts` in that glob would make it sure.
+  would lose the core's words without a sound; `strings/*.ts` in that glob would make it sure. *Done (shell-state, 0635).*
 - **`person.ts`, `node.ts`, `policy.ts`**: nothing worth splitting. person.ts's rest (the secret kept and read, the
   identity read and written, the recovery key, the identity lines, sign-out) is one tightly linked whole; node.ts's is
   `start()`, the constructor's wiring and `connected`; policy.ts's is the `Policy` view itself.
 - **The host's default formats** (0474 §5, [0633](0633-the-servers-own-code-out-of-the-hub.md)): the host falls back
   to `@kuraa-writer/formats` where it is given no types; 253 host starts in tests and specs rely on it, and the four
-  programs that start a host would each give the formats, their manifests beside their types. A change of its own.
+  programs that start a host would each give the formats, their manifests beside their types. A change of its own. *Done (host-formats, [0634](0634-the-host-without-kuraas-own-formats.md)).*

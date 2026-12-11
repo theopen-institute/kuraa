@@ -9,7 +9,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { startHost, type RunningHost } from '../../packages/host/src/index.js';
+import { startHost, type RunningHost } from '../../packages/host/test/kuraa-host.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 import { E2E } from './env.js';
 import { componentsTab, openSettings } from './settings.js';

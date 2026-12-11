@@ -8,7 +8,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import createTestnet from 'hyperdht/testnet.js';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startHub, type RunningHub } from '../src/index.js';
+import { startHub, type RunningHub } from './kuraa-host.js';
 
 const held = vi.hoisted(() => ({ next: null as null | { reached: () => void; release: Promise<void> } }));
 vi.mock('../src/files.js', async (importOriginal) => {

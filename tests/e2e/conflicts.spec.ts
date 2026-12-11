@@ -8,7 +8,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { startHost } from '../../packages/host/src/index.js';
+import { startHost } from '../../packages/host/test/kuraa-host.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 
 // Contexts a test opens are closed when it ends: left open, each keeps a page connected to the host for the rest of the run.

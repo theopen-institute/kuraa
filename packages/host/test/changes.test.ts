@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import WebSocket from 'ws';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
-import { startHost, startHub, type RunningHost, type RunningHub } from '../src/index.js';
+import { startHost, startHub, type RunningHost, type RunningHub } from './kuraa-host.js';
 import { giveWorkspaceId, withBackups } from './backupStore.js';
 
 /** Git served to git (/git: a clone, a push over HTTP) is the git program's (0248): a host with none, as a phone (0260), serves none. */

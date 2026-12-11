@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DeviceHub, DevicePeople, FIRST, startHub } from '../../packages/host/src/index.js';
+import { DeviceHub, DevicePeople, FIRST, startHub } from '../../packages/host/test/kuraa-host.js';
 import { createPerson, exportPerson, readPerson, severalPeople } from '../../packages/host/src/peers/person.js';
 import { standardFeatures } from '../../packages/features/src/index.js';
 import { openYourSettings } from './sidebar.js';

@@ -12,7 +12,7 @@ import { contribute, defineHost, type Download } from '@kuraa-writer/host-kit';
 import { standardManifests } from '@kuraa-writer/features';
 import { readAloudFeature } from '@kuraa-writer/read-aloud';
 import { saying, VOICES, type VoiceSource } from '@kuraa-writer/read-aloud/contract';
-import { startHost, type RunningHost } from '../src/index.js';
+import { startHost, type RunningHost } from './kuraa-host.js';
 
 const FAST = { flushMs: 150, idleCommitMs: 500, maxCommitMs: 5000, dropMs: 400 };
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();

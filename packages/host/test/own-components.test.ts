@@ -13,7 +13,7 @@ import { loadComponents } from '../src/component-packages.js';
 
 /** A package of this repository's, by its name: its folder (as a component's folder is named, `--component <path>`). */
 const dirOf = (name: string) => fileURLToPath(new URL(`../../${name.slice('@kuraa-writer/'.length)}`, import.meta.url));
-const packageJson = (name: string) => JSON.parse(readFileSync(`${dirOf(name)}/package.json`, 'utf8')) as { dependencies?: Record<string, string>; kuraa?: { runtimes?: string[] } };
+const packageJson = (name: string) => JSON.parse(readFileSync(`${dirOf(name)}/package.json`, 'utf8')) as { dependencies?: Record<string, string>; kuraa?: { runtimes?: string[]; page?: string } };
 
 /** What the standard lists are made of: the packages each list's package depends on, and the page's block renderer. */
 const LISTS = ['@kuraa-writer/features', '@kuraa-writer/run-components', '@kuraa-writer/formats'];
@@ -38,7 +38,10 @@ describe('Kuraa’s own components, as components from elsewhere (0333)', () => 
     expect(loaded.languages.map((l) => l.pack.locale)).toContain('en');
     // Each feature's client half, and each format's page half, found; the block renderer the page's alone.
     const clients = new Set(loaded.clients.map((c) => c.id));
-    for (const f of standardFeatures) expect(clients.has(f.id), f.id).toBe(true);
+    // A feature that runs on the host alone (system search, 0629: a person part, nothing in the page) brings none.
+    const paged = standardFeatures.filter((f) => packageJson(`@kuraa-writer/${f.id}`).kuraa?.page);
+    expect(paged.length).toBeGreaterThan(standardFeatures.length / 2);
+    for (const f of paged) expect(clients.has(f.id), f.id).toBe(true);
     for (const id of ['format-pandoc', 'format-rmarkdown', 'format-text', 'format-pdf', 'format-image', 'format-epub', 'format-office', 'blocks-mermaid']) expect(clients.has(id), id).toBe(true);
     expect(loaded.components.filter((c) => c.brings.includes('client')).length).toBe(loaded.clients.length);
   });

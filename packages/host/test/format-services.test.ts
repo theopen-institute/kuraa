@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import type { ShownType } from '@kuraa-writer/kernel';
 import { standardTypes } from '@kuraa-writer/formats';
 import type { FormatDownload, FormatService, FormatServiceContext } from '@kuraa-writer/format-kit/host';
-import { startHost, type RunningHost } from '../src/index.js';
+import { startHost, type RunningHost } from './kuraa-host.js';
 
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 

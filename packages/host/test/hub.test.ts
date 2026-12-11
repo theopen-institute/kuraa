@@ -10,7 +10,7 @@ import { Transform } from 'prosemirror-transform';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { connectHeadless } from '@kuraa-writer/session-prosemirror/testing';
-import { EMPTY_TOKEN, Hub, OWNER_OFF, SettingsStore, slugOf, startHost, startHub, type RunningHost, type RunningHub } from '../src/index.js';
+import { EMPTY_TOKEN, Hub, OWNER_OFF, SettingsStore, slugOf, startHost, startHub, withFormats, type RunningHost, type RunningHub } from './kuraa-host.js';
 import { isLoopback } from '../src/hub.js';
 import { gateFor, hostAllowed } from '../src/origins.js';
 
@@ -193,6 +193,15 @@ describe('a hub', () => {
     for (const token of ['', '  ']) expect(() => new Hub({ root, host: '0.0.0.0', token })).toThrow(EMPTY_TOKEN);
     expect(EMPTY_TOKEN).toContain('KURAA_TOKEN');
     expect(new Hub({ root }).token).toMatch(/^[\w-]{24}$/);
+  });
+
+  it('has the formats its program gives it, none of its own: Kuraa’s, with what their manifests acknowledge (0634)', async () => {
+    const root = temp('kuraa-hub-formats-');
+    const names = async (hub: Hub) => (await hub.acknowledgments()).map((a) => a.name);
+    // Given none: no format's service, no format's manifest.
+    expect(await names(new Hub({ root }))).toEqual([]);
+    // Given Kuraa's, as its programs give them: office's service (LibreOffice) and format-pdf's manifest (PDF.js).
+    expect(await names(new Hub({ root, hosts: withFormats({}) }))).toEqual(['LibreOffice', 'PDF.js']);
   });
 
   it('gives the owner’s features only listening on this computer alone, and says why not', async () => {

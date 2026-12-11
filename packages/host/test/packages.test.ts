@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { podmanWorks } from '@kuraa-writer/env-podman';
 import type { RunRecord } from '@kuraa-writer/run-kit';
-import { startHost, type RunningHost } from '../src/index.js';
+import { startHost, type RunningHost } from './kuraa-host.js';
 import { STANDARD_CODE, withCode } from './code-features.js';
 
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();

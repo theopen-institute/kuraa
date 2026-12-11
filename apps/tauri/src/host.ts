@@ -53,6 +53,8 @@ import { deviceEntry, DevicePeople, FIRST, defaultWorkspacesFolder, endChildGrou
 import { jsonLines } from '@kuraa-writer/host/json-lines';
 import { nodeFeatures, nodeManifests } from '@kuraa-writer/run-components';
 import { standardFeatures, standardManifests } from '@kuraa-writer/features';
+import { standardTypes } from '@kuraa-writer/formats';
+import { standardFormatManifests, standardFormatServices } from '@kuraa-writer/formats/host';
 import { standardLanguages } from '@kuraa-writer/language-en';
 import { personHub, personWindow } from './person-windows.js';
 import { updateHold } from './update-hold.js';
@@ -192,8 +194,11 @@ async function hubFor(person: PersonStart): Promise<DeviceHubFor> {
       withoutComponents: flags['without-components'] === true,
       // What only flags set: more components, the sandbox, the Podman program, engines named; and tests' timings.
       hosts: {
+        // Kuraa's formats (0634: the host has none of its own), their services and manifests.
+        types: standardTypes,
+        formatServices: standardFormatServices,
         features: [...standardFeatures, ...nodeFeatures],
-        manifests: [...standardManifests, ...nodeManifests],
+        manifests: [...standardManifests, ...nodeManifests, ...standardFormatManifests],
         languages: standardLanguages,
         run: {
           ...(engines ? { engines } : {}),

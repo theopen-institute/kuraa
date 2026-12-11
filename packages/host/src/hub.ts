@@ -36,7 +36,6 @@ import { homedir } from 'node:os';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
-import { standardTypes } from '@kuraa-writer/formats';
 import { knownFeatures } from './feature-shape.js';
 import type { Acknowledgment } from '@kuraa-writer/kernel/acknowledgments';
 import { DEFAULT_POLICY } from '@kuraa-writer/run-kit';
@@ -703,7 +702,7 @@ export class Hub {
       // here to name, and the workspaces you are in are listed by your computers (0376), not by a seat: it asks them,
       // as you confirm in your browser (0467).
       this.you = new YouKeeper({
-        dir: this.o.you.dir, peers: () => this.peerOptions(), types: this.o.hosts?.types ?? standardTypes, seat: seatYou,
+        dir: this.o.you.dir, peers: () => this.peerOptions(), types: this.o.hosts?.types ?? [], seat: seatYou,
         ...(this.o.hosts?.timings ? { timings: this.o.hosts.timings } : {}), log: (m) => this.log(m),
         changed: () => {
           for (const h of this.hosts.values()) {
@@ -719,7 +718,7 @@ export class Hub {
     } else if (this.o.you && this.owner && !this.o.server) {
       this.you = new YouKeeper({
         // A seat of yours asking for your workspaces (0467): answered by this computer, which can open their list.
-        dir: this.o.you.dir, peers: () => ({ ...this.peerOptions(), yoursAnswer: (asker, ask) => this.yourWorkspaces.answerSeat(asker, ask) }), types: this.o.hosts?.types ?? standardTypes,
+        dir: this.o.you.dir, peers: () => ({ ...this.peerOptions(), yoursAnswer: (asker, ask) => this.yourWorkspaces.answerSeat(asker, ask) }), types: this.o.hosts?.types ?? [],
         ...(this.o.hosts?.timings ? { timings: this.o.hosts.timings } : {}), log: (m) => this.log(m),
         // pnpm dev's (0582): only read, as the desktop app keeps it.
         ...(this.o.you.readOnly ? { readOnly: true } : {}),
@@ -1860,7 +1859,7 @@ export class Hub {
       defaultWorkspaces: resolve(this.defaultRoot()),
       defaultDataDir: store.defaultDataDir,
       environments,
-      formats: (this.o.hosts?.types ?? standardTypes).map((t) => ({ id: t.id, label: t.label })),
+      formats: (this.o.hosts?.types ?? []).map((t) => ({ id: t.id, label: t.label })),
       features: knownFeatures(this.o.hosts?.features, this.o.hosts?.manifests).map((f) => ({ id: f.id, label: f.label, description: f.description ?? '', ...(f.scope !== 'workspace' ? { scope: f.scope } : {}), ...(f.category ? { category: f.category } : {}) })),
       canAdd: this.canAdd,
       components: this.o.hosts?.components ?? [],

@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { contribute, defineRoute, contributionPoint, pointsServed, servedProblems, translation, type PointsServed } from '@kuraa-writer/feature-kit';
 import { defineHost, route, type BaseContext, type WorkspaceContext } from '@kuraa-writer/host-kit';
-import { CORE_POINTS, manifestProblem, startHost, type RunningHost } from '../src/index.js';
+import { CORE_POINTS, manifestProblem, startHost, type RunningHost } from './kuraa-host.js';
 import { manifestOf } from './manifest-of.js';
 
 // test.example 1 and 2: what the core gives (its service), and what a provider gives it (its contract).

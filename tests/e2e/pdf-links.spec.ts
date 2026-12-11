@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { DEVICE_KINDS, type DeviceConnection, type DeviceHighlight, type DeviceInk, type SentItem } from '../../packages/devices/src/contract.js';
 import { contribute, defineHost, type PersonContext } from '../../packages/host-kit/src/index.js';
 import { REFERENCE_SOURCES, type PdfMarkWrite, type ReferenceItem, type ReferenceSource } from '../../packages/references/src/contract.js';
-import { startHost, type RunningHost } from '../../packages/host/src/index.js';
+import { startHost, type RunningHost } from '../../packages/host/test/kuraa-host.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 import { showView } from './sidebar.js';
 

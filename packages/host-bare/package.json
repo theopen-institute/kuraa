@@ -10,6 +10,7 @@
   "devDependencies": {
     "@kuraa-writer/features": "workspace:*",
     "@kuraa-writer/format-pandoc": "workspace:*",
+    "@kuraa-writer/formats": "workspace:*",
     "@kuraa-writer/git-native": "workspace:*",
     "@kuraa-writer/host": "workspace:*",
     "@kuraa-writer/kernel": "workspace:*",

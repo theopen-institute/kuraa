@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { contribute, defineHost, NOTICES, type NoticeEvent } from '@kuraa-writer/host-kit';
 import { HostFeatures } from '../src/features.js';
-import { loadComponents, manifestProblem, SettingsStore, startHost, startHub, type RunningHost, type RunningHub } from '../src/index.js';
+import { loadComponents, manifestProblem, SettingsStore, startHost, startHub, type RunningHost, type RunningHub } from './kuraa-host.js';
 import { manifestOf } from './manifest-of.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };

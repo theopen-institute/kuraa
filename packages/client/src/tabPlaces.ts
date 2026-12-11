@@ -1,9 +1,9 @@
 // The panes and where you were in each tab, kept for you in this browser per workspace (0178, App.vue's): read as a
 // workspace is shown, written as they change, followed through a rename or move, and put back as a tab is shown.
-import { nextTick, onBeforeUnmount, shallowRef, watch, type Ref, type ShallowRef } from 'vue';
+import { nextTick, onBeforeUnmount, shallowRef, watch } from 'vue';
 import { browserStorage, type Json } from '@kuraa-writer/page-kit';
-import type { HostApi } from './api.js';
 import * as L from './layout.js';
+import { useShellState } from './shellState.js';
 
 /** The file this tab had open, per workspace, before the main area had panes: opened as the first tab, once. */
 const OPEN_KEY = 'kuraa:open-file';
@@ -20,26 +20,24 @@ const LAYOUT_KEY = 'kuraa:layout';
 export type TabPlace = { editor?: Json; scroll?: number; shown?: unknown };
 const PLACES_KEY = 'kuraa:tab-places';
 
+/**
+ * The window's shared state (0635) gives the rest: the host, the workspace chosen (whose panes these are), the panes; the
+ * new documents with no file yet (not kept, 0097), the renames not yet answered (kept as made), and the file list told the
+ * panes were read as kept from before (it closes the tabs of files gone since), late-bound.
+ */
 export interface TabPlacesContext {
-  api: Readonly<Ref<HostApi>>;
-  /** The workspace chosen, whose panes these are. */
-  chosen: Readonly<Ref<string | null>>;
-  layout: ShallowRef<L.Layout>;
   tabOf: (group: string) => L.Tab | null;
   placeKey: (tab: string, t: L.TabTarget) => string;
   placeKeyOf: (t: L.Tab | null) => string | null;
   /** Each pane's document's place kept now, before a rename moves its tab (documentTabs.ts). */
   keepPlaces: () => void;
-  /** New documents with no file yet (0097): not kept. */
-  drafts: Readonly<Ref<Set<string>>>;
-  /** Renames and moves made here that the host has not answered yet: kept as made. */
-  renaming: () => Iterable<{ from: string; to: string }>;
-  /** The panes were read as kept from before: the next file list closes the tabs of files gone since. */
-  layoutRestored: () => void;
 }
 
+/** Gives the window's shared state the tabs following a rename and the panes kept (followRename, keepLayout). */
 export function useTabPlaces(ctx: TabPlacesContext) {
-  const { api, chosen, layout, tabOf, placeKey, placeKeyOf, drafts } = ctx;
+  const state = useShellState();
+  const { api, chosen, layout } = state;
+  const { tabOf, placeKey, placeKeyOf } = ctx;
 
   let tabPlaces = new Map<string, TabPlace>();
   function readPlaces(key: string): Map<string, TabPlace> {
@@ -166,7 +164,7 @@ export function useTabPlaces(ctx: TabPlacesContext) {
     layout.value = placed?.layout ?? kept;
     layoutOf = key;
     panesOf.value = key.slice(LAYOUT_KEY.length + 1);
-    ctx.layoutRestored();
+    state.layoutRestored();
     tabPlaces = readPlaces(`${PLACES_KEY}:${key.slice(LAYOUT_KEY.length + 1)}`);
     if (placed && source?.place) keepPlace(placeKey(placed.tab, source.target), source.place);
   }, { immediate: true });
@@ -174,8 +172,8 @@ export function useTabPlaces(ctx: TabPlacesContext) {
   // the page it was over.
   function keepLayout() {
     if (layoutOf !== layoutKey()) return;
-    let kept = L.closeWhere(L.closePeek(layout.value), (t) => t.kind === 'file' && drafts.value.has(t.path));
-    for (const m of ctx.renaming()) kept = L.renamed(kept, m.from, m.to);
+    let kept = L.closeWhere(L.closePeek(layout.value), (t) => t.kind === 'file' && state.drafts().has(t.path));
+    for (const m of state.renaming()) kept = L.renamed(kept, m.from, m.to);
     browserStorage().local.set(layoutOf, JSON.stringify(kept));
   }
   /**
@@ -184,7 +182,7 @@ export function useTabPlaces(ctx: TabPlacesContext) {
    */
   let held = false;
   let heldTimer: ReturnType<typeof setTimeout> | undefined;
-  watch([layout, drafts], () => {
+  watch([layout, () => state.drafts()], () => {
     clearTimeout(heldTimer);
     if (held) heldTimer = setTimeout(keepLayout, 500);
     else keepLayout();
@@ -215,5 +213,6 @@ export function useTabPlaces(ctx: TabPlacesContext) {
     layout.value = L.single();
   }
 
+  state.give({ followRename, keepLayout });
   return { tabPlace, keepPlace, keepDocumentPlace, followRename, placeOf, folderScrolled, keepLayout, leaveLayout, holdLayout, panesOf };
 }

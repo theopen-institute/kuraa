@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { linksFeature } from '@kuraa-writer/links';
 import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session-prosemirror/testing';
-import { startHost, type RunningHost } from '../src/index.js';
+import { startHost, type RunningHost } from './kuraa-host.js';
 import { standardManifests } from '@kuraa-writer/features';
 
 const ANA = { name: 'Ana Lima', email: 'ana@example.org', color: '#d33' };

@@ -7,7 +7,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { pandocWasm, typstParts } from '@kuraa-writer/render-pandoc';
-import { startHost, type RunningHost } from '../src/index.js';
+import { startHost, type RunningHost } from './kuraa-host.js';
 import type { RenderInfo, RenderState } from '../src/renders.js';
 import { PANDOC, withCode } from './code-features.js';
 

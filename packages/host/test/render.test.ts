@@ -16,7 +16,7 @@ import { strFromU8, unzipSync } from 'fflate';
 import { PDFDocument } from 'pdf-lib';
 import type { Renderer, RendererContext, RenderRequest, RenderResult } from '@kuraa-writer/run-kit';
 import type { MadeFrom } from '@kuraa-writer/run-kit';
-import { startHost, type RunningHost, type RunOptions } from '../src/index.js';
+import { startHost, type RunningHost, type RunOptions } from './kuraa-host.js';
 import { Renders, type RenderInfo, type RenderState } from '../src/renders.js';
 import type { Runner } from '../src/runner.js';
 import { Downloads } from '../src/downloads.js';

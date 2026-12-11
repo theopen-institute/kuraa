@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { SEAT_OWNER_OFF, SettingsStore, startHub, type RunningHub } from '../src/index.js';
+import { SEAT_OWNER_OFF, SettingsStore, startHub, type RunningHub } from './kuraa-host.js';
 import { findHubRoute, gatesOf, HUB_ROUTES, SERVER_ROUTES, type Gate, type HubRoute } from '../src/hub-routes.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };

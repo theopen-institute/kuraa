@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { BYTES, defineRoute, ASKED_BY } from '@kuraa-writer/feature-kit';
 import { defineHost, route, type WorkspaceContext } from '@kuraa-writer/host-kit';
-import { startHost, type RunningHost } from '../src/index.js';
+import { startHost, type RunningHost } from './kuraa-host.js';
 import { manifestOf } from './manifest-of.js';
 
 const ADA = { name: 'Ada', email: 'ada@example.org', color: '#123456' };

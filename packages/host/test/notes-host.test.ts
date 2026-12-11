@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
-import { initWorkspace, joinWorkspace, startHost, type RunningHost } from '../src/index.js';
+import { initWorkspace, joinWorkspace, startHost, type RunningHost } from './kuraa-host.js';
 import { askToBeYours, startNotesHost, type NotesHost } from '../src/notes-host.js';
 import { redeemPairing } from '../src/peers/pairing.js';
 import { createPerson, readPerson, signingFile, signingKey, vouchFor } from '../src/peers/person.js';

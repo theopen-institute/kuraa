@@ -23,7 +23,7 @@ const SHAPES_NOW = defineRoute({ method: 'GET', path: 'shapes', reply: z.object(
 const COUNTS = defineRoute({ method: 'GET', path: 'counts', reply: z.object({ counts: z.array(z.string()) }) });
 const PING = defineRoute({ method: 'GET', path: 'ping', reply: z.string() });
 import { searchFeature } from '@kuraa-writer/search';
-import { startHost, type RunningHost } from '../src/index.js';
+import { startHost, type RunningHost } from './kuraa-host.js';
 import { keptInWorkspace } from '../src/feature-disk.js';
 import { checkFeatures } from '../src/feature-shape.js';
 import { manifestOf } from './manifest-of.js';

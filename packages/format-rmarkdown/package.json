@@ -24,6 +24,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./package.json": "./package.json",
     "./editor": "./src/editor/index.ts",
     "./page-half": "./src/editor/component.ts"
   },

@@ -9,7 +9,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { podmanWorks } from '@kuraa-writer/env-podman';
-import { startHost, type RunningHost } from '../src/index.js';
+import { startHost, type RunningHost } from './kuraa-host.js';
 import type { RenderInfo, RenderState } from '../src/renders.js';
 import type { ToolInfo } from '../src/tools.js';
 import { STANDARD_CODE, withCode } from './code-features.js';

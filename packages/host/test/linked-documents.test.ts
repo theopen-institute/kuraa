@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startHost, type RunningHost } from '../src/index.js';
+import { startHost, type RunningHost } from './kuraa-host.js';
 import { FILE_LIST_KEPT_MS, headersKept, linkedBy } from '../src/linked-documents.js';
 
 const linked = (title: string) => `---\ntitle: ${title}\nzotero-note: "note-${title}"\n---\n\nText.\n`;

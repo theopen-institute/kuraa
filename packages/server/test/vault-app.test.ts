@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { startHost, type RunningHost } from '@kuraa-writer/host';
+import { startHost, type RunningHost } from '../../host/test/kuraa-host.js';
 import { Accounts } from '../src/accounts.js';
 import type { Mail } from '../src/mail.js';
 import { Web } from '../src/web.js';

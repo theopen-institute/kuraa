@@ -15,6 +15,8 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
+import { standardTypes } from '@kuraa-writer/formats';
+import { standardFormatServices } from '@kuraa-writer/formats/host';
 import { initWorkspace, repositoryAt, startHost, type RunningHost } from '@kuraa-writer/host';
 
 const FAST = { flushMs: 100, idleCommitMs: 300, maxCommitMs: 2000 };
@@ -59,7 +61,7 @@ export async function bench(o: { dir: string; files: number; rounds: number; say
   const token = randomBytes(18).toString('base64url');
   // KURAA_BENCH_WATCH=0: the folder not watched for changes made outside the app (watch.ts), to tell the watcher's
   // share of the time.
-  const start = (at: string) => startHost({ dir: at, token, host: '127.0.0.1', port: 0, timings: FAST, init: false, ...(process.env.KURAA_BENCH_WATCH === '0' ? { watchFiles: false } : {}) });
+  const start = (at: string) => startHost({ dir: at, types: standardTypes, formatServices: standardFormatServices, token, host: '127.0.0.1', port: 0, timings: FAST, init: false, ...(process.env.KURAA_BENCH_WATCH === '0' ? { watchFiles: false } : {}) });
   const api = (h: RunningHost, path: string, init: RequestInit = {}) =>
     fetch(h.url + path, { ...init, headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' } });
   try {

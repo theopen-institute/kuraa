@@ -21,6 +21,8 @@ import '@kuraa-writer/host/early';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { standardFeatures, standardManifests } from '@kuraa-writer/features';
+import { standardTypes } from '@kuraa-writer/formats';
+import { standardFormatManifests, standardFormatServices } from '@kuraa-writer/formats/host';
 import { standardLanguages } from '@kuraa-writer/language-en';
 import pandocFeature from '@kuraa-writer/render-pandoc';
 import pandocPackage from '@kuraa-writer/render-pandoc/package.json' with { type: 'json' };
@@ -175,8 +177,11 @@ async function main(): Promise<void> {
         // with a token you give it or one your other computers share with it (0206); libgit2 signs in with it, and a phone
         // has no SSH key.
         hosts: {
+          // Kuraa's formats (0634: the host has none of its own), their services and manifests.
+          types: standardTypes,
+          formatServices: standardFormatServices,
           features: [...standardFeatures, pandocFeature],
-          manifests: [...standardManifests, pandocPackage.kuraa],
+          manifests: [...standardManifests, pandocPackage.kuraa, ...standardFormatManifests],
           languages: standardLanguages,
           ...(env.KURAA_HOST_TIMINGS ? { timings: JSON.parse(env.KURAA_HOST_TIMINGS) as Partial<HostTimings> } : {}),
         },

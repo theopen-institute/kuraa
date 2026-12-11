@@ -10,7 +10,7 @@ import { standardTypes } from '@kuraa-writer/formats';
 import { commitSigned } from '../src/signing.js';
 import { MERGE_VERSION, mergeCommits, mergeTrailerValue, movedTrailer } from '../src/merging.js';
 import { gate, type GateContext } from '../src/peers/gate.js';
-import { startHost } from '../src/index.js';
+import { startHost } from './kuraa-host.js';
 import { makeOp, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
 import { evaluate } from './policyOf.js';
 import { repositoryAt } from '../src/repositoryAt.js';

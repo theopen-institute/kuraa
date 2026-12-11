@@ -12,7 +12,7 @@ import { INLINE_CLASS, annotationsFeature, aboutOf, codeOf, isInline, readPage, 
 import { commentsFeature } from '@kuraa-writer/comments';
 import { codingFeature, readCodebook, writeCodebook } from '@kuraa-writer/coding';
 import { ASKED_BY, type Json } from '@kuraa-writer/feature-kit';
-import { startHost, type RunningHost } from '../src/index.js';
+import { startHost, type RunningHost } from './kuraa-host.js';
 import { createPerson } from '../src/peers/person.js';
 import { standardManifests } from '@kuraa-writer/features';
 import { pdfFile } from '@kuraa-writer/format-pdf';

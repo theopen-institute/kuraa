@@ -16,7 +16,7 @@ import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session-prosemirror/testing';
 import { createPerson, type Person } from '../src/peers/person.js';
-import { joinWorkspace as joinWorkspaceAs, startHost, type RunningHost } from '../src/index.js';
+import { joinWorkspace as joinWorkspaceAs, startHost, type RunningHost } from './kuraa-host.js';
 import type { HostTimings } from '../src/host.js';
 import { first } from '../src/peers/leadership.js';
 

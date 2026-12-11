@@ -5,6 +5,7 @@ import type { Json } from '@kuraa-writer/page-kit';
 import type { HostApi } from '../src/api.js';
 import * as L from '../src/layout.js';
 import { useTabPlaces } from '../src/tabPlaces.js';
+import { testShellState, withShellState } from '../src/shellState.js';
 
 /** A page's storage and events, as much as the panes' keeping reads. */
 function aPage() {
@@ -48,21 +49,15 @@ describe('where you were in an open document', () => {
     // The open document's editor: says where it is only when asked (documentTabs' keepNow), or as it changes.
     let editorAt: Json = { anchor: 5 };
     const scope = effectScope();
-    const places = scope.run(() => {
+    const places = scope.run(() => withShellState(testShellState({ api, chosen }), () => {
       const p = useTabPlaces({
-        api,
-        chosen,
-        layout: shallowRef(L.single()),
         tabOf: () => null,
         placeKey,
         placeKeyOf: (t) => (t ? placeKey(t.id, t) : null),
         keepPlaces: () => p.keepDocumentPlace(tab, 'a.md', editorAt),
-        drafts: ref(new Set<string>()),
-        renaming: () => [],
-        layoutRestored: () => undefined,
       });
       return p;
-    })!;
+    }))!;
     expect(places.panesOf.value).toBe('w1');
     // Moved a moment ago: told, and not yet written.
     places.keepDocumentPlace(tab, 'a.md', { anchor: 3 });

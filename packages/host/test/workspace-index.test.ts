@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync, unlinkSync, utimesSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defineHost, type WorkspaceIndexService } from '@kuraa-writer/host-kit';
-import { startHost, type RunningHost } from '../src/index.js';
+import { startHost, type RunningHost } from './kuraa-host.js';
 import { manifestOf } from './manifest-of.js';
 
 const HARBOUR = '---\ntitle: The Harbour\nkuraa-document-id: k7f3q2\ntags: [sea, town]\n---\n\n# Arrival\n\nWe came [by the quay](quay.md#east).\n\n## The tide\n\nSee <doc:m4n5p6> and [the web](https://example.org).\n';

@@ -70,6 +70,7 @@
     "@kuraa-writer/feature-ui": "workspace:*",
     "@kuraa-writer/format-kit": "workspace:*",
     "@kuraa-writer/format-pandoc": "workspace:*",
+    "@kuraa-writer/formats": "workspace:*",
     "@kuraa-writer/host": "workspace:*",
     "@kuraa-writer/host-kit": "workspace:*",
     "@kuraa-writer/language-kit": "workspace:*",

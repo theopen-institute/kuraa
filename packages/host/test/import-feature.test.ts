@@ -13,7 +13,7 @@ import { importFeature } from '@kuraa-writer/import';
 import { annotationsFeature } from '@kuraa-writer/annotations';
 import { commentsFeature } from '@kuraa-writer/comments';
 import { pandocRenderer, pandocWasm } from '@kuraa-writer/render-pandoc';
-import { startHost, type RunningHost } from '../src/index.js';
+import { startHost, type RunningHost } from './kuraa-host.js';
 import { createPerson } from '../src/peers/person.js';
 import { PANDOC, withCode } from './code-features.js';
 

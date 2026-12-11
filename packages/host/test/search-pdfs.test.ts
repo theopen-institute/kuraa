@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pdfFile } from '@kuraa-writer/format-pdf';
 import { searchFeature, type SearchResult } from '@kuraa-writer/search';
-import { startHost, type RunningHost } from '../src/index.js';
+import { startHost, type RunningHost } from './kuraa-host.js';
 import { pagesPdf } from '../../../tests/e2e/pdfs.js';
 import { standardManifests } from '@kuraa-writer/features';
 

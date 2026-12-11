@@ -139,7 +139,7 @@ describe.skipIf(!lg)('housekeeping without the git program', () => {
     git(dir, 'config', 'gc.autoPackLimit', '0');
     expect(await withProgram.tidy()).toBe(false);
     git(dir, 'config', 'gc.autoPackLimit', '2');
-    expect(await withProgram.tidy()).toBe(!windows);
+    expect(await withProgram.tidy()).toBe(true);
     expect(await withProgram.commitAt('HEAD~2')).toBe(git(dir, 'rev-parse', 'HEAD~2'));
   });
 

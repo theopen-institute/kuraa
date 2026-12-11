@@ -2,8 +2,8 @@
 // release takes them, or as Kuraa Notes' own release does (0636). Kuraa Notes' are the section headed "## Kuraa Notes"
 // (pnpm release drafts it where its apps changed: release-notes.mjs), to the next "## " heading or the compare link;
 // Kuraa's are the rest. Either may be empty: Kuraa Notes' release then says only what it was released with.
-import { readFileSync } from 'node:fs';
-import { argv, exit, stderr, stdout } from 'node:process';
+import { Buffer } from 'node:buffer';
+import { argv, exit, stderr, stdin, stdout } from 'node:process';
 import { resolve } from 'node:path';
 
 export const HEADING = '## Kuraa Notes';
@@ -30,5 +30,8 @@ if (argv[1] && resolve(argv[1]) === import.meta.filename) {
     stderr.write('release-notes-part: node scripts/release-notes-part.mjs kuraa|notes < notes\n');
     exit(1);
   }
-  stdout.write(notesPart(readFileSync(0, 'utf8'), which));
+  // Read as it comes: readFileSync(0) fails on a pipe not yet written to (EAGAIN), as GitHub's runner had it (v0.26.5).
+  const chunks = [];
+  for await (const chunk of stdin) chunks.push(chunk);
+  stdout.write(notesPart(Buffer.concat(chunks).toString('utf8'), which));
 }

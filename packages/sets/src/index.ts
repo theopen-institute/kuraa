@@ -59,11 +59,22 @@ const asRead = ({ words, images }: Start): Pick<Reading, 'body' | 'images'> => (
 /** How many documents are read at once. */
 const AT_ONCE = 16;
 
+/** Whether a path is directly in a folder ('' the top level). */
+const inFolder = (folder: string) => {
+  const prefix = folder ? `${folder}/` : '';
+  return (p: string) => p.startsWith(prefix) && !p.slice(prefix.length).includes('/');
+};
+
+/** Of the workspace's files, a set's documents: directly in its folder, of a type with header fields, not kept beside another. */
+const itemPaths = (ctx: WorkspaceContext, folder: string, files: readonly string[]): string[] => {
+  const direct = inFolder(folder);
+  return files.filter((p) => direct(p) && ctx.belongsTo(p) === null && !!ctx.typeOf(p)?.header);
+};
+
 /** A set's documents: those directly in its folder whose type has header fields, not a file kept beside another. */
 export async function itemsOf(ctx: WorkspaceContext, folder: string, readings: Readings = new Map()): Promise<SetItem[]> {
-  const prefix = folder ? `${folder}/` : '';
-  const direct = (p: string) => p.startsWith(prefix) && !p.slice(prefix.length).includes('/');
-  const paths = (await ctx.list()).filter((p) => direct(p) && ctx.belongsTo(p) === null && !!ctx.typeOf(p)?.header);
+  const direct = inFolder(folder);
+  const paths = itemPaths(ctx, folder, await ctx.list());
   const one = async (p: string): Promise<SetItem | null> => {
     const type = ctx.typeOf(p);
     if (!type?.header) return null;
@@ -118,11 +129,11 @@ function setFromBody(folder: string, body: RouteArgs<typeof SAVE_SET>['body'], w
   return { ...next, folder };
 }
 
-/** The extension a new document of a set is given: that of most of its documents (whose type has header fields), else Markdown's. */
-function extensionFor(items: SetItem[]): string {
+/** The extension a new document of a set is given: that of most of its documents (by their paths), else Markdown's. */
+function extensionFor(paths: readonly string[]): string {
   const counts = new Map<string, number>();
-  for (const i of items) {
-    const ext = /\.[^./]+$/.exec(i.path)?.[0];
+  for (const p of paths) {
+    const ext = /\.[^./]+$/.exec(p)?.[0];
     if (ext) counts.set(ext, (counts.get(ext) ?? 0) + 1);
   }
   const best = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
@@ -223,21 +234,30 @@ export const setsFeature = defineHost({
         // A new document in a set, by its title: its header the title and what the list's conditions set (0278),
         // so it is shown where it was added (nothing a property would only take by default is written), its file
         // named from it, as a new document's is.
+        // Its extension that of most of the set's documents, by their names alone (not each read, as the list reads them).
+        // Taking a second or more, each step's time said in the log: what a busy phone made slow.
         route(ADD_ITEM, async ({ body, person }) => {
+          const started = Date.now();
+          const steps: string[] = [];
+          const step = (name: string) => steps.push(`${name} ${Date.now() - started}`);
           const folder = folderParam(body.folder);
           const title = body.title.trim().replace(/\s+/g, ' ');
           if (!title) throw routeError('bad-request', 'title: what the new document is called');
           const text = await ctx.read(setFileOf(folder));
           if (text === null) throw routeError('not-found', `${folder || 'The top level'} is not a document set`);
+          step('read');
           const files = await ctx.list();
-          const path = pathForTitle(title, extensionFor(await itemsOf(ctx, folder, readings)), folder ? `${folder}/` : '', files);
+          step('listed');
+          const path = pathForTitle(title, extensionFor(itemPaths(ctx, folder, files)), folder ? `${folder}/` : '', files);
           const type = ctx.typeOf(path);
           if (!type?.header) throw routeError('bad-request', `Documents of this kind cannot be made here (${path.slice(path.lastIndexOf('.'))})`);
           const set = readSet(folder, text);
           const fields = fieldsFor(set.list.filters, set.properties, title);
           const made = await ctx.create([{ path, text: type.header.write('', { title, ...fields }) }], { message: `Add ${title} to ${folder || 'the top level'}`, by: person });
+          step('made');
           if (!made.created.length) throw routeError('conflict', made.skipped[0]?.why ?? `${path} was not made`);
           ctx.tell({ changed: true });
+          if (Date.now() - started >= 1000) ctx.log(`slow: a document added to ${folder || 'the top level'} in ${Date.now() - started} ms (ms from the start: ${steps.join(', ')})`);
           return { path };
         }),
       ],

@@ -127,7 +127,7 @@ export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActi
     ...(s.canAdd && s.elsewhereAsk ? [{
       label: S.workspaceSwitcher.askYours,
       run: () => act.add(),
-      // An action, not a workspace (0648): ↓ and the accent colour, as Add a workspace… is.
+      // An action, not a workspace (0649): ↓ and the accent colour, as Add a workspace… is.
       fetches: true,
       testid: 'workspace-yours-ask',
     }] : []),

@@ -159,7 +159,7 @@ describe('a seat asks your computers for your workspaces (0467)', () => {
       expect(s.confirmed).toEqual(['Ask your other devices which workspaces they have']);
       // Kept: listed again without asking.
       expect((await s.call<NonNullable<typeof now>>('/hub/api/yours')).body.workspaces.map((w) => w.name)).toEqual(['Grant']);
-      // And still once the seat has stopped and started again (0648): offered by name, not to be asked first.
+      // And still once the seat has stopped and started again (0649): offered by name, not to be asked first.
       await s.restart();
       const again = await s.call<NonNullable<typeof now>>('/hub/api/yours');
       expect(again.status).toBe(200);

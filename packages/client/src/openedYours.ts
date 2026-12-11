@@ -137,7 +137,7 @@ export async function openYours(key: CryptoKey, stored: SealedForBrowser['worksp
 const openedEntries = new Map<string, OpenedYours['entry']>();
 
 /**
- * What a workspace is copied by, opened here: as last opened in this page, else opened now (0648: the seat's list kept
+ * What a workspace is copied by, opened here: as last opened in this page, else opened now (0649: the seat's list kept
  * from before this page, or before the seat last started, so nothing opened here yet), which asks your passkey as the
  * list does. Undefined where this browser cannot open it: the seat asks your computers instead (0467).
  */

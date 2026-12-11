@@ -170,7 +170,7 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
       });
       try {
         // Listed (as opening) from as its copy begins, not once it is here: a copy may take minutes.
-        // What it is copied by opened in this browser where it can be (0583), even from a list kept since before (0648).
+        // What it is copied by opened in this browser where it can be (0583), even from a list kept since before (0649).
         const added = await ctx.whileUnderWay(openedEntryNow(hubApi.value, w.id).then((entry) => hubApi.value.openYours(w.id, entry))).finally(following);
         if (chosen.value === from) {
           leaveWorkspace();

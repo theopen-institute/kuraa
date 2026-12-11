@@ -2,7 +2,7 @@
 // (0376), those a computer of yours holds and this one does not, with how far it has heard from them (0461), and one of
 // them copied here from your computers or its personal backup (0445). On a seat (0467), your computers asked for them as
 // you confirm in your browser, and on your computers, such an ask answered only where it is truly yours. A seat keeps
-// the list it was last given across its restarts (0648), so its page offers them by name at once.
+// the list it was last given across its restarts (0649), so its page offers them by name at once.
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, rm } from 'node:fs/promises';
 import { dirname } from 'node:path';
@@ -116,7 +116,7 @@ export class HubYours {
       .map((d) => ({ name: d.name, online: d.online, lastSeen: d.lastSeen }));
     if (!this.p.o.you?.seat) return { workspaces, arriving, computers };
     // A seat (0467): the list comes only by asking your computers, or opening it in your browser (0583), as you confirm
-    // with your passkey; once given, kept (0648).
+    // with your passkey; once given, kept (0649).
     return { workspaces, arriving, computers, ask: !this.p.o.peers?.present ? 'no-key' : (await this.seatListed()) ? 'asked' : 'ask' };
   }
 
@@ -128,11 +128,11 @@ export class HubYours {
 
   /**
    * On a seat (0467): your workspaces as your computers last answered it, or your browser opened them (0583); null: never
-   * given. Read once from where it is kept (0648); undefined until then.
+   * given. Read once from where it is kept (0649); undefined until then.
    */
   private listed: SeatOffered[] | null | undefined;
 
-  /** On a seat: the list last given it (0648: kept across its restarts), read where it is kept the first time; null: never given. */
+  /** On a seat: the list last given it (0649: kept across its restarts), read where it is kept the first time; null: never given. */
   private async seatListed(): Promise<SeatOffered[] | null> {
     if (this.listed !== undefined) return this.listed;
     const file = this.p.o.seatListed;
@@ -150,7 +150,7 @@ export class HubYours {
     return this.listed;
   }
 
-  /** On a seat: the list as now given it (0467, 0583), by name; kept (0648), so it is had after the seat starts again. */
+  /** On a seat: the list as now given it (0467, 0583), by name; kept (0649), so it is had after the seat starts again. */
   async seatListedNow(list: SeatOffered[]): Promise<void> {
     const sorted = [...list].sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1));
     this.listed = sorted;

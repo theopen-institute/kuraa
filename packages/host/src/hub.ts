@@ -236,7 +236,7 @@ export interface HubOptions {
    */
   seatServer?: () => SeatServer | null;
   /**
-   * A seat's (0648): the file where the list of your workspaces your computers or your browser last gave it is kept, so
+   * A seat's (0649): the file where the list of your workspaces your computers or your browser last gave it is kept, so
    * it is still had after the seat stops and starts again: by their names and where each is, as its server saw them
    * when given (0467), beside the seat's own keys, never in your settings. Without it, kept in memory alone.
    */

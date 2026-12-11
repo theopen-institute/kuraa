@@ -47,7 +47,7 @@ export interface ContextItem {
    */
   adds?: boolean;
   /**
-   * Fetches things from elsewhere to choose among (0648: Workspaces on your other devices…, in a browser on a server
+   * Fetches things from elsewhere to choose among (0649: Workspaces on your other devices…, in a browser on a server
    * that has not had the list since it started): ↓ in the ✓ column, and both in the accent colour, as `adds` is: an
    * action, never read as one more of the things listed.
    */

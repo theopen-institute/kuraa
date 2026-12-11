@@ -66,7 +66,7 @@ workspace, where they are asked; once asked, it offers them as on a computer.
 - **Copying from a backup** (0445) on a seat: only from your computers. A seat that copied from your backup would
   need its address and credentials, which stay sealed.
 - ~~**The list kept across the seat's restarts**: asked again after it stops (a seat stops when unused).~~ Kept, by
-  [0648](0648-a-seat-keeps-your-workspaces-listed.md).
+  [0649](0649-a-seat-keeps-your-workspaces-listed.md).
 
 ## Tests
 

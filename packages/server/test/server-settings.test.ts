@@ -121,15 +121,15 @@ describe('server settings (0638)', () => {
     // Ada its owner, Bob an admin.
     const claim = newClaim();
     await paired.people.offerClaim(claim, 'person', Date.now() + 60_000);
-    expect(await ask({ t: 'claim', claim }, owner)).toEqual({ t: 'claimed', role: 'owner' });
+    expect(await ask({ t: 'claim', claim }, owner)).toEqual({ t: 'claimed', role: 'owner', name: 'Shelf' });
     const words = newClaim();
     await paired.people.offerClaim(words, 'admin', Date.now() + 60_000);
-    expect(await ask({ t: 'claim', claim: words }, bob)).toEqual({ t: 'claimed', role: 'admin' });
+    expect(await ask({ t: 'claim', claim: words }, bob)).toEqual({ t: 'claimed', role: 'admin', name: 'Shelf' });
 
     // Both see them, and how it stands; from a device too.
     for (const who of [owner, bob, laptop]) {
       expect(await ask({ t: 'settings' }, who)).toMatchObject({ t: 'settings', settings: { name: null, canRestart: true } });
-      expect(await ask({ t: 'about' }, who)).toEqual({ t: 'about', about });
+      expect(await ask({ t: 'about' }, who)).toEqual({ t: 'about', about, name: 'Shelf' });
     }
 
     // An admin changes nothing.
@@ -141,13 +141,15 @@ describe('server settings (0638)', () => {
     expect(await ask({ t: 'leave', workspace: 'f'.repeat(32) }, laptop)).toEqual({ t: 'refused', message: expect.stringMatching(/needs your identity/) });
     expect(await ask({ t: 'set-settings', change: { name: 'Lab' } }, owner)).toMatchObject({ t: 'settings', settings: { name: 'Lab', pending: ['name'], changes: [{ by: { id: owner.id, name: 'Ada' }, what: ['name'] }] } });
     expect(JSON.parse(readFileSync(join(data, 'settings.json'), 'utf8')).settings).toEqual({ name: 'Lab' });
+    // Its answers say the name it started with until it starts again with the new one (0645).
+    expect(await ask({ t: 'people' }, owner)).toMatchObject({ t: 'people', name: 'Shelf' });
     // Refused as the settings refuse it, with why (thrown: its listener answers it as the refusal, serverAdd.ts).
     await expect(ask({ t: 'set-settings', change: { keepRemovedDays: -1 } }, owner)).rejects.toThrow(/Not a change/);
-    expect(await ask({ t: 'leave', workspace: 'f'.repeat(32) }, owner)).toEqual({ t: 'done' });
+    expect(await ask({ t: 'leave', workspace: 'f'.repeat(32) }, owner)).toEqual({ t: 'done', name: 'Shelf' });
     expect(left).toEqual(['f'.repeat(32)]);
 
     // Restarted from her device: answered first, then restarted.
-    expect(await ask({ t: 'restart' }, laptop)).toEqual({ t: 'done' });
+    expect(await ask({ t: 'restart' }, laptop)).toEqual({ t: 'done', name: 'Shelf' });
     expect(restarted).toBe(0);
     await expect.poll(() => restarted, { timeout: 5000 }).toBe(1);
   });

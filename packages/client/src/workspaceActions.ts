@@ -64,6 +64,11 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
     if (id === chosen.value) return;
     const w = hub.value?.find((x) => x.id === id);
     if (w?.error) {
+      // Last opened by a newer Kuraa (0644): nothing is wrong with it, so it is said so, never offered to be taken off.
+      if (w.newer) {
+        ctx.error.value = S.app.newerSaid;
+        return;
+      }
       // It cannot be chosen, so this is the place to take it off the list (where the host allows it).
       if (!canAdd.value) {
         ctx.error.value = S.app.cannotOpenWorkspace(w.name, w.error);

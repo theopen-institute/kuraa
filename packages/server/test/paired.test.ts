@@ -81,7 +81,7 @@ async function claimed(s: RunningServer, who: Person, role: 'owner' | 'admin', o
   expect(line.key).toBe(s.key);
   expect(line.claim).toBeTruthy();
   expect(Object.keys(line).sort()).toEqual(['at', 'claim', 'key', 'name']);
-  expect(await askServer(line.at, { t: 'claim', claim: line.claim! }, { bootstrap: bootstrap(), as: who })).toEqual({ t: 'claimed', role });
+  expect(await askServer(line.at, { t: 'claim', claim: line.claim! }, { bootstrap: bootstrap(), as: who })).toEqual({ t: 'claimed', role, name: line.name });
   // Paired once the claim is honoured, not when the words were taken.
   if (offer) expect(await offer.until).toBe('paired');
   return line;
@@ -114,7 +114,7 @@ describe('your servers, a server’s side (0442, 0456)', () => {
 
     // The workspace owner's link for a server: it joins, as server join would.
     const link = await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' });
-    expect(await ask({ t: 'add', link, by: 'Laptop' }, ada)).toEqual({ t: 'joining' });
+    expect(await ask({ t: 'add', link, by: 'Laptop' }, ada)).toEqual({ t: 'joining', name: line.name });
     await until(async () => (await listServer(s.data)).find((w) => w.in), 60_000, 'the server taken in');
     expect((await listServer(s.data)).map((w) => w.id)).toHaveLength(1);
 
@@ -136,7 +136,7 @@ describe('your servers, a server’s side (0442, 0456)', () => {
     expect(existsSync(join(data, 'paired.json'))).toBe(false);
     // Same key pair: the line's `at` still reaches it, and Ada is still its owner.
     const a = await owner();
-    expect(await askServer(line.at, { t: 'add', link: await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), by: 'Desk' }, { bootstrap: bootstrap(), as: ada })).toEqual({ t: 'joining' });
+    expect(await askServer(line.at, { t: 'add', link: await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), by: 'Desk' }, { bootstrap: bootstrap(), as: ada })).toEqual({ t: 'joining', name: line.name });
     expect(await peopleServer(again.data)).toEqual({ owner: { id: ada.id, name: 'Ada' }, admins: [] });
   }, 120_000);
 });
@@ -161,23 +161,23 @@ describe('a server’s owner and admins (0451)', () => {
     const ask = await asker(line.at);
     expect(await peopleServer(s.data)).toEqual({ owner: { id: ada.id, name: 'Ada' }, admins: [] });
     await expect(ask({ t: 'claim', claim: line.claim! }, bob)).rejects.toThrow(/claim has ended, or was used/);
-    expect(await ask({ t: 'people' }, ada)).toEqual({ t: 'people', owner: { id: ada.id, name: 'Ada' }, admins: [], you: 'owner' });
+    expect(await ask({ t: 'people' }, ada)).toEqual({ t: 'people', owner: { id: ada.id, name: 'Ada' }, admins: [], you: 'owner', name: line.name });
     // No role, no answer.
     await expect(ask({ t: 'people' }, bob)).rejects.toThrow(/not this server’s owner/);
 
     // The owner's words: Bob an admin.
     const words = await ask({ t: 'admin-words' }, ada);
-    expect(words).toEqual({ t: 'words', code: expect.any(String), expires: expect.any(Number) });
+    expect(words).toEqual({ t: 'words', code: expect.any(String), expires: expect.any(Number), name: line.name });
     await claimed(s, bob, 'admin', { code: (words as { code: string }).code });
-    expect(await ask({ t: 'people' }, bob)).toEqual({ t: 'people', owner: { id: ada.id, name: 'Ada' }, admins: [{ id: bob.id, name: 'Bob' }], you: 'admin' });
+    expect(await ask({ t: 'people' }, bob)).toEqual({ t: 'people', owner: { id: ada.id, name: 'Ada' }, admins: [{ id: bob.id, name: 'Bob' }], you: 'admin', name: line.name });
 
     // Bob hands it a workspace as himself, no pairing: it joins.
     const a = await owner();
-    expect(await ask({ t: 'add', link: await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), by: 'Desk' }, bob)).toEqual({ t: 'joining' });
+    expect(await ask({ t: 'add', link: await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), by: 'Desk' }, bob)).toEqual({ t: 'joining', name: line.name });
     await until(async () => (await listServer(s.data)).find((w) => w.in), 60_000, 'the server taken in');
 
     // Ada takes him off.
-    expect(await ask({ t: 'remove-admin', id: bob.id }, ada)).toEqual({ t: 'done' });
+    expect(await ask({ t: 'remove-admin', id: bob.id }, ada)).toEqual({ t: 'done', name: line.name });
     expect(await peopleServer(s.data)).toEqual({ owner: { id: ada.id, name: 'Ada' }, admins: [] });
     // Kept with no secret in it.
     const kept = readFileSync(join(s.data, 'people.json'), 'utf8');
@@ -197,7 +197,7 @@ describe('a server’s owner and admins (0451)', () => {
     await expect(ask({ t: 'owner', id: bob.id }, bob)).rejects.toThrow(/only the server’s owner/);
 
     // The role handed to Bob: Ada an admin.
-    expect(await ask({ t: 'owner', id: bob.id }, ada)).toEqual({ t: 'done' });
+    expect(await ask({ t: 'owner', id: bob.id }, ada)).toEqual({ t: 'done', name: line.name });
     expect(await peopleServer(s.data)).toEqual({ owner: { id: bob.id, name: 'Bob' }, admins: [{ id: ada.id, name: 'Ada' }] });
 
     // From the shell: Ada made the owner again, Bob taken off, each by the start of their id; he can hand it nothing.
@@ -207,7 +207,7 @@ describe('a server’s owner and admins (0451)', () => {
     await expect(ask({ t: 'add', link: 'kuraa-invite:none', by: 'Laptop' }, bob)).rejects.toThrow(/not this server’s owner/);
 
     // Ada leaves (0456): no owner, nothing made in her place.
-    expect(await ask({ t: 'remove-admin', id: ada.id }, ada)).toEqual({ t: 'done' });
+    expect(await ask({ t: 'remove-admin', id: ada.id }, ada)).toEqual({ t: 'done', name: line.name });
     expect(await peopleServer(s.data)).toEqual({ owner: null, admins: [] });
     // `server pair` again, no owner: whoever pairs is the owner.
     await claimed(s, bob, 'owner');

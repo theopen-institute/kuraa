@@ -25,7 +25,13 @@ each build shorter. Signed with the
 keychain's Developer ID Application certificate (or `KURAA_SIGN_IDENTITY`), as the downloaded app is, it reads that
 app's Keychain items without asking; signed ad hoc, the Keychain asks after each build. It says the last release's
 version. Quitting it and opening the downloaded app goes back to the release, though data written by newer code may
-not read the same there. `--no-open` builds it only.
+not read the same there: where the release is older than what the build wrote in `~/.kuraa` (its `format.json` names
+something the release does not know, or a key file is of a later form), it opens nothing, says *Update Kuraa to open
+your workspaces*, and looks for its update at once
+([0644](../decisions/0644-older-kuraa-says-the-data-is-newer.md)). Nothing is damaged: once updated, everything opens.
+Never move a key file aside for it, which would make the computer a new device to every workspace. Releases before
+0644 cannot say so, and call such a key file damaged: leave it, and let them find their update as usual. `--no-open`
+builds it only.
 
 **`pnpm edge --attach`** runs the build in the terminal instead of opening it: everything the app says is shown there
 (the host's log, which it also keeps in `~/Library/Logs/kuraa/kuraa.log`, and the app's own messages), and so is each

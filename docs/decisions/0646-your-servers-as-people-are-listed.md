@@ -3,7 +3,8 @@
 > Changes how [0442](0442-your-servers-take-your-new-workspaces.md)'s Your servers shows each server, with
 > [0451](0451-a-servers-owner-and-admins.md)'s **People…**, [0520](0520-your-servers-said-reached.md)'s *not reached · check
 > again* and [0638](0638-a-servers-settings-from-the-app.md)'s **Settings…**; takes [0111](0111-people-first.md)'s
-> line and view from Workspace settings' People.
+> line and view from Workspace settings' People. Keeps [0645](0645-a-servers-name-follows-the-server.md)'s name as the
+> server says it, and the start of its key where two share one.
 
 **Status: accepted; built.** Asked for by the owner (2026-12-11), of Settings › You › Your servers: *"This is too
 cluttered. Instead, use the same design for people in a workspace. Put just the basic information in the main settings

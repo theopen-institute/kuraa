@@ -16,6 +16,7 @@ import { writePrivate, type KeyPair } from './keys.js';
 import { personFile } from './peers/person.js';
 import { digestOf, goesInStore, keepInStore, outOfStore, secretInStore, storedPair, storeName, type StoredPair } from './storedKeys.js';
 import { systemKeyStore } from './credentials.js';
+import { KEY_FORMAT, NewerData, writtenByNewer } from './newerData.js';
 
 // Each function takes the person whose keys these are, by their identity's file (`person`, person.ts's personFile): on a
 // device several people use, each hub's own (0479).
@@ -66,6 +67,11 @@ async function ringAt(person: string): Promise<{ ring: Ring; at: 'store' | 'file
     } catch {
       return { ring: NO_RING, at: 'none', name: null };
     }
+    // A form this code does not know is a newer Kuraa's (0644): said so, never taken as no keys (a new one made in their place).
+    if (v && typeof v === 'object' && !Array.isArray(v)) {
+      const usable = typeof v.keyStore === 'string' || ringOf(v).current !== null;
+      if (writtenByNewer(v as Record<string, unknown>, { fields: ['keyStore', 'digest', 'current', 'before'], usable })) throw new NewerData(file);
+    }
     if (typeof v.keyStore !== 'string') return { ring: ringOf(v), at: 'file', name: null };
     const kept = await secretInStore(v.keyStore, file, typeof v.digest === 'string' ? { digest: v.digest } : {});
     if (kept === null) {
@@ -103,12 +109,12 @@ async function writeRing(person: string, ring: Ring, was: string | null): Promis
   if (goesInStore(file, !!was)) {
     const name = storeName(file, 'settings-key');
     if (await keepInStore(name, text, file)) {
-      await writePrivate(file, `${JSON.stringify({ keyStore: name, digest: digestOf(text) })}\n`);
+      await writePrivate(file, `${JSON.stringify({ keyStore: name, digest: digestOf(text), format: KEY_FORMAT })}\n`);
       if (was && was !== name) await outOfStore(was, file);
       return;
     }
   }
-  await writePrivate(file, `${text}\n`);
+  await writePrivate(file, `${JSON.stringify({ ...ring, format: KEY_FORMAT })}\n`);
   if (was) await outOfStore(was, file);
 }
 

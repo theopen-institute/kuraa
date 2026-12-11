@@ -295,8 +295,13 @@ export function shapesEditor(ctx: PageContext, document: EditorDocument): Editor
     if (editable) {
       for (const h of everyHolder(holders)) {
         if (h.shape.guard === 'none') continue;
-        for (const item of h.items) decorations.push(Decoration.widget(item.from + 1, (view, getPos) => handle(view, getPos, 'item'), { key: `handle item ${item.from}`, side: -1, stopEvent: () => true, ignoreSelection: true }));
+        // Each item and category marked as holding a handle (a class of the component's own, which places it: 0426).
+        for (const item of h.items) {
+          decorations.push(Decoration.node(item.from, item.to, { class: 'shapes-held' }));
+          decorations.push(Decoration.widget(item.from + 1, (view, getPos) => handle(view, getPos, 'item'), { key: `handle item ${item.from}`, side: -1, stopEvent: () => true, ignoreSelection: true }));
+        }
         for (const g of h.groups) {
+          decorations.push(Decoration.node(g.from, g.body, { class: 'shapes-held' }));
           decorations.push(Decoration.widget(g.from + 1, (view, getPos) => handle(view, getPos, 'group'), { key: `handle group ${g.from}`, side: -1, stopEvent: () => true, ignoreSelection: true }));
           if (!g.words.trim()) decorations.push(Decoration.node(g.from, g.body, { class: 'shapes-unnamed', 'data-placeholder': S.unnamed(shapePartName(g.shape, g.part)) }));
         }

@@ -155,6 +155,11 @@ impl Host {
 
     /// A line for it, handed to its writer: an error only where it can no longer be written to.
     fn send(&self, message: &Value) -> Result<(), String> {
+        // Its output closed, it has stopped (or is stopping): a line handed to its writer meanwhile would be taken and
+        // never read, and the shell's own (code that did not start, 0145) lost rather than written to the log itself.
+        if self.closed.load(Ordering::SeqCst) {
+            return Err("Kuraa's host has stopped.".into());
+        }
         let out = self.out.lock().unwrap();
         let out = out.as_ref().ok_or("Kuraa's host has stopped.")?;
         out.send(message.to_string()).map_err(|_| "Kuraa's host cannot be reached.".to_string())

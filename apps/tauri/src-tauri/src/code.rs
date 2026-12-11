@@ -649,7 +649,8 @@ mod tests {
         assert_eq!(win, PathBuf::from("C:/Users/ada").join("AppData").join("Roaming").join("kuraa"));
         // The log: a Mac's where the system keeps apps' logs, with the person's own data; with the data where it is given.
         assert_eq!(logs_folder_for("macos", env(&[("HOME", "/Users/ada")])).unwrap(), PathBuf::from("/Users/ada/Library/Logs/kuraa"));
-        assert_eq!(logs_folder_for("macos", env(&[("HOME", "/Users/ada"), ("KURAA_USER_DATA", "/tmp/d")])).unwrap(), PathBuf::from("/tmp/d/logs"));
+        // (Made absolute where it runs: on Windows /tmp/d is on the current drive.)
+        assert_eq!(logs_folder_for("macos", env(&[("HOME", "/Users/ada"), ("KURAA_USER_DATA", "/tmp/d")])).unwrap(), std::path::absolute("/tmp/d").unwrap().join("logs"));
         assert_eq!(logs_folder_for("linux", env(&[("HOME", "/home/ada")])).unwrap(), PathBuf::from("/home/ada/.config/kuraa/logs"));
     }
 

@@ -1,4 +1,4 @@
-// Times shown in the menu and panels. (The words are in strings.ts.)
+// Times shown in the menu and panels, and what tells two servers of one name apart. (The words are in strings.ts.)
 import { currentLanguage } from '@kuraa-writer/language-kit';
 import { S } from './strings.js';
 
@@ -70,3 +70,10 @@ function agoInEnglish(ms: number, now: number): string {
   if (days < 30) return A.days(days);
   return A.on(new Date(ms).toLocaleDateString());
 }
+
+/**
+ * What tells a server of yours from another of the same name (0645): the start of its key, as `kuraa-host server key`
+ * says it there; null where its name alone does.
+ */
+export const serverKeyStart = (s: { key: string; name: string }, all: readonly { key: string; name: string }[]): string | null =>
+  all.some((x) => x.key !== s.key && x.name.toLowerCase() === s.name.toLowerCase()) ? s.key.slice(0, 8) : null;

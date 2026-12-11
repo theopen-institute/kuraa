@@ -93,6 +93,10 @@ whoever can reach it, as it always was. Nothing ever makes an owner or an admin 
 In the app, type the words under **Settings › You › Your servers › Pair a server…**. The server is then known on
 every device of yours (it is kept, sealed, in your settings), with your role beside its name, and:
 
+- **Its name is the server's** ([0645](../decisions/0645-a-servers-name-follows-the-server.md)): its `--name`, or the
+  name set in its settings, else its domain or address. It says it each time it answers, and the app keeps what it
+  says, on every device of yours: a server whose domain changed shows its new one as You next opens, without pairing
+  it again. Two servers of one name show the start of each one's key beside it (`kuraa-host server key` says it there).
 - **A dot before its name** says whether this device reaches it, asked as You opens: pulsing while it asks, coloured
   where the server answered, orange with *not reached · check again* where it did not (hover for why; click it to
   ask again, and it says *checking…* until the server answers, up to 15 seconds). A server that answered anything in the last minute is not asked again, as it takes only thirty requests a
@@ -122,8 +126,8 @@ every device of yours (it is kept, sealed, in your settings), with your role bes
 *[Decision 0638](../decisions/0638-a-servers-settings-from-the-app.md).* **Settings…** beside a server of yours shows,
 to its owner and its admins:
 
-- **Its settings**, which its owner changes: its **name** (in pairing words, on its sign-in page and in the app; by
-  default its domain or the computer's name), how many **days** it keeps a workspace it was taken out of (7), whether it
+- **Its settings**, which its owner changes: its **name** (in pairing words, on its sign-in page and in the app, on
+  its row once it restarts with it; by default its domain or the computer's name), how many **days** it keeps a workspace it was taken out of (7), whether it
   **updates itself**, what **seats** may keep (people's personal backups, their credentials), and **accounts** with
   their mail: on or off, the addresses allowed, the address mail is sent from, and the mail server (host, port, user,
   password, TLS from the start). **Send a test mail** tries the mail server saved. Any mail server that takes SMTP will

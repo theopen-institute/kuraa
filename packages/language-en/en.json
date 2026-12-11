@@ -1283,6 +1283,7 @@
       "yourServerSettings.mailFrom": "Send mail from",
       "yourServerSettings.mailFromPlaceholder": "Kuraa <kuraa@example.org>",
       "yourServerSettings.name": "Name",
+      "yourServerSettings.nameAbout": "What it is called in Your servers on all your computers, and in its pairing words. A new name shows once the server restarts.",
       "yourServerSettings.namePlaceholder": "Its domain or computer name",
       "yourServerSettings.noAccounts": "No accounts yet.",
       "yourServerSettings.noWeb": "This server has no web side (--web-domain), so no one signs in to it from a browser.",

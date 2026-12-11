@@ -7,6 +7,7 @@
 import { onMounted, ref, shallowRef } from 'vue';
 import type { HostApi, HubApi, YourServer } from './api.js';
 import ErrorBanner from './ErrorBanner.vue';
+import { serverKeyStart } from './labels.js';
 import ModalDialog from './ModalDialog.vue';
 import { S } from './strings.js';
 
@@ -109,10 +110,10 @@ function escape() {
         <p v-if="yours && !yours.length" class="naming-hint" data-testid="add-server-none">{{ S.servers.yoursNone }}</p>
         <p v-else-if="yours && !notIn().length" class="naming-hint" data-testid="add-server-all-in">{{ S.servers.yoursAllIn }}</p>
         <ul v-if="notIn().length" class="add-server-list">
-          <li v-for="s in notIn()" :key="s.key" :data-testid="`your-server:${s.name}`">
-            <span class="add-server-name">{{ s.name }}</span>
-            <span v-if="handed.includes(s.key)" class="naming-hint" :data-testid="`your-server-joining:${s.name}`">{{ S.addWorkspace.joining }}</span>
-            <button v-else type="button" :disabled="busy" :data-testid="`add-your-server:${s.name}`" @click="add(s)">{{ S.servers.addYours }}</button>
+          <li v-for="s in notIn()" :key="s.key" :data-testid="`your-server:${s.key}`">
+            <span class="add-server-name">{{ s.name }}<span v-if="serverKeyStart(s, yours ?? [])" class="naming-hint" :title="S.yourServers.keyStartTitle(serverKeyStart(s, yours ?? [])!)"> {{ serverKeyStart(s, yours ?? []) }}</span></span>
+            <span v-if="handed.includes(s.key)" class="naming-hint" :data-testid="`your-server-joining:${s.key}`">{{ S.addWorkspace.joining }}</span>
+            <button v-else type="button" :disabled="busy" :data-testid="`add-your-server:${s.key}`" @click="add(s)">{{ S.servers.addYours }}</button>
           </li>
         </ul>
         <p v-if="said" class="naming-hint" role="status" data-testid="add-server-said">{{ said }}</p>

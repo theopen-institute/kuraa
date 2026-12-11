@@ -76,7 +76,7 @@
   --doc-leading: 1.6;
   --doc-measure: 66;
   --doc-paragraph: 0.75em;
-  /* The room above a document's text and below it, in hundredths of the window's height (0647): above, an eighth,
+  /* The room above a document's text and below it, in hundredths of the window's height (0648): above, an eighth,
      bringing its first lines down towards the middle; below, half, so its last line can be brought up to it (0558). */
   --doc-above: 12;
   --doc-below: 50;

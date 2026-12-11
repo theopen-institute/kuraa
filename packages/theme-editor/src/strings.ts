@@ -117,7 +117,7 @@ export const S = messages('theme-editor', {
   sizeShown: {
     'doc-text': message('{n, number} px', 'n'), 'doc-leading': message('{n, number, ::.00}', 'n'), 'doc-measure': message('{n, number} characters', 'n'),
     'doc-paragraph': message('{n, number, ::.00} em', 'n'),
-    // The room above a document's text and below it, in hundredths of the window's height (0647).
+    // The room above a document's text and below it, in hundredths of the window's height (0648).
     'doc-above': message('{n, plural, =0 {none} other {{n, number}% of the window}}', 'n'), 'doc-below': message('{n, number}% of the window', 'n'),
     // Factors, as a share of the app's own.
     'doc-headings': message('{n, number, ::percent}', 'n'), 'ui-text': message('{n, number, ::percent}', 'n'),

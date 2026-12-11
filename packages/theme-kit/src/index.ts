@@ -27,7 +27,7 @@ export { TRANSLATIONS } from './translate/index.js';
  * backgrounds, `text-<colour>` and `bg-<colour>` for each of `TEXT_COLOURS`. 1.9 (0556): a font file whose family
  * none of `serif`, `title` and `mono` names is taken, kept with the theme and not loaded. 1.10 (0558): `doc-paragraph`,
  * the space between a document's paragraphs, in em of its text. 1.11 (0561): `axes`, the settings of a variable face's
- * axes for each font (a weight, Recursive's casual, cursive and monospace). 1.12 (0647): `doc-above` and `doc-below`,
+ * axes for each font (a weight, Recursive's casual, cursive and monospace). 1.12 (0648): `doc-above` and `doc-below`,
  * the room above a document's text and below it, each a share of the window's height.
  */
 export const THEME_API_VERSION = versionParts(POINTS['kuraa.theme']).major;
@@ -181,7 +181,7 @@ export const DEFAULT_FONTS: Fonts = { font: faceStack('inter'), serif: faceStack
  *
  * And (0558; theme 1.10) the space between a document's paragraphs, in em of its text (`doc-paragraph`).
  *
- * And (0647; theme 1.12) the room around a document's text, each in hundredths of the window's height: above it
+ * And (0648; theme 1.12) the room around a document's text, each in hundredths of the window's height: above it
  * (`doc-above`, 12 Kuraa's own, kept between 48 and 140 px at that, in proportion at others), which brings its first
  * lines down towards the window's middle; and below it (`doc-below`, 50 Kuraa's own), so far its last line can be
  * scrolled up.

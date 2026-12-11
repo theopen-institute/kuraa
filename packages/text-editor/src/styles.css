@@ -122,7 +122,7 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
    document's top (Back and Forward, the way back to a set, the ⋯: the core's `--page-top-clear`), which on a touch
    screen is a finger tall and covered that row. */
 /* About an eighth of the window above the text, and half of it below, so its last line can be brought up to the middle
-   (0558): a theme's `doc-above` and `doc-below`, in hundredths of the window's height (0647), the room above kept
+   (0558): a theme's `doc-above` and `doc-below`, in hundredths of the window's height (0648), the room above kept
    between 48 and 140 px at Kuraa's own eighth, and in proportion at others. At least 24 px beside it, where the pane is
    narrower than the column. */
 .editor-mount { box-sizing: content-box; max-width: var(--doc-width, var(--doc-column)); margin: 0 auto; padding: max(calc(clamp(var(--sp-48), 12vh, 140px) * var(--doc-above, 12) / 12), calc(var(--page-top-clear, 0px) + var(--sp-30))) var(--sp-24) calc(var(--doc-below, 50) * 1vh); }

@@ -148,7 +148,7 @@ monospaced, at weight 360), its title and headings in Literata and its code in P
 for the text and none for the title has its title in the text's), a
 document's sizes (`doc-text`, `doc-leading`, `doc-measure`, its column in characters, 0274; `doc-paragraph`, the space
 between its paragraphs, 0558; `doc-above` and `doc-below`, the room above its text and below it, in hundredths of the
-window's height, 12 and 50 where a theme says none, [0647](../decisions/0647-the-room-around-the-text-a-themes.md)), the settings of a variable face's axes for each font (`axes`: a face's own, such as
+window's height, 12 and 50 where a theme says none, [0648](../decisions/0648-the-room-around-the-text-a-themes.md)), the settings of a variable face's axes for each font (`axes`: a face's own, such as
 Recursive's `CASL`, `CRSV` and `MONO`, and a document's weights, `wght`; Kuraa's faces include DM Mono, Recursive, Recursive
 Mono and Drafting Mono, whose axes the theme editor offers as sliders, [0561](../decisions/0561-recursive-drafting-mono-and-a-faces-axes.md)) and fonts it brings beside it, WOFF2, TTF or OTF, for a document's text, title and code (`fontFiles`; one chosen for none
 of them is kept with the theme, not loaded, 0556). It is checked to be

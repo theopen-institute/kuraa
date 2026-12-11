@@ -4,7 +4,7 @@
 > sorted, filtered or arranged again) to rows changed here, and changes how a document's header fields set through the
 > core ([0096](0096-corkboard-and-outline.md)) are committed: one commit for those asked for while one waited its turn.
 
-**Status: built.** Reported by the owner (2026-12-08): *"The column values in document sets is sometimes not very
+**Status: built;** when a held row takes its place, changed by [0650](0650-changed-rows-settle-once-you-are-done.md). Reported by the owner (2026-12-08): *"The column values in document sets is sometimes not very
 responsive. It takes a few seconds for a click to register in a 'Done' checkbox"*, in the desktop app, *"to do with
 clicking out of the title field"*.
 

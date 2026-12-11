@@ -24,7 +24,7 @@ import { followOrders, orderFileOf, ordersAfterCreate } from './order.js';
 import { isHiddenPath, WorkspacePaths } from './workspace-paths.js';
 import { DeletedFiles } from './deleted-files.js';
 import { RoomCache } from './room-cache.js';
-import { serialQueue } from './serial.js';
+import { SLOW_MS, serialQueue, whereAsked } from './serial.js';
 import { NAME_FILE, cleanName, initWorkspace, readWorkspaceName, writeWorkspaceName } from './workspace.js';
 import { NOTES_TYPES } from './workspaceFormat.js';
 import { extensionOf, newRunId, Runner, type RunOptions } from './runner.js';
@@ -646,8 +646,8 @@ export class Host {
     };
   }
 
-  /** Run state-changing work one step at a time. */
-  readonly serial = serialQueue();
+  /** Run state-changing work one step at a time; a step that waited for its turn, or held it, a second or more said in the log, with whose it was. */
+  readonly serial = serialQueue({ slowMs: SLOW_MS, said: (s) => this.log(`slow: the workspace's queue: waited ${s.waited} ms, held ${s.ran} ms, by ${whereAsked(s)}`) });
 
   async start(): Promise<AddressInfo | null> {
     try {

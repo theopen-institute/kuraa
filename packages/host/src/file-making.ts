@@ -11,6 +11,7 @@ import type { ConvertedFile } from '@kuraa-writer/host-kit';
 import { creditFor } from './committer.js';
 import { copiedTrailer } from './history.js';
 import { HttpError } from './errors.js';
+import { SLOW_MS } from './serial.js';
 import { present, unportablePath, writeAtomic } from './files.js';
 import type { Host } from './host.js';
 import { readOutput } from './renders.js';
@@ -34,6 +35,7 @@ export class FileMaking {
    */
   async createFiles(files: { path: string; text?: string; bytes?: Uint8Array; copiedFrom?: string }[], o: { message: string; by?: PresenceUser | null; asIs?: boolean }): Promise<{ created: string[]; skipped: { path: string; why: string }[] }> {
     if (!files.length) return { created: [], skipped: [] };
+    const started = Date.now();
     const seen = new Set<string>();
     const ready: { path: string; abs: string; data: string | Uint8Array; copiedFrom?: string }[] = [];
     const skipped: { path: string; why: string }[] = [];
@@ -71,7 +73,12 @@ export class FileMaking {
       bySpace.set(space, [...(bySpace.get(space) ?? []), f.path]);
     }
     const by = creditFor(o.by);
+    // A second or more in all: each part's time said (checked, waited for the queue, committed, placed).
+    const checked = Date.now();
+    let turn = 0;
+    let done = 0;
     await this.host.serial(async () => {
+      turn = Date.now();
       await this.host.requireWritable();
       await this.host.makeFiles(ready, async (committed) => {
         for (const [space, paths] of bySpace) {
@@ -81,10 +88,13 @@ export class FileMaking {
           committed(paths);
         }
       });
+      done = Date.now();
     });
     this.host.filesChanged(ready.map((f) => f.path), { rooms: true });
     // At the top of an arranged folder (0306): an import's folder, files dropped or added.
     await this.host.placeNew(ready.map((f) => f.path));
+    const end = Date.now();
+    if (end - started >= SLOW_MS) this.host.log(`slow: ${ready.length} new file${ready.length === 1 ? '' : 's'} in ${end - started} ms: checked ${checked - started}, waited for the queue ${turn - checked}, committed ${done - turn}, placed ${end - done}`);
     return { created: ready.map((f) => f.path), skipped };
   }
 

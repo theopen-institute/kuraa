@@ -822,7 +822,8 @@ test('a Khaani project tied to a group (0600): New reading response finds and li
   for (const [path, content] of [['study/.kuraa-khaani.yml', '# Kuraa Khaani project\nlibrary:\n  source: refs\n  id: lib/2\n  name: Refuge group\n'], ['study/aims.md', '# Aims\n']]) {
     expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content }) })).status).toBe(201);
   }
-  const made = join(dir, 'study', 'Reading responses', 'Harbours.md');
+  // Named by its title's slug, as New file names one (0270): lower case, which a Mac's disk would not tell apart.
+  const made = join(dir, 'study', 'Reading responses', 'harbours.md');
   try {
     await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
     await page.getByTestId('folder:study').click();

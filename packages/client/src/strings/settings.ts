@@ -10,15 +10,24 @@ export const settingsStrings = {
   settings: messages('core', {
     title: 'Settings',
     welcome: 'Welcome to Kuraa',
-    welcomeQuestion: 'What should we call you?',
-    welcomeAbout: 'Your name and colour show beside what you type; your email credits you as a co-author.',
+    /**
+     * The welcome where this device keeps your work (0640): what Kuraa is, in place of a question asked by no one.
+     * Your identity is made here as the welcome is saved (0637).
+     */
+    welcomeAbout: 'Your writing is kept on this device. Kuraa syncs it directly with your other devices and with the people you share a workspace with. No account is needed: your identity is made here.',
+    /** Above your name, email and colour in the welcome (0640). */
+    welcomeYou: 'How others see you',
     /** Your recovery key, made with your identity and on this device only (0577). */
     welcomeRecovery: 'Kuraa made you a recovery key, kept on this device only. Save it somewhere else from Settings › You: if this device is lost, your recovery key is lost with it.',
     name: 'Your name',
+    /** Beneath your name, in the welcome and Settings › You (0640). */
+    nameAbout: 'Shown to other users of your workspaces and saved with your changes.',
     /** Your name changed in Settings, before it is saved (0292). */
     nameChangeAbout: 'Everyone in your workspaces will see the new name.',
     changeName: 'Change name',
-    email: 'Email (optional), saved with your changes for everyone in your workspaces',
+    email: 'Email (optional)',
+    /** Beneath your email (0640): why it is asked, in the commits' author and co-author lines. */
+    emailAbout: 'Saved with each change you make, in the workspace’s history, so your work stays credited to you. Leave it blank to be credited by name only.',
     colour: 'Cursor colour',
     /**
      * A setting of yours set differently on this device (0201, step 2), where your settings follow you (0205): offered
@@ -38,10 +47,16 @@ export const settingsStrings = {
     saveConnection: 'Save connection',
     save: 'Save settings',
     start: 'Start writing',
-    /** Welcome to Kuraa, for someone who uses it on another device already (0386). */
-    haveKuraa: 'I use Kuraa on another device',
-    haveKuraaAbout: 'Sign in with three words from it; your name and settings come with you.',
-    signInQuestion: 'Sign in from your other device',
+    /**
+     * Welcome to Kuraa, beside making your identity here (0640): for someone whose identity a device of theirs holds
+     * (0386), and a way of its own to a server's account (0611, 0620), signed in to or made, as anyone may make one.
+     */
+    haveKuraa: 'Sign in from another device',
+    haveKuraaAbout: 'If you use Kuraa on another device, sign in with three words from it; your name and settings come with you.',
+    signInQuestion: 'Sign in from another device',
+    useServer: 'Use a server account',
+    useServerAbout: 'Sign in, or make an account, on a server that keeps your identity for you; then sign in on any device with your email and password.',
+    useServerHow: 'A server that offers accounts keeps your identity for you, or a vault of it that it cannot open. Type its address, then sign in, or make an account with your email and a password.',
     signInAbout: 'On the device holding your identity, open Settings › You › Add a device…, and type the three words shown here.',
     /** Pasting the identity line instead (0454): it is then held on this device. */
     signInPaste: 'Or paste your identity line',
@@ -95,13 +110,12 @@ export const settingsStrings = {
     host: 'Host',
     /** Each section's first line: who its settings apply to, and where they are kept (0169). */
     youScope: 'Applies to you alone. Kept on this device, not shared or synced.',
-    youHelp: 'Your name and colour show beside what you type; your email credits you as a co-author.',
     /** Where your settings follow you (0205); a setting can still be set differently on one device (0241). */
     youScopeKept: 'Applies to you, on every device of yours.',
-    youHelpKept: 'Your name and colour show beside what you type; your email credits you as a co-author. Changes here reach your other devices; to set one differently on this device, point at it.',
+    youHelpKept: 'Changes here reach your other devices; to set one differently on this device, point at it.',
     /** Where your settings are only read, as the Kuraa app on that computer keeps them (0582: pnpm dev). */
     youScopeRead: 'Applies to you. Read as the Kuraa app on this computer keeps it; changes here stay in this browser.',
-    youHelpRead: 'Your name and colour show beside what you type; your email credits you as a co-author. Your settings are read as the Kuraa app on this computer keeps them, and never changed from here: change one in the app for it to reach your other devices.',
+    youHelpRead: 'Your settings are read as the Kuraa app on this computer keeps them, and never changed from here: change one in the app for it to reach your other devices.',
     documentScope: (name: string) => `Applies to everyone who opens ${quote(name)}. Saved in the file.`,
     workspaceScope: (name: string) => `Applies to everyone in ${quote(name)}. Settings kept in the workspace.`,
     hostScope: 'Applies to this computer, whoever uses it, in every workspace on it.',

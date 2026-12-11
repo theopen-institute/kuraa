@@ -52,8 +52,8 @@ const has = (flag) => argv.includes(flag);
 
 const NAME = 'Kuraa Notes';
 const ID = 'org.kuraa.notes';
-/** Its version, its own while it is spiked (0601 §5.9). */
-const VERSION = '0.1';
+/** Its version: Kuraa's (0634), released with it, one version for the two. */
+const VERSION = JSON.parse(readFileSync(join(ROOT, 'apps/tauri/package.json'), 'utf8')).version;
 const mode = has('--archive') ? 'archive' : has('--check') ? 'check' : has('--device') ? 'device' : 'simulator';
 const upload = has('--upload');
 if (upload && mode !== 'archive') throw new Error('--upload goes with --archive');

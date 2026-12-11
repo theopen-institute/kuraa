@@ -29,7 +29,7 @@ enum PlatformServices {
     // The device's power and network (0389): Low Power Mode, the battery, the network's path.
     "device": "1.0",
     // The system's notifications (0391): shown while Kuraa is not in front, a click opening what it is about.
-    "notify": "1.2",
+    "notify": "1.3",
     // Links to Kuraa other apps open (0391, step 2): kept until the page takes them.
     "links": "1.0",
     // The system's search (0391, step 3): CoreSpotlight, given each document by the host; a result opens it.
@@ -70,6 +70,14 @@ enum PlatformServices {
       let person = personOf(args.first)
       DispatchQueue.main.async {
         SystemNotifications.shared.clear(person)
+        reply(NSNull(), nil)
+      }
+    case ("notify", "withdraw"):
+      // The one shown with a tag taken away, its trouble over (0651); a person's, as it was shown (0479).
+      let tag = args.first as? String ?? ""
+      let person = personOf(args.dropFirst().first)
+      DispatchQueue.main.async {
+        if !tag.isEmpty { SystemNotifications.shared.withdraw(tag, person) }
         reply(NSNull(), nil)
       }
     case ("device", "facts"):
@@ -665,6 +673,14 @@ final class SystemNotifications: NSObject, UNUserNotificationCenterDelegate {
    */
   static func requestId(_ tag: String?, _ person: String?) -> String {
     AppleIds.notification(tag, person, unique: UUID().uuidString)
+  }
+
+  /** The one shown with this tag taken away, and one waiting (0651: sync trouble that has ended); a person's (0479). */
+  func withdraw(_ tag: String, _ person: String? = nil) {
+    let center = UNUserNotificationCenter.current()
+    let id = Self.requestId(tag, person)
+    center.removeDeliveredNotifications(withIdentifiers: [id])
+    center.removePendingNotificationRequests(withIdentifiers: [id])
   }
 
   /** Whether a notification, by what it is known by, is this person's (requestId). */

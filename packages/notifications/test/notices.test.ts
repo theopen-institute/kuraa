@@ -6,6 +6,7 @@ import { LASTING_MS, LONG_DONE_MS, doneNotice, noticesListener, SyncWatch, tell 
 
 function ways(o: { settings?: FeatureSettings; shows?: boolean | null; pages?: boolean; person?: string }) {
   const shown: SystemNotification[] = [];
+  const withdrawn: [string, string | undefined][] = [];
   const told: [string, unknown][] = [];
   const w: NoticeWays = {
     ...(o.person ? { person: o.person } : {}),
@@ -13,11 +14,11 @@ function ways(o: { settings?: FeatureSettings; shows?: boolean | null; pages?: b
     notify:
       o.shows === null || o.shows === undefined
         ? null
-        : { show: async (n) => (shown.push(n as SystemNotification), o.shows!) },
+        : { show: async (n) => (shown.push(n as SystemNotification), o.shows!), withdraw: async (tag, person) => void withdrawn.push([tag, person]) },
     tellPages: (ws, message) => (told.push([ws, message]), o.pages ?? true),
     log: () => undefined,
   };
-  return { w, shown, told };
+  return { w, shown, withdrawn, told };
 }
 
 describe('notices (0391)', () => {
@@ -96,6 +97,52 @@ describe('sync trouble that lasts (0391)', () => {
     expect(w.look('w1', null, LASTING_MS * 3)).toBeNull();
     // Known to have begun long before it was first seen: told at once.
     expect(w.look('w1', { line: 'y', since: 0 }, LASTING_MS * 4)).toEqual({ line: 'y', since: 0 });
+  });
+
+  it('is taken away once it is over (0651), and where it may have been told before the hub started', () => {
+    const w = new SyncWatch();
+    const t = { line: 'x', since: 0 };
+    // Seen first with no trouble: what may be left from before taken away, once.
+    expect(w.step('w1', null, 0)).toEqual({ tell: null, withdraw: { told: false } });
+    expect(w.step('w1', null, 1)).toEqual({ tell: null, withdraw: null });
+    // Trouble not yet told, then over: nothing to take away.
+    expect(w.step('w1', { line: 'x', since: null }, 2)).toEqual({ tell: null, withdraw: null });
+    expect(w.step('w1', null, 3)).toEqual({ tell: null, withdraw: null });
+    // Told, then over: taken away, once.
+    expect(w.step('w1', t, LASTING_MS)).toEqual({ tell: t, withdraw: null });
+    expect(w.step('w1', t, LASTING_MS + 1)).toEqual({ tell: null, withdraw: null });
+    expect(w.step('w1', null, LASTING_MS + 2)).toEqual({ tell: null, withdraw: { told: true } });
+    expect(w.step('w1', null, LASTING_MS + 3)).toEqual({ tell: null, withdraw: null });
+    // Closed and opened again: looked at as new.
+    w.keepOnly(new Set());
+    expect(w.step('w1', null, LASTING_MS + 4)).toEqual({ tell: null, withdraw: { told: false } });
+  });
+
+  it("is taken away by the listener through the device's app, else by the pages it was told to", async () => {
+    let at = 0;
+    const l = noticesListener(() => at);
+    const trouble = { line: 'No server of the workspace has been reached.', since: 0 };
+    const round = (trouble: { line: string; since: number | null } | null): NoticeEvent => ({ kind: 'sync', workspaces: [{ id: 'w1', name: 'Notes', trouble }] });
+    const app = ways({ shows: true, person: 'ana' });
+    at = LASTING_MS;
+    await l.heard(round(trouble), app.w);
+    expect(app.shown.map((n) => n.tag)).toEqual(['sync:w1']);
+    expect(app.withdrawn).toEqual([]);
+    await l.heard(round(null), app.w);
+    expect(app.withdrawn).toEqual([['sync:w1', 'ana']]);
+    // A browser's host: its pages told to take theirs away, only where they were told of it.
+    const pages = ways({});
+    const p = noticesListener(() => at);
+    await p.heard(round(null), pages.w);
+    expect(pages.told).toEqual([]);
+    await p.heard(round(trouble), pages.w);
+    await p.heard(round(null), pages.w);
+    expect(pages.told.map(([, m]) => m)).toEqual([expect.objectContaining({ notification: expect.objectContaining({ tag: 'sync:w1' }) }), { withdraw: 'sync:w1' }]);
+    // As the app is given it: the tag, and whose.
+    const said: unknown[] = [];
+    const platform = makePlatform({ notify: '1.3' }, async (service, method, args) => void said.push([service, method, args]));
+    await platform.get('notify')!.withdraw!('sync:w1', 'ana');
+    expect(said).toEqual([['notify', 'withdraw', ['sync:w1', 'ana']]]);
   });
 
   it("is told by the listener from the hub's rounds, each person's apart, a workspace no longer open forgotten", async () => {

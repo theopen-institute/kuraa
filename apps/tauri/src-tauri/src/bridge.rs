@@ -55,7 +55,7 @@ pub fn platform_report() -> Value {
     }
     // The system's notifications (0391), from the app as it is bundled.
     if crate::notifications::offered() {
-        report.insert("notify".into(), json!("1.2"));
+        report.insert("notify".into(), json!("1.3"));
     }
     // The system's search (0391, step 3), for the host: the page is never given it (its side is the host's).
     if crate::spotlight::offered() {
@@ -81,6 +81,11 @@ pub async fn host_call(app: &AppHandle, service: &str, method: &str, args: Vec<V
     match (service, method) {
         ("notify", "show") if crate::notifications::offered() => Ok(json!(crate::notifications::show(app, args.into_iter().next().unwrap_or(Value::Null)).await)),
         ("notify", "allow") if crate::notifications::offered() => Ok(json!(crate::notifications::allow().await)),
+        ("notify", "withdraw") => {
+            let tag = args.first().and_then(Value::as_str).unwrap_or_default();
+            crate::notifications::withdraw(tag, crate::spotlight::person_of(args.get(1)));
+            Ok(Value::Null)
+        }
         ("notify", "clear") => {
             crate::notifications::clear(args.first().and_then(Value::as_str).filter(|p| !p.is_empty()).map(String::from));
             Ok(Value::Null)

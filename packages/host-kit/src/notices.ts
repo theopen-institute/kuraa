@@ -50,7 +50,11 @@ export interface NoticeWays {
    * them; null where it has none (a browser's host).
    * @may notify
    */
-  notify: { show(notification: ShownNotification): Promise<boolean> } | null;
+  notify: {
+    show(notification: ShownNotification): Promise<boolean>;
+    /** The one shown with this tag taken away, if it is still there (0651); `person`, as it was shown. Absent in an app from before. */
+    withdraw?(tag: string, person?: string): Promise<void>;
+  } | null;
   /** Tell its feature's page parts open on a workspace (`PageContext.onMessage`): false where none is open. */
   tellPages(workspace: string, message: Json): boolean;
   log(message: string): void;

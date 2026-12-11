@@ -208,18 +208,26 @@ export function webNotify(win: { Notification?: unknown; focus?(): void; documen
   const N = win.Notification as WebNotifications | undefined;
   if (typeof N !== 'function') return null;
   const opened = new Set<(open: { workspace: string; path?: string }) => void>();
+  /** Those shown with a tag, by it, until closed: taken away by `withdraw` (0651). */
+  const tagged = new Map<string, { close(): void }>();
   return {
     show: async (n) => {
       if (win.document?.hasFocus()) return false;
       if (N.permission === 'default') await N.requestPermission().catch(() => 'denied');
       if (N.permission !== 'granted') return false;
       const shown = new N(String(n.title), { ...(n.body ? { body: n.body } : {}), ...(n.tag ? { tag: n.tag } : {}) });
+      if (n.tag) tagged.set(n.tag, shown);
       shown.onclick = () => {
         win.focus?.();
         if (n.open) for (const fn of opened) fn(n.open);
         shown.close();
+        if (n.tag && tagged.get(n.tag) === shown) tagged.delete(n.tag);
       };
       return true;
+    },
+    withdraw: async (tag) => {
+      tagged.get(tag)?.close();
+      tagged.delete(tag);
     },
     allow: async () => {
       if (N.permission === 'default') await N.requestPermission().catch(() => 'denied');

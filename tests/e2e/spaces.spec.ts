@@ -73,7 +73,8 @@ test('a document only two people read: on their devices, marked so, and gone fro
     await ada.getByTestId('file:plan.md').click();
     await expect(ada.getByTestId('editor')).toContainText('surprise party');
     await ada.getByTestId('document-menu-button').click();
-    await ada.getByTestId('menu-permissions').click();
+    await ada.getByTestId('menu-document').click();
+    await ada.getByTestId('document-permissions').click();
     const dialog = ada.getByTestId('permissions-dialog');
     await dialog.getByTestId('read-chosen').check();
     await dialog.getByTestId('read-person:Bo').check();

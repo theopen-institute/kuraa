@@ -383,6 +383,8 @@ export const identityStrings = {
     role: (role: 'owner' | 'admin' | null) => (role === 'owner' ? 'owner' : role === 'admin' ? 'admin' : 'not paired'),
     noRoleAbout: 'This server no longer counts you as its owner or an admin: pair it again to hand it workspaces.',
     releaseTitle: (version: string) => `It runs Kuraa ${version}`,
+    /** Beside a server another of yours shares its name with (0645): the start of its key, which tells them apart. */
+    keyStartTitle: (start: string) => `Another of your servers has this name. This one’s key begins ${start} (kuraa-host server key, on the server, says it).`,
     /** Since your identity was recovered (0473 M9), until you look at its people. */
     recovered: 'look at its people',
     recoveredAbout: 'Your identity was recovered: whoever had its key before may have changed who runs this server. Open People… and take off anyone you do not know.',
@@ -451,6 +453,7 @@ export const identityStrings = {
     restartByHand: 'Restart it where it runs.',
     name: 'Name',
     namePlaceholder: 'Its domain or computer name',
+    nameAbout: 'What it is called in Your servers on all your computers, and in its pairing words. A new name shows once the server restarts.',
     keepRemovedDays: 'Days to keep a workspace it was taken out of',
     autoUpdate: 'Update itself',
     autoUpdateAbout: 'Install each new release of the server as it comes out',

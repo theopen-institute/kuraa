@@ -3,7 +3,8 @@
 // servers. Its owner changes them; an admin sees them. Asked of the server itself, as its identity proves who asks.
 //
 // - Each setting as the server has it: one given on its command line is fixed there, said so and not changed here.
-// - Saved, a change is in effect once the server starts again: said, with Restart where a service starts it again.
+// - Saved, a change is in effect once the server starts again: said, with Restart where a service starts it again. A
+//   new name shows on its row once it is back (0645): restarted from here, its row asks it again until it says it.
 // - Its SMTP password is never said back, only whether one is kept: left empty, it is kept as it is.
 // - Send a test mail tries the mail server saved, so whoever sets accounts up knows they will work.
 // - How it stands: its release, since when it runs, its disk, each workspace it holds (Let go… for its owner), and the
@@ -18,6 +19,8 @@ import { ago, time } from './labels.js';
 import { S } from './strings.js';
 
 const props = defineProps<{ hub: HubApi; server: YourServer }>();
+/** Restarted from here: `name`, with a new name waiting to take effect (0645), for the row to take it once it is back. */
+const emit = defineEmits<{ restarted: [name: boolean] }>();
 
 const T = S.yourServerSettings;
 const settings = shallowRef<YourServerSettings | null>(null);
@@ -160,8 +163,10 @@ function testMail() {
 
 async function restart() {
   if (!(await askConfirm(T.restartAsk(props.server.name), T.restart.replace(/…$/, '')))) return;
+  const name = !!settings.value?.pending.includes('name');
   void act(async () => {
     await props.hub.restartYourServer(props.server.key);
+    emit('restarted', name);
     return T.restarting(props.server.name);
   });
 }
@@ -210,7 +215,7 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
 </script>
 
 <template>
-  <section class="your-server-settings" :data-testid="`your-server-settings-panel:${server.name}`">
+  <section class="your-server-settings" :data-testid="`your-server-settings-panel:${server.key}`">
     <p class="muted">{{ owner ? T.aboutOwner : T.aboutAdmin }}</p>
     <p v-if="!settings && busy" class="muted">{{ S.yourServers.peopleLoading }}</p>
     <template v-if="settings">
@@ -221,7 +226,7 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
       </p>
       <p v-if="shownFixed.length" class="muted components-note" data-testid="your-server-settings-fixed">{{ T.fixedList(shownFixed.map(keyName)) }}</p>
       <form class="your-server-settings-form" @submit.prevent="save">
-        <label class="field" :title="whyFixed('name') ?? undefined">
+        <label class="field" :title="whyFixed('name') ?? T.nameAbout">
           <span>{{ T.name }}</span>
           <input v-model="form.name" maxlength="80" :placeholder="T.namePlaceholder" :disabled="locked('name')" data-testid="your-server-setting-name">
         </label>

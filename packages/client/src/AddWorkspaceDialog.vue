@@ -11,6 +11,7 @@
 import { computed, onMounted, ref, shallowRef, watch } from 'vue';
 import type { BackupMade, BackupOffer, HubApi, HubWorkspace, JoinStatus, ServerGiven, YourServer, YourWorkspace } from './api.js';
 import { useForApi } from './forApi.js';
+import { serverKeyStart } from './labels.js';
 import { S } from './strings.js';
 import { vFocus } from './vue.js';
 import ErrorBanner from './ErrorBanner.vue';
@@ -221,8 +222,8 @@ async function submit() {
       <!-- Your servers (0442): ticked where new workspaces go to them; each handed the workspace as it is made. -->
       <fieldset v-if="mode === 'new' && servers.length && !made" class="add-workspace-servers" data-testid="add-workspace-servers">
         <label v-for="s in servers" :key="s.key" class="check">
-          <input v-model="ticked" type="checkbox" :value="s.key" :disabled="busy" :data-testid="`add-workspace-server:${s.name}`">
-          {{ S.addWorkspace.addServer(s.name) }}
+          <input v-model="ticked" type="checkbox" :value="s.key" :disabled="busy" :data-testid="`add-workspace-server:${s.key}`">
+          {{ S.addWorkspace.addServer(s.name) }}<span v-if="serverKeyStart(s, servers)" class="naming-hint" :title="S.yourServers.keyStartTitle(serverKeyStart(s, servers)!)"> {{ serverKeyStart(s, servers) }}</span>
         </label>
         <p class="naming-hint">{{ S.addWorkspace.addServerAbout }}</p>
       </fieldset>

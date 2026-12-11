@@ -149,8 +149,7 @@ export interface YourServerInvitation {
 export interface YourServerAccounts {
   on: boolean;
   byInvitation: boolean;
-  accounts: { email: string; person: string; name: string; devices: number; made: number }[];
-  vaults: { email: string; person: string; name: string; made: number; pending: boolean }[];
+  accounts: { email: string; person: string; name: string; devices: number; passkeys: number; made: number }[];
   invitations: YourServerInvitation[];
 }
 

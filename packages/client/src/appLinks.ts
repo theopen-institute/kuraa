@@ -4,11 +4,10 @@
 //   kuraa://open?workspace=…&doc=…             a document by its id (0182: Links gives them), found wherever it was moved
 //   kuraa://settings?section=…&kind=…&id=…     Settings at a place (0502: 0183's), nothing changed
 //   kuraa://settings?section=you&open=…        and in You, Add a device… (`add-device`), for a browser on a server
-//                                              (`add-browser`, `&server=` its address), or Sign in here (`sign-in`)
-//   kuraa://settings?section=you&open=sign-in&server=…&email=…&name=…&invite=…
-//   kuraa://settings?section=you&open=sign-in&server=…&email=…&id=…&passcode=…&for=make|reset
-//                                              an account on a server (0639), from its mail: its invitation, or the
-//                                              passcode it sent, filled in; the person chooses a password and says go
+//                                              (`add-browser`, `&server=` its address), or Sign in here (`sign-in`,
+//                                              with a server account at `&server=`, 0639: as its page links to it)
+//   kuraa://account?ask=…&code=…               a server's page sending you back (0640), your passkey used there: its
+//                                              code, to what this app asked it (accountAsk.ts); no use to any other
 //
 // Each may say whose it is (`&person=`, a search result's on a device several people are signed in on, 0479): one of
 // someone else's is not opened in this window's person's, nor one of a workspace another person signed in here has.
@@ -19,25 +18,15 @@
 // Any web page may open a link, so what changes something (new, add, command) is asked about first, naming what and
 // where, until the person says not to on this device; opening is not, nor is Settings opened at a place. Pairing words
 // and a server's code are never in a link, nor filled in from one (0502): a link opens where they are shown or typed,
-// and the person shows or types them there, so a page cannot sign a device of its own in as them. An account's
-// invitation or passcode (0639) is filled in, as it only proves an address is the person's: nothing is made or signed
-// in until they choose a password there and say go, the server and the address shown.
+// and the person shows or types them there, so a page cannot sign a device of its own in as them. A server page's code
+// (0640) is taken only by the ask this app made and waits on, with the secret only it holds: a link from anywhere else
+// finds nothing waiting.
 import { browserStorage, type BrowserStore } from '@kuraa-writer/feature-kit/storage';
+import { handBack } from './accountAsk.js';
 import type { BoundCommand } from './commands.js';
 import { folderName, pathForTitle } from './filenames.js';
 import type { ComponentKind } from './settingsSections.js';
 import { S } from './strings.js';
-
-/**
- * An account on a server a link fills in (0639), from the server's mail: the address, the name it was invited by, and
- * the invitation, or the passcode mailed (by the id it is confirmed by), for making an account or a new password.
- */
-export interface AccountGiven {
-  email: string;
-  name?: string;
-  invite?: string;
-  passcode?: { id: string; code: string; reset: boolean };
-}
 
 /** In You, what a link may open (0502): where pairing words or a server's code are shown or typed, never filled in. */
 export type YouPart = 'add-device' | 'add-browser' | 'sign-in';
@@ -50,13 +39,14 @@ const KINDS: readonly ComponentKind[] = ['formats', 'blocks', 'features'];
  * address, as its sign-in page says it (the code it shows is typed by the person, never given).
  */
 export type LinkPlace =
-  | { section: 'you'; open?: YouPart; server?: string; account?: AccountGiven }
+  | { section: 'you'; open?: YouPart; server?: string }
   | { section: 'device' | 'document' | 'workspace' | 'host' }
   | { section: 'components'; kind?: ComponentKind; id?: string };
 
 export type KuraaLink = { person?: string } & (
   | { action: 'open'; workspace?: string; path?: string; doc?: string }
   | { action: 'settings'; place: LinkPlace }
+  | { action: 'account'; ask: string; code: string }
   | { action: 'new'; workspace?: string; folder?: string; title?: string; text?: string }
   | { action: 'add'; workspace?: string; path: string; text: string }
   | { action: 'command'; workspace?: string; path?: string; id: string }
@@ -94,6 +84,12 @@ export function parseLink(url: string): KuraaLink | null {
       const folder = q('folder')?.replace(/^\/+|\/+$/g, '');
       return at({ action, ...(folder ? { folder } : {}), ...(q('title') ? { title: q('title') } : {}), ...(q('text') ? { text: q('text') } : {}) }) as KuraaLink;
     }
+    // A server's page sending you back (0640): an ask's id and its code, as the server makes them.
+    case 'account': {
+      const ask = q('ask');
+      const code = q('code')?.replace(/\D/g, '');
+      return ask && /^[A-Za-z0-9_-]{16,64}$/.test(ask) && code?.length === 8 ? { action, ask, code } : null;
+    }
     case 'add':
       return path && q('text') ? (at({ action, path, text: q('text') }) as KuraaLink) : null;
     case 'command':
@@ -111,8 +107,7 @@ function placeOf(q: (k: string) => string | undefined): LinkPlace | null {
     const open = q('open')?.toLowerCase() as YouPart | undefined;
     if (open && !YOU_PARTS.includes(open)) return null;
     const server = open === 'add-browser' || open === 'sign-in' ? serverAddress(q('server')) : undefined;
-    const account = open === 'sign-in' && server ? accountGiven(q) : undefined;
-    return { section, ...(open ? { open } : {}), ...(server ? { server } : {}), ...(account ? { account } : {}) };
+    return { section, ...(open ? { open } : {}), ...(server ? { server } : {}) };
   }
   if (section === 'components') {
     const kind = q('kind')?.toLowerCase() as ComponentKind | undefined;
@@ -121,22 +116,6 @@ function placeOf(q: (k: string) => string | undefined): LinkPlace | null {
     return { section, ...(kind ? { kind } : {}), ...(kind && id ? { id } : {}) };
   }
   return { section } as LinkPlace;
-}
-
-/** An account a sign-in link fills in (0639), where its address is one; what is not as the server mails it, left out. */
-function accountGiven(q: (k: string) => string | undefined): AccountGiven | undefined {
-  const email = q('email')?.trim().toLowerCase();
-  if (!email || email.length > 254 || !/^[^\s@<>]+@[^\s@<>]+$/.test(email)) return undefined;
-  const name = q('name')?.trim().slice(0, 200);
-  const invite = q('invite');
-  const id = q('id');
-  const code = q('passcode')?.replace(/\D/g, '');
-  const token = (t: string | undefined) => !!t && /^[A-Za-z0-9_-]{16,64}$/.test(t);
-  return {
-    email,
-    ...(name ? { name } : {}),
-    ...(token(invite) ? { invite } : token(id) && code?.length === 8 ? { passcode: { id: id!, code, reset: q('for') === 'reset' } } : {}),
-  };
 }
 
 /** A server's address as a sign-in page gives it: its origin, on http or https alone; else none (left for the person). */
@@ -231,6 +210,8 @@ const nameOf = (path: string) => path.slice(path.lastIndexOf('/') + 1).replace(/
 export async function followLink(url: string, ctx: LinksContext): Promise<void> {
   const link = parseLink(url);
   if (!link) return ctx.notify(S.links.notUnderstood, 'warn');
+  // A server's page sending you back (0640): to the ask waiting for it here, if one is.
+  if (link.action === 'account') return void (handBack(link.ask, link.code) || ctx.notify(S.links.noAsk, 'warn'));
   const list = ctx.workspaces();
   const whose = (o: { workspace?: string; person?: string }) => (ctx.whose ? ctx.whose(o).catch(() => 'mine' as const) : Promise.resolve('mine' as const));
   // Saying whose it is (0479): someone else's signed in here is theirs, not opened in this window's person's.

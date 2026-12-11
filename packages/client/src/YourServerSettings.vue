@@ -321,15 +321,11 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
       <h4>{{ T.people }}</h4>
       <p v-if="!accounts.on" class="muted components-note">{{ T.accountsOff }}</p>
       <template v-else>
-        <p v-if="!accounts.accounts.length && !accounts.vaults.length && !accounts.invitations.length" class="muted">{{ T.noAccounts }}</p>
+        <p v-if="!accounts.accounts.length && !accounts.invitations.length" class="muted">{{ T.noAccounts }}</p>
         <ul class="your-server-workspaces" data-testid="your-server-accounts">
           <li v-for="a in accounts.accounts" :key="a.email" :data-testid="`your-server-account:${a.email}`">
             <span>{{ a.name }} <span class="muted">{{ a.email }}</span></span>
-            <span class="muted">{{ T.accountLine(a.devices, ago(a.made)) }}</span>
-          </li>
-          <li v-for="v in accounts.vaults" :key="v.email" :data-testid="`your-server-account:${v.email}`">
-            <span>{{ v.name }} <span class="muted">{{ v.email }}</span></span>
-            <span class="muted">{{ T.vaultLine(ago(v.made)) }}</span>
+            <span class="muted">{{ T.accountLine(a.devices, a.passkeys, ago(a.made)) }}</span>
           </li>
           <li v-for="i in accounts.invitations" :key="i.email" :data-testid="`your-server-invitation:${i.email}`">
             <span>{{ i.name || i.email }} <span v-if="i.name" class="muted">{{ i.email }}</span></span>

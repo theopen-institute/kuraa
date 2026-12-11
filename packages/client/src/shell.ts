@@ -194,50 +194,55 @@ export interface DeviceAsking {
   key: string;
 }
 
-/** A server keeping your identity (0611): where, and the address your account there is by; `vault`, in a vault it cannot open (0620). */
+/** A server keeping your identity (0611): where, and the address your account there is by. */
 export interface ServerAccountInfo {
   server: string;
   email: string;
-  vault?: boolean;
-  /** When a vault was opened, and for what, as its server says now (0620): the latest last. */
-  openings?: { at: number; for: string; device?: string }[];
 }
 
-/** What a server says of its accounts (0611): its origin and name, the domains it keeps them for (null: any), the shortest password. */
+/** What a server says of its accounts (0611): its origin and name, the domains it keeps them for (null: any). */
 export interface AccountServer {
   server: string;
   name: string;
-  accounts: { domains: string[] | null; passwordLeast: number; vaults?: boolean };
+  accounts: { domains: string[] | null; byInvitation?: boolean };
+}
+
+/** What the app asks a server's page to approve with your passkey (0640). */
+export type AccountAskFor = 'sign-in' | 'act' | 'move-in' | 'move-out' | 'email';
+
+/** Your passkey's approval on a server's page, as the app gives it (0640): the ask, the code the page showed, and the app's own secret. */
+export interface AccountGrant {
+  ask: string;
+  code: string;
+  secret: string;
 }
 
 /**
- * Your identity in a server's control (0611): an account there, by an email address and a password, made or signed in
- * to; a password chosen anew by a passcode mailed; and Move… both ways, from this device to the server, and back. Each
- * act answers an error message where it failed.
+ * Your identity in a server's control (0611, 0640): an account there, made on the server's own page with a passkey, and
+ * each device signed in by that passkey used on the page (an ask, approved there, its code given back here); and Move…
+ * both ways, from this device to the server, and back. Each act answers an error message where it failed.
  */
 export interface AccountShell {
   /** The server keeping your identity, where one does; else null. */
   get(): Promise<ServerAccountInfo | null>;
   /** What a server says of its accounts, by its address as typed; an error message where it keeps none. */
   server(address: string): Promise<AccountServer | string>;
-  /** A passcode mailed to the address, to make an account (or move your identity into one) or, `reset`, to choose a password anew. */
-  passcode(server: string, email: string, reset?: boolean): Promise<{ id: string } | string>;
+  /**
+   * An ask, for the server's page to approve by your passkey: at `server` (signing in, moving in), else at the one
+   * keeping your identity. The page's address to open, and the ask's id; `hash`, that of the secret kept here.
+   */
+  ask(o: { server?: string; for: AccountAskFor; hash: string }): Promise<{ id: string; url: string; server: string } | string>;
+  /** A passcode mailed to a new address for your account. */
+  passcode(email: string): Promise<{ id: string } | string>;
   /** The passcode typed: a proof the address is yours. */
-  confirm(server: string, id: string, code: string): Promise<{ proof: string } | string>;
-  /** An invitation's link opened (0639): a proof the address is yours, as a passcode gives, and the name you were invited by. */
-  invitation(server: string, email: string, invite: string): Promise<{ proof: string; name: string } | string>;
-  /** An account made, and your identity with it; `vault`: your identity made here, in a vault the server cannot open (0620). */
-  create(o: { server: string; email: string; proof: string; password: string; name: string; vault?: boolean }): Promise<string | null>;
-  signIn(o: { server: string; email: string; password: string }): Promise<string | null>;
-  reset(o: { server: string; proof: string; password: string }): Promise<string | null>;
+  confirm(id: string, code: string): Promise<{ proof: string } | string>;
+  signIn(o: { server: string; grant: AccountGrant }): Promise<string | null>;
   /** Your identity moved from this device, which keeps it, to an account on the server. */
-  moveIn(o: { server: string; email: string; proof: string; password: string; vault?: boolean }): Promise<string | null>;
-  /** Your vault's password changed (0620), by the one it has. */
-  changePassword(o: { password: string; next: string }): Promise<string | null>;
-  /** The account's address changed, the new one proved (`proof`), by its password; the account as it is now. */
-  changeEmail(o: { proof: string; password: string }): Promise<string | null>;
+  moveIn(o: { server: string; grant: AccountGrant }): Promise<string | null>;
+  /** The account's address changed, the new one proved (`proof`). */
+  changeEmail(o: { proof: string; grant: AccountGrant }): Promise<string | null>;
   /** Your identity taken back from the server to this device; whether a new recovery key was made, and whether the server kept the account all the same. */
-  moveOut(password: string): Promise<{ recoveryMade: boolean; leftOnServer?: string } | string>;
+  moveOut(grant: AccountGrant): Promise<{ recoveryMade: boolean; leftOnServer?: string } | string>;
 }
 
 /** You on this computer: kept by the host, where it listens only on this computer (hostPerson.ts). */

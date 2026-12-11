@@ -187,15 +187,13 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
       process.exit(0);
     }
     if (command === 'accounts') {
-      // The accounts kept here (0611), for whoever runs the server: never their keys or passwords.
+      // The accounts kept here (0611), for whoever runs the server: never their keys or passkeys.
       const { Accounts } = await import('./accounts.js');
-      // And the vaults kept here, which it cannot open (0620).
       const accounts = new Accounts({ file: join(data, 'accounts.json'), mail: async () => undefined, serverKey: '', name: '', origin: '' });
       const list = await accounts.list();
-      const vaults = await accounts.vaults.list();
-      if (!list.length && !vaults.length) say('no accounts here (--accounts keeps them)');
-      for (const a of list) console.log(`${a.email}  ${a.name}  ${a.person.slice(0, 8)}  ${a.devices} device${a.devices === 1 ? '' : 's'}  since ${new Date(a.made).toISOString().slice(0, 10)}`);
-      for (const v of vaults) console.log(`${v.email}  ${v.name}  ${v.person.slice(0, 8)}  vault${v.pending ? ' (being made)' : ''}  since ${new Date(v.made).toISOString().slice(0, 10)}`);
+      if (!list.length) say('no accounts here (--accounts keeps them)');
+      const many = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+      for (const a of list) console.log(`${a.email}  ${a.name}  ${a.person.slice(0, 8)}  ${many(a.devices, 'device')}  ${many(a.passkeys, 'passkey')}  since ${new Date(a.made).toISOString().slice(0, 10)}`);
       process.exit(0);
     }
     if (command === 'owner' || command === 'unadmin') {

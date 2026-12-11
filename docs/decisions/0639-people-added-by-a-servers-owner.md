@@ -4,7 +4,7 @@
 > vaults, from [0638](0638-a-servers-settings-from-the-app.md)'s **Settings…**; narrows
 > [0502](0502-links-to-settings-and-documents-by-id.md)'s links to Settings, which never carry a secret.
 
-**Status: accepted; built.** Asked for by the owner (2026-12-11): *"I'd like it to be possible for server owners to add
+**Status: accepted; built; changed by [0640](0640-passkeys-not-passwords.md)** (the account made on the server's page with a passkey; a passcode's mail carries no link). Asked for by the owner (2026-12-11): *"I'd like it to be possible for server owners to add
 users directly"*, and *"Can the emails that go out from the server have links that open up Kuraa automatically with the
 correct identity information?"*, then *"Yes. We'll revisit the password/passkey flow after that."* to the proposal
 below.

@@ -275,8 +275,8 @@ export class Paired {
     if (r.t === 'accounts') {
       if (!this.o.accounts) return { t: 'refused', message: NOT_HERE };
       const a = this.o.accounts();
-      if (!a) return { t: 'accounts', accounts: { on: false, byInvitation: false, accounts: [], vaults: [], invitations: [] } };
-      return { t: 'accounts', accounts: { on: true, byInvitation: a.offered.byInvitation, accounts: await a.list(), vaults: await a.vaults.list(), invitations: await a.invitations() } };
+      if (!a) return { t: 'accounts', accounts: { on: false, byInvitation: false, accounts: [], invitations: [] } };
+      return { t: 'accounts', accounts: { on: true, byInvitation: a.offered.byInvitation, accounts: await a.list(), invitations: await a.invitations() } };
     }
     // Anyone may leave (0456: the owner too, leaving the server with none); the rest is the owner's.
     if (r.t === 'remove-admin' && r.id === me.id) {

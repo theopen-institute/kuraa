@@ -140,8 +140,8 @@ export interface WebSideOptions {
   /** The wake relay (0400): the app's push key, where this server is the one that holds it (`--push-key` …). */
   push?: PushOptions;
   /**
-   * Accounts (0611: `--accounts`): people may keep their identity here, in the server's control, and sign in with an
-   * email address and a password. Mail by SMTP (`--smtp`, `--mail-from`), or a test's mailer; addresses only at `domains`
+   * Accounts (0611: `--accounts`): people may keep their identity here, in the server's control, and sign in with a
+   * passkey made on its page (0640). Mail by SMTP (`--smtp`, `--mail-from`), or a test's mailer; addresses only at `domains`
    * (`--account-domains`), or any.
    */
   accounts?: { smtp?: string; mailFrom?: string; domains?: string[]; mailer?: Mailer; /** Only those its owner invites (0639). */ byInvitation?: boolean };

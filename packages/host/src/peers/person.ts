@@ -442,19 +442,6 @@ export async function keepOwnVouch(v: Vouched, file = personFile()): Promise<boo
   return true;
 }
 
-/**
- * This device's signing key vouched for by `key`, the identity's key now, held for an act (a vault opened, 0620), and
- * kept as its own vouch: what it shows the vault's server of itself. The vouch, or null where `key` is not the identity's.
- */
-export async function keepVouchBy(key: KeyPair, file = personFile()): Promise<Vouched | null> {
-  const p = await readPerson(file);
-  if (!p || !p.publicKey.equals(key.publicKey) || holdsIdentity(p)) return null;
-  const signing = (await signingKey(signingFile(file))).publicKey.toString('hex');
-  const v = vouchFor({ ...p, secretKey: key.secretKey }, signing);
-  await writePrivate(vouchedFile(file), JSON.stringify(v));
-  return v;
-}
-
 /** Whether the identity kept in the key store has a name its own vouch does not say yet (renamed: Say it, 0578). */
 async function nameToSay(p: Person, file: string): Promise<boolean> {
   if (!p.inStore) return false;
@@ -1214,7 +1201,6 @@ export function personAt(file: string) {
     keepOnlyHere: (keep: string[]) => keepOnlyHere(keep, file),
     takeFromServer: (given: HeldGiven, keep: string[]) => takeFromServer(given, keep, file),
     keepOwnVouch: (v: Vouched) => keepOwnVouch(v, file),
-    keepVouchBy: (key: KeyPair) => keepVouchBy(key, file),
     sayName: () => sayName(file),
     personInfo: (known: string[] = [], about?: KeysKnown) => personInfo(known, about, file),
     identityHome: () => identityHome(file),

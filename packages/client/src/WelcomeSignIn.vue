@@ -6,7 +6,6 @@
 // from the other device as it answers; this device's name is still asked (0332), suggested from the name. Your
 // workspaces on your other devices are offered too (0376, 0387), each copied here only if ticked.
 import { computed, onBeforeUnmount, ref, shallowRef, useId } from 'vue';
-import type { AccountGiven } from './appLinks.js';
 import type { HubApi, YourWorkspace } from './hubApi.js';
 import type { PersonShell } from './shell.js';
 import type { Settings } from './settings.js';
@@ -21,8 +20,8 @@ const props = defineProps<{
   hub: HubApi;
   initial: Settings;
   askDevice: boolean;
-  /** An account a link from a server's mail fills in (0639): signing in by email, open with it. */
-  given?: { server: string; account: AccountGiven } | null;
+  /** A server a sign-in link names (0639, 0640): signing in with a server account, open there. */
+  at?: string | null;
 }>();
 /** `workspaces`: those of yours ticked, to copy here once the welcome is done (0387). */
 const emit = defineEmits<{ save: [settings: Settings, deviceName?: string, workspaces?: YourWorkspace[]]; back: [] }>();
@@ -34,7 +33,7 @@ const error = ref<string | null>(null);
 /** The line pasted instead of words (0454: your identity held here then). */
 const pasting = ref(false);
 /** An account on a server instead (0611): your identity kept there, this device vouched for. */
-const byEmail = ref(!!props.given);
+const byEmail = ref(!!props.at);
 /** Signed in: the identity's name, and the email and colour your settings brought, as they arrive. */
 const signedIn = shallowRef<{ name: string; email?: string; color?: string } | null>(null);
 /** Your settings still on their way from the other device. */
@@ -139,10 +138,10 @@ function start() {
           <button type="submit" class="primary" :disabled="!line.trim() || importing" data-testid="welcome-sign-in-button">{{ importing ? S.settings.signingIn : S.person.import }}</button>
         </form>
       </details>
-      <!-- Or an account on a server that keeps your identity (0611): signed in, or made, by an email address and a password. -->
+      <!-- Or an account on a server that keeps your identity (0611): signed in, or made, with a passkey on its page (0640). -->
       <details v-if="person.account" :open="byEmail" data-testid="welcome-account" @toggle="byEmail = ($event.target as HTMLDetailsElement).open">
         <summary>{{ S.serverAccount.open.replace(/…$/, '') }}</summary>
-        <ServerAccount v-if="byEmail" :key="given?.account.email ?? ''" :account="person.account" mode="sign-in" :name="initial.name" :given="given ?? null" @done="arrivedHere" />
+        <ServerAccount v-if="byEmail" :key="at ?? ''" :account="person.account" mode="sign-in" :at="at ?? null" @done="arrivedHere" />
       </details>
       <p v-if="error" class="menu-facts person-error" role="status" data-testid="welcome-sign-in-error">{{ error }}</p>
       <div class="modal-actions">

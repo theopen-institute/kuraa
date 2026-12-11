@@ -132,7 +132,7 @@ to its owner and its admins:
   when work last came in, its size), with **Let go…** for its owner, as `server remove` there: the server is still one
   of the workspace's members until the workspace's owner takes it out.
 - **The last changes** to its settings, by whom and which (never what to).
-- **People with accounts**, where accounts are on: each account, vault and invitation, with **Add a person…** for its
+- **People with accounts**, where accounts are on: each account and invitation, with **Add a person…** for its
   owner (below).
 
 A setting is saved in `settings.json` in the server's folder and takes effect **when the server restarts**: the panel
@@ -255,14 +255,18 @@ people (or set from the app); `--acme-staging`, Let's Encrypt's service for tryi
 `pnpm web:build`, then `pnpm server --web-domain localhost --behind-proxy`, and open
 `http://localhost:4323` (browsers allow passkeys on `localhost` without HTTPS).
 
-### Accounts: an email address and a password
+### Accounts: an email address and a passkey
 
-*[Decision 0611](../decisions/0611-server-held-identities.md).* With `--accounts`, a server with a web side keeps
-accounts, and the identities of the people who choose one: **in the server's control**, beside the usual way of keeping
-your identity on a device of your own. A person makes an account from the app (Settings › You, or the welcome) with
-their email address, proved by a passcode the server mails to it, and a password; the server makes their identity and
-holds its key, and each device they sign in on is vouched for by it. A forgotten password is reset by a passcode
-mailed, at once. Nothing changes for a server without `--accounts`.
+*Decisions [0611](../decisions/0611-server-held-identities.md) and [0640](../decisions/0640-passkeys-not-passwords.md).*
+With `--accounts`, a server with a web side keeps accounts, and the identities of the people who choose one: **in the
+server's control**, beside the usual way of keeping your identity on a device of your own. There are no passwords: an
+account signs in by a **passkey**, made and used on the server's own page (`/auth/app`), as a passkey belongs to the
+server's web address. A person makes an account from the app (Settings › You › *Sign in with a server account…*, or the
+welcome), which opens that page: their email address, proved by a passcode the server mails to it, then a passkey. The
+server makes their identity and holds its key, and each device they sign in on is vouched for by it. Whatever the app
+asks to do as the account (sign in, lend the identity's key for an act, move it, change its address) is approved there
+with the passkey; the page sends a code back to the app that asked (or shows it to type), which only that app can use.
+A lost passkey is replaced by a passcode to the address. Nothing changes for a server without `--accounts`.
 
 ```sh
 KURAA_SMTP='smtp://kuraa%40example.org:app-password@mail.example.org:587' \
@@ -273,41 +277,33 @@ KURAA_SMTP='smtp://kuraa%40example.org:app-password@mail.example.org:587' \
 computer's processes); `--account-domains example.org` keeps accounts to addresses at those domains. Or turn accounts
 on, with their mail server, from the app: **Settings… › Accounts** beside the server under Your servers (above), with
 **Send a test mail** to try it.
-`kuraa-host server accounts` lists them (address, name, how many devices, since when), and the vaults, never a key or
-a password.
+`kuraa-host server accounts` lists them (address, name, how many devices and passkeys, since when), never a key.
 
 **Adding people** ([0639](../decisions/0639-people-added-by-a-servers-owner.md)): in **Settings… › People with
 accounts**, the server's owner gives an address and, if they like, a name, and the server mails an invitation at once,
 with a link that works for fourteen days (**Send again** for a new one, **Call off** to take it back). With **Only
 people the owner invites** set in Accounts (or `--accounts-by-invitation`), no one else can make an account there: an
-address not invited is mailed that accounts are by invitation. Signing in and resetting a password are as before.
+address not invited is mailed that accounts are by invitation.
 
-**Links in its mail.** An invitation, and each passcode the server mails, has a link to the server's page, which opens
-Kuraa (on a computer or an iPhone) at the sign-in with the address and the invitation or passcode filled in: the person
-chooses a password and confirms, and nothing is made or reset until they do. Without Kuraa on that computer, the page
-says where to get it; the passcode is shown there to type as well. A window where someone is signed in already does not
-act on the link, and says so: *Someone new* signs in as the person invited.
+**The invitation's link** opens the server's page, where the person gives their name and makes their account with a
+passkey on that device; then **Open Kuraa** takes them to *Sign in with a server account…* with the server's address
+filled in (or, once a workspace there has them in, they sign in in the browser). A passcode's mail has no link: the
+passcode is typed on the page that asked for it.
 
 **Whoever runs the server can act as the people whose identities it keeps**, and so can anyone who breaks into it or
 reads their mail: each person is told so as they choose an account. Accounts are kept in `accounts.json` in the
-server's folder, with the identities' keys and passwords (by scrypt), readable only by the server's user: back it up
-with the server's keys, and keep it as safe.
+server's folder, with the identities' keys and the accounts' passkeys (their public halves), readable only by the
+server's user: back it up with the server's keys, and keep it as safe.
 
-In a browser, the server's sign-in page offers **I have an account here**: the address and password, and the identity
-the server keeps approves that browser as the app would, then it makes a passkey (or, on a shared computer, is signed
-in for that visit).
+In a browser, the server's sign-in page offers **I have an account here**: the account's passkey (or one made by a
+passcode to its address), and the identity the server keeps approves that browser as the app would; that passkey signs
+in there from then on (on a shared computer, for that visit alone).
 
 A person can move their identity between the two ways at any time, from Settings › You: from the device holding it to
 an account (*Move your identity to a server account…*), their recovery key staying theirs; or back to a device of
 theirs (*Keep your identity on this device instead…*), which moves it to keys of its own, so that nothing the server
-kept is any use; the account is deleted then.
-
-**Or a vault the server cannot open** ([0620](../decisions/0620-a-vault-the-server-cannot-open.md)), offered with
-`--accounts` too: a person choosing *only you* as they make an account, or move their identity to one, keeps it in a
-vault sealed on their device with their password, which the server never sees (OPAQUE). The server keeps the vault in
-`vaults.json`, with its OPAQUE setup: someone who takes the file can only guess each password, a second a guess, so it
-is kept as safe as `accounts.json`. Nothing the server can do opens a vault, nor resets its password: a person who
-forgets it takes their identity back with their recovery key, and the vault is deleted.
+kept is any use; the account is deleted then. Someone who would rather not trust a server with their identity keeps it
+on a device of their own: there are no vaults ([0640](../decisions/0640-passkeys-not-passwords.md) undid 0620's).
 
 ### Pages published
 

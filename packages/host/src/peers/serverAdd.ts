@@ -184,13 +184,12 @@ export interface ServerInvitationShown {
   expires: number;
 }
 
-/** A server's accounts (0611, 0620) and invitations (0639), as its owner and admins are shown them: never a key or a password. */
+/** A server's accounts (0611) and invitations (0639), as its owner and admins are shown them: never a key or a passkey. */
 export interface ServerAccountsShown {
   /** Accounts are on as it runs (saved on and not yet restarted: not). */
   on: boolean;
   byInvitation: boolean;
-  accounts: { email: string; person: string; name: string; devices: number; made: number }[];
-  vaults: { email: string; person: string; name: string; made: number; pending: boolean }[];
+  accounts: { email: string; person: string; name: string; devices: number; passkeys: number; made: number }[];
   invitations: ServerInvitationShown[];
 }
 

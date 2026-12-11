@@ -1,12 +1,11 @@
-// Invitations (0639): someone invited by a server's owner, mailed a link that opens Kuraa with their address and name
-// filled in; the invitation a proof of the address, as a passcode is, until an account is made at it. Accounts by
-// invitation alone: a passcode to make one mailed only to an address invited, the answer the same. And the passcode's
-// mail carries a link with it filled in.
+// Invitations (0639, 0640): someone invited by a server's owner, mailed a link to the server's page, where they make
+// their account with a passkey; the invitation a proof of the address, as a passcode is, until an account is made at
+// it. Accounts by invitation alone: a passcode to make one mailed only to an address invited, the answer the same.
 import { afterEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { requestKey } from '../../host/src/peers/holder.js';
+import type { Passkey } from '../src/seats.js';
 import { Accounts, INVITATION_MS, type AccountRefused, type AccountsOptions } from '../src/accounts.js';
 import type { Mail } from '../src/mail.js';
 
@@ -34,18 +33,14 @@ const ada = { id: 'a'.repeat(64), name: 'Ada' };
 const refusal = (status: number) => expect.objectContaining({ status }) as unknown as AccountRefused;
 
 /** What a link in a mail carries after `#`, at the server's sign-in page under `/auth/<kind>`. */
-function linkIn(m: Mail, kind: 'invitation' | 'passcode'): URLSearchParams {
+function linkIn(m: Mail, kind: 'invitation'): URLSearchParams {
   const url = new RegExp(`https://field\\.example\\.org/auth/${kind}#(\\S+)`).exec(m.text)?.[1];
   expect(url, `a link to /auth/${kind} in “${m.subject}”`).toBeTruthy();
   return new URLSearchParams(url!);
 }
 
-async function device() {
-  const file = join(tmp(), 'person.json');
-  process.env.KURAA_PERSON = file;
-  const asked = await requestKey(file);
-  return { signing: asked.key.publicKey.toString('hex'), name: 'Laptop' };
-}
+/** The passkey made on the invitation's page, as the web side keeps it. */
+const passkey: Passkey = { id: 'bea-passkey', publicKey: 'AA', counter: 0, created: 1, lastUsed: null, label: 'Firefox on Linux' };
 
 describe('invitations (0639)', { timeout: 60_000 }, () => {
   it('invited, mailed a link that proves the address; the account made by it, the invitation gone; one with an account refused', async () => {
@@ -68,7 +63,7 @@ describe('invitations (0639)', { timeout: 60_000 }, () => {
     const first = await x.a.acceptInvitation({ email: 'Bea@example.org', invite });
     expect(first).toEqual({ proof: expect.any(String), expires: expect.any(Number), name: 'Bea Lane' });
     const { proof } = await x.a.acceptInvitation({ email: 'bea@example.org', invite });
-    await x.a.create({ proof, password: 'a long enough password', name: 'Bea', device: await device() });
+    await x.a.create({ proof, name: 'Bea' }, passkey);
     expect((await x.a.list()).map((a) => a.email)).toEqual(['bea@example.org']);
     // Made: the invitation no longer works, nor is listed.
     await expect(x.a.acceptInvitation({ email: 'bea@example.org', invite })).rejects.toEqual(refusal(409));
@@ -105,28 +100,19 @@ describe('invitations (0639)', { timeout: 60_000 }, () => {
   it('by invitation alone: a passcode to make an account mailed only to an address invited, answered alike; domains still hold', async () => {
     const x = accounts({ byInvitation: true, domains: ['example.org'] });
     expect(x.a.offered).toMatchObject({ byInvitation: true });
-    const asked = await x.a.passcode('dee@example.org', 'make');
+    const asked = await x.a.passcode('dee@example.org');
     expect(asked).toEqual({ id: expect.any(String), expires: expect.any(Number) });
     expect(x.mails.at(-1)).toMatchObject({ to: 'dee@example.org', subject: 'Accounts on Field server are by invitation' });
-    expect(x.mails.at(-1)!.text).not.toMatch(/\b\d{8}\b/);
+    expect(x.mails.at(-1)!.text).not.toMatch(/\b\d{4} \d{4}\b/);
     // Invited: a passcode is mailed, so the address can be typed in Kuraa too, without the link.
     x.clock.now += 61_000;
     await x.a.invite({ email: 'dee@example.org', name: 'Dee' }, ada);
     x.clock.now += 61_000;
-    const { id } = await x.a.passcode('dee@example.org', 'make');
-    const code = /\b(\d{8})\b/.exec(x.mails.at(-1)!.text)?.[1];
+    const { id } = await x.a.passcode('dee@example.org');
+    const code = /\b(\d{4} \d{4})\b/.exec(x.mails.at(-1)!.text)?.[1];
     expect(code).toBeTruthy();
     await expect(x.a.confirm(id, code)).resolves.toMatchObject({ proof: expect.any(String) });
     // An address at another domain is not invited.
     await expect(x.a.invite({ email: 'eve@elsewhere.org', name: '' }, ada)).rejects.toEqual(refusal(403));
-  });
-
-  it('a passcode mailed with a link that fills it in: the address, its id, the passcode and what for', async () => {
-    const x = accounts();
-    const { id } = await x.a.passcode('fay@example.org', 'make');
-    const m = x.mails.at(-1)!;
-    const said = linkIn(m, 'passcode');
-    expect({ email: said.get('email'), id: said.get('id'), for: said.get('for') }).toEqual({ email: 'fay@example.org', id, for: 'make' });
-    expect(said.get('code')).toBe(/\b(\d{8})\b/.exec(m.text)?.[1]);
   });
 });

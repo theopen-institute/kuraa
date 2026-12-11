@@ -8,7 +8,6 @@
 // yours instead (0386): your name and settings come from it. Where the device keeps others too (0402: someone signed
 // out), they are listed first: Who is using Kuraa? Choosing yourself signs you in again, as you left it.
 import { computed, onMounted, ref, shallowRef, watch } from 'vue';
-import type { AccountGiven } from './appLinks.js';
 import type { HostApi } from './api.js';
 import type { HubApi, PersonHere, YourWorkspace } from './hubApi.js';
 import { switchPerson } from './people.js';
@@ -27,8 +26,8 @@ const props = defineProps<{
   cancellable: boolean;
   api?: HostApi;
   hub?: HubApi;
-  /** An account a link from a server's mail fills in (0639): the welcome signs in by it. */
-  accountGiven?: { server: string; account: AccountGiven } | null;
+  /** A server a sign-in link names (0639, 0640): the welcome signs in there. */
+  accountServer?: string | null;
 }>();
 /** `workspaces`: your workspaces on your other devices, ticked as the welcome signed you in, to copy here (0387). */
 const emit = defineEmits<{ save: [settings: Settings, deviceName?: string, workspaces?: YourWorkspace[]]; cancel: [] }>();
@@ -46,9 +45,9 @@ const askDevice = computed(() => welcome.value && props.shell.managesHost && !pr
  * business (0170).
  */
 const person = shallowRef<PersonShell | null>(null);
-/** Signing in from another device, in place of the welcome's questions; at once, where a link gave an account (0639). */
-const signingIn = ref(!!props.accountGiven);
-watch(() => props.accountGiven, (g) => {
+/** Signing in from another device, in place of the welcome's questions; at once, where a link named a server (0639). */
+const signingIn = ref(!!props.accountServer);
+watch(() => props.accountServer, (g) => {
   if (g) signingIn.value = true;
 });
 /** The others kept on this device (0402), by name: whoever is using it may be one of them. */
@@ -146,7 +145,7 @@ function onEscape() {
         :hub="hub"
         :initial="initial"
         :ask-device="askDevice"
-        :given="accountGiven ?? null"
+        :at="accountServer ?? null"
         @save="(s, device, workspaces) => emit('save', s, device, workspaces)"
         @back="signingIn = false"
       />

@@ -740,6 +740,8 @@ export class Seats {
       // browser's key, once they confirm, where they only use a browser. A seat from before 0174 (`held`) keeps none.
       ...(e.kind === 'held' ? {} : { you: { dir: join(dir, 'you'), seat: { found: e.kind === 'browser', source: () => this.youSource(id) } } }),
       ...(this.o.here ? { seatServer: () => this.o.here!(e.person) } : {}),
+      // Your workspaces as last listed for it (0648), kept beside its keys, so its page offers them after it starts again.
+      ...(e.kind === 'held' ? {} : { seatListed: join(dir, 'yours-listed.json') }),
       log: (m) => this.o.log?.(`[seat ${e.name}] ${m}`),
     });
     this.running.set(id, { hub, seen: Date.now(), sockets: 0, looked: 0 });

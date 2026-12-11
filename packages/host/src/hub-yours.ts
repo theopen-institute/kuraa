@@ -1,11 +1,14 @@
 // Your workspaces as a hub holds and offers them (hub.ts): those it holds, as your other computers are told of them
 // (0376), those a computer of yours holds and this one does not, with how far it has heard from them (0461), and one of
 // them copied here from your computers or its personal backup (0445). On a seat (0467), your computers asked for them as
-// you confirm in your browser, and on your computers, such an ask answered only where it is truly yours.
+// you confirm in your browser, and on your computers, such an ask answered only where it is truly yours. A seat keeps
+// the list it was last given across its restarts (0648), so its page offers them by name at once.
 import { existsSync } from 'node:fs';
-import { rm } from 'node:fs/promises';
+import { mkdir, readFile, rm } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import hcrypto from 'hypercore-crypto';
 import { HttpError } from './errors.js';
+import { writeAtomic } from './files.js';
 import { NON_INTERACTIVE } from './git.js';
 import { repositoryAt } from './repositoryAt.js';
 import { copyFromBackup, Unreached } from './peers/join.js';
@@ -112,8 +115,9 @@ export class HubYours {
       .filter((d) => !d.thisComputer && !d.server)
       .map((d) => ({ name: d.name, online: d.online, lastSeen: d.lastSeen }));
     if (!this.p.o.you?.seat) return { workspaces, arriving, computers };
-    // A seat (0467): the list comes only by asking your computers, as you confirm with your passkey.
-    return { workspaces, arriving, computers, ask: !this.p.o.peers?.present ? 'no-key' : this.seatAnswered ? 'asked' : 'ask' };
+    // A seat (0467): the list comes only by asking your computers, or opening it in your browser (0583), as you confirm
+    // with your passkey; once given, kept (0648).
+    return { workspaces, arriving, computers, ask: !this.p.o.peers?.present ? 'no-key' : (await this.seatListed()) ? 'asked' : 'ask' };
   }
 
   /** The workspaces this hub holds, by their own ids (shared or not). */
@@ -122,14 +126,50 @@ export class HubYours {
     return new Set(ids.filter((id): id is string => !!id));
   }
 
-  /** On a seat (0467): your workspaces as your computers last answered it, asked from your browser; null: not asked since it started. */
-  seatAnswered: SeatOffered[] | null = null;
+  /**
+   * On a seat (0467): your workspaces as your computers last answered it, or your browser opened them (0583); null: never
+   * given. Read once from where it is kept (0648); undefined until then.
+   */
+  private listed: SeatOffered[] | null | undefined;
+
+  /** On a seat: the list last given it (0648: kept across its restarts), read where it is kept the first time; null: never given. */
+  private async seatListed(): Promise<SeatOffered[] | null> {
+    if (this.listed !== undefined) return this.listed;
+    const file = this.p.o.seatListed;
+    let kept: SeatOffered[] | null = null;
+    if (file) {
+      try {
+        kept = readSeatOffered((JSON.parse(await readFile(file, 'utf8')) as { workspaces?: unknown }).workspaces);
+        if (!kept) this.p.log('your workspaces as last listed here could not be read: asked again');
+      } catch (e) {
+        if ((e as NodeJS.ErrnoException).code !== 'ENOENT') this.p.log(`your workspaces as last listed here could not be read: ${(e as Error).message}`);
+      }
+    }
+    // Given meanwhile (asked as it was read): that one stands.
+    if (this.listed === undefined) this.listed = kept;
+    return this.listed;
+  }
+
+  /** On a seat: the list as now given it (0467, 0583), by name; kept (0648), so it is had after the seat starts again. */
+  async seatListedNow(list: SeatOffered[]): Promise<void> {
+    const sorted = [...list].sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1));
+    this.listed = sorted;
+    const file = this.p.o.seatListed;
+    if (!file) return;
+    try {
+      await mkdir(dirname(file), { recursive: true });
+      await writeAtomic(file, JSON.stringify({ workspaces: sorted }));
+    } catch (e) {
+      // Still listed until the seat stops; asked again after.
+      this.p.log(`your workspaces as listed here could not be kept: ${(e as Error).message}`);
+    }
+  }
 
   /** On a seat (0467): those your computers answered with that it does not hold now, nor is copying; none before it asks. */
   private async seatOffers(): Promise<Offered[]> {
     await this.p.opened();
     const held = await this.heldWorkspaceIds();
-    return (this.seatAnswered ?? []).filter((w) => !held.has(w.id) && !this.p.joiningWorkspaces.has(w.id));
+    return ((await this.seatListed()) ?? []).filter((w) => !held.has(w.id) && !this.p.joiningWorkspaces.has(w.id));
   }
 
   /**
@@ -147,7 +187,7 @@ export class HubYours {
         all.set(w.id, had ? { ...had, on: [...new Set([...had.on, ...w.on])] } : w);
       }
     }
-    this.seatAnswered = [...all.values()].sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1));
+    await this.seatListedNow([...all.values()]);
     return this.yoursNow();
   }
 

@@ -65,7 +65,8 @@ workspace, where they are asked; once asked, it offers them as on a computer.
   confirmed with your passkey*. Rare; the page could say so at once if it told the hub it holds no key.
 - **Copying from a backup** (0445) on a seat: only from your computers. A seat that copied from your backup would
   need its address and credentials, which stay sealed.
-- **The list kept across the seat's restarts**: asked again after it stops (a seat stops when unused).
+- ~~**The list kept across the seat's restarts**: asked again after it stops (a seat stops when unused).~~ Kept, by
+  [0648](0648-a-seat-keeps-your-workspaces-listed.md).
 
 ## Tests
 

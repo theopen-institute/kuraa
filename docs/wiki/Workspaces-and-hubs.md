@@ -66,7 +66,11 @@ server cannot ask in your name. Once one of your computers has been on since you
 the list itself, with your passkey, and none needs to be on
 ([0583](../decisions/0583-a-browser-opens-your-workspaces-itself.md)): your computers seal the key the list is sealed
 with to your browser, as to each other, and the server, which passes it on, cannot open it. A workspace you join there
-by a link, or copy there, is then put in that list by your browser, so your computers offer it too.
+by a link, or copy there, is then put in that list by your browser, so your computers offer it too. Once listed, the
+server keeps the names it was given, so after it restarts the menu still shows them, greyed, without asking again;
+**Ask again…** in Add a workspace brings the list up to date. Until then, the menu's **Workspaces on your other
+devices…** is shown with ↓ in the accent colour, as an action, apart from the workspaces
+([0648](../decisions/0648-a-seat-keeps-your-workspaces-listed.md)).
 
 **Settings › You › Your workspaces** arranges the menu ([0484](../decisions/0484-your-name-chosen-where-you-export.md): one section with those on your other devices): drag a workspace to its place (or move it by its ↑
 and ↓). The first nine open by a key, by their place: the first with ⌘1, the second with ⌘2, and so on (Ctrl on

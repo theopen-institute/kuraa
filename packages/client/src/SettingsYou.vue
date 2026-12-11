@@ -11,7 +11,7 @@
 // What components are on for you (a format's editing, a feature shown or
 // hidden, a feature's settings of yours) is in Settings › Components, in its
 // You column (0095).
-import { ref, shallowRef, useTemplateRef } from 'vue';
+import { computed, ref, shallowRef, useTemplateRef } from 'vue';
 import type { HostApi } from './api.js';
 import type { Settings } from './settings.js';
 import type { Shell } from './shell.js';
@@ -70,8 +70,10 @@ const emit = defineEmits<{
   openYours: [w: YourWorkspace];
 }>();
 
-/** A subpanel of your keys open (Add a device…): the rest of You hidden meanwhile, not gone. */
-const sub = ref(false);
+/** A subpanel of your keys open (Add a device…), or a server's own view (0644): the rest of You hidden meanwhile, not gone. */
+const keysSub = ref(false);
+const serverSub = ref(false);
+const sub = computed(() => keysSub.value || serverSub.value);
 /** This device's name, as its field says (0332): for the line naming where you are signed in (0433). */
 const deviceName = ref<string | null>(null);
 
@@ -120,11 +122,14 @@ defineExpose({ pending, themeUnsaved });
         </template>
       </WorkspaceKeysSetting>
     </section>
-    <!-- Your servers (0442): paired once, handed your new workspaces; shown, card and all, where your settings are kept here. -->
-    <YourServersSetting v-if="hub" :hub="hub" :hidden="sub" />
+    <!-- Your servers (0442): paired once, handed your new workspaces; shown, card and all, where your settings are kept here.
+         A server's own view (0644) opens in the card's place, the rest of You hidden meanwhile. -->
+    <YourServersSetting v-if="hub" :hub="hub" :hidden="keysSub" @sub="(open) => (serverSub = open)" />
     <!-- You on this computer and your devices, their keys kept apart from the rest (0433): your devices by name, Remove…
          asked and named, Add a device… (a computer, a phone or a browser), Sign out…, and folded recovery, signing in here and the keys. -->
-    <YourKeys :api="api" :hub="hub" :shell="shell" :settings="settings" :device-name="deviceName" :at="at ?? null" @sub="(open) => (sub = open)" />
+    <div v-show="!serverSub" class="settings-you-keys">
+      <YourKeys :api="api" :hub="hub" :shell="shell" :settings="settings" :device-name="deviceName" :at="at ?? null" @sub="(open) => (keysSub = open)" />
+    </div>
     <section v-if="!shell.managesHost" v-show="!sub" class="settings-part" data-testid="settings-connection">
       <fieldset class="pref-group">
         <legend>{{ S.preferences.connection }}<HelpTip :text="S.preferences.connectionAbout" :about="S.preferences.connection" /></legend>

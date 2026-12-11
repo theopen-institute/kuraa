@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// A server's settings and how it stands (decision 0638), opened by Settings… on its row in Settings › You › Your
-// servers. Its owner changes them; an admin sees them. Asked of the server itself, as its identity proves who asks.
+// A server's settings and how it stands (decision 0638), shown in its own view in Settings › You › Your servers (0644).
+// Its owner changes them; an admin sees them. Asked of the server itself, as its identity proves who asks.
 //
 // - Each setting as the server has it: one given on its command line is fixed there, said so and not changed here.
 // - Saved, a change is in effect once the server starts again: said, with Restart where a service starts it again.

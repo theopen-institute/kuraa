@@ -711,8 +711,9 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 .workspace-move button { border: 0; background: none; padding: var(--sp-2) var(--sp-6); font: inherit; color: var(--muted); cursor: pointer; border-radius: var(--r-6); }
 .workspace-move button:hover:not(:disabled) { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
 .workspace-move button:disabled { opacity: 0.3; cursor: default; }
-/* Settings › You › Your servers (0442): each by name, its New workspaces box, Remove…; Pair a server… beneath. */
-.your-servers { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto auto; align-items: center; gap: var(--sp-4) var(--sp-10); }
+/* Settings › You › Your servers (0442, 0647): each a line as People's, opening its own view; Pair a server… beneath. */
+/* Your keys in Settings › You, hidden whole while a server's own view is open (0647): its parts laid out as You's own. */
+.settings-you-keys { display: contents; }
 /* A server's settings (0638): its form, how it stands, its workspaces. */
 .your-server-settings { display: grid; gap: var(--sp-8); }
 .your-server-settings h4 { margin: var(--sp-8) 0 0; font-size: var(--fs-13); }
@@ -731,7 +732,6 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 .your-server-people li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-6) var(--sp-10); }
 .your-server-people li > span:first-child { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .your-server-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.your-servers .check { display: flex; gap: var(--sp-6); align-items: center; font-size: var(--fs-13); }
 .your-servers-pair { display: grid; gap: var(--sp-8); }
 /* An item's keys (0394: a workspace's), at the right of its row. */
 .context-menu .context-keys { float: right; margin-left: var(--sp-12); color: var(--muted); font-size: var(--fs-12); }

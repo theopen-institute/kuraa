@@ -1,4 +1,4 @@
-// Spaces just typed shown where the cursor goes (0650).
+// Spaces just typed shown where the cursor goes (0652).
 //
 // A document's text keeps the spaces where a line breaks hanging past its end (`white-space: pre-wrap`, 0274), so no
 // line starts with one. But a space typed at a line's end hung there too, and the cursor, which browsers keep inside

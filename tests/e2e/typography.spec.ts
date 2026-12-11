@@ -186,7 +186,7 @@ const drawnAt = (page: Page, nth: number, at: number) => page.evaluate(([nth, at
   return { before: rectOf(at - 1), char: rectOf(at), column: p.getBoundingClientRect().right };
 }, [nth, at] as const);
 
-test('a space typed at a line’s end is seen typed (0650): carried to the next line with the cursor, hung again at the next letter', async ({ page }) => {
+test('a space typed at a line’s end is seen typed (0652): carried to the next line with the cursor, hung again at the next letter', async ({ page }) => {
   await openDocument(page, 'typed-spaces', LONG);
   await expect(page.locator('.editor-prose > p').nth(20)).toBeVisible();
   await page.evaluate(() => document.fonts.ready);

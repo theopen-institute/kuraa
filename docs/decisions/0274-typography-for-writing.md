@@ -188,7 +188,7 @@ merged; what the steps after built on it (the measure, the figures, the hanging)
   it. ProseMirror's own `break-spaces` carried it to the next line's start wherever a line filled the column exactly,
   which a monospaced face does often: Plex Mono showed lines beginning with a space. The column test fails on one.
   The spaces just before the cursor are drawn as ProseMirror's, so one typed at a full line's end is seen
-  ([0650](0650-a-space-typed-at-a-lines-end-is-seen.md)).
+  ([0652](0652-a-space-typed-at-a-lines-end-is-seen.md)).
 - **Ink and paper softened**: the ink was already (`#1d1c1a` on light, `#e8e6e1` on dark), the dark paper too; the
   light paper, the page under a document, pure white until now, is `#fefdfa`. The contrast check (0212) passes, light
   and dark.

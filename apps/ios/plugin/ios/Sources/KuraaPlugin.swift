@@ -79,6 +79,18 @@ class KuraaPlugin: Plugin {
     // The safe area is the page's to keep clear of (env(safe-area-inset-*), 0314): no insets of the scroll view's own
     // besides, which would let the whole page scroll under the status bar.
     webview.scrollView.contentInsetAdjustmentBehavior = .never
+    // An app's screen is not pinched larger or smaller as a whole, nor zoomed by a double tap or a focused field: the
+    // page's scale held at 1, here alone (a browser keeps its zoom, which a reader may need). A web view in an app keeps
+    // to the viewport's limits, as Safari does not.
+    webview.configuration.userContentController.addUserScript(WKUserScript(
+      source: """
+        (() => {
+          let meta = document.querySelector('meta[name="viewport"]')
+          if (!meta) { meta = document.createElement('meta'); meta.name = 'viewport'; document.head.append(meta) }
+          meta.content = [meta.content, 'minimum-scale=1, maximum-scale=1, user-scalable=no'].filter(Boolean).join(', ')
+        })()
+        """,
+      injectionTime: .atDocumentEnd, forMainFrameOnly: true))
     // The page's formatting bar on the keyboard's top (0315), not the system's (‹ › Done) between them.
     webview.withoutInputAccessory()
     // Safari's Web Inspector, on a Mac the phone is connected to: in a build for trying it, not one for the store.

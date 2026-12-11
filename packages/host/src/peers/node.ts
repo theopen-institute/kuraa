@@ -775,7 +775,14 @@ export class PeerNode {
     });
     // What this network is like is learned after starting: the relay offered, and how good, follows it.
     let relaySaid = this.relayOffered + String(this.relayPublic);
+    // The DHT reached again after it could not be (offline, or the network changed under it): the workspace looked up at
+    // once, not at the schedule's next look, up to 8 minutes on after a while offline.
+    const net = this.swarm.dht as unknown as { online?: boolean };
+    let reachable = net.online !== false;
     this.swarm.dht.on('network-update', () => {
+      const was = reachable;
+      reachable = net.online !== false;
+      if (reachable && !was) this.networkBack();
       const now = this.relayOffered + String(this.relayPublic);
       if (now === relaySaid) return;
       relaySaid = now;
@@ -805,6 +812,16 @@ export class PeerNode {
   /** Look the workspace up again on the schedule, from its start (reach.ts, lookAgain). */
   private lookAgain(): void {
     this.reaching.lookAgain();
+  }
+
+  /**
+   * The network back (the DHT reached again, or the device's app says it is online again: peers.ts): the workspace's
+   * devices and servers looked up and dialled at once (reach.ts, lookNow), as when the app comes back from the background.
+   * Not while in the background, nor closing: resume does it then.
+   */
+  networkBack(): void {
+    if (this.closing || this.away.suspended) return;
+    this.reaching.lookNow();
   }
 
   /** The port this process takes TCP connections on, once it does (tcp.ts): for a seat on this computer to dial (0170). */

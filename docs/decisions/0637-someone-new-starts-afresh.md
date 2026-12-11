@@ -1,4 +1,4 @@
-# 0637 · Someone new starts afresh: no folder given to another, no identity made from a name kept
+# 0637 · Someone new starts afresh: no folder given to another, no identity made from a name kept, one made as they say who they are
 
 > Narrows [0402](0402-signing-out-of-a-device.md) (a folder of no one's reused for whoever signs in next) and
 > [0479](0479-several-people-signed-in-at-once.md)'s step 5 (someone new's folder "free again" for the next), and
@@ -18,9 +18,10 @@ was signed out as the app next started, its folder kept, empty, for the next.
 
 On 2026-12-11 **Someone new** was given that folder again, its hub at the same address (the port is kept by the folder,
 in the app's data for it). The page found its old settings there, complete: a name, an email, a colour and the hub's
-code. It took them for this person's and showed no welcome, and App.vue made an identity from the name, as 0038 has
-it, without asking: a second Chester Pendelton, with no workspaces, the window's person in the Accounts menu. Its device
-was named after the computer's host name, as the welcome never asked.
+code. It took them for this person's and showed no welcome; Settings › You, opened eleven seconds later, made an
+identity from the name as it opened (`YourKeys.vue`'s `ensureIdentity`, 0038), without asking: a second Chester
+Pendelton, with no workspaces, the window's person in the Accounts menu. Its device was named after the computer's host
+name, as the welcome never asked.
 
 Two things let it happen: a folder no one is in was kept and given to the next person, with what the page kept by it;
 and a name kept in the browser was enough to make an identity on a host that had none.
@@ -38,12 +39,20 @@ person's.
 So what a page kept in its browser for someone is never another's: a new folder has a scope, and a hub address, no page
 has used.
 
-**A name kept in the browser alone makes no identity** (`App.vue`, `nameOnlyKept` in `settings.ts`). Where the page's
-name is the one its browser kept, and nothing given for this page now says it (a link's `?name=`, the app's, git's, the
-development server's), and the host has no identity, the page lets the kept name, email and colour go and shows the
-welcome, with nothing of them in it. A name given for the page, or typed in the welcome or Settings, makes the identity
+**A name kept in the browser alone makes no identity** (`App.vue`, `nameOnlyKept` in `settings.ts`,
+`nameUnconfirmed` in `hostPerson.ts`). Where the page's name is the one its browser kept, and nothing given for this
+page now says it (a link's `?name=`, the app's, git's, the development server's), the page asks its host as it loads,
+with a workspace open or not, and makes no identity from that name meanwhile, wherever one would be made (App.vue,
+Settings › You). Where the host has none, the page lets the kept name, email and colour go and shows the welcome, with
+nothing of them in it. A name given for the page, or typed in the welcome or Settings, makes the identity
 as before (0038). A welcome whose identity could not be made (its hub unreachable) is asked again as the page next
 loads, rather than made from what it kept.
+
+**Someone new's welcome makes their identity as it is saved** (`App.vue`). App.vue made the identity from your name
+only once a workspace was chosen; someone new has none, so their welcome made nothing, the window saying *No workspaces
+yet* with no one in it, until Settings › You was opened (which made it) or a workspace was added. A workspace joined by
+an invite link first would have had its host make one, named as git names whoever runs the computer (0066): the owner's
+name, for someone else. Now it is made once the hub is known, a workspace open or not.
 
 ## Not done
 

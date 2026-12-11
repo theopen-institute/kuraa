@@ -53,7 +53,7 @@ import { useElsewhere, whoFromHub as askHubWho } from './elsewhere.js';
 import { useYou, type YouKey } from './you.js';
 import { useYoursOpener } from './openedYours.js';
 import { useWorkspaceKeys, WORKSPACE_KEYS } from './workspaceKeys.js';
-import { ensureIdentity, personShellFor } from './hostPerson.js';
+import { ensureIdentity, nameUnconfirmed, personShellFor } from './hostPerson.js';
 import { APP_KEY_DEFAULTS, APP_KEYS, keyLabel, keyMatches, type AppKeyName } from './keys.js';
 import { APP_SLOTS, CORE_BY_LIST, useShortcuts } from './shortcuts.js';
 import { dialogOpen } from './focus.js';
@@ -197,21 +197,24 @@ onBeforeUnmount(deviceBudget.stop);
 provide(BUDGET, deviceBudget);
 const savingBattery = () => deviceBudget.budget().battery === 'save';
 
-// You on this computer: an identity made for you from your name, the first time there is one (0038). Never from a
-// name this browser kept alone, where the host has no identity (0637): it may be someone else's, kept by a folder or an
-// address that is now another person's (someone new who left before saying who they are). Asked again instead: the
-// welcome, with nothing of theirs in it.
-let nameUnasked = nameOnlyKept(settings.value, props.overrides, props.defaults) ? settings.value.name : null;
-watch(() => [settings.value.name, ready.value] as const, ([name, isReady]) => {
-  if (!isReady || !name.trim()) return;
-  const unasked = name === nameUnasked;
-  nameUnasked = null;
-  void personShellFor(api.value).then(async (p) => {
-    if (!p) return;
-    if (unasked && !(await p.get()).identity) return askWhoAgain();
-    await ensureIdentity(p, name);
-  }).catch(() => undefined);
+// You on this computer: an identity made for you from your name, the first time there is one (0038). Once the hub is
+// known, a workspace open or not (0637): someone new has none, and their welcome made no identity until Settings › You
+// was opened, or a workspace joined made one named as git names whoever runs the computer (0066).
+watch(() => [settings.value.name, hubKnown.value] as const, ([name, isKnown]) => {
+  if (!isKnown || !name.trim()) return;
+  void personShellFor(api.value).then((p) => p && ensureIdentity(p, name)).catch(() => undefined);
 }, { immediate: true });
+// Never from a name this browser kept alone, where the host has no identity (0637): it may be someone else's, kept by a
+// folder or an address that is now another person's (someone new who left before saying who they are). Held back from
+// the start (no identity made from it here or in Settings › You), the host asked, with a workspace open or not; and
+// where it has none, asked again: the welcome, with nothing of theirs in it.
+if (nameOnlyKept(settings.value, props.overrides, props.defaults)) {
+  nameUnconfirmed(settings.value.name);
+  void personShellFor(api.value).then(async (p) => {
+    if (p && !(await p.get()).identity) askWhoAgain();
+    nameUnconfirmed(null);
+  }).catch(() => undefined);
+}
 
 // The open workspace: what the host says of it, its files, and the file open.
 const workspace = shallowRef<WorkspaceInfo | null>(null);

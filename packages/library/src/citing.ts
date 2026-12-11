@@ -51,10 +51,17 @@ export async function quoteInOpenDocument(ctx: PageContext, q: Quotation): Promi
   if (await quote()) return true;
   const doc = lastQuotable;
   if (!doc) return false;
+  // Opened again for this: its editor quotes where its cursor was as it closed, though opening it put its cursor (and
+  // the focus) at the start of its text (0641), which cursorOf would take as the person's.
+  const kept = cursors.get(doc);
+  const since = registered;
   ctx.files.open(doc, undefined, { in: 'beside' });
   for (let tries = 0; tries < 50; tries++) {
     await new Promise((r) => setTimeout(r, 100));
-    if (await quote()) return true;
+    const opened = [...inserters].find((x) => x.quote && x.path === doc && x.at > since);
+    if (opened?.quote) {
+      if (await opened.quote(q, kept)) return true;
+    } else if (await quote()) return true;
   }
   return false;
 }

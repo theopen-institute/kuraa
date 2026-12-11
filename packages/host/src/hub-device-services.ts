@@ -15,6 +15,9 @@ import type { HubOptions, HubWorkspace } from './hub.js';
 import type { KeptHost } from './index.js';
 import type { YouKeeper } from './youStore.js';
 
+/** How long after the network is back the sync is looked at again (0651): its devices reached by then. */
+const BACK_ONLINE_LOOK_MS = 60_000;
+
 /** What the device's services are given of the hub they serve. */
 export interface DeviceServicesPort {
   readonly o: HubOptions;
@@ -44,6 +47,8 @@ export class DeviceServices {
   readonly notices: Notices;
 
   private syncClock: Paced | null = null;
+  /** The look a minute after the network is back (0651). */
+  private backTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly p: DeviceServicesPort) {
     const o = p.o;
@@ -75,7 +80,18 @@ export class DeviceServices {
         const b = this.p.budget.budget();
         return !b.online ? null : b.battery === 'save' ? 30 * 60_000 : 10 * 60_000;
       }, 10 * 60_000);
-      p.budget.onBudget(() => this.syncClock?.again());
+      // Back online: looked at again a minute on, its devices reached by then (0651), so that the warning of trouble
+      // that ended is taken away then, not at the next look, ten minutes on.
+      let online = p.budget.budget().online;
+      p.budget.onBudget((b) => {
+        this.syncClock?.again();
+        if (b.online && !online) {
+          clearTimeout(this.backTimer);
+          this.backTimer = setTimeout(() => void this.lookForSyncTrouble().catch(() => undefined), BACK_ONLINE_LOOK_MS);
+          this.backTimer.unref?.();
+        }
+        online = b.online;
+      });
     }
   }
 
@@ -223,6 +239,7 @@ export class DeviceServices {
   /** The hub closing: its clocks stopped. */
   close(): void {
     this.syncClock?.stop();
+    clearTimeout(this.backTimer);
     clearTimeout(this.wakeTimer);
   }
 }

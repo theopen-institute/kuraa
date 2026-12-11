@@ -136,7 +136,7 @@ describe('your servers (0442)', () => {
     const s = await server();
     type WithRole = Shown & { role: 'owner' | 'admin' | null };
     type People = { owner: { id: string; name: string } | null; admins: { id: string; name: string }[]; you: string | null; me: string };
-    type Status = { reached: boolean; role: string | null; why?: string };
+    type Status = { name: string; reached: boolean; role: string | null; why?: string };
 
     // Ada the owner, by the words `server pair` shows (no owner yet), typed in Pair a server….
     const offer = await pairServer(s.data);
@@ -146,7 +146,7 @@ describe('your servers (0442)', () => {
     const people = await laptop.call<People>(`/hub/api/servers/${s.key}/people`);
     expect(people.body).toEqual({ owner: { id: ada.id, name: 'Ada' }, admins: [], you: 'owner', me: ada.id });
     // Reached (0520), as You's dot asks.
-    expect((await laptop.call<Status>(`/hub/api/servers/${s.key}/status`)).body).toEqual({ reached: true, role: 'owner' });
+    expect((await laptop.call<Status>(`/hub/api/servers/${s.key}/status`)).body).toEqual({ name: paired.body.server.name, reached: true, role: 'owner' });
     // Asked again within the minute (0528): as it said them, at once, marked so; asked afresh where the page asks.
     expect((await laptop.call<People>(`/hub/api/servers/${s.key}/people`)).body).toEqual({ ...people.body, earlier: true });
     expect((await laptop.call<People>(`/hub/api/servers/${s.key}/people?fresh=1`)).body).toEqual(people.body);

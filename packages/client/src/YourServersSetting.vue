@@ -11,6 +11,9 @@
 // In a browser signed in to a server (a seat, 0539), which never opens them: the server it is on, what it counts you as
 // and whether you paired it, how many others you did, and that the rest is done in the app on your computers.
 //
+// Its name is the server's (0645): as it says each time it answers, its row takes it. Two of one name are told apart by
+// the start of each one's key beside it, and the page's test ids go by key.
+//
 // People… asks the server who its owner and admins are, and its owner has Add an admin… (words to pass on), Make
 // owner… and Remove… on each admin. Settings… shows its settings and how it stands (0638: YourServerSettings.vue),
 // changed by its owner. One of the two is open at a time.
@@ -20,6 +23,7 @@ import ErrorBanner from './ErrorBanner.vue';
 import HelpTip from './HelpTip.vue';
 import YourServerSettings from './YourServerSettings.vue';
 import type { HubApi, SeatServers, ServerPerson, YourServer, YourServerPeople, YourServerStatus } from './hubApi.js';
+import { serverKeyStart } from './labels.js';
 import { S } from './strings.js';
 
 /** `hidden`: kept, but not shown, while You shows a panel of its own (its `sub`). */
@@ -53,10 +57,44 @@ async function check(key: string) {
   }
   status.value[key] = st;
   if (st.release) releases.value[key] = st.release;
-  if (servers.value?.some((x) => x.key === key && x.role !== st.role)) {
-    servers.value = servers.value.map((x) => (x.key === key ? { ...x, role: st.role } : x));
+  // Its role, and its name as it now says it (0645), as the hub keeps them.
+  const name = st.name;
+  if (servers.value?.some((x) => x.key === key && (x.role !== st.role || (name && x.name !== name)))) {
+    listed(servers.value.map((x) => (x.key === key ? { ...x, role: st.role, ...(name ? { name } : {}) } : x)));
   }
 }
+
+/** The list as the hub now keeps it: the server whose people or settings are open given its row's name too. */
+function listed(list: YourServer[] | null) {
+  servers.value = list;
+  const now = (s: YourServer | null) => (s && list?.find((x) => x.key === s.key)) || s;
+  peopleOf.value = now(peopleOf.value);
+  settingsOf.value = now(settingsOf.value);
+}
+
+/**
+ * Restarted from its Settings… with a new name waiting (0645): asked again every ten seconds for a minute, until it is
+ * back and says a name other than the one it had, which its row then shows.
+ */
+async function restarted(key: string, name: boolean) {
+  if (!name) return;
+  const was = servers.value?.find((x) => x.key === key)?.name;
+  for (let i = 0; i < 6; i++) {
+    await new Promise((r) => setTimeout(r, 10_000));
+    if (!servers.value?.some((x) => x.key === key)) return;
+    try {
+      await props.hub.yourServerPeople(key, true);
+    } catch {
+      continue;
+    }
+    listed(await props.hub.yourServers().catch(() => servers.value));
+    void check(key);
+    if (servers.value?.find((x) => x.key === key)?.name !== was) return;
+  }
+}
+
+/** The start of its key where another of yours has its name (0645). */
+const keyStart = (s: YourServer): string | null => serverKeyStart(s, servers.value ?? []);
 
 function dot(key: string): { class: string; label: string } {
   const st = status.value[key];
@@ -101,7 +139,7 @@ async function act(fn: () => Promise<string | void>) {
   busy.value = true;
   try {
     said.value = (await fn()) ?? '';
-    servers.value = await props.hub.yourServers();
+    listed(await props.hub.yourServers());
   } catch (e) {
     error.value = e;
   } finally {
@@ -174,8 +212,8 @@ async function refreshPeople(s: YourServer) {
   } catch (e) {
     if (peopleOf.value?.key === s.key && !busy.value) error.value = e;
   }
-  // Its role there as it now says (none: People… gone, Pair again shown).
-  servers.value = await props.hub.yourServers().catch(() => servers.value);
+  // Its role there, and its name, as it now says (none: People… gone, Pair again shown).
+  listed(await props.hub.yourServers().catch(() => servers.value));
 }
 
 function addAdmin(s: YourServer) {
@@ -229,29 +267,30 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
       <div v-else class="your-servers">
         <template v-for="s in servers" :key="s.key">
           <span class="your-server-name">
-            <span :class="['device-dot', dot(s.key).class]" role="img" :aria-label="dot(s.key).label" :title="dot(s.key).label" :data-testid="`your-server-status:${s.name}`" :data-status="dot(s.key).class" />{{ s.name }}
-            <span class="device-tag" :title="s.role ? undefined : S.yourServers.noRoleAbout" :data-testid="`your-server-role:${s.name}`">{{ S.yourServers.role(s.role) }}</span>
-            <span v-if="release(s.key)" class="device-tag" :title="S.yourServers.releaseTitle(release(s.key)!)" :data-testid="`your-server-release:${s.name}`">{{ release(s.key) }}</span>
-            <button v-if="rechecking[s.key]" type="button" class="device-tag warn" disabled aria-busy="true" :title="S.yourServers.checking" :data-testid="`your-server-unreached:${s.name}`">{{ S.yourServers.checkingAgain }}</button>
-            <button v-else-if="unreached(s.key)" type="button" class="device-tag warn" :title="S.yourServers.notReachedAbout(unreached(s.key)!.why ?? '')" :data-testid="`your-server-unreached:${s.name}`" @click="checkAgain(s.key)">{{ S.yourServers.notReachedCheck }}</button>
-            <span v-if="s.recovered" class="device-tag warn" :title="s.role ? S.yourServers.recoveredAbout : S.yourServers.recoveredNoRole" :data-testid="`your-server-recovered:${s.name}`">{{ S.yourServers.recovered }}</span>
+            <span :class="['device-dot', dot(s.key).class]" role="img" :aria-label="dot(s.key).label" :title="dot(s.key).label" :data-testid="`your-server-status:${s.key}`" :data-status="dot(s.key).class" />{{ s.name }}
+            <span v-if="keyStart(s)" class="device-tag" :title="S.yourServers.keyStartTitle(keyStart(s)!)" :data-testid="`your-server-key:${s.key}`">{{ keyStart(s) }}</span>
+            <span class="device-tag" :title="s.role ? undefined : S.yourServers.noRoleAbout" :data-testid="`your-server-role:${s.key}`">{{ S.yourServers.role(s.role) }}</span>
+            <span v-if="release(s.key)" class="device-tag" :title="S.yourServers.releaseTitle(release(s.key)!)" :data-testid="`your-server-release:${s.key}`">{{ release(s.key) }}</span>
+            <button v-if="rechecking[s.key]" type="button" class="device-tag warn" disabled aria-busy="true" :title="S.yourServers.checking" :data-testid="`your-server-unreached:${s.key}`">{{ S.yourServers.checkingAgain }}</button>
+            <button v-else-if="unreached(s.key)" type="button" class="device-tag warn" :title="S.yourServers.notReachedAbout(unreached(s.key)!.why ?? '')" :data-testid="`your-server-unreached:${s.key}`" @click="checkAgain(s.key)">{{ S.yourServers.notReachedCheck }}</button>
+            <span v-if="s.recovered" class="device-tag warn" :title="s.role ? S.yourServers.recoveredAbout : S.yourServers.recoveredNoRole" :data-testid="`your-server-recovered:${s.key}`">{{ S.yourServers.recovered }}</span>
           </span>
           <label class="check" :title="S.yourServers.newWorkspacesAbout(s.name)">
-            <input type="checkbox" :checked="s.newWorkspaces" :disabled="busy" :data-testid="`your-server-new:${s.name}`" @change="setNew(s, ($event.target as HTMLInputElement).checked)">
+            <input type="checkbox" :checked="s.newWorkspaces" :disabled="busy" :data-testid="`your-server-new:${s.key}`" @change="setNew(s, ($event.target as HTMLInputElement).checked)">
             {{ S.yourServers.newWorkspaces }}
           </label>
-          <button v-if="s.role" type="button" :disabled="busy" :aria-expanded="peopleOf?.key === s.key" :data-testid="`your-server-people:${s.name}`" @click="togglePeople(s)">
+          <button v-if="s.role" type="button" :disabled="busy" :aria-expanded="peopleOf?.key === s.key" :data-testid="`your-server-people:${s.key}`" @click="togglePeople(s)">
             {{ peopleOf?.key === s.key ? S.yourServers.peopleHide : S.yourServers.people }}
           </button>
           <span v-else />
-          <button v-if="s.role" type="button" :disabled="busy" :aria-expanded="settingsOf?.key === s.key" :data-testid="`your-server-settings:${s.name}`" @click="toggleSettings(s)">
+          <button v-if="s.role" type="button" :disabled="busy" :aria-expanded="settingsOf?.key === s.key" :data-testid="`your-server-settings:${s.key}`" @click="toggleSettings(s)">
             {{ settingsOf?.key === s.key ? S.yourServers.settingsHide : S.yourServers.settings }}
           </button>
           <span v-else />
-          <button type="button" class="danger" :disabled="busy" :data-testid="`your-server-remove:${s.name}`" @click="remove(s)">{{ S.yourServers.remove }}</button>
+          <button type="button" class="danger" :disabled="busy" :data-testid="`your-server-remove:${s.key}`" @click="remove(s)">{{ S.yourServers.remove }}</button>
         </template>
       </div>
-      <section v-if="peopleOf" class="your-server-people" :data-testid="`your-server-people-list:${peopleOf.name}`">
+      <section v-if="peopleOf" class="your-server-people" :data-testid="`your-server-people-list:${peopleOf.key}`">
         <p class="muted">{{ S.yourServers.peopleAbout }}</p>
         <p v-if="!people && busy" class="muted">{{ S.yourServers.peopleLoading }}</p>
         <ul v-if="people">
@@ -273,7 +312,7 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
           <button type="button" :disabled="busy" data-testid="your-server-add-admin" @click="addAdmin(peopleOf)">{{ S.yourServers.addAdmin }}</button>
         </div>
       </section>
-      <YourServerSettings v-if="settingsOf" :key="settingsOf.key" :hub="hub" :server="settingsOf" />
+      <YourServerSettings v-if="settingsOf" :key="settingsOf.key" :hub="hub" :server="settingsOf" @restarted="(name) => restarted(settingsOf!.key, name)" />
       <form v-if="pairing" class="your-servers-pair" data-testid="your-servers-pair" @submit.prevent="pair">
         <p class="muted">{{ S.yourServers.pairAbout }}</p>
         <label class="field">

@@ -62,6 +62,19 @@ export function heardRelease(version: unknown): void {
   }
 }
 
+let dataToldAt = 0;
+
+/**
+ * This device's data was written by a newer Kuraa than this one (0644: newerData.ts): told as 'newer', so whoever runs
+ * this process looks for its update at once (the desktop app's shell, a server updating itself). Once an hour at most.
+ */
+export function heardNewerData(): void {
+  if (Date.now() - dataToldAt > NEWS_MS) {
+    dataToldAt = Date.now();
+    versionNews.emit('newer');
+  }
+}
+
 /** A device known to be in workspace `workspace` speaks a newer protocol than this one (node.ts, heard): told. */
 export function heardNewerProtocol(protocol: number, workspace: string): void {
   if (Date.now() - protocolToldAt > NEWS_MS) {

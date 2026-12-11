@@ -1,0 +1,41 @@
+Kuraa-Release: v0.26.5
+
+## New
+
+- **Kuraa Notes** (0601, 0636): a small app for quick notes, kept in a workspace of their own and synced by Kuraa as your documents are. On the Mac it opens with a hotkey (⌃⌥N) and works with its window closed; on the iPhone it syncs while you are away. Make it one of your devices from Kuraa, with three words typed. It is released beside Kuraa, as a release of its own; the iPhone app goes to TestFlight.
+- **Two ways to keep your identity** (0611): in your own control, on your devices, as before, or kept by a server you choose, signed into with an email and password. *Move…* takes it either way. **A third, a vault the server cannot open** (0620): the server keeps your identity sealed by your password, and tells you each time it is opened, in Settings › You.
+- **Kuraa Khaani**:
+  - **An observation's date and location** under its kind (0598), its date taken from another field if you like (0602), and **observations by day** on the dashboard: a month, a week or a list (0604). A field memo can begin as a copy of its observation; copied words are not counted as written.
+  - **A project's Codes page** (0609): each code's uses, synonyms and concept map. Rename a code and its map together, arrange codes by menu or drag, merge one into another as a synonym, or split one.
+  - **Concept maps' items and categories managed in place** (0607): ＋ Claim and ＋ Category at the foot of the section you are writing in.
+  - **Each kind kept in its folder** (0599), and a folder of a kind offered only its way back (0608).
+  - **A project's Zotero group** (0600): *New reading response* finds and links only that group's items. Each project's library is chosen in Settings › Components › Kuraa Khaani.
+  - **The dashboard pared back** to its figures, quick starts (*New observation*, *New reading response*) and the field, reading and concept lines, each with a page of its own (0606); a **Graph** button shows the project as a graph, each kind in its colour.
+  - **Shown at once** (0603): a project's dashboard opens in a tenth of a second, not five.
+- **Into keeps what you read** (0605): a workspace chosen from *Into ▾* keeps the notebook or library item you were reading in front of you.
+- **A link said once for a list** (0612): the items of a concept map's list take the link above them, and a quieter mark shows what is out of shape.
+- **⌥⌘S** (Ctrl+Alt+S) shows a document's source, and the text again.
+
+## Changed
+
+- **Settings › Components in tabs** (0614): **You**, **Workspace** and **Device**, each group of components a card of its own (0610).
+- **A document's Kuraa Khaani kind is now `khaani-type:`** (0597), not `khaani:`. A project's dashboard offers to move your documents over in one step, which you can undo.
+- A document with nothing but its header opens with the cursor in its text, so a new observation is written at once (0547).
+
+## Fixed
+
+- Export saves the format it exported to: a PDF export no longer saves the Word choice.
+- A delete undone in a space goes back into that space; a branch switched outside the app is followed by the spaces' files (0613).
+- Where the cursor was is kept when you switch workspace and come back; a part of a page that failed to load is tried again.
+- A review of the core (0613) made sync safer between devices: what another device sends is checked before it is taken (0621), a session's lead handed on only by its holder's signature (0617), large workspaces sent in parts (0615), and every commit written one way (0623).
+
+## Updating
+
+- Devices on 0.26 sync with this version as before. In a document edited live by a device on 0.26.4 and one on this version, the session's lead may not pass between them; they then go on apart and meet through the files, losing nothing. Update both to edit live together as before.
+- An app opened on another computer's Kuraa of a different version no longer sees a document's runs change live; it sees them when it opens the document.
+
+## Kuraa Notes
+
+- **The first release of Kuraa Notes** (0601), for the Mac and, through TestFlight, the iPhone. Write a note from anywhere with ⌃⌥N; the app stays in the Dock while its window is closed. Rename a note from its menu; where a note was changed in two places, choose *Keep this* or *Keep both*.
+- Make it one of your devices from Kuraa (*Invite a Device…*, three words typed), or join a workspace from its window. It says when it last synced.
+- On the iPhone it syncs in rounds while the app is away.

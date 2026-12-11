@@ -377,10 +377,14 @@ export class Peers {
     this.holdingClock = paced(() => {
       for (const l of this.node.links.values()) if (l.accepted && !l.closed && this.sameWorkspace(l)) void this.holding(l).catch(() => undefined);
     }, () => (this.savingBattery() ? SAVING_BATTERY.holdingMs : 60_000), 60_000);
-    // The budget changed: each clock's wait made anew, at its new pace.
-    this.stopBudget = host.budget.onBudget(() => {
+    // The budget changed: each clock's wait made anew, at its new pace. Online again, as the device's app says (0389): its
+    // devices and servers reached at once, not at the next look (the page's warning that it does not sync lasting till).
+    let online = host.budget.budget().online;
+    this.stopBudget = host.budget.onBudget((b) => {
       this.holdingClock.again();
       this.elsewhere.again();
+      if (b.online && !online) this.node.networkBack();
+      online = b.online;
     });
   }
 

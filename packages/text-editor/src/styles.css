@@ -105,7 +105,7 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 .editor-format-bar-choice:hover .editor-format-bar-choices { background: var(--selected); }
 
 /* With the bar over it, the text's top need not clear what floats in that band. */
-.editor-scroll.editor-under-bar > .editor-mount:not(.editor-mount-lines) { padding-top: clamp(var(--sp-32), 12vh, 140px); }
+.editor-scroll.editor-under-bar > .editor-mount:not(.editor-mount-lines) { padding-top: calc(clamp(var(--sp-32), 12vh, 140px) * var(--doc-above, 12) / 12); }
 
 /* Beside the link the cursor is in (0250): where it goes, Open, Edit. Over the line where the selection's actions are under it. */
 .editor-at-cursor { position: absolute; z-index: 5; display: flex; align-items: center; gap: var(--sp-2); max-width: min(420px, calc(100% - 16px)); padding: var(--sp-3); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); box-shadow: 0 2px 8px rgb(0 0 0 / 12%); cursor: default; font: 13px var(--font); font-variation-settings: var(--font-axes); }
@@ -122,8 +122,10 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
    document's top (Back and Forward, the way back to a set, the ⋯: the core's `--page-top-clear`), which on a touch
    screen is a finger tall and covered that row. */
 /* About an eighth of the window above the text, and half of it below, so its last line can be brought up to the middle
-   (0558); at least 24 px beside it, where the pane is narrower than the column. */
-.editor-mount { box-sizing: content-box; max-width: var(--doc-width, var(--doc-column)); margin: 0 auto; padding: max(clamp(var(--sp-48), 12vh, 140px), calc(var(--page-top-clear, 0px) + var(--sp-30))) var(--sp-24) 50vh; }
+   (0558): a theme's `doc-above` and `doc-below`, in hundredths of the window's height (0648), the room above kept
+   between 48 and 140 px at Kuraa's own eighth, and in proportion at others. At least 24 px beside it, where the pane is
+   narrower than the column. */
+.editor-mount { box-sizing: content-box; max-width: var(--doc-width, var(--doc-column)); margin: 0 auto; padding: max(calc(clamp(var(--sp-48), 12vh, 140px) * var(--doc-above, 12) / 12), calc(var(--page-top-clear, 0px) + var(--sp-30))) var(--sp-24) calc(var(--doc-below, 50) * 1vh); }
 .editor-past-version .editor-toolbar { background: var(--accent-soft); }
 
 /* No ligatures while writing: the cursor inside one (ff, fi in Iowan) is drawn through the middle of the joined letters.
@@ -139,6 +141,9 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 /* A space where a line breaks hangs past its end, as set text has it, not carried to the next line's start, which
    ProseMirror's break-spaces does wherever a line fills the column exactly: often in a monospaced face (0274). */
 .editor-prose { white-space: pre-wrap; }
+/* Except the spaces just before the cursor (0652): carried to the next line with it where the line is full, so a space
+   typed at a line's end is seen typed (typedSpaces.ts). */
+.editor-prose .editor-typed-spaces { white-space: break-spaces; }
 /* Lines broken one at a time, each as full as it goes (0420): a line once broken stays as it is while the lines after
    it fill. Not text-wrap: pretty or balance, which even a paragraph's lines and so moved words back up to the line
    above while one typed (WebKit evens the whole paragraph). */
@@ -327,7 +332,7 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
    its line numbers aside. Markdown's own characters, web addresses, code and the markers hung in the margin are the
    format's marks, in its look (format-pandoc's styles.css, 0426 H5). */
 .editor-source .cm-scroller { font: var(--doc-size)/var(--doc-leading) var(--serif); font-variation-settings: var(--serif-axes); font-weight: var(--serif-weight); font-variant-numeric: oldstyle-nums; scrollbar-gutter: stable; }
-.editor-source .cm-content { box-sizing: content-box; max-width: var(--doc-width, var(--doc-column)); margin: 0 auto; padding: var(--sp-28) var(--sp-24) 50vh calc(var(--sp-24) + 1.5em); }
+.editor-source .cm-content { box-sizing: content-box; max-width: var(--doc-width, var(--doc-column)); margin: 0 auto; padding: var(--sp-28) var(--sp-24) calc(var(--doc-below, 50) * 1vh) calc(var(--sp-24) + 1.5em); }
 .editor-source .cm-gutters { background: transparent; border: 0; color: var(--muted); font: var(--fs-12)/var(--doc-leading) var(--font); font-variation-settings: var(--font-axes); font-variant-numeric: tabular-nums; }
 .editor-source .cm-gutterElement { line-height: calc(var(--doc-size) * var(--doc-leading)); }
 .editor-source .editor-tok-heading { font-variant-numeric: lining-nums; }

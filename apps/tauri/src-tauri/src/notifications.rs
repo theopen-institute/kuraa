@@ -131,6 +131,15 @@ mod mac {
         std::mem::forget(clicks);
     }
 
+    /// The one shown with this tag taken away, and one waiting (0651: sync trouble that has ended); a person's (0479).
+    pub fn withdraw(tag: &str, person: Option<&str>) {
+        let center = UNUserNotificationCenter::currentNotificationCenter();
+        let id = NSString::from_str(&request_id(Some(tag), person, 0));
+        let ids = NSArray::from_retained_slice(&[id]);
+        center.removeDeliveredNotificationsWithIdentifiers(&ids);
+        center.removePendingNotificationRequestsWithIdentifiers(&ids);
+    }
+
     /// Every one of Kuraa's taken away: those shown and those waiting (0402: someone signing out); `person`, theirs
     /// alone (0479), as the centre lists them.
     pub fn clear(person: Option<String>) {
@@ -227,6 +236,17 @@ pub fn clear(person: Option<String>) {
     }
     #[cfg(not(target_os = "macos"))]
     let _ = person;
+}
+
+/// The one shown with this tag taken away, if it is still there (0651); `person`, theirs (0479); nothing where the app
+/// shows none.
+pub fn withdraw(tag: &str, person: Option<&str>) {
+    #[cfg(target_os = "macos")]
+    if offered() && !tag.is_empty() {
+        mac::withdraw(tag, person);
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (tag, person);
 }
 
 /// Whether the person allows them, asked the first time: false where the app shows none.

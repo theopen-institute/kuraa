@@ -47,6 +47,12 @@ export interface ContextItem {
    */
   adds?: boolean;
   /**
+   * Fetches things from elsewhere to choose among (0649: Workspaces on your other devices…, in a browser on a server
+   * that has not had the list since it started): ↓ in the ✓ column, and both in the accent colour, as `adds` is: an
+   * action, never read as one more of the things listed.
+   */
+  fetches?: boolean;
+  /**
    * How what it is stands, as a small icon right after its words, saying what when pointed at (0480: the devices a
    * workspace is copied from, offline; 0562: `syncing`, turning, a workspace opening or copied here, and how far). Not
    * to be pressed: the item is.
@@ -224,6 +230,7 @@ function swallowTap(down: PointerEvent) {
       @focus-outside.prevent
       @escape-key-down="escaped"
       @keydown.tab.prevent="leave"
+      @contextmenu.prevent
     >
       <template v-for="(item, i) in items" :key="`${i}:${item.label}`">
         <DropdownMenuSeparator v-if="item.divided" class="context-divider" />
@@ -241,8 +248,8 @@ function swallowTap(down: PointerEvent) {
           >
             <span class="context-check" aria-hidden="true">{{ item.checked ? '✓' : '' }}</span><span v-if="item.swatch" class="context-swatch" :style="{ backgroundColor: item.swatch }" aria-hidden="true" />{{ item.label }}<span v-if="item.status" :class="['context-status', { spinning: item.status.icon === 'syncing' }]" role="img" :title="item.status.label" :aria-label="item.status.label" :data-testid="item.status.testid"><svg v-if="item.status.icon === 'syncing'" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M2.8 6.6A5.4 5.4 0 0 1 12.6 5.2M13.2 9.4a5.4 5.4 0 0 1-9.8 1.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /><path d="M12.8 2.4v2.9H9.9M3.2 13.6v-2.9h2.9" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" /></svg><svg v-else viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M4.6 12.5h6.6a2.8 2.8 0 0 0 .5-5.55A3.9 3.9 0 0 0 4.3 6.4 3.05 3.05 0 0 0 4.6 12.5Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" /><path d="M2.5 2.5l11 11" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg></span><span v-if="item.keys" class="context-keys" aria-hidden="true">{{ keyLabel(item.keys) }}</span>
           </DropdownMenuCheckboxItem>
-          <DropdownMenuItem v-else as="button" type="button" :disabled="item.disabled" :class="{ danger: item.danger, adds: item.adds, note: item.note, muted: item.muted, pending: item.pending }" :title="item.title" :data-testid="item.testid" @select="choose($event, item)">
-            <span v-if="checks || item.adds" class="context-check" aria-hidden="true">{{ item.adds ? '＋' : '' }}</span><span v-if="item.swatch" class="context-swatch" :style="{ backgroundColor: item.swatch }" aria-hidden="true" />{{ item.label }}<span v-if="item.status" :class="['context-status', { spinning: item.status.icon === 'syncing' }]" role="img" :title="item.status.label" :aria-label="item.status.label" :data-testid="item.status.testid"><svg v-if="item.status.icon === 'syncing'" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M2.8 6.6A5.4 5.4 0 0 1 12.6 5.2M13.2 9.4a5.4 5.4 0 0 1-9.8 1.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /><path d="M12.8 2.4v2.9H9.9M3.2 13.6v-2.9h2.9" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" /></svg><svg v-else viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M4.6 12.5h6.6a2.8 2.8 0 0 0 .5-5.55A3.9 3.9 0 0 0 4.3 6.4 3.05 3.05 0 0 0 4.6 12.5Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" /><path d="M2.5 2.5l11 11" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg></span><span v-if="item.keys" class="context-keys" aria-hidden="true">{{ keyLabel(item.keys) }}</span>
+          <DropdownMenuItem v-else as="button" type="button" :disabled="item.disabled" :class="{ danger: item.danger, adds: item.adds, fetches: item.fetches, note: item.note, muted: item.muted, pending: item.pending }" :title="item.title" :data-testid="item.testid" @select="choose($event, item)">
+            <span v-if="checks || item.adds || item.fetches" class="context-check" aria-hidden="true">{{ item.adds ? '＋' : item.fetches ? '↓' : '' }}</span><span v-if="item.swatch" class="context-swatch" :style="{ backgroundColor: item.swatch }" aria-hidden="true" />{{ item.label }}<span v-if="item.status" :class="['context-status', { spinning: item.status.icon === 'syncing' }]" role="img" :title="item.status.label" :aria-label="item.status.label" :data-testid="item.status.testid"><svg v-if="item.status.icon === 'syncing'" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M2.8 6.6A5.4 5.4 0 0 1 12.6 5.2M13.2 9.4a5.4 5.4 0 0 1-9.8 1.4" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /><path d="M12.8 2.4v2.9H9.9M3.2 13.6v-2.9h2.9" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" /></svg><svg v-else viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M4.6 12.5h6.6a2.8 2.8 0 0 0 .5-5.55A3.9 3.9 0 0 0 4.3 6.4 3.05 3.05 0 0 0 4.6 12.5Z" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" /><path d="M2.5 2.5l11 11" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg></span><span v-if="item.keys" class="context-keys" aria-hidden="true">{{ keyLabel(item.keys) }}</span>
           </DropdownMenuItem>
           <DropdownMenuItem
             v-for="icon in item.icons ?? []"

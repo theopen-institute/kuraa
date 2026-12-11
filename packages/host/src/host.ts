@@ -24,7 +24,7 @@ import { followOrders, orderFileOf, ordersAfterCreate } from './order.js';
 import { isHiddenPath, WorkspacePaths } from './workspace-paths.js';
 import { DeletedFiles } from './deleted-files.js';
 import { RoomCache } from './room-cache.js';
-import { serialQueue } from './serial.js';
+import { SLOW_MS, serialQueue, whereAsked } from './serial.js';
 import { stepTimer, type StepTimer } from './slowSteps.js';
 import { NAME_FILE, cleanName, initWorkspace, readWorkspaceName, writeWorkspaceName } from './workspace.js';
 import { NOTES_TYPES } from './workspaceFormat.js';
@@ -647,8 +647,8 @@ export class Host {
     };
   }
 
-  /** Run state-changing work one step at a time. */
-  readonly serial = serialQueue();
+  /** Run state-changing work one step at a time; a step that waited for its turn, or held it, a second or more said in the log, with whose it was. */
+  readonly serial = serialQueue({ slowMs: SLOW_MS, said: (s) => this.log(`slow: the workspace's queue: waited ${s.waited} ms, held ${s.ran} ms, by ${whereAsked(s)}`) });
 
   async start(): Promise<AddressInfo | null> {
     // Its steps timed: one that takes long said in the log, by name (slowSteps.ts).
@@ -1949,19 +1949,19 @@ export class Host {
    * The documents open in rooms here, on the branch checked out, that people
    * have changed since their last commit (0125: WorkspaceContext.edited): as
    * they were at the branch's head and as their rooms have them now, and who
-   * changed them.
+   * changed them. Not one whose text is as committed: changed and changed back,
+   * or only opened (an editor may send the room an update as it opens), it was
+   * shown as modified now, at the top of a set sorted by Modified.
    */
   private async editedDocuments(): Promise<EditedDocument[]> {
     const branch = await this.branchName();
     const out: EditedDocument[] = [];
     for (const rec of this.records.values()) {
       if (rec.branch !== branch || !rec.contributors.size) continue;
-      out.push({
-        path: rec.path,
-        before: await this.textAt('HEAD', rec.path),
-        after: rec.type.serialize(this.life.current(rec), rec.previous),
-        people: [...rec.contributors.values()].map((u) => ({ name: u.name, email: u.email })),
-      });
+      const before = await this.textAt('HEAD', rec.path);
+      const after = rec.type.serialize(this.life.current(rec), rec.previous);
+      if (after === before) continue;
+      out.push({ path: rec.path, before, after, people: [...rec.contributors.values()].map((u) => ({ name: u.name, email: u.email })) });
     }
     return out;
   }

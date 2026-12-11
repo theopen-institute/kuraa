@@ -76,7 +76,7 @@ export function serverTopics(run = 'kuraa-host server', base = 'server'): HelpTo
             ['--smtp <smtp://user:password@host:587>', 'The mail server accounts’ passcodes are sent by (or KURAA_SMTP, kept out of the process list).'],
             ['--mail-from <address>', 'What accounts’ mail comes from (kuraa@example.org).'],
             ['--account-domains <example.org,…>', 'Accounts only for addresses at these domains. Repeatable.'],
-            ['--accounts-by-invitation', 'Accounts only for those its owner invites, from the app (Your servers › Settings… › Add a person…).'],
+            ['--accounts-by-invitation', 'Accounts only for those its owner invites, from the app (Your servers › the server › Add a person…).'],
           ],
         },
         {

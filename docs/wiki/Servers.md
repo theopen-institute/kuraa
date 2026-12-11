@@ -91,39 +91,44 @@ It is opt-in: a server no one has paired with has no owner and no admins, and is
 whoever can reach it, as it always was. Nothing ever makes an owner or an admin but pairing words (or the shell).
 
 In the app, type the words under **Settings › You › Your servers › Pair a server…**. The server is then known on
-every device of yours (it is kept, sealed, in your settings), with your role beside its name, and:
+every device of yours (it is kept, sealed, in your settings). Your servers lists each on a line of its own, as
+Workspace settings lists people ([decision 0647](../decisions/0647-your-servers-as-people-are-listed.md)):
 
 - **Its name is the server's** ([0645](../decisions/0645-a-servers-name-follows-the-server.md)): its `--name`, or the
   name set in its settings, else its domain or address. It says it each time it answers, and the app keeps what it
   says, on every device of yours: a server whose domain changed shows its new one as You next opens, without pairing
   it again. Two servers of one name show the start of each one's key beside it (`kuraa-host server key` says it there).
 - **A dot before its name** says whether this device reaches it, asked as You opens: pulsing while it asks, coloured
-  where the server answered, orange with *not reached · check again* where it did not (hover for why; click it to
-  ask again, and it says *checking…* until the server answers, up to 15 seconds). A server that answered anything in the last minute is not asked again, as it takes only thirty requests a
-  minute from one address.
-- **The version it runs**, such as *0.25.2*, is beside your role, as the server said it when it was last asked: a
+  where the server answered, orange with *not reached* where it did not (hover for why). A server that answered
+  anything in the last minute is not asked again, as it takes only thirty requests a minute from one address.
+- **Your role** there, and **the version it runs**, such as *0.25.2*, as the server said it when it was last asked: a
   server says it from the release after 0.26.1 on, and one run from the repository says none. (Workspace settings
   show it too, beside the server among the workspace's people.)
+- After your identity is recovered, each server is marked *look at its people* until you open it: whoever had your
+  identity's key before may have changed who runs it, and the recovery does not undo that there.
 
-- **Add a workspace** has *Add “…”* under the name for each server of yours, ticked where its **New workspaces** box
-  is (on when paired). The workspace is handed to it as it is made, and the server joins it by itself, as `server
-  join` would: your browsers signed in to that server see it there.
-- **Add a server…** in Workspace settings lists each server of yours not in the workspace yet, with **Add**
-  (the owner's), and **Pair a server…** for one not paired yet.
-- **People…** asks the server who its owner and admins are. Where it answered within the last minute (Settings › You
-  asks each server as it opens), its answer then shows at once while it is asked again. **Only the owner** makes admins (**Add an admin…** shows
-  words to pass on), takes them off (**Remove…**), and hands the role to one of them (**Make owner…**), staying an
-  admin.
-- **Settings…** shows the server's settings and how it stands, and **only the owner** changes them
+Clicking a line opens **the server's own view** in the card's place, with **‹ You** to go back:
+
+- Your role, whether it is reached and why not, with **Check again** where it is not (it says *Checking…* until the
+  server answers, up to 15 seconds).
+- **New workspaces**: where ticked (on when paired), **Add a workspace** has *Add “…”* ticked under the name for this
+  server. The workspace is handed to it as it is made, and the server joins it by itself, as `server join` would:
+  your browsers signed in to that server see it there.
+- **Owner and admins**, asked of the server as the view opens. Where it answered within the last minute (Settings ›
+  You asks each server as it opens), its answer shows at once while it is asked again. **Only the owner** makes
+  admins (**Add an admin…** shows words to pass on), takes them off (**Remove…**), and hands the role to one of them
+  (**Make owner…**), staying an admin.
+- **Settings**: the server's settings and how it stands, which **only the owner** changes
   ([0638](../decisions/0638-a-servers-settings-from-the-app.md)); see *Its settings, from the app* below.
-- After your identity is recovered, each server is marked *look at its people* until you open **People…**: whoever
-  had your identity's key before may have changed who runs it, and the recovery does not undo that there.
-- **Remove…** on the server itself takes you off it there. If you were its owner, it is left with no owner: its
+- **Remove…**, at its foot, takes you off the server there. If you were its owner, it is left with no owner: its
   admins stay, and its command line changes the rest.
+
+**Add a server…** in Workspace settings lists each server of yours not in the workspace yet, with **Add** (the
+owner's), and **Pair a server…** for one not paired yet.
 
 #### Its settings, from the app
 
-*[Decision 0638](../decisions/0638-a-servers-settings-from-the-app.md).* **Settings…** beside a server of yours shows,
+*[Decision 0638](../decisions/0638-a-servers-settings-from-the-app.md).* **Settings**, in a server's own view under Your servers, shows,
 to its owner and its admins:
 
 - **Its settings**, which its owner changes: its **name** (in pairing words, on its sign-in page and in the app, on
@@ -279,12 +284,12 @@ KURAA_SMTP='smtp://kuraa%40example.org:app-password@mail.example.org:587' \
 
 `--smtp` takes the mail server's address in place of `KURAA_SMTP` (but a flag is seen by anyone listing the
 computer's processes); `--account-domains example.org` keeps accounts to addresses at those domains. Or turn accounts
-on, with their mail server, from the app: **Settings… › Accounts** beside the server under Your servers (above), with
+on, with their mail server, from the app: **Accounts**, under Settings in the server's own view in Your servers (above), with
 **Send a test mail** to try it.
 `kuraa-host server accounts` lists them (address, name, how many devices and passkeys, since when), never a key.
 
-**Adding people** ([0642](../decisions/0642-people-added-by-a-servers-owner.md)): in **Settings… › People with
-accounts**, the server's owner gives an address and, if they like, a name, and the server mails an invitation at once,
+**Adding people** ([0642](../decisions/0642-people-added-by-a-servers-owner.md)): under **People with accounts**, in
+the server's own view, the server's owner gives an address and, if they like, a name, and the server mails an invitation at once,
 with a link that works for fourteen days (**Send again** for a new one, **Call off** to take it back). With **Only
 people the owner invites** set in Accounts (or `--accounts-by-invitation`), no one else can make an account there: an
 address not invited is mailed that accounts are by invitation.

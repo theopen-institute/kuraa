@@ -456,9 +456,24 @@ test('documents added to a sorted set stay at its foot, marked, until it is sort
   await field.press('Enter');
   await expect.poll(rowsIn(page)).toBe('milk.md report.md answer-the-letter.md');
   await expect(field).toBeFocused();
+  // Shown at once as Enter is pressed, the field emptied and kept for the next, while the host is still making it; then
+  // the document it is, in the same place.
+  let made!: () => void;
+  const held = new Promise<void>((r) => (made = r));
+  await page.route('**/api/features/sets/item', async (route) => {
+    await held;
+    await route.continue();
+  });
   await field.fill('Ask about the roof');
   await field.press('Enter');
+  await expect(page.getByTestId('set-adding:Ask about the roof')).toBeVisible();
+  await expect(field).toHaveValue('');
+  await expect(field).toBeEnabled();
+  await expect(field).toBeFocused();
+  made();
   await expect.poll(rowsIn(page)).toBe('milk.md report.md answer-the-letter.md ask-about-the-roof.md');
+  await expect(page.getByTestId('set-adding:Ask about the roof')).toHaveCount(0);
+  await page.unroute('**/api/features/sets/item');
   await expect(page.getByTestId(`set-row:${folder}/ask-about-the-roof.md`)).toHaveClass(/\bsets-fresh\b/);
   await expect(page.getByTestId(`set-row:${folder}/milk.md`)).not.toHaveClass(/\bsets-fresh\b/);
   await expect(field).toBeFocused();
@@ -484,7 +499,7 @@ test('documents added to a sorted set stay at its foot, marked, until it is sort
   await expect(page.locator('.sets-row.sets-fresh')).toHaveCount(0);
 });
 
-test('a row changed in a sorted set stays where it is, its change written, until the list is sorted again (0540)', async ({ page }) => {
+test('a row changed in a sorted set stays where it is, its change written, until the mouse leaves the list (0540, 0650)', async ({ page }) => {
   const id = Date.now().toString(36);
   const folder = `held-${id}`;
   expect((await doc(`${folder}/apple.md`, '---\ntitle: Apple\npoints: 1\n---\n')).status).toBe(201);
@@ -506,6 +521,7 @@ test('a row changed in a sorted set stays where it is, its change written, until
   // Apple given the most points, then a title sorting last: kept first, where it was clicked, both written.
   await changed(async () => {
     const points = page.getByTestId(`set-field:${folder}/apple.md:points`);
+    await points.click();
     await points.fill('9');
     await points.press('Enter');
   });
@@ -521,6 +537,10 @@ test('a row changed in a sorted set stays where it is, its change written, until
   });
   await expect.poll(() => readIn(`${folder}/apple.md`)).toContain('title: Zucchini');
   expect(await rowsIn(page)()).toBe('apple.md pear.md plum.md');
+
+  // Done in the list, the mouse gone from it: where its values put it (0650).
+  await page.getByTestId(`folder:${folder}`).hover();
+  await expect.poll(rowsIn(page)).toBe('pear.md plum.md apple.md');
 
   // Sorted again (the other way, then back): where its values put it.
   await page.getByTestId('set-head:title').click();

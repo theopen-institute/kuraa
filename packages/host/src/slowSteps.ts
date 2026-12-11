@@ -4,8 +4,10 @@
 // done, and one still under way is said at 5 s, 30 s and 2 minutes, so a step that never ends (or a process the
 // system froze in it) is named too. A start that goes as it should says nothing.
 
-/** A step that took longer than this is said once it is done. */
-export const SLOW_STEP_MS = 1000;
+import { SLOW_MS } from './serial.js';
+
+/** A step that took longer than this is said once it is done: a second, as slow requests and queue steps are. */
+export const SLOW_STEP_MS = SLOW_MS;
 /** A step still under way is said at each of these, from its start. */
 export const STILL_AT_MS = [5_000, 30_000, 120_000] as const;
 

@@ -12,7 +12,7 @@ declare const POINTS: Readonly<{
     readonly 'platform.popupMenus': "1.2";
     readonly 'platform.haptics': "1.0";
     readonly 'platform.device': "1.0";
-    readonly 'platform.notify': "1.2";
+    readonly 'platform.notify': "1.3";
     readonly 'platform.links': "1.0";
     readonly 'platform.searchIndex': "1.1";
     readonly 'platform.keyStore': "1.1";
@@ -320,6 +320,11 @@ interface NotifyService {
      * before does nothing. @since platform.notify 1.1
      */
     clear?(person?: string): Promise<void>;
+    /**
+     * The one shown with this tag taken away, if it is still there (0651: sync trouble that has ended); `person`, theirs
+     * (0479), as it was shown. An app from before does nothing. @since platform.notify 1.3
+     */
+    withdraw?(tag: string, person?: string): Promise<void>;
 }
 /**
  * Links to Kuraa that other apps open (0391, step 2): `kuraa://open?workspace=…&path=…`, and `new`, `add`, `command`,

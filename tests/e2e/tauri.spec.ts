@@ -937,6 +937,8 @@ test('Edit › Undo in the menu bar: the text’s where it is typed, else the la
     );
     await click(app, 'context:delete');
     await app.waitFor(inPage(`return !$t('file:spare.md');`));
+    // Undoable once said (the step is kept as the host answers): the row may go first, as the change feed tells of it.
+    await app.waitFor(inPage(`return ($t('notice')?.textContent ?? '').includes('Deleted');`));
     await app.evaluate(`(document.activeElement instanceof HTMLElement && document.activeElement.blur(), true)`);
     await app.menu('kuraa:core:undo');
     await app.waitFor(inPage(`return shown($t('file:spare.md'));`), { timeout: 20_000 });

@@ -144,12 +144,12 @@ const CLAIM_ASK_MS = 60_000;
 const STATUS_ASK_MS = 15_000;
 /**
  * How long a server reached is said to be without asking it again (0520): a server takes thirty requests a minute from
- * one address (serverAdd.ts), which You opened a few times should not spend before People… or a hand-off.
+ * one address (serverAdd.ts), which You opened a few times should not spend before its owner and admins are asked (its view) or a hand-off.
  */
 const REACHED_MS = 60_000;
 /**
  * How long the DHT node is kept after a server of yours was asked (0528): the next request within it neither starts a
- * node afresh nor looks the server up again (the node remembers where it found it), so People… opened again, or a
+ * node afresh nor looks the server up again (the node remembers where it found it), so its view opened again, or a
  * change made there, is answered in a moment rather than in seconds.
  */
 const WARM_MS = 2 * 60_000;

@@ -32,6 +32,8 @@ height, offered in the theme editor's Document sizes after paragraph spacing, as
   (0558, `caretPlace.ts`); with less than a quarter below the text, the last lines could not be. The Source view has
   the same room below as the rich view.
 - **The same in light and dark**, as a theme's other sizes. *Kuraa Sans* and *Kuraa Draft* keep Kuraa's own.
+- The editor's column of values is 17 characters wide (13 before), so *24% of the window* fits and every size's
+  slider stays as wide as the others.
 - Not the room beside the text: that is what is left of the pane around the column (`doc-measure`), at least 24 px.
 
 ## Checks

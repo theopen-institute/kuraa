@@ -147,7 +147,8 @@ test('someone with only a browser joins from a link, and someone with the app ap
     await page.getByTestId('file:plan.md').click();
     await expect(page.getByTestId('editor')).toContainText('Bo counts birds.');
     await page.getByTestId('document-menu-button').click();
-    await page.getByTestId('menu-permissions').click();
+    await page.getByTestId('menu-document').click();
+    await page.getByTestId('document-permissions').click();
     const permissions = page.getByTestId('permissions-dialog');
     await permissions.getByTestId('read-chosen').check();
     await permissions.getByTestId('read-person:Ada').check();
@@ -161,13 +162,15 @@ test('someone with only a browser joins from a link, and someone with the app ap
     // His key opened a moment ago, the next change is signed without asking: no "Confirm with passkey" that would ask
     // for no passkey. Read by everyone (no key's word), then by Ada and him again (his key's), and no dialog.
     await page.getByTestId('document-menu-button').click();
-    await page.getByTestId('menu-permissions').click();
+    await page.getByTestId('menu-document').click();
+    await page.getByTestId('document-permissions').click();
     await permissions.getByTestId('read-everyone').check();
     await permissions.getByTestId('permissions-save').click();
     await expect(permissions).toBeHidden({ timeout: 30_000 });
     await expect(page.getByTestId('readers-line')).toHaveCount(0, { timeout: 30_000 });
     await page.getByTestId('document-menu-button').click();
-    await page.getByTestId('menu-permissions').click();
+    await page.getByTestId('menu-document').click();
+    await page.getByTestId('document-permissions').click();
     await permissions.getByTestId('read-chosen').check();
     await permissions.getByTestId('read-person:Ada').check();
     await permissions.getByTestId('permissions-save').click();
@@ -203,13 +206,15 @@ test('someone with only a browser joins from a link, and someone with the app ap
     await laptop.getByTestId('file:plan.md').click();
     const laptopPermissions = laptop.getByTestId('permissions-dialog');
     await laptop.getByTestId('document-menu-button').click();
-    await laptop.getByTestId('menu-permissions').click();
+    await laptop.getByTestId('menu-document').click();
+    await laptop.getByTestId('document-permissions').click();
     await laptopPermissions.getByTestId('read-everyone').check();
     await laptopPermissions.getByTestId('permissions-save').click();
     await expect(laptopPermissions).toBeHidden({ timeout: 30_000 });
     await expect(laptop.getByTestId('readers-line')).toHaveCount(0, { timeout: 30_000 });
     await laptop.getByTestId('document-menu-button').click();
-    await laptop.getByTestId('menu-permissions').click();
+    await laptop.getByTestId('menu-document').click();
+    await laptop.getByTestId('document-permissions').click();
     await laptopPermissions.getByTestId('read-chosen').check();
     await laptopPermissions.getByTestId('read-person:Ada').check();
     await laptopPermissions.getByTestId('permissions-save').click();
@@ -267,7 +272,8 @@ test('someone with only a browser joins from a link, and someone with the app ap
     await web.getByTestId('file:plan.md').click();
     await expect(web.getByTestId('editor')).toContainText('Bo counts birds.');
     await web.getByTestId('document-menu-button').click();
-    await web.getByTestId('menu-permissions').click();
+    await web.getByTestId('menu-document').click();
+    await web.getByTestId('document-permissions').click();
     const herPermissions = web.getByTestId('permissions-dialog');
     await herPermissions.getByTestId('write-me').check();
     await herPermissions.getByTestId('permissions-save').click();

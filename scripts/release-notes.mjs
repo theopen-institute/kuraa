@@ -10,6 +10,10 @@
 // - "New", from the decision records added in the range.
 // - "Changes", from what was merged: the subjects of first-parent commits, without "Merge <branch>: ".
 //   Merges that say they change nothing Kuraa does (a module moved "as it was") are counted on one line.
+// - "Kuraa Notes", where its apps changed since its last release (notes-v<version>): the merges that changed them, for
+//   Kuraa Notes' own release, which takes this section, Kuraa's leaving it out (release-notes-part.mjs, 0636); those
+//   that changed nothing else but docs are left out of "Changes". Kuraa Notes is released where
+//   scripts/notes-changed.mjs says it changed, whatever this section says.
 // - The compare link.
 import { execFileSync } from 'node:child_process';
 import console from 'node:console';
@@ -19,6 +23,8 @@ import process from 'node:process';
 export const DRAFT_MARK = '<!-- Drafted by pnpm release';
 const LINK = 'packages/host/src/peers/link.ts';
 const DECISIONS = 'docs/decisions/';
+/** Kuraa Notes' apps (0601), for its section. */
+const NOTES_APPS = ['apps/notes-mac', 'apps/notes-ios'];
 
 // What a merge says when it moves code and changes nothing it does.
 const UNCHANGED = /no change in what| in parts, step \d+|nothing it does changed|nothing [\w ]+ changes?\b|moved from [\w./]+ as (it|they) w(as|ere)|each body as it was/i;
@@ -74,22 +80,32 @@ export function draftNotes({ git, last, commit, tag, repo }) {
   }
 
   // What was merged.
-  const subjects = git('log', '--first-parent', '--format=%s', range)
+  const merged = (r, ...paths) => git('log', '--first-parent', '--format=%s', r, ...(paths.length ? ['--', ...paths] : []))
     .split('\n')
     .filter(Boolean)
     .filter((s) => !/^(Release v|Merge release v|Merge branch '|Merge remote-tracking branch )/.test(s))
     // "Merge <branch>: what it brings", or "Merge what it brings" where merge-to-main was given no branch name.
     .map((s) => s.replace(/^Merge ([^:\s]+: )?/, ''))
     .map((s) => s.charAt(0).toUpperCase() + s.slice(1));
+  // Subjects run long: cut at a word, for the editor to finish.
+  const item = (s) => `- ${s.length > 220 ? `${s.slice(0, 220).replace(/\s+\S*$/, '')}…` : s}`;
+  // Kuraa Notes' own (0636): what changed its apps since its last release, or since Kuraa's where it has none; those
+  // merges that changed nothing else but docs are its alone, left out of Kuraa's.
+  const lastNotes = git('tag', '--merged', commit, '--list', 'notes-v*', '--sort=-v:refname').split('\n').find(Boolean) || last;
+  const notes = merged(lastNotes ? `${lastNotes}..${commit}` : commit, ...NOTES_APPS);
+  const beyond = new Set(merged(range, ...NOTES_APPS.map((p) => `:(exclude)${p}`), ':(exclude)docs/'));
+  const notesAlone = new Set(notes.filter((s) => !beyond.has(s)));
+  const subjects = merged(range).filter((s) => !notesAlone.has(s));
   const unchanged = subjects.filter((s) => UNCHANGED.test(s));
   const changed = subjects.filter((s) => !UNCHANGED.test(s));
   if (changed.length || unchanged.length) {
     out.push('## Changes', '');
-    // Subjects run long: cut at a word, for the editor to finish.
-    for (const s of changed) out.push(`- ${s.length > 220 ? `${s.slice(0, 220).replace(/\s+\S*$/, '')}…` : s}`);
+    for (const s of changed) out.push(item(s));
     if (unchanged.length) out.push(`- ${unchanged.length} ${unchanged.length === 1 ? 'change' : 'changes'} to how the code is laid out, with no change in what Kuraa does`);
     out.push('');
   }
+
+  if (notes.length) out.push('## Kuraa Notes', '', ...notes.map(item), '');
 
   if (repo && last) out.push(`**Full Changelog**: https://github.com/${repo}/compare/${last}...${tag}`);
   return `${out.join('\n').trimEnd()}\n`;

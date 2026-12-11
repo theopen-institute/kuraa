@@ -515,7 +515,9 @@ In this order, each its own step:
    role may make no distribution profile, and a profile Xcode manages may not be named to sign by hand. Uploaded
    (2026-12-11, once the owner had made its App Store Connect record, as Kuraa Notes): 0.1 (4675), signed with their
    Apple Distribution certificate and the App Store profile Xcode made for `org.kuraa.notes`, in TestFlight once Apple
-   has processed it.
+   has processed it. Since [0636](0636-kuraa-notes-released-with-kuraa.md), released with Kuraa, at its version, as a
+   release of its own (`notes-v<version>`) where it changed: the Mac app notarized into it, the iPhone app to
+   TestFlight.
 10. **A process of its own, measured** (2026-12-10, the owner's choice of next step; the Mac's load about 7). The same
     `notes.bundle`, on a fresh folder, three rounds (alike within a few MB and 150 ms), its physical footprint
     (`footprint`, what Activity Monitor shows):

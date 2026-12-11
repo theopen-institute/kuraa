@@ -52,7 +52,7 @@ const has = (flag) => argv.includes(flag);
 
 const NAME = 'Kuraa Notes';
 const ID = 'org.kuraa.notes';
-/** Its version: Kuraa's (0634), released with it, one version for the two. */
+/** Its version: Kuraa's (0636), released with it, one version for the two. */
 const VERSION = JSON.parse(readFileSync(join(ROOT, 'apps/tauri/package.json'), 'utf8')).version;
 const mode = has('--archive') ? 'archive' : has('--check') ? 'check' : has('--device') ? 'device' : 'simulator';
 const upload = has('--upload');

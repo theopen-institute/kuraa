@@ -1,4 +1,4 @@
-// node scripts/notes-changed.mjs [--since <ref>]: whether Kuraa Notes has changed since its last release (0634), so
+// node scripts/notes-changed.mjs [--since <ref>]: whether Kuraa Notes has changed since its last release (0636), so
 // that a release of Kuraa releases it too, or leaves it as it was. Its last release is the newest notes-v<version> tag
 // in this commit's history (each Kuraa Notes release's own, on the Kuraa release commit it went out with); --since
 // names another commit to compare with. It has changed where, between that commit and this one:

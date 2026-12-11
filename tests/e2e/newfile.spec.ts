@@ -15,6 +15,8 @@ async function openApp(page: Page): Promise<void> {
 }
 
 const dialog = (page: Page) => page.getByTestId('ask');
+/** The last commit on a path: other specs commit to the same workspace meanwhile, so the workspace's last may be theirs. */
+const lastCommitOn = (path: string) => execFileSync('git', ['log', '-1', '--format=%s', '--', path], { cwd: E2E.dir, encoding: 'utf8' }).trim();
 
 test('New file makes an untitled document at once: its title is typed in the page, and its filename follows; Rename changes its kind', async ({ page }) => {
   const stamp = Date.now().toString(36);
@@ -177,7 +179,7 @@ test('renaming a document changes its title, and its filename with it or apart',
   await expect(page.getByTestId(`file:${to}`)).toContainText(`Newer name ${stamp}`);
   expect(withoutId(readFileSync(join(E2E.dir, to), 'utf8'))).toBe(`---\ntitle: Newer name ${stamp}\nauthor: Ada\n---\n\nBody.\n`);
   expect(existsSync(join(E2E.dir, from))).toBe(false);
-  expect(execFileSync('git', ['log', '-1', '--format=%s'], { cwd: E2E.dir, encoding: 'utf8' }).trim()).toBe(`Rename ${from} to ${to}`);
+  expect(lastCommitOn(to)).toBe(`Rename ${from} to ${to}`);
 
   // Only the title: the filename typed stays.
   await page.getByTestId(`file:${to}`).click({ button: 'right' });
@@ -351,7 +353,7 @@ test('dragging moves files into folders, and folders to the top level', async ({
   await expect(page.getByTestId(`file:${moved}`)).toBeVisible();
   await expect(page.getByTestId(`file:${file}`)).toHaveCount(0);
   expect(existsSync(join(E2E.dir, moved))).toBe(true);
-  await expect.poll(() => execFileSync('git', ['log', '-1', '--format=%s'], { cwd: E2E.dir, encoding: 'utf8' }).trim()).toBe(`Move ${file} to ${folder}/`);
+  await expect.poll(() => lastCommitOn(moved)).toBe(`Move ${file} to ${folder}/`);
   await expect(page.locator('.files-tree-file.files-selected')).toContainText(`drag-${stamp}.md`);
   await expect(page.getByTestId('editor')).toContainText('Dragged');
 
@@ -401,7 +403,7 @@ test('right-clicking a folder renames it, with what is in it', async ({ page }) 
   expect(existsSync(join(E2E.dir, moved))).toBe(true);
   expect(existsSync(join(E2E.dir, folder))).toBe(false);
   // The open file's room is closed as the rename starts, so the app may show the new names a moment before its commit is made.
-  await expect.poll(() => execFileSync('git', ['log', '-1', '--format=%s'], { cwd: E2E.dir, encoding: 'utf8' }).trim()).toBe(`Rename ${folder} to ${folder}-renamed`);
+  await expect.poll(() => lastCommitOn(`${folder}-renamed`)).toBe(`Rename ${folder} to ${folder}-renamed`);
   await expect(page.locator('.files-tree-file.files-selected')).toContainText('inside.md');
   await expect(page.getByTestId('editor')).toContainText('Inside');
 });
@@ -428,7 +430,7 @@ test('right-clicking a folder deletes it, with what is in it; the open file in i
 
   await expect(page.getByTestId(`folder:${folder}`)).toHaveCount(0);
   expect(existsSync(join(E2E.dir, folder))).toBe(false);
-  await expect.poll(() => execFileSync('git', ['log', '-1', '--format=%s'], { cwd: E2E.dir, encoding: 'utf8' }).trim()).toBe(`Delete ${folder}`);
+  await expect.poll(() => lastCommitOn(folder)).toBe(`Delete ${folder}`);
   await expect(page.locator('[role="treeitem"][aria-current="page"]')).toHaveCount(0);
 });
 
@@ -457,7 +459,7 @@ test('the open document deleted from its ⋯ menu at once, and it closes (0374);
   await expect(page.getByTestId(`file:${file}`)).toBeVisible();
   await expect.poll(() => existsSync(join(E2E.dir, file))).toBe(true);
   await expect(page.getByTestId('editor')).toContainText('Going.');
-  await expect.poll(() => execFileSync('git', ['log', '-1', '--format=%s'], { cwd: E2E.dir, encoding: 'utf8' }).trim()).toBe(`Restore ${file}`);
+  await expect.poll(() => lastCommitOn(file)).toBe(`Restore ${file}`);
 
   // ⇧⌘Z where no text is typed deletes it again, ⌘Z brings it back again; in the text, ⌘Z is the text's.
   await page.locator(`[role="treeitem"][data-path="${file}"]`).focus();

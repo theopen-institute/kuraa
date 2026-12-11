@@ -46,7 +46,13 @@ test('a folder arranged by hand in the file tree; a document left out of Export 
   await expect.poll(rowsIn(page, folder)).toBe('a.md b.md c.md');
 
   // Alt+↓: Arrival after Boats, kept in the folder's order.
-  await page.locator(`[role="treeitem"][data-path="${folder}/a.md"]`).focus();
+  // The row holding the focus before the key: given it while the page still settles (the blank document opening late,
+  // the tree drawn again), it can lose it, and the key then went nowhere (no order written, on WebKit).
+  const arrival = page.locator(`[role="treeitem"][data-path="${folder}/a.md"]`);
+  await expect(async () => {
+    await arrival.focus();
+    await expect(arrival).toBeFocused({ timeout: 500 });
+  }).toPass();
   await page.keyboard.press('Alt+ArrowDown');
   await expect.poll(orderOf(folder)).toBe('b.md a.md c.md');
   await expect.poll(rowsIn(page, folder)).toBe('b.md a.md c.md');

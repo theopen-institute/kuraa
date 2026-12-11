@@ -1,0 +1,19 @@
+Kuraa-Release: v0.27.1
+
+## New
+
+- **Your servers, tidier** (0647): in *Settings › You › Your servers*, each server is now a single line, like a person in a workspace's People: its name, whether it was reached, your role and its version. Click it to open the server's own page, with *New workspaces*, its owner and admins, its settings and *Remove…*. Click **‹ You** to go back.
+- **A server's name keeps up with the server** (0645): if a server you paired is renamed, or moves to a new web address, its new name now shows on all your computers the next time Kuraa hears from it. Before, it kept the name it had when you paired it. Two servers with the same name are told apart by the start of each one's key.
+- **Space above and below the text, set by the theme** (0648): the theme editor's *Document sizes* now offers **Space above** and **Space below**. Use them to bring a document's first lines higher or lower in the window, and to choose how far its last line can scroll up. Kuraa's own themes keep the space they had.
+- **An older Kuraa says when it needs updating** (0644): if a newer Kuraa has used this computer's data, an older one no longer reports a damaged key. Instead it says *Update Kuraa to open your workspaces*, and looks for the update. Nothing in your workspaces is lost.
+
+## Changed
+
+- **A document's Permissions… is in its settings** (0646): open *Document settings…* from the ⋯ menu and choose **Permissions…** beside the document's name. It is no longer in the ⋯ menu itself. The file list's right-click menu still offers it.
+- **Adding a document to a set is immediate** (0388): it appears in the list as you press Enter, and the field is emptied, ready for the next one.
+- **EPUB books turn their pages with the arrow keys** after you use the book's bar or its controls, and as soon as the book opens.
+- **On touch screens** (0342, 0349), sets, corkboards, outlines, the graph, Kuraa Khaani's pages, shapes, saved searches and the Settings window no longer behave as text: holding your finger on one no longer selects words or shows the text menu. Keyboard shortcuts such as ⌘Z and ⇧⌘F are no longer mentioned where there is no keyboard to use them.
+
+## Updating
+
+- Devices on 0.27.0 sync with this version as before.

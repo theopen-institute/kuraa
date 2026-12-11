@@ -27,7 +27,8 @@ export { TRANSLATIONS } from './translate/index.js';
  * backgrounds, `text-<colour>` and `bg-<colour>` for each of `TEXT_COLOURS`. 1.9 (0556): a font file whose family
  * none of `serif`, `title` and `mono` names is taken, kept with the theme and not loaded. 1.10 (0558): `doc-paragraph`,
  * the space between a document's paragraphs, in em of its text. 1.11 (0561): `axes`, the settings of a variable face's
- * axes for each font (a weight, Recursive's casual, cursive and monospace).
+ * axes for each font (a weight, Recursive's casual, cursive and monospace). 1.12 (0647): `doc-above` and `doc-below`,
+ * the room above a document's text and below it, each a share of the window's height.
  */
 export const THEME_API_VERSION = versionParts(POINTS['kuraa.theme']).major;
 export const THEME_API_MINOR = versionParts(POINTS['kuraa.theme']).minor;
@@ -180,6 +181,11 @@ export const DEFAULT_FONTS: Fonts = { font: faceStack('inter'), serif: faceStack
  *
  * And (0558; theme 1.10) the space between a document's paragraphs, in em of its text (`doc-paragraph`).
  *
+ * And (0647; theme 1.12) the room around a document's text, each in hundredths of the window's height: above it
+ * (`doc-above`, 12 Kuraa's own, kept between 48 and 140 px at that, in proportion at others), which brings its first
+ * lines down towards the window's middle; and below it (`doc-below`, 50 Kuraa's own), so far its last line can be
+ * scrolled up.
+ *
  * `offered`: the narrower bounds a theme editor offers a document's sizes in (0558), where a page of writing still
  * reads well, so that nothing chosen there makes a bad page. A theme may still give any value within `least` and
  * `most`, as before.
@@ -189,6 +195,8 @@ export const THEME_SIZES = {
   'doc-leading': { unit: '', least: 1.2, most: 2.2, step: 0.05, offered: [1.4, 1.8] },
   'doc-measure': { unit: '', least: 50, most: 80, step: 1 },
   'doc-paragraph': { unit: 'em', least: 0.5, most: 1, step: 0.05 },
+  'doc-above': { unit: '', least: 0, most: 40, step: 1 },
+  'doc-below': { unit: '', least: 25, most: 90, step: 5 },
   'doc-headings': { unit: '', least: 0, most: 1.6, step: 0.05 },
   'ui-text': { unit: '', least: 0.85, most: 1.4, step: 0.05 },
   radius: { unit: '', least: 0, most: 2, step: 0.1 },
@@ -235,7 +243,7 @@ export function offeredRange(size: ThemeSize): readonly [number, number] {
   return s.offered ?? [s.least, s.most];
 }
 /** The app's own sizes (style.css). */
-export const DEFAULT_SIZES: Sizes = { 'doc-text': 18, 'doc-leading': 1.6, 'doc-measure': 66, 'doc-paragraph': 0.75, 'doc-headings': 1, 'ui-text': 1, radius: 1, density: 1 };
+export const DEFAULT_SIZES: Sizes = { 'doc-text': 18, 'doc-leading': 1.6, 'doc-measure': 66, 'doc-paragraph': 0.75, 'doc-above': 12, 'doc-below': 50, 'doc-headings': 1, 'ui-text': 1, radius: 1, density: 1 };
 /**
  * Sizes a theme may still give, though no editor offers them: 1.1's width of a document's text, in rem (0212), which
  * `doc-measure` replaced (0274). A theme that gives it has its text that wide, whatever its measure.
@@ -255,7 +263,7 @@ export interface Theme {
   light?: Partial<Colours>;
   dark?: Partial<Colours>;
   fonts?: Partial<Fonts>;
-  /** @since kuraa.theme 1.1 (`doc-headings`, `ui-text`, `radius`, `density` since 1.3; `doc-paragraph` since 1.10) */
+  /** @since kuraa.theme 1.1 (`doc-headings`, `ui-text`, `radius`, `density` since 1.3; `doc-paragraph` since 1.10; `doc-above`, `doc-below` since 1.12) */
   sizes?: Partial<Sizes> & Partial<Record<LegacySize, number>>;
   /** @since kuraa.theme 1.2 */
   fontFiles?: FontFile[];

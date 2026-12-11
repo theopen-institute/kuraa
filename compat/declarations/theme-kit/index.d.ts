@@ -1,6 +1,6 @@
 /** theme-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.theme': "1.11";
+    readonly 'kuraa.theme': "1.12";
     readonly 'kuraa.style': "1.0";
     readonly 'kuraa.export-style': "1.0";
 }>;
@@ -33,7 +33,8 @@ declare const TRANSLATIONS: readonly {
  * backgrounds, `text-<colour>` and `bg-<colour>` for each of `TEXT_COLOURS`. 1.9 (0556): a font file whose family
  * none of `serif`, `title` and `mono` names is taken, kept with the theme and not loaded. 1.10 (0558): `doc-paragraph`,
  * the space between a document's paragraphs, in em of its text. 1.11 (0561): `axes`, the settings of a variable face's
- * axes for each font (a weight, Recursive's casual, cursive and monospace).
+ * axes for each font (a weight, Recursive's casual, cursive and monospace). 1.12 (0647): `doc-above` and `doc-below`,
+ * the room above a document's text and below it, each a share of the window's height.
  */
 declare const THEME_API_VERSION: number;
 declare const THEME_API_MINOR: number;
@@ -137,6 +138,11 @@ declare const DEFAULT_FONTS: Fonts;
  *
  * And (0558; theme 1.10) the space between a document's paragraphs, in em of its text (`doc-paragraph`).
  *
+ * And (0647; theme 1.12) the room around a document's text, each in hundredths of the window's height: above it
+ * (`doc-above`, 12 Kuraa's own, kept between 48 and 140 px at that, in proportion at others), which brings its first
+ * lines down towards the window's middle; and below it (`doc-below`, 50 Kuraa's own), so far its last line can be
+ * scrolled up.
+ *
  * `offered`: the narrower bounds a theme editor offers a document's sizes in (0558), where a page of writing still
  * reads well, so that nothing chosen there makes a bad page. A theme may still give any value within `least` and
  * `most`, as before.
@@ -167,6 +173,18 @@ declare const THEME_SIZES: {
         readonly least: 0.5;
         readonly most: 1;
         readonly step: 0.05;
+    };
+    readonly 'doc-above': {
+        readonly unit: "";
+        readonly least: 0;
+        readonly most: 40;
+        readonly step: 1;
+    };
+    readonly 'doc-below': {
+        readonly unit: "";
+        readonly least: 25;
+        readonly most: 90;
+        readonly step: 5;
     };
     readonly 'doc-headings': {
         readonly unit: "";
@@ -261,7 +279,7 @@ interface Theme {
     light?: Partial<Colours>;
     dark?: Partial<Colours>;
     fonts?: Partial<Fonts>;
-    /** @since kuraa.theme 1.1 (`doc-headings`, `ui-text`, `radius`, `density` since 1.3; `doc-paragraph` since 1.10) */
+    /** @since kuraa.theme 1.1 (`doc-headings`, `ui-text`, `radius`, `density` since 1.3; `doc-paragraph` since 1.10; `doc-above`, `doc-below` since 1.12) */
     sizes?: Partial<Sizes> & Partial<Record<LegacySize, number>>;
     /** @since kuraa.theme 1.2 */
     fontFiles?: FontFile[];

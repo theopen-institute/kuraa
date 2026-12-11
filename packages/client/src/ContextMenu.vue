@@ -230,6 +230,7 @@ function swallowTap(down: PointerEvent) {
       @focus-outside.prevent
       @escape-key-down="escaped"
       @keydown.tab.prevent="leave"
+      @contextmenu.prevent
     >
       <template v-for="(item, i) in items" :key="`${i}:${item.label}`">
         <DropdownMenuSeparator v-if="item.divided" class="context-divider" />

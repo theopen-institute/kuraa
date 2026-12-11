@@ -40,7 +40,9 @@ Backspace straight afterwards undoes the conversion. The full list is in
 each button's keys in its tooltip, and hidden or shown again from the document's ⋯ menu
 ([decision 0396](../decisions/0396-a-formatting-bar-over-the-text.md)). It fades while you type and comes back when you
 move the pointer, select text or leave the text; **Fade the formatting bar while you type**, in Settings › Components,
-yours, Editor, turns that off ([decision 0525](../decisions/0525-a-quiet-formatting-bar.md)). Lists numbered by letters
+yours, Editor, turns that off ([decision 0525](../decisions/0525-a-quiet-formatting-bar.md)). A document can be typed
+in, the bar over it, as soon as its text shows, even while it is still connecting to a server far away
+([decision 0653](../decisions/0653-typed-in-as-it-opens.md)). Lists numbered by letters
 or Roman numerals in a file (`a)`, `(ii)`, `B.  `, `#.`) are lists in the editor as they are to Pandoc, and keep their
 numbering; a paragraph you type starting `a) ` stays a paragraph, and is saved so that Pandoc reads it as one too
 ([decision 0522](../decisions/0522-lettered-lists-as-pandoc-reads-them.md)).
@@ -477,8 +479,10 @@ drag one by its grip (or press Alt+↑ or Alt+↓ on it) to arrange them, turn i
 default, and **Take away**, which leaves every document's field as it is), and **＋ Add a column** to add one (the fields
 the documents have that the set does not show are offered; [0437](../decisions/0437-a-sets-columns-as-a-short-list.md)), **Filter** shows only the documents
 every condition holds for, **Sort** sorts them by the title or a column (or by the folder's order, as arranged), and a
-column's heading sorts by it too; a row you change in a sorted list stays where it is until you sort or filter
-again, or leave the set ([0540](../decisions/0540-a-changed-row-stays-put.md)). Click a document's title to open it; **Open in**,
+column's heading sorts by it too; a row you change in a sorted list stays where it is while you work there, so the
+next click lands where you aim ([0540](../decisions/0540-a-changed-row-stays-put.md)), and glides to its place once the
+mouse leaves the list (from the keyboard, once you leave it; on a touch screen, two seconds after your last change;
+[0650](../decisions/0650-changed-rows-settle-once-you-are-done.md)). Click a document's title to open it; **Open in**,
 beside Sort, says where: as a **Page** (in place of the set), in a **Side peek** or a **Centre peek** over it
 ([0490](../decisions/0490-peeks-over-the-page.md)), or in a **New tab** or a **New pane** beside the set
 ([0541](../decisions/0541-a-set-opens-in-a-tab-or-pane.md)); ⌘-click and ⌥-click still open a tab or a pane beside. To

@@ -106,6 +106,16 @@ describe("the browser's own notifications (0391)", () => {
     expect(opened).toEqual([{ workspace: 'w1', path: 'ch1.md' }]);
   });
 
+  it('takes away the one shown with a tag (0651), and only it', async () => {
+    const b = browser('granted');
+    const notify = webNotify(b.win)!;
+    await notify.show({ title: 'Notes is not syncing', tag: 'sync:w1' });
+    await notify.show({ title: 'A reply' });
+    await notify.withdraw!('sync:w1');
+    await notify.withdraw!('sync:w2');
+    expect(b.made.map((m) => m.closed)).toEqual([true, false]);
+  });
+
   it('shows none where the person said no, and is none where the browser has none', async () => {
     const b = browser('default', 'denied');
     const notify = webNotify(b.win)!;

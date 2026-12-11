@@ -217,6 +217,14 @@ async function main(): Promise<void> {
   // An error nothing caught: said, everything saved that can be, and the host goes on, as the desktop app's does
   // (lastresort.ts); Bare would otherwise end the app at the first.
   made.bearErrors({ log: say, stop: () => void device.stop() });
+  // The host's thread held a second or more (looked at every 250 ms), said: what keeps the page waiting while it syncs.
+  // A gap of half a minute or more is the app suspended, not the thread held.
+  let ticked = Date.now();
+  setInterval(() => {
+    const late = Date.now() - ticked - 250;
+    ticked = Date.now();
+    if (late >= 1000 && late < 30_000) say(`slow: the host's thread was held for ${late} ms`);
+  }, 250);
   // The app going to the background (it suspends the worklet): every workspace saved and committed, its devices let go
   // of and the DHT node quiet, then the app told, which lets the system stop it; back, every workspace's devices
   // reached again.

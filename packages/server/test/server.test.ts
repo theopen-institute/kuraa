@@ -128,10 +128,13 @@ describe('a server, run from its folder (0099)', () => {
     running.splice(running.indexOf(s), 1);
     await expect(startAfresh(data)).rejects.toThrow('has not given up its key');
     const again = await server(data);
-    await until(async () => (await listServer(data)).some((x) => x.id === w.id && x.in), 20_000, 'the server in again after its restart');
+    // In again, and its owner's device connected to it once more: `in` is the workspace's rules as the server keeps
+    // them, true at once on a restart, before any member has found it; a key given up with no member online to hear it
+    // is noted unheard, and the second step then refuses (startAfresh's 'No member was online to hear').
+    await until(async () => (await statusServer(data)).workspaces.some((x) => x.id === w.id && x.in && x.online === 1), 20_000, 'the server in again after its restart, its owner online');
     // Running: its own key blocked in the workspace, as its owner's device hears.
     const done = await retireServerKey(data);
-    expect(done).toMatchObject([{ id: w.id, dropped: true }]);
+    expect(done).toMatchObject([{ id: w.id, dropped: true, heardBy: 1 }]);
     await until(async () => !(await a.host.peers!.people()).servers.length, 20_000, 'the server out on its owner’s device');
     expect((await a.host.peers!.people()).removals[0]).toMatchObject({ kind: 'server' });
     // Stopped: the old key put aside, every copy gone; the next start, a new key.

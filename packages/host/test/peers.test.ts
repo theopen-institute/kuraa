@@ -1257,7 +1257,13 @@ describe('equal members, and forks', () => {
     await joinWorkspace({ dir: dirB, invitation: await inviteFrom(a), name: 'second-copy', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW });
     const b = await start(dirB);
     const aKey = a.host.peers!.node.myKey;
-    await until(async () => (await b.host.peers!.status()).devices.some((d) => d.key === aKey && d.online), 15_000, 'the copies meet');
+    const bKey = b.host.peers!.node.myKey;
+    // Each let in by the other, not the second by the first alone: the first may not have let the second in yet on the
+    // connection the second says things on (its hello not yet taken, or the connection one of two made at once, the
+    // other kept), and what the second says there before is dropped (inbox.ts). The drop of the computer's key below is
+    // said once, and from then on the second turns the first away (refuse) and lets its link go a second on (letGo):
+    // missed, the first was never out, and the wait for it ran its whole 40 s (CI, 0.26.3 to 0.27.1: 42 s with the retry).
+    await until(async () => (await b.host.peers!.status()).devices.some((d) => d.key === aKey && d.online) && (await a.host.peers!.status()).devices.some((d) => d.key === bKey && d.online), 15_000, 'the copies meet');
     // Said to be another copy here, and never removed from the other: that would block this computer too.
     expect((await b.host.peers!.status()).devices.find((d) => d.key === aKey)?.thisComputer).toBe(true);
     await expect(b.host.peers!.removeDevice(aKey)).rejects.toMatchObject({ status: 409, message: ANOTHER_COPY_HERE });

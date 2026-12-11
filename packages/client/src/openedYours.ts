@@ -136,8 +136,20 @@ export async function openYours(key: CryptoKey, stored: SealedForBrowser['worksp
 /** The workspaces last opened here, by id: what each is copied by, given the seat only as it is copied. */
 const openedEntries = new Map<string, OpenedYours['entry']>();
 
-/** What a workspace opened here is copied by, if it was. */
-export const openedEntry = (id: string): OpenedYours['entry'] | undefined => openedEntries.get(id);
+/**
+ * What a workspace is copied by, opened here: as last opened in this page, else opened now (0649: the seat's list kept
+ * from before this page, or before the seat last started, so nothing opened here yet), which asks your passkey as the
+ * list does. Undefined where this browser cannot open it: the seat asks your computers instead (0467).
+ */
+export async function openedEntryNow(h: HubApi, id: string): Promise<OpenedYours['entry'] | undefined> {
+  if (openedEntries.has(id) || !opener) return openedEntries.get(id);
+  try {
+    await openYoursHere(h);
+  } catch (e) {
+    console.warn('[kuraa] your workspaces could not be opened here: your other devices are asked', e);
+  }
+  return openedEntries.get(id);
+}
 
 /**
  * Your workspaces opened in this browser and listed by its seat (0583): this browser's box key said in your settings

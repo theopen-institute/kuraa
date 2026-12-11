@@ -52,6 +52,7 @@ import { Saying } from './saying.js';
 import { Welcomes } from './welcomes.js';
 import { Hearing } from './hearing.js';
 import { Inbox } from './inbox.js';
+import { stepTimer, type StepTimer } from '../slowSteps.js';
 
 export interface NodeOptions {
   /** The repository's working tree. */
@@ -679,6 +680,17 @@ export class PeerNode {
 
   /** Start, as a device of the workspace this repository belongs to; `found` makes it one if it is not yet. */
   async start(found: boolean): Promise<void> {
+    // Its steps timed: one that takes long said in the log, by name (slowSteps.ts).
+    const steps = stepTimer('peers: starting', this.o.log);
+    try {
+      await this.startNow(found, steps);
+    } finally {
+      steps.done();
+    }
+  }
+
+  private async startNow(found: boolean, steps: StepTimer): Promise<void> {
+    steps.begin('reading this device and its workspace');
     const ws = await this.identity.workspace();
     const joinAs = this.o.joinAs;
     if (!ws && !found && !joinAs) throw new Error('This repository is not a workspace shared between devices yet');
@@ -689,14 +701,17 @@ export class PeerNode {
     if (this.o.deviceName && this.o.deviceName !== (await this.identity.deviceName())) await this.identity.setDeviceName(this.o.deviceName);
     this.name = await this.identity.deviceName();
     // Whose this device is: said in this workspace, with their signature. A computer with no identity yet is given one (0066).
+    steps.begin('saying whose this device is');
     await this.self.ensurePerson();
     await this.self.syncPerson();
+    steps.begin('writing the workspace’s policy down');
     // The policy written down, if there is none: a workspace made now has its own genesis; one this
     // device was in from before, everyone an admin. A device joining writes none: it takes the workspace's.
     if (!ws && found && !joinAs) await this.self.ensureGenesis(true);
     else if (ws && !this.o.joining) await this.self.ensureGenesis(false);
     // Links this device revoked, or made and expired, unlinked in the policy, where their grants could still let someone in.
     if (ws && !this.o.joining) await this.identity.unlinkStale(await this.signingKeyNow()).catch((e: Error) => this.o.log(`peers: could not unlink old invite links: ${e.message}`));
+    steps.begin('reading the workspace’s policy');
     // What the records say, applied, in case a record was kept and this device stopped before applying it.
     await this.identity.reconcile();
     this.gossiping.told(await this.identity.records());
@@ -710,12 +725,15 @@ export class PeerNode {
     }
     // The workspace's base, opened, or made on its owner's device (0504): not waited for.
     this.keepBase();
+    steps.begin('starting its git helper');
     await this.bridge.start();
+    steps.begin('reading what it remembers of the others');
     await this.hintsStore.read();
     if (this.closing) return;
     this.tunnels.register();
     // The process's DHT node, shared with every other workspace's swarm (dht.ts); this workspace's own key.
     const dhtOptions = { port: this.o.dhtPort, ephemeral: this.o.serveDht === false ? true : undefined };
+    steps.begin('starting the DHT node');
     const dht = await useDht(this.o.bootstrap?.map(bootstrapNode), dhtOptions);
     // A fixed port asked for and taken by something else: the DHT node is on another, which members told of the one
     // asked for will not find (0099). Said, so whoever runs it can see why.
@@ -750,15 +768,20 @@ export class PeerNode {
     // Just started: this device dials the others, found by the topic and directly (the others do not
     // know it is back). Hyperswarm looks the topic up again when the network changes; so does this, on its schedule.
     // The members, and, for a fork, the devices of the workspace it came from (0072).
+    steps.begin('dialling its devices');
     for (const m of await this.devicesToDial()) this.dial(m.key);
     for (const k of joinAs?.dial ?? []) this.dial(k);
+    steps.begin('looking the workspace up');
     await this.retopic();
     if (this.closing) return;
+    steps.begin('taking connections over TCP and the local network');
     // A port of 0 is any free one (0099), asked for as any other is.
     if (this.o.lan !== false || this.o.peerPort !== undefined) await this.startTcp();
     if (this.closing) return;
     // Servers this device knows take TCP: for when the DHT cannot be reached (and joining, the link's).
+    steps.begin('dialling the servers it knows');
     await this.connections.dialKnown();
+    steps.begin('saying where it is');
     for (const hint of joinAs?.tcp ?? []) {
       const at = hint.indexOf('@');
       if (at <= 0) continue;
@@ -775,7 +798,14 @@ export class PeerNode {
     });
     // What this network is like is learned after starting: the relay offered, and how good, follows it.
     let relaySaid = this.relayOffered + String(this.relayPublic);
+    // The DHT reached again after it could not be (offline, or the network changed under it): the workspace looked up at
+    // once, not at the schedule's next look, up to 8 minutes on after a while offline.
+    const net = this.swarm.dht as unknown as { online?: boolean };
+    let reachable = net.online !== false;
     this.swarm.dht.on('network-update', () => {
+      const was = reachable;
+      reachable = net.online !== false;
+      if (reachable && !was) this.networkBack();
       const now = this.relayOffered + String(this.relayPublic);
       if (now === relaySaid) return;
       relaySaid = now;
@@ -805,6 +835,16 @@ export class PeerNode {
   /** Look the workspace up again on the schedule, from its start (reach.ts, lookAgain). */
   private lookAgain(): void {
     this.reaching.lookAgain();
+  }
+
+  /**
+   * The network back (the DHT reached again, or the device's app says it is online again: peers.ts): the workspace's
+   * devices and servers looked up and dialled at once (reach.ts, lookNow), as when the app comes back from the background.
+   * Not while in the background, nor closing: resume does it then.
+   */
+  networkBack(): void {
+    if (this.closing || this.away.suspended) return;
+    this.reaching.lookNow();
   }
 
   /** The port this process takes TCP connections on, once it does (tcp.ts): for a seat on this computer to dial (0170). */

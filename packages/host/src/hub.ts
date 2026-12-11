@@ -46,6 +46,7 @@ import { gitInUse, libgitHere, repositoryAt } from './repositoryAt.js';
 import { KEPT_DAYS, keptFolderOf, putAway, sweepKept, type PutAway } from './putAway.js';
 import { keepToOwner, renameOver, reservedName, writeAtomic } from './files.js';
 import { serialQueue } from './serial.js';
+import { stepTimer } from './slowSteps.js';
 import { localUrl, redeemed, sameToken, send } from './http.js';
 import { isPairCode } from './peers/words.js';
 import { otherStylesOver } from './other-styles.js';
@@ -235,6 +236,12 @@ export interface HubOptions {
    * person (its owner, an admin, or neither), for Settings › You › Your servers in their browser.
    */
   seatServer?: () => SeatServer | null;
+  /**
+   * A seat's (0649): the file where the list of your workspaces your computers or your browser last gave it is kept, so
+   * it is still had after the seat stops and starts again: by their names and where each is, as its server saw them
+   * when given (0467), beside the seat's own keys, never in your settings. Without it, kept in memory alone.
+   */
+  seatListed?: string;
   log?: (m: string) => void;
 }
 
@@ -1121,16 +1128,22 @@ export class Hub {
   }
 
   private async openNow(e: Entry, init: boolean, joined?: PeerNode): Promise<void> {
+    // Its steps timed, in the hub (slowSteps.ts); its host times its own.
+    const steps = stepTimer('the hub opening it', (m) => this.log(`[${e.id}] ${m}`));
     try {
+      steps.begin('claiming its folder');
       // No host started once the hub closes (0613 M7): close() closes those it has, and none after; a joined node let go of.
       if (this.closing) throw new Error(CLOSING);
       if (this.newerData) throw this.newerData;
       if (!init && !existsSync(e.dir)) throw new Error(`Its folder is gone: ${e.dir}`);
       await this.claimFolder(e.dir);
       // A server's settings for the folder (0099: its git's), before its host starts.
+      steps.begin('readying its folder for a server');
       await this.o.server?.prepare(e.dir);
+      steps.begin('reading whether it syncs');
       const peerOptions = this.peerOptions();
       const peers = joined ? { ...peerOptions, node: joined } : (await shared(e.dir)) ? peerOptions : undefined;
+      steps.begin('starting its host');
       const h = await startHost({
         ...this.hostOptions(), dir: e.dir, init, label: e.name,
         // What the person may want to hear of while Kuraa is not in front (0391, 0628), of this workspace.
@@ -1179,6 +1192,7 @@ export class Hub {
         // Renamed from a workspace's Devices: the device, in all of them (0332), where the hub keeps settings.
         ...(this.o.settings && this.owner && !this.o.server ? { renameDevice: (name: string) => this.setDeviceName(name) } : {}),
       });
+      steps.done();
       // What your other computers share (0206), taken in as the workspace opens.
       void takeShared(h.host).catch((err: Error) => this.log(`your shared credentials: ${err.message}`));
       // Those still in their files moved into the system's key store (0391, step 4), as the workspace opens.
@@ -1194,6 +1208,7 @@ export class Hub {
       // Listed for your other computers (0376), as it opens here; one made before then syncing first (0588).
       void this.syncMadeBefore(e, h.host).then(() => this.yours?.note());
     } catch (err) {
+      steps.done();
       // Its host never took the joined node: let it go (the next start connects anew).
       await joined?.close();
       this.errors.set(e.id, (err as Error).message);
@@ -2191,7 +2206,7 @@ export class Hub {
     seatServers: () => this.seatServers(),
     heldHere: () => this.yourWorkspaces.heldHere(),
     heldWorkspaceIds: () => this.yourWorkspaces.heldWorkspaceIds(),
-    seatAnswered: (list) => void (this.yourWorkspaces.seatAnswered = list),
+    seatAnswered: (list) => this.yourWorkspaces.seatListedNow(list),
     keysHere: () => this.person.keysHere(),
     signInAgain: (line) => this.person.signInAgain(line),
     log: (m) => this.log(m),

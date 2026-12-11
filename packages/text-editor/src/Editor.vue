@@ -27,6 +27,7 @@ import { baseKeymap } from 'prosemirror-commands';
 import { gapCursor } from 'prosemirror-gapcursor';
 import { DELIBERATE_EDIT, type FormatEditor } from '@kuraa-writer/prosemirror-kit';
 import { caretPlace } from './caretPlace.js';
+import { typedSpaces } from './typedSpaces.js';
 import { centreOn, matchShown, showMatch } from './matchShown.js';
 import { CITING_SERVICE, editorContext, historyKeys, nodeViewsFor, questionsOf } from './editing.js';
 import { cursorOnOpening, headerPlugins, openHeader } from './docHeader.js';
@@ -42,7 +43,8 @@ import FormatBar from './FormatBar.vue';
 import ReadOnlyDoc from './ReadOnlyDoc.vue';
 import { editableChanged } from './nodeviews.js';
 import type { WorkspaceFiles } from '@kuraa-writer/format-kit';
-import type { FormatBarItem, FormatCommands } from '@kuraa-writer/prosemirror-kit';
+import type { EditorContext, FormatBarItem, FormatCommands } from '@kuraa-writer/prosemirror-kit';
+import { makeDocument, placeCursor, typedInto, type PreviewTyped } from './previewTyped.js';
 import { placeholderPlugin } from './placeholder.js';
 import { setFormatLanguages } from './languages.js';
 import { S } from './strings.js';
@@ -105,6 +107,58 @@ const error = shallowRef<unknown>(null);
 const loading = ref(true);
 /** While the room connects: the file as it is on disk, shown as it will look (read-only), so there is something to read at once. */
 const preview = shallowRef<string | null>(null);
+/**
+ * The preview, typed in while the room connects (0653): where the document may be changed, and is not a file of lines
+ * (code: its line editing is the live editor's). What is typed is made in the room once it is there.
+ */
+const previewDoc = useTemplateRef<InstanceType<typeof ReadOnlyDoc>>('previewDoc');
+const previewScroller = useTemplateRef<HTMLDivElement>('previewScroller');
+const previewEditable = computed(() => !readOnly.value && !frame.type.lines);
+/** The formatting bar over the preview (0653): its view, and the buttons its format gives for it. */
+const previewBar = shallowRef<{ view: EditorView; items: FormatBarItem[] } | null>(null);
+/**
+ * The live editor's view from the moment it is made, a tick before `view` is (0653): the bar goes from the preview to it
+ * as the preview goes, never gone between.
+ */
+const barView = shallowRef<EditorView | null>(null);
+/** Goes up with every transaction in the preview: what is on in the bar, asked again. */
+const previewTick = ref(0);
+/** How typing goes for this person in the preview, as in the live editor (smart punctuation). */
+const previewTyping = () => ({ smartPunctuation: smartPunctuationOn(props.ctx.you) });
+function previewDrawn(v: EditorView, pctx: EditorContext) {
+  let items: FormatBarItem[] = [];
+  try {
+    items = frame.type.lines ? [] : (formatEditor.value?.bar?.(pctx) ?? []);
+  } catch (e) {
+    console.error(`[kuraa] the format ${frame.type.id} could not say its formatting bar's buttons`, e);
+  }
+  previewBar.value = markRaw({ view: v, items });
+}
+/** How what was typed as it opened and what the room held are named, where the two are merged with a conflict. */
+const typedSides = (): [{ by: string }, { by: string }] => [{ by: S.editor.typedAsItOpened }, { by: S.editor.inTheDocument }];
+/**
+ * What was typed in the preview, its editor closed before the room was there (another document opened, the tab
+ * closed): made in the room once it is, by a view of the room no one sees, before the room is let go of. What the host
+ * has not yet taken is kept in this browser's cache of the room, as any edit is (0136).
+ */
+function carryAfterClose(live: Room, type: typeof frame.type, typed: PreviewTyped): void {
+  void live.ready.then(() => {
+    const pm = live.prosemirror({ schema: type.schema });
+    const v = new EditorView(document.createElement('div'), {
+      state: EditorState.create({ schema: type.schema, plugins: pm.plugins() }),
+      // y-prosemirror 1 sends what it deferred a tick later, to a view gone by then: nothing to draw it in.
+      dispatchTransaction(this: EditorView, tr) {
+        if (!this.isDestroyed) this.updateState(this.state.apply(tr));
+      },
+    });
+    try {
+      const to = typedInto(type, typed, v.state.doc, typedSides());
+      if (to) makeDocument(v, to);
+    } finally {
+      v.destroy();
+    }
+  }).catch((e: unknown) => console.error('[kuraa] what was typed as a document opened could not be kept', e)).finally(() => live.close());
+}
 /** Opening has taken long enough, with nothing to show, to say so. */
 const slow = ref(false);
 /** How long opening may take, showing nothing, before "Opening…" is said. */
@@ -488,6 +542,8 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
   error.value = null;
   view.value = null;
   preview.value = null;
+  previewBar.value = null;
+  barView.value = null;
   slow.value = false;
   const slowTimer = setTimeout(() => (slow.value = true), SLOW_MS);
   // Its room, with what was typed and never reached the host carried in as it is ready (0136); replaced (another
@@ -600,7 +656,8 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     const guard = readOnlyGuard(() => !!readOnly.value, pm.isRemote);
     // Where the line being written sits on the screen (caretPlace.ts, 0558): out of the bottom quarter, and kept where it is as the text is laid out anew.
     // A search's match shown marked, in the middle of the page (matchShown.ts, 0595).
-    const state = EditorState.create({ schema: type.schema, plugins: [...pm.plugins(), guard, ...plugins, blackClipboard(type.schema), escapeUntaken(), caretPlace(), matchShown()] });
+    // Spaces just typed carried to the next line with the cursor, where the line is full (typedSpaces.ts, 0653).
+    const state = EditorState.create({ schema: type.schema, plugins: [...pm.plugins(), guard, ...plugins, blackClipboard(type.schema), escapeUntaken(), caretPlace(), matchShown(), typedSpaces()] });
     // A document's language is its own: none until its header or its words say (0274).
     declaredLanguage = null;
     shownLanguage = null;
@@ -677,6 +734,18 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
       },
     });
     if (runner) runner.setChunks(collectChunks(pmView.state.doc, code));
+    // What was typed in the preview as the room connected (0653), made in the room; and where its cursor was, if it had
+    // the focus, so the person goes on typing there.
+    const shownPreview = previewDoc.value;
+    const typed = shownPreview?.typed() ?? null;
+    const typingAt = shownPreview?.focused() ? shownPreview.selection() : null;
+    const typedScroll = typingAt ? (previewScroller.value?.scrollTop ?? 0) : 0;
+    if (typed && !readOnly.value) {
+      const to = typedInto(type, typed, pmView.state.doc, typedSides());
+      if (to) makeDocument(pmView, to);
+    }
+    barView.value = markRaw(pmView);
+    previewBar.value = null;
     // The live editor is shown (in place of the preview) before anything is told it is ready:
     // what follows (go to a conflict, a search match, the title) scrolls and focuses it.
     loading.value = false;
@@ -695,15 +764,21 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     // A language the header declared while the document loaded, before the view was shown: in its attributes now.
     if (shownLanguage) pmView.setProps({});
     // Opened again under the person, else where they were when it was last shown (a tab: 0178), once.
-    const back = place ?? firstPlace;
+    const back = typingAt ? null : (place ?? firstPlace);
     firstPlace = null;
     if (back) restorePlace(pmView, back);
+    // Typing in the preview: on in the live editor, where the person was, the page as they had it scrolled.
+    if (typingAt) {
+      if (scroller.value) scroller.value.scrollTop = typedScroll;
+      placeCursor(pmView, typingAt);
+      pmView.focus();
+    }
     if (held) typeHeld(pmView, held());
     // Open: told to the shell, which gives it what it held for it (a match, its first conflict, the start of its text).
     revealAsked = false;
     frame.opened(openDocument);
     // First opened with nothing of the kind, and no place to go back to: the cursor at the start of its text (0641).
-    if (first && !back && !revealAsked && mayTakeFocus(focusAsOpening)) {
+    if (first && !back && !typingAt && !revealAsked && mayTakeFocus(focusAsOpening)) {
       const v = pmView;
       void nextTick(() => {
         if (!v.isDestroyed && view.value === v && !revealAsked && mayTakeFocus(focusAsOpening)) cursorOnOpening(v, type);
@@ -739,9 +814,13 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     clearTimeout(chunkTimer);
     clearTimeout(conflictTimer);
     clearTimeout(languageTimer);
+    // Typed in the preview, and closed before the room was there (0653): made in the room once it is, then closed.
+    const typedLate = pmView ? null : (previewDoc.value?.typed() ?? null);
+    if (barView.value === pmView) barView.value = null;
     pmView?.destroy();
     // Closed in the core: a room whose file went elsewhere hands what was typed here to the room there (0136).
-    live.close();
+    if (typedLate) carryAfterClose(live, type, typedLate);
+    else live.close();
     if (room === live) room = null;
   };
 }
@@ -1054,11 +1133,23 @@ const barShown = computed(() => {
 // touch screen the bar is at the foot (above). A part of a page of several has none yet.
 const barPlace = computed(() => {
   void view.value;
+  void previewBar.value;
   return props.embedded ? null : frame.top();
 });
+/**
+ * The bar over the text: the live editor's; while the room connects, the preview's (0653), so it is there as the
+ * document is, and works on what is typed there (undo is the room's: none yet).
+ */
+const nothingToDo: Command = () => false;
+const barNow = computed(() => {
+  const v = view.value ?? barView.value;
+  if (v && bar.value) return { view: v, ...bar.value };
+  const p = previewBar.value;
+  return p && loading.value && preview.value !== null && previewEditable.value ? { view: p.view, items: p.items, undo: nothingToDo, redo: nothingToDo } : null;
+});
 const topBarShown = computed(() => {
-  const v = view.value;
-  return !!formatBarOn.value && !coarse.value && !!barPlace.value && !!bar.value && bar.value.items.length > 0 && !!v && !v.isDestroyed && !readOnly.value && !showSource.value;
+  const b = barNow.value;
+  return !!formatBarOn.value && !coarse.value && !!barPlace.value && !!b && b.items.length > 0 && !b.view.isDestroyed && !readOnly.value && !showSource.value;
 });
 
 // What a feature shows beside the cursor (0316: the links component's bubble, where the link the cursor is in goes,
@@ -1259,8 +1350,8 @@ watch([() => showSource.value, view], ([showSource, v], _prev, onCleanup) => {
   <div :class="['editor-pane', { 'editor-embedded': embedded }]">
     <ErrorBanner v-if="error" :explained="ctx.explain(error)" :lead="S.editor.couldNotOpen(name)" :details-label="S.common.details" />
     <div v-if="loading && !error && preview === null && slow" class="editor-loading">{{ S.editor.opening(name) }}</div>
-    <div v-if="loading && !error && preview !== null" class="editor-scroll editor-preview" aria-busy="true" data-testid="editor-preview">
-      <ReadOnlyDoc :text="preview" :type="frame.type" :path="frame.path" :format-editor="formatEditor" :blocks="ctx.service(KURAA_BLOCKS)" :questions="questions" />
+    <div v-if="loading && !error && preview !== null" ref="previewScroller" :class="['editor-scroll', 'editor-preview', { 'editor-preview-typed': previewEditable, 'editor-under-bar': topBarShown }]" aria-busy="true" data-testid="editor-preview">
+      <ReadOnlyDoc ref="previewDoc" :text="preview" :type="frame.type" :path="frame.path" :format-editor="formatEditor" :blocks="ctx.service(KURAA_BLOCKS)" :questions="questions" :editable="previewEditable" :typing="previewTyping" @drawn="previewDrawn" @changed="previewTick++" />
     </div>
     <!-- Features' parts of the line under the title (0375), in the element the format's editor puts there. -->
     <Teleport v-if="view && !embedded" :to="underTitle">
@@ -1312,8 +1403,8 @@ watch([() => showSource.value, view], ([showSource, v], _prev, onCleanup) => {
       </div>
     </div>
     <div v-if="showSource && view" ref="sourceMount" class="editor-source" />
-    <Teleport v-if="topBarShown && view && bar && barPlace" :to="barPlace">
-      <FormatBar :view="view" :items="bar.items" :undo="bar.undo" :redo="bar.redo" :tick="tick" :key-label="ctx.keyLabel" :fades="barFades" place="top" />
+    <Teleport v-if="topBarShown && barNow && barPlace" :to="barPlace">
+      <FormatBar :view="barNow.view" :items="barNow.items" :undo="barNow.undo" :redo="barNow.redo" :tick="tick + previewTick" :key-label="ctx.keyLabel" :fades="barFades" place="top" />
     </Teleport>
     <Teleport v-if="barShown && view && bar" :to="paneFoot ?? 'body'" :disabled="!embedded">
       <FormatBar :view="view" :items="bar.items" :undo="bar.undo" :redo="bar.redo" :tick="tick" :key-label="ctx.keyLabel" :actions="selectionBar?.items ?? []" />

@@ -3,9 +3,10 @@
 // ended, and how the open workspaces' sync stood each time it looked; this decides what the person hears of while Kuraa
 // is not in front: none of a kind they turned off (their settings of this component, kept with yours); a render or run
 // only where it took long enough that they may have gone to something else; sync trouble only once it has lasted an
-// hour, and once for each time it starts. It shows each through the device's app (`notify`) where there is one, else
-// tells the workspace's pages, where this component's page part shows it through the page's own (client.ts). Said and
-// forgotten.
+// hour, and once for each time it starts, and taken away again once it is over (0651: it syncs again, and a warning
+// left in the system's list would say it does not). It shows each through the device's app (`notify`) where there is
+// one, else tells the workspace's pages, where this component's page part shows it through the page's own
+// (client.ts). Said and forgotten, but for sync trouble.
 //
 // A device's feature (0417 §10): the hub reads its listener where this device has it on, never on a server.
 //
@@ -57,31 +58,61 @@ export function doneNotice(e: Extract<NoticeEvent, { kind: 'done' }>): Notice | 
   return { kind: 'done', title, body: S.after(name, Math.round(e.ms / 1000)), path: e.path };
 }
 
-/** Each workspace's trouble as seen, and whether it has been told: told once it has lasted, again only once it ends and starts anew. */
+/**
+ * Each workspace's trouble as seen, and whether it has been told: told once it has lasted, again only once it ends and
+ * starts anew; taken away once it ends (0651).
+ */
 export class SyncWatch {
   private readonly seen = new Map<string, { since: number; told: boolean }>();
+  /** The workspaces looked at since they were opened (keepOnly). */
+  private readonly looked = new Set<string>();
 
   /** What is now, for a workspace: the trouble to tell (once), or null. */
   look(workspace: string, trouble: SyncTrouble | null, now = Date.now()): SyncTrouble | null {
+    return this.step(workspace, trouble, now).tell;
+  }
+
+  /**
+   * What is now, for a workspace: the trouble to tell (once), or none; and whether to take away what was told of it
+   * (`withdraw`): its trouble over, and where nothing was seen of it before (`told: false`: told perhaps before the hub
+   * last started, when it looked last, so taken away where it can be, the app's own list).
+   */
+  step(workspace: string, trouble: SyncTrouble | null, now = Date.now()): { tell: SyncTrouble | null; withdraw: { told: boolean } | null } {
+    const first = !this.looked.has(workspace);
+    this.looked.add(workspace);
+    const was = this.seen.get(workspace);
     if (!trouble) {
       this.seen.delete(workspace);
-      return null;
+      return { tell: null, withdraw: was?.told ? { told: true } : first ? { told: false } : null };
     }
-    const was = this.seen.get(workspace);
     const since = Math.min(was?.since ?? now, trouble.since ?? now);
     const told = was?.told ?? false;
     if (!told && now - since >= LASTING_MS) {
       this.seen.set(workspace, { since, told: true });
-      return trouble;
+      return { tell: trouble, withdraw: null };
     }
     this.seen.set(workspace, { since, told });
-    return null;
+    return { tell: null, withdraw: null };
   }
 
   /** Every workspace but these forgotten: no longer open. */
   keepOnly(workspaces: ReadonlySet<string>): void {
     for (const id of [...this.seen.keys()]) if (!workspaces.has(id)) this.seen.delete(id);
+    for (const id of [...this.looked]) if (!workspaces.has(id)) this.looked.delete(id);
   }
+}
+
+/**
+ * A notice taken away (0651), by its tag: through the device's app where it has one (one from before does nothing),
+ * else the workspace's pages told, where the page part takes away the page's own (client.ts, `withdrawnOf`), only
+ * where it was told here (a page's own go with the page).
+ */
+export async function withdraw(workspace: string, tag: string, told: boolean, ways: NoticeWays): Promise<void> {
+  if (ways.notify) {
+    await ways.notify.withdraw?.(tag, ways.person).catch((e: Error) => ways.log(`a notification could not be taken away: ${e.message}`));
+    return;
+  }
+  if (told) ways.tellPages(workspace, { withdraw: tag });
 }
 
 /** The listener: one watch of sync trouble for each person whose hub tells it (0479: several in one process). */
@@ -100,8 +131,9 @@ export function noticesListener(now: () => number = Date.now): NoticeListener {
         if (!watch) watches.set(key, (watch = new SyncWatch()));
         const at = now();
         for (const w of event.workspaces) {
-          const told = watch.look(w.id, w.trouble, at);
+          const { tell: told, withdraw: over } = watch.step(w.id, w.trouble, at);
           if (told) await tell(w.id, { kind: 'sync', title: S.notSyncing(w.name), body: told.line, tag: `sync:${w.id}` }, ways);
+          if (over) await withdraw(w.id, `sync:${w.id}`, over.told, ways);
         }
         watch.keepOnly(new Set(event.workspaces.map((w) => w.id)));
       }

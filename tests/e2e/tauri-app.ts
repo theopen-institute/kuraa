@@ -230,8 +230,9 @@ export async function launchTauri(o: LaunchOptions = {}): Promise<Launched> {
     }),
   );
 
-  // Its control file says where it listens.
-  const until = Date.now() + 20_000;
+  // Its control file says where it listens. A minute: a first start on a Windows runner said nothing for 20 s (the new
+  // program looked over before it runs), and started at once when tried again; one that stops is told at once anyway.
+  const until = Date.now() + 60_000;
   while (!existsSync(control) || !readFileSync(control, 'utf8').includes('\n')) {
     if (child.exitCode !== null) throw new Error(`The app stopped at once:\n${said}`);
     if (Date.now() > until) throw new Error(`The app did not start:\n${said}`);

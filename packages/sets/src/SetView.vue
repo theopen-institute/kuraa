@@ -10,7 +10,7 @@
 // (the folder's order, the file tree's too), while no sort is chosen; and dragged out, as the file tree's rows are
 // (by a row's title, its grip until it is clicked to type in): onto the tree, out of the set. Those added here stay at
 // the foot, above where they were typed, until the list is sorted, filtered or arranged again (0388); a row changed here
-// while it is sorted stays where it was, likewise (0540). Where its columns do not fit the width it has (a phone's, a
+// while it is sorted stays where it was until you are done in the list (0540, 0650). Where its columns do not fit the width it has (a phone's, a
 // narrow pane's), it is a list of documents, not a table (0546): each its title, its first checkbox before it, its
 // values after it as they read, pressed for a sheet of its fields.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch, type Directive } from 'vue';
@@ -136,7 +136,7 @@ const ordered = computed(() => {
 /**
  * The rows changed here while the list is sorted (0540), each as it was before its first change: sorted by that, so that
  * a row never moves from under the pointer as its values change, or a moment later as its change is committed (its
- * Modified); until the list is sorted or filtered again, or left. Whether it is shown is its values' now: one
+ * Modified); until you are done in the list (settle, 0650), or it is sorted or filtered again, or left. Whether it is shown is its values' now: one
  * finished, hidden as ever.
  */
 const held = shallowRef(new Map<string, SetItem>());
@@ -165,6 +165,63 @@ watch(conditions, () => {
   if (fresh.value.length) fresh.value = [];
   if (held.value.size) held.value = new Map();
 });
+/**
+ * The rows held (0540) take their places once you are done in the list (0650): the mouse gone from it, focus gone from
+ * it by the keyboard; by touch, which leaves no pointer over it, a moment after the last change there. Never while a
+ * field in it is typed in (as it is left, then). Each row in sight glides to its place from where it was (0117).
+ */
+const rowsEl = ref<HTMLElement>();
+const SETTLE_AFTER = 2000;
+const GLIDE: KeyframeAnimationOptions = { duration: 160, easing: 'cubic-bezier(0.2, 0, 0, 1)' };
+let pointerIn = false;
+let byTouch = false;
+let settleTimer: ReturnType<typeof setTimeout> | undefined;
+onBeforeUnmount(() => clearTimeout(settleTimer));
+function pointerAt(e: PointerEvent, inside: boolean) {
+  if (e.type === 'pointerdown') byTouch = e.pointerType === 'touch';
+  if (e.pointerType === 'touch') return;
+  pointerIn = inside;
+  if (!inside) settle();
+}
+function focusLeft(e: FocusEvent) {
+  if (!rowsEl.value?.contains(e.relatedTarget as Node | null)) settle();
+}
+/**
+ * After a change: by touch, its rows settled a moment later, unless changed again meanwhile; made from neither the
+ * mouse nor the focus in the list (a row's sheet of fields), at once.
+ */
+function settleSoon() {
+  clearTimeout(settleTimer);
+  if (byTouch) settleTimer = setTimeout(settle, SETTLE_AFTER);
+  else if (!rowsEl.value?.contains(document.activeElement)) settle();
+}
+const typedIn = (el: Element | null) => !!el && el.matches('input:not([type="checkbox"]), select, textarea');
+function settle() {
+  clearTimeout(settleTimer);
+  const list = rowsEl.value;
+  const focused = document.activeElement;
+  if (!held.value.size || pointerIn || (list?.contains(focused) && typedIn(focused))) return;
+  const before = matchMedia('(prefers-reduced-motion: reduce)').matches ? null : rowsInSight();
+  held.value = new Map();
+  void nextTick(() => {
+    // A box focused when its row was moved keeps the focus.
+    if (focused instanceof HTMLElement && focused !== document.activeElement && focused.isConnected && list?.contains(focused)) focused.focus({ preventScroll: true });
+    if (!before) return;
+    for (const [p, { el, top }] of rowsInSight()) {
+      const was = before.get(p)?.top;
+      if (was !== undefined && Math.abs(was - top) >= 1) el.animate([{ transform: `translateY(${was - top}px)` }, { transform: 'none' }], GLIDE);
+    }
+  });
+}
+/** The rows in sight, by path: each its element and where it is. */
+function rowsInSight(): Map<string, { el: HTMLElement; top: number }> {
+  const at = new Map<string, { el: HTMLElement; top: number }>();
+  for (const el of rowsEl.value?.querySelectorAll<HTMLElement>(':scope > .sets-row[data-path]') ?? []) {
+    const box = el.getBoundingClientRect();
+    if (box.bottom >= 0 && box.top <= innerHeight) at.set(el.dataset.path!, { el, top: box.top });
+  }
+  return at;
+}
 const isFresh = (i: SetItem) => fresh.value.includes(i.path);
 /** The rows shown: those kept, the finished ones too unless the list hides them; those added here last. */
 const rows = computed(() => {
@@ -497,6 +554,7 @@ async function setField(i: SetItem, key: string, value: unknown) {
   // Sorted, the row kept where it is (0540): sorted as it was before this, its first change here.
   const was = items.value.find((x) => x.path === i.path);
   if (set.value?.list.sort && was && !held.value.has(i.path)) held.value = new Map(held.value).set(i.path, was);
+  if (held.value.size) settleSoon();
   const n = ++written;
   writing.set(i.path, (writing.get(i.path) ?? new Map()).set(key, { value, n }));
   items.value = items.value.map((x) => (x.path === i.path ? withValue(x, key, value) : x));
@@ -831,7 +889,14 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
         />
       </Teleport>
 
-      <div v-rows :class="['sets-rows', { 'sets-arrangeable': arrangeable }]" :role="narrow ? 'list' : 'table'" :style="narrow ? undefined : grid" :aria-label="title" :title="arrangeable ? S.dragHint : S.sortedHint">
+      <div
+        ref="rowsEl"
+        v-rows
+        :class="['sets-rows', { 'sets-arrangeable': arrangeable }]"
+        @pointerdown="pointerAt($event, true)"
+        @pointermove="pointerAt($event, true)"
+        @pointerleave="pointerAt($event, false)"
+        @focusout="focusLeft" :role="narrow ? 'list' : 'table'" :style="narrow ? undefined : grid" :aria-label="title" :title="arrangeable ? S.dragHint : S.sortedHint">
         <div v-if="!narrow" class="sets-row sets-rows-head" role="row" data-testid="set-head">
           <template v-for="p in columns" :key="p?.key ?? ' title'">
             <span v-if="!p" role="columnheader" :aria-sort="ariaSort('title')">

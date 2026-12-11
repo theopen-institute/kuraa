@@ -24,7 +24,8 @@ import { followOrders, orderFileOf, ordersAfterCreate } from './order.js';
 import { isHiddenPath, WorkspacePaths } from './workspace-paths.js';
 import { DeletedFiles } from './deleted-files.js';
 import { RoomCache } from './room-cache.js';
-import { serialQueue } from './serial.js';
+import { SLOW_MS, serialQueue, whereAsked } from './serial.js';
+import { stepTimer, type StepTimer } from './slowSteps.js';
 import { NAME_FILE, cleanName, initWorkspace, readWorkspaceName, writeWorkspaceName } from './workspace.js';
 import { NOTES_TYPES } from './workspaceFormat.js';
 import { extensionOf, newRunId, Runner, type RunOptions } from './runner.js';
@@ -646,22 +647,27 @@ export class Host {
     };
   }
 
-  /** Run state-changing work one step at a time. */
-  readonly serial = serialQueue();
+  /** Run state-changing work one step at a time; a step that waited for its turn, or held it, a second or more said in the log, with whose it was. */
+  readonly serial = serialQueue({ slowMs: SLOW_MS, said: (s) => this.log(`slow: the workspace's queue: waited ${s.waited} ms, held ${s.ran} ms, by ${whereAsked(s)}`) });
 
   async start(): Promise<AddressInfo | null> {
+    // Its steps timed: one that takes long said in the log, by name (slowSteps.ts).
+    const steps = stepTimer('opening', (m) => this.log(m));
     try {
-      return await this.starting();
+      return await this.starting(steps);
     } catch (e) {
       await this.letGoOfFolder?.();
       throw e;
+    } finally {
+      steps.done();
     }
   }
 
   /** The workspace's folder held by this process (0613 L8: holdFolder), let go of as the host closes. */
   private letGoOfFolder: (() => Promise<void>) | undefined;
 
-  private async starting(): Promise<AddressInfo | null> {
+  private async starting(steps: StepTimer): Promise<AddressInfo | null> {
+    steps.begin('checking its repository');
     // Where it may make one (a workspace of a hub's), the folder must be a repository's top, not only inside
     // one: a workspace in a checkout of Kuraa (pnpm dev's, in a git worktree) is never the checkout itself.
     if (!(await (this.options.init ? this.git.isRepoTop() : this.git.isRepo()))) {
@@ -669,21 +675,26 @@ export class Host {
       await initWorkspace(this.dir, this.options.label ?? this.workspace);
       this.log(`initialised a git repository in ${this.dir}`);
     }
+    steps.begin('holding its folder');
     this.gitDirPath = await this.git.gitDir();
     // Before anything is written: no host in another process works in the same folder (two leaders, one room's marks).
     this.letGoOfFolder = await holdFolder(this.gitDirPath);
+    steps.begin('reading its name');
     await this.refreshName();
     this.paths.realDir = realpathSync(this.dir);
     this.cacheDir = join(this.gitDirPath, 'kuraa', 'rooms');
     // Before anything here writes: a feature starting (the codebook moved into .kuraa, 0082) writes through a
     // temporary file of the same kind, which this would take away half-way.
+    steps.begin('taking away what a run before left');
     await this.removeLeftovers();
+    steps.begin('reading its branch');
     this.following.gitState = await this.readGitState();
     this.following.onBranch = this.following.gitState.branch;
     // Where the branch checked out is: a commit made outside the app from now on is told of (0613 M2), the host's own
     // told as made.
     this.following.tip = await this.git.head();
     this.onRefsChanged(() => this.following.refsTold());
+    steps.begin('reading its spaces');
     this.spaces = new Spaces(this.git, this.dir, this.tmpDir);
     // Read for the branch their files in the folder are laid out for: one switched from while no host ran is followed
     // once this host can commit, below (0613 H2).
@@ -702,7 +713,9 @@ export class Host {
     this.coreServices.set(RENDERED_SERVICE.id, () => renderedService(this));
     // A document type by its id (0426 H6), for a part that reads or writes text in it without importing its format.
     this.coreServices.set(DOCUMENT_TYPES_SERVICE.id, () => formatsService(this));
+    steps.begin('opening its features');
     await this.features.refresh();
+    steps.begin('readying its backups, runs and renders');
     const run = this.options.run;
     // What runs code (0427 §6): what the features on for the device contribute to the core's points for it.
     const deviceOn = this.options.deviceFeatureOn ?? ((id: string) => this.features.loaded.get(id)?.onByDefault === true);
@@ -833,9 +846,11 @@ export class Host {
       log: (m) => this.log(m),
     });
     if (this.runner.enabled) {
+      steps.begin('finding where code runs');
       const env = (await this.runner.describe()).environment!;
       this.log(`running code: ${this.runner.turnedOn.join(', ')}, ${env.label}${env.sandboxed ? '' : ' (NOT SANDBOXED)'}`);
     }
+    steps.begin('readying its identity and its format');
     await mkdir(this.cacheDir, { recursive: true });
     // What an earlier run held of its deletes is no one's to undo now (0397).
     await this.deleted.clear();
@@ -848,6 +863,7 @@ export class Host {
     // checked out as a plain file holding where it points: never followed (0037).
     await this.git.setSetting('core.symlinks', 'false');
 
+    steps.begin('readying what it serves');
     const handler = createRequestHandler(this);
     this.changes = new ChangeFeed({ allowed: (token) => sameToken(token, this.token) });
     this.relay = new Relay({
@@ -904,6 +920,7 @@ export class Host {
     if (personFolderOf(this) !== null) {
       // What features do for the person, not for a workspace (0298: the Devices feature's PDF links), while it runs; in
       // a seat that keeps its person's devices, theirs (0385).
+      steps.begin('starting the parts for you');
       const { joinPersonParts, personContributesOf, personRoutesOf, personServiceOf, yourSettingsChanged } = await import('./person-parts.js');
       this.personRoutes = (id) => personRoutesOf(this, id);
       this.personService = (name, from) => personServiceOf(this, name, from);
@@ -911,13 +928,18 @@ export class Host {
       this.yourSettingsChanged = () => void yourSettingsChanged(this).catch((e: Error) => this.log(`your settings, for the parts for you: ${e.message}`));
       this.leavePersonParts = await joinPersonParts(this);
     }
-    if (this.options.peers) await this.startPeers(this.options.peers === true ? {} : this.options.peers);
+    if (this.options.peers) {
+      steps.begin('starting to sync with its devices');
+      await this.startPeers(this.options.peers === true ? {} : this.options.peers);
+    }
+    steps.begin('committing what was left from before');
     // Before what rooms wrote is written again: a branch switched while no host ran, its files of spaces made its own.
     if (laidOut !== undefined) await this.serial(() => this.following.followSpacesLaidOutFor(laidOut));
     // What a host before this one wrote from its rooms and did not commit (0136): committed now, not when someone next opens it.
     await this.serial(() => this.saving.commitWrittenBefore()).catch((e) => this.log(`could not commit what was written before the host last stopped: ${(e as Error).message}`));
     // What changed outside the app while it was not running (0373): committed as the watcher would have, a moment after.
     if (this.options.watchFiles !== false) this.outsideFiles.soon(null);
+    steps.done();
     this.log(`host serving ${this.dir} ${this.address ? `on http://${this.address.address}:${this.address.port}` : 'in its hub'}`);
     return this.address;
   }
@@ -1927,19 +1949,19 @@ export class Host {
    * The documents open in rooms here, on the branch checked out, that people
    * have changed since their last commit (0125: WorkspaceContext.edited): as
    * they were at the branch's head and as their rooms have them now, and who
-   * changed them.
+   * changed them. Not one whose text is as committed: changed and changed back,
+   * or only opened (an editor may send the room an update as it opens), it was
+   * shown as modified now, at the top of a set sorted by Modified.
    */
   private async editedDocuments(): Promise<EditedDocument[]> {
     const branch = await this.branchName();
     const out: EditedDocument[] = [];
     for (const rec of this.records.values()) {
       if (rec.branch !== branch || !rec.contributors.size) continue;
-      out.push({
-        path: rec.path,
-        before: await this.textAt('HEAD', rec.path),
-        after: rec.type.serialize(this.life.current(rec), rec.previous),
-        people: [...rec.contributors.values()].map((u) => ({ name: u.name, email: u.email })),
-      });
+      const before = await this.textAt('HEAD', rec.path);
+      const after = rec.type.serialize(this.life.current(rec), rec.previous);
+      if (after === before) continue;
+      out.push({ path: rec.path, before, after, people: [...rec.contributors.values()].map((u) => ({ name: u.name, email: u.email })) });
     }
     return out;
   }

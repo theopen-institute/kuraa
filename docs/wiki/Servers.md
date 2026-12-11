@@ -92,7 +92,7 @@ whoever can reach it, as it always was. Nothing ever makes an owner or an admin 
 
 In the app, type the words under **Settings › You › Your servers › Pair a server…**. The server is then known on
 every device of yours (it is kept, sealed, in your settings). Your servers lists each on a line of its own, as
-Workspace settings lists people ([decision 0646](../decisions/0646-your-servers-as-people-are-listed.md)):
+Workspace settings lists people ([decision 0647](../decisions/0647-your-servers-as-people-are-listed.md)):
 
 - **Its name is the server's** ([0645](../decisions/0645-a-servers-name-follows-the-server.md)): its `--name`, or the
   name set in its settings, else its domain or address. It says it each time it answers, and the app keeps what it

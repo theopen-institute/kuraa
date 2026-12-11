@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Settings › You › Your servers (decisions 0442, 0451, 0456, 0646): the servers you are paired with, kept in your
+// Settings › You › Your servers (decisions 0442, 0451, 0456, 0647): the servers you are paired with, kept in your
 // settings so every device of yours knows them. Each is a line as Workspace settings' People has them (MemberRow): a dot
 // saying whether it is reached (0520), its name, your role there, the release it runs, and what needs you (not reached,
 // your identity recovered); the whole line opens its own view in the card's place, with a way back, the rest of You
@@ -7,7 +7,7 @@
 // on it (making you its owner where it has none, else an admin) or its owner passes on. Shown where this device keeps
 // your settings, as Your workspaces is, its card too; asked of the hub as You opens.
 //
-// A server's own view (0646): whether it is reached, with Check again where it is not; its New workspaces box (ticked in
+// A server's own view (0647): whether it is reached, with Check again where it is not; its New workspaces box (ticked in
 // Add workspace where on); its owner and admins, asked of it as the view opens (its owner has Add an admin…, words to
 // pass on, and Make owner… and Remove… on each admin); its settings and how it stands (0638: YourServerSettings.vue),
 // changed by its owner; and, apart at its foot, Remove… (you leave it, where it is reached).
@@ -258,7 +258,7 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
     </fieldset>
   </section>
   <template v-else-if="servers">
-    <!-- A server's own view (0646), in the card's place, with a way back. -->
+    <!-- A server's own view (0647), in the card's place, with a way back. -->
     <div v-if="shown" v-show="!hidden" class="your-server-view" :data-testid="`your-server-view:${shown.key}`">
       <div class="subpanel-head">
         <button type="button" class="subpanel-back" data-testid="your-server-back" @click="back">{{ S.person.back(S.sections.you) }}</button>

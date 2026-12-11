@@ -1,0 +1,31 @@
+Kuraa-Release: v0.27.2
+
+## New
+
+- **Type as soon as a document opens** (0653): while a document is still connecting, you can already type in it, with the formatting bar over it. What you type is kept as the document finishes opening. Before, you had to wait for it to connect.
+- **Back online, syncing starts at once** (0651): when your network comes back, Kuraa reaches your workspace's other devices and servers straight away, instead of on its next scheduled look, which could be up to 8 minutes away. Warnings that a workspace isn't syncing, including notifications on the iPhone and the Mac, are taken away once the trouble is over.
+- **Changed rows in a sorted set move once you're done** (0650): tick or change several rows, and they take their new places as you move the mouse out of the list, or leave it with the keyboard, or two seconds after your last touch. They glide there.
+- **A space typed at the end of a line shows** (0652): where the line is full, the space and the cursor move to the start of the next line, so you can see what you typed.
+- **In a browser signed in to a server**, your workspaces on your other devices stay listed by name after the server restarts, and *Workspaces on your other devices…* in the menu is set apart from your workspaces (0649).
+
+## Changed
+
+- **Closed folders stay closed** when a workspace opens, and the document it opens with no longer opens its folders.
+- **A document you opened but didn't change** is no longer shown as modified in a set, and you are no longer credited with someone else's next change to it.
+- **On the iPhone**, a pinch no longer zooms the whole app.
+- **Right-clicking Kuraa's own menus** no longer opens the browser's menu over them.
+
+## Fixed
+
+- **Files and folders whose names begin with # or !** (such as *#ideas.txt*) are now saved and synced like any other. Before, they could stop saving.
+- **Your workspaces listed on your other computers**: a workspace you made on one computer could, rarely, never show up on another. It now always does.
+- **Someone new on a computer** is no longer, rarely, given the name of a person who used this browser before them.
+
+## Updating
+
+- Devices on 0.27.0 and 0.27.1 sync with this version as before.
+
+## Kuraa Notes
+
+- **Notes whose names begin with # or !** (such as *#ideas*) are saved and synced like any other. Before, saving one could stop Kuraa Notes.
+- **Back online, your notes sync at once**, instead of up to 8 minutes later, and a warning that they weren't syncing is taken away once the trouble is over.

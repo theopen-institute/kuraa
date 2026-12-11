@@ -35,7 +35,7 @@ import { peerCommand } from '../src/peers/cli.js';
 import type { PeerNode } from '../src/peers/node.js';
 import { setKuraaVersion } from '../src/peers/versions.js';
 import { MIN_PROTOCOL, PROTOCOL, PeerLink, type ControlMessage } from '../src/peers/link.js';
-import type { RecordParts } from '../src/peers/gossip.js';
+import { digestOf, type RecordParts } from '../src/peers/gossip.js';
 import { dialTcp } from '../src/peers/tcp.js';
 import type { SwarmConnection } from 'hyperswarm';
 import type { JoinProgress } from '../src/peers/join.js';
@@ -885,6 +885,59 @@ describe('joining, and staying connected', () => {
     expect(existsSync(join(dirA, 'while-away.md'))).toBe(true);
     expect(existsSync(join(dirB, 'while-here.md'))).toBe(true);
     expect(head(dirA)).toBe(head(dirB));
+  });
+
+  it('tells a device let in on a new connection of a commit made after its hello there went, before the device was let in', async () => {
+    const { a, b, dirA, dirB } = await pair();
+    const aNode = a.host.peers!.node as unknown as {
+      hearing: { hello(link: PeerLink, h: unknown): Promise<void> };
+      broadcastRefs(heads: Record<string, string>, data: Record<string, string>): Promise<void>;
+    };
+    const bNode = b.host.peers!.node;
+    const dial = (key: string) => (bNode as unknown as { dial(key: string): void }).dial(key);
+    const aKey = a.host.peers!.node.myKey;
+    const bKey = bNode.myKey;
+    // Connected once more first, so that each has all the other says on a new connection (records, the workspace's base):
+    // what Ada's device would say again of itself as they come, its branches with it, is said by then, as between two
+    // devices long in step (your settings' on two computers, 0376), where a commit's word lost was never said again.
+    const was = a.host.peers!.node.links.get(bKey);
+    bNode.links.get(aKey)!.close();
+    dial(aKey);
+    await until(() => { const l = a.host.peers!.node.links.get(bKey); return !!l && l !== was && l.accepted && !!bNode.links.get(aKey)?.accepted; }, 15_000, 'connected again');
+    await until(async () => digestOf(await a.host.peers!.node.identity.records()) === digestOf(await bNode.identity.records()), 15_000, 'the same records on both');
+    const first = a.host.peers!.node.links.get(bKey)!;
+    // Ada's device takes Bee's hello on a new connection only when let: its own hello there has gone (heads and all).
+    let letIn!: () => void;
+    const held = new Promise<void>((r) => (letIn = r));
+    let holding: PeerLink | null = null;
+    const hello = aNode.hearing.hello.bind(aNode.hearing);
+    aNode.hearing.hello = async (link, h) => {
+      if (link !== first) {
+        holding = link;
+        await held;
+      }
+      return hello(link, h);
+    };
+    bNode.links.get(aKey)!.close();
+    dial(aKey);
+    await until(() => !!holding && a.host.peers!.node.links.get(bKey) === holding, 15_000, 'Bee’s hello on a new connection, held');
+    // A commit meanwhile, its branches said to every device let in: not yet Bee, on this connection.
+    let late: string | null = null;
+    let said!: () => void;
+    const broadcast = new Promise<void>((r) => (said = r));
+    const broadcastRefs = aNode.broadcastRefs.bind(aNode);
+    aNode.broadcastRefs = async (heads, data) => {
+      await broadcastRefs(heads, data);
+      if (late && Object.values(heads).includes(late)) said();
+    };
+    writeFileSync(join(dirA, 'late.md'), '# Late\n');
+    late = await a.host.serial(() => a.host.commitPaths(['late.md'], 'Late'));
+    await broadcast;
+    expect(a.host.peers!.node.links.get(bKey)?.accepted).toBe(false);
+    // Let in: told where Ada's branches are now, so it fetches the commit its hello there came before (before, it took
+    // itself to be up to date with Ada's device, and waited for a next commit to hear of it).
+    letIn();
+    await until(() => head(dirB) === late, 15_000, 'the commit on Bee’s device');
   });
 });
 

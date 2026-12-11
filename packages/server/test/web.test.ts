@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
-import { joinWorkspace, personKeys, startHost, type Person, type RunningHost } from '@kuraa-writer/host';
+import { joinWorkspace, personKeys, startHost, type Person, type RunningHost } from '../../host/test/kuraa-host.js';
 import { keepVouched } from '../../host/src/peers/holder.js';
 import { joinServer, startServer, type RunningServer } from '../src/index.js';
 import { SoftAuthenticator } from './softAuthenticator.js';

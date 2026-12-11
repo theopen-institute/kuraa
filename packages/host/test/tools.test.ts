@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DATA_MARKER, startHost, type RunningHost, type RunOptions } from '../src/index.js';
+import { DATA_MARKER, startHost, type RunningHost, type RunOptions } from './kuraa-host.js';
 import type { RenderInfo, RenderState } from '../src/renders.js';
 import { PassThrough } from 'node:stream';
 import { DEFAULT_POLICY, type Environment, type Tool } from '@kuraa-writer/run-kit';

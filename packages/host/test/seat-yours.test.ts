@@ -14,7 +14,7 @@ import { vouchMessage } from '../src/peers/records.js';
 import { WaitingSigner, type PresentVouch } from '../src/peers/present.js';
 import { yoursAskMessage, yoursNonce, type YoursAsk } from '../src/peers/yoursAsk.js';
 import { forSeat, type YouKeeper } from '../src/youStore.js';
-import { startHub, type RunningHub, type SeatServer, type SeatServers } from '../src/index.js';
+import { startHub, type RunningHub, type SeatServer, type SeatServers } from './kuraa-host.js';
 import { boxMessage } from '../src/settingsKeys.js';
 import { boxOf, openSealedTo } from '../../../apps/web/src/browserBox.js';
 import { noting, openYours, settingsKey, unsealSetting } from '../../client/src/openedYours.js';

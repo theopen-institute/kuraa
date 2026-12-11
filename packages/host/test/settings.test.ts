@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path';
 import { Transform } from 'prosemirror-transform';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { connectHeadless } from '@kuraa-writer/session-prosemirror/testing';
-import { DATA_MARKER, DEFAULT_SETTINGS, SettingsStore, checkDataDir, fromSettings, settingsFrom, startHub, writeSettings, type RunningHub } from '../src/index.js';
+import { DATA_MARKER, DEFAULT_SETTINGS, SettingsStore, checkDataDir, fromSettings, settingsFrom, startHub, writeSettings, type RunningHub } from './kuraa-host.js';
 import { hasGitProgram } from '../src/repositoryLibgit.js';
 import { libgitHere, repositoryAt } from '../src/repositoryAt.js';
 

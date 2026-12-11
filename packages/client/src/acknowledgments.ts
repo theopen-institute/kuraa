@@ -2,7 +2,8 @@
 // in Kuraa; each with its licence and a link to it. What each does here is said in strings.ts
 // (S.acknowledgments.about). Kept to the projects a part of the app rests on, not every library: a project added or
 // dropped by a change is added or dropped here by it too. A component's are its own (`acknowledges`: Pandoc and
-// Typst the renderer's, R its engine's, Mermaid its block renderer's, the emoji picker the editor's manifest's: 0474 …),
+// Typst the renderer's, R its engine's, Mermaid its block renderer's, the emoji picker the editor's manifest's: 0474 …;
+// PDF.js format-pdf's manifest's, given the hub beside its type: 0634),
 // shown beside these while it is loaded. The
 // programs last are not part of the app: each runs where it is installed.
 //
@@ -34,7 +35,7 @@ export const ACKNOWLEDGED: { group: AcknowledgedGroup; items: (Acknowledged | Co
     items: [
       { id: 'prosemirror', name: 'ProseMirror', licence: 'MIT', url: 'https://prosemirror.net' },
       { id: 'codemirror', name: 'CodeMirror', licence: 'MIT', url: 'https://codemirror.net' },
-      { id: 'pdfjs', name: 'PDF.js', licence: 'Apache-2.0', url: 'https://mozilla.github.io/pdf.js/' },
+      { component: 'PDF.js' },
       { component: 'Mermaid' },
       { id: 'pdfLib', name: 'pdf-lib', licence: 'MIT', url: 'https://pdf-lib.js.org' },
       { id: 'vue', name: 'Vue', licence: 'MIT', url: 'https://vuejs.org' },

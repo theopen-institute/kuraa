@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { standardManifests } from '@kuraa-writer/features';
 import { defineHost, servicePoint, WORKSPACES_SERVICE, type PersonContext, type WorkspacesChange, type WorkspacesService } from '@kuraa-writer/host-kit';
 import type { Platform, SearchIndexService } from '@kuraa-writer/platform-kit';
-import { startHub, type RunningHub } from '../src/index.js';
+import { startHub, type RunningHub } from './kuraa-host.js';
 import { manifestOf } from './manifest-of.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };

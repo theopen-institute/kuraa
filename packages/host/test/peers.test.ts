@@ -21,7 +21,7 @@ import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session-pros
 import { commitSigner } from '../src/signing.js';
 import { revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage } from '../src/peers/records.js';
 import { createPerson, identityKeyOf, type Person } from '../src/peers/person.js';
-import { joinWorkspace as joinWorkspaceAs, startHost, type RunningHost } from '../src/index.js';
+import { joinWorkspace as joinWorkspaceAs, startHost, type RunningHost } from './kuraa-host.js';
 import { ANOTHER_COPY_HERE, type PeerOptions } from '../src/peers/peers.js';
 import type { RunOptions } from '../src/runner.js';
 import { runsSaid } from '../src/run-messages.js';

@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { ARRANGING, khaaniFeature, LATE } from '@kuraa-writer/khaani';
 import { shapesFeature } from '@kuraa-writer/shapes';
 import { wordsFeature } from '@kuraa-writer/words';
-import { startHost, type RunningHost } from '../src/index.js';
+import { startHost, type RunningHost } from './kuraa-host.js';
 
 const ANA = { name: 'Ana Lima', email: 'ana@example.org', color: '#d33' };
 const FAST = { flushMs: 150, idleCommitMs: 500, maxCommitMs: 5000, dropMs: 400 };

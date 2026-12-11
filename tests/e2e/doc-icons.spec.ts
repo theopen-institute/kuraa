@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { startHost, type RunningHost } from '../../packages/host/src/index.js';
+import { startHost, type RunningHost } from '../../packages/host/test/kuraa-host.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 
 const PNG = '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cfc0f01f0005000201a1d5e5a90000000049454e44ae426082';

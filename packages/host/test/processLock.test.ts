@@ -5,7 +5,7 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { bootedAt, holdFolder, holdShared, lockForProcess, lockHolder, takeLock } from '../src/processLock.js';
-import { initWorkspace, startHost } from '../src/index.js';
+import { initWorkspace, startHost } from './kuraa-host.js';
 
 const dirs: string[] = [];
 afterEach(() => {

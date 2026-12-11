@@ -7,6 +7,8 @@ import { startHost } from '../../packages/host/src/index.js';
 import { nodeFeatures, nodeManifests } from '../../packages/run-components/src/index.js';
 import { markLengthsFeature, marksFeature } from '../../packages/feature-example/src/index.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
+import { standardTypes } from '../../packages/formats/src/index.js';
+import { standardFormatManifests, standardFormatServices } from '../../packages/formats/src/host.js';
 import { standardLanguages } from '../../packages/language-en/src/index.js';
 import { createPerson, readPerson } from '../../packages/host/src/peers/person.js';
 import { E2E, NOTES } from './env.js';
@@ -33,6 +35,9 @@ const running = await startHost({
   host: '127.0.0.1',
   token: E2E.token,
   run: { engines: ['r'], allowInstalls: true, dataDir: join(E2E.dir, '..', 'kuraa-e2e-rdata') },
+  // Kuraa's formats (0634: the host has none of its own), as the programs that start a host give them.
+  types: standardTypes,
+  formatServices: standardFormatServices,
   // The standard features (annotations) and the example ones (0082; mark lengths builds on marks, 0146), off until a test turns them on: marks for the
   // workspace, mark lengths (keeping nothing, a person's: 0592) for you.
   features: [...standardFeatures, ...nodeFeatures, marksFeature, markLengthsFeature],
@@ -41,6 +46,7 @@ const running = await startHost({
   manifests: [
     ...standardManifests,
     ...nodeManifests,
+    ...standardFormatManifests,
     { id: 'marks', label: 'Marks (example)', description: 'Mark passages in a document, kept beside it in a file of their own.', host: './host.js', page: './page.js', brings: { features: ['marks'], formats: ['marks'] }, requires: { 'kuraa.host': '6.0', 'kuraa.page': '6.0', 'kuraa.page.window': '1.0', 'kuraa.prosemirror': '1.2', 'shell.menus': '2.0', 'shell.settings': '1.0', 'shell.surfaces': '2.0', 'shell.views': '1.0' }, uses: { 'kuraa.commit-line': '1.0', 'editor.plugins': '1.0' }, provides: { 'marks.notes': '1.0' }, may: ['workspace.delete', 'notify'] },
     { id: 'mark-lengths', label: 'Mark lengths (example)', description: 'Adds how long each mark is to the marks example.', host: './host.js', brings: { features: ['mark-lengths'] }, requires: { 'kuraa.host': '6.0' }, uses: { 'marks.notes': '1.0' } },
   ],

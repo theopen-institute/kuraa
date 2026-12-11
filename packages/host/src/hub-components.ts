@@ -5,7 +5,6 @@
 import { existsSync, readFileSync, watch, type FSWatcher } from 'node:fs';
 import { cp, mkdir, readFile, rm } from 'node:fs/promises';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
-import { standardFormatServices } from '@kuraa-writer/formats/host';
 import { acknowledgmentsOf, type Acknowledgment } from '@kuraa-writer/kernel/acknowledgments';
 import type { RendererPage } from '@kuraa-writer/run-kit';
 import { HttpError } from './errors.js';
@@ -59,12 +58,12 @@ export class HubComponents {
   /**
    * The open-source projects the components loaded rest on (0267), for Settings › Acknowledgments, beside the core's:
    * its features' (a tablet's among them), its formats' services' and what each manifest says (0474: a page part's own,
-   * the editor's emoji picker). Anyone's to see, as the app's own list is.
+   * the editor's emoji picker; a format's, PDF.js, 0634). Anyone's to see, as the app's own list is.
    */
   async acknowledgments(): Promise<Acknowledgment[]> {
     const out: Acknowledgment[] = [];
     // And its shown types' services' (0428 §6: LibreOffice's).
-    for (const [, s] of this.p.o.hosts?.formatServices ?? standardFormatServices) {
+    for (const [, s] of this.p.o.hosts?.formatServices ?? []) {
       for (const a of acknowledgmentsOf(s.acknowledges, (why) => this.p.log(`the service ${s.label}: ${why}`))) if (!out.some((b) => b.name === a.name)) out.push(a);
     }
     for (const f of this.p.o.hosts?.features ?? []) {

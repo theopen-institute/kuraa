@@ -91,7 +91,8 @@ const KERNEL_BY_PART = { name: '@kuraa-writer/kernel', allowTypeImports: true, m
 const hostCore = [
   restrict(['@kuraa-writer/client*'], 'host never imports client; they meet over HTTP and WebSocket.'),
   restrict(['@kuraa-writer/engine-*', '@kuraa-writer/env-*', '@kuraa-writer/tool-*', '@kuraa-writer/render-*', '@kuraa-writer/sync-*', '@kuraa-writer/run-components'], 'The host imports no feature that runs code (a renderer gives its render page\'s programs as its `page`, 0426 H7); the program that starts it passes them.'),
-  restrictRegex(FORMAT_PACKAGE, 'The host reaches a format only through its type (DocumentType, ShownType: decision 0207), never its package; the list it starts with is @kuraa-writer/formats.'),
+  restrictRegex(FORMAT_PACKAGE, 'The host reaches a format only through its type (DocumentType, ShownType: decision 0207), never its package; whoever starts it gives the list.'),
+  restrict(['@kuraa-writer/formats', '@kuraa-writer/formats/*'], 'The host has the formats whoever starts it gives (HostOptions.types, formatServices, and their manifests: 0634), none of its own: Kuraa\'s programs give @kuraa-writer/formats.'),
   noFeatures,
   noYjs,
 ];
@@ -353,8 +354,9 @@ export default tseslint.config(
     ),
   },
   {
-    // The host core knows no language, no place to run code and no online copy: the features that give them are
-    // passed in by whoever starts it (the command line, packages/server's host-cli.ts since 0633; the desktop app, tests).
+    // The host core knows no language, no format, no place to run code and no online copy: the features and formats that
+    // give them are passed in by whoever starts it (the command line, packages/server's host-cli.ts since 0633; the
+    // desktop app, the phone, the server and its seats; tests, through packages/host/test/kuraa-host.ts: 0634).
     files: ['packages/host/src/**'],
     ignores: ['packages/host/src/crypto.ts', 'packages/host/src/programs.ts'],
     rules: merge(...hostCore, noCrypto, noPrograms),

@@ -70,7 +70,7 @@ What the core holds as fundamentals today:
 | Live editing over Yjs: rooms, documents edited together | host: `hub`, rooms; session (engine-neutral, 0627), and ProseMirror's binding to it, session-prosemirror |
 | People, keys and permissions: who someone is, what the policy lets them change | host: `keys`, `devicePeople`, the gate (0099, 0112) |
 | Devices and sync between them: peers, servers, seats | host: `peers/`; server (a server's start, recovery and sweep its own, through the hub's `ServerRole`: [0633](0633-the-servers-own-code-out-of-the-hub.md)) |
-| The file types a workspace holds (§7) | formats' registry; a file cleaned before it is kept by its type's `clean` (an image's details, the image format's: 0630) |
+| The file types a workspace holds (§7) | formats' registry, of the types the program starting the host gives it (Kuraa's, `@kuraa-writer/formats`, given by each program, none the host's own: [0634](0634-the-host-without-kuraas-own-formats.md)); a file cleaned before it is kept by its type's `clean` (an image's details, the image format's: 0630) |
 | The registry of hooks: points, services, events, and their versions (§2) | host: `components`, `host-halves`; the kits' tables |
 | Credentials and settings: a person's and a device's, never a workspace's | host: `credentials` |
 | What the device offers: the platform's services (0369) | apps; feature-kit's `platform`; the desktop's policy (its update hold, people's windows) its host's, the shell showing it ([0631](0631-the-shells-leftovers-the-desktops-policy-and-its-bridge.md)) |

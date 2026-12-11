@@ -12,7 +12,7 @@ import { createPerson, vouchFor, type Person } from '../src/peers/person.js';
 import { vouchMessage } from '../src/peers/records.js';
 import { WaitingSigner, type PresentVouch } from '../src/peers/present.js';
 import { forSeat, YouKeeper, type YouSource } from '../src/youStore.js';
-import { startHub, type RunningHub } from '../src/index.js';
+import { startHub, type RunningHub } from './kuraa-host.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;

@@ -259,6 +259,9 @@ importers:
       '@kuraa-writer/features':
         specifier: workspace:*
         version: link:../../packages/features
+      '@kuraa-writer/formats':
+        specifier: workspace:*
+        version: link:../../packages/formats
       '@kuraa-writer/host':
         specifier: workspace:*
         version: link:../../packages/host
@@ -723,6 +726,9 @@ importers:
       '@kuraa-writer/format-pandoc':
         specifier: workspace:*
         version: link:../format-pandoc
+      '@kuraa-writer/formats':
+        specifier: workspace:*
+        version: link:../formats
       '@kuraa-writer/host':
         specifier: workspace:*
         version: link:../host
@@ -1673,9 +1679,6 @@ importers:
       '@kuraa-writer/format-kit':
         specifier: workspace:*
         version: link:../format-kit
-      '@kuraa-writer/formats':
-        specifier: workspace:*
-        version: link:../formats
       '@kuraa-writer/git-native':
         specifier: workspace:*
         version: link:../git-native
@@ -1845,6 +1848,9 @@ importers:
       '@kuraa-writer/format-text':
         specifier: workspace:*
         version: link:../format-text
+      '@kuraa-writer/formats':
+        specifier: workspace:*
+        version: link:../formats
       '@kuraa-writer/import':
         specifier: workspace:*
         version: link:../import
@@ -1920,6 +1926,9 @@ importers:
       '@kuraa-writer/format-pandoc':
         specifier: workspace:*
         version: link:../format-pandoc
+      '@kuraa-writer/formats':
+        specifier: workspace:*
+        version: link:../formats
       '@kuraa-writer/git-native':
         specifier: workspace:*
         version: link:../git-native
@@ -2675,6 +2684,9 @@ importers:
       '@kuraa-writer/features':
         specifier: workspace:*
         version: link:../features
+      '@kuraa-writer/formats':
+        specifier: workspace:*
+        version: link:../formats
       '@kuraa-writer/host':
         specifier: workspace:*
         version: link:../host

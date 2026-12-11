@@ -9,7 +9,7 @@ import { isShownType, TypeRegistry, type DocumentType } from '@kuraa-writer/kern
 import { standardTypes } from '@kuraa-writer/formats';
 import { Git } from '../src/git.js';
 import { MERGE_VERSION, mergeCommits, mergeSignature, movedTrailer } from '../src/merging.js';
-import { DeviceBudget, startHost, type RunningHost } from '../src/index.js';
+import { DeviceBudget, startHost, type RunningHost } from './kuraa-host.js';
 import { backupsWith, giveWorkspaceId, withBackups } from './backupStore.js';
 import { repositoryAt } from '../src/repositoryAt.js';
 import { ProgramRepository } from './programRepository.js';

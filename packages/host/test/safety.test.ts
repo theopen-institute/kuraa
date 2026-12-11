@@ -14,7 +14,7 @@ import { Transform } from 'prosemirror-transform';
 import type { Node as PMNode } from 'prosemirror-model';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session-prosemirror/testing';
-import { initWorkspace, lastResort, startHost, startHub, type RunningHost, type HostTimings } from '../src/index.js';
+import { initWorkspace, lastResort, startHost, startHub, type RunningHost, type HostTimings } from './kuraa-host.js';
 import { isHiddenPath } from '../src/host.js';
 import { backupsWith, giveWorkspaceId, withBackups, type memoryBackups } from './backupStore.js';
 import { GitProgram } from '../src/gitProgram.js';

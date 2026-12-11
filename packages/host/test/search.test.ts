@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { Transform } from 'prosemirror-transform';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session-prosemirror/testing';
-import { startHost, type RunningHost } from '../src/index.js';
+import { startHost, type RunningHost } from './kuraa-host.js';
 import { ASKED_BY } from '@kuraa-writer/feature-kit';
 import { searchFeature, type PropertyList, type SearchResult } from '@kuraa-writer/search';
 import { annotationsFeature, writePage, type Item } from '@kuraa-writer/annotations';

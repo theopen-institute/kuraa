@@ -15,7 +15,7 @@ import { Transform } from 'prosemirror-transform';
 import { libgit } from '@kuraa-writer/git-native';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session-prosemirror/testing';
-import { initWorkspace, personKeys, startHost, type RunningHost } from '@kuraa-writer/host';
+import { initWorkspace, personKeys, startHost, type RunningHost } from '../../host/test/kuraa-host.js';
 import { kokoroDir, languagesDir } from '../../voice-kokoro/src/download.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));

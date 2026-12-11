@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { HttpError } from '../src/errors.js';
 import { checked, given, passOver, personOf, query } from '../src/input.js';
-import { startHost, type RunningHost } from '../src/index.js';
+import { startHost, type RunningHost } from './kuraa-host.js';
 
 describe('the shapes routes share', () => {
   it('a field that is there, or Missing and its name', () => {

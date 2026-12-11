@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { defineRoute } from '@kuraa-writer/feature-kit';
 import { contribute, defineHost, contributionPoint, RENDERED_SERVICE, route } from '@kuraa-writer/host-kit';
-import { startHost, type RunningHost } from '../src/index.js';
+import { startHost, type RunningHost } from './kuraa-host.js';
 import { manifestOf } from './manifest-of.js';
 
 interface Kind {

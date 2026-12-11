@@ -14,6 +14,7 @@
   "devDependencies": {
     "@kuraa-writer/client": "workspace:*",
     "@kuraa-writer/features": "workspace:*",
+    "@kuraa-writer/formats": "workspace:*",
     "@kuraa-writer/language-en": "workspace:*",
     "@kuraa-writer/host": "workspace:*",
     "@kuraa-writer/run-components": "workspace:*",

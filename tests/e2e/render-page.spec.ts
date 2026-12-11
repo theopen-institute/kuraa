@@ -8,7 +8,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SettingsStore, startHub, type RunningHub } from '../../packages/host/src/index.js';
+import { SettingsStore, startHub, type RunningHub } from '../../packages/host/test/kuraa-host.js';
 import { localOpaque } from '../../packages/host/src/peers/pairing.js';
 import { pandocWasm, typstParts } from '../../packages/render-pandoc/src/index.js';
 import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds } from '../../packages/run-components/src/index.js';

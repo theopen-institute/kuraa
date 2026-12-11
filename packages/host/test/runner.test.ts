@@ -10,7 +10,7 @@ import { hashText } from '@kuraa-writer/kernel';
 import { rmarkdown } from '@kuraa-writer/format-rmarkdown';
 import { connectHeadless } from '@kuraa-writer/session-prosemirror/testing';
 import type { ChunkOutput, RunRecord } from '@kuraa-writer/run-kit';
-import { startHost, type RunningHost } from '../src/index.js';
+import { startHost, type RunningHost } from './kuraa-host.js';
 import { runsSaid } from '../src/run-messages.js';
 import { podmanWorks } from '@kuraa-writer/env-podman';
 import { STANDARD_CODE, withCode } from './code-features.js';

@@ -14,6 +14,8 @@
 // First: libgit2's thread starts while the rest is evaluated (0358).
 import '@kuraa-writer/host/early';
 import { existsSync, mkdirSync } from 'node:fs';
+import { standardTypes } from '@kuraa-writer/formats';
+import { standardFormatServices } from '@kuraa-writer/formats/host';
 import { initWorkspace, joinWorkspace, personKeys, startHost, type HostTimings } from '@kuraa-writer/host';
 import { useBareHostHalves } from './host-halves.js';
 
@@ -40,6 +42,9 @@ async function main(): Promise<void> {
   }
   const h = await startHost({
     dir,
+    // Kuraa's formats (0634: the host has none of its own).
+    types: standardTypes,
+    formatServices: standardFormatServices,
     port: Number(env.KURAA_HOST_PORT ?? 0),
     token: env.KURAA_HOST_TOKEN,
     ...(timings ? { timings } : {}),

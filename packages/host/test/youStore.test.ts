@@ -9,7 +9,7 @@ import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { standardTypes } from '@kuraa-writer/formats';
 import { createPerson, exportPerson, readPerson, youOfLine, type Person } from '../src/peers/person.js';
 import { YouKeeper } from '../src/youStore.js';
-import { startHub, type RunningHub } from '../src/index.js';
+import { startHub, type RunningHub } from './kuraa-host.js';
 import { Git } from '../src/git.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };

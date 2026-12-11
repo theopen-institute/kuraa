@@ -95,7 +95,7 @@ every device of yours (it is kept, sealed, in your settings), with your role bes
 
 - **A dot before its name** says whether this device reaches it, asked as You opens: pulsing while it asks, coloured
   where the server answered, orange with *not reached · check again* where it did not (hover for why; click it to
-  ask again, and it says *checking…* until the server answers, up to 15 seconds). A server that answered anything in the last minute is not asked again, as it takes only ten requests a
+  ask again, and it says *checking…* until the server answers, up to 15 seconds). A server that answered anything in the last minute is not asked again, as it takes only thirty requests a
   minute from one address.
 - **The version it runs**, such as *0.25.2*, is beside your role, as the server said it when it was last asked: a
   server says it from the release after 0.26.1 on, and one run from the repository says none. (Workspace settings
@@ -110,10 +110,45 @@ every device of yours (it is kept, sealed, in your settings), with your role bes
   asks each server as it opens), its answer then shows at once while it is asked again. **Only the owner** makes admins (**Add an admin…** shows
   words to pass on), takes them off (**Remove…**), and hands the role to one of them (**Make owner…**), staying an
   admin.
+- **Settings…** shows the server's settings and how it stands, and **only the owner** changes them
+  ([0638](../decisions/0638-a-servers-settings-from-the-app.md)); see *Its settings, from the app* below.
 - After your identity is recovered, each server is marked *look at its people* until you open **People…**: whoever
   had your identity's key before may have changed who runs it, and the recovery does not undo that there.
 - **Remove…** on the server itself takes you off it there. If you were its owner, it is left with no owner: its
   admins stay, and its command line changes the rest.
+
+#### Its settings, from the app
+
+*[Decision 0638](../decisions/0638-a-servers-settings-from-the-app.md).* **Settings…** beside a server of yours shows,
+to its owner and its admins:
+
+- **Its settings**, which its owner changes: its **name** (in pairing words, on its sign-in page and in the app; by
+  default its domain or the computer's name), how many **days** it keeps a workspace it was taken out of (7), whether it
+  **updates itself**, what **seats** may keep (people's personal backups, their credentials), and **accounts** with
+  their mail: on or off, the addresses allowed, the address mail is sent from, and the mail server (host, port, user,
+  password, TLS from the start). **Send a test mail** tries the mail server saved. Any mail server that takes SMTP will
+  do, such as Mailgun's, SendGrid's, Postmark's or Amazon SES's.
+- **How it stands**: the release it runs, since when, its free disk, and each workspace it holds (devices connected,
+  when work last came in, its size), with **Let go…** for its owner, as `server remove` there: the server is still one
+  of the workspace's members until the workspace's owner takes it out.
+- **The last changes** to its settings, by whom and which (never what to).
+- **People with accounts**, where accounts are on: each account and invitation, with **Add a person…** for its
+  owner (below).
+
+A setting is saved in `settings.json` in the server's folder and takes effect **when the server restarts**: the panel
+says which are waiting, with **Restart…** where a service runs it (it waits for a workspace it is copying, and the
+service starts it again); started by hand, restart it where it runs. Changing settings and letting a workspace go need
+the device keeping your identity, as making admins does; seeing them, the test mail and restarting do not.
+
+**The command line wins.** A setting given by a flag (`--name`, `--keep-removed-days`, `--no-seat-backups`,
+`--no-seat-credentials`, or `--accounts` with its `--smtp`, `--mail-from`, `--account-domains` and `--accounts-by-invitation`) is shown as set
+there and not changed from the app. Updating itself is the other way about: it is offered in the app only where its
+service was installed with `--auto-update`, and the app can turn it off there (and on again). Its ports, addresses,
+certificates and folder are the command line's alone: nothing set from the app can keep it from starting, and accounts
+are refused without a mail server and a sender, or left off and said in its log if it finds them so as it starts.
+
+The SMTP password is never shown or sent back: the panel says one is kept, and leaving the field empty keeps it. It is
+kept in `settings.json`, readable only by the server's user, as `accounts.json` is.
 
 Your device reaches the server for this over the DHT (as pairing words do), not its command port, which stays on its
 own computer. `server pair` starts listening there anew each time it shows words, and shows them once they are
@@ -216,18 +251,22 @@ kuraa.example.org {
 (`--trust-proxy 10.0.0.0/8`, `--trust-proxy fd00::/8`; given again for more), whose word for the browser's
 address it takes, through a chain of such proxies too (it counts tries at signing in by that address, an IPv6
 one by its /64); `--name`, what it is called to
-people; `--acme-staging`, Let's Encrypt's service for trying it out. To try it on this computer:
+people (or set from the app); `--acme-staging`, Let's Encrypt's service for trying it out. To try it on this computer:
 `pnpm web:build`, then `pnpm server --web-domain localhost --behind-proxy`, and open
 `http://localhost:4323` (browsers allow passkeys on `localhost` without HTTPS).
 
-### Accounts: an email address and a password
+### Accounts: an email address and a passkey
 
-*[Decision 0611](../decisions/0611-server-held-identities.md).* With `--accounts`, a server with a web side keeps
-accounts, and the identities of the people who choose one: **in the server's control**, beside the usual way of keeping
-your identity on a device of your own. A person makes an account from the app (Settings › You, or the welcome) with
-their email address, proved by a passcode the server mails to it, and a password; the server makes their identity and
-holds its key, and each device they sign in on is vouched for by it. A forgotten password is reset by a passcode
-mailed, at once. Nothing changes for a server without `--accounts`.
+*Decisions [0611](../decisions/0611-server-held-identities.md) and [0643](../decisions/0643-passkeys-not-passwords.md).*
+With `--accounts`, a server with a web side keeps accounts, and the identities of the people who choose one: **in the
+server's control**, beside the usual way of keeping your identity on a device of your own. There are no passwords: an
+account signs in by a **passkey**, made and used on the server's own page (`/auth/app`), as a passkey belongs to the
+server's web address. A person makes an account from the app (Settings › You › *Sign in with a server account…*, or the
+welcome), which opens that page: their email address, proved by a passcode the server mails to it, then a passkey. The
+server makes their identity and holds its key, and each device they sign in on is vouched for by it. Whatever the app
+asks to do as the account (sign in, lend the identity's key for an act, move it, change its address) is approved there
+with the passkey; the page sends a code back to the app that asked (or shows it to type), which only that app can use.
+A lost passkey is replaced by a passcode to the address. Nothing changes for a server without `--accounts`.
 
 ```sh
 KURAA_SMTP='smtp://kuraa%40example.org:app-password@mail.example.org:587' \
@@ -235,30 +274,36 @@ KURAA_SMTP='smtp://kuraa%40example.org:app-password@mail.example.org:587' \
 ```
 
 `--smtp` takes the mail server's address in place of `KURAA_SMTP` (but a flag is seen by anyone listing the
-computer's processes); `--account-domains example.org` keeps accounts to addresses at those domains.
-`kuraa-host server accounts` lists them (address, name, how many devices, since when), and the vaults, never a key or
-a password.
+computer's processes); `--account-domains example.org` keeps accounts to addresses at those domains. Or turn accounts
+on, with their mail server, from the app: **Settings… › Accounts** beside the server under Your servers (above), with
+**Send a test mail** to try it.
+`kuraa-host server accounts` lists them (address, name, how many devices and passkeys, since when), never a key.
+
+**Adding people** ([0642](../decisions/0642-people-added-by-a-servers-owner.md)): in **Settings… › People with
+accounts**, the server's owner gives an address and, if they like, a name, and the server mails an invitation at once,
+with a link that works for fourteen days (**Send again** for a new one, **Call off** to take it back). With **Only
+people the owner invites** set in Accounts (or `--accounts-by-invitation`), no one else can make an account there: an
+address not invited is mailed that accounts are by invitation.
+
+**The invitation's link** opens the server's page, where the person gives their name and makes their account with a
+passkey on that device; then **Open Kuraa** takes them to *Sign in with a server account…* with the server's address
+filled in (or, once a workspace there has them in, they sign in in the browser). A passcode's mail has no link: the
+passcode is typed on the page that asked for it.
 
 **Whoever runs the server can act as the people whose identities it keeps**, and so can anyone who breaks into it or
 reads their mail: each person is told so as they choose an account. Accounts are kept in `accounts.json` in the
-server's folder, with the identities' keys and passwords (by scrypt), readable only by the server's user: back it up
-with the server's keys, and keep it as safe.
+server's folder, with the identities' keys and the accounts' passkeys (their public halves), readable only by the
+server's user: back it up with the server's keys, and keep it as safe.
 
-In a browser, the server's sign-in page offers **I have an account here**: the address and password, and the identity
-the server keeps approves that browser as the app would, then it makes a passkey (or, on a shared computer, is signed
-in for that visit).
+In a browser, the server's sign-in page offers **I have an account here**: the account's passkey (or one made by a
+passcode to its address), and the identity the server keeps approves that browser as the app would; that passkey signs
+in there from then on (on a shared computer, for that visit alone).
 
 A person can move their identity between the two ways at any time, from Settings › You: from the device holding it to
 an account (*Move your identity to a server account…*), their recovery key staying theirs; or back to a device of
 theirs (*Keep your identity on this device instead…*), which moves it to keys of its own, so that nothing the server
-kept is any use; the account is deleted then.
-
-**Or a vault the server cannot open** ([0620](../decisions/0620-a-vault-the-server-cannot-open.md)), offered with
-`--accounts` too: a person choosing *only you* as they make an account, or move their identity to one, keeps it in a
-vault sealed on their device with their password, which the server never sees (OPAQUE). The server keeps the vault in
-`vaults.json`, with its OPAQUE setup: someone who takes the file can only guess each password, a second a guess, so it
-is kept as safe as `accounts.json`. Nothing the server can do opens a vault, nor resets its password: a person who
-forgets it takes their identity back with their recovery key, and the vault is deleted.
+kept is any use; the account is deleted then. Someone who would rather not trust a server with their identity keeps it
+on a device of their own: there are no vaults ([0643](../decisions/0643-passkeys-not-passwords.md) undid 0620's).
 
 ### Pages published
 

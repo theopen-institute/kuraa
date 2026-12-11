@@ -12,11 +12,13 @@
 // and whether you paired it, how many others you did, and that the rest is done in the app on your computers.
 //
 // People… asks the server who its owner and admins are, and its owner has Add an admin… (words to pass on), Make
-// owner… and Remove… on each admin.
+// owner… and Remove… on each admin. Settings… shows its settings and how it stands (0638: YourServerSettings.vue),
+// changed by its owner. One of the two is open at a time.
 import { onMounted, ref, shallowRef } from 'vue';
 import { askConfirm } from './ask.js';
 import ErrorBanner from './ErrorBanner.vue';
 import HelpTip from './HelpTip.vue';
+import YourServerSettings from './YourServerSettings.vue';
 import type { HubApi, SeatServers, ServerPerson, YourServer, YourServerPeople, YourServerStatus } from './hubApi.js';
 import { S } from './strings.js';
 
@@ -126,6 +128,7 @@ function setNew(s: YourServer, on: boolean) {
 async function remove(s: YourServer) {
   if (!(await askConfirm(S.yourServers.removeAsk(s.name, s.role), S.yourServers.remove.replace(/…$/, ''), true))) return;
   if (peopleOf.value?.key === s.key) closePeople();
+  if (settingsOf.value?.key === s.key) settingsOf.value = null;
   void act(async () => S.yourServers.removed(s.name, await props.hub.removeYourServer(s.key)));
 }
 
@@ -134,9 +137,17 @@ function closePeople() {
   people.value = null;
 }
 
+/** The server whose settings are shown (0638). */
+const settingsOf = shallowRef<YourServer | null>(null);
+function toggleSettings(s: YourServer) {
+  closePeople();
+  settingsOf.value = settingsOf.value?.key === s.key ? null : s;
+}
+
 /** People… toggled: the server asked who its owner and admins are. */
 function togglePeople(s: YourServer) {
   if (peopleOf.value?.key === s.key) return closePeople();
+  settingsOf.value = null;
   peopleOf.value = s;
   people.value = null;
   void loadPeople(s);
@@ -233,6 +244,10 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
             {{ peopleOf?.key === s.key ? S.yourServers.peopleHide : S.yourServers.people }}
           </button>
           <span v-else />
+          <button v-if="s.role" type="button" :disabled="busy" :aria-expanded="settingsOf?.key === s.key" :data-testid="`your-server-settings:${s.name}`" @click="toggleSettings(s)">
+            {{ settingsOf?.key === s.key ? S.yourServers.settingsHide : S.yourServers.settings }}
+          </button>
+          <span v-else />
           <button type="button" class="danger" :disabled="busy" :data-testid="`your-server-remove:${s.name}`" @click="remove(s)">{{ S.yourServers.remove }}</button>
         </template>
       </div>
@@ -258,6 +273,7 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
           <button type="button" :disabled="busy" data-testid="your-server-add-admin" @click="addAdmin(peopleOf)">{{ S.yourServers.addAdmin }}</button>
         </div>
       </section>
+      <YourServerSettings v-if="settingsOf" :key="settingsOf.key" :hub="hub" :server="settingsOf" />
       <form v-if="pairing" class="your-servers-pair" data-testid="your-servers-pair" @submit.prevent="pair">
         <p class="muted">{{ S.yourServers.pairAbout }}</p>
         <label class="field">

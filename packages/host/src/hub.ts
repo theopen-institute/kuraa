@@ -799,8 +799,8 @@ export class Hub {
       void this.you.start().then(() => this.person.nameIdentity()).catch((e: Error) => this.log(`your settings: ${e.message}`));
     }
     // An identity line pasted for a request (0454), held for it alone, as it is passed on to a workspace's host too.
-    // Or your identity's key lent by the server keeping it, for your account's password (0611).
-    this.server = createServer((req, res) => void accountLentFor(req.headers, this.personFile, () => pastedFor(req.headers, () => this.handle(req, res)), this.opaque).catch((err: Error) => {
+    // Or your identity's key lent by the server keeping it, for your passkey used on its page (0611, 0643).
+    this.server = createServer((req, res) => void accountLentFor(req.headers, this.personFile, () => pastedFor(req.headers, () => this.handle(req, res))).catch((err: Error) => {
       if (!res.headersSent) send(res, err instanceof HttpError ? err.status : 500, errorBody(err));
     }));
     this.server.on('upgrade', (req, socket, head) => this.passing.upgrade(req, socket as import('node:net').Socket, head));

@@ -138,6 +138,7 @@ export const shellStrings = {
     dontAsk: 'Don’t ask again on this device (Settings › This computer)',
     added: (doc: string) => `Added to “${doc}”.`,
     notUnderstood: 'A link from another app was not understood.',
+    noAsk: 'A server’s page sent you back, but nothing here is waiting for it now: start again in Kuraa.',
     noWorkspace: (name: string) => `A link from another app names a workspace that is not here: ${name}.`,
     theirs: (name: string | null) => `That is ${name ? `${name}’s` : 'someone else’s'}, who is signed in on this device too: it is not opened in yours.`,
     noneOpen: 'A link from another app names no workspace, and none is open.',

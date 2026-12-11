@@ -30,6 +30,7 @@ export function serverTopics(run = 'kuraa-host server', base = 'server'): HelpTo
         `Members reach it on 5872: TCP for their connections, UDP for its DHT node. Open both in its firewall. With --public-address, members are told where it is, so devices on networks that block UDP reach it too. Its own API (--port 4322) stays on this computer: the commands below use it, reading its address and access code from its folder.`,
         `With --web-domain, people in its workspaces sign in from a browser, each to a seat of their own; HTTPS from Let’s Encrypt, certificates of your own, or a proxy in front. Without it, it is headless.`,
         `Its commands ask the one running, or read its folder: join, list, status, remove, key, pair, people, owner, unadmin and new-key (${run} help <command> says how each works).`,
+        'Its owner, paired from the app, can set its name, accounts and their mail, what seats keep, how long a removed workspace is kept, and whether it updates itself (Settings › You › Your servers › Settings…), kept in settings.json in its folder. A flag given here wins over what is set there.',
       ],
       options: [
         {
@@ -71,10 +72,11 @@ export function serverTopics(run = 'kuraa-host server', base = 'server'): HelpTo
             ['--no-seat-credentials', 'Seats keep none of their people’s credentials.'],
             ['--push-key <file.p8>, --push-key-id <id>, --push-team <team>', 'The wake relay, for whoever holds the app’s push key: phones woken by the devices they sync with. All three together.'],
             ['--push-topic <topic>', 'The app’s push topic (default org.kuraa.ios).'],
-            ['--accounts', 'Keep accounts: people may keep their identity here, in this server’s control, and sign in with an email address and a password. Takes --smtp and --mail-from.'],
+            ['--accounts', 'Keep accounts: people may keep their identity here, in this server’s control, and sign in with a passkey made on its page (an email address proved by a passcode makes or replaces one). Takes --smtp and --mail-from.'],
             ['--smtp <smtp://user:password@host:587>', 'The mail server accounts’ passcodes are sent by (or KURAA_SMTP, kept out of the process list).'],
             ['--mail-from <address>', 'What accounts’ mail comes from (kuraa@example.org).'],
             ['--account-domains <example.org,…>', 'Accounts only for addresses at these domains. Repeatable.'],
+            ['--accounts-by-invitation', 'Accounts only for those its owner invites, from the app (Your servers › Settings… › Add a person…).'],
           ],
         },
         {
@@ -169,7 +171,7 @@ export function serverTopics(run = 'kuraa-host server', base = 'server'): HelpTo
       group: 'Server',
       summary: 'The accounts it keeps, and the identities in its control',
       usage: [`${cmd('accounts')} [--data <folder>]`],
-      about: ['Each by its email address, its person’s name, the first characters of their identity’s id, how many devices it vouched for, and since when. Never a key or a password. Kept only where it runs with --accounts.'],
+      about: ['Each by its email address, its person’s name, the first characters of their identity’s id, how many devices it vouched for and passkeys it keeps, and since when. Never a key or a passkey. Kept only where it runs with --accounts.'],
       options: [{ flags: [DATA] }],
       see: [cmd('people')],
     },

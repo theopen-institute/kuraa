@@ -213,22 +213,19 @@ asked, on each, to be **kept only here**: the others let theirs go as they learn
 as you from another device**, folded beside it, shows this device's words (or takes your identity's line
 pasted, which holds it here), and asks once more before it replaces an identity already here. A device
 without your identity's key asks for its line, pasted for that one act, where something needs it.
-**Or a server keeps it** ([0611](../decisions/0611-server-held-identities.md)), where one offers accounts: **Sign in
-with an email address…** (in *Sign in here*, and as *Use a server account* in the welcome) signs in with your address and a password, or makes an
-account (the address proved by a passcode mailed to it), and the server vouches for each device you sign in on; a
-forgotten password is reset by a passcode, at once. Whoever runs that server could act as you: it is your choice.
-Where something needs your identity's key, your account's password is asked for instead of its line: the server lends
-the key for that one act. **Change its address…**, beside the server's name, moves the account to another address of
-yours, proved by a passcode.
+**Or a server keeps it** ([0611](../decisions/0611-server-held-identities.md),
+[0643](../decisions/0643-passkeys-not-passwords.md)), where one offers accounts: **Sign in with a server account…** (in
+*Sign in here*, and as *Use a server account* in the welcome) takes the server's address and opens its page in your browser, where you approve
+with your account's passkey, or make the account (your address proved by a passcode mailed to it, then a passkey made);
+the page sends you back to Kuraa, or shows a code to type there. There is no password. The server vouches for each
+device you sign in on. Whoever runs that server could act as you: it is your choice. Where something needs your
+identity's key, Kuraa asks you to confirm with your passkey on the server's page instead of pasting its line: the
+server lends the key for that one act. A lost passkey is replaced the same way, by a passcode to your address.
+**Change its address…**, beside the server's name, moves the account to another address of yours, proved by a
+passcode, and confirmed with your passkey.
 **Move your identity to a server account…** takes one held on this device there (your recovery key stays yours), and
 **Keep your identity on this device instead…** takes it back, to keys only this device has, the account deleted; so
-does recovering your identity with your recovery key, where the account kept it.
-**Or a vault the server cannot open** ([0620](../decisions/0620-a-vault-the-server-cannot-open.md)): where the server
-offers it, making an account or moving your identity to one asks **Who can open it**, the server or *only you*. In a
-vault, your identity's key is sealed on your device with your password, which never leaves it; each device opens the
-vault with the password where it needs the key, signing in the same way. A forgotten password cannot be reset: your
-recovery key takes your identity back, and the vault is deleted. **Change its password…** sits beside the server's
-name. From the command line, `pnpm host
+does recovering your identity with your recovery key, where the account kept it. From the command line, `pnpm host
 person [create | export | import | recovery [saved] | recover <recovery key> | revoke <key>]`;
 `pnpm host signing-key` prints this computer's signing key, to add to GitHub as a signing key.
 

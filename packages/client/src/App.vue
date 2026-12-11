@@ -136,6 +136,8 @@ const settings = shallowRef<Settings>(loadSettings(props.overrides, props.defaul
 const editingSettings = ref(!isComplete(settings.value));
 /** Your name as the author of the files you export (0458): the renders' setting, carried among your settings (`you`). */
 const nameInFiles = useNameInFiles({ name: () => settings.value.name, changed: (on) => you.change({ nameInFiles: on }) });
+/** A server a sign-in link names while the welcome is shown (0642, 0643): its sign-in opened there. */
+const welcomeServer = shallowRef<string | null>(null);
 // What went wrong last, and a note (notices.ts).
 const { error, notice, fail, notify } = useNotices();
 
@@ -777,7 +779,11 @@ const { copyLink } = useExternalOpen({
   registry: () => registry.value,
   person,
   fh,
-  openSettingsAt: (place) => openSettingsAt(place),
+  // A server's sign-in link (0642, 0643), while the welcome is shown: its sign-in opened there.
+  openSettingsAt: (place) => {
+    if (editingSettings.value && place.section === 'you' && place.open === 'sign-in' && place.server) welcomeServer.value = place.server;
+    else openSettingsAt(place);
+  },
   refreshTree: () => refreshTree(),
   path: () => path.value,
   document: () => activeDoc.value,
@@ -1929,6 +1935,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :cancellable="isComplete(settings)"
       :api="api"
       :hub="hubApi"
+      :account-server="welcomeServer"
       @cancel="editingSettings = false"
       @save="(s, device, workspaces) => { useSettings(s); editingSettings = false; if (device) nameDevice(device); void you.load(); if (workspaces?.length) void copyYours(workspaces); }"
     />

@@ -160,7 +160,7 @@ const subTitle = computed(() => {
   if (sub.value === 'move') return S.account.moveTitle;
   if (sub.value === 'account') {
     const m = accountAct.value;
-    return m === 'email' ? S.serverAccount.changeEmailTitle : m === 'password' ? S.serverAccount.changePasswordTitle : m === 'move-in' ? S.serverAccount.moveInTitle : m === 'move-out' ? S.serverAccount.moveOutTitle : S.serverAccount.title;
+    return m === 'email' ? S.serverAccount.changeEmailTitle : m === 'move-in' ? S.serverAccount.moveInTitle : m === 'move-out' ? S.serverAccount.moveOutTitle : S.serverAccount.title;
   }
   return '';
 });
@@ -182,11 +182,8 @@ const accountMode = computed<'sign-in' | 'move-in' | 'move-out' | null>(() => {
   if (m.identity.keyHere && m.identity.keyHere !== 'memory') return 'move-in';
   return null;
 });
-/**
- * Changing the account's address, or a vault's password (0620), where it was asked for (Change its address…, Change its
- * password…): else what accountMode says.
- */
-const changing = ref<'email' | 'password' | null>(null);
+/** Changing the account's address, where it was asked for (Change its address…): else what accountMode says. */
+const changing = ref<'email' | null>(null);
 watch(sub, (open) => {
   if (open !== 'account') changing.value = null;
 });
@@ -219,12 +216,35 @@ watch(sub, (open) => {
 // person. Each asking a place of its own, so the same link followed again opens it again.
 /** Sign in here unfolded, by a link. */
 const signInOpen = ref(false);
+/** A server a sign-in link names (0642, 0643): Sign in with a server account opened there. */
+const accountAt = ref<string | null>(null);
+watch(sub, (open) => {
+  if (open !== 'account') accountAt.value = null;
+});
 /** The server's address for a browser's sign-in, as its sign-in page's link gave it. */
 const serverAt = ref('');
 watch(
   () => props.at,
   async (at) => {
     if (!at) return;
+    // A server's sign-in link (0642, 0643), where this device has no identity yet: Sign in with a server account, there.
+    if (at.open === 'sign-in' && at.server) {
+      // Who you are here, known first: whether this device has an identity says what the link does.
+      // (Where it never comes, a browser on a server with no identity of its own here, not waited on past ten seconds.)
+      if (!me.value) {
+        await new Promise<void>((done) => {
+          const stop = watch(me, (m) => m && (stop(), done()));
+          setTimeout(() => (stop(), done()), 10_000);
+        });
+      }
+      if (accountMode.value === 'sign-in') {
+        sub.value = null;
+        await nextTick();
+        accountAt.value = at.server;
+        sub.value = 'account';
+        return;
+      }
+    }
     if (at.open === 'sign-in') {
       sub.value = null;
       signInOpen.value = true;
@@ -589,7 +609,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
 
     <!-- An account on a server (0611): signing in or making one, or Move… either way between it and this device. -->
     <section v-if="sub === 'account' && person?.account && accountAct" class="settings-part" data-testid="subpanel-account">
-      <ServerAccount :account="person.account" :mode="accountAct!" :kept="account" :name="settings.name" @done="accountDone" />
+      <ServerAccount :account="person.account" :mode="accountAct!" :kept="account" :at="accountAt" @done="accountDone" />
     </section>
 
     <template v-if="!sub">
@@ -698,18 +718,9 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
             <!-- Where its key is (0454): kept nowhere that outlasts Kuraa, or not here at all. -->
             <p v-if="me.identity.keyHere === 'memory'" class="menu-facts" data-testid="identity-key-memory">{{ S.account.identityKeyMemory }}</p>
             <p v-else-if="me.identity.keyHere === null && account" class="menu-facts" data-testid="identity-key-server">
-              {{ account.vault ? S.serverAccount.keptVault(serverName(account.server), account.email) : S.serverAccount.kept(serverName(account.server), account.email) }}
+              {{ S.serverAccount.kept(serverName(account.server), account.email) }}
               <button type="button" class="link" data-testid="account-change-email" @click="changing = 'email'; sub = 'account'">{{ S.serverAccount.changeEmail }}</button>
-              <button v-if="account.vault" type="button" class="link" data-testid="account-change-password" @click="changing = 'password'; sub = 'account'">{{ S.serverAccount.changePassword }}</button>
             </p>
-            <!-- A vault's openings (0620), latest first: so one you did not make is seen. -->
-            <details v-if="me.identity.keyHere === null && account?.vault && account.openings?.length" class="person-advanced" data-testid="vault-openings">
-              <summary>{{ S.serverAccount.openedLately }}</summary>
-              <p class="menu-facts">{{ S.serverAccount.openedLatelyAbout }}</p>
-              <ul class="person-keys">
-                <li v-for="o in [...account.openings].reverse().slice(0, 10)" :key="o.at">{{ S.serverAccount.opened(ago(o.at), S.serverAccount.openedFor(o.for), o.device) }}</li>
-              </ul>
-            </details>
             <p v-else-if="me.identity.keyHere === null" class="menu-facts" data-testid="identity-key-elsewhere">{{ S.account.identityKeyElsewhere(holderName) }}</p>
             <!-- Renamed while its key is in the system's key store (0578): said by it once you confirm it is you. -->
             <div v-if="me.identity.nameToSay" class="account-warning" data-testid="name-to-say">

@@ -1,0 +1,376 @@
+<script setup lang="ts">
+// A server's settings and how it stands (decision 0638), opened by Settings… on its row in Settings › You › Your
+// servers. Its owner changes them; an admin sees them. Asked of the server itself, as its identity proves who asks.
+//
+// - Each setting as the server has it: one given on its command line is fixed there, said so and not changed here.
+// - Saved, a change is in effect once the server starts again: said, with Restart where a service starts it again.
+// - Its SMTP password is never said back, only whether one is kept: left empty, it is kept as it is.
+// - Send a test mail tries the mail server saved, so whoever sets accounts up knows they will work.
+// - How it stands: its release, since when it runs, its disk, each workspace it holds (Let go… for its owner), and the
+//   last changes made to its settings, by whom.
+// - Its accounts (0642): those made, and those invited, with Add a person… for its owner (an address and a name,
+//   mailed an invitation whose link opens Kuraa with them filled in), and each invitation sent again or called off.
+import { computed, onMounted, ref, shallowRef } from 'vue';
+import { askConfirm } from './ask.js';
+import ErrorBanner from './ErrorBanner.vue';
+import type { HubApi, ServerSettingKey, YourServer, YourServerAbout, YourServerAccounts, YourServerInvitation, YourServerSettings, YourServerSettingsChange } from './hubApi.js';
+import { ago, time } from './labels.js';
+import { S } from './strings.js';
+
+const props = defineProps<{ hub: HubApi; server: YourServer }>();
+
+const T = S.yourServerSettings;
+const settings = shallowRef<YourServerSettings | null>(null);
+const about = shallowRef<YourServerAbout | null>(null);
+/** Its accounts and invitations (0642); null until it answers, or where it does not (a server before 0642). */
+const accounts = shallowRef<YourServerAccounts | null>(null);
+const adding = ref(false);
+const newEmail = ref('');
+const newName = ref('');
+const error = shallowRef<unknown>(null);
+const busy = ref(false);
+/** What was just done, said under the form. */
+const said = ref('');
+const owner = computed(() => props.server.role === 'owner');
+
+/** The form, as typed: set from what the server says. */
+const form = ref({
+  name: '',
+  keepRemovedDays: 7,
+  autoUpdate: false,
+  seatBackups: true,
+  seatCredentials: true,
+  accounts: false,
+  accountDomains: '',
+  accountsByInvitation: false,
+  mailFrom: '',
+  smtpHost: '',
+  smtpPort: 587,
+  smtpUser: '',
+  smtpPassword: '',
+  smtpSecure: false,
+});
+const testTo = ref('');
+
+function fill(s: YourServerSettings) {
+  settings.value = s;
+  form.value = {
+    name: s.name ?? '',
+    keepRemovedDays: s.keepRemovedDays,
+    autoUpdate: s.autoUpdate,
+    seatBackups: s.seatBackups,
+    seatCredentials: s.seatCredentials,
+    accounts: s.accounts,
+    accountDomains: s.accountDomains.join(', '),
+    accountsByInvitation: s.accountsByInvitation,
+    mailFrom: s.mailFrom ?? '',
+    smtpHost: s.smtp?.host ?? '',
+    smtpPort: s.smtp?.port ?? 587,
+    smtpUser: s.smtp?.user ?? '',
+    smtpPassword: '',
+    smtpSecure: s.smtp?.secure ?? false,
+  };
+}
+
+onMounted(async () => {
+  busy.value = true;
+  try {
+    const [s, a] = await Promise.all([props.hub.yourServerSettings(props.server.key), props.hub.yourServerAbout(props.server.key)]);
+    fill(s);
+    about.value = a;
+    // Asked after: the request limit is per address, and a server before 0642 refuses it (nothing then shown).
+    accounts.value = s.web ? await props.hub.yourServerAccounts(props.server.key).catch(() => null) : null;
+  } catch (e) {
+    error.value = e;
+  } finally {
+    busy.value = false;
+  }
+});
+
+const fixed = (k: ServerSettingKey) => !!settings.value?.fixed.includes(k);
+/** Changed only by its owner, and not where its command line set it. */
+const locked = (k: ServerSettingKey) => busy.value || !owner.value || fixed(k);
+
+const domains = (text: string) => text.split(/[\s,]+/).map((d) => d.trim().toLowerCase()).filter(Boolean);
+
+/** What the form changes, against what the server said: nothing where it changes nothing. */
+const change = computed<YourServerSettingsChange>(() => {
+  const s = settings.value;
+  if (!s) return {};
+  const f = form.value;
+  const c: YourServerSettingsChange = {};
+  const name = f.name.trim();
+  if (!fixed('name') && name !== (s.name ?? '')) c.name = name || null;
+  if (!fixed('keepRemovedDays') && f.keepRemovedDays !== s.keepRemovedDays) c.keepRemovedDays = f.keepRemovedDays;
+  if (!fixed('autoUpdate') && f.autoUpdate !== s.autoUpdate) c.autoUpdate = f.autoUpdate;
+  if (!fixed('seatBackups') && f.seatBackups !== s.seatBackups) c.seatBackups = f.seatBackups;
+  if (!fixed('seatCredentials') && f.seatCredentials !== s.seatCredentials) c.seatCredentials = f.seatCredentials;
+  if (!fixed('accounts') && f.accounts !== s.accounts) c.accounts = f.accounts;
+  if (!fixed('accountDomains') && domains(f.accountDomains).join(',') !== s.accountDomains.join(',')) c.accountDomains = domains(f.accountDomains);
+  if (!fixed('accountsByInvitation') && f.accountsByInvitation !== s.accountsByInvitation) c.accountsByInvitation = f.accountsByInvitation;
+  const mailFrom = f.mailFrom.trim();
+  if (!fixed('mailFrom') && mailFrom !== (s.mailFrom ?? '')) c.mailFrom = mailFrom || null;
+  if (!fixed('smtp')) {
+    const host = f.smtpHost.trim();
+    if (!host) {
+      if (s.smtp) c.smtp = null;
+    } else if (host !== s.smtp?.host || f.smtpPort !== s.smtp.port || f.smtpUser !== s.smtp.user || f.smtpSecure !== s.smtp.secure || f.smtpPassword) {
+      c.smtp = { host, port: f.smtpPort, user: f.smtpUser, secure: f.smtpSecure, ...(f.smtpPassword ? { password: f.smtpPassword } : {}) };
+    }
+  }
+  return c;
+});
+const dirty = computed(() => Object.keys(change.value).length > 0);
+
+async function act(fn: () => Promise<string | void>) {
+  error.value = null;
+  said.value = '';
+  busy.value = true;
+  try {
+    said.value = (await fn()) ?? '';
+  } catch (e) {
+    error.value = e;
+  } finally {
+    busy.value = false;
+  }
+}
+
+function save() {
+  if (!dirty.value) return;
+  void act(async () => {
+    fill(await props.hub.setYourServerSettings(props.server.key, change.value));
+    return T.saved;
+  });
+}
+
+function revert() {
+  if (settings.value) fill(settings.value);
+  error.value = null;
+  said.value = '';
+}
+
+function testMail() {
+  const to = testTo.value.trim();
+  if (!to) return;
+  void act(async () => {
+    await props.hub.yourServerTestMail(props.server.key, to);
+    return T.testSent(to);
+  });
+}
+
+async function restart() {
+  if (!(await askConfirm(T.restartAsk(props.server.name), T.restart.replace(/…$/, '')))) return;
+  void act(async () => {
+    await props.hub.restartYourServer(props.server.key);
+    return T.restarting(props.server.name);
+  });
+}
+
+async function leave(w: YourServerAbout['workspaces'][number]) {
+  if (!(await askConfirm(T.leaveAsk(w.name, props.server.name), T.leave.replace(/…$/, ''), true))) return;
+  void act(async () => {
+    await props.hub.yourServerLeave(props.server.key, w.id);
+    about.value = await props.hub.yourServerAbout(props.server.key).catch(() => about.value);
+    return T.left(w.name);
+  });
+}
+
+/** Someone invited (0642): mailed a link that opens Kuraa with their address and name filled in. */
+function invite() {
+  const email = newEmail.value.trim();
+  if (!email) return;
+  void act(async () => {
+    const i = await props.hub.inviteToYourServer(props.server.key, email, newName.value.trim());
+    accounts.value = await props.hub.yourServerAccounts(props.server.key).catch(() => accounts.value);
+    newEmail.value = '';
+    newName.value = '';
+    adding.value = false;
+    return T.invited(i.email);
+  });
+}
+
+function invitation(i: YourServerInvitation, act_: 'resend' | 'cancel') {
+  void act(async () => {
+    await props.hub.yourServerInvitation(props.server.key, i.email, act_);
+    accounts.value = await props.hub.yourServerAccounts(props.server.key).catch(() => accounts.value);
+    return act_ === 'resend' ? T.invited(i.email) : T.inviteCancelled(i.email);
+  });
+}
+
+/** Why a setting cannot be changed here, where it cannot. */
+function whyFixed(k: ServerSettingKey): string | null {
+  if (!fixed(k)) return null;
+  if (k === 'autoUpdate') return settings.value?.released ? T.autoUpdateNotOffered : T.fromRepository;
+  return T.fixed;
+}
+
+const keyName = (k: ServerSettingKey) => T.keys[k];
+/** Those its command line set, said once above the form: updating itself and accounts have notes of their own. */
+const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.value?.web ? ['seatBackups', 'seatCredentials'] : [])] as ServerSettingKey[]).filter(fixed));
+</script>
+
+<template>
+  <section class="your-server-settings" :data-testid="`your-server-settings-panel:${server.name}`">
+    <p class="muted">{{ owner ? T.aboutOwner : T.aboutAdmin }}</p>
+    <p v-if="!settings && busy" class="muted">{{ S.yourServers.peopleLoading }}</p>
+    <template v-if="settings">
+      <p v-if="settings.pending.length" class="device-tag warn your-server-pending" data-testid="your-server-settings-pending">
+        {{ T.pending(settings.pending.map(keyName)) }}
+        <button v-if="owner && settings.canRestart" type="button" :disabled="busy" data-testid="your-server-restart" @click="restart">{{ T.restart }}</button>
+        <span v-else-if="owner">{{ T.restartByHand }}</span>
+      </p>
+      <p v-if="shownFixed.length" class="muted components-note" data-testid="your-server-settings-fixed">{{ T.fixedList(shownFixed.map(keyName)) }}</p>
+      <form class="your-server-settings-form" @submit.prevent="save">
+        <label class="field" :title="whyFixed('name') ?? undefined">
+          <span>{{ T.name }}</span>
+          <input v-model="form.name" maxlength="80" :placeholder="T.namePlaceholder" :disabled="locked('name')" data-testid="your-server-setting-name">
+        </label>
+        <label class="field" :title="whyFixed('keepRemovedDays') ?? undefined">
+          <span>{{ T.keepRemovedDays }}</span>
+          <input v-model.number="form.keepRemovedDays" type="number" min="0" max="3650" step="1" :disabled="locked('keepRemovedDays')" data-testid="your-server-setting-keep">
+        </label>
+        <label class="check" :title="whyFixed('autoUpdate') ?? T.autoUpdateAbout">
+          <input v-model="form.autoUpdate" type="checkbox" :disabled="locked('autoUpdate')" data-testid="your-server-setting-update">
+          {{ T.autoUpdate }}
+        </label>
+        <p v-if="whyFixed('autoUpdate')" class="muted components-note">{{ whyFixed('autoUpdate') }}</p>
+
+        <h4>{{ T.seats }}</h4>
+        <p v-if="!settings.web" class="muted components-note">{{ T.noWeb }}</p>
+        <template v-else>
+          <label class="check" :title="whyFixed('seatBackups') ?? T.seatBackupsAbout">
+            <input v-model="form.seatBackups" type="checkbox" :disabled="locked('seatBackups')" data-testid="your-server-setting-seat-backups">
+            {{ T.seatBackups }}
+          </label>
+          <label class="check" :title="whyFixed('seatCredentials') ?? T.seatCredentialsAbout">
+            <input v-model="form.seatCredentials" type="checkbox" :disabled="locked('seatCredentials')" data-testid="your-server-setting-seat-credentials">
+            {{ T.seatCredentials }}
+          </label>
+        </template>
+
+        <h4>{{ T.accounts }}</h4>
+        <p v-if="!settings.web" class="muted components-note">{{ T.noWeb }}</p>
+        <template v-else>
+          <p v-if="fixed('accounts')" class="muted components-note">{{ T.accountsFixed }}</p>
+          <label class="check" :title="T.accountsAbout">
+            <input v-model="form.accounts" type="checkbox" :disabled="locked('accounts')" data-testid="your-server-setting-accounts">
+            {{ T.accountsOn }}
+          </label>
+          <label class="check" :title="T.byInvitationAbout">
+            <input v-model="form.accountsByInvitation" type="checkbox" :disabled="locked('accountsByInvitation')" data-testid="your-server-setting-by-invitation">
+            {{ T.byInvitation }}
+          </label>
+          <label class="field">
+            <span>{{ T.accountDomains }}</span>
+            <input v-model="form.accountDomains" :placeholder="T.accountDomainsPlaceholder" :disabled="locked('accountDomains')" autocapitalize="off" spellcheck="false" data-testid="your-server-setting-domains">
+          </label>
+          <label class="field">
+            <span>{{ T.mailFrom }}</span>
+            <input v-model="form.mailFrom" :placeholder="T.mailFromPlaceholder" :disabled="locked('mailFrom')" autocapitalize="off" spellcheck="false" data-testid="your-server-setting-mail-from">
+          </label>
+          <div class="your-server-smtp">
+            <label class="field">
+              <span>{{ T.smtpHost }}</span>
+              <input v-model="form.smtpHost" :placeholder="T.smtpHostPlaceholder" :disabled="locked('smtp')" autocapitalize="off" spellcheck="false" data-testid="your-server-setting-smtp-host">
+            </label>
+            <label class="field">
+              <span>{{ T.smtpPort }}</span>
+              <input v-model.number="form.smtpPort" type="number" min="1" max="65535" :disabled="locked('smtp')" data-testid="your-server-setting-smtp-port">
+            </label>
+            <label class="field">
+              <span>{{ T.smtpUser }}</span>
+              <input v-model="form.smtpUser" autocomplete="off" autocapitalize="off" spellcheck="false" :disabled="locked('smtp')" data-testid="your-server-setting-smtp-user">
+            </label>
+            <label class="field">
+              <span>{{ T.smtpPassword }}</span>
+              <input v-model="form.smtpPassword" type="password" autocomplete="new-password" :placeholder="settings.smtp?.password ? T.smtpPasswordKept : ''" :title="settings.smtp?.password ? T.smtpPasswordAbout : undefined" :disabled="locked('smtp')" data-testid="your-server-setting-smtp-password">
+            </label>
+          </div>
+          <label class="check" :title="T.smtpSecureAbout">
+            <input v-model="form.smtpSecure" type="checkbox" :disabled="locked('smtp')" data-testid="your-server-setting-smtp-secure">
+            {{ T.smtpSecure }}
+          </label>
+          <div v-if="owner && settings.smtp && settings.mailFrom" class="your-server-test-mail">
+            <label class="field">
+              <span>{{ T.testTo }}</span>
+              <input v-model="testTo" type="email" :placeholder="T.testToPlaceholder" :disabled="busy" data-testid="your-server-test-to">
+            </label>
+            <button type="button" :disabled="busy || dirty || !testTo.trim()" :title="dirty ? T.saveFirst : undefined" data-testid="your-server-test-mail" @click="testMail">{{ T.testMail }}</button>
+          </div>
+        </template>
+
+        <div v-if="owner" class="menu-actions">
+          <button type="button" :disabled="busy || !dirty" @click="revert">{{ T.revert }}</button>
+          <button type="submit" class="primary" :disabled="busy || !dirty" data-testid="your-server-settings-save">{{ T.save }}</button>
+        </div>
+      </form>
+      <p v-if="said" class="muted" role="status" data-testid="your-server-settings-said">{{ said }}</p>
+      <ErrorBanner v-if="error" :error="error" inline />
+
+      <details v-if="settings.changes.length" class="your-server-changes">
+        <summary>{{ T.changes }}</summary>
+        <ul>
+          <li v-for="(c, i) in settings.changes" :key="i">{{ T.changed(c.by.name, time(new Date(c.at).toISOString()), c.what.map(keyName)) }}</li>
+        </ul>
+      </details>
+    </template>
+    <ErrorBanner v-else-if="error" :error="error" inline />
+
+    <!-- Its accounts and invitations (0642). -->
+    <template v-if="accounts">
+      <h4>{{ T.people }}</h4>
+      <p v-if="!accounts.on" class="muted components-note">{{ T.accountsOff }}</p>
+      <template v-else>
+        <p v-if="!accounts.accounts.length && !accounts.invitations.length" class="muted">{{ T.noAccounts }}</p>
+        <ul class="your-server-workspaces" data-testid="your-server-accounts">
+          <li v-for="a in accounts.accounts" :key="a.email" :data-testid="`your-server-account:${a.email}`">
+            <span>{{ a.name }} <span class="muted">{{ a.email }}</span></span>
+            <span class="muted">{{ T.accountLine(a.devices, a.passkeys, ago(a.made)) }}</span>
+          </li>
+          <li v-for="i in accounts.invitations" :key="i.email" :data-testid="`your-server-invitation:${i.email}`">
+            <span>{{ i.name || i.email }} <span v-if="i.name" class="muted">{{ i.email }}</span></span>
+            <span class="muted">{{ i.expires > Date.now() ? T.invitedLine(i.by.name, ago(i.made)) : T.invitationOver }}</span>
+            <template v-if="owner">
+              <button type="button" :disabled="busy" :data-testid="`your-server-invite-again:${i.email}`" @click="invitation(i, 'resend')">{{ T.inviteAgain }}</button>
+              <button type="button" class="danger" :disabled="busy" :data-testid="`your-server-invite-cancel:${i.email}`" @click="invitation(i, 'cancel')">{{ T.inviteCancel }}</button>
+            </template>
+          </li>
+        </ul>
+        <form v-if="owner && adding" class="your-server-settings-form" data-testid="your-server-invite-form" @submit.prevent="invite">
+          <p class="muted components-note">{{ T.addAbout }}</p>
+          <label class="field">
+            <span>{{ T.addEmail }}</span>
+            <input v-model="newEmail" type="email" autocapitalize="off" spellcheck="false" :disabled="busy" data-testid="your-server-invite-email">
+          </label>
+          <label class="field">
+            <span>{{ T.addName }}</span>
+            <input v-model="newName" maxlength="200" :disabled="busy" data-testid="your-server-invite-name">
+          </label>
+          <div class="menu-actions">
+            <button type="button" :disabled="busy" @click="adding = false">{{ S.common.cancel }}</button>
+            <button type="submit" class="primary" :disabled="busy || !newEmail.trim()" data-testid="your-server-invite-send">{{ T.addSend }}</button>
+          </div>
+        </form>
+        <div v-else-if="owner" class="menu-actions">
+          <button type="button" :disabled="busy" data-testid="your-server-add-person" @click="adding = true">{{ T.addPerson }}</button>
+        </div>
+      </template>
+    </template>
+
+    <template v-if="about">
+      <h4>{{ T.standing }}</h4>
+      <p class="menu-facts" data-testid="your-server-about">
+        {{ T.running(about.release, ago(about.started), about.service) }}
+        <template v-if="about.disk"> · {{ T.disk(S.images.bytes(about.disk.free), S.images.bytes(about.disk.total)) }}</template>
+      </p>
+      <p v-if="!about.workspaces.length" class="muted">{{ T.noWorkspaces }}</p>
+      <ul v-else class="your-server-workspaces">
+        <li v-for="w in about.workspaces" :key="w.id" :data-testid="`your-server-workspace:${w.name}`">
+          <span>{{ w.name }}</span>
+          <span class="muted">{{ w.in ? T.workspaceLine(w.online, w.devices, w.lastBrought ? ago(w.lastBrought) : null, w.bytes !== null ? S.images.bytes(w.bytes) : null) : T.takenOut(w.out ?? null) }}</span>
+          <button v-if="owner && !w.out" type="button" class="danger" :disabled="busy" :data-testid="`your-server-leave:${w.name}`" @click="leave(w)">{{ T.leave }}</button>
+        </li>
+      </ul>
+    </template>
+  </section>
+</template>

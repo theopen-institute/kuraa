@@ -93,6 +93,75 @@ export interface YourServerStatus {
   release?: string;
 }
 
+/** What a server's owner may set from the app (0638). */
+export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'accountsByInvitation' | 'mailFrom' | 'smtp' | 'seatBackups' | 'seatCredentials' | 'keepRemovedDays' | 'autoUpdate';
+
+/** A server's settings as its owner and admins are shown them (0638): its SMTP password never, only whether it has one. */
+export interface YourServerSettings {
+  name: string | null;
+  accounts: boolean;
+  accountDomains: string[];
+  accountsByInvitation: boolean;
+  mailFrom: string | null;
+  smtp: { host: string; port: number; user: string; secure: boolean; password: boolean } | null;
+  seatBackups: boolean;
+  seatCredentials: boolean;
+  keepRemovedDays: number;
+  autoUpdate: boolean;
+  /** Given on its command line, which wins: not changed from the app. */
+  fixed: ServerSettingKey[];
+  /** It has a web side, where accounts and seats are of use. */
+  web: boolean;
+  /** It runs a release, which may update itself. */
+  released: boolean;
+  /** Saved since it started: in effect once it starts again. */
+  pending: ServerSettingKey[];
+  /** A service starts it again: it may be restarted from the app. */
+  canRestart: boolean;
+  /** The changes made, latest first: when, by whom, which settings. */
+  changes: { at: number; by: ServerPerson; what: ServerSettingKey[] }[];
+}
+
+/** A change to a server's settings (0638): null puts one back; an SMTP password left out is kept. */
+export interface YourServerSettingsChange {
+  name?: string | null;
+  accounts?: boolean;
+  accountDomains?: string[];
+  accountsByInvitation?: boolean;
+  mailFrom?: string | null;
+  smtp?: { host: string; port: number; user: string; password?: string; secure?: boolean } | null;
+  seatBackups?: boolean;
+  seatCredentials?: boolean;
+  keepRemovedDays?: number;
+  autoUpdate?: boolean;
+}
+
+/** Someone invited to make an account on a server (0642). */
+export interface YourServerInvitation {
+  email: string;
+  name: string;
+  by: ServerPerson;
+  made: number;
+  expires: number;
+}
+
+/** A server's accounts and invitations (0642), for its owner and admins: `on`, accounts on as it runs. */
+export interface YourServerAccounts {
+  on: boolean;
+  byInvitation: boolean;
+  accounts: { email: string; person: string; name: string; devices: number; passkeys: number; made: number }[];
+  invitations: YourServerInvitation[];
+}
+
+/** How a server stands (0638): its release, since when it runs, its disk, each workspace it holds. */
+export interface YourServerAbout {
+  release: string | null;
+  started: number;
+  service: boolean;
+  disk: { free: number; total: number } | null;
+  workspaces: { id: string; name: string; in: boolean; out?: string; online: number; devices: number; lastBrought: number | null; bytes: number | null }[];
+}
+
 /** A server of yours handed a new workspace as it was made (0442), and why not where it was not. */
 export interface ServerGiven {
   key: string;
@@ -547,6 +616,51 @@ export class HubApi extends HostApi {
   /** An admin taken off the server (0451): its owner's; or yourself, leaving (0456: the owner too). */
   async yourServerRemoveAdmin(key: string, id: string): Promise<void> {
     await this.json(`/hub/api/servers/${key}/people/${id}`, { method: 'DELETE' });
+  }
+
+  /** A server's settings (0638): for its owner and admins. */
+  async yourServerSettings(key: string): Promise<YourServerSettings> {
+    return (await this.json<{ settings: YourServerSettings }>(`/hub/api/servers/${key}/settings`)).settings;
+  }
+
+  /** A server's settings changed (0638): its owner's, as their identity; in effect once it starts again. */
+  async setYourServerSettings(key: string, change: YourServerSettingsChange): Promise<YourServerSettings> {
+    return (await this.json<{ settings: YourServerSettings }>(`/hub/api/servers/${key}/settings`, { method: 'PATCH', body: JSON.stringify({ change }) })).settings;
+  }
+
+  /** A mail sent by the server's mail server, to see that it works (0638): refused, with why, where it did not. */
+  async yourServerTestMail(key: string, to: string): Promise<void> {
+    await this.json(`/hub/api/servers/${key}/test-mail`, { method: 'POST', body: JSON.stringify({ to }) });
+  }
+
+  /** The server restarted, where its service starts it again (0638): its owner's. */
+  async restartYourServer(key: string): Promise<void> {
+    await this.json(`/hub/api/servers/${key}/restart`, { method: 'POST' });
+  }
+
+  /** How the server stands (0638): for its owner and admins. */
+  async yourServerAbout(key: string): Promise<YourServerAbout> {
+    return (await this.json<{ about: YourServerAbout }>(`/hub/api/servers/${key}/about`)).about;
+  }
+
+  /** A workspace's copy let go of by the server (0638): its owner's. */
+  async yourServerLeave(key: string, workspace: string): Promise<void> {
+    await this.json(`/hub/api/servers/${key}/leave/${workspace}`, { method: 'POST' });
+  }
+
+  /** A server's accounts and invitations (0642): for its owner and admins. */
+  async yourServerAccounts(key: string): Promise<YourServerAccounts> {
+    return (await this.json<{ accounts: YourServerAccounts }>(`/hub/api/servers/${key}/accounts`)).accounts;
+  }
+
+  /** Someone invited to make an account on the server (0642): its owner's; the invitation mailed. */
+  async inviteToYourServer(key: string, email: string, name: string): Promise<YourServerInvitation> {
+    return (await this.json<{ invitation: YourServerInvitation }>(`/hub/api/servers/${key}/invitations`, { method: 'POST', body: JSON.stringify({ email, name }) })).invitation;
+  }
+
+  /** An invitation sent again with a new link, or called off (0642): its owner's. */
+  async yourServerInvitation(key: string, email: string, act: 'resend' | 'cancel'): Promise<void> {
+    await this.json(`/hub/api/servers/${key}/invitations/${act}`, { method: 'POST', body: JSON.stringify({ email }) });
   }
 
   /** One of the hub's workspaces (its id here) handed to a server of yours, which joins it. */

@@ -16,8 +16,11 @@ import ServerAccount from './ServerAccount.vue';
 import { S } from './strings.js';
 import { vFocus } from './vue.js';
 
-/** `way`: from another device of yours, or by a server's account (0640), as the welcome's link chosen said. */
-const props = defineProps<{ person: PersonShell; hub: HubApi; initial: Settings; askDevice: boolean; way: 'device' | 'account' }>();
+/**
+ * `way`: from another device of yours, or by a server's account (0640), as the welcome's link chosen said. `at`: a
+ * server a sign-in link names (0642, 0643), its account's sign-in open there.
+ */
+const props = defineProps<{ person: PersonShell; hub: HubApi; initial: Settings; askDevice: boolean; way: 'device' | 'account'; at?: string | null }>();
 /** `workspaces`: those of yours ticked, to copy here once the welcome is done (0387). */
 const emit = defineEmits<{ save: [settings: Settings, deviceName?: string, workspaces?: YourWorkspace[]]; back: [] }>();
 
@@ -110,7 +113,7 @@ function start() {
 <template>
   <div class="welcome-sign-in" data-testid="welcome-sign-in">
     <div v-if="!signedIn" class="settings-form">
-      <!-- From a device of yours (0386), or a server's account (0611, 0620): whichever the welcome's link chose (0640). -->
+      <!-- From a device of yours (0386), or a server's account (0611, 0643): whichever the welcome's link chose (0640). -->
       <template v-if="way === 'device'">
         <p class="welcome-question">{{ S.settings.signInQuestion }}</p>
         <!-- This device's words (0454), for the device holding your identity to type. -->
@@ -138,7 +141,7 @@ function start() {
         <p class="welcome-question">{{ S.settings.useServer }}</p>
         <p class="menu-facts">{{ S.settings.useServerHow }}</p>
         <div data-testid="welcome-account">
-          <ServerAccount :account="person.account" mode="sign-in" :name="initial.name" @done="arrivedHere" />
+          <ServerAccount :key="at ?? ''" :account="person.account" mode="sign-in" :at="at ?? null" @done="arrivedHere" />
         </div>
       </template>
       <p v-if="error" class="menu-facts person-error" role="status" data-testid="welcome-sign-in-error">{{ error }}</p>

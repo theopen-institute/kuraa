@@ -21,6 +21,7 @@ import { identityAct, type PersonAt } from './peers/person.js';
 import { readSeatOffered, type HeldHere, type SeatOffered } from './yourWorkspaces.js';
 import type { YouKeeper } from './youStore.js';
 import type { YourServers } from './yourServers.js';
+import type { ServerSettingsChange } from './peers/serverAdd.js';
 import type { PersonHere } from './person-scope.js';
 import type { Entry, Hub, HubOptions, HubWorkspace, ShownWorkspace } from './hub.js';
 
@@ -495,6 +496,60 @@ const serverRoutes: HubRoute[] = [
     const servers = serversOr404(c);
     if (!servers) return;
     await servers.makeOwner(c.params[0]!, c.params[1]!);
+    return send(c.res, 200, { ok: true });
+  }),
+  // Its settings and how it stands (0638): seen by its owner and admins; changed, tried, restarted and left by its owner
+  // (the server says which may, and checks the change: refused, 400, with why).
+  route('GET', /^\/hub\/api\/servers\/([0-9a-f]{64})\/settings$/, 'owner', async (c) => {
+    const servers = serversOr404(c);
+    if (servers) return send(c.res, 200, { settings: await servers.settings(c.params[0]!) });
+  }),
+  route('PATCH', /^\/hub\/api\/servers\/([0-9a-f]{64})\/settings$/, 'owner', async (c) => {
+    const servers = serversOr404(c);
+    if (!servers) return;
+    const b = await readChecked(c.req, body({ change: z.record(z.string(), z.unknown()) }));
+    return send(c.res, 200, { settings: await servers.setSettings(c.params[0]!, b.change as ServerSettingsChange) });
+  }),
+  route('POST', /^\/hub\/api\/servers\/([0-9a-f]{64})\/test-mail$/, 'owner', async (c) => {
+    const servers = serversOr404(c);
+    if (!servers) return;
+    const b = await readChecked(c.req, body({ to: z.string({ error: 'An email address' }).max(254, { error: 'An email address' }) }));
+    await servers.testMail(c.params[0]!, b.to);
+    return send(c.res, 200, { ok: true });
+  }),
+  route('POST', /^\/hub\/api\/servers\/([0-9a-f]{64})\/restart$/, 'owner', async (c) => {
+    const servers = serversOr404(c);
+    if (!servers) return;
+    await servers.restart(c.params[0]!);
+    return send(c.res, 200, { ok: true });
+  }),
+  route('GET', /^\/hub\/api\/servers\/([0-9a-f]{64})\/about$/, 'owner', async (c) => {
+    const servers = serversOr404(c);
+    if (servers) return send(c.res, 200, { about: await servers.about(c.params[0]!) });
+  }),
+  route('POST', /^\/hub\/api\/servers\/([0-9a-f]{64})\/leave\/([a-z0-9][a-z0-9-]{0,99})$/, 'owner', async (c) => {
+    const servers = serversOr404(c);
+    if (!servers) return;
+    await servers.leave(c.params[0]!, c.params[1]!);
+    return send(c.res, 200, { ok: true });
+  }),
+  // Its accounts and invitations (0642): listed for its owner and admins; someone invited, again, or not, by its owner.
+  route('GET', /^\/hub\/api\/servers\/([0-9a-f]{64})\/accounts$/, 'owner', async (c) => {
+    const servers = serversOr404(c);
+    if (servers) return send(c.res, 200, { accounts: await servers.accounts(c.params[0]!) });
+  }),
+  route('POST', /^\/hub\/api\/servers\/([0-9a-f]{64})\/invitations$/, 'owner', async (c) => {
+    const servers = serversOr404(c);
+    if (!servers) return;
+    const b = await readChecked(c.req, body({ email: z.string({ error: 'An email address' }).max(254, { error: 'An email address' }), name: z.string().max(200).optional() }));
+    return send(c.res, 201, { invitation: await servers.invite(c.params[0]!, b.email, b.name ?? '') });
+  }),
+  route('POST', /^\/hub\/api\/servers\/([0-9a-f]{64})\/invitations\/(resend|cancel)$/, 'owner', async (c) => {
+    const servers = serversOr404(c);
+    if (!servers) return;
+    const b = await readChecked(c.req, body({ email: z.string({ error: 'An email address' }).max(254, { error: 'An email address' }) }));
+    if (c.params[1] === 'resend') return send(c.res, 200, { invitation: await servers.resendInvitation(c.params[0]!, b.email) });
+    await servers.cancelInvitation(c.params[0]!, b.email);
     return send(c.res, 200, { ok: true });
   }),
   route('*', /^\/hub\/api\/servers(\/.*)?$/, 'owner', (c) => void (serversOr404(c) && send(c.res, 404, { error: 'No such route' }))),

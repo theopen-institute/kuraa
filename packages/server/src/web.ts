@@ -264,6 +264,9 @@ export class Web {
           return send(res, 202, await accounts.passcode(body.email, body.reset === true ? 'reset' : 'make'));
         case '/confirm':
           return send(res, 200, await accounts.confirm(body.id, body.code));
+        // An invitation's link (0639): a proof of the address, as a passcode confirmed gives.
+        case '/invitation':
+          return send(res, 200, await accounts.acceptInvitation(body));
         case '/create':
           return send(res, 201, await accounts.create(body));
         case '/signin':

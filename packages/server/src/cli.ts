@@ -288,7 +288,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   const port = whole('port', values.port, 0) ?? SERVER_PORT;
   // Its web side (0170), where asked for: the web client it came with (from the repository, the one built in apps/web).
   const staticDir = values.static ?? (o.released ? join(o.released.here, 'web') : resolve(dirname(fileURLToPath(import.meta.url)), '../../../apps/web/dist'));
-  const webFlags = ['tls-cert', 'tls-key', 'behind-proxy', 'web-port', 'web-host', 'http-port', 'web-origin', 'trust-proxy', 'acme-email', 'acme-staging', 'name', 'static', 'no-seat-backups', 'no-seat-credentials', 'no-seat-devices', 'push-key', 'push-key-id', 'push-team', 'push-topic', 'accounts', 'account-domains', 'smtp', 'mail-from'] as const;
+  const webFlags = ['tls-cert', 'tls-key', 'behind-proxy', 'web-port', 'web-host', 'http-port', 'web-origin', 'trust-proxy', 'acme-email', 'acme-staging', 'name', 'static', 'no-seat-backups', 'no-seat-credentials', 'no-seat-devices', 'push-key', 'push-key-id', 'push-team', 'push-topic', 'accounts', 'account-domains', 'accounts-by-invitation', 'smtp', 'mail-from'] as const;
   const pushFlags = ['push-key', 'push-key-id', 'push-team'] as const;
   if (pushFlags.some((f) => values[f] !== undefined) && !pushFlags.every((f) => values[f] !== undefined)) fail('The wake relay takes --push-key, --push-key-id and --push-team together', 2);
   if (!values['web-domain'] && webFlags.some((f) => values[f] !== undefined)) fail(`--${webFlags.find((f) => values[f] !== undefined)} is for the web side: give --web-domain too`, 2);
@@ -296,7 +296,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   // where it is not given (a flag's is seen by anyone listing this computer's processes).
   const smtp = values.smtp ?? process.env.KURAA_SMTP;
   if (values.accounts && (!smtp || !values['mail-from'])) fail('Accounts send mail: --accounts takes --smtp (or KURAA_SMTP) and --mail-from', 2);
-  const forAccounts = (['account-domains', 'smtp', 'mail-from'] as const).find((f) => values[f] !== undefined);
+  const forAccounts = (['account-domains', 'accounts-by-invitation', 'smtp', 'mail-from'] as const).find((f) => values[f] !== undefined);
   if (!values.accounts && forAccounts) fail(`--${forAccounts} is for accounts: give --accounts too`, 2);
   // What its owner set from the app (0638), kept in its folder: a flag given here wins, and the app shows that setting
   // as fixed. Accounts given here (--accounts) bring their mail with them, so all four are the command line's.
@@ -315,8 +315,8 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   ];
   const called = values.name ?? kept.name;
   const accounts = values.accounts
-    ? { smtp, mailFrom: values['mail-from'], domains: (values['account-domains'] ?? []).flatMap((d) => d.split(',')).map((d) => d.trim()).filter(Boolean) }
-    : kept.accounts ? { smtp: kept.smtp, mailFrom: kept.mailFrom, domains: kept.accountDomains ?? [] } : null;
+    ? { smtp, mailFrom: values['mail-from'], domains: (values['account-domains'] ?? []).flatMap((d) => d.split(',')).map((d) => d.trim()).filter(Boolean), byInvitation: !!values['accounts-by-invitation'] }
+    : kept.accounts ? { smtp: kept.smtp, mailFrom: kept.mailFrom, domains: kept.accountDomains ?? [], byInvitation: !!kept.accountsByInvitation } : null;
   const seatBackups = values['no-seat-backups'] ? false : kept.seatBackups;
   const seatCredentials = values['no-seat-credentials'] || values['no-seat-devices'] ? false : kept.seatCredentials;
   const keepRemovedDays = values['keep-removed-days'] !== undefined ? whole('keep-removed-days', values['keep-removed-days'], 0) ?? DEFAULT_KEEP_REMOVED_DAYS : kept.keepRemovedDays;
@@ -324,7 +324,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   if (flagUpdates && o.released && kept.autoUpdate === false) say('--auto-update: turned off from the app (its settings), so it does not update itself');
   const applied: ServerSettings = {
     ...(called ? { name: called } : {}),
-    ...(accounts ? { accounts: true, mailFrom: accounts.mailFrom, smtp: accounts.smtp, ...(accounts.domains.length ? { accountDomains: accounts.domains } : {}) } : {}),
+    ...(accounts ? { accounts: true, mailFrom: accounts.mailFrom, smtp: accounts.smtp, ...(accounts.domains.length ? { accountDomains: accounts.domains } : {}), ...(accounts.byInvitation ? { accountsByInvitation: true } : {}) } : {}),
     ...(seatBackups === false ? { seatBackups } : {}),
     ...(seatCredentials === false ? { seatCredentials } : {}),
     ...(keepRemovedDays !== undefined ? { keepRemovedDays } : {}),
@@ -476,6 +476,7 @@ function parse(argv: string[], name: string, topics: HelpTopic[]) {
       'push-key-id': { type: 'string' },
       'push-team': { type: 'string' },
       'push-topic': { type: 'string' },
+      'accounts-by-invitation': { type: 'boolean' },
       accounts: { type: 'boolean' },
       'account-domains': { type: 'string', multiple: true },
       smtp: { type: 'string' },

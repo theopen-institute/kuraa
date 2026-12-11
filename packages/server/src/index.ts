@@ -144,7 +144,7 @@ export interface WebSideOptions {
    * email address and a password. Mail by SMTP (`--smtp`, `--mail-from`), or a test's mailer; addresses only at `domains`
    * (`--account-domains`), or any.
    */
-  accounts?: { smtp?: string; mailFrom?: string; domains?: string[]; mailer?: Mailer };
+  accounts?: { smtp?: string; mailFrom?: string; domains?: string[]; mailer?: Mailer; /** Only those its owner invites (0639). */ byInvitation?: boolean };
   /** Tests: how pushes are sent, in place of Apple's service. */
   pushSender?: PushSender;
   /** Tests: how soon a seat stops unused, and its hosts' timings. */
@@ -296,8 +296,11 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     ...(o.settings?.restart ? { restart: o.settings.restart } : {}),
     log: o.log,
   });
+  // Its accounts (0611), where its web side keeps them: made below, asked of by its owner and admins (0639).
+  let accounts: Accounts | null = null;
   const paired = new Paired({
     settings,
+    accounts: () => accounts,
     about: async () => ({
       release: o.version ?? null,
       started: part.started,
@@ -354,7 +357,6 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
         o.log?.('web: the wake relay is on (/push/)');
       }
       // Accounts (0611), where whoever runs it offers them: mail is how an address is proved, so none without it.
-      let accounts: Accounts | null = null;
       if (w.accounts) {
         const a = w.accounts;
         let send = a.mailer;
@@ -364,8 +366,8 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
           mail = smtp;
           send = smtp.send;
         }
-        accounts = new Accounts({ file: join(data, 'accounts.json'), mail: send, serverKey: key, name, origin, domains: a.domains, log: o.log });
-        o.log?.(`web: accounts are on${a.domains?.length ? `, for addresses at ${a.domains.join(', ')}` : ''}: identities kept here, in its control`);
+        accounts = new Accounts({ file: join(data, 'accounts.json'), mail: send, serverKey: key, name, origin, domains: a.domains, ...(a.byInvitation ? { byInvitation: true } : {}), log: o.log });
+        o.log?.(`web: accounts are on${a.domains?.length ? `, for addresses at ${a.domains.join(', ')}` : ''}${a.byInvitation ? ', by invitation alone' : ''}: identities kept here, in its control`);
       }
       site = new Web({ accounts, push: relay, domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, seats, server: hub.hub, serverKey: key, secret: createHash('sha256').update('kuraa-web\0').update(signing.secretKey).digest(), name, release: o.version ?? null, log: o.log });
       const at = await site.start();

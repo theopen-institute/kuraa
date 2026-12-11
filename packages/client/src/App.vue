@@ -15,6 +15,7 @@ import { workspacePath } from '@kuraa-writer/kernel';
 import type { TreeFile, WorkspaceInfo } from './api.js';
 import { askConfirm, askText } from './ask.js';
 import { useExternalOpen } from './externalOpen.js';
+import type { AccountGiven } from './appLinks.js';
 import { defaultSettings, isComplete, loadSettings, nameOnlyKept, saveSettings, type Settings } from './settings.js';
 import { loadFormatBar, saveEditorsOff, saveFormatBar } from './editor-choices.js';
 import { useNameInFiles } from './nameInFiles.js';
@@ -136,6 +137,8 @@ const settings = shallowRef<Settings>(loadSettings(props.overrides, props.defaul
 const editingSettings = ref(!isComplete(settings.value));
 /** Your name as the author of the files you export (0458): the renders' setting, carried among your settings (`you`). */
 const nameInFiles = useNameInFiles({ name: () => settings.value.name, changed: (on) => you.change({ nameInFiles: on }) });
+/** An account a link from a server's mail fills in while the welcome is shown (0639). */
+const welcomeAccount = shallowRef<{ server: string; account: AccountGiven } | null>(null);
 // What went wrong last, and a note (notices.ts).
 const { error, notice, fail, notify } = useNotices();
 
@@ -777,7 +780,11 @@ const { copyLink } = useExternalOpen({
   registry: () => registry.value,
   person,
   fh,
-  openSettingsAt: (place) => openSettingsAt(place),
+  // An account from a server's mail (0639), while the welcome is shown: filled in there, as signing in from it.
+  openSettingsAt: (place) => {
+    if (editingSettings.value && place.section === 'you' && place.open === 'sign-in' && place.server && place.account) welcomeAccount.value = { server: place.server, account: place.account };
+    else openSettingsAt(place);
+  },
   refreshTree: () => refreshTree(),
   path: () => path.value,
   document: () => activeDoc.value,
@@ -1929,6 +1936,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :cancellable="isComplete(settings)"
       :api="api"
       :hub="hubApi"
+      :account-given="welcomeAccount"
       @cancel="editingSettings = false"
       @save="(s, device, workspaces) => { useSettings(s); editingSettings = false; if (device) nameDevice(device); void you.load(); if (workspaces?.length) void copyYours(workspaces); }"
     />

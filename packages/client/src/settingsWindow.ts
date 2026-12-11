@@ -2,13 +2,15 @@
 // opened at You unless a section is asked for (0483); in Components at one component's own settings (0183); in You at
 // Add a device… or Sign in here, as a link asks (0502).
 import { ref, shallowRef, type Ref } from 'vue';
-import type { LinkPlace, YouPart } from './appLinks.js';
+import type { AccountGiven, LinkPlace, YouPart } from './appLinks.js';
 import type { ComponentsPlace, SettingsPlace, SettingsSection } from './settingsSections.js';
 
 /** Where in You it opens (0502: a link's), and a server's address for a browser's sign-in there. */
 export interface YouPlace {
   open: YouPart;
   server?: string;
+  /** An account on that server, as its mail's link fills it in (0639). */
+  account?: AccountGiven;
 }
 
 export interface SettingsWindowContext {
@@ -42,7 +44,7 @@ export function useSettingsWindow(ctx: SettingsWindowContext) {
   function openSettingsAt(place: SettingsPlace | LinkPlace) {
     openSettings(place.section);
     if (place.section === 'components') settingsAt.value = { ...(place.kind ? { kind: place.kind } : {}), ...(place.id ? { id: place.id } : {}) };
-    if (place.section === 'you' && 'open' in place && place.open) settingsYouAt.value = { open: place.open, ...(place.server ? { server: place.server } : {}) };
+    if (place.section === 'you' && 'open' in place && place.open) settingsYouAt.value = { open: place.open, ...(place.server ? { server: place.server } : {}), ...('account' in place && place.account ? { account: place.account } : {}) };
     asked.value++;
   }
   /** How many times a place was asked for: the window open already goes to each. */

@@ -132,6 +132,8 @@ to its owner and its admins:
   when work last came in, its size), with **Let go…** for its owner, as `server remove` there: the server is still one
   of the workspace's members until the workspace's owner takes it out.
 - **The last changes** to its settings, by whom and which (never what to).
+- **People with accounts**, where accounts are on: each account, vault and invitation, with **Add a person…** for its
+  owner (below).
 
 A setting is saved in `settings.json` in the server's folder and takes effect **when the server restarts**: the panel
 says which are waiting, with **Restart…** where a service runs it (it waits for a workspace it is copying, and the
@@ -139,7 +141,7 @@ service starts it again); started by hand, restart it where it runs. Changing se
 the device keeping your identity, as making admins does; seeing them, the test mail and restarting do not.
 
 **The command line wins.** A setting given by a flag (`--name`, `--keep-removed-days`, `--no-seat-backups`,
-`--no-seat-credentials`, or `--accounts` with its `--smtp`, `--mail-from` and `--account-domains`) is shown as set
+`--no-seat-credentials`, or `--accounts` with its `--smtp`, `--mail-from`, `--account-domains` and `--accounts-by-invitation`) is shown as set
 there and not changed from the app. Updating itself is the other way about: it is offered in the app only where its
 service was installed with `--auto-update`, and the app can turn it off there (and on again). Its ports, addresses,
 certificates and folder are the command line's alone: nothing set from the app can keep it from starting, and accounts
@@ -273,6 +275,18 @@ on, with their mail server, from the app: **Settings… › Accounts** beside th
 **Send a test mail** to try it.
 `kuraa-host server accounts` lists them (address, name, how many devices, since when), and the vaults, never a key or
 a password.
+
+**Adding people** ([0639](../decisions/0639-people-added-by-a-servers-owner.md)): in **Settings… › People with
+accounts**, the server's owner gives an address and, if they like, a name, and the server mails an invitation at once,
+with a link that works for fourteen days (**Send again** for a new one, **Call off** to take it back). With **Only
+people the owner invites** set in Accounts (or `--accounts-by-invitation`), no one else can make an account there: an
+address not invited is mailed that accounts are by invitation. Signing in and resetting a password are as before.
+
+**Links in its mail.** An invitation, and each passcode the server mails, has a link to the server's page, which opens
+Kuraa (on a computer or an iPhone) at the sign-in with the address and the invitation or passcode filled in: the person
+chooses a password and confirms, and nothing is made or reset until they do. Without Kuraa on that computer, the page
+says where to get it; the passcode is shown there to type as well. A window where someone is signed in already does not
+act on the link, and says so: *Someone new* signs in as the person invited.
 
 **Whoever runs the server can act as the people whose identities it keeps**, and so can anyone who breaks into it or
 reads their mail: each person is told so as they choose an account. Accounts are kept in `accounts.json` in the

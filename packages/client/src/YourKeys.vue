@@ -38,6 +38,7 @@ import SignInOnServer from './SignInOnServer.vue';
 import SignOutDialog from './SignOutDialog.vue';
 import SubpanelLink from './SubpanelLink.vue';
 import type { YouPlace } from './settingsWindow.js';
+import type { AccountGiven } from './appLinks.js';
 
 const props = defineProps<{
   api: HostApi;
@@ -219,12 +220,44 @@ watch(sub, (open) => {
 // person. Each asking a place of its own, so the same link followed again opens it again.
 /** Sign in here unfolded, by a link. */
 const signInOpen = ref(false);
+/** An account a link from a server's mail fills in (0639); and one shown as not for this window's person. */
+const linkGiven = shallowRef<{ server: string; account: AccountGiven } | null>(null);
+const accountLink = shallowRef<{ server: string; account: AccountGiven } | null>(null);
+watch(sub, (open) => {
+  if (open !== 'account') linkGiven.value = null;
+});
 /** The server's address for a browser's sign-in, as its sign-in page's link gave it. */
 const serverAt = ref('');
 watch(
   () => props.at,
   async (at) => {
     if (!at) return;
+    // An account on a server from its mail (0639): the form filled in where this device has no identity, or your own
+    // moved there; else said that it is for someone with none here.
+    accountLink.value = null;
+    if (at.open === 'sign-in' && at.server && at.account) {
+      // Who you are here, known first: whether this device has an identity says what the link does.
+      // (Where it never comes, a browser on a server with no identity of its own here, not waited on past ten seconds.)
+      if (!me.value) {
+        await new Promise<void>((done) => {
+          const stop = watch(me, (m) => m && (stop(), done()));
+          setTimeout(() => (stop(), done()), 10_000);
+        });
+      }
+      const given = { server: at.server, account: at.account };
+      if (accountMode.value === 'sign-in' || (accountMode.value === 'move-in' && at.account.invite)) {
+        sub.value = null;
+        await nextTick();
+        linkGiven.value = given;
+        if (accountMode.value === 'sign-in') {
+          sub.value = 'account';
+          return;
+        }
+      }
+      sub.value = null;
+      accountLink.value = given;
+      return;
+    }
     if (at.open === 'sign-in') {
       sub.value = null;
       signInOpen.value = true;
@@ -589,10 +622,18 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
 
     <!-- An account on a server (0611): signing in or making one, or Move… either way between it and this device. -->
     <section v-if="sub === 'account' && person?.account && accountAct" class="settings-part" data-testid="subpanel-account">
-      <ServerAccount :account="person.account" :mode="accountAct!" :kept="account" :name="settings.name" @done="accountDone" />
+      <ServerAccount :account="person.account" :mode="accountAct!" :kept="account" :name="settings.name" :given="linkGiven" @done="accountDone" />
     </section>
 
     <template v-if="!sub">
+      <!-- A link from a server's mail (0639), for someone with no identity on this device: said, nothing done. -->
+      <section v-if="accountLink" class="settings-part" data-testid="account-link-signed-in">
+        <p class="menu-facts">{{ S.serverAccount.linkSignedIn(accountLink.account.email, serverName(accountLink.server)) }}</p>
+        <div v-if="accountMode === 'move-in' && accountLink.account.invite" class="menu-actions">
+          <span class="menu-facts">{{ S.serverAccount.linkMoveIn }}</span>
+          <button type="button" data-testid="account-link-move-in" @click="linkGiven = accountLink; accountLink = null; sub = 'account'">{{ S.serverAccount.moveIn }}</button>
+        </div>
+      </section>
       <!-- Signed in to a server from this browser (0170): who, and their sign-in there. -->
       <section v-if="shell.signedIn" class="settings-part" data-testid="settings-signed-in">
         <p>{{ S.person.signedInTo(shell.signedIn.server, shell.signedIn.name) }}</p>

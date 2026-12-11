@@ -9,7 +9,8 @@
 //   else reads what is said).
 // - One message each way, JSON on a Protomux channel, each saying whose it is: `add` (the link) answered `joining` or
 //   `refused`; 0451's `claim`, `people`, `admin-words`, `remove-admin` and `owner`; and 0638's `settings`,
-//   `set-settings`, `test-mail`, `restart`, `about` and `leave`.
+//   `set-settings`, `test-mail`, `restart`, `about` and `leave`; 0639's `accounts`, `invite`, `resend-invite` and
+//   `cancel-invite`.
 // - Whose (`as`, 0451): an identity's name, its log, and its key's signature over this connection's handshake hash, so
 //   a signature taken from one connection says nothing on another. From a device of yours not keeping the identity
 //   (0473 W1), the device's own signing key signs, its vouch from the identity said beside it: the server counts it
@@ -93,7 +94,7 @@ export interface ServerPerson {
 }
 
 /** A server's setting its owner may change from the app (0638). */
-export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'mailFrom' | 'smtp' | 'seatBackups' | 'seatCredentials' | 'keepRemovedDays' | 'autoUpdate';
+export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'accountsByInvitation' | 'mailFrom' | 'smtp' | 'seatBackups' | 'seatCredentials' | 'keepRemovedDays' | 'autoUpdate';
 
 /** A server's SMTP server as the app is shown it (0638): where it goes and as whom, its password only said as set. */
 export interface ServerSmtpShown {
@@ -116,6 +117,7 @@ export interface ServerSettingsShown {
   name: string | null;
   accounts: boolean;
   accountDomains: string[];
+  accountsByInvitation: boolean;
   mailFrom: string | null;
   smtp: ServerSmtpShown | null;
   seatBackups: boolean;
@@ -140,6 +142,7 @@ export interface ServerSettingsChange {
   name?: string | null;
   accounts?: boolean;
   accountDomains?: string[];
+  accountsByInvitation?: boolean;
   mailFrom?: string | null;
   smtp?: { host: string; port: number; user: string; password?: string; secure?: boolean } | null;
   seatBackups?: boolean;
@@ -172,6 +175,25 @@ export interface ServerAbout {
   workspaces: ServerWorkspaceShown[];
 }
 
+/** Someone invited to make an account on a server (0639), as its owner and admins are shown it: never its link. */
+export interface ServerInvitationShown {
+  email: string;
+  name: string;
+  by: { id: string; name: string };
+  made: number;
+  expires: number;
+}
+
+/** A server's accounts (0611, 0620) and invitations (0639), as its owner and admins are shown them: never a key or a password. */
+export interface ServerAccountsShown {
+  /** Accounts are on as it runs (saved on and not yet restarted: not). */
+  on: boolean;
+  byInvitation: boolean;
+  accounts: { email: string; person: string; name: string; devices: number; made: number }[];
+  vaults: { email: string; person: string; name: string; made: number; pending: boolean }[];
+  invitations: ServerInvitationShown[];
+}
+
 /** A request, as a computer of yours sends it (`as` added as it is sent, signed over the connection). */
 export type AddRequest =
   | { t: 'add'; link: string; by: string; as?: AsIdentity }
@@ -186,11 +208,16 @@ export type AddRequest =
   | { t: 'test-mail'; to: string; as?: AsIdentity }
   | { t: 'restart'; as?: AsIdentity }
   | { t: 'about'; as?: AsIdentity }
-  | { t: 'leave'; workspace: string; as?: AsIdentity };
+  | { t: 'leave'; workspace: string; as?: AsIdentity }
+  // Its accounts (0639): listed for its owner and admins; someone invited, an invitation sent again or called off by its owner.
+  | { t: 'accounts'; as?: AsIdentity }
+  | { t: 'invite'; email: string; name: string; as?: AsIdentity }
+  | { t: 'resend-invite'; email: string; as?: AsIdentity }
+  | { t: 'cancel-invite'; email: string; as?: AsIdentity };
 
 /** What a server takes from your identity alone, not a device of yours (0451, 0638): who runs it, and how. */
 export const identityOnly = (r: AddRequest, me: string): boolean =>
-  r.t === 'admin-words' || r.t === 'owner' || (r.t === 'remove-admin' && r.id !== me) || r.t === 'set-settings' || r.t === 'leave';
+  r.t === 'admin-words' || r.t === 'owner' || (r.t === 'remove-admin' && r.id !== me) || r.t === 'set-settings' || r.t === 'leave' || r.t === 'invite' || r.t === 'resend-invite';
 
 /** The server's answer. */
 export type AddAnswer =
@@ -200,10 +227,12 @@ export type AddAnswer =
   | { t: 'words'; code: string; expires: number }
   | { t: 'settings'; settings: ServerSettingsShown }
   | { t: 'about'; about: ServerAbout }
+  | { t: 'accounts'; accounts: ServerAccountsShown }
+  | { t: 'invited'; invitation: ServerInvitationShown }
   | { t: 'done' }
   | { t: 'refused'; message: string };
 
-const ANSWERS = new Set(['joining', 'claimed', 'people', 'words', 'settings', 'about', 'done']);
+const ANSWERS = new Set(['joining', 'claimed', 'people', 'words', 'settings', 'about', 'accounts', 'invited', 'done']);
 
 /** What an identity signs for a request on a connection (0451): the protocol, the connection's handshake hash, its name. */
 const proofMessage = (hash: Buffer, name: string) => Buffer.concat([Buffer.from(`${SERVER_ADD_PROTOCOL}\0as\0`), hash, Buffer.from(name, 'utf8')]);
@@ -291,6 +320,10 @@ const request = z.discriminatedUnion('t', [
   z.object({ t: z.literal('set-settings'), change: z.record(z.string(), z.unknown()), as }),
   z.object({ t: z.literal('test-mail'), to: z.string().max(254), as }),
   z.object({ t: z.literal('leave'), workspace: z.string().regex(/^[a-z0-9][a-z0-9-]{0,99}$/), as }),
+  z.object({ t: z.literal('accounts'), as }),
+  z.object({ t: z.literal('invite'), email: z.string().max(254), name: z.string().max(200), as }),
+  z.object({ t: z.literal('resend-invite'), email: z.string().max(254), as }),
+  z.object({ t: z.literal('cancel-invite'), email: z.string().max(254), as }),
 ]);
 
 /** A request as received, saying whose it is, or null where it is not one. */

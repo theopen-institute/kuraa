@@ -135,6 +135,26 @@ describe('accounts in the app', { timeout: 60_000 }, () => {
     expect(s.mails.at(-1)!.subject).toMatch(/was deleted/);
   });
 
+  it('makes an account from an invitation, its token as the mail\'s link gives it (0639)', async () => {
+    const s = await serverWithAccounts();
+    const laptop = await device();
+    await s.accounts.invite({ email: 'cy@example.org', name: 'Cy' }, { id: 'owner', name: 'The owner' });
+    const link = new URL(/https?:\/\/\S+\/auth\/invitation#\S+/.exec(s.mails.at(-1)!.text)![0]);
+    const given = new URLSearchParams(link.hash.slice(1));
+    expect(given.get('email')).toBe('cy@example.org');
+    expect(given.get('name')).toBe('Cy');
+    const invite = given.get('invite')!;
+    // A wrong token refused; the right one gives the proof an address's passcode gives, and the name the owner gave.
+    expect((await call(laptop, '/api/person/account/invitation', { server: s.server, email: 'cy@example.org', invite: 'x'.repeat(22) })).status).toBe(404);
+    const accepted = await call(laptop, '/api/person/account/invitation', { server: s.server, email: 'cy@example.org', invite });
+    expect(accepted.status).toBe(200);
+    const { proof, name } = await json<{ proof: string; name: string }>(accepted);
+    expect(name).toBe('Cy');
+    expect((await call(laptop, '/api/person/account/create', { server: s.server, email: 'cy@example.org', proof, password: PASSWORD, name })).status).toBe(201);
+    expect(await identityOf(laptop)).toMatchObject({ name: 'Cy', keyHere: null });
+    expect(await s.accounts.invitations()).toEqual([]);
+  });
+
   it('refuses to delete an account on a log that leaves the identity on its key', async () => {
     const s = await serverWithAccounts();
     const laptop = await device();

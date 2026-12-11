@@ -54,6 +54,31 @@ describe('links to Kuraa (0391)', () => {
     });
     expect(parseLink('kuraa://settings?open=add-browser&server=javascript%3Aalert(1)')).toEqual({ action: 'settings', place: { section: 'you', open: 'add-browser' } });
     expect(parseLink('kuraa://settings?open=add-device&server=https%3A%2F%2Fa.org')).toEqual({ action: 'settings', place: { section: 'you', open: 'add-device' } });
+    // A server's mail fills in a sign-in (0639): the address, an invitation or a passcode; nothing that signs in.
+    const inv = 'AbCdEfGhIjKlMnOpQrStUv';
+    expect(parseLink(`kuraa://settings?section=you&open=sign-in&server=https%3A%2F%2Fw.org&email=Ann%40W.org&name=Ann&invite=${inv}`)).toEqual({
+      action: 'settings',
+      place: { section: 'you', open: 'sign-in', server: 'https://w.org', account: { email: 'ann@w.org', name: 'Ann', invite: inv } },
+    });
+    expect(parseLink(`kuraa://settings?open=sign-in&server=https%3A%2F%2Fw.org&email=a%40w.org&id=${inv}&passcode=1234-5678&for=reset`)).toEqual({
+      action: 'settings',
+      place: { section: 'you', open: 'sign-in', server: 'https://w.org', account: { email: 'a@w.org', passcode: { id: inv, code: '12345678', reset: true } } },
+    });
+    // A token not as the server makes it, or a code not of eight digits, left out; no address, nothing filled in.
+    expect(parseLink('kuraa://settings?open=sign-in&server=https%3A%2F%2Fw.org&email=a%40w.org&invite=short')).toEqual({
+      action: 'settings',
+      place: { section: 'you', open: 'sign-in', server: 'https://w.org', account: { email: 'a@w.org' } },
+    });
+    expect(parseLink(`kuraa://settings?open=sign-in&server=https%3A%2F%2Fw.org&email=a%40w.org&id=${inv}&passcode=123`)).toEqual({
+      action: 'settings',
+      place: { section: 'you', open: 'sign-in', server: 'https://w.org', account: { email: 'a@w.org' } },
+    });
+    expect(parseLink(`kuraa://settings?open=sign-in&server=https%3A%2F%2Fw.org&email=nope&invite=${inv}`)).toEqual({
+      action: 'settings',
+      place: { section: 'you', open: 'sign-in', server: 'https://w.org' },
+    });
+    // Without a server, or for another part of You, an account given is not read.
+    expect(parseLink(`kuraa://settings?open=sign-in&email=a%40w.org&invite=${inv}`)).toEqual({ action: 'settings', place: { section: 'you', open: 'sign-in' } });
     expect(parseLink('kuraa://settings?section=components&kind=features&id=words')).toEqual({ action: 'settings', place: { section: 'components', kind: 'features', id: 'words' } });
     expect(parseLink('kuraa://settings?section=host')).toEqual({ action: 'settings', place: { section: 'host' } });
     expect(parseLink('kuraa://settings?section=elsewhere')).toBeNull();

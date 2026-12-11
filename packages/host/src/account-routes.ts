@@ -139,6 +139,12 @@ export const accountRoutes: Route<PersonHere>[] = [
     const { server, email, reset } = await readChecked(req, body({ server: given('server'), email: given('email'), reset: z.boolean().optional() }));
     send(res, 202, await callAccount(serverOrigin(server), '/passcode', { email, reset: reset === true }));
   }),
+  // An invitation's link opened here (0639): a proof of the address, as a passcode gives, and the name invited by.
+  route('POST', '/api/person/account/invitation', async ({ host, req, res }) => {
+    await hostPerson(host);
+    const { server, email, invite } = await readChecked(req, body({ server: given('server'), email: given('email'), invite: given('invite') }));
+    send(res, 200, await callAccount(serverOrigin(server), '/invitation', { email, invite }));
+  }),
   route('POST', '/api/person/account/confirm', async ({ host, req, res }) => {
     await hostPerson(host);
     const { server, id, code } = await readChecked(req, body({ server: given('server'), id: given('id'), code: given('code') }));

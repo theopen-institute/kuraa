@@ -286,6 +286,7 @@ export class HostApi {
   serverAccount() { return this.json<{ account: ServerAccountInfo | null }>('/api/person/account').then((r) => r.account); }
   accountServer(server: string) { return this.json<AccountServer>('/api/person/account/server', { method: 'POST', body: JSON.stringify({ server }) }); }
   accountPasscode(server: string, email: string, reset = false) { return this.json<{ id: string }>('/api/person/account/passcode', { method: 'POST', body: JSON.stringify({ server, email, reset }) }); }
+  accountInvitation(server: string, email: string, invite: string) { return this.json<{ proof: string; name: string }>('/api/person/account/invitation', { method: 'POST', body: JSON.stringify({ server, email, invite }) }); }
   accountConfirm(server: string, id: string, code: string) { return this.json<{ proof: string }>('/api/person/account/confirm', { method: 'POST', body: JSON.stringify({ server, id, code }) }); }
   accountCreate(o: { server: string; email: string; proof: string; password: string; name: string; vault?: boolean }) { return this.json('/api/person/account/create', { method: 'POST', body: JSON.stringify(o) }); }
   accountSignIn(o: { server: string; email: string; password: string }) { return this.json('/api/person/account/sign-in', { method: 'POST', body: JSON.stringify(o) }); }

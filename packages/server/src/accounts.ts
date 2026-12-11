@@ -15,6 +15,10 @@
 //   identity), and the device moves the identity to a key of its own (after a rotation to a recovery key of its own,
 //   where the server had theirs), so nothing the server keeps is worth anything after; then the account is deleted.
 //
+// - Invited by the server's owner (0639): an address and a name, mailed a link that opens the app with them filled in;
+//   the invitation proves the address, as a passcode does, so its person chooses only a password (or a vault). Where
+//   the server makes accounts by invitation alone, a passcode to make one is mailed only to an address invited.
+//
 // The answers say nothing of whether an address has an account: making one where one is, or resetting where none is,
 // is mailed to the address instead; a wrong password and an address with none are answered alike, and as slowly.
 // Passwords are kept by scrypt (as 0432 chose for published pages), and tries at an address limited.
@@ -92,6 +96,23 @@ export interface AccountShown {
   made: number;
 }
 
+/** An invitation to make an account (0639), as kept: its token's hash alone, so whoever reads the file cannot use it. */
+export interface Invitation {
+  email: string;
+  name: string;
+  by: { id: string; name: string };
+  made: number;
+  expires: number;
+  /** The token's SHA-256, hex. */
+  hash: string;
+}
+
+/** An invitation as the server's owner and admins are shown it: never its token. */
+export type InvitationShown = Omit<Invitation, 'hash'>;
+
+/** How long an invitation works. */
+export const INVITATION_MS = 14 * 24 * 60 * 60_000;
+
 /** A device's word for itself, as it signs in: its signing key and what it is called. */
 export interface DeviceSaid {
   signing: string;
@@ -115,6 +136,8 @@ export interface AccountsOptions {
   origin: string;
   /** Addresses only at these domains (`--account-domains`); none: any. */
   domains?: string[];
+  /** Accounts made only by those its owner invited (0639: `--accounts-by-invitation`, or set from the app). */
+  byInvitation?: boolean;
   /** Where vaults are kept (0620; default `vaults.json` beside `file`). */
   vaultFile?: string;
   log?: (m: string) => void;
@@ -203,7 +226,7 @@ export function youOf(v: unknown): Record<string, unknown> | null {
 }
 
 export class Accounts {
-  private kept: Promise<Record<string, Account>> | null = null;
+  private kept: Promise<{ accounts: Record<string, Account>; invitations: Record<string, Invitation> }> | null = null;
   private readonly passcodes = new Map<string, Passcode>();
   /** Proofs and moves by their token's hash (hex): what the server keeps of them is no use to whoever reads it. */
   private readonly proofs = new Map<string, { email: string; made: number; purpose: Purpose }>();
@@ -226,25 +249,32 @@ export class Accounts {
     return this.o.now?.() ?? Date.now();
   }
 
-  private load(): Promise<Record<string, Account>> {
+  /** The accounts and the invitations (0639), as kept in one file. */
+  private both(): Promise<{ accounts: Record<string, Account>; invitations: Record<string, Invitation> }> {
     this.kept ??= (async () => {
       try {
-        return (JSON.parse(await readFile(this.o.file, 'utf8')) as { accounts?: Record<string, Account> }).accounts ?? {};
+        const v = JSON.parse(await readFile(this.o.file, 'utf8')) as { accounts?: Record<string, Account>; invitations?: Record<string, Invitation> };
+        return { accounts: v.accounts ?? {}, invitations: v.invitations ?? {} };
       } catch (e) {
-        if ((e as NodeJS.ErrnoException).code === 'ENOENT') return {};
+        if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { accounts: {}, invitations: {} };
         throw new Error(`The accounts kept in ${this.o.file} could not be read: ${(e as Error).message}`, { cause: e });
       }
     })();
     return this.kept;
   }
 
+  private async load(): Promise<Record<string, Account>> {
+    return (await this.both()).accounts;
+  }
+
   private async save(): Promise<void> {
-    await writePrivate(this.o.file, JSON.stringify({ accounts: await this.load() }));
+    const { accounts, invitations } = await this.both();
+    await writePrivate(this.o.file, JSON.stringify(Object.keys(invitations).length ? { accounts, invitations } : { accounts }));
   }
 
   /** What the server tells the app of its accounts (in `/auth/api/info`). */
-  get offered(): { domains: string[] | null; passwordLeast: number; vaults: true } {
-    return { domains: this.domains, passwordLeast: PASSWORD_LEAST, vaults: true };
+  get offered(): { domains: string[] | null; passwordLeast: number; vaults: true; byInvitation: boolean } {
+    return { domains: this.domains, passwordLeast: PASSWORD_LEAST, vaults: true, byInvitation: !!this.o.byInvitation };
   }
 
   /** Whether an address is taken: by an account, or by a vault (0620). One address, one way of keeping an identity. */
@@ -293,10 +323,16 @@ export class Accounts {
     // To make one, any account or vault takes the address (0620); to reset, only an account can be.
     const account = purpose === 'make' ? await this.taken(email) : !!(await this.load())[email];
     const vault = purpose === 'reset' && !account && (await this.vaults.at(email));
+    // By invitation alone (0639): an address not invited is mailed so, and answered as any other.
+    const uninvited = purpose === 'make' && !account && !!this.o.byInvitation && !(await this.invitationFor(email));
     if (!this.mayMail(email)) throw new AccountRefused(429, 'A passcode was sent to this address a moment ago: look for it, or wait a minute');
     const id = token();
     const made = this.now();
-    if (purpose === 'make' ? account : !account) {
+    if (uninvited) {
+      keepAtMost(this.passcodes, id, { email, purpose, hash: null, made, tries: 0 });
+      await this.send(email, `Accounts on ${this.o.name} are by invitation`,
+        `Someone, perhaps you, asked to make an account on ${this.o.name} with this address. Its accounts are made only by people its owner invites: ask whoever runs ${this.o.name} to invite you, and use the link in the invitation.\n\nIf it was not you, you need do nothing.`);
+    } else if (purpose === 'make' ? account : !account) {
       keepAtMost(this.passcodes, id, { email, purpose, hash: null, made, tries: 0 });
       await (vault
         ? this.send(email, `Your vault on ${this.o.name} cannot be reset`,
@@ -309,8 +345,10 @@ export class Accounts {
     } else {
       const code = String(randomInt(0, 100_000_000)).padStart(8, '0');
       keepAtMost(this.passcodes, id, { email, purpose, hash: sha256(code), made, tries: 0 });
+      // A link that opens Kuraa with the passcode filled in (0639), beside the passcode to type.
+      const link = this.pageLink('passcode', { email, id, code, for: purpose });
       await this.send(email, `${code} is your passcode for ${this.o.name}`,
-        `Your passcode ${purpose === 'make' ? 'to make an account' : 'to choose a new password'} on ${this.o.name} is:\n\n    ${code}\n\nIt works for ten minutes. If you did not ask for it, you need do nothing: nothing happens without it. No one from Kuraa will ever ask you for it.`);
+        `Your passcode ${purpose === 'make' ? 'to make an account' : 'to choose a new password'} on ${this.o.name} is:\n\n    ${code}\n\nType it in Kuraa, or open this link on the computer you asked from, to have it filled in:\n\n    ${link}\n\nIt works for ten minutes. If you did not ask for it, you need do nothing: nothing happens without it. No one from Kuraa will ever ask you for it.`);
     }
     return { id, expires: made + PASSCODE_MS };
   }
@@ -648,6 +686,96 @@ export class Accounts {
     await this.tell(account.email, `Your account on ${this.o.name} was deleted`,
       `Your Kuraa identity was recovered on a device of yours, with your recovery key, so nothing ${this.o.name} kept can act as you now. Your account there was deleted.\n\nIf it was not you, someone has your recovery key: recover your identity again with it, and keep it safer.`);
     return { removed: true };
+  }
+
+  /**
+   * A link to this server's sign-in page that opens Kuraa with what it says filled in (0639): an invitation's or a
+   * passcode's. What it carries is after `#`, never sent to the server as the page is asked for, nor in its logs.
+   */
+  pageLink(kind: 'invitation' | 'passcode', said: Record<string, string>): string {
+    return `${this.o.origin.replace(/\/$/, '')}/auth/${kind}#${new URLSearchParams(said).toString()}`;
+  }
+
+  /** The invitation waiting for an address, where one is and still works. */
+  private async invitationFor(email: string): Promise<Invitation | null> {
+    const i = (await this.both()).invitations[email];
+    return i && i.expires > this.now() ? i : null;
+  }
+
+  /**
+   * Someone invited by the server's owner (0639): an address and their name, mailed a link that opens Kuraa with them
+   * filled in. Refused for an address with an account (or a vault) already; one invited before is invited afresh.
+   */
+  async invite(given: { email?: unknown; name?: unknown }, by: { id: string; name: string }): Promise<InvitationShown> {
+    const email = this.allowed(given.email);
+    const name = typeof given.name === 'string' ? given.name.trim().slice(0, 200) : '';
+    if (await this.taken(email)) throw new AccountRefused(409, 'This address has an account here already');
+    if (!this.mayMail(email)) throw new AccountRefused(429, 'This address was mailed a moment ago: wait a minute');
+    const secret = token();
+    const now = this.now();
+    const invitation: Invitation = { email, name, by: { id: by.id, name: by.name.slice(0, 200) }, made: now, expires: now + INVITATION_MS, hash: sha256(secret).toString('hex') };
+    const link = this.pageLink('invitation', { email, ...(name ? { name } : {}), invite: secret });
+    const until = new Date(invitation.expires).toUTCString().replace(/ \d\d:\d\d:\d\d GMT$/, '');
+    await this.send(email, `${invitation.by.name} invited you to ${this.o.name}`,
+      `${invitation.by.name} invited you to make an account on ${this.o.name}, a Kuraa server: your Kuraa identity kept there, and you signed in with this address and a password on any device.\n\nOpen this link on a computer with Kuraa, and choose a password:\n\n    ${link}\n\nWithout Kuraa yet, get it first (https://github.com/theopen-institute/kuraa/releases/latest), then open the link. Or in Kuraa, under Settings › You › Sign in with an email address…, give ${this.o.origin.replace(/^https?:\/\//, '')} and make an account with this address.\n\nThe invitation works until ${until}. If you did not expect it, you need do nothing.`);
+    (await this.both()).invitations[email] = invitation;
+    await this.save();
+    this.o.log?.(`accounts: an address invited by ${invitation.by.name}`);
+    const { hash: _hash, ...shown } = invitation;
+    return shown;
+  }
+
+  /** An invitation mailed again, with a new link (the one before no longer works), and two weeks again. */
+  async resendInvitation(raw: unknown, by: { id: string; name: string }): Promise<InvitationShown> {
+    const email = emailOf(raw);
+    const i = email ? (await this.both()).invitations[email] : undefined;
+    if (!i) throw new AccountRefused(404, 'No invitation to that address');
+    return this.invite({ email: i.email, name: i.name }, by);
+  }
+
+  /** An invitation called off: its link no longer works. */
+  async cancelInvitation(raw: unknown): Promise<{ cancelled: boolean }> {
+    const email = emailOf(raw);
+    const invitations = (await this.both()).invitations;
+    if (!email || !invitations[email]) return { cancelled: false };
+    delete invitations[email];
+    await this.save();
+    this.o.log?.('accounts: an invitation called off');
+    return { cancelled: true };
+  }
+
+  /** The invitations waiting, for the server's owner and admins: those whose address has an account since let go of. */
+  async invitations(): Promise<InvitationShown[]> {
+    const invitations = (await this.both()).invitations;
+    let dropped = false;
+    for (const [email] of Object.entries(invitations)) {
+      if (await this.taken(email)) {
+        delete invitations[email];
+        dropped = true;
+      }
+    }
+    if (dropped) await this.save();
+    return Object.values(invitations).map(({ hash: _hash, ...shown }) => shown).sort((a, b) => a.email.localeCompare(b.email));
+  }
+
+  /**
+   * An invitation's link opened in Kuraa (0639): a proof that the address is its person's, as a passcode gives, to make
+   * an account (or a vault, or move an identity here) with, and the name it was invited by. The invitation stays until
+   * an account is made at the address, so a step that fails can be tried again.
+   */
+  async acceptInvitation(body: { email?: unknown; invite?: unknown }): Promise<{ proof: string; expires: number; name: string }> {
+    const email = emailOf(body.email);
+    const i = email ? await this.invitationFor(email) : null;
+    const given = typeof body.invite === 'string' && body.invite.length <= 64 ? sha256(body.invite) : null;
+    const want = i ? Buffer.from(i.hash, 'hex') : null;
+    if (!i || !given || !want || given.length !== want.length || !timingSafeEqual(given, want)) {
+      throw new AccountRefused(404, 'This invitation no longer works: ask whoever invited you to send it again');
+    }
+    if (await this.taken(i.email)) throw new AccountRefused(409, 'This address has an account here already: sign in');
+    const proof = token();
+    const made = this.now();
+    keepAtMost(this.proofs, sha256(proof).toString('hex'), { email: i.email, made, purpose: 'make' });
+    return { proof, expires: made + PROOF_MS, name: i.name };
   }
 
   /** The accounts, for whoever runs the server: address, identity, name, how many devices, when made. */

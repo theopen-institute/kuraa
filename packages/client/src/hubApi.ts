@@ -94,13 +94,14 @@ export interface YourServerStatus {
 }
 
 /** What a server's owner may set from the app (0638). */
-export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'mailFrom' | 'smtp' | 'seatBackups' | 'seatCredentials' | 'keepRemovedDays' | 'autoUpdate';
+export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'accountsByInvitation' | 'mailFrom' | 'smtp' | 'seatBackups' | 'seatCredentials' | 'keepRemovedDays' | 'autoUpdate';
 
 /** A server's settings as its owner and admins are shown them (0638): its SMTP password never, only whether it has one. */
 export interface YourServerSettings {
   name: string | null;
   accounts: boolean;
   accountDomains: string[];
+  accountsByInvitation: boolean;
   mailFrom: string | null;
   smtp: { host: string; port: number; user: string; secure: boolean; password: boolean } | null;
   seatBackups: boolean;
@@ -126,12 +127,31 @@ export interface YourServerSettingsChange {
   name?: string | null;
   accounts?: boolean;
   accountDomains?: string[];
+  accountsByInvitation?: boolean;
   mailFrom?: string | null;
   smtp?: { host: string; port: number; user: string; password?: string; secure?: boolean } | null;
   seatBackups?: boolean;
   seatCredentials?: boolean;
   keepRemovedDays?: number;
   autoUpdate?: boolean;
+}
+
+/** Someone invited to make an account on a server (0639). */
+export interface YourServerInvitation {
+  email: string;
+  name: string;
+  by: ServerPerson;
+  made: number;
+  expires: number;
+}
+
+/** A server's accounts and invitations (0639), for its owner and admins: `on`, accounts on as it runs. */
+export interface YourServerAccounts {
+  on: boolean;
+  byInvitation: boolean;
+  accounts: { email: string; person: string; name: string; devices: number; made: number }[];
+  vaults: { email: string; person: string; name: string; made: number; pending: boolean }[];
+  invitations: YourServerInvitation[];
 }
 
 /** How a server stands (0638): its release, since when it runs, its disk, each workspace it holds. */
@@ -627,6 +647,21 @@ export class HubApi extends HostApi {
   /** A workspace's copy let go of by the server (0638): its owner's. */
   async yourServerLeave(key: string, workspace: string): Promise<void> {
     await this.json(`/hub/api/servers/${key}/leave/${workspace}`, { method: 'POST' });
+  }
+
+  /** A server's accounts and invitations (0639): for its owner and admins. */
+  async yourServerAccounts(key: string): Promise<YourServerAccounts> {
+    return (await this.json<{ accounts: YourServerAccounts }>(`/hub/api/servers/${key}/accounts`)).accounts;
+  }
+
+  /** Someone invited to make an account on the server (0639): its owner's; the invitation mailed. */
+  async inviteToYourServer(key: string, email: string, name: string): Promise<YourServerInvitation> {
+    return (await this.json<{ invitation: YourServerInvitation }>(`/hub/api/servers/${key}/invitations`, { method: 'POST', body: JSON.stringify({ email, name }) })).invitation;
+  }
+
+  /** An invitation sent again with a new link, or called off (0639): its owner's. */
+  async yourServerInvitation(key: string, email: string, act: 'resend' | 'cancel'): Promise<void> {
+    await this.json(`/hub/api/servers/${key}/invitations/${act}`, { method: 'POST', body: JSON.stringify({ email }) });
   }
 
   /** One of the hub's workspaces (its id here) handed to a server of yours, which joins it. */

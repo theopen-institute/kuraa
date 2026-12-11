@@ -224,6 +224,8 @@ export interface AccountShell {
   passcode(server: string, email: string, reset?: boolean): Promise<{ id: string } | string>;
   /** The passcode typed: a proof the address is yours. */
   confirm(server: string, id: string, code: string): Promise<{ proof: string } | string>;
+  /** An invitation's link opened (0639): a proof the address is yours, as a passcode gives, and the name you were invited by. */
+  invitation(server: string, email: string, invite: string): Promise<{ proof: string; name: string } | string>;
   /** An account made, and your identity with it; `vault`: your identity made here, in a vault the server cannot open (0620). */
   create(o: { server: string; email: string; proof: string; password: string; name: string; vault?: boolean }): Promise<string | null>;
   signIn(o: { server: string; email: string; password: string }): Promise<string | null>;

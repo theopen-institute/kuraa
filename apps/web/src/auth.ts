@@ -196,6 +196,41 @@ async function keepForTab(keys: Unsealed): Promise<void> {
   makeBrowserStorage({ scope: seat, shared: false }).tab.set(TAB_KEYS, JSON.stringify(keys));
 }
 
+/**
+ * A link from this server's mail (0639: an invitation, or a passcode): what it carries after `#` (never sent to the
+ * server) put into a link that opens Kuraa at Sign in with an email address, filled in; the person chooses a password
+ * there. Tried at once, and offered to click; with the passcode to type, or where to start, for those without Kuraa yet.
+ */
+function fromMail(kind: 'invitation' | 'passcode'): void {
+  const said = new URLSearchParams(location.hash.slice(1));
+  const email = said.get('email') ?? '';
+  const link = new URL('kuraa://settings');
+  link.searchParams.set('section', 'you');
+  link.searchParams.set('open', 'sign-in');
+  link.searchParams.set('server', location.origin);
+  link.searchParams.set('email', email);
+  for (const k of kind === 'invitation' ? ['name', 'invite'] : ['id', 'for']) {
+    const v = said.get(k);
+    if (v) link.searchParams.set(k, v);
+  }
+  const code = said.get('code') ?? '';
+  if (kind === 'passcode' && code) link.searchParams.set('passcode', code);
+  const href = link.toString();
+  const open = el('a', { href, className: 'button primary', textContent: 'Open in Kuraa', dataset: { testid: 'auth-open-in-kuraa' } });
+  const get = el('a', { href: 'https://github.com/theopen-institute/kuraa/releases/latest', textContent: 'get Kuraa', target: '_blank', rel: 'noopener' });
+  show(
+    el('h1', { textContent: kind === 'invitation' ? `Your invitation to ${server.name}` : `Your passcode for ${server.name}` }),
+    kind === 'invitation'
+      ? el('p', { className: 'muted', textContent: `For ${email}. Kuraa opens with your address filled in: choose a password there to make your account.` })
+      : el('p', { className: 'muted', textContent: `For ${email}. Kuraa opens with the passcode filled in, if it is still waiting for it there.` }),
+    el('div', { className: 'stack' }, open),
+    kind === 'passcode' && code ? el('p', { className: 'muted' }, 'Or type it in Kuraa: ', el('strong', { className: 'code-inline', textContent: code })) : null,
+    el('p', { className: 'muted' }, 'No Kuraa on this computer yet? First ', get, ', then open the link in your mail again.'),
+  );
+  // Tried at once: a browser may ask first, or do nothing where Kuraa is not installed (the button is still there).
+  location.href = href;
+}
+
 /** Settings › You › Add a device… › A browser, on a server, in the Kuraa app (0502): this server's address, never its code. */
 const appLink = (): string => `kuraa://settings?section=you&open=add-browser&server=${encodeURIComponent(location.origin)}`;
 
@@ -617,6 +652,9 @@ void (async () => {
   // And what an earlier release kept here for no one in particular.
   await forgetUnscoped();
   server = { ...server, ...(await call<typeof server>('/info').catch(() => ({}))) };
+  // From this server's mail (0639): opens Kuraa, whether or not this browser is signed in here.
+  if (location.pathname.startsWith('/auth/invitation')) return fromMail('invitation');
+  if (location.pathname.startsWith('/auth/passcode')) return fromMail('passcode');
   if (location.pathname.startsWith('/auth/account')) {
     if (!server.signedIn) return start();
     return account().catch(() => start());

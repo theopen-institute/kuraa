@@ -533,6 +533,25 @@ const serverRoutes: HubRoute[] = [
     await servers.leave(c.params[0]!, c.params[1]!);
     return send(c.res, 200, { ok: true });
   }),
+  // Its accounts and invitations (0639): listed for its owner and admins; someone invited, again, or not, by its owner.
+  route('GET', /^\/hub\/api\/servers\/([0-9a-f]{64})\/accounts$/, 'owner', async (c) => {
+    const servers = serversOr404(c);
+    if (servers) return send(c.res, 200, { accounts: await servers.accounts(c.params[0]!) });
+  }),
+  route('POST', /^\/hub\/api\/servers\/([0-9a-f]{64})\/invitations$/, 'owner', async (c) => {
+    const servers = serversOr404(c);
+    if (!servers) return;
+    const b = await readChecked(c.req, body({ email: z.string({ error: 'An email address' }).max(254, { error: 'An email address' }), name: z.string().max(200).optional() }));
+    return send(c.res, 201, { invitation: await servers.invite(c.params[0]!, b.email, b.name ?? '') });
+  }),
+  route('POST', /^\/hub\/api\/servers\/([0-9a-f]{64})\/invitations\/(resend|cancel)$/, 'owner', async (c) => {
+    const servers = serversOr404(c);
+    if (!servers) return;
+    const b = await readChecked(c.req, body({ email: z.string({ error: 'An email address' }).max(254, { error: 'An email address' }) }));
+    if (c.params[1] === 'resend') return send(c.res, 200, { invitation: await servers.resendInvitation(c.params[0]!, b.email) });
+    await servers.cancelInvitation(c.params[0]!, b.email);
+    return send(c.res, 200, { ok: true });
+  }),
   route('*', /^\/hub\/api\/servers(\/.*)?$/, 'owner', (c) => void (serversOr404(c) && send(c.res, 404, { error: 'No such route' }))),
 ];
 

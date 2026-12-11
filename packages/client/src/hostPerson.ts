@@ -82,6 +82,7 @@ export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
       server: (address) => answered(() => api.accountServer(address)),
       passcode: (server, email, reset) => answered(() => api.accountPasscode(server, email, reset)),
       confirm: (server, id, code) => answered(() => api.accountConfirm(server, id, code)),
+      invitation: (server, email, invite) => answered(() => api.accountInvitation(server, email, invite)),
       create: (o) => attempt(() => api.accountCreate(o)),
       signIn: (o) => attempt(() => api.accountSignIn(o)),
       reset: (o) => attempt(() => api.accountReset(o)),

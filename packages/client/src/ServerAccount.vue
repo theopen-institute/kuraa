@@ -14,8 +14,12 @@
 // Where the server offers vaults it cannot open (0620), making an account or moving your identity to one asks who can
 // open it: the server (an account, 0611), or only you (a vault, your password never leaving your devices).
 //
+// Opened by a link from the server's mail (0639: `given`), the server, the address and its invitation or passcode are
+// filled in, the server asked as if typed: the person checks them, chooses a password and says go.
+//
 // What was done comes back (`done`) in words, for Settings › You (or the welcome) to say.
-import { computed, ref, shallowRef } from 'vue';
+import { computed, onMounted, ref, shallowRef } from 'vue';
+import type { AccountGiven } from './appLinks.js';
 import type { AccountServer, AccountShell, ServerAccountInfo } from './shell.js';
 import { S } from './strings.js';
 import { vFocus } from './vue.js';
@@ -27,6 +31,8 @@ const props = defineProps<{
   kept?: ServerAccountInfo | null;
   /** Your name as set here, for an account made. */
   name?: string;
+  /** Filled in by a link from the server's mail (0639): the server, and the account. */
+  given?: { server: string; account: AccountGiven } | null;
 }>();
 const emit = defineEmits<{ done: [said: string, recoveryMade?: boolean] }>();
 const T = S.serverAccount;
@@ -145,6 +151,32 @@ const changePassword = () => step(async () => {
   const failed = await props.account.changePassword({ password: password.value, next: next.value });
   if (failed) return failed;
   emit('done', T.passwordChanged);
+});
+
+// From the server's mail (0639): the server asked, the address put in, and the invitation taken for a proof of it, or
+// the passcode put in, for the person to confirm.
+onMounted(() => {
+  const g = props.given;
+  if (!g || (props.mode !== 'sign-in' && props.mode !== 'move-in')) return;
+  void step(async () => {
+    const got = await props.account.server(g.server);
+    if (typeof got === 'string') return got;
+    server.value = got;
+    email.value = g.account.email;
+    if (g.account.invite) {
+      choose('make');
+      const taken = await props.account.invitation(got.server, g.account.email, g.account.invite);
+      if (typeof taken === 'string') return taken;
+      proof.value = taken.proof;
+      if (!yourName.value.trim() || props.mode === 'sign-in') yourName.value = g.account.name || taken.name || yourName.value;
+      note.value = T.fromInvitation(got.name, g.account.email);
+    } else if (g.account.passcode && props.mode === 'sign-in') {
+      choose(g.account.passcode.reset ? 'reset' : 'make');
+      passcodeId.value = g.account.passcode.id;
+      code.value = g.account.passcode.code;
+      note.value = T.passcodeFilled;
+    }
+  });
 });
 
 const takeBack = () => step(async () => {

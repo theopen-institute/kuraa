@@ -13,7 +13,7 @@
 import { hkdf } from './crypto.js';
 import { HttpError } from './errors.js';
 import type { Person, Vouched } from './peers/person.js';
-import type { AddAnswer, AddRequest, IdentitySigner, ServerAbout, ServerPerson, ServerPeopleRole, ServerSettingsChange, ServerSettingsShown } from './peers/serverAdd.js';
+import type { AddAnswer, AddRequest, IdentitySigner, ServerAbout, ServerAccountsShown, ServerInvitationShown, ServerPerson, ServerPeopleRole, ServerSettingsChange, ServerSettingsShown } from './peers/serverAdd.js';
 import { checkLine, readServerLine, type ServerLine } from './peers/serverLine.js';
 import { ensureSealKey, seal, sealKeys, unsealAny } from './sealing.js';
 import { SERVER_KEY, serverSetting } from './you.js';
@@ -541,4 +541,35 @@ export class YourServers {
     const o = await this.one(serverKey);
     await asYou(`have ${o.s.name} let go of a workspace`, () => this.ask(o.s, o.person, { t: 'leave', workspace }));
   }
+
+  /** A server's accounts and invitations (0639), as its owner and admins may see them. */
+  async accounts(serverKey: string): Promise<ServerAccountsShown> {
+    const o = await this.one(serverKey);
+    const a = await this.ask(o.s, o.person, { t: 'accounts' });
+    if (a.t !== 'accounts') throw new HttpError(502, `“${o.s.name}” gave an answer this app does not read: update it`);
+    return a.accounts;
+  }
+
+  /** Someone invited to make an account on a server (0639): its owner's, as their identity; the invitation mailed. */
+  async invite(serverKey: string, email: string, name: string): Promise<ServerInvitationShown> {
+    const o = await this.one(serverKey);
+    const a = await asYou(`invite ${email} to ${o.s.name}`, () => this.ask(o.s, o.person, { t: 'invite', email, name }));
+    if (a.t !== 'invited') throw new HttpError(502, `“${o.s.name}” gave an answer this app does not read: update it`);
+    return a.invitation;
+  }
+
+  /** An invitation sent again, with a new link (0639): its owner's, as their identity. */
+  async resendInvitation(serverKey: string, email: string): Promise<ServerInvitationShown> {
+    const o = await this.one(serverKey);
+    const a = await asYou(`invite ${email} to ${o.s.name} again`, () => this.ask(o.s, o.person, { t: 'resend-invite', email }));
+    if (a.t !== 'invited') throw new HttpError(502, `“${o.s.name}” gave an answer this app does not read: update it`);
+    return a.invitation;
+  }
+
+  /** An invitation called off (0639): its owner's. */
+  async cancelInvitation(serverKey: string, email: string): Promise<void> {
+    const o = await this.one(serverKey);
+    await this.ask(o.s, o.person, { t: 'cancel-invite', email });
+  }
+
 }

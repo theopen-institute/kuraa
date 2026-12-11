@@ -8,10 +8,12 @@
 // - Send a test mail tries the mail server saved, so whoever sets accounts up knows they will work.
 // - How it stands: its release, since when it runs, its disk, each workspace it holds (Let go… for its owner), and the
 //   last changes made to its settings, by whom.
+// - Its accounts (0639): those made, and those invited, with Add a person… for its owner (an address and a name,
+//   mailed an invitation whose link opens Kuraa with them filled in), and each invitation sent again or called off.
 import { computed, onMounted, ref, shallowRef } from 'vue';
 import { askConfirm } from './ask.js';
 import ErrorBanner from './ErrorBanner.vue';
-import type { HubApi, ServerSettingKey, YourServer, YourServerAbout, YourServerSettings, YourServerSettingsChange } from './hubApi.js';
+import type { HubApi, ServerSettingKey, YourServer, YourServerAbout, YourServerAccounts, YourServerInvitation, YourServerSettings, YourServerSettingsChange } from './hubApi.js';
 import { ago, time } from './labels.js';
 import { S } from './strings.js';
 
@@ -20,6 +22,11 @@ const props = defineProps<{ hub: HubApi; server: YourServer }>();
 const T = S.yourServerSettings;
 const settings = shallowRef<YourServerSettings | null>(null);
 const about = shallowRef<YourServerAbout | null>(null);
+/** Its accounts and invitations (0639); null until it answers, or where it does not (a server before 0639). */
+const accounts = shallowRef<YourServerAccounts | null>(null);
+const adding = ref(false);
+const newEmail = ref('');
+const newName = ref('');
 const error = shallowRef<unknown>(null);
 const busy = ref(false);
 /** What was just done, said under the form. */
@@ -35,6 +42,7 @@ const form = ref({
   seatCredentials: true,
   accounts: false,
   accountDomains: '',
+  accountsByInvitation: false,
   mailFrom: '',
   smtpHost: '',
   smtpPort: 587,
@@ -54,6 +62,7 @@ function fill(s: YourServerSettings) {
     seatCredentials: s.seatCredentials,
     accounts: s.accounts,
     accountDomains: s.accountDomains.join(', '),
+    accountsByInvitation: s.accountsByInvitation,
     mailFrom: s.mailFrom ?? '',
     smtpHost: s.smtp?.host ?? '',
     smtpPort: s.smtp?.port ?? 587,
@@ -69,6 +78,8 @@ onMounted(async () => {
     const [s, a] = await Promise.all([props.hub.yourServerSettings(props.server.key), props.hub.yourServerAbout(props.server.key)]);
     fill(s);
     about.value = a;
+    // Asked after: the request limit is per address, and a server before 0639 refuses it (nothing then shown).
+    accounts.value = s.web ? await props.hub.yourServerAccounts(props.server.key).catch(() => null) : null;
   } catch (e) {
     error.value = e;
   } finally {
@@ -96,6 +107,7 @@ const change = computed<YourServerSettingsChange>(() => {
   if (!fixed('seatCredentials') && f.seatCredentials !== s.seatCredentials) c.seatCredentials = f.seatCredentials;
   if (!fixed('accounts') && f.accounts !== s.accounts) c.accounts = f.accounts;
   if (!fixed('accountDomains') && domains(f.accountDomains).join(',') !== s.accountDomains.join(',')) c.accountDomains = domains(f.accountDomains);
+  if (!fixed('accountsByInvitation') && f.accountsByInvitation !== s.accountsByInvitation) c.accountsByInvitation = f.accountsByInvitation;
   const mailFrom = f.mailFrom.trim();
   if (!fixed('mailFrom') && mailFrom !== (s.mailFrom ?? '')) c.mailFrom = mailFrom || null;
   if (!fixed('smtp')) {
@@ -163,6 +175,28 @@ async function leave(w: YourServerAbout['workspaces'][number]) {
   });
 }
 
+/** Someone invited (0639): mailed a link that opens Kuraa with their address and name filled in. */
+function invite() {
+  const email = newEmail.value.trim();
+  if (!email) return;
+  void act(async () => {
+    const i = await props.hub.inviteToYourServer(props.server.key, email, newName.value.trim());
+    accounts.value = await props.hub.yourServerAccounts(props.server.key).catch(() => accounts.value);
+    newEmail.value = '';
+    newName.value = '';
+    adding.value = false;
+    return T.invited(i.email);
+  });
+}
+
+function invitation(i: YourServerInvitation, act_: 'resend' | 'cancel') {
+  void act(async () => {
+    await props.hub.yourServerInvitation(props.server.key, i.email, act_);
+    accounts.value = await props.hub.yourServerAccounts(props.server.key).catch(() => accounts.value);
+    return act_ === 'resend' ? T.invited(i.email) : T.inviteCancelled(i.email);
+  });
+}
+
 /** Why a setting cannot be changed here, where it cannot. */
 function whyFixed(k: ServerSettingKey): string | null {
   if (!fixed(k)) return null;
@@ -222,6 +256,10 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
             <input v-model="form.accounts" type="checkbox" :disabled="locked('accounts')" data-testid="your-server-setting-accounts">
             {{ T.accountsOn }}
           </label>
+          <label class="check" :title="T.byInvitationAbout">
+            <input v-model="form.accountsByInvitation" type="checkbox" :disabled="locked('accountsByInvitation')" data-testid="your-server-setting-by-invitation">
+            {{ T.byInvitation }}
+          </label>
           <label class="field">
             <span>{{ T.accountDomains }}</span>
             <input v-model="form.accountDomains" :placeholder="T.accountDomainsPlaceholder" :disabled="locked('accountDomains')" autocapitalize="off" spellcheck="false" data-testid="your-server-setting-domains">
@@ -277,6 +315,51 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
       </details>
     </template>
     <ErrorBanner v-else-if="error" :error="error" inline />
+
+    <!-- Its accounts and invitations (0639). -->
+    <template v-if="accounts">
+      <h4>{{ T.people }}</h4>
+      <p v-if="!accounts.on" class="muted components-note">{{ T.accountsOff }}</p>
+      <template v-else>
+        <p v-if="!accounts.accounts.length && !accounts.vaults.length && !accounts.invitations.length" class="muted">{{ T.noAccounts }}</p>
+        <ul class="your-server-workspaces" data-testid="your-server-accounts">
+          <li v-for="a in accounts.accounts" :key="a.email" :data-testid="`your-server-account:${a.email}`">
+            <span>{{ a.name }} <span class="muted">{{ a.email }}</span></span>
+            <span class="muted">{{ T.accountLine(a.devices, ago(a.made)) }}</span>
+          </li>
+          <li v-for="v in accounts.vaults" :key="v.email" :data-testid="`your-server-account:${v.email}`">
+            <span>{{ v.name }} <span class="muted">{{ v.email }}</span></span>
+            <span class="muted">{{ T.vaultLine(ago(v.made)) }}</span>
+          </li>
+          <li v-for="i in accounts.invitations" :key="i.email" :data-testid="`your-server-invitation:${i.email}`">
+            <span>{{ i.name || i.email }} <span v-if="i.name" class="muted">{{ i.email }}</span></span>
+            <span class="muted">{{ i.expires > Date.now() ? T.invitedLine(i.by.name, ago(i.made)) : T.invitationOver }}</span>
+            <template v-if="owner">
+              <button type="button" :disabled="busy" :data-testid="`your-server-invite-again:${i.email}`" @click="invitation(i, 'resend')">{{ T.inviteAgain }}</button>
+              <button type="button" class="danger" :disabled="busy" :data-testid="`your-server-invite-cancel:${i.email}`" @click="invitation(i, 'cancel')">{{ T.inviteCancel }}</button>
+            </template>
+          </li>
+        </ul>
+        <form v-if="owner && adding" class="your-server-settings-form" data-testid="your-server-invite-form" @submit.prevent="invite">
+          <p class="muted components-note">{{ T.addAbout }}</p>
+          <label class="field">
+            <span>{{ T.addEmail }}</span>
+            <input v-model="newEmail" type="email" autocapitalize="off" spellcheck="false" :disabled="busy" data-testid="your-server-invite-email">
+          </label>
+          <label class="field">
+            <span>{{ T.addName }}</span>
+            <input v-model="newName" maxlength="200" :disabled="busy" data-testid="your-server-invite-name">
+          </label>
+          <div class="menu-actions">
+            <button type="button" :disabled="busy" @click="adding = false">{{ S.common.cancel }}</button>
+            <button type="submit" class="primary" :disabled="busy || !newEmail.trim()" data-testid="your-server-invite-send">{{ T.addSend }}</button>
+          </div>
+        </form>
+        <div v-else-if="owner" class="menu-actions">
+          <button type="button" :disabled="busy" data-testid="your-server-add-person" @click="adding = true">{{ T.addPerson }}</button>
+        </div>
+      </template>
+    </template>
 
     <template v-if="about">
       <h4>{{ T.standing }}</h4>

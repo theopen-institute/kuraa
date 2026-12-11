@@ -7,7 +7,8 @@
 // your identity (0047), the welcome offers signing in from another device of
 // yours instead (0386): your name and settings come from it. Where the device keeps others too (0402: someone signed
 // out), they are listed first: Who is using Kuraa? Choosing yourself signs you in again, as you left it.
-import { computed, onMounted, ref, shallowRef } from 'vue';
+import { computed, onMounted, ref, shallowRef, watch } from 'vue';
+import type { AccountGiven } from './appLinks.js';
 import type { HostApi } from './api.js';
 import type { HubApi, PersonHere, YourWorkspace } from './hubApi.js';
 import { switchPerson } from './people.js';
@@ -20,7 +21,15 @@ import SettingsForm from './SettingsForm.vue';
 import SubpanelLink from './SubpanelLink.vue';
 import WelcomeSignIn from './WelcomeSignIn.vue';
 
-const props = defineProps<{ initial: Settings; shell: Shell; cancellable: boolean; api?: HostApi; hub?: HubApi }>();
+const props = defineProps<{
+  initial: Settings;
+  shell: Shell;
+  cancellable: boolean;
+  api?: HostApi;
+  hub?: HubApi;
+  /** An account a link from a server's mail fills in (0639): the welcome signs in by it. */
+  accountGiven?: { server: string; account: AccountGiven } | null;
+}>();
 /** `workspaces`: your workspaces on your other devices, ticked as the welcome signed you in, to copy here (0387). */
 const emit = defineEmits<{ save: [settings: Settings, deviceName?: string, workspaces?: YourWorkspace[]]; cancel: [] }>();
 
@@ -37,8 +46,11 @@ const askDevice = computed(() => welcome.value && props.shell.managesHost && !pr
  * business (0170).
  */
 const person = shallowRef<PersonShell | null>(null);
-/** Signing in from another device, in place of the welcome's questions. */
-const signingIn = ref(false);
+/** Signing in from another device, in place of the welcome's questions; at once, where a link gave an account (0639). */
+const signingIn = ref(!!props.accountGiven);
+watch(() => props.accountGiven, (g) => {
+  if (g) signingIn.value = true;
+});
 /** The others kept on this device (0402), by name: whoever is using it may be one of them. */
 const others = shallowRef<(PersonHere & { name: string })[]>([]);
 /** The one chosen, while their hub starts in this one's place. */
@@ -134,6 +146,7 @@ function onEscape() {
         :hub="hub"
         :initial="initial"
         :ask-device="askDevice"
+        :given="accountGiven ?? null"
         @save="(s, device, workspaces) => emit('save', s, device, workspaces)"
         @back="signingIn = false"
       />

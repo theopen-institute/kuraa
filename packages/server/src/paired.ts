@@ -9,6 +9,7 @@
 //   (only a link for a server, the workspace's owner's, lets it in); the rest are the roles' own.
 // - Its settings and how it stands (0638, settings.ts): shown to its owner and admins; changed, a test mail sent,
 //   restarted and a workspace let go of by its owner (changing them, and letting one go, as their identity).
+// - Its accounts (0639): listed to its owner and admins; someone invited by its owner, as their identity.
 // - No one paired: it takes workspaces by `server join` alone, run from its shell, as it always did.
 import { randomBytes } from 'node:crypto';
 import { rm } from 'node:fs/promises';
@@ -17,6 +18,7 @@ import { join } from 'node:path';
 import { pairingWords, serverAdds, type AddAnswer, type AddRequest, type CheckedIdentity, type KeyPair, type OfferEnd, type PairOffer, type ServerAbout, type ServerPeopleRole } from '@kuraa-writer/host';
 import { CLAIM_MS, ServerPeople, type ClaimRole, type PeopleShown } from './people.js';
 import type { ServerSettingsFile } from './settings.js';
+import type { Accounts } from './accounts.js';
 
 export interface PairedOptions {
   /** The server's folder: people.json kept there. */
@@ -42,6 +44,8 @@ export interface PairedOptions {
   about?: () => Promise<ServerAbout>;
   /** A workspace's copy let go of (0638), as `server remove` does: the server is still in it until its owner takes it out. */
   leave?: (workspace: string) => Promise<void>;
+  /** Its accounts (0611), where its web side keeps them as it runs: listed, and people invited (0639). */
+  accounts?: () => Accounts | null;
   log?: (m: string) => void;
 }
 
@@ -268,6 +272,12 @@ export class Paired {
     // Its settings and how it stands (0638): for its owner and admins alike to see.
     if (r.t === 'settings') return this.o.settings ? { t: 'settings', settings: this.o.settings.shown() } : { t: 'refused', message: NOT_HERE };
     if (r.t === 'about') return this.o.about ? { t: 'about', about: await this.o.about() } : { t: 'refused', message: NOT_HERE };
+    if (r.t === 'accounts') {
+      if (!this.o.accounts) return { t: 'refused', message: NOT_HERE };
+      const a = this.o.accounts();
+      if (!a) return { t: 'accounts', accounts: { on: false, byInvitation: false, accounts: [], vaults: [], invitations: [] } };
+      return { t: 'accounts', accounts: { on: true, byInvitation: a.offered.byInvitation, accounts: await a.list(), vaults: await a.vaults.list(), invitations: await a.invitations() } };
+    }
     // Anyone may leave (0456: the owner too, leaving the server with none); the rest is the owner's.
     if (r.t === 'remove-admin' && r.id === me.id) {
       await this.people.remove(me.id);
@@ -286,6 +296,14 @@ export class Paired {
     if (r.t === 'owner') {
       await this.people.makeOwner(r.id);
       return { t: 'done' };
+    }
+    // Someone invited, an invitation sent again or called off (0639): the owner's, where accounts are on as it runs.
+    if (r.t === 'invite' || r.t === 'resend-invite' || r.t === 'cancel-invite') {
+      const a = this.o.accounts?.();
+      if (!a) return { t: 'refused', message: this.o.accounts ? 'accounts are not on here as it runs: turn them on in its settings, and restart it' : NOT_HERE };
+      if (r.t === 'cancel-invite') return (await a.cancelInvitation(r.email)).cancelled ? { t: 'done' } : { t: 'refused', message: 'no invitation to that address' };
+      const by = { id: me.id, name: me.name };
+      return { t: 'invited', invitation: r.t === 'invite' ? await a.invite({ email: r.email, name: r.name }, by) : await a.resendInvitation(r.email, by) };
     }
     // How it runs (0638): the owner's.
     if (r.t === 'leave') {

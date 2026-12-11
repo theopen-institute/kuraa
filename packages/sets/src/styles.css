@@ -128,6 +128,8 @@ button.sets-chip { cursor: pointer; padding-right: var(--sp-8); }
 @keyframes sets-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .sets-spinner { animation: none; } }
 .sets-new { border-bottom: 0; }
+/* Typed and not yet made (0388): as it will be, a little faint, nothing in it to press. */
+.sets-row.sets-adding { opacity: 0.6; pointer-events: none; }
 /* Added here a moment ago (0388): kept at the foot, out of the list's order, so marked. */
 .sets-row.sets-fresh { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .sets-row.sets-fresh:not(.sets-fresh + .sets-fresh) { border-top: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent); }

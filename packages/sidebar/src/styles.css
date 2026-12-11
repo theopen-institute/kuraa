@@ -75,6 +75,8 @@
 @media (hover: none) {
   .sidebar-header .sidebar-workspace-switcher:active:not(:disabled),
   .sidebar-bar .sidebar-new-main:active:not(:disabled), .sidebar-connection-light.sidebar-trouble:active { background: var(--selected); }
+  /* Search's keys (⇧⌘F) are for a keyboard a touch screen mostly lacks, as a menu's are (0349). */
+  .sidebar-search kbd { display: none; }
 }
 .sidebar-new-main svg { display: block; }
 /* Settings at the top line's right (0590): quiet, fainter than the bar's buttons until pointed at, focused or pressed. */

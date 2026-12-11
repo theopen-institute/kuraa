@@ -19,6 +19,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./package.json": "./package.json",
     "./service": "./src/service.ts",
     "./engine": "./src/engine/protocol.ts",
     "./view": "./src/view/index.ts",

@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { createPerson, type Person } from '../src/peers/person.js';
-import { joinWorkspace, startHost, type RunningHost } from '../src/index.js';
+import { joinWorkspace, startHost, type RunningHost } from './kuraa-host.js';
 import { MIN_PROTOCOL, PROTOCOL } from '../src/peers/link.js';
 import { setKuraaVersion, setUpdatesItself } from '../src/peers/versions.js';
 

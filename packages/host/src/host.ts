@@ -7,8 +7,6 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { Duplex } from 'node:stream';
 import { isShownType, shownTypeFor, TypeRegistry, type DocumentType, type FormatType, type ShownText, type ShownType } from '@kuraa-writer/kernel';
-import { standardTypes } from '@kuraa-writer/formats';
-import { standardFormatServices } from '@kuraa-writer/formats/host';
 import type { FormatService } from '@kuraa-writer/format-kit/host';
 import { Relay, type PresenceUser, type RoomMessage } from '@kuraa-writer/session/server';
 import type { Budget, Notice, PointsServed } from '@kuraa-writer/feature-kit';
@@ -192,14 +190,16 @@ export interface HostOptions {
   identity?: { name: string; email: string };
   /**
    * Formats this host has: document types, and shown types (0198: files shown as they are, a PDF), every one of
-   * them on (0201: no host turns one off). Clients must load the same ones. Default: `standardTypes` from
-   * @kuraa-writer/formats.
+   * them on (0201: no host turns one off). Clients must load the same ones. Given by whoever starts the host
+   * (0634: Kuraa's programs give @kuraa-writer/formats' `standardTypes`, with the formats' manifests among `manifests`);
+   * none where none are given.
    */
   types?: FormatType[];
   /**
    * Shown types' services (0428 §6: a format's host half's `service`), by the type each serves: what the host does for
-   * their files beyond serving their bytes. Default: `standardFormatServices` from @kuraa-writer/formats/host (office's
-   * LibreOffice), with those of the formats components bring.
+   * their files beyond serving their bytes. Given with the types (0634: Kuraa's programs give `standardFormatServices`
+   * from @kuraa-writer/formats/host, office's LibreOffice), with those of the formats components bring; none where none
+   * are given.
    */
   formatServices?: [type: string, service: FormatService][];
   /**
@@ -612,7 +612,7 @@ export class Host {
     this.git = repositoryAt(this.dir, {}, options.gitProgram === undefined ? {} : { program: options.gitProgram });
     if (identity) this.git.setAuthor(identity);
     // A notes workspace: Markdown alone, so that this host reads and merges its files as the notes app does (0601 §2).
-    const formats = (options.types ?? standardTypes).filter((t) => !options.notes || (!isShownType(t) && NOTES_TYPES.includes(t.id)));
+    const formats = (options.types ?? []).filter((t) => !options.notes || (!isShownType(t) && NOTES_TYPES.includes(t.id)));
     this.allTypes = formats.filter((t): t is DocumentType => !isShownType(t));
     this.shown = formats.filter(isShownType);
     for (const t of this.allTypes) this.registry.register(t);
@@ -708,8 +708,8 @@ export class Host {
     const deviceOn = this.options.deviceFeatureOn ?? ((id: string) => this.features.loaded.get(id)?.onByDefault === true);
     const providers = runProviders(this.options.features, this.options.manifests, { on: (id) => this.features.loaded.get(id)?.scope !== 'device' || deviceOn(id), log: (m) => this.log(m) });
     // What the host does for shown types beyond serving their bytes (0219: LibreOffice for office documents), each its
-    // format's own service (0428 §6): the standard formats', and those of the formats components bring.
-    this.formatServices = new FormatServices(this, new Map(this.options.formatServices ?? standardFormatServices));
+    // format's own service (0428 §6): those given with the types, and those of the formats components bring.
+    this.formatServices = new FormatServices(this, new Map(this.options.formatServices ?? []));
     // Its person's backups (0422): the core copies the workspace to those their settings keep for it, of the kinds the
     // features on for them describe. Each takes what was committed, a while after; and, at start, whatever was committed
     // while the host was away.

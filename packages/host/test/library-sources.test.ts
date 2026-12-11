@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { bibliographyEntries, keyOfName, libraryFeature, readSources, writeSources, SOURCES } from '@kuraa-writer/library';
-import { startHost, type RunningHost } from '../src/index.js';
+import { startHost, type RunningHost } from './kuraa-host.js';
 import { standardManifests } from '@kuraa-writer/features';
 import { ASKED_BY } from '@kuraa-writer/feature-kit';
 

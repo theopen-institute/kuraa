@@ -7,7 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { initWorkspace, startHost, type RunningHost } from '../src/index.js';
+import { initWorkspace, startHost, type RunningHost } from './kuraa-host.js';
 import { FORMAT_FILE, formatPause, formatText, mergeFormatFile, requiredBy } from '../src/workspaceFormat.js';
 
 const FAST = { flushMs: 150, idleCommitMs: 500, maxCommitMs: 5000, dropMs: 400 };

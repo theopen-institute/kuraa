@@ -11,7 +11,7 @@ import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { BACKUPS, contribute, defineHost, type BackupDeleteRequest, type BackupMakeRequest } from '@kuraa-writer/host-kit';
 import { RepositoryNotDeleted } from '../src/backups.js';
 import { createPerson } from '../src/peers/person.js';
-import { startHub, type RunningHub } from '../src/index.js';
+import { startHub, type RunningHub } from './kuraa-host.js';
 import { plainAt } from '../src/credentialed.js';
 import type { YouKeeper } from '../src/youStore.js';
 import type { Host } from '../src/host.js';

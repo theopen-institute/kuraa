@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { clientUrl, loadComponents, manifestProblem, startHost, withComponents, type RunningHost } from '../src/index.js';
+import { clientUrl, loadComponents, manifestProblem, startHost, withComponents, withFormats, type RunningHost } from './kuraa-host.js';
 import { loadedIds } from '../src/component-packages.js';
 import { setHostHalfLoader } from '../src/host-halves.js';
 import { OFFERED as POINTS } from '../src/manifest-schema.js';
@@ -49,9 +49,11 @@ describe('components named by package', () => {
       await expect(loadComponents([typed], { loaded })).rejects.toThrow(/brings the format "acme\.note", which this host brings already/);
       await expect(loadComponents([fixture('acme-both')], { loaded })).rejects.toThrow(/brings the engine "acme\.echo", which this host brings already/);
       const md = pkg('md', 'md', "{ id: 'md', types: [{ id: 'pandoc-markdown', label: 'Md', match: () => false }], workspace: () => ({}) }", { features: ['md'], formats: ['pandoc-markdown'] }, '@kuraa-writer');
-      await expect(loadComponents([md], { loaded: loadedIds({}) })).rejects.toThrow(/brings the format "pandoc-markdown"/);
-      // The host's own, where it names no formats: those of Kuraa.
-      expect(loadedIds({}).get('format')?.has('pandoc-markdown')).toBe(true);
+      await expect(loadComponents([md], { loaded: loadedIds(withFormats({})) })).rejects.toThrow(/brings the format "pandoc-markdown"/);
+      // The host's own: the formats it is given (Kuraa's, as its programs give them), none where it is given none (0634).
+      expect(loadedIds(withFormats({})).get('format')?.has('pandoc-markdown')).toBe(true);
+      expect(loadedIds({}).get('format')).toBeUndefined();
+      expect((await loadComponents([md], { loaded: loadedIds({}) })).features.map((f) => f.id)).toEqual(['md']);
       // Within one package too.
       const twice = pkg('twice', 'acme.twice', "[{ id: 'acme.a', workspace: () => ({}) }, { id: 'acme.a', workspace: () => ({}) }]", { features: ['acme.a'] });
       await expect(loadComponents([twice])).rejects.toThrow(/brings the feature "acme\.a", which it brings twice/);
@@ -80,9 +82,11 @@ describe('components named by package', () => {
     // Its page half served too.
     expect(loaded.clients.map((c) => c.id)).toEqual(['acme.lines']);
     // Named to a host: its types after the host's own.
-    const o = await withComponents<{ types?: FormatType[]; run: { components: string[] } }>({ run: { components: [fixture('acme-lines')] } });
+    const o = await withComponents(withFormats<{ types?: FormatType[]; run: { components: string[] } }>({ run: { components: [fixture('acme-lines')] } }));
     expect(o.types!.map((t) => t.id).slice(-1)).toEqual(['acme.lines']);
     expect(o.types!.map((t) => t.id)).toContain('pandoc-markdown');
+    // A host given no types of its own has the component's alone (0634).
+    expect((await withComponents<{ types?: FormatType[]; run: { components: string[] } }>({ run: { components: [fixture('acme-lines')] } })).types!.map((t) => t.id)).toEqual(['acme.lines']);
     const type = { id: 'acme.other', label: 'Other', match: () => false, version: 1 };
     await expect(loadComponents([{ type: { id: 'acme.other' } } as never])).rejects.toThrow(/its format "acme\.other" needs a label and match\(\)/);
     await expect(loadComponents([{ type } as never])).rejects.toThrow(/is a document type, and needs a version, a schema, parse\(\) and serialize\(\)/);

@@ -26,6 +26,8 @@ import { existsSync } from 'node:fs';
 import { mkdir, readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { standardFeatures, standardManifests } from '@kuraa-writer/features';
+import { standardTypes } from '@kuraa-writer/formats';
+import { standardFormatManifests, standardFormatServices } from '@kuraa-writer/formats/host';
 import { standardLanguages } from '@kuraa-writer/language-en';
 import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds } from '@kuraa-writer/run-components';
 import { checkVouched, forSeat, keepRevoked, keptKey, logGoesOn, personKeys, readPresentVouch, readVouched, resolveLog, revokedByItself, startHub, WaitingSigner, writePrivate, type Hub, type KeyPair, type PeerOptions, type Person, type PresentVouch, type RunningHub, type SeatServer, type Vouched, type YouSource } from '@kuraa-writer/host';
@@ -724,8 +726,11 @@ export class Seats {
       // credentials (0385: a tablet's pairing, 0427 §4). The personal backup where seats keep one (0382) is the core's
       // since 0422, on with seatBackups above. Zotero and the voices are a computer's (0427): not a seat's.
       hosts: {
+        // Kuraa's formats (0634: the host has none of its own), their services and manifests.
+        types: standardTypes,
+        formatServices: standardFormatServices,
         features: [...standardFeatures, ...codeFeatures, ...(this.o.credentials ? deviceKinds : [])],
-        manifests: [...standardManifests, ...codeManifests, ...(this.o.credentials ? deviceKindManifests : [])],
+        manifests: [...standardManifests, ...codeManifests, ...(this.o.credentials ? deviceKindManifests : []), ...standardFormatManifests],
         languages: standardLanguages,
         ...(this.o.timings ? { timings: this.o.timings } : {}),
         run: { engines: [] },

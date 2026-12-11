@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { compileFeature } from '@kuraa-writer/compile';
 import { subdocumentsFeature } from '@kuraa-writer/subdocuments';
 import { ASKED_BY } from '@kuraa-writer/feature-kit';
-import { startHost, type RunningHost } from '../src/index.js';
+import { startHost, type RunningHost } from './kuraa-host.js';
 
 const ANA = { name: 'Ana Lima', email: 'ana@example.org', color: '#d33' };
 const FAST = { flushMs: 150, idleCommitMs: 500, maxCommitMs: 5000, dropMs: 400 };

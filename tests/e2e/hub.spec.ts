@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import createTestnet from 'hyperdht/testnet.js';
-import { startHost, startHub } from '../../packages/host/src/index.js';
+import { startHost, startHub } from '../../packages/host/test/kuraa-host.js';
 import { createPerson, exportPerson, readPerson } from '../../packages/host/src/peers/person.js';
 import { openSettings } from './settings.js';
 import { openYourSettings } from './sidebar.js';

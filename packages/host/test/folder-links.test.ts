@@ -15,7 +15,7 @@ import { contribute, defineHost } from '@kuraa-writer/host-kit';
 import { DEVICE_KINDS, type DeviceConnection, type LibraryEntry } from '@kuraa-writer/devices/contract';
 import { devicesFeature } from '@kuraa-writer/devices';
 import { standardManifests } from '@kuraa-writer/features';
-import { startHost, type RunningHost } from '../src/index.js';
+import { startHost, type RunningHost } from './kuraa-host.js';
 import { withCode } from './code-features.js';
 
 const FAST = { flushMs: 150, idleCommitMs: 500, maxCommitMs: 5000, dropMs: 400 };

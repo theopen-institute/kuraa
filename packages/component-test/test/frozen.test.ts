@@ -16,7 +16,7 @@ import { SHELL_DOCUMENT_SURFACE, SHELL_FOLDER_TEXT, SHELL_MENUS_2, SHELL_OPEN_LI
 import { namedAs } from '@kuraa-writer/feature-kit';
 import type { DocumentType } from '@kuraa-writer/format-kit';
 import type { EditorFormat, EditorView } from '@kuraa-writer/prosemirror-kit';
-import { loadComponents, startHost } from '@kuraa-writer/host';
+import { loadComponents, startHost } from '../../host/test/kuraa-host.js';
 import { PAGE_SERVED, pageAsServed } from '../../client/src/pointsServed.js';
 import { checkComponent, startTestHost, type TestHost } from '../src/index.js';
 import { contributionsOf, fakeDocumentTabFrame, fakeFooterDocument, fakePageContext, fakePlatform, fakeSurfaceDocument, fakeSurfaceFrame, PLAIN_PARAGRAPHS } from '../src/fakes.js';

@@ -157,4 +157,4 @@ and why, for a later round:
   `start()`, the constructor's wiring and `connected`; policy.ts's is the `Policy` view itself.
 - **The host's default formats** (0474 §5, [0633](0633-the-servers-own-code-out-of-the-hub.md)): the host falls back
   to `@kuraa-writer/formats` where it is given no types; 253 host starts in tests and specs rely on it, and the four
-  programs that start a host would each give the formats, their manifests beside their types. A change of its own.
+  programs that start a host would each give the formats, their manifests beside their types. A change of its own. *Done (host-formats, [0634](0634-the-host-without-kuraas-own-formats.md)).*

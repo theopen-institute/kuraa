@@ -13,7 +13,7 @@ import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session-pros
 import type { HostFeature } from '@kuraa-writer/host-kit';
 import { marksFeature } from '@kuraa-writer/feature-example';
 import { createPerson, type Person } from '../src/peers/person.js';
-import { startHost, type RunningHost } from '../src/index.js';
+import { startHost, type RunningHost } from './kuraa-host.js';
 import type { Spaces } from '../src/spaces.js';
 
 const NOTES = '---\ntitle: Field notes\n---\n\n# Day one\n\nThe tide was out.\n';

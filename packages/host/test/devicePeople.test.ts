@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { DeviceHub, DeviceMemory, DevicePeople, FIRST, folderLabel, personFile, startHub, type PersonStart } from '../src/index.js';
+import { DeviceHub, DeviceMemory, DevicePeople, FIRST, folderLabel, personFile, startHub, type PersonStart } from './kuraa-host.js';
 import { createPerson, exportPerson, importPerson, recoveryLine, severalPeople, signingKey, signingFile } from '../src/peers/person.js';
 import type { Platform } from '@kuraa-writer/platform-kit';
 

@@ -29,8 +29,6 @@ import { LANGUAGE_LIMITS, languagePackProblem, type LanguagePack, type NamedLang
 import { CODE_POINTS } from '@kuraa-writer/run-kit';
 import { isFormat, type Format } from '@kuraa-writer/format-kit';
 import { isFormatService, type FormatService } from '@kuraa-writer/format-kit/host';
-import { standardTypes } from '@kuraa-writer/formats';
-import { standardFormatServices } from '@kuraa-writer/formats/host';
 import { isShownType, type DocumentType, type FormatType, type ShownType } from '@kuraa-writer/kernel';
 import { hostHalfRuntime, loadHostHalf } from './host-halves.js';
 import { broughtBy, manifestProblem, manifestSchema, scopeOf, scopeProblem, type BringsKind, type Manifest, type Runtime } from './manifest-schema.js';
@@ -233,13 +231,13 @@ function claim(ids: LoadedIds, kind: string, id: string, by: string): void {
 
 /**
  * The ids a host's options have loaded already: their features (and those features' file types, and what they give to
- * run code), their formats (the host's own where they name none), the components named,
+ * run code), their formats (the types given), the components named,
  * and the themes, styles and client halves.
  */
 export function loadedIds(o: ComponentOptions): LoadedIds {
   const ids: LoadedIds = new Map();
   const here = 'this host';
-  for (const t of o.types ?? standardTypes) claim(ids, 'format', t.id, here);
+  for (const t of o.types ?? []) claim(ids, 'format', t.id, here);
   for (const f of o.features ?? []) for (const [kind, id] of claimsOf(f as unknown as Record<string, unknown>)) claim(ids, kind, id, here);
   // Each component in use: one taken out of the Components folder still is (a module once loaded stays), until the app starts again.
   for (const c of o.components ?? []) if (c.id && !c.problem) claim(ids, 'component', c.id, `the component ${c.label}`);
@@ -604,7 +602,7 @@ export interface ComponentOptions {
   exportStyles?: BroughtExportStyle[];
   clients?: ComponentClient[];
   types?: FormatType[];
-  /** Shown types' services (0428 §6), by the type each serves: the standard formats' (@kuraa-writer/formats/host) where not given. */
+  /** Shown types' services (0428 §6), by the type each serves: given with the types, by whoever starts the host (0634). */
   formatServices?: [type: string, service: FormatService][];
   /** Each package named, as Settings shows it (0196, step 8). */
   components?: ComponentInfo[];
@@ -623,8 +621,8 @@ export function withLoaded<T extends ComponentOptions>(o: T, loaded: LoadedCompo
     languages: [...(o.languages ?? []), ...loaded.languages],
     exportStyles: [...(o.exportStyles ?? []), ...loaded.exportStyles],
     clients: [...(o.clients ?? []), ...loaded.clients],
-    ...(loaded.formats.length ? { types: [...(o.types ?? standardTypes), ...loaded.formats] } : {}),
-    ...(loaded.formatServices.length ? { formatServices: [...(o.formatServices ?? standardFormatServices), ...loaded.formatServices] } : {}),
+    ...(loaded.formats.length ? { types: [...(o.types ?? []), ...loaded.formats] } : {}),
+    ...(loaded.formatServices.length ? { formatServices: [...(o.formatServices ?? []), ...loaded.formatServices] } : {}),
     components: [...(o.components ?? []), ...loaded.components],
   };
 }

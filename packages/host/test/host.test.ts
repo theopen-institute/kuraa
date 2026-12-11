@@ -12,7 +12,7 @@ import { rmarkdown } from '@kuraa-writer/format-rmarkdown';
 import { textSchema } from '@kuraa-writer/format-text';
 import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session-prosemirror/testing';
 import { hashText } from '@kuraa-writer/kernel';
-import { gitIdentity, inspectFolder, startHost, type RunningHost } from '../src/index.js';
+import { gitIdentity, inspectFolder, startHost, type RunningHost } from './kuraa-host.js';
 import { libgit } from '@kuraa-writer/git-native';
 import { LibgitRepository } from '../src/repositoryLibgit.js';
 import { syncGitOf } from '../src/syncGit.js';

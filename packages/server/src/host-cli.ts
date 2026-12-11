@@ -52,6 +52,8 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { nodeFeatures, nodeManifests } from '@kuraa-writer/run-components';
 import { standardFeatures, standardManifests } from '@kuraa-writer/features';
+import { standardTypes } from '@kuraa-writer/formats';
+import { standardFormatManifests, standardFormatServices } from '@kuraa-writer/formats/host';
 import { standardLanguages } from '@kuraa-writer/language-en';
 import { dirname, join, resolve } from 'node:path';
 import { closest, defaultDataDir, EMPTY_TOKEN, gitInUse, gitProgramFlag, gitWarning, helpFor, helpWanted, hostTopics, lastResort, OWNER_OFF, parseOrExplain, personFile, SettingsStore, setUpdatesItself, startHub, startTip, defaultWorkspacesFolder, youDir, type Settings } from '@kuraa-writer/host';
@@ -273,8 +275,11 @@ const hub = await startHub({
   ...(process.env.KURAA_YOU === 'off' ? {} : { you: { dir: youDir(personFile()), ...(process.env.KURAA_YOU === 'read' ? { readOnly: true } : {}) } }),
   // What only flags set: more components, the sandbox, the Podman program, engines named.
   hosts: {
+    // Kuraa's formats (0634: the host has none of its own), their services and manifests.
+    types: standardTypes,
+    formatServices: standardFormatServices,
     features: [...standardFeatures, ...nodeFeatures],
-    manifests: [...standardManifests, ...nodeManifests],
+    manifests: [...standardManifests, ...nodeManifests, ...standardFormatManifests],
     languages: standardLanguages,
     run: {
       ...(values.engine ? { engines: values.engine } : {}),

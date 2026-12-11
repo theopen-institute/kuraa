@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { crc32 } from 'node:zlib';
-import { startHost, type RunningHost } from '../src/index.js';
+import { startHost, type RunningHost } from './kuraa-host.js';
 import { isShownType, type ShownType } from '@kuraa-writer/kernel';
 import { standardTypes } from '@kuraa-writer/formats';
 import { cleanBy, folderImageName, NO_CLEANER, safeImageName, sniffImage } from '../src/writing.js';

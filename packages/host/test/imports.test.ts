@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { standardManifests } from '@kuraa-writer/features';
 import { linksFeature } from '@kuraa-writer/links';
 import { annotationsFeature } from '@kuraa-writer/annotations';
-import { startHub, type RunningHub } from '../src/index.js';
+import { startHub, type RunningHub } from './kuraa-host.js';
 import { createPerson } from '../src/peers/person.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };

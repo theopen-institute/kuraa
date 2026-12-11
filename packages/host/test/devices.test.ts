@@ -16,7 +16,7 @@ import { placeInk } from '@kuraa-writer/device-remarkable';
 import { ASKED_BY } from '@kuraa-writer/feature-kit';
 import { contribute, defineHost } from '@kuraa-writer/host-kit';
 import { DEVICE_KINDS, type DeviceConnection, type PdfOrigin, type PdfPage, type SentItem } from '@kuraa-writer/devices/contract';
-import { startHost, type RunningHost } from '../src/index.js';
+import { startHost, type RunningHost } from './kuraa-host.js';
 import { codeFeature, withCode } from './code-features.js';
 import { devicesFeature, sentStamp } from '@kuraa-writer/devices';
 import { personFile } from '../src/peers/person.js';

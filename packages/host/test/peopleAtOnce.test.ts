@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import type { KeyStoreService, Platform } from '@kuraa-writer/platform-kit';
-import { FIRST, startHub, type RunningHub } from '../src/index.js';
+import { FIRST, startHub, type RunningHub } from './kuraa-host.js';
 import { createPerson, identityUnderApp, personFile, severalPeople, signingFile, signingKey } from '../src/peers/person.js';
 import { useKeyStore } from '../src/credentials.js';
 import { plainAt } from '../src/credentialed.js';

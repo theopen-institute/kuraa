@@ -45,6 +45,8 @@ each (`{ component }`), filled while it is loaded.
 
 **PDF.js stays in the core's list for now**: format-pdf has a manifest, but Kuraa's own formats reach the host as types
 (`@kuraa-writer/formats`), not as manifests, so the hub has no manifest of theirs to read. It moves with §5.
+*Moved by [0634](0634-the-host-without-kuraas-own-formats.md): format-pdf's manifest acknowledges it, given the hub
+beside its type; the core's list keeps its place.*
 
 ## 3. Old paths cut
 
@@ -98,4 +100,5 @@ that are not. A change of its own, with the formats' manifests given beside thei
 core's acknowledgments, §2).
 
 *The command line moved into `packages/server` by [0633](0633-the-servers-own-code-out-of-the-hub.md); the host's
-default formats are still to go.*
+default formats gone by [0634](0634-the-host-without-kuraas-own-formats.md): each program gives Kuraa's formats, their
+manifests beside their types, and the host depends on no component.*

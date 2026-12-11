@@ -14,10 +14,20 @@
     },
     "requires": {
       "kuraa.format": "4.0"
-    }
+    },
+    "acknowledges": [
+      {
+        "name": "PDF.js",
+        "licence": "Apache-2.0",
+        "url": "https://mozilla.github.io/pdf.js/",
+        "about": "Showing PDFs.",
+        "group": "editing"
+      }
+    ]
   },
   "exports": {
     ".": "./src/index.ts",
+    "./package.json": "./package.json",
     "./view": "./src/view/index.ts",
     "./page-half": "./src/view/component.ts"
   },

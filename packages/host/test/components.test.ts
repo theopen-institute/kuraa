@@ -11,14 +11,14 @@ import type { RunRecord } from '@kuraa-writer/run-kit';
 import { runsSaid, type RunsMessage, type RunSessionInfo } from '../src/run-messages.js';
 import { contribute, defineHost } from '@kuraa-writer/host-kit';
 import { ENGINES, ENVIRONMENTS, type Engine, type EngineSession, type Environment } from '@kuraa-writer/run-kit';
-import { manifestProblem, startHost, type RunningHost, type RunOptions } from '../src/index.js';
+import { manifestProblem, startHost, type RunningHost, type RunOptions } from './kuraa-host.js';
 import { standardManifests } from '@kuraa-writer/features';
 import { Runner } from '../src/runner.js';
 import { runProviders } from '../src/run-providers.js';
 import { codeFeature, STANDARD_CODE, withCode } from './code-features.js';
 import { manifestOf } from './manifest-of.js';
 import { standardTypes } from '@kuraa-writer/formats';
-import { standardFormatServices } from '@kuraa-writer/formats/host';
+import { standardFormatManifests, standardFormatServices } from '@kuraa-writer/formats/host';
 
 const ECHO = join(import.meta.dirname, 'fixtures/echo-engine');
 const ENVS = join(import.meta.dirname, 'fixtures/environments');
@@ -195,7 +195,11 @@ describe('what runs code', () => {
     const editor = standardManifests.find((m) => m.id === 'editor') as { acknowledges?: { name: string }[] };
     expect(editor.acknowledges?.map((a) => a.name)).toEqual(['emoji-picker-element', 'KaTeX', 'franc']);
     expect(manifestProblem(editor, '@kuraa-writer/text-editor')).toBeNull();
-    const said = { id: 'acme.pad', page: './page.js', brings: { features: ['acme.pad'] }, requires: { 'kuraa.page': '6.0' } };
+    // A format's in its manifest, given beside its type (0634): PDF.js, format-pdf's.
+    const pdf = standardFormatManifests.find((m) => m.id === 'format-pdf') as { acknowledges?: { name: string }[] };
+    expect(pdf.acknowledges?.map((a) => a.name)).toEqual(['PDF.js']);
+    for (const m of standardFormatManifests) expect(manifestProblem(m, `@kuraa-writer/${m.id}`), m.id).toBeNull();
+    const said ={ id: 'acme.pad', page: './page.js', brings: { features: ['acme.pad'] }, requires: { 'kuraa.page': '6.0' } };
     expect(manifestProblem({ ...said, acknowledges: [{ name: 'Pad', licence: 'MIT', url: 'https://example.org', about: 'Pads.', group: 'editing' }] }, null)).toBeNull();
     expect(manifestProblem({ ...said, acknowledges: [{ name: 'Pad', licence: 'MIT', url: 'ftp://example.org', about: 'Pads.', group: 'editing' }] }, null)).toMatch(/web address/);
     expect(manifestProblem({ ...said, acknowledges: [{ name: 'Pad', licence: 'MIT', url: 'https://example.org', about: 'Pads.', group: 'somewhere' }] }, null)).toMatch(/acknowledges/);

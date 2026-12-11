@@ -9,7 +9,7 @@ import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { changeWorkspaces, mergeYouFile, readWorkspaces } from '../src/you.js';
 import { copySource, deletedHeld, deleting, HOLDER_REFRESH_MS, HOLDER_STALE_MS, noting, offered, workspacesKey, type ComputersKnown, type HeldHere } from '../src/yourWorkspaces.js';
 import { createPerson, type Person } from '../src/peers/person.js';
-import { startHub, type RunningHub } from '../src/index.js';
+import { startHub, type RunningHub } from './kuraa-host.js';
 import type { YouKeeper } from '../src/youStore.js';
 import type { Host } from '../src/host.js';
 import { initWorkspace } from '../src/workspace.js';

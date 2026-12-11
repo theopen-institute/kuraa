@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { libgit } from '@kuraa-writer/git-native';
 import { giveWorkspaceId, withBackups } from './backupStore.js';
-import { startHost } from '../src/index.js';
+import { startHost } from './kuraa-host.js';
 import { GitProgram } from '../src/gitProgram.js';
 import { NON_INTERACTIVE } from '../src/git.js';
 import { credentialFor, LibgitRepository } from '../src/repositoryLibgit.js';

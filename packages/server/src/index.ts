@@ -24,6 +24,8 @@ import { createServer as createTcpServer } from 'node:net';
 import { homedir, hostname } from 'node:os';
 import { join, resolve } from 'node:path';
 import { standardFeatures, standardManifests } from '@kuraa-writer/features';
+import { standardTypes } from '@kuraa-writer/formats';
+import { standardFormatManifests, standardFormatServices } from '@kuraa-writer/formats/host';
 import { standardLanguages } from '@kuraa-writer/language-en';
 import { nodeFeatures, nodeManifests } from '@kuraa-writer/run-components';
 import { isLoopback, keptKey, lockForProcess, processAlive, startHub, writePrivate, type KeyPair, type PeerOptions, type RunningHub } from '@kuraa-writer/host';
@@ -246,8 +248,11 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     // server has no person, so the hub keeps none here (manageOnline). (A seat is a person's, and keeps theirs: 0382,
     // seats.ts.)
     hosts: {
+      // Kuraa's formats (0634: the host has none of its own), their services and manifests.
+      types: standardTypes,
+      formatServices: standardFormatServices,
       features: [...standardFeatures, ...nodeFeatures],
-      manifests: [...standardManifests, ...nodeManifests],
+      manifests: [...standardManifests, ...nodeManifests, ...standardFormatManifests],
       languages: standardLanguages,
       run: {
         engines: o.runCode?.engines ?? [],

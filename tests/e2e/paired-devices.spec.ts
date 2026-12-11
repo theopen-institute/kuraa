@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { RENDERERS, type Renderer } from '../../packages/run-kit/src/index.js';
 import { DEVICE_KINDS, type DeviceConnection, type PdfPage, type SentDocument, type SentItem } from '../../packages/devices/src/contract.js';
 import { contribute, defineHost } from '../../packages/host-kit/src/index.js';
-import { startHost, type RunningHost } from '../../packages/host/src/index.js';
+import { startHost, type RunningHost } from '../../packages/host/test/kuraa-host.js';
 import { lineText, originOf, remarkableDevice, withComments, withOrigin, type RemarkableContext } from '../../packages/device-remarkable/src/index.js';
 import { TestCloud } from '../../packages/device-remarkable/test/cloud.js';
 import { pdfLayout as pdfText } from '../../packages/format-pdf/src/text.js';

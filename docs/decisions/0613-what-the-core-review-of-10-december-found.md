@@ -111,3 +111,50 @@ that removes kinds of bug, then moves out of the core, then the large files spli
 *node.ts: `away.ts` (suspend, resume, a round in the background), `serverWord.ts` (a server's health and web side, the servers a release would leave behind), `saying.ts` (offers and wake said in hellos, the phones it may wake), `said.ts` (saidByPeer), `welcomes.ts` (welcoming and being welcomed, in parts), `hearing.ts` (a hello heard: let in or turned away) and `inbox.ts` (the message dispatch) split out (split-node); the start, the connections and the constructor's wiring stay.*
 
 *strings.ts: `strings/wording.ts` (counts, lists, quotes, dates), `strings/files.ts` (documents and files), `strings/workspaces.ts`, `strings/identity.ts` (you), `strings/people.ts` (the people in a workspace), `strings/settings.ts` and `strings/shell.ts` (the window) split out, `S` put together from them with its shape and every caller unchanged; every section now made with `messages('core', …)`, so a pack may give its plain strings (en.json from 78 of the core's messages to 1,281), its functions English until each is a `message()` (0269 step 2) (split-strings).*
+
+### What is left to split
+
+Each split stopped at a handful of modules (one module a merge, other chats at work in the same files). What each left,
+and why, for a later round:
+
+- **`hub.ts`** (about 2,340 lines): joining and copying workspaces (`join`, `copyHere`, `copyFromDevices`, `copyFrom`,
+  `heldWorkspace`, `joinStatus`, with their maps), the natural next one but the most tangled with the hub's own list
+  (`entries` is set there; `serial`, `add`, `opening`, `stopping`); your settings set up in `start()` (`YouKeeper`,
+  `SettingsKeys`, `YourWorkspaces`, `YourServers`, about 100 lines); removing, deleting and moving workspaces
+  (`removeNow`, `whyNotDelete`, `mayDelete`, `deleteWorkspace`, `deletedElsewhere`, `move`, `reopening`); the questions
+  asked across the list (`workspacesOf`, `identityLog`, `publishedPage`, `serversLeftBehind`, `keyDropped`,
+  `keyRevoked`, `onlyHere`); preferences (`settingsView`, `saveSettings`, `reconfigure`).
+- **`features.ts`** (`HostFeatures`, about 1,250): the answers the core asks of features (`compileFolder`,
+  `renderLinks`, `outsideLinks`, `sendBack`, `newDocumentFields`, `draftText`, `backupKinds`, `folderText`, `describe`,
+  `toCore`/`slotted`, about 200 lines; not a move, as about 12 callers in host.ts, room-opening.ts, file-making.ts,
+  imports.ts, saving.ts and outside-links.ts would change; `outsideLinks` belongs in outside-links.ts); the parts'
+  lifecycle (`openFeature` … `closeFeature`, `partOf`, `offered`, about 170, needing a class of its own for the open and
+  closing maps). Companions and room seed/write are the fundamental and stay; so do on/off and the slots, the
+  registry's state itself.
+- **`peers.ts`** (804): about 230 lines of one-line delegators to the modules split out; callers reaching
+  `peers.paths.*`, `peers.members.*` directly instead would take them away, at about 60 call sites in files other chats
+  work in. Whether each device holds this one's work (`holding`, `behind`, `myHead`) stays with `status`.
+- **`identity.ts`** (about 1,180): a stranger's proof (`devicesIn`, `proof`, `proven`, `mayProve`, `MAX_PROOF`); the
+  policy read (`managers`, `mayRemove`, `whoIs`, `isServerDevice`, `everServers`, `serverNames`, `servers`,
+  `mayManage`, `confirmations`, `holdsJoin`, `acknowledge`); the base (`baseRecord`, `baseOrder`, `takeFromBase`). Each
+  leans on the private memos (`devices`, `who`, `policy`), so each would need a wide port.
+- **`App.vue`** (about 1,940): your settings carried (`useYou` and its `apply`, the theme followed, features hidden
+  before 0592 carried over, `setPersonFeature`, `setFormatBar`, `setEditorsOff`, `useSettings`; about 80 lines, tangled
+  with the format bar, editors off, workspace keys and shortcuts); the `navApp` object (about 75); the peek's keys and
+  focus, the panes' bodies as drop targets and `paneStyle` (about 50). And the one `ShellState` provided at the root
+  (not a move): the shared refs (hub and api, ready, the workspace, files, layout, settings, notices, the person) in
+  one place, with late-bound members for what later composables give (`refreshTree`, `select`, drafts), as tree, new
+  files, renames and tab places need each other; then each composable taking it, one a merge.
+- **`featureHost.ts`** (754): navigation with the starting of parts (`navFeatures`, `startable`, the activation watch,
+  `navigationSurfaces`, `navigation`, `fallback`, `slotOffers`). The options, `coreHost` and the `app` object hold the
+  file together and stay.
+- **`strings.ts`** (74): `common` (used by about 40 files) and `connectionLabel` stay; each section's functions become a
+  `message()` (plurals, lists, dates through `Intl`), 0269 step 2, a section at a time. language-en's sources.ts finds
+  the core's words by `packages/*/src/strings.ts` and the word `messages(`: were `common` to leave strings.ts, en.json
+  would lose the core's words without a sound; `strings/*.ts` in that glob would make it sure.
+- **`person.ts`, `node.ts`, `policy.ts`**: nothing worth splitting. person.ts's rest (the secret kept and read, the
+  identity read and written, the recovery key, the identity lines, sign-out) is one tightly linked whole; node.ts's is
+  `start()`, the constructor's wiring and `connected`; policy.ts's is the `Policy` view itself.
+- **The host's default formats** (0474 §5, [0633](0633-the-servers-own-code-out-of-the-hub.md)): the host falls back
+  to `@kuraa-writer/formats` where it is given no types; 253 host starts in tests and specs rely on it, and the four
+  programs that start a host would each give the formats, their manifests beside their types. A change of its own.

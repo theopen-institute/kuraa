@@ -17,3 +17,5 @@
 /* The commands (0192): the name, whose it is, its keys at the right. */
 .quickopen-commands li { grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto; }
 .quickopen-keys { font: inherit; font-size: var(--fs-12); white-space: nowrap; }
+/* A touch screen: a command's keys are for a keyboard it mostly lacks, as a menu's are (0349). */
+@media (hover: none) { .quickopen-keys { display: none; } }

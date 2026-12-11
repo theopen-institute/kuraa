@@ -348,6 +348,18 @@
           "maximum": 1,
           "description": "The space between a document’s paragraphs, in em of its text (em), 0.5 to 1."
         },
+        "doc-above": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 40,
+          "description": "The room above a document’s text, in hundredths of the window’s height (12 Kuraa’s own), 0 to 40."
+        },
+        "doc-below": {
+          "type": "number",
+          "minimum": 25,
+          "maximum": 90,
+          "description": "The room below a document’s text, in hundredths of the window’s height (50 Kuraa’s own), 25 to 90."
+        },
         "doc-headings": {
           "type": "number",
           "minimum": 0,

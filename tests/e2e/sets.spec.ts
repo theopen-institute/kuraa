@@ -456,9 +456,24 @@ test('documents added to a sorted set stay at its foot, marked, until it is sort
   await field.press('Enter');
   await expect.poll(rowsIn(page)).toBe('milk.md report.md answer-the-letter.md');
   await expect(field).toBeFocused();
+  // Shown at once as Enter is pressed, the field emptied and kept for the next, while the host is still making it; then
+  // the document it is, in the same place.
+  let made!: () => void;
+  const held = new Promise<void>((r) => (made = r));
+  await page.route('**/api/features/sets/item', async (route) => {
+    await held;
+    await route.continue();
+  });
   await field.fill('Ask about the roof');
   await field.press('Enter');
+  await expect(page.getByTestId('set-adding:Ask about the roof')).toBeVisible();
+  await expect(field).toHaveValue('');
+  await expect(field).toBeEnabled();
+  await expect(field).toBeFocused();
+  made();
   await expect.poll(rowsIn(page)).toBe('milk.md report.md answer-the-letter.md ask-about-the-roof.md');
+  await expect(page.getByTestId('set-adding:Ask about the roof')).toHaveCount(0);
+  await page.unroute('**/api/features/sets/item');
   await expect(page.getByTestId(`set-row:${folder}/ask-about-the-roof.md`)).toHaveClass(/\bsets-fresh\b/);
   await expect(page.getByTestId(`set-row:${folder}/milk.md`)).not.toHaveClass(/\bsets-fresh\b/);
   await expect(field).toBeFocused();

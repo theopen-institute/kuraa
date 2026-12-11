@@ -477,8 +477,10 @@ drag one by its grip (or press Alt+↑ or Alt+↓ on it) to arrange them, turn i
 default, and **Take away**, which leaves every document's field as it is), and **＋ Add a column** to add one (the fields
 the documents have that the set does not show are offered; [0437](../decisions/0437-a-sets-columns-as-a-short-list.md)), **Filter** shows only the documents
 every condition holds for, **Sort** sorts them by the title or a column (or by the folder's order, as arranged), and a
-column's heading sorts by it too; a row you change in a sorted list stays where it is until you sort or filter
-again, or leave the set ([0540](../decisions/0540-a-changed-row-stays-put.md)). Click a document's title to open it; **Open in**,
+column's heading sorts by it too; a row you change in a sorted list stays where it is while you work there, so the
+next click lands where you aim ([0540](../decisions/0540-a-changed-row-stays-put.md)), and glides to its place once the
+mouse leaves the list (from the keyboard, once you leave it; on a touch screen, two seconds after your last change;
+[0650](../decisions/0650-changed-rows-settle-once-you-are-done.md)). Click a document's title to open it; **Open in**,
 beside Sort, says where: as a **Page** (in place of the set), in a **Side peek** or a **Centre peek** over it
 ([0490](../decisions/0490-peeks-over-the-page.md)), or in a **New tab** or a **New pane** beside the set
 ([0541](../decisions/0541-a-set-opens-in-a-tab-or-pane.md)); ⌘-click and ⌥-click still open a tab or a pane beside. To
@@ -744,6 +746,8 @@ heading and is typed there (↑ at the top of the text goes up to it, Enter come
 **Document settings** shows the whole header as fields
 to fill in, with Pandoc's standard fields (and R Markdown's `output` and `params`) offered by name,
 or as YAML; the Source view shows it as text ([decision 0021](../decisions/0021-document-header.md)).
+In a workspace shared with others, its **Permissions…** is beside the document's name there: who can read it and who
+can change it ([0646](../decisions/0646-a-documents-permissions-in-its-settings.md)).
 
 ## The document menu and Search
 
@@ -753,7 +757,7 @@ can edit there too, alongside others editing the rich view: [decision 0015](../d
 ⌥⌘S, Ctrl+Alt+S, shows it or the text again)
 and **History**, ticked when shown; **Export…** (below); **Find and replace…**, **Outline**, **Insert
 table**; **Save version…**; its code session (**Run all**, **Restart**, **Packages…**); and
-**Permissions…**, **Document settings…** and **Markdown and shortcuts**, each with its keys; below
+**Document settings…** and **Markdown and shortcuts**, each with its keys; below
 them, when it was last saved and kept in the history. **Search** (⇧⌘F: every text file, and open documents as they are being
 typed, and the text of PDFs, read in the background and kept on this device, a result opening the PDF at the match:
 [0213](../decisions/0213-search-finds-text-in-pdfs.md); by words in any of their forms, the best files first, "quotes" for a phrase, narrowed by

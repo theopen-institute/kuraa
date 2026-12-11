@@ -5,8 +5,8 @@
 // give it (the Outline, the comments, Details), each ticked while open; what
 // components add to do with it (each in a group of its own: composition mode,
 // Export…, the code session's: 0082, 0092; Publish…: 0328); Save version; and the way to its
-// settings (Settings › Document), Open in… another app (0527), its permissions and the Markdown and shortcuts
-// sheet; Delete… last, apart (0374: also in the file tree's menu, and not offered
+// settings (Settings › Document, where its permissions are too: 0646), Open in… another app (0527) and the Markdown
+// and shortcuts sheet; Delete… last, apart (0374: also in the file tree's menu, and not offered
 // to someone who may not change it); below them, its words and when it was last saved. What is done at a
 // place in its text (Find, a table, the next conflict, a split) is not here but
 // at its keys, and the structure of documents in the file tree's menus (0192). Each item says its
@@ -35,8 +35,6 @@ const props = defineProps<{
   formatBar?: boolean;
   /** What it opens under (the ⋯ button), its right edge with the button's. */
   anchor: HTMLElement;
-  /** The workspace is shared with other people's devices: Permissions… is offered (0066). */
-  shared?: boolean;
   /** This person may not change the document (0066): what would change it is not offered (0136). */
   readOnly?: boolean;
   /** What features add (0082, 0092, 0192): their panels, under Show; the rest in groups of their own. */
@@ -51,8 +49,6 @@ const emit = defineEmits<{
   toggleFormatBar: [];
   /** Settings, at the document's section. */
   settings: [];
-  /** The document's permissions: who can read it, and who can change it (0066, 0067). */
-  permissions: [];
   help: [];
   /** Open the file in another app (0527). */
   openIn: [];
@@ -135,7 +131,6 @@ const groups = computed<Item[][]>(() => {
 
 const own = computed<Item[]>(() => [
   ...(props.openIn ? [{ label: S.openIn.menu, title: S.openIn.menuTip, testid: 'menu-open-in', run: () => then(() => emit('openIn')) }] : []),
-  ...(props.shared ? [{ label: S.permissions.menu, testid: 'menu-permissions', run: () => then(() => emit('permissions')) }] : []),
   { label: S.menu.documentSettings, testid: 'menu-document', run: () => then(() => emit('settings')) },
   { label: S.menu.help, keys: APP_KEYS.help, ...(APP_KEYS.help ? { title: S.menu.helpTitle(keyLabel(APP_KEYS.help)) } : {}), testid: 'menu-help', run: () => then(() => emit('help')) },
 ]);
@@ -159,6 +154,7 @@ const own = computed<Item[]>(() => [
       @pointer-down-outside="outside"
       @focus-outside.prevent
       @keydown.tab.prevent="close"
+      @contextmenu.prevent
     >
       <template v-for="(group, g) in groups" :key="g">
         <DropdownMenuSeparator v-if="g" class="menu-divider" />

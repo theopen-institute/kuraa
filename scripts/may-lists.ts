@@ -1,6 +1,8 @@
 // Kuraa's own manifests' "may" (0417 §9), written from what each component's code uses: the kits' members that say
 // what a component must be allowed to do (`@may` in feature-kit), read as `kuraa-component check` reads them
 // (component-test's pointsUsed). packages/component-test/test/versions.test.ts fails while one says more or less.
+// Each manifest is also checked as the host checks it (manifestProblem): one it would refuse fails here, in lint, and
+// not first in the browsers' server as it starts (a description over 300 characters did, on v0.27.0's candidate).
 //
 //   pnpm exec tsx scripts/may-lists.ts           write them
 //   pnpm exec tsx scripts/may-lists.ts --check   only say which differ
@@ -10,7 +12,7 @@ import { join, resolve } from 'node:path';
 import process from 'node:process';
 import ts from 'typescript';
 import { pointsUsed, sourceFiles, vueAwareHost } from '../packages/component-test/src/sources.js';
-import { MAY } from '../packages/host/src/manifest-schema.js';
+import { MAY, manifestProblem } from '../packages/host/src/manifest-schema.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const check = process.argv.includes('--check');
@@ -54,6 +56,11 @@ function withMay(text: string, may: string[]): string {
 
 let differ = 0;
 for (const x of packages) {
+  const problem = manifestProblem(x.pkg.kuraa, x.pkg.name);
+  if (problem) {
+    differ++;
+    console.log(`${x.pkg.name}: the host refuses its manifest: ${problem}`);
+  }
   const used = pointsUsed(program, files.get(x.dir)!);
   const may = MAY.filter((m) => m in used.may);
   const said = x.pkg.kuraa!.may ?? [];

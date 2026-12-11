@@ -10,11 +10,14 @@
 //   it, as `server join` would.
 // - Removed: you leave its people where it is reached (its owner too, leaving it with none), and the entry is removed.
 // - The role is the server's to say: kept here as last heard, to show.
+// - So is its name (0645): each answer says it as it is now (a server's new --name, domain or address, once it starts
+//   with it), and the entry takes it where it differs, on every computer of yours; one from a server that says none
+//   stays as its pairing words gave it.
 import { hkdf } from './crypto.js';
 import { HttpError } from './errors.js';
 import type { Person, Vouched } from './peers/person.js';
 import type { AddAnswer, AddRequest, IdentitySigner, ServerAbout, ServerAccountsShown, ServerInvitationShown, ServerPerson, ServerPeopleRole, ServerSettingsChange, ServerSettingsShown } from './peers/serverAdd.js';
-import { checkLine, readServerLine, type ServerLine } from './peers/serverLine.js';
+import { checkLine, checkName, readServerLine, type ServerLine } from './peers/serverLine.js';
 import { ensureSealKey, seal, sealKeys, unsealAny } from './sealing.js';
 import { SERVER_KEY, serverSetting } from './you.js';
 import { isHexKey } from './peers/shapes.js';
@@ -75,6 +78,8 @@ export interface ServerPeopleShown {
  * it said, and why it was not reached, or what it refused.
  */
 export interface ServerStatusShown {
+  /** Its name as now kept (0645): as it said just now, where it says one. */
+  name: string;
   reached: boolean;
   role: ServerPeopleRole | null;
   /** Why it was not reached; or, reached, what it refused (anything but your having no role there). */
@@ -139,12 +144,12 @@ const CLAIM_ASK_MS = 60_000;
 const STATUS_ASK_MS = 15_000;
 /**
  * How long a server reached is said to be without asking it again (0520): a server takes thirty requests a minute from
- * one address (serverAdd.ts), which You opened a few times should not spend before People… or a hand-off.
+ * one address (serverAdd.ts), which You opened a few times should not spend before its owner and admins are asked (its view) or a hand-off.
  */
 const REACHED_MS = 60_000;
 /**
  * How long the DHT node is kept after a server of yours was asked (0528): the next request within it neither starts a
- * node afresh nor looks the server up again (the node remembers where it found it), so People… opened again, or a
+ * node afresh nor looks the server up again (the node remembers where it found it), so its view opened again, or a
  * change made there, is answered in a moment rather than in seconds.
  */
 const WARM_MS = 2 * 60_000;
@@ -245,6 +250,9 @@ export class YourServers {
       const a = await askServer(s.at, request, { bootstrap: this.o.bootstrap(), name: s.name, as: await this.signer(person, identity), ...(ms ? { ms } : {}) });
       const at = Date.now();
       this.heard.set(s.at, { at });
+      // Its name as it says it now (0645), where it says one this app takes as a name.
+      const name = a.t === 'refused' ? null : checkName(a.name);
+      if (name) await this.follow(s, name);
       if (a.t === 'people') {
         this.saidPeople.set(s.at, { at, owner: a.owner, admins: a.admins, you: a.you });
         if (typeof a.release === 'string' && a.release) this.releases.set(s.at, a.release.slice(0, 40));
@@ -261,6 +269,26 @@ export class YourServers {
     } finally {
       // Kept WARM_MS from the answer, not from the question.
       void this.keepWarm();
+    }
+  }
+
+  /**
+   * The name a server said as it answered (0645), where it is not the one kept: kept in its place, sealed, so every
+   * computer of yours shows it. `s` itself takes it too, so what its caller keeps after (its role) keeps the name.
+   * Not kept (your settings not open here, the entry gone): said in the log, the answer stands.
+   */
+  private async follow(s: ServerLine, name: string): Promise<void> {
+    if (name === s.name) return;
+    const was = s.name;
+    s.name = name;
+    try {
+      const o = await this.open();
+      const kept = o?.servers.find((x) => x.key === s.key);
+      if (!o || !kept || kept.name === name) return;
+      await o.store.changeServers({ [kept.key]: sealServer(o.key, { ...kept, name }) });
+      this.o.log(`your servers: ${was} is now called ${name}, as it says`);
+    } catch (e) {
+      this.o.log(`your servers: ${was}’s new name, ${name}, not kept: ${(e as Error).message}`);
     }
   }
 
@@ -447,21 +475,21 @@ export class YourServers {
     };
     const h = this.heard.get(o.s.at);
     if (h && Date.now() - h.at < REACHED_MS && !(h.why && /not this server’s owner/.test(h.why))) {
-      return withRelease({ reached: true, role: o.s.role ?? null, ...(h.why ? { why: h.why } : {}) });
+      return withRelease({ name: o.s.name, reached: true, role: o.s.role ?? null, ...(h.why ? { why: h.why } : {}) });
     }
     let role: ServerPeopleRole | null = o.s.role ?? null;
     let out: ServerStatusShown;
     try {
       const a = await this.ask(o.s, o.person, { t: 'people' }, STATUS_ASK_MS);
       if (a.t === 'people') role = a.you;
-      out = { reached: true, role };
+      out = { name: o.s.name, reached: true, role };
     } catch (e) {
       if (!(e instanceof HttpError)) throw e;
-      if (e.status >= 500) return withRelease({ reached: false, role, why: e.message });
+      if (e.status >= 500) return withRelease({ name: o.s.name, reached: false, role, why: e.message });
       if (/not this server’s owner/.test(e.message)) {
         role = null;
-        out = { reached: true, role };
-      } else out = { reached: true, role, why: e.message };
+        out = { name: o.s.name, reached: true, role };
+      } else out = { name: o.s.name, reached: true, role, why: e.message };
     }
     await this.keepRole(o, o.s, role).catch((e: Error) => this.o.log(`your servers: ${o.s.name}’s role not kept: ${e.message}`));
     return withRelease(out);

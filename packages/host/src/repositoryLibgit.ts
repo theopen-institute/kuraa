@@ -1294,7 +1294,9 @@ export class LibgitRepository implements Repository {
       } else folders.push(p);
     }
     if (!folders.length) return;
-    const everything = folders.includes('');
+    // The whole workspace, or a folder whose name libgit2 reads as no path or a negation, matching on or not (asItself):
+    // every path, as `*`, those under the folders kept by onMatch.
+    const everything = folders.some((f) => f === '' || /^[#!]/.test(f));
     // A folder: under it, the files no longer there taken out; then each of its files, as its name alone (no
     // pattern), never into a repository inside, nor a folder as one. The whole workspace as `*` (any path, as a
     // pattern), not as no paths: git2-rs reads the pattern a path matched as it calls onMatch, and with none it reads
@@ -1631,11 +1633,11 @@ const UNTRACKED: StatusOptions = { includeUntracked: true, recurseUntrackedDirs:
 /**
  * Status asked of `paths` alone (each a file, or a folder's files; 0613 2H): libgit2 then walks only them, not the whole
  * working tree, nor matches every untracked file elsewhere against the exclude file. Each as written, never a pattern;
- * and none where one has a pattern's characters, which libgit2 would then take for the path alone, never its folder's
- * files (removeUnder), nor where one is the whole workspace (''). What is asked is kept to them after (within) either way.
+ * and none where one is not taken as itself (asItself: a pattern's characters, a name starting with # or !, the whole
+ * workspace). What is asked is kept to them after (within) either way.
  */
 function limitedTo(paths: string[] | undefined): Pick<StatusOptions, 'pathspecs' | 'disablePathspecMatch'> {
-  if (!paths?.length || paths.some((p) => p === '' || /[*?[\\]/.test(p))) return {};
+  if (!paths?.length || !paths.every(asItself)) return {};
   return { pathspecs: paths, disablePathspecMatch: true };
 }
 
@@ -1767,12 +1769,22 @@ function removeExactly(index: EsIndex, path: string): void {
 
 /**
  * The index's entries under a folder's path taken out: found by libgit2 where the path, as a pathspec, means itself
- * (it has none of a pattern's characters); else by looking at each entry.
+ * (asItself); else by looking at each entry.
  */
 function removeUnder(index: EsIndex, folder: string): void {
   const inside = (path: string) => path.startsWith(`${folder}/`);
-  if (/[*?[\\]/.test(folder)) removeFrom(index, inside);
+  if (!asItself(folder)) removeFrom(index, inside);
   else index.removeAll([folder], { onMatch: ({ path }) => (inside(path) ? 0 : 1) });
+}
+
+/**
+ * Whether libgit2 takes this path, given as a pathspec, as itself: not the whole workspace (''), none of a pattern's
+ * characters (* ? [ \), and not starting with # (a comment, as in .gitignore: no pathspec at all, so that one alone
+ * matches every path, and git2-rs, reading the pattern matched as it calls onMatch, reads none and the process falls
+ * over: Kuraa Notes, staging a note named "#ideas.txt") or ! (a negation, matching nothing).
+ */
+function asItself(path: string): boolean {
+  return path !== '' && !/[*?[\\]/.test(path) && !/^[#!]/.test(path);
 }
 
 /** A file's state as `git status --porcelain` says it: the index against HEAD, then the working tree against the index. */

@@ -76,6 +76,10 @@
   --doc-leading: 1.6;
   --doc-measure: 66;
   --doc-paragraph: 0.75em;
+  /* The room above a document's text and below it, in hundredths of the window's height (0648): above, an eighth,
+     bringing its first lines down towards the middle; below, half, so its last line can be brought up to it (0558). */
+  --doc-above: 12;
+  --doc-below: 50;
   /* A document's headings: how much larger than its text (0196, step 13): 0 the text's size, 1 the app's own. */
   --doc-headings: 1;
   /* The interface's text, corners and inner spacing, each a factor of the page's scale (0196, step 13; 0212 had held
@@ -626,16 +630,17 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 }
 /* A long press on the app's own controls (0309, 0342) is Kuraa's: the system shows no callout of its own there (a
    link's preview, an image's Save) and selects none of their words; navigation, the tabs and the panes' heads, menus,
-   buttons, labels and rows. What is read (a document, a panel's text) keeps the system's long press, and so does what is
-   typed in, wherever it is: WebKit hands `-webkit-user-select` down to what is inside, so fields have theirs again (a
-   set's row, which holds fields, turns away the callout alone, in its own styles). A double tap zooms nothing, nor a pinch: the page is an app's, at its size
-   (0345: a PDF and an image are zoomed by a pinch of their own). */
+   buttons, labels and rows, and the Settings window (its keys, in `code`, still selected, to be copied). The views made
+   of controls (a set, a corkboard, a graph, Khaani's pages, the shapes, a saved search) say so in their own styles. What
+   is read (a document, a panel's text) keeps the system's long press, and so does what is typed in, wherever it is:
+   WebKit hands `-webkit-user-select` down to what is inside, so fields have theirs again. A double tap zooms nothing,
+   nor a pinch: the page is an app's, at its size (0345: a PDF and an image are zoomed by a pinch of their own). */
 @media (hover: none) {
-  :where(.layout-area, .tab-strip-tabs, .pane-header, .pane-history, button, label, summary,
+  :where(.layout-area, .tab-strip-tabs, .pane-header, .pane-history, .modal.settings, button, label, summary,
     [role="button"], [role="menu"], [role="menuitem"], [role="tab"], [role="tree"], [role="treeitem"], [role="toolbar"], .tab) {
     -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
   }
-  :where(input, textarea, select, [contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"]) {
+  :where(input, textarea, select, [contenteditable="true"], [contenteditable=""], [contenteditable="plaintext-only"], .modal.settings code) {
     -webkit-touch-callout: default; -webkit-user-select: text; user-select: text;
   }
   html { touch-action: pan-x pan-y; }
@@ -671,7 +676,8 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 .context-menu button:focus-visible, .context-menu button:hover, .context-menu button[data-highlighted] { background: var(--selected); outline: none; }
 .context-menu button.danger, .document-menu .menu-item.danger { color: var(--warn); }
 /* Makes something new (0516: Add a workspace…): ＋ and its words in the accent colour, an action among the things listed. */
-.context-menu button.adds { color: var(--accent); }
+/* Fetches what to choose among (0649: Workspaces on your other devices…): ↓, in the same colour, an action too. */
+.context-menu button.adds, .context-menu button.fetches { color: var(--accent); }
 /* Not here, but to be had (0496: a workspace of yours on another device): grey italics. */
 .context-menu button.muted { font-style: italic; color: var(--muted); }
 /* A line to read (0461), wrapped: no width of its own (0, then the menu's), so the menu is as wide as its items make it,
@@ -706,8 +712,9 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 .workspace-move button { border: 0; background: none; padding: var(--sp-2) var(--sp-6); font: inherit; color: var(--muted); cursor: pointer; border-radius: var(--r-6); }
 .workspace-move button:hover:not(:disabled) { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
 .workspace-move button:disabled { opacity: 0.3; cursor: default; }
-/* Settings › You › Your servers (0442): each by name, its New workspaces box, Remove…; Pair a server… beneath. */
-.your-servers { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto auto; align-items: center; gap: var(--sp-4) var(--sp-10); }
+/* Settings › You › Your servers (0442, 0647): each a line as People's, opening its own view; Pair a server… beneath. */
+/* Your keys in Settings › You, hidden whole while a server's own view is open (0647): its parts laid out as You's own. */
+.settings-you-keys { display: contents; }
 /* A server's settings (0638): its form, how it stands, its workspaces. */
 .your-server-settings { display: grid; gap: var(--sp-8); }
 .your-server-settings h4 { margin: var(--sp-8) 0 0; font-size: var(--fs-13); }
@@ -726,7 +733,6 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 .your-server-people li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-6) var(--sp-10); }
 .your-server-people li > span:first-child { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .your-server-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.your-servers .check { display: flex; gap: var(--sp-6); align-items: center; font-size: var(--fs-13); }
 .your-servers-pair { display: grid; gap: var(--sp-8); }
 /* An item's keys (0394: a workspace's), at the right of its row. */
 .context-menu .context-keys { float: right; margin-left: var(--sp-12); color: var(--muted); font-size: var(--fs-12); }
@@ -871,7 +877,7 @@ button.device-tag:disabled { cursor: progress; }
 .invite-way + .invite-way { padding-top: var(--sp-12); border-top: 1px solid var(--border); }
 .invite-way h3 { margin: 0; font-size: var(--fs-14); font-weight: 600; }
 .invite-way .pairing-words { margin: 0; }
-.pairing-words { display: block; margin: 8px 0; padding: var(--sp-12); border: 1px dashed var(--border); border-radius: var(--r-8); font-size: var(--fs-22); font-weight: 600; line-height: 1.3; word-spacing: 0.2em; text-align: center; user-select: all; }
+.pairing-words { display: block; margin: 8px 0; padding: var(--sp-12); border: 1px dashed var(--border); border-radius: var(--r-8); font-size: var(--fs-22); font-weight: 600; line-height: 1.3; word-spacing: 0.2em; text-align: center; -webkit-user-select: all; user-select: all; }
 .pairing-words.done { opacity: 0.45; }
 /* The words used (0518): said in their place, unmistakably; the mark pops in once. */
 .invite-handed { display: flex; align-items: center; gap: var(--sp-12); padding: var(--sp-16); border: 1px solid var(--accent); border-radius: var(--r-8); background: var(--accent-soft); animation: invite-handed-in 0.25s ease-out; }

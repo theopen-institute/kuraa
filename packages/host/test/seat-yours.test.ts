@@ -87,19 +87,24 @@ async function seat(ada: Person, source: Parameters<typeof forSeat>[0], seatServ
     proof: vouchFor(ada, hex(browser)).proof,
     keyProof: crypto.sign(vouchMessage(hex(browser), ada.id, ada.name), browser.secretKey).toString('hex'),
   };
-  const signer = new WaitingSigner([hex(browser)], 20_000);
-  const h = await startHub({
-    defaultRoot: join(home, 'workspaces'), registry: join(home, 'workspaces.json'), owner: false, create: false,
-    you: { dir: join(home, 'you'), seat: { found: false, source: async () => forSeat(source) } }, hosts: { timings: FAST },
-    ...(seatServer ? { seatServer } : {}),
-    peers: {
-      bootstrap: testnet.bootstrap as never, signing, person: null, vouched: vouchFor(ada, hex(signing), ada.name, { held: true }),
-      heldByServer: true, present: { signer, vouches: [present] }, lan: false, computer: 'seat:test',
-    } as never,
-    log: log('seat'),
-  });
-  hubs.push(h);
-  const call = caller(h);
+  const start = async () => {
+    const signer = new WaitingSigner([hex(browser)], 20_000);
+    const started = await startHub({
+      defaultRoot: join(home, 'workspaces'), registry: join(home, 'workspaces.json'), owner: false, create: false,
+      you: { dir: join(home, 'you'), seat: { found: false, source: async () => forSeat(source) } }, hosts: { timings: FAST },
+      ...(seatServer ? { seatServer } : {}),
+      seatListed: join(home, 'yours-listed.json'),
+      peers: {
+        bootstrap: testnet.bootstrap as never, signing, person: null, vouched: vouchFor(ada, hex(signing), ada.name, { held: true }),
+        heldByServer: true, present: { signer, vouches: [present] }, lan: false, computer: 'seat:test',
+      } as never,
+      log: log('seat'),
+    });
+    hubs.push(started);
+    return started;
+  };
+  let h = await start();
+  const call = <T>(path: string, init: RequestInit = {}) => caller(h)<T>(path, init);
   /** Her page, confirming each signature the seat asks of it with her passkey, as PresentSign does; what each was. */
   const confirmed: string[] = [];
   let on = true;
@@ -119,7 +124,13 @@ async function seat(ada: Person, source: Parameters<typeof forSeat>[0], seatServ
     await confirming;
   };
   const you = (h.hub as unknown as { you: YouKeeper }).you;
-  return { h, call, you, signing, browser, confirmed, stop };
+  /** The seat stopped, as one unused is, and started again from its folder: its keys and her browser's the same. */
+  const restart = async () => {
+    hubs.splice(hubs.indexOf(h), 1);
+    await h.close();
+    h = await start();
+  };
+  return { get h() { return h; }, call, you, signing, browser, confirmed, stop, restart };
 }
 
 describe('a seat asks your computers for your workspaces (0467)', () => {
@@ -148,6 +159,13 @@ describe('a seat asks your computers for your workspaces (0467)', () => {
       expect(s.confirmed).toEqual(['Ask your other devices which workspaces they have']);
       // Kept: listed again without asking.
       expect((await s.call<NonNullable<typeof now>>('/hub/api/yours')).body.workspaces.map((w) => w.name)).toEqual(['Grant']);
+      // And still once the seat has stopped and started again (0649): offered by name, not to be asked first.
+      await s.restart();
+      const again = await s.call<NonNullable<typeof now>>('/hub/api/yours');
+      expect(again.status).toBe(200);
+      expect(again.body).toMatchObject({ ask: 'asked', workspaces: [expect.objectContaining({ name: 'Grant', on: [expect.any(String)] })] });
+      expect(s.confirmed).toHaveLength(1);
+      await until(async () => (await s.call<NonNullable<typeof now>>('/hub/api/yours')).body.computers.some((c) => c.online), 60_000, 'the seat to be connected to the laptop again');
 
       const id = asked.body.workspaces[0]!.id;
       const copied = await s.call<{ workspace: { id: string; name: string; peers: boolean } }>(`/hub/api/yours/${id}`, { method: 'POST' });

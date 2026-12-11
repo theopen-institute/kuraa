@@ -87,6 +87,8 @@ export interface YourServerPeople {
 
 /** Whether a server of yours answered just now (0520), with your role there as it said. */
 export interface YourServerStatus {
+  /** Its name as now kept (0645): as it said just now, where it says one. */
+  name?: string;
   reached: boolean;
   role: 'owner' | 'admin' | null;
   /** Why it was not reached; or, reached, what it refused. */

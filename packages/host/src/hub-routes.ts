@@ -70,7 +70,7 @@ export interface HubOwn {
   heldHere(): Promise<HeldHere[]>;
   heldWorkspaceIds(): Promise<Set<string>>;
   /** What a seat's person's browser said of their workspaces (0583), kept as your computers' answer is. */
-  seatAnswered(list: SeatOffered[]): void;
+  seatAnswered(list: SeatOffered[]): Promise<void>;
   keysHere(): Promise<unknown>;
   signInAgain(line: string): Promise<unknown>;
   log(m: string): void;
@@ -430,7 +430,7 @@ const yoursRoutes: HubRoute[] = [
     const b = await readBody(req);
     const list = readSeatOffered(b.workspaces);
     if (!list) throw new HttpError(400, 'Your workspaces, each its id, its name and where it is (workspaces)');
-    own.seatAnswered([...list].sort((x, y) => x.name.localeCompare(y.name) || (x.id < y.id ? -1 : 1)));
+    await own.seatAnswered(list);
     return send(res, 200, await hub.yoursNow());
   }),
   // One of them copied here: on a seat, by what your browser opened it with (0583), no computer of yours asked for it.

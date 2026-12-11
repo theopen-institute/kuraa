@@ -80,7 +80,10 @@
   .corkboard-rows-head > :first-child, .corkboard-row-title { grid-column: 1 / -1; }
   .corkboard-row-synopsis { padding-left: 0; }
 }
-/* A touch screen: no hover to show where the outline's fields are, so they are shown faintly. */
+/* A touch screen: no hover to show where the outline's fields are, so they are shown faintly. The view is the app's
+   controls, not text (0342): its head, cards and rows select none of their words; a synopsis edited, or an outline's
+   field, keeps its own long press, as the client's styles give it back to what is typed in. */
 @media (hover: none) {
+  .corkboard-view { -webkit-user-select: none; user-select: none; }
   .corkboard-rows input { border-color: color-mix(in srgb, var(--border) 70%, transparent); border-radius: var(--r-4); }
 }

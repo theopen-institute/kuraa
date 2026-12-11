@@ -58,6 +58,9 @@ button {
 }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); width: 100%; padding: 10px 14px; }
 button.link { border: none; padding: 0; color: var(--accent); background: none; }
+/* A link that looks as the page's main button (0642: Open in Kuraa). */
+a.button.primary { display: block; text-align: center; text-decoration: none; border-radius: 8px; background: var(--accent); color: var(--accent-text); padding: 10px 14px; font-weight: 500; }
+.code-inline { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 0.1em; }
 button:disabled { opacity: 0.6; cursor: default; }
 .stack { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
 .row { display: flex; gap: 8px; align-items: center; justify-content: space-between; }

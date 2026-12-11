@@ -23,6 +23,13 @@ which row it was, and the field it was typed in stayed below, so each new docume
 - **They take their places** when the sort or the filters change, when a row is dragged or moved by Alt+↑/↓ (the order
   shown is then the folder's again), and when the set is left. Nothing is written for any of this: it is the list's
   own, for as long as it is open.
+- **Shown at once** (later, at the owner's request: on the web it took a second to appear, the title gone from the field
+  before its row came). Enter empties the field, which stays usable for the next, and shows the row straight away,
+  faint, while the host makes the document; then as the document the host made, its title and what the filters set,
+  in the same place. Several typed quickly are made in turn, in the order typed. An answer to a list asked before a
+  document was made no longer takes its row away until the next answer brings it back: the row is kept over each
+  answer until one has it, or one asked after it was made has come. If making it fails, the row goes, the warning
+  says why, and the title is put back in the field when nothing else is being typed there.
 
 ## Not done
 

@@ -32,7 +32,7 @@ everyone reads everything; only admins invite people, remove devices, make other
 members or take them out, and say who may change a file or folder (Workspace settings' **Permissions**, below its **Groups**; a
 file's or folder's **Permissions…**, or `pnpm host rule chapters/ Ada group:editors`; `rules` lists
 them, `group` manages groups). Where nothing is said, anyone may change it. A document you may not
-change opens read only, saying who may; you can still select its words and comment on them, as yours. A change by anyone else (made outside the app) is kept out
+change opens read only, marked **Read only** at its top right, its tooltip saying who may; you can still select its words and comment on them, as yours. A change by anyone else (made outside the app) is kept out
 where it comes in: every device's merge keeps its own version of the file, and the change stays in
 the file's history, listed as *not kept*, to read and for someone who may change it to restore; its
 maker is told ([0072](../decisions/0072-ranks-devices-and-changes-not-kept.md)). Changes to the
@@ -52,8 +52,8 @@ change past the rules. How every device works the policy out, and how it travels
 only the people an admin chooses, at the top of Workspace settings' **Permissions**. Choosing changes no
 one's say at once (everyone in it then is ticked); an admin unticks whoever should only read, and an invite
 link says **Read and change** or **Only read** for whoever joins by it. Someone who only reads sees
-everything and comments, as theirs, but whatever they change reaches no one else; above each document they
-are told so, and which admin to ask. Admins can always change things. Whoever joins by a link made before
+everything and comments, as theirs, but whatever they change reaches no one else; each document is marked
+**Read only** at its top right, its tooltip saying which admin to ask ([0639](../decisions/0639-read-only-a-quiet-mark.md)). Admins can always change things. Whoever joins by a link made before
 the choice can only read until they are ticked. Behind it is an ordinary group (`can-change`) and the
 whole workspace's Default permission naming it and the admins, which the app shows as people ticked;
 where the Default permission names anyone else, it says so and leaves it to that permission. Wherever you
@@ -70,7 +70,7 @@ comes back by signing in again on it. Workspace settings list recent removals; e
 it so far and who not yet ([0503](../decisions/0503-people-said-by-their-dots.md)).
 
 **Permissions** are on files and folders ([0069](../decisions/0069-permissions-on-files-and-folders.md)):
-a file's or folder's **Permissions…** (its right-click menu, or a document's ⋯ menu) say who can
+a file's or folder's **Permissions…** (its right-click menu, or beside a document's name in **Document settings**) say who can
 read it and who can change it, each its own or as the folder above says (the nearest up the tree
 counts). Who can change anything is the admins' to say; who reads a file, whoever may change it;
 who reads a folder (and so what is made in it, which goes straight to its readers), the admins'.
@@ -213,22 +213,19 @@ asked, on each, to be **kept only here**: the others let theirs go as they learn
 as you from another device**, folded beside it, shows this device's words (or takes your identity's line
 pasted, which holds it here), and asks once more before it replaces an identity already here. A device
 without your identity's key asks for its line, pasted for that one act, where something needs it.
-**Or a server keeps it** ([0611](../decisions/0611-server-held-identities.md)), where one offers accounts: **Sign in
-with an email address…** (in *Sign in here*, and in the welcome) signs in with your address and a password, or makes an
-account (the address proved by a passcode mailed to it), and the server vouches for each device you sign in on; a
-forgotten password is reset by a passcode, at once. Whoever runs that server could act as you: it is your choice.
-Where something needs your identity's key, your account's password is asked for instead of its line: the server lends
-the key for that one act. **Change its address…**, beside the server's name, moves the account to another address of
-yours, proved by a passcode.
+**Or a server keeps it** ([0611](../decisions/0611-server-held-identities.md),
+[0643](../decisions/0643-passkeys-not-passwords.md)), where one offers accounts: **Sign in with a server account…** (in
+*Sign in here*, and as *Use a server account* in the welcome) takes the server's address and opens its page in your browser, where you approve
+with your account's passkey, or make the account (your address proved by a passcode mailed to it, then a passkey made);
+the page sends you back to Kuraa, or shows a code to type there. There is no password. The server vouches for each
+device you sign in on. Whoever runs that server could act as you: it is your choice. Where something needs your
+identity's key, Kuraa asks you to confirm with your passkey on the server's page instead of pasting its line: the
+server lends the key for that one act. A lost passkey is replaced the same way, by a passcode to your address.
+**Change its address…**, beside the server's name, moves the account to another address of yours, proved by a
+passcode, and confirmed with your passkey.
 **Move your identity to a server account…** takes one held on this device there (your recovery key stays yours), and
 **Keep your identity on this device instead…** takes it back, to keys only this device has, the account deleted; so
-does recovering your identity with your recovery key, where the account kept it.
-**Or a vault the server cannot open** ([0620](../decisions/0620-a-vault-the-server-cannot-open.md)): where the server
-offers it, making an account or moving your identity to one asks **Who can open it**, the server or *only you*. In a
-vault, your identity's key is sealed on your device with your password, which never leaves it; each device opens the
-vault with the password where it needs the key, signing in the same way. A forgotten password cannot be reset: your
-recovery key takes your identity back, and the vault is deleted. **Change its password…** sits beside the server's
-name. From the command line, `pnpm host
+does recovering your identity with your recovery key, where the account kept it. From the command line, `pnpm host
 person [create | export | import | recovery [saved] | recover <recovery key> | revoke <key>]`;
 `pnpm host signing-key` prints this computer's signing key, to add to GitHub as a signing key.
 

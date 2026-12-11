@@ -1,4 +1,4 @@
-// OPAQUE's steps (@serenity-kit/opaque), for pairing words (0171) and for vaults a server cannot open (0620). The
+// OPAQUE's steps (@serenity-kit/opaque), for pairing words (0171). The
 // library is WebAssembly, which an iPhone's host has none of (Bare, V8 without a JIT): there its steps run in the app's
 // render page (0300), whose WebKit compiles it, by a runner the host is given. The steps are the same either way.
 import type * as Opaque from '@serenity-kit/opaque';

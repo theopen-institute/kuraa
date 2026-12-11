@@ -18,7 +18,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { ServerPart } from './hub-server.js';
 import { existsSync } from 'node:fs';
-import { chmod, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readFile, rename, rm, statfs, writeFile } from 'node:fs/promises';
 import { request } from 'node:http';
 import { createServer as createTcpServer } from 'node:net';
 import { homedir, hostname } from 'node:os';
@@ -39,6 +39,7 @@ import { fromAcme, fromFiles, type Certificates } from './tls.js';
 import { Web } from './web.js';
 import { apnsSender, PushRelay, type PushOptions, type PushSender } from './push.js';
 import { Accounts } from './accounts.js';
+import { SETTING_KEYS, ServerSettingsFile, type ServerSettings, type SettingKey } from './settings.js';
 import { smtpMailer, type Mailer } from './mail.js';
 export { Accounts, emailOf, type AccountShown } from './accounts.js';
 export type { Mail, Mailer } from './mail.js';
@@ -79,6 +80,13 @@ export interface ServerOptions {
   log?: (m: string) => void;
   /** How long it keeps its copy of a workspace it was taken out of, in days (0121: a week by default). */
   keepRemovedDays?: number;
+  /** What it is called to people (`--name`, or set from the app: 0638): its pairing words, its sign-in page, the app. */
+  name?: string;
+  /**
+   * Its settings as its owner changes them from the app (0638, settings.ts): which its command line gave (and so are
+   * fixed there), what it started with, and how it restarts where a service starts it again. None: shown, not changed.
+   */
+  settings?: { fixed: SettingKey[]; applied: ServerSettings; released: boolean; restart?: () => void };
   /** The release it runs, and how it updates itself: said in server.json, for `server status` (0112). */
   version?: string | null;
   updates?: 'off' | 'on';
@@ -132,11 +140,11 @@ export interface WebSideOptions {
   /** The wake relay (0400): the app's push key, where this server is the one that holds it (`--push-key` …). */
   push?: PushOptions;
   /**
-   * Accounts (0611: `--accounts`): people may keep their identity here, in the server's control, and sign in with an
-   * email address and a password. Mail by SMTP (`--smtp`, `--mail-from`), or a test's mailer; addresses only at `domains`
+   * Accounts (0611: `--accounts`): people may keep their identity here, in the server's control, and sign in with a
+   * passkey made on its page (0643). Mail by SMTP (`--smtp`, `--mail-from`), or a test's mailer; addresses only at `domains`
    * (`--account-domains`), or any.
    */
-  accounts?: { smtp?: string; mailFrom?: string; domains?: string[]; mailer?: Mailer };
+  accounts?: { smtp?: string; mailFrom?: string; domains?: string[]; mailer?: Mailer; /** Only those its owner invites (0642). */ byInvitation?: boolean };
   /** Tests: how pushes are sent, in place of Apple's service. */
   pushSender?: PushSender;
   /** Tests: how soon a seat stops unused, and its hosts' timings. */
@@ -277,8 +285,30 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
   // Its people (0442, 0451, 0456): its owner and admins, who hand it workspaces from their own computers. Not started
   // (no DHT): said, and the server goes on, taking workspaces by `server join` as before; `server pair` tries again,
   // and offers no words while it is not listening.
-  const pairedName = o.web?.name ?? o.web?.domain ?? o.publicAddress ?? hostname().replace(/\.local$/, '');
+  const pairedName = o.name ?? o.web?.name ?? o.web?.domain ?? o.publicAddress ?? hostname().replace(/\.local$/, '');
+  // Its settings (0638): shown to its owner and admins, changed by its owner, in effect as it next starts.
+  const settings = new ServerSettingsFile({
+    data,
+    fixed: o.settings?.fixed ?? [...SETTING_KEYS],
+    applied: o.settings?.applied ?? {},
+    web: !!o.web,
+    released: o.settings?.released ?? false,
+    ...(o.settings?.restart ? { restart: o.settings.restart } : {}),
+    log: o.log,
+  });
+  // Its accounts (0611), where its web side keeps them: made below, asked of by its owner and admins (0642).
+  let accounts: Accounts | null = null;
   const paired = new Paired({
+    settings,
+    accounts: () => accounts,
+    about: async () => ({
+      release: o.version ?? null,
+      started: part.started,
+      service: !!o.settings?.restart,
+      disk: await statfs(data).then((f) => ({ free: f.bavail * f.bsize, total: f.blocks * f.bsize }), () => null),
+      workspaces: await part.status(),
+    }),
+    leave: async (workspace) => void (await hub.hub.remove(workspace)),
     data,
     signing,
     name: pairedName,
@@ -327,7 +357,6 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
         o.log?.('web: the wake relay is on (/push/)');
       }
       // Accounts (0611), where whoever runs it offers them: mail is how an address is proved, so none without it.
-      let accounts: Accounts | null = null;
       if (w.accounts) {
         const a = w.accounts;
         let send = a.mailer;
@@ -337,8 +366,8 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
           mail = smtp;
           send = smtp.send;
         }
-        accounts = new Accounts({ file: join(data, 'accounts.json'), mail: send, serverKey: key, name, origin, domains: a.domains, log: o.log });
-        o.log?.(`web: accounts are on${a.domains?.length ? `, for addresses at ${a.domains.join(', ')}` : ''}: identities kept here, in its control`);
+        accounts = new Accounts({ file: join(data, 'accounts.json'), mail: send, serverKey: key, name, origin, domains: a.domains, ...(a.byInvitation ? { byInvitation: true } : {}), log: o.log });
+        o.log?.(`web: accounts are on${a.domains?.length ? `, for addresses at ${a.domains.join(', ')}` : ''}${a.byInvitation ? ', by invitation alone' : ''}: identities kept here, in its control`);
       }
       site = new Web({ accounts, push: relay, domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, seats, server: hub.hub, serverKey: key, secret: createHash('sha256').update('kuraa-web\0').update(signing.secretKey).digest(), name, release: o.version ?? null, log: o.log });
       const at = await site.start();

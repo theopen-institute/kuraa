@@ -15,7 +15,7 @@
 // Everything else, with a session, is their seat's hub: passed to it, HTTP and the rooms' WebSocket,
 // with its access code, which the browser never sees. The page and requests that change anything must
 // come from this origin; a session is a cookie (HttpOnly, Secure, SameSite), its token kept hashed.
-import { createHmac, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createServer as createHttp, globalAgent, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
@@ -28,9 +28,9 @@ import crypto from 'hypercore-crypto';
 import { createProxyServer } from 'http-proxy-3';
 import ipaddr from 'ipaddr.js';
 import proxyaddr from 'proxy-addr';
-import type { Seats, SeatEntry, Session } from './seats.js';
+import type { Passkey, Seats, SeatEntry, Session } from './seats.js';
 import type { PushRelay } from './push.js';
-import { AccountRefused, type Accounts } from './accounts.js';
+import { AccountRefused, type Account, type Accounts } from './accounts.js';
 import { SESSION_MOST_MS } from './seats.js';
 
 export interface WebOptions {
@@ -113,7 +113,7 @@ function keepAtMost<K, V>(map: Map<K, V>, key: K, value: V, most = PENDING_MOST)
  * once, were both refused, and their codes given up.
  */
 const counted = (path: string, method: string) =>
-  path === '/pair' || /^\/pair\/[^/]+\/account$/.test(path) ? method === 'POST' : /^\/(signin|join|recover|confirm|approve-here)(\/|$)/.test(path);
+  path === '/pair' ? method === 'POST' : /^\/(signin|join|recover|confirm|approve-here)(\/|$)/.test(path);
 /**
  * How lately someone must have shown it is them (signed in, or their passkey used again) to change how their seat is
  * signed in to: a passkey added or removed, a browser approved, a key kept. A page left open, or a cookie taken, is not
@@ -158,6 +158,8 @@ interface Asked {
   shared?: boolean;
   /** Their passkey asked for again, by a session of this seat (`/confirm`): not a question a passkey is made by. */
   confirm?: true;
+  /** An account's passkey asked for (0643): answered by one of an account's, not a seat's. */
+  account?: true;
   /** A recovery in the browser, checked and waiting for its passkey (0453, H3): taken only once that is made. */
   recovery?: { events: unknown; seatVouch: unknown; present: unknown };
 }
@@ -254,23 +256,52 @@ export class Web {
     return send(res, 404, { error: 'No such call' });
   }
 
-  /** An account's calls (0611), each a POST of JSON. */
+  /**
+   * An account's calls (0611, 0643), each a POST of JSON: some asked by a person's app (an ask, and what its grant lets
+   * it do), some by this server's own page (a passcode, an invitation, a passkey made or used for an account).
+   */
   private async account(req: IncomingMessage, res: ServerResponse, accounts: Accounts, call: string, method: string): Promise<void> {
     if (method !== 'POST') return send(res, 405, { error: 'POST' });
     try {
       const body = await readJson(req);
       switch (call) {
+        // The page's (or, for a new address, the app's): a passcode mailed, and typed.
         case '/passcode':
-          return send(res, 202, await accounts.passcode(body.email, body.reset === true ? 'reset' : 'make'));
+          return send(res, 202, await accounts.passcode(body.email, body.address === true ? 'address' : 'any'));
         case '/confirm':
           return send(res, 200, await accounts.confirm(body.id, body.code));
-        case '/create':
-          return send(res, 201, await accounts.create(body));
+        // An invitation's link (0642), on the page: a proof of the address, as a passcode confirmed gives.
+        case '/invitation':
+          return send(res, 200, await accounts.acceptInvitation(body));
+        // An app's ask (0643), and what the page shows of it.
+        case '/ask':
+          return send(res, 201, accounts.ask(body));
+        case '/ask/show':
+          return send(res, 200, await accounts.askShown(body.ask));
+        // The page: an account's passkey asked for (to approve an app's ask, or sign a browser in), and checked.
+        case '/passkey/use':
+          return send(res, 200, await this.accountAuthentication(accounts, body.ask));
+        case '/passkey/used': {
+          const { account, passkey } = await this.accountPasskey(accounts, body.challenge, body.response);
+          return await this.withAccount(req, res, accounts, account, passkey, body);
+        }
+        // The page: a passkey made for an account, by an address proved: a new account, a passkey lost, or a move here.
+        case '/passkey/new':
+          return send(res, 200, await this.accountRegistration(accounts, body.proof));
+        case '/passkey/made': {
+          const said = accounts.proofSays(body.proof);
+          if (!said || said.purpose === 'address') throw new AccountRefused(401, 'Confirm your address again: ask for a new passcode');
+          const { passkey } = await this.registered(typeof body.challenge === 'string' ? body.challenge : '', body.response, req);
+          // Moving an identity here (0643): approved by its new address, the passkey kept with the account once moved.
+          if (said.purpose === 'make' && typeof body.app === 'string' && (await accounts.askShown(body.app)).for === 'move-in') {
+            return send(res, 200, await accounts.approveMoveIn(body.app, body.proof, passkey));
+          }
+          const account = said.purpose === 'make' ? await accounts.create(body, passkey) : await accounts.addPasskey(body.proof, passkey);
+          return await this.withAccount(req, res, accounts, account, passkey, body);
+        }
+        // An app's, each with its grant.
         case '/signin':
           return send(res, 200, await accounts.signIn(body));
-        case '/reset':
-          await accounts.reset(body);
-          return send(res, 200, { ok: true });
         case '/you':
           return send(res, 200, await accounts.keepYou(body));
         case '/move-in/start':
@@ -290,26 +321,6 @@ export class Web {
           return send(res, 200, { ok: true });
         case '/remove':
           return send(res, 200, await accounts.remove(body));
-        // Vaults this server cannot open (0620): OPAQUE's registration and login, the vault kept, deleted, its address.
-        case '/vault/register/start':
-          return send(res, 200, await accounts.vaults.registerStart(body));
-        case '/vault/register/finish':
-          return send(res, 201, await accounts.vaults.registerFinish(body));
-        case '/vault/open/start':
-          return send(res, 200, await accounts.vaults.openStart(body));
-        case '/vault/open/finish':
-          return send(res, 200, await accounts.vaults.openFinish(body));
-        case '/vault/keep':
-          await accounts.vaults.keep(body);
-          return send(res, 200, { ok: true });
-        case '/vault/remove':
-          return send(res, 200, await accounts.vaults.remove(body));
-        case '/vault/email':
-          return send(res, 200, await accounts.vaults.changeEmail(body));
-        case '/vault/you':
-          return send(res, 200, await accounts.vaults.keepYou(body));
-        case '/vault/openings':
-          return send(res, 200, await accounts.vaults.openings(body));
       }
       return send(res, 404, { error: 'No such call' });
     } catch (e) {
@@ -317,9 +328,73 @@ export class Web {
         if (typeof e.more.retryAfter === 'number') res.setHeader('retry-after', String(e.more.retryAfter));
         return send(res, e.status, { error: e.message, ...e.more });
       }
-      if (e instanceof Refused) return send(res, e.status, { error: e.message });
+      if (e instanceof Refused) return send(res, e.status, { error: e.message, ...e.more });
       throw e;
     }
+  }
+
+  /**
+   * An account's passkey asked for on the page (0643): for an app's ask naming an identity, one of that account's own;
+   * else any (the browser finds it: no address to type). User verification asked for: it lends the identity's key.
+   */
+  private async accountAuthentication(accounts: Accounts, ask: unknown): Promise<{ challenge: string; options: unknown }> {
+    const only = typeof ask === 'string' ? await accounts.askPasskeys(ask) : null;
+    if (only && !only.length) throw new AccountRefused(409, 'Your account has no passkey yet: use your email address', { noPasskey: true });
+    const options = await generateAuthenticationOptions({
+      rpID: this.o.domain,
+      userVerification: 'required',
+      ...(only ? { allowCredentials: only.map((p) => ({ id: p.id, ...(p.transports ? { transports: p.transports } : {}) })) } : {}),
+    });
+    const challenge = randomBytes(16).toString('base64url');
+    keepAtMost(this.asked, challenge, { challenge: options.challenge, created: Date.now(), account: true });
+    return { challenge, options };
+  }
+
+  /** An account's passkey used on the page, checked against the question asked: the account, and the passkey as kept. */
+  private async accountPasskey(accounts: Accounts, challenge: unknown, response: unknown): Promise<{ account: Account; passkey: Passkey }> {
+    const asked = typeof challenge === 'string' ? this.asked.get(challenge) : undefined;
+    if (typeof challenge === 'string') this.asked.delete(challenge);
+    const r = response as AuthenticationResponseJSON | undefined;
+    if (!asked?.account || Date.now() - asked.created > PENDING_MS || !r || typeof r.id !== 'string') throw new Refused(400, 'This took too long: start again');
+    const found = await accounts.byCredential(r.id);
+    if (!found) throw new Refused(403, 'This passkey does not sign in to an account here (removed, or made for another server): use your email address');
+    const v = await verifyAuthenticationResponse({
+      response: r, expectedChallenge: asked.challenge, expectedOrigin: this.o.origin, expectedRPID: this.o.domain, requireUserVerification: true,
+      credential: { id: found.passkey.id, publicKey: new Uint8Array(Buffer.from(found.passkey.publicKey, 'base64url')), counter: found.passkey.counter, ...(found.passkey.transports ? { transports: found.passkey.transports } : {}) },
+    }).catch(() => ({ verified: false as const, authenticationInfo: null }));
+    if (!v.verified || !v.authenticationInfo) throw new Refused(403, 'The passkey was not accepted');
+    await accounts.usedPasskey(found.account, found.passkey.id, v.authenticationInfo.newCounter);
+    return found;
+  }
+
+  /** The options a browser makes an account's passkey by (0643), for the address a proof says (not used up yet). */
+  private async accountRegistration(accounts: Accounts, proof: unknown): Promise<{ challenge: string; options: unknown }> {
+    const said = accounts.proofSays(proof);
+    if (!said || said.purpose === 'address') throw new AccountRefused(401, 'Confirm your address again: ask for a new passcode');
+    const options = await generateRegistrationOptions({
+      ...this.rp(),
+      userName: said.email,
+      userDisplayName: said.email,
+      // One for each address: a passkey made again on the same device takes the place of the one before there.
+      userID: new Uint8Array(createHash('sha256').update(`kuraa-account:${said.email}`).digest()),
+      attestationType: 'none',
+      authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+      // PRF, as a seat's (0174): the same passkey seals the person's keys in a browser they sign in to with it.
+      extensions: { prf: {} } as AuthenticationExtensionsClientInputs,
+    });
+    const challenge = randomBytes(16).toString('base64url');
+    keepAtMost(this.asked, challenge, { challenge: options.challenge, created: Date.now() });
+    return { challenge, options };
+  }
+
+  /**
+   * What an account's passkey, used or made on the page, was for: an app's ask approved (its code, to give back), or a
+   * browser's code (`pair`) approved by the account and signed in with that passkey; else just whose it is.
+   */
+  private async withAccount(req: IncomingMessage, res: ServerResponse, accounts: Accounts, account: Account, passkey: Passkey, body: Record<string, unknown>): Promise<void> {
+    if (typeof body.app === 'string') return send(res, 200, await accounts.approve(body.app, account));
+    if (typeof body.pair === 'string') return this.pairByAccount(req, res, accounts, body.pair, account, passkey);
+    return send(res, 200, { name: account.name, email: account.email });
   }
 
   private secret: Buffer | null = null;
@@ -547,7 +622,7 @@ export class Web {
     const c = v.registrationInfo.credential;
     // One credential, one place (0453, L3): a passkey whose id another seat has would take its sign-ins (findPasskey
     // finds the first), so it is refused here, before anything it was made for is done.
-    if (await this.o.seats.findPasskey(c.id)) throw new Refused(400, 'This passkey is already used to sign in here: make a new one');
+    if ((await this.o.seats.findPasskey(c.id)) || (await this.o.accounts?.byCredential(c.id))) throw new Refused(400, 'This passkey is already used to sign in here: make a new one');
     return {
       asked,
       passkey: { id: c.id, publicKey: Buffer.from(c.publicKey).toString('base64url'), counter: c.counter, ...(c.transports ? { transports: c.transports } : {}), created: Date.now(), lastUsed: Date.now(), label: labelOf(req) },
@@ -592,9 +667,6 @@ export class Web {
         this.pairings.delete(pair[1]!);
         return send(res, 200, { ok: true });
       }
-      // Signed in with an account instead (0611): the identity this server keeps approves the code itself.
-      const byAccount = /^\/pair\/([A-Za-z0-9_-]{22})\/account$/.exec(path);
-      if (byAccount && method === 'POST') return await this.pairByAccount(req, res, byAccount[1]!);
       if (pair && !pair[2] && method === 'GET') {
         const p = this.pairings.get(pair[1]!);
         if (!p) return send(res, 404, { error: 'This code is no longer waiting: start again' });
@@ -648,6 +720,8 @@ export class Web {
         const r = response as AuthenticationResponseJSON | undefined;
         if (!asked || !r || typeof r.id !== 'string') return send(res, 400, { error: 'This took too long: start again' });
         const found = await this.o.seats.findPasskey(r.id);
+        // An account's passkey (0643) not yet signed in to a place here: by “I have an account here”, which makes it one.
+        if (!found && (await this.o.accounts?.byCredential(r.id))) return send(res, 409, { error: 'This is your account’s passkey: sign in with it under “I have an account here” the first time', account: true });
         if (!found) return send(res, 403, { error: 'This passkey does not sign in to this server (removed, or made for another)' });
         const v = await verifyAuthenticationResponse({
           response: r, expectedChallenge: asked.challenge, expectedOrigin: this.o.origin, expectedRPID: this.o.domain, requireUserVerification: false,
@@ -1004,29 +1078,33 @@ export class Web {
   }
 
   /**
-   * A browser's code approved by an account here (0611), by its address and password: the identity this server keeps
-   * vouches for the seat's key (and the browser's own key, where it made one), as the app would approving the code;
-   * the page then makes a passkey, or (a shared computer) is signed in for this visit, as after any approval.
+   * A browser's code approved by an account here (0611), its passkey used or made on the page (0643): the identity this
+   * server keeps vouches for the seat's key (and the browser's own key, where it made one), as the app would approving
+   * the code, and the browser is signed in with that passkey, which signs in to the seat from then on too (one passkey
+   * for a person here, not two). The page then seals its keys with it, or (a shared computer) keeps them for the tab.
    */
-  private async pairByAccount(req: IncomingMessage, res: ServerResponse, id: string): Promise<void> {
-    const accounts = this.o.accounts;
-    if (!accounts) return send(res, 404, { error: 'This server keeps no accounts' });
+  private async pairByAccount(req: IncomingMessage, res: ServerResponse, accounts: Accounts, id: string, account: Account, passkey: Passkey): Promise<void> {
     const p = this.pairings.get(id);
     if (!p || p.seat) return send(res, 404, { error: 'This code is no longer waiting: start again' });
     if (tooOld(p)) return send(res, 410, { error: TOO_OLD });
-    const { email, password } = await readJson(req);
     try {
-      const got = await accounts.vouchSeat({ email, password }, async (person) => {
-        if (!(await this.o.server.workspacesOf(person)).length) throw new AccountRefused(403, `None of the workspaces on ${this.o.name} has you in`);
+      const got = await accounts.vouchSeat(account, async (person) => {
+        if (!(await this.o.server.workspacesOf(person)).length) throw new AccountRefused(403, `None of the workspaces on ${this.o.name} has you in yet: once one does, sign in here; in the Kuraa app, you can sign in now`);
         return this.o.seats.keyFor(person, p.pending);
       }, p.present);
       const seat = await this.o.seats.approve(got.vouched, p.pending, forSeat(got.you));
       // Approved meanwhile, by another (0473 L9): the first approval stands.
       if (p.seat) return send(res, 409, { error: 'That browser was approved meanwhile' });
-      if (got.presentProof) p.presentProof = got.presentProof;
       p.seat = seat.id;
+      this.pairings.delete(p.id);
+      const elsewhere = await this.o.seats.findPasskey(passkey.id);
+      if (elsewhere && elsewhere.seat.id !== seat.id) return send(res, 409, { error: 'This passkey signs in to another place here' });
+      if (!elsewhere) await this.o.seats.addPasskey(seat.id, { ...passkey, ...(p.present ? { present: p.present } : {}) });
+      const v = await this.o.seats.vouched(seat.id);
+      const present = got.presentProof && v && p.present ? { present: { id: v.id, name: v.name, personKey: v.personKey, proof: got.presentProof } } : {};
+      await this.signIn(res, seat, req, p.shared === true, { credential: passkey.id, ...(p.shared ? (p.present ? { present: p.present } : {}) : { made: true }) });
       this.log(`${seat.name} signed in to a browser with their account`);
-      return send(res, 200, { ok: true });
+      return send(res, 200, { state: p.shared ? 'signed-in' : 'account', name: seat.name, credential: passkey.id, ...present });
     } catch (e) {
       if (e instanceof AccountRefused) return send(res, e.status, { error: e.message, ...e.more });
       return send(res, 409, { error: (e as Error).message });

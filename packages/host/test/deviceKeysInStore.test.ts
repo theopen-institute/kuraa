@@ -67,10 +67,10 @@ describe('this device’s own keys in the key store (0576)', () => {
   it('keeps the secret halves in the store under the app, the files keeping the public halves and the names', async () => {
     const { kept } = underApp('people/ada/');
     const signing = await signingKey();
-    expect(onFile(signingFile())).toEqual({ publicKey: hex(signing.publicKey), keyStore: `people/ada/signing/${hex(signing.publicKey)}` });
+    expect(onFile(signingFile())).toEqual({ publicKey: hex(signing.publicKey), keyStore: `people/ada/signing/${hex(signing.publicKey)}`, format: 1 });
     expect(kept.get(`people/ada/signing/${hex(signing.publicKey)}`)).toBe(hex(signing.secretKey));
     const box = await boxKeys();
-    expect(onFile(boxFile())).toEqual({ publicKey: hex(box.publicKey), keyStore: `people/ada/box/${hex(box.publicKey)}` });
+    expect(onFile(boxFile())).toEqual({ publicKey: hex(box.publicKey), keyStore: `people/ada/box/${hex(box.publicKey)}`, format: 1 });
     expect(kept.get(`people/ada/box/${hex(box.publicKey)}`)).toBe(hex(box.secretKey));
     const key = await ensureSealKey();
     const ring = onFile(sealKeyFile());
@@ -100,7 +100,7 @@ describe('this device’s own keys in the key store (0576)', () => {
     expect(hex((await signingKey()).secretKey)).toBe(hex(signing.secretKey));
     expect(hex((await boxKeys()).secretKey)).toBe(hex(box.secretKey));
     expect(hex((await readSealKey())!)).toBe(old);
-    expect(onFile(signingFile())).toEqual({ publicKey: hex(signing.publicKey), keyStore: `signing/${hex(signing.publicKey)}` });
+    expect(onFile(signingFile())).toEqual({ publicKey: hex(signing.publicKey), keyStore: `signing/${hex(signing.publicKey)}`, format: 1 });
     expect(onFile(boxFile())).not.toHaveProperty('secretKey');
     expect(onFile(sealKeyFile())).not.toHaveProperty('current');
     expect(existsSync(join(dir, 'you-seal.key'))).toBe(false);
@@ -229,7 +229,7 @@ describe('this device’s own keys in the key store (0576)', () => {
     // The holder elsewhere: another identity, kept in a folder of its own.
     const holder = await createPerson('Ada', join(mkdtempSync(join(tmpdir(), 'kuraa-holder-')), 'person.json'));
     await keepVouched(vouchFor(holder, hex(asked.key.publicKey)), asked);
-    expect(onFile(signingFile())).toEqual({ publicKey: hex(asked.key.publicKey), keyStore: `signing/${hex(asked.key.publicKey)}` });
+    expect(onFile(signingFile())).toEqual({ publicKey: hex(asked.key.publicKey), keyStore: `signing/${hex(asked.key.publicKey)}`, format: 1 });
     expect(s.kept.get(`signing/${hex(asked.key.publicKey)}`)).toBe(hex(asked.key.secretKey));
     expect(s.kept.has(`signing/${hex(had.publicKey)}`)).toBe(false);
   });

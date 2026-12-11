@@ -1,13 +1,13 @@
 {
   "name": "@kuraa-writer/menu-bar",
   "version": "0.1.0",
-  "description": "Kuraa's commands in the app's own menu bar, where the device has one (0369, step 4).",
+  "description": "What can be done in the window in front, in the app's own menu bar, where the device has one (0369, step 4); the app keeps its own items for its windows and accounts.",
   "private": true,
   "type": "module",
   "kuraa": {
     "id": "menu-bar",
-    "label": "System menu bar",
-    "description": "Kuraa’s commands in the app’s own menu bar, where the device has one: a computer’s.",
+    "label": "Commands in the menu bar",
+    "description": "What you can do in the window in front, in your computer’s menu bar: New Document, Back and Forward, what can be done to the open document, and each component’s commands. When it’s off, the menu bar keeps only the app’s own items; the window’s commands stay in the command palette and on their keys.",
     "scope": "device",
     "category": "system",
     "onByDefault": true,

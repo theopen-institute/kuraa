@@ -33,6 +33,8 @@
    edited (a row of them between every two, always, would crowd the text). */
 @media (hover: none) {
   .onetext-open, .onetext-section:focus-within > .onetext-seam { opacity: 1; }
+  /* Its head is the app's controls, not text (0342); the documents under it are read, and keep their long press. */
+  .onetext-head { -webkit-user-select: none; user-select: none; }
 }
 .onetext-waiting { box-sizing: content-box; max-width: var(--doc-width, var(--doc-column)); margin: 0 auto; padding: 0 var(--sp-32); min-height: 9rem; display: flex; flex-direction: column; gap: var(--sp-6); }
 .onetext-waiting-title { font-size: 2em; font-weight: 700; }

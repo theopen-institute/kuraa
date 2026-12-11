@@ -1,30 +1,36 @@
-// Accounts a server keeps (docs/decisions/0611-server-held-identities.md): identities in server control, beside those
-// in their people's control. The server holds the identity's key (0454: the one place that holds it), and an email
-// address and a password let a device in:
+// Accounts a server keeps (docs/decisions/0611-server-held-identities.md, 0643): identities in server control, beside
+// those in their people's control. The server holds the identity's key (0454: the one place that holds it), and its
+// person signs in with a passkey made on this server's page (0643: no passwords), or a passcode mailed to the address:
 //
-// - Made here: the address proved by a passcode mailed to it (eight digits, ten minutes, five tries), then a name and a
-//   password; the identity is made here, its key and its recovery key kept here, and the device making it vouched for.
-// - Signing in on another device: the address and the password; the server vouches for the device's own signing key,
-//   as the device holding an identity does when its words are typed (0454: Add a device…), and hands it the person's
-//   settings' workspace, as the first device of theirs handed it here.
-// - A password forgotten: a passcode to the address, and a new password, at once. Whoever runs the server, or reads the
-//   address's mail, can act as its person: the trust this way of keeping an identity asks for, said where it is chosen.
+// - Made on the server's page (apps/web auth.ts): the address proved by a passcode mailed to it (eight digits, ten
+//   minutes, five tries) or by an invitation (0642), then a name and a passkey; the identity is made here, its key and
+//   its recovery key kept here.
+// - A device of theirs signing in (the app): it asks the server (an *ask*), opens the server's page in a browser, where
+//   its person uses their passkey (or proves the address and makes one), and the page hands back a one-time code
+//   (`kuraa://account?…`, or typed); the app gives that code with the secret only it holds (a *grant*), and the server
+//   vouches for the device's own signing key, as the device holding an identity does when its words are typed (0454),
+//   and hands it the person's settings' workspace. The same for an act needing the identity's key (lent for it), for a
+//   new address, and for moving the identity here, or back to a device.
+// - A passkey lost, or a browser without one: the address proved by a passcode mailed, and a new passkey made. Whoever
+//   runs the server, or reads the address's mail, can act as its person: the trust this way of keeping an identity asks
+//   for, said where it is chosen.
 // - Moved here from a person's own device (Move…): the device holding it moves it to a key made here (0454's move);
 //   its recovery key stays the person's, so they can always take it back.
 // - Moved back to a device of theirs: the server gives the key it holds (and the recovery key, where it made the
 //   identity), and the device moves the identity to a key of its own (after a rotation to a recovery key of its own,
 //   where the server had theirs), so nothing the server keeps is worth anything after; then the account is deleted.
+// - Invited by the server's owner (0642): an address and a name, mailed a link to the server's page, where its person
+//   makes their passkey. Where the server makes accounts by invitation alone, a passcode to make one is mailed only to an
+//   address invited.
 //
-// The answers say nothing of whether an address has an account: making one where one is, or resetting where none is,
-// is mailed to the address instead; a wrong password and an address with none are answered alike, and as slowly.
-// Passwords are kept by scrypt (as 0432 chose for published pages), and tries at an address limited.
-import { createHash, randomBytes, randomInt, scrypt as scryptCb, timingSafeEqual, type ScryptOptions } from 'node:crypto';
+// The answers say nothing of whether an address has an account: a passcode is asked for the same way for either, and
+// what it proves (an account there to sign in to, or none, to make one) is said only once it is typed.
+import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { accountGoneMessage, accountYouMessage, incept, moveText, readEvent, resolveIdentity, verifyHex, vouchMessage, writePrivate, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
 import type { Mailer } from './mail.js';
-import { Vaults } from './vaults.js';
+import type { Passkey } from './seats.js';
 
 /** How long a passcode works, and how many tries it takes; how long the proof it gives may be used. */
 export const PASSCODE_MS = 10 * 60_000;
@@ -32,20 +38,16 @@ export const PASSCODE_TRIES = 5;
 export const PROOF_MS = 30 * 60_000;
 /** How long between a move's two steps (in, or out). */
 export const MOVE_MS = 5 * 60_000;
-/** Wrong passwords at an address before it waits; the first wait, doubled at each more; the longest. */
-export const FREE_TRIES = 5;
-const FIRST_WAIT_MS = 60_000;
-const MOST_WAIT_MS = 24 * 60 * 60_000;
+/** How long an app's ask waits to be approved on the page and its code given back (0643), and the tries at its code. */
+export const ASK_MS = 10 * 60_000;
+const ASK_TRIES = 5;
 /** Mail to one address: one a minute, ten an hour. */
 const MAIL_GAP_MS = 60_000;
 const MAIL_AN_HOUR = 10;
-/** The most passcodes, proofs, moves and addresses counted at once: past it, the oldest let go of. */
+/** The most passcodes, proofs, asks, moves and addresses counted at once: past it, the oldest let go of. */
 const MOST = 10_000;
-/** The shortest password taken, and the longest. */
-export const PASSWORD_LEAST = 10;
-export const PASSWORD_MOST = 1024;
-/** scrypt as kept: 2^15 rounds of 8 (32 MiB, about a tenth of a second), as OWASP gives for it. */
-const SCRYPT = { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 } satisfies ScryptOptions;
+/** The most passkeys an account keeps: past it, the one used longest ago let go of. */
+const PASSKEYS_MOST = 20;
 const LOG_MOST = 200;
 const YOU_MOST = 64 * 1024;
 export const HEX64 = /^[0-9a-f]{64}$/;
@@ -74,8 +76,8 @@ export interface Account {
   key: string;
   /** Its recovery key's secret half, where the identity was made here; none where it came from its person's device. */
   recovery: string | null;
-  /** The password, as scrypt keeps it: `scrypt$N$r$p$salt$hash`. */
-  password: string;
+  /** The passkeys its person signs in with (0643), made on this server's page; none until they make one. */
+  passkeys?: Passkey[];
   devices: AccountDevice[];
   /** The person's settings' workspace, as a device of theirs handed it here, for those that sign in after. */
   you?: unknown;
@@ -89,8 +91,26 @@ export interface AccountShown {
   person: string;
   name: string;
   devices: number;
+  passkeys: number;
   made: number;
 }
+
+/** An invitation to make an account (0642), as kept: its token's hash alone, so whoever reads the file cannot use it. */
+export interface Invitation {
+  email: string;
+  name: string;
+  by: { id: string; name: string };
+  made: number;
+  expires: number;
+  /** The token's SHA-256, hex. */
+  hash: string;
+}
+
+/** An invitation as the server's owner and admins are shown it: never its token. */
+export type InvitationShown = Omit<Invitation, 'hash'>;
+
+/** How long an invitation works. */
+export const INVITATION_MS = 14 * 24 * 60 * 60_000;
 
 /** A device's word for itself, as it signs in: its signing key and what it is called. */
 export interface DeviceSaid {
@@ -104,6 +124,50 @@ export interface SignedIn {
   you?: unknown;
 }
 
+/**
+ * What an app asks the page to approve (0643): signing a device in, an act needing the identity's key (lent for it),
+ * moving an identity here (its address proved there, and a passkey made), or back to a device, or a new address.
+ */
+export type AskFor = 'sign-in' | 'act' | 'move-in' | 'move-out' | 'email';
+const ASK_FOR: readonly AskFor[] = ['sign-in', 'act', 'move-in', 'move-out', 'email'];
+/** What asks for an identity the app names: approved only by that identity's account. */
+const FOR_SOMEONE: readonly AskFor[] = ['act', 'move-out', 'email'];
+
+interface AppAsk {
+  for: AskFor;
+  /** The device asking, as it names itself: said on the page, so its person approves only their own. */
+  device: string;
+  /** The identity it is for, where the app knows (an act, a move back, a new address). */
+  person: string | null;
+  /** The SHA-256 of the secret the app keeps (hex): the code alone, seen by someone else, is no use. */
+  hash: string;
+  made: number;
+  tries: number;
+  /** Approved on the page: for which account (by its address and identity), the code's hash, and (moving in) the passkey made there. */
+  approved?: { email: string; person: string | null; code: Buffer; passkey?: Passkey };
+}
+
+/** What the page shows of an ask: what it is for, the device asking, and whose account it must be. */
+/**
+ * An ask approved on the page: the code to give back to the app, and the identity asking where it names one (the
+ * link back opens that person's window: 0643).
+ */
+export interface Approved { code: string; person?: string }
+
+export interface AskShown {
+  for: AskFor;
+  device: string;
+  name: string | null;
+  expires: number;
+}
+
+/** A grant as the app gives it (0643): the ask, the code the page showed, and the secret only the app has. */
+interface Grant {
+  ask?: unknown;
+  code?: unknown;
+  secret?: unknown;
+}
+
 export interface AccountsOptions {
   /** Where accounts are kept (readable only by whoever runs the server). */
   file: string;
@@ -115,18 +179,22 @@ export interface AccountsOptions {
   origin: string;
   /** Addresses only at these domains (`--account-domains`); none: any. */
   domains?: string[];
-  /** Where vaults are kept (0620; default `vaults.json` beside `file`). */
-  vaultFile?: string;
+  /** Accounts made only by those its owner invited (0642: `--accounts-by-invitation`, or set from the app). */
+  byInvitation?: boolean;
   log?: (m: string) => void;
   now?: () => number;
 }
 
-export type Purpose = 'make' | 'reset';
+/**
+ * What a passcode proves: an address with no account (to make one, or move an identity to), one with an account (to
+ * sign in to it, a passkey made), or a new address for an account (whatever the server's invitations).
+ */
+export type Purpose = 'make' | 'sign-in' | 'address';
 
 interface Passcode {
   email: string;
   purpose: Purpose;
-  /** The passcode's hash; none where it is no use (an account to make where one is, to reset where none is). */
+  /** The passcode's hash; none where it is no use (an address taken for a new one, or by invitation alone). */
   hash: Buffer | null;
   made: number;
   tries: number;
@@ -141,27 +209,10 @@ export function keepAtMost<K, V>(map: Map<K, V>, key: K, value: V): void {
 
 export const sha256 = (s: string | Buffer) => createHash('sha256').update(s).digest();
 export const token = () => randomBytes(24).toString('base64url');
-const scrypt = (password: string, salt: Buffer, o: ScryptOptions = SCRYPT) =>
-  new Promise<Buffer>((done, fail) => scryptCb(password.normalize('NFC'), salt, 32, o, (e, key) => (e ? fail(e) : done(key))));
-
-/** A password as kept (`scrypt$N$r$p$salt$hash`). */
-async function hashPassword(password: string): Promise<string> {
-  const salt = randomBytes(16);
-  return `scrypt$${SCRYPT.N}$${SCRYPT.r}$${SCRYPT.p}$${salt.toString('base64url')}$${(await scrypt(password, salt)).toString('base64url')}`;
-}
-
-/** Whether `password` is the one kept as `kept`. */
-async function passwordIs(kept: string, password: string): Promise<boolean> {
-  const [kind, n, r, p, salt, hash] = kept.split('$');
-  if (kind !== 'scrypt' || !salt || !hash) return false;
-  const o = { N: Number(n), r: Number(r), p: Number(p), maxmem: SCRYPT.maxmem };
-  const want = Buffer.from(hash, 'base64url');
-  const got = await scrypt(password, Buffer.from(salt, 'base64url'), o);
-  return got.length === want.length && timingSafeEqual(got, want);
-}
-
-/** What a wrong password is checked against where an address has no account: as slow as a real one. */
-const NO_ACCOUNT = `scrypt$${SCRYPT.N}$${SCRYPT.r}$${SCRYPT.p}$${randomBytes(16).toString('base64url')}$${randomBytes(32).toString('base64url')}`;
+const sameHash = (a: Buffer, b: Buffer) => a.length === b.length && timingSafeEqual(a, b);
+const eightDigits = () => String(randomInt(0, 100_000_000)).padStart(8, '0');
+/** Eight digits as shown to be read and typed: two groups of four. */
+export const shownCode = (code: string) => `${code.slice(0, 4)} ${code.slice(4)}`;
 
 /** An email address as an account is named by: trimmed, lower-cased; null for anything that is not one. */
 export function emailOf(v: unknown): string | null {
@@ -173,13 +224,6 @@ export function emailOf(v: unknown): string | null {
 }
 
 const domainOf = (email: string) => email.slice(email.lastIndexOf('@') + 1);
-
-/** A new password, checked: long enough, and a string. */
-export function newPassword(v: unknown): string {
-  if (typeof v !== 'string' || v.length > PASSWORD_MOST) throw new AccountRefused(400, 'Not a password');
-  if ([...v].length < PASSWORD_LEAST) throw new AccountRefused(400, `A password of at least ${PASSWORD_LEAST} characters: a few words is easiest`);
-  return v;
-}
 
 export function deviceSaid(v: unknown): DeviceSaid {
   const d = v as Partial<DeviceSaid> | null;
@@ -202,54 +246,69 @@ export function youOf(v: unknown): Record<string, unknown> | null {
   return JSON.stringify(rest).length <= YOU_MOST && typeof rest.workspace === 'object' ? rest : null;
 }
 
+/** A name as a person gives it: trimmed, at most 200 characters; refused where there is none. */
+export function nameOf(v: unknown): string {
+  const name = typeof v === 'string' ? v.trim().slice(0, 200) : '';
+  if (!name) throw new AccountRefused(400, 'Your name, as others in your workspaces will see it');
+  return name;
+}
+
 export class Accounts {
-  private kept: Promise<Record<string, Account>> | null = null;
+  private kept: Promise<{ accounts: Record<string, Account>; invitations: Record<string, Invitation> }> | null = null;
   private readonly passcodes = new Map<string, Passcode>();
   /** Proofs and moves by their token's hash (hex): what the server keeps of them is no use to whoever reads it. */
   private readonly proofs = new Map<string, { email: string; made: number; purpose: Purpose }>();
-  private readonly movesIn = new Map<string, { email: string; password: string; key: { publicKey: Buffer; secretKey: Buffer }; made: number }>();
+  private readonly asks = new Map<string, AppAsk>();
+  private readonly movesIn = new Map<string, { email: string; passkey: Passkey | null; key: { publicKey: Buffer; secretKey: Buffer }; made: number }>();
   private readonly movesOut = new Map<string, { email: string; made: number }>();
-  /** Wrong passwords at each address since it was last right, and until when it waits. */
-  private readonly wrong = new Map<string, { n: number; until: number; last: number }>();
   /** When each address was last mailed, this hour. */
   private readonly mailed = new Map<string, number[]>();
   private readonly domains: string[] | null;
-  /** Vaults the server keeps and cannot open (0620): the third way to keep an identity, beside accounts. */
-  readonly vaults: Vaults;
 
   constructor(private readonly o: AccountsOptions) {
     this.domains = o.domains?.length ? o.domains.map((d) => d.trim().toLowerCase().replace(/^@/, '')) : null;
-    this.vaults = new Vaults(this, { file: o.vaultFile ?? join(dirname(o.file), 'vaults.json'), name: o.name, serverKey: o.serverKey, ...(o.log ? { log: o.log } : {}), ...(o.now ? { now: o.now } : {}) });
   }
 
   now(): number {
     return this.o.now?.() ?? Date.now();
   }
 
-  private load(): Promise<Record<string, Account>> {
+  /** The accounts and the invitations (0642), as kept in one file. */
+  private both(): Promise<{ accounts: Record<string, Account>; invitations: Record<string, Invitation> }> {
     this.kept ??= (async () => {
       try {
-        return (JSON.parse(await readFile(this.o.file, 'utf8')) as { accounts?: Record<string, Account> }).accounts ?? {};
+        const v = JSON.parse(await readFile(this.o.file, 'utf8')) as { accounts?: Record<string, Account>; invitations?: Record<string, Invitation> };
+        return { accounts: v.accounts ?? {}, invitations: v.invitations ?? {} };
       } catch (e) {
-        if ((e as NodeJS.ErrnoException).code === 'ENOENT') return {};
+        if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { accounts: {}, invitations: {} };
         throw new Error(`The accounts kept in ${this.o.file} could not be read: ${(e as Error).message}`, { cause: e });
       }
     })();
     return this.kept;
   }
 
+  private async load(): Promise<Record<string, Account>> {
+    return (await this.both()).accounts;
+  }
+
   private async save(): Promise<void> {
-    await writePrivate(this.o.file, JSON.stringify({ accounts: await this.load() }));
+    const { accounts, invitations } = await this.both();
+    await writePrivate(this.o.file, JSON.stringify(Object.keys(invitations).length ? { accounts, invitations } : { accounts }));
   }
 
-  /** What the server tells the app of its accounts (in `/auth/api/info`). */
-  get offered(): { domains: string[] | null; passwordLeast: number; vaults: true } {
-    return { domains: this.domains, passwordLeast: PASSWORD_LEAST, vaults: true };
+  /** What the server tells the app and its page of its accounts (in `/auth/api/info`). */
+  get offered(): { domains: string[] | null; byInvitation: boolean; passkeys: true } {
+    return { domains: this.domains, byInvitation: !!this.o.byInvitation, passkeys: true };
   }
 
-  /** Whether an address is taken: by an account, or by a vault (0620). One address, one way of keeping an identity. */
+  /** Whether an address has an account. */
   async taken(email: string): Promise<boolean> {
-    return !!(await this.load())[email] || (await this.vaults.at(email));
+    return !!(await this.load())[email];
+  }
+
+  /** The account of an identity, where this server keeps it. */
+  private async ofPerson(person: unknown): Promise<Account | undefined> {
+    return typeof person === 'string' && HEX64.test(person) ? Object.values(await this.load()).find((a) => a.person === person) : undefined;
   }
 
   /** Whether the server offers accounts to this address: refused, with why, if not. */
@@ -284,49 +343,52 @@ export class Accounts {
   }
 
   /**
-   * A passcode mailed to an address, to make an account with (or move an identity into one), or to reset its password:
-   * the id it is confirmed by. Where there is one already (to make), or none (to reset), the address is mailed so, and
-   * no passcode works: the answer is the same.
+   * A passcode mailed to an address: the id it is confirmed by. On the page (`any`), it proves whichever the address is,
+   * one with an account (to sign in to, a passkey made) or one without (to make an account at); where accounts are by
+   * invitation alone, an address without one and not invited is mailed so, and no passcode works. For a new address
+   * (`address`), one with an account already is mailed so. The answer is the same each way.
    */
-  async passcode(raw: unknown, purpose: Purpose = 'make'): Promise<{ id: string; expires: number }> {
+  async passcode(raw: unknown, mode: 'any' | 'address' = 'any'): Promise<{ id: string; expires: number }> {
     const email = this.allowed(raw);
-    // To make one, any account or vault takes the address (0620); to reset, only an account can be.
-    const account = purpose === 'make' ? await this.taken(email) : !!(await this.load())[email];
-    const vault = purpose === 'reset' && !account && (await this.vaults.at(email));
+    const account = await this.taken(email);
+    const purpose: Purpose = mode === 'address' ? 'address' : account ? 'sign-in' : 'make';
+    // By invitation alone (0642): an address not invited is mailed so, and answered as any other.
+    const uninvited = purpose === 'make' && !!this.o.byInvitation && !(await this.invitationFor(email));
     if (!this.mayMail(email)) throw new AccountRefused(429, 'A passcode was sent to this address a moment ago: look for it, or wait a minute');
     const id = token();
     const made = this.now();
-    if (purpose === 'make' ? account : !account) {
+    if (uninvited) {
       keepAtMost(this.passcodes, id, { email, purpose, hash: null, made, tries: 0 });
-      await (vault
-        ? this.send(email, `Your vault on ${this.o.name} cannot be reset`,
-          `Someone, perhaps you, asked to reset the password of your account on ${this.o.name}. Your Kuraa identity is in a vault there that ${this.o.name} cannot open, so its password cannot be reset: nothing here can open it without it.\n\nIf you have forgotten it, take your identity back with your recovery key (Settings › You on a device of yours); the vault is deleted then.\n\nIf it was not you, you need do nothing: nothing has changed.`)
-        : purpose === 'make'
-        ? this.send(email, `You have an account on ${this.o.name}`,
-          `Someone, perhaps you, asked to make an account on ${this.o.name} with this address. There is one already: sign in with your password, or reset it if you have forgotten it.\n\nIf it was not you, you need do nothing: nothing has changed.`)
-        : this.send(email, `No account on ${this.o.name}`,
-          `Someone, perhaps you, asked to reset the password of an account on ${this.o.name} with this address. There is none: you can make one.\n\nIf it was not you, you need do nothing.`));
+      await this.send(email, `Accounts on ${this.o.name} are by invitation`,
+        `Someone, perhaps you, asked to make an account on ${this.o.name} with this address. Its accounts are made only by people its owner invites: ask whoever runs ${this.o.name} to invite you, and use the link in the invitation.\n\nIf it was not you, you need do nothing.`);
+    } else if (purpose === 'address' && account) {
+      keepAtMost(this.passcodes, id, { email, purpose, hash: null, made, tries: 0 });
+      await this.send(email, `You have an account on ${this.o.name}`,
+        `Someone, perhaps you, asked to give an account on ${this.o.name} this address. It has an account of its own there already, so it cannot be given to another.\n\nIf it was not you, you need do nothing: nothing has changed.`);
     } else {
-      const code = String(randomInt(0, 100_000_000)).padStart(8, '0');
+      const code = eightDigits();
       keepAtMost(this.passcodes, id, { email, purpose, hash: sha256(code), made, tries: 0 });
-      await this.send(email, `${code} is your passcode for ${this.o.name}`,
-        `Your passcode ${purpose === 'make' ? 'to make an account' : 'to choose a new password'} on ${this.o.name} is:\n\n    ${code}\n\nIt works for ten minutes. If you did not ask for it, you need do nothing: nothing happens without it. No one from Kuraa will ever ask you for it.`);
+      await this.send(email, `${shownCode(code)} is your passcode for ${this.o.name}`,
+        `Your passcode for ${this.o.name} is:\n\n    ${shownCode(code)}\n\nType it where you asked for it. It works for ten minutes. If you did not ask for it, you need do nothing: nothing happens without it. No one from Kuraa will ever ask you for it.`);
     }
     return { id, expires: made + PASSCODE_MS };
   }
 
-  /** A passcode typed: a proof that the address is theirs, for what the passcode was asked for. */
-  async confirm(id: unknown, code: unknown): Promise<{ proof: string; expires: number }> {
+  /**
+   * A passcode typed: a proof that the address is theirs, and whether it has an account (to sign in to, a passkey made)
+   * or none (to make one): said only now, to whoever has shown they read its mail.
+   */
+  async confirm(id: unknown, code: unknown): Promise<{ proof: string; expires: number; account: boolean }> {
     const p = typeof id === 'string' ? this.passcodes.get(id) : undefined;
     if (!p || this.now() - p.made > PASSCODE_MS) throw new AccountRefused(404, 'This passcode is no longer waiting: ask for a new one');
     p.tries++;
     const typed = typeof code === 'string' ? code.replace(/\D/g, '') : '';
-    if (p.hash && typed.length === 8 && timingSafeEqual(sha256(typed), p.hash)) {
+    if (p.hash && typed.length === 8 && sameHash(sha256(typed), p.hash)) {
       this.passcodes.delete(id as string);
       const proof = token();
       const made = this.now();
       keepAtMost(this.proofs, sha256(proof).toString('hex'), { email: p.email, made, purpose: p.purpose });
-      return { proof, expires: made + PROOF_MS };
+      return { proof, expires: made + PROOF_MS, account: p.purpose === 'sign-in' };
     }
     if (p.tries >= PASSCODE_TRIES) {
       this.passcodes.delete(id as string);
@@ -335,100 +397,196 @@ export class Accounts {
     throw new AccountRefused(400, 'That passcode is not right');
   }
 
-  /** The address a proof is for, used up; refused where it is not one for `purpose`, or has run out. */
-  useProof(raw: unknown, purpose: Purpose): string {
+  /** The address a proof is for: refused where it is not one for `purpose`, or has run out. Used up, unless only looked at. */
+  private proofFor(raw: unknown, purpose: Purpose, use: boolean): string {
     const key = typeof raw === 'string' ? sha256(raw).toString('hex') : '';
     const p = this.proofs.get(key);
     if (!p || p.purpose !== purpose || this.now() - p.made > PROOF_MS) throw new AccountRefused(401, 'Confirm your address again: ask for a new passcode');
-    this.proofs.delete(key);
+    if (use) this.proofs.delete(key);
     return p.email;
   }
 
-  /** The account at an address whose password is `password`; refused alike for a wrong one and for no account. */
-  private async signedIn(raw: unknown, password: unknown, person?: unknown, login?: unknown): Promise<Account> {
-    const given = emailOf(raw);
-    if (!given || typeof password !== 'string' || password.length > PASSWORD_MOST) throw new AccountRefused(400, 'That address and password do not match');
-    // A device of the person's that knew the account by an address since changed: found by its identity's id, which it
-    // knows, the password asked all the same; the wrong tries counted against the account's address, whichever was given.
-    const accounts = await this.load();
-    const account = accounts[given] ?? (typeof person === 'string' && HEX64.test(person) ? Object.values(accounts).find((a) => a.person === person) : undefined);
-    const email = account?.email ?? given;
-    // Where the device tried a vault at this address first (0620), as it does in signing in, the wrong password that
-    // login counted is taken back: this try is counted once, here.
-    if (this.vaults.counted(login, email)) this.uncount(email);
-    this.mayTry(email);
-    if (account && (await passwordIs(account.password, password))) {
-      this.rightAt(email);
-      return account;
+  useProof(raw: unknown, purpose: Purpose): string {
+    return this.proofFor(raw, purpose, true);
+  }
+
+  /** What a proof is for, not used up: to ask for a passkey with, before the passkey made uses it. */
+  proofSays(raw: unknown): { email: string; purpose: Purpose } | null {
+    const p = typeof raw === 'string' ? this.proofs.get(sha256(raw).toString('hex')) : undefined;
+    return p && this.now() - p.made <= PROOF_MS ? { email: p.email, purpose: p.purpose } : null;
+  }
+
+  // --- Passkeys (0643) -------------------------------------------------------
+
+  /** The account a passkey signs in to, with the passkey as kept. */
+  async byCredential(id: unknown): Promise<{ account: Account; passkey: Passkey } | null> {
+    if (typeof id !== 'string') return null;
+    for (const account of Object.values(await this.load())) {
+      const passkey = account.passkeys?.find((p) => p.id === id);
+      if (passkey) return { account, passkey };
     }
-    if (!account) await passwordIs(NO_ACCOUNT, password);
-    this.wrongAt(email);
-    throw new AccountRefused(400, 'That address and password do not match');
+    return null;
   }
 
-  /** Refused while an address waits, after too many wrong passwords (its accounts' and vaults' alike). */
-  mayTry(email: string): void {
-    const wait = Math.max(0, (this.wrong.get(email)?.until ?? 0) - this.now());
-    if (wait) throw new AccountRefused(429, 'Too many wrong passwords at this address: wait, then try again', { retryAfter: Math.ceil(wait / 1000) });
+  /** The passkeys of an identity's account (to be asked for by them), or none. */
+  async passkeysOf(person: unknown): Promise<Passkey[]> {
+    return (await this.ofPerson(person))?.passkeys ?? [];
   }
 
-  /** A wrong password at an address counted: past FREE_TRIES, waits that double. */
-  wrongAt(email: string): void {
-    const n = (this.wrong.get(email)?.n ?? 0) + 1;
-    keepAtMost(this.wrong, email, { n, last: this.now(), until: n >= FREE_TRIES ? this.now() + Math.min(MOST_WAIT_MS, FIRST_WAIT_MS * 2 ** (n - FREE_TRIES)) : 0 });
+  /** A passkey used: its counter, and when. */
+  async usedPasskey(account: Account, id: string, counter: number): Promise<void> {
+    const p = account.passkeys?.find((k) => k.id === id);
+    if (!p) return;
+    p.counter = counter;
+    p.lastUsed = this.now();
+    await this.save();
   }
 
-  /** A wrong password counted at an address taken back (one counted for a login that turned out to be another try's). */
-  private uncount(email: string): void {
-    const n = (this.wrong.get(email)?.n ?? 0) - 1;
-    if (n <= 0) return void this.wrong.delete(email);
-    keepAtMost(this.wrong, email, { n, last: this.now(), until: n >= FREE_TRIES ? this.now() + Math.min(MOST_WAIT_MS, FIRST_WAIT_MS * 2 ** (n - FREE_TRIES)) : 0 });
-  }
-
-  /** A right password at an address: its wrong ones forgotten. */
-  rightAt(email: string): void {
-    this.wrong.delete(email);
+  /** A passkey kept for an account, the one used longest ago let go of past the most kept. */
+  private keepPasskey(account: Account, passkey: Passkey): void {
+    const kept = (account.passkeys ?? []).filter((p) => p.id !== passkey.id);
+    kept.push(passkey);
+    kept.sort((a, b) => (b.lastUsed ?? b.created) - (a.lastUsed ?? a.created));
+    account.passkeys = kept.slice(0, PASSKEYS_MOST);
   }
 
   /**
-   * A browser signing in to this server with the account (0611; 0170's seat): the identity held here vouches for the
-   * seat's key, as the app does when it approves a browser's code, and for the browser's own key for changes (`present`,
-   * 0174) where it made one. `seatFor` says the seat's key for the person (refusing where no workspace here has them).
+   * A passkey made for an account by its address proved (a passkey lost, a browser new to it, or an account kept before
+   * passkeys): kept, and the address mailed so.
    */
-  async vouchSeat(body: { email?: unknown; password?: unknown }, seatFor: (person: string) => Promise<string>, present?: string): Promise<{ vouched: Vouched; you?: unknown; presentProof?: string }> {
-    const account = await this.signedIn(body.email, body.password);
-    const seat = await seatFor(account.person);
-    const secret = Buffer.from(account.key, 'hex');
-    const vouched: Vouched = { id: account.person, name: account.name, personKey: secret.subarray(32).toString('hex'), events: account.events, proof: crypto.sign(vouchMessage(seat, account.person, account.name), secret).toString('hex') };
-    const presentProof = present && HEX64.test(present) ? crypto.sign(vouchMessage(present, account.person, account.name), secret).toString('hex') : undefined;
-    await this.tell(account.email, `A browser signed in to your account on ${this.o.name}`,
-      `A browser signed in to ${this.o.name} with your address and password, to your workspaces there.\n\nIf it was not you, reset your password, and remove the browser from your devices (Settings › You).`);
-    return { vouched, ...(account.you ? { you: account.you } : {}), ...(presentProof ? { presentProof } : {}) };
+  async addPasskey(proof: unknown, passkey: Passkey): Promise<Account> {
+    const email = this.useProof(proof, 'sign-in');
+    const account = (await this.load())[email];
+    if (!account) throw new AccountRefused(404, 'There is no account at this address: make one');
+    this.keepPasskey(account, passkey);
+    account.changed = this.now();
+    await this.save();
+    this.o.log?.('accounts: a passkey made for an account, by a passcode');
+    await this.tell(email, `A passkey was made for your account on ${this.o.name}`,
+      `A passkey was made for your account on ${this.o.name} (${passkey.label}), by a passcode sent to this address. It signs in to your account from now on.\n\nIf it was not you, someone can read your mail: change your email password, and tell whoever runs ${this.o.name}.`);
+    return account;
   }
 
-  /**
-   * An account's address changed, by its password and a proof of the new address (a passcode, as to make an account):
-   * at once, both addresses mailed. Its person's devices that knew it by the old one find it by their identity's id, and
-   * learn the new address from the server's answer.
-   */
-  async changeEmail(body: { email?: unknown; password?: unknown; person?: unknown; proof?: unknown }): Promise<{ email: string }> {
-    const account = await this.signedIn(body.email, body.password, body.person);
+  /** An account made on the server's page, by an address proved, a name and a passkey: a new identity, made and kept here. */
+  async create(body: { proof?: unknown; name?: unknown }, passkey: Passkey): Promise<Account> {
+    const name = nameOf(body.name);
     const email = this.useProof(body.proof, 'make');
     const accounts = await this.load();
-    if (await this.taken(email)) throw new AccountRefused(409, 'That address has an account here already');
-    const old = account.email;
-    delete accounts[old];
-    account.email = email;
-    account.changed = this.now();
+    if (accounts[email]) throw new AccountRefused(409, 'This address has an account here already: sign in');
+    const key = crypto.keyPair();
+    const recovery = crypto.keyPair();
+    const events: KeyEvent[] = [incept(key, recovery)];
+    const now = this.now();
+    const account: Account = {
+      email, person: resolveIdentity(events)!.id, name, events, key: key.secretKey.toString('hex'), recovery: recovery.secretKey.toString('hex'),
+      passkeys: [passkey], devices: [], made: now, changed: now,
+    };
     accounts[email] = account;
-    this.wrong.delete(old);
     await this.save();
-    this.o.log?.('accounts: an account’s address changed');
-    await this.tell(old, `Your account on ${this.o.name} has a new address`,
-      `The address of your account on ${this.o.name} was changed to ${email}. Sign in with that address from now on.\n\nIf it was not you, someone has your password: tell whoever runs ${this.o.name}.`);
-    await this.tell(email, `Your account on ${this.o.name}`, `This is the address of your account on ${this.o.name} now. Sign in with it and your password.`);
-    return { email };
+    this.o.log?.('accounts: an account made, with an identity made here');
+    await this.tell(email, `Your account on ${this.o.name}`,
+      `An account on ${this.o.name} was made with this address, and your Kuraa identity with it. ${this.o.name} keeps your identity: sign in with your passkey on any device (in Kuraa, Settings › You › Sign in with a server account…).\n\nWhoever runs ${this.o.name} could act as you. You can move your identity to a device of your own at any time (Settings › You).\n\nIf it was not you, tell whoever runs ${this.o.name}.`);
+    return account;
   }
+
+  // --- Asks: an app's request, approved on the page (0643) -------------------
+
+  /**
+   * An app asks for something its person approves on this server's page: what for, the device (as it names itself),
+   * the identity (where it knows it), and the hash of a secret it keeps. The page's address to open, with the ask's id.
+   */
+  ask(body: { for?: unknown; device?: unknown; person?: unknown; hash?: unknown }): { id: string; url: string; expires: number } {
+    const kind = ASK_FOR.find((f) => f === body.for);
+    if (!kind) throw new AccountRefused(400, 'Not something to ask for');
+    if (typeof body.hash !== 'string' || !HEX64.test(body.hash)) throw new AccountRefused(400, 'No secret to keep the approval to this device');
+    const person = typeof body.person === 'string' && HEX64.test(body.person) ? body.person : null;
+    if (FOR_SOMEONE.includes(kind) && !person) throw new AccountRefused(400, 'Whose identity this is for');
+    const device = typeof body.device === 'string' && body.device.trim() ? body.device.trim().slice(0, 200) : 'A device';
+    const id = token();
+    const made = this.now();
+    keepAtMost(this.asks, id, { for: kind, device, person, hash: body.hash, made, tries: 0 });
+    return { id, url: `${this.o.origin.replace(/\/$/, '')}/auth/app#ask=${id}`, expires: made + ASK_MS };
+  }
+
+  private waiting(id: unknown): AppAsk {
+    const a = typeof id === 'string' ? this.asks.get(id) : undefined;
+    if (!a || this.now() - a.made > ASK_MS) throw new AccountRefused(404, 'Kuraa is no longer waiting for this: start again there');
+    return a;
+  }
+
+  /** What the page shows of an ask: what for, the device asking, and (for an identity named) whose account it is. */
+  async askShown(id: unknown): Promise<AskShown> {
+    const a = this.waiting(id);
+    if (a.approved) throw new AccountRefused(409, 'Approved already: go back to Kuraa');
+    const account = a.person ? await this.ofPerson(a.person) : undefined;
+    if (a.person && !account) throw new AccountRefused(404, `${this.o.name} keeps no account for the identity asking`);
+    return { for: a.for, device: a.device, name: account?.name ?? null, expires: a.made + ASK_MS };
+  }
+
+  /** The passkeys that may approve an ask: an identity's own where it names one; any account's where it does not. */
+  async askPasskeys(id: unknown): Promise<Passkey[] | null> {
+    const a = this.waiting(id);
+    return a.person ? this.passkeysOf(a.person) : null;
+  }
+
+  /** An ask approved by an account's passkey, used on the page: the code to give back to the app (eight digits). */
+  async approve(id: unknown, account: Account): Promise<Approved> {
+    const a = this.waiting(id);
+    if (a.approved) throw new AccountRefused(409, 'Approved already: go back to Kuraa');
+    if (a.for === 'move-in') throw new AccountRefused(400, 'Moving an identity here is approved by its new address');
+    if (a.person && a.person !== account.person) throw new AccountRefused(403, 'This passkey signs in to another account than the one Kuraa asks for');
+    return this.approved(a, { email: account.email, person: account.person });
+  }
+
+  /**
+   * An identity's move here approved on the page (0643): its new address proved, as to make an account, and the passkey
+   * made there for it, kept with the account once the move is made.
+   */
+  async approveMoveIn(id: unknown, proof: unknown, passkey: Passkey): Promise<Approved> {
+    const a = this.waiting(id);
+    if (a.approved) throw new AccountRefused(409, 'Approved already: go back to Kuraa');
+    if (a.for !== 'move-in') throw new AccountRefused(400, 'Not a move here');
+    const email = this.useProof(proof, 'make');
+    if (await this.taken(email)) throw new AccountRefused(409, 'This address has an account here already');
+    return this.approved(a, { email, person: null, passkey });
+  }
+
+  private approved(a: AppAsk, by: { email: string; person: string | null; passkey?: Passkey }): Approved {
+    const code = eightDigits();
+    a.approved = { ...by, code: sha256(code) };
+    this.o.log?.(`accounts: ${a.for} approved on the page for a device`);
+    return { code, ...(a.person ? { person: a.person } : {}) };
+  }
+
+  /**
+   * A grant, as the app gives it: its ask approved, for this, the code the page showed and the secret only that app
+   * has; used up. Five wrong codes and the ask is let go of.
+   */
+  private grant(raw: unknown, want: AskFor): { email: string; person: string | null; passkey?: Passkey } {
+    const g = (raw && typeof raw === 'object' ? raw : {}) as Grant;
+    const id = typeof g.ask === 'string' ? g.ask : '';
+    const a = this.asks.get(id);
+    if (!a || !a.approved || a.for !== want || this.now() - a.made > ASK_MS) throw new AccountRefused(401, 'This approval is no longer waiting: start again');
+    if (typeof g.secret !== 'string' || g.secret.length > 200 || !sameHash(sha256(g.secret), Buffer.from(a.hash, 'hex'))) throw new AccountRefused(403, 'Not the device that asked');
+    const typed = typeof g.code === 'string' ? g.code.replace(/\D/g, '') : '';
+    if (typed.length !== 8 || !sameHash(sha256(typed), a.approved.code)) {
+      if (++a.tries >= ASK_TRIES) this.asks.delete(id);
+      throw new AccountRefused(400, 'That is not the code the page shows');
+    }
+    this.asks.delete(id);
+    return a.approved;
+  }
+
+  /** The account a grant was approved by: found by its identity where an address changed since. */
+  private async granted(raw: unknown, want: AskFor): Promise<Account> {
+    const g = this.grant(raw, want);
+    const accounts = await this.load();
+    const account = (g.person ? await this.ofPerson(g.person) : undefined) ?? accounts[g.email];
+    if (!account) throw new AccountRefused(404, 'There is no account here for this now');
+    return account;
+  }
+
+  // --- What a grant lets a device do -----------------------------------------
 
   /** The identity's vouch for a device's key, as the holder gives it (0454), and the device kept among the account's. */
   private vouch(account: Account, device: DeviceSaid): Vouched {
@@ -438,61 +596,57 @@ export class Accounts {
     return { id: account.person, name: account.name, personKey: secret.subarray(32).toString('hex'), events: account.events, proof };
   }
 
-  /** An account made, by an address proved: a new identity, made and kept here, and the device making it vouched for. */
-  async create(body: { proof?: unknown; password?: unknown; name?: unknown; device?: unknown }): Promise<SignedIn> {
-    const password = newPassword(body.password);
-    const name = typeof body.name === 'string' ? body.name.trim().slice(0, 200) : '';
-    if (!name) throw new AccountRefused(400, 'Your name, as others in your workspaces will see it');
+  /** A device signed in, by a grant: its key vouched for by the identity held here, and the person's settings' workspace given. */
+  async signIn(body: { grant?: unknown; device?: unknown }): Promise<SignedIn & { email: string }> {
     const device = deviceSaid(body.device);
-    const email = this.useProof(body.proof, 'make');
-    const accounts = await this.load();
-    if (await this.taken(email)) throw new AccountRefused(409, 'This address has an account here already: sign in');
-    const key = crypto.keyPair();
-    const recovery = crypto.keyPair();
-    const events: KeyEvent[] = [incept(key, recovery)];
-    const now = this.now();
-    const account: Account = {
-      email, person: resolveIdentity(events)!.id, name, events, key: key.secretKey.toString('hex'), recovery: recovery.secretKey.toString('hex'),
-      password: await hashPassword(password), devices: [], made: now, changed: now,
-    };
-    const vouched = this.vouch(account, device);
-    if (accounts[email]) throw new AccountRefused(409, 'This address has an account here already: sign in');
-    accounts[email] = account;
-    await this.save();
-    this.o.log?.('accounts: an account made, with an identity made here');
-    await this.tell(email, `Your account on ${this.o.name}`,
-      `An account on ${this.o.name} was made with this address, and your Kuraa identity with it. ${this.o.name} keeps your identity: sign in with this address and your password on any device.\n\nWhoever runs ${this.o.name} could act as you. You can move your identity to a device of your own at any time (Settings › You).\n\nIf it was not you, tell whoever runs ${this.o.name}.`);
-    return { vouched };
-  }
-
-  /** A device signed in: its key vouched for by the identity held here, and the person's settings' workspace given. */
-  async signIn(body: { email?: unknown; password?: unknown; device?: unknown; login?: unknown }): Promise<SignedIn> {
-    const device = deviceSaid(body.device);
-    const account = await this.signedIn(body.email, body.password, undefined, body.login);
+    const account = await this.granted(body.grant, 'sign-in');
     const added = !account.devices.some((d) => d.key === device.signing);
     const vouched = this.vouch(account, device);
     account.changed = this.now();
     await this.save();
     if (added) {
       await this.tell(account.email, `${device.name} signed in to your account on ${this.o.name}`,
-        `${device.name} signed in to your account on ${this.o.name} and is one of your devices now.\n\nIf it was not you, reset your password, and remove it from your devices (Settings › You).`);
+        `${device.name} signed in to your account on ${this.o.name}, with your passkey, and is one of your devices now.\n\nIf it was not you, remove it from your devices (Settings › You), and tell whoever runs ${this.o.name}.`);
     }
-    return { vouched, ...(account.you ? { you: account.you } : {}) };
+    return { email: account.email, vouched, ...(account.you ? { you: account.you } : {}) };
   }
 
-  /** A password chosen anew, by an address proved for it: at once. */
-  async reset(body: { proof?: unknown; password?: unknown }): Promise<void> {
-    const password = newPassword(body.password);
-    const email = this.useProof(body.proof, 'reset');
-    const account = (await this.load())[email];
-    if (!account) throw new AccountRefused(404, 'There is no account at this address: make one');
-    account.password = await hashPassword(password);
+  /**
+   * A browser signing in to this server with the account (0611; 0170's seat), its passkey checked by the web side: the
+   * identity held here vouches for the seat's key, as the app does when it approves a browser's code, and for the
+   * browser's own key for changes (`present`, 0174) where it made one. `seatFor` says the seat's key for the person.
+   */
+  async vouchSeat(account: Account, seatFor: (person: string) => Promise<string>, present?: string): Promise<{ vouched: Vouched; you?: unknown; presentProof?: string }> {
+    const seat = await seatFor(account.person);
+    const secret = Buffer.from(account.key, 'hex');
+    const vouched: Vouched = { id: account.person, name: account.name, personKey: secret.subarray(32).toString('hex'), events: account.events, proof: crypto.sign(vouchMessage(seat, account.person, account.name), secret).toString('hex') };
+    const presentProof = present && HEX64.test(present) ? crypto.sign(vouchMessage(present, account.person, account.name), secret).toString('hex') : undefined;
+    await this.tell(account.email, `A browser signed in to your account on ${this.o.name}`,
+      `A browser signed in to ${this.o.name} with your account, to your workspaces there.\n\nIf it was not you, remove the browser from your devices (Settings › You), and tell whoever runs ${this.o.name}.`);
+    return { vouched, ...(account.you ? { you: account.you } : {}), ...(presentProof ? { presentProof } : {}) };
+  }
+
+  /**
+   * An account's address changed, by a grant and a proof of the new address (a passcode for it): at once, both
+   * addresses mailed. Its person's devices that knew it by the old one find it by their identity's id, and learn the
+   * new address from the server's answer.
+   */
+  async changeEmail(body: { grant?: unknown; proof?: unknown }): Promise<{ email: string }> {
+    const account = await this.granted(body.grant, 'email');
+    const email = this.useProof(body.proof, 'address');
+    const accounts = await this.load();
+    if (await this.taken(email)) throw new AccountRefused(409, 'That address has an account here already');
+    const old = account.email;
+    delete accounts[old];
+    account.email = email;
     account.changed = this.now();
-    this.wrong.delete(email);
+    accounts[email] = account;
     await this.save();
-    this.o.log?.('accounts: a password reset');
-    await this.tell(email, `Your password on ${this.o.name} was changed`,
-      `The password of your account on ${this.o.name} was changed, by a passcode sent to this address.\n\nIf it was not you, someone can read your mail: change your email password, then reset this one again.`);
+    this.o.log?.('accounts: an account’s address changed');
+    await this.tell(old, `Your account on ${this.o.name} has a new address`,
+      `The address of your account on ${this.o.name} was changed to ${email}.\n\nIf it was not you, someone has your passkey or a device of yours: tell whoever runs ${this.o.name}.`);
+    await this.tell(email, `Your account on ${this.o.name}`, `This is the address of your account on ${this.o.name} now.`);
+    return { email };
   }
 
   /**
@@ -512,17 +666,16 @@ export class Accounts {
   }
 
   /**
-   * A move here begun (0454's Move…, the server the new holder), by an address proved and the password to sign in with:
-   * a key made here, for the device holding the identity to move it to.
+   * A move here begun (0454's Move…, the server the new holder), by a grant its new address and passkey were approved
+   * by on the page: a key made here, for the device holding the identity to move it to.
    */
-  async moveInStart(body: { proof?: unknown; password?: unknown }): Promise<{ id: string; key: string }> {
-    const password = newPassword(body.password);
-    const email = this.useProof(body.proof, 'make');
-    if (await this.taken(email)) throw new AccountRefused(409, 'This address has an account here already');
+  async moveInStart(body: { grant?: unknown }): Promise<{ id: string; key: string; email: string }> {
+    const g = this.grant(body.grant, 'move-in');
+    if (await this.taken(g.email)) throw new AccountRefused(409, 'This address has an account here already');
     const id = token();
     const key = crypto.keyPair();
-    keepAtMost(this.movesIn, id, { email, password: await hashPassword(password), key, made: this.now() });
-    return { id, key: key.publicKey.toString('hex') };
+    keepAtMost(this.movesIn, id, { email: g.email, passkey: g.passkey ?? null, key, made: this.now() });
+    return { id, key: key.publicKey.toString('hex'), email: g.email };
   }
 
   /**
@@ -553,14 +706,15 @@ export class Accounts {
     const keep = event.t === 'mov' ? event.keep : [];
     const you = youOf(body.you);
     accounts[m.email] = {
-      email: m.email, person: state.id, name, events: after.events, key: m.key.secretKey.toString('hex'), recovery: null, password: m.password,
+      email: m.email, person: state.id, name, events: after.events, key: m.key.secretKey.toString('hex'), recovery: null,
+      ...(m.passkey ? { passkeys: [m.passkey] } : {}),
       devices: [...new Set([...keep, device.signing])].map((key) => ({ key, name: key === device.signing ? device.name : 'A device', added: now })),
       ...(you ? { you } : {}), made: now, changed: now,
     };
     await this.save();
     this.o.log?.('accounts: an account made, with an identity moved here');
     await this.tell(m.email, `Your identity is kept on ${this.o.name}`,
-      `Your Kuraa identity was moved to ${this.o.name}, from ${device.name}. Sign in with this address and your password on any device.\n\nWhoever runs ${this.o.name} could act as you; your recovery key, which stays yours, takes your identity back. You can move it back to a device of your own at any time (Settings › You).`);
+      `Your Kuraa identity was moved to ${this.o.name}, from ${device.name}. Sign in with your passkey on any device.\n\nWhoever runs ${this.o.name} could act as you; your recovery key, which stays yours, takes your identity back. You can move it back to a device of your own at any time (Settings › You).`);
     return { event };
   }
 
@@ -585,24 +739,24 @@ export class Accounts {
   }
 
   /**
-   * The identity's key lent to a device of its person's, by the password, for one act that needs it (approving a
-   * browser's sign-in, removing a device, saying a new name): held there for that request alone, as a line pasted is.
+   * The identity's key lent to a device of its person's, by a grant, for one act that needs it (approving a browser's
+   * sign-in, removing a device, saying a new name): held there for that request alone, as a line pasted is.
    */
-  async lend(body: { email?: unknown; password?: unknown; person?: unknown }): Promise<{ key: string; email: string }> {
-    const account = await this.signedIn(body.email, body.password, body.person);
+  async lend(body: { grant?: unknown }): Promise<{ key: string; email: string }> {
+    const account = await this.granted(body.grant, 'act');
     this.o.log?.('accounts: an identity’s key lent to a device of its person’s, for an act');
     return { key: account.key, email: account.email };
   }
 
   /**
-   * A move back to a device of its person's begun, with the password: the key held here, and the recovery key where the
+   * A move back to a device of its person's begun, by a grant: the key held here, and the recovery key where the
    * identity was made here, for the device to move the identity to keys of its own; and the devices to keep.
    */
-  async moveOutStart(body: { email?: unknown; password?: unknown; person?: unknown }): Promise<{ id: string; events: KeyEvent[]; key: string; recovery: string | null; keep: string[] }> {
-    const account = await this.signedIn(body.email, body.password, body.person);
+  async moveOutStart(body: { grant?: unknown }): Promise<{ id: string; events: KeyEvent[]; key: string; recovery: string | null; keep: string[]; email: string }> {
+    const account = await this.granted(body.grant, 'move-out');
     const id = token();
     keepAtMost(this.movesOut, sha256(id).toString('hex'), { email: account.email, made: this.now() });
-    return { id, events: account.events, key: account.key, recovery: account.recovery, keep: account.devices.map((d) => d.key) };
+    return { id, events: account.events, key: account.key, recovery: account.recovery, keep: account.devices.map((d) => d.key), email: account.email };
   }
 
   /**
@@ -629,7 +783,7 @@ export class Accounts {
 
   /**
    * An account deleted on the identity's log that moves it from every key kept here (0611): its person recovered it with
-   * their recovery key, on a device of theirs. No password: an account whose keys act as no one is no one's secret, and
+   * their recovery key, on a device of theirs. No passkey: an account whose keys act as no one is no one's secret, and
    * its log is signed through by the identity's own keys. Where the server made the identity it keeps the recovery key
    * too, so only a move its person made (Move… back) or the server itself could take it from here.
    */
@@ -650,23 +804,110 @@ export class Accounts {
     return { removed: true };
   }
 
-  /** The accounts, for whoever runs the server: address, identity, name, how many devices, when made. */
+  // --- Invitations (0642) ----------------------------------------------------
+
+  /** A link to this server's page for an invitation (0642): what it carries is after `#`, never sent to the server, nor in its logs. */
+  pageLink(said: Record<string, string>): string {
+    return `${this.o.origin.replace(/\/$/, '')}/auth/invitation#${new URLSearchParams(said).toString()}`;
+  }
+
+  /** The invitation waiting for an address, where one is and still works. */
+  private async invitationFor(email: string): Promise<Invitation | null> {
+    const i = (await this.both()).invitations[email];
+    return i && i.expires > this.now() ? i : null;
+  }
+
+  /**
+   * Someone invited by the server's owner (0642): an address and their name, mailed a link to the server's page, where
+   * they make their passkey. Refused for an address with an account already; one invited before is invited afresh.
+   */
+  async invite(given: { email?: unknown; name?: unknown }, by: { id: string; name: string }): Promise<InvitationShown> {
+    const email = this.allowed(given.email);
+    const name = typeof given.name === 'string' ? given.name.trim().slice(0, 200) : '';
+    if (await this.taken(email)) throw new AccountRefused(409, 'This address has an account here already');
+    if (!this.mayMail(email)) throw new AccountRefused(429, 'This address was mailed a moment ago: wait a minute');
+    const secret = token();
+    const now = this.now();
+    const invitation: Invitation = { email, name, by: { id: by.id, name: by.name.slice(0, 200) }, made: now, expires: now + INVITATION_MS, hash: sha256(secret).toString('hex') };
+    const link = this.pageLink({ email, ...(name ? { name } : {}), invite: secret });
+    const until = new Date(invitation.expires).toUTCString().replace(/ \d\d:\d\d:\d\d GMT$/, '');
+    await this.send(email, `${invitation.by.name} invited you to ${this.o.name}`,
+      `${invitation.by.name} invited you to make an account on ${this.o.name}, a Kuraa server: your Kuraa identity kept there, and you signed in with a passkey on any device.\n\nOpen this link, and make your passkey:\n\n    ${link}\n\nThen sign in in Kuraa (get it at https://github.com/theopen-institute/kuraa/releases/latest), under Settings › You › Sign in with a server account…, or in your browser at ${this.o.origin}.\n\nThe invitation works until ${until}. If you did not expect it, you need do nothing.`);
+    (await this.both()).invitations[email] = invitation;
+    await this.save();
+    this.o.log?.(`accounts: an address invited by ${invitation.by.name}`);
+    const { hash: _hash, ...shown } = invitation;
+    return shown;
+  }
+
+  /** An invitation mailed again, with a new link (the one before no longer works), and two weeks again. */
+  async resendInvitation(raw: unknown, by: { id: string; name: string }): Promise<InvitationShown> {
+    const email = emailOf(raw);
+    const i = email ? (await this.both()).invitations[email] : undefined;
+    if (!i) throw new AccountRefused(404, 'No invitation to that address');
+    return this.invite({ email: i.email, name: i.name }, by);
+  }
+
+  /** An invitation called off: its link no longer works. */
+  async cancelInvitation(raw: unknown): Promise<{ cancelled: boolean }> {
+    const email = emailOf(raw);
+    const invitations = (await this.both()).invitations;
+    if (!email || !invitations[email]) return { cancelled: false };
+    delete invitations[email];
+    await this.save();
+    this.o.log?.('accounts: an invitation called off');
+    return { cancelled: true };
+  }
+
+  /** The invitations waiting, for the server's owner and admins: those whose address has an account since let go of. */
+  async invitations(): Promise<InvitationShown[]> {
+    const invitations = (await this.both()).invitations;
+    let dropped = false;
+    for (const [email] of Object.entries(invitations)) {
+      if (await this.taken(email)) {
+        delete invitations[email];
+        dropped = true;
+      }
+    }
+    if (dropped) await this.save();
+    return Object.values(invitations).map(({ hash: _hash, ...shown }) => shown).sort((a, b) => a.email.localeCompare(b.email));
+  }
+
+  /**
+   * An invitation's link opened on the page (0642): a proof that the address is its person's, as a passcode gives, to
+   * make an account with, and the name it was invited by. The invitation stays until an account is made at the address,
+   * so a step that fails can be tried again.
+   */
+  async acceptInvitation(body: { email?: unknown; invite?: unknown }): Promise<{ proof: string; expires: number; name: string }> {
+    const email = emailOf(body.email);
+    const i = email ? await this.invitationFor(email) : null;
+    const given = typeof body.invite === 'string' && body.invite.length <= 64 ? sha256(body.invite) : null;
+    const want = i ? Buffer.from(i.hash, 'hex') : null;
+    if (!i || !given || !want || !sameHash(given, want)) {
+      throw new AccountRefused(404, 'This invitation no longer works: ask whoever invited you to send it again');
+    }
+    if (await this.taken(i.email)) throw new AccountRefused(409, 'This address has an account here already: sign in');
+    const proof = token();
+    const made = this.now();
+    keepAtMost(this.proofs, sha256(proof).toString('hex'), { email: i.email, made, purpose: 'make' });
+    return { proof, expires: made + PROOF_MS, name: i.name };
+  }
+
+  /** The accounts, for whoever runs the server: address, identity, name, how many devices and passkeys, when made. */
   async list(): Promise<AccountShown[]> {
     return Object.values(await this.load())
-      .map((a) => ({ email: a.email, person: a.person, name: a.name, devices: a.devices.length, made: a.made }))
+      .map((a) => ({ email: a.email, person: a.person, name: a.name, devices: a.devices.length, passkeys: a.passkeys?.length ?? 0, made: a.made }))
       .sort((a, b) => a.email.localeCompare(b.email));
   }
 
-  /** Passcodes, proofs, moves and counts gone stale. */
+  /** Passcodes, proofs, asks, moves and counts gone stale. */
   forget(): void {
     const now = this.now();
     for (const [k, p] of this.passcodes) if (now - p.made > PASSCODE_MS) this.passcodes.delete(k);
     for (const [k, p] of this.proofs) if (now - p.made > PROOF_MS) this.proofs.delete(k);
+    for (const [k, a] of this.asks) if (now - a.made > ASK_MS) this.asks.delete(k);
     for (const [k, m] of this.movesIn) if (now - m.made > MOVE_MS) this.movesIn.delete(k);
     for (const [k, m] of this.movesOut) if (now - m.made > MOVE_MS) this.movesOut.delete(k);
-    this.vaults.forget();
-    // Kept a day past the last wrong password (and any wait), so the tries an address has are not given back each minute.
-    for (const [k, w] of this.wrong) if (now > Math.max(w.until, w.last) + MOST_WAIT_MS) this.wrong.delete(k);
     for (const [k, m] of this.mailed) if (!m.length || now - m[m.length - 1]! > 60 * 60_000) this.mailed.delete(k);
   }
 }

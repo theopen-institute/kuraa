@@ -197,6 +197,8 @@ export const peopleStrings = {
   access: messages('core', {
     /** Above each document, for someone who only reads the workspace (0508): the admins to ask. */
     onlyReading: (admins: string[]) => `You can read this workspace, and comment, but not change it.${admins.length === 1 ? ` Ask ${admins[0]} if you should.` : admins.length ? ` Ask an admin (${admins.join(', ')}) if you should.` : ''}`,
+    /** The quiet mark at a read-only document's top right (0639); why, in its tooltip. */
+    readOnlyMark: 'Read only',
     readOnly: (by: string[]) => (by.length ? `Only ${list(by)} can change this document. You can read it.` : 'You cannot change this document. You can read it.'),
     notKept: (date: string) => `Your changes of ${date} were not kept: you could not change this document by then. They are in its history.`,
     show: 'Show them',
@@ -205,6 +207,8 @@ export const peopleStrings = {
 
   permissions: messages('core', {
     menu: 'Permissions…',
+    /** Beside the document's name in Settings › Document (0646), where its Permissions… is. */
+    documentTitle: 'Who can read this document, and who can change it',
     title: (name: string) => `Permissions for ${name}`,
     read: 'Who can read it',
     write: 'Who can change it',

@@ -51,7 +51,9 @@ const stopChange = nav.onChange(() => {
   }
   if (nav.selected() !== selected.value) {
     selected.value = nav.selected();
-    revealFolderOf(selected.value);
+    // Opened, its folders open to show it; but not the document a workspace opens with (switched to, or the app opened
+    // again), which comes before its files: its folders are left as they were kept (0128), not opened and kept so.
+    if (files.value.length) revealFolderOf(selected.value);
   }
   // No longer shown together (a document opened, a folder shown): none chosen. Shown elsewhere (moved together, as
   // their tab follows them): chosen where they are now.

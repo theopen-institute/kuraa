@@ -462,13 +462,17 @@ export class DeviceHub {
       this.running = await this.o.start({ folder: FIRST, file: personFile(), data: this.o.data, label: () => '' });
       return this.running;
     }
+    // Folders no one is in, kept for the next before 0637: let go of, never given to someone else. First, before any hub
+    // starts or anyone else is signed in, so that nothing else writes the list meanwhile.
+    const gone = await people.tidy().catch((e: Error) => (this.o.log(`could not let go of folders no one is in: ${e.message}`), []));
+    if (gone.length) this.o.log(`let go of folders no one is in: ${gone.join(', ')}`);
     const started = await this.o.start(this.startOf(people.signedIn(), false));
     this.running = started;
     // Then theirs beside it, each in turn, not keeping the window waiting.
     this.othersStarting = (async () => {
       for (const f of people.alsoSignedIn()) {
         if (this.stopped || this.others.has(f) || this.asleep.has(f)) continue;
-        // Someone new who left before saying who they are (step 5): signed out, their folder free for the next.
+        // Someone new who left before saying who they are (step 5): signed out, their folder let go of (0637).
         if (!people.isSomeone(f)) {
           await people.signOutAlso(f);
           continue;

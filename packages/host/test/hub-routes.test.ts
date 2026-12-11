@@ -83,6 +83,16 @@ const HUB: [method: string, path: string, gates: Gate | Gate[]][] = [
   ['POST', `/hub/api/servers/${KEY}/admin-words`, 'owner'],
   ['DELETE', `/hub/api/servers/${KEY}/people/${KEY}`, 'owner'],
   ['POST', `/hub/api/servers/${KEY}/people/${KEY}/owner`, 'owner'],
+  ['GET', `/hub/api/servers/${KEY}/settings`, 'owner'],
+  ['PATCH', `/hub/api/servers/${KEY}/settings`, 'owner'],
+  ['POST', `/hub/api/servers/${KEY}/test-mail`, 'owner'],
+  ['POST', `/hub/api/servers/${KEY}/restart`, 'owner'],
+  ['GET', `/hub/api/servers/${KEY}/about`, 'owner'],
+  ['POST', `/hub/api/servers/${KEY}/leave/0123456789abcdef`, 'owner'],
+  ['GET', `/hub/api/servers/${KEY}/accounts`, 'owner'],
+  ['POST', `/hub/api/servers/${KEY}/invitations`, 'owner'],
+  ['POST', `/hub/api/servers/${KEY}/invitations/resend`, 'owner'],
+  ['POST', `/hub/api/servers/${KEY}/invitations/cancel`, 'owner'],
   ['PUT', '/hub/api/servers/nothing', 'owner'],
 ];
 

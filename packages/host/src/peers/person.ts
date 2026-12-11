@@ -27,6 +27,7 @@ import { renameOver, writeAtomic } from '../files.js';
 import { systemKeyStore } from '../credentials.js';
 import { createPairOnly, forgetKeyFile, outOfStore, readPair, signingPair, storedPair, writePair, type StoredPair } from '../storedKeys.js';
 import { HttpError } from '../errors.js';
+import { KEY_FORMAT, NewerData, writtenByNewer } from '../newerData.js';
 import { isHexKey } from './shapes.js';
 
 export interface Person {
@@ -442,19 +443,6 @@ export async function keepOwnVouch(v: Vouched, file = personFile()): Promise<boo
   return true;
 }
 
-/**
- * This device's signing key vouched for by `key`, the identity's key now, held for an act (a vault opened, 0620), and
- * kept as its own vouch: what it shows the vault's server of itself. The vouch, or null where `key` is not the identity's.
- */
-export async function keepVouchBy(key: KeyPair, file = personFile()): Promise<Vouched | null> {
-  const p = await readPerson(file);
-  if (!p || !p.publicKey.equals(key.publicKey) || holdsIdentity(p)) return null;
-  const signing = (await signingKey(signingFile(file))).publicKey.toString('hex');
-  const v = vouchFor({ ...p, secretKey: key.secretKey }, signing);
-  await writePrivate(vouchedFile(file), JSON.stringify(v));
-  return v;
-}
-
 /** Whether the identity kept in the key store has a name its own vouch does not say yet (renamed: Say it, 0578). */
 async function nameToSay(p: Person, file: string): Promise<boolean> {
   if (!p.inStore) return false;
@@ -503,6 +491,8 @@ function secretOf(kept: Kept, current: string, file: string): { secretKey: Buffe
 
 export async function readPerson(file = personFile()): Promise<Person | null> {
   const p = await keptAt(file);
+  // Of a form after this code's (0644): a newer Kuraa's identity, said so, never read as none (a new one made in its place).
+  if (p && writtenByNewer(p as Record<string, unknown>, { fields: [], usable: true })) throw new NewerData(file);
   if (!p || typeof p.name !== 'string') return null;
   const k = keyFromSecret(p.secretKey);
   if (p.events === undefined) return k ? upgrade(file, p.name, k) : null;
@@ -544,11 +534,11 @@ async function personBody(file: string, p: Person, before: Kept | null): Promise
     const ks = systemKeyStore()!;
     const name = `${keyStorePlace(file)?.prefix ?? ''}identity/${pub}`;
     await ks.store.set(name, p.secretKey.toString('hex'));
-    return { body: JSON.stringify({ ...fields, publicKey: pub, keyStore: name }), stored: name };
+    return { body: JSON.stringify({ ...fields, publicKey: pub, keyStore: name, format: KEY_FORMAT }), stored: name };
   }
   if (home === 'memory' && p.secretKey) heldHere.set(pub, p.secretKey);
   const named = before && before.id === p.id && typeof before.keyStore === 'string' && before.keyStore.endsWith(`/${pub}`) ? { keyStore: before.keyStore } : {};
-  return { body: JSON.stringify({ ...fields, publicKey: pub, ...named }), stored: null };
+  return { body: JSON.stringify({ ...fields, publicKey: pub, ...named, format: KEY_FORMAT }), stored: null };
 }
 
 /** The identity written beside its file and renamed over it (0453, M5): the only copy of its key is never half written. */
@@ -1214,7 +1204,6 @@ export function personAt(file: string) {
     keepOnlyHere: (keep: string[]) => keepOnlyHere(keep, file),
     takeFromServer: (given: HeldGiven, keep: string[]) => takeFromServer(given, keep, file),
     keepOwnVouch: (v: Vouched) => keepOwnVouch(v, file),
-    keepVouchBy: (key: KeyPair) => keepVouchBy(key, file),
     sayName: () => sayName(file),
     personInfo: (known: string[] = [], about?: KeysKnown) => personInfo(known, about, file),
     identityHome: () => identityHome(file),

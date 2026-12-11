@@ -702,7 +702,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     // Open: told to the shell, which gives it what it held for it (a match, its first conflict, the start of its text).
     revealAsked = false;
     frame.opened(openDocument);
-    // First opened with nothing of the kind, and no place to go back to: the cursor where it is written on.
+    // First opened with nothing of the kind, and no place to go back to: the cursor at the start of its text (0641).
     if (first && !back && !revealAsked && mayTakeFocus(focusAsOpening)) {
       const v = pmView;
       void nextTick(() => {

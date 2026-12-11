@@ -397,8 +397,8 @@ or one less) and two or more show together as one text, a folder chosen with all
 ## Panes and tabs
 
 The main area is **one page**: a click (in the file tree, on a card, a search's result, a link) opens a document in its
-place, with the cursor at the end of its text, ready to go on writing, or in its title where it has none
-([decision 0547](../decisions/0547-a-document-opens-where-it-is-written-on.md)); **‹** at its top left
+place, with the cursor at the start of its text, below its title, as a new document has it
+([decision 0641](../decisions/0641-a-document-opens-at-the-start-of-its-text.md)); **‹** at its top left
 (⌃⌘←, Alt+← elsewhere, or a mouse's back button) goes back, where you were in it. **⌘-click** (Ctrl-click) opens it in a **tab** of its own, the tabs drawn while there are several, in the
 window's row while there is one pane and along each pane's top with several
 ([0514](../decisions/0514-the-windows-row.md), [0564](../decisions/0564-the-row-only-with-tabs.md)); **⌥-click** (Alt-click),
@@ -744,6 +744,8 @@ heading and is typed there (↑ at the top of the text goes up to it, Enter come
 **Document settings** shows the whole header as fields
 to fill in, with Pandoc's standard fields (and R Markdown's `output` and `params`) offered by name,
 or as YAML; the Source view shows it as text ([decision 0021](../decisions/0021-document-header.md)).
+In a workspace shared with others, its **Permissions…** is beside the document's name there: who can read it and who
+can change it ([0646](../decisions/0646-a-documents-permissions-in-its-settings.md)).
 
 ## The document menu and Search
 
@@ -753,7 +755,7 @@ can edit there too, alongside others editing the rich view: [decision 0015](../d
 ⌥⌘S, Ctrl+Alt+S, shows it or the text again)
 and **History**, ticked when shown; **Export…** (below); **Find and replace…**, **Outline**, **Insert
 table**; **Save version…**; its code session (**Run all**, **Restart**, **Packages…**); and
-**Permissions…**, **Document settings…** and **Markdown and shortcuts**, each with its keys; below
+**Document settings…** and **Markdown and shortcuts**, each with its keys; below
 them, when it was last saved and kept in the history. **Search** (⇧⌘F: every text file, and open documents as they are being
 typed, and the text of PDFs, read in the background and kept on this device, a result opening the PDF at the match:
 [0213](../decisions/0213-search-finds-text-in-pdfs.md); by words in any of their forms, the best files first, "quotes" for a phrase, narrowed by

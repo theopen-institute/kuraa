@@ -51,6 +51,7 @@ import { errorBody } from './error-kinds.js';
 import { RepositoryNotDeleted } from './backups.js';
 import { create as contentDisposition } from 'content-disposition';
 import { isHexKey } from './peers/shapes.js';
+import { SLOW_MS } from './serial.js';
 
 /** The most a JSON request body may be. Files are made with their content in one, so it is generous. */
 export const MAX_BODY = 64 * 1024 * 1024;
@@ -1734,7 +1735,11 @@ export function createRequestHandler(host: Host) {
       }
       const found = findRoute(req.method ?? 'GET', path);
       if (!found) throw new HttpError(404, `No route: ${req.method} ${path}`);
+      // A request a second or more in the answering: said, as the queue says what held it (serial.ts).
+      const started = Date.now();
       await found.route.handle({ host, req, res, url, q: url.searchParams, params: found.params });
+      const took = Date.now() - started;
+      if (took >= SLOW_MS) host.log(`slow: ${req.method} ${path} took ${took} ms`);
     } catch (err) {
       // Refused by the policy, wherever (a server's page, say, asking for a new document: 0099): 403, not an error.
       const status = err instanceof HttpError ? err.status : err instanceof NotAllowed ? 403 : 500;

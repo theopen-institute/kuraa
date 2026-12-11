@@ -129,6 +129,20 @@ export class Reaching {
     this.nextLookup();
   }
 
+  /**
+   * Look the workspace up at once, then on the schedule from its start: the network back. Offline a while, the schedule
+   * has reached its longest wait (8 minutes), and the devices and servers waited that long to be reached again,
+   * the page warning that it does not sync meanwhile.
+   */
+  lookNow(): void {
+    clearTimeout(this.lookupTimer);
+    this.lookupStep = 0;
+    void this.lookup().catch((e: Error) => {
+      this.ctx.log(`peers: looking for the workspace's devices: ${e.message}`);
+      this.nextLookup();
+    });
+  }
+
   private nextLookup(): void {
     const delays = this.ctx.lookupsMs() ?? LOOKUPS_MS;
     if (this.ctx.closing() || !delays.length) return;

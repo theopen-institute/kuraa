@@ -627,6 +627,29 @@ export class Accounts {
       `Your Kuraa identity was moved from ${this.o.name} to a device of yours, and your account there deleted. Nothing ${this.o.name} kept can act as you now.`);
   }
 
+  /**
+   * An account deleted on the identity's log that moves it from every key kept here (0611): its person recovered it with
+   * their recovery key, on a device of theirs. No password: an account whose keys act as no one is no one's secret, and
+   * its log is signed through by the identity's own keys. Where the server made the identity it keeps the recovery key
+   * too, so only a move its person made (Move… back) or the server itself could take it from here.
+   */
+  async remove(body: { email?: unknown; person?: unknown; events?: unknown }): Promise<{ removed: boolean }> {
+    const accounts = await this.load();
+    const email = emailOf(body.email);
+    const account = (email ? accounts[email] : undefined) ?? Object.values(accounts).find((a) => a.person === body.person);
+    if (!account) return { removed: false };
+    const given = logOf(body.events);
+    const after = given && resolveIdentity(given, account.person);
+    const held = [account.key, ...(account.recovery ? [account.recovery] : [])].map((k) => Buffer.from(k, 'hex').subarray(32).toString('hex'));
+    if (!after || after.disputed || after.events.length <= account.events.length || held.includes(after.current)) throw new AccountRefused(400, 'Your identity’s log does not move it from the keys kept here');
+    delete accounts[account.email];
+    await this.save();
+    this.o.log?.('accounts: an account deleted, its identity recovered from it');
+    await this.tell(account.email, `Your account on ${this.o.name} was deleted`,
+      `Your Kuraa identity was recovered on a device of yours, with your recovery key, so nothing ${this.o.name} kept can act as you now. Your account there was deleted.\n\nIf it was not you, someone has your recovery key: recover your identity again with it, and keep it safer.`);
+    return { removed: true };
+  }
+
   /** The accounts, for whoever runs the server: address, identity, name, how many devices, when made. */
   async list(): Promise<AccountShown[]> {
     return Object.values(await this.load())

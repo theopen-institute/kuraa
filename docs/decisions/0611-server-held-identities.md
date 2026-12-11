@@ -77,7 +77,10 @@ it, the new one signs it too, and the old one lets its key go. The same, with a 
   the server answers with.
 - **Leaving a server** is taking your identity back (*Keep your identity on this device instead…*), which deletes the
   account. There is no deleting an account otherwise: where the server made the identity it holds its recovery key
-  too, so an account deleted would be an identity lost.
+  too, so an account deleted would be an identity lost. But **an identity recovered** with its recovery key (one moved
+  to an account, whose recovery key stayed its person's) leaves the account's key acting as no one: the device that
+  recovered it shows the server the log (`/auth/api/account/remove`), and the server deletes the account where that log
+  takes the identity from every key it kept, and mails the address (2026-12-11; a vault's is deleted the same way, 0620).
 - **Kept** in `accounts.json` beside the server's own keys, readable only by whoever runs it; passwords by scrypt
   (2^15, 8, 1), as 0432 chose for published pages.
 - **Answers alike**: making an account where one is, or resetting where none is, mails the address instead of a

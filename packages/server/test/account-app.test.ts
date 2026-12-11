@@ -124,5 +124,27 @@ describe('accounts in the app', { timeout: 60_000 }, () => {
     expect((await call(laptop, '/api/person/account/move-in', { server: s.server, email: 'ada@example.org', proof: again, password: PASSWORD })).status).toBe(200);
     expect(await identityOf(laptop)).toMatchObject({ id: made!.id, keyHere: null });
     expect(await s.accounts.list()).toMatchObject([{ email: 'ada@example.org', person: made!.id }]);
+
+    // Recovered with the recovery key the laptop made as it took the identity back (it stays the person's): the account,
+    // whose key acts as no one now, deleted on the log that shows it; the laptop holds the identity, no longer the account's.
+    const { line: recovery } = await json<{ line: string }>(await call(laptop, '/api/person/recovery'));
+    expect((await call(laptop, '/api/person/recover', { line: recovery })).status).toBe(200);
+    expect((await identityOf(laptop))?.keyHere).toBeTruthy();
+    expect(await json(await call(laptop, '/api/person/account'))).toEqual({ account: null });
+    expect(await s.accounts.list()).toEqual([]);
+    expect(s.mails.at(-1)!.subject).toMatch(/was deleted/);
+  });
+
+  it('refuses to delete an account on a log that leaves the identity on its key', async () => {
+    const s = await serverWithAccounts();
+    const laptop = await device();
+    const proof = await prove(laptop, s, 'bo@example.org');
+    expect((await call(laptop, '/api/person/account/create', { server: s.server, email: 'bo@example.org', proof, password: PASSWORD, name: 'Bo' })).status).toBe(201);
+    // The account's own log, as the server keeps it: the identity still on the key kept here.
+    const kept = (await (s.accounts as unknown as { load(): Promise<Record<string, { person: string; events: unknown[] }>> }).load())['bo@example.org']!;
+    const asked = (events: unknown) => fetch(`${s.server}/auth/api/account/remove`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'bo@example.org', person: kept.person, events }) });
+    expect((await asked(kept.events)).status).toBe(400);
+    expect((await asked([])).status).toBe(400);
+    expect(await s.accounts.list()).toHaveLength(1);
   });
 });

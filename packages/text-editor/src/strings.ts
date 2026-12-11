@@ -38,7 +38,7 @@ export const S = messages('editor', {
     bar: { name: 'Formatting', undo: 'Undo', redo: 'Redo', done: 'Put the keyboard away', style: 'Text style', noStyle: 'Style' },
     opening: message('Opening {name}…', 'name'),
     couldNotOpen: message('Could not open {name}.', 'name'),
-    /** What was typed as the document opened (0652) and what its room held otherwise, where the two are merged with a conflict. */
+    /** What was typed as the document opened (0653) and what its room held otherwise, where the two are merged with a conflict. */
     typedAsItOpened: 'Typed as it opened',
     inTheDocument: 'In the document',
   },

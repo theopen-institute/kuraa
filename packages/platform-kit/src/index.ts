@@ -20,7 +20,7 @@ export { TRANSLATIONS } from './translate/index.js';
 
 // No version of the platform as a whole (0403): each service is a point with its own (POINTS' `platform.…`), a member
 // added to one marked `@since platform.<name> 1.n`. popupMenus 1.1: an item's `keys` (0394), 1.2: its `muted` (0496); notify 1.1: `clear`
-// (0402); menuBar 1.1: an item's `disabled` (0488); keyStore 1.1: `unlock` (0578).
+// (0402), 1.3: `withdraw` (0651); menuBar 1.1: an item's `disabled` (0488); keyStore 1.1: `unlock` (0578).
 
 /** The system's spell checker (the desktop app's on a Mac: NSSpellChecker), for menus the page draws itself. */
 export interface SpellingService {
@@ -318,6 +318,11 @@ export interface NotifyService {
    * before does nothing. @since platform.notify 1.1
    */
   clear?(person?: string): Promise<void>;
+  /**
+   * The one shown with this tag taken away, if it is still there (0651: sync trouble that has ended); `person`, theirs
+   * (0479), as it was shown. An app from before does nothing. @since platform.notify 1.3
+   */
+  withdraw?(tag: string, person?: string): Promise<void>;
 }
 
 /**
@@ -667,6 +672,7 @@ const FROM_CALLS: {
     show: (n) => call('show', notificationJson(n)).then((v) => v === true, () => false),
     allow: () => call('allow').then((v) => v === true, () => false),
     clear: (person) => call('clear', ...(typeof person === 'string' ? [person] : [])).then(() => undefined, () => undefined),
+    withdraw: (tag, person) => call('withdraw', tag, ...(typeof person === 'string' ? [person] : [])).then(() => undefined, () => undefined),
     ...(listen
       ? {
           onOpen: (fn: (open: { workspace: string; path?: string; person?: string }) => void) =>

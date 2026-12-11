@@ -1,4 +1,4 @@
-// What was typed in a document's preview while its room connected (0652), carried into the room once it is there: made
+// What was typed in a document's preview while its room connected (0653), carried into the room once it is there: made
 // as it was typed where the room holds the file it was typed in (almost always), else merged into what the room holds,
 // as edits a replaced room never had are (0136, the core's carry.ts).
 import { mergeWords, type DocumentType, type MergeSide } from '@kuraa-writer/format-kit';

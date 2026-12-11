@@ -27,6 +27,7 @@ import { baseKeymap } from 'prosemirror-commands';
 import { gapCursor } from 'prosemirror-gapcursor';
 import { DELIBERATE_EDIT, type FormatEditor } from '@kuraa-writer/prosemirror-kit';
 import { caretPlace } from './caretPlace.js';
+import { typedSpaces } from './typedSpaces.js';
 import { centreOn, matchShown, showMatch } from './matchShown.js';
 import { CITING_SERVICE, editorContext, historyKeys, nodeViewsFor, questionsOf } from './editing.js';
 import { cursorOnOpening, headerPlugins, openHeader } from './docHeader.js';
@@ -107,16 +108,16 @@ const loading = ref(true);
 /** While the room connects: the file as it is on disk, shown as it will look (read-only), so there is something to read at once. */
 const preview = shallowRef<string | null>(null);
 /**
- * The preview, typed in while the room connects (0652): where the document may be changed, and is not a file of lines
+ * The preview, typed in while the room connects (0653): where the document may be changed, and is not a file of lines
  * (code: its line editing is the live editor's). What is typed is made in the room once it is there.
  */
 const previewDoc = useTemplateRef<InstanceType<typeof ReadOnlyDoc>>('previewDoc');
 const previewScroller = useTemplateRef<HTMLDivElement>('previewScroller');
 const previewEditable = computed(() => !readOnly.value && !frame.type.lines);
-/** The formatting bar over the preview (0652): its view, and the buttons its format gives for it. */
+/** The formatting bar over the preview (0653): its view, and the buttons its format gives for it. */
 const previewBar = shallowRef<{ view: EditorView; items: FormatBarItem[] } | null>(null);
 /**
- * The live editor's view from the moment it is made, a tick before `view` is (0652): the bar goes from the preview to it
+ * The live editor's view from the moment it is made, a tick before `view` is (0653): the bar goes from the preview to it
  * as the preview goes, never gone between.
  */
 const barView = shallowRef<EditorView | null>(null);
@@ -655,7 +656,8 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     const guard = readOnlyGuard(() => !!readOnly.value, pm.isRemote);
     // Where the line being written sits on the screen (caretPlace.ts, 0558): out of the bottom quarter, and kept where it is as the text is laid out anew.
     // A search's match shown marked, in the middle of the page (matchShown.ts, 0595).
-    const state = EditorState.create({ schema: type.schema, plugins: [...pm.plugins(), guard, ...plugins, blackClipboard(type.schema), escapeUntaken(), caretPlace(), matchShown()] });
+    // Spaces just typed carried to the next line with the cursor, where the line is full (typedSpaces.ts, 0653).
+    const state = EditorState.create({ schema: type.schema, plugins: [...pm.plugins(), guard, ...plugins, blackClipboard(type.schema), escapeUntaken(), caretPlace(), matchShown(), typedSpaces()] });
     // A document's language is its own: none until its header or its words say (0274).
     declaredLanguage = null;
     shownLanguage = null;
@@ -732,7 +734,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
       },
     });
     if (runner) runner.setChunks(collectChunks(pmView.state.doc, code));
-    // What was typed in the preview as the room connected (0652), made in the room; and where its cursor was, if it had
+    // What was typed in the preview as the room connected (0653), made in the room; and where its cursor was, if it had
     // the focus, so the person goes on typing there.
     const shownPreview = previewDoc.value;
     const typed = shownPreview?.typed() ?? null;
@@ -812,7 +814,7 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     clearTimeout(chunkTimer);
     clearTimeout(conflictTimer);
     clearTimeout(languageTimer);
-    // Typed in the preview, and closed before the room was there (0652): made in the room once it is, then closed.
+    // Typed in the preview, and closed before the room was there (0653): made in the room once it is, then closed.
     const typedLate = pmView ? null : (previewDoc.value?.typed() ?? null);
     if (barView.value === pmView) barView.value = null;
     pmView?.destroy();
@@ -1135,7 +1137,7 @@ const barPlace = computed(() => {
   return props.embedded ? null : frame.top();
 });
 /**
- * The bar over the text: the live editor's; while the room connects, the preview's (0652), so it is there as the
+ * The bar over the text: the live editor's; while the room connects, the preview's (0653), so it is there as the
  * document is, and works on what is typed there (undo is the room's: none yet).
  */
 const nothingToDo: Command = () => false;

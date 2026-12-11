@@ -104,7 +104,7 @@ test('an empty document says how to start; ⌘/ lists the cues and keys, from th
   await expect(sheet).toHaveCount(0);
 });
 
-test('a file shows at once from disk while its room connects, typed in at once (0652), the bar over it; typing goes on in the live editor', async ({ page }) => {
+test('a file shows at once from disk while its room connects, typed in at once (0653), the bar over it; typing goes on in the live editor', async ({ page }) => {
   const path = `runs/preview-${Date.now().toString(36)}.md`;
   await create(path, '# Preview\n\nRead before the room is ready.\n');
   await openApp(page);
@@ -136,7 +136,7 @@ test('a file shows at once from disk while its room connects, typed in at once (
   await expect.poll(() => readFileSync(join(E2E.dir, path), 'utf8'), { timeout: 10_000 }).toContain('Read before the room is ready. Early. Typed.');
 });
 
-test('typed in as it opened, then left before its room connected (0652): what was typed is kept', async ({ page }) => {
+test('typed in as it opened, then left before its room connected (0653): what was typed is kept', async ({ page }) => {
   const path = `runs/preview-left-${Date.now().toString(36)}.md`;
   const other = `runs/preview-other-${Date.now().toString(36)}.md`;
   await create(path, '# Left\n\nTyped as it opened.\n');

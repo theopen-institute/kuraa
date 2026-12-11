@@ -19,6 +19,12 @@ export function toldOf(message: unknown): SystemNotification | null {
   return n && typeof n.title === 'string' && n.title ? n : null;
 }
 
+/** A notification the host told the pages to take away (0651): `{ withdraw: tag }`, its tag, or null. */
+export function withdrawnOf(message: unknown): string | null {
+  const tag = (message as { withdraw?: unknown } | null)?.withdraw;
+  return typeof tag === 'string' && tag ? tag : null;
+}
+
 /** Your switches: each kind on unless turned off, and asking the system where it can. */
 function mountSettings(el: HTMLElement, ctx: PageContext): () => void {
   el.classList.add('notifications-settings');
@@ -71,6 +77,8 @@ export const notificationsClient = definePage('notifications', (ctx) => {
   ctx.onMessage((message) => {
     const n = toldOf(message);
     if (n) void ctx.platform('notify')?.show(n);
+    const tag = withdrawnOf(message);
+    if (tag) void ctx.platform('notify')?.withdraw?.(tag);
   });
   return {
     contributes: [contribute(SHELL_SETTINGS, { place: 'device', label: S.label, inline: true, mount: (el) => mountSettings(el, ctx) })],

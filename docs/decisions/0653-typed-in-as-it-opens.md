@@ -1,4 +1,4 @@
-# 0652 · Typed in as it opens
+# 0653 · Typed in as it opens
 
 > Amends [0136](0136-what-a-review-of-the-whole-application-found.md)'s preview (the file shown from disk while the
 > document's room connects: read only until then) and [0396](0396-a-formatting-bar-over-the-text.md)'s bar (there once

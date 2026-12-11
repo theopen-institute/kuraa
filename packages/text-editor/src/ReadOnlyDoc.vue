@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A document rendered by its type, not editable; or, while its room connects (`editable`, 0652), typed in at once, what
+// A document rendered by its type, not editable; or, while its room connects (`editable`, 0653), typed in at once, what
 // is typed carried into the room once it is there (Editor.vue).
 import { onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue';
 import type { DocumentType } from '@kuraa-writer/format-kit';
@@ -13,6 +13,7 @@ import { baseKeymap } from 'prosemirror-commands';
 import { gapCursor } from 'prosemirror-gapcursor';
 import { highlightPlugin } from './lines.js';
 import { headerPlugins } from './docHeader.js';
+import { typedSpaces } from './typedSpaces.js';
 import { blackClipboard } from './clipboard.js';
 import { editorContext, nodeViewsFor, type Questions } from './editing.js';
 import { languageAttributes, languageOfText } from './docLanguage.js';
@@ -29,7 +30,7 @@ const props = defineProps<{
   /** What features show on it (0082: a past version, with what was kept beside it then): their plugins, and how to let go of them. */
   extend?: (doc: PMNode) => { plugins: Plugin[]; destroy(): void };
   /**
-   * Typed in while the document's room connects (0652): its format's keys and input rules, no undo of its own. What is
+   * Typed in while the document's room connects (0653): its format's keys and input rules, no undo of its own. What is
    * typed is the editor's to carry into the room (`typed`).
    */
   editable?: boolean;
@@ -68,7 +69,7 @@ function render() {
   const extra = props.extend?.(doc) ?? null;
   extended = extra;
   // Typed in: as the live editor's keys are, short of what is the room's (undo) or a feature's.
-  const typing = props.editable && !layout ? [...headerPlugins(type, ctx), gapCursor(), keymap(baseKeymap)] : [];
+  const typing = props.editable && !layout ? [...headerPlugins(type, ctx), gapCursor(), keymap(baseKeymap), typedSpaces()] : [];
   const plugins = [...(extra?.plugins ?? []), ...(layout ? [highlightPlugin(layout, path)] : (formatEditor?.plugins?.(ctx) ?? [])), ...typing, blackClipboard(doc.type.schema)];
   view = new EditorView(mount.value!, {
     state: EditorState.create({ doc, plugins, ...(was ? { selection: was.selection } : {}) }),
@@ -108,7 +109,7 @@ onMounted(render);
 watch([() => props.text, () => props.type, () => props.path, () => props.formatEditor, () => props.blocks, () => props.extend, () => props.editable], render);
 
 defineExpose({
-  /** What was typed in it (0652): the document as its text reads (`base`) and as it is now (`ours`); null where nothing was. */
+  /** What was typed in it (0653): the document as its text reads (`base`) and as it is now (`ours`); null where nothing was. */
   typed(): { base: PMNode; ours: PMNode } | null {
     if (!view || view.isDestroyed || !base || view.state.doc.eq(base)) return null;
     return { base, ours: view.state.doc };

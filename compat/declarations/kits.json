@@ -115,7 +115,7 @@
       "platform.popupMenus": "1.2",
       "platform.haptics": "1.0",
       "platform.device": "1.0",
-      "platform.notify": "1.2",
+      "platform.notify": "1.3",
       "platform.links": "1.0",
       "platform.searchIndex": "1.1",
       "platform.keyStore": "1.1",

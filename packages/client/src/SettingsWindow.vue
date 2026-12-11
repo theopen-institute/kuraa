@@ -86,6 +86,8 @@ const props = defineProps<{
   path: string | null;
   docName: string | null;
   header: { type: DocumentType; form: NonNullable<FormatPage['headerForm']>; service: FormatPageContext['service']; version: number; hidden?: string[] } | null;
+  /** The workspace is shared with other people's devices: the open document's Permissions… is offered (0646). */
+  shared?: boolean;
   /** The open document's editor is not ready yet. */
   opening: boolean;
   /** The open document's live view (none while its editor opens it, or opens it again). */
@@ -321,6 +323,8 @@ function onEscape() {
               <h3 data-testid="settings-title"><span :data-testid="section === 'workspace' && workspace ? 'settings-workspace-name' : undefined">{{ heading.title }}</span></h3>
               <!-- The workspace's name is its heading: renamed here, for everyone in it (0061). -->
               <button v-if="section === 'workspace' && workspace" type="button" :title="S.menu.renameWorkspaceTitle" data-testid="menu-rename-workspace" @click="emit('renameWorkspace')">{{ S.menu.renameWorkspace }}</button>
+              <!-- Who can read the open document, and who can change it (0646: no longer in its ⋯ menu), in a workspace shared with others. -->
+              <button v-if="section === 'document' && path && shared" type="button" :title="S.permissions.documentTitle" data-testid="document-permissions" @click="thenClose(() => emit('permissions', path!))">{{ S.permissions.menu }}</button>
             </div>
             <p v-if="heading.scope" class="settings-scope" data-testid="settings-scope">{{ heading.scope }}<HelpTip v-if="heading.help" :key="section" :text="heading.help" :about="heading.title" /></p>
           </header>

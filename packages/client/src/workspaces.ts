@@ -55,6 +55,8 @@ export function useWorkspaces(options: {
   const chosenKey = () => `kuraa:workspace:${keptAs(hostUrl.value)}`;
   /** Where new workspaces go on the host (and one is moved to out of a cloud service's folder), where it says. */
   const folder = ref<string | null>(null);
+  /** A newer Kuraa wrote this device's data, or a workspace's (0644): said in place of the list, this one to be updated. */
+  const newer = ref(false);
   let againTimer: ReturnType<typeof setTimeout> | undefined;
   /** Read the list again in a moment, while the address is the same. */
   function again(asked: HubApi) {
@@ -95,6 +97,7 @@ export function useWorkspaces(options: {
         canChangeSettings.value = false;
         ownerOff.value = null;
         folder.value = null;
+        newer.value = false;
         chosen.value = DIRECT;
       } else {
         const list = answer.workspaces;
@@ -105,6 +108,7 @@ export function useWorkspaces(options: {
         canChangeSettings.value = !!answer.canChangeSettings;
         ownerOff.value = answer.ownerOff ?? null;
         folder.value = answer.folder ?? null;
+        newer.value = !!answer.newer || list.some((w) => w.newer);
         // Some still opening (0103), or one being copied here: asked again shortly, to learn how each stands once it
         // has opened (and to list the one being copied, from as its copy begins).
         if (underWay || list.some((w) => w.opening)) again(asked);
@@ -151,7 +155,7 @@ export function useWorkspaces(options: {
   const ready = computed(() => known.value && chosen.value !== null);
   const api = computed(() => markRaw(direct.value || chosen.value === null ? new HostApi(hostUrl.value, token.value) : hubApi.value.workspaceApi(chosen.value)));
 
-  return { hubApi, workspaces, canAdd, canInvite, canOpenFolder, canChangeSettings, ownerOff, folder, known, chosen, ready, api, load, whileUnderWay };
+  return { hubApi, workspaces, canAdd, canInvite, canOpenFolder, canChangeSettings, ownerOff, folder, newer, known, chosen, ready, api, load, whileUnderWay };
 }
 
 /**

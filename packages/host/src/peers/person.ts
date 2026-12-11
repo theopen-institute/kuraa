@@ -27,6 +27,7 @@ import { renameOver, writeAtomic } from '../files.js';
 import { systemKeyStore } from '../credentials.js';
 import { createPairOnly, forgetKeyFile, outOfStore, readPair, signingPair, storedPair, writePair, type StoredPair } from '../storedKeys.js';
 import { HttpError } from '../errors.js';
+import { KEY_FORMAT, NewerData, writtenByNewer } from '../newerData.js';
 import { isHexKey } from './shapes.js';
 
 export interface Person {
@@ -490,6 +491,8 @@ function secretOf(kept: Kept, current: string, file: string): { secretKey: Buffe
 
 export async function readPerson(file = personFile()): Promise<Person | null> {
   const p = await keptAt(file);
+  // Of a form after this code's (0644): a newer Kuraa's identity, said so, never read as none (a new one made in its place).
+  if (p && writtenByNewer(p as Record<string, unknown>, { fields: [], usable: true })) throw new NewerData(file);
   if (!p || typeof p.name !== 'string') return null;
   const k = keyFromSecret(p.secretKey);
   if (p.events === undefined) return k ? upgrade(file, p.name, k) : null;
@@ -531,11 +534,11 @@ async function personBody(file: string, p: Person, before: Kept | null): Promise
     const ks = systemKeyStore()!;
     const name = `${keyStorePlace(file)?.prefix ?? ''}identity/${pub}`;
     await ks.store.set(name, p.secretKey.toString('hex'));
-    return { body: JSON.stringify({ ...fields, publicKey: pub, keyStore: name }), stored: name };
+    return { body: JSON.stringify({ ...fields, publicKey: pub, keyStore: name, format: KEY_FORMAT }), stored: name };
   }
   if (home === 'memory' && p.secretKey) heldHere.set(pub, p.secretKey);
   const named = before && before.id === p.id && typeof before.keyStore === 'string' && before.keyStore.endsWith(`/${pub}`) ? { keyStore: before.keyStore } : {};
-  return { body: JSON.stringify({ ...fields, publicKey: pub, ...named }), stored: null };
+  return { body: JSON.stringify({ ...fields, publicKey: pub, ...named, format: KEY_FORMAT }), stored: null };
 }
 
 /** The identity written beside its file and renamed over it (0453, M5): the only copy of its key is never half written. */

@@ -26,6 +26,11 @@ kept them off five kinds of thing with `-webkit-touch-callout` and `user-select`
   buttons, labels, menus, rows, toolbars select none of their words and show no callout. What is read (a document, a
   panel's text) keeps WebKit's long press, and what is typed in keeps it wherever it is (WebKit hands
   `-webkit-user-select` down to what is inside, so fields have it set again).
+  Later (the owner, 2026-12-11, of a set's "59 of 221 documents" selected with its rows: *"You shouldn't be able to
+  select this sort of settings text"*): the views made of controls select none of their words either: a set, a
+  corkboard and an outline, a graph, Khaani's pages, the shapes, a saved search, the head of a folder as one text, and
+  the Settings window (a key there, in `code`, and pairing words still selected, to be copied). Each says so in its own
+  styles; the Settings window in the client's.
 - **No preview of a link** in the iOS app (`allowsLinkPreview = false`): a long press on a link is the page's (its
   menu, or a word selected in the text), not Safari's preview of the page it goes to.
 - **No double-tap zoom** (`touch-action: manipulation`): a double tap is the page's (a word selected in the text). A

@@ -679,6 +679,18 @@ export async function hubRequest(hub: Hub, own: HubOwn, req: IncomingMessage, re
       return await answer(c, SERVER_ROUTES, HEADLESS);
     }
     if (w) return own.pass(req, res, w[1]!, `${w[2] ?? '/'}${url.search}`);
+    // A newer Kuraa wrote this device's data (0644): your identity is not read, nor a workspace added or joined, until
+    // this one is updated (an identity read as none would be made anew). Said as what it is (`newer-data`).
+    const newer = hub.newerDataHere();
+    if (newer && (url.pathname.startsWith('/api/person') || url.pathname.startsWith('/api/pair') || (url.pathname === '/hub/api/workspaces' && req.method === 'POST'))) {
+      corsHeaders(req, res, own.gate());
+      if (req.method === 'OPTIONS') {
+        res.writeHead(204);
+        return void res.end();
+      }
+      if (!sameToken(tokenOf(req), hub.token)) return send(res, 401, { error: 'Unauthorized' });
+      return send(res, 409, errorBody(newer));
+    }
     if (url.pathname.startsWith('/hub/api/')) {
       corsHeaders(req, res, own.gate());
       if (req.method === 'OPTIONS') {

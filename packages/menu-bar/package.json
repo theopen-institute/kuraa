@@ -7,7 +7,7 @@
   "kuraa": {
     "id": "menu-bar",
     "label": "Commands in the menu bar",
-    "description": "What you can do in the window in front, in your computer’s menu bar: New Document in File, Back and Forward in Go, what can be done to the open document in Document, and every component’s in Tools. When it’s off, the menu bar keeps only the app’s own items, those for its windows and accounts, and the window’s commands are still in the command palette and on their keys.",
+    "description": "What you can do in the window in front, in your computer’s menu bar: New Document, Back and Forward, what can be done to the open document, and each component’s commands. When it’s off, the menu bar keeps only the app’s own items; the window’s commands stay in the command palette and on their keys.",
     "scope": "device",
     "category": "system",
     "onByDefault": true,

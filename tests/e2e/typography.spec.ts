@@ -164,6 +164,106 @@ test('a document’s language (0274, step 3): its header’s, else its words’;
   expect(await direction(page, 'ارتفع المد')).toBe('rtl');
 });
 
+/**
+ * Where the characters `at` and `at - 1` of the `nth` paragraph are drawn (counted in its text, which a decoration does
+ * not change): their tops and right edges, and the paragraph's right edge.
+ */
+const drawnAt = (page: Page, nth: number, at: number) => page.evaluate(([nth, at]) => {
+  const p = document.querySelectorAll('.editor-prose > p')[nth]!;
+  const rectOf = (k: number) => {
+    const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(), seen = 0; node; seen += node.textContent!.length, node = walker.nextNode()) {
+      if (k < seen + node.textContent!.length) {
+        const range = document.createRange();
+        range.setStart(node, k - seen);
+        range.setEnd(node, k - seen + 1);
+        const r = range.getBoundingClientRect();
+        return { top: Math.round(r.top), right: r.right };
+      }
+    }
+    return null;
+  };
+  return { before: rectOf(at - 1), char: rectOf(at), column: p.getBoundingClientRect().right };
+}, [nth, at] as const);
+
+test('a space typed at a line’s end is seen typed (0650): carried to the next line with the cursor, hung again at the next letter', async ({ page }) => {
+  await openDocument(page, 'typed-spaces', LONG);
+  await expect(page.locator('.editor-prose > p').nth(20)).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  // A line's last space that hangs past the column (0274): its paragraph, and where it is in the paragraph's text.
+  const found = await page.evaluate(() => {
+    const paragraphs = [...document.querySelectorAll('.editor-prose > p')];
+    const seen = { lineEnds: 0, least: Infinity, width: 0 };
+    for (let nth = 0; nth < paragraphs.length; nth++) {
+      const p = paragraphs[nth]!;
+      // Each character of the paragraph's text, in whichever text node (a link, a mark) it is.
+      const chars: [Text, number][] = [];
+      const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+        for (let k = 0; k < node.length; k++) chars.push([node, k]);
+      }
+      const charOf = (i: number) => chars[i]![0].data[chars[i]![1]];
+      const right = p.getBoundingClientRect().right;
+      const range = document.createRange();
+      const rect = (i: number) => { range.setStart(chars[i]![0], chars[i]![1]); range.setEnd(chars[i]![0], chars[i]![1] + 1); return range.getBoundingClientRect(); };
+      // Less room left after the line's last word than a space takes (where it fits, a space is drawn the same either
+      // way). A hanging space's own box is drawn cut to the column, so its width is read from one within a line.
+      let width = 0;
+      for (let i = 1; i < chars.length - 1; i++) {
+        if (charOf(i) !== ' ' || charOf(i - 1) === ' ') continue;
+        const space = rect(i);
+        const nextLine = rect(i + 1).top > space.top + space.height / 2;
+        if (!nextLine) { width ||= space.width; continue; }
+        const left = right - rect(i - 1).right;
+        seen.lineEnds++;
+        seen.least = Math.min(seen.least, left);
+        seen.width = width;
+        if (width && left < width - 0.5) return { nth, at: i };
+      }
+    }
+    return seen;
+  });
+  expect('nth' in found, `a space hanging past the column at a line’s end: ${JSON.stringify(found)}`).toBe(true);
+  const { nth, at } = found as { nth: number; at: number };
+  // The cursor put after its word, the space deleted: the word ends the line.
+  await page.locator('.editor-prose > p').nth(nth).click();
+  await page.evaluate(([nth, at]) => {
+    const p = document.querySelectorAll('.editor-prose > p')[nth]!;
+    const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
+    let rest = at + 1;
+    for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+      if (rest <= node.length) { getSelection()!.collapse(node, rest); return; }
+      rest -= node.length;
+    }
+  }, [nth, at] as const);
+  // The editor has the cursor there: the space before it marked.
+  await expect(page.locator('.editor-typed-spaces')).toHaveCount(1);
+  await page.keyboard.press('Backspace');
+  // A space typed: drawn at the next line's start, inside the column, the cursor after it; the word kept on its line.
+  await page.keyboard.press('Space');
+  await expect.poll(async () => {
+    const { before, char, column } = await drawnAt(page, nth, at);
+    return char!.top > before!.top && char!.right <= column + 0.5;
+  }).toBe(true);
+  // Another: beside it on that line, where the cursor is seen to move on.
+  await page.keyboard.press('Space');
+  await expect.poll(async () => {
+    const { before, char } = await drawnAt(page, nth, at + 1);
+    return char!.top === before!.top && char!.right > before!.right;
+  }).toBe(true);
+  // Backspace takes the space before the cursor. The next letter: the space hangs at the line's end again (0274), the
+  // letter begins the next line.
+  await page.keyboard.press('Backspace');
+  await expect.poll(() => page.locator('.editor-prose > p').nth(nth).evaluate((p, at) => p.textContent!.slice(at, at + 2), at)).not.toBe('  ');
+  await page.keyboard.type('x');
+  await expect.poll(async () => {
+    const space = await drawnAt(page, nth, at);
+    const letter = await drawnAt(page, nth, at + 1);
+    return space.char!.top === space.before!.top && letter.char!.top > space.char!.top;
+  }).toBe(true);
+  expect(await page.locator('.editor-typed-spaces').count()).toBe(0);
+});
+
 test('smart punctuation (0274, step 4): quotation marks by the document’s language, dashes and the ellipsis, in the file as typed; Undo gives back what was typed; off in Settings › You', async ({ page }) => {
   const path = `runs/smart-${Date.now().toString(36)}.md`;
   const res = await fetch(`${E2E.url}/api/files`, {

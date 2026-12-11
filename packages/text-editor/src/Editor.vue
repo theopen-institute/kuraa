@@ -27,6 +27,7 @@ import { baseKeymap } from 'prosemirror-commands';
 import { gapCursor } from 'prosemirror-gapcursor';
 import { DELIBERATE_EDIT, type FormatEditor } from '@kuraa-writer/prosemirror-kit';
 import { caretPlace } from './caretPlace.js';
+import { typedSpaces } from './typedSpaces.js';
 import { centreOn, matchShown, showMatch } from './matchShown.js';
 import { CITING_SERVICE, editorContext, historyKeys, nodeViewsFor, questionsOf } from './editing.js';
 import { cursorOnOpening, headerPlugins, openHeader } from './docHeader.js';
@@ -600,7 +601,8 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     const guard = readOnlyGuard(() => !!readOnly.value, pm.isRemote);
     // Where the line being written sits on the screen (caretPlace.ts, 0558): out of the bottom quarter, and kept where it is as the text is laid out anew.
     // A search's match shown marked, in the middle of the page (matchShown.ts, 0595).
-    const state = EditorState.create({ schema: type.schema, plugins: [...pm.plugins(), guard, ...plugins, blackClipboard(type.schema), escapeUntaken(), caretPlace(), matchShown()] });
+    // Spaces just typed carried to the next line with the cursor, where the line is full (typedSpaces.ts, 0650).
+    const state = EditorState.create({ schema: type.schema, plugins: [...pm.plugins(), guard, ...plugins, blackClipboard(type.schema), escapeUntaken(), caretPlace(), matchShown(), typedSpaces()] });
     // A document's language is its own: none until its header or its words say (0274).
     declaredLanguage = null;
     shownLanguage = null;

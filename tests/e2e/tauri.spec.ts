@@ -86,7 +86,9 @@ async function pressEscape(app: Launched): Promise<void> {
 async function openNotes(app: Launched): Promise<void> {
   // Mostly the page's first load: on a busy Windows runner, over 15 s (joining a host, the page blank until then).
   await click(app, 'file:notes.md', 30_000);
-  await app.waitFor(inPage(`return shown($t('editor')) && ($t('status')?.textContent ?? '').includes('Connected');`), { timeout: 20_000 });
+  // Connected given as long: the file's first test, on a fresh macOS runner (0.27.1's candidate), showed the text at
+  // once but said Connected only just after 20 s (it showed it as the wait gave up): late, not lost.
+  await app.waitFor(inPage(`return shown($t('editor')) && ($t('status')?.textContent ?? '').includes('Connected');`), { timeout: 40_000 });
 }
 
 /** Settings, at You: at the foot of the sidebar's header menu (0429). */

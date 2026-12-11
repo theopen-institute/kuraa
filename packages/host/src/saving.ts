@@ -190,8 +190,12 @@ export class Saving {
     }
     stopTimers(rec, ['commit', 'max', 'retry']);
     rec.editingSince = null;
-    // Nothing written since the file was last known to be committed: nothing to commit (and no git to run for it).
-    if (message === undefined && st.branch === rec.branch && !rec.dirty && !rec.uncommitted && rec.committedHash === rec.lastHash && !rec.companions.size) return null;
+    // Nothing written since the file was last known to be committed: nothing to commit (and no git to run for it). Those
+    // who touched the room changed nothing (an edit undone, an update sent as it opened): no longer credited with a change.
+    if (message === undefined && st.branch === rec.branch && !rec.dirty && !rec.uncommitted && rec.committedHash === rec.lastHash && !rec.companions.size) {
+      rec.contributors.clear();
+      return null;
+    }
     // Another branch's room with nothing new in it since it was committed onto that branch: nothing to commit, even
     // where the branch has since been deleted (its commit would fail, and with it every sync: commitAll).
     if (st.branch !== rec.branch && !rec.dirty && !rec.uncommitted && !rec.companions.size) return null;
@@ -266,6 +270,8 @@ export class Saving {
     // On the branch checked out, the file is now as committed (a commit, or nothing to commit).
     if (st.branch === rec.branch) rec.committedHash = rec.lastHash;
     if (!committed) {
+      // Written and found as committed, and nothing new since: nobody changed it, so nobody is credited with the next change.
+      if (st.branch === rec.branch && !rec.dirty) rec.contributors.clear();
       if (rec.session) this.host.peerRooms?.committed(rec.room);
       return null;
     }

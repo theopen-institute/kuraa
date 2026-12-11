@@ -50,6 +50,7 @@ export const S = {
   newItem: 'New document…',
   newItemLabel: 'A new document’s title: Enter adds it',
   fresh: 'Just added: kept here until the list is sorted, filtered or arranged again',
+  adding: 'Being added',
   open: (title: string) => `Open ${title}`,
   rename: (title: string) => `Edit the title: ${title}`,
   bodyOpen: 'Open the document',

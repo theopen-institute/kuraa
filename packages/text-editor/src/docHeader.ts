@@ -172,23 +172,21 @@ const shownTitle = (view: EditorView) => {
 };
 
 /**
- * The cursor put where a document just opened is written on: in its title where it has none yet, else at the end of
- * its text (the document's last place to type, as a click below the text puts it), scrolled there. A document with
- * nothing but its header (a titled one just made, as Khaani's Quick start makes an observation) has no text to put it
- * in, the end of the document being in the header, where typing is kept out: the paragraph its placeholder offers is
- * made, as a click there makes it.
+ * The cursor put in a document just opened (0641): at the start of its text, below its title and header, as a new
+ * document's is (0303); never in the title, which a document is given as it is made (when it was made). A document with
+ * nothing but its header has no text to put it in, the header's end being where typing is kept out: the paragraph its
+ * placeholder offers is made, as a click there makes it. A document of a kind with no header: at its start.
  */
 export function cursorOnOpening(view: EditorView, type: DocumentType): void {
-  const h1 = shownTitle(view);
-  if (h1 && !h1.textContent?.trim()) {
-    focusEnd(h1);
+  const block = blockOf(type);
+  if (!block) {
+    // Focus first, so a cursor inside a code block can hand focus on to its CodeMirror.
+    view.focus();
+    view.dispatch(view.state.tr.setSelection(Selection.atStart(view.state.doc)).scrollIntoView());
     return;
   }
-  const block = blockOf(type);
-  if (block && emptyAt(view.state.doc, (n) => block.is(n)) === -1 && paragraphBelowHeader(view, { history: false })) return;
-  // Focus first, so a cursor inside a code block can hand focus on to its CodeMirror.
-  view.focus();
-  view.dispatch(view.state.tr.setSelection(Selection.atEnd(view.state.doc)).scrollIntoView());
+  if (emptyAt(view.state.doc, (n) => block.is(n)) === -1 && paragraphBelowHeader(view, { history: false })) return;
+  toText(view, block);
 }
 
 /** To the text below the title: the cursor at its start. */

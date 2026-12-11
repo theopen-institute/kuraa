@@ -368,7 +368,7 @@ export const identityStrings = {
     newWorkspaces: 'New workspaces',
     newWorkspacesAbout: (name: string) => `Tick “Add ${name}” when you make a workspace`,
     remove: 'Remove…',
-    /** Under Remove… in its own view (0644). */
+    /** Under Remove… in its own view (0646). */
     removeAbout: 'Your devices stop handing it workspaces. Those it holds stay on it until you take it out of each under Workspace settings › People.',
     removeAsk: (name: string, role: 'owner' | 'admin' | null) =>
       `Remove ${name} from your servers? Your devices can no longer hand it workspaces${role === 'owner' ? ', and it is left with no owner' : ''}. Workspaces it holds stay there until you take it out of each under Workspace settings › People.`,
@@ -389,7 +389,7 @@ export const identityStrings = {
     recovered: 'look at its people',
     recoveredAbout: 'Your identity was recovered: whoever had its key before may have changed who runs this server. Under Owner and admins, take off anyone you do not know.',
     recoveredNoRole: 'Your identity was recovered, and this server no longer counts you: whoever had its key before may have taken you off. Whoever runs it can make you its owner again from its command line (kuraa-host server people, then server owner).',
-    /** Its own view (0644): who runs it, asked of it as the view opens. */
+    /** Its own view (0646): who runs it, asked of it as the view opens. */
     ownerAndAdmins: 'Owner and admins',
     /** And its settings and how it stands (0638), beneath. */
     settingsHeading: 'Settings',
@@ -412,7 +412,7 @@ export const identityStrings = {
     reached: 'Reached just now',
     reachedRefused: (why: string) => `Reached just now. ${why}`,
     notReached: 'not reached',
-    /** In its own view, beside a server not reached (0644): asked again; the button saying so meanwhile, in its place. */
+    /** In its own view, beside a server not reached (0646): asked again; the button saying so meanwhile, in its place. */
     checkAgain: 'Check again',
     checkingAgain: 'Checking…',
     /** Handed a workspace from its People, not in the list yet. */
@@ -427,7 +427,7 @@ export const identityStrings = {
     seatNotHere: 'Not available while signed in to a server: pairing, removing and handing servers your workspaces is done in the Kuraa app on one of your computers. Your servers are kept sealed in your settings, for your computers alone, so this server cannot read them.',
   }, 'yourServers'),
 
-  /** A server's settings and how it stands (0638), in its own view under Your servers (0644). */
+  /** A server's settings and how it stands (0638), in its own view under Your servers (0646). */
   yourServerSettings: messages('core', {
     aboutOwner: 'Changes take effect when the server restarts. Anything set on its command line stays as it is set there.',
     aboutAdmin: 'Only the owner changes these.',

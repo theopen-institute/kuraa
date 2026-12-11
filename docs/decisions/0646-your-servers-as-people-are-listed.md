@@ -1,4 +1,4 @@
-# 0644 · Your servers listed as a workspace's people are, each opening a view of its own
+# 0646 · Your servers listed as a workspace's people are, each opening a view of its own
 
 > Changes how [0442](0442-your-servers-take-your-new-workspaces.md)'s Your servers shows each server, with
 > [0451](0451-a-servers-owner-and-admins.md)'s **People…**, [0520](0520-your-servers-said-reached.md)'s *not reached · check

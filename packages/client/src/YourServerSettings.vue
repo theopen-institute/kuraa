@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// A server's settings and how it stands (decision 0638), shown in its own view in Settings › You › Your servers (0644).
+// A server's settings and how it stands (decision 0638), shown in its own view in Settings › You › Your servers (0646).
 // Its owner changes them; an admin sees them. Asked of the server itself, as its identity proves who asks.
 //
 // - Each setting as the server has it: one given on its command line is fixed there, said so and not changed here.

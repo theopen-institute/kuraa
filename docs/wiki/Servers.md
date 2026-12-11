@@ -92,7 +92,7 @@ whoever can reach it, as it always was. Nothing ever makes an owner or an admin 
 
 In the app, type the words under **Settings › You › Your servers › Pair a server…**. The server is then known on
 every device of yours (it is kept, sealed, in your settings). Your servers lists each on a line of its own, as
-Workspace settings lists people ([decision 0644](../decisions/0644-your-servers-as-people-are-listed.md)):
+Workspace settings lists people ([decision 0646](../decisions/0646-your-servers-as-people-are-listed.md)):
 
 - **A dot before its name** says whether this device reaches it, asked as You opens: pulsing while it asks, coloured
   where the server answered, orange with *not reached* where it did not (hover for why). A server that answered

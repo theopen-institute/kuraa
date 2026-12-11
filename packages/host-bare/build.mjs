@@ -14,6 +14,8 @@
 // the iOS app (apps/ios, 0275) carries; and nothing packed for this computer, whose addons (libgit2 built for it) the
 // iOS app does not need (a runner that builds it has libgit2 for iOS alone, 0308).
 // With --ios --notes, dist/ios-notes/ has the notes app's host (src/notes.ts) and its addons so, for apps/notes-ios.
+// With --reach, the notes app's host alone, bundled and not packed: dist/notes.meta.json, what Kuraa Notes is made of,
+// for scripts/notes-changed.mjs (0634), on any computer.
 //
 // What Bare's modules lack of Node's is put in for Node's names, from src/fills.ts, where Bare's has none.
 import { build } from 'esbuild';
@@ -21,7 +23,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { builtinModules, createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import { arch, argv, execPath, platform, stdout } from 'node:process';
+import { arch, argv, execPath, exit, platform, stdout } from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { binDir, bindingPlugin } from '../voice-kokoro/build/onnxruntime.mjs';
 import { BARE_BUILTINS } from '../../scripts/shared-table.mjs';
@@ -282,8 +284,9 @@ const start = [
   // espeak's runner (src/espeak-runner.ts, 0367), beside it.
   "if (!process.env.KURAA_ESPEAK_RUNNER && Bare.argv[1]) process.env.KURAA_ESPEAK_RUNNER = require('bare-path').join(require('bare-path').dirname(Bare.argv[1]), 'espeak.bundle')",
 ];
-await bundle('host', join(HERE, 'src/main.ts'), start);
-await bundle('phone', join(HERE, 'src/phone.ts'), start);
+const REACH = argv.includes('--reach');
+if (!REACH) await bundle('host', join(HERE, 'src/main.ts'), start);
+if (!REACH) await bundle('phone', join(HERE, 'src/phone.ts'), start);
 // The notes app's host (src/notes.ts, 0601): one workspace synced, serving nothing; and the floor under it, the sync
 // stack alone (src/sync-floor-probe.ts), on a computer. The notes host runs libgit2 on the host's thread, not on a
 // thread of libgit2's (0266), as a notes workspace's git calls take milliseconds and that thread is a second V8 of its
@@ -292,6 +295,7 @@ await bundle('phone', join(HERE, 'src/phone.ts'), start);
 // thread, the one that answers the app and the other devices. The app may ask for all on a thread (1) or none (0).
 const NOTES_ALONE = "if (process.env.KURAA_GIT_THREAD === undefined) process.env.KURAA_GIT_THREAD = 'long'";
 await bundle('notes', join(HERE, 'src/notes.ts'), [...start.slice(0, -2), NOTES_ALONE, ...start.slice(-2)]);
+if (REACH) exit(0);
 if (!argv.includes('--ios')) await bundle('sync-floor-probe', join(HERE, 'src/sync-floor-probe.ts'), start);
 // What starting programs does under Bare (src/programs-probe.ts, 0366), for bare.test.ts: on a computer.
 if (!argv.includes('--ios')) await bundle('programs-probe', join(HERE, 'src/programs-probe.ts'), start);

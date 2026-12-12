@@ -3,7 +3,7 @@
 // everyone (0061), and people invited to it.
 import { shallowRef, watch, type Ref } from 'vue';
 import type { CopiedFolder, HostApi, HubApi, HubWorkspace, NotRepository, WorkspaceInfo, YourWorkspace } from './api.js';
-import { askConfirm, askConfirmChecked, askTell, askText } from './ask.js';
+import { askChoice, askConfirm, askConfirmChecked, askTell, askText } from './ask.js';
 import type { PutAway } from './hubApi.js';
 import type { Settings } from './settings.js';
 import type { Shell } from './shell.js';
@@ -74,7 +74,12 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
         ctx.error.value = S.app.cannotOpenWorkspace(w.name, w.error);
         return;
       }
-      if (!(await askConfirm(S.app.removeBroken(w.name, w.error), S.common.remove, true))) return;
+      // Its folder gone (0698 step 3): asked where it went, before it is taken off.
+      if (w.gone) {
+        const said = await askChoice(S.app.whereGone(w.name, w.path), S.app.findIt, S.app.removeGone);
+        if (said === 'ok') await findWorkspace(id);
+        if (said !== 'other') return;
+      } else if (!(await askConfirm(S.app.removeBroken(w.name, w.error), S.common.remove, true))) return;
       try {
         await hubApi.value.remove(id);
         await ctx.loadHub();
@@ -85,6 +90,18 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
     }
     leaveWorkspace({ carry: !!o.carry });
     chosen.value = id;
+  }
+
+  /** Where a workspace whose folder is gone went (0698 step 3): the folder chosen, checked by the host, then opened. */
+  async function findWorkspace(id: string) {
+    const path = await pickFolder();
+    if (!path) return;
+    try {
+      await hubApi.value.found(id, path);
+      await ctx.loadHub(id);
+    } catch (e) {
+      fail(e);
+    }
   }
 
   /** Choosing a folder to open: the system's dialog where the app has one for its host (0369: `pick.folder`), else in the page. */

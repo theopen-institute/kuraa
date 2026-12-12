@@ -19,6 +19,8 @@ export interface HubWorkspace {
   error?: string;
   /** It is not open as a newer Kuraa wrote what it needs (0644): this one is to be updated. */
   newer?: true;
+  /** It is not open as its folder is gone (0698 step 3): asked where it went. */
+  gone?: true;
   /** It is still opening (0103): what is asked of it waits until it has. */
   opening?: boolean;
   /** The cloud storage service keeping its folder ("iCloud Drive"), if one does (0103). */
@@ -904,6 +906,11 @@ export class HubApi extends HostApi {
   }
 
   /** Move a workspace's folder out of one a cloud storage service keeps, into the hub's folder for new workspaces (0103). */
+  /** A workspace whose folder is gone, found where the person says it went (0698 step 3): refused (409) where that folder is not its own. */
+  async found(id: string, path: string): Promise<HubWorkspace> {
+    return (await this.json<{ workspace: HubWorkspace }>(`/hub/api/workspaces/${encodeURIComponent(id)}/found`, { method: 'POST', body: JSON.stringify({ path }) })).workspace;
+  }
+
   async move(id: string): Promise<HubWorkspace> {
     return (await this.json<{ workspace: HubWorkspace }>(`/hub/api/workspaces/${encodeURIComponent(id)}/move`, { method: 'POST' })).workspace;
   }

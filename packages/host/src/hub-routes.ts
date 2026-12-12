@@ -598,6 +598,11 @@ const workspaceRoutes: HubRoute[] = [
     const b = await readChecked(req, body({ workspace: opaque, path: opaque, by: opaque }));
     return send(res, 200, await hub.across.updateImportOf(String(b.workspace ?? ''), String(b.path ?? ''), personOf(b.by)));
   }),
+  // Its folder, gone from where the list had it, found where the person says it went (0698 step 3: Find it…).
+  route('POST', /^\/hub\/api\/workspaces\/([a-z0-9-]+)\/found$/, ['owner', 'add'], async ({ hub, req, res, params }) => {
+    const b = await readChecked(req, z.object({ path: z.string() }, { error: 'Where its folder is now (path)' }));
+    return send(res, 200, { workspace: await hub.found(params[0]!, b.path) });
+  }),
   // Its folder moved out of one a cloud service keeps (0103).
   route('POST', /^\/hub\/api\/workspaces\/([a-z0-9-]+)\/move$/, ['owner', 'add'], async ({ hub, res, params }) => send(res, 200, { workspace: await hub.move(params[0]!) })),
   // Deleted (0545): on all your computers, its folders put away; refused, in words for people, where it may not be.

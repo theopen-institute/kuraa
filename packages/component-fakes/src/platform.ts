@@ -46,6 +46,7 @@ export function fakePlatform(o: { services?: Partial<PlatformServices>; lacks?: 
     wake: { registration: rec('wake', 'registration', async () => null) },
     dragOut: { carry: rec('dragOut', 'carry', () => undefined), end: rec('dragOut', 'end', () => undefined) },
     trash: { put: rec('trash', 'put', async (_path: string) => undefined) },
+    bookmarks: { make: rec('bookmarks', 'make', async (path: string) => `bookmark:${path}`), resolve: rec('bookmarks', 'resolve', async (_bookmark: string) => null) },
   };
   const lacks = new Set(o.lacks ?? []);
   const has = (name: PlatformServiceName) => !lacks.has(name);

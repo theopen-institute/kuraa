@@ -52,6 +52,8 @@ mod testing;
 #[cfg(desktop)]
 mod trash;
 #[cfg(desktop)]
+mod bookmarks;
+#[cfg(desktop)]
 mod tray;
 #[cfg(desktop)]
 mod updates;

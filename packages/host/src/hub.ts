@@ -31,7 +31,7 @@
 import { publishedPage, type PublishedPage } from './publications.js';
 import { randomBytes } from './crypto.js';
 import { existsSync, realpathSync } from 'node:fs';
-import { cp, lstat, mkdir, readdir, readFile, rename, rm } from 'node:fs/promises';
+import { cp, lstat, mkdir, readdir, readFile, realpath, rename, rm } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -65,7 +65,7 @@ import { HubYours } from './hub-yours.js';
 import { gateFor, isLoopback, type RequestGate } from './origins.js';
 import { cleanName, initWorkspace, inspectFolder, readWorkspaceName } from './workspace.js';
 import { copiedFolder, makeCopyOurs, type CopiedAs } from './copiedFolder.js';
-import { bringRepositoryIn, defaultRepositories, dropPointer, followMove, moveOutIfFree, moveRepositoryOut, repositoryState, separateRepository } from './repositoryHome.js';
+import { bringRepositoryIn, defaultRepositories, dropPointer, followMove, madeByKuraa, moveOutIfFree, moveRepositoryOut, repositoryState, separateRepository } from './repositoryHome.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
 import type { KeyPair } from './keys.js';
 import type { JoinProgress } from './peers/join.js';
@@ -351,12 +351,18 @@ export interface Entry {
   added: string;
   /** A server's (0121): when it found its owner had taken it out; its copy kept a while (keepRemovedMs), then deleted. */
   removedAt?: string;
+  /** Its git folder, kept beside its folder (0698), as it last opened: a folder chosen by Find it… is told by it, and a folder gone puts it away. */
+  repository?: string;
+  /** A bookmark of its folder (0698 step 3: the platform's `bookmarks`, on a Mac), by which a folder moved or renamed on its disk is found again. */
+  bookmark?: string;
 }
 
 /** Comments sent back from imports (0415, step 3): so long after a commit (a burst of them once), after a workspace
  * opens, and after the document they go to was open. */
 /** Why nothing is added or opened while a hub closes (0613 M7). */
 const CLOSING = 'Kuraa is closing: try again once it has started again';
+/** Why a listed workspace is not open, where its folder is not where the list has it (0151; 0698 step 3: asked after). */
+const GONE = 'Its folder is gone';
 
 /** The folders the hubs of this process have open, each by the hub that last opened it (0479: one hub to a folder). */
 const heldFolders = new Map<string, Hub>();
@@ -406,6 +412,8 @@ export interface HubWorkspace {
   error?: string;
   /** It is not open as a newer Kuraa wrote this device's data, or its own (0644): this one is to be updated. */
   newer?: true;
+  /** It is not open as its folder is gone (0698 step 3): the app asks where it went (Find it…). */
+  gone?: true;
   /** It is still opening (the hub answers meanwhile, 0103): what is asked of it waits. */
   opening?: boolean;
   /** The cloud storage service keeping its folder ("iCloud Drive"), if one does (0103). */
@@ -916,7 +924,12 @@ export class Hub {
     try {
       const list = JSON.parse(text) as Entry[];
       if (!Array.isArray(list)) throw new Error('not a list');
-      return list.map(({ id, name, dir, added, removedAt }) => ({ id, name, dir, added, ...(typeof removedAt === 'string' ? { removedAt } : {}) }));
+      return list.map(({ id, name, dir, added, removedAt, repository, bookmark }) => ({
+        id, name, dir, added,
+        ...(typeof removedAt === 'string' ? { removedAt } : {}),
+        ...(typeof repository === 'string' ? { repository } : {}),
+        ...(typeof bookmark === 'string' ? { bookmark } : {}),
+      }));
     } catch (e) {
       const aside = `${this.registry}.unreadable-${new Date().toISOString().replace(/[:.]/g, '-')}`;
       await renameOver(this.registry, aside);
@@ -1189,6 +1202,92 @@ export class Hub {
     }
   }
 
+  /**
+   * Where an open workspace's git folder is (0698), and a bookmark of its folder (step 3, where the device makes them:
+   * a Mac's), kept in its entry: the bookmark made once, and again after its folder moved. Saved where either changed.
+   */
+  private async notePlace(e: Entry): Promise<void> {
+    try {
+      const state = await repositoryState(e.dir);
+      const repository = state.kind === 'here' ? state.gitDir : undefined;
+      const bookmarks = this.o.server ? null : this.platform.get('bookmarks');
+      const bookmark = e.bookmark ?? (bookmarks ? await bookmarks.make(e.dir).catch(() => undefined) : undefined);
+      if (e.repository === repository && e.bookmark === bookmark) return;
+      if (repository) e.repository = repository;
+      else delete e.repository;
+      if (bookmark) e.bookmark = bookmark;
+      await this.save();
+    } catch (err) {
+      this.log(`[${e.id}] where its folder is could not be noted: ${(err as Error).message}`);
+    }
+  }
+
+  /**
+   * Whether a folder is a listed workspace's, moved (0698 step 3): its history beside it records the workspace's old
+   * folder, or is the one its entry noted; or, made before 0698 (its git folder in it), it is a workspace Kuraa made,
+   * the same workspace where both say which.
+   */
+  private async isItsFolder(e: Entry, dir: string): Promise<boolean> {
+    const state = await repositoryState(dir);
+    const noted = async (gitDir: string) => !!e.repository && (await realpath(gitDir).catch(() => gitDir)) === (await realpath(e.repository).catch(() => e.repository));
+    if (state.kind === 'moved') return resolve(state.from) === resolve(e.dir) || (await noted(state.gitDir));
+    if (state.kind === 'here') return noted(state.gitDir);
+    if (state.kind !== 'inside' || !(await madeByKuraa(dir))) return false;
+    const known = this.ownIds.get(e.id);
+    return !known || known === (await repositoryAt(dir).setting('kuraa.workspace').catch(() => null));
+  }
+
+  /**
+   * A listed workspace whose folder is gone, found where the system's bookmark of it says it is now (0698 step 3: a
+   * folder moved or renamed on its disk, on a Mac), and its entry made to follow. Whether it was.
+   */
+  private async foundByBookmark(e: Entry): Promise<boolean> {
+    const bookmarks = e.bookmark ? this.platform.get('bookmarks') : null;
+    if (!bookmarks || !e.bookmark) return false;
+    const found = await bookmarks.resolve(e.bookmark).catch(() => null);
+    if (!found || !existsSync(found.path) || this.entries.some((x) => x !== e && sameFolder(x.dir, found.path))) return false;
+    if (!(await this.isItsFolder(e, found.path))) return false;
+    const from = e.dir;
+    e.dir = found.path;
+    // Made again once it is open (notePlace), for where it is now.
+    delete e.bookmark;
+    await this.save();
+    this.log(`[${e.id}] its folder was moved, from ${from} to ${found.path}: found by its bookmark, and followed`);
+    return true;
+  }
+
+  /**
+   * A listed workspace whose folder is gone, found again where the person says it went (0698 step 3: Find it…): the
+   * folder chosen is its own (isItsFolder), and its entry follows; else refused, saying why.
+   */
+  found(id: string, path: string): Promise<HubWorkspace> {
+    return this.serial(async () => {
+      this.mayOwn();
+      this.mayAdd();
+      const e = this.entries.find((x) => x.id === id);
+      if (!e) throw new HttpError(404, `No workspace ${id}`);
+      await this.opening.get(id);
+      const dir = resolve(String(path ?? ''));
+      if (!isAbsolute(String(path ?? '')) || !existsSync(dir)) throw new HttpError(400, `There is no folder at ${path}`);
+      if (sameFolder(dir, e.dir)) return this.list().find((w) => w.id === id)!;
+      if (existsSync(e.dir)) throw new HttpError(409, `${e.name}’s folder is where it was: ${e.dir}`);
+      const other = this.entries.find((x) => x !== e && sameFolder(x.dir, dir));
+      if (other) throw new HttpError(409, `That folder is ${other.name}, on the list already`);
+      if (!(await this.isItsFolder(e, dir))) throw new HttpError(409, `That folder is not ${e.name}: its history is not ${e.name}’s`);
+      const h = this.hosts.get(id);
+      this.hosts.delete(id);
+      await h?.close().catch(() => undefined);
+      const from = e.dir;
+      e.dir = dir;
+      delete e.bookmark;
+      await this.save();
+      this.errors.delete(id);
+      this.log(`[${e.id}] its folder was moved, from ${from} to ${dir}: found, and followed`);
+      await this.open(e);
+      return this.list().find((w) => w.id === id)!;
+    });
+  }
+
   private async openNow(e: Entry, init: boolean, joined?: PeerNode): Promise<void> {
     // Its steps timed, in the hub (slowSteps.ts); its host times its own.
     const steps = stepTimer('the hub opening it', (m) => this.log(`[${e.id}] ${m}`));
@@ -1197,7 +1296,7 @@ export class Hub {
       // No host started once the hub closes (0613 M7): close() closes those it has, and none after; a joined node let go of.
       if (this.closing) throw new Error(CLOSING);
       if (this.newerData) throw this.newerData;
-      if (!init && !existsSync(e.dir)) throw new Error(`Its folder is gone: ${e.dir}`);
+      if (!init && !existsSync(e.dir) && !(await this.foundByBookmark(e))) throw new Error(`${GONE}: ${e.dir}`);
       steps.begin('finding its history');
       if (!init) await this.repositoryChecked(e);
       await this.claimFolder(e.dir);
@@ -1272,6 +1371,7 @@ export class Hub {
       if (this.services.wakeAt) h.host.peers?.node.sayWake(this.services.wakeAt);
       this.errors.delete(e.id);
       this.newer.delete(e.id);
+      void this.notePlace(e);
       // Said, for whoever watches its output: which workspace is open, and whether it syncs with other devices.
       this.log(`[${e.id}] open: ${e.name}${h.host.peers ? ', syncing with its devices' : ''}`);
       // Listed for your other computers (0376), as it opens here; one made before then syncing first (0588).
@@ -1322,6 +1422,7 @@ export class Hub {
       id: e.id, name: e.name, path: e.dir, peers: !!this.hosts.get(e.id)?.host.peers,
       ...(this.errors.has(e.id) ? { error: this.errors.get(e.id) } : {}),
       ...(this.newer.has(e.id) ? { newer: true as const } : {}),
+      ...(this.errors.get(e.id)?.startsWith(GONE) ? { gone: true as const } : {}),
       ...(this.opening.has(e.id) ? { opening: true } : {}),
       ...(this.clouds.has(e.id) ? { cloud: this.clouds.get(e.id) } : {}),
       ...(this.ownIds.has(e.id) ? { workspace: this.ownIds.get(e.id) } : {}),
@@ -2224,6 +2325,15 @@ export class Hub {
       // Told (0629): what was sent back from its imports goes with it (0613 L22), its documents no longer found by the
       // system's search.
       void this.here.tell({ kind: 'removed', workspace: id });
+      // Its folder gone (deleted, or moved where it was not found): its history beside it, the last of it here, put
+      // away as a folder is (the Trash, else kept thirty days), never left in .kuraa/repositories for no one (0698).
+      if (!existsSync(e.dir) && e.repository && existsSync(e.repository)) {
+        const went = await putAway(e.repository, { trash: this.platform.get('trash'), kept: keptFolderOf(this.registry), log: (m) => this.log(m) }).catch((err: Error) => {
+          this.log(`[${e.id}] its history stays in ${e.repository}: ${err.message}`);
+          return null;
+        });
+        if (went) this.log(`[${e.id}] its folder gone, its history ${'trash' in went ? 'put in the Trash' : 'kept' in went ? `kept ${KEPT_DAYS} days as ${went.kept}` : 'gone already'}`);
+      }
       if (!o.putAway) {
         this.log(`removed workspace ${e.name} from the list (its folder stays: ${e.dir})`);
         return null;

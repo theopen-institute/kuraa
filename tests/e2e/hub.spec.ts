@@ -317,7 +317,7 @@ test('an invite link shown as words, typed in another app’s Add workspace, whi
   }
 });
 
-test('a workspace whose folder is gone is listed as such, and taken off the list from it', async ({ page }) => {
+test('a workspace whose folder is gone is listed as such, asked after, and taken off the list from it (0698)', async ({ page }) => {
   const root = mkdtempSync(join(tmpdir(), 'kuraa-e2e-gone-'));
   const first = await startHub({ root, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS } });
   const add = (name: string) => fetch(`${first.url}/hub/api/workspaces`, {
@@ -332,7 +332,10 @@ test('a workspace whose folder is gone is listed as such, and taken off the list
     await page.goto(`${hub.url}/?token=${hub.token}&name=Ada`);
     await page.getByTestId('workspace-switcher').click();
     await page.getByTestId('workspace:gone').click();
-    await page.getByRole('button', { name: 'Remove' }).click();
+    // Where did it go? Find it…, or taken off the list (deleted).
+    await expect(page.getByTestId('ask')).toContainText('Where did “Gone” go?');
+    await expect(page.getByRole('button', { name: 'Find it…' })).toBeVisible();
+    await page.getByTestId('ask-other').click();
     await page.getByTestId('workspace-switcher').click();
     await expect(page.getByTestId('workspace:kept')).toBeVisible();
     await expect(page.getByTestId('workspace:gone')).toHaveCount(0);

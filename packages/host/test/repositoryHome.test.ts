@@ -8,6 +8,7 @@ import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
+import type { Platform } from '@kuraa-writer/platform-kit';
 import { startHub, type RunningHub } from './kuraa-host.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
@@ -179,5 +180,78 @@ describe('a workspace’s git folder beside its folder (0698)', () => {
     await call(h, `/w/${id}/api/files`, { method: 'POST', body: JSON.stringify({ path: 'later.md', content: '# Later\n' }) });
     await until(() => git(dir, 'status', '--porcelain') === '' && existsSync(join(dir, 'later.md')), 15_000, 'the edit committed');
     expect(lstatSync(join(code, '.git')).isDirectory()).toBe(true);
+  }, 90_000);
+
+  it('asks where a gone folder went: found by its bookmark, or where the person says, and its history put away once it is taken off', async () => {
+    const base = temp();
+    const root = join(base, 'Workspaces');
+    const registry = join(base, 'data', 'workspaces.json');
+    // The system's bookmarks, as a Mac's follow a folder moved on its disk: here, told by the test where it went.
+    const marked = new Map<string, string>();
+    const bookmarks = {
+      make: async (path: string) => {
+        const token = `bookmark-${marked.size}`;
+        marked.set(token, path);
+        return token;
+      },
+      resolve: async (token: string) => (marked.has(token) ? { path: marked.get(token)!, stale: false } : null),
+    };
+    const platform = { get: (n: string) => (n === 'bookmarks' ? bookmarks : null), has: (n: string) => n === 'bookmarks', offered: () => ['bookmarks'] } as unknown as Platform;
+    const start = async (o: { platform?: Platform } = {}) => {
+      const h = await startHub({ root, registry, repositories: join(base, '.kuraa', 'repositories'), token: 'tok', ...o, hosts: { timings: FAST }, peers: { bootstrap: testnet.bootstrap as never } });
+      running.push(h);
+      return h;
+    };
+    const listed = () => JSON.parse(readFileSync(registry, 'utf8')) as { id: string; dir: string; repository?: string; bookmark?: string }[];
+    const stop = async (h: RunningHub) => {
+      await h.close();
+      running.splice(running.indexOf(h), 1);
+    };
+    const add = async (h: RunningHub, name: string) => ((await (await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name }) })).json()) as { workspace: { id: string; path: string } }).workspace;
+    const listing = async (h: RunningHub) => ((await (await call(h, '/hub/api/workspaces')).json()) as { workspaces: { id: string; path: string; error?: string; gone?: true; opening?: boolean }[] }).workspaces;
+
+    let h = await start({ platform });
+    const novel = await add(h, 'Novel');
+    const essay = await add(h, 'Essay');
+    // Its entry notes where its history is, and a bookmark of its folder.
+    await until(() => listed().every((e) => e.repository && e.bookmark), 10_000, 'their places noted');
+    expect(listed().find((e) => e.id === novel.id)!.repository).toBe(realpathSync(pointer(novel.path)));
+    await stop(h);
+
+    // Moved on its disk while Kuraa was closed: found again by its bookmark, nothing asked.
+    const renamed = join(root, 'Novel, second draft');
+    renameSync(novel.path, renamed);
+    marked.set(listed().find((e) => e.id === novel.id)!.bookmark!, renamed);
+    // Moved where no bookmark follows (another disk, here a computer without bookmarks): asked after.
+    const elsewhere = join(base, 'Elsewhere');
+    execFileSync('mkdir', ['-p', elsewhere]);
+    renameSync(essay.path, join(elsewhere, 'Essay'));
+    h = await start({ platform });
+    await until(async () => (await listing(h)).every((w) => !w.opening && (w.id === essay.id ? w.error : true)), 10_000, 'both tried');
+    const now = await listing(h);
+    expect(now.find((w) => w.id === novel.id)).toMatchObject({ path: renamed });
+    expect(now.find((w) => w.id === novel.id)!.error).toBeUndefined();
+    expect(now.find((w) => w.id === essay.id)).toMatchObject({ gone: true });
+    expect(setting(renamed, 'kuraa.folder')).toBe(renamed);
+
+    // Find it…: a folder that is not it refused; its own followed, and open.
+    const found = (path: string) => call(h, `/hub/api/workspaces/${essay.id}/found`, { method: 'POST', body: JSON.stringify({ path }) });
+    expect((await found(renamed)).status).toBe(409);
+    expect((await found(base)).status).toBe(409);
+    const followed = await found(join(elsewhere, 'Essay'));
+    expect(followed.status).toBe(200);
+    expect(((await followed.json()) as { workspace: { path: string; error?: string } }).workspace).toMatchObject({ path: join(elsewhere, 'Essay') });
+    expect((await call(h, `/w/${essay.id}/api/tree`)).status).toBe(200);
+    expect(setting(join(elsewhere, 'Essay'), 'kuraa.folder')).toBe(join(elsewhere, 'Essay'));
+    await stop(h);
+
+    // Deleted by hand: taken off the list, its history beside it is put away too (kept, with no Trash here), not left behind.
+    const history = pointer(renamed);
+    rmSync(renamed, { recursive: true, force: true });
+    h = await start();
+    await until(async () => !!(await listing(h)).find((w) => w.id === novel.id)?.gone, 10_000, 'the novel listed as gone');
+    expect((await call(h, `/hub/api/workspaces/${novel.id}`, { method: 'DELETE' })).status).toBe(200);
+    expect(existsSync(history)).toBe(false);
+    expect(readdirSync(join(base, 'data', 'Deleted workspaces')).some((n) => n.startsWith('novel-'))).toBe(true);
   }, 90_000);
 });

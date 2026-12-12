@@ -140,6 +140,15 @@ export function offerYou(o: { origin: string; email: string; source: () => Promi
 }
 
 /**
+ * Your settings' workspace handed again to the server keeping your identity, where one does, as its secret was made
+ * anew (0702, M11: a device removed as lost), so the devices that sign in after find the others; in the background.
+ */
+export async function handYouAgain(o: { personFile: string; source: () => Promise<unknown>; signing: () => Promise<{ publicKey: Buffer; secretKey: Buffer }>; log: (m: string) => void }): Promise<void> {
+  const account = await readAccount(o.personFile).catch(() => null);
+  if (account) void offerYou({ origin: account.server, email: account.email, source: o.source, signing: o.signing, log: o.log, tries: 12 });
+}
+
+/**
  * The header a request carries a grant in (0643), for an act needing your identity's key: the ask, the code the server's
  * page showed and the secret the app kept, joined by dots (each of letters, digits, `-` and `_`).
  */

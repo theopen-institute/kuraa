@@ -22,7 +22,7 @@ import { incept, move, nextDigest, readEvent, resolve, rotate, type IdentityStat
 import { edSigner } from './keyKinds.js';
 import { readVouched } from './approvals.js';
 import { forgetRevoked, keepRevoked, revokedFile, revokedKeys, revokeKey, type Revoked } from './revoked.js';
-import { adoptLog, keepOnlyHere, keepVouched, movedAway, movedWithout, moveHere, moveOffer, requestKey, stopMove, takeFromServer, takeMove, type ServerMoveOffer } from './holder.js';
+import { adoptLog, keepMoveInPending, keepOnlyHere, keepVouched, movedAway, movedWithout, moveHere, moveInPending, moveOffer, newerLog, requestKey, stopMove, takeFromServer, takeMove, type MoveInPending, type ServerMoveOffer } from './holder.js';
 import { createOnly, keyFromSecret, keyJson, writePrivate, type KeyPair } from '../keys.js';
 import { renameOver, writeAtomic } from '../files.js';
 import { systemKeyStore } from '../credentials.js';
@@ -1226,6 +1226,10 @@ export function personAt(file: string) {
     adoptLog: (events: KeyEvent[]) => adoptLog(events, file),
     keepOnlyHere: (keep: string[]) => keepOnlyHere(keep, file),
     moveOffer: (p: Person, to: string, keep: string[]) => moveOffer(p, to, keep, file),
+    moveInPending: () => moveInPending(file),
+    keepMoveInPending: (m: MoveInPending | null) => keepMoveInPending(m, file),
+    /** Whether the identity's log, as the workspaces have it (`heard`), went on from this device's: to follow first (principle 4). */
+    behindLog: (p: Person, heard: readonly KeyEvent[]) => newerLog(p.events, heard, p.id) !== null,
     stopMove: (keep: string[]) => stopMove(keep, file),
     takeFromServer: (offer: ServerMoveOffer, made: { to: KeyPair; next: KeyPair }) => takeFromServer(offer, made, file),
     keepOwnVouch: (v: Vouched) => keepOwnVouch(v, file),

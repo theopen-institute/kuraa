@@ -774,7 +774,9 @@ export class Accounts {
 
   /**
    * The person's settings' workspace, handed here by a device of theirs (signed with its key, which the identity here
-   * vouched for), for devices that sign in after; kept once, as the first device founds it.
+   * vouched for), for devices that sign in after. Kept as last handed (0702, M11): its secret is made anew when a device
+   * is removed as lost, and one kept once would give the devices after an old secret, which finds no one; a device
+   * removed is no longer one of the account's, so it hands nothing.
    */
   async keepYou(body: { email?: unknown; you?: unknown; key?: unknown; sig?: unknown }): Promise<{ kept: boolean }> {
     const email = emailOf(body.email);
@@ -782,7 +784,7 @@ export class Accounts {
     const you = youOf(body.you);
     if (!account || !you || typeof body.key !== 'string' || !account.devices.some((d) => d.key === body.key)) throw new AccountRefused(403, 'Not a device of this account');
     if (typeof body.sig !== 'string' || !verifyHex(body.key, accountYouMessage(this.o.serverKey, account.email, JSON.stringify(body.you)), body.sig)) throw new AccountRefused(403, 'Not signed by that device');
-    if (account.you) return { kept: false };
+    if (account.you && JSON.stringify(account.you) === JSON.stringify(you)) return { kept: false };
     account.you = you;
     await this.save();
     return { kept: true };
@@ -806,16 +808,22 @@ export class Accounts {
    * kept, its devices those the move keeps; the move given back, for the device to let its key go.
    */
   async moveInFinish(body: { id?: unknown; offer?: unknown; name?: unknown; device?: unknown; you?: unknown }): Promise<{ event: KeyEvent }> {
-    const m = typeof body.id === 'string' ? this.movesIn.get(body.id) : undefined;
-    if (typeof body.id === 'string') this.movesIn.delete(body.id);
-    if (!m || this.now() - m.made > MOVE_MS) throw new AccountRefused(404, 'This move took too long: start again');
-    const device = deviceSaid(body.device);
     const offer = body.offer as { move?: Partial<UnsignedMove> & { sig?: unknown }; events?: unknown } | null;
     const events = logOf(offer?.events);
     const state = events && resolveIdentity(events);
     if (!events || !state || state.disputed) throw new AccountRefused(400, 'Not your identity’s log');
-    const pub = m.key.publicKey.toString('hex');
     const mv = offer?.move;
+    // Finished already, its answer lost (0702, M9): the same move answered as before, so the device lets its key go and
+    // the two never both hold; judged by the account kept, which outlasts the move's id and a restart.
+    const kept = Object.values(await this.load()).find((a) => a.person === state.id);
+    const before = kept && typeof mv?.sig === 'string' && kept.events.find((e) => e.t === 'mov' && e.sig === mv.sig);
+    if (before) return { event: before };
+    // One account for an identity, wherever its address.
+    if (kept) throw new AccountRefused(409, 'Your identity is kept here already');
+    const m = typeof body.id === 'string' ? this.movesIn.get(body.id) : undefined;
+    if (!m || this.now() - m.made > MOVE_MS) throw new AccountRefused(404, 'This move took too long: start again');
+    const device = deviceSaid(body.device);
+    const pub = m.key.publicKey.toString('hex');
     if (!mv || mv.t !== 'mov' || mv.key !== pub || typeof mv.sig !== 'string') throw new AccountRefused(400, 'Not a move to the key made here');
     const { sig, ...unsigned } = mv;
     void sig;
@@ -835,6 +843,7 @@ export class Accounts {
       ...(you ? { you } : {}), made: now, changed: now,
     };
     await this.save();
+    this.movesIn.delete(body.id as string);
     this.o.log?.('accounts: an account made, with an identity moved here');
     await this.tell(m.email, `Your identity is kept on ${this.o.name}`,
       `Your Kuraa identity was moved to ${this.o.name}, from ${device.name}. Sign in with your passkey on any device.\n\nWhoever runs ${this.o.name} could act as you; your recovery key, which stays yours, takes your identity back. You can move it back to a device of your own at any time (Settings › You).`);

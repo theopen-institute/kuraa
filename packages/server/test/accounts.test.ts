@@ -275,8 +275,11 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     expect(r.you).toEqual({ workspace: { id: 'w1', secret: 's' }, from: { key: 'k', name: 'Laptop' } });
     expect(x.mails.at(-1)!.subject).toBe('Phone signed in to your account on Field server');
     await keepVouched(r.vouched, phone.asked, phone.file);
-    // The first kept: a second does not replace it.
+    // The same again changes nothing; its secret made anew (a device removed as lost, 0702, M11) replaces it.
     expect(await x.a.keepYou({ email: 'ada@example.org', you, key: firstKey.publicKey.toString('hex'), sig: sig(you) })).toEqual({ kept: false });
+    const anew = { ...you, workspace: { id: 'w1', secret: 't' } };
+    expect(await x.a.keepYou({ email: 'ada@example.org', you: anew, key: firstKey.publicKey.toString('hex'), sig: sig(anew) })).toEqual({ kept: true });
+    expect((await x.a.signIn({ grant: await granted(x, first.account, 'sign-in'), device: phone.said('Phone') })).you).toEqual({ workspace: { id: 'w1', secret: 't' }, from: { key: 'k', name: 'Laptop' } });
     // Signing in again on the same device mails nothing more.
     const mailed = x.mails.length;
     await x.a.signIn({ grant: await granted(x, first.account, 'sign-in'), device: phone.said('Phone') });
@@ -373,8 +376,11 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const r = await x.a.signIn({ grant: await granted(x, account, 'sign-in'), device: phone.said('Phone') });
     expect(r.vouched).toMatchObject({ id: mine.id, personKey: start.key });
     await keepVouched(r.vouched, phone.asked, phone.file);
-    // A move finished once only.
-    await expect(x.a.moveInFinish({ id: start.id, offer, name: 'Ada', device: { signing: own.publicKey, name: 'Laptop' } })).rejects.toEqual(refusal(404));
+    // Asked again, its answer lost (0702, M9): the same move given back, by the account kept, the move's id or none.
+    expect(await x.a.moveInFinish({ id: start.id, offer, name: 'Ada', device: { signing: own.publicKey, name: 'Laptop' } })).toEqual({ event });
+    expect(await x.a.moveInFinish({ id: 'gone', offer, name: 'Ada', device: { signing: own.publicKey, name: 'Laptop' } })).toEqual({ event });
+    // Any other move of an identity kept here already makes no second account.
+    await expect(x.a.moveInFinish({ id: start.id, offer: { ...offer, move: { ...offer.move, sig: '00'.repeat(64) } }, name: 'Ada', device: { signing: own.publicKey, name: 'Laptop' } })).rejects.toEqual(refusal(409));
     // A move here is approved by its address alone, never an account's passkey.
     const another = x.a.ask({ for: 'move-in', device: 'Laptop', hash: 'ab'.repeat(32) });
     await expect(x.a.approve(another.id, account)).rejects.toEqual(refusal(400));

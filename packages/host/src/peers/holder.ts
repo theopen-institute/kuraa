@@ -137,6 +137,28 @@ export function movedWithoutFile(person = personFile()): string {
   return join(dirname(person), 'moved-without.json');
 }
 
+/**
+ * A move to a server's account begun and not known finished (0702, M9): the server's move, this device's offer and where
+ * it goes, kept before the server is asked to finish it, so that an answer lost is asked for again (the server gives the
+ * same move back) and this device never holds on beside the server.
+ */
+export interface MoveInPending { server: string; id: string; key: string; email: string; offer: unknown }
+
+export function moveInPendingFile(person = personFile()): string {
+  return join(dirname(person), 'move-in.json');
+}
+
+export async function moveInPending(file = personFile()): Promise<MoveInPending | null> {
+  const v = await readFile(moveInPendingFile(file), 'utf8').then((t) => JSON.parse(t) as unknown, () => null);
+  const m = v as Partial<MoveInPending> | null;
+  return m && typeof m.server === 'string' && typeof m.id === 'string' && typeof m.key === 'string' && typeof m.email === 'string' && m.offer ? (m as MoveInPending) : null;
+}
+
+export async function keepMoveInPending(m: MoveInPending | null, file = personFile()): Promise<void> {
+  if (m) await writePrivate(moveInPendingFile(file), JSON.stringify(m));
+  else await rm(moveInPendingFile(file), { force: true });
+}
+
 const listIn = async (f: string): Promise<unknown[]> => readFile(f, 'utf8').then((t) => { const v: unknown = JSON.parse(t); return Array.isArray(v) ? v : []; }, () => []);
 
 async function movesMade(file: string): Promise<{ prior: string; key: string; at: number }[]> {

@@ -96,11 +96,15 @@ describe('sync trouble (0391)', () => {
   const status = (o: Omit<Partial<PeersStatus>, 'devices'> & { devices?: Device[] }) =>
     ({ removed: false, noContactSince: null, network: { kind: 'open', tcp: null, lan: false }, ...o, devices: (o.devices ?? []).map((d: Device) => ({ name: 'Server', server: false, online: false, related: false, ...d })) }) as unknown as PeersStatus;
 
-  it('is an online copy that fails, a server behind, no server reached, or this device removed; never being offline', () => {
+  it('is only what fails (0662): an online copy failing while online, this device removed, another Kuraa, a full server; never delayed or offline', () => {
     expect(troubleOf(null, ['fatal: Authentication failed\nmore'])).toEqual({ line: 'Its personal backup fails: fatal: Authentication failed', since: null });
+    expect(troubleOf(status({ network: { kind: 'unreachable', tcp: null, lan: false } }), ['fatal: unable to access'])).toBeNull();
     expect(troubleOf(status({ removed: true }), [])?.line).toBe('This device was removed from the workspace.');
-    expect(troubleOf(status({ devices: [{ server: true, online: true, holdsMine: false, behindSince: 5 }] }), [])).toEqual({ line: 'Server has not taken what this device has.', since: 5 });
-    expect(troubleOf(status({ noContactSince: 7, devices: [{ server: true }] }), [])).toEqual({ line: 'No server of the workspace has been reached.', since: 7 });
+    expect(troubleOf(status({ devices: [{ name: 'Laptop', kuraa: 'newer' }] }), [])?.line).toBe('Laptop runs a newer Kuraa: update this one to sync with it.');
+    expect(troubleOf(status({ devices: [{ server: true, online: true, health: { lowOnSpace: true } as never }] }), [])?.line).toBe('Server has stopped taking in work: its disk is nearly full.');
+    // Delayed, not failing: the light is yellow, and nobody is told.
+    expect(troubleOf(status({ devices: [{ server: true, online: true, holdsMine: false, behindSince: 5 }] }), [])).toBeNull();
+    expect(troubleOf(status({ noContactSince: 7, devices: [{ server: true }] }), [])).toBeNull();
     expect(troubleOf(status({ noContactSince: 7, network: { kind: 'unreachable', tcp: null, lan: false }, devices: [{ server: true }] }), [])).toBeNull();
     expect(troubleOf(status({ noContactSince: 7, devices: [{ server: false }] }), [])).toBeNull();
     expect(troubleOf(status({}), [])).toBeNull();

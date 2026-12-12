@@ -1,9 +1,10 @@
 // Sync trouble (0391, step 1: the `sync` notice): what keeps a workspace from syncing, as its page's light warns of it
 // (0377, the client's syncTrouble.ts), seen by the hub on its own, so it can be told while no page is open: given to the
 // notices' listeners each time the hub looks (0628: whoever listens decides when it has lasted long enough to tell).
-// Being offline is not trouble here: the person knows, and nothing is lost meanwhile. What is: an online copy that
-// fails, a server that does not take what this device has, no server reached while the network is there, this device
-// removed from the workspace.
+// Only what the light shows red (0662): syncing that fails, not syncing delayed, which sees to itself or is seen when the
+// light is looked at. That is an online copy that fails while the network is there, this device removed from the
+// workspace, another device on a Kuraa it cannot sync with, a server whose disk is full. Being offline is not trouble
+// here: the person knows, and nothing is lost meanwhile; nor is an online copy's error while offline, which is only that.
 import type { SyncTrouble } from '@kuraa-writer/host-kit';
 import type { PeersStatus } from './peers/peers.js';
 
@@ -18,14 +19,14 @@ const firstLine = (error: string) => {
 
 /** What keeps a workspace from syncing now: its devices as they stand, and its online copies' errors. */
 export function troubleOf(status: PeersStatus | null, errors: readonly string[]): Trouble | null {
-  if (errors.length) return { line: `Its personal backup fails: ${firstLine(errors[0]!)}`, since: null };
+  const offline = status?.network?.kind === 'unreachable';
+  if (errors.length && !offline) return { line: `Its personal backup fails: ${firstLine(errors[0]!)}`, since: null };
   if (!status) return null;
   if (status.removed) return { line: 'This device was removed from the workspace.', since: null };
   const devices = status.devices.filter((d) => !d.related);
-  const behind = devices.find((d) => d.server && d.online && d.holdsMine === false && d.behindSince);
-  if (behind) return { line: `${behind.name} has not taken what this device has.`, since: behind.behindSince ?? null };
-  if (devices.some((d) => d.server) && !devices.some((d) => d.online) && status.network?.kind !== 'unreachable' && status.network?.kind !== 'starting' && status.noContactSince) {
-    return { line: 'No server of the workspace has been reached.', since: status.noContactSince };
-  }
+  const other = devices.find((d) => d.kuraa === 'newer' || d.kuraa === 'older');
+  if (other) return { line: other.kuraa === 'newer' ? `${other.name} runs a newer Kuraa: update this one to sync with it.` : `${other.name} runs an older Kuraa: the two do not sync until it is updated.`, since: null };
+  const full = devices.find((d) => d.server && d.online && d.health?.lowOnSpace);
+  if (full) return { line: `${full.name} has stopped taking in work: its disk is nearly full.`, since: null };
   return null;
 }

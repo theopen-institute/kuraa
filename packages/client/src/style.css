@@ -1179,8 +1179,6 @@ button.device-tag:disabled { cursor: progress; }
 /* The tab's content: whose its switches are, then each group a card of its own. */
 .component-tab-body { display: grid; min-width: 0; }
 .component-tab-body:focus-visible { outline: none; }
-.component-tab-intro { display: flex; align-items: baseline; gap: var(--sp-10); padding: var(--sp-12) var(--sp-2) 0; min-width: 0; }
-.component-tab-intro > .component-tier-about { flex: 1; min-width: 0; }
 .component-tab-body > .components-note { margin: var(--sp-8) var(--sp-2) 0; }
 /* A card (0614): a group of features by what each does (0585 §6, 0610), or the formats, the blocks, the downloads. Its
    name and how many as its heading, folded and unfolded from it; its rows within it, the first without a line above. */
@@ -1489,9 +1487,6 @@ button.device-tag:disabled { cursor: progress; }
 .device-set:hover { text-decoration: underline; text-underline-offset: 2px; }
 .you-setting:hover .device-set, .you-setting:focus-within .device-set, .device-set:focus-visible { opacity: 1; }
 @media (hover: none) { .device-set { opacity: 1; } }
-/* A kind of your choices, Default or This device (0486): beside what it covers (the You tab's line, the formats' heading), marked while it is this device's. */
-:is(.component-tab-intro, .component-card-head) .device-choice { flex: none; width: auto; font-size: var(--fs-12_5); }
-:is(.component-tab-intro, .component-card-head) .device-choice.here { border-color: var(--accent, var(--border)); color: var(--accent, var(--text)); }
 .device-note { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-6); font-size: var(--fs-12_5); color: var(--muted); }
 .device-note strong { color: var(--text); font-weight: 500; }
 .device-badge { padding: 0 var(--sp-6); border: 1px solid var(--accent, var(--border)); border-radius: var(--r-6); color: var(--accent, var(--text)); font-size: var(--fs-12); }

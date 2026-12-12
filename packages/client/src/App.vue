@@ -125,12 +125,14 @@ for (const b of props.blocks ?? []) {
 // as they are: never proxied by Vue.
 // The formats: the app's own and components' (0196, step 7), those the host has on, the editor modules this person
 // turned off, and a file's type by them (formats.ts).
-const { service: formatsService, formatContext, componentFormats, allEditors, allViews, registry, shownTypes, hostRegistry, editorsOff, editorsOn, typeAt, mismatchAt } = useFormats({
+const { service: formatsService, formatContext, componentFormats, allEditors, allViews, registry, shownTypes, hostRegistry, editorsOff, editingIn, editingHere, setEditingIn, setEditingHere, editorsOn, typeAt, mismatchAt } = useFormats({
   types: () => props.types,
   formats: () => props.formats,
   workspace: () => workspace.value,
   fileAt: (p) => fileAt(p),
   isDraft: (p) => drafts.value.has(p),
+  // The open workspace, as your exceptions to formatting as you type name it (0662).
+  workspaceKey: () => openWorkspaceKey(),
 });
 
 const settings = shallowRef<Settings>(loadSettings(props.overrides, props.defaults));
@@ -393,10 +395,7 @@ const fh = useFeatureHost({
   hub: () => hubApi.value,
   device: deviceFeatures,
   // The open workspace, as your exceptions to a feature's default name it (0657).
-  workspaceKey: () => {
-    const w = chosen.value ? hub.value?.find((x) => x.id === chosen.value) : undefined;
-    return w ? exceptionKey(w) : null;
-  },
+  workspaceKey: () => openWorkspaceKey(),
   budget: () => deviceBudget.budget(),
   onBudget: (fn) => deviceBudget.onBudget(fn),
   // Each feature's settings for you (0205, part 4), kept with your settings (asked once the page has started).
@@ -834,10 +833,44 @@ function setFormatBar(shown: boolean) {
   saveFormatBar(shown);
   you.change({ formatBar: shown });
 }
+/**
+ * Formatting as you type, your default for each format, switched in Settings › Components (kept with your settings).
+ * A format switched there is that everywhere (0662): its exceptions, for a workspace or this device, given up.
+ */
 function setEditorsOff(ids: string[]) {
+  const changed = [...new Set([...ids, ...editorsOff.value])].filter((id) => ids.includes(id) !== editorsOff.value.includes(id));
   editorsOff.value = ids;
   saveEditorsOff(ids);
-  you.change({ editorsOff: ids });
+  const was = editingIn.value;
+  let exceptions = was;
+  for (const id of changed) exceptions = withoutExceptions(exceptions, id);
+  if (exceptions !== was) setEditingIn(exceptions);
+  if (changed.some((id) => id in editingHere.value)) {
+    const here = { ...editingHere.value };
+    for (const id of changed) delete here[id];
+    setEditingHere(here);
+  }
+  you.change({ editorsOff: ids, ...(exceptions !== was ? { editingIn: exceptions } : {}) });
+}
+/** Formatting as you type for a format set otherwise for one workspace (0662), or (null) as your default there. */
+function setEditingInWorkspace(workspace: string, id: string, on: boolean | null) {
+  const next = withException(editingIn.value, workspace, id, on);
+  setEditingIn(next);
+  you.change({ editingIn: next });
+}
+/** Formatting as you type for a format set otherwise on this device (0662), or (null) as elsewhere: this device's alone. */
+function setEditingOnDevice(id: string, on: boolean | null) {
+  const next = { ...editingHere.value };
+  if (on === null) delete next[id];
+  else next[id] = on;
+  setEditingHere(next);
+}
+/** The workspaces your exceptions may be set for here (0657, 0662): this hub's, as you arranged them, each by its key among them. */
+const exceptionWorkspaces = computed(() => (arranged.value ?? []).filter((w) => !w.error).map((w) => ({ key: exceptionKey(w), name: w.name })));
+/** The open workspace as your exceptions name it (0657, 0662): its own id where it syncs, else its id on the hub's list. */
+function openWorkspaceKey(): string | null {
+  const w = chosen.value ? hub.value?.find((x) => x.id === chosen.value) : undefined;
+  return w ? exceptionKey(w) : null;
 }
 
 // Workspaces' order (0463), arranged in Settings › You, a setting of yours kept in step as the rest are; and their keys,
@@ -875,7 +908,7 @@ const you = useYou({
   hub: () => hubApi.value,
   // The hub's owner; or, signed in to a server, the person whose seat it is (0384), whose settings it keeps.
   owner: () => canChangeSettings.value || !!props.shell.signedIn,
-  local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, featuresHidden: fh.hidden.value, personFeatures: fh.personChosen.value, personFeaturesIn: fh.personIn.value, formatBar: formatBar.value, nameInFiles: nameInFiles.on(), workspaceOrder: workspaceKeys.order.value, shortcuts: shortcuts.changes.value, ...(chosenTheme() ? { theme: chosenTheme()! } : {}) }),
+  local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, editingIn: editingIn.value, featuresHidden: fh.hidden.value, personFeatures: fh.personChosen.value, personFeaturesIn: fh.personIn.value, formatBar: formatBar.value, nameInFiles: nameInFiles.on(), workspaceOrder: workspaceKeys.order.value, shortcuts: shortcuts.changes.value, ...(chosenTheme() ? { theme: chosenTheme()! } : {}) }),
   apply: (s) => {
     const next = { ...settings.value, ...(s.name !== undefined ? { name: s.name } : {}), ...(s.email !== undefined ? { email: s.email } : {}), ...(s.color !== undefined ? { color: s.color } : {}) };
     if (next.name !== settings.value.name || next.email !== settings.value.email || next.color !== settings.value.color) {
@@ -886,6 +919,7 @@ const you = useYou({
       editorsOff.value = s.editorsOff;
       saveEditorsOff(s.editorsOff);
     }
+    if (s.editingIn && JSON.stringify(s.editingIn) !== JSON.stringify(editingIn.value)) setEditingIn(exceptionsOf(s.editingIn));
     if (s.featuresHidden && JSON.stringify(s.featuresHidden) !== JSON.stringify(fh.hidden.value)) fh.setHidden(s.featuresHidden);
     if (s.personFeatures && JSON.stringify(s.personFeatures) !== JSON.stringify(fh.personChosen.value)) fh.setPersonChoices(s.personFeatures);
     if (s.personFeaturesIn && JSON.stringify(s.personFeaturesIn) !== JSON.stringify(fh.personIn.value)) fh.setPersonExceptions(exceptionsOf(s.personFeaturesIn));
@@ -963,6 +997,18 @@ watch(() => [you.kept.value, you.here.value.personFeatures] as const, ([kept, wh
   for (const [id, on] of Object.entries(whole)) if (yours[id] !== on && !(id in here)) here[id] = on;
   fh.setPersonHere(here);
   you.setHere('personFeatures', false);
+}, { immediate: true });
+/**
+ * Formatting as you type set differently on this device as a whole before 0662 (0486's menu): each format that differs
+ * from your default now an exception on this device, and the list yours again. Once your settings have come.
+ */
+watch(() => [you.kept.value, you.here.value.editorsOff] as const, ([kept, whole]) => {
+  if (!kept || !whole) return;
+  const yours = you.everywhere.value.editorsOff ?? [];
+  const here = { ...editingHere.value };
+  for (const id of new Set([...whole, ...yours])) if (whole.includes(id) !== yours.includes(id) && !(id in here)) here[id] = !whole.includes(id);
+  setEditingHere(here);
+  you.setHere('editorsOff', false);
 }, { immediate: true });
 
 function toggleHelp() {
@@ -1958,7 +2004,8 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :feature-choices="fh.choices.value"
       :device-kept-by-hub="deviceFeatures.keptByHub()"
       :set-person-feature="setPersonFeature"
-      :person-exceptions="hub ? { workspaces: (arranged ?? []).filter((w) => !w.error).map((w) => ({ key: exceptionKey(w), name: w.name })), in: fh.personIn.value, here: fh.personHere.value, setIn: setPersonFeatureIn, setHere: setPersonFeatureHere } : null"
+      :person-exceptions="hub ? { workspaces: exceptionWorkspaces, in: fh.personIn.value, here: fh.personHere.value, setIn: setPersonFeatureIn, setHere: setPersonFeatureHere } : null"
+      :format-exceptions="hub ? { workspaces: exceptionWorkspaces, in: editingIn, here: editingHere, setIn: setEditingInWorkspace, setHere: setEditingOnDevice } : null"
       :set-device-feature="deviceFeatures.set"
       :theme-editors="themeEditors"
       :slot-offers="fh.slotOffers.value"

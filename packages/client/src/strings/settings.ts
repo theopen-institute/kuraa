@@ -362,17 +362,6 @@ export const settingsStrings = {
     systemOnDevice: 'The system',
     /** What the host holds that no component here gives, at the foot of All. */
     strayTools: 'Other downloads',
-    /**
-     * A kind of your choices the same on all your devices, or kept on this one (0486): a menu beside its heading in the
-     * You tab.
-     */
-    deviceChoice: {
-      default: 'Default',
-      here: 'This device',
-      items: { formats: 'Formatting as you type' } as Record<'formats', string>,
-      label: (what: string) => `${what}: Default or This device`,
-      about: 'Default: the same on all your devices. This device: a change made here stays here. Set back to Default, this device takes your other devices’ choices.',
-    },
     /** A person's feature (0417 §10): on for you in every workspace, and with none open; switched here, kept with your settings. */
     onForYou: (label: string) => `${label} · on for you`,
     /** What a feature contributes to running code (0427 §6), said on its page. */

@@ -49,7 +49,7 @@ describe('scope in the manifest (0417 §10)', () => {
     expect(manifestProblem(pageOnly('acme.mine', { scope: 'person' }), null)).toBeNull();
     expect(manifestProblem(pageOnly('acme.words', { scope: 'workspace' }), null)).toBeNull();
     expect(manifestProblem(pageOnly('acme.taps', { scope: 'phone' }), null)).toMatch(/its "scope" is where the feature it brings is switched on: "workspace", "person", "device"/);
-    expect(manifestProblem({ id: 'acme.sepia', theme: './theme.json', requires: { 'kuraa.theme': '1.0' }, scope: 'device' }, null)).toMatch(/"scope", "category"\) but brings none/);
+    expect(manifestProblem({ id: 'acme.sepia', theme: './theme.json', requires: { 'kuraa.theme': '1.0' }, scope: 'device' }, null)).toMatch(/"scope", "category", "listedWith"\) but brings none/);
   });
 
   it('refuses a device’s feature with a host part, and a person’s with what a workspace shares, saying why', () => {

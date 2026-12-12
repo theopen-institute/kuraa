@@ -45,6 +45,11 @@
         "system"
       ]
     },
+    "listedWith": {
+      "description": "The feature it is listed with in Settings › Components (0667), by its id: one people reach the feature it brings only through, of the same \"scope\" (Library sources, through the Library). It has no row of its own there: its parts are listed with that feature, its settings are on that one's page, and it is switched with it. Where that feature is not there, it is listed as any other.",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,40}(?:\\.[a-z][a-z0-9-]{0,40})?$"
+    },
     "host": {
       "description": "Its module for the host, relative to the package (./dist/host.js). A feature has one only for work in the background.",
       "type": "string",

@@ -5,8 +5,9 @@
   "type": "module",
   "kuraa": {
     "id": "references",
-    "label": "Reference libraries",
-    "description": "Your reference libraries (Zotero, a CSL JSON file), for citing with @ and browsing in the Library: which of them are searched, and what is written back to them.",
+    "label": "Library sources",
+    "listedWith": "library",
+    "description": "Where the Library's references come from (Zotero, a CSL JSON file): which of their libraries are searched when you type @, and what is written back to them. Listed with the Library, and switched with it.",
     "scope": "person",
     "category": "research",
     "onByDefault": true,

@@ -27,6 +27,8 @@ export interface PageException {
 /** A settings panel of a feature's, at one level (`shell.settings`, 0417): mounted on its page. */
 export interface PagePanel {
   key: string;
+  /** Another feature's, listed with this one (0667): its name, over its panel. */
+  title?: string;
   note: string;
   mount: (el: HTMLElement) => () => void;
   testid: string;
@@ -137,10 +139,12 @@ const checked = (e: Event) => (e.target as HTMLInputElement).checked;
     <!-- Its settings: the workspace's, yours; this device's where they are kept (Settings › Host). -->
     <section v-if="panels.length || panelsLater || deviceSettings" class="settings-part" data-testid="component-settings">
       <!-- Whom its settings are for: behind a (?) where there is one panel, over each where there are two (0657). -->
-      <h4>{{ S.components.page.settings }}<HelpTip v-if="panels.length === 1" :text="panels[0]!.note" :about="S.components.page.settings" /></h4>
+      <h4>{{ S.components.page.settings }}<HelpTip v-if="panels.length === 1 && !panels[0]!.title" :text="panels[0]!.note" :about="S.components.page.settings" /></h4>
       <p v-if="panelsLater" class="pref-note">{{ S.components.page.notInUse }}</p>
       <div v-for="p in panels" :key="p.key" class="component-page-panel" :data-testid="p.testid">
-        <h5 v-if="panels.length > 1">{{ p.note }}</h5>
+        <!-- A feature's listed with this one (0667) under its name, whom it is for behind a (?). -->
+        <h5 v-if="p.title">{{ p.title }}<HelpTip :text="p.note" :about="p.title" /></h5>
+        <h5 v-else-if="panels.length > 1">{{ p.note }}</h5>
         <FeatureMount :mount="p.mount" />
       </div>
       <p v-if="deviceSettings" class="pref-note" data-testid="component-device-settings">

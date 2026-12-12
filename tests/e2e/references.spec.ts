@@ -209,9 +209,10 @@ test('a key added and its libraries switched under Components, and @ citing from
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
   await expect(page.getByTestId('file:paper.md')).toBeVisible();
 
-  // Settings › Components: References' panel says the source has no key yet, and leads to its provider's row.
+  // Settings › Components › Library: References' panel, under Library sources (0667), says the source has no key yet,
+  // and leads to its provider's row.
   await openComponents(page);
-  await page.getByTestId('open-component-references').click();
+  await page.getByTestId('open-component-library').click();
   let panel = page.getByTestId('feature-you-references');
   await expect(panel.getByTestId('references:refs')).toContainText('Add your Refs key');
   await panel.getByTestId('references-add-key:refs').click();
@@ -226,8 +227,8 @@ test('a key added and its libraries switched under Components, and @ citing from
   await expect(page.getByTestId('settings-window')).not.toContainText(KEY);
   await page.getByTestId('subpanel-back').click();
 
-  // In References' panel: every library it reaches on, its copy made on this computer.
-  await page.getByTestId('open-component-references').click();
+  // In References' panel, on the Library's page: every library it reaches on, its copy made on this computer.
+  await page.getByTestId('open-component-library').click();
   panel = page.getByTestId('feature-you-references');
   await expect(panel.getByTestId('references-on:lib/1')).toBeChecked();
   await expect(panel.getByTestId('references-on:lib/2')).toBeChecked();
@@ -275,7 +276,7 @@ test('a key added and its libraries switched under Components, and @ citing from
 
   // The group switched off: no longer offered.
   await openComponents(page);
-  await page.getByTestId('open-component-references').click();
+  await page.getByTestId('open-component-library').click();
   await page.getByTestId('references-on:lib/2').uncheck();
   await expect(page.getByTestId('references-on:lib/2')).not.toBeChecked();
   await page.getByTestId('subpanel-back').click();
@@ -705,26 +706,27 @@ test('the Library is yours (0429): the library, how far down and what is typed, 
   await expect(rows).toHaveCount(10);
 });
 
-test('the Library without a key, or with every library off, links to where that is set: References’ page in Settings › Components (0183, 0427)', async ({ page }) => {
+test('the Library without a key, or with every library off, links to where that is set: the Library’s page in Settings › Components, References’ panel on it (0183, 0427, 0667)', async ({ page }) => {
   page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
   await fetch(`${host.url}/api/credentials?name=${encodeURIComponent(KEY_NAME)}`, { method: 'DELETE', headers: { authorization: `Bearer ${host.token}` } });
   await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
   await showView(page, 'library:library');
   const library = page.getByTestId('library-view');
-  await expect(library.getByTestId('library-empty')).toHaveText('Add your Refs key in Settings › Components › Reference libraries to browse your library here.');
+  await expect(library.getByTestId('library-empty')).toHaveText('Add your Refs key in Settings › Components › Library to browse your library here.');
 
-  // The link: Settings at Components, You, References' panel open, which leads on to Refs' key.
+  // The link: Settings at Components, You, the Library's page, References' panel on it under Library sources (0667),
+  // which leads on to Refs' key.
   await library.getByTestId('library-open-settings').click();
   const panel = page.getByTestId('feature-you-references');
   await expect(page.getByTestId('settings-tab-components')).toHaveAttribute('aria-current', 'page');
-  await expect(page.getByTestId('subpanel-title')).toHaveText('Reference libraries');
+  await expect(page.getByTestId('subpanel-title')).toHaveText('Library');
   await panel.getByTestId('references-add-key:refs').click();
   const key = page.getByTestId(`credential:${KEY_NAME}`);
   await key.getByTestId('credential-secret').fill(KEY);
   await key.getByTestId('credential-keep').click();
   await expect(key.getByTestId('credential-account')).toHaveText('Added: ana.');
   await page.getByTestId('subpanel-back').click();
-  await page.getByTestId('open-component-references').click();
+  await page.getByTestId('open-component-library').click();
 
   // Every library switched off there: the Library says so, its link going back to the same place.
   await panel.getByTestId('references-on:lib/1').uncheck();
@@ -734,7 +736,7 @@ test('the Library without a key, or with every library off, links to where that 
   await expect(page.getByTestId('components-you')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('settings-window')).toHaveCount(0);
-  await expect(library.getByTestId('library-empty')).toHaveText('Every library your key reaches is switched off, in Settings › Components › Reference libraries.');
+  await expect(library.getByTestId('library-empty')).toHaveText('Every library your key reaches is switched off, in Settings › Components › Library.');
   await library.getByTestId('library-open-settings').click();
   await panel.getByTestId('references-on:lib/1').check();
   await panel.getByTestId('references-on:lib/2').check();

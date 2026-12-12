@@ -310,7 +310,7 @@ describe('a PDF on a device linked to a library’s (0251)', () => {
 
   it('stops, saying why: writing switched off, the PDF gone from the tablet, its file replaced in the library', async () => {
     tablet.put('same', PDF, fieldNote());
-    why = 'Writing your devices’ marks to My Library is off: switch it on in Settings › Components › Reference libraries.';
+    why = 'Writing your devices’ marks to My Library is off: switch it on in Settings › Components › Library.';
     await expect(links.link({ ...target, document: 'same' })).rejects.toThrow(/is off/);
     why = null;
     const link = await links.link({ ...target, document: 'same' });

@@ -1,4 +1,4 @@
-// A device's hello heard (0028, 0071, 0072, 0099, 0121, 0136, 0155, 0293, 0368, 0400, 0433): what it says of itself
+// A device's hello heard (0028, 0071, 0072, 0099, 0121, 0136, 0155, 0293, 0368, 0400, 0433, 0671): what it says of itself
 // kept (its release, its offers, where it can be woken, a server's protocols), another protocol turned away, a device
 // let in already heard again, and one not let in yet judged: a member, a fork's, one showing it is in, one let in a
 // moment ago, or one bringing an invite link, let in one at a time; else turned away, saying why. Part of a
@@ -107,8 +107,13 @@ export class Hearing {
   }
 
   async hello(link: PeerLink, h: Extract<ControlMessage, { type: 'hello' }>): Promise<void> {
+    const ws = this.ctx.ws();
+    const proven = belongs(ws.secret, link.key, this.ctx.myKey(), h.belongs);
+    // Its workspace unsaid (0671), to a device it does not know: this one's, where it shows it knows the secret; and,
+    // joining (no secret to check it by), the one this device joins, which the welcome's records show or do not.
+    if (h.workspace === '' && (proven || this.ctx.joining())) h = { ...h, workspace: ws.id, forkedFrom: ws.forkedFrom };
     // Shown to know the workspace's secret, as only a device in it does (0136): it may be told who this one is.
-    if (h.workspace === this.ctx.ws().id && belongs(this.ctx.ws().secret, link.key, this.ctx.myKey(), h.belongs)) link.belongs = true;
+    if (h.workspace === ws.id && proven) link.belongs = true;
     await this.heard(link, h);
     await this.ctx.prove(link, h);
   }

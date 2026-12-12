@@ -1,6 +1,6 @@
 // What this device says to another (0071, 0072, 0099, 0112, 0121, 0136): its hello, which tells a device paired with
 // it, or one that has shown it knows the workspace's secret, who it is, which records it holds, its branches, the
-// spaces that device's person may read and how to reach it, and tells anyone else no more than the workspace; the
+// spaces that device's person may read and how to reach it, and tells anyone else not even which workspace (0671); the
 // link a device joining, or joined, shows, with its key's word; and what shows it is in, to a device that does not
 // know it. Part of a workspace's node (node.ts), which it reaches through HellosContext.
 import type { KeyPair } from '../keys.js';
@@ -68,6 +68,10 @@ export class Hellos {
     // device's key (on the local network, from the DHT, a member once) can connect, and this hello goes before
     // anything is heard. A device joining says it, asking to be let in.
     const told = paired || link.belongs || !!this.ctx.joining();
+    // Its workspace, and the one it was forked from, to the same and to a device of the workspace it was forked from,
+    // which meets this one as a fork's (0671): to anyone else, a name that never changes would tie this workspace's
+    // devices together, week after week, whatever its topics. A device of the same workspace knows it by `belongs`.
+    const named = told || (await this.ofOrigin(link.key));
     const version = kuraaVersion();
     return {
       type: 'hello',
@@ -76,8 +80,10 @@ export class Hellos {
       ...(version && told ? { version } : {}),
       // That it updates itself to each release (0284): a device about to update need not warn of it (0293).
       ...(version && told && updatesItself() ? { updatesItself: true } : {}),
-      workspace: this.ctx.ws().id,
-      forkedFrom: this.ctx.ws().forkedFrom,
+      // Unsaid, '' (a device of a release before takes it as another workspace's, and says bye; it meets this one once it
+      // knows it, from the records another member passes on).
+      workspace: named ? this.ctx.ws().id : '',
+      ...(named ? { forkedFrom: this.ctx.ws().forkedFrom } : {}),
       ...(told ? { name: this.ctx.name() } : {}),
       ...(this.ctx.ws().secret && !this.ctx.joining() ? { belongs: belongsFor(this.ctx.ws().secret, this.ctx.myKey(), link.key) } : {}),
       // Which records it holds (who is in, and who people are), as a hash: a device that holds
@@ -156,6 +162,12 @@ export class Hellos {
     const proof = linkProofFor(l, signer);
     const holder = proof ? holderProofFor(l, signing, this.ctx.myKey()) : null;
     return { signer, ...(proof ? { linkProof: proof } : {}), ...(holder ? { holderProof: holder } : {}) };
+  }
+
+  /** Whether a device is in the workspace this one was forked from, as its records say (0072): it meets this one as a fork's. */
+  private async ofOrigin(device: string): Promise<boolean> {
+    const origin = this.ctx.ws().forkedFrom?.split('@')[0];
+    return !!origin && (await this.ctx.identity.devicesOf(origin)).has(device);
   }
 
   private async linkToShow(): Promise<string | null> {

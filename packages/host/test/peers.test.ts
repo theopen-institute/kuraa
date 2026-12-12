@@ -1857,7 +1857,8 @@ describe('what a device says to whoever connects', () => {
     });
   });
 
-  it('tells one that knows only its key nothing of who it is, nor more for a code made up to show it knows the secret', async () => {
+  // 0671: and its workspace's ID, which never changes: whoever saw the keys of its devices could tie them together.
+  it('tells one that knows only its key nothing of who it is or which workspace, nor more for a code made up to show it knows the secret', async () => {
     const port = await freePort();
     const dirA = repo();
     const a = await start(dirA, { net: { peerPort: port, publicAddress: '127.0.0.1' } });
@@ -1870,15 +1871,15 @@ describe('what a device says to whoever connects', () => {
     link.onMessage((m) => said.push(m));
     await until(() => said.some((m) => m.type === 'hello'), 10_000, 'Ada’s device’s hello');
     const hello = said.find((m) => m.type === 'hello') as Extract<ControlMessage, { type: 'hello' }>;
-    expect(hello.workspace).toBe(ws);
+    expect(hello.workspace).toBe('');
     expect(hello.digest).toBe('');
-    for (const k of ['name', 'version', 'proof', 'heads', 'spaces', 'data', 'tcp', 'dht', 'relay', 'relays', 'link', 'signer']) expect(hello).not.toHaveProperty(k);
+    for (const k of ['forkedFrom', 'name', 'version', 'proof', 'heads', 'spaces', 'data', 'tcp', 'dht', 'relay', 'relays', 'link', 'signer']) expect(hello).not.toHaveProperty(k);
     // A code it made up, and no proof: turned away, told nothing more.
     link.send({ type: 'hello', workspace: ws, forkedFrom: null, merges: '', digest: '', protocol: PROTOCOL, minProtocol: MIN_PROTOCOL, belongs: crypto.randomBytes(32).toString('hex'), name: 'eve' });
     await until(() => said.some((m) => m.type === 'bye'), 10_000, 'the stranger turned away');
     expect(said.filter((m) => m.type === 'hello')).toHaveLength(1);
     const all = JSON.stringify(said);
-    for (const s of [ada.id, ada.publicKey.toString('hex'), 'Ada', device.name]) expect(all).not.toContain(s);
+    for (const s of [ws, ada.id, ada.publicKey.toString('hex'), 'Ada', device.name]) expect(all).not.toContain(s);
     link.close();
   });
 

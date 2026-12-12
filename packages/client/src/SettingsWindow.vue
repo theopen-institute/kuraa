@@ -357,7 +357,7 @@ function onEscape() {
             @save-settings="(s) => emit('saveSettings', s)"
             @open-yours="(w) => thenClose(() => emit('openYours', w))"
           />
-          <!-- Its Permissions… a tile in it (0656), in a workspace shared with others, not beside its name in the heading (0646). -->
+          <!-- Its permissions a tile in it (0656), said there (0691), in a workspace shared with others, not beside its name in the heading (0646). -->
           <SettingsDocument
             v-show="section === 'document'"
             ref="documentPart"
@@ -367,6 +367,7 @@ function onEscape() {
             :view="documentView"
             :open-header="documentHeader"
             :shared="shared ?? false"
+            :api="api"
             @permissions="(p) => thenClose(() => emit('permissions', p))"
           />
           <!-- Read again for each workspace opened while the window is (0552). -->

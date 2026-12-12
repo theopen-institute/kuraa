@@ -209,7 +209,10 @@ export const peopleStrings = {
     menu: 'Permissions…',
     /** Settings › Document's tile of the document's permissions (0646, 0656): its heading, and what it is about. */
     documentHeading: 'Permissions',
-    documentTitle: 'Who can read this document, and who can change it',
+    /** The tile says them (0691); its button opens the dialog, where you may change them. */
+    documentChange: 'Change…',
+    documentChangeTitle: 'Change who can read this document, and who can change it',
+    who: (names: string[]) => list(names),
     title: (name: string) => `Permissions for ${name}`,
     read: 'Who can read it',
     write: 'Who can change it',

@@ -15,6 +15,7 @@
 //   folder says; the workspace's admins say. Anyone else sees who can, and why.
 import { computed, onMounted, ref, shallowRef, watch } from 'vue';
 import type { HostApi, PeopleInfo, PermissionsInfo, RulesInfo } from './api.js';
+import { permissionNamer } from './permissionNames.js';
 import { S } from './strings.js';
 import ErrorBanner from './ErrorBanner.vue';
 import ModalDialog from './ModalDialog.vue';
@@ -67,14 +68,8 @@ watch([() => read.value.mode, me], () => {
 
 /** The group of the people chosen to change the workspace, as a permission names it (0508); null where there are none. */
 const changersEntry = computed(() => (people.value?.changers === 'chosen' && people.value.changersGroup ? `group:${people.value.changersGroup}` : null));
-const nameOf = (w: string) => {
-  if (w === 'admins') return S.permissions.admins;
-  // The people chosen to change the workspace (0508), in words, never by their group's name.
-  if (w === changersEntry.value) return S.rules.changersWords;
-  if (w.startsWith('group:') || w.startsWith('email:')) return w.slice(6);
-  const p = people.value?.people.find((x) => x.id === w);
-  return p ? `${p.name ?? `${w.slice(0, 8)}…`}${p.you ? S.permissions.you : ''}` : `${w.slice(0, 8)}…`;
-};
+const namer = computed(() => permissionNamer(people.value));
+const nameOf = (w: string) => namer.value(w);
 /** Who can be chosen: groups first (they last as people come and go), then the admins, then people. */
 const choices = computed(() => [
   ...groups.value.filter((g) => g.entries.length || `group:${g.name}` === changersEntry.value).map((g) => ({ value: `group:${g.name}`, label: nameOf(`group:${g.name}`), group: true })),

@@ -9,14 +9,17 @@
 // turned off, its room started again) leaves the form as it is, what was
 // changed in it kept and written as the window closes, through the editor's
 // view as it is by then. Another document open, the form is that one's. In a
-// workspace shared with others, a tile after it opens the document's
-// Permissions (0646, 0656), whatever its kind.
+// workspace shared with others, a tile after it says the document's
+// permissions (0646, 0656, 0691), whatever its kind: who can read it and who can
+// change it, and Change… (the Permissions dialog) where you may change them.
 import { onBeforeUnmount, shallowRef, useTemplateRef, watch } from 'vue';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import type { FormatPage, FormatPageContext, HeaderForm, OpenDocumentHeader } from '@kuraa-writer/format-kit';
 import type { EditorView } from 'prosemirror-view';
 import { S } from './strings.js';
 import { askConfirm, askText } from './ask.js';
+import type { HostApi, PeopleInfo, PermissionsInfo } from './api.js';
+import { permissionNamer } from './permissionNames.js';
 
 type Header = { type: DocumentType; form: NonNullable<FormatPage['headerForm']>; service: FormatPageContext['service']; version: number; hidden?: string[] };
 const props = defineProps<{
@@ -31,8 +34,35 @@ const props = defineProps<{
   openHeader: () => OpenDocumentHeader | null;
   /** The workspace is shared with other people's devices: the document's Permissions… is offered (0646, 0656). */
   shared: boolean;
+  /** The host, for the document's permissions (0691). */
+  api: HostApi;
 }>();
 const emit = defineEmits<{ permissions: [path: string] }>();
+
+// The document's permissions, said in the tile (0691): read for each document, in a shared workspace.
+const access = shallowRef<{ read: string; write: string; ownerReads: string | null; change: boolean } | null>(null);
+watch(() => [props.path, props.shared] as const, async ([path, shared]) => {
+  access.value = null;
+  if (!path || !shared) return;
+  const [peers, p] = await Promise.all([props.api.peers(), props.api.permissions(path)]).catch(() => [null, null] as const);
+  if (!peers || !p || path !== props.path) return;
+  access.value = said(peers.enabled ? peers.people ?? null : null, p);
+}, { immediate: true });
+
+function said(people: PeopleInfo | null, p: PermissionsInfo) {
+  const nameOf = permissionNamer(people);
+  const above = p.fromAbove.write;
+  const write = p.own?.write ? S.permissions.who(p.own.write.map(nameOf)) : above ? S.permissions.fromRule(above.path, above.by.map(nameOf)) : S.permissions.anyoneChoice;
+  const me = people?.people.find((x) => x.you)?.id ?? null;
+  return {
+    read: p.readers ? S.permissions.who(p.readers.map(nameOf)) : S.readers.everyone,
+    write,
+    // Where fewer read it, that the owner reads it too (0110), as the dialog says.
+    ownerReads: p.readers ? S.readers.readsEverything(!!people?.owner && people.owner === me) : null,
+    // As the dialog lets you: who it is read by, where you may change it; who changes it, where you are an admin.
+    change: !!people?.founded && !people.held && (p.admin || (p.canWrite && !p.readersLocked)),
+  };
+}
 
 /** The header the form shows: the last one given for this document, kept while the window is open on it. */
 const held = shallowRef<Header | null>(props.header);
@@ -89,8 +119,21 @@ defineExpose({ commit, escape });
     <p v-else class="pref-note settings-none" data-testid="settings-document-none">{{ path ? S.sections.documentNone : S.sections.noDocument }}</p>
     <section v-if="path && shared" class="settings-part" data-testid="settings-document-permissions">
       <h3>{{ S.permissions.documentHeading }}</h3>
-      <p class="pref-note">{{ S.permissions.documentTitle }}.</p>
-      <div class="pref-row"><button type="button" :title="S.permissions.documentTitle" data-testid="document-permissions" @click="emit('permissions', path)">{{ S.permissions.menu }}</button></div>
+      <dl v-if="access" class="document-access">
+        <dt>{{ S.permissions.read }}</dt>
+        <dd data-testid="document-readers">{{ access.read }}</dd>
+        <dt>{{ S.permissions.write }}</dt>
+        <dd data-testid="document-writers">{{ access.write }}</dd>
+      </dl>
+      <p v-else class="muted">{{ S.common.loading }}</p>
+      <p v-if="access?.ownerReads" class="pref-note">{{ access.ownerReads }}</p>
+      <div v-if="access?.change" class="pref-row"><button type="button" :title="S.permissions.documentChangeTitle" data-testid="document-permissions" @click="emit('permissions', path)">{{ S.permissions.documentChange }}</button></div>
     </section>
   </div>
 </template>
+
+<style scoped>
+.document-access { display: grid; grid-template-columns: max-content 1fr; gap: var(--sp-6) var(--sp-12); margin: 0 0 var(--sp-8); }
+.document-access dt { color: var(--muted); }
+.document-access dd { margin: 0; }
+</style>

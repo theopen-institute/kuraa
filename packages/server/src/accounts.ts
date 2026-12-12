@@ -875,10 +875,13 @@ export class Accounts {
   }
 
   /**
-   * An account deleted on the identity's log that moves it from every key kept here (0611): its person recovered it with
+   * An account deleted on the identity's log that recovers it from every key kept here (0611): its person rotated it with
    * their recovery key, on a device of theirs. No passkey: an account whose keys act as no one is no one's secret, and
-   * its log is signed through by the identity's own keys. Where the server made the identity it keeps the recovery key
-   * too, so only a move its person made (Move… back) or the server itself could take it from here.
+   * its log is signed through by the identity's own keys.
+   *
+   * Only a rotation, judged with the log kept here (0702, H4): a move needs only the identity's key now, which the
+   * server lends (`lend`), so whoever was lent it could otherwise delete the account, and with it the recovery key kept
+   * here, the identity's only way back. A rotation needs the recovery key, which is the person's, or this server's.
    */
   async remove(body: { email?: unknown; person?: unknown; events?: unknown }): Promise<{ removed: boolean }> {
     const accounts = await this.load();
@@ -886,9 +889,11 @@ export class Accounts {
     const account = (email ? accounts[email] : undefined) ?? Object.values(accounts).find((a) => a.person === body.person);
     if (!account) return { removed: false };
     const given = logOf(body.events);
-    const after = given && resolveIdentity(given, account.person);
+    const after = given && resolveIdentity([...account.events, ...given], account.person);
+    const kept = new Set(account.events.map((e) => e.sig));
+    const rotated = after?.events.some((e) => e.t === 'rot' && !kept.has(e.sig));
     const held = [account.key, ...(account.recovery ? [account.recovery] : [])].map((k) => Buffer.from(k, 'hex').subarray(32).toString('hex'));
-    if (!after || after.disputed || after.events.length <= account.events.length || held.includes(after.current)) throw new AccountRefused(400, 'Your identity’s log does not move it from the keys kept here');
+    if (!after || after.disputed || !rotated || held.includes(after.current)) throw new AccountRefused(400, 'Your identity’s log does not recover it from the keys kept here');
     delete accounts[account.email];
     await this.save();
     this.o.log?.('accounts: an account deleted, its identity recovered from it');

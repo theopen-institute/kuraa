@@ -344,7 +344,7 @@ is whose.
 Each step a worktree and a merge of its own, the wiki's pages (*Working together*, *Servers*, *Workspaces and hubs*,
 *Running a host*) said again as each changes what they say.
 
-1. **What cannot be undone, first**: H4 (an account deleted only on a continuing rotation); M6 (the holder tells, keeps
+1. **What cannot be undone, first**: H4 (an account deleted only on a continuing rotation; *built*); M6 (the holder tells, keeps
    its key and counters, its moves written down first); principle 4 and the recovery procedure, a recovery without a
    log kept until one is heard (H2, H3, M3, M4).
 2. **The server as holder**: the signing route and its page, settings membership, passkeys listed and removed, keys at

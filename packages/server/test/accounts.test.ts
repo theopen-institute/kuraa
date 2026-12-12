@@ -13,6 +13,8 @@ import crypto from 'hypercore-crypto';
 import { accountYouMessage, resolveIdentity, verifyHex, vouchMessage, type KeyEvent } from '@kuraa-writer/host';
 import { createPerson, exportPerson, holdsIdentity, readPerson, renamePerson, signingFile, signingKey, withIdentityKey, withIdentityLine } from '../../host/src/peers/person.js';
 import { keepVouched, moveOffer, movedAway, requestKey, takeFromServer } from '../../host/src/peers/holder.js';
+import { move, rotate } from '../../host/src/peers/kel.js';
+import { edSigner } from '../../host/src/peers/keyKinds.js';
 import { Accounts, AccountRefused, emailOf, type Account, type AccountsOptions, type AskFor } from '../src/accounts.js';
 import type { Mail } from '../src/mail.js';
 import type { Passkey } from '../src/seats.js';
@@ -403,6 +405,30 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     await x.a.moveOutFinish({ id: out.id, events: taken.events });
     expect(await x.a.list()).toEqual([]);
     expect((await readPerson(holder))?.secretKey).not.toBeNull();
+  });
+
+  it('deletes an account only on a rotation that continues its log, never on a move by the key it lent (0702, H4)', async () => {
+    const x = accounts();
+    const laptop = await made(x);
+    const { account } = laptop;
+    // Whoever was lent the identity's key for one act moves the identity to a key of their own.
+    const lent = await x.a.lend({ grant: await granted(x, account, 'act', account.person) });
+    const thief = crypto.keyPair();
+    const pair = (hex: string) => ({ secretKey: Buffer.from(hex, 'hex'), publicKey: Buffer.from(hex, 'hex').subarray(32) });
+    const taken = await move(account.events, edSigner(pair(lent.key)), edSigner(thief), []);
+    await expect(x.a.remove({ email: account.email, events: [...account.events, taken] })).rejects.toEqual(refusal(400));
+    await expect(x.a.remove({ person: account.person, events: [taken] })).rejects.toEqual(refusal(400));
+    // Another identity's rotation, or none, is no reason either.
+    await expect(x.a.remove({ email: account.email, events: [] })).rejects.toEqual(refusal(400));
+    expect((await x.a.list()).map((a) => a.email)).toEqual([account.email]);
+    // A rotation by the recovery key, the server's here, makes it the identity's key: one kept here, so still no reason.
+    const recovery = pair(account.recovery!);
+    const rotation = rotate(account.events, recovery, crypto.keyPair(), []);
+    await expect(x.a.remove({ email: account.email, events: [rotation] })).rejects.toEqual(refusal(400));
+    // A rotation, then a move to a key not kept here, given without the log it continues: the account goes.
+    const away = await move([...account.events, rotation], edSigner(recovery), edSigner(crypto.keyPair()), []);
+    expect(await x.a.remove({ email: account.email, events: [rotation, away] })).toEqual({ removed: true });
+    expect(await x.a.list()).toEqual([]);
   });
 
   it('is reached by the app and its page at /auth/api/account/…, and refused to a page elsewhere', async () => {

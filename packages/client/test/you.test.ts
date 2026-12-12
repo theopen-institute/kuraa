@@ -120,7 +120,7 @@ describe('your settings in the page (0205)', () => {
     expect(you.featureSettings('words')).toEqual({ target: 900 });
   });
 
-  it('lays a feature’s settings set otherwise in the open workspace and on this device over yours (0667)', async () => {
+  it('lays a feature’s settings set otherwise in the open workspace and on this device over yours (0669)', async () => {
     const { hub, calls } = fakeHub({ features: { editor: { smartPunctuation: false } } });
     const ws = ref<string | null>('w1');
     const you = useYou({ hub: () => hub, owner: () => true, local: () => ({}), apply: () => undefined, workspaceKey: () => ws.value });

@@ -1,4 +1,4 @@
-// A component's settings for you, set otherwise in a workspace or on this device (decision 0667): your default, and
+// A component's settings for you, set otherwise in a workspace or on this device (decision 0669): your default, and
 // over it what differs in a place. A place keeps only the settings that differ from your default there; one taken
 // away there (absent, where the component reads absent as its default) is kept as null, and read as absent. Which
 // wins, setting by setting: this device's, then the open workspace's, then your default (as 0657 has it for on and

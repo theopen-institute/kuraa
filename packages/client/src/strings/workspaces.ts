@@ -150,13 +150,20 @@ export const workspacesStrings = {
     older: (device: string) => `${device} runs an older Kuraa: the two do not sync until it is updated.`,
     serverBehind: (server: string, since: string) => `The server ${server} has not taken in your work since ${since}.`,
     serverFull: (server: string) => `The server ${server} has stopped taking in work: its disk is nearly full.`,
-    offline: 'This computer is offline: your work syncs once it is back online.',
     noServer: (since: string) => `No server or other device has connected since ${since}. This device may have been removed from the workspace while it was away.`,
     /** The light's words for what clicking it does. */
     more: 'Click to try again and see more.',
     /** A workspace not open: clicking its warning opens it. */
     open: 'Click to open it.',
   }, 'syncTrouble'),
+
+  /** How a workspace's syncing stands, as its light shows it (0662): the first line of the light's tooltip. */
+  syncHealth: messages('core', {
+    good: 'Syncing: all is well.',
+    delayed: 'Syncing is delayed or uneven.',
+    failing: 'Syncing is failing.',
+    offline: 'This computer is offline: your work syncs once it is back online.',
+  }, 'syncHealth'),
 
   /** Settings › You › Your workspaces (0463, 0532): their order, which their keys follow. */
   workspaceKeys: messages('core', {

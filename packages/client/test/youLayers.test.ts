@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { differences, layered, routed } from '../src/youLayers.js';
 
-describe('a component’s settings for you set otherwise (0667)', () => {
+describe('a component’s settings for you set otherwise (0669)', () => {
   it('lays the workspace’s, then this device’s, over your default, a null taking a setting away', () => {
     expect(layered({ a: 1, b: false }, { a: 2 }, { b: null, c: 'x' })).toEqual({ a: 2, c: 'x' });
     expect(layered({ a: 1 }, undefined, undefined)).toEqual({ a: 1 });

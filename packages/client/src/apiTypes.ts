@@ -60,7 +60,7 @@ export interface YouSettings {
   /** Each feature's settings for you (0205, part 4), by its id; null in a change: taken away. */
   features?: Record<string, Record<string, Json> | null>;
   /**
-   * Those set otherwise for a workspace (0667): by workspace (as `personFeaturesIn` names them), then by feature, what
+   * Those set otherwise for a workspace (0669): by workspace (as `personFeaturesIn` names them), then by feature, what
    * differs from your default there (null: taken away there); a feature's null in a change: none set otherwise there.
    */
   featuresIn?: Record<string, Record<string, Record<string, Json | null> | null>>;

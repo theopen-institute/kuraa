@@ -112,7 +112,7 @@ export interface SettingsView {
   /** The document types the app has. */
   formats: { id: string; label: string }[];
   /** The features the host has loaded (0082), and where each is switched on where not for a workspace (0417 §10). */
-  features: { id: string; label: string; description: string; scope?: 'person' | 'device'; category?: FeatureCategory }[];
+  features: { id: string; label: string; description: string; scope?: 'person' | 'device'; category?: FeatureCategory; listedWith?: string }[];
   /** New workspaces can be added here (not a server of one folder): where they go is a setting. */
   canAdd: boolean;
   /** Components from packages (0196, step 8), loaded or not, as each says it is. */

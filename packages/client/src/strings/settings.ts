@@ -316,7 +316,7 @@ export const settingsStrings = {
       onThisDevice: 'On this device',
       inWorkspace: (name: string) => `In “${name}”`,
       /**
-       * A component's settings for you set otherwise (0667): the menu over its panel, where they are drawn for; each
+       * A component's settings for you set otherwise (0669): the menu over its panel, where they are drawn for; each
        * place set otherwise marked; and giving a place's up.
        */
       forPlace: 'For',

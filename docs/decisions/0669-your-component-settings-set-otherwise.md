@@ -1,4 +1,4 @@
-# 0667 · A component's settings for you set otherwise in a workspace or on this device
+# 0669 · A component's settings for you set otherwise in a workspace or on this device
 
 > Extends [0657](0657-a-persons-feature-set-otherwise-on-its-page.md) and
 > [0662](0662-formatting-as-you-type-set-otherwise-on-its-page.md) (whether a feature or a format is on: your default,

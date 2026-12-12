@@ -15,7 +15,7 @@ import { openYourSettings } from './sidebar.js';
 const STATIC = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));
 const TIMINGS = { flushMs: 200, idleCommitMs: 800, maxCommitMs: 10_000, dropMs: 1000 };
 
-/** `you`: the hub keeps your settings (0205), as the desktop app's does, so what follows you is offered (0667). */
+/** `you`: the hub keeps your settings (0205), as the desktop app's does, so what follows you is offered (0669). */
 async function ownHub(o: { workspace?: boolean; you?: boolean } = {}) {
   const base = mkdtempSync(join(tmpdir(), 'kuraa-e2e-scope-'));
   const app = join(base, 'app');
@@ -265,7 +265,7 @@ test('formatting as you type set otherwise for one workspace or on this device, 
   }
 });
 
-test('a component’s settings for you set otherwise in one workspace, on its page; given up again (0667)', async ({ page }) => {
+test('a component’s settings for you set otherwise in one workspace, on its page; given up again (0669)', async ({ page }) => {
   const hub = await ownHub({ workspace: false, you: true });
   try {
     const w = await hub.hub.create('Notes');

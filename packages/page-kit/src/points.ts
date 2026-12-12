@@ -43,8 +43,8 @@ export const POINTS = Object.freeze({
   // (`NavigationRegion.mayMakeHere`, 0508), and whether the core draws navigation's button in the window's row
   // (`NavigationRegion.navigationButton`, 0514). 2.2: the room navigation leaves at its top line for the window's own
   // buttons (`NavigationRegion.windowButtons`, 0565). 2.3: items before the core's in ＋'s menu (`newMenu`'s `first`,
-  // 0568).
-  'shell.surfaces': '2.3', // contribution point, passed on by the navigation frame (NavigationRegion) and kuraa.page.window (their commands)
+  // 0568). 2.4: how the workspace's syncing stands, for navigation's light (`ConnectionInfo.sync`, 0662).
+  'shell.surfaces': '2.4', // contribution point, passed on by the navigation frame (NavigationRegion) and kuraa.page.window (their commands)
   // The ⋯ menu's foot and the views of shown files' (0417 §1), offered by the core and declared in
   // @kuraa-writer/editor/contract until they are the shell's (0423 §1): their members are marked
   // `@since editor.footer 1.n` and so on. The editor's own points (`editor.plugins`, the bands over and under the title,
@@ -66,7 +66,7 @@ export const POINTS = Object.freeze({
   // shell.menus 2.2 (0608): an item that makes a folder one of a kind or an ordinary one again (`folderKind`), its own
   // group in a folder's menu, a folder of a kind offered only its way back.
   'shell.menus': '2.2', // contribution point, passed on by kuraa.page.window (commandList(), editorCommands())
-  // shell.settings 1.1 (0667): a `you` panel's settings set otherwise in a workspace or on this device (`varies`), drawn
+  // shell.settings 1.1 (0669): a `you` panel's settings set otherwise in a workspace or on this device (`varies`), drawn
   // for the place chosen (`SettingsPanelFrame.you`).
   'shell.settings': '1.1', // contribution point
   // shell.tabs 2.0 (0434 §5): a folder's view and a page alone, a document's surface now `shell.document-surface`'s; 1.0

@@ -32,6 +32,8 @@ export interface WorkspaceMenuState {
   canAdd: boolean;
   /** What keeps each workspace from syncing as it should (0377), by id, a line each, where something does. */
   trouble: Record<string, string[]>;
+  /** How badly, by id (0662): its dot yellow where syncing is delayed, red where it fails (red where not said). */
+  level?: Record<string, 'delayed' | 'failing'>;
   /** The workspaces on your other computers and not here (0376), where the host keeps your settings and the menu has asked. */
   elsewhere?: YourWorkspace[];
   /**
@@ -74,16 +76,16 @@ function offlineStatus(w: YourWorkspace, computers: YoursNow['computers'] = [], 
 
 export function workspaceMenuItems(s: WorkspaceMenuState, act: WorkspaceMenuActions, at = Date.now()): ContextItem[] {
   const label = (w: HubWorkspace) => (w.id === s.current ? s.name : w.name);
-  // A warning, on the row of a workspace kept from syncing as it should (0377): what keeps it, when pointed at.
+  // A yellow or red dot with a "!" (0662, as the light's), on the row of a workspace kept from syncing as it should
+  // (0377): what keeps it, when pointed at. None where all is well, nor where it is only offline.
   const warning = (w: HubWorkspace): ContextIcon[] => {
     const lines = s.trouble[w.id];
     if (!lines?.length) return [];
     return [{
-      icon: 'warning',
+      icon: s.level?.[w.id] === 'delayed' ? 'sync-delayed' : 'sync-failing',
       label: [...lines, w.id === s.current ? S.syncTrouble.more : S.syncTrouble.open].join('\n'),
       run: () => act.trouble(w.id),
       testid: w.id === s.current ? 'workspace-trouble' : `workspace-trouble:${w.id}`,
-      warn: true,
     }];
   };
   return [

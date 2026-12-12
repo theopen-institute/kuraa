@@ -77,7 +77,7 @@ export interface YouSettings {
    */
   features?: Record<string, Record<string, unknown>>;
   /**
-   * Those set otherwise for a workspace (0667): by workspace (as `personFeaturesIn` names them), then by feature, what
+   * Those set otherwise for a workspace (0669): by workspace (as `personFeaturesIn` names them), then by feature, what
    * differs from your default there (a null in it: taken away there). Each feature's in each workspace kept whole, an
    * entry of its own (`featureIn:<feature>:<workspace>`), the later change winning, as 0657's exceptions are. Given as
    * null in a change, for a feature in a workspace: none set otherwise there.
@@ -98,12 +98,12 @@ function isObjectValue(v: unknown): v is Record<string, unknown> {
   return !!v && typeof v === 'object' && !Array.isArray(v);
 }
 
-/** A feature's settings set otherwise in a workspace (0667): `featureIn:<feature>:<workspace, URI-encoded>`. */
+/** A feature's settings set otherwise in a workspace (0669): `featureIn:<feature>:<workspace, URI-encoded>`. */
 const FEATURE_IN_PREFIX = 'featureIn:';
 const featureInKey = (id: string, ws: string) => `${FEATURE_IN_PREFIX}${id}:${encodeURIComponent(ws)}`;
 const workspaceKeyOk = (ws: string) => ws.length > 0 && ws.length <= 200;
 
-/** Each feature's settings set otherwise in each workspace (0667), as the file keeps them: by workspace, then by feature. */
+/** Each feature's settings set otherwise in each workspace (0669), as the file keeps them: by workspace, then by feature. */
 function featuresInOf(e: Record<string, Kept>): Record<string, Record<string, Record<string, unknown>>> | undefined {
   const out: Record<string, Record<string, Record<string, unknown>>> = {};
   for (const [k, x] of Object.entries(e)) {
@@ -320,7 +320,7 @@ export function changeYou(textOf: string, change: Partial<Record<keyof YouSettin
       }
     }
   }
-  // Each feature's settings set otherwise in a workspace (0667), given whole, or null (none there): kept whole, dated.
+  // Each feature's settings set otherwise in a workspace (0669), given whole, or null (none there): kept whole, dated.
   if (isObjectValue(change.featuresIn)) {
     for (const [ws, m] of Object.entries(change.featuresIn)) {
       if (!workspaceKeyOk(ws) || !isObjectValue(m)) continue;

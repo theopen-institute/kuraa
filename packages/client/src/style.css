@@ -744,6 +744,9 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 .context-menu .context-icon { display: inline-flex; align-items: center; justify-content: center; align-self: stretch; min-width: 32px; gap: var(--sp-3); padding: var(--sp-5) var(--sp-6); color: var(--muted); }
 .context-menu .context-icon:hover, .context-menu .context-icon:focus-visible, .context-menu .context-icon[data-highlighted] { color: var(--text); }
 .context-menu .context-icon.warn { color: var(--warn); }
+/* A workspace's syncing delayed or failing (0662): the light's yellow and red, a "!" in each. */
+.context-menu .context-icon.sync-delayed { color: #f5b524; --context-sync-ink: #3d2c00; }
+.context-menu .context-icon.sync-failing { color: #e5484d; --context-sync-ink: #fff; }
 .context-menu .context-icon { white-space: nowrap; }
 .context-menu .context-icon svg { display: block; }
 .context-menu .context-icon.spinning svg { animation: spin 1s linear infinite; }
@@ -1162,7 +1165,7 @@ button.device-tag:disabled { cursor: progress; }
 .component-exception > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .component-page .component-exception > select { flex: none; width: auto; font-size: var(--fs-12_5); color: var(--muted); }
 .component-page .component-exception > select.set { color: var(--text); border-color: var(--accent, var(--border)); }
-/* Where a panel of your settings is drawn for (0667): For, its menu, and giving a place's up. */
+/* Where a panel of your settings is drawn for (0669): For, its menu, and giving a place's up. */
 .component-place { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-4) var(--sp-10); margin: 0 0 var(--sp-6); font-size: var(--fs-13); }
 .component-place > label { display: flex; align-items: center; gap: var(--sp-6); color: var(--muted); }
 .component-page .component-place select { width: auto; font-size: var(--fs-12_5); }

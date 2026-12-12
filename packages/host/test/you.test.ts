@@ -86,7 +86,7 @@ describe('your settings’ file (0205)', () => {
     expect(readYou(odd).features).toBeUndefined();
   });
 
-  it('keeps a feature’s settings set otherwise in a workspace, each in each workspace apart, given up by null (0667)', () => {
+  it('keeps a feature’s settings set otherwise in a workspace, each in each workspace apart, given up by null (0669)', () => {
     const base = changeYou('', { features: { editor: { smartPunctuation: false } }, featuresIn: { 'ws:1': { editor: { smartPunctuation: null } }, 'ws/2': { editor: { formatBarFades: false } } } }, 1000);
     // A null in it (taken away there) kept; a workspace's key with a colon or slash in it kept as it is.
     expect(readYou(base).featuresIn).toEqual({ 'ws:1': { editor: { smartPunctuation: null } }, 'ws/2': { editor: { formatBarFades: false } } });

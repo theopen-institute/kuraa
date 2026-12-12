@@ -8,7 +8,7 @@
 // Its value is then kept in this browser alone (`kuraa:you-here`, through the feature kit's storage, so each person
 // signed in has their own: 0173), applied over yours, and never sent; given up again, yours applies.
 //
-// **A component's settings for you set otherwise** (0667): in a workspace (`featuresIn`, yours, sent), or on this device
+// **A component's settings for you set otherwise** (0669): in a workspace (`featuresIn`, yours, sent), or on this device
 // (`kuraa:you-features-here`, this browser's), each what differs from your default there (youLayers.ts); a component
 // given them laid for the open workspace on this device, and told as that workspace changes. Only where your settings
 // follow you (kept, not only read).
@@ -31,18 +31,18 @@ export interface YouOptions {
   local: () => YouSettings;
   /** Apply your settings: the hub's, with this device's overrides over them. */
   apply: (s: YouSettings) => void;
-  /** The open workspace, as `featuresIn` names it (0667: as 0657's exceptions do); null with none open. */
+  /** The open workspace, as `featuresIn` names it (0669: as 0657's exceptions do); null with none open. */
   workspaceKey?: () => string | null;
 }
 
-/** Where a component's settings for you are set otherwise (0667): on this device, and in which workspaces. */
+/** Where a component's settings for you are set otherwise (0669): on this device, and in which workspaces. */
 export interface FeatureSetOtherwise {
   here: boolean;
   in: string[];
 }
 
 /**
- * Settings' view of where a component's settings for you may be set (0667): the workspaces of this hub to offer, by
+ * Settings' view of where a component's settings for you may be set (0669): the workspaces of this hub to offer, by
  * their key (as 0657's exceptions name them); where a component's are set otherwise; its settings as a place has them,
  * for its panel to draw (`SettingsPanelFrame.you`); and a place's given up.
  */
@@ -71,7 +71,7 @@ const HERE_KEY = 'kuraa:you-here';
 const READ_ONLY_KEY = 'kuraa:you-read-only';
 /** A feature's settings for you, where the hub does not keep your settings: in this browser (0205, part 4). */
 const featureKey = (id: string) => `kuraa:you-feature:${id}`;
-/** A component's settings for you set otherwise on this device (0667), by component: what differs from your default. */
+/** A component's settings for you set otherwise on this device (0669), by component: what differs from your default. */
 const FEATURES_HERE_KEY = 'kuraa:you-features-here';
 
 function loadFeaturesHere(): Record<string, Differences> {
@@ -130,7 +130,7 @@ export function useYou(o: YouOptions) {
   let sent = 0;
   let newestChange = 0;
   const unanswered = new Map<number, YouSettings>();
-  /** Components' settings set otherwise on this device (0667). */
+  /** Components' settings set otherwise on this device (0669). */
   const featuresHere = ref<Record<string, Differences>>(loadFeaturesHere());
   /** Told, by feature, when its settings for you change (here, or on another computer of yours). */
   const featureListeners = new Set<(id: string) => void>();
@@ -151,7 +151,7 @@ export function useYou(o: YouOptions) {
     const was = yours.features ?? {};
     const now = s.features ?? {};
     const changed = [...new Set([...Object.keys(was), ...Object.keys(now)])].filter((id) => JSON.stringify(was[id] ?? null) !== JSON.stringify(now[id] ?? null));
-    // And each whose settings set otherwise in a workspace changed (0667).
+    // And each whose settings set otherwise in a workspace changed (0669).
     const [wasIn, nowIn] = [inByFeature(yours), inByFeature(s)];
     for (const id of new Set([...wasIn.keys(), ...nowIn.keys()])) if (wasIn.get(id) !== nowIn.get(id) && !changed.includes(id)) changed.push(id);
     yours = s;
@@ -168,7 +168,7 @@ export function useYou(o: YouOptions) {
       for (const [id, v] of Object.entries(features)) if (v === null) delete features[id];
       next.features = features;
     }
-    // Set otherwise in a workspace (0667): by workspace, then by feature; null taking a feature's away there.
+    // Set otherwise in a workspace (0669): by workspace, then by feature; null taking a feature's away there.
     if (c.featuresIn) {
       const all = { ...s.featuresIn };
       for (const [ws, m] of Object.entries(c.featuresIn)) {
@@ -256,13 +256,13 @@ export function useYou(o: YouOptions) {
     }, () => void unanswered.delete(n));
   }
 
-  /** Whether a component's settings may be set otherwise here (0667): where your settings follow you. */
+  /** Whether a component's settings may be set otherwise here (0669): where your settings follow you. */
   const placed = () => kept.value && !readOnly.value;
   const openWorkspace = () => o.workspaceKey?.() ?? null;
   const inOf = (ws: string, id: string): Differences | undefined => (yours.featuresIn?.[ws]?.[id] ?? undefined) as Differences | undefined;
   const hereOf = (id: string): Differences | undefined => featuresHere.value[id];
 
-  /** A feature's settings for you (ctx.you): your default, with what is set otherwise in the open workspace and here over it (0667). */
+  /** A feature's settings for you (ctx.you): your default, with what is set otherwise in the open workspace and here over it (0669). */
   function featureSettings(id: string): FeatureSettings {
     const dflt = defaultSettings(id);
     if (!placed()) return dflt;
@@ -270,20 +270,20 @@ export function useYou(o: YouOptions) {
     return layered(dflt, ws ? inOf(ws, id) : undefined, hereOf(id));
   }
 
-  /** A feature's settings for you as a place has them (0667): your default, with what is set otherwise there. */
+  /** A feature's settings for you as a place has them (0669): your default, with what is set otherwise there. */
   function featureAt(id: string, place: YouPlace): FeatureSettings {
     const dflt = defaultSettings(id);
     if (place.kind === 'yours') return dflt;
     return layered(dflt, place.kind === 'in' ? inOf(place.workspace, id) : hereOf(id));
   }
 
-  /** Where a feature's settings for you are set otherwise (0667); read as Settings draws it (`everywhere`, `featuresHere`). */
+  /** Where a feature's settings for you are set otherwise (0669); read as Settings draws it (`everywhere`, `featuresHere`). */
   function featureSet(id: string): FeatureSetOtherwise {
     return { here: !!featuresHere.value[id], in: Object.entries(everywhere.value.featuresIn ?? {}).filter(([, m]) => !!m[id]).map(([ws]) => ws) };
   }
 
   /**
-   * A feature's settings set for a place (0667), whole as that place shows them (null: none, as `ctx.you.set` has it),
+   * A feature's settings set for a place (0669), whole as that place shows them (null: none, as `ctx.you.set` has it),
    * what differs from your default kept there; and it told.
    */
   function setFeatureAt(id: string, place: YouPlace, settings: FeatureSettings | null): void {
@@ -294,7 +294,7 @@ export function useYou(o: YouOptions) {
     told([id]);
   }
 
-  /** What a place sets otherwise of a feature's settings given up (0667): your default there again. */
+  /** What a place sets otherwise of a feature's settings given up (0669): your default there again. */
   function resetFeatureAt(id: string, place: YouPlace): void {
     if (place.kind === 'yours') return;
     if (place.kind === 'in') keepIn(place.workspace, id, null);
@@ -302,7 +302,7 @@ export function useYou(o: YouOptions) {
     told([id]);
   }
 
-  /** A feature's settings for you as a place has them, as its panel is given them (`SettingsPanelFrame.you`, 0667). */
+  /** A feature's settings for you as a place has them, as its panel is given them (`SettingsPanelFrame.you`, 0669). */
   function placeYou(id: string, place: YouPlace): PageYou {
     return {
       get: () => featureAt(id, place),
@@ -338,7 +338,7 @@ export function useYou(o: YouOptions) {
 
   /**
    * Set a feature's settings for you, whole (null: none), and tell it (ctx.you.set): each setting that changes kept
-   * where it comes from, here, the open workspace or your default (0667).
+   * where it comes from, here, the open workspace or your default (0669).
    */
   function setFeatureSettings(id: string, settings: FeatureSettings | null): void {
     if (!placed()) return setFeatureSettingsAs(id, settings);
@@ -383,7 +383,7 @@ export function useYou(o: YouOptions) {
   }
 
   watch(() => [o.hub(), o.owner()] as const, () => void load(true), { immediate: true });
-  // Another workspace opened (0667): each component with settings set otherwise in either told, as they now differ.
+  // Another workspace opened (0669): each component with settings set otherwise in either told, as they now differ.
   watch(openWorkspace, (now, was) => {
     const ids = new Set<string>();
     for (const ws of [now, was]) if (ws) for (const id of Object.keys(yours.featuresIn?.[ws] ?? {})) ids.add(id);

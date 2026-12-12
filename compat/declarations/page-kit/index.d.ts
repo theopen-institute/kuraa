@@ -1576,7 +1576,7 @@ interface SettingsPanelFrame {
         component: string;
     } | null;
     /**
-     * A `you` panel that says `varies` (0667): its settings for you as the place it is drawn for has them (your default,
+     * A `you` panel that says `varies` (0669): its settings for you as the place it is drawn for has them (your default,
      * this device, a workspace), read and changed through this in place of `ctx.you`, what it changes kept there. Absent
      * where it is drawn for no place chosen (and from a Kuraa before 1.1): `ctx.you` then.
      * @since shell.settings 1.1
@@ -1596,7 +1596,7 @@ interface SettingsPanel {
      */
     beside?: ComponentKind[];
     /**
-     * A `you` panel's settings may be set otherwise than your default (0667): in a workspace, on this device, or both.
+     * A `you` panel's settings may be set otherwise than your default (0669): in a workspace, on this device, or both.
      * Its page then offers where (*For*), drawing it for the place chosen with `frame.you`. None: your default alone.
      * @since shell.settings 1.1
      */
@@ -2236,7 +2236,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.page.files': "1.2";
     readonly 'kuraa.page.window': "1.0";
     readonly 'kuraa.drag': "1.0";
-    readonly 'shell.surfaces': "2.3";
+    readonly 'shell.surfaces': "2.4";
     readonly 'editor.footer': "1.0";
     readonly 'shown.places': "1.0";
     readonly 'shown.view': "1.2";
@@ -2679,6 +2679,13 @@ interface ConnectionInfo {
      * some, navigation warns of it, and pressed, the warning is the navigation region's `syncTrouble()`.
      */
     trouble: string[];
+    /**
+     * How the workspace's syncing stands (0662), as navigation's light shows it: good (green), delayed or uneven (yellow,
+     * with `trouble` to say why), failing (red, the same), or this computer offline (grey). None while the host does not
+     * answer, or where the workspace has nothing to sync with: no light then.
+     * @since shell.surfaces 2.4
+     */
+    sync?: 'good' | 'delayed' | 'failing' | 'offline';
     /** Who has the open document open, by name, you marked as you. */
     peers: string[];
 }

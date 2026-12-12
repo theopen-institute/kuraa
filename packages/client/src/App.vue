@@ -86,7 +86,7 @@ import FolderPicker from './FolderPicker.vue';
 import SettingsWindow from './SettingsWindow.vue';
 import InviteDialog from './InviteDialog.vue';
 import { connectionInfo, navigationEvents, Prefetcher, viewNavigation, type NavigationApp } from './navigation.js';
-import { troubleOf } from './syncTrouble.js';
+import { healthOf, troubleOf } from './syncTrouble.js';
 import type { MatchTarget } from './docActions.js';
 import { useFeatureHost } from './featureHost.js';
 import { exceptionKey, exceptionsOf, hiddenAsChoices, withException, withoutExceptions } from './features.js';
@@ -566,8 +566,8 @@ const oneAtATime = ref(false);
   onBeforeUnmount(() => q?.removeEventListener('change', changed));
 }
 const workspaceTitle = computed(() => (ready.value ? workspace.value?.name || hub.value?.find((w) => w.id === chosen.value)?.name || (hub.value ? S.app.workspace : S.app.files) : S.app.workspaces));
-// The light beside the workspace's name, its warning read from how it syncs as a fact (0417 §6: `kuraa.sync-state`).
-const connection = computed(() => connectionInfo(status.value, !!path.value && !!type.value, link.value && { ...link.value, trouble: troubleOf(syncState.now()) }));
+// The light beside the workspace's name: how it syncs (0662), and its warning, read from how it syncs as a fact (0417 §6: `kuraa.sync-state`).
+const connection = computed(() => connectionInfo(status.value, !!path.value && !!type.value, link.value && { ...link.value, trouble: troubleOf(syncState.now()), health: healthOf(syncState.now()) }));
 const navApp: NavigationApp = {
   workspace: () => ({ name: workspaceTitle.value, open: ready.value, menu: !!hub.value, id: ready.value ? (chosen.value ?? undefined) : undefined }),
   connection: () => connection.value,
@@ -909,7 +909,7 @@ const you = useYou({
   // The hub's owner; or, signed in to a server, the person whose seat it is (0384), whose settings it keeps.
   owner: () => canChangeSettings.value || !!props.shell.signedIn,
   local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, editingIn: editingIn.value, featuresHidden: fh.hidden.value, personFeatures: fh.personChosen.value, personFeaturesIn: fh.personIn.value, formatBar: formatBar.value, nameInFiles: nameInFiles.on(), workspaceOrder: workspaceKeys.order.value, shortcuts: shortcuts.changes.value, ...(chosenTheme() ? { theme: chosenTheme()! } : {}) }),
-  // The open workspace, as a component's settings set otherwise there name it (0667).
+  // The open workspace, as a component's settings set otherwise there name it (0669).
   workspaceKey: () => openWorkspaceKey(),
   apply: (s) => {
     const next = { ...settings.value, ...(s.name !== undefined ? { name: s.name } : {}), ...(s.email !== undefined ? { email: s.email } : {}), ...(s.color !== undefined ? { color: s.color } : {}) };
@@ -1139,7 +1139,7 @@ const { refreshTree, treeSoon, shownDrawn, movedAtOnce, removedAtOnce } = useWor
 // Several people signed in at once (0479, step 5): the window's colour band. Who is signed in, and signing in someone
 // else, are in Settings › You and the app's People menu, not the header's.
 const { several: severalSignedIn } = usePeopleSignedIn(hubApi);
-const { link, syncState, hubItems, openWorkspaceMenu, showTrouble } = useWorkspaceSync({
+const { link, loadLink, syncState, hubItems, openWorkspaceMenu, showTrouble } = useWorkspaceSync({
   hubApi,
   savingBattery,
   api,
@@ -1312,13 +1312,26 @@ const { shownNotice, dismissNotice } = useDocumentNotices({ notice, status: () =
 /** The open document as panels follow it (0089): when it was last written to its file, and edits not yet at the host. */
 const openSync = computed(() => (path.value && type.value && !viewing.value ? { path: path.value, writtenAt: status.value?.lastFlushAt ?? null, unsynced: status.value?.unsynced ?? 0 } : null));
 
-// The connection, said plainly while it is lost (after a moment, so a blink does not flash a banner).
+// The connection to the host, said plainly while it is lost (0662: the light beside the workspace's name is how it
+// syncs, not this): the open document's, or with none open, the host's answer. After a few seconds, as the app tries
+// again by itself meanwhile and a moment's loss is no news.
+const OFFLINE_GRACE_MS = 3500;
 const offline = ref(false);
 let offlineTimer: ReturnType<typeof setTimeout> | undefined;
-watch(() => status.value?.connection, (c) => {
+const hostLost = computed<boolean | null>(() => {
+  if (path.value && type.value) return status.value?.connection === 'disconnected' ? true : status.value?.connection === 'connected' || !status.value?.connection ? false : null;
+  return link.value ? !link.value.reachable : false;
+});
+watch(hostLost, (lost) => {
+  // Trying again (connecting) neither clears the banner nor starts its time again: it is counted from the loss.
+  if (lost === null) return;
+  if (lost) {
+    if (!offline.value && offlineTimer === undefined) offlineTimer = setTimeout(() => ((offline.value = true), (offlineTimer = undefined)), OFFLINE_GRACE_MS);
+    return;
+  }
   clearTimeout(offlineTimer);
-  if (c === 'disconnected') offlineTimer = setTimeout(() => (offline.value = true), 1200);
-  else if (c === 'connected' || !c) offline.value = false;
+  offlineTimer = undefined;
+  offline.value = false;
 });
 onBeforeUnmount(() => clearTimeout(offlineTimer));
 const rejected = computed(() => status.value?.connection === 'unauthorized');
@@ -1664,7 +1677,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
     </div>
     <div v-else-if="offline" class="banner warn" role="status" data-testid="offline-banner">
       <strong>{{ S.offline.title }}</strong> {{ S.offline.kept }} <span data-testid="offline-unsent">{{ S.offline.unsent(status?.unsynced ?? 0) }}</span>
-      <button type="button" data-testid="offline-retry" @click="rooms.reconnect(layout.active)">{{ S.offline.retry }}</button>
+      <button type="button" data-testid="offline-retry" @click="path && type ? rooms.reconnect(layout.active) : loadLink()">{{ S.offline.retry }}</button>
     </div>
     <div v-if="status?.saving" class="banner warn" role="status" data-testid="saving-banner">
       <strong>{{ status.saving.state === 'paused' ? S.saving.paused : S.saving.failing }}.</strong> {{ status.saving.message }}

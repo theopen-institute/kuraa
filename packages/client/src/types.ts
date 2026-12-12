@@ -9,6 +9,7 @@ import type { RoomInfo } from './api.js';
 import type { ChunkRunner } from './runs.js';
 import type { Settings } from './settings.js';
 import type { Shell } from './shell.js';
+import type { SyncHealth } from './syncTrouble.js';
 
 export interface AppProps {
   /**
@@ -76,6 +77,8 @@ export interface WorkspaceLink {
   state?: SyncState | null;
   /** What keeps it from syncing as it should (0377), a line each, read from `state`: none where nothing does. */
   trouble: string[];
+  /** How its syncing stands, as its light shows it (0662), read from `state`: none where there is nothing to sync with. */
+  health?: SyncHealth | null;
 }
 
 /**

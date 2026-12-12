@@ -102,9 +102,12 @@ export function readDeclared(path: string, text: string | null): FolderLink | nu
 export const declared = (l: { device: string; folder: string; name: string; left: string[] }, linker: Record<string, string>) =>
   `${JSON.stringify({ device: l.device, folder: l.folder, name: l.name, ...linker, left: l.left }, null, 2)}\n`;
 
-/** The small document a PDF or an EPUB of a folder link is (0465): its header, and words saying where it is. */
+/**
+ * The small document a PDF or an EPUB of a folder link is (0465): its header, and words saying where it is and how it
+ * is opened (0668: by the link in the banner above it).
+ */
 const stubBody = (format: 'pdf' | 'epub', label: string) =>
-  `*${format === 'pdf' ? 'A PDF' : 'An EPUB'} on your ${label}, kept there rather than here: open it from Devices.*\n`;
+  `*${format === 'pdf' ? 'A PDF' : 'An EPUB'} on your ${label}, kept there rather than copied here: ${format === 'pdf' ? 'Open the PDF' : 'Open the EPUB'}, in the bar above, shows it from there.*\n`;
 
 /** The folder links of one workspace: kept in step in the notebooks' rounds (`round`), made and undone from the Devices view. */
 export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnections | null, notebooks: FolderNotebooks) {
@@ -717,9 +720,13 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
         const label = labelOf(d.device);
         const other = !!(l?.by && whose(me, l.by) === 'other');
         const s = l ? statuses.get(l.path) : undefined;
+        // The banner's link to it (0668): the document's page, shown from the device as Devices shows it, in this pane.
+        const format = formats.get(d.id)?.format;
+        const open = format === 'pdf' ? 'Open the PDF' : format === 'epub' ? 'Open the EPUB' : 'Open it';
         out.push({
           path: d.path, field: documentField(d.device), source: label, label: `Linked to your ${label}`,
-          about: `A document on your ${label}${l ? `, linked with ${nameOf(d.device, d.folder ?? '')}` : ''}: open it from Devices`, name: null,
+          about: `A document on your ${label}${l ? `, linked with ${nameOf(d.device, d.folder ?? '')}` : ''}, shown from there`, name: null,
+          shownAt: { page: 'document', arg: { device: d.device, label, id: d.id, name: d.title ?? stemOfPath(d.path) }, label: open },
           both: false, by: byView(me, l?.by ?? null, !other), keptHere: !other && !!l,
           state: !l ? (d.folder === null ? 'in-step' : 'gone') : other ? 'elsewhere' : s?.state === 'in-step' || s?.state === 'filling' ? 'in-step' : s?.state === 'gone' ? 'gone' : s?.state === 'problem' ? 'problem' : 'waiting',
           ...(!l ? (d.folder === null ? {} : { why: ['Its folder is no longer linked.'] }) : s?.why.length ? { why: s.why } : {}), ...(s?.at ? { at: s.at } : {}),

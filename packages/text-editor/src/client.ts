@@ -45,7 +45,7 @@ export const editorPage = definePage('editor', (ctx) => ({
     }),
     // Its settings for you (0423 step 5), kept with your settings (`ctx.you`): smart punctuation, where it was this
     // browser's; the formatting bar faded while you type (0525). Either may be set otherwise in a workspace (a language
-    // whose quotes it gets wrong) or on this device (no fading on a phone), drawn for the place chosen (0667).
+    // whose quotes it gets wrong) or on this device (no fading on a phone), drawn for the place chosen (0669).
     contribute(SHELL_SETTINGS, {
       place: 'you',
       label: S.typing.label,

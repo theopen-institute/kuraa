@@ -125,7 +125,7 @@ const props = defineProps<{
   personExceptions?: PersonExceptionsView | null;
   /** Formatting as you type set otherwise for a workspace or this device (0662), on each format's page. */
   formatExceptions?: PersonExceptionsView | null;
-  /** A component's settings for you set otherwise for a workspace or this device (0667), on its page. */
+  /** A component's settings for you set otherwise for a workspace or this device (0669), on its page. */
   youPlaces?: YouPlacesView | null;
   setDeviceFeature?: (id: string, on: boolean) => Promise<void>;
   /** The components' theme editors (0212), for Settings › You › Theme: a workspace open or none. */

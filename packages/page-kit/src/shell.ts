@@ -144,7 +144,7 @@ export interface SettingsPanelFrame {
   /** The component whose credential it is drawn below (`beside`); null where drawn as its feature's own panel. */
   readonly beside: { kind: ComponentKind; component: string } | null;
   /**
-   * A `you` panel that says `varies` (0667): its settings for you as the place it is drawn for has them (your default,
+   * A `you` panel that says `varies` (0669): its settings for you as the place it is drawn for has them (your default,
    * this device, a workspace), read and changed through this in place of `ctx.you`, what it changes kept there. Absent
    * where it is drawn for no place chosen (and from a Kuraa before 1.1): `ctx.you` then.
    * @since shell.settings 1.1
@@ -165,7 +165,7 @@ export interface SettingsPanel {
    */
   beside?: ComponentKind[];
   /**
-   * A `you` panel's settings may be set otherwise than your default (0667): in a workspace, on this device, or both.
+   * A `you` panel's settings may be set otherwise than your default (0669): in a workspace, on this device, or both.
    * Its page then offers where (*For*), drawing it for the place chosen with `frame.you`. None: your default alone.
    * @since shell.settings 1.1
    */

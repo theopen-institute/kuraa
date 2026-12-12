@@ -24,7 +24,7 @@ export interface PageException {
   set: (value: 'default' | 'on' | 'off') => void;
   testid: string;
 }
-/** A place a panel of your settings may be drawn for (0667): your default, this device, a workspace. */
+/** A place a panel of your settings may be drawn for (0669): your default, this device, a workspace. */
 export interface PagePlace {
   key: string;
   label: string;
@@ -38,10 +38,12 @@ export interface PagePlace {
 /** A settings panel of a feature's, at one level (`shell.settings`, 0417): mounted on its page. */
 export interface PagePanel {
   key: string;
+  /** Another feature's, listed with this one (0667): its name, over its panel. */
+  title?: string;
   note: string;
   mount: (el: HTMLElement) => () => void;
   testid: string;
-  /** Where it may be drawn for (0667), your default first: a *For* menu over it. */
+  /** Where it may be drawn for (0669), your default first: a *For* menu over it. */
   places?: PagePlace[];
 }
 /** A line said of a component: what it is, gives or needs, how it stands. */
@@ -101,10 +103,12 @@ const props = defineProps<{
 const emit = defineEmits<{ back: []; open: [id: string]; host: []; tool: [tool: ToolInfo, action: 'download' | 'remove'] }>();
 const checked = (e: Event) => (e.target as HTMLInputElement).checked;
 
-// The place each panel is drawn for (0667), by its key: your default until another is chosen; one no longer offered,
+// The place each panel is drawn for (0669), by its key: your default until another is chosen; one no longer offered,
 // your default again. Each component's page its own (the page is drawn again for another).
 const chosenPlaces = reactive(new Map<string, string>());
 const placeOf = (p: PagePanel): PagePlace | null => (p.places ? (p.places.find((x) => x.key === chosenPlaces.get(`${props.id}:${p.key}`)) ?? p.places[0] ?? null) : null);
+/** Whose settings a panel's places are: its own feature's, where listed with this one (`you:<id>`), else this one's. */
+const placeId = (p: PagePanel) => (p.key.startsWith('you:') ? p.key.slice(4) : props.id);
 const choosePlace = (p: PagePanel, e: Event) => chosenPlaces.set(`${props.id}:${p.key}`, (e.target as HTMLSelectElement).value);
 </script>
 
@@ -131,19 +135,21 @@ const choosePlace = (p: PagePanel, e: Event) => chosenPlaces.set(`${props.id}:${
     <!-- Its settings: the workspace's, yours; this device's where they are kept (Settings › Host). -->
     <section v-if="panels.length || panelsLater || deviceSettings" class="settings-part" data-testid="component-settings">
       <!-- Whom its settings are for: behind a (?) where there is one panel, over each where there are two (0657). -->
-      <h4>{{ S.components.page.settings }}<HelpTip v-if="panels.length === 1" :text="panels[0]!.note" :about="S.components.page.settings" /></h4>
+      <h4>{{ S.components.page.settings }}<HelpTip v-if="panels.length === 1 && !panels[0]!.title" :text="panels[0]!.note" :about="S.components.page.settings" /></h4>
       <p v-if="panelsLater" class="pref-note">{{ S.components.page.notInUse }}</p>
       <div v-for="p in panels" :key="p.key" class="component-page-panel" :data-testid="p.testid">
-        <h5 v-if="panels.length > 1">{{ p.note }}</h5>
-        <!-- Where it is drawn for (0667): your default, this device, a workspace; those set otherwise marked. -->
+        <!-- A feature's listed with this one (0667) under its name, whom it is for behind a (?). -->
+        <h5 v-if="p.title">{{ p.title }}<HelpTip :text="p.note" :about="p.title" /></h5>
+        <h5 v-else-if="panels.length > 1">{{ p.note }}</h5>
+        <!-- Where it is drawn for (0669): your default, this device, a workspace; those set otherwise marked. -->
         <div v-if="p.places && placeOf(p)" class="component-place">
           <label>
             <span>{{ S.components.page.forPlace }}<HelpTip :text="S.components.page.forPlaceAbout" :about="S.components.page.forPlace" /></span>
-            <select :value="placeOf(p)!.key" :aria-label="S.components.page.placeLabel(title)" :data-testid="`panel-place-${id}`" @change="choosePlace(p, $event)">
+            <select :value="placeOf(p)!.key" :aria-label="S.components.page.placeLabel(title)" :data-testid="`panel-place-${placeId(p)}`" @change="choosePlace(p, $event)">
               <option v-for="pl in p.places" :key="pl.key" :value="pl.key">{{ pl.label }}{{ pl.set ? S.components.page.setThere : '' }}</option>
             </select>
           </label>
-          <button v-if="placeOf(p)!.set && placeOf(p)!.reset" type="button" class="link" :data-testid="`panel-place-reset-${id}`" @click="placeOf(p)!.reset!()">{{ S.components.page.useDefaultHere }}</button>
+          <button v-if="placeOf(p)!.set && placeOf(p)!.reset" type="button" class="link" :data-testid="`panel-place-reset-${placeId(p)}`" @click="placeOf(p)!.reset!()">{{ S.components.page.useDefaultHere }}</button>
         </div>
         <FeatureMount :mount="placeOf(p)?.mount ?? p.mount" />
       </div>

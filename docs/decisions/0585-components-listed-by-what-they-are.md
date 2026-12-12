@@ -8,7 +8,9 @@ decides each thing (0201) is unchanged: only where it is said.
 
 **Status: built (steps 1 to 4).** *Since [0592](0592-components-say-where-they-are-relevant.md) (when its step 3 is
 built):* the list is in parts by level (For you, the workspace's, this device) in place of the filter, each feature
-being at one level.
+being at one level. *Since [0667](0667-library-sources-listed-with-the-library.md):* a feature people reach only
+through another (its manifest's `listedWith`) has no row of its own, its parts listed with that one: Zotero and the CSL
+JSON file under the Library, Reference libraries (now *Library sources*) on the Library's page.
 
 > Asked for by the owner (2026-12-09): *"The components section is still really unruly. There's a huge amount of
 > content there, and the relevance of all of it is just not clear. It tells me I have 61 components, but nowhere is

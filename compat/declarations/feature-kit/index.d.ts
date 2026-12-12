@@ -786,6 +786,11 @@ interface FeatureStatus {
     scope?: FeatureScope;
     /** What it does for the writer (0585, step 4): its manifest's `category`, absent where it says none. */
     category?: FeatureCategory;
+    /**
+     * The feature it is listed with (0667): its manifest's `listedWith`, one people reach it only through. Listed with
+     * that one, its parts with it, and switched with it. Absent for most.
+     */
+    listedWith?: string;
     /** Whether it is on where nothing says (its manifest's `onByDefault`): for a person's or a device's, the page's default. */
     onByDefault?: boolean;
     /** Its settings for the workspace. */

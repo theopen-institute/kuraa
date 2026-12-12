@@ -74,8 +74,8 @@ export interface ContextItem {
 
 /** An action as an icon at the right of an item's row: what it does is its tooltip. */
 export interface ContextIcon {
-  /** A warning (0377: what keeps a workspace from syncing). */
-  icon: 'warning';
+  /** What keeps a workspace from syncing (0377), as its light shows it (0662): a yellow dot with a "!" where syncing is delayed, a red one where it fails. */
+  icon: 'sync-delayed' | 'sync-failing';
   label: string;
   run: () => void;
   testid?: string;
@@ -256,14 +256,14 @@ function swallowTap(down: PointerEvent) {
             :key="icon.icon"
             as="button"
             type="button"
-            :class="['context-icon', { spinning: icon.busy, warn: icon.warn }]"
+            :class="['context-icon', icon.icon, { spinning: icon.busy, warn: icon.warn }]"
             :title="icon.label"
             :aria-label="icon.label"
             :text-value="icon.label"
             :data-testid="icon.testid"
             @select="choose($event, icon)"
           >
-            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M8 2 14.5 13.5h-13Z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" /><path d="M8 6.5v3.2" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /><circle cx="8" cy="11.6" r="0.9" fill="currentColor" /></svg>
+            <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true"><circle cx="7" cy="7" r="7" fill="currentColor" /><path d="M7 3.4v4.4" stroke="var(--context-sync-ink)" stroke-width="1.8" stroke-linecap="round" /><circle cx="7" cy="10.3" r="1" fill="var(--context-sync-ink)" /></svg>
             <span v-if="icon.count" class="context-count">{{ icon.count }}</span>
           </DropdownMenuItem>
         </div>

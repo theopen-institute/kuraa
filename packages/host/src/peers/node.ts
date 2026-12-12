@@ -45,7 +45,8 @@ import { Admission } from './admission.js';
 import { Self } from './self.js';
 import { Connections, QUIET_MS, type Via } from './connections.js';
 import { SAVING_BATTERY } from '../paces.js';
-import { BEFORE_LET_IN, PeerLink, type ControlMessage, type DataFrame } from './link.js';
+import { BEFORE_LET_IN, CONTROL, PeerLink, type ControlMessage, type DataFrame } from './link.js';
+import Protomux from 'protomux';
 import { dataRefs } from './data.js';
 import { Away } from './away.js';
 import { ServerWord } from './serverWord.js';
@@ -483,6 +484,7 @@ export class PeerNode {
       swarm: () => this.swarm,
       dhtKeysOf: (device) => this.dhtKeysOf(device),
       closing: () => this.closing,
+      joining: () => !!this.o.joining,
       myKey: () => this.myKey,
       workspace: () => this.ws.id,
       links: () => this.links,
@@ -874,20 +876,25 @@ export class PeerNode {
 
   /**
    * The members' keys of the week (weekly), worked out again where the members, the secret or the week changed: each
-   * member not a server's, this week's and last, under the secret and the one before it on record.
+   * member not a server's, this week's and last, under the secret and the one before it on record. A fork's, the
+   * devices of the workspace it came from too, under that one's secret, and by their own keys as well (that
+   * workspace's servers are under those).
    */
   private async weeklyKeys(): Promise<void> {
     const week = weekOf();
     const members = this.ws.secret ? (await this.identity.members()).map((m) => m.key).filter((k) => k !== this.myKey && !this.isServerDevice(k)) : [];
     const before = this.ws.secret ? await this.secretBefore() : null;
     const secrets = [this.ws.secret, ...(before ? [before] : [])].filter(Boolean);
-    const now = `${week}\0${secrets.join()}\0${members.join()}`;
+    const originId = this.ws.forkedFrom?.split('@')[0];
+    const originSecret = originId && this.ws.secret ? await this.identity.originSecret() : null;
+    const origin = originId && originSecret ? [...(await this.identity.devicesOf(originId))].filter((k) => k !== this.myKey) : [];
+    const now = `${week}\0${secrets.join()}\0${members.join()}\0${originSecret ?? ''}\0${origin.join()}`;
     if (now === this.weekly.for) return;
     const of = new Map<string, string>();
     const keys = new Map<string, string[]>();
-    for (const device of members) {
-      const mine: string[] = [];
-      for (const secret of secrets) {
+    const add = (device: string, under: string[], own: boolean) => {
+      const mine = keys.get(device) ?? (own ? [device] : []);
+      for (const secret of under) {
         for (const w of [week, week - 1]) {
           const k = weeklyKeyPair(secret, device, w).publicKey.toString('hex');
           of.set(k, device);
@@ -895,7 +902,9 @@ export class PeerNode {
         }
       }
       keys.set(device, mine);
-    }
+    };
+    for (const device of members) add(device, secrets, false);
+    if (originSecret) for (const device of origin) add(device, [originSecret], true);
     this.weekly = { of, keys, for: now };
   }
 
@@ -1319,11 +1328,19 @@ export class PeerNode {
     // Through the DHT: gone quiet (its keepalives stop) counts as gone, as for this layer's own (QUIET_MS).
     (conn as unknown as { setTimeout?(ms: number): void }).setTimeout?.(QUIET_MS);
     conn.on('error', () => undefined);
+    // The other end's link opens its control channel as it connects: held, not refused, until this end's link opens it
+    // too (protomux refuses a channel opened at one end that nothing here waits for).
+    const mux = Protomux.from(conn);
+    let release = () => undefined as void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    mux.pair({ protocol: CONTROL }, () => held);
     void whose(conn, this.key).then((key) => {
       const under = conn.remotePublicKey.toString('hex');
       const gone = (conn as unknown as { destroyed?: boolean }).destroyed;
-      if (!key || gone || this.closing || (key !== under && (key === this.myKey || this.refuse(key) || this.connections.keepsOwn(key) || this.o.direct?.(key) === false))) return void conn.destroy();
-      this.linkUp(conn, key);
+      if (!key || gone || this.closing || (key !== under && (key === this.myKey || this.refuse(key) || this.connections.keepsOwn(key) || this.o.direct?.(key) === false))) conn.destroy();
+      else this.linkUp(conn, key);
+      mux.unpair({ protocol: CONTROL });
+      release();
     });
   }
 

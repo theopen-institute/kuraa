@@ -30,7 +30,7 @@ import type { RunRecord } from '@kuraa-writer/run-kit';
 import { hashText } from '@kuraa-writer/kernel';
 import { Identity } from '../src/peers/identity.js';
 import { decodeLink, holderProofFor, linkProofFor, withoutSecret } from '../src/peers/invite.js';
-import { topicsFor } from '../src/peers/topics.js';
+import { topicsFor, weekOf, weeklyKeyPair } from '../src/peers/topics.js';
 import { peerCommand } from '../src/peers/cli.js';
 import type { PeerNode } from '../src/peers/node.js';
 import { setKuraaVersion } from '../src/peers/versions.js';
@@ -2078,6 +2078,23 @@ describe('finding each other, and what it costs (0050)', () => {
     await until(() => topics(b).join() === topics(a).join(), 5000, 'Bo’s device on the new topics');
     expect(topics(a)).toEqual(topicsFor(now).map((t) => t.toString('hex')).sort());
   });
+
+  it('meet on the DHT under keys of the week only members work out, known by their device keys, and again under new ones with a new secret (0677)', async () => {
+    const { a, b, dirA, dirB } = await pair({ net: { lan: false } }, { net: { lan: false } });
+    const under = (h: RunningHost) => (swarmOf(h) as { keyPair: { publicKey: Buffer } }).keyPair.publicKey.toString('hex');
+    const weekly = (h: RunningHost, secret: string) => weeklyKeyPair(secret, h.host.peers!.node.myKey, weekOf()).publicKey.toString('hex');
+    const secret = git(dirA, 'config', 'kuraa.secret');
+    expect(under(a)).toBe(weekly(a, secret));
+    expect(under(b)).toBe(weekly(b, secret));
+    expect(under(a)).not.toBe(a.host.peers!.node.myKey);
+    await until(async () => (await a.host.peers!.status()).devices.some((d) => d.key === b.host.peers!.node.myKey && d.online), 20_000, 'Bo’s device online on Ada’s, by its device key');
+    await a.host.peers!.node.newSecret();
+    const now = git(dirA, 'config', 'kuraa.secret');
+    await until(() => git(dirB, 'config', 'kuraa.secret') === now, 15_000, 'Bo’s device has the new secret');
+    await until(() => under(a) === weekly(a, now) && under(b) === weekly(b, now), 15_000, 'both under the new secret’s keys of the week');
+    await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'after.md', content: '# After\n' }) });
+    await until(() => existsSync(join(dirB, 'after.md')), 30_000, 'Ada’s file on Bo’s device, met again under the new keys');
+  }, 90_000);
 
   it('fetch from a device only for commits this one lacks', async () => {
     const { a, b, dirA, dirB } = await pair();

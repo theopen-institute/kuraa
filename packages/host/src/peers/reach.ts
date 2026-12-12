@@ -26,6 +26,11 @@ const DIAL_MS = 60_000;
  * members only over TCP, nor for one whose members' topics changed meanwhile.
  */
 const LOOKUPS_MS = [15_000, 60_000, 120_000, 240_000, 480_000];
+/**
+ * Joining by a link: sooner at first, as someone is waiting on it, and only the link's topic finds the members (0677:
+ * they are not under the keys the link names), which a member announces a moment after making the link.
+ */
+const JOINING_LOOKUPS_MS = [3_000, 6_000, 15_000, 60_000];
 
 /** A device not seen for this long is away: dialled every AWAY_DIAL_MS at most (lookup). */
 const DAY_MS = 24 * 3600_000;
@@ -47,6 +52,8 @@ export interface ReachContext {
   /** The keys a device may be under on the DHT (node.ts, dhtKeysOf: a member's of the week, 0677). */
   dhtKeysOf(device: string): string[];
   closing(): boolean;
+  /** Joining by a link (NodeOptions.joining): the members are not known yet, and the link's topic is looked up. */
+  joining(): boolean;
   myKey(): string;
   /** The node's workspace's id. */
   workspace(): string;
@@ -122,6 +129,9 @@ export class Reaching {
 
   /** Whether a member has no connection here that it was let in on. */
   private async missing(): Promise<boolean> {
+    // Joining: every device of the workspace is missing, found only by the link's topic since members are under keys
+    // of the week (0677), so looked up again on the schedule until one lets this one in.
+    if (this.ctx.joining()) return true;
     return (await this.ctx.identity.members()).some((m) => !this.ctx.links().get(m.key)?.accepted);
   }
 
@@ -147,7 +157,7 @@ export class Reaching {
   }
 
   private nextLookup(): void {
-    const delays = this.ctx.lookupsMs() ?? LOOKUPS_MS;
+    const delays = this.ctx.lookupsMs() ?? (this.ctx.joining() ? JOINING_LOOKUPS_MS : LOOKUPS_MS);
     if (this.ctx.closing() || !delays.length) return;
     // After the last, the last again: lookup stops the schedule once no one is missing.
     const ms = delays[Math.min(this.lookupStep++, delays.length - 1)]!;

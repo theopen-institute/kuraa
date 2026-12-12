@@ -1,0 +1,23 @@
+Kuraa-Release: v0.28.2
+
+## New
+
+- **Books and Office documents read aloud** (0693): an EPUB can be read aloud, highlighted, commented on, coded and quoted from like any document; its notes and page numbers are not read out. Word and OpenDocument text documents are read aloud too, each word marked on the page as it is said.
+- **Reading goes on in the background** (0695): on a Mac and an iPhone, reading aloud carries on with Kuraa in the background or the screen locked, and the lock screen, Control Center and the keyboard's media keys pause and resume it. On an iPhone a call or unplugged headphones pause it. Untried on an iPhone so far.
+- **Write while it reads** (0692): while a document is read aloud, a click or tap only puts the cursor there, so you can write as the voice goes on. To move the reading, ⌥-click, use **Read from the cursor** in the player, or **Read from here** beside a selection.
+- **Send a copy…** (0701): in Settings › Workspace, saves a zip of a workspace's files and settings to send to someone who is not in it. It never holds the workspace's history, the files of private spaces, or who is in it, and it says so before saving.
+- **Where did it go?** (0700): a workspace whose folder you moved or renamed is found again. On a Mac this happens by itself for a move on the same disk. Otherwise Kuraa asks where it went, with **Find it…**, or **Take it off the list** for a folder you deleted.
+- **For servers that keep people's identities** (0697, 0698, 0699): such a server can keep the workspaces of the people with accounts there, give workspaces to people at a domain or address (each person's app is told at once, and newcomers are mailed), and set which components they have on or always on, with limits on what it keeps for each.
+
+## Changed
+
+- **A workspace's history is kept beside its folder, not in it** (0700). A workspace's git folder (its history, its keys and who is in it) now lives in `~/.kuraa/repositories` on your computer's disk, or in a hidden `.kuraa` folder at the top of an external drive. The workspace folder holds a small pointer to it instead. So a folder you zip, share or sync with a cloud service carries your files, not their history or your keys. Existing workspaces are moved over as they open, which you won't notice. A repository you keep with git yourself is left as it is.
+- **A copied folder is not that device** (0696): opening a copy of a workspace that syncs (copied from another computer, sent by someone, or duplicated in the Finder) asks first. It then opens as this computer's own copy where you are in that workspace, else as a workspace of your own that syncs with no one. It never opens as the device it was copied from.
+- **Codes are six digits** (0694): a server account's passcode and the code handed back to the app are six digits, shown as two groups of three. An address takes ten wrong passcodes a day.
+- **Settings › You no longer lists the other people signed in on this device** (0690): the Accounts menu has them. **A document's permissions** are said in Settings › Document, with **Change…** only where you may change them (0691).
+- **A server's Restart…** sits beside Save and Revert, and says it is restarting until the server is back.
+
+## Fixed
+
+- A render right after another one (⇧⌘R) is no longer refused with "Podman is installed but not working".
+- A device that joined a workspace through another device's link no longer misses a document session it is cut off from.

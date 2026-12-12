@@ -771,7 +771,7 @@ describe('reMarkable, as a device (0181)', () => {
     const c = await open();
     await c.send!.sent();
     cloud.tooMany = 1000;
-    await expect(c.send!.sent()).rejects.toThrow(/asked Kuraa to slow down \(when listing what was sent\): it is asked again after \d/);
+    await expect(c.send!.sent()).rejects.toThrow(/asked Kuraa to slow down: it is asked again after \d/);
     expect(lines.filter((l) => /slow down \(429\)/.test(l))).toHaveLength(1);
     // Meanwhile, every call fails at once in the same words, and nothing reaches the cloud.
     const reached = cloud.asked;

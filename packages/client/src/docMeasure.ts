@@ -20,6 +20,9 @@ const LEAST = 0.3;
 const MOST = 0.9;
 
 let probe: HTMLSpanElement | null = null;
+/** A narrow letter and a wide one, as many of each: the same width in a monospaced face. */
+let narrow: HTMLSpanElement | null = null;
+let wide: HTMLSpanElement | null = null;
 
 function measure(): void {
   if (!probe) return;
@@ -28,6 +31,12 @@ function measure(): void {
   if (!size || !width) return;
   const share = width / SAMPLE.length / size;
   if (share > LEAST && share < MOST) document.documentElement.style.setProperty('--doc-char', share.toFixed(3));
+  // A document's text in a monospaced face (0678: Recursive's MONO axis, a code face chosen for prose): said on the
+  // page's root (`data-doc-mono`), so that what suits proportional text alone, punctuation hung in the margin, is not
+  // done; in a grid of letters it breaks the grid.
+  const n = narrow?.getBoundingClientRect().width ?? 0;
+  const w = wide?.getBoundingClientRect().width ?? 0;
+  if (n && w) document.documentElement.toggleAttribute('data-doc-mono', Math.abs(n - w) < 0.5);
 }
 
 /** The page's `--doc-char` measured now, from the face and size a document's text is drawn in; and again as they change. */
@@ -41,8 +50,15 @@ export function measureDocChar(): void {
     probe.style.cssText = 'position: fixed; left: -100000px; top: 0; visibility: hidden; pointer-events: none; white-space: pre; '
       + 'font-family: var(--serif); font-variation-settings: var(--serif-axes); font-weight: var(--serif-weight); font-size: var(--doc-size); font-variant-numeric: oldstyle-nums; font-variant-ligatures: no-common-ligatures; letter-spacing: normal;';
     probe.textContent = SAMPLE;
-    document.body.append(probe);
-    if (typeof ResizeObserver === 'function') new ResizeObserver(measure).observe(probe);
+    narrow = probe.cloneNode() as HTMLSpanElement;
+    narrow.textContent = 'i'.repeat(20);
+    wide = probe.cloneNode() as HTMLSpanElement;
+    wide.textContent = 'M'.repeat(20);
+    document.body.append(probe, narrow, wide);
+    if (typeof ResizeObserver === 'function') {
+      const seen = new ResizeObserver(measure);
+      for (const e of [probe, narrow, wide]) seen.observe(e);
+    }
   }
   measure();
 }

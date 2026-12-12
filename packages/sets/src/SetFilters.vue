@@ -59,17 +59,18 @@ const valueText = (f: Filter) => (f.value === null ? '' : Array.isArray(f.value)
   <div class="sets-filters" data-testid="set-filters">
     <div v-for="(f, i) in set.list.filters" :key="i" class="sets-filter" :data-testid="`set-filter:${i}`">
       <span class="sets-filter-word">{{ i === 0 ? S.where : S.and }}</span>
-      <select :value="f.key" :aria-label="S.filter" :data-testid="`set-filter-key:${i}`" @change="changeKey(i, ($event.target as HTMLSelectElement).value)">
+      <select class="sets-filter-key" :value="f.key" :aria-label="S.filter" :data-testid="`set-filter-key:${i}`" @change="changeKey(i, ($event.target as HTMLSelectElement).value)">
         <option v-for="x in fields" :key="x.key" :value="x.key">{{ x.name }}</option>
         <!-- A condition on a column taken away: kept, and doing nothing, until it is changed or removed. -->
         <option v-if="!fieldOf(f.key)" :value="f.key">{{ f.key }}</option>
       </select>
-      <select :value="f.op" :data-testid="`set-filter-op:${i}`" :aria-label="S.filter" @change="changeOp(i, ($event.target as HTMLSelectElement).value as Op)">
+      <select class="sets-filter-op" :value="f.op" :data-testid="`set-filter-op:${i}`" :aria-label="S.filter" @change="changeOp(i, ($event.target as HTMLSelectElement).value as Op)">
         <option v-for="op in opsFor(kindOf(f.key))" :key="op" :value="op">{{ opLabel(kindOf(f.key), op) }}</option>
       </select>
       <template v-if="needsValue(f.op)">
         <input
           v-if="kindOf(f.key) === 'date'"
+          class="sets-filter-value"
           type="date"
           :value="valueText(f)"
           :aria-label="S.filterValue"
@@ -78,6 +79,7 @@ const valueText = (f: Filter) => (f.value === null ? '' : Array.isArray(f.value)
         />
         <input
           v-else
+          class="sets-filter-value"
           :value="valueText(f)"
           :inputmode="kindOf(f.key) === 'number' ? 'decimal' : undefined"
           :list="fieldOf(f.key)?.options.length ? `set-filter-options-${i}` : undefined"

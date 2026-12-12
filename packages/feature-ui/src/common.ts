@@ -103,7 +103,10 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 .menu-facts { margin: 0; font-size: var(--fs-13); color: var(--muted); overflow-wrap: anywhere; }
 .menu-facts.warn { color: var(--warn); margin-top: 4px; }
 
-.field { display: grid; gap: var(--sp-3); font-size: var(--fs-12); color: var(--muted); }
+/* One column no wider than the form: a select is as wide as its longest choice, and an auto column took that width,
+   drawing the field (and those beside it) past the form's edge on a phone. */
+.field { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); font-size: var(--fs-12); color: var(--muted); }
+.field select, .field input { min-width: 0; max-width: 100%; }
 .field input { font: 14px var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-6) var(--sp-8); }
 .field select { font: 14px var(--font); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-5) var(--sp-6); }
 .field input[type='color'] { padding: var(--sp-2); height: 32px; width: 64px; }
@@ -121,6 +124,10 @@ button.primary.danger:hover:not(:disabled) { background: var(--warn); }
 .pref-check > input { margin: 3px 0 0; }
 /* The box and its words, one label: a finger's height on a touch screen (0318). */
 @media (pointer: coarse) { .pref-check { min-height: 44px; } }
+/* Rows of them, and the button after them, apart where nothing else spaces them (a panel's own block, not a group's
+   grid): each hint ran into the next row's box (System notifications' kinds, Settings › Host). */
+:not(.pref-group, .pref-card) > .pref-check + .pref-check { margin-top: var(--sp-10); }
+:not(.pref-group, .pref-card) > .pref-check + :is(button, .pref-row) { margin-top: var(--sp-12); }
 .pref-hint { color: var(--muted); grid-column: 2; font-size: var(--fs-12_5); }
 .pref-hint.flag, .pref-hint.warn { color: var(--warn); }
 .pref-note { color: var(--muted); font-size: var(--fs-12_5); margin: 0; }

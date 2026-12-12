@@ -72,13 +72,20 @@ function submit() {
 }
 
 const firstAlt = useTemplateRef<HTMLInputElement[]>('alt');
-onMounted(() => firstAlt.value?.[0]?.focus());
+// The description first, where there is a pointer; on a touch screen not (0546): the keyboard would come up over the
+// dialog before anyone chose to type.
+const fine = matchMedia('(pointer: fine)').matches;
+onMounted(() => {
+  if (fine) firstAlt.value?.[0]?.focus();
+});
 </script>
 
 <template>
   <ModalDialog labelledby="add-images-title" @escape="emit('done', null)" @backdrop="emit('done', null)">
     <form class="modal add-images" data-testid="add-images" @submit.prevent="submit">
-      <h2 id="add-images-title">{{ S.images.title(candidates.length) }}</h2>
+      <!-- On a touch screen the focus on the heading (openModal takes [autofocus] first), not the first field: the
+           description, where no size is offered, brought the keyboard up over the dialog. -->
+      <h2 id="add-images-title" :tabindex="fine ? undefined : -1" :autofocus="fine ? undefined : true">{{ S.images.title(candidates.length) }}</h2>
       <ul class="add-images-list">
         <li v-for="(c, i) in candidates" :key="i" class="add-image" data-testid="add-image">
           <div class="add-image-preview">

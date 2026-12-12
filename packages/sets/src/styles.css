@@ -29,6 +29,19 @@ button.sets-chip { cursor: pointer; padding-right: var(--sp-8); }
 .sets-filters, .sets-columns { display: grid; gap: var(--sp-6); padding: var(--sp-10) var(--sp-12); }
 .sets-filter { display: flex; gap: var(--sp-6); align-items: center; flex-wrap: wrap; }
 .sets-filter-word { width: 3.5em; color: var(--muted); font-size: var(--fs-12); }
+/* At a phone's width a condition two rows, its controls lined up: Where, the field and its × on the first; what it
+   asks and its value under the field. Wrapping as a row, each finger-sized control went where it fitted. */
+@media (max-width: 700px) {
+  .sets-filter { display: grid; grid-template-columns: 3.5em minmax(0, 1fr) minmax(0, 1fr) auto; row-gap: var(--sp-6); }
+  .sets-filter + .sets-filter { padding-top: var(--sp-8); border-top: 1px solid var(--border); }
+  .sets-filter-word { grid-area: 1 / 1; }
+  .sets-filter-key { grid-area: 1 / 2 / 2 / 4; }
+  .sets-filter > .sets-x { grid-area: 1 / 4; }
+  .sets-filter-op { grid-area: 2 / 2 / 3 / 4; }
+  .sets-filter-op:has(~ .sets-filter-value) { grid-column: 2; }
+  .sets-filter-value { grid-area: 2 / 3; }
+  .sets-filter > :is(select, input) { width: 100%; min-width: 0; }
+}
 .sets-filters select, .sets-filters input, .sets-columns select, .sets-columns input:not([type='checkbox']) { font: inherit; font-size: var(--fs-12); padding: var(--sp-2) var(--sp-4); }
 .sets-help { margin: 0 0 4px; font-size: var(--fs-12); color: var(--muted); }
 /* The columns (0437): a short list, a grip on each row to drag it by; a column's settings, or adding one, in its place. */

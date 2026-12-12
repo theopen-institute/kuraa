@@ -1539,6 +1539,49 @@ describe('equal members, and forks', () => {
     await until(async () => (await back.host.peers!.status()).devices.filter((d) => d.online).length === 2, 20_000, 'Ada’s device meets both');
   }, 120_000);
 
+  // 0670: a device that let another in by a link it did not make is held back there (it may be out since the link was
+  // made, with the records of before) until another device of the workspace shows it in still: in the honest case the
+  // hold ends as the link's maker comes back, and work flows again.
+  it('hold back a device that let this one in by a link it did not make, until the link’s maker shows it in (0670)', async () => {
+    const dirA = repo();
+    const a = await start(dirA);
+    const link = await a.host.peers!.inviteLink({ hours: 24, once: false });
+    const joinBy = async (tag: string, name: string) => {
+      const parent = mkdtempSync(join(tmpdir(), `kuraa-peer-${tag}-`));
+      dirs.push(parent);
+      const dir = join(parent, 'notes');
+      await joinWorkspace({ dir, invitation: link, name, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW });
+      git(dir, 'config', 'user.name', name);
+      git(dir, 'config', 'user.email', `${name}@example.org`);
+      return dir;
+    };
+    const dirB = await joinBy('b', 'bee');
+    const b = await start(dirB);
+    const bKey = b.host.peers!.node.myKey;
+    await until(async () => (await a.host.peers!.status()).devices.some((d) => d.key === bKey && d.online), 15_000, 'Bo’s device online on Ada’s');
+    // Ada's device away: Joe joins by the same link, let in by Bo's.
+    await a.close();
+    hosts.splice(hosts.indexOf(a), 1);
+    const dirC = await joinBy('c', 'joe');
+    const c = await start(dirC);
+    // Held as the join said, across the joining node's close and the host's start.
+    expect(c.host.peers!.node.heldBack(bKey)).toBe(true);
+    expect(existsSync(join(dirC, '.git', 'kuraa', 'held-back.json'))).toBe(true);
+    await until(async () => (await c.host.peers!.status()).devices.some((d) => d.key === bKey && d.online), 15_000, 'Bo’s device online on Joe’s');
+    // Held back: Joe's work does not reach Bo's device.
+    await api(c, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'held.md', content: '# Held\n' }) });
+    await new Promise((r) => setTimeout(r, 4000 * SLOW));
+    expect(existsSync(join(dirB, 'held.md'))).toBe(false);
+    expect(c.host.peers!.node.heldBack(bKey)).toBe(true);
+    // Ada's device back: it shows Bo's in, as Joe's now holds the records it holds; the hold ends, and work flows.
+    const back = await start(dirA);
+    await until(() => !c.host.peers!.node.heldBack(bKey), 30_000, 'Bo’s device no longer held back on Joe’s');
+    expect(existsSync(join(dirC, '.git', 'kuraa', 'held-back.json'))).toBe(false);
+    await api(c, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'after.md', content: '# After\n' }) });
+    await until(() => existsSync(join(dirB, 'after.md')), 30_000, 'Joe’s file on Bo’s device');
+    expect(back).toBeTruthy();
+  }, 120_000);
+
   // 0136: what a device sent was kept unchecked, git's own checks of what it is handed being off unless asked for.
   it('keep nothing of a fetch that brings an object git would not make (a folder named .git in a tree), and go on with what is sound', async () => {
     const { a, b, dirA, dirB } = await pair();

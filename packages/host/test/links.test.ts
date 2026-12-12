@@ -1,7 +1,7 @@
 // Invite links: signed by the device that made them, checked by any member.
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
-import { checkLink, decodeLink, encodeLink, type InviteLink } from '../src/peers/invite.js';
+import { checkLink, decodeLink, encodeLink, linkMessage, type InviteLink } from '../src/peers/invite.js';
 
 const issuer = crypto.keyPair();
 const ws = { id: 'ab'.repeat(16), secret: 'cd'.repeat(32), forkedFrom: null };
@@ -44,6 +44,20 @@ describe('invite links', () => {
     expect(checkLink({ ...withTopic, topic: 'cd'.repeat(32) }, ok)).toBe('the link is not signed by the device it names');
     expect(() => decodeLink('kuraa-link:abc')).toThrow('Not an invite link');
     expect(() => decodeLink(`kuraa-invite:${Buffer.from('a|b').toString('base64url')}`)).toThrow('damaged');
+  });
+
+  // 0665: a fork's link says the workspace it came from, which the device joining takes as its own: signed with the rest.
+  it('sign the workspace a fork came from: changed or left out, the link is not its maker’s', () => {
+    const forkedFrom = `${'ef'.repeat(16)}@${'12'.repeat(20)}`;
+    const id = '0123456789abcdef';
+    const topic = 'ab'.repeat(32);
+    const signature = crypto.sign(linkMessage(ws.id, id, 0, false, issuer.publicKey.toString('hex'), [], topic, undefined, undefined, undefined, forkedFrom), issuer.secretKey).toString('hex');
+    const fork: InviteLink = { workspace: { id: ws.id, secret: null, forkedFrom }, topic, issuer: { key: issuer.publicKey.toString('hex'), name: 'desk' }, through: [], id, expires: 0, once: false, signature };
+    expect(checkLink(decodeLink(encodeLink(fork)), ok)).toBeNull();
+    expect(checkLink({ ...fork, workspace: { ...fork.workspace, forkedFrom: `${'cd'.repeat(16)}@${'12'.repeat(20)}` } }, ok)).toBe('the link is not signed by the device it names');
+    expect(checkLink({ ...fork, workspace: { ...fork.workspace, forkedFrom: null } }, ok)).toBe('the link is not signed by the device it names');
+    // A link of a workspace that is no fork signs as it did.
+    expect(checkLink(makeWithTopic(0), ok)).toBeNull();
   });
 
   it('keep a maker’s name that holds the fields’ separator, and still check (0361)', () => {

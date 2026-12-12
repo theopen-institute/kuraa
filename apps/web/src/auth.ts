@@ -207,7 +207,14 @@ async function keepForTab(keys: Unsealed): Promise<void> {
 const accountCall = <T>(path: string, body: unknown): Promise<T> => call<T>(`/account${path}`, body);
 
 /** What the page is told of an app's ask: what for, from which device, and whose (an identity's name, where it names one). */
-interface AskShown { for: 'sign-in' | 'act' | 'move-in' | 'move-out' | 'email'; device: string; name: string | null; expires: number }
+interface AskShown {
+  for: 'sign-in' | 'act' | 'move-in' | 'move-out' | 'email';
+  device: string;
+  name: string | null;
+  expires: number;
+  /** For an act (0702): what the server signs, named here as your passkey approves it, and nothing else. */
+  act?: { kind: 'revoke'; key: string; name: string | null; lost: boolean } | { kind: 'vouch'; key: string; name: string } | { kind: 'name'; name: string; key: string };
+}
 
 /** An app's ask approved: its code, and the identity asking where it named one (so the link opens that person's window). */
 interface Approved { code: string; person?: string }
@@ -298,6 +305,13 @@ const ASKED_FOR: Record<AskShown['for'], string> = {
   email: 'give your account a new email address',
 };
 
+/** The act a server signs for your identity (0702), as its page names it: nothing else is signed by your passkey here. */
+function actSaid(act: NonNullable<AskShown['act']>): string {
+  if (act.kind === 'revoke') return `remove ${act.name ? `“${act.name}”` : 'a device'} from your devices${act.lost ? ', as lost or stolen' : ''}`;
+  if (act.kind === 'vouch') return `add “${act.name}” to your devices`;
+  return `call you “${act.name}” in your workspaces`;
+}
+
 /** `/auth/app#ask=…`: an app's ask, approved by the account's passkey (or for a move here, a new address's). */
 async function approveApp(): Promise<void> {
   const ask = new URLSearchParams(location.hash.slice(1)).get('ask') ?? '';
@@ -316,8 +330,8 @@ async function approveApp(): Promise<void> {
   const err = errorLine();
   const head = [
     el('h1', { textContent: asked.name ? `Approve Kuraa, ${asked.name}` : 'Approve Kuraa' }),
-    el('p', {}, 'Kuraa on ', el('strong', { textContent: asked.device || 'a device' }), ` asks to ${ASKED_FOR[asked.for]} on ${server.name}.`),
-    el('p', { className: 'muted', textContent: 'Approve it only if you asked for this just now, in Kuraa on this device.' }),
+    el('p', {}, 'Kuraa on ', el('strong', { textContent: asked.device || 'a device' }), ` asks to ${asked.act ? actSaid(asked.act) : ASKED_FOR[asked.for]} on ${server.name}.`),
+    el('p', { className: 'muted', textContent: 'Approve it only if you asked for this just now, in Kuraa on this device. Never give the code it shows to anyone: whoever asks you for it is not Kuraa.' }),
   ];
   // A move here is approved by the address the account will have: proved by a passcode, then its passkey made.
   if (asked.for === 'move-in') {

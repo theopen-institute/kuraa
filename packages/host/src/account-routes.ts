@@ -75,17 +75,19 @@ export const accountRoutes: Route<PersonHere>[] = [
   // secret's hash alone goes to the server, the secret staying with the app asking.
   route('POST', '/api/person/account/ask', async ({ host, req, res }) => {
     await hostPerson(host);
-    const { server, for: kind, hash } = await readChecked(req, body({
+    const { server, for: kind, hash, act } = await readChecked(req, body({
       server: given('server').optional(),
       for: z.enum(['sign-in', 'act', 'move-in', 'move-out', 'email']),
       hash: z.string().regex(/^[0-9a-f]{64}$/),
+      // The act the server is to sign (0702), as the host named it answering the request that needs it: checked there.
+      act: z.record(z.string(), z.unknown()).optional(),
     }));
     const keys = await personKeys(host);
     const p = await keys.readPerson();
     const forYou = kind === 'act' || kind === 'move-out' || kind === 'email';
     const origin = forYou ? (await yourAccount(host)).server : serverOrigin(server);
     if (forYou && !p) throw new HttpError(404, 'You are not signed in on this device');
-    const asked = await callAccount<{ id: string; url: string; expires: number }>(origin, '/ask', { for: kind, device: await deviceName(host), hash, ...(forYou && p ? { person: p.id } : {}) });
+    const asked = await callAccount<{ id: string; url: string; expires: number }>(origin, '/ask', { for: kind, device: await deviceName(host), hash, ...(forYou && p ? { person: p.id } : {}), ...(kind === 'act' && act ? { act } : {}) });
     send(res, 201, { ...asked, server: origin });
   }),
   // Signed in, by a grant: this device vouched for by your identity on the server, and your settings' workspace taken from it.
@@ -169,13 +171,14 @@ export const accountRoutes: Route<PersonHere>[] = [
     const p = await keys.readPerson();
     if (!p) throw new HttpError(404, 'You are not signed in on this device');
     if (keys.holdsIdentity(p)) throw new HttpError(409, 'Your identity is kept on this device already');
-    const r = await callAccount<{ id: string; events: unknown; key: string; recovery: string | null; keep: string[] }>(account.server, '/move-out/start', { grant });
-    // The devices the server vouched for, and those your workspaces know, but none removed since.
-    const gone = new Set((await keys.revokedKeys()).map((x) => x.key));
-    const vouched = Array.isArray(r.keep) ? r.keep.filter((k): k is string => typeof k === 'string' && !gone.has(k)) : [];
-    const keep = [...new Set([...vouched, ...(await keysKept(host, p.id))])];
+    // The keys to keep as yours: those your workspaces know to be yours and this device's, never a list the server gives
+    // (0702, M8). The key to keep your identity, and the next recovery key, made here; the server never gives a key.
+    const keep = await keysKept(host, p.id);
+    const made = keys.keysToTakeBack();
+    const r = await callAccount<{ id: string; events: unknown; move: unknown }>(account.server, '/move-out/start', { grant, to: made.to.publicKey.toString('hex'), next: made.next.publicKey.toString('hex'), keep });
     let events: unknown[] = [];
-    await keys.identityAct('keep your identity on this device', () => keysDo(async () => void ({ events } = await keys.takeFromServer({ events: r.events, key: r.key, recovery: r.recovery ?? null }, keep))));
+    let recoveryMade = false;
+    await keys.identityAct('keep your identity on this device', () => keysDo(async () => void ({ events, recoveryMade } = await keys.takeFromServer({ events: r.events, move: r.move }, made))));
     let leftOnServer: string | undefined;
     try {
       await callAccount(account.server, '/move-out/finish', { id: r.id, events });
@@ -187,6 +190,6 @@ export const accountRoutes: Route<PersonHere>[] = [
     await personChanged(host);
     host.person.accountServer?.();
     host.log(`your identity was taken back from ${account.server}, kept on this device now (0611)`);
-    send(res, 200, { person: await hostPerson(host), recoveryMade: r.recovery !== null, ...(leftOnServer ? { leftOnServer } : {}) });
+    send(res, 200, { person: await hostPerson(host), recoveryMade, ...(leftOnServer ? { leftOnServer } : {}) });
   }),
 ];

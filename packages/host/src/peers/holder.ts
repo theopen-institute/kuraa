@@ -7,10 +7,10 @@
 import { copyFile, readFile, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
-import { eventHash, move, moveBody, moveText, readEvent, resolve, rotate, type IdentityState, type KeyEvent, type Move, type UnsignedMove } from './kel.js';
+import { eventHash, move, moveBody, moveText, nextDigest, readEvent, resolve, type IdentityState, type KeyEvent, type Move, type UnsignedMove } from './kel.js';
 import { edSigner } from './keyKinds.js';
 import { isIdentityKey, logGoesOn, readVouched } from './approvals.js';
-import { keyFromSecret, writePrivate, type KeyPair } from '../keys.js';
+import { writePrivate, type KeyPair } from '../keys.js';
 import { systemKeyStore } from '../credentials.js';
 import { SIGNING, writePair } from '../storedKeys.js';
 import { isHexKey } from './shapes.js';
@@ -230,58 +230,64 @@ export async function movedAway(given: unknown, to: string, file = personFile())
   return letGo(p, after.events, file);
 }
 
-// Your identity taken back from the server that kept it (0611) ---------------------------
+// Your identity taken back from the server that kept it (0611; 0702: no key leaves the server) ------------------
 //
-// A server keeping an identity in its control (its accounts) gives a device of its person's the key it holds, and the
-// recovery key where it made the identity. The device rotates to that recovery key, committing to one made here, where
-// the server had it, then moves the identity to a key made here: nothing the server kept is worth anything after, and
-// the identity is kept here as one made here is (its new recovery key to save, as after a recovery).
+// The device makes the key to keep the identity and the next recovery key, and names their public halves, with the keys
+// to keep as yours (those this device knows to be yours). The server, where it made the identity and keeps its recovery
+// key, rotates to the device's next recovery key, so the recovery key is yours from then on; then signs its half of
+// the move to the device's key. The device signs the move too and keeps the identity; nothing the server kept is worth
+// anything after.
 
-/** What the server keeping an identity gives a device of its person's to take it (0611). */
-export interface HeldGiven {
+/** What the device makes to take the identity back: the key to keep it, and the next recovery key. */
+export function keysToTakeBack(): { to: KeyPair; next: KeyPair } {
+  return { to: crypto.keyPair(), next: crypto.keyPair() };
+}
+
+/** The server's half of a move back (0702): the log it goes on from (with the rotation, where it kept the recovery key), and its move. */
+export interface ServerMoveOffer {
   events: unknown;
-  /** The identity's key, and its recovery key where the server made the identity (secret halves, hex). */
-  key: string;
-  recovery: string | null;
+  move: unknown;
 }
 
 /**
- * The identity taken from the server that kept it (0611), keeping `keep` as your signing keys: the events that take it
- * from the server's keys (a rotation, where it had the recovery key, and a move to a key made here), for the server.
+ * The identity taken back from the server that kept it: its offer checked (the identity this device knows, a move to
+ * the key made here, the rotation where there is one to the next recovery key made here), signed here too, and kept.
+ * The events that take it from the server's keys (a rotation, where it had the recovery key, and the move), for the
+ * server; and whether a new recovery key was made here, to save.
  */
-export async function takeFromServer(given: HeldGiven, keep: string[], file = personFile()): Promise<{ person: Person; events: KeyEvent[] }> {
+export async function takeFromServer(offer: ServerMoveOffer, made: { to: KeyPair; next: KeyPair }, file = personFile()): Promise<{ person: Person; events: KeyEvent[]; recoveryMade: boolean }> {
   const now = await readPerson(file);
   if (!now) throw new Error('Sign in with your account first, then keep your identity on this device');
   if (holdsIdentity(now)) throw new Error('Your identity is kept on this device already');
   if (identityHome(file) === 'memory') throw new Error('This device has no key store to keep your identity in: keep it where it is');
-  const events = Array.isArray(given.events) ? given.events.map(readEvent) : [];
+  const events = Array.isArray(offer.events) ? offer.events.map(readEvent) : [];
   const state = events.length && !events.some((e) => !e) ? resolve(events as KeyEvent[]) : null;
   if (!state || state.disputed || state.id !== now.id || !logGoesOn(state.events, now.events)) throw new Error('That is not your identity as this device knows it');
-  const held = keyFromSecret(given.key);
-  if (!held || held.publicKey.toString('hex') !== state.current) throw new Error('That is not your identity’s key as the server keeps it');
-  const to = crypto.keyPair();
-  let log = state.events;
-  let from = edSigner(held);
-  let next: KeyPair | null = null;
-  if (given.recovery !== null) {
-    const recovery = keyFromSecret(given.recovery);
-    if (!recovery) throw new Error('That is not your identity’s recovery key');
-    next = crypto.keyPair();
-    log = [...log, rotate(log, recovery, next, keep)];
-    from = edSigner(recovery);
-  }
-  log = [...log, await move(log, from, edSigner(to), keep)];
-  const p: Person = { name: now.name, id: now.id, events: log, publicKey: to.publicKey, secretKey: to.secretKey, only: true };
+  const to = made.to.publicKey.toString('hex');
+  const m = offer.move as (Partial<Move> & { sig?: unknown }) | null;
+  if (!m || m.t !== 'mov' || m.key !== to || typeof m.sig !== 'string') throw new Error('That move is not to the key this device made for it');
+  const { sig, ...unsigned } = m;
+  void sig;
+  const event = readEvent({ ...m, keySig: crypto.sign(moveText(unsigned as UnsignedMove), made.to.secretKey).toString('hex') });
+  if (!event || event.t !== 'mov') throw new Error('That move is not signed by your identity’s key');
+  const after = resolve([...state.events, event]);
+  if (!after || after.disputed || after.current !== to) throw new Error('That move does not follow your identity’s log');
+  // A rotation by the server, where it kept the recovery key: only to the next recovery key made here.
+  const last = state.events.at(-1)!;
+  const rotated = last.t === 'rot' && !now.events.some((e) => e.sig === last.sig);
+  if (rotated && last.next !== nextDigest(made.next.publicKey.toString('hex'))) throw new Error('That rotation is not to the recovery key this device made');
+  const p: Person = { name: now.name, id: now.id, events: after.events, publicKey: made.to.publicKey, secretKey: made.to.secretKey, only: true };
   // The next recovery key kept before the identity that commits to it (0453, M4), as a recovery keeps it.
-  if (next) {
-    await writePair(own.nextRecoveryFile(file), next, own.RECOVERY);
+  const recoveryMade = rotated;
+  if (recoveryMade) {
+    await writePair(own.nextRecoveryFile(file), made.next, own.RECOVERY);
     await writePrivate(own.madeMarkFile(file), JSON.stringify({ next: own.lastNext(p) }));
   }
   // Held here now: no longer a device vouched for by another.
   await rm(vouchedFile(file), { force: true });
   await own.write(file, p);
-  if (next) await own.takeNextRecovery(file);
-  return { person: p, events: log.slice(state.events.length) };
+  if (recoveryMade) await own.takeNextRecovery(file);
+  return { person: p, events: after.events.slice(now.events.length), recoveryMade };
 }
 
 /**

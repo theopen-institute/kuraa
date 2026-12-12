@@ -257,8 +257,8 @@ without your identity's key asks for its line, pasted for that one act, where so
 with your account's passkey, or make the account (your address proved by a passcode mailed to it, then a passkey made);
 the page sends you back to Kuraa, or shows a code to type there. There is no password. The server vouches for each
 device you sign in on. Whoever runs that server could act as you: it is your choice. Where something needs your
-identity's key, Kuraa asks you to confirm with your passkey on the server's page instead of pasting its line: the
-server lends the key for that one act. A lost passkey is replaced the same way, by a passcode to your address.
+identity's key (removing a device, adding one, a new name), Kuraa asks you to confirm with your passkey on the
+server's page, which names the act: the server signs that one act, and never gives the key out. A lost passkey is replaced the same way, by a passcode to your address.
 **Change its address…**, beside the server's name, moves the account to another address of yours, proved by a
 passcode, and confirmed with your passkey.
 **Move your identity to a server account…** takes one held on this device there (your recovery key stays yours), and

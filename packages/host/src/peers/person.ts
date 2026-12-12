@@ -22,7 +22,7 @@ import { incept, move, nextDigest, readEvent, resolve, rotate, type IdentityStat
 import { edSigner } from './keyKinds.js';
 import { readVouched } from './approvals.js';
 import { forgetRevoked, keepRevoked, revokedFile, revokedKeys, revokeKey, type Revoked } from './revoked.js';
-import { adoptLog, keepOnlyHere, keepVouched, movedAway, movedWithout, moveHere, moveOffer, requestKey, stopMove, takeFromServer, takeMove, type HeldGiven } from './holder.js';
+import { adoptLog, keepOnlyHere, keepVouched, movedAway, movedWithout, moveHere, moveOffer, requestKey, stopMove, takeFromServer, takeMove, type ServerMoveOffer } from './holder.js';
 import { createOnly, keyFromSecret, keyJson, writePrivate, type KeyPair } from '../keys.js';
 import { renameOver, writeAtomic } from '../files.js';
 import { systemKeyStore } from '../credentials.js';
@@ -1227,7 +1227,7 @@ export function personAt(file: string) {
     keepOnlyHere: (keep: string[]) => keepOnlyHere(keep, file),
     moveOffer: (p: Person, to: string, keep: string[]) => moveOffer(p, to, keep, file),
     stopMove: (keep: string[]) => stopMove(keep, file),
-    takeFromServer: (given: HeldGiven, keep: string[]) => takeFromServer(given, keep, file),
+    takeFromServer: (offer: ServerMoveOffer, made: { to: KeyPair; next: KeyPair }) => takeFromServer(offer, made, file),
     keepOwnVouch: (v: Vouched) => keepOwnVouch(v, file),
     sayName: () => sayName(file),
     personInfo: (known: string[] = [], about?: KeysKnown) => personInfo(known, about, file),

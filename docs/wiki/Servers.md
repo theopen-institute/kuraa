@@ -274,8 +274,10 @@ account signs in by a **passkey**, made and used on the server's own page (`/aut
 server's web address. A person makes an account from the app (Settings › You › *Sign in with a server account…*, or the
 welcome), which opens that page: their email address, proved by a passcode the server mails to it, then a passkey. The
 server makes their identity and holds its key, and each device they sign in on is vouched for by it. Whatever the app
-asks to do as the account (sign in, lend the identity's key for an act, move it, change its address) is approved there
-with the passkey; the page sends a code back to the app that asked (or shows it to type), which only that app can use.
+asks to do as the account (sign in, an act it signs for the identity, move it, change its address) is approved there
+with the passkey; the page names the act (removing a device, adding one, a new name: the only acts the server signs
+for the identity, and it never gives its key out), and sends a code back to the app that asked (or shows it to type),
+which only that app can use; nobody is to be given that code.
 A lost passkey is replaced by a passcode to the address. Passcodes and the page's codes are six digits; a passcode
 works for ten minutes and five tries, and after ten wrong passcodes in a day an address gets none until the next day
 (its passkey still signs in). Nothing changes for a server without `--accounts`.
@@ -348,8 +350,10 @@ in there from then on (on a shared computer, for that visit alone).
 
 A person can move their identity between the two ways at any time, from Settings › You: from the device holding it to
 an account (*Move your identity to a server account…*), their recovery key staying theirs; or back to a device of
-theirs (*Keep your identity on this device instead…*), which moves it to keys of its own, so that nothing the server
-kept is any use; the account is deleted then. Someone who would rather not trust a server with their identity keeps it
+theirs (*Keep your identity on this device instead…*): the device makes the key to keep it, and a new recovery key
+where the server kept that one too; the server rotates to that recovery key and signs its half of the move, so no key
+ever leaves it and nothing it kept is any use after; the account is deleted then. The keys kept as theirs are those
+the device knows to be theirs, never a list the server gives ([0702](../decisions/0702-one-holder-and-devices.md)). Someone who would rather not trust a server with their identity keeps it
 on a device of their own: there are no vaults ([0643](../decisions/0643-passkeys-not-passwords.md) undid 0620's).
 
 ### Pages published

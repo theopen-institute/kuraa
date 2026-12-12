@@ -7,6 +7,7 @@ import type { HostOptions } from './host.js';
 import type { HostFeatures } from './features.js';
 import type { KeysKnown } from './peers/person.js';
 import type { MemberRecord } from './peers/records.js';
+import type { KeyEvent } from './peers/kel.js';
 
 /** Your settings' workspace, as a line or a device of yours hands it on (0205), with the key it is sealed with (0206). */
 export interface YouSource {
@@ -22,6 +23,10 @@ export interface PersonScope {
   knownKeys(id: string): Promise<string[]>;
   /** What the workspaces know of this identity's keys (0433: your devices, by name, in Account), together. */
   keysSeen(id: string): Promise<KeysKnown>;
+  /** Every event of this identity's log the workspaces have, changes beside each other too (0702, principle 4). */
+  identityLog(id: string): Promise<KeyEvent[]>;
+  /** The keys this identity's keys vouched for in the workspaces, with the key that vouched and when (0702, H3). */
+  vouchesOf(id: string): Promise<{ key: string; by: string; at: number }[]>;
   /**
    * The secret made anew in every workspace where a device that signs with `key` is (0433: a device removed that may be
    * in someone else's hands); `except`, a host that made it already.
@@ -58,7 +63,15 @@ export interface PersonScope {
 /** What a host on its own is, to act for its person in its own workspace alone. */
 interface OneHost {
   readonly peers: {
-    readonly node: { signingKey(): Promise<unknown>; readonly identity: { people(): Promise<{ key: string; keys: string[] }[]>; nameKey(person: string, personKey: string, key: string, name: string, seat: string | null, proof: string): Promise<boolean> } };
+    readonly node: {
+      signingKey(): Promise<unknown>;
+      readonly identity: {
+        people(): Promise<{ key: string; keys: string[] }[]>;
+        nameKey(person: string, personKey: string, key: string, name: string, seat: string | null, proof: string): Promise<boolean>;
+        identityEvents(id: string): Promise<KeyEvent[]>;
+        vouchesOf(id: string): Promise<{ key: string; by: string; at: number }[]>;
+      };
+    };
     keysOf(person: string): Promise<KeysKnown>;
     secretAnewFor(key: string): Promise<boolean>;
     lostHere(r: MemberRecord): Promise<boolean>;
@@ -72,6 +85,8 @@ export function hostScope(host: OneHost): PersonScope {
     personChanged: async () => void (await host.peers?.node.signingKey()),
     knownKeys: async (id) => (host.peers ? (await host.peers.node.identity.people()).find((x) => x.key === id)?.keys ?? [] : []),
     keysSeen: async (id) => (host.peers ? host.peers.keysOf(id) : { keys: [], cut: [] }),
+    identityLog: async (id) => (host.peers ? host.peers.node.identity.identityEvents(id) : []),
+    vouchesOf: async (id) => (host.peers ? host.peers.node.identity.vouchesOf(id) : []),
     secretsAnew: async (key, except) => void (except === host ? undefined : await host.peers?.secretAnewFor(key)),
     nameKey: async (...a) => Number(!!(await host.peers?.node.identity.nameKey(...a))),
     recovered: async () => undefined,

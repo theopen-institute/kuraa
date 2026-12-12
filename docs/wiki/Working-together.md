@@ -224,7 +224,11 @@ system's key store where the app has one, [0577](../decisions/0577-the-recovery-
 was made here but is neither here nor said to be saved (lost in a crash), You says so, with **I have it
 saved**; and with it
 **Lost a device, or someone has your identity?** recovers your identity on any computer; what the old key
-signs from then on is no one's ([0066](../decisions/0066-permissions-without-a-centre.md)). Before it does, it lists
+signs from then on is no one's ([0066](../decisions/0066-permissions-without-a-centre.md)). It first gathers your
+identity's log from your workspaces, and refuses a recovery key that was used before (use the one saved after it); it
+ends on a key made on that device, never the recovery key you typed, and a new recovery key to save
+([0702](../decisions/0702-one-holder-and-devices.md)). It lists every key your identity vouched for, with when, ticking
+at first only those your device knew to be yours: untick any you do not recognise. Before it does, it lists
 the devices the old key removed, none ticked: tick any you did not remove yourself (whoever had the key may have) and
 it is yours again. A recovery tells each of your servers at once, so they refuse the old key, and ends with the
 credentials your devices share (reMarkable, Zotero, a backup's token, a voice service), each with what to change where

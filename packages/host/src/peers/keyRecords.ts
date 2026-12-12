@@ -28,6 +28,17 @@ export interface KeyRecordsContext {
   decide(kind: RecordKind, subject: string, extra?: Said): Promise<MemberRecord>;
 }
 
+/**
+ * The identity's log here has a rotation the workspace has another beside, at the same place (0702, H2): a recovery
+ * key used again, after it was used once already. Not said; recover with the recovery key saved after that.
+ */
+export class RecoveryKeyUsed extends Error {
+  constructor() {
+    super('This recovery key was used before, and your identity was recovered with it then: recover it with the recovery key saved after that');
+    this.name = 'RecoveryKeyUsed';
+  }
+}
+
 export class KeyRecords {
   constructor(private readonly ctx: KeyRecordsContext) {}
 
@@ -68,14 +79,24 @@ export class KeyRecords {
     await this.ctx.decide('signs', latest.subject, { proof: latest.proof!, ...(latest.name !== undefined ? { name: latest.name } : {}), writer });
   }
 
-  /** Put an identity's events on record in this workspace (those not yet), so every device can follow its keys. */
-  async publishIdentity(events: KeyEvent[]): Promise<void> {
-    if (!(await this.ctx.workspace())) return;
-    const have = new Set((await this.ctx.records()).filter((r) => r.kind === 'key-event').map((r) => eventHash(r.event!)));
+  /**
+   * Put an identity's events on record in this workspace (those not yet), so every device can follow its keys. Never a
+   * rotation beside another the workspace has at the same place (0702, H2): two rotations there are a dispute nothing
+   * settles, as a recovery key already used and pasted again would make. That rotation, and what follows it, are kept
+   * back, and whether any was is said (false: all said, or nothing to say).
+   */
+  async publishIdentity(events: KeyEvent[]): Promise<boolean> {
+    if (!(await this.ctx.workspace())) return false;
+    const onRecord = (await this.ctx.records()).filter((r) => r.kind === 'key-event').map((r) => r.event!);
+    const have = new Set(onRecord.map(eventHash));
+    const rotatedFrom = new Map(onRecord.filter((e) => e.t === 'rot').map((e) => [`${e.id}\0${e.prior}`, eventHash(e)]));
     for (const e of events) {
-      if (have.has(eventHash(e))) continue;
+      const h = eventHash(e);
+      if (have.has(h)) continue;
+      if (e.t === 'rot' && (rotatedFrom.get(`${e.id}\0${e.prior}`) ?? h) !== h) return true;
       await this.ctx.decide('key-event', e.t === 'icp' ? person0(events) : e.id, { event: e });
     }
+    return false;
   }
 
   /**
@@ -98,7 +119,7 @@ export class KeyRecords {
   /** Say, in this workspace, that a signing key is a person's: with their identity's signature (its key now) and the key's own; its log first. */
   async vouch(person: Person, key: KeyPair, o: { held?: boolean } = {}): Promise<void> {
     if (!(await this.ctx.workspace())) return;
-    await this.publishIdentity(person.events);
+    if (await this.publishIdentity(person.events)) throw new RecoveryKeyUsed();
     const pk = person.publicKey.toString('hex');
     const k = key.publicKey.toString('hex');
     const held = o.held === true;

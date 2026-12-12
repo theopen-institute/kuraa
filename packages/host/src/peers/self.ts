@@ -8,7 +8,8 @@ import crypto from 'hypercore-crypto';
 import type { KeyPair } from '../keys.js';
 import type { Repository } from '../repository.js';
 import type { Identity } from './identity.js';
-import { adoptLog, movedWithout } from './holder.js';
+import { adoptLog, movedWithout, newerLog } from './holder.js';
+import { RecoveryKeyUsed } from './keyRecords.js';
 import { createPerson, IdentityKeyNeeded, identityInHand, keepOwnVouch, vouchedHere, personFile, readPerson, signingFile, signingKey, type Person, type Vouched } from './person.js';
 import { revokedFile, revokedKeys } from './revoked.js';
 import type { Policy } from './policy.js';
@@ -147,7 +148,8 @@ export class Self {
     const person = await this.person();
     if (!person) return false;
     const there = await this.ctx.identity.identityState(person.id);
-    if (!there || there.disputed || there.events.length <= person.events.length) return false;
+    // Judged with the log here as one (0702, M4), never by length: one a recovery made beside a move taken here counts.
+    if (!there || there.disputed || !newerLog(person.events, there.events, person.id)) return false;
     const adopted = await adoptLog(there.events, this.file());
     if (!adopted) {
       if (await movedWithout(this.file())) this.ctx.log(MOVED_WITHOUT);
@@ -213,7 +215,7 @@ export class Self {
     // An identity recovered on another computer since it was copied here (0066): its key here no
     // longer counts, and vouches for nothing until it is copied here again.
     const there = person && (await this.ctx.identity.identityState(person.id));
-    if (person && there && there.events.length > person.events.length) {
+    if (person && there && newerLog(person.events, there.events, person.id)) {
       // Moved or recovered on another device of yours (0454): followed (followLog), unless it does not go on from this one.
       if (this.ctx.person() === undefined && !there.disputed && (await adoptLog(there.events, this.file()))) {
         this.personRead = null;
@@ -231,6 +233,7 @@ export class Self {
       const given = inHand ? null : (await vouchedHere(this.file())) ?? (await this.ownVouchFound(person, key));
       if (given) await this.ctx.identity.vouchFrom(given, key);
       else await this.ctx.identity.vouch(inHand ? { ...person, secretKey: inHand.secretKey } : person, key, { held: this.ctx.heldByServer() === true }).catch((e: unknown) => {
+        if (e instanceof RecoveryKeyUsed) return this.ctx.log(`peers: ${e.message} (0702)`);
         if (!(e instanceof IdentityKeyNeeded)) throw e;
         this.ctx.log('peers: this device’s key is not yet vouched for by your identity, whose key is not kept here');
       });

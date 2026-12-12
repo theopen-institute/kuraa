@@ -1,6 +1,6 @@
 // Reading aloud (docs/decisions/0254-read-aloud-and-voices.md), with the browser's voices: from the ⋯ menu or ⌥⌘R,
-// from the cursor; the sentence and the word being said marked as they are said; a click on a word moving the
-// reading there; paused and gone on with; stopped. The browser's speech is a stand-in here (speechSynthesis
+// from the cursor; the sentence and the word being said marked as they are said; a click putting the cursor only,
+// written at while it reads, ⌥-click or Read from the cursor moving the reading (0692); paused and gone on with; stopped. The browser's speech is a stand-in here (speechSynthesis
 // replaced before the page loads), telling each word at a steady pace, so what is tested is the reading, not a voice.
 import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -69,7 +69,7 @@ async function fakeSpeech(page: Page, pace = 120) {
 const said = (page: Page) => page.evaluate(() => (window as unknown as { __said: string[] }).__said);
 const marked = (page: Page) => page.evaluate(() => (window as unknown as { __marked: string[] }).__marked.slice());
 
-test('a document read aloud: each word marked as it is said, a click moving the reading, paused, stopped', async ({ page }) => {
+test('a document read aloud: each word marked as it is said, written in while it reads, the reading moved, paused, stopped', async ({ page }) => {
   const path = `runs/read-aloud-${Date.now().toString(36)}.md`;
   const res = await fetch(`${E2E.url}/api/files`, {
     method: 'POST',
@@ -77,7 +77,8 @@ test('a document read aloud: each word marked as it is said, a click moving the 
     body: JSON.stringify({ path, content: '# The harbour\n\nThe tide came in over the wall. The boats rose with it, one by one.\n\n```\nnot = said\n```\n\nBy evening the quay was quiet again and the gulls had gone.\n' }),
   });
   expect(res.status).toBe(201);
-  await fakeSpeech(page);
+  // Slow enough that the reading is still in the first paragraphs while it is written at.
+  await fakeSpeech(page, 250);
   await page.goto(`/?token=${E2E.token}&name=Reader&email=r%40example.org`);
   await page.getByTestId(`file:${path}`).click();
   await expect(page.getByTestId('status')).toContainText('Connected');
@@ -98,10 +99,33 @@ test('a document read aloud: each word marked as it is said, a click moving the 
   expect((await marked(page)).slice(0, 8)).toEqual(['The', 'tide', 'came', 'in', 'over', 'the', 'wall.', 'The']);
   expect((await said(page))[1]).toBe('The boats rose with it, one by one.');
 
-  // A click on a word moves the reading there; the code block is never said.
+  // A click puts the cursor only (0692): the reading goes on, the page no longer follows it, and what is typed is
+  // written there while it reads.
+  const from = page.getByTestId('read-aloud-from-cursor');
+  await expect(from).toBeHidden();
+  const typedAt = (await marked(page)).length;
+  await editor.locator('h1', { hasText: 'The harbour' }).click({ position: { x: 3, y: 8 } });
+  await page.keyboard.press('Home');
+  await page.keyboard.type('Old ');
+  await expect(editor.locator('h1', { hasText: 'The harbour' })).toHaveText('Old The harbour');
+  await expect(from).toBeVisible();
+  await expect(page.getByTestId('read-aloud-follow')).toBeVisible();
+  await expect(player).toHaveAttribute('data-state', 'playing');
+  expect((await marked(page)).slice(typedAt)).not.toContain('Old');
+
+  // Read from the cursor (after what was typed, before "The"): the reading goes to it, the editor keeping the focus.
+  const saidBefore = (await said(page)).length;
+  await from.click();
+  await expect.poll(async () => (await said(page)).slice(saidBefore)).toContain('The harbour');
+  await expect.poll(async () => (await marked(page)).slice(typedAt)).toContain('harbour');
+  await expect(from).toBeHidden();
+  expect(await editor.evaluate((el) => el.contains(document.activeElement))).toBe(true);
+
+  // ⌥-click on a word moves the reading there, the cursor staying where it was; the code block is never said.
   const before = (await marked(page)).length;
-  await editor.locator('p', { hasText: 'By evening' }).click({ position: { x: 2, y: 4 } });
+  await editor.locator('p', { hasText: 'By evening' }).click({ position: { x: 2, y: 4 }, modifiers: ['Alt'] });
   await expect.poll(async () => (await marked(page)).slice(before)).toContain('By');
+  expect(await page.evaluate(() => !!document.getSelection()?.anchorNode?.parentElement?.closest('h1'))).toBe(true);
   await expect.poll(async () => (await marked(page)).slice(before)).toContain('quay');
   const last = (await said(page)).at(-1)!;
   expect(last).toBe('By evening the quay was quiet again and the gulls had gone.');
@@ -125,7 +149,7 @@ test('a document read aloud: each word marked as it is said, a click moving the 
   await editor.locator('h1', { hasText: 'The harbour' }).click({ position: { x: 3, y: 8 } });
   await page.keyboard.press(`${MOD}+Alt+KeyR`);
   await expect(player).toHaveAttribute('data-state', 'playing');
-  await expect.poll(async () => (await said(page)).at(-1)).toBe('The harbour');
+  await expect.poll(async () => (await said(page)).at(-1)).toBe('Old The harbour');
   await expect.poll(async () => (await marked(page)).slice(-3)).toContain('harbour');
   await page.keyboard.press(`${MOD}+Alt+KeyR`);
   await expect(player).toHaveAttribute('data-state', 'paused');
@@ -173,7 +197,7 @@ async function fakeShell(page: Page, per = 0.2) {
   }, { per, hostUrl: E2E.url, token: E2E.token });
 }
 
-test('with the system’s voices (the desktop app’s): passages rendered ahead and played, each word marked at its time, a click jumping within', async ({ page }) => {
+test('with the system’s voices (the desktop app’s): passages rendered ahead and played, each word marked at its time, ⌥-click jumping within', async ({ page }) => {
   const path = `runs/read-aloud-system-${Date.now().toString(36)}.md`;
   const res = await fetch(`${E2E.url}/api/files`, {
     method: 'POST',
@@ -199,10 +223,10 @@ test('with the system’s voices (the desktop app’s): passages rendered ahead 
   await expect.poll(() => marked(page)).toContain('another');
   expect((await marked(page)).slice(0, 6)).toEqual(['First', 'there', 'was', 'one', 'sentence.', 'Then']);
 
-  // A click in the passage playing jumps within its audio: nothing rendered again.
+  // ⌥-click in the passage playing jumps within its audio: nothing rendered again.
   const before = (await said(page)).length;
   const at = (await marked(page)).length;
-  await editor.locator('p', { hasText: 'First there was' }).getByText('First there was', { exact: false }).click({ position: { x: 2, y: 4 } });
+  await editor.locator('p', { hasText: 'First there was' }).getByText('First there was', { exact: false }).click({ position: { x: 2, y: 4 }, modifiers: ['Alt'] });
   await expect.poll(async () => (await marked(page)).slice(at)).toContain('First');
   expect((await said(page)).slice(before)).toEqual([]);
 
@@ -289,7 +313,7 @@ test('an EPUB read aloud from a passage selected: the word being said marked ove
   await expect(view).not.toHaveAttribute('data-marked', /read-aloud/);
 });
 
-test('a Word document read aloud from a passage selected: the word being said marked over its page, a click moving the reading', async ({ page }) => {
+test('a Word document read aloud from a passage selected: the word being said marked over its page, an ⌥-click moving the reading', async ({ page }) => {
   const here = await page.request.get(`${E2E.url}/api/formats/office/status`, { headers: { authorization: `Bearer ${E2E.token}` } });
   test.skip(!((await here.json()) as { here: boolean }).here, 'LibreOffice is not on this computer (Settings › Components › Tools, or KURAA_LIBREOFFICE)');
   test.setTimeout(120_000);
@@ -315,9 +339,12 @@ test('a Word document read aloud from a passage selected: the word being said ma
   await expect(doc.getByTestId('office-mark:read-aloud:word').first()).toBeVisible();
   await expect(sentence).toBeVisible();
 
-  // A click at the start of the third paragraph (lines one under another, no space between them) moves the reading there.
+  // An ⌥-click at the start of the third paragraph (lines one under another, no space between them) moves the reading
+  // there: a document written in keeps a plain click for its cursor (0692).
   const box = (await sentence.boundingBox())!;
+  await page.keyboard.down('Alt');
   await page.mouse.click(box.x + 2, box.y + box.height * 2.5);
+  await page.keyboard.up('Alt');
   await expect.poll(async () => (await said(page)).at(-1)).toBe('By evening the quay was quiet again.');
 
   await page.getByTestId('read-aloud-stop').click();

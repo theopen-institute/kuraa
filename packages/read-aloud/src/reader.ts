@@ -1,8 +1,10 @@
 // The reader (0254): one thing read aloud at a time, on this page: a document in the editor, or a file shown as it
 // is (a PDF). It asks a voice for one passage at a time, the next made ready while one is said; marks the sentence
-// and the word being said; moves the reading to a place clicked; follows the reading unless the person scrolls away.
-// A document may be edited while it is read: what is marked moves with the edits, and the passages after are found
-// again in the document as it is then.
+// and the word being said; follows the reading unless the person scrolls away. A document may be edited while it is
+// read: what is marked moves with the edits, and the passages after are found again in the document as it is then.
+// The cursor and the reading are apart (0692): a click puts the cursor only, and the person writes where it is while
+// the reading goes on; the reading is moved by ⌥-click, or to the cursor by Read from the cursor (the player) or Read
+// from here (beside a selection). A file shown as it is (a PDF), not written in, has the reading moved by a click.
 import { Plugin, PluginKey, type EditorState } from 'prosemirror-state';
 import type { Mapping } from 'prosemirror-transform';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
@@ -19,8 +21,13 @@ export interface Shown {
   voice: Voice | null;
   voices: Voice[];
   speed: number;
-  /** Whether the page follows the reading (false once the person has scrolled away). */
+  /** Whether the page follows the reading (false once the person has scrolled away, or written or put the cursor away from it). */
   following: boolean;
+  /**
+   * The person put the cursor outside the sentence being said, while it is read (0692): the player offers to read
+   * from it. False again once the reading is moved, or reaches the cursor.
+   */
+  away: boolean;
   /** The host's voice sources, as they stand (0254: Kokoro, which may be fetched first). */
   host: HostVoiceSource[];
   /** A voice the person chose that would send the text away: asked about before it is used. */
@@ -202,7 +209,11 @@ export class Reader {
   private word: Span | null = null;
   /** Each start a number: a start that waited (for voices, for a file's text) and was overtaken goes no further. */
   private starts = 0;
-  private shown: Shown = { state: 'stopped', voice: null, voices: [], speed: prefs().speed, following: true, host: [], asking: null };
+  /** The sentence being said, in the document being read (an editor's): mapped through its edits. */
+  private sentenceAt: Range | null = null;
+  /** When the person last clicked, touched or typed in the document read: the selection then moved is theirs (0692). */
+  private actedAt = 0;
+  private shown: Shown = { state: 'stopped', voice: null, voices: [], speed: prefs().speed, following: true, away: false, host: [], asking: null };
   /** How the host's voices are asked for (the reader's host half), where there is a host. */
   private host: HostRequest | null = null;
   /** A source's fetch being followed, by its id. */
@@ -267,7 +278,7 @@ export class Reader {
     }
   }
 
-  /** The editor plugin that marks what is said and moves the reading to a word clicked, for a document of `type`. */
+  /** The editor plugin that marks what is said and moves the reading to a word ⌥-clicked, for a document of `type`. */
   plugin(type: SpokenType): Plugin {
     let mine: EditorSurface | null = null;
     return new Plugin<DecorationSet>({
@@ -283,9 +294,30 @@ export class Reader {
       },
       props: {
         decorations: (state) => key.getState(state),
-        // A click while reading moves the reading there; the cursor goes there too, as with any click (0254).
-        handleClick: (view, pos) => {
-          if (mine?.view === view && this.surface === mine && this.shown.state !== 'stopped') this.moveTo(pos);
+        handleDOMEvents: {
+          // A click is the cursor's only (0692), as when nothing is read. ⌥-click while reading moves the reading to
+          // the word, and the cursor stays where it was (the editor keeps the focus): the person writes on there.
+          mousedown: (view, e) => {
+            const reading = mine?.view === view && this.surface === mine && this.shown.state !== 'stopped';
+            if (!reading) return false;
+            if (!e.altKey || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey) {
+              this.actedAt = Date.now();
+              return false;
+            }
+            const at = view.posAtCoords({ left: e.clientX, top: e.clientY });
+            if (!at) return false;
+            e.preventDefault();
+            this.moveTo(at.pos);
+            return true;
+          },
+          // Typing on a phone's keyboard, or composing (no key told for each letter there).
+          beforeinput: () => {
+            this.actedAt = Date.now();
+            return false;
+          },
+        },
+        handleKeyDown: () => {
+          this.actedAt = Date.now();
           return false;
         },
       },
@@ -293,6 +325,14 @@ export class Reader {
         this.types.set(v, type);
         mine = this.editorSurface(v);
         return {
+          // The cursor put, or the text written, by the person while this is read: away from the sentence being said,
+          // the page stops following the reading, and the player offers to read from the cursor (0692).
+          update: (view, prev) => {
+            if (!mine || this.surface !== mine || this.shown.state === 'stopped') return;
+            if (Date.now() - this.actedAt > 1000) return;
+            if (prev.doc === view.state.doc && prev.selection.eq(view.state.selection)) return;
+            this.placed(view.state.selection.from);
+          },
           // The editor closing: nothing more is marked in it.
           destroy: () => {
             if (this.surface === mine) {
@@ -357,7 +397,7 @@ export class Reader {
     if (!this.source) return;
     const mine = ++this.starts;
     this.surface = surface;
-    this.set({ state: 'starting', following: true });
+    this.set({ state: 'starting', following: true, away: false });
     this.onActive(true);
     this.watchScrolling(surface);
     try {
@@ -411,7 +451,8 @@ export class Reader {
     const was = this.shown.state !== 'stopped';
     if (was) this.surface?.mark(null, null);
     this.word = null;
-    this.set({ state: 'stopped' });
+    this.sentenceAt = null;
+    this.set({ state: 'stopped', away: false });
     if (was) this.onActive(false);
   }
 
@@ -478,6 +519,18 @@ export class Reader {
     });
   }
 
+  /** Whether the document in an editor is being read. */
+  readsIn(view: EditorView): boolean {
+    return this.shown.state !== 'stopped' && !!this.surface && this.surface === this.editors.get(view);
+  }
+
+  /** The reading moved to the cursor (the player's Read from the cursor, Read from here beside a selection: 0692). */
+  fromCursor(): void {
+    const s = this.surface;
+    if (!(s instanceof EditorSurface) || this.shown.state === 'stopped' || s.view.isDestroyed) return;
+    this.moveTo(s.view.state.selection.from);
+  }
+
   /** Follow the reading again, after the person scrolled away. */
   follow(): void {
     this.set({ following: true });
@@ -497,12 +550,21 @@ export class Reader {
     return this.surface?.language?.() || this.language();
   }
 
-  /** A place clicked in what is read: the reading goes there, from the word's start. */
+  /** The person put the cursor here, while the document is read: away from the sentence being said, or not. */
+  private placed(pos: number): void {
+    const s = this.sentenceAt;
+    const away = !s || pos < s.from || pos > s.to;
+    if (away) {
+      if (!this.shown.away || this.shown.following) this.set({ away: true, following: false });
+    } else if (this.shown.away) this.set({ away: false });
+  }
+
+  /** A place to read from (⌥-clicked; the cursor; in a PDF, clicked): the reading goes there, from the word's start. */
   private moveTo(pos: number): void {
     void (async () => {
       if (this.dirty) await this.rebuild();
       const at = this.wordStart(toSpeech(this.st, pos));
-      this.set({ following: true });
+      this.set({ following: true, away: false });
       this.jump(at);
     })();
   }
@@ -543,6 +605,8 @@ export class Reader {
   private mapThrough(mapping: Mapping): void {
     this.st = mapRuns(this.st, mapping);
     this.nextPos = mapping.map(this.nextPos, 1);
+    // Grown by what is written at its ends: a word added to it is within it.
+    if (this.sentenceAt) this.sentenceAt = { from: mapping.map(this.sentenceAt.from, -1), to: mapping.map(this.sentenceAt.to, 1) };
     this.dirty = true;
   }
 
@@ -613,7 +677,13 @@ export class Reader {
     const s = this.said.find((x) => x.to > from && x.from <= from);
     const sentence = s ? toDoc(this.st, s.from, s.to) : null;
     const word = toDoc(this.st, from, to);
+    this.sentenceAt = sentence;
     surface.mark(sentence, word);
+    // The reading come to the cursor the person put: they are where it is, and the page follows it again.
+    if (this.shown.away && sentence && surface instanceof EditorSurface) {
+      const pos = surface.view.state.selection.from;
+      if (pos >= sentence.from && pos <= sentence.to) this.set({ away: false, following: true });
+    }
     if (word && this.shown.following) surface.follow(word.from, false);
   }
 

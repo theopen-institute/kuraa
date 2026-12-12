@@ -65,6 +65,15 @@ const MAX_FILES = 100_000;
 const MEASURE_MS = 1000;
 const GiB = 1024 ** 3;
 
+/**
+ * `podman build`s and `podman run`s of this process going on now. While any is, Podman is evidently there, and `podman
+ * info` is not asked: it can wait for a lock the build holds (committing a layer of a large image) past its limit, and a
+ * check failing so said Podman was not working right after it rendered (0.28.1's candidate: the next render refused).
+ */
+let using = 0;
+/** What the last check that found Podman working said. */
+let working: { available: true; message: string; arch?: string } | null = null;
+
 interface Options {
   podman?: string;
   /** The longest building an image may take, in ms (default: an hour). */
@@ -292,6 +301,7 @@ async function ensureImageNow(podman: string, tag: string, recipe: ImageRecipe, 
     await new Promise<void>((resolve, reject) => {
       // In a group of its own (as a session's process is), so that ending it ends what it started.
       const build = spawn(podman, ['build', '--tag', tag, '--file', join(dir, 'Containerfile'), ...buildLimits(req.policy), dir], { detached: OWN_GROUP, stdio: ['ignore', 'pipe', 'pipe'] });
+      using++;
       const signal = (s: NodeJS.Signals) => {
         try {
           if (OWN_GROUP && build.pid) process.kill(-build.pid, s);
@@ -325,7 +335,10 @@ async function ensureImageNow(podman: string, tag: string, recipe: ImageRecipe, 
         tail = (tail + text).slice(-4000);
         for (const line of text.split('\n')) if (line.trim()) req.log(`build: ${line.trim()}`);
       };
+      let over = false;
       const ended = (settle: () => void) => {
+        if (!over) using--;
+        over = true;
         clearTimeout(timer);
         clearTimeout(killing);
         building.delete(atExit);
@@ -359,9 +372,11 @@ export const podmanEnvironment: Environment = {
       const how = process.platform === 'win32' ? 'Install it from podman.io (it uses WSL)' : 'Install it (on a Mac: brew install podman)';
       return { available: false, message: `Podman is not installed. ${how}, then run podman machine init and podman machine start.` };
     }
+    if (using > 0 && working) return working;
     try {
       const { stdout } = await run(podman, ['info', '--format', '{{.Host.Arch}}'], { timeout: 15_000 });
-      return { available: true, message: 'Code runs in a container with no network and only this workspace visible, read-only.', ...archOf(stdout) };
+      working = { available: true, message: 'Code runs in a container with no network and only this workspace visible, read-only.', ...archOf(stdout) };
+      return working;
     } catch (e) {
       const why = String((e as { stderr?: string }).stderr || (e as Error).message).trim().split('\n')[0];
       const hint = process.platform === 'darwin' || process.platform === 'win32' ? ' Start it with: podman machine start' : '';
@@ -389,6 +404,7 @@ export const podmanEnvironment: Environment = {
     });
     // Writing to a process that has gone fails; the engine finds out from `exited`, and the host must not crash.
     child.stdin!.on('error', (e) => req.log(`podman: input: ${e.message}`));
+    using++;
     const ended = new Promise<{ code: number | null; signal: string | null }>((resolve) => {
       // 'close' comes once stdout and stderr have been read to the end, so the
       // engine has the process's last words (an installer's result, say). If
@@ -442,6 +458,7 @@ export const podmanEnvironment: Environment = {
     }, MEASURE_MS);
     watch.unref();
     const exited = ended.then((r) => {
+      using--;
       clearInterval(watch);
       return reason ? { ...r, reason } : r;
     });

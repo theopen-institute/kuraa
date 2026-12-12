@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // The player (0254), at the page's foot while a document is read: pause and go on, a sentence back and forward,
-// the speed, the voice, back to the reading once the page was scrolled away, and stop.
+// the speed, the voice, back to the reading once the page was scrolled away, from the cursor once the person put it
+// away from the reading (0692), and stop.
 import { computed, onBeforeUnmount, ref } from 'vue';
 import type { SurfaceFrame } from '@kuraa-writer/page-kit';
 import { reader, type Shown } from './reader.js';
@@ -76,6 +77,8 @@ function chooseSpeed(e: Event) {
     </button>
     <span v-if="shown.state === 'starting'" class="read-aloud-note">{{ S.starting }}</span>
     <button v-if="!shown.following && shown.state !== 'stopped'" type="button" class="read-aloud-text" data-testid="read-aloud-follow" @click="reader.follow()">{{ S.follow }}</button>
+    <!-- Pressed without taking the focus: the editor keeps it, and the person writes on (a phone's keyboard stays up). -->
+    <button v-if="shown.away && shown.state !== 'stopped'" type="button" class="read-aloud-text" data-testid="read-aloud-from-cursor" @mousedown.prevent @pointerdown.prevent @click="reader.fromCursor()">{{ S.fromCursor }}</button>
     <span class="read-aloud-gap" />
     <label class="read-aloud-field">
       <span class="read-aloud-label">{{ S.speed }}</span>

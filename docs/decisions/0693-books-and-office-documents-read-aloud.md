@@ -106,16 +106,16 @@ Spreadsheets and presentations are refused (409): they are not read.
 - **Marks** are drawn over the pages where LibreOffice says their stretch is, under the selection and the cursor; a
   stretch LibreOffice selected with other text than the text says (a field or a table, where a count of cursor steps is
   not a count of characters) is not marked, rather than marked in the wrong place.
-- **A click** that selected nothing is said as a place in the text only while something is marked (the document read
-  aloud), so an ordinary click asks the host nothing more. It moves the person's cursor there as well, as a click in
-  the editor does while it reads (0254).
+- **An ⌥-click** is said as a place in the text only while something is marked (the document read aloud), and is not
+  passed to LibreOffice: as in the editor (0692), a document written in keeps a plain click for its cursor, so the
+  person can write while it reads, and ⌥-click moves the reading. An ordinary click asks the host nothing more.
 - **A place brought into view** scrolls the pages to its line.
 - What is said is the text whole: LibreOffice's text has no running heads, page numbers or notes in it.
 
 **The format contract's 4.8**: `FilePlaces.live`.
 
 **Tests**: in the browser, where LibreOffice is on the computer (as the other Office specs): a Word document read aloud
-from a passage selected with the keys, the sentence and the word marked over its page, a click on its third paragraph
+from a passage selected with the keys, the sentence and the word marked over its page, an ⌥-click on its third paragraph
 moving the reading there, the marks gone once it stops (`read-aloud.spec.ts`). The reading view's requests, and that
 nothing of them reaches the person's view, were tried against LibreOffice itself in the probe.
 

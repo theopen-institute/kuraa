@@ -346,8 +346,12 @@ paragraphs faded, as you choose in Settings › Components › Composition mode
 ## Read Aloud
 
 **Read Aloud** (⌥⌘R, or the document's ⋯ menu) reads the document from the cursor, the sentence being said
-shaded and each word marked as it is said; again pauses. A click on a word while reading goes there, and the
-player at the foot of the page steps a sentence back or forward and sets the speed and the voice. The desktop app
+shaded and each word marked as it is said; again pauses. You can write while it reads: a click puts the cursor, and
+the voice goes on where it was. **⌥-click** (Alt-click) on a word moves the reading there, the cursor staying where it
+is; once you have put the cursor away from the reading, the player offers **Read from the cursor**, and a selection
+**Read from here** (on a phone, hold a word). Writing away from the reading stops the page following it; **Back to the
+reading** brings it back ([0692](../decisions/0692-the-cursor-and-the-reading-apart.md)). The player at the foot of the
+page steps a sentence back or forward and sets the speed and the voice. The desktop app
 reads with the Mac's own voices (the premium and enhanced ones you have installed in System Settings ›
 Accessibility › Spoken Content), a browser with its own. **Kokoro**'s natural voices read on this computer,
 nothing sent away: the player offers them while it reads (a download of 200 MB, kept once per computer and listed
@@ -359,14 +363,14 @@ first, for each workspace, saying what the service says it does with it. Kokoro 
 switched for you in Settings › Components: read aloud gathers their voices
 ([0427](../decisions/0427-run-kits-kinds-become-brokers-points.md)).
 A PDF is read from a passage you select in it (**Read
-Aloud** beside the selection), less its running heads, page numbers, footnotes, captions, equations, references and
+Aloud** beside the selection; a click on a word there moves the reading), less its running heads, page numbers, footnotes, captions, equations, references and
 numeric citations ([0254](../decisions/0254-read-aloud-and-voices.md)). An EPUB is read the same way, from a
-passage you select, chapter after chapter, its pages turned as the reading goes on; its notes and the numbers calling
-them, page numbers, tables and figure captions are left out, as are the chapters a book keeps apart from its reading
-order ([0693](../decisions/0693-books-and-office-documents-read-aloud.md)). So is a Word or OpenDocument text
-document, as it stands while you edit it: select a passage and choose **Read Aloud**; its words are marked over its
-pages as they are said, and a click moves the reading (and your cursor) there. Spreadsheets and presentations are not
-read aloud.
+passage you select, chapter after chapter, its pages turned as the reading goes on, a click on a word moving it; its
+notes and the numbers calling them, page numbers, tables and figure captions are left out, as are the chapters a book
+keeps apart from its reading order ([0693](../decisions/0693-books-and-office-documents-read-aloud.md)). So is a Word
+or OpenDocument text document, as it stands while you edit it: select a passage and choose **Read Aloud**; its words
+are marked over its pages as they are said. As in the editor, a click puts your cursor only, so you can write while it
+reads, and ⌥-click on a word moves the reading there. Spreadsheets and presentations are not read aloud.
 
 ## Word counts and targets
 

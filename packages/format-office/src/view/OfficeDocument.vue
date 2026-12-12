@@ -810,6 +810,18 @@ function onMouseDown(e: MouseEvent) {
   if (!sizer.value || e.button > 2) return;
   e.preventDefault();
   input.value?.focus({ preventScroll: true });
+  // ⌥-click while the document is read aloud: the reading moved there, the cursor left where it is (0692), so
+  // LibreOffice is not told of it.
+  if (e.button === 0 && e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey && places?.marking()) {
+    const up = (u: MouseEvent) => {
+      window.removeEventListener('mouseup', up);
+      if (Math.hypot(u.clientX - e.clientX, u.clientY - e.clientY) >= 4) return;
+      const at = twipsAt(u);
+      void places?.pointed(at.x, at.y);
+    };
+    window.addEventListener('mouseup', up);
+    return;
+  }
   dragging = true;
   send({ kind: 'mouse', type: 'down', ...twipsAt(e), count: Math.max(1, e.detail), buttons: buttonOf(e.button), modifier: modifiersOf(e) });
   const move = (m: MouseEvent) => {
@@ -821,8 +833,8 @@ function onMouseDown(e: MouseEvent) {
     window.removeEventListener('mouseup', up);
     const at = twipsAt(u);
     send({ kind: 'mouse', type: 'up', ...at, count: Math.max(1, e.detail), buttons: buttonOf(e.button), modifier: modifiersOf(u) });
-    // A click, not a drag: its place in the text (0693: a click moving the reading).
-    if (e.button === 0 && e.detail === 1 && Math.hypot(u.clientX - e.clientX, u.clientY - e.clientY) < 4) void places?.clicked(at.x, at.y);
+    // A click, not a drag: a mark under it said (0693).
+    if (e.button === 0 && e.detail === 1 && Math.hypot(u.clientX - e.clientX, u.clientY - e.clientY) < 4) places?.clicked(at.x, at.y);
   };
   window.addEventListener('mousemove', move);
   window.addEventListener('mouseup', up);

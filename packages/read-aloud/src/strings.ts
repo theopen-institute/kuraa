@@ -2,7 +2,7 @@
 export const S = {
   label: 'Read aloud',
   menu: 'Read Aloud',
-  help: 'Reads the document aloud from the cursor, marking each word as it is said; again to pause. A click on a word while reading goes there.',
+  help: 'Reads the document aloud from the cursor, marking each word as it is said; again to pause. While it reads, you can write: a click puts the cursor, ⌥-click on a word moves the reading there.',
   player: 'Reading aloud',
   play: 'Read',
   pause: 'Pause',
@@ -12,6 +12,9 @@ export const S = {
   voice: 'Voice',
   stop: 'Stop reading',
   follow: 'Back to the reading',
+  /** The reading moved to where the person put the cursor (0692): in the player, and beside a selection. */
+  fromCursor: 'Read from the cursor',
+  fromHere: 'Read from here',
   starting: 'Starting…',
   /** The providers of the voices that name none of their own, as the voice list groups them. */
   own: { system: 'System', browser: 'Browser' },

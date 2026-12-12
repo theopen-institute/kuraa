@@ -159,16 +159,26 @@ export class OfficePlaces {
     for (const fn of this.selectionListeners) fn(s);
   }
 
-  /**
-   * A click on the pages that selected nothing (twips): a mark under it said; and, while something is marked (the
-   * document read aloud), its place in the text asked for and said (a click otherwise asks the host nothing).
-   */
-  async clicked(x: number, y: number): Promise<void> {
+  /** Whether something is marked over the pages now (the document read aloud). */
+  marking(): boolean {
+    return this.drawn.some((d) => d.rects.length);
+  }
+
+  /** A click on the pages that selected nothing (twips): a mark under it said. The cursor's, otherwise (0692). */
+  clicked(x: number, y: number): void {
     for (const { layer, mark, rects } of this.drawn) {
       const hit = rects.find((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
       if (hit) for (const fn of this.clickListeners) fn(layer, mark.id, this.onScreen(hit));
     }
-    if (!this.pointListeners.size || !this.drawn.some((d) => d.rects.length)) return;
+  }
+
+  /**
+   * A place pointed at to move the reading there (twips): an ⌥-click while something is marked, which the view keeps
+   * from LibreOffice so that the cursor stays where the person writes (0692: in a document written in, a click is the
+   * cursor's, ⌥-click the reading's). Its place in the text asked for, and said.
+   */
+  async pointed(x: number, y: number): Promise<void> {
+    if (!this.pointListeners.size || !this.marking()) return;
     const at = await this.ask<{ offset: number }>('POST', 'read-offset', { x, y });
     if (at) for (const fn of this.pointListeners) fn(at.offset);
   }

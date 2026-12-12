@@ -801,7 +801,11 @@ test('at a phone’s width (0679): Open in offers what differs there, a sheet cl
     const data = new DataTransfer();
     const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0));
     data.items.add(new File([png], 'image.png', { type: 'image/png' }));
-    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+    // Its data set on the event itself: Firefox gives a paste made by a page an empty clipboard of its own, whatever it is
+    // made with (a person's paste carries the picture).
+    const paste = new ClipboardEvent('paste', { bubbles: true, cancelable: true });
+    Object.defineProperty(paste, 'clipboardData', { value: data });
+    el.dispatchEvent(paste);
   });
   await expect(page.getByTestId(`set-row:${folder}/screenshot.md`)).toBeVisible();
   const date = new Date().toISOString().slice(0, 10);

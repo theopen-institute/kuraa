@@ -124,7 +124,7 @@ ask which folder of the workspace it goes into; that is where a notebook is brou
 ([decision 0569](../decisions/0569-a-notebook-brought-in-from-devices-only.md)). **↔** beside the tablet's name links all of it to a folder of the
 workspace (*My reMarkable*), and **↔** on a folder's row links that folder: what is in it comes in, and is renamed,
 moved and taken away as it is on the tablet, notebooks as linked documents, PDFs and EPUBs as small documents naming
-them (open them from Devices). With *Change it from Kuraa* on (below), what you change in that folder goes to the
+them (**Open the PDF** in the bar above one shows it from the tablet, [decision 0668](../decisions/0668-a-tablets-pdf-opened-from-its-document.md)). With *Change it from Kuraa* on (below), what you change in that folder goes to the
 tablet: a document or folder renamed or moved is renamed or moved there, one deleted goes to the tablet's trash, and a
 document you make there becomes a notebook with your typed text; if the tablet changed it too, the tablet's version
 is kept. With it off, what you change there is put back as the tablet has it. A document moved out of the folder is

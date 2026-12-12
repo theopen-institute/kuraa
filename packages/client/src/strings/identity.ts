@@ -207,19 +207,12 @@ export const identityStrings = {
     stop: 'Stop',
   }, 'pairing'),
 
-  // Confirming a change with the passkey, signed in on a server (0174, step 2).
   /** An act needing your identity's key, where a server keeps it (0611, 0702: no line is pasted any more). */
   identityLine: messages('core', {
     /** Where a server keeps your identity (0611): its key lent for this act, by your passkey used on its page (0643). */
     accountTitle: 'Confirm with your passkey',
     accountAbout: (server: string, email: string) => `${server} keeps your identity, and this needs its key. Confirm it is you with your passkey on ${server}’s page (${email}): it lends the key to this device for this alone, and it is kept nowhere.`,
   }, 'identityLine'),
-
-  present: messages('core', {
-    title: 'Confirm with your passkey',
-    about: 'Changes to who is in the workspace are signed with a key only your passkey unlocks.',
-    confirm: 'Confirm with passkey',
-  }, 'present'),
 
   /** Your identity in a server's control (0611): an account, signed in to with a passkey on the server's page (0643), and Move… both ways. */
   serverAccount: messages('core', {

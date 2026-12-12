@@ -1,16 +1,12 @@
 // Signing in to a Kuraa server from a browser (docs/decisions/0170-signing-in-to-a-server-from-a-browser.md):
-// with a passkey; the first time, approved by the person's Kuraa app (a short code), or joining from
-// an invite link (their identity made on the server, their recovery key made here and kept by them);
-// a lost passkey replaced with that recovery key. Accounts here (0611, 0643): signed in to by their passkey, made once
-// their address is proved, and approving what the Kuraa app asks to do as them. And, signed in (/auth/account), their
-// passkeys, approving another browser, and signing out. Plain DOM: this page is small, and runs before the app.
+// with a passkey; the first time, made by the link the Kuraa app gives as it makes this server one of the person's
+// devices (0702), or by an account here. Accounts (0611, 0643): signed in to by their passkey, made once their address
+// is proved, and approving what the Kuraa app asks to do as them. And, signed in (/auth/account), their passkeys, and
+// signing out. Plain DOM: this page is small, and runs before the app.
 import './auth.css';
 import { browserSupportsWebAuthn, startAuthentication, startRegistration, type PublicKeyCredentialCreationOptionsJSON, type PublicKeyCredentialRequestOptionsJSON, type RegistrationResponseJSON } from '@simplewebauthn/browser';
-import { newRecoveryKey, parseRecoveryLine, recoveryLine, type RecoveryKey } from './recoveryKey.js';
-import { identityId, incept, keyFromSecret, newKey, PRF_SALT, rotate, seal, sealingKey, unlock, vouchFor, vouchPresent, type KeyEvent, type Unsealed } from './identity.js';
-import { makeBrowserStorage } from '@kuraa-writer/feature-kit/storage';
-import { TAB_KEYS, openKeys } from './present.js';
-import { forgetSignedOut, forgetUnscoped, retired } from './signout.js';
+import { newRecoveryKey, recoveryLine, type RecoveryKey } from './recoveryKey.js';
+import { forgetSignedOut, forgetUnscoped } from './signout.js';
 
 const root = document.getElementById('auth')!;
 let server: { name: string; domain: string; signedIn: boolean; accounts?: { domains: string[] | null; byInvitation?: boolean } | null } ={ name: 'this server', domain: location.hostname, signedIn: false };
@@ -61,22 +57,9 @@ function passkeyProblem(e: unknown): string {
   return browser ? `${said}. The browser said: ${browser}` : said;
 }
 
-/**
- * Make a passkey, by the server's options. Their PRF request (`prf: {}`, 0174) is given its input here, as
- * `unlock` asks with it: Windows refuses a passkey asked for PRF with no input (UnknownError, as Firefox there
- * asks Windows Hello). A secret the authenticator gives back for it is dropped from what goes to the server, which
- * must never have it: only whether the passkey has PRF is kept.
- */
-async function createPasskey(options: PublicKeyCredentialCreationOptionsJSON): Promise<RegistrationResponseJSON> {
-  const ext = options.extensions as Record<string, unknown> | undefined;
-  const optionsJSON = ext && 'prf' in ext ? { ...options, extensions: { ...ext, prf: { eval: { first: PRF_SALT } } } as typeof options.extensions } : options;
-  const response = await startRegistration({ optionsJSON });
-  const results = response.clientExtensionResults as Record<string, unknown>;
-  if (results.prf) {
-    const enabled = (results.prf as { enabled?: unknown }).enabled;
-    response.clientExtensionResults = { ...results, prf: typeof enabled === 'boolean' ? { enabled } : {} } as typeof response.clientExtensionResults;
-  }
-  return response;
+/** Make a passkey, by the server's options. */
+function createPasskey(options: PublicKeyCredentialCreationOptionsJSON): Promise<RegistrationResponseJSON> {
+  return startRegistration({ optionsJSON: options });
 }
 
 /**
@@ -139,17 +122,10 @@ function start(): void {
       button('I use the Kuraa app', fromApp, { testid: 'auth-pair' }),
       // An account here (0611, 0643): this server keeps the identity, and approves this browser itself.
       server.accounts ? button('I have an account here', byAccount, { testid: 'auth-account' }) : null,
-      button('I have an invite link', join, { testid: 'auth-join' }),
     ),
     el('hr'),
-    el('p', { className: 'muted' }, 'Lost your passkey? ', button('Use your recovery key', recover, { link: true, testid: 'auth-recover' })),
+    el('p', { className: 'muted', textContent: 'Lost your passkey? Make a new link in the Kuraa app, or with your account’s email address.' }),
   );
-}
-
-/** Keys kept for this tab alone (0173: the seat's tab storage), where they cannot be sealed. */
-async function keepForTab(keys: Unsealed): Promise<void> {
-  const { seat } = await call<{ seat: string }>('/me');
-  makeBrowserStorage({ scope: seat, shared: false }).tab.set(TAB_KEYS, JSON.stringify(keys));
 }
 
 // --- Accounts here, by passkey (0643) ----------------------------------------
@@ -487,8 +463,8 @@ function fromApp(): void {
 // --- An account here (0611) -------------------------------------------------
 //
 // Where this server keeps accounts, and so the identities of those who made one: the account's passkey (0643), and the
-// identity kept here approves this browser as the app would approve its code (its key for changes too); that passkey
-// signs in here from then on. No passkey on this device (or one lost): one made by the account's address, proved by a
+// identity kept here vouches for the key of its person's seat, as for any device of theirs (0702); that passkey signs in
+// here from then on. No passkey on this device (or one lost): one made by the account's address, proved by a
 // passcode. Signed in for this visit alone on a shared computer, where no passkey is made.
 
 function byAccount(): void {
@@ -520,83 +496,7 @@ async function signedInByAccount(by: () => Promise<AccountSignedIn>): Promise<vo
   intoApp();
 }
 
-// --- Joining from an invite link (someone who only uses a browser) -----------
-//
-// Their identity is made here (0174, step 2): its key, a recovery key kept by them, and a present key that signs
-// changes to the workspace; the server is given only their public halves and what they sign, and keeps the keys
-// only as this browser seals them with the passkey.
-
-function join(): void {
-  const err = errorLine();
-  const link = el('textarea', { id: 'invitation', placeholder: 'kuraa-invite:…', spellcheck: false, dataset: { testid: 'auth-invitation' } });
-  const name = el('input', { id: 'name', autocomplete: 'name', dataset: { testid: 'auth-name' } });
-  const go = button('Continue', () => undefined, { primary: true, testid: 'auth-join-continue' });
-  go.onclick = busy(go, err, async () => {
-    const who = name.value.trim();
-    if (!link.value.trim() || !who) throw new Error('Your invite link and your name, please.');
-    const { ask, options, seatKey } = await call<{ ask: string; options: PublicKeyCredentialCreationOptionsJSON; seatKey: string }>('/join', { invitation: link.value.trim(), name: who, shared });
-    const response = await createPasskey(options);
-    // Made here, kept by you: only their public halves, and what they sign, go to the server.
-    const identity = await newKey();
-    const recovery = await newKey();
-    const present = await newKey();
-    const icp = await incept(identity, recovery.publicKey);
-    const id = await identityId(icp);
-    const seatVouch = await vouchFor(identity, id, [icp], who, seatKey, true);
-    const pv = await vouchPresent(identity, id, [icp], who, present);
-    show(el('h1', { textContent: 'Joining…' }), el('p', { className: 'muted', textContent: 'Copying the workspace to your place on this server. This can take a moment.' }));
-    try {
-      const done = await keptOrForgotten(options, response, () => call<{ name: string; credential: string }>('/join/finish', { ask, response, events: [icp], seatVouch, present: { key: pv.key, proof: pv.proof, keyProof: pv.keyProof } }));
-      // The recovery key first (0473 M5): until the passkey seals them, the keys are in this page alone, and with it
-      // a page closed or a sealing refused loses nothing that cannot be recovered.
-      const keys: Unsealed = { v: 1, id, identity: identity.secretKey, present: present.secretKey };
-      saveRecoveryKey(done.name, recovery, [icp], 'Joined', { label: 'Continue', testid: 'auth-open', run: async () => lockKeys(done.credential, keys, intoApp) });
-    } catch (e) {
-      join();
-      document.querySelector('.error')!.textContent = (e as Error).message;
-    }
-  });
-  show(
-    el('h1', { textContent: 'Join with an invite link' }),
-    el('p', { className: 'muted', textContent: 'Someone in a workspace on this server gave you a link. Your place here is made for you, with a passkey to sign in by.' }),
-    el('label', { htmlFor: 'invitation', textContent: 'Invite link' }), link,
-    el('label', { htmlFor: 'name', textContent: 'Your name, as others will see it' }), name,
-    el('div', { className: 'stack' }, go, err),
-    button('Back', start, { link: true }),
-  );
-}
-
-/**
- * Your keys sealed by the passkey just made (0174, step 2): its PRF secret, given with one more touch, so the
- * server keeps them only as it cannot read them. A passkey without PRF cannot: then changes to who is in the
- * workspace and who reads what wait for one that can (or the Kuraa app).
- */
-function lockKeys(credential: string, keys: Unsealed, then: () => void): void {
-  const err = errorLine();
-  const go = button('Keep my keys with this passkey', () => undefined, { primary: true, testid: 'auth-lock-keys' });
-  go.onclick = busy(go, err, async () => {
-    const got = await unlock([credential]);
-    if (!got) {
-      err.textContent = 'This passkey cannot keep keys here (it has no PRF). Your key is kept in this tab until you close it; after that, changing who is in the workspace or who reads what needs a passkey that can, or the Kuraa app.';
-      skip.hidden = false;
-      return;
-    }
-    await call('/vault', { credential: got.credential, sealed: await seal(await sealingKey(got.prf), keys) });
-    then();
-  });
-  const skip = button('Go on', () => void keepForTab(keys).then(then), { link: true, testid: 'auth-lock-skip' });
-  skip.hidden = true;
-  show(
-    el('h1', { textContent: 'Keep your keys with your passkey' }),
-    el('p', { textContent: 'Changes to who is in a workspace and who reads what are signed by a key of yours, made in this browser. Your passkey locks it, so this server keeps it without being able to use it.' }),
-    el('div', { className: 'stack' }, go, err, skip),
-  );
-}
-
-/**
- * The recovery key, shown once: kept by the person, never sent. `then`: what its button does once it is saved (a
- * recovery's passkey, made only after: 0453, H3); none, it opens Kuraa.
- */
+/** An account's recovery key, shown once: kept by the person, never sent (0702). `then`: what its button does once it is saved. */
 function saveRecoveryKey(name: string, key: RecoveryKey, events: unknown[], heading: string, then?: { label: string; testid: string; run: () => Promise<void> }): void {
   const line = recoveryLine(name, key, events);
   const saved = el('input', { type: 'checkbox', id: 'saved', dataset: { testid: 'auth-saved' } });
@@ -617,7 +517,7 @@ function saveRecoveryKey(name: string, key: RecoveryKey, events: unknown[], head
   });
   show(
     el('h1', { textContent: `${heading}, ${name}` }),
-    el('p', {}, el('strong', { textContent: 'Save your recovery key.' }), ' If you lose your passkey, it gets you back in, here or in the Kuraa app. It is shown only now: this server never had it.'),
+    el('p', {}, el('strong', { textContent: 'Save your recovery key.' }), ' If you lose your account, it gets your identity back, in the Kuraa app. It is shown only now: this server never had it.'),
     el('p', { className: 'key', textContent: line, dataset: { testid: 'auth-recovery-key' } }),
     el('div', { className: 'row' }, copy, download),
     el('p', { className: 'muted', textContent: 'Keep it somewhere safe, such as a password manager or a printout. Anyone who has it can take over your identity.' }),
@@ -626,74 +526,16 @@ function saveRecoveryKey(name: string, key: RecoveryKey, events: unknown[], head
   );
 }
 
-// --- A lost passkey, replaced with the recovery key --------------------------
-//
-// Recovered here (0174, step 2): the recovery key, which never leaves this browser, becomes the identity's key, a
-// new recovery key and present key are made, and the server is given the identity's log and what they sign. An
-// identity the server kept before (0170) leaves it so.
-
-function recover(o: { heading?: string; about?: string } = {}): void {
-  const err = errorLine();
-  // Made once for this page (0453, H3): a recovery begun again (a passkey refused) keeps the recovery key already shown
-  // to save, as nothing is taken until its passkey is made.
-  let made: { next: RecoveryKey; present: Awaited<ReturnType<typeof newKey>> } | null = null;
-  const line = el('textarea', { id: 'line', placeholder: 'kuraa-recovery:…', spellcheck: false, dataset: { testid: 'auth-recovery-line' } });
-  const go = button('Continue', () => undefined, { primary: true, testid: 'auth-recover-continue' });
-  go.onclick = busy(go, err, async () => {
-    const was = parseRecoveryLine(line.value);
-    const key = await keyFromSecret(was.secretKey);
-    const id = await identityId(was.events[0] as Extract<KeyEvent, { t: 'icp' }>);
-    const { seatKey } = await call<{ seatKey: string }>('/recover/seat', { id });
-    // The next recovery key, and a new present key, made here like the first: only their public halves are sent.
-    made ??= { next: await newKey(), present: await newKey() };
-    const { next, present } = made;
-    const events = [...was.events, await rotate(was.events, key, next.publicKey, [seatKey])];
-    const seatVouch = await vouchFor(key, id, events, was.name, seatKey, true);
-    const pv = await vouchPresent(key, id, events, was.name, present);
-    const r = await call<{ ask: string; options: PublicKeyCredentialCreationOptionsJSON; name: string }>('/recover', { events, seatVouch, present: { key: pv.key, proof: pv.proof, keyProof: pv.keyProof }, shared });
-    // The new recovery key saved first (0453, H3): once the passkey is made the recovery is taken, and the key used is
-    // spent, so the next must already be kept wherever this page goes after.
-    saveRecoveryKey(r.name, next, events, 'Almost there', {
-      label: 'Make a passkey',
-      testid: 'auth-make-passkey',
-      run: async () => {
-        const response = await createPasskey(r.options);
-        const done = await keptOrForgotten(r.options, response, () => call<{ credential: string }>('/recover/finish', { ask: r.ask, response }));
-        lockKeys(done.credential, { v: 1, id, identity: key.secretKey, present: present.secretKey }, intoApp);
-      },
-    });
-  });
-  show(
-    el('h1', { textContent: o.heading ?? 'Use your recovery key' }),
-    el('p', { className: 'muted', textContent: o.about ?? 'For someone who joined this server from an invite link. It stays in this browser: the server never sees it. If you use the Kuraa app, recover your identity there, then sign in from it.' }),
-    el('label', { htmlFor: 'line', textContent: 'Recovery key' }), line,
-    el('div', { className: 'stack' }, go, err),
-    button('Back', start, { link: true }),
-  );
-}
-
 // --- Signed in: your sign-in here ------------------------------------------
 
-interface Me { name: string; kind: string; passkeys: { id: string; label: string; created: number; lastUsed: number | null }[]; sessions: number; server: string; seat: string; shared: boolean; confirmed: boolean }
-
-/** Give a new passkey this browser's keys (0174): opened (kept for this tab, or with a passkey that has them), sealed anew. */
-async function keysFor(credential: string, seat: string, err: HTMLElement): Promise<void> {
-  const keys = await openKeys(makeBrowserStorage({ scope: seat, shared: false }).tab).catch(() => null);
-  if (!keys) return;
-  const fresh = await unlock([credential]);
-  if (!fresh) {
-    err.textContent = 'The new passkey signs you in, but cannot keep keys here (it has no PRF).';
-    return;
-  }
-  await call('/vault', { credential, sealed: await seal(await sealingKey(fresh.prf), keys) });
-}
+interface Me { name: string; passkeys: { id: string; label: string; created: number; lastUsed: number | null }[]; sessions: number; server: string; seat: string; shared: boolean; confirmed: boolean }
 
 async function account(note = ''): Promise<void> {
   const me = await call<Me>('/me');
   const err = errorLine();
   err.textContent = note;
   const day = (t: number | null) => (t ? new Date(t).toLocaleDateString() : 'never');
-  // What changes how they sign in here (a passkey added or removed, a browser approved): never on a shared computer,
+  // What changes how they sign in here (a passkey added or removed): never on a shared computer,
   // and elsewhere with their passkey used lately, which the server asks for again after a few minutes.
   const open = !me.shared && me.confirmed;
   /** The server asking for their passkey again: this view, with the button that does. */
@@ -713,15 +555,11 @@ async function account(note = ''): Promise<void> {
     const asked = await call<{ ask: string; options: PublicKeyCredentialCreationOptionsJSON }>('/passkeys', {}).catch(unconfirmed);
     if (!asked) return;
     const response = await createPasskey(asked.options);
-    const { credential } = await keptOrForgotten(asked.options, response, () => call<{ credential: string }>('/passkeys/finish', { ask: asked.ask, response }));
-    // Your keys in this browser (0174): the new passkey given them too, opened first with one that has them.
-    if (me.kind !== 'held') await keysFor(credential, me.seat, err);
+    await keptOrForgotten(asked.options, response, () => call('/passkeys/finish', { ask: asked.ask, response }));
     await account();
   });
   // What was kept in this browser for them goes too (0173).
-  // A present key kept for this tab alone revoked by its own word as it goes, as the app's Sign out does (0473 L8).
-  const out = button('Sign out', () => void retired(makeBrowserStorage({ scope: me.seat, shared: false }).tab)
-    .then((present) => call('/signout', present ? { present } : {}))
+  const out = button('Sign out', () => void call('/signout', {})
     .then(() => forgetSignedOut(me.seat)).then(() => location.replace('/auth/')), { testid: 'auth-signout' });
   const others = button('Sign out everywhere else', () => void call('/signout-others', {}).then(() => account()));
   show(
@@ -732,17 +570,10 @@ async function account(note = ''): Promise<void> {
       el('span', {}, p.label, el('br'), el('span', { className: 'muted', textContent: `Made ${day(p.created)}, last used ${day(p.lastUsed)}` })),
       open && me.passkeys.length > 1 ? button('Remove', () => void call(`/passkeys/${encodeURIComponent(p.id)}`, undefined, 'DELETE').then(() => account(), unconfirmed).catch((e: Error) => { err.textContent = e.message; })) : null,
     ))),
-    // Not on a shared computer, where the next person at it could add theirs, or approve their own browser: the server
-    // refuses them there too.
+    // Not on a shared computer, where the next person at it could add theirs: the server refuses it there too.
     me.shared ? el('p', { className: 'muted', textContent: 'Signed in as on a shared computer: add or remove passkeys from a computer or phone of your own.' })
       : open ? add
         : el('div', { className: 'stack' }, el('p', { className: 'muted', textContent: 'To add or remove a passkey, confirm it’s you with your passkey.' }), confirm),
-    // An identity this server kept (0170), taken into the browser with the recovery key (0174, step 2).
-    ...(me.kind === 'held' ? [
-      el('h2', { textContent: 'Your identity' }),
-      el('p', { className: 'muted', textContent: 'This server keeps your identity, so whoever runs it could change who is in your workspaces in your name. Take it into your browser with your recovery key: it never comes here.' }),
-      button('Take it into my browser', () => recover({ heading: 'Take your identity into your browser', about: 'Your recovery key stays in this browser. Afterwards your keys are locked by your passkey, and this server cannot change who is in a workspace in your name. You are signed out everywhere, and make a new passkey.' }), { testid: 'auth-take-identity' }),
-    ] : []),
     err,
     el('hr'),
     el('div', { className: 'row' }, out, others),

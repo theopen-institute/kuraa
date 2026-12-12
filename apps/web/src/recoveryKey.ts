@@ -4,7 +4,7 @@
 // (`kuraa-recovery:…`, peers/person.ts recoveryLine), to keep somewhere safe; with it, a lost
 // passkey is replaced, here or on any computer.
 import { keygenAsync } from '@noble/ed25519';
-import type { KeyEvent } from './identity.js';
+import type { KeyEvent } from '@kuraa-writer/kernel';
 import { base64url, fromBase64url, hex } from './bytes.js';
 
 /** A key pair as the host keeps keys (libsodium's layout): the secret half is the seed and the public half, 64 bytes. */

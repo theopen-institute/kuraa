@@ -213,12 +213,11 @@ workspaces, holding only what they may read. There is no open sign-up and no pas
   workspaces, once the server is among their servers. Removing it from their devices ends its seat there;
 - someone with the Kuraa app and no role on the server does the same from **Settings › You › Add a device… › A
   browser, on a server**, by the server's address; the sign-in page's **I use the Kuraa app** says how;
-- someone with only a browser chooses **I have an invite link** (a link for a workspace the server
-  holds), and keeps the recovery key their browser makes, which the server never has (shown first, before their
-  passkey locks their keys, so a page closed halfway loses nothing it cannot give back): with it, a lost
-  passkey is replaced (**Use your recovery key**: the new recovery key is shown to save first, and the
-  recovery is taken only once the new passkey is made, so one given up halfway changes nothing);
-- after that, their passkey; another browser, a passkey the platform syncs, or a new link from the app.
+- someone with only a browser has an account on a server that keeps accounts (below), and chooses **I have an
+  account here**: its passkey, and the identity the server keeps vouches for their seat's key. A browser no longer
+  holds an identity or keys of its own ([0702](../decisions/0702-one-holder-and-devices.md));
+- after that, their passkey; another browser, a passkey the platform syncs, or a new link from the app (or, with an
+  account, a passkey made by a passcode to its address).
 
 The server keeps a key that signs as each person signed in to it, so whoever runs it could make
 changes in their name; anyone may block their seat under their computers, as a lost laptop is.
@@ -229,9 +228,9 @@ read it too: your servers' pairings, the credentials your computers share, and w
 says what it may and that the rest is not available while signed in to a server: **Settings › You › Your servers**
 names the server you are on, your role there, and how many other servers you paired; a feature's key it cannot keep
 (Header art's Unsplash key) says whether your computers share one; one it keeps (a backup's token, a tablet's pairing)
-is kept for that server only: where your computers share one, **Copy from your computers** copies theirs there, opened by your browser with your passkey ([0587](../decisions/0587-a-credential-copied-to-a-seat-from-your-computers.md)). Your workspaces are opened by your browser itself, with your passkey, once one of your
-computers has sealed it the key to them ([0583](../decisions/0583-a-browser-opens-your-workspaces-itself.md)); until
-then they are asked of your computers ([0467](../decisions/0467-a-seat-asks-your-computers-for-your-workspaces.md)).
+is kept for that server only. A browser no longer opens any of it itself, having no key of its own
+([0702](../decisions/0702-one-holder-and-devices.md), which ends 0583's and 0587's browser part): your workspaces are
+asked of your computers ([0467](../decisions/0467-a-seat-asks-your-computers-for-your-workspaces.md)).
 
 HTTPS is needed (passkeys need it, and a fixed domain), in one of three ways:
 

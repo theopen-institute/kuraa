@@ -106,24 +106,6 @@ export interface Shell {
     shared?: boolean;
     account(): void;
     signOut(): void;
-    /**
-     * Sign with this browser's present key (0174), opened by the person's passkey here: what the seat asked each of
-     * their keys to sign (hex, by key); which key, and its signature (hex). Absent where they have none at all.
-     */
-    signPresent?(messages: Record<string, string>): Promise<{ key: string; signature: string }>;
-    /** As `signPresent` where no passkey is needed for it (opened lately, or kept for the tab); null where it is. */
-    signPresentQuietly?(messages: Record<string, string>): Promise<{ key: string; signature: string } | null>;
-    /**
-     * This browser's box key (0583), for your settings to say, so your computers seal your settings key to it: its
-     * present key, the box key and the present key's signature over it (hex). Opened by the passkey, as `signPresent`.
-     */
-    presentBox?(quiet?: boolean): Promise<{ key: string; box: string; proof: string } | null>;
-    /**
-     * Your settings key, as your computers sealed it to this browser's box (0583): what is sealed to each of your keys
-     * (by key); the key (hex), or null where none sealed opens here. Opened by the passkey, as `signPresent`; `quiet`,
-     * only where no passkey is needed for it (null where it is).
-     */
-    openSettingsKey?(sealedFor: Record<string, string>, quiet?: boolean): Promise<string | null>;
   };
 }
 

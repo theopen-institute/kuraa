@@ -1,7 +1,6 @@
 // The host's HTTP API (api.ts's): a workspace's host, asked over HTTP, and its change feed over a WebSocket.
 import type { ChunkRef, RunRecord } from '@kuraa-writer/run-kit';
 import type { AccountAskFor, AccountGrant, AccountPasskeys, AccountServer, DeviceAsking, LostCredential, PersonInfo, ServerAccountInfo } from './shell.js';
-import { inFlightWhile } from './presentSigning.js';
 import { ACCOUNT_GRANT_HEADER, identityHeaders, identityLineFor } from './identityLine.js';
 import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type FeatureStatus, type Json, type RouteDef, type SlotChoices } from '@kuraa-writer/feature-kit';
 import type { NamedStyle, NamedTheme } from '@kuraa-writer/theme-kit';
@@ -45,8 +44,7 @@ export class HostApi {
         ...init,
         headers: { authorization: `Bearer ${this.token}`, 'content-type': 'application/json', ...(init.headers ?? {}) },
       });
-      // A change (0174): it may wait for the person's present key, which the page is told to look for meanwhile.
-      res = await (init.method && init.method !== 'GET' && !path.startsWith('/hub/api/signing') ? inFlightWhile(asked) : asked);
+      res = await asked;
     } catch (err) {
       throw new ApiError(0, `Cannot reach the host at ${this.baseUrl}: ${(err as Error).message}`);
     }
@@ -413,8 +411,7 @@ export class HostApi {
     let res: Response;
     try {
       const asked = fetch(url, { method: def.method, headers, ...(body !== undefined ? { body } : {}), ...(input.signal ? { signal: input.signal } : {}) });
-      // A change (0174): it may wait for the person's present key, as the API's own changes do.
-      res = await (def.method !== 'GET' ? inFlightWhile(asked) : asked);
+      res = await asked;
     } catch (e) {
       if ((e as Error).name === 'AbortError') throw e;
       throw new RouteError('unavailable', `Cannot reach the host at ${this.baseUrl}: ${(e as Error).message}`, 0);

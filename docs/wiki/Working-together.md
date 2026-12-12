@@ -271,9 +271,9 @@ person [create | recovery [saved] | recover <recovery key> | revoke <key>]`;
 **Your settings follow you** ([0205](../decisions/0205-your-settings-kept-in-step.md)): your name,
 email and colour, whether your name goes in the files you export, formatting as you type and the features you hid are kept in a workspace of your own,
 `~/.kuraa/you/` beside your identity, shown on no list and kept in step among your computers as any
-workspace is. Each setting is signed by the device of yours that changed it, so a server keeping a copy for your
-browser changes nothing your computers take: a change made in a browser there is signed by that browser's key, asking
-for your passkey where it was not just used, and each computer keeps what it took, so the server cannot hide it either
+workspace is. Each setting is signed by the device of yours that changed it, so a server keeps a copy for your
+browser only as one of your devices: a change made in a browser there is signed by the server's key of yours, as on any
+device ([0702](../decisions/0702-one-holder-and-devices.md)), and each computer keeps what it took, so the server cannot hide it either
 ([0673](../decisions/0673-every-setting-said-by-you.md)); update all your computers together, as a change made on one
 from before this is not taken by the others. `~/.kuraa` is opened by you alone: a host makes it so as it starts, on a Mac and Linux
 ([0579](../decisions/0579-your-folder-opened-by-you-alone.md)). Adding a device of yours takes them to it. The desktop app and `pnpm

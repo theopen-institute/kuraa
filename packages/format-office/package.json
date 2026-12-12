@@ -13,7 +13,7 @@
       "formats": ["office"]
     },
     "requires": {
-      "kuraa.format": "4.0"
+      "kuraa.format": "4.8"
     },
     "may": ["workspace.edit", "network"]
   },

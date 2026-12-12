@@ -1,50 +1,11 @@
 // EPUBs as files of their own (0460): one in the workspace opens from the file list and is read, a page at a time or
 // scrolled, by its contents, its type smaller or larger, never edited; nothing in it runs and nothing it names on the
 // web is fetched; a locked book and a damaged one are said to be so.
-import { expect, test, type Frame, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { crc32 } from 'node:zlib';
 import { E2E } from './env.js';
-
-/** A zip of the files given, stored (not compressed), in their order: what an EPUB is, its `mimetype` first. */
-function zip(files: [name: string, text: string][]): Buffer {
-  const locals: Buffer[] = [];
-  const centrals: Buffer[] = [];
-  let offset = 0;
-  for (const [name, text] of files) {
-    const data = Buffer.from(text, 'utf8');
-    const fileName = Buffer.from(name, 'utf8');
-    const crc = crc32(data);
-    const local = Buffer.alloc(30);
-    local.writeUInt32LE(0x04034b50, 0);
-    local.writeUInt16LE(20, 4);
-    local.writeUInt32LE(crc, 14);
-    local.writeUInt32LE(data.length, 18);
-    local.writeUInt32LE(data.length, 22);
-    local.writeUInt16LE(fileName.length, 26);
-    const central = Buffer.alloc(46);
-    central.writeUInt32LE(0x02014b50, 0);
-    central.writeUInt16LE(20, 4);
-    central.writeUInt16LE(20, 6);
-    central.writeUInt32LE(crc, 16);
-    central.writeUInt32LE(data.length, 20);
-    central.writeUInt32LE(data.length, 24);
-    central.writeUInt16LE(fileName.length, 28);
-    central.writeUInt32LE(offset, 42);
-    locals.push(local, fileName, data);
-    centrals.push(central, fileName);
-    offset += local.length + fileName.length + data.length;
-  }
-  const directory = Buffer.concat(centrals);
-  const end = Buffer.alloc(22);
-  end.writeUInt32LE(0x06054b50, 0);
-  end.writeUInt16LE(files.length, 8);
-  end.writeUInt16LE(files.length, 10);
-  end.writeUInt32LE(directory.length, 12);
-  end.writeUInt32LE(offset, 16);
-  return Buffer.concat([...locals, directory, end]);
-}
+import { chapterWith, zip } from './epubs.js';
 
 const XHTML = (title: string, body: string) => `<?xml version="1.0" encoding="utf-8"?>
 <html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="en"><head><title>${title}</title>
@@ -82,16 +43,6 @@ const write = (path: string, bytes: Buffer | string) => {
   mkdirSync(dirname(join(E2E.dir, path)), { recursive: true });
   writeFileSync(join(E2E.dir, path), bytes);
 };
-
-/** The frame a chapter is drawn in whose text has `words` (foliate-js's frames are in closed shadow roots: found by the page's frames). */
-async function chapterWith(page: Page, words: string): Promise<Frame | undefined> {
-  for (const f of page.frames()) {
-    if (f === page.mainFrame()) continue;
-    const text = await f.evaluate(() => document.body?.textContent ?? '').catch(() => '');
-    if (text.includes(words)) return f;
-  }
-  return undefined;
-}
 
 test('an EPUB of the workspace opens from the file list and is read by its pages and contents, nothing in it run or fetched', async ({ page }) => {
   const tag = Date.now().toString(36);

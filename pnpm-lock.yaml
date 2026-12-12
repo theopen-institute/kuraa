@@ -1327,6 +1327,9 @@ importers:
       '@kuraa-writer/kernel':
         specifier: workspace:*
         version: link:../kernel
+      linkedom:
+        specifier: ^0.18.15
+        version: 0.18.15
 
   packages/format-image:
     dependencies:

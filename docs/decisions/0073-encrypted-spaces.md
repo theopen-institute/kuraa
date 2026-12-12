@@ -1,10 +1,12 @@
 # 0073 · Sealed spaces: kept and passed on by devices that cannot read them (proposed)
 
-**Status: proposed; amended 2026-12-13 after [0702](0702-one-holder-and-devices.md). Nothing here is built.** It adds to
-[0066](0066-permissions-without-a-centre.md) (spaces) and [0072](0072-ranks-devices-and-changes-not-kept.md). Where a
-workspace chooses it, it would change [0110](0110-the-owner-reads-everything.md) (the owner and the workspace's servers
-read every space) and [0687](0687-new-private-file.md) (the owner reads Only-you files). It rests on 0702: only a
-person's holder says which devices are theirs.
+**Status: proposed; amended 2026-12-13 after [0702](0702-one-holder-and-devices.md), its four questions decided by the
+owner the same day (*Decided*). Nothing here is built.** It adds to [0066](0066-permissions-without-a-centre.md)
+(spaces) and [0072](0072-ranks-devices-and-changes-not-kept.md). Once built, it replaces
+[0110](0110-the-owner-reads-everything.md) (the owner and the workspace's servers read every space) and
+[0687](0687-new-private-file.md)'s owner reading Only-you files: the owner reads what they are a reader of, and a
+server reads nothing but the policy, unless a person made it one of their devices. It rests on 0702: only a person's
+holder says which devices are theirs.
 
 ## What was asked
 
@@ -16,8 +18,9 @@ aim was to let servers hold spaces they do not read.
 asked: *"I'm interested in thinking through a model of storage and sync level encryption for spaces. This would remove
 the trust needed for the owner and the delegated server."* Then: *"Would this same encryption mechanism allow for every
 device to be a keeper of spaces they don't access?"*, and *"Could the base repo (not just audience specific spaces) be
-encrypted in this way to prevent a server from reading anything?"* Then: *"write it up as an amended 0073."* What
-follows is the record as amended.
+encrypted in this way to prevent a server from reading anything?"* Then: *"write it up as an amended 0073."* Asked
+the four questions the amended record left open, the owner decided them (*Decided*, below). What follows is the record
+as amended.
 
 ## What it is for
 
@@ -27,8 +30,9 @@ There are two trusts in content today (0702, *Trust in content*), and this answe
   online copy, [0039](0039-online-copy.md)) can carry a private space only by reading it. 0110 made every workspace
   server a reader for that reason.
 - **The owner's.** 0110 has the owner read every space, partly so that the owner's devices carry everything between
-  readers who are never online at the same time. A space sealed for its readers alone ends that. Only-you files would
-  then mean only you, which 0702's *individuals decide about their own data* asks for.
+  readers who are never online at the same time. Every space is sealed for its readers alone, the owner among them
+  only where its audience names them. Only-you files mean only you, which 0702's *individuals decide about their own
+  data* asks for.
 
 It does not answer governing. The owner still admits and removes people, chooses servers and makes admins. What is left
 to trust in an owner is availability: they may remove you or stop keeping the workspace, but they cannot read what is
@@ -97,8 +101,8 @@ So the owner, and any admin:
 |---|---|
 | Add themselves to a space's audience | A proposal to its readers; no key without a reader's yes. |
 | Make a device or server one of a reader's devices, to be sealed for | Cannot: only the person's holder vouches for their devices (0702). This is why sealing rests on 0702. "Sealed for every device of every reader" is only as strong as "only the person decides their devices". |
-| Admit a server as the workspace's host | The server is sealed nothing: for sealed spaces it is a carrier. |
-| Join a group that reads a space | Not settled (*Not decided*): either sealed for automatically, trusting the group's admins as 0110 already says, or a reader confirms each new member. |
+| Admit a server to the workspace | The server is sealed nothing: it is a carrier. |
+| Join a group that reads a space | Sealed for, at once. A group's admins are trusted: who is in a group is what its admins say, and a group that reads a space is read by whoever they put in it (0110 says so where groups are offered). Naming people, not a group, is how readers keep it in their own hands. |
 | Remove people, stop keeping the workspace, or order the policy unfairly | Still possible. These are availability, not reading. |
 
 A reader's own choice of devices remains theirs. A reader who makes a server one of their devices has every space
@@ -125,7 +129,7 @@ the role takes no noun: *"Kept sealed on* server*: it knows who is in the worksp
 - **Snapshots.** From time to time a reader writes a pack of the whole space at the current epoch, signed, after which
   carriers may let go of the packs before it.
 - **A carrier's checks.** A carrier keeps a pack only if it is signed by a device of a current reader, which it can tell
-  from the policy (audiences are named there, *Not decided*). It counts what it keeps against each signer, so a flood
+  from the policy, which servers read (*Decided*). It counts what it keeps against each signer, so a flood
   costs only its maker (0702, principle 6).
 - **Freshness.** A carrier can withhold the latest packs but cannot forge or reorder them. Readers compare the heads of
   each other's pack logs when they meet, so a carrier that held something back is found out.
@@ -155,7 +159,8 @@ So carrying is chosen, not owed:
 - **Each device carries within a budget.** Computers carry by default, up to a size; phones do not. With Hypercore, a
   carrier can hold part of a log and fetch only recent packs.
 - **Each space's readers choose how widely it is carried**: by its readers alone (as today, nothing shown to members), by
-  the workspace's carriers, or by servers alone. The defaults are *Not decided*.
+  the workspace's carriers, or by servers alone. The defaults are *Not decided*. (A space carried by its readers alone
+  is carried by none of the workspace's servers either, unless it is a reader's device.)
 
 ## Rooms through a carrier
 
@@ -165,9 +170,9 @@ and passed on unread. The room's lead, which writes and commits the file, is alw
 
 ## The workspace's own history, sealed
 
-The workspace's own branches can be sealed the same way. They become the space whose audience is everyone in the
-workspace: one key by epoch, lockboxes for every member's devices, a new epoch whenever a member or one of their
-devices leaves. A server holding it is then a carrier of everything, and holds only sealed packs.
+The workspace's own branches are sealed the same way, as servers are carriers of everything (*Decided*). They become
+the space whose audience is everyone in the workspace: one key by epoch, lockboxes for every member's devices, a new
+epoch whenever a member or one of their devices leaves. A server holding it holds only sealed packs.
 
 Content reaches a server by more ways than git. Each would be sealed or kept from it:
 
@@ -180,11 +185,12 @@ Content reaches a server by more ways than git. Each would be sealed or kept fro
 | `records` | membership, vouches (with device names), key events, policy operations, the workspace's secret | the hard part (below) |
 
 **The policy and its records** say who is in the workspace, their names and devices, the groups and audiences, but no
-content. A carrier that settles the policy (an indexer, [0504](0504-the-policy-settled.md)) reads them. One that does
-not read them cannot be an indexer: the indexers return to the owner's devices, with 0504's finding that two indexers
-with one lost stop settling. It would also need a key of its own to find the workspace and admit its devices, without
-the workspace's secret. Which of these a sealed workspace's carriers do is *Not decided*. The first is simpler, and
-says plainly: *"Kept sealed on* server*: it knows who is in the workspace, never what is in it."*
+content. **Servers read them** (*Decided*): a server keeps the policy's key and the workspace's secret, as now, and
+settles the policy as an indexer ([0504](0504-the-policy-settled.md)), admits by links, knows whom to serve and whom to
+refuse, and checks a pack's signer. A server that did not read them could not be an indexer, and the indexers would
+return to the owner's devices, with 0504's finding that two indexers with one lost stop settling; it would also need a
+key of its own to find the workspace. The workspace says plainly: *"Kept sealed on* server*: it knows who is in the
+workspace, never what is in it."*
 
 **Joining while no member is online.** Today a server admits by an invite link and gives the newcomer everything at
 once. A carrier can still admit (a link is a signed record, which it can check), but only a member's device can seal the
@@ -195,21 +201,24 @@ read, which is what a link grants anyway, and the epoch is made anew once the li
 ## What a carrier cannot do
 
 A carrier cannot publish a sealed space, run work for it (0368), search it, compile it, merge it, lead its rooms, or
-serve browser sessions for it. The exception is a server that a reader made one of their devices: for that reader it
-reads, and their browsers work through it as 0702 has it. In a sealed workspace, everything is done on members' own
-devices, and the server is storage and a relay that is always on.
+serve browser sessions for it. The exception is a server that a person made one of their devices (0702): it reads what
+that person reads, does for them what a server does today, and their browsers work through it. Otherwise everything is
+done on members' own devices, and the server is storage and a relay that is always on.
 
-One consequence: **an owner who does not read needs servers that do not read.** A workspace's server is usually the
-owner's own machine, so a server that reads while the owner does not changes little. The two go together.
+So **servers are carriers, except as people's devices** (*Decided*). An owner who wants their server to publish, run
+work and serve their browsers makes it one of their devices: it then reads what the owner reads, which is no longer
+everything. An owner who could not read while their own server did would change little, as a workspace's server is
+usually the owner's own machine: the two go together.
 
 ## What is still trusted
 
 - **Co-readers, and the devices each of them chooses**, servers among them.
-- **A group's admins**, for spaces read by a group, unless readers confirm new members (*Not decided*).
+- **A group's admins**, for spaces read by a group: whoever they put in it is sealed for (*Decided*).
 - **The owner and carriers, for availability only.** They may drop, withhold or remove, but they cannot read, forge or
   reorder.
 - **What is seen around the content.** Carriers see that spaces exist, their sizes, when they change, which devices
-  sync, and (if they read the policy) who is in the workspace. They see no path, file, commit message or name.
+  sync, and from the policy who is in the workspace, their devices, groups and audiences. They see no path, file,
+  commit message or content.
 - **Kuraa itself**: the app every device runs.
 
 ## Lost
@@ -217,7 +226,7 @@ owner's own machine, so a server that reads while the owner does not changes lit
 - A space whose readers have all lost every device **and** their recovery and backup keys is gone, kept sealed, as a
   space whose readers lose their copies is now.
 - A newcomer may wait for a member to come online before they can read anything (unless the link carries the key).
-- On sealed spaces and sealed workspaces: what a server does by reading (above).
+- What a server does by reading (above), where it is no one's device; and the owner's reading of everything (0110).
 - More key work on every change of readers: a new epoch and its lockboxes, sealed for every reader's devices.
 
 ## Order of work
@@ -228,30 +237,39 @@ Each step is a worktree and a merge of its own.
    its person's, and each person's backup key, derived from their new recovery key, named in the rotation. Nothing
    uses them until step 2; everything after this step is additive, a protocol and rules version of its own, with no
    break.
-1. **A spike:** encrypted Hypercores carried by blind peers on Bare and on an iPhone; an Autobase indexer without the
-   content key; the cost of lockboxes and new epochs in a workspace of a few dozen devices.
+1. **A spike:** encrypted Hypercores carried by blind peers on Bare and on an iPhone; the cost of lockboxes and new
+   epochs in a workspace of a few dozen devices.
 2. **Space keys:** epochs chained, lockboxes, a new epoch before sealing, sealing only on a reader's word, the backup
    key opened on recovery.
-3. **Carriers:** pack logs, snapshots, a carrier's checks, a server admitted as carrier; packs in the online copy.
+3. **Carriers:** pack logs, snapshots, a carrier's checks, servers as carriers of sealed spaces; packs in the online
+   copy.
 4. **Any device a carrier:** budgets, and each space's readers choosing how widely it is carried.
 5. **Rooms through a carrier.**
-6. **The owner's reading made a workspace's choice** (0110 and 0687 amended), said where readers and servers are said.
-7. **The workspace's own history sealed**, and audiences sealed in the policy to themselves.
+6. **Readers only:** the owner reads what they are a reader of, and servers read only as people's devices (0110 and
+   0687 replaced, a rules version), said where readers and servers are said: *Kept sealed on* server, and the owner no
+   longer named among every file's readers.
+7. **The workspace's own history sealed**, so that a server that is no one's device reads nothing but the policy.
+
+## Decided
+
+Of the four questions the amended record left open, the owner, 2026-12-13:
+
+1. **The owner's reading: readers only.** Every space is read by its readers alone, the owner among them only where
+   its audience names them, so that Only-you files mean only you (*"Yes, B"*). 0110 is not kept as a default beside it.
+2. **Groups: sealed for at once.** *"Admins are trusted. Key sent automatically, as that's functional what defines
+   group membership."*
+3. **Servers: carriers.** *"Servers would switch to carriers except when functioning as devices for people."* No
+   server is admitted as a host that reads; a server reads only as a person's device, what that person reads. With
+   (1), the workspace's own history is sealed too.
+4. **Servers read the policy.** *"Servers can know policy. They have far less utility other wise."* They settle it,
+   admit by links and check what they carry; they read no content.
 
 ## Not decided
 
-- **The owner's reading.** Does 0110 stay the default, with *readers only* a choice for each workspace? Or are sealed
-  spaces always read by their readers alone, so that Only-you files mean only you?
-- **Groups.** Is a new member of a group that reads a space sealed for at once, trusting the group's admins? Or does a
-  reader confirm each one?
-- **How a server is admitted.** As a host that reads (everything it can do today) or a carrier (sealed), chosen when it
-  is admitted? Or for each space?
-- **A carrier and the policy.** Does a carrier read the policy and settle it? Or are indexers always members' devices,
-  the carrier carrying the policy sealed?
 - **How widely a space is carried by default:** for spaces read by a group, and for those read by named people or one
   person alone.
-- **Audiences sealed to themselves in the policy**, which hides who reads what but leaves carriers unable to check a
-  pack's signer as a reader's (only as a member's).
+- **Audiences sealed from members** who do not read a space. Servers read the policy (*Decided*), so this would hide
+  who reads what from colleagues, not from servers.
 - **Lockboxes sealed against a quantum computer too** (X25519 with ML-KEM), for readers' devices, which keep them for
   good.
 - **Packs padded to sizes in steps**, so their sizes say less.

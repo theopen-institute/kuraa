@@ -623,9 +623,14 @@ describe('the lead of a session, where not every device sees every other (0246)'
 
   it('a holder not linked to a device is missed by it: the one apart goes on in a fork after rejoinMs; mended, each edit once', async () => {
     const { net, devices, ps, holder, x, px, y, py } = await three();
-    // Whom each device holds back (0670), said if X is not in the holder's session through Y: it failed on every try
-    // on 0.28.0's first candidate, and passed after.
-    const held = () => 'held back: ' + JSON.stringify(devices.map((d) => ({ me: d.key.slice(0, 6), role: d === holder ? 'holder' : d === x ? 'x' : 'y', held: [...(d.node as unknown as { held: Set<string> }).held].map((k) => k.slice(0, 6)) })));
+    // Each device's session, whom it names, whether it leads, whom it is linked to and holds back (0670), said if X is
+    // not in the holder's session through Y: on every try in one job of 0.28.0's first candidate and of 0.28.1's, and
+    // no one held back then.
+    const short = (k: string | null) => k?.slice(0, 6) ?? null;
+    const held = () => 'devices: ' + JSON.stringify(devices.map((d) => ({
+      me: short(d.key), role: d === holder ? 'holder' : d === x ? 'x' : 'y', session: session(d), named: short(named(d)), leading: leading(d),
+      links: [...d.node.links.keys()].map(short), held: [...(d.node as unknown as { held: Set<string> }).held].map(short),
+    })));
     // X reaches the holder only through Y.
     net.cut(x, holder);
     await apart(x, holder);

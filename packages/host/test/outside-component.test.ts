@@ -9,6 +9,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { build } from 'esbuild';
+import { withKitsBuilt } from '../../../tests/kits-built.js';
 
 const ROOT = join(import.meta.dirname, '../../..');
 // The contracts, and the type of lines the example feature makes its files' type with (0245): published as they are.
@@ -29,10 +30,12 @@ beforeAll(() => {
   // The contracts, built and packed as they would be published: those packed alone, not every kit build:contracts
   // builds (Kuraa's components' contracts too, 0426 H3), which with component-test's outside test building them at
   // the same time outlasted a busy runner's five minutes.
-  execFileSync('pnpm', [...CONTRACTS.flatMap((kit) => ['--filter', `@kuraa-writer/${kit}`]), 'build'], { cwd: ROOT, stdio: 'pipe' });
   const packs = join(work, 'packs');
   mkdirSync(packs);
-  for (const kit of CONTRACTS) execFileSync('pnpm', ['pack', '--pack-destination', packs], { cwd: join(ROOT, 'packages', kit), stdio: 'pipe' });
+  withKitsBuilt(() => {
+    execFileSync('pnpm', [...CONTRACTS.flatMap((kit) => ['--filter', `@kuraa-writer/${kit}`]), 'build'], { cwd: ROOT, stdio: 'pipe' });
+    for (const kit of CONTRACTS) execFileSync('pnpm', ['pack', '--pack-destination', packs], { cwd: join(ROOT, 'packages', kit), stdio: 'pipe' });
+  });
   // What a third party would have installed: the contracts from their tarballs, and ProseMirror (their peer).
   const modules = join(work, 'node_modules');
   mkdirSync(join(modules, '@kuraa-writer'), { recursive: true });

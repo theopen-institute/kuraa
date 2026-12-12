@@ -21,6 +21,9 @@
       "shell.menus": "2.0",
       "shell.views": "1.0"
     },
+    "uses": {
+      "kuraa.file-marks": "1.1"
+    },
     "provides": {
       "files.rows": "1.0"
     }

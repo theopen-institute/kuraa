@@ -566,7 +566,7 @@ export class Hub {
     this.platform = o.platform ?? NO_PLATFORM;
     this.yourWorkspaces = new HubYours({
       o, personFile: this.personFile, keys: this.keys, hosts: this.hosts, joiningWorkspaces: this.joiningWorkspaces, signal: this.stopping.signal,
-      entries: () => this.entries, you: () => this.you, yours: () => this.yours, peerOptions: () => this.peerOptions(), joinName: () => this.joinName(),
+      entries: () => this.entries, you: () => this.you, yours: () => this.yours, peerOptions: () => this.peerOptions(), joinName: () => this.joinName(), apart: () => this.apartFor(),
       opened: () => this.opened(), mayAdd: () => this.mayAdd(), sourceOf: (e) => this.sourceOf(e), copyHere: (w, name, copy) => this.copyHere(w, name, copy),
       copyFromDevices: (...a) => this.copyFromDevices(...a), log: (m) => this.log(m),
     });
@@ -1625,7 +1625,7 @@ export class Hub {
           const deviceKey = this.o.deviceKeyFor ? await this.o.deviceKeyFor(workspace) : undefined;
           // A seat's (0170): its own person, or their word for its key, never this computer's; and which computer it is.
           const seat = { ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(heldByServer ? { heldByServer } : {}), ...(present ? { present } : {}), ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), ...(personFile ? { personFile } : {}), ...(lan !== undefined ? { lan } : {}), ...(personMade ? { personMade } : {}) };
-          joined = await joinWorkspace({ signal: this.stopping.signal, dir, invitation, ...(this.joinName() ? { name: this.joinName() } : {}), bootstrap: this.peerOptions().bootstrap, relays: this.peerOptions().relays, peerPort, publicAddress, dhtPort, serveDht, webOrigin, keep: true, progress: tell, log: (m) => this.log(`[${id}] ${m}`), ...seat, ...(this.o.server ? { person: null } : {}), ...(this.o.peers?.signing ? { signing: this.o.peers.signing } : {}), ...(deviceKey ? { deviceKey } : {}), ...(this.o.peers?.maxFetchBytes ? { maxFetchBytes: this.o.peers.maxFetchBytes } : {}) });
+          joined = await joinWorkspace({ signal: this.stopping.signal, dir, invitation, ...(this.joinName() ? { name: this.joinName() } : {}), bootstrap: this.peerOptions().bootstrap, relays: this.peerOptions().relays, peerPort, publicAddress, dhtPort, serveDht, webOrigin, keep: true, progress: tell, log: (m) => this.log(`[${id}] ${m}`), ...seat, ...(this.o.server ? { person: null } : {}), ...(this.o.peers?.signing ? { signing: this.o.peers.signing } : {}), ...(deviceKey ? { deviceKey } : {}), ...(this.o.peers?.maxFetchBytes ? { maxFetchBytes: this.o.peers.maxFetchBytes } : {}), apart: this.apartFor() });
         } catch (err) {
           // Leave nothing half-made behind.
           // (On Windows a process that has just ended may hold a file in it for a moment.)
@@ -1823,6 +1823,7 @@ export class Hub {
       signal: this.stopping.signal, dir, workspace: src.workspace, from: src.from, ...(also.length ? { also } : {}), bootstrap, relays, lan, keep: true, log: (m) => this.log(`[${id}] ${m}`), ...(this.joinName() ? { name: this.joinName() } : {}), ...(tell ? { progress: tell } : {}),
       ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(heldByServer ? { heldByServer } : {}), ...(present ? { present } : {}), ...(signing ? { signing } : {}),
       ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), ...(personFile ? { personFile } : {}), ...(deviceKey ? { deviceKey } : {}), ...(reachMs ? { timeoutMs: reachMs } : {}),
+      apart: this.apartFor(),
     });
     return copied.node;
   }
@@ -1961,11 +1962,21 @@ export class Hub {
     return this.addFolder(info.repoRoot ?? info.dir, !info.repoRoot);
   }
 
-  /** A workspace this hub made keeps its history beside its folder (0698), where the hub is so set. */
+  /**
+   * A workspace this hub makes keeps its git folder beside its folder (0698), where the hub is so set: not a server's,
+   * nor a seat's (0170), whose workspaces are the server's to keep, and never copied by hand.
+   */
+  private apartFor(): ((dir: string) => Promise<void>) | undefined {
+    if (this.o.historyApart === false || this.o.server || this.o.create === false) return undefined;
+    return async (dir) => {
+      const to = await moveRepositoryOut(dir, this.repositories);
+      this.log(`${dir}: its git folder kept beside it, in ${to}`);
+    };
+  }
+
+  /** A workspace this hub made keeps its git folder beside its folder, where the hub keeps them so (apartFor). */
   private async repositoryBeside(dir: string): Promise<void> {
-    if (this.o.historyApart === false) return;
-    const to = await moveRepositoryOut(dir, this.repositories);
-    this.log(`${dir}: its history kept beside it, in ${to}`);
+    await this.apartFor()?.(dir);
   }
 
   /**

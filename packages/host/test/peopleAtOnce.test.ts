@@ -4,7 +4,7 @@
 // credentials each their own, their identities' keys in the key store by their folders, a workspace synced between
 // them as between two devices.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
@@ -135,6 +135,8 @@ describe('several people’s hubs in one process (0479)', () => {
     expect(joined.status).toBe(201);
     const there = ((await joined.json()) as { workspace: { id: string; path: string } }).workspace;
     expect(readFileSync(join(there.path, 'plan.md'), 'utf8')).toBe('# Plan\n');
+    // Joined, its git folder is kept beside the folder (0698): the folder holds a pointer to it.
+    expect(lstatSync(join(there.path, '.git')).isFile()).toBe(true);
     writeFileSync(join(there.path, 'grace.md'), '# From Grace\n');
     const adaCopy = join(base, 'workspaces first', 'shared');
     await until(() => existsSync(join(adaCopy, 'grace.md')), 30_000, 'Grace’s file at Ada’s');

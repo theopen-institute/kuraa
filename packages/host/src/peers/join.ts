@@ -81,6 +81,11 @@ export interface JoinOptions {
    * the link, its welcome's records and secret taken, and nothing copied or checked out; its host syncs after, as any.
    */
   inPlace?: boolean;
+  /**
+   * Its git folder kept beside the new folder, not in it (0698): called once the repository is made, before anything
+   * else is in it or holds it. Not for a join in place.
+   */
+  apart?: (dir: string) => Promise<void>;
 }
 
 /** Why a join or copy given up on by its `signal` (a hub closing) ended. */
@@ -139,13 +144,18 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
   if (l.grant?.role === 'server' && (o.person !== null || o.vouched)) throw new Error('This invite link is for a server: give it to kuraa-server join, on the server');
   const dir = resolve(o.dir);
   const log = o.log ?? (() => undefined);
-  const git = repositoryAt(dir);
+  let git = repositoryAt(dir);
   if (!o.inPlace) {
     await mkdir(dir, { recursive: true });
     if ((await readdir(dir)).length) throw new Error(`${dir} is not empty: join into a new folder`);
     await git.init();
     // A link in another device's commits is checked out as a file holding where it points, never as a link (gate.ts refuses them too).
     await git.setSetting('core.symlinks', 'false');
+    // Its git folder beside the folder (0698), had again from where it is now.
+    if (o.apart) {
+      await o.apart(dir);
+      git = repositoryAt(dir);
+    }
   }
   const stateDir = join(await git.gitDir(), 'kuraa');
   if (o.deviceKey && !o.inPlace) await createOnly(join(stateDir, 'device.json'), keyJson(o.deviceKey));
@@ -433,6 +443,11 @@ export interface CopyOptions {
   personFile?: string;
   /** Given up on once this says so (its hub closing, 0613 M7), as a join is (JoinOptions.signal). */
   signal?: AbortSignal;
+  /**
+   * Its git folder kept beside the new folder, not in it (0698): called once the repository is made, before anything
+   * else is in it or holds it. Not for a join in place.
+   */
+  apart?: (dir: string) => Promise<void>;
 }
 
 /**
@@ -450,9 +465,14 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
   const log = o.log ?? (() => undefined);
   await mkdir(dir, { recursive: true });
   if ((await readdir(dir)).length) throw new Error(`${dir} is not empty: copy into a new folder`);
-  const git = repositoryAt(dir);
+  let git = repositoryAt(dir);
   await git.init();
   await git.setSetting('core.symlinks', 'false');
+  // Its git folder beside the folder (0698), had again from where it is now.
+  if (o.apart) {
+    await o.apart(dir);
+    git = repositoryAt(dir);
+  }
   const stateDir = join(await git.gitDir(), 'kuraa');
   if (o.deviceKey) await createOnly(join(stateDir, 'device.json'), keyJson(o.deviceKey));
   const node = new PeerNode({
@@ -578,6 +598,11 @@ export interface BackupCopyOptions {
   log?: (m: string) => void;
   /** Given up on once this says so (its hub closing, 0613 M7): before each backup is fetched from, and after. */
   signal?: AbortSignal;
+  /**
+   * Its git folder kept beside the new folder, not in it (0698): called once the repository is made, before anything
+   * else is in it or holds it. Not for a join in place.
+   */
+  apart?: (dir: string) => Promise<void>;
 }
 
 /**
@@ -593,9 +618,14 @@ export async function copyFromBackup(o: BackupCopyOptions): Promise<{ dir: strin
   if (!o.backups.length) throw new Error('This workspace has no backup to copy it from');
   await mkdir(dir, { recursive: true });
   if ((await readdir(dir)).length) throw new Error(`${dir} is not empty: copy into a new folder`);
-  const git = repositoryAt(dir);
+  let git = repositoryAt(dir);
   await git.init();
   await git.setSetting('core.symlinks', 'false');
+  // Its git folder beside the folder (0698), had again from where it is now.
+  if (o.apart) {
+    await o.apart(dir);
+    git = repositoryAt(dir);
+  }
   const stateDir = join(await git.gitDir(), 'kuraa');
   if (o.deviceKey) await createOnly(join(stateDir, 'device.json'), keyJson(o.deviceKey));
   const identity = new Identity(git, stateDir);

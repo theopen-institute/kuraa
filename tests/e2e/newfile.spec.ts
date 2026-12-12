@@ -471,6 +471,8 @@ test('the open document deleted from its ⋯ menu at once, and it closes (0374);
   await page.keyboard.press('ControlOrMeta+z');
   await expect(page.getByTestId(`file:${file}`)).toBeVisible();
   await expect.poll(() => existsSync(join(E2E.dir, file))).toBe(true);
+  // Its step done (said once it is): another asked for while one is under way is not taken (fileUndo.ts).
+  await expect(page.getByTestId('notice')).toContainText('Undone:');
   // Open again: once its text is shown (where it may put the cursor, 0641), so the commands below leave the text and
   // the document opening late takes no focus back from them.
   await expect(page.getByTestId('editor')).toContainText('Going.');
@@ -485,8 +487,10 @@ test('the open document deleted from its ⋯ menu at once, and it closes (0374);
   };
   await command('core:redo', 'redo');
   await expect(page.getByTestId(`file:${file}`)).toHaveCount(0);
-  // Deleted on disk before Undo asks for it back (WebKit undid a deletion still under way).
+  // Deleted on disk, and the step done, before Undo asks for it back (WebKit undid a deletion still under way; on a
+  // busy machine the file was gone but the step not yet done, and the Undo asked for meanwhile was not taken).
   await expect.poll(() => existsSync(join(E2E.dir, file))).toBe(false);
+  await expect(page.getByTestId('notice')).toContainText('Redone:');
   await command('core:undo', 'undo');
   await expect(page.getByTestId(`file:${file}`)).toBeVisible();
   await expect.poll(() => existsSync(join(E2E.dir, file))).toBe(true);

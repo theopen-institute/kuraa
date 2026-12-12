@@ -159,7 +159,7 @@ export async function everyNamed(host: Host, sealed: string[] = []): Promise<Nam
 /** What is kept here for a credential. */
 export const keptOf = (n: Named): Promise<KeptCredential | null> => n.asker.keeper.read(n.id);
 
-/** As keptOf, but a key store that fails thrown, never taken as none (0662): before taking it out of your other computers. */
+/** As keptOf, but a key store that fails thrown, never taken as none (0665): before taking it out of your other computers. */
 export const keptSurely = (n: Named): Promise<KeptCredential | null> => n.asker.keeper.readSure(n.id);
 
 /** Every credential kept here read once (0391, step 4): one still in its file is moved into the system's key store. */

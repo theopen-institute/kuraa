@@ -71,7 +71,7 @@ export interface KeptCredential {
 export interface CredentialKeeper {
   read(id: string): Promise<KeptCredential | null>;
   /**
-   * As read, but a key store that does not answer (or is not given this host) thrown, never taken as none (0662): for
+   * As read, but a key store that does not answer (or is not given this host) thrown, never taken as none (0665): for
    * what would take the credential out of your other computers too.
    */
   readSure(id: string): Promise<KeptCredential | null>;

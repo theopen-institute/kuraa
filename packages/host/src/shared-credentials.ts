@@ -135,7 +135,7 @@ export async function keptChanged(host: Host, n: Named): Promise<void> {
   const local = await keptOf(n);
   if (!local) {
     if (!(n.name in held.sealed)) return;
-    // Taken out of your other computers only where this one is sure it has none (0662): a key store that did not answer
+    // Taken out of your other computers only where this one is sure it has none (0665): a key store that did not answer
     // (a phone's, still locked; a host not given it) is not none.
     const none = await keptSurely(n).then((v) => v === null, (e: Error) => (host.log(`${labelOf(n)}: left on your other computers, as this one could not read its own: ${e.message}`), false));
     if (none) await store.changeSealed({ sealed: { [n.name]: null } });

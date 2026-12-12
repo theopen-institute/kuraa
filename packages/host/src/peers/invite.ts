@@ -155,7 +155,7 @@ function decodeHints(s: string | undefined): LinkHints | undefined {
 /** What a link's maker signs: all it says but the secret (a link before 0050 has one, and no topic). */
 export const linkMessage = (workspace: string, id: string, expires: number, once: boolean, issuer: string, through: string[], topic: string | null, tip?: string, linkKey?: string, secretHash?: string, forkedFrom?: string | null) =>
   Buffer.from(signedText('kuraa-invite', workspace, id, expires, once ? 'once' : 'anyone', issuer, signedList(through), ...(topic ? [topic] : []), ...(tip ? [`tip:${tip}`] : []), ...(linkKey ? [`key:${linkKey}`] : []), ...(secretHash ? [`secret:${secretHash}`] : []),
-    // The workspace it was forked from (0662): the device joining takes it as its own, and fetches from that one's devices.
+    // The workspace it was forked from (0665): the device joining takes it as its own, and fetches from that one's devices.
     ...(forkedFrom ? [`fork:${forkedFrom}`] : [])));
 
 /**

@@ -46,7 +46,7 @@ describe('invite links', () => {
     expect(() => decodeLink(`kuraa-invite:${Buffer.from('a|b').toString('base64url')}`)).toThrow('damaged');
   });
 
-  // 0662: a fork's link says the workspace it came from, which the device joining takes as its own: signed with the rest.
+  // 0665: a fork's link says the workspace it came from, which the device joining takes as its own: signed with the rest.
   it('sign the workspace a fork came from: changed or left out, the link is not its maker’s', () => {
     const forkedFrom = `${'ef'.repeat(16)}@${'12'.repeat(20)}`;
     const id = '0123456789abcdef';

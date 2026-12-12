@@ -59,7 +59,7 @@ export function writePrivate(file: string, content: string): Promise<void> {
 export async function createOnly(file: string, content: string, o: { parents?: boolean } = {}): Promise<boolean> {
   if (o.parents === false) await makeFolderIn(dirname(file));
   else await mkdir(dirname(file), { recursive: true });
-  // Flushed before it is given its name, and its folder after (0473, L1; 0662: writeAtomic's, the one way): a key file a
+  // Flushed before it is given its name, and its folder after (0473, L1; 0665: writeAtomic's, the one way): a key file a
   // power cut left empty, or left out, would be no key at all.
   try {
     await writeAtomic(file, content, { mode: 0o600, exclusive: true });

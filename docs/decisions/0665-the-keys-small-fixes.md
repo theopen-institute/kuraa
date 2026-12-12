@@ -1,4 +1,4 @@
-# 0662 · The keys' small fixes
+# 0665 · The keys' small fixes
 
 > Amends [0121](0121-server-review.md)'s link signature (what an invite link's maker signs) and
 > [0440](0440-credentials-on-all-your-computers-by-default.md)'s credentials taken out of your other computers; follows the review

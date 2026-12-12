@@ -101,7 +101,7 @@ describe('the key store', () => {
     expect(await plainKeeper(join(dir, 'online')).read('github.com')).toBeNull();
   });
 
-  // 0662: before a credential is taken out of your other computers, this one must be sure it has none here.
+  // 0665: before a credential is taken out of your other computers, this one must be sure it has none here.
   it('reads surely: a store that fails, or is not given, is said, never taken as none', async () => {
     const st = store();
     useKeyStore(st.s);

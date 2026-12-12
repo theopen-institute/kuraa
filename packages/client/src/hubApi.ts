@@ -395,7 +395,7 @@ export interface PeopleHere {
   outOfSight: boolean;
   /** This page's person is signed in beside the window's (0479): signing out closes their hub alone. */
   alongside?: boolean;
-  /** The app has a window for each person signed in (0479, step 5: a computer's), shown when asked (`showPerson`). */
+  /** The app has a window for each person signed in (0479, step 5: a computer's), each brought forward from the People menu. */
   windows?: boolean;
   /** The app shows everyone's page in its one window (0479, step 6: a phone's), each at their hub's (`personPage`). */
   switches?: boolean;
@@ -820,24 +820,9 @@ export class HubApi extends HostApi {
     }
   }
 
-  /** Someone kept here signed in beside the others (0479): the app opens their window; their page, for a phone's one. */
-  signInAlso(folder: string): Promise<PersonPage> {
-    return this.json<PersonPage>('/hub/api/people/also', { method: 'POST', body: JSON.stringify({ folder }) });
-  }
-
-  /** Someone new signed in beside the others (0479, step 5): their window opens at its welcome; their page, for a phone's one. */
-  signInNew(): Promise<PersonPage> {
-    return this.json<PersonPage>('/hub/api/people/new', { method: 'POST' });
-  }
-
   /** The page of someone signed in here (0479, step 6), for a phone's one window: the window's person's, none given. */
   personPage(folder?: string): Promise<PersonPage> {
     return this.json<PersonPage>(`/hub/api/people/page${folder === undefined ? '' : `?${new URLSearchParams({ folder })}`}`);
-  }
-
-  /** The window of someone signed in here brought forward (0479, step 5), where the app has one for each. */
-  async showPerson(folder: string): Promise<void> {
-    await this.json('/hub/api/people/show', { method: 'POST', body: JSON.stringify({ folder }) });
   }
 
   /** What deleting your keys here would cost (0402, step 3). */

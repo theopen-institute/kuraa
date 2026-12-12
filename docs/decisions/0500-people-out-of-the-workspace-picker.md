@@ -28,6 +28,7 @@ a phone's one window to them), then **Sign in someone else…**, above Settings�
   brought forward on a computer, their page in this window on a phone); then **Sign in someone else…** beside Sign
   out…, opening the same dialog as before (someone kept here, or someone new). Only where the app has a window for each
   person or switches its one between them (`windows`, `switches`); a browser shows Sign out… alone, as before.
+  *Taken out of Settings by [0690](0690-people-on-a-device-not-in-settings.md): Sign out… alone stays there.*
 - **The app's People menu** on a computer (0479's *user menu*: everyone signed in, New Window As, Sign Out…) and the menu
   bar icon's menu are unchanged. On a phone, which has no menu bar, Settings › You is the one way to switch person or
   sign someone in.

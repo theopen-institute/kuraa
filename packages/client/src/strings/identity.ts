@@ -190,22 +190,6 @@ export const identityStrings = {
     forgetAsk: (name: string) => `Forget ${name}? Their name, their settings and the workspaces kept for them are deleted from this device.`,
     forgetOnlyHere: (names: string[]) => `${list(names)} ${names.length === 1 ? 'has' : 'have'} work no other device has yet: forgetting loses it.`,
     forgetAnyway: 'Forget anyway',
-    /** Several people signed in at once (0479, step 5): Settings › You's, and its dialog. */
-    someone: 'Someone',
-    signedInHere: 'Signed in on this device',
-    you: 'you',
-    show: 'Show',
-    signInSomeone: 'Sign in to another account…',
-    signInSomeoneHeading: 'Sign in to another account',
-    signInSomeoneTitle: 'Another account signed in beside yours, in a window of its own',
-    signInSomeoneAbout: 'Another account signs in beside yours, in a window of its own. You stay signed in.',
-    someoneNew: 'Someone new',
-    someoneNewAbout: 'A window of their own asks who they are: new to Kuraa, or using it on another device.',
-    signingInSomeone: 'Signing in…',
-    signInFailed: (why: string) => `Could not sign them in: ${why}`,
-    /** A person's window brought forward (a computer's), or their page shown in this window (a phone's). */
-    showTitle: (name: string) => `${name}’s window`,
-    switchTitle: (name: string) => `Switch to ${name}`,
   }, 'onDevice'),
 
   // Pairing words (0171): a line shown as three words for another computer to type, while both are online.

@@ -54,7 +54,7 @@ export const POINTS = Object.freeze({
   // A file shown by its format's view, a service a page part asks for by its token (0417 §3, 0468: `ctx.service(SHOWN_VIEW)`); 1.1, a layer over each page (0426 H9); 1.2, Open in… for a file in its own tab (`FormatViewContext.openIn`, 0527).
   'shown.view': '1.2', // service point
   // Facts about files that every surface showing files reads (0417 §6): `FileMark`, with its `state`; 1.1, a folder that
-  // is a section of what is beside it (`section`, 0684), drawn as a heading over what is in it.
+  // is a section of what is beside it (`section`, 0685), drawn as a heading over what is in it.
   'kuraa.file-marks': '1.1', // contribution point, passed on by the tab's frame (TabNavigation.marks())
   // The shell's menus, settings, tabs, views (0424) and providers (0417 §1, step 4b; shell.ts), each marked
   // `@since shell.<point> 1.n`. The providers a point each (0434 §5), each a slot (0417 §7): the page's pop-up menus,

@@ -587,7 +587,7 @@ const marks = computed(() => {
   void changes.value;
   return new Map(items.value.map((i) => [keyOf(i.path, i.folder), nav.marks(keyOf(i.path, i.folder))]));
 });
-/** A folder that is a section (0684: marked `section`): a heading, what is in it listed at its indent. Asked of a row's folders, drawn above it. */
+/** A folder that is a section (0685: marked `section`): a heading, what is in it listed at its indent. Asked of a row's folders, drawn above it. */
 const isSection = (folder: string) => !!marks.value.get(`${folder}/`)?.some((m) => m.section);
 /** The rows just after a section ends, given room above them. */
 const afterSection = computed(() => afterSections(items.value, isSection));
@@ -759,7 +759,7 @@ provide(TREE, {
   toggle: onToggle,
   dragging,
   over,
-  // From the indent the row it is beside is drawn at: less by the sections it is in (0684).
+  // From the indent the row it is beside is drawn at: less by the sections it is in (0685).
   line: computed(() => {
     const l = lineOf(items.value, beside.value);
     return l && beside.value ? { ...l, level: l.level - sectionsAbove(beside.value.path, isSection) } : l;

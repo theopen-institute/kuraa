@@ -1,4 +1,4 @@
-// Sections' contract (docs/decisions/0684-sections.md): what other components may use of @kuraa-writer/sections. Plain
+// Sections' contract (docs/decisions/0685-sections.md): what other components may use of @kuraa-writer/sections. Plain
 // data and pure functions, no framework and no state.
 //
 // A section is a folder with a `.kuraa-section.yml` in it, as a set's folder has its own: it moves, is renamed and is

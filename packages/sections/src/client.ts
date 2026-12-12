@@ -1,4 +1,4 @@
-// Sections' page part (0684): a section's folder marked `section` (kuraa.file-marks 1.1), which the file tree draws as a
+// Sections' page part (0685): a section's folder marked `section` (kuraa.file-marks 1.1), which the file tree draws as a
 // heading over what is in it; a folder made a section, or an ordinary folder again, from its menu (a folder kind,
 // 0608); a new section made from the top level's menu (＋) or a folder's (New section…). It draws nothing itself: how a
 // section looks is the surface's that shows it. Each a contribution to its point (0417 §3).

@@ -1,4 +1,4 @@
-// Sections' contract (0684): which file makes its folder a section, and what it says.
+// Sections' contract (0685): which file makes its folder a section, and what it says.
 import { describe, expect, it } from 'vitest';
 import { saysSection, SECTION_TEXT, sectionFileOf, sectionFolderOf } from '../src/contract.js';
 

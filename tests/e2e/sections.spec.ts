@@ -1,4 +1,4 @@
-// Sections (docs/decisions/0684-sections.md): a folder made a section from its menu, marked, and drawn by the file tree
+// Sections (docs/decisions/0685-sections.md): a folder made a section from its menu, marked, and drawn by the file tree
 // as a heading, what is in it at the heading's own indent; the heading clicked folds it and unfolds it; an ordinary
 // folder again, what is in it indented under it once more. Create section… on ＋'s menu: a new folder by name, a
 // section at once; a name taken refused.

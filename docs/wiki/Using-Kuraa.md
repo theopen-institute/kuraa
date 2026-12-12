@@ -499,7 +499,7 @@ capitals, and what is in it is listed under it at the heading's own indent rathe
 heading to fold it away and again to unfold it (⌘-click shows the folder, as a folder's name does). It is still a
 folder: drag folders and documents into it, rename it, delete it. **No longer a section** on its menu makes it an
 ordinary folder again, nothing in it moved. A section is kept as a `.kuraa-section.yml` in its folder, so everyone in the
-workspace sees the same sections; whether one is folded is yours ([0684](../decisions/0684-sections.md)).
+workspace sees the same sections; whether one is folded is yours ([0685](../decisions/0685-sections.md)).
 
 ## Document sets
 

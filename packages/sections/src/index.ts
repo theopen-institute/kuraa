@@ -1,4 +1,4 @@
-// Sections (docs/decisions/0684-sections.md): folders grouped under headings in the file tree. A section is a folder
+// Sections (docs/decisions/0685-sections.md): folders grouped under headings in the file tree. A section is a folder
 // whose `.kuraa-section.yml` says so (./contract); the file tree draws it as a heading over what is in it, because
 // Sections marks it `section` (kuraa.file-marks 1.1), as any component may mark a folder. Its host half lists the
 // sections, and makes a folder one, or a new folder one, or an ordinary folder again.

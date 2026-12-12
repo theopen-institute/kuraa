@@ -56,7 +56,7 @@ export function choose(order: readonly string[], chosen: readonly string[], anch
 }
 
 /**
- * How many sections a file or folder is in (0684): the folders above it that are sections (`section`), each of which
+ * How many sections a file or folder is in (0685): the folders above it that are sections (`section`), each of which
  * lists what is in it at its own indent, as though it were beside it. Not the path itself.
  */
 export function sectionsAbove(path: string, section: (folder: string) => boolean): number {
@@ -67,7 +67,7 @@ export function sectionsAbove(path: string, section: (folder: string) => boolean
 }
 
 /**
- * The rows just after a section ends (0684), each given room above it, as a heading has: what is in a section is listed
+ * The rows just after a section ends (0685), each given room above it, as a heading has: what is in a section is listed
  * at its heading's indent, so without it the row after its last would read as one more of it. Not a heading (which has
  * its room already).
  */
@@ -211,9 +211,9 @@ export interface TreeContext {
   marksOf(path: string): FileMark[];
   /** The whole folder (0149: a document set, never opened in the tree) a path is in, if it is in one. */
   wholeFolderOf(path: string | null): string | null;
-  /** How many sections (0684: folders marked `section`) a path is in: its row drawn that many steps less indented. */
+  /** How many sections (0685: folders marked `section`) a path is in: its row drawn that many steps less indented. */
   sectionsAbove(path: string): number;
-  /** Whether a row comes just after a section ends (0684), given room above it. */
+  /** Whether a row comes just after a section ends (0685), given room above it. */
   afterSection(path: string): boolean;
   /** A file opened (0192): here, in a tab of its own, or beside. */
   open(path: string, how?: OpenIn): void;

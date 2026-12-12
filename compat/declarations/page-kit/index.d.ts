@@ -499,7 +499,7 @@ interface FileMark {
      */
     whole?: boolean;
     /**
-     * On a folder: the folder is a section of what is beside it (0684), not a container to go into: a heading over what is
+     * On a folder: the folder is a section of what is beside it (0685), not a container to go into: a heading over what is
      * in it, which is listed under it as though it were beside it. Still a folder (dropped into, renamed, folded). A
      * surface draws it as headings are drawn there; one that draws no headings, as a folder. @since kuraa.file-marks 1.1
      */

@@ -106,7 +106,7 @@ describe('the file tree in an order of its own (0093)', () => {
   });
 });
 
-describe('sections (0684)', () => {
+describe('sections (0685)', () => {
   const sections = new Set(['Sociology', 'Sociology/Papers']);
   const section = (f: string) => sections.has(f);
   it('counts the sections a row is in, not the row itself', () => {

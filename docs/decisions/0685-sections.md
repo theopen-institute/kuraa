@@ -1,4 +1,4 @@
-# 0684 · Sections: folders grouped under headings
+# 0685 · Sections: folders grouped under headings
 
 > Adds to [0417](0417-feature-5-shell-and-surfaces.md) §6 (file marks: facts about files, drawn by whatever shows them) a fact a folder
 > may carry, `section` (kuraa.file-marks 1.1), and a component, Sections, that gives it. Uses [0608](0608-a-folder-of-a-kind-offered-its-way-back.md)'s

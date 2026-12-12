@@ -37,7 +37,7 @@
 //   @kuraa-writer/khaani        Kuraa Khaani: a research method's six kinds of writing, linked, and a project's dashboard (0570)
 //   @kuraa-writer/sets          document sets: a folder's documents as a list, with properties from their headers (0142; on by default)
 //   @kuraa-writer/subdocuments  documents with documents in them, a folder's own text (index.md); split and merge (0147; on by default)
-//   @kuraa-writer/sections      folders grouped under headings in the file tree, a section's folder marked (0684; on by default)
+//   @kuraa-writer/sections      folders grouped under headings in the file tree, a section's folder marked (0685; on by default)
 //   @kuraa-writer/templates     documents to start new ones from: a templates folder's, copied with a title (0200; on by default)
 //   @kuraa-writer/onetext       a folder's documents as one text to write in, a folder view (0148; on by default)
 //   @kuraa-writer/code          the document's code session in its menu, and the workspace's packages (0092; on by default)

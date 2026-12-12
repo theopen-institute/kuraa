@@ -321,6 +321,8 @@
       "components.parts.attention": "Needs attention",
       "components.parts.attentionAbout": "Each of these keeps from working here, and says why.",
       "components.parts.deviceAbout": "Device: on or off for this device only. Their settings are in Settings › Host.",
+      "components.parts.lacking": "Not for this device",
+      "components.parts.lackingAbout": "These need something this device does not offer, such as the system’s menu bar, so they are not used here. Each says what it needs; on a device that offers it, they work as set.",
       "components.parts.missing": "On for the workspace, not on this host",
       "components.parts.showAll": "Show all",
       "components.parts.workspaceAboutNone": "Workspace: on for everyone in the open workspace or for nobody.",

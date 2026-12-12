@@ -507,7 +507,10 @@ mouse leaves the list (from the keyboard, once you leave it; on a touch screen, 
 [0650](../decisions/0650-changed-rows-settle-once-you-are-done.md)). Click a document's title to open it; **Open in**,
 beside Sort, says where: as a **Page** (in place of the set), in a **Side peek** or a **Centre peek** over it
 ([0490](../decisions/0490-peeks-over-the-page.md)), or in a **New tab** or a **New pane** beside the set
-([0541](../decisions/0541-a-set-opens-in-a-tab-or-pane.md)); ⌘-click and ⌥-click still open a tab or a pane beside. To
+([0541](../decisions/0541-a-set-opens-in-a-tab-or-pane.md)); ⌘-click and ⌥-click still open a tab or a pane beside.
+In a narrow window it offers only what differs there: no New pane where one pane is seen at a time, and one **Peek**
+at a phone's width, where the two peeks look alike ([0679](../decisions/0679-a-phones-frictions.md)). A picture pasted
+into **New document…** makes a document with the picture in it, called what you typed (or *Picture*). To
 change a title, click the ✎ that shows at its right as you point at it
 ([0493](../decisions/0493-a-sets-title-opens-its-document.md)); drag a title to move its document. Filter and Columns drop down from their
 buttons, and Sort is a menu; each closes with Escape, a click elsewhere, or its button again

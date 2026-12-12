@@ -762,3 +762,50 @@ test('a set whose columns do not fit is a list of its documents: the first check
   await expect(page.getByTestId(`set-row:${small}/milk.md`)).toBeVisible();
   await expect(page.getByTestId('set-head')).toBeVisible();
 });
+
+test('at a phone’s width (0679): Open in offers what differs there, a sheet closes by its handle, a picture pasted for a new document is put in it', async ({ page }) => {
+  const folder = `phone-${Date.now().toString(36)}`;
+  expect((await doc(`${folder}/dark.md`, '---\ntitle: Dark mode for the editor\npriority: high\ndue: 2026-12-12\nowner: Mira\n---\n\nInvert pages.\n')).status).toBe(201);
+  // Columns that do not fit a phone's width: a list, each document's values pressed for its sheet (0546).
+  const properties = [
+    { key: 'priority', name: 'Priority', type: 'select', options: ['low', 'high'] },
+    { key: 'tags', name: 'Tags', type: 'tags' },
+    { key: 'due', name: 'Due', type: 'date' },
+    { key: 'estimate', name: 'Estimate', type: 'number' },
+    { key: 'owner', name: 'Owner', type: 'text' },
+  ];
+  expect((await api('/api/features/sets/set', { method: 'POST', body: JSON.stringify({ folder, properties, list: { open: 'center-peek' } }) })).status).toBe(200);
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.goto(`/?token=${E2E.token}&name=Writer&email=w%40example.org`);
+  await page.getByTestId('show-navigation').click();
+  await page.getByTestId(`folder:${folder}`).click();
+
+  // A peek the window's width: one Peek, which the set's Centre peek is shown as; no new pane, as a pane is a tab here.
+  await expect(page.getByTestId('set-open-as')).toHaveText('Open in · Peek');
+  await page.getByTestId('set-open-as').click();
+  await expect(page.locator('[data-testid^="set-open-as:"]')).toHaveText(['Page', '✓Peek', 'New tab']);
+  await page.keyboard.press('Escape');
+  expect(readIn(`${folder}/.kuraa-set.yml`)).toContain('center-peek');
+
+  // A value pressed: its sheet, with a handle at its head that closes it.
+  await page.getByTestId(`set-card-values:${folder}/dark.md`).click();
+  const sheet = page.getByTestId('set-fields-drop');
+  await expect(sheet).toBeVisible();
+  await sheet.getByTestId('window-sheet-grab').click();
+  await expect(sheet).toHaveCount(0);
+
+  // A picture pasted where a new document's title is typed: a document of that title, the picture kept beside it, in its text.
+  const field = page.getByTestId('set-new');
+  await field.fill('Screenshot');
+  await field.evaluate((el) => {
+    const data = new DataTransfer();
+    const png = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0));
+    data.items.add(new File([png], 'image.png', { type: 'image/png' }));
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  });
+  await expect(page.getByTestId(`set-row:${folder}/screenshot.md`)).toBeVisible();
+  const date = new Date().toISOString().slice(0, 10);
+  await expect.poll(() => readIn(`${folder}/screenshot.md`)).toContain(`![](screenshot.md.files/pasted-${date}.png)\n`);
+  expect(readIn(`${folder}/screenshot.md.files/pasted-${date}.png`)).not.toBe('');
+  await expect(field).toHaveValue('');
+});

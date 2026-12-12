@@ -14,6 +14,7 @@ import { placeBy, type Placed } from '@kuraa-writer/feature-ui';
 import type { ContextItem } from './ContextMenu.vue';
 import { focusables, focusBack, focusPlace, openModal } from './focus.js';
 import { COMPACT_QUERY } from './navColumn.js';
+import { sheetSwipe } from './sheetSwipe.js';
 import type { ShellWindow } from './features.js';
 
 /** What the window's primitives are drawn with: the app's own menu and questions. */
@@ -29,6 +30,8 @@ export interface FeatureWindowOptions {
   ask(message: string, value?: string, ok?: string): Promise<string | null>;
   confirm(message: string, ok?: string, danger?: boolean): Promise<boolean>;
   chooseImages(images: ImageToAdd[]): Promise<ImageToAdd[] | null>;
+  /** What a sheet's handle is called, to a screen reader: its press closes the sheet. */
+  closeLabel?: string;
   /** Whether the window is a phone's width (0294), where a popover is a sheet; as COMPACT_QUERY says, where not given. */
   narrow?(): boolean;
 }
@@ -132,15 +135,20 @@ export function featureWindow(o: FeatureWindowOptions): ShellWindow {
     // Placed by what it is by, and again as that moves, the page scrolls or is resized, or it grows (0497); a sheet is
     // at the window's foot.
     let placed: Placed | null = null;
+    let unswipe: (() => void) | null = null;
     /** Not outside it: inside it, what opened it, a menu opened from it, or a question asked over it. */
     const within = (target: EventTarget | null) => target instanceof Node && (
       el.contains(target)
       || !!opts.owner?.()?.contains(target)
       || (target instanceof Element && !!target.closest('.context-menu, dialog'))
     );
+    /** Closed as by a press elsewhere: what is held left first (a field typed in, kept), unless it holds it open. */
+    const away = () => {
+      if (!opts.holding?.()) close('away');
+    };
     const outside = (e: MouseEvent) => {
       if (within(e.target)) return;
-      if (!opts.holding?.()) close('away');
+      away();
     };
     // Escape elsewhere (the text it lists for, the page clicked into): closed, focus left where it is, the key going
     // on to what has focus (an editor's own Escape). Not one meant for a question asked over it, or a menu.
@@ -161,8 +169,10 @@ export function featureWindow(o: FeatureWindowOptions): ShellWindow {
       done = how;
       gone(shown);
       document.removeEventListener('mousedown', outside, true);
+      document.removeEventListener('pointerdown', outside, true);
       document.removeEventListener('keydown', escape, true);
       placed?.stop();
+      unswipe?.();
       el.removeEventListener('keydown', own);
       // Focus back where it was, where it is in the popover (or nowhere): not where a press elsewhere put it. Before
       // the feature is told, which may put it somewhere of its own (the text, with what was done selected).
@@ -188,9 +198,24 @@ export function featureWindow(o: FeatureWindowOptions): ShellWindow {
     }
     if (done) return transient;
     if (!sheet) placed = placeBy(el, at);
+    else {
+      // A sheet's handle at its head (0679), as a phone's sheets have: pressed, or drawn down, it closes the sheet.
+      const grab = document.createElement('button');
+      grab.type = 'button';
+      grab.className = 'window-sheet-grab';
+      grab.setAttribute('aria-label', o.closeLabel ?? 'Close');
+      grab.dataset.testid = 'window-sheet-grab';
+      grab.tabIndex = -1;
+      grab.addEventListener('click', away);
+      el.prepend(grab);
+      unswipe = sheetSwipe(el, grab, { enabled: () => !done, close: away });
+    }
     const first = el.querySelector<HTMLElement>('[autofocus], [data-autofocus]') ?? (opts.focus === false ? null : focusables(el)[0] ?? el);
     first?.focus();
     el.addEventListener('keydown', own);
+    // A press elsewhere: a pointer's, which a finger on iOS gives where it sends no mouse press (a tap on the page, on
+    // nothing that takes a click, 0679), or a mouse's.
+    document.addEventListener('pointerdown', outside, true);
     document.addEventListener('mousedown', outside, true);
     document.addEventListener('keydown', escape, true);
     return transient;

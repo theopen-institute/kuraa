@@ -97,10 +97,20 @@ export const UNSET = defineRoute({
 });
 
 const TITLE_SAID = 'title: what the new document is called';
-/** A new document in a set, by its title (0278: its header what the list's conditions set). */
+/** The pictures a new document may be made with (0679), by type: the extension its file is given. */
+export const PICTURE_TYPES = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp' } as const;
+export type PictureType = keyof typeof PICTURE_TYPES;
+/**
+ * A new document in a set, by its title (0278: its header what the list's conditions set); with a picture pasted where
+ * its title is typed (0679), the picture in its text, kept beside it (its bytes in base64).
+ */
 export const ADD_ITEM = defineRoute({
   method: 'POST',
   path: 'item',
-  body: z.object({ folder: z.string(FOLDER_SAID), title: z.string(TITLE_SAID) }),
+  body: z.object({
+    folder: z.string(FOLDER_SAID),
+    title: z.string(TITLE_SAID),
+    picture: z.object({ type: z.enum(Object.keys(PICTURE_TYPES) as [PictureType, ...PictureType[]]), data: z.string() }).optional(),
+  }),
   reply: z.object({ path: z.string() }),
 });

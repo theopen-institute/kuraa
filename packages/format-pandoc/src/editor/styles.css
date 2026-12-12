@@ -118,6 +118,8 @@
 .format-pandoc-image-bar-button { display: inline-flex; align-items: center; gap: var(--sp-4); height: 24px; padding: 0 var(--sp-7); border: 0; border-radius: var(--r-5); background: none; color: var(--text); font: inherit; cursor: pointer; }
 .format-pandoc-image-bar-button:hover { background: var(--panel); }
 .format-pandoc-image-bar-button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+/* Its places while it is as wide as the line (0679): there, dimmed, nothing pressed among them. */
+.format-pandoc-image-bar-button:disabled { opacity: 0.4; cursor: default; background: none; color: var(--muted); }
 .format-pandoc-image-bar-button svg { width: 16px; height: 16px; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; fill: none; }
 .format-pandoc-image-bar-gap { width: 1px; height: 16px; margin: 0 3px; background: var(--border); }
 .format-pandoc-image-badge { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); padding: var(--sp-2) var(--sp-6); border-radius: var(--r-4); background: rgb(0 0 0 / 0.65); color: #fff; font: 11px var(--font); font-variation-settings: var(--font-axes); font-variant-numeric: tabular-nums; pointer-events: none; }

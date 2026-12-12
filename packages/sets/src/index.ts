@@ -12,12 +12,12 @@
 //   it reads     the workspace's history, for a set showing a column from it (./history.ts, 0166)
 import { routeError, type RouteArgs } from '@kuraa-writer/feature-kit';
 import { COMMIT_LINE, contribute, defineHost, route, type WorkspaceContext, type Person } from '@kuraa-writer/host-kit';
-import { pathForTitle } from '@kuraa-writer/feature-kit/workspace';
+import { filesFolderOf, pathForTitle, relativeTarget } from '@kuraa-writer/feature-kit/workspace';
 import { emptySet, isInnate, readFilter, titleAtOf, readProperty, readSet, SET_FILE, setFileOf, setFolder, writeSet, type DocumentSet, type Filter, type Property } from './set.js';
 import { Histories } from './history.js';
 import { fieldsFor, type SetItem } from './values.js';
 import { readerStart, readsStart, shorten, type Start } from './reading.js';
-import { ADD_ITEM, SAVE_SET, SET, SETS, UNSET } from './routes.js';
+import { ADD_ITEM, PICTURE_TYPES, SAVE_SET, SET, SETS, UNSET } from './routes.js';
 
 export { SET_FILE, readSet, writeSet, type DocumentSet } from './set.js';
 export type { SetItem } from './values.js';
@@ -253,7 +253,12 @@ export const setsFeature = defineHost({
           if (!type?.header) throw routeError('bad-request', `Documents of this kind cannot be made here (${path.slice(path.lastIndexOf('.'))})`);
           const set = readSet(folder, text);
           const fields = fieldsFor(set.list.filters, set.properties, title);
-          const made = await ctx.create([{ path, text: type.header.write('', { title, ...fields }) }], { message: `Add ${title} to ${folder || 'the top level'}`, by: person });
+          // A picture pasted (0679): kept beside it as one pasted into its text is, and shown in its text (Markdown's).
+          const picture = body.picture ? { path: `${filesFolderOf(path)}/pasted-${new Date().toISOString().slice(0, 10)}.${PICTURE_TYPES[body.picture.type]}`, bytes: fromBase64(body.picture.data) } : null;
+          if (picture && !/\.(md|markdown)$/i.test(path)) throw routeError('bad-request', 'A picture can be put only in a Markdown document');
+          const src = picture ? relativeTarget(path, picture.path) : '';
+          const start = picture ? `![](${/[\s()<>]/.test(src) ? `<${src}>` : src})\n` : '';
+          const made = await ctx.create([{ path, text: type.header.write(start, { title, ...fields }) }, ...(picture ? [picture] : [])], { message: `Add ${title} to ${folder || 'the top level'}`, by: person });
           step('made');
           if (!made.created.length) throw routeError('conflict', made.skipped[0]?.why ?? `${path} was not made`);
           ctx.tell({ changed: true });
@@ -265,6 +270,15 @@ export const setsFeature = defineHost({
     };
   },
 });
+
+/** Bytes from base64, as a picture pasted is sent (0679). */
+function fromBase64(data: string): Uint8Array {
+  try {
+    return Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+  } catch {
+    throw routeError('bad-request', 'picture: its bytes, in base64');
+  }
+}
 
 // Its manifest's host module (0333): the feature, as a component from elsewhere gives one.
 export default setsFeature;

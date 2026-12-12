@@ -17,13 +17,13 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch,
 import { KURAA_DOCUMENTS, openIn, type FolderTabFrame, type NavigationFile, type PageContext, type WindowMenuItem, type WindowTransient } from '@kuraa-writer/page-kit';
 import { buildTree, placeName, type Folder } from '@kuraa-writer/feature-kit/workspace';
 import { useForHost } from '@kuraa-writer/feature-ui';
-import { OPEN_AS, isInnate, type DocumentSet, type Filter, type Property } from './set.js';
+import { isInnate, openChoiceOf, openChoices, type DocumentSet, type OpenChoice, type OpenRoom, type Filter, type Property } from './set.js';
 import { fieldsFor, filtered, isFinished, parseInput, shown, sorted, usedValues, valueOf, type FilterKind, type SetItem } from './values.js';
 import SetColumns from './SetColumns.vue';
 import SetFilters from './SetFilters.vue';
 import SetFields from './SetFields.vue';
 import { tableWidth } from './fit.js';
-import { ADD_ITEM, SAVE_SET, SET } from './routes.js';
+import { ADD_ITEM, PICTURE_TYPES, SAVE_SET, SET } from './routes.js';
 import { setKnown, takeJustMade } from './store.js';
 import { S } from './strings.js';
 
@@ -454,16 +454,35 @@ async function sortMenu() {
   await ctx.window.menu(button, items);
   sorting.value = false;
 }
+/**
+ * The window's room for where a document opens (0679): as the shell has it, one pane at a time below 900px, a phone's
+ * width (a peek the window's) below 700px.
+ */
+const openRoom = ref<OpenRoom>('wide');
+const onePaneQuery = typeof matchMedia === 'function' ? matchMedia('(max-width: 900px)') : null;
+const phoneQuery = typeof matchMedia === 'function' ? matchMedia('(max-width: 700px)') : null;
+const measureRoom = () => (openRoom.value = phoneQuery?.matches ? 'phone' : onePaneQuery?.matches ? 'one-pane' : 'wide');
+measureRoom();
+onePaneQuery?.addEventListener('change', measureRoom);
+phoneQuery?.addEventListener('change', measureRoom);
+onBeforeUnmount(() => {
+  onePaneQuery?.removeEventListener('change', measureRoom);
+  phoneQuery?.removeEventListener('change', measureRoom);
+});
+/** A choice's name: a peek where it stands for both is a Peek. */
+const choiceLabel = (c: OpenChoice) => (c.as === 'side-peek' && c.also.includes('center-peek') ? S.openAsPeek : S.openAsChoice[c.as]);
 /** Open in: a menu of where a document clicked opens, as Sort's is (a select, iOS drew in a style of its own). */
 async function openMenu() {
   const s = set.value;
   const button = openButton.value;
   if (!s || !button) return;
-  const items: WindowMenuItem[] = OPEN_AS.map((o) => ({
-    label: S.openAsChoice[o],
-    checked: s.list.open === o,
-    testid: `set-open-as:${o}`,
-    run: () => s.list.open !== o && change({ list: { open: o } }),
+  const shownAs = openChoiceOf(openRoom.value, s.list.open).as;
+  const items: WindowMenuItem[] = openChoices(openRoom.value).map((c) => ({
+    label: choiceLabel(c),
+    checked: c.as === shownAs,
+    testid: `set-open-as:${c.as}`,
+    // One standing for the set's choice here leaves it as it is (the workspace's, for wider windows too).
+    run: () => c.as !== shownAs && change({ list: { open: c.as } }),
   }));
   choosingOpen.value = true;
   await ctx.window.menu(button, items);
@@ -648,8 +667,8 @@ const optionsOf = (p: Property) => options.value.get(p.key) ?? [];
 // Tab), what was typed is added all the same, the focus left where it went.
 const newTitle = ref('');
 const newField = ref<HTMLInputElement | null>(null);
-/** Those typed and not yet made, in the order they were. */
-const adding = ref<{ key: number; title: string }[]>([]);
+/** Those typed and not yet made, in the order they were; one with a picture pasted (0679) made with it. */
+const adding = ref<{ key: number; title: string; picture?: File }[]>([]);
 let addingKey = 0;
 let adds: Promise<unknown> = Promise.resolve();
 /** The field left: added, unless the window itself lost the focus (another app), the field then as it was. */
@@ -668,7 +687,32 @@ function addItem() {
   });
   adds = adds.then(() => add(a));
 }
-async function add(a: { key: number; title: string }) {
+/**
+ * A picture pasted where a new document's title is typed (0679: a phone offers one copied as it is typed in): a
+ * document made with it, called what is typed, else Picture. Pasted with text (copied from a page), the text is pasted.
+ */
+function pastePicture(e: ClipboardEvent) {
+  const data = e.clipboardData;
+  const picture = data && !data.getData('text/plain') ? [...data.files].find((f) => f.type in PICTURE_TYPES) : undefined;
+  if (!picture) return;
+  e.preventDefault();
+  const title = newTitle.value.trim().replace(/\s+/g, ' ') || S.pictureTitle;
+  const a = { key: ++addingKey, title, picture };
+  adding.value = [...adding.value, a];
+  newTitle.value = '';
+  adds = adds.then(() => add(a));
+}
+/** A file's bytes in base64, as a route takes them. */
+async function base64(file: Blob): Promise<string> {
+  const url = await new Promise<string>((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result));
+    r.onerror = () => reject(r.error ?? new Error('The picture could not be read'));
+    r.readAsDataURL(file);
+  });
+  return url.slice(url.indexOf(',') + 1);
+}
+async function add(a: { key: number; title: string; picture?: File }) {
   // By its key: what the ref holds is its reactive copy, not `a`.
   const done = () => (adding.value = adding.value.filter((x) => x.key !== a.key));
   try {
@@ -676,7 +720,8 @@ async function add(a: { key: number; title: string }) {
     clearTimeout(saveTimer);
     flush();
     await chain;
-    const { path } = await ctx.route(ADD_ITEM, { body: { folder, title: a.title } });
+    const picture = a.picture ? { type: a.picture.type as keyof typeof PICTURE_TYPES, data: await base64(a.picture) } : undefined;
+    const { path } = await ctx.route(ADD_ITEM, { body: { folder, title: a.title, ...(picture ? { picture } : {}) } });
     // As the host made it: its title and what the list's conditions set; the rest of what it is, the host's word to come.
     const s = set.value;
     const item: SetItem = { path, title: a.title, fields: s ? fieldsFor(s.list.filters, s.properties, a.title) : {}, body: '' };
@@ -870,7 +915,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
         <button ref="columnsButton" type="button" aria-haspopup="dialog" :aria-expanded="dropped === 'columns'" data-testid="set-columns-toggle" @click="toggle('columns')">{{ S.columns }}</button>
         <button ref="sortButton" type="button" aria-haspopup="menu" :aria-expanded="sorting" :class="{ 'sets-on': sortName }" data-testid="set-sort-toggle" @click="sortMenu">{{ S.sort(sortName) }}{{ sortMark(set.list.sort?.key ?? '') }}</button>
         <!-- Where a document clicked opens (0490, 0541): as a page, in a peek over it, as Notion's databases offer; a tab; a pane. -->
-        <button ref="openButton" type="button" aria-haspopup="menu" :aria-expanded="choosingOpen" :title="S.openAsHelp" data-testid="set-open-as" @click="openMenu">{{ S.openAs(S.openAsChoice[set.list.open]) }}</button>
+        <button ref="openButton" type="button" aria-haspopup="menu" :aria-expanded="choosingOpen" :title="S.openAsHelp" data-testid="set-open-as" @click="openMenu">{{ S.openAs(choiceLabel(openChoiceOf(openRoom, set.list.open))) }}</button>
       </div>
       <Teleport v-if="dropTarget" :to="dropTarget">
         <SetFilters v-if="dropped === 'filters'" :set="set" :items="items" @update="updateFilters" />
@@ -1078,7 +1123,7 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
         </div>
 
         <form class="sets-row sets-new" @submit.prevent="addItem()">
-          <input ref="newField" v-model="newTitle" :style="narrow ? undefined : { gridColumn: `${titleColumn} / span 1` }" :placeholder="S.newItem" :aria-label="S.newItemLabel" data-testid="set-new" @keydown.up="toRowAbove" @blur="addOnLeave" />
+          <input ref="newField" v-model="newTitle" :style="narrow ? undefined : { gridColumn: `${titleColumn} / span 1` }" :placeholder="S.newItem" :aria-label="S.newItemLabel" data-testid="set-new" @keydown.up="toRowAbove" @blur="addOnLeave" @paste="pastePicture" />
         </form>
       </div>
       <p v-if="finishedCount" class="sets-finished" data-testid="set-finished">

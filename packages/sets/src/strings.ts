@@ -48,6 +48,8 @@ export const S = {
   title: 'Title',
   untitled: 'Untitled',
   newItem: 'New document…',
+  /** A document made from a picture pasted with nothing typed (0679). */
+  pictureTitle: 'Picture',
   newItemLabel: 'A new document’s title: Enter adds it',
   fresh: 'Just added: kept here until the list is sorted, filtered or arranged again',
   adding: 'Being added',
@@ -104,6 +106,8 @@ export const S = {
   openAs: (choice: string) => `Open in · ${choice}`,
   openAsHelp: 'Where a document opens when you click it: as a page, in a peek over this one (which Esc closes), or in a new tab or pane',
   openAsChoice: { page: 'Page', 'side-peek': 'Side peek', 'center-peek': 'Centre peek', tab: 'New tab', beside: 'New pane' } satisfies Record<OpenAs, string>,
+  /** A peek, where at its right and in its middle look alike (a phone's width, 0679). */
+  openAsPeek: 'Peek',
   // Columns.
   columnsHelp: 'Each column is a field in the documents’ headers. Taking one away leaves the documents’ fields as they are.',
   columnName: 'Column name',

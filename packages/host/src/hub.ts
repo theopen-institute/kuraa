@@ -2299,6 +2299,9 @@ export class Hub {
 
   async close(o: CloseOptions = {}): Promise<void> {
     this.closing = true;
+    // Each open workspace's row on the closing page at once (0412): its host says `saving` only once what is under way
+    // below has been waited for, and until then the page showed nothing being saved.
+    for (const [id, h] of this.hosts) o.step?.({ phase: 'saving', workspace: id, name: h.host.name });
     // Joins and copies under way told to stop (0613 M7): each ends soon, its folder taken away, and opens nothing.
     this.stopping.abort();
     this.services.close();

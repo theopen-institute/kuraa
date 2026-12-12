@@ -137,6 +137,23 @@ export const settingsKeyNowText = (id: string, by: string, at: number) => signed
 export const sealedForText = (to: string, box: string, id: string, sealed: string) => signedText('kuraa-sealed-for', to, box, id, sealed);
 
 /**
+ * What a computer's signing key signs to ask your computers for a new settings key (0660): the keys of the devices
+ * removed (none for a recovery), the signing key asking, and when, so that no one but a computer of yours asks it so.
+ */
+export const settingsKeyAnewText = (except: readonly string[], by: string, at: number) => signedText('kuraa-settings-key-anew', signedList(except), by, at);
+
+/**
+ * What a computer's signing key signs for a sealed setting it writes (0661): the setting's name (`credential:<name>`,
+ * `server:<key>`), whether it is there or taken out and what is sealed, the signing key, and the date it is kept at, so
+ * that no seat writes one, puts an old one back, or takes one out.
+ */
+export const settingEntryText = (name: string, sealed: string | null, by: string, at: number) =>
+  signedText('kuraa-setting-sealed', name, sealed === null ? 'gone' : 'there', sealed ?? '', by, at);
+
+/** What a computer's signing key signs to say since when your computers sign the sealed settings they write (0661). */
+export const settingsSignedText = (by: string, since: number) => signedText('kuraa-settings-signed', by, since);
+
+/**
  * What a present key signs for a seat's ask of its person's computers (0467, yoursAsk.ts): the asking device's key,
  * which binds it to that device alone, what is asked ('list' or 'entry'), of which workspace ('' none), when, a nonce.
  */

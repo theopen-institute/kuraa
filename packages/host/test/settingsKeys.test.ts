@@ -1,12 +1,12 @@
 // The settings key (0454; 0453, M2 and M3): kept with those it replaced, taken from the key file before it; sealed to
 // each computer of yours by its box key, never to a key that is not yours now; made anew without the device removed.
 import { afterAll, afterEach, describe, expect, it } from 'vitest';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
-import { boxKeys, ensureSealKey, keyId, newSealKey, openSealedTo, readSealKey, seal, sealKeys, sealTo, unsealAny } from '../src/sealing.js';
-import { SettingsKeys, boxMessage, keyNowMessage, sealedForMessage } from '../src/settingsKeys.js';
+import { RingDamaged, anewFile, boxKeys, ensureSealKey, keyId, newSealKey, openSealedTo, readSealKey, seal, sealKeyFile, sealKeys, sealTo, unsealAny } from '../src/sealing.js';
+import { SettingsKeys, boxMessage, keyNowMessage, sealedForMessage, type KeyStore } from '../src/settingsKeys.js';
 import { changeKeys, readKeys } from '../src/you.js';
 
 const before = process.env.KURAA_PERSON;
@@ -41,6 +41,25 @@ describe('the settings key on one computer', () => {
     // Opened by the key before, said to be: to be sealed again with the one now.
     expect(unsealAny(await sealKeys(), sealed, 'thing')).toEqual({ value: { a: 1 }, by: 1 });
     expect(unsealAny(await sealKeys(), seal(next, { b: 2 }, 'thing'), 'thing')).toEqual({ value: { b: 2 }, by: 0 });
+  });
+
+  // 0660: only a ring that is not there is none. One that cannot be read, or is not a ring, is said so and left as it
+  // is: a new key over it would lose what only the old ones open.
+  it('says a ring it cannot read, or that is not one, and writes nothing over it (0660)', async () => {
+    const d = temp();
+    as(d);
+    writeFileSync(sealKeyFile(), '{"current": "not a key"');
+    await expect(readSealKey()).rejects.toThrow(RingDamaged);
+    await expect(ensureSealKey()).rejects.toThrow(RingDamaged);
+    await expect(newSealKey()).rejects.toThrow(RingDamaged);
+    expect(readFileSync(sealKeyFile(), 'utf8')).toBe('{"current": "not a key"');
+    writeFileSync(sealKeyFile(), JSON.stringify({ current: 'ab'.repeat(32), before: ['not a key'] }));
+    await expect(ensureSealKey()).rejects.toThrow(RingDamaged);
+    // Not readable at all (here, a folder where the file is): said so too, and left.
+    rmSync(sealKeyFile());
+    mkdirSync(sealKeyFile());
+    await expect(ensureSealKey()).rejects.toThrow(/could not be read/);
+    expect(existsSync(join(sealKeyFile(), '.'))).toBe(true);
   });
 
   it('seals to a box key that only its secret half opens', async () => {
@@ -161,6 +180,38 @@ describe('the settings key among your computers', () => {
     expect(readKeys(s.text()).current?.by).toBe(hex(sc));
   });
 
+  // 0661: a key said by a key known to be no computer of yours (a server's, cut, revoked), or signed by none, would hold
+  // every computer of yours to a key none has; written over. One unknown here is still waited on.
+  it('writes over a key said by a server’s key, by no key, or unsigned since your computers sign (0661)', async () => {
+    const { s, b, sb, sc, yours, kb, first } = await yoursAndASeat();
+    const theirs = keyId(crypto.randomBytes(32));
+    const far = Date.now() + 10 * 365 * 24 * 3600_000;
+    let since: number | null = null;
+    const held = new SettingsKeys({ store: () => s, signing: async () => sb, mine: async () => yours, cut: async () => new Set([hex(sc)]), since: async () => since, changed: async () => undefined, log: () => undefined });
+    as(b);
+    s.write('settings-key', { id: theirs, by: hex(sc), sig: sign(keyNowMessage(theirs, hex(sc), far), sc) }, far);
+    // Not known here to be a server's: waited on.
+    await kb.sync();
+    expect(readKeys(s.text()).current?.by).toBe(hex(sc));
+    await held.sync();
+    const now = readKeys(s.text()).current!;
+    expect(now).toMatchObject({ id: keyId(first), by: hex(sb) });
+    expect(now.at).toBeGreaterThan(far);
+    // Signed by none: said to be another's, the signature a stranger's.
+    const stranger = crypto.randomBytes(32).toString('hex');
+    s.write('settings-key', { id: theirs, by: stranger, sig: sign(keyNowMessage(theirs, stranger, far + 10), crypto.keyPair()) }, far + 10);
+    await kb.sync();
+    expect(readKeys(s.text()).current).toMatchObject({ id: keyId(first), by: hex(sb) });
+    // Unsigned: waited on before your computers sign (it may be a computer of yours from before 0655), written over after.
+    s.write('settings-key', { id: theirs, by: stranger }, far + 20);
+    await held.sync();
+    expect(readKeys(s.text()).current?.id).toBe(theirs);
+    since = Date.now();
+    await held.sync();
+    expect(readKeys(s.text()).current).toMatchObject({ id: keyId(first), by: hex(sb) });
+    expect((await readSealKey())!.equals(first)).toBe(true);
+  });
+
   it('takes no key said or sealed unsigned, as before 0655, nor one a computer of yours did not seal (0655)', async () => {
     const { s, b, sa, sb, kb, first } = await yoursAndASeat();
     const theirs = crypto.randomBytes(32);
@@ -210,6 +261,117 @@ describe('the settings key among your computers', () => {
     as(b);
     await kb.sync();
     expect(keyId((await readSealKey())!)).toBe(id);
+  });
+
+  // 0660: which key anything is sealed with is SettingsKeys' to say. A computer waiting for the key another of yours
+  // made makes none of its own, and seals nothing, until it is sealed to it.
+  it('seals with no key of its own while it waits for the one your store says (0660)', async () => {
+    const s = store();
+    const [a, b] = [temp(), temp()];
+    const [sa, sb] = [crypto.keyPair(), crypto.keyPair()];
+    const yours = new Set([hex(sa), hex(sb)]);
+    const keys = (signing: typeof sa) => new SettingsKeys({ store: () => s, signing: async () => signing, mine: async () => yours, changed: async () => undefined, log: () => undefined });
+    const [ka, kb] = [keys(sa), keys(sb)];
+    // The first of your computers to seal anything: a key made, and said in your store.
+    as(a);
+    const first = (await ka.sealKeyNow())!;
+    await ka.sync();
+    expect(readKeys(s.text()).current).toMatchObject({ id: keyId(first), by: hex(sa) });
+    // B: none to seal with, and none made, while it waits.
+    as(b);
+    expect(await kb.sealKeyNow()).toBeNull();
+    expect(await readSealKey()).toBeNull();
+    await kb.sync();
+    expect(await kb.sealKeyNow()).toBeNull();
+    // Sealed to it by A: the key your store says, its own.
+    as(a);
+    await ka.sync();
+    as(b);
+    await kb.sync();
+    expect((await kb.sealKeyNow())!.equals(first)).toBe(true);
+    // Your store not open: none.
+    const closed = new SettingsKeys({ store: () => null, signing: async () => sb, mine: async () => yours, changed: async () => undefined, log: () => undefined });
+    expect(await closed.sealKeyNow()).toBeNull();
+  });
+
+  // 0660: a new key asked for after a lost device is kept, here then in your store, and made until it is: across a
+  // restart, after a failure half way, and by any computer of yours; a seat's request only for a device yours no longer.
+  it('makes a new key asked for, however soon it stops, and after a failure half way (0660)', async () => {
+    const { s, a, b, sa, sb, yours, kb, first } = await yoursAndASeat();
+    let failing = false;
+    const flaky: KeyStore = {
+      keys: s.keys,
+      changeKeys: async (c) => {
+        if (failing && c.current) {
+          failing = false;
+          throw new Error('the disk is full');
+        }
+        await s.changeKeys(c);
+      },
+    };
+    let open = false;
+    const keysAt = () => new SettingsKeys({ store: () => (open ? flaky : null), signing: async () => sa, mine: async () => yours, changed: async () => undefined, log: () => undefined });
+    as(a);
+    // Asked while your store is not open here: kept in a file, and nothing made.
+    const before = keysAt();
+    expect(await before.anew([hex(sb)])).toBeNull();
+    expect(existsSync(anewFile())).toBe(true);
+    expect(readKeys(s.text()).current?.id).toBe(keyId(first));
+    // Kuraa started again, the store open, and the first try failing half way: the request is in the store, not made.
+    open = true;
+    failing = true;
+    const again = keysAt();
+    await again.sync();
+    again.close();
+    expect(readKeys(s.text()).anew?.except).toEqual([hex(sb)]);
+    expect(readKeys(s.text()).current?.id).toBe(keyId(first));
+    // Tried again: made, sealed to A alone, B's box taken out; the request answered.
+    await again.sync();
+    const now = readKeys(s.text());
+    expect(now.current?.id).not.toBe(keyId(first));
+    expect(keyId((await readSealKey())!)).toBe(now.current!.id);
+    expect(Object.keys(now.sealedFor)).toEqual([hex(sa)]);
+    expect(now.boxes[hex(sb)]).toBeUndefined();
+    expect(now.current!.at).toBeGreaterThan(now.anew!.at);
+    // Answered: not made again, and the request kept here let go of once it is seen so.
+    expect(existsSync(anewFile())).toBe(true);
+    await again.sync();
+    expect(readKeys(s.text()).current?.id).toBe(now.current!.id);
+    expect(existsSync(anewFile())).toBe(false);
+    // Taken away from the store before it was answered (here, by whoever writes to it): asked again by the computer
+    // that asked, which keeps it until it sees it answered.
+    await again.anew([]);
+    const asked = readKeys(s.text()).anew!;
+    const answered = readKeys(s.text()).current!.id;
+    expect(answered).not.toBe(now.current!.id);
+    expect(existsSync(anewFile())).toBe(true);
+    s.write('settings-key-anew', null, asked.at + 1);
+    s.write('settings-key', null, readKeys(s.text()).currentAt + 1);
+    await again.sync();
+    expect(readKeys(s.text()).anew).toMatchObject({ except: [], by: hex(sa) });
+    as(b);
+    await kb.sync();
+    expect((await readSealKey())!.equals(first)).toBe(true);
+  });
+
+  it('makes a new key a seat asks for only where each device it names is yours no longer (0660)', async () => {
+    const { s, a, sa, sb, yours, first } = await yoursAndASeat();
+    const lost = crypto.keyPair();
+    let cut = new Set<string>();
+    const ka = new SettingsKeys({ store: () => s, signing: async () => sa, mine: async () => yours, cut: async () => cut, changed: async () => undefined, log: () => undefined });
+    // A seat asks, unsigned, naming B, which is yours: nothing made.
+    s.write('settings-key-anew', { except: [hex(sb)] }, readKeys(s.text()).currentAt + 1);
+    as(a);
+    await ka.sync();
+    expect((await readSealKey())!.equals(first)).toBe(true);
+    // Naming a device removed (known here to be yours no longer): made.
+    s.write('settings-key-anew', { except: [hex(lost)] }, readKeys(s.text()).currentAt + 1);
+    await ka.sync();
+    expect((await readSealKey())!.equals(first)).toBe(true);
+    cut = new Set([hex(lost)]);
+    await ka.sync();
+    expect((await readSealKey())!.equals(first)).toBe(false);
+    expect(readKeys(s.text()).current?.id).toBe(keyId((await readSealKey())!));
   });
 
   it('seals again to a computer whose box changed (0655)', async () => {

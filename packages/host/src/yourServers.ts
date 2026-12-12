@@ -18,7 +18,7 @@ import { HttpError } from './errors.js';
 import type { Person, Vouched } from './peers/person.js';
 import type { AddAnswer, AddRequest, IdentitySigner, ServerAbout, ServerAccountsShown, ServerInvitationShown, ServerPerson, ServerPeopleRole, ServerSettingsChange, ServerSettingsShown } from './peers/serverAdd.js';
 import { checkLine, checkName, readServerLine, type ServerLine } from './peers/serverLine.js';
-import { ensureSealKey, seal, sealKeys, unsealAny } from './sealing.js';
+import { readSealKey, seal, sealKeys, unsealAny } from './sealing.js';
 import { SERVER_KEY, serverSetting } from './you.js';
 import { isHexKey } from './peers/shapes.js';
 
@@ -88,6 +88,15 @@ export interface ServerStatusShown {
   release?: string;
 }
 
+/** Why nothing of your servers is changed here now (0660): this computer waits for the key your other computers seal with. */
+export const KEY_WAITING = 'Your settings key has not reached this computer yet (your other computers seal it to this one as they sync): try again in a moment.';
+
+/** The key a change to your servers is sealed with: thrown (409) while this computer waits for it (0660). */
+const sealingKey = (o: { key: Buffer | null }): Buffer => {
+  if (!o.key) throw new HttpError(409, KEY_WAITING);
+  return o.key;
+};
+
 /** Your settings' store, as far as servers go: null where it is not open here. */
 export interface ServerStore {
   servers(): Promise<Record<string, string> | null>;
@@ -117,6 +126,8 @@ const shown = (s: YourServer): ServerShown => ({ key: s.key, name: s.name, newWo
 export interface YourServersOptions {
   /** Your settings' store, while it is open here. */
   store: () => ServerStore | null;
+  /** The key to seal with now (0660: SettingsKeys.sealKeyNow), null while this computer waits for it. Not given: the key this computer has, none made. */
+  sealKey?: () => Promise<Buffer | null>;
   /** Your identity, as this computer keeps it. */
   person: () => Promise<Person | null>;
   /** Whose these are, by their identity's file (person.ts; 0479: each hub's own): their settings keys beside it. Default: personFile(). */
@@ -195,19 +206,20 @@ export class YourServers {
     await this.letGo();
   }
 
-  private async open(): Promise<{ store: ServerStore; key: Buffer; person: Person; servers: YourServer[] } | null> {
+  private async open(): Promise<{ store: ServerStore; key: Buffer | null; person: Person; servers: YourServer[] } | null> {
     const store = this.o.store();
     const person = await this.o.person();
     const stored = await store?.servers();
     if (!store || !person || !stored) return null;
-    // Your settings key (made where this computer has none), those it replaced, and the key made from your identity's
-    // before 0454: what opens only with one but the first is sealed again with it.
-    const key = await ensureSealKey(this.o.personFile);
-    const keys = [key, ...(await sealKeys(this.o.personFile)).filter((k) => !k.equals(key)), ...(person.secretKey ? [serversKey({ secretKey: person.secretKey })] : [])];
+    // The key to seal with now (0660: the one your store says, null while this computer waits for it), the others this
+    // computer has, and the key made from your identity's before 0454: what opens only with one but the first is
+    // sealed again with it, where there is one to seal with.
+    const key = this.o.sealKey ? await this.o.sealKey() : await readSealKey(this.o.personFile);
+    const keys = [...(key ? [key] : []), ...(await sealKeys(this.o.personFile)).filter((k) => !key || !k.equals(key)), ...(person.secretKey ? [serversKey({ secretKey: person.secretKey })] : [])];
     const opened = Object.entries(stored).map(([k, v]) => openServer(keys, k, v)).filter((s): s is YourServer & { stale?: true } => !!s);
     const stale = opened.filter((s) => s.stale);
     const servers: YourServer[] = opened.map(({ stale: _, ...s }) => s);
-    if (stale.length) {
+    if (stale.length && key) {
       await store.changeServers(Object.fromEntries(servers.filter((s) => stale.some((x) => x.key === s.key)).map((s) => [s.key, sealServer(key, s)])))
         .catch((e: Error) => this.o.log(`your servers: could not seal them again with your settings key: ${e.message}`));
     }
@@ -285,7 +297,7 @@ export class YourServers {
       const o = await this.open();
       const kept = o?.servers.find((x) => x.key === s.key);
       if (!o || !kept || kept.name === name) return;
-      await o.store.changeServers({ [kept.key]: sealServer(o.key, { ...kept, name }) });
+      await o.store.changeServers({ [kept.key]: sealServer(sealingKey(o), { ...kept, name }) });
       this.o.log(`your servers: ${was} is now called ${name}, as it says`);
     } catch (e) {
       this.o.log(`your servers: ${was}’s new name, ${name}, not kept: ${(e as Error).message}`);
@@ -307,14 +319,14 @@ export class YourServers {
    * Your role as the server last said it, kept to show; and whether its people are to be looked at since a recovery
    * (`recovered`: a time, marked; null, looked at; left out, as it was).
    */
-  private async keepRole(o: { store: ServerStore; key: Buffer }, s: YourServer, role: ServerPeopleRole | null, recovered?: number | null): Promise<YourServer> {
+  private async keepRole(o: { store: ServerStore; key: Buffer | null }, s: YourServer, role: ServerPeopleRole | null, recovered?: number | null): Promise<YourServer> {
     const mark = recovered === undefined ? s.recovered : recovered ?? undefined;
     if ((s.role ?? null) === role && mark === s.recovered) return s;
     const { role: before, recovered: was, ...rest } = s;
     void before;
     void was;
     const now: YourServer = { ...rest, ...(role ? { role } : {}), ...(mark ? { recovered: mark } : {}) };
-    await o.store.changeServers({ [s.key]: sealServer(o.key, now) });
+    await o.store.changeServers({ [s.key]: sealServer(sealingKey(o), now) });
     return now;
   }
 
@@ -329,6 +341,8 @@ export class YourServers {
    */
   async pair(typed: string): Promise<ServerShown> {
     const o = await this.opened();
+    // Kept once claimed, or not claimed: the key to keep it with first (0660).
+    sealingKey(o);
     // One DHT node from the words to the claim: the claim does not start one afresh.
     const release = await (await talk()).holdDht(this.o.bootstrap());
     let a: AddAnswer;
@@ -350,15 +364,16 @@ export class YourServers {
       paired: before?.paired ?? Date.now(),
       role: a.role,
     };
-    await o.store.changeServers({ [s.key]: sealServer(o.key, s) });
+    await o.store.changeServers({ [s.key]: sealServer(sealingKey(o), s) });
     return shown(s);
   }
 
   /** Whether new workspaces go to it. */
   async set(serverKey: string, change: { newWorkspaces?: boolean }): Promise<ServerShown> {
-    const { store, key, s } = await this.one(serverKey);
+    const o = await this.one(serverKey);
+    const { store, s } = o;
     const now: YourServer = { ...s, ...(typeof change.newWorkspaces === 'boolean' ? { newWorkspaces: change.newWorkspaces } : {}) };
-    await store.changeServers({ [s.key]: sealServer(key, now) });
+    await store.changeServers({ [s.key]: sealServer(sealingKey(o), now) });
     return shown(now);
   }
 
@@ -404,7 +419,7 @@ export class YourServers {
   }
 
   /** Where the server said you have no role there (or no longer): kept so, to show (Pair again). */
-  private async noRole(o: { store: ServerStore; key: Buffer; s: YourServer }, e: unknown): Promise<void> {
+  private async noRole(o: { store: ServerStore; key: Buffer | null; s: YourServer }, e: unknown): Promise<void> {
     if (e instanceof HttpError && e.status === 400 && /not this server’s owner/.test(e.message)) await this.keepRole(o, o.s, null);
   }
 

@@ -267,8 +267,11 @@ entered and kept on your computer with your other keys and pairings, never in a 
 unless you untick **Use on all my computers** beside it (a pairing only once you allow it,
 [0440](../decisions/0440-credentials-on-all-your-computers-by-default.md)), sealed with a settings key only your
 computers have (each gets it sealed to a key of its own; a device you remove as lost or stolen, or a recovery, makes a
-new one, [0454](../decisions/0454-one-place-holds-your-identity.md)). A feature reaches only the sites its component
-names (0417, the credentials step).
+new one, [0454](../decisions/0454-one-place-holds-your-identity.md)). Each computer signs what it shares, and takes
+only what one of yours signed, so a server keeping a copy of your settings can neither put back an old one nor take one
+away ([0661](../decisions/0661-what-a-seat-writes-said-by-your-computers.md)): update all your computers together, as
+one from before this shares nothing the others take. A feature reaches only the sites its component names (0417, the
+credentials step).
 
 ### When two offer the same thing
 

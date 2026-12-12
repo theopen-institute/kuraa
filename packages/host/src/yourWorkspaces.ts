@@ -23,7 +23,7 @@
 import { hkdf } from './crypto.js';
 import type { DeviceSource } from './hub.js';
 import type { Person } from './peers/person.js';
-import { ensureSealKey, seal, sealKeys, unsealAny } from './sealing.js';
+import { readSealKey, seal, sealKeys, unsealAny } from './sealing.js';
 import { holderSetting, workspaceSetting, type StoredBackup, type StoredWorkspace } from './you.js';
 import { isHexKey } from './peers/shapes.js';
 
@@ -311,6 +311,11 @@ export interface YourWorkspacesOptions {
   person: () => Promise<Person | null>;
   /** Whose these are, by their identity's file (person.ts; 0479: each hub's own): their settings keys beside it. Default: personFile(). */
   personFile?: string;
+  /**
+   * The key to seal with now (0660: SettingsKeys.sealKeyNow): null while this computer waits for the one your store
+   * says, when nothing is sealed here. Not given: the key this computer has, none made.
+   */
+  sealKey?: () => Promise<Buffer | null>;
   /** The workspaces this computer holds that sync (shared), each as the hub knows it. */
   held: () => Promise<HeldHere[]>;
   /** The ids of the workspaces this computer holds, shared or not. */
@@ -336,16 +341,28 @@ export class YourWorkspaces {
   constructor(private readonly o: YourWorkspacesOptions) {}
 
   /**
-   * The keys entries open with: your settings key first (made where this computer has none: the first of yours to seal
-   * anything), then those it replaced, then the one made from your identity's key before 0454. Null without your identity.
+   * The keys entries open with: the key sealed with now first, where this computer has it, then the others it has, then
+   * the one made from your identity's key before 0454. Null without your identity.
    */
   private async key(): Promise<Buffer[] | null> {
+    return (await this.keys())?.keys ?? null;
+  }
+
+  /**
+   * The keys as `key` gives them, the first the one to seal with (0660): null where there is none to seal with now (this
+   * computer waiting for the key your store says, or your settings only read here, 0582), when nothing is sealed here.
+   */
+  private async sealing(): Promise<Buffer[] | null> {
+    const k = await this.keys();
+    return k?.now ? k.keys : null;
+  }
+
+  private async keys(): Promise<{ keys: Buffer[]; now: Buffer | null } | null> {
     const person = await this.o.person();
     if (!person) return null;
-    // Where your settings are only read (0582), none is made: the keys this computer has, as the keeper made them.
-    const now = this.o.store()?.readOnly ? null : await ensureSealKey(this.o.personFile);
+    const now = this.o.store()?.readOnly ? null : this.o.sealKey ? await this.o.sealKey() : await readSealKey(this.o.personFile);
     const kept = (await sealKeys(this.o.personFile)).filter((k) => !now || !k.equals(now));
-    return [...(now ? [now] : []), ...kept, ...(person.secretKey ? [workspacesKey({ secretKey: person.secretKey })] : [])];
+    return { keys: [...(now ? [now] : []), ...kept, ...(person.secretKey ? [workspacesKey({ secretKey: person.secretKey })] : [])], now };
   }
 
   /** The store made to say what this computer holds: once at a time, one more after if asked meanwhile. */
@@ -371,16 +388,19 @@ export class YourWorkspaces {
   private async noteNow(): Promise<void> {
     const store = this.o.store();
     if (store?.readOnly) return;
-    const key = await this.key();
+    const keys = await this.keys();
     const stored = await store?.workspaces();
-    if (!store || !key || !stored) return;
-    const known = await this.known();
-    const change = noting(key, stored, await this.o.held(), known ? { now: known.now, cut: known.cut } : {});
-    if (change) await store.changeWorkspaces(change);
+    if (!store || !keys || !stored) return;
+    // Sealed only with the key your store says (0660): while this computer waits for it, it says nothing there.
+    if (keys.now) {
+      const known = await this.known();
+      const change = noting(keys.keys, stored, await this.o.held(), known ? { now: known.now, cut: known.cut } : {});
+      if (change) await store.changeWorkspaces(change);
+    }
     // Deleted on another computer of yours (0545): its copy here put away too. Started, not waited for: the hub puts it
     // away in its own turn, which may be waiting for this (Hub.deleteWorkspace's `deleted`).
     if (this.o.deleted) {
-      for (const id of deletedHeld(key, stored, await this.o.heldIds())) {
+      for (const id of deletedHeld(keys.keys, stored, await this.o.heldIds())) {
         void this.o.deleted(id).catch((e: Error) => this.o.log(`your workspaces: ${id} was deleted, but could not be put away here: ${e.message}`));
       }
     }
@@ -393,8 +413,9 @@ export class YourWorkspaces {
   async deleted(id: string, now = Date.now()): Promise<void> {
     await this.noting;
     const store = this.o.store();
-    const key = await this.key();
-    if (!store || !key) throw new Error('this computer does not keep your list of workspaces, so your other computers would not hear of it');
+    const key = await this.sealing();
+    if (!store) throw new Error('this computer does not keep your list of workspaces, so your other computers would not hear of it');
+    if (!key) throw new Error('your settings key has not reached this computer yet, so your other computers would not hear of it; try again once it has');
     await store.changeWorkspaces(deleting(key, id, now));
   }
 

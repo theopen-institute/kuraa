@@ -24,7 +24,7 @@
 import { HttpError } from './errors.js';
 import { personFileOf, type Host } from './host.js';
 import { BACKUP_TOKENS, credentialChanged, everyNamed, keptOf, labelOf, named, plainAt, siteOf, type Named } from './credentialed.js';
-import { ensureSealKey, readSealKey, seal, sealedBefore, sealKeys, unsealAny } from './sealing.js';
+import { readSealKey, seal, sealedBefore, sealKeys, unsealAny } from './sealing.js';
 
 /** What your settings' store holds of credentials. */
 interface Held {
@@ -70,21 +70,13 @@ const onAllOf = (n: Named, held: Held): boolean => {
 };
 
 /**
- * The key to seal with here: this computer's; where it has none, one made, unless the store holds what another of
- * yours sealed (a new key here could not open theirs, nor they its). Made once, however many workspaces open at once.
+ * The key to seal with here (0660): the one your store says, as the hub's SettingsKeys says it (made there only where
+ * your store says none yet); null while this computer waits for it, when nothing is sealed here. A host given no such
+ * word (no hub): the key this computer has, none made.
  */
-const making = new Map<string, Promise<Buffer>>();
-async function sealKeyFor(host: Host, held: Held): Promise<Buffer | null> {
-  const person = personFileOf(host);
-  const key = await readSealKey(person);
-  if (key) return key;
-  if (Object.keys(held.sealed).length > 0) return null;
-  let made = making.get(person);
-  if (!made) {
-    made = ensureSealKey(person).finally(() => making.delete(person));
-    making.set(person, made);
-  }
-  return made;
+async function sealKeyFor(host: Host): Promise<Buffer | null> {
+  const now = host.options.youSealKey;
+  return now ? now() : readSealKey(personFileOf(host));
 }
 
 /** A credential by its name, refused where no component here asks for it. */
@@ -99,9 +91,10 @@ export async function sharingOf(host: Host, n: Named): Promise<Sharing> {
   const travels = travelsOf(n);
   const held = host.options.managePerson ? await storeOf(host)?.sealed() : null;
   if (!held) return { travels, allowed: false, shared: false, why: 'Your settings are not kept on this computer, so nothing can be shared from it.' };
-  const key = await readSealKey(personFileOf(host));
+  // The key your store says (0660), where this computer has it: none while it waits for it.
+  const key = await sealKeyFor(host);
   const elsewhere = Object.keys(held.sealed).length > 0;
-  const why = !key && elsewhere ? 'Another of your computers shares credentials with a key this one does not have: take your identity from it again (Settings › You › Add a device… there) to share them here.' : null;
+  const why = !key && elsewhere ? 'Your settings key has not reached this computer yet: your other computers seal it to this one as they sync. Try again in a moment.' : null;
   return { travels, allowed: onAllOf(n, held), shared: n.name in held.sealed, why };
 }
 
@@ -120,8 +113,7 @@ export async function setShared(host: Host, n: Named, on: boolean): Promise<void
   if (!on) return store.changeSealed({ travel: { [n.name]: false }, sealed: { [n.name]: null } });
   if (s.travels === false) throw new HttpError(409, 'This one stays on the computer it was given to.');
   const local = await keptOf(n);
-  const held = (await store.sealed()) ?? { sealed: {}, travel: {} };
-  const key = local ? await sealKeyFor(host, held) : null;
+  const key = local ? await sealKeyFor(host) : null;
   await store.changeSealed({ travel: { [n.name]: true }, ...(local && key ? { sealed: { [n.name]: sealedOf(key, n, local) } } : {}) });
 }
 
@@ -146,7 +138,7 @@ export async function keptChanged(host: Host, n: Named): Promise<void> {
     return;
   }
   if (!(n.name in held.sealed) && !onAllOf(n, held)) return;
-  const key = await sealKeyFor(host, held);
+  const key = await sealKeyFor(host);
   if (key) await store.changeSealed({ sealed: { [n.name]: sealedOf(key, n, local) } });
 }
 
@@ -164,9 +156,11 @@ export async function takeShared(host: Host): Promise<void> {
   const store = await storeAt?.sealed().catch(() => null);
   if (!storeAt || !store) return;
   await sealGivenHere(host, storeAt, store);
-  // Your settings key, and those it replaced (0454): one opened by a key before it is sealed again with it.
-  const keys = await sealKeys(personFileOf(host));
-  const key = keys[0] ?? null;
+  // Your settings key, and those it replaced (0454): one opened by a key before it is sealed again with it, where this
+  // computer has the key your store says (0660); while it waits, what it opens it takes, and seals nothing.
+  const now = await sealKeyFor(host);
+  const keys = [...(now ? [now] : []), ...(await sealKeys(personFileOf(host))).filter((k) => !now || !k.equals(now))];
+  const key = now;
   for (const n of await everyNamed(host, Object.keys(store.sealed))) {
     const label = labelOf(n);
     const may = onAllOf(n, store);
@@ -182,9 +176,8 @@ export async function takeShared(host: Host): Promise<void> {
         }
         continue;
       }
-      if (!key) continue;
       if (sealedBefore(sealed)) {
-        if (local && !local.fromStore) {
+        if (key && local && !local.fromStore) {
           await storeAt.changeSealed({ sealed: { [n.name]: sealedOf(key, n, local) } });
           host.log(`${label}: sealed again for your other computers, bound to what it is`);
         }
@@ -196,7 +189,7 @@ export async function takeShared(host: Host): Promise<void> {
         host.log(`${label}: what your store holds of it could not be opened here`);
         continue;
       }
-      if (o!.by > 0) {
+      if (o!.by > 0 && key) {
         await storeAt.changeSealed({ sealed: { [n.name]: seal(key, { credential: v.credential, account: v.account }, n.name) } });
         host.log(`${label}: sealed again with your settings key`);
       }
@@ -229,7 +222,7 @@ function sealGivenHere(host: Host, store: CredentialStore, held: Held): Promise<
         held.sealed[n.name] = now.sealed[n.name]!;
         continue;
       }
-      const key = await sealKeyFor(host, now);
+      const key = await sealKeyFor(host);
       if (!key) return;
       const sealed = sealedOf(key, n, local);
       await store.changeSealed({ sealed: { [n.name]: sealed } });

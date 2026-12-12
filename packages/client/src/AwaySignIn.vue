@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Signing in again as someone who deleted their keys from this device as they signed out (0402, step 3): chosen under
-// Who is using Kuraa?, their folder is theirs again but holds no keys. Only their own identity signs in to it: by the
+// Use an identity already on this computer, their folder is theirs again but holds no keys. Only their own identity signs in to it: by the
 // three words their other device shows (0171, 0386), their identity's line, or their recovery key. Their settings and
 // the workspaces kept for them are used again, with a new key for this device; the page loads again as theirs.
 import { ref } from 'vue';

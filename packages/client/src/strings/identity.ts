@@ -9,8 +9,6 @@ export const identityStrings = {
   /** This device's name (0332): asked when Kuraa first starts here, and in Settings › You. */
   device: messages('core', {
     label: 'This device’s name',
-    /** Beneath it (0640). */
-    about: 'So you and others can tell your devices apart.',
     /** A suggestion: your first name and the device's kind. */
     suggestion: (first: string, kind: string) => `${first}’s ${kind}`,
     kinds: { iphone: 'iPhone', ipad: 'iPad', phone: 'phone', tablet: 'tablet', mac: 'Mac', pc: 'PC', computer: 'computer' },
@@ -145,9 +143,8 @@ export const identityStrings = {
 
   /** Several people on one device (0402): signing out of it, and who is using it. */
   onDevice: messages('core', {
-    /** The welcome, where others are kept on this device. */
-    whoIs: 'Who is using Kuraa?',
-    whoIsAbout: 'Choose yourself to carry on.',
+    /** The welcome's last offer, where others are kept on this device. */
+    whoIs: 'Use an identity already on this computer',
     switching: (name: string) => `Signing in as ${name}…`,
     /** Settings › You. */
     signOut: 'Sign out…',
@@ -186,7 +183,7 @@ export const identityStrings = {
     signInAsButton: 'Sign in',
     signingInAs: 'Signing in…',
     notThem: (name: string) => `Not ${name}?`,
-    /** Who is using Kuraa?: someone whose keys were deleted, and forgetting them. */
+    /** An identity already on this computer: someone whose keys were deleted, and forgetting them. */
     keysGone: 'signs in again',
     forget: 'Forget',
     forgetTitle: (name: string) => `Take ${name} off this device, with the workspaces kept for them`,

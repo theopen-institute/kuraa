@@ -39,7 +39,7 @@ export const S = {
   tryAgain: 'Try again',
   notASet: 'This folder is not a document set any more.',
   makeAgain: 'Make it one again',
-  empty: 'No documents in this set yet: add one below.',
+  empty: 'No documents in this set yet: add one above.',
   noneShown: 'No document holds to every filter.',
   allFinished: 'Every document here is finished.',
   finishedCount: (x: number) => `${n(x)} finished`,

@@ -6,10 +6,10 @@
 // the document's own field, else the set's default, its placeholder (taken, not
 // written; 0278); a value set here is written into the document's header, open
 // or not, and only then. A row's ↗ (or its text) opens the document; a new one is added at
-// the foot by its title, given what the filters set (0278). Rows are dragged to arrange them, or moved by Alt+↑/↓
+// the top by its title (0681), given what the filters set (0278). Rows are dragged to arrange them, or moved by Alt+↑/↓
 // (the folder's order, the file tree's too), while no sort is chosen; and dragged out, as the file tree's rows are
 // (by a row's title, its grip until it is clicked to type in): onto the tree, out of the set. Those added here stay at
-// the foot, above where they were typed, until the list is sorted, filtered or arranged again (0388); a row changed here
+// the top, under where they were typed, newest first, until the list is sorted, filtered or arranged again (0388, 0681); a row changed here
 // while it is sorted stays where it was until you are done in the list (0540, 0650). Where its columns do not fit the width it has (a phone's, a
 // narrow pane's), it is a list of documents, not a table (0546): each its title, its first checkbox before it, its
 // values after it as they read, pressed for a sheet of its fields.
@@ -155,9 +155,9 @@ const finished = (i: SetItem) => isFinished(i, set.value?.properties ?? []);
 const finishedCount = computed(() => kept.value.filter(finished).length);
 const hideFinished = computed(() => set.value?.list.hideFinished === true);
 /**
- * The documents added here by their titles (0388), in the order they were: shown at the foot, above the field they
- * were typed in, wherever the list's order would put them, so each is seen as it is added and its fields filled in
- * from there; until the list is sorted, filtered or arranged again, or left.
+ * The documents added here by their titles (0388), in the order they were: shown at the top, under the field they
+ * were typed in, newest first (0681), wherever the list's order would put them, so each is seen as it is added and its
+ * fields filled in from there; until the list is sorted, filtered or arranged again, or left.
  */
 const fresh = ref<string[]>([]);
 const conditions = computed(() => JSON.stringify([set.value?.list.sort ?? null, set.value?.list.filters ?? []]));
@@ -223,13 +223,13 @@ function rowsInSight(): Map<string, { el: HTMLElement; top: number }> {
   return at;
 }
 const isFresh = (i: SetItem) => fresh.value.includes(i.path);
-/** The rows shown: those kept, the finished ones too unless the list hides them; those added here last. */
+/** The rows shown: those kept, the finished ones too unless the list hides them; those added here first, newest first. */
 const rows = computed(() => {
   const shown = hideFinished.value ? kept.value.filter((i) => !finished(i)) : kept.value;
   if (!fresh.value.length) return shown;
   const at = new Map(fresh.value.map((p, n) => [p, n]));
-  const added = shown.filter((i) => at.has(i.path)).sort((a, b) => at.get(a.path)! - at.get(b.path)!);
-  return [...shown.filter((i) => !at.has(i.path)), ...added];
+  const added = shown.filter((i) => at.has(i.path)).sort((a, b) => at.get(b.path)! - at.get(a.path)!);
+  return [...added, ...shown.filter((i) => !at.has(i.path))];
 });
 const properties = computed(() => set.value?.properties ?? []);
 /** How many columns come before the title (more than there are: it comes last). */
@@ -661,8 +661,8 @@ function revert(e: Event, i: SetItem, key: string) {
 const options = computed(() => new Map(properties.value.filter((p) => p.type === 'select' || p.type === 'tags').map((p) => [p.key, usedValues(items.value, p.key, p.type, p.options)])));
 const optionsOf = (p: Property) => options.value.get(p.key) ?? [];
 
-// A new document, by its title, at the foot: shown at once as Enter is pressed, the field emptied for the next, kept
-// for it (0388). Each is added in turn, as typed: shown meanwhile as being added (`adding`), then as the document it
+// A new document, by its title, at the top (0681), where it is in reach however long the list: shown at once as Enter
+// is pressed, under the field, the field emptied for the next, kept for it (0388). Each is added in turn, as typed: shown meanwhile as being added (`adding`), then as the document it
 // is, as the host made it, until the list says so too (`made`). Left for somewhere else on the page (a click away,
 // Tab), what was typed is added all the same, the focus left where it went.
 const newTitle = ref('');
@@ -681,7 +681,7 @@ function addItem() {
   const a = { key: ++addingKey, title };
   adding.value = [...adding.value, a];
   newTitle.value = '';
-  // The field where it is seen still, the row being added above it.
+  // The field where it is seen still, the row being added under it.
   void nextTick(() => {
     if (document.activeElement === newField.value) newField.value?.scrollIntoView({ block: 'nearest' });
   });
@@ -744,11 +744,11 @@ async function add(a: { key: number; title: string; picture?: File }) {
   }
 }
 
-/** ↑ in the field for a new document, nothing typed in it: to the row above it, its title, to fill that row in. */
-function toRowAbove(e: KeyboardEvent) {
+/** ↓ in the field for a new document, nothing typed in it: to the row under it, its title, to fill that row in (0681). */
+function toRowBelow(e: KeyboardEvent) {
   if (newTitle.value || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-  const last = rows.value.at(-1);
-  const input = last && (e.currentTarget as HTMLElement).closest('.sets-rows')?.querySelector<HTMLInputElement>(`[data-testid="set-item-title:${CSS.escape(last.path)}"]`);
+  const first = rows.value[0];
+  const input = first && (e.currentTarget as HTMLElement).closest('.sets-rows')?.querySelector<HTMLInputElement>(`[data-testid="set-item-title:${CSS.escape(first.path)}"]`);
   if (!input) return;
   e.preventDefault();
   input.focus();
@@ -954,6 +954,24 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
           <span role="columnheader" />
         </div>
 
+        <form class="sets-row sets-new" @submit.prevent="addItem()">
+          <input ref="newField" v-model="newTitle" :style="narrow ? undefined : { gridColumn: `${titleColumn} / span 1` }" :placeholder="S.newItem" :aria-label="S.newItemLabel" data-testid="set-new" @keydown.down="toRowBelow" @blur="addOnLeave" @paste="pastePicture" />
+        </form>
+
+        <!-- Those typed and not yet made (0388): shown at once, as being added, where they will be: under the field, newest first (0681). -->
+        <div
+          v-for="a in [...adding].reverse()"
+          :key="`adding:${a.key}`"
+          class="sets-row sets-fresh sets-adding"
+          :title="S.adding"
+          :role="narrow ? 'listitem' : 'row'"
+          aria-busy="true"
+          :data-testid="`set-adding:${a.title}`"
+        >
+          <span v-if="narrow" class="sets-item-title sets-card-title"><span class="sets-card-title-text">{{ a.title }}</span></span>
+          <span v-else role="cell" class="sets-cell" :style="{ gridColumn: `${titleColumn} / span 1` }"><input :value="a.title" readonly tabindex="-1" :aria-label="S.title" /></span>
+        </div>
+
         <div
           v-for="i in rows"
           :key="i.path"
@@ -1108,23 +1126,6 @@ const dropClass = (i: SetItem) => (dropAt.value?.path === i.path ? `sets-drop-${
         <p v-if="!items.length && !adding.length" class="sets-muted sets-empty">{{ S.empty }}</p>
         <p v-else-if="!rows.length && !adding.length" class="sets-muted sets-empty" data-testid="set-none-shown">{{ finishedCount ? S.allFinished : S.noneShown }}</p>
 
-        <!-- Those typed and not yet made (0388): shown at once, as being added, where they will be. -->
-        <div
-          v-for="a in adding"
-          :key="`adding:${a.key}`"
-          class="sets-row sets-fresh sets-adding"
-          :title="S.adding"
-          :role="narrow ? 'listitem' : 'row'"
-          aria-busy="true"
-          :data-testid="`set-adding:${a.title}`"
-        >
-          <span v-if="narrow" class="sets-item-title sets-card-title"><span class="sets-card-title-text">{{ a.title }}</span></span>
-          <span v-else role="cell" class="sets-cell" :style="{ gridColumn: `${titleColumn} / span 1` }"><input :value="a.title" readonly tabindex="-1" :aria-label="S.title" /></span>
-        </div>
-
-        <form class="sets-row sets-new" @submit.prevent="addItem()">
-          <input ref="newField" v-model="newTitle" :style="narrow ? undefined : { gridColumn: `${titleColumn} / span 1` }" :placeholder="S.newItem" :aria-label="S.newItemLabel" data-testid="set-new" @keydown.up="toRowAbove" @blur="addOnLeave" @paste="pastePicture" />
-        </form>
       </div>
       <p v-if="finishedCount" class="sets-finished" data-testid="set-finished">
         {{ S.finishedCount(finishedCount) }} ·

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // A note that says where in Settings something is set (0183: your key, a library switched on): that place a link
-// opening Settings there (Components › Reference libraries: References' panel, 0427, which leads on to each
+// opening Settings there (Components › Library, where References' panel is, 0427, 0667, which leads on to each
 // source's key).
 import { computed } from 'vue';
 import type { PageContext } from '@kuraa-writer/page-kit';

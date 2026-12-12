@@ -15,6 +15,7 @@ import type { Json } from '@kuraa-writer/feature-kit';
 import type { PopupMenu } from '@kuraa-writer/platform-kit';
 import type { ComponentKind, DocumentHeader, FeatureMenuEntry, FeatureState, MatchTarget, NavigationFile, OpenIn, SearchField, ThemeEditorPanel } from './index.js';
 import type { FileMark } from './marks.js';
+import type { PageYou } from './page.js';
 
 // ── shell.menus: commands, help, the document's menu, a file's menu. 2.0 (0434 §5): the same members as 1's, but the ⋯
 // menu's editor view (`DocumentMenuContext.view()`), ProseMirror's, is `kuraa.prosemirror`'s, so that a ProseMirror major
@@ -142,6 +143,13 @@ export type SettingsPanelPlace = 'workspace' | 'you' | 'device';
 export interface SettingsPanelFrame {
   /** The component whose credential it is drawn below (`beside`); null where drawn as its feature's own panel. */
   readonly beside: { kind: ComponentKind; component: string } | null;
+  /**
+   * A `you` panel that says `varies` (0669): its settings for you as the place it is drawn for has them (your default,
+   * this device, a workspace), read and changed through this in place of `ctx.you`, what it changes kept there. Absent
+   * where it is drawn for no place chosen (and from a Kuraa before 1.1): `ctx.you` then.
+   * @since shell.settings 1.1
+   */
+  readonly you?: PageYou;
 }
 
 /** A part of Settings a feature draws (0417 §1): one for each place. @since shell.settings 1.0 */
@@ -156,6 +164,12 @@ export interface SettingsPanel {
    * told which (`beside`). A `you` panel only.
    */
   beside?: ComponentKind[];
+  /**
+   * A `you` panel's settings may be set otherwise than your default (0669): in a workspace, on this device, or both.
+   * Its page then offers where (*For*), drawing it for the place chosen with `frame.you`. None: your default alone.
+   * @since shell.settings 1.1
+   */
+  varies?: ('workspace' | 'device')[];
   mount(element: HTMLElement, panel: SettingsPanelFrame): () => void;
 }
 

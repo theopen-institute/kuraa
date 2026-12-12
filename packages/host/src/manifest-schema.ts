@@ -77,6 +77,7 @@ const ON_BY_DEFAULT = 'its "onByDefault" is true or false: whether a feature is 
 export const SCOPES = ['workspace', 'person', 'device'] as const satisfies readonly FeatureScope[];
 const SCOPE = `its "scope" is where the feature it brings is switched on: ${SCOPES.map((x) => `"${x}"`).join(', ')}`;
 const CATEGORY = `its "category" is what the feature it brings does for the writer: one of ${FEATURE_CATEGORIES.map((x) => `"${x}"`).join(', ')}`;
+const LISTED_WITH = 'its "listedWith" is the id of the feature it is listed with: lower-case letters, digits and dashes, as an id is';
 const ID = `its id ("kuraa": { "id" }) is lower-case letters, digits and dashes: its publisher's, a dot, and its own (acme.cloud)`;
 const RUNTIMES_SAID = `its "runtimes" are where its host half runs: some of ${RUNTIMES.map((r) => `"${r}"`).join(', ')}`;
 const ids = (kind: string) => {
@@ -122,6 +123,11 @@ export const manifestSchema = z
         .enum(FEATURE_CATEGORIES, { error: CATEGORY })
         .optional()
         .describe('What the feature it brings does for the writer (0585, step 4), the group Settings › Components lists it under: "writing", "organising", "research" (references, annotations, coding), "code" (running code and rendering), "reading-aloud", "in-and-out" (bringing in and sending out), "devices" (other devices and copies kept), "system" (the app’s own parts, listed last). Absent, it is listed under Other.'),
+      listedWith: z
+        .string({ error: LISTED_WITH })
+        .regex(FEATURE_ID, { error: LISTED_WITH })
+        .optional()
+        .describe('The feature it is listed with in Settings › Components (0667), by its id: one people reach the feature it brings only through, of the same "scope" (Library sources, through the Library). It has no row of its own there: its parts are listed with that feature, its settings are on that one\'s page, and it is switched with it. Where that feature is not there, it is listed as any other.'),
       host: part('host', 'Its module for the host, relative to the package (./dist/host.js). A feature has one only for work in the background.'),
       page: part('page', 'Its module for the page, relative to the package (./dist/page.js).'),
       theme: part('theme', 'Its theme: a JSON file of the page’s colours and fonts, relative to the package. Data, never run.'),
@@ -217,7 +223,8 @@ export function manifestProblem(m: unknown, packageName: string | null, points: 
     }
   }
   // What people see of a feature is its manifest's (0417 §4): said only by a component that brings one.
-  if (!v.brings?.features?.length && (v.description !== undefined || v.onByDefault !== undefined || v.scope !== undefined || v.category !== undefined)) return 'it says what a feature does ("description", "onByDefault", "scope", "category") but brings none ("brings": { "features": [...] })';
+  if (!v.brings?.features?.length && (v.description !== undefined || v.onByDefault !== undefined || v.scope !== undefined || v.category !== undefined || v.listedWith !== undefined)) return 'it says what a feature does ("description", "onByDefault", "scope", "category", "listedWith") but brings none ("brings": { "features": [...] })';
+  if (v.listedWith !== undefined && v.brings?.features?.includes(v.listedWith)) return `its "listedWith" names a feature it brings itself ("${v.listedWith}"): it is the feature it is listed with in Settings, another's`;
   // The point each kind is brought under, required; and a theme's, a language pack's.
   const asked = new Set(Object.keys(v.requires ?? {}));
   for (const kind of new Set(brought.map(([k]) => k))) {

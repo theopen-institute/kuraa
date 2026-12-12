@@ -41,7 +41,7 @@ changed or not. Those are fixed here for every link, a folder's or not.
   - **A notebook** is a linked document, as before: its body and drawings made again when it changes on the tablet;
     its typed text sent back where the person lets Kuraa change the tablet (0252), its handwriting the tablet's.
   - **A PDF or an EPUB** is a small document naming it, never its file: a tablet's books and papers run to gigabytes,
-    which git would carry to every computer and phone. Opened from Devices, as any of the library's documents. (Its
+    which git would carry to every computer and phone. Opened from Devices, as any of the library's documents (and since 0668 from the bar above its document). (Its
     highlights written into it is later, if wanted.)
 - **What is where: the tablet decides (step 1).** What is added to the device's folder, renamed, moved within it, out
   of it or into its trash is followed in the workspace's folder: a document made, renamed (its title too), moved or

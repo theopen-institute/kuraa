@@ -82,11 +82,11 @@ export const FeatureShape = z.looseObject({
  * A feature as the host has it: named for people, by its manifest (0417 §4), or by its id where none says; switched on
  * where its manifest's `scope` says (0417 §10), for a workspace where none says.
  */
-export type KnownFeature = HostFeature & { label: string; description?: string; onByDefault?: boolean; scope: FeatureScope; category?: FeatureCategory };
+export type KnownFeature = HostFeature & { label: string; description?: string; onByDefault?: boolean; scope: FeatureScope; category?: FeatureCategory; listedWith?: string };
 
 /**
  * The features a host has, from what it is given (0417 §4): each host half, named for people by its component's manifest
- * (`label`, `description`, `onByDefault`, `category`, the manifest's where it says them), and each feature a manifest brings with a
+ * (`label`, `description`, `onByDefault`, `category`, `listedWith`, the manifest's where it says them), and each feature a manifest brings with a
  * page half alone, known by its manifest. A host half given without a manifest (a test's) is named by its id, off by
  * default.
  */
@@ -101,6 +101,7 @@ export function knownFeatures(features: readonly HostFeature[] = [], manifests: 
     ...(m?.description !== undefined ? { description: m.description } : {}),
     ...(m?.onByDefault !== undefined ? { onByDefault: m.onByDefault } : {}),
     ...(m?.category !== undefined ? { category: m.category } : {}),
+    ...(m?.listedWith !== undefined ? { listedWith: m.listedWith } : {}),
     // Where it says none, a person's (0592), unless what it keeps is the workspace's; a host half with no manifest, a test's, a workspace's.
     scope: scopeOf(m?.scope, half, m !== undefined),
   });

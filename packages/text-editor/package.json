@@ -22,7 +22,7 @@
       "kuraa.page.window": "1.0",
       "kuraa.prosemirror": "1.6",
       "shell.document-surface": "1.0",
-      "shell.settings": "1.0"
+      "shell.settings": "1.1"
     },
     "uses": {
       "kuraa.rooms": "2.0",

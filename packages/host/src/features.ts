@@ -767,6 +767,7 @@ export class HostFeatures {
       workspace: this.onForWorkspace(f.id),
       ...(f.scope !== 'workspace' ? { scope: f.scope } : {}),
       ...(f.category !== undefined ? { category: f.category } : {}),
+      ...(f.listedWith !== undefined ? { listedWith: f.listedWith } : {}),
       ...(f.onByDefault !== undefined ? { onByDefault: f.onByDefault } : {}),
       // As the workspace keeps them: the page changes them as they are (its parts have what the schema makes of them).
       settings: this.keptSettings(f.id),

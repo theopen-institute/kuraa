@@ -17,6 +17,9 @@ function reaching() {
     log: () => undefined,
     dialMs: () => 1000,
     lookupsMs: () => undefined,
+    joining: () => false,
+    // A member under its own key on the DHT (a server's; a device of the week has others, 0677).
+    dhtKeysOf: (k: string) => [k],
     tunnelAfterMs: () => undefined,
     dialKnown,
     sayOnLan: () => undefined,

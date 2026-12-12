@@ -1,12 +1,13 @@
 # 0073 · Sealed spaces: kept and passed on by devices that cannot read them (proposed)
 
-**Status: proposed; amended 2026-12-13 after [0702](0702-one-holder-and-devices.md), its four questions decided by the
-owner the same day (*Decided*). Nothing here is built.** It adds to [0066](0066-permissions-without-a-centre.md)
-(spaces) and [0072](0072-ranks-devices-and-changes-not-kept.md). Once built, it replaces
-[0110](0110-the-owner-reads-everything.md) (the owner and the workspace's servers read every space) and
-[0687](0687-new-private-file.md)'s owner reading Only-you files: the owner reads what they are a reader of, and a
-server reads nothing but the policy, unless a person made it one of their devices. It rests on 0702: only a person's
-holder says which devices are theirs.
+**Status: proposed; amended 2026-12-13 after [0702](0702-one-holder-and-devices.md), its questions decided by the
+owner the same day (*Decided*): sealing universal, not a workspace's option. Nothing here is built.** It adds to
+[0066](0066-permissions-without-a-centre.md) (spaces) and [0072](0072-ranks-devices-and-changes-not-kept.md). Once
+built, it replaces [0110](0110-the-owner-reads-everything.md) (the owner and the workspace's servers read every space)
+and [0687](0687-new-private-file.md)'s owner reading Only-you files: the owner reads what they are a reader of, unless
+the workspace's rule says the owner reads everything, and a server reads nothing but the policy, unless a person made
+it one of their devices, and then only while that person is signed in. It rests on 0702: only a person's holder says
+which devices are theirs, and it narrows 0702's trust in a server that is your device to the time you are there.
 
 ## What was asked
 
@@ -19,8 +20,9 @@ asked: *"I'm interested in thinking through a model of storage and sync level en
 the trust needed for the owner and the delegated server."* Then: *"Would this same encryption mechanism allow for every
 device to be a keeper of spaces they don't access?"*, and *"Could the base repo (not just audience specific spaces) be
 encrypted in this way to prevent a server from reading anything?"* Then: *"write it up as an amended 0073."* Asked
-the four questions the amended record left open, the owner decided them (*Decided*, below). What follows is the record
-as amended.
+the four questions the amended record left open, the owner decided them (*Decided*, below). Then: *"Should encryption be
+introduced as a workspace option, rather than as a universal fact?"*, and, told why not (*Universal, not an option*):
+*"yes, record universal sealing in 0073."* What follows is the record as amended.
 
 ## What it is for
 
@@ -51,6 +53,26 @@ it.
 Each git object is not encrypted on its own. That would leave whoever holds them no deltas, diffs, merges or
 collection, and git as it is could not be used. Sealing whole bundles is what git-remote-gcrypt does, and it leaves git
 untouched.
+
+### Universal, not an option
+
+Every workspace is sealed; no workspace chooses to be kept readable by its servers.
+
+- **One way to sync and keep.** An option would make every feature work, and be tested, both sealed and plain: rooms,
+  publishing, joining, backups, carrying. The bugs would hide in whichever is used less.
+- **An option would be the owner's**, and a workspace kept readable by its servers is 0110 again: the trust this record
+  removes, chosen for everyone by one person.
+- **It costs less than it seems.** Readers sync plain git among themselves; sealing happens only where content reaches
+  a device that does not read it. A server that is a person's device reads for them while they are signed in. Someone
+  alone with their own server makes it their device and has today's server back, for everything they read, while they
+  are there: publishing, running work, browsers. While they are away it carries (*A server that is your device reads
+  only while you are there*). What sealing takes is a server reading what no one gave it, or when no one is there.
+
+What a workspace does choose is **who reads**, not whether it is sealed: *the owner reads everything* is a rule of the
+workspace's (*Decided*), an audience rule, with nothing different in how anything is sealed or carried.
+
+There is an option of a kind while it comes in: each workspace moves to the rules version that seals when its owner says
+(`rules`), as with every rules version. That is a way of moving, not a mode kept.
 
 ## Keys
 
@@ -103,6 +125,7 @@ So the owner, and any admin:
 | Make a device or server one of a reader's devices, to be sealed for | Cannot: only the person's holder vouches for their devices (0702). This is why sealing rests on 0702. "Sealed for every device of every reader" is only as strong as "only the person decides their devices". |
 | Admit a server to the workspace | The server is sealed nothing: it is a carrier. |
 | Join a group that reads a space | Sealed for, at once. A group's admins are trusted: who is in a group is what its admins say, and a group that reads a space is read by whoever they put in it (0110 says so where groups are offered). Naming people, not a group, is how readers keep it in their own hands. |
+| Make *the owner reads everything* the workspace's rule | For spaces made after, at once: readers' devices seal for the owner's devices too, as for any reader. For spaces already there, each space's readers say yes or no (0702, principle 5): no one who began under *readers only* is changed without their say. Taking the rule away makes a new epoch in each space where the owner reads only by it. |
 | Remove people, stop keeping the workspace, or order the policy unfairly | Still possible. These are availability, not reading. |
 
 A reader's own choice of devices remains theirs. A reader who makes a server one of their devices has every space
@@ -119,9 +142,13 @@ tried and set aside: on screen a server already *keeps your identity*, and a wor
 read everything in it"*, so a keeper that cannot read would sound like the server that reads (the owner: *"rename it to carrier"*). On screen
 the role takes no noun: *"Kept sealed on* server*: it knows who is in the workspace, never what is in it."*
 
-- **A pack** is a git bundle of a space's commits since its device's last pack. It is sealed with the space's key for
-  its epoch, signed by the reader's device that made it, and named by its hash and the pack before it. Each reader
-  device's packs for a space form one log, append-only and chained.
+- **A pack** is a git bundle of a space's commits since its device's last pack: git's own format, a packfile behind a
+  header naming the refs it carries and the commits it builds on, holding only the objects those lack, with git's
+  deltas. Kuraa makes and reads packfiles itself, without git (`packs.ts`, 0227), as phones run none; a pack adds the
+  header and an envelope. It is sealed with the space's key for its epoch, signed by the reader's device that made it,
+  and named by its hash and the pack before it. Each reader device's packs for a space form one log, append-only and
+  chained. Large packs are carried in blocks of about 1 MiB, each sealed, within the link's largest frame and fetched in
+  part. A pack waits, once opened, until the commits it builds on have come, from its own log or another's.
 - **Syncing with a carrier is by packs, not commits.** A carrier cannot see commits, so devices say which packs of each
   log they have and are given the rest. Readers send packs as they commit, and take packs from a carrier when no reader
   is reachable. Each pack is opened, its bundle fetched into the space's history, and judged by the write gate, as
@@ -140,6 +167,30 @@ the role takes no noun: *"Kept sealed on* server*: it knows who is in the worksp
   as the first version had them, are the fallback.
 - **The online copy on a git server** keeps a space's packs as blobs on a ref of its own (`refs/kuraa/packs/<space>`),
   so a git server holds them as it holds anything, unable to read them.
+
+### A server that is your device reads only while you are there
+
+Part of the carriers' step, not after it: the owner, *"We need to do this, or encryption ceases to be meaningful."* A
+server that people make their device (0702) would otherwise keep in plain, on its disk and for good, everything each of
+them reads; a server several people use so holds nearly the whole workspace, and whoever has its disk (its host, a
+snapshot, a backup) reads it. *Servers read nothing* would hold in name only.
+
+- **Your key there is sealed by your passkey.** The encryption key that opens your lockboxes on the server is kept
+  sealed by your passkey, through WebAuthn's PRF extension, as 0702 keeps a recovery key on a server. Everything of
+  yours on it is sealed at rest: your workspaces and spaces, your settings workspace, your credentials.
+- **While you are away, it is a carrier for you.** It keeps and passes on your sealed packs, reads the policy, and
+  opens nothing of yours. It says it is shut for you, so your other devices send it sealed packs, never plain git.
+- **When you sign in**, your passkey opens your key; the server takes in what came while it was shut, and reads,
+  publishes, runs work and serves your browsers as a device of yours. When your last session ends, it forgets the key,
+  and what it opened goes back to being sealed: nothing of yours stays plain on its disk. How it holds what it opened
+  while you are there (in memory, or a volume of its own sealed by the same key) is the step's to find, with the spike.
+- **A passkey that cannot do PRF** makes no server a device that reads for you: it stays a carrier for you, and you
+  work in the app. Nothing falls back to keeping your key where the server could open it alone.
+- **What it does not stop.** Whoever controls the server while you are signed in can take the key from memory then. It
+  narrows trusting a server that is your device from *always* to *while you are there*; your own computers and phones
+  remain the devices that need no server at all.
+- **The disk itself** is still worth encrypting by the operating system (LUKS on Linux), for the policy and the
+  server's own keys: said in the wiki's *Running a host*.
 
 ### Any device a carrier
 
@@ -194,25 +245,28 @@ workspace, never what is in it."*
 
 **Joining while no member is online.** Today a server admits by an invite link and gives the newcomer everything at
 once. A carrier can still admit (a link is a signed record, which it can check), but only a member's device can seal the
-key for the newcomer. So the newcomer sees nothing until one comes online. One way round it: the link's maker puts the
-current epoch's key in the part of the link a server never receives (its fragment). Whoever holds the link can then
-read, which is what a link grants anyway, and the epoch is made anew once the link is used or expires.
+key for the newcomer. So the newcomer sees nothing until one comes online. A server that is a member's device is one
+while that member is signed in: it seals for the newcomer on a link its person signed, as that person's word. Otherwise,
+the link's maker may put the current epoch's key in the part of the
+link a server never receives (its fragment). Whoever holds the link can then read, which is what a link grants anyway,
+and the epoch is made anew once the link is used or expires.
 
 ## What a carrier cannot do
 
 A carrier cannot publish a sealed space, run work for it (0368), search it, compile it, merge it, lead its rooms, or
-serve browser sessions for it. The exception is a server that a person made one of their devices (0702): it reads what
-that person reads, does for them what a server does today, and their browsers work through it. Otherwise everything is
-done on members' own devices, and the server is storage and a relay that is always on.
+serve browser sessions for it. The exception is a server that a person made one of their devices (0702), while that
+person is signed in: it reads what they read, does for them what a server does today, and their browsers work through
+it. Otherwise everything is done on members' own devices, and the server is storage and a relay that is always on.
 
 So **servers are carriers, except as people's devices** (*Decided*). An owner who wants their server to publish, run
 work and serve their browsers makes it one of their devices: it then reads what the owner reads, which is no longer
-everything. An owner who could not read while their own server did would change little, as a workspace's server is
+everything, unless the workspace's rule says the owner reads everything. An owner who could not read while their own server did would change little, as a workspace's server is
 usually the owner's own machine: the two go together.
 
 ## What is still trusted
 
-- **Co-readers, and the devices each of them chooses**, servers among them.
+- **Co-readers, and the devices each of them chooses**, servers among them: a server that is a reader's device, while
+  that reader is signed in to it.
 - **A group's admins**, for spaces read by a group: whoever they put in it is sealed for (*Decided*).
 - **The owner and carriers, for availability only.** They may drop, withhold or remove, but they cannot read, forge or
   reorder.
@@ -226,8 +280,11 @@ usually the owner's own machine: the two go together.
 - A space whose readers have all lost every device **and** their recovery and backup keys is gone, kept sealed, as a
   space whose readers lose their copies is now.
 - A newcomer may wait for a member to come online before they can read anything (unless the link carries the key).
-- What a server does by reading (above), where it is no one's device; and the owner's reading of everything (0110).
+- What a server does by reading (above), where it is no one's device; and the owner's reading of everything (0110),
+  but where the workspace's rule keeps it, said to everyone.
 - More key work on every change of readers: a new epoch and its lockboxes, sealed for every reader's devices.
+- What a server that is your device did for you while you were away: publishing on its own, work run by itself, merging,
+  admitting by your links. It waits until you sign in, and signing in waits for what came while it was shut.
 
 ## Order of work
 
@@ -242,12 +299,14 @@ Each step is a worktree and a merge of its own.
 2. **Space keys:** epochs chained, lockboxes, a new epoch before sealing, sealing only on a reader's word, the backup
    key opened on recovery.
 3. **Carriers:** pack logs, snapshots, a carrier's checks, servers as carriers of sealed spaces; packs in the online
-   copy.
+   copy; and with them, a server that is your device reading only while you are there (your key sealed by your passkey,
+   shut and carrying while you are away). Not merged without it.
 4. **Any device a carrier:** budgets, and each space's readers choosing how widely it is carried.
 5. **Rooms through a carrier.**
 6. **Readers only:** the owner reads what they are a reader of, and servers read only as people's devices (0110 and
    0687 replaced, a rules version), said where readers and servers are said: *Kept sealed on* server, and the owner no
-   longer named among every file's readers.
+   longer named among every file's readers. With it, *the owner reads everything* as a workspace's rule: shown before
+   anyone joins and in every readers line (*You, Cy and the owner*), and put to the readers of each space already there.
 7. **The workspace's own history sealed**, so that a server that is no one's device reads nothing but the policy.
 
 ## Decided
@@ -256,6 +315,8 @@ Of the four questions the amended record left open, the owner, 2026-12-13:
 
 1. **The owner's reading: readers only.** Every space is read by its readers alone, the owner among them only where
    its audience names them, so that Only-you files mean only you (*"Yes, B"*). 0110 is not kept as a default beside it.
+   Amended by (5): a workspace may still make *the owner reads everything* its rule, said to everyone, as an audience
+   rule, never a way of sealing.
 2. **Groups: sealed for at once.** *"Admins are trusted. Key sent automatically, as that's functional what defines
    group membership."*
 3. **Servers: carriers.** *"Servers would switch to carriers except when functioning as devices for people."* No
@@ -263,6 +324,30 @@ Of the four questions the amended record left open, the owner, 2026-12-13:
    (1), the workspace's own history is sealed too.
 4. **Servers read the policy.** *"Servers can know policy. They have far less utility other wise."* They settle it,
    admit by links and check what they carry; they read no content.
+5. **Sealing universal, not a workspace's option** (*"yes, record universal sealing in 0073"*): one way to sync and keep,
+   for every workspace (*Universal, not an option*). What varies is who reads: readers only, or the owner reading
+   everything by the workspace's rule, for spaces made after it and for those whose readers agree.
+6. **A server that is your device reads only while you are there**, built with carriers (*"Add level 2 as part of
+   carriers when that update comes. We need to do this, or encryption ceases to be meaningful"*): your key on it sealed
+   by your passkey, everything of yours sealed at rest, a carrier for you while you are away.
+
+## Elsewhere
+
+None of the parts is new; the whole is.
+
+- **git-remote-gcrypt** keeps GPG-encrypted packfiles, and an encrypted list of them, on any remote (rsync, sftp, a git
+  server) that cannot read them: sealed packs' idea. It assumes about one writer at a time (two pushes race over the
+  list), uses GPG's keys, and has no epochs or removal of a reader.
+- **Keybase's encrypted git** kept repositories encrypted under per-team keys, made anew when someone left and sealed
+  for each device, its server holding only what it could not read: the model of this record's epochs and lockboxes.
+  Keybase stopped being developed after its sale; its design is written down.
+- **git-crypt** encrypts each file through git's filters: names, history and which files changed stay plain. 0066 set
+  that way aside.
+- **Holepunch's apps** carry encrypted Hypercores through blind peers that cannot read them: the carrying, without git.
+- **Radicle** is git between peers, unencrypted, kept private by who replicates what, as spaces are today.
+
+A plain `git clone` of a carrier gets sealed blobs. A remote helper that opens packs with a device's key
+(`git clone kuraa::…`), as git-remote-gcrypt's does, could come later; nothing here needs it.
 
 ## Not decided
 
@@ -274,3 +359,5 @@ Of the four questions the amended record left open, the owner, 2026-12-13:
   good.
 - **Packs padded to sizes in steps**, so their sizes say less.
 - How long a carrier keeps packs every reader has: for good (a backup), or until a snapshot.
+- **When a server that is your device shuts:** at the end of your last session, or after a time without one, and
+  whether a session kept open for days keeps it open.

@@ -63,11 +63,11 @@ onBeforeUnmount(stop);
 const SEARCH = 'search';
 /** The button that puts the sidebar away: a window with its left column, as the core's that brings it back (0168). */
 const SIDEBAR_ICON: FileIconType = { paths: ['M3.75 2.75h8.5a2 2 0 0 1 2 2v6.5a2 2 0 0 1-2 2h-8.5a2 2 0 0 1-2-2v-6.5a2 2 0 0 1 2-2z', 'M6 3v10'] };
-/** Settings at the top line's right (0590): a gear, in strokes as the others. */
+/** Settings at the top line's right (0590): a gear, in strokes as the others; its teeth and its hole both centred on 8, 8. */
 const SETTINGS_ICON: FileIconType = {
   paths: [
     'M8 10.25a2.25 2.25 0 1 0 0-4.5 2.25 2.25 0 0 0 0 4.5z',
-    'M6.9 1.75h2.2l.35 1.6 1.2.7 1.55-.5 1.1 1.9-1.2 1.1v1.4l1.2 1.1-1.1 1.9-1.55-.5-1.2.7-.35 1.6H6.9l-.35-1.6-1.2-.7-1.55.5-1.1-1.9 1.2-1.1v-1.4l-1.2-1.1 1.1-1.9 1.55.5 1.2-.7z',
+    'M6.9 2.5h2.2l.35 1.6 1.2.7 1.55-.5 1.1 1.9-1.2 1.1v1.4l1.2 1.1-1.1 1.9-1.55-.5-1.2.7-.35 1.6H6.9l-.35-1.6-1.2-.7-1.55.5-1.1-1.9 1.2-1.1v-1.4l-1.2-1.1 1.1-1.9 1.55.5 1.2-.7z',
   ],
 };
 /** Search's icon above the files: a magnifier, as in its field. */

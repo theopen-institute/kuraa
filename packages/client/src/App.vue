@@ -640,9 +640,20 @@ const navApp: NavigationApp = {
   marks: (p) => fh.fileMarks(p),
   fileMenu: (p, at) => (drafts.value.has(p) ? undefined : fileActions.value?.fileMenu(p, at)),
   icon: (f) => (f.type ? (hostRegistry.value.get(f.type) ?? shownTypes.value.find((t) => t.id === f.type))?.icon?.(f.path) : undefined),
-  showFolder: (folder, key, how) => showFolder(folder, key, how?.in),
+  // At a phone's width (0294) the drawer goes once a folder's view is shown, as for a file: the one already shown too,
+  // where nothing else would close it (it closes as what is shown changes). Not where none is (the tree opens the
+  // folder instead).
+  showFolder: (folder, key, how) => {
+    const shown = showFolder(folder, key, how?.in);
+    if (shown && navDrawer.value) setNavHidden(true);
+    return shown;
+  },
   shownFolder: () => (shownFolderView.value && !shownFolderView.value.paths ? shownFolderView.value.folder : null),
-  showFiles: (paths, key, how) => showFiles(paths, key, how?.in),
+  showFiles: (paths, key, how) => {
+    const shown = showFiles(paths, key, how?.in);
+    if (shown && navDrawer.value) setNavHidden(true);
+    return shown;
+  },
   shownFiles: () => shownFolderView.value?.paths ?? null,
 };
 // Navigation's layout drawn in its column, its narrow form, and what the views add to ＋ (navigationLayout.ts).
@@ -1061,7 +1072,7 @@ function openDocumentSettings(next: string) {
 
 // The workspace's file list as the page has it: asked as it opens and as the host says its files changed (0204), the
 // answers that overlap told apart (0134), the tabs of files gone closed; a move shown at once (workspaceTree.ts).
-const { refreshTree, treeSoon, shownDrawn, movedAtOnce } = useWorkspaceTree({
+const { refreshTree, treeSoon, shownDrawn, movedAtOnce, removedAtOnce } = useWorkspaceTree({
   folderMarks,
   orders,
   openPaths: () => openPaths(),
@@ -1850,6 +1861,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       @tab="(p) => select(p, { in: 'tab' })"
       @peek="(p, how) => select(p, { in: how })"
       @created="created"
+      @removing="removedAtOnce"
       @draft="(p: string) => openDraftIn(p)"
       @permissions="openPermissions"
       @add-files="pickFiles"

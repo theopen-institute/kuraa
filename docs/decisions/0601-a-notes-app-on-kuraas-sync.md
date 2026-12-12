@@ -498,6 +498,14 @@ In this order, each its own step:
    about 15). **Its icon**: the Mac's, drawn whole and opaque as iOS wants it (`icon.swift --ios`, into the project's
    asset catalog).
 
+   **Its top row and the keyboard** (2026-12-12, the owner's): no title over the notes. The search field is the
+   first thing, at the top below the usual margin, with sync's menu beside it in the same row, shown as a menu (☰), not
+   as the sync arrows. The keyboard goes where typing comes next: back at the notes (the back button, or a swipe from
+   the left edge), the search field takes it; a note made by the search field opens with the cursor at its top and
+   the keyboard up; a note opened from the list opens with neither, to be read until it is tapped. The search field
+   is the app's own, not the system's (`.searchable`), as iOS 17 lets an app put the keyboard in its own field but not
+   in the system's.
+
    **On an iPhone** (2026-12-10, an iPhone 16 Plus, the owner's): `--device --run` builds it signed with the owner's
    team (`org.kuraa.notes`, its profile made by Xcode), installs it on the iPhone paired with the Mac and starts it
    there. Its first start: the first frame at once, the host ready 598 ms after its worklet was started (271 ms of it

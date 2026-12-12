@@ -346,8 +346,12 @@ paragraphs faded, as you choose in Settings › Components › Composition mode
 ## Read Aloud
 
 **Read Aloud** (⌥⌘R, or the document's ⋯ menu) reads the document from the cursor, the sentence being said
-shaded and each word marked as it is said; again pauses. A click on a word while reading goes there, and the
-player at the foot of the page steps a sentence back or forward and sets the speed and the voice. The desktop app
+shaded and each word marked as it is said; again pauses. You can write while it reads: a click puts the cursor, and
+the voice goes on where it was. **⌥-click** (Alt-click) on a word moves the reading there, the cursor staying where it
+is; once you have put the cursor away from the reading, the player offers **Read from the cursor**, and a selection
+**Read from here** (on a phone, hold a word). Writing away from the reading stops the page following it; **Back to the
+reading** brings it back ([0692](../decisions/0692-the-cursor-and-the-reading-apart.md)). The player at the foot of the
+page steps a sentence back or forward and sets the speed and the voice. The desktop app
 reads with the Mac's own voices (the premium and enhanced ones you have installed in System Settings ›
 Accessibility › Spoken Content), a browser with its own. **Kokoro**'s natural voices read on this computer,
 nothing sent away: the player offers them while it reads (a download of 200 MB, kept once per computer and listed
@@ -359,7 +363,7 @@ first, for each workspace, saying what the service says it does with it. Kokoro 
 switched for you in Settings › Components: read aloud gathers their voices
 ([0427](../decisions/0427-run-kits-kinds-become-brokers-points.md)).
 A PDF is read from a passage you select in it (**Read
-Aloud** beside the selection), less its running heads, page numbers, footnotes, captions, equations, references and
+Aloud** beside the selection; a click on a word there moves the reading), less its running heads, page numbers, footnotes, captions, equations, references and
 numeric citations ([0254](../decisions/0254-read-aloud-and-voices.md)).
 
 ## Word counts and targets

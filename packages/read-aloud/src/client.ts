@@ -1,7 +1,9 @@
 // Reading aloud's page part (0254; 0417 §3): ⌥⌘R, or the document's ⋯ menu (`shell.menus`), reads the open document
 // from the cursor (`editor.plugins`); again pauses. A PDF is read from a passage selected in it (Read Aloud, beside the
-// selection: `shown.places`). The sentence and the word being said are marked as they are said, a click on a word goes
-// there, and the player sits at the page's foot while it reads (`shell.surfaces`, the foot region).
+// selection: `shown.places`). The sentence and the word being said are marked as they are said, and the player sits at
+// the page's foot while it reads (`shell.surfaces`, the foot region). In a document the cursor and the reading are apart
+// (0692): a click puts the cursor, ⌥-click moves the reading, and so do Read from the cursor (the player) and Read from
+// here (beside a selection, while it reads); in a PDF a click on a word moves the reading.
 //
 // Sealed (0426): it imports only the page's kit, the editor's contract and ProseMirror, and its own files; its look is
 // its own (`styles`, from styles.css, every class it draws starting "read-aloud-").
@@ -58,6 +60,8 @@ export const readAloudClient = definePage('read-aloud', (ctx) => {
         open: (document) => ({
           plugins: () => [reader.plugin(document.type)],
           commands: { read: (view) => read(view) },
+          // While this document is read: the reading moved to the selection's start (0692; on a phone, a word held).
+          selectionActions: (view) => (reader.readsIn(view) ? [{ label: S.fromHere, testid: 'read-aloud-from-here', run: () => reader.fromCursor() }] : []),
         }),
       }),
       // A file shown as it is that its view can say what of is read (0254, step 3: a PDF): read from a passage selected.

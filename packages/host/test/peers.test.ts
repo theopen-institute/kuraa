@@ -1762,10 +1762,10 @@ describe('invite links', () => {
     const b = await start(dirB);
     await until(async () => (await b.host.peers!.status()).devices.some((d) => d.online), 15_000, 'bee paired');
     expect((await a.host.peers!.links()).map((l) => l.state)).toEqual(['used']);
-    // Used up on every device: Bo's device learns it too, and lets no one else in by it. Nor is its topic announced any
-    // longer, and the link's maker is on the DHT under its key of the week (0677): a device trying it finds no one.
+    // Used up on every device: Bo's device learns it too, and lets no one else in by it, saying why (its topic still
+    // announced a while: 0677).
     await until(async () => (await b.host.peers!.node.identity.revokedLinks()).includes(decodeLink(link).id), 15_000, 'Bo’s device learns it was used');
-    await expect(joinBy(link, 'late', 20_000)).rejects.toThrow('the link may have been used or revoked');
+    await expect(joinBy(link, 'late', 20_000)).rejects.toThrow('Could not join: the link was used, or revoked');
   });
 
   // The audit of 2026-12: a device joining whose connection was replaced while it was let in had its link for one person
@@ -1885,8 +1885,7 @@ describe('invite links', () => {
     await a.host.peers!.revokeLink(id);
     await until(() => { try { return git(dirB, 'config', '--get-all', 'kuraa.revokedlinks') === id; } catch { return false; } }, 15_000, 'Bo’s device learns of the revocation');
     expect((await a.host.peers!.links()).map((l) => l.state)).toEqual(['revoked']);
-    // Its topic no longer announced, its maker under a key of the week (0677): a device trying it finds no one.
-    await expect(joinBy(link, 'late', 20_000)).rejects.toThrow('the link may have been used or revoked');
+    await expect(joinBy(link, 'late', 20_000)).rejects.toThrow('Could not join: the link was revoked');
     // Expired: refused before looking.
     const expired = await a.host.peers!.inviteLink({ hours: -1, once: false });
     await expect(joinBy(expired, 'later', 4000)).rejects.toThrow('This invite link has expired');

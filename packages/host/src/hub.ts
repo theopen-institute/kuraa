@@ -64,6 +64,7 @@ import { HubPass } from './hub-pass.js';
 import { HubYours } from './hub-yours.js';
 import { gateFor, isLoopback, type RequestGate } from './origins.js';
 import { cleanName, initWorkspace, inspectFolder, readWorkspaceName } from './workspace.js';
+import { copiedFolder, makeCopyOurs, type CopiedAs } from './copiedFolder.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
 import type { KeyPair } from './keys.js';
 import type { JoinProgress } from './peers/join.js';
@@ -1904,10 +1905,11 @@ export class Hub {
    * A folder that is not yet a git repository is made one only if `init`; else the
    * answer says so (409), with what the app asks before making it one.
    */
-  async openFolder(path: unknown, init: boolean): Promise<HubWorkspace> {
+  async openFolder(path: unknown, init: boolean, as?: unknown): Promise<HubWorkspace> {
     this.mayOwn();
     this.mayAdd();
     if (typeof path !== 'string' || !isAbsolute(path)) throw new HttpError(400, 'Choose a folder on this computer');
+    if (as !== undefined && as !== 'device' && as !== 'own') throw new HttpError(400, 'Open a copy as a device of yours (device) or as a workspace of your own (own)');
     let isDir = false;
     try {
       isDir = (await lstat(path)).isDirectory();
@@ -1917,7 +1919,28 @@ export class Hub {
     if (!info.repoRoot && !init) {
       throw Object.assign(new HttpError(409, `${info.dir} does not keep versions yet`), { notRepository: { name: basename(info.dir), path: info.dir, entries: info.entries } });
     }
+    if (info.repoRoot) await this.copyMadeOurs(info.repoRoot, as);
     return this.addFolder(info.repoRoot ?? info.dir, !info.repoRoot);
+  }
+
+  /**
+   * A folder that is a copy of another device's workspace (0696), before it is added: refused (409) with what it is,
+   * for the app to ask how to open it; made this computer's as `as` says. One already on the list is opened as it is.
+   */
+  private async copyMadeOurs(dir: string, as: CopiedAs | undefined): Promise<void> {
+    if (this.entries.some((e) => sameFolder(e.dir, dir))) return;
+    const given = this.peerOptions();
+    const person = given.person === null ? null : (given.person ?? (await this.keys.readPerson().catch(() => null)) ?? (await this.keys.vouchedHere().catch(() => null)));
+    const signing = (given.signing ?? (await this.keys.signingKey())).publicKey.toString('hex');
+    const copied = await copiedFolder(dir, { person: person?.id ?? null, signing }, async (workspace) => {
+      const e = await this.heldWorkspace(workspace);
+      return e && !sameFolder(e.dir, dir) ? { id: e.id, name: e.name } : null;
+    });
+    if (!copied) return;
+    if (!as) throw Object.assign(new HttpError(409, `${dir} is a copy of another device’s workspace`), { copied: { ...copied, path: dir } });
+    if (as === 'device' && copied.kind !== 'yours') throw new HttpError(409, 'Only a copy of a workspace you are in, and not on your list already, opens as a device of yours');
+    await makeCopyOurs(dir, as);
+    this.log(`${dir}: a copy of another device's workspace, opened as ${as === 'device' ? 'a device of yours anew' : 'a workspace of your own'}`);
   }
 
   /**

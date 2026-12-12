@@ -1,0 +1,112 @@
+# 0696 · A copied folder is not that device
+
+> Acts on what [0038](0038-equal-peers.md) left as a known limit (*Copies of a folder share a device key*), and
+> re-argues [0576](0576-this-devices-keys-in-the-key-store.md)'s *Left in files* for the device key.
+
+**Status: asked for by the owner (2026-12-12); step 1 built, step 2 proposed.** The owner asked what happens when a
+folder that already has a `.git` folder, and Kuraa's settings, is opened as a workspace. Told that a copy of a synced
+workspace is opened as the very device it was copied from, and asked *"What if I added a folder owned by somebody
+else?"*, they said: *"build the guard, and also explore moving the device key out of the folder."*
+
+## What was there
+
+**Open a folder…** adds a folder that is already a git repository as it is. A workspace that syncs keeps, in its
+repository:
+
+- the workspace's id and secret, in git config (`kuraa.workspace`, `kuraa.secret`);
+- **this device's key pair**, in `.git/kuraa/device.json`: who the device is to the others, the key its `signs` record
+  is made by (which signing key its commits are signed with, and so whose device it is);
+- its own log in the policy's base (`.git/kuraa/base/`, 0504: a writer its `signs` record names), the invite links it
+  made and answers for, the link it joined by, and whom it held back (0670).
+
+So a copy of the folder (a Finder duplicate, a zip sent to someone, a folder on a shared drive, a backup restored
+elsewhere) carried that device with it, and was opened **as that device**:
+
+- **Someone else's copy** (Ada sends her folder to Grace, who is not in the workspace): Grace's Kuraa connected as
+  Ada's device, let in by the others, and was sent what Ada's device may read, changes after the copy included. It then
+  said that the device signs with *Grace's* signing key, which, as the records are read (the latest `signs` counts),
+  made it Grace's device to the others, and so, Grace being in no group, out: Ada's real device, the same key, with it. An honest mistake cut Ada off. Commits were never
+  at risk: they are signed with the person's signing key, kept outside the folder (0035), which no copy carries.
+- **Your own copy** on the same computer: the same workspace twice on one list, one device key in two places, each
+  saying it is the same device; and what the hub does by workspace id (deleted on another computer of yours, 0545; your
+  workspaces, 0376) reached both.
+- **Your own copy** from another computer: one device key on two computers.
+
+0038 said to use `kuraa-host fork` or to join again instead. The app said nothing.
+
+## What is decided
+
+### Step 1 (built): Open a folder… tells a copy apart, and opens it only as this computer's
+
+Before a folder that is a git repository is added, the hub asks whether it is **a copy of another device's
+workspace** (`copiedFolder.ts`): it syncs (`kuraa.workspace` and `kuraa.secret`), and either
+
+- **the workspace is on this list already**, in another folder (`listed`); or
+- its device has said which signing key it signs with (its latest `signs` record), and that is **not this computer's
+  signing key** for its person. A signing key is kept beside its person's identity, on one computer, never in a
+  workspace: what the copy says it signs with tells whose computer it came from.
+
+A folder that does not sync, one whose device has said nothing yet (no other device knows it as anyone's), one that
+signs with this computer's key, and one already on the list in that folder, open as before, without a question.
+
+A copy is refused (409) with which kind it is, and the app asks:
+
+| Kind | Asked | Opened, once the person agrees (`as`) |
+|---|---|---|
+| **yours**: a workspace this person is in (the copy's policy gives them a role) | *"Shared" was copied from "Ada's MacBook". Open it as this computer's own copy? It syncs with your other computers as a new one of them; the one it came from goes on as it was.* | `device`: a device of theirs anew in the same workspace. What was the copied device's alone (its key, its log in the base, its links, the link it joined by, whom it held back, the runs it waited on, its name) is let go of; the workspace's id, secret, genesis, records and history stay, as a copy from a backup is made (0445). Its person being in the workspace, the others let the new device in as they would any new device of theirs. |
+| **theirs**: a workspace this person is not in | *"Shared" is a copy of Ada's workspace, which you are not in. Open it as a workspace of your own? Its files and history stay, but it won't sync with Ada. To work in theirs, ask for an invite link.* | `own`: a workspace of their own that syncs with no one. All the above let go of, and the workspace's too: its id, secret, genesis, records, devices (the `kuraa://` remotes) and who was out of it. The allowed signers stay, so the history's signatures still read as whose they were. Shared later, it is founded anew as any. |
+| **listed**: the same workspace already on this list | *"Shared copy" is a copy of "Shared", already in your list. Open it as a separate workspace of your own? …* | `own`, as above. A second device of one workspace on one computer stays possible by an invite link (0138's *another copy here*), as before. |
+
+`device` is refused for any but *yours*. Nothing is let go of until the person agrees; cancelled, the folder is left as
+it was. The words are kept plain: no keys, secrets or devices' ids.
+
+What step 1 does not reach:
+
+- **The command line** (`kuraa-host --dir`, `kuraa-host` peer commands): it opens what it is told, as a developer's tool.
+- **A folder replaced in place**: a copy put where a listed workspace's folder was is opened at start, as that entry,
+  without being asked. Rare, and step 2 catches it.
+- **A changed Kuraa, or the command line, used on purpose**: the copy's key is still in its files. Whoever holds a
+  copy can connect as that device until its person removes it. Only step 2 takes the key out of the copy.
+
+### Step 2 (proposed): the device key's secret half in the key store
+
+Explored, not built. Moving the whole of `.git/kuraa/` out of the folder was weighed and set aside:
+
+- **No natural key to file it under.** By workspace id (as servers keep `devices/<workspace>.json`) two copies on one
+  computer would be one device, which 0138 keeps apart. By the folder's path, a move in the Finder or a rename makes a
+  new device, and Move out of the cloud (0103) would have to file it again.
+- **Every opener would need a place for it.** The peer command line, `startHost`, the Bare host and the notes app build
+  a workspace's identity from its folder alone.
+- **The key is not alone.** The device's log in the base (`base/`) is bound to the key by a signed record; the links,
+  the link joined by and whom it held back are the device's too. All of it would move.
+
+Instead, as 0576 did for the signing keys (`storedPair`): **`device.json` keeps the public half and the name of an item
+in the system's key store, which keeps the secret half**, named by its person's folder (`people/<folder>/device/<key>`,
+0479), where the app has a key store and is not in development (0576's `deviceKeysInStore`). Then:
+
+- A copy carries no device. Opened on another computer, or by another person on this one, its key is not in their store:
+  it **is** a copy, told apart without reading records (and so also where the device had not said anything yet). Step
+  1's question and its two ways to open it follow as they are, and `device` makes a new key in the store. The base's log
+  goes with it, as in step 1.
+- The same folder on the same computer (a Finder duplicate, a backup restored there) still finds its key: step 1's
+  `listed` question covers the one case where that matters.
+- Where there is no key store (the command line, servers, development), the file keeps the key as now. Servers already
+  keep a copy of each device key outside the folder (`devices/<workspace>.json`), and could read it from there instead.
+
+**Migration**: a key in a file is moved into the store the first time it is opened, keeping its public half, so no
+device changes, as 0576 moved the signing keys. Only where step 1 finds the folder to be this computer's: a copy made
+before the update is told apart as it is opened, never adopted.
+
+**Open questions for step 2**: a locked or unavailable key store at start (0576's `KeyStoreUnavailable`: the workspace
+waits, rather than making a new device); a phone's (the iPhone's Keychain, an Android keystore); whether the base's
+corestore primary key should follow into the store too; and whether 0576's argument for leaving it ("the secret is in
+git config anyway") still holds: the secret only lets someone find the workspace's devices, the key lets them in as one.
+
+## Where
+
+- `packages/host/src/copiedFolder.ts`: `copiedFolder` (which kind of copy, if any) and `makeCopyOurs` (what is let go
+  of for each).
+- `packages/host/src/hub.ts`: `openFolder(path, init, as)`, `copyMadeOurs`; `hub-routes.ts`: the 409's `copied`.
+- `packages/client/src/workspaceActions.ts`, `hubApi.ts`, `strings/workspaces.ts`: the question.
+- `packages/host/test/copiedFolder.test.ts`: all three kinds, and a copy opened as a device anew syncing with the one
+  it came from.

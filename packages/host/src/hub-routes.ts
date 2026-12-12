@@ -301,10 +301,13 @@ const ownerRoutes: HubRoute[] = [
   route('POST', '/hub/api/workspaces/open', ['owner', 'add'], async ({ hub, req, res }) => {
     const b = await readBody(req);
     try {
-      return send(res, 201, { workspace: await hub.openFolder(b.path, b.init === true) });
+      return send(res, 201, { workspace: await hub.openFolder(b.path, b.init === true, b.as) });
     } catch (e) {
       const notRepository = (e as { notRepository?: unknown }).notRepository;
       if (notRepository) return send(res, 409, { ...errorBody(e), notRepository });
+      // A copy of another device's workspace (0696): what it is, for the app to ask how to open it.
+      const copied = (e as { copied?: unknown }).copied;
+      if (copied) return send(res, 409, { ...errorBody(e), copied });
       throw e;
     }
   }),

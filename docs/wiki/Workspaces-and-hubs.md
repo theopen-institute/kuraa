@@ -17,7 +17,10 @@ words**) for someone with Kuraa open now to type in Add a workspace
 it shows the words, typed in Settings › You › Add a device… on the device holding your identity
 ([0454](../decisions/0454-one-place-holds-your-identity.md)). The desktop app works this way by itself:
 new workspaces go in `~/Kuraa Workspaces` (or `--workspaces <folder>`), and **Open a folder…** adds
-any folder on the computer. A workspace in a folder iCloud Drive, Dropbox, Google Drive or OneDrive
+any folder on the computer. A folder that is a copy of a workspace that syncs (copied from another computer, sent by
+someone, or a duplicate of one on your list) is never opened as the device it was copied from: Kuraa asks first, and
+opens it as this computer's own copy where you are in that workspace, else as a workspace of your own that syncs with
+no one ([0696](../decisions/0696-a-copied-folder-is-not-that-device.md)). A workspace in a folder iCloud Drive, Dropbox, Google Drive or OneDrive
 keeps in sync says so, as those services hold back its files while they upload them (it can take
 minutes to open), and **Move it…** moves it into that folder (0103). Creating one says each step as it goes, with
 the seconds it has taken: making the folder, handing it to each server ticked, making its backup repository on

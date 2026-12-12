@@ -91,6 +91,15 @@ export const workspacesStrings = {
       `Kuraa keeps every version of the files in it${items ? `, starting with the ${items === 1 ? 'item' : `${items} items`} already there` : ''}. Other programs can go on using the folder.`,
     use: 'Use this folder',
     opened: (name: string) => `Opened ${quote(name)}.`,
+    // A copy of another device's workspace (0696): opened as this computer's own, never as that device.
+    copyYours: (name: string, device: string | null) =>
+      `${quote(name)} was copied from ${device ? quote(device) : 'another computer of yours'}. Open it as this computer’s own copy? It syncs with your other computers as a new one of them; the one it came from goes on as it was.`,
+    asYours: 'Open as this computer’s',
+    copyTheirs: (name: string, whose: string | null) =>
+      `${quote(name)} is a copy of ${whose ? `${whose}’s workspace` : 'a workspace'}, which you are not in. Open it as a workspace of your own? Its files and history stay, but it won’t sync with ${whose ?? 'theirs'}. To work in theirs, ask for an invite link.`,
+    copyListed: (name: string, listedAs: string) =>
+      `${quote(name)} is a copy of ${quote(listedAs)}, already in your list. Open it as a separate workspace of your own? Its files and history stay, but it won’t sync; ${quote(listedAs)} goes on as it was.`,
+    asOwn: 'Open as my own',
   }, 'openFolder'),
 
   workspaceSwitcher: messages('core', {

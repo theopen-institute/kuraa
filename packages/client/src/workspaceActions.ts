@@ -2,7 +2,7 @@
 // added or taken off the list, one kept in a cloud service's folder moved out of it (0103), the open one renamed for
 // everyone (0061), and people invited to it.
 import { shallowRef, watch, type Ref } from 'vue';
-import type { HostApi, HubApi, HubWorkspace, NotRepository, WorkspaceInfo, YourWorkspace } from './api.js';
+import type { CopiedFolder, HostApi, HubApi, HubWorkspace, NotRepository, WorkspaceInfo, YourWorkspace } from './api.js';
 import { askConfirm, askConfirmChecked, askTell, askText } from './ask.js';
 import type { PutAway } from './hubApi.js';
 import type { Settings } from './settings.js';
@@ -119,6 +119,15 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
         if (!(await askConfirm(`${S.openFolder.useAsk(n.name)} ${S.openFolder.useDetail(n.entries)}`, S.openFolder.use))) return;
         answer = await hubApi.value.openFolder(n.path, true);
         if ('notRepository' in answer) return;
+      }
+      if ('copied' in answer) {
+        // A copy of another device's workspace (0696): never opened as that device; as this computer's, once asked.
+        const c: CopiedFolder = answer.copied;
+        const as = c.kind === 'yours' ? 'device' : 'own';
+        const ask = c.kind === 'yours' ? S.openFolder.copyYours(c.name, c.device) : c.kind === 'theirs' ? S.openFolder.copyTheirs(c.name, c.whose) : S.openFolder.copyListed(c.name, c.listedAs);
+        if (!(await askConfirm(ask, as === 'device' ? S.openFolder.asYours : S.openFolder.asOwn))) return;
+        answer = await hubApi.value.openFolder(c.path, false, as);
+        if (!('workspace' in answer)) return;
       }
       const w = answer.workspace;
       leaveWorkspace();

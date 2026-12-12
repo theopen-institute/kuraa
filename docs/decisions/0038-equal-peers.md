@@ -67,7 +67,8 @@ redesign's job, not this one's.
   still knows it, and can find the workspace's devices (though not be let in).
 - **Copies of a folder share a device key.** Copying a workspace's folder copies
   `.git/kuraa/device.json`: the copy is the same device to the others. Use `kuraa-host fork` or
-  join again instead.
+  join again instead. (Since [0696](0696-a-copied-folder-is-not-that-device.md), **Open a folder…** tells a copy
+  apart and opens it only as this computer's.)
 
 ## What was removed
 

@@ -356,6 +356,17 @@ export interface NotRepository {
   entries: number;
 }
 
+/**
+ * Opening a folder that is a copy of another device's workspace (0696): which kind, for the app to ask how to open it.
+ * `yours`: from another computer of yours, opened as this computer's (`device`); `theirs`, a workspace you are not in,
+ * and `listed`, one already on your list, opened as a workspace of your own (`own`).
+ */
+export type CopiedFolder = { path: string; name: string } & (
+  | { kind: 'listed'; listedAs: string; listedId: string }
+  | { kind: 'yours'; device: string | null }
+  | { kind: 'theirs'; whose: string | null }
+);
+
 /** A hub's own API: its workspaces, and adding them. Each workspace is a host at `<hub>/w/<id>`. */
 /** A signature a seat waits for (0174): what each of the person's present keys would sign (hex), and the change in words. */
 export interface SigningAsked {
@@ -476,14 +487,16 @@ export class HubApi extends HostApi {
 
   /**
    * Open a folder of the host's computer as a workspace. One that is not yet a
-   * repository is made one only with `init`; without, the answer is what to ask first.
+   * repository is made one only with `init`; without, the answer is what to ask first. A copy of another device's
+   * workspace (0696) is opened only `as` the person chose; without, the answer says what it is.
    */
-  async openFolder(path: string, init = false): Promise<{ workspace: HubWorkspace } | { notRepository: NotRepository }> {
+  async openFolder(path: string, init = false, as?: 'device' | 'own'): Promise<{ workspace: HubWorkspace } | { notRepository: NotRepository } | { copied: CopiedFolder }> {
     try {
-      return await this.json<{ workspace: HubWorkspace }>('/hub/api/workspaces/open', { method: 'POST', body: JSON.stringify({ path, init }) });
+      return await this.json<{ workspace: HubWorkspace }>('/hub/api/workspaces/open', { method: 'POST', body: JSON.stringify({ path, init, ...(as ? { as } : {}) }) });
     } catch (e) {
-      const notRepository = e instanceof ApiError && e.status === 409 ? (e.body as { notRepository?: NotRepository } | undefined)?.notRepository : undefined;
-      if (notRepository) return { notRepository };
+      const body = e instanceof ApiError && e.status === 409 ? (e.body as { notRepository?: NotRepository; copied?: CopiedFolder } | undefined) : undefined;
+      if (body?.notRepository) return { notRepository: body.notRepository };
+      if (body?.copied) return { copied: body.copied };
       throw e;
     }
   }

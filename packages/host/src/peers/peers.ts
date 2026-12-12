@@ -24,7 +24,6 @@ import { kuraaVersion } from './versions.js';
 import type { Via } from './connections.js';
 import type { DataChannel, PeerData } from './data.js';
 import type { KeysKnown, Person, Vouched } from './person.js';
-import type { PresentOptions } from './present.js';
 import type { Role } from './policy.js';
 import type { JoinRole } from './policyOps.js';
 import type { KeyPair } from '../keys.js';
@@ -69,8 +68,6 @@ export interface PeerOptions {
   vouched?: Vouched;
   /** This computer's signing key is held by a server (0174: a seat on one), said in each workspace: it changes nothing about the workspace. */
   heldByServer?: boolean;
-  /** A seat's person's present key (0174, step 2): changes to the workspace signed by it in their browser, once they confirm. */
-  present?: PresentOptions;
   /** How this computer answers a seat of its person's asking for their workspaces (0467): given only your settings' peers, on a computer that keeps your identity. */
   yoursAnswer?: YoursAnswerer;
   /** This computer's signing key (person.ts); default: the one this computer keeps, made on first use. Tests give their own. */
@@ -470,7 +467,6 @@ export class Peers {
       personMade: this.opts.personMade,
       vouched: this.opts.vouched,
       heldByServer: this.opts.heldByServer,
-      present: this.opts.present,
       signing: this.opts.signing,
       revokedFile: this.opts.revokedFile,
       personFile: this.opts.personFile,

@@ -9,7 +9,6 @@ import { sign, heldMessage, signsMessage, vouchMessage, witnessMessage, type Mem
 import type { Policy } from './policy.js';
 import { eventHash, type KeyEvent } from './kel.js';
 import { identityKeyOf, type Person, type Vouched } from './person.js';
-import type { PresentVouch } from './present.js';
 import type { KeyPair } from '../keys.js';
 import type { WorkspaceIdentity } from './config.js';
 import { person0 } from './who.js';
@@ -167,16 +166,6 @@ export class KeyRecords {
     // With the policy as this device has it: what the key signed of it still counts, and nothing after (0072). Lost or
     // stolen (0454): said in it, for every device here to make the secret anew.
     await this.ctx.decide('revoke-key', key, { person, personKey, proof, heads: [...new Set(heads)].sort(), policyHeads: (await this.ctx.policy()).heads, ...(o.lost ? { lost: true as const } : {}) });
-  }
-
-  /** Say in this workspace that a present key is its person's (0174, step 2): their identity's word and the key's own, given. */
-  async passVouch(v: PresentVouch): Promise<void> {
-    if (!(await this.ctx.workspace())) return;
-    // Said already; and said with what it is (0550), where this one says nothing of it, so as not to unsay it.
-    const named = (r: MemberRecord) => (v.keyName === undefined || (r.keyName === v.keyName && r.seat === v.seat));
-    if ((await this.ctx.records()).some((r) => r.kind === 'vouch' && r.subject === v.key && r.person === v.person && r.personKey === v.personKey && r.name === v.name && !r.held && named(r))) return;
-    const keyName = v.keyName !== undefined && v.keyNameProof ? { keyName: v.keyName, ...(v.seat ? { seat: v.seat } : {}), keyNameProof: v.keyNameProof } : {};
-    await this.ctx.decide('vouch', v.key, { person: v.person, personKey: v.personKey, name: v.name, proof: v.proof, keyProof: v.keyProof, ...keyName });
   }
 
   /**

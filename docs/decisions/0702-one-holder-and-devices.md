@@ -407,7 +407,11 @@ Each step a worktree and a merge of its own, the wiki's pages (*Working together
    page asks no passkey to confirm a change (the present-sign dialog gone), and no longer opens your settings' sealed
    part itself (0583, 0587's browser half). The host's present-key signer and its routes (`/hub/api/signing`,
    `you/sealed`, `you/box`), which nothing now starts, go in (d) with held keys, as their checks are one; there a
-   seat that is your device signs your workspaces' ask (0467) with its own key.
+   seat that is your device signs your workspaces' ask (0467) with its own key. *Present keys gone from the host* (d,
+   first part): its present-key signer, `/hub/api/signing` and `you/box` removed, and with them a present key's vouch
+   passed on and its entries (a policy change, a grant, a path's rules) signed by it; a seat signs your workspaces' ask
+   with its own key, and a held key is still refused where it was, by the same check, until the new rules version
+   drops it. A seat changes your settings unsigned until it signs as a device (the second part).
 4. **No witnesses**: written up first, then removed.
 5. **Membership**: H5, H6, H7, M12–M15.
 6. **The low findings**, each as its place is touched; M7 and M16 with them.

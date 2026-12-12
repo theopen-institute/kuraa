@@ -1,15 +1,12 @@
 // The policy's operations made here (0066, 0070, 0072, 0078, 0099, 0121, 0138, 0174): an operation signed with this
-// person's key after all this device knows of (or, where a server holds that key, by their present key once they
-// confirm it), an admin's change refused here first if this person may not make it, a clash's loser made again, spaces
+// person's key after all this device knows of (none where a server holds that key, 0174), an admin's change refused here first if this person may not make it, a clash's loser made again, spaces
 // made and given their audience, a new workspace's genesis, a computer's key dropped, and the rules this build knows
 // adopted. How the policy judges each is policy.ts's. Part of Identity (identity.ts), which it reaches through
 // PolicyMakingContext.
 import { randomBytes } from '../crypto.js';
-import crypto from 'hypercore-crypto';
 import type { MemberRecord, RecordKind } from './records.js';
 import { KNOWN_RULES, WORKSPACE, type Policy, type Role } from './policy.js';
-import { CHANGES_WORKSPACE, opHash, policyMessage, spaceIdFor, makeOp, type PolicyEntry, type PolicyOp } from './policyOps.js';
-import { NOT_CONFIRMED, describeChange, type PresentSigner } from './present.js';
+import { CHANGES_WORKSPACE, spaceIdFor, makeOp, type PolicyOp } from './policyOps.js';
 import type { KeyPair } from '../keys.js';
 import type { WorkspaceIdentity } from './config.js';
 import type { Who } from './who.js';
@@ -31,9 +28,6 @@ export interface PolicyMakingContext {
   policy(list?: MemberRecord[]): Promise<Policy>;
   who(list: MemberRecord[]): Who;
   isHeld(key: string): Promise<boolean>;
-  people(): Promise<{ key: string; name: string }[]>;
-  /** A seat's person's present key (Identity.present, 0174). */
-  present(): PresentSigner | null;
   decide(kind: RecordKind, subject: string, extra?: { op?: PolicyOp; parents?: string[]; signer?: string; proof?: string }): Promise<MemberRecord>;
 }
 
@@ -48,27 +42,11 @@ export class PolicyMaking {
     // Signed by a key dropped here (this computer blocked, 0072), an operation counts for nothing: not made (0138).
     if (policy?.dropped.has(key.publicKey.toString('hex'))) throw new Error(BLOCKED_HERE);
     const parents = policy?.heads ?? [];
-    // Signed by a key a server holds (0174), a change to the workspace itself would count for nothing: signed instead
-    // by its person's present key, in their browser, once they confirm it (step 2); with none, not made.
-    // A seat founding a workspace (0384: its person's settings' store, the one a seat founds) has it founded by its
-    // person's present key where it has one, as they chose: in their browser, confirmed with their passkey.
-    const held = op.t === 'genesis'
-      ? !!this.ctx.present() && (await this.ctx.isHeld(key.publicKey.toString('hex')))
-      : !!policy && policy.rulesVersion >= 14 && CHANGES_WORKSPACE.has(op.t) && (await this.ctx.isHeld(key.publicKey.toString('hex')));
-    if (held && !this.ctx.present()) throw new Error(HELD_HERE);
-    const e = held ? await this.presentEntry(ws.id, op, parents) : makeOp(ws.id, op, parents, key);
+    // Signed by a key a server holds (0174), a change to the workspace itself would count for nothing: not made.
+    if (policy && policy.rulesVersion >= 14 && CHANGES_WORKSPACE.has(op.t) && (await this.ctx.isHeld(key.publicKey.toString('hex')))) throw new Error(HELD_HERE);
+    const e = makeOp(ws.id, op, parents, key);
     await this.ctx.decide('policy', e.id, { op: e.op, parents: e.parents, signer: e.signer, proof: e.proof });
     return e.id;
-  }
-
-  /** An operation signed by one of the present keys (the page's): what each would sign sent to it, the signature checked. */
-  private async presentEntry(workspace: string, op: PolicyOp, parents: string[]): Promise<PolicyEntry> {
-    const present = this.ctx.present()!;
-    const sorted = [...new Set(parents)].sort();
-    const names = new Map((await this.ctx.people()).map((p) => [p.key, p.name]));
-    const { key, signature } = await present.sign((k) => policyMessage(workspace, op, sorted, k), describeChange(op, (id) => names.get(id) ?? null));
-    if (!present.keys.includes(key) || !crypto.verify(policyMessage(workspace, op, sorted, key), Buffer.from(signature, 'hex'), Buffer.from(key, 'hex'))) throw new Error(NOT_CONFIRMED);
-    return { id: opHash(workspace, op, sorted, key), op, parents: sorted, signer: key, proof: signature };
   }
 
   /**

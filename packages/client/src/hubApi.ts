@@ -261,10 +261,10 @@ export interface YoursNow {
   /** Your other devices, as your settings' syncing knows them: connected now, else when last (ms; null: never here). */
   computers: { name: string; online: boolean; lastSeen: number | null }[];
   /**
-   * In a browser signed in to a server (0467), which cannot read your list: `ask`, your computers are to be asked, as
-   * you confirm with your passkey (none listed yet); `asked`, listed as they answered; `no-key`, this browser cannot ask.
+   * In a browser signed in to a server (0467), which cannot read your list: `ask`, your computers are to be asked (none
+   * listed yet); `asked`, listed as they answered.
    */
-  ask?: 'ask' | 'asked' | 'no-key';
+  ask?: 'ask' | 'asked';
 }
 
 /** A pairing code shown (0171): waiting for the other computer, or how it ended. */

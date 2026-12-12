@@ -25,7 +25,6 @@ import { WORKSPACE, type Policy } from './policy.js';
 import { admittedGrantMessage, boundGrantMessage, linkProofMessage, type JoinRole, type PolicyEntry, type PolicyOp } from './policyOps.js';
 import type { IdentityState, KeyEvent } from './kel.js';
 import type { Person, Vouched } from './person.js';
-import type { PresentSigner, PresentVouch } from './present.js';
 import type { KeyPair } from '../keys.js';
 import { WorkspaceConfig, type Member, type WorkspaceIdentity } from './config.js';
 import { latestBy, latestEach } from './recordIndex.js';
@@ -88,7 +87,6 @@ export class Identity {
       revokedLinks: () => this.revokedLinks(),
       cutKeys: () => this.cutKeys(),
       isHeld: (key) => this.isHeld(key),
-      present: () => this.present,
       makePolicy: (op, key) => this.makePolicy(op, key),
       decide: (kind, subject, extra) => this.decide(kind, subject, extra),
       noPolicy: NO_POLICY,
@@ -149,8 +147,6 @@ export class Identity {
       policy: (list) => this.policy(list),
       who: (list) => this.who(list),
       isHeld: (key) => this.isHeld(key),
-      people: () => this.people(),
-      present: () => this.present,
       decide: (kind, subject, extra) => this.decide(kind, subject, extra),
     });
     this.keyRecords = new KeyRecords({
@@ -920,17 +916,6 @@ export class Identity {
   /** Make a policy operation, signed with this person's signing key, after all this device knows of (policyMaking.ts). */
   makePolicy(op: PolicyOp, key: KeyPair): Promise<string> {
     return this.making.makePolicy(op, key);
-  }
-
-  /**
-   * A seat's person's present key (0174, step 2): what this device's own key, held by a server, may not sign of the
-   * workspace's changes, it asks their browser to, once they confirm. Null: none (signed in from the Kuraa app).
-   */
-  present: PresentSigner | null = null;
-
-  /** Say in this workspace that a present key is its person's (0174, step 2: keyRecords.ts). */
-  passVouch(v: PresentVouch): Promise<void> {
-    return this.keyRecords.passVouch(v);
   }
 
   /** Say what one of a person's keys is among their devices (0550: keyRecords.ts); whether it was said. */

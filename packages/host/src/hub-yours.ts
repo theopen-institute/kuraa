@@ -26,8 +26,6 @@ import type { YouKeeper } from './youStore.js';
 const YOURS_REACH_MS = 15_000;
 /** How old a seat's ask for your workspaces may be when a computer of yours answers it (0467): its passkey waited for too. */
 const SEAT_ASK_MS = 5 * 60_000;
-/** A seat with no present key of its person's (0174): it cannot ask your computers in your name (0467). */
-const SEAT_NO_PRESENT_KEY = 'This browser has no key of yours to confirm with, so your other devices cannot be asked from here. Sign in here again from the Kuraa app.';
 /** A seat no computer of its person's is connected to now (0467). */
 const SEAT_NONE_CONNECTED = 'None of your computers is connected now. Open Kuraa on one, then ask again.';
 
@@ -117,9 +115,9 @@ export class HubYours {
       .filter((d) => !d.thisComputer && !d.server)
       .map((d) => ({ name: d.name, online: d.online, lastSeen: d.lastSeen }));
     if (!this.p.o.you?.seat) return { workspaces, arriving, computers };
-    // A seat (0467): the list comes only by asking your computers, or opening it in your browser (0583), as you confirm
-    // with your passkey; once given, kept (0649).
-    return { workspaces, arriving, computers, ask: !this.p.o.peers?.present ? 'no-key' : (await this.seatListed()) ? 'asked' : 'ask' };
+    // A seat (0467): the list comes only by asking your computers, as the device of yours it is (0702); once given,
+    // kept (0649).
+    return { workspaces, arriving, computers, ask: (await this.seatListed()) ? 'asked' : 'ask' };
   }
 
   /** The workspaces this hub holds, by their own ids (shared or not). */
@@ -181,7 +179,7 @@ export class HubYours {
   async seatAskYours(): Promise<YoursNow | null> {
     if (!this.p.o.you?.seat) throw new HttpError(404, 'Only a browser signed in to a server asks your other devices for your workspaces: here they are listed already');
     await this.p.opened();
-    const answers = await this.askYourComputers('list', null, 'Ask your other devices which workspaces they have');
+    const answers = await this.askYourComputers('list', null);
     const all = new Map<string, SeatOffered>();
     for (const a of answers) {
       for (const w of readSeatOffered(a) ?? []) {
@@ -194,12 +192,11 @@ export class HubYours {
   }
 
   /**
-   * Ask your computers connected to this seat through your settings (0467), signed by your present key in your browser
-   * once you confirm there: what each that answered said. None answering: why, as an HttpError.
+   * Ask your computers connected to this seat through your settings (0467), signed by this seat's own key, a device of
+   * yours (0702: a key a server holds for you is answered by none): what each that answered said. None answering: why,
+   * as an HttpError.
    */
-  private async askYourComputers(op: YoursAsk['op'], workspace: string | null, what: string): Promise<unknown[]> {
-    const signer = this.p.o.peers?.present?.signer;
-    if (!signer) throw new HttpError(409, SEAT_NO_PRESENT_KEY);
+  private async askYourComputers(op: YoursAsk['op'], workspace: string | null): Promise<unknown[]> {
     const peers = this.p.you()?.peers();
     if (!peers) throw new HttpError(409, 'Your settings have not reached this server yet, so your other devices cannot be asked. Open Kuraa on one of them, then try again.');
     const links = [...peers.node.links.values()].filter((l) => l.accepted);
@@ -208,12 +205,8 @@ export class HubYours {
     const at = Date.now();
     const nonce = yoursNonce();
     const message = yoursAskMessage(peers.node.myKey, { op, workspace, at, nonce });
-    let signed: { key: string; signature: string };
-    try {
-      signed = await signer.sign(() => message, what);
-    } catch (e) {
-      throw new HttpError(409, (e as Error).message);
-    }
+    const key = await peers.node.signingKeyNow();
+    const signed = { key: key.publicKey.toString('hex'), signature: hcrypto.sign(message, key.secretKey).toString('hex') };
     const ask: YoursAsk = { op, workspace, held, at, nonce, ...signed };
     const settled = await Promise.allSettled(links.map((l) => peers.yours.ask(l, ask)));
     const answered = settled.flatMap((s) => (s.status === 'fulfilled' ? [s.value] : []));
@@ -234,7 +227,7 @@ export class HubYours {
     // Opened in your browser (0583), its entry given with the ask: else your computers asked for it, as you confirm.
     const opened = given === undefined ? null : readSeatEntry(given, workspace);
     if (given !== undefined && !opened) throw new HttpError(400, 'That is not what the workspace is copied by');
-    const answers = opened ? [] : await this.askYourComputers('entry', workspace, `Copy “${offer.name}” here from your other devices`);
+    const answers = opened ? [] : await this.askYourComputers('entry', workspace);
     const entry = opened ?? answers.map((a) => readSeatEntry(a, workspace)).find((e): e is SeatEntry => !!e);
     if (!entry) throw new HttpError(409, 'None of your other devices said how to copy that workspace: ask them again');
     return this.p.copyHere(entry.src.workspace, entry.src.name, async (dir, id, tell) => ({ node: await this.p.copyFromDevices(dir, id, entry.src, entry.also, undefined, tell) }));
@@ -247,8 +240,8 @@ export class HubYours {
 
   /**
    * A seat of yours asking this computer for your workspaces (0467). Answered only where the asking device is yours, the
-   * ask is signed for that device, lately, by a key your identity vouched for and no server holds (a present key, which
-   * only your browser has: 0174), and not answered before: so a server cannot ask in your name. Its answer: the names
+   * ask is signed for that device, lately, by a key your identity vouched for and no server holds (a seat that is your
+   * device, 0702), and not answered before: so a server cannot ask in your name. Its answer: the names
    * (list), or one workspace's entry; why not, thrown.
    */
   async answerSeat(asker: string, ask: YoursAsk): Promise<unknown> {

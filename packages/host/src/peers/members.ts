@@ -294,7 +294,7 @@ export class Members {
       const name = known.get(p.id)?.name;
       if (name?.trim()) alike.set(sameName(name), (alike.get(sameName(name)) ?? 0) + 1);
     }
-    const held = !id.present && policy.rulesVersion >= 14 && (await id.isHeld((await this.node.signingKeyNow()).publicKey.toString('hex')));
+    const held = policy.rulesVersion >= 14 && (await id.isHeld((await this.node.signingKeyNow()).publicKey.toString('hex')));
     const changers = changersOf(policy);
     const continues = await continuing(this.continuityWork());
     const claims = await claimed(this.continuityWork());

@@ -81,7 +81,7 @@ export function personKeys() {
 }
 export type { Person, Vouched } from './peers/person.js';
 export { keepRevoked, revokedByItself } from './peers/revoked.js';
-export { checkVouched, logGoesOn, readPresentVouch, readVouched, resolveLog } from './peers/approvals.js';
+export { checkVouched, logGoesOn, readVouched, resolveLog } from './peers/approvals.js';
 export { homePersonFile, personFile } from './peers/person.js';
 export { verifyBy, verifyHex, isP256, lowS, p256Signer, edSigner, type Signer } from './peers/keyKinds.js';
 export { isHexKey, isSignature } from './peers/shapes.js';
@@ -93,7 +93,6 @@ export { forSeat, youDir, type YouSource } from './youStore.js';
 export { lockForProcess, processAlive } from './processLock.js';
 export { endChildGroups } from './programs.js';
 // A seat's person's present key (0174, step 2): changes to the workspace signed in their browser.
-export { WaitingSigner, type PresentOptions, type PresentVouch } from './peers/present.js';
 export { accountAskMessage, accountGivenMessage, accountGoneMessage, accountYouMessage, keyNameMessage, revokeKeyMessage, vouchMessage } from './peers/records.js';
 // An identity's log, made, read and followed (0611: a server keeping identities makes them, and takes them in by a move).
 export { incept, moveBody, moveText, readEvent, resolve as resolveIdentity, rotate, vouchCounts, type KeyEvent, type UnsignedMove } from './peers/kel.js';

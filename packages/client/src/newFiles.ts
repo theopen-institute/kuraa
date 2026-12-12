@@ -40,7 +40,7 @@ export interface NewFilesContext {
   shownTypes: () => readonly ShownType[];
   /** Whether you may make a file in a folder (0508, mayMake.ts): no blank page, and no files added, where you may not. */
   mayMakeIn?: (folder: string) => Promise<boolean>;
-  /** A file shown where it is in the file list (navigation's reveal): one dropped that was there already (0672). */
+  /** A file shown where it is in the file list (navigation's reveal): one dropped that was there already (0678). */
   reveal?: (path: string) => void;
 }
 
@@ -174,7 +174,7 @@ export function useNewFiles(ctx: NewFilesContext) {
 
     const added: { i: number; path: string }[] = [];
     const failed: string[] = [];
-    // The very files there already (the host keeps one of each, 0301): said, not taken for nothing done (0672).
+    // The very files there already (the host keeps one of each, 0301): said, not taken for nothing done (0678).
     const already: string[] = [];
     const said = (path: string, why: string) => failed.push(S.addFiles.failed(path, why));
     const tell = () => {

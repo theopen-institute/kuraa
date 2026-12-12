@@ -149,7 +149,7 @@ function inWords(e: unknown, what: string, until = 0): Error {
   const m = e instanceof Error ? e.message : String(e);
   if (e instanceof ResponseError && e.status === 429) {
     const again = until > Date.now() ? `after ${clock(until)}` : 'in a while';
-    // The same words whatever was asked (0672): the pause is one, and Devices says it once, not a line for each thing asked.
+    // The same words whatever was asked (0678): the pause is one, and Devices says it once, not a line for each thing asked.
     return new Error(`reMarkable asked Kuraa to slow down: it is asked again ${again}.`, { cause: e });
   }
   if (e instanceof UnauthorizedError || e instanceof TokenError || e instanceof OtherDeviceError || e instanceof SignedOutError || (e instanceof ResponseError && e.status === 403)) {

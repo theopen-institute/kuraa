@@ -21,6 +21,7 @@ import Hyperswarm, { type Discovery, type SwarmConnection } from 'hyperswarm';
 import type { Ref, Repository } from '../repository.js';
 import { GitBridge } from './bridge.js';
 import { bootstrapNode, useDht } from './dht.js';
+import { weekOf, weeklyKeyPair } from './topics.js';
 import { isRelayKey, useRelay } from './relay.js';
 import { Identity } from './identity.js';
 import type { Member, WorkspaceIdentity } from './config.js';
@@ -44,7 +45,8 @@ import { Admission } from './admission.js';
 import { Self } from './self.js';
 import { Connections, QUIET_MS, type Via } from './connections.js';
 import { SAVING_BATTERY } from '../paces.js';
-import { BEFORE_LET_IN, PeerLink, type ControlMessage, type DataFrame } from './link.js';
+import { BEFORE_LET_IN, CONTROL, PeerLink, type ControlMessage, type DataFrame } from './link.js';
+import Protomux from 'protomux';
 import { dataRefs } from './data.js';
 import { Away } from './away.js';
 import { ServerWord } from './serverWord.js';
@@ -52,6 +54,7 @@ import { Saying } from './saying.js';
 import { Welcomes } from './welcomes.js';
 import { Hearing } from './hearing.js';
 import { Inbox } from './inbox.js';
+import { whose } from './whose.js';
 import { stepTimer, type StepTimer } from '../slowSteps.js';
 
 export interface NodeOptions {
@@ -217,6 +220,15 @@ export class PeerNode {
   name = '';
   readonly links = new Map<string, PeerLink>();
   private swarm: Hyperswarm | null = null;
+  /** The DHT node's options, for each swarm made on it (rekey). */
+  private dhtOptions: { port?: number; ephemeral?: true } = {};
+  /**
+   * The members' keys on the DHT (0677, weeklyKeyPair): each key of the week → its device, this week's and last, under
+   * the secret and under the one before (a member that missed the new one is under that one's); and each device's.
+   * Kept for the firewall, which must answer at once, and for dialling; worked out again as the members, the secret or
+   * the week change (weeklyKeys).
+   */
+  private weekly = { of: new Map<string, string>(), keys: new Map<string, string[]>(), for: '' };
   readonly bridge: GitBridge;
   /** Whom this device is for, and the key it signs with (self.ts). */
   private readonly self: Self;
@@ -298,6 +310,8 @@ export class PeerNode {
     resume: async () => {
       const started = Date.now();
       await this.swarm?.resume({ log: (m) => this.o.log(`peers: resuming, ${Date.now() - started} ms: ${m}`) });
+      // A week begun while away (0677): under its key from now.
+      void this.retopic();
     },
     close: async () => {
       await this.swarm?.destroy();
@@ -450,6 +464,7 @@ export class PeerNode {
       logUnlessClosing: (e) => this.logUnlessClosing(e),
       membersChanged: () => this.membersChanged(),
       sayOnLan: () => this.lan?.say(true),
+      rekey: () => this.rekey(),
     });
     // What this device's network is like, and the relays.
     this.net = new NetworkView({
@@ -467,7 +482,9 @@ export class PeerNode {
     // Finding the devices again, and what it reaches of this node.
     this.reaching = new Reaching({
       swarm: () => this.swarm,
+      dhtKeysOf: (device) => this.dhtKeysOf(device),
       closing: () => this.closing,
+      joining: () => !!this.o.joining,
       myKey: () => this.myKey,
       workspace: () => this.ws.id,
       links: () => this.links,
@@ -488,6 +505,7 @@ export class PeerNode {
     this.connections = new Connections({
       myKey: () => this.myKey,
       key: () => this.key,
+      dhtKeysOf: (device) => this.dhtKeysOf(device),
       closing: () => this.closing,
       links: () => this.links,
       identity: this.identity,
@@ -744,7 +762,8 @@ export class PeerNode {
     if (this.closing) return;
     this.tunnels.register();
     // The process's DHT node, shared with every other workspace's swarm (dht.ts); this workspace's own key.
-    const dhtOptions = { port: this.o.dhtPort, ephemeral: this.o.serveDht === false ? true : undefined };
+    const dhtOptions = { port: this.o.dhtPort, ephemeral: this.o.serveDht === false ? (true as const) : undefined };
+    this.dhtOptions = dhtOptions;
     steps.begin('starting the DHT node');
     const dht = await useDht(this.o.bootstrap?.map(bootstrapNode), dhtOptions);
     // A fixed port asked for and taken by something else: the DHT node is on another, which members told of the one
@@ -753,20 +772,8 @@ export class PeerNode {
     if (this.o.dhtPort && on && on !== this.o.dhtPort) this.o.log(`peers: UDP port ${this.o.dhtPort} is taken by something else: the DHT node is on ${on} instead`);
     // Closed meanwhile: close() found no swarm to destroy, so this lets go of the node.
     if (this.closing) return void (await dht.destroy());
-    this.swarm = new Hyperswarm({
-      keyPair: this.key,
-      dht,
-      // A device connected on the local network or over TCP is not connected to again through the DHT.
-      // Hyperswarm bans whomever this refuses, for good: a device let go of when its link closes (unban).
-      firewall: (remote) => {
-        const key = remote.toString('hex');
-        return this.refuse(key) || this.connections.keepsOwn(key) || this.o.direct?.(key) === false;
-      },
-      relayThrough: (force) => this.net.relayFor(force),
-      // A server connects to every member of a workspace, and strangers can connect to it (0112): more than the 64 a
-      // device's swarm keeps, so connections no one lets in yet do not stop it reaching members.
-      ...(this.o.maxPeers ? { maxPeers: this.o.maxPeers } : {}),
-    });
+    await this.weeklyKeys();
+    this.swarm = this.makeSwarm(dht, this.swarmKey());
     if (this.o.offerRelay !== false) {
       // Offered once it is up, never waited for: on a network that blocks the DHT (a school's, say) it takes
       // minutes to give up, and the workspace (and the app's window) would wait as long to open.
@@ -776,7 +783,6 @@ export class PeerNode {
       }, (e: Error) => this.o.log(`peers: no relay offered: ${e.message}`));
     }
     if (this.closing) return;
-    this.swarm.on('connection', (conn) => this.connected(conn));
     // Just started: this device dials the others, found by the topic and directly (the others do not
     // know it is back). Hyperswarm looks the topic up again when the network changes; so does this, on its schedule.
     // The members, and, for a fork, the devices of the workspace it came from (0072).
@@ -804,7 +810,40 @@ export class PeerNode {
       this.hintsStore.save();
       this.connections.dialHint(key, address);
     }
-    this.swarm.dht.on('network-change', () => {
+    this.watchNetwork(this.swarm);
+    // The other workspaces of this computer that devices connected here share with it: over the same links.
+    this.tunnels.sayAlsoToOthers();
+    this.lookAgain();
+    this.o.log(`peers: this device is ${this.name} (${this.myKey.slice(0, 8)}…) in workspace ${this.ws.id.slice(0, 8)}…`);
+  }
+
+  /**
+   * A swarm on the DHT node, under `keyPair`: at start, and again whenever the key this device should be under changes
+   * (rekey). A device connected on the local network or over TCP is not connected to again through the DHT. Hyperswarm
+   * bans whomever its firewall refuses, for good: a device let go of when its link closes (unban). A member's key of
+   * the week is judged as its device; one not known, by whose it says it is once connected (connected).
+   */
+  private makeSwarm(dht: unknown, keyPair: KeyPair): Hyperswarm {
+    const swarm = new Hyperswarm({
+      keyPair,
+      dht,
+      firewall: (remote) => {
+        const key = this.weekly.of.get(remote.toString('hex')) ?? remote.toString('hex');
+        return key === this.myKey || this.refuse(key) || this.connections.keepsOwn(key) || this.o.direct?.(key) === false;
+      },
+      relayThrough: (force) => this.net.relayFor(force),
+      // A server connects to every member of a workspace, and strangers can connect to it (0112): more than the 64 a
+      // device's swarm keeps, so connections no one lets in yet do not stop it reaching members.
+      ...(this.o.maxPeers ? { maxPeers: this.o.maxPeers } : {}),
+    });
+    swarm.on('connection', (conn) => this.connected(conn));
+    return swarm;
+  }
+
+  /** What the DHT node says of the network, followed: as the swarm starts, and for each made again (rekey). */
+  private watchNetwork(swarm: Hyperswarm): void {
+    swarm.dht.on('network-change', () => {
+      if (this.swarm !== swarm) return;
       this.lan?.say(true);
       this.lookAgain();
     });
@@ -812,9 +851,10 @@ export class PeerNode {
     let relaySaid = this.relayOffered + String(this.relayPublic);
     // The DHT reached again after it could not be (offline, or the network changed under it): the workspace looked up at
     // once, not at the schedule's next look, up to 8 minutes on after a while offline.
-    const net = this.swarm.dht as unknown as { online?: boolean };
+    const net = swarm.dht as unknown as { online?: boolean };
     let reachable = net.online !== false;
-    this.swarm.dht.on('network-update', () => {
+    swarm.dht.on('network-update', () => {
+      if (this.swarm !== swarm) return;
       const was = reachable;
       reachable = net.online !== false;
       if (reachable && !was) this.networkBack();
@@ -823,10 +863,80 @@ export class PeerNode {
       relaySaid = now;
       for (const l of this.links.values()) if (l.accepted) void this.helloFor(l).then((h) => l.send(h), (e: Error) => this.logUnlessClosing(e));
     });
-    // The other workspaces of this computer that devices connected here share with it: over the same links.
-    this.tunnels.sayAlsoToOthers();
-    this.lookAgain();
-    this.o.log(`peers: this device is ${this.name} (${this.myKey.slice(0, 8)}…) in workspace ${this.ws.id.slice(0, 8)}…`);
+  }
+
+  /**
+   * The key this device is under on the DHT (0677): a member's of the week, from the secret; a server's, or a device's
+   * joining (it knows no secret yet), its device key.
+   */
+  private swarmKey(): KeyPair {
+    if (!this.ws.secret || this.o.joining || this.isServerDevice(this.myKey)) return this.key;
+    return weeklyKeyPair(this.ws.secret, this.myKey, weekOf());
+  }
+
+  /**
+   * The members' keys of the week (weekly), worked out again where the members, the secret or the week changed: each
+   * member not a server's, this week's and last, under the secret and the one before it on record. A fork's, the
+   * devices of the workspace it came from too, under that one's secret, and by their own keys as well (that
+   * workspace's servers are under those).
+   */
+  private async weeklyKeys(): Promise<void> {
+    const week = weekOf();
+    const members = this.ws.secret ? (await this.identity.members()).map((m) => m.key).filter((k) => k !== this.myKey && !this.isServerDevice(k)) : [];
+    const before = this.ws.secret ? await this.secretBefore() : null;
+    const secrets = [this.ws.secret, ...(before ? [before] : [])].filter(Boolean);
+    const originId = this.ws.forkedFrom?.split('@')[0];
+    const originSecret = originId && this.ws.secret ? await this.identity.originSecret() : null;
+    const origin = originId && originSecret ? [...(await this.identity.devicesOf(originId))].filter((k) => k !== this.myKey) : [];
+    const now = `${week}\0${secrets.join()}\0${members.join()}\0${originSecret ?? ''}\0${origin.join()}`;
+    if (now === this.weekly.for) return;
+    const of = new Map<string, string>();
+    const keys = new Map<string, string[]>();
+    const add = (device: string, under: string[], own: boolean) => {
+      const mine = keys.get(device) ?? (own ? [device] : []);
+      for (const secret of under) {
+        for (const w of [week, week - 1]) {
+          const k = weeklyKeyPair(secret, device, w).publicKey.toString('hex');
+          of.set(k, device);
+          mine.push(k);
+        }
+      }
+      keys.set(device, mine);
+    };
+    for (const device of members) add(device, secrets, false);
+    if (originSecret) for (const device of origin) add(device, [originSecret], true);
+    this.weekly = { of, keys, for: now };
+  }
+
+  /** The workspace's secret before the one it has now, as the records say (the latest made before it), if any. */
+  private async secretBefore(): Promise<string | null> {
+    const made = (await this.identity.records()).filter((r) => r.kind === 'secret' && r.workspace === this.ws.id);
+    const current = made.find((r) => r.subject === this.ws.secret);
+    const earlier = made.filter((r) => r.subject !== this.ws.secret && (!current || r.at <= current.at));
+    if (!earlier.length) return null;
+    return earlier.reduce((a, b) => (b.at > a.at || (b.at === a.at && b.sig > a.sig) ? b : a)).subject;
+  }
+
+  /**
+   * On the DHT under the key this device should be under now (swarmKey): at a new week, with a new secret, once
+   * joined, its swarm made again under it (announcing.ts, retopic, which then joins its topics anew). Its connections
+   * through the DHT close, and are made again at once, as each device dials the others.
+   */
+  private async rekey(): Promise<void> {
+    await this.weeklyKeys();
+    const swarm = this.swarm;
+    if (!swarm || this.closing || this.away.suspended) return;
+    const want = this.swarmKey();
+    if (want.publicKey.equals(swarm.keyPair.publicKey)) return;
+    const dht = await useDht(this.o.bootstrap?.map(bootstrapNode), this.dhtOptions);
+    if (this.closing || this.swarm !== swarm) return void (await dht.destroy());
+    this.swarm = this.makeSwarm(dht, want);
+    this.watchNetwork(this.swarm);
+    this.announcing.discoveries.clear();
+    this.reaching.letGo();
+    this.o.log(`peers: on the DHT under ${want.publicKey.equals(this.key.publicKey) ? 'this device’s key' : 'this week’s key'} now`);
+    void swarm.destroy().catch((e: Error) => this.logUnlessClosing(e));
+    for (const m of await this.devicesToDial()) this.dial(m.key);
   }
 
   /** Dial a device for a while (reach.ts, dial): as the node and the tests ask. */
@@ -1186,6 +1296,8 @@ export class PeerNode {
     }
     if (pruned) this.hintsStore.save();
     await this.access.update().catch((e: Error) => this.o.log(`peers: could not read the workspace's policy: ${e.message}`));
+    // The members' keys of the week, as the members now are (0677).
+    if (this.ws) await this.weeklyKeys();
     // The keys commits here are signed with, named by their person (or device), as git checks them.
     const signers: { name: string; key: string }[] = [];
     for (const d of [{ key: this.myKey, name: this.name }, ...(await this.identity.members())]) {
@@ -1207,10 +1319,38 @@ export class PeerNode {
     return this.closing || (this.removedKeys.has(key) && !this.comingBack.has(key));
   }
 
+  /**
+   * A connection made. Through the DHT, it is known by whose it says it is first (whose.ts, 0677: a member is there
+   * under a key of the week), and judged again by that key; this layer's own are made under the device key already.
+   */
   private connected(conn: SwarmConnection): void {
-    const key = conn.remotePublicKey.toString('hex');
+    if (this.connections.isOwn(conn)) return this.linkUp(conn, conn.remotePublicKey.toString('hex'));
     // Through the DHT: gone quiet (its keepalives stop) counts as gone, as for this layer's own (QUIET_MS).
-    if (!this.connections.isOwn(conn)) (conn as unknown as { setTimeout?(ms: number): void }).setTimeout?.(QUIET_MS);
+    (conn as unknown as { setTimeout?(ms: number): void }).setTimeout?.(QUIET_MS);
+    conn.on('error', () => undefined);
+    // The other end's link opens its control channel as it connects: held, not refused, until this end's link opens it
+    // too (protomux refuses a channel opened at one end that nothing here waits for).
+    const mux = Protomux.from(conn);
+    let release = () => undefined as void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    mux.pair({ protocol: CONTROL }, () => held);
+    void whose(conn, this.key).then((key) => {
+      const under = conn.remotePublicKey.toString('hex');
+      const gone = (conn as unknown as { destroyed?: boolean }).destroyed;
+      if (!key || gone || this.closing || (key !== under && (key === this.myKey || this.refuse(key) || this.connections.keepsOwn(key) || this.o.direct?.(key) === false))) conn.destroy();
+      else this.linkUp(conn, key);
+      mux.unpair({ protocol: CONTROL });
+      release();
+    });
+  }
+
+  /** The keys a device may be under on the DHT: a member's of the week (weekly), else its own. */
+  private dhtKeysOf(device: string): string[] {
+    return this.weekly.keys.get(device) ?? [device];
+  }
+
+  /** A link on a connection, to the device whose it is (`key`). */
+  private linkUp(conn: SwarmConnection, key: string): void {
     this.links.get(key)?.close();
     // So many not let in yet at once (0112): past that, the one waiting longest makes way, as a device that is in is let in
     // at its hello, a moment after connecting.
@@ -1247,6 +1387,7 @@ export class PeerNode {
       // Joining: its welcome, and all its records, come from a device it has not let in yet (welcomed).
       beforeLetIn: this.o.joining ? Infinity : BEFORE_LET_IN,
       log: (m) => this.o.log(m),
+      key,
     });
     this.links.set(key, link);
     // One message at a time, in the order sent: a room message never overtakes the hello before it. A device sending

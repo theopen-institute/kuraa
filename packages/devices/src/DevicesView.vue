@@ -127,7 +127,7 @@ onBeforeUnmount(() => {
 
 /** A tree of a library: its rows, those in open folders shown; filtered, every document whose name matches, by its folders. */
 /**
- * What is wrong with a device, each said once (0672): a cloud pausing Kuraa refuses every request alike, and the same
+ * What is wrong with a device, each said once (0678): a cloud pausing Kuraa refuses every request alike, and the same
  * line for each of them, or the library's again below, says nothing more.
  */
 function problemsOf(d: { problems: string[] }): string[] {

@@ -95,6 +95,9 @@ export async function useDht(bootstrap?: unknown[], o: { port?: number; ephemera
     if (!e) {
       // A server's: on a fixed port, for members to start from (--dht-port); never serving the DHT if told.
       const dht = new HyperDHT({ ...(bootstrap ? { bootstrap } : {}), ...(nodes.length ? { nodes } : {}), ...(o.port ? { port: o.port } : {}), ...(o.ephemeral !== undefined ? { ephemeral: o.ephemeral } : {}) });
+      // Each workspace's swarm and node listen to it (network-change, network-update), so the listeners grow with the
+      // workspaces open: past Node's 10 with four or so. Not a leak: a handle takes its own off when let go (handle()).
+      dht.setMaxListeners(0);
       e = { dht, users: 0, nodesFile };
       if (nodesFile) {
         e.saveTimer = setInterval(() => void saveNodes(e!).catch(() => undefined), SAVE_MS);

@@ -31,7 +31,7 @@ function measure(): void {
   if (!size || !width) return;
   const share = width / SAMPLE.length / size;
   if (share > LEAST && share < MOST) document.documentElement.style.setProperty('--doc-char', share.toFixed(3));
-  // A document's text in a monospaced face (0672: Recursive's MONO axis, a code face chosen for prose): said on the
+  // A document's text in a monospaced face (0678: Recursive's MONO axis, a code face chosen for prose): said on the
   // page's root (`data-doc-mono`), so that what suits proportional text alone, punctuation hung in the margin, is not
   // done; in a grid of letters it breaks the grid.
   const n = narrow?.getBoundingClientRect().width ?? 0;

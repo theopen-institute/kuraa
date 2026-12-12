@@ -148,7 +148,7 @@ export const filesStrings = {
     more: (n: number) => `and ${n.toLocaleString()} more`,
     unreadable: 'it could not be read. A folder is not added by a drop: Import… brings one in.',
     failed: (name: string, why: string) => `${name} was not added: ${why}`,
-    /** The very file added was there already (0672): kept once, and shown in the file list. */
+    /** The very file added was there already (0678): kept once, and shown in the file list. */
     already: (paths: string[]) => (paths.length === 1
       ? `${paths[0]} is in the workspace already, the same file: it was not added again.`
       : `${paths.length.toLocaleString()} of these are in the workspace already, the same files: they were not added again.`),

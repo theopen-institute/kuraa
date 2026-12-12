@@ -45,12 +45,13 @@ export const signer = (signing: KeyPair): SignEntry => {
 };
 
 /**
- * Whether an entry is to be taken: signed over what it holds and its date by a computer of yours; or, unsigned, dated
- * before the time your computers sign from (`since`; null: none known, so taken).
+ * Whether an entry is to be taken: signed over what it holds and its date by a computer of yours; or, unsigned, only
+ * while no time your computers sign from is known (`since` null). Once one is, none unsigned, whatever its date (0673):
+ * a seat could date one of its own before the time, under a name none of yours used.
  */
 export function entrySaid(name: string, e: SealedEntry, s: Said, since: number | null): boolean {
   if (e.by && e.sig) return ours(e.by, s) && verify(entryMessage(name, e.sealed, e.by, e.at), e.sig, e.by);
-  return since === null || e.at < since;
+  return since === null;
 }
 
 /** The time your store says your computers sign from, where a computer of yours said it. */
@@ -81,11 +82,11 @@ export function serversSaid(text: string, s: Said, since: number | null): Record
 }
 
 /**
- * The unsigned entries dated before `since`, to be signed again as they are (0661): credentials and servers, by the
- * name each is kept as, what is sealed (null: taken out) and its date.
+ * The unsigned entries, to be signed again as they are (0661), once: as the time your computers sign from is first said
+ * (0673), when all are from before. Credentials and servers, by the name each is kept as, what is sealed (null: taken out).
  */
-export function unsignedBefore(text: string, since: number): { credentials: Record<string, string | null>; servers: Record<string, string | null> } {
-  const pick = (r: Record<string, SealedEntry>) => Object.fromEntries(Object.entries(r).filter(([, e]) => !e.sig && e.at < since).map(([k, e]) => [k, e.sealed]));
+export function unsignedSealed(text: string): { credentials: Record<string, string | null>; servers: Record<string, string | null> } {
+  const pick = (r: Record<string, SealedEntry>) => Object.fromEntries(Object.entries(r).filter(([, e]) => !e.sig).map(([k, e]) => [k, e.sealed]));
   return { credentials: pick(readSealedEntries(text)), servers: pick(readServerEntries(text)) };
 }
 
@@ -94,22 +95,35 @@ export function unsignedBefore(text: string, since: number): { credentials: Reco
 /** Where this computer keeps the time your computers sign from (0661). */
 export const signedFile = (person = personFile()) => join(dirname(person), 'settings-signed.json');
 
-/** The time kept here, or null where none is (or what is there is not one). */
-export async function readSignedSince(person = personFile()): Promise<number | null> {
+/**
+ * Which time: since when your computers sign what they seal (`since`, 0661), or every setting they write (`all`, 0673).
+ */
+export type SignedField = 'since' | 'all';
+
+async function readKept(person: string): Promise<Record<string, unknown>> {
   const text = await readFile(signedFile(person), 'utf8').catch(() => null);
-  if (!text) return null;
+  if (!text) return {};
   try {
-    const v = (JSON.parse(text) as { since?: unknown }).since;
-    return typeof v === 'number' && Number.isSafeInteger(v) && v > 0 ? v : null;
+    const v = JSON.parse(text) as unknown;
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
   } catch {
-    return null;
+    return {};
   }
 }
 
+/** The time kept here, or null where none is (or what is there is not one). */
+export async function readSignedSince(person = personFile(), field: SignedField = 'since'): Promise<number | null> {
+  const v = (await readKept(person))[field];
+  return typeof v === 'number' && Number.isSafeInteger(v) && v > 0 ? v : null;
+}
+
 /** The time kept here: the earliest of the one kept and `since`. */
-export async function keepSignedSince(since: number, person = personFile()): Promise<number> {
-  const before = await readSignedSince(person);
+export async function keepSignedSince(since: number, person = personFile(), field: SignedField = 'since'): Promise<number> {
+  const before = await readSignedSince(person, field);
   const now = before === null ? since : Math.min(before, since);
-  if (now !== before) await writePrivate(signedFile(person), `${JSON.stringify({ since: now })}\n`);
+  if (now !== before) {
+    const kept = await readKept(person);
+    await writePrivate(signedFile(person), `${JSON.stringify({ ...kept, [field]: now })}\n`);
+  }
   return now;
 }

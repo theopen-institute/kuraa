@@ -1,4 +1,4 @@
-# 0677 · A tester's small frictions
+# 0678 · A tester's small frictions
 
 **Status: asked for by the owner (2026-12-12), from a tester's reports; built.** Five small changes, each to
 something that worked as built but rubbed. The owner's rule for these reports: not every report is a fault, but the

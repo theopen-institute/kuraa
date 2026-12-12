@@ -30,7 +30,7 @@ import type { RunRecord } from '@kuraa-writer/run-kit';
 import { hashText } from '@kuraa-writer/kernel';
 import { Identity } from '../src/peers/identity.js';
 import { decodeLink, holderProofFor, linkProofFor, withoutSecret } from '../src/peers/invite.js';
-import { topicsFor } from '../src/peers/topics.js';
+import { topicsFor, weekOf, weeklyKeyPair } from '../src/peers/topics.js';
 import { peerCommand } from '../src/peers/cli.js';
 import type { PeerNode } from '../src/peers/node.js';
 import { setKuraaVersion } from '../src/peers/versions.js';
@@ -982,8 +982,8 @@ describe('equal members, and forks', () => {
 
   // 0659: someone taken out held the link for anyone they joined by, whole, and could join again by it from a new
   // device (or as someone new), welcomed with the secret made anew to keep them out. Revoked as they are taken out, and
-  // unlinked in the policy; a link for anyone they did not join by stays, said in the log.
-  it('revoke the link for anyone a person taken out joined by, and leave the others open (0659)', async () => {
+  // unlinked in the policy; the others stay open, unless the admin asks to close them all (0676), revoked and unlinked too.
+  it.each([false, true])('revoke the link a person taken out joined by, and the others where asked (%s) (0659, 0676)', async (closeLinks) => {
     const people = mkdtempSync(join(tmpdir(), 'kuraa-people-'));
     dirs.push(people);
     const ada = await createPerson('Ada', join(people, 'ada', 'person.json'));
@@ -1002,14 +1002,15 @@ describe('equal members, and forks', () => {
     await until(async () => (await role(a, bo.id)) === 'member', 15_000, 'Bo a member');
     const state = async (code: string) => (await a.host.peers!.links()).find((l) => l.id === decodeLink(code).id)?.state;
     expect(await state(theirs)).toBe('active');
-    await a.host.peers!.removePerson(bo.id);
+    await a.host.peers!.removePerson(bo.id, { closeLinks });
     // The link Bo joined by: revoked on record and unlinked, so no device lets anyone in by it, whoever holds it.
     expect(await state(theirs)).toBe('revoked');
     expect((await a.host.peers!.node.identity.policy()).unlinked.has(decodeLink(theirs).id)).toBe(true);
     expect(await a.host.peers!.node.identity.refuseGrant(decodeLink(theirs))).toBe('the link was revoked');
-    // The one he did not join by: still open.
-    expect(await state(other)).toBe('active');
-    expect(await a.host.peers!.node.identity.refuseGrant(decodeLink(other))).toBeNull();
+    // The one he did not join by: open, unless asked to close every one (0676).
+    expect(await state(other)).toBe(closeLinks ? 'revoked' : 'active');
+    expect(await a.host.peers!.node.identity.refuseGrant(decodeLink(other))).toBe(closeLinks ? 'the link was revoked' : null);
+    expect((await a.host.peers!.node.identity.policy()).unlinked.has(decodeLink(other).id)).toBe(closeLinks);
     await until(async () => (await b.host.peers!.status()).removed, 15_000, 'Bo’s device removed');
   });
 
@@ -1715,13 +1716,15 @@ describe('invite links', () => {
     const dirC = await joinBy(link, 'cee');
     expect(file(dirC)).toBe(NOTES);
     const c = await start(dirC);
-    // A full device: its work reaches the others, and theirs reaches it.
+    // A full device: its work reaches the others, and theirs reaches it. Not bee at first, which let it in by a link it
+    // did not make (0670): held back on cee until another device shows it in still.
     await api(c, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'from-cee.md', content: '# Cee\n' }) });
-    await until(() => { try { return readFileSync(join(dirB, 'from-cee.md'), 'utf8') === '# Cee\n'; } catch { return false; } }, 15_000, 'cee’s work on bee');
     // Ada's device, back, takes cee in too (cee shows its link; bee vouches for it).
     const a2 = await start(dirA);
     await until(() => git(dirA, 'remote').split('\n').includes('cee'), 20_000, 'Ada’s device pairs with cee');
     await until(() => { try { return readFileSync(join(dirA, 'from-cee.md'), 'utf8') === '# Cee\n'; } catch { return false; } }, 20_000, 'cee’s work on Ada’s device');
+    // Ada's device shows bee in: bee no longer held back, and cee's work reaches it too.
+    await until(() => { try { return readFileSync(join(dirB, 'from-cee.md'), 'utf8') === '# Cee\n'; } catch { return false; } }, 20_000, 'cee’s work on bee');
     void b;
     void a2;
   });
@@ -1900,7 +1903,8 @@ describe('what a device says to whoever connects', () => {
     });
   });
 
-  it('tells one that knows only its key nothing of who it is, nor more for a code made up to show it knows the secret', async () => {
+  // 0674: and its workspace's ID, which never changes: whoever saw the keys of its devices could tie them together.
+  it('tells one that knows only its key nothing of who it is or which workspace, nor more for a code made up to show it knows the secret', async () => {
     const port = await freePort();
     const dirA = repo();
     const a = await start(dirA, { net: { peerPort: port, publicAddress: '127.0.0.1' } });
@@ -1913,15 +1917,15 @@ describe('what a device says to whoever connects', () => {
     link.onMessage((m) => said.push(m));
     await until(() => said.some((m) => m.type === 'hello'), 10_000, 'Ada’s device’s hello');
     const hello = said.find((m) => m.type === 'hello') as Extract<ControlMessage, { type: 'hello' }>;
-    expect(hello.workspace).toBe(ws);
+    expect(hello.workspace).toBe('');
     expect(hello.digest).toBe('');
-    for (const k of ['name', 'version', 'proof', 'heads', 'spaces', 'data', 'tcp', 'dht', 'relay', 'relays', 'link', 'signer']) expect(hello).not.toHaveProperty(k);
+    for (const k of ['forkedFrom', 'name', 'version', 'proof', 'heads', 'spaces', 'data', 'tcp', 'dht', 'relay', 'relays', 'link', 'signer']) expect(hello).not.toHaveProperty(k);
     // A code it made up, and no proof: turned away, told nothing more.
     link.send({ type: 'hello', workspace: ws, forkedFrom: null, merges: '', digest: '', protocol: PROTOCOL, minProtocol: MIN_PROTOCOL, belongs: crypto.randomBytes(32).toString('hex'), name: 'eve' });
     await until(() => said.some((m) => m.type === 'bye'), 10_000, 'the stranger turned away');
     expect(said.filter((m) => m.type === 'hello')).toHaveLength(1);
     const all = JSON.stringify(said);
-    for (const s of [ada.id, ada.publicKey.toString('hex'), 'Ada', device.name]) expect(all).not.toContain(s);
+    for (const s of [ws, ada.id, ada.publicKey.toString('hex'), 'Ada', device.name]) expect(all).not.toContain(s);
     link.close();
   });
 
@@ -2075,6 +2079,23 @@ describe('finding each other, and what it costs (0050)', () => {
     await until(() => topics(b).join() === topics(a).join(), 5000, 'Bo’s device on the new topics');
     expect(topics(a)).toEqual(topicsFor(now).map((t) => t.toString('hex')).sort());
   });
+
+  it('meet on the DHT under keys of the week only members work out, known by their device keys, and again under new ones with a new secret (0677)', async () => {
+    const { a, b, dirA, dirB } = await pair({ net: { lan: false } }, { net: { lan: false } });
+    const under = (h: RunningHost) => (swarmOf(h) as { keyPair: { publicKey: Buffer } }).keyPair.publicKey.toString('hex');
+    const weekly = (h: RunningHost, secret: string) => weeklyKeyPair(secret, h.host.peers!.node.myKey, weekOf()).publicKey.toString('hex');
+    const secret = git(dirA, 'config', 'kuraa.secret');
+    expect(under(a)).toBe(weekly(a, secret));
+    expect(under(b)).toBe(weekly(b, secret));
+    expect(under(a)).not.toBe(a.host.peers!.node.myKey);
+    await until(async () => (await a.host.peers!.status()).devices.some((d) => d.key === b.host.peers!.node.myKey && d.online), 20_000, 'Bo’s device online on Ada’s, by its device key');
+    await a.host.peers!.node.newSecret();
+    const now = git(dirA, 'config', 'kuraa.secret');
+    await until(() => git(dirB, 'config', 'kuraa.secret') === now, 15_000, 'Bo’s device has the new secret');
+    await until(() => under(a) === weekly(a, now) && under(b) === weekly(b, now), 15_000, 'both under the new secret’s keys of the week');
+    await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'after.md', content: '# After\n' }) });
+    await until(() => existsSync(join(dirB, 'after.md')), 30_000, 'Ada’s file on Bo’s device, met again under the new keys');
+  }, 90_000);
 
   it('fetch from a device only for commits this one lacks', async () => {
     const { a, b, dirA, dirB } = await pair();

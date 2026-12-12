@@ -652,14 +652,12 @@ pub fn run() {
             }
         }
         // A person's window closed (0479): hidden, they staying signed in and syncing; shown again from the People
-        // menu or the icon's. Quitting closes it.
+        // menu or the icon's. Someone new who had not said who they are, signed out (0675). Quitting closes it.
         RunEvent::WindowEvent { label, event: tauri::WindowEvent::CloseRequested { api, .. }, .. } if people::is_window(&label) => {
             let shell = app.state::<Shared>().inner().clone();
             if !shell.quitting.load(Ordering::SeqCst) && !shell.stopped.load(Ordering::SeqCst) {
                 api.prevent_close();
-                if let Some(w) = app.get_webview_window(&label) {
-                    let _ = w.hide();
-                }
+                people::closed(app, &label);
             }
         }
         // A Kuraa window in front: the Accounts menu ticks its person (0479).

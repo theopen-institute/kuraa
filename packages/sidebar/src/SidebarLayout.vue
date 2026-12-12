@@ -98,7 +98,7 @@ const inSearch = ref(false);
 const readChosen = () => {
   const store = browserStorage().local;
   chosen.value = store.get(storageKey());
-  // Search again where something is typed in it; with nothing typed (the page opened again), the view under it (0672).
+  // Search again where something is typed in it; with nothing typed (the page opened again), the view under it (0678).
   inSearch.value = store.get(searchKey()) === '1' && query.value.trim() !== '';
 };
 readChosen();
@@ -310,7 +310,7 @@ onMounted(() => {
 });
 onBeforeUnmount(() => stopDrop());
 
-// Search with nothing typed is left as the sidebar is put away (0672): shown again, it is the view under it, not an
+// Search with nothing typed is left as the sidebar is put away (0678): shown again, it is the view under it, not an
 // empty field. Put away, the sidebar is styled out of sight, not taken down (a computer's: no width; a drawer: slid out
 // of the window), so it watches itself go. (What is typed is kept while it is away, and Search with it.)
 const surface = useTemplateRef<HTMLElement>('surface');

@@ -2,7 +2,7 @@
 export const S = {
   title: 'Devices',
   loading: 'Loading…',
-  /** The library not read, for the reason the device's line above says (0672). */
+  /** The library not read, for the reason the device's line above says (0678). */
   libraryNotRead: 'The library could not be read, for the reason above.',
   none: 'This version of Kuraa has no devices.',
   /** Where devices are paired: the words made a link to there (0183). */

@@ -99,9 +99,10 @@ invites` lists them). Any running device of the workspace can let someone in. A 
 carry the workspace's secret: the device that lets its holder in gives it, and removing a device
 makes a new one, so the removed device can no longer find the others
 ([0050](../decisions/0050-networking-review.md)). Removing someone, or a computer, also revokes the
-link for anyone they joined by, as they hold it still: anyone else who had it is given a new one. Other
-links for anyone stay open, and the log says so: revoke them too if the person removed may have one
-([0659](../decisions/0659-links-after-a-removal.md)).
+link for anyone they joined by, as they hold it still: anyone else who had it is given a new one. To close every other
+invite link still open too, in case they have one, tick the box in the Remove dialog; a computer lost or stolen closes
+them all. Anyone sent one who has not joined yet is then sent a new one
+([0659](../decisions/0659-links-after-a-removal.md), [0676](../decisions/0676-every-open-link-closed-on-a-removal.md)).
 
 Joining in the app says how it is going: looking for a computer the workspace is on, being let in,
 copying, opening; and, on a network that makes direct connections take a few tries, that it may take
@@ -121,7 +122,14 @@ in, and, offline, when it *last synced* ([0551](../decisions/0551-a-device-says-
 runs one and prints its key, to name in Settings (Other computers › Advanced) or with
 `--relay`. Computers on the same local network find each other there too, with or without the
 internet. All the workspaces on a computer share one connection to the DHT, which remembers the
-nodes it knew for next time ([0050](../decisions/0050-networking-review.md)).
+nodes it knew for next time ([0050](../decisions/0050-networking-review.md)). A device that connects to one of yours
+without being of the workspace learns nothing of who it is or which workspace it is in, not even the workspace's ID
+([0136](../decisions/0136-what-a-review-of-the-whole-application-found.md),
+[0674](../decisions/0674-a-hello-names-its-workspace-only-to-its-own.md)). On the DHT, a member's device is under a key
+of its own for each week, which only the workspace's members can work out, and says whose it is once connected; a
+server, and a device still joining, is under its own key, as it is found by it
+([0677](../decisions/0677-a-device-key-of-the-week.md)). A device of a release from before that does not sync with
+one after it: update them all.
 
 In the app, Workspace settings' **People** lists the people, by role (owner, admins, members), and
 **Servers** beneath it the servers, each online or not ([0068](../decisions/0068-people-and-their-computers.md),
@@ -235,7 +243,11 @@ person [create | export | import | recovery [saved] | recover <recovery key> | r
 **Your settings follow you** ([0205](../decisions/0205-your-settings-kept-in-step.md)): your name,
 email and colour, whether your name goes in the files you export, formatting as you type and the features you hid are kept in a workspace of your own,
 `~/.kuraa/you/` beside your identity, shown on no list and kept in step among your computers as any
-workspace is. `~/.kuraa` is opened by you alone: a host makes it so as it starts, on a Mac and Linux
+workspace is. Each setting is signed by the device of yours that changed it, so a server keeping a copy for your
+browser changes nothing your computers take: a change made in a browser there is signed by that browser's key, asking
+for your passkey where it was not just used, and each computer keeps what it took, so the server cannot hide it either
+([0673](../decisions/0673-every-setting-said-by-you.md)); update all your computers together, as a change made on one
+from before this is not taken by the others. `~/.kuraa` is opened by you alone: a host makes it so as it starts, on a Mac and Linux
 ([0579](../decisions/0579-your-folder-opened-by-you-alone.md)). Adding a device of yours takes them to it. The desktop app and `pnpm
 host` keep it, one process at a time; another started meanwhile reads it as that one keeps it, changing nothing, until it
 can take it ([0582](../decisions/0582-pnpm-dev-reads-your-settings.md)). `pnpm dev` only ever reads it, so your

@@ -1715,13 +1715,15 @@ describe('invite links', () => {
     const dirC = await joinBy(link, 'cee');
     expect(file(dirC)).toBe(NOTES);
     const c = await start(dirC);
-    // A full device: its work reaches the others, and theirs reaches it.
+    // A full device: its work reaches the others, and theirs reaches it. Not bee at first, which let it in by a link it
+    // did not make (0670): held back on cee until another device shows it in still.
     await api(c, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'from-cee.md', content: '# Cee\n' }) });
-    await until(() => { try { return readFileSync(join(dirB, 'from-cee.md'), 'utf8') === '# Cee\n'; } catch { return false; } }, 15_000, 'cee’s work on bee');
     // Ada's device, back, takes cee in too (cee shows its link; bee vouches for it).
     const a2 = await start(dirA);
     await until(() => git(dirA, 'remote').split('\n').includes('cee'), 20_000, 'Ada’s device pairs with cee');
     await until(() => { try { return readFileSync(join(dirA, 'from-cee.md'), 'utf8') === '# Cee\n'; } catch { return false; } }, 20_000, 'cee’s work on Ada’s device');
+    // Ada's device shows bee in: bee no longer held back, and cee's work reaches it too.
+    await until(() => { try { return readFileSync(join(dirB, 'from-cee.md'), 'utf8') === '# Cee\n'; } catch { return false; } }, 20_000, 'cee’s work on bee');
     void b;
     void a2;
   });

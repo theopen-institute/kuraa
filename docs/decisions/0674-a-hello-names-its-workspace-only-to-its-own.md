@@ -23,7 +23,9 @@ it to the workspace it came from. A device key of its own each week would hide n
    paired with, one whose hello has shown it knows the workspace's secret (`belongs`, 0136), a device of the workspace
    it was forked from (which meets a fork as such, 0072), and from a device joining (it knows the ID from its link, and
    says it only to devices it reaches by that link). To anyone else it says `workspace: ''` and no `forkedFrom`.
-2. **A hello with its workspace unsaid is taken as this workspace's where it shows it knows the secret**, and, while
+2. **A hello with its workspace unsaid is taken as this workspace's where it shows it knows the secret, or comes from a
+   member as this device's records say** (its secret may be newer than this one's: a device let in by one taken out
+   since, 0670, must still meet the members, who judge its link), and, while
    joining (no secret to check it by), as the workspace being joined: the welcome's records show whether the device
    sending it is in, as before (0072, 0659). Else it is another workspace's, and turned away as before.
 3. **No change to the protocol's number.** A device of a release before takes `''` as another workspace and says bye;

@@ -109,9 +109,11 @@ export class Hearing {
   async hello(link: PeerLink, h: Extract<ControlMessage, { type: 'hello' }>): Promise<void> {
     const ws = this.ctx.ws();
     const proven = belongs(ws.secret, link.key, this.ctx.myKey(), h.belongs);
-    // Its workspace unsaid (0674), to a device it does not know: this one's, where it shows it knows the secret; and,
+    // Its workspace unsaid (0674), to a device it does not know: this one's, where it shows it knows the secret, or is
+    // a member as this device's records say (its secret may be newer: this device let in by one out since, 0670); and,
     // joining (no secret to check it by), the one this device joins, which the welcome's records show or do not.
-    if (h.workspace === '' && (proven || this.ctx.joining())) h = { ...h, workspace: ws.id, forkedFrom: ws.forkedFrom };
+    const ours = h.workspace === '' && (proven || this.ctx.joining() || (await this.ctx.identity.members()).some((m) => m.key === link.key));
+    if (ours) h = { ...h, workspace: ws.id, forkedFrom: ws.forkedFrom };
     // Shown to know the workspace's secret, as only a device in it does (0136): it may be told who this one is.
     if (h.workspace === ws.id && proven) link.belongs = true;
     await this.heard(link, h);

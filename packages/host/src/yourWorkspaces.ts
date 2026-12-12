@@ -312,7 +312,7 @@ export interface YourWorkspacesOptions {
   /** Whose these are, by their identity's file (person.ts; 0479: each hub's own): their settings keys beside it. Default: personFile(). */
   personFile?: string;
   /**
-   * The key to seal with now (0657: SettingsKeys.sealKeyNow): null while this computer waits for the one your store
+   * The key to seal with now (0660: SettingsKeys.sealKeyNow): null while this computer waits for the one your store
    * says, when nothing is sealed here. Not given: the key this computer has, none made.
    */
   sealKey?: () => Promise<Buffer | null>;
@@ -349,7 +349,7 @@ export class YourWorkspaces {
   }
 
   /**
-   * The keys as `key` gives them, the first the one to seal with (0657): null where there is none to seal with now (this
+   * The keys as `key` gives them, the first the one to seal with (0660): null where there is none to seal with now (this
    * computer waiting for the key your store says, or your settings only read here, 0582), when nothing is sealed here.
    */
   private async sealing(): Promise<Buffer[] | null> {
@@ -391,7 +391,7 @@ export class YourWorkspaces {
     const keys = await this.keys();
     const stored = await store?.workspaces();
     if (!store || !keys || !stored) return;
-    // Sealed only with the key your store says (0657): while this computer waits for it, it says nothing there.
+    // Sealed only with the key your store says (0660): while this computer waits for it, it says nothing there.
     if (keys.now) {
       const known = await this.known();
       const change = noting(keys.keys, stored, await this.o.held(), known ? { now: known.now, cut: known.cut } : {});

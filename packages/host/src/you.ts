@@ -296,8 +296,8 @@ const TRAVEL_PREFIX = 'travel:';
 const MOST_SEALED = 64 * 1024;
 
 /**
- * A sealed setting as kept (0658): what is sealed (null: taken out), when, and, where a computer of yours wrote it since
- * 0658, its signing key and signature over the setting's name, what is sealed and when (`settingEntryText`). Kept as
+ * A sealed setting as kept (0661): what is sealed (null: taken out), when, and, where a computer of yours wrote it since
+ * 0661, its signing key and signature over the setting's name, what is sealed and when (`settingEntryText`). Kept as
  * `{ sealed, by, sig }`; one from before, as the sealed text alone (or null).
  */
 export interface SealedEntry {
@@ -307,7 +307,7 @@ export interface SealedEntry {
   sig?: string;
 }
 
-/** What a computer of yours signs for a sealed setting it writes (0658): by the setting's name, what is sealed (null: taken out), and when. */
+/** What a computer of yours signs for a sealed setting it writes (0661): by the setting's name, what is sealed (null: taken out), and when. */
 export type SignEntry = (name: string, sealed: string | null, at: number) => { by: string; sig: string };
 
 /** A sealed setting as kept, of either form; undefined where it is not one (too long, or of no form). */
@@ -319,7 +319,7 @@ function sealedEntry(x: Kept, most: number): SealedEntry | undefined {
   return undefined;
 }
 
-/** A sealed setting as written: signed where it is given how (0658), else as the sealed text alone. */
+/** A sealed setting as written: signed where it is given how (0661), else as the sealed text alone. */
 const sealedValue = (name: string, sealed: string | null, at: number, sign?: SignEntry): unknown => (sign ? { sealed, ...sign(name, sealed, at) } : sealed);
 
 /**
@@ -344,7 +344,7 @@ export function readSealed(textOf: string): { sealed: Record<string, string>; tr
   return { sealed, travel, out };
 }
 
-/** Each credential's entry, as kept (0658: with who signed it, to be judged by the reader), by name. */
+/** Each credential's entry, as kept (0661: with who signed it, to be judged by the reader), by name. */
 export function readSealedEntries(textOf: string): Record<string, SealedEntry> {
   const out: Record<string, SealedEntry> = {};
   for (const [k, x] of Object.entries(entries(textOf))) {
@@ -356,12 +356,12 @@ export function readSealedEntries(textOf: string): Record<string, SealedEntry> {
   return out;
 }
 
-/** The setting a credential's entry is kept as (and signed by, 0658). */
+/** The setting a credential's entry is kept as (and signed by, 0661). */
 export const credentialSetting = (name: string) => `${CREDENTIAL_PREFIX}${name}`;
 
 /**
  * The file with credentials sealed (a value) or taken out (null), and travel allowed or not, at `at`; each entry signed
- * where `sign` is given (0658), with the date it is kept at.
+ * where `sign` is given (0661), with the date it is kept at.
  */
 export function changeSealed(textOf: string, change: { sealed?: Record<string, string | null>; travel?: Record<string, boolean> }, at: number, sign?: SignEntry): string {
   const e = entries(textOf);
@@ -459,14 +459,14 @@ const MOST_SERVER = 8 * 1024;
 /** The setting name a server's entry is kept as: what it is sealed bound to. */
 export const serverSetting = (key: string) => `${SERVER_PREFIX}${key}`;
 
-/** The servers your store lists, by key, sealed (none removed), of either form, as kept: not judged (0658: readServerEntries). */
+/** The servers your store lists, by key, sealed (none removed), of either form, as kept: not judged (0661: readServerEntries). */
 export function readServers(textOf: string): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [key, e] of Object.entries(readServerEntries(textOf))) if (e.sealed !== null) out[key] = e.sealed;
   return out;
 }
 
-/** Each server's entry, as kept (0658: with who signed it, to be judged by the reader), by key. */
+/** Each server's entry, as kept (0661: with who signed it, to be judged by the reader), by key. */
 export function readServerEntries(textOf: string): Record<string, SealedEntry> {
   const out: Record<string, SealedEntry> = {};
   for (const [k, x] of Object.entries(entries(textOf))) {
@@ -479,7 +479,7 @@ export function readServerEntries(textOf: string): Record<string, SealedEntry> {
 }
 
 /**
- * The file with servers sealed (a value) or removed (null), at `at`; each signed where `sign` is given (0658). A null
+ * The file with servers sealed (a value) or removed (null), at `at`; each signed where `sign` is given (0661). A null
  * for one it does not have is passed over.
  */
 export function changeServers(textOf: string, change: Record<string, string | null>, at: number, sign?: SignEntry): string {
@@ -495,7 +495,7 @@ export function changeServers(textOf: string, change: Record<string, string | nu
 }
 
 // ---------------------------------------------------------------------------
-// Since when your sealed settings are signed (0658)
+// Since when your sealed settings are signed (0661)
 
 /**
  * `settings-signed`: since when your computers sign the sealed settings they write (credentials, servers), said and
@@ -538,7 +538,7 @@ const KEY_FOR_PREFIX = 'settings-key-for:';
 const BOX_PREFIX = 'box:';
 const KEY_ANEW = 'settings-key-anew';
 const KEY_ID = /^[0-9a-f]{16}$/;
-/** The most devices one request for a new key names (0657). */
+/** The most devices one request for a new key names (0660). */
 const ANEW_MOST = 64;
 
 /** The settings key's entries, as kept. */
@@ -555,7 +555,7 @@ export interface StoredKeys {
   /** Each computer's box key, by its signing key, with that key's signature over it. */
   boxes: Record<string, { box: string; proof: string }>;
   /**
-   * A new key asked for (0657): the keys of the devices removed, when, and where a computer of yours asked it, its
+   * A new key asked for (0660): the keys of the devices removed, when, and where a computer of yours asked it, its
    * signing key and signature (settingsKeyAnewText); a seat asks unsigned. Done once the key now is said after it.
    */
   anew: AnewEntry | null;
@@ -563,7 +563,7 @@ export interface StoredKeys {
   anewAt: number;
 }
 
-/** A request for a new settings key, as kept (0657). */
+/** A request for a new settings key, as kept (0660). */
 export interface AnewEntry {
   except: string[];
   at: number;
@@ -617,7 +617,7 @@ export interface KeysChange {
   current?: { id: string; by: string; at: number; sig: string };
   sealedFor?: Record<string, Required<SealedFor> | null>;
   boxes?: Record<string, { box: string; proof: string } | null>;
-  /** A new key asked for (0657), dated by `at` as it is signed (or, from a seat, unsigned): kept only where that is after what the file has. */
+  /** A new key asked for (0660), dated by `at` as it is signed (or, from a seat, unsigned): kept only where that is after what the file has. */
   anew?: AnewEntry;
 }
 

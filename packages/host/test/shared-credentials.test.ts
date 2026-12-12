@@ -57,7 +57,7 @@ describe('credentials on all your computers (0206)', () => {
     process.env.KURAA_PERSON = person;
   };
   /**
-   * The key to seal with (0657), as the hub's SettingsKeys says it, stood in for: this computer's, or one made where the
+   * The key to seal with (0660), as the hub's SettingsKeys says it, stood in for: this computer's, or one made where the
    * store holds nothing sealed yet (no key said there); none while another computer's key is what is sealed with.
    */
   const sealKeyNow = async (st: CredentialStore | null): Promise<Buffer | null> => {

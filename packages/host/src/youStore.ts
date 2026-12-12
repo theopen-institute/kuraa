@@ -108,7 +108,7 @@ export interface YouKeeperOptions {
    */
   readOnly?: boolean;
   /**
-   * On a computer of yours (0658): what it signs the sealed settings it writes with (its signing key), whose keys are
+   * On a computer of yours (0661): what it signs the sealed settings it writes with (its signing key), whose keys are
    * yours now (`mine`, as SettingsKeys has them), and whose identity's file this is (where the time your computers sign
    * from is kept). What is sealed in the store is then taken only where a computer of yours said it. None: taken as kept.
    */
@@ -357,7 +357,7 @@ export class YouKeeper {
     });
   }
 
-  /** Who signs here and whose keys are yours (0658), and how this computer signs; null where nothing is said here. */
+  /** Who signs here and whose keys are yours (0661), and how this computer signs; null where nothing is said here. */
   private async saying(): Promise<{ said: Said; sign: SignEntry; signing: KeyPair } | null> {
     const o = this.o.said;
     if (!o) return null;
@@ -365,7 +365,7 @@ export class YouKeeper {
     return { said: { me: signing.publicKey.toString('hex'), mine: await o.mine() }, sign: signer(signing), signing };
   }
 
-  /** Your store's text, and, where this computer says who wrote what (0658), who is yours and since when they sign. */
+  /** Your store's text, and, where this computer says who wrote what (0661), who is yours and since when they sign. */
   private async judged(): Promise<{ text: string; said: Said; since: number | null } | { text: string; said?: undefined; since?: undefined }> {
     const text = await readFile(join(this.o.dir, YOU_FILE), 'utf8').catch(() => '');
     const s = await this.saying();
@@ -374,7 +374,7 @@ export class YouKeeper {
 
   /**
    * The credentials sealed in your store, and those you allow to travel (0206); null where this host does not keep it.
-   * Only those a computer of yours said (0658): one not, neither there nor taken out.
+   * Only those a computer of yours said (0661): one not, neither there nor taken out.
    */
   async sealed(): Promise<ReturnType<typeof readSealed> | null> {
     // A seat opens nothing sealed (0384, 0206): none is given it, and the key here would be the server's.
@@ -383,7 +383,7 @@ export class YouKeeper {
     return j.said ? sealedSaid(j.text, j.said, j.since) : readSealed(j.text);
   }
 
-  /** Credentials sealed into your store or taken out of it, and travel allowed (0206), committed at once; signed (0658). */
+  /** Credentials sealed into your store or taken out of it, and travel allowed (0206), committed at once; signed (0661). */
   async changeSealed(change: Parameters<typeof changeSealed>[1]): Promise<void> {
     const r = this.running;
     if (!r || this.o.seat) throw this.notKept();
@@ -419,21 +419,21 @@ export class YouKeeper {
     });
   }
 
-  /** The servers paired with you (0442), sealed, by key; null where this host does not keep your settings. Only those a computer of yours said (0658). */
+  /** The servers paired with you (0442), sealed, by key; null where this host does not keep your settings. Only those a computer of yours said (0661). */
   async servers(): Promise<Record<string, string> | null> {
     if (!this.running || this.o.seat) return null;
     const j = await this.judged();
     return j.said ? serversSaid(j.text, j.said, j.since) : readServers(j.text);
   }
 
-  /** The time your computers sign what they seal in your store from (0658), where it is known here; else null. */
+  /** The time your computers sign what they seal in your store from (0661), where it is known here; else null. */
   async signedSince(): Promise<number | null> {
     if (!this.running || this.o.seat) return null;
     return (await this.judged()).since ?? null;
   }
 
   /**
-   * What this computer seals in your store said by your computers (0658), as your settings are read: the time your
+   * What this computer seals in your store said by your computers (0661), as your settings are read: the time your
    * computers sign from kept here (the earliest seen) and said in the store where it says none as early; and each entry
    * from before, unsigned, signed again as it is (never opened), dated after it, so that none a seat writes dated before
    * that time wins over it.
@@ -507,7 +507,7 @@ export class YouKeeper {
   }
 
   /**
-   * On a seat (0657): a new settings key asked of your computers, as a device of yours was removed here (a browser's
+   * On a seat (0660): a new settings key asked of your computers, as a device of yours was removed here (a browser's
    * removal). Unsigned, as a seat has no key of yours: a computer makes it only where each device it names is yours no
    * longer there. Beside one asked before and not yet made.
    */

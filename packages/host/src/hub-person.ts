@@ -93,7 +93,7 @@ export class HubPerson {
     nameKey: (...a) => this.nameKey(...a),
     recovered: () => this.recoveredHere(),
     lostKey: (r) => this.lostKey(r),
-    // Kept until made (0657); on a seat, which has no key, asked of your computers in your settings.
+    // Kept until made (0660); on a seat, which has no key, asked of your computers in your settings.
     settingsKeyAnew: async (except) => {
       const keys = this.p.settingsKeys();
       if (keys) await keys.anew(except);
@@ -178,7 +178,7 @@ export class HubPerson {
 
   /**
    * The signing keys known here to have been your identity's and to be yours no longer, or never yours to seal to
-   * (0657): held by a server (a seat's), cut, revoked. Empty where your identity is not here.
+   * (0660): held by a server (a seat's), cut, revoked. Empty where your identity is not here.
    */
   async yourKeysCut(): Promise<Set<string>> {
     const given = this.p.peerOptions().person;

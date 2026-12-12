@@ -343,8 +343,8 @@ describe('your settings’ workspace (0205)', () => {
     expect(r.status).toBe(404);
   });
 
-  // 0658: what is sealed in it, signed by the computer that wrote it; what a seat writes there not taken.
-  it('signs what it seals, signs again what was sealed before, and takes nothing a seat writes after (0658)', async () => {
+  // 0661: what is sealed in it, signed by the computer that wrote it; what a seat writes there not taken.
+  it('signs what it seals, signs again what was sealed before, and takes nothing a seat writes after (0661)', async () => {
     const folder = temp('kuraa-you-person-');
     const ada = await createPerson('Ada', join(folder, 'person.json'));
     const [mine, seat] = [crypto.keyPair(), crypto.keyPair()];

@@ -16,16 +16,16 @@
 // taken from the store is a computer of yours' word, checked here against your keys now (`mine`), never the store's:
 // - The key sealed with now is signed by the computer that said so, with the time it is dated by: taken only where
 //   that computer is this one or yours. One said by another is not taken. It is written over with this computer's
-//   (0658) where it is surely no computer's word: its signature not its key's, or its key known here to be no computer
+//   (0661) where it is surely no computer's word: its signature not its key's, or its key known here to be no computer
 //   of yours (a server's, cut, revoked). Else (where your keys here are behind, it may be a computer of yours this one
 //   does not know yet) this computer waits. One from before 0655, unsigned, is signed again where it names this
-//   computer's key, written over where it is dated since your computers sign what they write (0658), else waited on.
+//   computer's key, written over where it is dated since your computers sign what they write (0661), else waited on.
 // - What is sealed to a computer is signed by the computer that sealed it, with the box it was sealed to: opened only
 //   where that computer is this one or yours, and sealed again where it was sealed to a box no longer the computer's.
 // - A key this computer replaced is never taken again: where the store names one, this computer says its own, later.
 //   So no one, not even a computer of yours whose key is behind, brings back a key a lost device had.
 //
-// The key to seal with, and a new one asked for (0657):
+// The key to seal with, and a new one asked for (0660):
 // - Which key anything is sealed with now is this class's to say (`sealKeyNow`): the key the store says, where this
 //   computer has it; a first key, made here, only where the store says none yet; else none, and nothing is sealed
 //   until the key is sealed to this computer (a key of its own would be one the others cannot open).
@@ -48,7 +48,7 @@ export const boxMessage = (box: string) => Buffer.from(boxText(box));
 /** What a computer's signing key signs to say which settings key is sealed with now (0655). */
 export const keyNowMessage = (id: string, by: string, at: number) => Buffer.from(settingsKeyNowText(id, by, at));
 
-/** What a computer's signing key signs to ask your computers for a new settings key (0657). */
+/** What a computer's signing key signs to ask your computers for a new settings key (0660). */
 export const anewMessage = (except: readonly string[], by: string, at: number) => Buffer.from(settingsKeyAnewText(except, by, at));
 
 /** What a computer's signing key signs for the settings key it sealed to another's box (0655). */
@@ -74,7 +74,7 @@ export function sealedBy(entry: SealedFor | undefined, to: string, box: string |
 }
 
 /**
- * Whether a request for a new key (0657) is still to be made, and may be: not yet done (the key said now is said after
+ * Whether a request for a new key (0660) is still to be made, and may be: not yet done (the key said now is said after
  * it, by a computer of yours), and asked by this computer or one of yours, or, unsigned (a seat's), naming only devices
  * known here to be yours no longer (`cut`).
  */
@@ -107,11 +107,11 @@ export interface SettingsKeysOptions {
   mine: () => Promise<Set<string> | null>;
   /**
    * The signing keys known here to have been yours and to be yours no longer, or never yours to seal to: held by a
-   * server (a seat's), cut, revoked (0657: a seat's request for a new key is taken only for these). None: an empty set.
+   * server (a seat's), cut, revoked (0660: a seat's request for a new key is taken only for these). None: an empty set.
    */
   cut?: () => Promise<Set<string>>;
   /**
-   * The time your computers sign what they write in your settings from (0658: YouKeeper's signedSince), or null where
+   * The time your computers sign what they write in your settings from (0661: YouKeeper's signedSince), or null where
    * none is known: a key said unsigned from then on is no computer of yours', and is written over.
    */
   since?: () => Promise<number | null>;
@@ -120,7 +120,7 @@ export interface SettingsKeysOptions {
   log: (m: string) => void;
 }
 
-/** How long after a sync that failed it is tried again (0657). */
+/** How long after a sync that failed it is tried again (0660). */
 const RETRY_MS = 60_000;
 
 export class SettingsKeys {
@@ -129,13 +129,13 @@ export class SettingsKeys {
   private busy = false;
   /** The id of the last key this computer made anew (anew's answer). */
   private made: string | null = null;
-  /** A sync that failed (a new key half made, the store not written), tried again (0657). */
+  /** A sync that failed (a new key half made, the store not written), tried again (0660). */
   private retry: ReturnType<typeof setTimeout> | undefined;
 
   constructor(private readonly o: SettingsKeysOptions) {}
 
   /**
-   * The key to seal with now (0657), or null: none where your store is not open here, or where it says a key this
+   * The key to seal with now (0660), or null: none where your store is not open here, or where it says a key this
    * computer has not (yet): sealed to it, it is taken as the store changes, and what waits is sealed then (`changed`).
    * Where the store says none yet, this computer's, made where it has none, and said there. Never waits for `sync`,
    * which may be what asks (its `changed`).
@@ -200,7 +200,7 @@ export class SettingsKeys {
     const signing = await this.o.signing();
     const me = signing.publicKey.toString('hex');
     const mine = await this.o.mine();
-    // A new key asked for here (0657): kept here until it is seen answered (the key said now said after it, by a
+    // A new key asked for here (0660): kept here until it is seen answered (the key said now said after it, by a
     // computer of yours); meanwhile in the store, beside one asked there and not yet made, written again where it is
     // not there (taken away); then made in turn, here or by another computer of yours.
     const here = await readAnew(this.o.person);
@@ -242,7 +242,7 @@ export class SettingsKeys {
       sayOurs();
     } else if (!current.sig) {
       // Said before 0655, unsigned: this computer's own signed again; another waited on, never taken on the store's word;
-      // written over where it is dated after your computers sign what they write (0658): a seat's, not a computer's.
+      // written over where it is dated after your computers sign what they write (0661): a seat's, not a computer's.
       const since = (await this.o.since?.()) ?? null;
       if (key && keyId(key) === current.id) sayOurs();
       else if (key && since !== null && current.at >= since) {
@@ -250,7 +250,7 @@ export class SettingsKeys {
         sayOurs();
       } else this.o.log(`your settings' key: the one said now is not signed; waiting for a computer of yours to say it`);
     } else if (!currentSaid(current, me, mine)) {
-      // Said by no computer of yours this one knows: not taken. Written over where it is no computer's word (0658): its
+      // Said by no computer of yours this one knows: not taken. Written over where it is no computer's word (0661): its
       // signature not its signing key's, or that key known here to be no computer of yours (a server's, cut, revoked),
       // which would otherwise hold every computer of yours to a key none has. Else waited on: it may be a computer of
       // yours this one does not know yet.
@@ -262,7 +262,7 @@ export class SettingsKeys {
     } else if (key && keyId(key) === current.id) {
       // As here.
     } else if (replaced.has(current.id)) {
-      // One this computer replaced: never again. Its own said after it, and what waited for it sealed (0657).
+      // One this computer replaced: never again. Its own said after it, and what waited for it sealed (0660).
       this.o.log(`your settings' key: the one said now was replaced here; this computer's said again`);
       sayOurs();
       resealed = true;
@@ -279,7 +279,7 @@ export class SettingsKeys {
   private keyNow(key: Buffer, signing: KeyPair, stored: StoredKeys): NonNullable<KeysChange['current']> {
     const id = keyId(key);
     const by = signing.publicKey.toString('hex');
-    // After a request for a new key too (0657), so that the key made for it is seen to answer it.
+    // After a request for a new key too (0660), so that the key made for it is seen to answer it.
     const at = Math.max(Date.now(), stored.currentAt + 1, (stored.anew?.at ?? 0) + 1);
     return { id, by, at, sig: crypto.sign(keyNowMessage(id, by, at), signing.secretKey).toString('hex') };
   }
@@ -328,7 +328,7 @@ export class SettingsKeys {
 
   /**
    * A new key (0454): a device of yours removed as lost or stolen (`except`, its signing keys), or a recovery. Sealed to
-   * each computer of yours but those; what this computer opens sealed again with it. Kept first (0657: a file here, then
+   * each computer of yours but those; what this computer opens sealed again with it. Kept first (0660: a file here, then
    * your store), so it is made however soon this process stops, and asked again until it is: in turn with the store's
    * other changes, here or by another computer of yours. The new key's id where it was made here now; else null (your
    * store not open here: made as it opens).
@@ -351,7 +351,7 @@ export class SettingsKeys {
     const box = (await boxKeys(this.o.person)).publicKey.toString('hex');
     sealedFor[me] = this.sealedEntry(me, box, key, signing);
     for (const [sig, b] of this.boxesOf(stored, mine, me, new Set(except))) sealedFor[sig] = this.sealedEntry(sig, b, key, signing);
-    // And the boxes of the devices removed (0657): no computer seals to them again, whatever its list of yours says.
+    // And the boxes of the devices removed (0660): no computer seals to them again, whatever its list of yours says.
     const boxes: Record<string, { box: string; proof: string } | null> = { [me]: { box, proof: crypto.sign(boxMessage(box), signing.secretKey).toString('hex') } };
     for (const sig of except) if (sig !== me && stored.boxes[sig]) boxes[sig] = null;
     await store.changeKeys({ current: this.keyNow(key, signing, stored), sealedFor, boxes });

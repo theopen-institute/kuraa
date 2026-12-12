@@ -1,4 +1,4 @@
-// What a seat writes, said by your computers (decision 0658). A seat on a server keeps a copy of your settings' store
+// What a seat writes, said by your computers (decision 0661). A seat on a server keeps a copy of your settings' store
 // and can write to it, though it has no settings key: it cannot seal anything new, but it could put back what was
 // sealed before (a credential since changed, a server you left) or take an entry out. So each sealed setting your
 // computers write (a credential shared, `credential:<name>`; a server paired, `server:<key>`), and each taken out, is
@@ -8,7 +8,7 @@
 //
 // - Entries from before are taken until the time your computers sign from (`settings-signed` in the store, said and
 //   signed by the first computer of yours to sign; kept here too, the earliest seen, so that the store cannot move it).
-//   An unsigned entry dated from then on is a seat's, or a Kuraa's from before 0658: not taken. Where no time is known
+//   An unsigned entry dated from then on is a seat's, or a Kuraa's from before 0661: not taken. Where no time is known
 //   yet (the store not yet read since this computer updated), the unsigned are taken, as before.
 // - Each computer of yours signs again the unsigned entries from before as it reads your settings (`signAgain`): what is
 //   sealed as it is, never opened, dated after them, so that none a seat writes dated before the time wins over them.
@@ -22,10 +22,10 @@ import { writePrivate, type KeyPair } from './keys.js';
 import { personFile } from './peers/person.js';
 import { credentialSetting, readSealed, readSealedEntries, readServerEntries, readSettingsSigned, serverSetting, type SealedEntry, type SignEntry } from './you.js';
 
-/** What a computer's signing key signs for a sealed setting it writes (0658). */
+/** What a computer's signing key signs for a sealed setting it writes (0661). */
 export const entryMessage = (name: string, sealed: string | null, by: string, at: number) => Buffer.from(settingEntryText(name, sealed, by, at));
 
-/** What a computer's signing key signs to say since when your computers sign what they seal (0658). */
+/** What a computer's signing key signs to say since when your computers sign what they seal (0661). */
 export const signedSinceMessage = (by: string, since: number) => Buffer.from(settingsSignedText(by, since));
 
 const verify = (message: Buffer, sig: string, key: string) => crypto.verify(message, Buffer.from(sig, 'hex'), Buffer.from(key, 'hex'));
@@ -65,7 +65,7 @@ export function sinceOf(text: string, s: Said, kept: number | null): number | nu
   return there === null ? kept : kept === null ? there : Math.min(there, kept);
 }
 
-/** The credentials in your store as `readSealed` gives them, only what a computer of yours said (0658). */
+/** The credentials in your store as `readSealed` gives them, only what a computer of yours said (0661). */
 export function sealedSaid(text: string, s: Said, since: number | null): ReturnType<typeof readSealed> {
   const all = readSealed(text);
   const entries = readSealedEntries(text);
@@ -73,7 +73,7 @@ export function sealedSaid(text: string, s: Said, since: number | null): ReturnT
   return { ...all, sealed: Object.fromEntries(Object.entries(all.sealed).filter(([name]) => taken(name))), out: all.out.filter(taken) };
 }
 
-/** The servers in your store, sealed, by key: only what a computer of yours said (0658). */
+/** The servers in your store, sealed, by key: only what a computer of yours said (0661). */
 export function serversSaid(text: string, s: Said, since: number | null): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [key, e] of Object.entries(readServerEntries(text))) if (e.sealed !== null && entrySaid(serverSetting(key), e, s, since)) out[key] = e.sealed;
@@ -81,7 +81,7 @@ export function serversSaid(text: string, s: Said, since: number | null): Record
 }
 
 /**
- * The unsigned entries dated before `since`, to be signed again as they are (0658): credentials and servers, by the
+ * The unsigned entries dated before `since`, to be signed again as they are (0661): credentials and servers, by the
  * name each is kept as, what is sealed (null: taken out) and its date.
  */
 export function unsignedBefore(text: string, since: number): { credentials: Record<string, string | null>; servers: Record<string, string | null> } {
@@ -91,7 +91,7 @@ export function unsignedBefore(text: string, since: number): { credentials: Reco
 
 // Kept here: since when, the earliest seen -----------------------------------------------------------------------------
 
-/** Where this computer keeps the time your computers sign from (0658). */
+/** Where this computer keeps the time your computers sign from (0661). */
 export const signedFile = (person = personFile()) => join(dirname(person), 'settings-signed.json');
 
 /** The time kept here, or null where none is (or what is there is not one). */

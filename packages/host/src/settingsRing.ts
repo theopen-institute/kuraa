@@ -1,14 +1,14 @@
-// The settings keys kept on this computer (decision 0454; 0576; 0657): the one it seals with now and those it replaced,
+// The settings keys kept on this computer (decision 0454; 0576; 0660): the one it seals with now and those it replaced,
 // latest first (the ring), in `settings-key.json` beside your identity's, or in the system's key store where that file
-// names it. Out of sealing.ts (0657), which keeps what is sealed with them.
+// names it. Out of sealing.ts (0660), which keeps what is sealed with them.
 //
-// A ring that cannot be read is never taken as none (0657, as keys.ts and storedKeys.ts take their keys): only a file
+// A ring that cannot be read is never taken as none (0660, as keys.ts and storedKeys.ts take their keys): only a file
 // that is not there is none. One that cannot be read (its permissions, the disk), or that is not a ring, is said so and
 // left as it is, and nothing is written over it: a new key in its place would lose what only the old ones open, for
 // good where this computer is your only one.
 //
 // Beside it, a small file of this computer's: a new key asked for after a lost device, until your store has the request
-// (`settings-key-anew.json`, 0657).
+// (`settings-key-anew.json`, 0660).
 import { hashing, randomBytes } from './crypto.js';
 import { readFile, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -39,7 +39,7 @@ interface Ring {
 /** A key's short name, to say which is meant without saying it: in your store's entries and the logs. */
 export const keyId = (key: Buffer): string => hashing('sha256').update('kuraa-settings-key\0').update(key).digest('hex').slice(0, 16);
 
-/** Said where the ring kept here cannot be read, or is not one (0657): left as it is, nothing written over it. */
+/** Said where the ring kept here cannot be read, or is not one (0660): left as it is, nothing written over it. */
 export class RingDamaged extends Error {}
 
 const damaged = (where: string, why: string) =>
@@ -61,7 +61,7 @@ function ringOf(v: unknown): Ring | null {
 
 const NO_RING: Ring = { current: null, before: [] };
 
-/** A file's text; null only where there is no such file. Thrown where it cannot be read (0657). */
+/** A file's text; null only where there is no such file. Thrown where it cannot be read (0660). */
 async function textAt(file: string): Promise<string | null> {
   try {
     return await readFile(file, 'utf8');
@@ -74,7 +74,7 @@ async function textAt(file: string): Promise<string | null> {
 /**
  * The ring as kept, and where: in the key store, as `settings-key.json` names it (0576: `store`, by `name`); in that
  * file (`file`); in `you-seal.key` from before 0454 (`old`). Thrown where the file names the store and it cannot give
- * it now (storedKeys.ts), and where the file or the store's text cannot be read as a ring (0657): never taken as no
+ * it now (storedKeys.ts), and where the file or the store's text cannot be read as a ring (0660): never taken as no
  * keys, which would make a new one in their place.
  */
 async function ringAt(person: string): Promise<{ ring: Ring; at: 'store' | 'file' | 'old' | 'none'; name: string | null }> {
@@ -171,7 +171,7 @@ export async function sealKeys(person = personFile()): Promise<Buffer[]> {
 }
 
 /**
- * The key this computer seals with, made where it has none. Only SettingsKeys asks (0657: `sealKeyNow`), where your
+ * The key this computer seals with, made where it has none. Only SettingsKeys asks (0660: `sealKeyNow`), where your
  * store says no key yet: a computer waiting for the key another of yours made makes none of its own.
  */
 export async function ensureSealKey(person = personFile()): Promise<Buffer> {
@@ -195,7 +195,7 @@ export async function keepSealKey(text: string, person = personFile()): Promise<
   return true;
 }
 
-// A new key asked for, until it is made (0657) ------------------------------------------------------------------------
+// A new key asked for, until it is made (0660) ------------------------------------------------------------------------
 
 /** Where this computer keeps a new key it was asked for, until your store has the request. */
 export const anewFile = (person = personFile()) => join(dirname(person), 'settings-key-anew.json');

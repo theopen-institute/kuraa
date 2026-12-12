@@ -43,9 +43,9 @@ describe('the settings key on one computer', () => {
     expect(unsealAny(await sealKeys(), seal(next, { b: 2 }, 'thing'), 'thing')).toEqual({ value: { b: 2 }, by: 0 });
   });
 
-  // 0657: only a ring that is not there is none. One that cannot be read, or is not a ring, is said so and left as it
+  // 0660: only a ring that is not there is none. One that cannot be read, or is not a ring, is said so and left as it
   // is: a new key over it would lose what only the old ones open.
-  it('says a ring it cannot read, or that is not one, and writes nothing over it (0657)', async () => {
+  it('says a ring it cannot read, or that is not one, and writes nothing over it (0660)', async () => {
     const d = temp();
     as(d);
     writeFileSync(sealKeyFile(), '{"current": "not a key"');
@@ -180,9 +180,9 @@ describe('the settings key among your computers', () => {
     expect(readKeys(s.text()).current?.by).toBe(hex(sc));
   });
 
-  // 0658: a key said by a key known to be no computer of yours (a server's, cut, revoked), or signed by none, would hold
+  // 0661: a key said by a key known to be no computer of yours (a server's, cut, revoked), or signed by none, would hold
   // every computer of yours to a key none has; written over. One unknown here is still waited on.
-  it('writes over a key said by a server’s key, by no key, or unsigned since your computers sign (0658)', async () => {
+  it('writes over a key said by a server’s key, by no key, or unsigned since your computers sign (0661)', async () => {
     const { s, b, sb, sc, yours, kb, first } = await yoursAndASeat();
     const theirs = keyId(crypto.randomBytes(32));
     const far = Date.now() + 10 * 365 * 24 * 3600_000;
@@ -263,9 +263,9 @@ describe('the settings key among your computers', () => {
     expect(keyId((await readSealKey())!)).toBe(id);
   });
 
-  // 0657: which key anything is sealed with is SettingsKeys' to say. A computer waiting for the key another of yours
+  // 0660: which key anything is sealed with is SettingsKeys' to say. A computer waiting for the key another of yours
   // made makes none of its own, and seals nothing, until it is sealed to it.
-  it('seals with no key of its own while it waits for the one your store says (0657)', async () => {
+  it('seals with no key of its own while it waits for the one your store says (0660)', async () => {
     const s = store();
     const [a, b] = [temp(), temp()];
     const [sa, sb] = [crypto.keyPair(), crypto.keyPair()];
@@ -294,9 +294,9 @@ describe('the settings key among your computers', () => {
     expect(await closed.sealKeyNow()).toBeNull();
   });
 
-  // 0657: a new key asked for after a lost device is kept, here then in your store, and made until it is: across a
+  // 0660: a new key asked for after a lost device is kept, here then in your store, and made until it is: across a
   // restart, after a failure half way, and by any computer of yours; a seat's request only for a device yours no longer.
-  it('makes a new key asked for, however soon it stops, and after a failure half way (0657)', async () => {
+  it('makes a new key asked for, however soon it stops, and after a failure half way (0660)', async () => {
     const { s, a, b, sa, sb, yours, kb, first } = await yoursAndASeat();
     let failing = false;
     const flaky: KeyStore = {
@@ -354,7 +354,7 @@ describe('the settings key among your computers', () => {
     expect((await readSealKey())!.equals(first)).toBe(true);
   });
 
-  it('makes a new key a seat asks for only where each device it names is yours no longer (0657)', async () => {
+  it('makes a new key a seat asks for only where each device it names is yours no longer (0660)', async () => {
     const { s, a, sa, sb, yours, first } = await yoursAndASeat();
     const lost = crypto.keyPair();
     let cut = new Set<string>();

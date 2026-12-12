@@ -1,5 +1,5 @@
 // This computer's box key (decision 0454): an X25519 key pair of its own, your settings key sealed to its public half
-// (settingsKeys.ts), so the key reaches each computer of yours without the identity's key. Out of sealing.ts (0657).
+// (settingsKeys.ts), so the key reaches each computer of yours without the identity's key. Out of sealing.ts (0660).
 import sodium from 'sodium-universal';
 import { dirname, join } from 'node:path';
 import type { KeyPair } from './keys.js';

@@ -70,7 +70,7 @@ const onAllOf = (n: Named, held: Held): boolean => {
 };
 
 /**
- * The key to seal with here (0657): the one your store says, as the hub's SettingsKeys says it (made there only where
+ * The key to seal with here (0660): the one your store says, as the hub's SettingsKeys says it (made there only where
  * your store says none yet); null while this computer waits for it, when nothing is sealed here. A host given no such
  * word (no hub): the key this computer has, none made.
  */
@@ -91,7 +91,7 @@ export async function sharingOf(host: Host, n: Named): Promise<Sharing> {
   const travels = travelsOf(n);
   const held = host.options.managePerson ? await storeOf(host)?.sealed() : null;
   if (!held) return { travels, allowed: false, shared: false, why: 'Your settings are not kept on this computer, so nothing can be shared from it.' };
-  // The key your store says (0657), where this computer has it: none while it waits for it.
+  // The key your store says (0660), where this computer has it: none while it waits for it.
   const key = await sealKeyFor(host);
   const elsewhere = Object.keys(held.sealed).length > 0;
   const why = !key && elsewhere ? 'Your settings key has not reached this computer yet: your other computers seal it to this one as they sync. Try again in a moment.' : null;
@@ -157,7 +157,7 @@ export async function takeShared(host: Host): Promise<void> {
   if (!storeAt || !store) return;
   await sealGivenHere(host, storeAt, store);
   // Your settings key, and those it replaced (0454): one opened by a key before it is sealed again with it, where this
-  // computer has the key your store says (0657); while it waits, what it opens it takes, and seals nothing.
+  // computer has the key your store says (0660); while it waits, what it opens it takes, and seals nothing.
   const now = await sealKeyFor(host);
   const keys = [...(now ? [now] : []), ...(await sealKeys(personFileOf(host))).filter((k) => !now || !k.equals(now))];
   const key = now;

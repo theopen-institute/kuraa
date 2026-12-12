@@ -1,4 +1,4 @@
-// What a seat writes, said by your computers (0658): each sealed setting (a credential, a server) and each taken out
+// What a seat writes, said by your computers (0661): each sealed setting (a credential, a server) and each taken out
 // signed by the computer that wrote it, over its name, what is sealed and its date; taken only where a computer of
 // yours signed it, or, unsigned, where it is dated before your computers sign.
 import { afterEach, describe, expect, it } from 'vitest';
@@ -25,7 +25,7 @@ function write(text: string, k: string, value: unknown, at: number): string {
 }
 const entryOf = (text: string, k: string) => (JSON.parse(text) as Record<string, { value: unknown; at: number }>)[k]!;
 
-describe('what is sealed in your settings, said by your computers (0658)', () => {
+describe('what is sealed in your settings, said by your computers (0661)', () => {
   const [sa, sb, seat] = [crypto.keyPair(), crypto.keyPair(), crypto.keyPair()];
   const said: Said = { me: hex(sa), mine: new Set([hex(sa), hex(sb)]) };
 

@@ -5,10 +5,10 @@
 // boxKey.ts; settingsKeys.ts), or in the `kuraa-id:` line while computers take your identity whole. Never given to a
 // seat or a server: a copy of your store anywhere else holds what is sealed and cannot read it. Made anew when a device
 // of yours is removed as lost or stolen, and in a recovery (0454; 0453, M2). Which key is sealed with now is
-// SettingsKeys' to say (0657: sealKeyNow).
+// SettingsKeys' to say (0660: sealKeyNow).
 //
 // Sealed with AES-256-GCM: what it seals cannot be read, nor changed unnoticed, without the key. This file keeps that
-// form; the ring and the box key are each in a file of their own (0657), and named here too, as before.
+// form; the ring and the box key are each in a file of their own (0660), and named here too, as before.
 import { openWith, randomBytes, sealWith } from './crypto.js';
 
 export { anewFile, ensureSealKey, keepSealKey, keyId, newSealKey, readSealKey, RingDamaged, sealKeyFile, sealKeys } from './settingsRing.js';

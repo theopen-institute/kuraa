@@ -88,10 +88,10 @@ export interface ServerStatusShown {
   release?: string;
 }
 
-/** Why nothing of your servers is changed here now (0657): this computer waits for the key your other computers seal with. */
+/** Why nothing of your servers is changed here now (0660): this computer waits for the key your other computers seal with. */
 export const KEY_WAITING = 'Your settings key has not reached this computer yet (your other computers seal it to this one as they sync): try again in a moment.';
 
-/** The key a change to your servers is sealed with: thrown (409) while this computer waits for it (0657). */
+/** The key a change to your servers is sealed with: thrown (409) while this computer waits for it (0660). */
 const sealingKey = (o: { key: Buffer | null }): Buffer => {
   if (!o.key) throw new HttpError(409, KEY_WAITING);
   return o.key;
@@ -126,7 +126,7 @@ const shown = (s: YourServer): ServerShown => ({ key: s.key, name: s.name, newWo
 export interface YourServersOptions {
   /** Your settings' store, while it is open here. */
   store: () => ServerStore | null;
-  /** The key to seal with now (0657: SettingsKeys.sealKeyNow), null while this computer waits for it. Not given: the key this computer has, none made. */
+  /** The key to seal with now (0660: SettingsKeys.sealKeyNow), null while this computer waits for it. Not given: the key this computer has, none made. */
   sealKey?: () => Promise<Buffer | null>;
   /** Your identity, as this computer keeps it. */
   person: () => Promise<Person | null>;
@@ -211,7 +211,7 @@ export class YourServers {
     const person = await this.o.person();
     const stored = await store?.servers();
     if (!store || !person || !stored) return null;
-    // The key to seal with now (0657: the one your store says, null while this computer waits for it), the others this
+    // The key to seal with now (0660: the one your store says, null while this computer waits for it), the others this
     // computer has, and the key made from your identity's before 0454: what opens only with one but the first is
     // sealed again with it, where there is one to seal with.
     const key = this.o.sealKey ? await this.o.sealKey() : await readSealKey(this.o.personFile);
@@ -341,7 +341,7 @@ export class YourServers {
    */
   async pair(typed: string): Promise<ServerShown> {
     const o = await this.opened();
-    // Kept once claimed, or not claimed: the key to keep it with first (0657).
+    // Kept once claimed, or not claimed: the key to keep it with first (0660).
     sealingKey(o);
     // One DHT node from the words to the claim: the claim does not start one afresh.
     const release = await (await talk()).holdDht(this.o.bootstrap());

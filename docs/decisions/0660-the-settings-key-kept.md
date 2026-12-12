@@ -1,4 +1,4 @@
-# 0657 · The settings key kept
+# 0660 · The settings key kept
 
 > Amends [0454](0454-one-place-holds-your-identity.md)'s settings key (made where a computer has none; made anew when
 > a device of yours is lost) and [0576](0576-this-devices-keys-in-the-key-store.md)'s ring in the key store.
@@ -58,4 +58,4 @@ Three ways the settings key could be lost, or not replaced when it had to be.
 ## What this leaves
 
 - A request for a new key made while the only computer of yours with your store open is off waits until one opens it.
-- 0655's: a seat can stall the key, and replay or take away a sealed credential. [0658](0658-what-a-seat-writes-said-by-your-computers.md).
+- 0655's: a seat can stall the key, and replay or take away a sealed credential. [0661](0661-what-a-seat-writes-said-by-your-computers.md).

@@ -776,7 +776,7 @@ export class Hub {
         ...(this.o.hosts?.timings ? { timings: this.o.hosts.timings } : {}), log: (m) => this.log(m),
         // pnpm dev's (0582): only read, as the desktop app keeps it.
         ...(this.o.you.readOnly ? { readOnly: true } : {}),
-        // What is sealed in it signed by this computer, and taken only where a computer of yours said it (0658).
+        // What is sealed in it signed by this computer, and taken only where a computer of yours said it (0661).
         said: { signing: () => this.keys.signingKey(), mine: () => this.person.yourKeysNow(), person: this.personFile },
         // Every page of every workspace told at once, for it to ask again (0204's feed).
         changed: () => {
@@ -798,7 +798,7 @@ export class Hub {
           void this.syncAllMadeBefore().then(() => this.yours?.note());
           // Your settings key (0454): taken where another computer of yours made it anew, sealed to any of yours lacking it.
           void this.settingsKeys?.sync();
-          // What is sealed in it from before 0658 signed again by this computer, as it is.
+          // What is sealed in it from before 0661 signed again by this computer, as it is.
           void this.you.signAgain().catch((e: Error) => this.log(`your settings: what is sealed in them not signed again: ${e.message}`));
         },
       });
@@ -826,7 +826,7 @@ export class Hub {
           return p === null ? null : (p ?? (await this.keys.readPerson()));
         },
         personFile: this.personFile,
-        // Sealed with the key your store says, never one of this computer's own while it waits for it (0657).
+        // Sealed with the key your store says, never one of this computer's own while it waits for it (0660).
         sealKey: async () => (await this.settingsKeys?.sealKeyNow()) ?? null,
         held: () => this.yourWorkspaces.heldHere(),
         // A kind of backup of a feature you turned off (Settings › Components) is not copied from.
@@ -1196,7 +1196,7 @@ export class Hub {
         // Never a seat's (0384): it has no key for what is sealed, and the server's own must never open it.
         // Shared only where your settings are kept, not read (0582): sealing one in changes them.
         youCredentials: () => (this.o.you?.seat || !this.you?.host ? null : this.you),
-        // The key to seal them with (0657): the one your store says, never one of this computer's own while it waits.
+        // The key to seal them with (0660): the one your store says, never one of this computer's own while it waits.
         youSealKey: async () => (await this.settingsKeys?.sealKeyNow()) ?? null,
         // Your settings, for the features' parts for you (0417 §4).
         yourSettings: async () => (this.you ? ((await this.you.read()) ?? null) : null),

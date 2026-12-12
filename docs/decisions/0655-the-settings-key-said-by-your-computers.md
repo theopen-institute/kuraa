@@ -54,7 +54,7 @@ and your servers again with it, in a store the server holds a copy of: everythin
 - **Credentials and other sealed settings are not signed.** A seat can write an older value of a credential, sealed
   by your computers before, again (the name is bound to what is sealed, the version is not), or take one away. It
   cannot read one or make one. Signing each sealed setting by its computer is a step of its own.
-- Both since decided in [0658](0658-what-a-seat-writes-said-by-your-computers.md): sealed settings signed, and a key
+- Both since decided in [0661](0661-what-a-seat-writes-said-by-your-computers.md): sealed settings signed, and a key
   said by no computer of yours written over.
 - **A browser on a seat** opens the key sealed to its box as the page the seat serves it says: a server that changes its
   page has the browser already ([0583](0583-a-browser-opens-your-workspaces-itself.md)). Not changed here.

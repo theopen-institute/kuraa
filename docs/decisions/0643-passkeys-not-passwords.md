@@ -5,7 +5,7 @@
 > mail carries no link). Undoes [0620](0620-a-vault-the-server-cannot-open.md): no vaults. Keeps
 > [0170](0170-signing-in-to-a-server-from-a-browser.md)'s *no password* for every server, accounts or not.
 
-**Status: accepted; built.** Asked for by the owner (2026-12-11), on whether a vault solved a problem people have:
+**Status: accepted; built; its code six digits since [0694](0694-six-digit-codes.md).** Asked for by the owner (2026-12-11), on whether a vault solved a problem people have:
 *"To me, a password seems less secure than the trust required towards a server. If people don't trust servers, they
 can always just use a locally stored identity. Are vaults solving a problem that doesn't exist?"*, then *"Yes, let's
 get rid of vaults. No passwords anywhere, just passkeys. Implement it."* And earlier: *"directing to the website for

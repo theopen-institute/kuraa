@@ -406,6 +406,14 @@ interface ShownType {
      * kept. @since kuraa.format 4.6
      */
     clean?(bytes: Uint8Array): CleanedImage | null;
+    /**
+     * One of its files' bytes as the workspace keeps it when it is added (0683): what would look different from one
+     * computer to another made fixed (an Office file's colours that stand for the system's, its text's "window text",
+     * made the colours they stand for: black text on a white page, not white text where the system is dark). Null where
+     * nothing changes, or the bytes are not a file it reads; its answer kept again is null. The host runs it on each file
+     * of its type added to a folder, keeping the bytes as given where it fails. @since kuraa.format 4.7
+     */
+    kept?(bytes: Uint8Array): Promise<Uint8Array | null>;
 }
 /**
  * A page of a shown file as its glyphs are drawn (ShownType.glyphs), in points from the page's top left, as

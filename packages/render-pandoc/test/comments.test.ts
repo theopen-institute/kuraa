@@ -70,6 +70,7 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('a .docx with co
   const ctx = (s: string) => ({ scratch: s, workspace: s, read: async () => null, timeLimitMs: 60_000, signal: new AbortController().signal, log: () => {}, status: () => {}, ...(jobs ? { webAssembly: jobs } : {}) });
 
   it('keeps them, marked, its tracked changes accepted; and leaves them out unasked', async () => {
+    jobs?.jobs.splice(0);
     // A .docx made by pandoc from Markdown with comments and a tracked change.
     const s = scratch('kuraa-docx-');
     writeFileSync(join(s, 'in.md'), [
@@ -92,6 +93,7 @@ describe.skipIf(!pandocWasm()).each(['here', 'there'] as const)('a .docx with co
     const plain = await pandocRenderer.convert!(ctx(p) as never, { input: join(p, 'in.docx') });
     expect(plain.markdown).toContain('We came by sea to the **old** harbour.');
     expect(plain.comments).toBeUndefined();
-    if (jobs) expect(jobs.jobs.map((j) => j.program)).toEqual(Array(5).fill('pandoc'));
+    // Two runs each: the render (read, write) and each conversion (read into a tree, its tables made the editor's: 0683).
+    if (jobs) expect(jobs.jobs.map((j) => j.program)).toEqual(Array(6).fill('pandoc'));
   });
 });

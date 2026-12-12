@@ -237,6 +237,9 @@ const BUILDING = 'Building the environment. The first time takes a few minutes.'
 const BUILD_MS = 60 * 60_000;
 /** How long a build has to end once asked to, before it is killed. */
 const BUILD_STOP_MS = 5000;
+/** A container asked to end is asked again after this, and its `podman run` SIGKILLed after this if still there. */
+const KILL_AGAIN_MS = 2000;
+const KILL_GRACE_MS = 10_000;
 
 /** `podman build` processes running now: ended with the host's process, if it ends before they do. */
 const building = new Set<() => void>();
@@ -401,9 +404,25 @@ export const podmanEnvironment: Environment = {
         resolve({ code: null, signal: null });
       });
     });
+    // Ended by Podman, which ends the container and so its `podman run`; that process SIGKILLed only if it lingers. Podman
+    // keeps its locks in shared memory, not given back when a process dies: a `podman run` killed while it held one
+    // (making or removing its container, slow on a fresh image) left every later podman command waiting (0.28.1's
+    // candidate: a render stopped for the next, right after the image was built, and Podman stuck from then on).
+    let killing = false;
     const kill = () => {
-      void run(podman, ['kill', name]).catch(() => undefined);
-      child.kill('SIGKILL');
+      if (killing || child.exitCode !== null || child.signalCode !== null) return;
+      killing = true;
+      const ask = () => void run(podman, ['kill', name], { timeout: 30_000 }).catch(() => undefined);
+      ask();
+      // Asked again: a container not made yet when first asked is not ended by it.
+      const again = setTimeout(ask, KILL_AGAIN_MS);
+      const last = setTimeout(() => child.kill('SIGKILL'), KILL_GRACE_MS);
+      again.unref();
+      last.unref();
+      child.once('exit', () => {
+        clearTimeout(again);
+        clearTimeout(last);
+      });
     };
     // What it writes to scratch, measured from here (see the top of this file).
     let reason: string | undefined;

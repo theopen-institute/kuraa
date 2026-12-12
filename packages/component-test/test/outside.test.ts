@@ -8,6 +8,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { withKitsBuilt } from '../../../tests/kits-built.js';
 
 const ROOT = join(import.meta.dirname, '../../..');
 // format-pandoc's contracts too: the host's standard types take R Markdown's from them (0428 §7), so the kit leaves them
@@ -35,11 +36,13 @@ function installed(name: string): string {
 
 beforeAll(() => {
   work = mkdtempSync(join(tmpdir(), 'kuraa-outside-kit-'));
-  execFileSync('pnpm', ['build:contracts'], { cwd: ROOT, stdio: 'pipe' });
-  execFileSync('pnpm', ['build'], { cwd: join(ROOT, 'packages/component-test'), stdio: 'pipe' });
   const packs = join(work, 'packs');
   mkdirSync(packs);
-  for (const p of PACKED) execFileSync('pnpm', ['pack', '--pack-destination', packs], { cwd: join(ROOT, 'packages', p), stdio: 'pipe' });
+  withKitsBuilt(() => {
+    execFileSync('pnpm', ['build:contracts'], { cwd: ROOT, stdio: 'pipe' });
+    execFileSync('pnpm', ['build'], { cwd: join(ROOT, 'packages/component-test'), stdio: 'pipe' });
+    for (const p of PACKED) execFileSync('pnpm', ['pack', '--pack-destination', packs], { cwd: join(ROOT, 'packages', p), stdio: 'pipe' });
+  });
   // The author's component: the template's sources and build, its node_modules what npm would install.
   const component = join(work, 'hello');
   mkdirSync(component);

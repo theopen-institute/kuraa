@@ -10,7 +10,7 @@
 //   0171), or a browser on a server (its sign-in approved here, 0170), shown then as one row, the server's, with the
 //   browsers signing in there within it (0533: yourDevices.ts);
 //   Sign out of this device… (0402) beneath them (0484), where the device keeps people (a section of its own where no
-//   devices are listed), with who is signed in beside you and Sign in to another account… (0479; not in the header's menu);
+//   devices are listed); who else is signed in here, and signing someone in beside you, not here (0690: the People menu);
 // - Your identity, beneath them (0484): whom you are signed in as, on which device, and your recovery key's state,
 //   saved from here; then folded, recovering your identity (what it costs said first), signing in here as you from
 //   another device (only where this device has no identity yet), and the keys themselves.
@@ -31,7 +31,6 @@ import HelpTip from './HelpTip.vue';
 import LostCredentials from './LostCredentials.vue';
 import type { HubApi, PeopleHere } from './hubApi.js';
 import PairingCode from './PairingCode.vue';
-import PeopleOnDevice from './PeopleOnDevice.vue';
 import RemoveDeviceDialog from './RemoveDeviceDialog.vue';
 import ServerAccount from './ServerAccount.vue';
 import SignInOnServer from './SignInOnServer.vue';
@@ -685,16 +684,16 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
           <SubpanelLink v-if="accountMode === 'move-in'" :title="S.serverAccount.moveIn" :about="S.serverAccount.moveInAbout" testid="open-account-move-in" @open="sub = 'account'" />
           <SubpanelLink v-else-if="accountMode === 'move-out'" :title="S.serverAccount.moveOut" :about="S.serverAccount.moveOutAbout" testid="open-account-move-out" @open="sub = 'account'" />
           <!-- Several people on this device (0402): signing out, so someone else can use it; with your devices (0484).
-               Who is signed in beside you, and signing in someone else (0479). -->
-          <div v-if="people && hub" class="account-sign-out" data-testid="settings-sign-out">
-            <PeopleOnDevice :hub="hub" :here="people" @sign-out="signingOut = true" @changed="loadPeople" />
+               Who else is signed in here is not said (0690): the app's People menu has them. -->
+          <div v-if="people && hub" class="account-sign-out menu-actions" data-testid="settings-sign-out">
+            <button type="button" :title="S.onDevice.signOutTitle" data-testid="device-sign-out" @click="signingOut = true">{{ S.onDevice.signOut }}</button>
           </div>
         </section>
       </template>
 
       <!-- Signing out where your devices are not listed (no identity yet): a section of its own. -->
       <section v-if="people && hub && !(person && me?.identity)" class="settings-part" data-testid="settings-sign-out">
-        <PeopleOnDevice :hub="hub" :here="people" @sign-out="signingOut = true" @changed="loadPeople" />
+        <div class="menu-actions"><button type="button" :title="S.onDevice.signOutTitle" data-testid="device-sign-out" @click="signingOut = true">{{ S.onDevice.signOut }}</button></div>
       </section>
       <SignOutDialog v-if="signingOut && people && hub" :hub="hub" :out-of-sight="people.outOfSight" @cancel="signingOut = false" />
 

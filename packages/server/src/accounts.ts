@@ -676,17 +676,21 @@ export class Accounts {
   }
 
   /** An account made on the server's page, by an address proved, a name and a passkey: a new identity, made and kept here. */
-  async create(body: { proof?: unknown; name?: unknown }, passkey: Passkey): Promise<Account> {
+  async create(body: { proof?: unknown; name?: unknown; recovery?: unknown }, passkey: Passkey): Promise<Account> {
     const name = nameOf(body.name);
+    // The recovery key made in its person's browser (0702, principle 1): only its public half comes here, committed to
+    // in the inception, so the server never had it. Made here only where none was given (an app from before 0702).
+    const given = typeof body.recovery === 'string' && HEX64.test(body.recovery) ? body.recovery : null;
+    if (body.recovery !== undefined && !given) throw new AccountRefused(400, 'Not a recovery key');
     const email = this.useProof(body.proof, 'make');
     const accounts = await this.load();
     if (accounts[email]) throw new AccountRefused(409, 'This address has an account here already: sign in');
     const key = crypto.keyPair();
-    const recovery = crypto.keyPair();
-    const events: KeyEvent[] = [incept(key, recovery)];
+    const recovery = given ? null : crypto.keyPair();
+    const events: KeyEvent[] = [incept(key, recovery ?? { publicKey: Buffer.from(given!, 'hex') })];
     const now = this.now();
     const account: Account = {
-      email, person: resolveIdentity(events)!.id, name, events, key: key.secretKey.toString('hex'), recovery: recovery.secretKey.toString('hex'),
+      email, person: resolveIdentity(events)!.id, name, events, key: key.secretKey.toString('hex'), recovery: recovery ? recovery.secretKey.toString('hex') : null,
       passkeys: [passkey], devices: [], made: now, changed: now,
     };
     accounts[email] = account;

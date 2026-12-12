@@ -303,7 +303,8 @@ export class Web {
             return send(res, 200, await accounts.approveMoveIn(body.app, body.proof, passkey));
           }
           const account = said.purpose === 'make' ? await accounts.create(body, passkey) : await accounts.addPasskey(body.proof, passkey);
-          return await this.withAccount(req, res, accounts, account, passkey, body);
+          // A new account's log, for the page to put in the recovery key it made, which it shows its person to save (0702).
+          return await this.withAccount(req, res, accounts, account, passkey, body, said.purpose === 'make' ? { events: account.events } : {});
         }
         // An app's, each with its grant.
         case '/signin':
@@ -416,10 +417,10 @@ export class Web {
    * What an account's passkey, used or made on the page, was for: an app's ask approved (its code, to give back), or a
    * browser's code (`pair`) approved by the account and signed in with that passkey; else just whose it is.
    */
-  private async withAccount(req: IncomingMessage, res: ServerResponse, accounts: Accounts, account: Account, passkey: Passkey, body: Record<string, unknown>): Promise<void> {
-    if (typeof body.app === 'string') return send(res, 200, await accounts.approve(body.app, account));
+  private async withAccount(req: IncomingMessage, res: ServerResponse, accounts: Accounts, account: Account, passkey: Passkey, body: Record<string, unknown>, more: Record<string, unknown> = {}): Promise<void> {
+    if (typeof body.app === 'string') return send(res, 200, { ...(await accounts.approve(body.app, account)), ...more });
     if (typeof body.pair === 'string') return this.pairByAccount(req, res, accounts, body.pair, account, passkey);
-    return send(res, 200, { name: account.name, email: account.email });
+    return send(res, 200, { name: account.name, email: account.email, ...more });
   }
 
   private secret: Buffer | null = null;

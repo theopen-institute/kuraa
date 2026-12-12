@@ -5,9 +5,11 @@
 // password anywhere.
 import { afterEach, describe, expect, it } from 'vitest';
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import crypto from 'hypercore-crypto';
+import { nextDigest } from '../../host/src/peers/kel.js';
 import { startHost, type RunningHost } from '../../host/test/kuraa-host.js';
 import { Accounts, type AskFor } from '../src/accounts.js';
 import type { Mail } from '../src/mail.js';
@@ -38,12 +40,13 @@ const codeIn = (m: Mail) => /\b(\d{3} \d{3})\b/.exec(m.text)![1]!.replace(' ', '
 async function serverWithAccounts() {
   const mails: Mail[] = [];
   const clock = { now: Date.now() };
-  const accounts = new Accounts({ file: join(tmp('kuraa-account-app-server-'), 'accounts.json'), mail: async (m) => void mails.push(m), serverKey: SERVER, name: 'Field server', origin: ORIGIN, now: () => clock.now });
+  const file = join(tmp('kuraa-account-app-server-'), 'accounts.json');
+  const accounts = new Accounts({ file, mail: async (m) => void mails.push(m), serverKey: SERVER, name: 'Field server', origin: ORIGIN, now: () => clock.now });
   const seats = { onSessionsEnded: () => undefined, session: async () => null, sessionOf: async () => null, findPasskey: async () => null };
   const site = new Web({ accounts, domain: 'localhost', origin: ORIGIN, host: '127.0.0.1', port: 0, staticDir: '/nonexistent', seats: seats as never, server: {} as never, serverKey: SERVER, name: 'Field server' });
   const { port } = await site.start();
   closing.push(site);
-  return { accounts, mails, clock, server: `http://127.0.0.1:${port}` };
+  return { accounts, file, mails, clock, server: `http://127.0.0.1:${port}` };
 }
 type S = Awaited<ReturnType<typeof serverWithAccounts>>;
 
@@ -66,7 +69,7 @@ function page(s: S) {
       return post<{ proof: string; account: boolean }>('/confirm', { id, code: codeIn(s.mails.at(-1)!) });
     },
     /** A passkey made for the address proved: an account (with a name), a passkey lost, or a move here. */
-    async made<T>(proof: string, name: string | null, extra: { app?: string } = {}) {
+    async made<T>(proof: string, name: string | null, extra: { app?: string; recovery?: string } = {}) {
       const { challenge, options } = await post<{ challenge: string; options: never }>('/passkey/new', { proof });
       return post<T>('/passkey/made', { challenge, response: auth.create(options, ORIGIN), proof, ...(name ? { name } : {}), ...extra });
     },
@@ -222,7 +225,11 @@ describe('accounts in the app', { timeout: 60_000 }, () => {
     await expect(browser.post('/invitation', { email: 'cy@example.org', invite: 'x'.repeat(22) })).rejects.toMatchObject({ status: 404 });
     const { proof, name } = await browser.post<{ proof: string; name: string }>('/invitation', { email: 'cy@example.org', invite: given.get('invite') });
     expect(name).toBe('Cy');
-    expect(await browser.made(proof, name, {})).toEqual({ name: 'Cy', email: 'cy@example.org' });
+    // Its recovery key made in the browser, as the page makes it (0702): only its public half sent, the log given back.
+    const recovery = crypto.keyPair().publicKey.toString('hex');
+    const made = await browser.made<{ name: string; email: string; events: { next: string }[] }>(proof, name, { recovery });
+    expect(made).toMatchObject({ name: 'Cy', email: 'cy@example.org', events: [{ t: 'icp', next: nextDigest(recovery) }] });
+    expect(JSON.parse(readFileSync(s.file, 'utf8')).accounts['cy@example.org'].recovery).toBeNull();
     expect(await s.accounts.invitations()).toEqual([]);
     // In Kuraa then: signed in by the passkey made there.
     const laptop = await device();

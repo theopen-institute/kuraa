@@ -30,6 +30,13 @@
 .files-tree-dir.files-whole.files-selected > .files-tree-dir-row { background: var(--selected); }
 .files-tree-dir.files-whole.files-selected > .files-tree-dir-row .files-tree-folder { font-weight: 600; }
 .files-tree-dir.files-whole .files-tree-fold:hover { background: none; }
+/* A section (0685): a heading over what is in it, set off by room above (none at the very top), its name in small
+   capitals; what is in it drawn at its indent (TreeRow's depth), as though beside it. */
+/* The row after a section's last, room above it too: what follows reads as outside the section. */
+.files-tree-dir.files-section:not(:first-child), .files-tree li.files-after-section { margin-top: var(--sp-10); }
+.files-tree-dir.files-section > .files-tree-dir-row .files-tree-folder { color: var(--muted); font-size: var(--fs-11); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.files-tree-dir.files-section > .files-tree-dir-row .files-tree-icon { width: 10px; }
+.files-tree-dir.files-section.files-shown > .files-tree-dir-row .files-tree-folder { color: var(--text); }
 /* A document's row a component would take a drop onto (0146). */
 .files-tree-file.files-drop-onto > .files-tree-row { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
 /* The folder shown in the main area (0096): marked as the open file is; its icon opens and closes it. */

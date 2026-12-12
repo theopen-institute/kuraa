@@ -18,7 +18,7 @@ import { computed, h, nextTick, onBeforeUnmount, onMounted, onUpdated, provide, 
 import { TreeRoot } from 'reka-ui';
 import { droppedItems, droppedTree, openIn, type DragHitbox, type Dragged, type DroppedItem, type DropPlace, type FileMark, type OpenIn, type PageContext, type ViewNavigation } from '@kuraa-writer/page-kit';
 import { buildTree, nudgeName, placeName } from '@kuraa-writer/feature-kit/workspace';
-import { choose, folderOf, lineOf, openFolders, ROWS, rowsOf, TREE, treeKey, visibleItems, type ChooseMode, type DropAt, type Folder, type Row, type RowEvent } from './tree.js';
+import { afterSections, choose, folderOf, lineOf, openFolders, ROWS, rowsOf, sectionsAbove, TREE, treeKey, visibleItems, type ChooseMode, type DropAt, type Folder, type Row, type RowEvent } from './tree.js';
 import { S } from './strings.js';
 import { firstShown, foldsIn, foldsToKeep, readFolds, saveFolds } from './folds.js';
 import TreeRow from './TreeRow.vue';
@@ -587,6 +587,10 @@ const marks = computed(() => {
   void changes.value;
   return new Map(items.value.map((i) => [keyOf(i.path, i.folder), nav.marks(keyOf(i.path, i.folder))]));
 });
+/** A folder that is a section (0685: marked `section`): a heading, what is in it listed at its indent. Asked of a row's folders, drawn above it. */
+const isSection = (folder: string) => !!marks.value.get(`${folder}/`)?.some((m) => m.section);
+/** The rows just after a section ends, given room above them. */
+const afterSection = computed(() => afterSections(items.value, isSection));
 
 /**
  * The list reka-ui's tree draws its rows in (its root, `as-child`), with all reka-ui gives it but two things. Its
@@ -755,10 +759,16 @@ provide(TREE, {
   toggle: onToggle,
   dragging,
   over,
-  line: computed(() => lineOf(items.value, beside.value)),
+  // From the indent the row it is beside is drawn at: less by the sections it is in (0685).
+  line: computed(() => {
+    const l = lineOf(items.value, beside.value);
+    return l && beside.value ? { ...l, level: l.level - sectionsAbove(beside.value.path, isSection) } : l;
+  }),
   onto,
   marksOf: (key) => marks.value.get(key) ?? NO_MARKS,
   wholeFolderOf,
+  sectionsAbove: (path) => sectionsAbove(path, isSection),
+  afterSection: (path) => afterSection.value.has(path),
   open: (path, how) => nav.open(path, { in: how }),
   chosen,
   click,

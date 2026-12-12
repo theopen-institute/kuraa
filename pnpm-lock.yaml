@@ -1230,6 +1230,9 @@ importers:
       '@kuraa-writer/search':
         specifier: workspace:*
         version: link:../search
+      '@kuraa-writer/sections':
+        specifier: workspace:*
+        version: link:../sections
       '@kuraa-writer/sets':
         specifier: workspace:*
         version: link:../sets
@@ -1887,6 +1890,9 @@ importers:
       '@kuraa-writer/search':
         specifier: workspace:*
         version: link:../search
+      '@kuraa-writer/sections':
+        specifier: workspace:*
+        version: link:../sections
       '@kuraa-writer/sets':
         specifier: workspace:*
         version: link:../sets
@@ -2678,6 +2684,24 @@ importers:
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
+      zod:
+        specifier: 4.6.7
+        version: 4.6.7
+
+  packages/sections:
+    dependencies:
+      '@kuraa-writer/feature-kit':
+        specifier: workspace:*
+        version: link:../feature-kit
+      '@kuraa-writer/host-kit':
+        specifier: workspace:*
+        version: link:../host-kit
+      '@kuraa-writer/page-kit':
+        specifier: workspace:*
+        version: link:../page-kit
+      vue:
+        specifier: ^3.5.45
+        version: 3.5.45(typescript@6.0.3)
       zod:
         specifier: 4.6.7
         version: 4.6.7

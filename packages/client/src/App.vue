@@ -51,7 +51,6 @@ import { webShell, type ReleaseNotes } from './shell.js';
 import { useWorkspaces } from './workspaces.js';
 import { useElsewhere, whoFromHub as askHubWho } from './elsewhere.js';
 import { useYou, type YouKey } from './you.js';
-import { useYoursOpener } from './openedYours.js';
 import { useWorkspaceKeys, WORKSPACE_KEYS } from './workspaceKeys.js';
 import { ensureIdentity, nameUnconfirmed, personShellFor } from './hostPerson.js';
 import { APP_KEY_DEFAULTS, APP_KEYS, keyLabel, keyMatches, type AppKeyName } from './keys.js';
@@ -78,7 +77,6 @@ import SettingsDialog from './SettingsDialog.vue';
 import ModalDialog from './ModalDialog.vue';
 import AwaySignIn from './AwaySignIn.vue';
 import { usePeopleSignedIn } from './peopleSignedIn.js';
-import PresentSign from './PresentSign.vue';
 import IdentityLineAsk from './IdentityLineAsk.vue';
 import AddWorkspaceDialog from './AddWorkspaceDialog.vue';
 import YoursSection from './YoursSection.vue';
@@ -943,11 +941,6 @@ watch(() => you.setBy.value, (by) => (serverSets.value = by ? { name: by.server,
 // Your theme, and your own themes with their fonts, follow you where your settings do (0471, step 5): the theme chosen
 // here sent as a setting of yours; your themes kept in your settings' store, this browser keeping a copy.
 onThemeChosen((choice) => you.change({ theme: choice ?? { from: 'app' } }));
-// In a browser signed in to a server, your settings' sealed part opened here (0583), by its present key's box.
-{
-  const signed = props.shell.signedIn;
-  useYoursOpener(signed?.presentBox && signed.openSettingsKey ? { presentBox: signed.presentBox, openSettingsKey: signed.openSettingsKey, hub: () => hubApi.value } : null);
-}
 // Only read there (0582): your themes stay this browser's, as where your settings are not kept.
 watch([() => you.kept.value && !you.readOnly.value, hubApi], ([kept, api]) => {
   void useThemeKeeper(kept && api ? { list: () => api.yourThemes(), save: (id, theme, fonts, draft, base) => api.saveYourTheme(id, theme, fonts, draft, base), remove: (id) => api.removeYourTheme(id), font: (id, file) => api.yourThemeFont(id, file) } : null);
@@ -2079,8 +2072,6 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       @cancel="editingSettings = false"
       @save="(s, device, workspaces) => { useSettings(s); editingSettings = false; if (device) nameDevice(device); void you.load(); if (workspaces?.length) void copyYours(workspaces); }"
     />
-    <!-- Signed in on a server with a present key here (0174, step 2): a change waiting for it, confirmed with the passkey. -->
-    <PresentSign v-if="shell.signedIn?.signPresent" :hub="hubApi" :sign="shell.signedIn.signPresent" :sign-quietly="shell.signedIn.signPresentQuietly" />
     <!-- Your identity's line, asked for an act that needs its key where this device keeps it nowhere (0454). -->
     <IdentityLineAsk />
     <!-- Signing out from the app's Accounts menu (0554): the page covered, saying so, while it takes. -->

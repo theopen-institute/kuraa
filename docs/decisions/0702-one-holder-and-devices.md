@@ -400,7 +400,14 @@ Each step a worktree and a merge of its own, the wiki's pages (*Working together
    address (its `/auth/api/info` saying its key for asks), as Your servers does, for anyone in one of its
    workspaces; an account's browser is signed in by the account's passkey alone, its seat's key vouched for by the
    identity the server keeps. A seat marks its key held only where its vouch says so, so a server made your device
-   changes who reads what as a phone of yours would. Browser identities, present keys, the vault and held seats go next.
+   changes who reads what as a phone of yours would. *Browser identities removed* (c, second part): no identity is
+   made, recovered or kept in a browser (`/auth/api/join*`, `/recover*`, `/vault`, `/present` gone, and the page's
+   identity, present keys, box and PRF sealing with them), nor a seat of the kinds `browser` or `held` (a server's list
+   of seats drops them; their people make it a device again); someone with only a browser has an account (0611). The
+   page asks no passkey to confirm a change (the present-sign dialog gone), and no longer opens your settings' sealed
+   part itself (0583, 0587's browser half). The host's present-key signer and its routes (`/hub/api/signing`,
+   `you/sealed`, `you/box`), which nothing now starts, go in (d) with held keys, as their checks are one; there a
+   seat that is your device signs your workspaces' ask (0467) with its own key.
 4. **No witnesses**: written up first, then removed.
 5. **Membership**: H5, H6, H7, M12–M15.
 6. **The low findings**, each as its place is touched; M7 and M16 with them.

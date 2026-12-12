@@ -20,7 +20,7 @@ const listen = async (s: Server) => {
   return `http://127.0.0.1:${(s.address() as { port: number }).port}`;
 };
 
-const SEAT: SeatEntry = { id: 'seat', person: 'p', name: 'Ada', kind: 'held', created: 0 };
+const SEAT: SeatEntry = { id: 'seat', person: 'p', name: 'Ada', kind: 'vouched', created: 0 };
 
 /** The server's front, passing every request to a seat whose hub answers as `answer` does; `closed` once the hub's answer closes. */
 async function front(answer: (req: IncomingMessage, res: ServerResponse) => void): Promise<{ url: string; closed: Promise<void> }> {

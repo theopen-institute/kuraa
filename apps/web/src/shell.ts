@@ -15,7 +15,6 @@ import { leaveGuards } from './leave.js';
 import { linkConnection } from './link.js';
 import { signedInHere } from './scope.js';
 import { signOut, signOutWhenIdle } from './signout.js';
-import { openSettingsKey, presentBox, signPresent, signPresentQuietly } from './present.js';
 
 export interface ResolvedShell {
   shell: Shell;
@@ -98,9 +97,6 @@ export async function resolveShell(): Promise<ResolvedShell> {
           shared,
           account: () => location.assign('/auth/account'),
           signOut: out,
-          // Their identity in this browser (0174, step 2): changes to the workspace signed here, opened by the passkey.
-          // And your settings' sealed part opened here (0583), by a box key made from that key.
-          ...(who.keys ? { signPresent, signPresentQuietly, presentBox, openSettingsKey } : {}),
         },
       },
       overrides: { hostUrl: location.origin, token: 'signed-in' },

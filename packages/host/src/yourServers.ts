@@ -162,6 +162,8 @@ export interface YourServersOptions {
   device?: () => Promise<{ secretKey: Buffer; vouched: Vouched } | null>;
   /** The line a server's pairing words carry, fetched (http.ts's redeemed, for kind server). */
   redeem: (typed: string) => Promise<string>;
+  /** Your settings' store as a server made your device takes it (0384, youStore.ts's forSeat); null where none is kept. */
+  youSource?: () => Promise<unknown>;
   /** DHT bootstrap servers, as this computer's devices use (none: the public network). */
   bootstrap: () => unknown[] | undefined;
   log: (m: string) => void;
@@ -635,6 +637,27 @@ export class YourServers {
     }
     await this.keepRole(o, o.s, role).catch((e: Error) => this.o.log(`your servers: ${o.s.name}’s role not kept: ${e.message}`));
     return withRelease(out);
+  }
+
+  /**
+   * A server of yours made one of your devices (0702): the key it would sign with as you asked of it, your identity's
+   * word for it (unmarked: a device of yours, as your phone is), and your settings' store for it to take; its answer
+   * a one-time link to make a passkey there, for your browsers to sign in to it. Done as you (0578: confirm it is you),
+   * so only where your identity is kept here.
+   */
+  async makeDevice(serverKey: string): Promise<{ link: string; expires: number }> {
+    const { s, person } = await this.one(serverKey);
+    const { vouchFor, holdsIdentity } = await import('./peers/person.js');
+    if (!holdsIdentity(person)) throw new HttpError(409, 'Your identity is kept on another device of yours: make the server one of your devices there');
+    const you = (await this.o.youSource?.()) ?? null;
+    return asYou(`make ${s.name} one of your devices`, async () => {
+      const k = await this.ask(s, person, { t: 'device-key' });
+      if (k.t !== 'device-key' || !isHexKey(k.key)) throw new HttpError(502, `“${s.name}” gave an answer this app does not read: update it`);
+      const a = await this.ask(s, person, { t: 'device', vouched: vouchFor(person, k.key, person.name), ...(you ? { you } : {}) });
+      if (a.t !== 'device' || typeof a.link !== 'string' || !/^https?:\/\//.test(a.link)) throw new HttpError(502, `“${s.name}” gave an answer this app does not read: update it`);
+      this.o.log(`your servers: ${s.name} made one of your devices`);
+      return { link: a.link, expires: a.expires };
+    });
   }
 
   /** Words making whoever types them an admin of a server of yours (0451): its owner's, to pass on. */

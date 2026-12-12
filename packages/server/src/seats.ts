@@ -22,6 +22,7 @@
 //   seats/<id>/you/               its person's settings' store (0384): taken from their computer, or founded by their browser
 //   seats/<id>/you-source.json    where to take it from: their computer's word, with their approval (nothing sealed)
 import { createHash, randomBytes } from 'node:crypto';
+import crypto from 'hypercore-crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -149,6 +150,9 @@ const LIST_FILES = ['passkeys.json', 'sessions.json'] as const;
 type ListFile = (typeof LIST_FILES)[number];
 const SEAT_ID = /^[0-9a-f]{16}$/;
 
+/** How long a key for a seat not yet made is kept for its person's word (0702). */
+const DEVICE_KEY_MS = 10 * 60_000;
+
 /** A recovery that cannot be taken here: said alike whether or not the server has a place for that identity (0473 L6). */
 const NOT_THIS_RECOVERY = 'This recovery cannot be taken here: use your latest recovery key, or recover in the Kuraa app and sign in from there';
 
@@ -172,6 +176,8 @@ export class Seats {
    * and sign-in): written through in the seat's turn (`writeList`), on the disk first, so this is never ahead of it.
    */
   private readonly lists = new Map<string, Promise<readonly unknown[]>>();
+  /** Keys for seats not yet made, by person (0702: asked for before their identity's word for it comes). */
+  private readonly pendingDevices = new Map<string, { key: KeyPair; at: number }>();
 
   constructor(private readonly o: SeatsOptions) {
     this.root = join(o.data, 'seats');
@@ -283,6 +289,42 @@ export class Seats {
     void this.stop(e.id);
     this.log(`${e.name}'s seat approved from their computer`);
     return e;
+  }
+
+  /**
+   * The key this server signs with as one of `person`'s devices (0702): their seat's, else one kept for them a while
+   * (10 minutes), for their identity's word to name.
+   */
+  async deviceKey(person: string): Promise<string> {
+    const e = this.byPerson(person);
+    if (e) return (await this.key(e.id)).publicKey.toString('hex');
+    const now = Date.now();
+    for (const [k, p] of this.pendingDevices) if (now - p.at > DEVICE_KEY_MS) this.pendingDevices.delete(k);
+    let p = this.pendingDevices.get(person);
+    if (!p) {
+      if (this.pendingDevices.size >= 1000) this.pendingDevices.delete(this.pendingDevices.keys().next().value!);
+      p = { key: crypto.keyPair(), at: now };
+      this.pendingDevices.set(person, p);
+    }
+    return p.key.publicKey.toString('hex');
+  }
+
+  /**
+   * This server made one of `person`'s devices (0702), by their identity's word for the key `deviceKey` gave: a word
+   * unmarked (a device of theirs, as their phone is, never held), for their identity alone. Their seat made with it, or
+   * its word replaced; `you`: their settings' store to take (0384).
+   */
+  async makeDevice(person: string, given: unknown, you: unknown): Promise<SeatEntry> {
+    const e = this.byPerson(person);
+    const pending = e ? null : this.pendingDevices.get(person);
+    if (!e && (!pending || Date.now() - pending.at > DEVICE_KEY_MS)) throw new Error('This was asked too long ago: start again');
+    const key = e ? await this.key(e.id) : pending!.key;
+    const checked = checkVouched(given, key.publicKey.toString('hex'));
+    if ('why' in checked) throw new Error(checked.why);
+    if (checked.vouched.held || checked.vouched.id !== person) throw new Error('Your identity’s word for this server cannot be read: start again');
+    const seat = await this.approve(checked.vouched, key, forSeat(you));
+    this.pendingDevices.delete(person);
+    return seat;
   }
 
   /**

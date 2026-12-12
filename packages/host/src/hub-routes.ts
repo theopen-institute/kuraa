@@ -487,6 +487,11 @@ const serverRoutes: HubRoute[] = [
     const servers = serversOr404(c);
     if (servers) return send(c.res, 200, await servers.status(c.params[0]!));
   }),
+  // Made one of your devices (0702): its one-time link for a passkey there, for your browsers.
+  route('POST', /^\/hub\/api\/servers\/([0-9a-f]{64})\/device$/, 'owner', async (c) => {
+    const servers = serversOr404(c);
+    if (servers) return send(c.res, 201, await servers.makeDevice(c.params[0]!));
+  }),
   route('POST', /^\/hub\/api\/servers\/([0-9a-f]{64})\/admin-words$/, 'owner', async (c) => {
     const servers = serversOr404(c);
     if (servers) return send(c.res, 201, await servers.adminWords(c.params[0]!));

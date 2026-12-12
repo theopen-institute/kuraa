@@ -203,6 +203,14 @@ passkey, and use the app there as on a computer of their own
 on the server: a computer of theirs, with a key that signs as them and its own copy of each of their
 workspaces, holding only what they may read. There is no open sign-up and no password:
 
+- someone with the Kuraa app, on the device keeping their identity, makes the server **one of their devices**:
+  in its own view under Settings › You › Your servers, **Make it one of your devices…** (said plainly first: whoever
+  runs it can then read their settings and credentials and act as them in their workspaces, as with any device of
+  theirs, while their identity stays where it is and they may remove the server from their devices at any time). Its
+  seat's key is vouched for as a device of theirs, and the app shows a link, good once for an hour: opened in a
+  browser, it makes a passkey there that signs that browser in from then on
+  ([0702](../decisions/0702-one-holder-and-devices.md)). For now its owner and admins, and anyone in one of its
+  workspaces, once the server is among their servers. Removing it from their devices ends its seat there;
 - someone with the Kuraa app chooses **I use the Kuraa app** on the sign-in page, and approves the code
   it shows in the app, in **Settings › You › Add a device… › A browser, on a server**, within two minutes (the page
   shows a new code every two minutes; no one from Kuraa ever asks for it). The browser is then listed among their

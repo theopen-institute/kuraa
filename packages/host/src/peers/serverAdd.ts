@@ -262,11 +262,15 @@ export type AddRequest =
   | { t: 'ungive'; workspace: string; as?: AsIdentity }
   // What it sets for its people (0699): shown its owner and admins; changed by its owner.
   | { t: 'for-people'; as?: AsIdentity }
-  | { t: 'set-for-people'; components: Record<string, ComponentSet>; limits: { workspaces: number | null; bytes: number | null }; as?: AsIdentity };
+  | { t: 'set-for-people'; components: Record<string, ComponentSet>; limits: { workspaces: number | null; bytes: number | null }; as?: AsIdentity }
+  // Made one of your devices (0702): the key it would sign with as you asked, then your identity's word for it given,
+  // with your settings' store to take (0384); its answer a one-time link to make a passkey there, for your browsers.
+  | { t: 'device-key'; as?: AsIdentity }
+  | { t: 'device'; vouched: unknown; you?: unknown; as?: AsIdentity };
 
 /** What a server takes from your identity alone, not a device of yours (0451, 0638): who runs it, and how. */
 export const identityOnly = (r: AddRequest, me: string): boolean =>
-  r.t === 'admin-words' || r.t === 'owner' || (r.t === 'remove-admin' && r.id !== me) || r.t === 'set-settings' || r.t === 'set-for-people' || r.t === 'leave' || r.t === 'invite' || r.t === 'resend-invite';
+  r.t === 'device-key' || r.t === 'device' || r.t === 'admin-words' || r.t === 'owner' || (r.t === 'remove-admin' && r.id !== me) || r.t === 'set-settings' || r.t === 'set-for-people' || r.t === 'leave' || r.t === 'invite' || r.t === 'resend-invite';
 
 /**
  * What every answer but a refusal says beside it (0645): the server's name as it is now, as its pairing words would
@@ -290,12 +294,14 @@ type Answered =
   | { t: 'given'; given: ServerGivenShown[]; digest?: string }
   | { t: 'ungiven'; links: string[] }
   | { t: 'for-people'; forPeople: ServerForPeopleShown }
+  | { t: 'device-key'; key: string }
+  | { t: 'device'; link: string; expires: number }
   | { t: 'done' };
 
 /** The server's answer: its name beside it (0645), or a refusal. */
 export type AddAnswer = (Answered & Named) | { t: 'refused'; message: string };
 
-const ANSWERS = new Set(['joining', 'claimed', 'people', 'words', 'settings', 'about', 'accounts', 'invited', 'given', 'ungiven', 'for-people', 'done']);
+const ANSWERS = new Set(['joining', 'claimed', 'people', 'words', 'settings', 'about', 'accounts', 'invited', 'given', 'ungiven', 'for-people', 'device-key', 'device', 'done']);
 
 /** What an identity signs for a request on a connection (0451): the protocol, the connection's handshake hash, its name. */
 const proofMessage = (hash: Buffer, name: string) => Buffer.concat([Buffer.from(`${SERVER_ADD_PROTOCOL}\0as\0`), hash, Buffer.from(name, 'utf8')]);
@@ -400,6 +406,9 @@ const request = z.discriminatedUnion('t', [
     limits: z.object({ workspaces: z.number().int().min(0).nullable(), bytes: z.number().int().min(0).nullable() }),
     as,
   }),
+  // 0702: the vouch and the settings' store are the server's to check (seats.ts there), as an approval's were.
+  z.object({ t: z.literal('device-key'), as }),
+  z.object({ t: z.literal('device'), vouched: z.unknown(), you: z.unknown().optional(), as }),
 ]);
 
 /** A request as received, saying whose it is, or null where it is not one. */

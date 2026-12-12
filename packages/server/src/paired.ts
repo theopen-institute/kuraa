@@ -27,6 +27,18 @@ import type { Accounts } from './accounts.js';
 import { GivenRefused, type GivenWorkspaces } from './given.js';
 import { ForPeopleRefused, type ForPeople } from './forPeople.js';
 
+/**
+ * The server made one of its people's devices (0702): by their holder, as their identity, from Your servers. Its key
+ * as theirs (their seat's, or one kept for them a while), then their identity's word for it taken, with a one-time
+ * link to make a passkey here, so their browsers sign in to it.
+ */
+export interface ServerDevices {
+  /** Whether this person may make it their device without a role here: in a workspace it holds (as a seat was). */
+  may(person: string): Promise<boolean>;
+  keyFor(person: string): Promise<string>;
+  make(person: CheckedIdentity, vouched: unknown, you: unknown): Promise<{ link: string; expires: number }>;
+}
+
 export interface PairedOptions {
   /** The server's folder: people.json kept there. */
   data: string;
@@ -57,6 +69,8 @@ export interface PairedOptions {
   accounts?: () => Accounts | null;
   /** The workspaces it gives its accounts' people (0698), where it keeps accounts as it runs. */
   given?: () => GivenWorkspaces | null;
+  /** Made one of its people's devices (0702), where its web side runs. */
+  devices?: () => ServerDevices | null;
   /** What it sets for its accounts' people (0699), where it keeps accounts as it runs. */
   forPeople?: () => ForPeople | null;
   /** Of the workspaces named (their own ids), how many it holds and the room they take: for 0699's limits. */
@@ -265,6 +279,7 @@ export class Paired {
       if ((await serverAdds()).identityOnly(r, me.id)) return { t: 'refused', message: IDENTITY_ONLY };
     }
     const role = this.people.roleOf(me.id);
+    if (r.t === 'device-key' || r.t === 'device') return this.device(r, me, role);
     if (r.t !== 'add') return this.answerAs(r, me, role);
     if (!r.link.trim().startsWith('kuraa-invite:')) return role ? { t: 'refused', message: 'that is not an invite link' } : { t: 'refused', message: NO_ROLE };
     const as = role ?? (await this.byAccount(r.link.trim(), me));
@@ -302,6 +317,24 @@ export class Paired {
     if (grant?.role !== 'server') return { refused: 'that is not an invite link for a server' };
     if (!(await a.keyOf(me.id, grant.granter))) return { refused: 'this server keeps the workspaces you own: that link was made by someone else' };
     return 'account';
+  }
+
+  /**
+   * Made one of their devices (0702): for its owner and admins, and anyone in a workspace it holds; as their identity
+   * (identityOnly), never a device of theirs.
+   */
+  private async device(r: Extract<AddRequest, { t: 'device-key' | 'device' }>, me: CheckedIdentity, role: ServerPeopleRole | null): Promise<AddAnswer> {
+    const d = this.o.devices?.();
+    if (!d) return { t: 'refused', message: 'this server serves no browsers: it cannot be one of your devices' };
+    if (!role && !(await d.may(me.id))) return { t: 'refused', message: 'you have no role here and are in none of the workspaces it holds' };
+    try {
+      if (r.t === 'device-key') return { t: 'device-key', key: await d.keyFor(me.id) };
+      const made = await d.make(me, r.vouched, r.you);
+      this.o.log?.(`people: ${me.name} made this server one of their devices`);
+      return { t: 'device', ...made };
+    } catch (e) {
+      return { t: 'refused', message: (e as Error).message };
+    }
   }
 
   /** The rest, each as an identity: a claim honoured; the people listed; anyone leaving; the owner's acts. */

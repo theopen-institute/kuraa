@@ -332,6 +332,12 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     dht: { port: o.dhtPort ?? PEER_PORT, ...(o.serveDht === false ? { ephemeral: true } : {}) },
     join: (link) => hub.hub.join(link),
     keyRevoked: (key) => hub.hub.keyRevoked(key),
+    // Made one of its people's devices (0702): their seat, with a one-time link for a passkey on its web side.
+    devices: () => seats && site ? {
+      may: async (person) => (await hub.hub.workspacesOf(person)).length > 0,
+      keyFor: (person) => seats!.deviceKey(person),
+      make: async (person, vouched, you) => site!.deviceLink(await seats!.makeDevice(person.id, vouched, you)),
+    } : null,
     release: o.version ?? null,
     log: o.log,
   });

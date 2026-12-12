@@ -3,13 +3,15 @@
 // held by it, with nothing typed on it; another is handed to it from People; removed, she leaves it, and it has no
 // owner.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { personKeys, readInviteLink, startHub, type Person, type RunningHub } from '../../host/test/kuraa-host.js';
 import { listServer, pairServer, peopleServer, startServer, type RunningServer } from '../src/index.js';
+import { SoftAuthenticator } from './softAuthenticator.js';
 
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;
 let testnet: Testnet;
@@ -72,6 +74,44 @@ async function server(): Promise<RunningServer> {
 
 type Shown = { key: string; name: string; newWorkspaces: boolean };
 
+const freePort = () => new Promise<number>((done) => {
+  const srv = createServer();
+  srv.listen(0, '127.0.0.1', () => {
+    const { port } = srv.address() as { port: number };
+    srv.close(() => done(port));
+  });
+});
+
+/** A server with its web side (0170): seats, and the sign-in page's routes, behind a proxy as a test is. */
+async function serverWithWeb(): Promise<RunningServer & { origin: string }> {
+  const staticDir = tmp('static');
+  mkdirSync(join(staticDir, 'assets'));
+  writeFileSync(join(staticDir, 'index.html'), '<!doctype html><title>Kuraa</title>');
+  writeFileSync(join(staticDir, 'auth.html'), '<!doctype html><title>Sign in</title>');
+  const s = await startServer({
+    data: tmp('data'), port: 0, peerPort: 0, dhtPort: 0, bootstrap: testnet.bootstrap as never, settings: { fixed: [], applied: {}, released: false },
+    web: { domain: 'localhost', behindProxy: true, port: await freePort(), staticDir, name: 'Field server', seatTimings: { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000 } },
+  });
+  running.push(s);
+  return Object.assign(s, { origin: s.web!.origin });
+}
+
+/** A browser on the server's page: its cookie, a passkey authenticator of its own, from an address of its own. */
+function browserAt(origin: string) {
+  let cookie = '';
+  const passkeys = new SoftAuthenticator();
+  const call = async <T = Record<string, unknown>>(path: string, body?: unknown): Promise<{ status: number; body: T }> => {
+    const headers: Record<string, string> = { accept: 'application/json', 'x-forwarded-for': '10.0.9.9', origin };
+    if (body !== undefined) headers['content-type'] = 'application/json';
+    if (cookie) headers.cookie = cookie;
+    const r = await fetch(origin + path, { method: body === undefined ? 'GET' : 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    const set = r.headers.get('set-cookie');
+    if (set) cookie = set.split(';')[0]!;
+    return { status: r.status, body: (await r.json()) as T };
+  };
+  return { call, passkeys };
+}
+
 describe('your servers (0442)', () => {
   it('paired on one computer, its owner, known on the other; takes a workspace made there with it ticked, and one handed from People; removed, left', async () => {
     const ada = await (await personKeys()).createPerson('Ada', join(tmp('person'), 'person.json'));
@@ -126,6 +166,43 @@ describe('your servers (0442)', () => {
     expect((await laptop.call<{ servers: Shown[] }>('/hub/api/servers')).body.servers).toEqual([]);
     expect((await laptop.call(`/hub/api/servers/${s.key}/add/${notes.body.workspace.id}`, { method: 'POST' })).status).toBe(404);
   }, 240_000);
+
+  it('made one of your devices (0702): vouched for as a device, a one-time link makes a passkey that signs a browser in', async () => {
+    const ada = await (await personKeys()).createPerson('Ada', join(tmp('person'), 'person.json'));
+    const laptop = await computer(ada, 'Laptop');
+    const s = await serverWithWeb();
+    const offer = await pairServer(s.data);
+    expect((await laptop.call('/hub/api/servers/pair', { method: 'POST', body: JSON.stringify({ code: offer.code }) })).status).toBe(201);
+
+    // Made one of her devices, from Your servers: a one-time link to its page.
+    const made = await laptop.call<{ link: string; expires: number }>(`/hub/api/servers/${s.key}/device`, { method: 'POST' });
+    expect([made.status, (made.body as { error?: string }).error]).toEqual([201, undefined]);
+    expect(made.body.link.startsWith(`${s.origin}/auth/device#`)).toBe(true);
+    const token = made.body.link.split('#')[1]!;
+    // Its seat's key vouched for as a device of hers, unmarked: not a key a server holds (0174), but hers as her phone's is.
+    const seats = s.web!.seats;
+    const seat = seats.byPerson(ada.id)!;
+    expect(seat).toMatchObject({ kind: 'vouched', name: 'Ada' });
+    const vouched = await seats.vouched(seat.id);
+    expect(vouched).toMatchObject({ id: ada.id, name: 'Ada' });
+    expect(vouched!.held).toBeUndefined();
+
+    // The link, opened in a browser: a passkey made there, which signs it in to her seat.
+    const b = browserAt(s.origin);
+    const asked = await b.call<{ ask: string; options: never; name: string }>('/auth/api/device', { token });
+    expect(asked.status).toBe(200);
+    expect(asked.body.name).toBe('Ada');
+    const finished = await b.call('/auth/api/device/finish', { ask: asked.body.ask, response: b.passkeys.create(asked.body.options, s.origin) });
+    expect(finished.status).toBe(200);
+    expect((await b.call<{ name: string; kind: string }>('/auth/api/me')).body).toMatchObject({ name: 'Ada', kind: 'vouched' });
+    // Once: the link is spent.
+    expect((await browserAt(s.origin).call('/auth/api/device', { token })).status).toBe(404);
+    // Made again (another browser): the same seat, its word given anew, another link.
+    const again = await laptop.call<{ link: string }>(`/hub/api/servers/${s.key}/device`, { method: 'POST' });
+    expect(again.status).toBe(201);
+    expect(again.body.link).not.toBe(made.body.link);
+    expect(seats.list().filter((e) => e.person === ada.id)).toHaveLength(1);
+  }, 120_000);
 
   it('its owner and admins (0451): the owner by `server pair`, an admin by the owner’s words; the admin’s new workspace held; the role handed on; an admin leaving', async () => {
     const keys = await personKeys();

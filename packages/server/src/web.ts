@@ -119,7 +119,7 @@ function keepAtMost<K, V>(map: Map<K, V>, key: K, value: V, most = PENDING_MOST)
  * once, were both refused, and their codes given up.
  */
 const counted = (path: string, method: string) =>
-  path === '/pair' ? method === 'POST' : /^\/(signin|join|recover|confirm|approve-here)(\/|$)/.test(path);
+  path === '/pair' ? method === 'POST' : /^\/(signin|join|recover|confirm|approve-here|device)(\/|$)/.test(path);
 /**
  * How lately someone must have shown it is them (signed in, or their passkey used again) to change how their seat is
  * signed in to: a passkey added or removed, a browser approved, a key kept. A page left open, or a cookie taken, is not
@@ -168,7 +168,12 @@ interface Asked {
   account?: true;
   /** A recovery in the browser, checked and waiting for its passkey (0453, H3): taken only once that is made. */
   recovery?: { events: unknown; seatVouch: unknown; present: unknown };
+  /** A passkey made by a server-device link (0702): the link, taken once the passkey is made. */
+  device?: string;
 }
+
+/** How long a link for a passkey on a server made your device is good for, unused (0702). */
+const DEVICE_LINK_MS = 60 * 60_000;
 
 /** The app's icon as the web client's build carries it (0141), shown before anyone is signed in. */
 const APP_ICONS = new Set(['/favicon.ico', '/apple-touch-icon.png']);
@@ -176,6 +181,8 @@ const APP_ICONS = new Set(['/favicon.ico', '/apple-touch-icon.png']);
 export class Web {
   private server: Server | null = null;
   private readonly pairings = new Map<string, Pairing>();
+  /** One-time links for a passkey on a seat made its person's device (0702), by the token the link carries. */
+  private readonly deviceLinks = new Map<string, { seat: string; created: number }>();
   private readonly asked = new Map<string, Asked>();
   private readonly tries = new Map<string, { n: number; since: number }>();
   /** The rooms' WebSockets passed on to seats: each one's seat, and the hash of the session that opened it. */
@@ -202,6 +209,23 @@ export class Web {
 
   private log(m: string): void {
     this.o.log?.(`web: ${m}`);
+  }
+
+  /**
+   * A one-time link for a passkey on `seat`, made its person's device by their holder (0702): opened in a browser of
+   * theirs, it makes a passkey there and signs that browser in, as no other way to their seat does without one.
+   */
+  deviceLink(seat: SeatEntry): { link: string; expires: number } {
+    const token = randomBytes(24).toString('base64url');
+    const created = Date.now();
+    keepAtMost(this.deviceLinks, token, { seat: seat.id, created });
+    return { link: `${this.o.origin}/auth/device#${token}`, expires: created + DEVICE_LINK_MS };
+  }
+
+  private deviceLinkOf(token: unknown): SeatEntry | null {
+    const d = typeof token === 'string' ? this.deviceLinks.get(token) : undefined;
+    if (!d || Date.now() - d.created > DEVICE_LINK_MS) return null;
+    return this.o.seats.get(d.seat);
   }
 
   async start(): Promise<AddressInfo> {
@@ -729,6 +753,28 @@ export class Web {
         await this.o.seats.addPasskey(seat.id, { ...passkey, ...(browser ? { present: browser } : {}) });
         await this.signIn(res, seat, req, false, { credential: passkey.id, made: true, ...(browser ? { present: browser } : {}) });
         this.log(`${seat.name} signed in, with a new passkey`);
+        return send(res, 200, { name: seat.name, credential: passkey.id });
+      }
+
+      // A passkey made by the link the holder gave, making this server one of their devices (0702): asked, then made.
+      if (path === '/device' && method === 'POST') {
+        const { token } = await readJson(req);
+        const seat = this.deviceLinkOf(token);
+        if (!seat) return send(res, 404, { error: 'This link was used already, or is too old: make this server one of your devices again, from the Kuraa app' });
+        const r = await this.registration(seat.name, seat);
+        Object.assign(this.asked.get(r.id)!, { device: token as string });
+        return send(res, 200, { ask: r.id, options: r.options, name: seat.name });
+      }
+      if (path === '/device/finish' && method === 'POST') {
+        const { ask, response } = await readJson(req);
+        if (typeof ask !== 'string') return send(res, 400, { error: 'Start again' });
+        const { asked, passkey } = await this.registered(ask, response, req);
+        const seat = this.deviceLinkOf(asked.device);
+        if (!seat || seat.id !== asked.seat) return send(res, 404, { error: 'This link was used already, or is too old: make this server one of your devices again, from the Kuraa app' });
+        this.deviceLinks.delete(asked.device!);
+        await this.o.seats.addPasskey(seat.id, passkey);
+        await this.signIn(res, seat, req, false, { credential: passkey.id, made: true });
+        this.log(`${seat.name} signed in, with a passkey made by the link their device gave`);
         return send(res, 200, { name: seat.name, credential: passkey.id });
       }
 

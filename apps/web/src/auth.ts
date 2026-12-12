@@ -346,6 +346,29 @@ function passkeyByLink(proof: string): void {
   );
 }
 
+/**
+ * `/auth/device#…`: this server made one of your devices by the device holding your identity (0702), which gave this
+ * link: a passkey made here signs this browser in to it, as on any of your devices, from now on. Good once, for an hour.
+ */
+function deviceLink(): void {
+  const token = location.hash.slice(1);
+  // The link's token is not kept in the address bar (or its history) once read.
+  history.replaceState(null, '', location.pathname + location.search);
+  const err = errorLine();
+  const make = button('Make a passkey', () => undefined, { primary: true, testid: 'auth-device-passkey' });
+  make.onclick = busy(make, err, async () => {
+    const { ask, options } = await call<{ ask: string; options: PublicKeyCredentialCreationOptionsJSON; name: string }>('/device', { token });
+    const response = await createPasskey(options);
+    await keptOrForgotten(options, response, () => call('/device/finish', { ask, response }));
+    intoApp();
+  });
+  show(
+    el('h1', { textContent: `${server.name} is one of your devices` }),
+    el('p', { className: 'muted', textContent: 'The Kuraa app made it one, and gave this link. Make a passkey for it on this device: it signs you in here with your fingerprint, face or screen lock from now on. Only if you asked for this link yourself.' }),
+    el('div', { className: 'stack' }, make, err),
+  );
+}
+
 /** `/auth/app#ask=…`: an app's ask, approved by the account's passkey (or for a move here, a new address's). */
 async function approveApp(): Promise<void> {
   const link = new URLSearchParams(location.hash.slice(1)).get('passkey');
@@ -924,6 +947,7 @@ void (async () => {
   // An invitation from this server's mail (0642), and the app's asks (0643): whether or not this browser is signed in here.
   if (location.pathname.startsWith('/auth/invitation')) return invitation();
   if (location.pathname.startsWith('/auth/app')) return approveApp();
+  if (location.pathname.startsWith('/auth/device')) return deviceLink();
   if (location.pathname.startsWith('/auth/account')) {
     if (!server.signedIn) return start();
     return account().catch(() => start());

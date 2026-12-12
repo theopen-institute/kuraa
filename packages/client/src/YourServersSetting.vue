@@ -19,6 +19,7 @@
 // and whether you paired it, how many others you did, and that the rest is done in the app on your computers.
 import { computed, onMounted, ref, shallowRef } from 'vue';
 import { askConfirm } from './ask.js';
+import { usePlatform } from './webPlatform.js';
 import ErrorBanner from './ErrorBanner.vue';
 import HelpTip from './HelpTip.vue';
 import YourServerSettings from './YourServerSettings.vue';
@@ -157,6 +158,7 @@ function open(s: YourServer) {
 /** Back to the list; what was said in the view goes with it. */
 function back() {
   openKey.value = null;
+  deviceLink.value = null;
   people.value = null;
   error.value = null;
   said.value = '';
@@ -216,6 +218,35 @@ async function refreshPeople(s: YourServer) {
   }
   // Its role there, and its name, as it now says (none: its owner and admins, and its settings, not shown; pair it again).
   servers.value = await props.hub.yourServers().catch(() => servers.value);
+}
+
+const platform = usePlatform();
+
+/** The one-time link for a passkey on the server just made one of your devices (0702), shown until the view closes. */
+const deviceLink = ref<{ key: string; link: string } | null>(null);
+const deviceCopied = ref(false);
+
+async function makeDevice(s: YourServer) {
+  if (!(await askConfirm(S.yourServers.makeDeviceAsk(s.name), S.yourServers.makeDeviceYes))) return;
+  deviceCopied.value = false;
+  await act(async () => {
+    const { link } = await props.hub.yourServerDevice(s.key);
+    deviceLink.value = { key: s.key, link };
+  });
+}
+
+/** Opened in the browser, as other addresses are (never in this window). */
+function openDeviceLink() {
+  if (!deviceLink.value) return;
+  const open = platform().get('open');
+  if (open) open.link(deviceLink.value.link);
+  else window.open(deviceLink.value.link, '_blank', 'noopener');
+}
+
+async function copyDeviceLink() {
+  if (!deviceLink.value) return;
+  await navigator.clipboard.writeText(deviceLink.value.link).catch(() => undefined);
+  deviceCopied.value = true;
 }
 
 function addAdmin(s: YourServer) {
@@ -310,6 +341,22 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
             <p v-if="people" class="muted">{{ S.yourServers.peopleAbout }}</p>
             <div v-if="people?.you === 'owner'" class="menu-actions">
               <button type="button" :disabled="busy" data-testid="your-server-add-admin" @click="addAdmin(shown)">{{ S.yourServers.addAdmin }}</button>
+            </div>
+          </section>
+          <!-- Made one of your devices (0702), for your browsers: a one-time link for a passkey there. -->
+          <h4 class="your-server-heading">{{ S.yourServers.deviceHeading }}</h4>
+          <section :data-testid="`your-server-device:${shown.key}`">
+            <p class="muted">{{ S.yourServers.deviceAbout(shown.name) }}</p>
+            <template v-if="deviceLink?.key === shown.key">
+              <p class="menu-facts">{{ S.yourServers.deviceLinkAbout }}</p>
+              <input class="device-link" readonly :value="deviceLink.link" :aria-label="S.yourServers.deviceHeading" data-testid="your-server-device-link" @focus="($event.target as HTMLInputElement).select()">
+              <div class="menu-actions">
+                <button type="button" data-testid="your-server-device-open" @click="openDeviceLink">{{ S.yourServers.deviceLinkOpen }}</button>
+                <button type="button" data-testid="your-server-device-copy" @click="copyDeviceLink">{{ deviceCopied ? S.yourServers.deviceLinkCopied : S.yourServers.deviceLinkCopy }}</button>
+              </div>
+            </template>
+            <div v-else class="menu-actions">
+              <button type="button" :disabled="busy" data-testid="your-server-make-device" @click="makeDevice(shown)">{{ S.yourServers.makeDevice }}</button>
             </div>
           </section>
           <!-- Its settings and how it stands (0638). -->

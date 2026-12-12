@@ -170,7 +170,8 @@ export class HostApi {
   createFolder(path: string) { return this.json('/api/folders', { method: 'POST', body: JSON.stringify({ path }) }); }
   /** Text added at a document's end, a paragraph of its own (0391: a `kuraa://add` link); made where it is not there. */
   appendToFile(path: string, text: string, by: { name: string; email: string } | null) { return this.json<{ path: string; changed: boolean }>('/api/files/append', { method: 'POST', body: JSON.stringify({ path, text, by }) }); }
-  createFile(path: string, content = '') { return this.json('/api/files', { method: 'POST', body: JSON.stringify({ path, content }) }); }
+  /** A new file; `private` (0687): read by its maker alone (and the owner, who reads everything: 0110). */
+  createFile(path: string, content = '', o: { private?: boolean } = {}) { return this.json('/api/files', { method: 'POST', body: JSON.stringify({ path, content, ...(o.private ? { private: true } : {}) }) }); }
   /** Rename or move a file or folder; for a document, `title` also gives it a new title (`to` may then equal `from`). */
   renameFile(from: string, to: string, title?: string) { return this.json('/api/files', { method: 'PATCH', body: JSON.stringify({ from, to, title }) }); }
   /** Delete a file or folder; `undo`, what puts it back while the host holds it (0397), null where it could not. */

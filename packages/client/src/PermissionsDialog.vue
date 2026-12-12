@@ -5,7 +5,7 @@
 // in (or the whole workspace) says: the nearest up the tree counts.
 //
 // - Who can read: a file's is who it is sent to (its space): everyone, or
-//   people and groups, always with you and never you alone; whoever may change
+//   people and groups, always with you, or you alone (0687); whoever may change
 //   it says, and once it has readers of its own, whoever chose them or the owner
 //   (0110). A folder's is who reads what is made in it, and its files that
 //   followed it; the workspace's admins say. The owner reads everything
@@ -40,7 +40,7 @@ let readWas = '';
 let writeWas = '';
 const key = (x: { mode: Mode; chosen: string[] }) => `${x.mode}:${[...x.chosen].sort().join(',')}`;
 const modeOf = (list: string[] | null) => (!list ? { mode: 'all' as Mode, chosen: [] } : list.length === 1 && list[0] === me.value ? { mode: 'me' as Mode, chosen: [] } : { mode: 'chosen' as Mode, chosen: list });
-/** Who reads it: everyone (as above), or those chosen; never you alone (0110), so one from before shows as chosen. */
+/** Who reads it: everyone (as above), or those chosen (you alone among them, 0687: a private file). */
 const readModeOf = (list: string[] | null) => (!list ? { mode: 'all' as Mode, chosen: [] } : { mode: 'chosen' as Mode, chosen: list });
 
 onMounted(async () => {
@@ -118,8 +118,9 @@ async function save() {
   }
   if (canRead.value && key(read.value) !== readWas) {
     const chosen = [...new Set(folder.value ? read.value.chosen : [you, ...read.value.chosen])];
-    if (read.value.mode === 'chosen' && (!chosen.length || (chosen.length === 1 && chosen[0] === you))) {
-      error.value = new Error(chosen.length ? S.readers.notYouAlone : S.permissions.chooseSomeone);
+    // You alone may be chosen (0687): kept out of the owner's file list, though the owner reads it (0110).
+    if (read.value.mode === 'chosen' && !chosen.length) {
+      error.value = new Error(S.permissions.chooseSomeone);
       return;
     }
     change.read = read.value.mode === 'all' ? null : chosen;

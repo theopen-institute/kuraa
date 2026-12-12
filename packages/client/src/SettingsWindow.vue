@@ -152,6 +152,8 @@ const emit = defineEmits<{
   openYours: [w: YourWorkspace];
   /** A file's or folder's permissions, to open (0069). */
   permissions: [path: string];
+  /** A file to open (0687: the owner's, left out of their file list). */
+  openFile: [path: string];
 }>();
 
 /** This device's features are Host's since 0485: a place asking for them (a component's) opens it there. */
@@ -384,6 +386,7 @@ function onEscape() {
             @delete="thenClose(() => emit('deleteWorkspace'))"
             @invite="thenClose(() => emit('invite'))"
             @permissions="(p) => thenClose(() => emit('permissions', p))"
+            @open="(p) => thenClose(() => emit('openFile', p))"
           />
           <!-- Host (0485): this device's features first, as they are changed here whoever runs the host; then the host's. -->
           <SettingsDevice

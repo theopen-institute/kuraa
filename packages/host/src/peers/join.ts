@@ -175,7 +175,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
   const welcomedBy = new Set<string>();
   let letGo = () => undefined as void;
   const welcomed = new Promise<void>((resolveWelcome, reject) => {
-    const timer = setTimeout(() => reject(new Error('Could not reach a device of the workspace: is one running, with syncing on?')), o.timeoutMs ?? 120_000);
+    const timer = setTimeout(() => reject(new Error('Could not reach a device of the workspace: is one running, with syncing on? If one is, the link may have been used or revoked: ask for a new one.')), o.timeoutMs ?? 120_000);
     let done = false;
     // Turned away (a revoked, used or expired link): another device may still
     // let this one in, so wait a little for one before saying why.

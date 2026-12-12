@@ -3,7 +3,8 @@
 // (deviceData.ts, 0319: run outputs, 0062), and git streams, any number at once. A channel's messages sent before the other end opens it wait there
 // until it does (protomux), and both ends open both as they connect.
 // The connection itself is Hyperswarm's: encrypted (Noise), and the other end
-// proved it holds the key it claims (`remotePublicKey`).
+// proved it holds the key it claims (`remotePublicKey`), or, connected under a key
+// of the week, signed for its device key over the connection (whose.ts, 0673).
 import { Duplex } from 'node:stream';
 import { randomBytes } from '../crypto.js';
 import Protomux, { type Channel, type Encoding, type Message } from 'protomux';
@@ -456,6 +457,8 @@ export interface LinkOptions {
   beforeLetIn?: number;
   /** Where to say what was not sent, or why the link was closed (0615). */
   log?(m: string): void;
+  /** The device key it is known by, where it said whose it is over a connection made under another (whose.ts, 0673). */
+  key?: string;
 }
 
 export class PeerLink {
@@ -531,7 +534,7 @@ export class PeerLink {
   private held = false;
 
   constructor(readonly conn: SwarmConnection, private readonly onClose: () => void, o: LinkOptions = {}) {
-    this.key = conn.remotePublicKey.toString('hex');
+    this.key = o.key ?? conn.remotePublicKey.toString('hex');
     this.beforeLetIn = o.beforeLetIn ?? BEFORE_LET_IN;
     this.log = o.log ?? (() => undefined);
     this.mux = Protomux.from(conn);

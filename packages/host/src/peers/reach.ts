@@ -44,6 +44,8 @@ interface Dialler {
 export interface ReachContext {
   /** The node's swarm, once there is one. */
   swarm(): Dialler | null;
+  /** The keys a device may be under on the DHT (node.ts, dhtKeysOf: a member's of the week, 0673). */
+  dhtKeysOf(device: string): string[];
   closing(): boolean;
   myKey(): string;
   /** The node's workspace's id. */
@@ -93,11 +95,12 @@ export class Reaching {
   dial(key: string): void {
     const swarm = this.ctx.swarm();
     if (!swarm || this.ctx.closing() || key === this.ctx.myKey() || this.ctx.links().has(key) || this.dialling.has(key)) return;
-    const pk = Buffer.from(key, 'hex');
-    swarm.joinPeer(pk);
+    // Under its key of the week, a member (0673): this week's and last, as clocks may disagree near a week's end.
+    const pks = this.ctx.dhtKeysOf(key).map((k) => Buffer.from(k, 'hex'));
+    for (const pk of pks) swarm.joinPeer(pk);
     const t = setTimeout(() => {
       this.dialling.delete(key);
-      swarm.leavePeer(pk);
+      for (const pk of pks) swarm.leavePeer(pk);
     }, this.ctx.dialMs() ?? DIAL_MS);
     t.unref();
     this.dialling.set(key, t);
@@ -112,7 +115,7 @@ export class Reaching {
     const swarm = this.ctx.swarm();
     for (const [key, t] of this.dialling) {
       clearTimeout(t);
-      swarm?.leavePeer(Buffer.from(key, 'hex'));
+      for (const k of this.ctx.dhtKeysOf(key)) swarm?.leavePeer(Buffer.from(k, 'hex'));
     }
     this.dialling.clear();
   }

@@ -52,6 +52,7 @@ import { Saying } from './saying.js';
 import { Welcomes } from './welcomes.js';
 import { Hearing } from './hearing.js';
 import { Inbox } from './inbox.js';
+import { whose } from './whose.js';
 import { stepTimer, type StepTimer } from '../slowSteps.js';
 
 export interface NodeOptions {
@@ -467,6 +468,7 @@ export class PeerNode {
     // Finding the devices again, and what it reaches of this node.
     this.reaching = new Reaching({
       swarm: () => this.swarm,
+      dhtKeysOf: (device) => this.dhtKeysOf(device),
       closing: () => this.closing,
       myKey: () => this.myKey,
       workspace: () => this.ws.id,
@@ -488,6 +490,7 @@ export class PeerNode {
     this.connections = new Connections({
       myKey: () => this.myKey,
       key: () => this.key,
+      dhtKeysOf: (device) => this.dhtKeysOf(device),
       closing: () => this.closing,
       links: () => this.links,
       identity: this.identity,
@@ -1207,10 +1210,30 @@ export class PeerNode {
     return this.closing || (this.removedKeys.has(key) && !this.comingBack.has(key));
   }
 
+  /**
+   * A connection made. Through the DHT, it is known by whose it says it is first (whose.ts, 0673: a member is there
+   * under a key of the week), and judged again by that key; this layer's own are made under the device key already.
+   */
   private connected(conn: SwarmConnection): void {
-    const key = conn.remotePublicKey.toString('hex');
+    if (this.connections.isOwn(conn)) return this.linkUp(conn, conn.remotePublicKey.toString('hex'));
     // Through the DHT: gone quiet (its keepalives stop) counts as gone, as for this layer's own (QUIET_MS).
-    if (!this.connections.isOwn(conn)) (conn as unknown as { setTimeout?(ms: number): void }).setTimeout?.(QUIET_MS);
+    (conn as unknown as { setTimeout?(ms: number): void }).setTimeout?.(QUIET_MS);
+    conn.on('error', () => undefined);
+    void whose(conn, this.key).then((key) => {
+      const under = conn.remotePublicKey.toString('hex');
+      const gone = (conn as unknown as { destroyed?: boolean }).destroyed;
+      if (!key || gone || this.closing || (key !== under && (key === this.myKey || this.refuse(key) || this.connections.keepsOwn(key) || this.o.direct?.(key) === false))) return void conn.destroy();
+      this.linkUp(conn, key);
+    });
+  }
+
+  /** The keys a device may be under on the DHT: its own. */
+  private dhtKeysOf(device: string): string[] {
+    return [device];
+  }
+
+  /** A link on a connection, to the device whose it is (`key`). */
+  private linkUp(conn: SwarmConnection, key: string): void {
     this.links.get(key)?.close();
     // So many not let in yet at once (0112): past that, the one waiting longest makes way, as a device that is in is let in
     // at its hello, a moment after connecting.
@@ -1247,6 +1270,7 @@ export class PeerNode {
       // Joining: its welcome, and all its records, come from a device it has not let in yet (welcomed).
       beforeLetIn: this.o.joining ? Infinity : BEFORE_LET_IN,
       log: (m) => this.o.log(m),
+      key,
     });
     this.links.set(key, link);
     // One message at a time, in the order sent: a room message never overtakes the hello before it. A device sending

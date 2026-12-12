@@ -13,6 +13,7 @@ import { body, given } from './input.js';
 import { HttpError } from './errors.js';
 import { personFileOf } from './host.js';
 import type { PersonHere } from './person-scope.js';
+import type { MoveInPending } from './peers/holder.js';
 import { callAccount, forgetAccount, keepAccount, keptAddress, offerYou, readAccount, serverInfo, serverOrigin } from './serverAccount.js';
 import { isHexKey } from './peers/shapes.js';
 
@@ -144,18 +145,47 @@ export const accountRoutes: Route<PersonHere>[] = [
     const p = await keys.readPerson();
     if (!p) throw new HttpError(404, 'Your identity is not on this device');
     if (!keys.holdsIdentity(p)) throw new keys.IdentityKeyNeeded();
+    const signing = (await keys.signingKey()).publicKey.toString('hex');
+    const finish = async (m: MoveInPending): Promise<void> => {
+      const you = withoutSeal(await youSource(host));
+      const done = await callAccount<{ event: unknown }>(m.server, '/move-in/finish', { id: m.id, offer: m.offer, name: p.name, device: { signing, name: await deviceName(host) }, ...(you ? { you } : {}) });
+      await keysDo(async () => void (await keys.movedAway(done.event, m.key)));
+      await keys.keepMoveInPending(null);
+      await keepAccount(personFileOf(host), { server: m.server, email: m.email });
+      await personChanged(host);
+      host.person.accountServer?.();
+      host.log(`your identity was moved to an account on ${m.server} (0611)`);
+      send(res, 200, { person: await hostPerson(host) });
+    };
+    // A move begun before whose answer was lost (0702, M9): finished first, as the server may keep your identity already
+    // (it answers the same move again), so that this device and the server never both hold it.
+    const pending = await keys.moveInPending();
+    if (pending) {
+      try {
+        return await finish(pending);
+      } catch (e) {
+        // Never finished there (too long ago, or refused): this device holds it still, and the move starts afresh.
+        if (!(e instanceof HttpError) || e.status >= 500) throw e;
+        await keys.keepMoveInPending(null);
+      }
+    }
+    // The log gathered first (principle 4): a device behind its identity's log follows it before it moves it.
+    if (keys.behindLog(p, await host.person.identityLog(p.id))) throw new HttpError(409, 'Your identity changed on another device: wait for this one to catch up, then move it');
     const start = await callAccount<{ id: string; key: string; email: string }>(origin, '/move-in/start', { grant });
     if (typeof start.id !== 'string' || !isHexKey(start.key) || typeof start.email !== 'string') throw new HttpError(502, `${origin} did not make a key to move your identity to`);
     const offer = await keys.identityAct(`move your identity to ${new URL(origin).hostname}`, async () => keys.moveOffer(await keys.unlocked(p), start.key, await keysKept(host, p.id)));
-    const signing = (await keys.signingKey()).publicKey.toString('hex');
-    const you = withoutSeal(await youSource(host));
-    const done = await callAccount<{ event: unknown }>(origin, '/move-in/finish', { id: start.id, offer, name: p.name, device: { signing, name: await deviceName(host) }, ...(you ? { you } : {}) });
-    await keysDo(async () => void (await keys.movedAway(done.event, start.key)));
-    await keepAccount(personFileOf(host), { server: origin, email: start.email });
-    await personChanged(host);
-    host.person.accountServer?.();
-    host.log(`your identity was moved to an account on ${origin} (0611)`);
-    send(res, 200, { person: await hostPerson(host) });
+    const m: MoveInPending = { server: origin, id: start.id, key: start.key, email: start.email, offer };
+    // Kept before the server is asked, so that a lost answer is asked for again.
+    await keys.keepMoveInPending(m);
+    try {
+      await finish(m);
+    } catch (e) {
+      if (e instanceof HttpError && e.status < 500) {
+        await keys.keepMoveInPending(null);
+        throw e;
+      }
+      throw new HttpError(502, `${new URL(origin).hostname} did not answer: try again, to finish moving your identity there`);
+    }
   }),
   // The bridge back, from the server's control to yours, by a grant: the server gives this device the keys it kept, and
   // this device moves your identity from them to a key of its own (by your recovery key first, where the server kept that

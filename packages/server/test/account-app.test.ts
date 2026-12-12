@@ -186,6 +186,17 @@ describe('accounts in the app', { timeout: 60_000 }, () => {
       const { proof } = await browser.prove('ada@example.org');
       return browser.made<{ code: string }>(proof, null, { app: id });
     }, s.server);
+    // Its last answer lost (0702, M9): the server keeps the identity, the laptop still holds its key, and says to try again.
+    const finish = s.accounts.moveInFinish.bind(s.accounts);
+    s.accounts.moveInFinish = async (b) => {
+      await finish(b);
+      throw new Error('the answer lost');
+    };
+    expect((await call(laptop, '/api/person/account/move-in', { server: s.server, grant: moveIn })).status).toBe(502);
+    expect(await s.accounts.list()).toMatchObject([{ person: made!.id }]);
+    expect((await identityOf(laptop))?.keyHere).toBeTruthy();
+    // Tried again: the move begun is finished, the server giving the same move back, and the laptop lets its key go.
+    s.accounts.moveInFinish = finish;
     expect((await call(laptop, '/api/person/account/move-in', { server: s.server, grant: moveIn })).status).toBe(200);
     expect(await identityOf(laptop)).toMatchObject({ id: made!.id, keyHere: null });
     expect(await s.accounts.list()).toMatchObject([{ email: 'ada@example.org', person: made!.id, passkeys: 1 }]);

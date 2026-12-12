@@ -159,6 +159,11 @@ export interface PersonInfo {
      * until you confirm it is you (`sayName`), or do anything else with your identity here.
      */
     nameToSay?: boolean;
+    /**
+     * When a move of your identity from this device's key, which this device never made, was seen (0702, M6): its key
+     * is kept here and the move not followed, until you stop it (`stopMove`) or recover your identity.
+     */
+    movedWithout?: number;
   } | null;
   /**
    * Your signing keys the workspaces know of (this computer's among them), each a device of yours (0433): the names
@@ -282,6 +287,11 @@ export interface PersonShell {
   move(words: string): Promise<DeviceAsking | string>;
   /** Keep your identity on this device alone (0454: copied to several before), moved to a key made here. An error message, or null. */
   keepHere(): Promise<string | null>;
+  /**
+   * Stop a move of your identity this device never made (0702, M6): a move of its own at the same place, so neither
+   * counts until you recover your identity with your recovery key. An error message, or null.
+   */
+  stopMove(): Promise<string | null>;
   /**
    * Remove one of your devices by revoking its signing key (0433); `elsewhere`: it may be in someone else's hands, so
    * each workspace it is in gets a new secret. An error message, or null.

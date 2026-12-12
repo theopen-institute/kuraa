@@ -869,7 +869,7 @@ const personRoutes: Route<PersonHere>[] = [
     if (!keys.holdsIdentity(p)) throw new keys.IdentityKeyNeeded();
     await askByWords(host, res, typed, 'move', {
       read: (line) => keys.readMoveRequest(line),
-      reply: (r) => keys.identityAct(`move your identity to ${r.name}`, async () => JSON.stringify(keys.moveOffer(await keys.unlocked(p), r.key, await keysKept(host, p.id, [r.signing])))),
+      reply: (r) => keys.identityAct(`move your identity to ${r.name}`, async () => JSON.stringify(await keys.moveOffer(await keys.unlocked(p), r.key, await keysKept(host, p.id, [r.signing])))),
       finish: async (to, last) => {
         if (last === undefined) throw new HttpError(400, wrongPlace('device', 'move'));
         await keysDo(async () => void (await keys.movedAway((JSON.parse(last) as { event?: unknown }).event, to.key)));
@@ -924,6 +924,18 @@ const personRoutes: Route<PersonHere>[] = [
     await keys.identityAct('keep your identity on this device alone', () => keysDo(async () => void (await keys.keepOnlyHere(keep))));
     await personChanged(host);
     host.log('your identity is kept on this device alone now, with a key made here (0454)');
+    send(res, 200, { person: await hostPerson(host) });
+  }),
+  // A move of your identity this device never made, from the key it holds (0702, M6): stopped by a move of its own at
+  // the same place, a dispute, so the one who took the key acts as no one until you recover it with your recovery key.
+  route('POST', '/api/person/stop-move', async ({ host, res }) => {
+    const before = await hostPerson(host);
+    if (!before.identity?.movedWithout) throw new HttpError(404, 'No move of your identity was made without this device');
+    const keys = await personKeys(host);
+    const keep = await keysKept(host, before.identity.id);
+    await keys.identityAct('stop a move of your identity this device never made', () => keysDo(async () => void (await keys.stopMove(keep))));
+    await personChanged(host);
+    host.log('a move of your identity this device never made, stopped by one of its own: in dispute until it is recovered (0702)');
     send(res, 200, { person: await hostPerson(host) });
   }),
   route('POST', '/api/person/revoke', async ({ host, req, res }) => {

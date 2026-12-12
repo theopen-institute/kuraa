@@ -344,7 +344,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const { code } = await x.a.approveMoveIn(ask.id, proof, key);
     const start = await x.a.moveInStart({ grant: { ask: ask.id, code, secret } });
     expect(start.email).toBe('ada@example.org');
-    const offer = moveOffer(mine, start.key, [own.publicKey]);
+    const offer = await moveOffer(mine, start.key, [own.publicKey], holder);
     const { event } = await x.a.moveInFinish({ id: start.id, offer, name: 'Ada', device: { signing: own.publicKey, name: 'Laptop' } });
     const after = await movedAway(event, start.key, holder);
     expect(after.secretKey).toBeNull();
@@ -395,7 +395,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const key = passkey();
     const { code } = await x.a.approveMoveIn(ask.id, (await prove(x, 'ada@example.org')).proof, key);
     const start = await x.a.moveInStart({ grant: { ask: ask.id, code, secret } });
-    const { event } = await x.a.moveInFinish({ id: start.id, offer: moveOffer(mine, start.key, [own.publicKey]), name: 'Ada', device: { signing: own.publicKey, name: 'Laptop' } });
+    const { event } = await x.a.moveInFinish({ id: start.id, offer: await moveOffer(mine, start.key, [own.publicKey], holder), name: 'Ada', device: { signing: own.publicKey, name: 'Laptop' } });
     await movedAway(event, start.key, holder);
     const account = (await x.a.byCredential(key.id))!.account;
     const out = await x.a.moveOutStart({ grant: await granted(x, account, 'move-out', mine.id) });

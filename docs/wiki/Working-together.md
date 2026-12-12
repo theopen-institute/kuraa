@@ -228,7 +228,11 @@ signs from then on is no one's ([0066](../decisions/0066-permissions-without-a-c
 the devices the old key removed, none ticked: tick any you did not remove yourself (whoever had the key may have) and
 it is yours again. A recovery tells each of your servers at once, so they refuse the old key, and ends with the
 credentials your devices share (reMarkable, Zotero, a backup's token, a voice service), each with what to change where
-it was made, as the lost device had them too. A device removed as lost or stolen is said so in its revocation, so every
+it was made, as the lost device had them too. Where the device keeping your identity sees it moved by a move it
+never made (someone with its key moving it to a key of theirs), it does not follow: it keeps the key, and You says so,
+with **Stop the move**, which makes a move of its own at the same place, so neither counts and whoever made the other
+cannot act as you, until you recover your identity with your recovery key, which outweighs any move
+([0702](../decisions/0702-one-holder-and-devices.md)). A move it made itself, cut short and seen later, it follows. A device removed as lost or stolen is said so in its revocation, so every
 device of every workspace it was in gives that workspace a new secret, not only the computer it was removed from. If
 the recovery key was used twice (a copy of it stolen), your devices settle which recovery is yours: each says which it
 saw, and the one more of them saw counts, each device only for a recovery that keeps it and no server's seat at all; if

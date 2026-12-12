@@ -331,5 +331,21 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
     if (now && was && now !== was) void ctx.loadHub();
   });
 
-  return { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, openYours, copyYours, removeWorkspace, deleteWorkspace, renameWorkspace };
+  /**
+   * Send a copy… (0699): the open workspace's files and settings as a zip, saved where the person says (the app's save
+   * dialog, a phone's share sheet, a browser's downloads), once they are told what it holds and what it does not.
+   */
+  async function sendCopy() {
+    const w = ctx.workspace();
+    if (!w) return;
+    if (!(await askConfirm(S.menu.sendCopyAsk(w.name), S.menu.sendCopySave))) return;
+    try {
+      const data = await api.value.workspaceCopy();
+      await ctx.shell().platform?.get('save')?.save({ name: `${w.name}.zip`, type: 'application/zip', data });
+    } catch (e) {
+      fail(e);
+    }
+  }
+
+  return { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, openYours, copyYours, removeWorkspace, deleteWorkspace, renameWorkspace, sendCopy };
 }

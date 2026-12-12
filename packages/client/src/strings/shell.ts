@@ -278,6 +278,13 @@ export const shellStrings = {
     lastVersion: (t: string) => `Last version ${t}`,
     versionDetails: (hash: string) => `Latest version: ${hash}`,
     renameWorkspace: 'Rename workspace…',
+    /** A copy of the workspace to send to someone outside it (0699). */
+    sendCopy: 'Send a copy…',
+    sendCopyTitle: 'Save a copy of its files, to send to someone who is not in it',
+    sendCopyAbout: 'A zip of its files as everyone in it has them, with its settings, for someone who is not in it. Not its history, the files of private spaces, or who is in it.',
+    sendCopyAsk: (name: string) =>
+      `Save a copy of ${quote(name)} to send? It holds its files as everyone in it has them now, and its settings (its name, codes and sources, and what it imported from other workspaces). It does not hold its history, the files of private spaces, or who is in it and their devices.`,
+    sendCopySave: 'Save copy…',
     renameWorkspaceTitle: 'Rename this workspace for everyone in it',
     removeWorkspace: 'Remove this device from this workspace…',
     removeWorkspaceTitle: 'Stop syncing it on this computer; the folder stays unless you choose to move it to the Trash',

@@ -243,6 +243,11 @@ function isDocument(host: Host, path: string): boolean {
   }
 }
 
+/** A workspace's name as a file's and its folder's in a zip (0699): what no system takes in a name made something else. */
+export function copyName(name: string): string {
+  return name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/^[.\s]+|[.\s]+$/g, '').slice(0, 100) || 'Workspace';
+}
+
 function requireRunning(host: Host, hint = ''): void {
   if (!host.runner.enabled) throw new HttpError(403, `Running code is turned off on this host.${hint}`);
 }
@@ -265,6 +270,23 @@ const workspaceRoutes: Route[] = [
   route('PATCH', '/api/workspace/name', async ({ host, req, res }) => {
     const b = await readChecked(req, body({ name: opaque, by: opaque }));
     send(res, 200, { name: await host.rename(b.name, personOf(b.by) ?? undefined) });
+  }),
+
+  // A copy to send (0699): its files as everyone in it has them (the branch's last commit, what is open committed
+  // first) and its settings (.kuraa/) with them, under a folder of its name, as a zip. Not its history, nor a space's
+  // files (on refs of their own, never on a branch: spaces.ts), nor who is in it (.git/kuraa).
+  route('GET', '/api/workspace/copy', async ({ host, res }) => {
+    await host.serial(() => host.commitAll());
+    const head = await host.git.head();
+    const tree = head ? await host.git.treeAt(head) : null;
+    if (!tree) throw new HttpError(409, 'There is nothing in it to copy yet');
+    const name = copyName((await host.refreshName()) ?? host.name);
+    const bytes = await host.git.zip(tree, name);
+    res.writeHead(200, {
+      'content-type': 'application/zip', 'content-length': bytes.length, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
+      'content-disposition': contentDisposition(`${name}.zip`),
+    });
+    res.end(bytes);
   }),
 
   // Components: which engines and formats are on. Set by the host's flags; the app only shows them.

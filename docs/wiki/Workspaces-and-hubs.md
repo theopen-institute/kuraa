@@ -20,12 +20,20 @@ new workspaces go in `~/Kuraa Workspaces` (or `--workspaces <folder>`), and **Op
 any folder on the computer. A folder that is a copy of a workspace that syncs (copied from another computer, sent by
 someone, or a duplicate of one on your list) is never opened as the device it was copied from: Kuraa asks first, and
 opens it as this computer's own copy where you are in that workspace, else as a workspace of your own that syncs with
-no one ([0696](../decisions/0696-a-copied-folder-is-not-that-device.md)). A workspace Kuraa makes keeps its history
-(its git folder) beside its folder rather than in it, on the same disk (in `Histories` beside Kuraa's list of workspaces,
-or in a hidden `.kuraa` folder at the top of another disk), the folder holding a small `.git` file that points to it: a
-folder zipped or sent carries its files, not its history, keys or who is in it. A folder moved by hand is followed when
-it is next opened, a duplicate is asked about and given a history of its own, and a workspace deleted takes its history
-back into its folder before it goes to the Trash ([0698](../decisions/0698-a-workspaces-history-beside-its-folder.md)).
+no one ([0696](../decisions/0696-a-copied-folder-is-not-that-device.md)). A workspace Kuraa makes, joins or copies
+keeps its git folder (its history, settings and what this computer keeps for it) beside its folder rather than in it,
+on the same disk: in `~/.kuraa/repositories` on the computer's own disk, or in `.kuraa/<account>/repositories` at the
+top of another disk, the folder holding a small `.git` file that points to it. Workspaces made before then are moved
+over as they open, unless another Kuraa on the computer has them open; a repository someone keeps themselves (one whose
+first commit is not Kuraa's) is left as it is. A folder zipped or sent carries its files, not its history, keys or who
+is in it. A folder moved by hand is followed when it is next opened (on a Mac, a bookmark finds it after a move or a
+rename on its disk); one that cannot be found asks *Where did it go?*, with **Find it…** or **Take it off the list**
+(its history then goes to the Trash). A duplicate is asked about and given a history of its own, and a workspace
+deleted takes its history back into its folder before it goes to the Trash
+([0698](../decisions/0698-a-workspaces-history-beside-its-folder.md)). **Send a copy…** (Settings › Workspace) saves a
+zip of a workspace's files and settings to send to someone not in it: never its history, the files of private spaces,
+or who is in it ([0699](../decisions/0699-send-a-copy.md)). `pnpm dev` keeps its own repositories beside its
+workspaces (`KURAA_REPOSITORIES`).
 A workspace in a folder iCloud Drive, Dropbox, Google Drive or OneDrive
 keeps in sync says so, as those services hold back its files while they upload them (it can take
 minutes to open), and **Move it…** moves it into that folder (0103). Creating one says each step as it goes, with

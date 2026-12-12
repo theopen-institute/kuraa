@@ -124,11 +124,22 @@ function featuresInOf(e: Record<string, Kept>): Record<string, Record<string, Re
   return Object.keys(out).length ? out : undefined;
 }
 
-/** A setting as kept: its value, and when it was set (ms since 1970, by the computer that set it). */
-interface Kept {
+/**
+ * A setting as kept: its value, and when it was set (ms since 1970, by the computer that set it); and, since 0673, the
+ * key of yours that set it and its signature (`settingsSaidText`), with, where one signature says a whole change (a
+ * browser's, through its seat), the hashes of every setting it changed (`batch`).
+ */
+export interface Kept {
   value: unknown;
   at: number;
+  by?: string;
+  sig?: string;
+  batch?: string[];
 }
+
+/** The most settings one signature says (0673). */
+export const MOST_BATCH = 1000;
+const HASH = /^[0-9a-f]{64}$/;
 
 /**
  * Each feature's settings for you, assembled from what the file keeps of them: by feature, each key with its value
@@ -249,7 +260,15 @@ const KEYS = Object.keys(CHECKS) as (keyof typeof CHECKS)[];
 
 /** A setting kept, or undefined where the file's entry is not one. */
 function kept(v: unknown): Kept | undefined {
-  return isObject(v) && typeof v.at === 'number' && Number.isFinite(v.at) && 'value' in v ? { value: v.value, at: v.at } : undefined;
+  if (!isObject(v) || typeof v.at !== 'number' || !Number.isFinite(v.at) || !('value' in v)) return undefined;
+  const out: Kept = { value: v.value, at: v.at };
+  // Who said it (0673), where it is of its form: else as if unsigned.
+  if (isHexKey(v.by) && isSignature(v.sig)) {
+    const batch = v.batch;
+    if (batch === undefined) Object.assign(out, { by: v.by, sig: v.sig });
+    else if (Array.isArray(batch) && batch.length > 0 && batch.length <= MOST_BATCH && batch.every((h) => typeof h === 'string' && HASH.test(h))) Object.assign(out, { by: v.by, sig: v.sig, batch: batch as string[] });
+  }
+  return out;
 }
 
 /** The file's text as its entries; what is not JSON, or not an object, is none. */
@@ -268,6 +287,12 @@ function entries(textOf: string): Record<string, Kept> {
   }
   return out;
 }
+
+/** The file's entries as kept, each with who said it where it says (0673): for them to be judged (settingsTaken.ts). */
+export const readEntries = (textOf: string): Record<string, Kept> => entries(textOf);
+
+/** Entries as the file keeps them. */
+export const entriesText = (e: Record<string, Kept>): string => stable(e);
 
 /** Your settings from the file's text: each one kept and of its kind; the rest passed over. */
 export function readYou(textOf: string): YouSettings {
@@ -352,7 +377,9 @@ export function mergeYouFile(_base: string, a: string, b: string): MergeResult {
       out[k] = (p ?? q)!;
       continue;
     }
-    out[k] = p.at !== q.at ? (p.at > q.at ? p : q) : stable(p.value) >= stable(q.value) ? p : q;
+    // The later; dated alike, by the value and then who said it (0673), so that every device takes the same.
+    const [pv, qv] = [stable(p.value), stable(q.value)];
+    out[k] = p.at !== q.at ? (p.at > q.at ? p : q) : pv !== qv ? (pv > qv ? p : q) : stable(p) >= stable(q) ? p : q;
   }
   return { text: stable(out), conflicts: 0 };
 }
@@ -436,6 +463,16 @@ export function readSealedEntries(textOf: string): Record<string, SealedEntry> {
     if (e) out[name] = e;
   }
   return out;
+}
+
+/**
+ * A credential's or a server's entry as kept (0661), by the setting's name; undefined where the name is neither, or the
+ * entry is of no form.
+ */
+export function sealedEntryOf(name: string, x: Kept): SealedEntry | undefined {
+  if (name.startsWith(CREDENTIAL_PREFIX)) return CREDENTIAL_NAME.test(name.slice(CREDENTIAL_PREFIX.length)) ? sealedEntry(x, MOST_SEALED) : undefined;
+  if (name.startsWith(SERVER_PREFIX)) return SERVER_KEY.test(name.slice(SERVER_PREFIX.length)) ? sealedEntry(x, MOST_SERVER) : undefined;
+  return undefined;
 }
 
 /** The setting a credential's entry is kept as (and signed by, 0661). */
@@ -597,6 +634,26 @@ export function readSettingsSigned(textOf: string): { since: number; by: string;
 export function changeSettingsSigned(textOf: string, said: { since: number; by: string; sig: string }, at: number): string {
   const e = entries(textOf);
   e[SETTINGS_SIGNED] = { value: { since: said.since, by: said.by, sig: said.sig }, at: Math.max(at, (e[SETTINGS_SIGNED]?.at ?? 0) + 1) };
+  return stable(e);
+}
+
+/**
+ * `settings-all-signed` (0673): since when your computers sign every setting they write, as `settings-signed` says it
+ * for what they seal (`settingsAllSignedText`). An entry of any other kind unsigned and dated from then on is a seat's,
+ * or a Kuraa's from before, and is not taken.
+ */
+export const ALL_SIGNED = 'settings-all-signed';
+
+/** Since when every setting is signed, as kept, and who said it; null where none is. */
+export function readSettingsAllSigned(textOf: string): { since: number; by: string; sig: string } | null {
+  const v = entries(textOf)[ALL_SIGNED]?.value;
+  return isObject(v) && Number.isSafeInteger(v.since) && (v.since as number) > 0 && isHexKey(v.by) && isSignature(v.sig) ? { since: v.since as number, by: v.by, sig: v.sig } : null;
+}
+
+/** The file with since when every setting is signed said, at `at`. */
+export function changeSettingsAllSigned(textOf: string, said: { since: number; by: string; sig: string }, at: number): string {
+  const e = entries(textOf);
+  e[ALL_SIGNED] = { value: { since: said.since, by: said.by, sig: said.sig }, at: Math.max(at, (e[ALL_SIGNED]?.at ?? 0) + 1) };
   return stable(e);
 }
 
@@ -813,4 +870,25 @@ export function changeBackups(textOf: string, change: readonly BackupChange[], a
     e[k] = { value, at: Math.max(at, (e[k]?.at ?? 0) + 1) };
   }
   return stable(e);
+}
+
+// ---------------------------------------------------------------------------
+// Who may write which (0673)
+
+/**
+ * A setting's kind, as your computers judge who wrote it (settingsTaken.ts):
+ * - `proof`: the settings key's entries and the times your computers sign from, each carrying its own proof, checked
+ *   where it is read (settingsKeys.ts, settingsSigned.ts); a seat writes a browser's box key, signed by its present key,
+ *   and asks for a new key (0660);
+ * - `sealed`: a credential or a server, signed in its value by the computer that sealed it (0661);
+ * - `held`: a workspace of yours and who holds it (0376), which a seat says of the workspaces it holds (0583);
+ * - `said`: every other, your settings themselves and any kind a newer Kuraa adds: taken only as a key of yours signed it.
+ */
+export type SettingKind = 'proof' | 'sealed' | 'held' | 'said';
+
+export function settingKind(name: string): SettingKind {
+  if (name === KEY_NOW || name === KEY_ANEW || name === SETTINGS_SIGNED || name === ALL_SIGNED || name.startsWith(KEY_FOR_PREFIX) || name.startsWith(BOX_PREFIX)) return 'proof';
+  if (name.startsWith(CREDENTIAL_PREFIX) || name.startsWith(SERVER_PREFIX)) return 'sealed';
+  if (name.startsWith(WORKSPACE_PREFIX) || name.startsWith(HOLDER_PREFIX)) return 'held';
+  return 'said';
 }

@@ -118,7 +118,7 @@ export interface ServerSettingsShown {
   accounts: boolean;
   accountDomains: string[];
   accountsByInvitation: boolean;
-  /** The workspaces of the people with accounts here kept here too (0695); none from a server before it. */
+  /** The workspaces of the people with accounts here kept here too (0697); none from a server before it. */
   accountsKeepWorkspaces?: boolean;
   mailFrom: string | null;
   smtp: ServerSmtpShown | null;

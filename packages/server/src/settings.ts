@@ -24,7 +24,7 @@ export interface ServerSettings {
   accountDomains?: string[];
   /** Accounts made only by those its owner invites (0642). */
   accountsByInvitation?: boolean;
-  /** The workspaces of the people with accounts kept here, as its owner's and admins' are (0695). */
+  /** The workspaces of the people with accounts kept here, as its owner's and admins' are (0697). */
   accountsKeepWorkspaces?: boolean;
   mailFrom?: string;
   /** An smtp:// or smtps:// address, its user and password in it. Never said back to the app, only where it goes. */

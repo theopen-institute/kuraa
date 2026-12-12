@@ -13,7 +13,7 @@
 // - So is its name (0645): each answer says it as it is now (a server's new --name, domain or address, once it starts
 //   with it), and the entry takes it where it differs, on every computer of yours; one from a server that says none
 //   stays as its pairing words gave it.
-// - The server keeping your identity (0611), where it keeps its accounts' workspaces too (0695): kept here as yours with
+// - The server keeping your identity (0611), where it keeps its accounts' workspaces too (0697): kept here as yours with
 //   no role, marked `account`, without words; your workspaces handed to it (hub-accountServer.ts), each once (`handed`),
 //   so one whose owner took it out is not handed again.
 import { hkdf } from './crypto.js';
@@ -49,13 +49,13 @@ export interface YourServer extends ServerLine {
    * before may have changed them, which the recovery does not undo.
    */
   recovered?: number;
-  /** It keeps your identity and the workspaces you own (0695): handed them without a role there. */
+  /** It keeps your identity and the workspaces you own (0697): handed them without a role there. */
   account?: true;
-  /** The workspaces (their own ids) handed to it as it keeps your identity (0695): each once. */
+  /** The workspaces (their own ids) handed to it as it keeps your identity (0697): each once. */
   handed?: string[];
 }
 
-/** The most workspaces an entry says it was handed (0695): past it, the earliest let go of. */
+/** The most workspaces an entry says it was handed (0697): past it, the earliest let go of. */
 const HANDED_MOST = 2000;
 
 /** A server as a page is shown it. */
@@ -67,7 +67,7 @@ export interface ServerShown {
   role: ServerPeopleRole | null;
   /** Your identity was recovered since you last looked at its owner and admins (0473 M9): look again. */
   recovered: boolean;
-  /** It keeps your identity, and the workspaces you own (0695). */
+  /** It keeps your identity, and the workspaces you own (0697). */
   account: boolean;
 }
 
@@ -381,7 +381,7 @@ export class YourServers {
   }
 
   /**
-   * The server keeping your identity, where it keeps the workspaces you own too (0695): kept among yours, marked so, with
+   * The server keeping your identity, where it keeps the workspaces you own too (0697): kept among yours, marked so, with
    * no words (it vouches for this device already); new workspaces going to it where it was not kept before. Not where
    * your settings are not open here, or this computer waits for their key: null.
    */
@@ -392,11 +392,11 @@ export class YourServers {
     if (before?.account && before.at === line.at) return before;
     const s: YourServer = before ? { ...before, at: line.at, account: true } : { name: line.name, key: line.key, at: line.at, newWorkspaces: true, paired: Date.now(), account: true };
     await o.store.changeServers({ [s.key]: sealServer(o.key, s) });
-    this.o.log(`your servers: ${s.name} keeps your identity and your workspaces (0695)`);
+    this.o.log(`your servers: ${s.name} keeps your identity and your workspaces (0697)`);
     return s;
   }
 
-  /** It no longer keeps your workspaces as your identity's (0695): the mark taken off, what it was handed remembered. */
+  /** It no longer keeps your workspaces as your identity's (0697): the mark taken off, what it was handed remembered. */
   async notAccount(serverKey: string): Promise<void> {
     const o = await this.open();
     const s = o?.servers.find((x) => x.key === serverKey);
@@ -406,7 +406,7 @@ export class YourServers {
     await o.store.changeServers({ [s.key]: sealServer(o.key, rest) });
   }
 
-  /** A workspace (its own id) handed to the server keeping your identity (0695), not to be handed again. */
+  /** A workspace (its own id) handed to the server keeping your identity (0697), not to be handed again. */
   async markHanded(serverKey: string, workspace: string): Promise<void> {
     const o = await this.open();
     const s = o?.servers.find((x) => x.key === serverKey);
@@ -414,7 +414,7 @@ export class YourServers {
     await o.store.changeServers({ [s.key]: sealServer(o.key, { ...s, handed: [...(s.handed ?? []), workspace].slice(-HANDED_MOST) }) });
   }
 
-  /** The server keeping your identity, as kept (0695): null where none is kept so. */
+  /** The server keeping your identity, as kept (0697): null where none is kept so. */
   async accountServer(): Promise<YourServer | null> {
     return (await this.open())?.servers.find((x) => x.account) ?? null;
   }
@@ -434,7 +434,7 @@ export class YourServers {
    */
   async remove(serverKey: string): Promise<{ left: boolean }> {
     const { store, s, person } = await this.one(serverKey);
-    // The server keeping your identity (0695): kept while it does, as it would be kept again.
+    // The server keeping your identity (0697): kept while it does, as it would be kept again.
     if (s.account && !s.role) throw new HttpError(409, 'It keeps your identity, so it stays on your list while it does: untick New workspaces to hand it no more');
     const { askServer } = await talk();
     let left = !s.role;

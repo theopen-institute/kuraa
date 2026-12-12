@@ -144,7 +144,7 @@ export interface WebSideOptions {
    * passkey made on its page (0643). Mail by SMTP (`--smtp`, `--mail-from`), or a test's mailer; addresses only at `domains`
    * (`--account-domains`), or any.
    */
-  accounts?: { smtp?: string; mailFrom?: string; domains?: string[]; mailer?: Mailer; /** Only those its owner invites (0642). */ byInvitation?: boolean; /** Their workspaces kept here too (0695). */ keepWorkspaces?: boolean };
+  accounts?: { smtp?: string; mailFrom?: string; domains?: string[]; mailer?: Mailer; /** Only those its owner invites (0642). */ byInvitation?: boolean; /** Their workspaces kept here too (0697). */ keepWorkspaces?: boolean };
   /** Tests: how pushes are sent, in place of Apple's service. */
   pushSender?: PushSender;
   /** Tests: how soon a seat stops unused, and its hosts' timings. */
@@ -368,7 +368,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
           mail = smtp;
           send = smtp.send;
         }
-        // Their workspaces kept here too (0695): said to the app with where this server listens for them.
+        // Their workspaces kept here too (0697): said to the app with where this server listens for them.
         const keepsAt = a.keepWorkspaces ? (await serverAdds()).addKeyPair(signing.secretKey).publicKey.toString('hex') : undefined;
         accounts = new Accounts({ file: join(data, 'accounts.json'), mail: send, serverKey: key, name, origin, domains: a.domains, ...(a.byInvitation ? { byInvitation: true } : {}), ...(keepsAt ? { keepsAt } : {}), log: o.log });
         o.log?.(`web: accounts are on${a.domains?.length ? `, for addresses at ${a.domains.join(', ')}` : ''}${a.byInvitation ? ', by invitation alone' : ''}${keepsAt ? ', their workspaces kept here too' : ''}: identities kept here, in its control`);

@@ -45,7 +45,7 @@ export interface PersonScope {
   deviceName(): Promise<string>;
   /**
    * The server keeping your identity kept among your servers, where it keeps your workspaces too, and handed those you
-   * own (0695), in the background. None on a host on its own, which keeps no servers of yours.
+   * own (0697), in the background. None on a host on its own, which keeps no servers of yours.
    */
   accountServer?(): void;
 }

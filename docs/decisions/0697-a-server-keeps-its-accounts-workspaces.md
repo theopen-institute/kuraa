@@ -1,4 +1,4 @@
-# 0695 · A server keeps the workspaces of the people whose identities it keeps
+# 0697 · A server keeps the workspaces of the people whose identities it keeps
 
 > Builds on [0611](0611-server-held-identities.md)'s accounts (server control), [0642](0642-people-added-by-a-servers-owner.md)'s
 > invitations and allowed domains, and [0638](0638-a-servers-settings-from-the-app.md)'s settings; widens who may hand a

@@ -113,7 +113,7 @@ const change = computed<YourServerSettingsChange>(() => {
   if (!fixed('accounts') && f.accounts !== s.accounts) c.accounts = f.accounts;
   if (!fixed('accountDomains') && domains(f.accountDomains).join(',') !== s.accountDomains.join(',')) c.accountDomains = domains(f.accountDomains);
   if (!fixed('accountsByInvitation') && f.accountsByInvitation !== s.accountsByInvitation) c.accountsByInvitation = f.accountsByInvitation;
-  // Not offered by a server before 0695, which says nothing of it.
+  // Not offered by a server before 0697, which says nothing of it.
   if (s.accountsKeepWorkspaces !== undefined && !fixed('accountsKeepWorkspaces') && f.accountsKeepWorkspaces !== s.accountsKeepWorkspaces) c.accountsKeepWorkspaces = f.accountsKeepWorkspaces;
   const mailFrom = f.mailFrom.trim();
   if (!fixed('mailFrom') && mailFrom !== (s.mailFrom ?? '')) c.mailFrom = mailFrom || null;

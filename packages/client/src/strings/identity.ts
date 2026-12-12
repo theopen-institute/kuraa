@@ -365,7 +365,7 @@ export const identityStrings = {
     /** Your role on a server (0451), beside its name; none (it said so, or it was paired before 0456): pair it again. */
     role: (role: 'owner' | 'admin' | null) => (role === 'owner' ? 'owner' : role === 'admin' ? 'admin' : 'not paired'),
     noRoleAbout: 'This server no longer counts you as its owner or an admin: pair it again to hand it workspaces.',
-    /** The server keeping your identity, where it keeps the workspaces you own too (0695): in place of a role. */
+    /** The server keeping your identity, where it keeps the workspaces you own too (0697): in place of a role. */
     account: 'keeps your identity',
     accountAbout: 'This server keeps your identity, and the workspaces you own: your devices hand it each one, once.',
     newWorkspacesAccount: 'Hand it each workspace you own. A workspace you take it out of is not handed again',

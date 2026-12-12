@@ -41,7 +41,7 @@ export interface YourServer {
   role: 'owner' | 'admin' | null;
   /** Your identity was recovered since you last looked at its owner and admins (0473 M9): look again. */
   recovered?: boolean;
-  /** It keeps your identity, and the workspaces you own (0695): handed them with no role there. */
+  /** It keeps your identity, and the workspaces you own (0697): handed them with no role there. */
   account?: boolean;
 }
 
@@ -108,7 +108,7 @@ export interface YourServerSettings {
   accounts: boolean;
   accountDomains: string[];
   accountsByInvitation: boolean;
-  /** The workspaces of the people with accounts here kept here too (0695); none from a server before it. */
+  /** The workspaces of the people with accounts here kept here too (0697); none from a server before it. */
   accountsKeepWorkspaces?: boolean;
   mailFrom: string | null;
   smtp: { host: string; port: number; user: string; secure: boolean; password: boolean } | null;

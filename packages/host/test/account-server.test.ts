@@ -1,4 +1,4 @@
-// The server keeping your identity, where it keeps your workspaces too (0695), as your app hands them: kept among your
+// The server keeping your identity, where it keeps your workspaces too (0697), as your app hands them: kept among your
 // servers as it says so (`/auth/api/info`), unmarked when it no longer does or keeps your identity no longer; each
 // workspace you own handed once, none you do not own, none it is in already; the rest left for the next run where it is
 // not reached; none with New workspaces unticked.
@@ -80,7 +80,7 @@ function keeper(o: { origin: string | null; servers: YourServers; workspaces: Wo
 
 const w = (entry: string, o: Partial<WorkspaceHeld> = {}): WorkspaceHeld => ({ entry, id: `id-${entry}`, name: entry, owned: true, servers: new Set(), ...o });
 
-describe('the server keeping your identity, as your app hands it your workspaces (0695)', () => {
+describe('the server keeping your identity, as your app hands it your workspaces (0697)', () => {
   it('kept among your servers and handed each workspace you own once; none you do not own, none it is in', async () => {
     const origin = await web(() => ({ key: SERVER, name: 'Ours', accounts: { domains: null, byInvitation: false, passkeys: true, keeps: { at: AT } } }));
     const { kept, servers } = yours();

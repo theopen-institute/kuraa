@@ -299,7 +299,7 @@ passkey on that device; then **Open Kuraa** takes them to *Sign in with a server
 filled in (or, once a workspace there has them in, they sign in in the browser). A passcode's mail has no link: the
 passcode is typed on the page that asked for it.
 
-**Their workspaces kept there too** ([0695](../decisions/0695-a-server-keeps-its-accounts-workspaces.md)): with **Keep
+**Their workspaces kept there too** ([0697](../decisions/0697-a-server-keeps-its-accounts-workspaces.md)): with **Keep
 the workspaces of people with accounts** set in Accounts (or `--accounts-keep-workspaces`), each person with an account
 there has every workspace they own kept on the server, as its owner's are, without being its owner or an admin. Their
 app lists the server under Your servers as *keeps your identity* and hands it each workspace they own that syncs, once:

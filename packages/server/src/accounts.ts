@@ -185,7 +185,7 @@ export interface AccountsOptions {
   /** Accounts made only by those its owner invited (0642: `--accounts-by-invitation`, or set from the app). */
   byInvitation?: boolean;
   /**
-   * The workspaces of the people with accounts kept here too (0695: `--accounts-keep-workspaces`, or set from the app):
+   * The workspaces of the people with accounts kept here too (0697: `--accounts-keep-workspaces`, or set from the app):
    * the DHT key the server listens on for them, said to the app (`offered`) so it hands them there.
    */
   keepsAt?: string;
@@ -314,13 +314,13 @@ export class Accounts {
     return !!(await this.ofPerson(person));
   }
 
-  /** Whether its account's people have their workspaces kept here too (0695). */
+  /** Whether its account's people have their workspaces kept here too (0697). */
   get keepsWorkspaces(): boolean {
     return !!this.o.keepsAt;
   }
 
   /**
-   * Whether a signing key is an account's person's here (0695): their identity's present key, or a device of theirs this
+   * Whether a signing key is an account's person's here (0697): their identity's present key, or a device of theirs this
    * server vouched for (or a move here named). False where the server keeps no account for the identity.
    */
   async keyOf(person: string, key: string): Promise<boolean> {

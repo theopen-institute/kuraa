@@ -487,7 +487,7 @@ export class Hub {
   /** Your settings key, from one computer of yours to another (0454). */
   private settingsKeys: SettingsKeys | null = null;
   private yoursTimer: ReturnType<typeof setInterval> | undefined;
-  /** The server keeping your identity kept among your servers and handed your workspaces (0695), hourly. */
+  /** The server keeping your identity kept among your servers and handed your workspaces (0697), hourly. */
   private accountTimer: ReturnType<typeof setInterval> | undefined;
   private readonly accountServer: AccountServer;
   private readonly errors = new Map<string, string>();
@@ -882,7 +882,7 @@ export class Hub {
       // A new secret, a new name, you taken out: said within minutes, without waiting for anything else to change.
       this.yoursTimer = setInterval(() => void this.yours?.note(), 5 * 60_000);
       this.yoursTimer.unref?.();
-      // The server keeping your identity (0695): a minute after your settings open, its workspaces open by then; hourly after.
+      // The server keeping your identity (0697): a minute after your settings open, its workspaces open by then; hourly after.
       if (!this.o.server) {
         this.accountTimer = setInterval(() => void this.accountServer.run(), 60 * 60_000);
         this.accountTimer.unref?.();
@@ -890,7 +890,7 @@ export class Hub {
       if (!this.newerData) {
         void this.you.start().then(() => {
           this.person.nameIdentity();
-          // The server keeping your identity (0695), once your workspaces have had a minute to open and sync.
+          // The server keeping your identity (0697), once your workspaces have had a minute to open and sync.
           if (!this.o.server) setTimeout(() => void this.accountServer.run(), 60_000).unref?.();
         }).catch((e: Error) => this.youFailed(e));
       }
@@ -1734,7 +1734,7 @@ export class Hub {
   }
 
   /**
-   * The workspaces here that sync, as `me` is in them (0695: handed to the server keeping your identity): whether you own
+   * The workspaces here that sync, as `me` is in them (0697: handed to the server keeping your identity): whether you own
    * each (its policy founded, you its owner), and the servers in it.
    */
   private async workspacesHeld(me: string): Promise<WorkspaceHeld[]> {

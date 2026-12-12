@@ -179,7 +179,7 @@ function setNew(s: YourServer, on: boolean) {
   void act(async () => void (await props.hub.setYourServer(s.key, { newWorkspaces: on })));
 }
 
-/** Its role there; or, with none, that it keeps your identity (0695), else that it counts you no longer. */
+/** Its role there; or, with none, that it keeps your identity (0697), else that it counts you no longer. */
 const roleTag = (s: YourServer) => (!s.role && s.account ? S.yourServers.account : S.yourServers.role(s.role));
 const roleTitle = (s: YourServer) => (s.role ? undefined : s.account ? S.yourServers.accountAbout : S.yourServers.noRoleAbout);
 

@@ -1,4 +1,4 @@
-// The workspaces of a server's accounts' people (0695): where it keeps them, someone whose identity it keeps hands it a
+// The workspaces of a server's accounts' people (0697): where it keeps them, someone whose identity it keeps hands it a
 // workspace they own, as its owner or an admin would, with no role there; a link someone else granted is refused, as is
 // anything from them where it keeps no workspaces of its accounts', and from anyone with no account here. The app is
 // told where to hand them (`offered.keeps`).
@@ -72,7 +72,7 @@ async function serverKeeping(people: Person[], o: { keeps: boolean; devices?: st
   return { a, paired, joined, at };
 }
 
-describe('a server keeping its accounts’ workspaces (0695)', () => {
+describe('a server keeping its accounts’ workspaces (0697)', () => {
   it('takes a workspace its account’s person owns, by their link for a server; refuses one someone else granted', async () => {
     const keys = await personKeys();
     const ada = await keys.createPerson('Ada', join(tmp('ada-id'), 'person.json'));

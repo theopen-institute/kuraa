@@ -11,7 +11,7 @@
 //   restarted and a workspace let go of by its owner (changing them, and letting one go, as their identity).
 // - Its name as it is now, beside each answer (0645): what its line would carry, a new name taking effect as it starts.
 // - Its accounts (0642): listed to its owner and admins; someone invited by its owner, as their identity.
-// - The workspaces of its accounts' people (0695), where it keeps them: each handed by its person, as an owner's or an
+// - The workspaces of its accounts' people (0697), where it keeps them: each handed by its person, as an owner's or an
 //   admin's is, by a link for a server that person granted (the workspace's owner's, which its devices check).
 // - No one paired: it takes workspaces by `server join` alone, run from its shell, as it always did.
 import { randomBytes } from 'node:crypto';
@@ -272,7 +272,7 @@ export class Paired {
   }
 
   /**
-   * A workspace handed over by someone with no role here (0695): taken where the server keeps their identity and the
+   * A workspace handed over by someone with no role here (0697): taken where the server keeps their identity and the
    * workspaces of its accounts' people, and the link for a server was granted by them (their identity's key, or a device
    * of theirs it vouched for), so it is for a workspace they own (the workspace's devices let a server in only by its
    * owner's link). Null where they have no account here, or it keeps no workspaces of its accounts'.

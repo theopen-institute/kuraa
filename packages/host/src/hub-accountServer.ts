@@ -1,4 +1,4 @@
-// The server keeping your identity, where it keeps the workspaces you own too (docs/decisions/0695): kept among your
+// The server keeping your identity, where it keeps the workspaces you own too (docs/decisions/0697): kept among your
 // servers, and handed each workspace you own that it does not hold, as Add a server… would hand it, but with no words
 // typed and no role there (the server takes a link for a server you granted, by your account).
 //
@@ -34,7 +34,7 @@ export interface AccountServerPort {
   log(m: string): void;
 }
 
-/** The DHT key a server listens on for workspaces handed to it, where it keeps its accounts' (0695); else null. */
+/** The DHT key a server listens on for workspaces handed to it, where it keeps its accounts' (0697); else null. */
 export function keepsAt(accounts: unknown): string | null {
   const at = (accounts as { keeps?: { at?: unknown } } | null)?.keeps?.at;
   return isHexKey(at) ? at : null;
@@ -96,7 +96,7 @@ export class AccountServer {
       try {
         await this.p.give(s.key, w.entry);
         await servers.markHanded(s.key, w.id);
-        this.p.log(`[${w.entry}] handed to ${s.name}, which keeps your identity (0695)`);
+        this.p.log(`[${w.entry}] handed to ${s.name}, which keeps your identity (0697)`);
       } catch (e) {
         // Not reached: the rest wait for the next run, not each its own wait. Refused: said, and tried again next run.
         this.p.log(`[${w.entry}] not handed to ${s.name}: ${(e as Error).message}`);

@@ -42,7 +42,7 @@ export interface HubPersonPort {
   deviceName(): Promise<{ name: string; chosen: boolean }>;
   /** Where new workspaces go, following the person's name where it does (0402). */
   rootFollowsPerson(): void;
-  /** The server keeping your identity kept among your servers, and handed your workspaces (0695), in the background. */
+  /** The server keeping your identity kept among your servers, and handed your workspaces (0697), in the background. */
   accountServer(): void;
   log(m: string): void;
 }

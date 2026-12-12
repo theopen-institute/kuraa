@@ -86,6 +86,7 @@ export class Identity {
       who: (list) => this.who(list),
       devices: () => this.devices(),
       revokedLinks: () => this.revokedLinks(),
+      cutKeys: () => this.cutKeys(),
       isHeld: (key) => this.isHeld(key),
       present: () => this.present,
       makePolicy: (op, key) => this.makePolicy(op, key),
@@ -1176,5 +1177,14 @@ export class Identity {
 
   setJoinedLink(link: string): Promise<void> {
     return this.settings.setJoinedLink(link);
+  }
+
+  /** The devices that let this one in, held back until another shows them in (0670: config.ts, heldBack). */
+  heldBack(): Promise<string[]> {
+    return this.settings.heldBack();
+  }
+
+  setHeldBack(keys: string[]): Promise<void> {
+    return this.settings.setHeldBack(keys);
   }
 }

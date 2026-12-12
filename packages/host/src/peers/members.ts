@@ -448,6 +448,43 @@ export class Members {
     return this.secretAnewFor(r.subject);
   }
 
+  /** Leavings looked at already here (leftHere), by their policy operation's hash. */
+  private readonly left = new Set<string>();
+
+  /**
+   * Someone took themselves out (0670). Their device made the secret anew as they left (removePerson), but a device then
+   * out makes no secret that counts (policyOrder.ts), so the secret their devices know stayed the one the others find
+   * each other by. Made anew here, by a device still in, unless one was made since their leaving by a device still in
+   * (as for a lost device: lostHere). Whether it was made.
+   */
+  async leftHere(): Promise<boolean> {
+    const id = this.node.identity;
+    if ((await id.removed()).includes(this.node.myKey)) return false;
+    const entries = await id.policyEntries();
+    const fresh = [...entries].filter(([hash, e]) => !this.left.has(hash) && e.op.t === 'revoke' && e.op.group === WORKSPACE);
+    if (!fresh.length) return false;
+    const { policy } = await this.node.policy();
+    const me = (await this.node.me())?.id ?? null;
+    let records: MemberRecord[] | null = null;
+    let anew = false;
+    for (const [hash, e] of fresh) {
+      this.left.add(hash);
+      const op = e.op;
+      if (op.t !== 'revoke') continue;
+      // Their own: signed by a key of the person taken out. One taken out by another made the secret anew themselves.
+      if (op.who === me || policy.role(op.who) || (await id.personOfKey(e.signer)) !== op.who) continue;
+      records ??= await id.records();
+      const made = records.find((r) => r.kind === 'policy' && r.subject === hash);
+      if (!made || (await id.secretSince(made))) continue;
+      anew = true;
+    }
+    if (!anew) return false;
+    await this.node.newSecret();
+    this.node.log('peers: someone took themselves out of the workspace; its secret was made anew, so their devices no longer find the others');
+    await this.node.membersChanged();
+    return true;
+  }
+
   /** Joins that lost a race for a link for one person, looked at already here (racedHere). */
   private readonly raced = new Set<string>();
 

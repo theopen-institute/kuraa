@@ -143,9 +143,10 @@ button.sets-chip { cursor: pointer; padding-right: var(--sp-8); }
 .sets-new { border-bottom: 0; }
 /* Typed and not yet made (0388): as it will be, a little faint, nothing in it to press. */
 .sets-row.sets-adding { opacity: 0.6; pointer-events: none; }
-/* Added here a moment ago (0388): kept at the foot, out of the list's order, so marked. */
+/* Added here a moment ago (0388): kept at the top under the field (0681), out of the list's order, so marked, a dashed
+   line where the list's own order starts. */
 .sets-row.sets-fresh { background: color-mix(in srgb, var(--accent) 7%, transparent); }
-.sets-row.sets-fresh:not(.sets-fresh + .sets-fresh) { border-top: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent); }
+.sets-row.sets-fresh:not(:has(+ .sets-fresh)) { border-bottom: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent); }
 /* Finished (0165): faint, its title struck through; its box as clear as any, to uncheck it. */
 .sets-row.sets-row-finished > .sets-cell:not(.sets-check), .sets-row.sets-row-finished > .sets-body { opacity: 0.5; }
 .sets-row.sets-row-finished .sets-item-title input { text-decoration: line-through; }

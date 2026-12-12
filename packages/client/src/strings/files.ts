@@ -44,6 +44,8 @@ export const filesStrings = {
     newFile: 'New file',
     referencesLeft: (paths: string[]) => `Moved. ${listOf(paths)} ${paths.length === 1 ? 'still points' : 'still point'} to the old place: ${paths.length === 1 ? 'it is' : 'they are'} not yours to change.`,
     newFileMenu: (where: string) => `New file${where}…`,
+    /** A document read by its maker alone (0687), made at once. */
+    newPrivateMenu: (where: string) => `New private file${where}`,
     /** The space below the files, with none yet: its menu has a new file or folder. */
     space: 'New file or folder…',
     newFolderMenu: (where: string) => `New folder${where}…`,

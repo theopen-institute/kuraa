@@ -1,5 +1,8 @@
 # 0110 · The owner, and the workspace's servers, read everything
 
+*Since [0687](0687-new-private-file.md):* *Only you* is allowed again (New private file), the owner still reading it;
+the owner's file list leaves out files whose readers do not include them.
+
 **Status: built.** Changes who reads a space ([0066](0066-permissions-without-a-centre.md),
 [0072](0072-ranks-devices-and-changes-not-kept.md)), who changes a space's readers, and what a server
 reads ([0099](0099-servers.md)). [0073](0073-encrypted-spaces.md) (spaces a device holds without

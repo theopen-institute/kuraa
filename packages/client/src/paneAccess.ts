@@ -47,16 +47,21 @@ export function usePaneAccess(ctx: PaneAccessContext) {
   const sharedWithDevices = ref(false);
   /** Whether that has been answered for the open workspace (until then it may be shared, and have rules). */
   const sharedKnown = ref(false);
+  /** Whether this person owns the open workspace (0110): their New private file is theirs alone, and says nothing (0687). */
+  const youOwn = ref(false);
   async function checkShared() {
     const asked = api.value;
     try {
       const peers = await asked.peers();
       if (asked !== api.value) return;
       sharedWithDevices.value = peers.enabled;
+      const people = peers.enabled ? peers.people : null;
+      youOwn.value = !!people?.owner && people.owner === people.people.find((p) => p.you)?.id;
       sharedKnown.value = true;
     } catch {
       if (asked !== api.value) return;
       sharedWithDevices.value = false;
+      youOwn.value = false;
       sharedKnown.value = true;
     }
   }
@@ -171,9 +176,10 @@ export function usePaneAccess(ctx: PaneAccessContext) {
   // Whether it syncs with other devices: asked of each workspace as it opens.
   watch([api, ctx.ready], () => {
     sharedWithDevices.value = false;
+    youOwn.value = false;
     sharedKnown.value = false;
     if (ctx.ready.value) void checkShared();
   }, { immediate: true });
 
-  return { sharedWithDevices, sharedKnown, checkShared, loadAllAccess, linkOf, linkAct, readOnlyIn, readOnly };
+  return { sharedWithDevices, sharedKnown, youOwn, checkShared, loadAllAccess, linkOf, linkAct, readOnlyIn, readOnly };
 }

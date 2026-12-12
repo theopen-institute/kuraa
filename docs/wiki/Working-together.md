@@ -79,7 +79,7 @@ what has its own). The file list marks what fewer read (a lock) or fewer may cha
 Workspace settings' **Permissions** lists them all. A permission about something private names it
 by a hash, so members who cannot see it do not learn its path.
 
-**Who can read a file**: everyone in the workspace, only you, or people and groups. A file read by fewer is kept in a *space*: a
+**Who can read a file**: everyone in the workspace, only you (and the owner), or people and groups. A file read by fewer is kept in a *space*: a
 history of its own in the repository (`refs/spaces/…`), which devices send only to the devices
 of the people who may read it, so no one else's device ever has it, nor its history. On your
 device its files lie in the folder with the rest, marked with a lock in the file list, and kept
@@ -87,6 +87,13 @@ out of plain git's way (`.git/info/exclude`). A folder read by fewer holds a spa
 changing who reads it moves nothing, sends its history to whoever is added, and sends nothing new to
 whoever is taken out (0072). Code run for a document cannot see files fewer people read than the
 document, and nothing of a space goes to a personal backup.
+
+**New private file**, in ＋'s menu (right-click ＋) and a folder's, makes a document only you read, in a space of its
+own from the start, so nothing of it, not even its name, reaches anyone else; add people later with its
+**Permissions…** ([0687](../decisions/0687-new-private-file.md)). The workspace's owner still reads it, as they read
+everything, which the app says the first time (until you tick **Don't show this again**) and beside the file after
+("Only you and the owner can read this document"). The owner's file list leaves out files whose readers do not
+include them, to keep it tidy: Workspace settings lists them under **Not in your file list**, each with **Open**.
 
 **Who is in** is a signed policy every device holds alike, so no device takes
 a removal from someone who is not an admin. Whoever makes a workspace is its first admin, and its

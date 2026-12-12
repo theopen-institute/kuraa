@@ -693,6 +693,14 @@ export class Peers {
     return this.paths.spaceForNew(path);
   }
 
+  privateSpace(): Promise<string> {
+    return this.paths.privateSpace();
+  }
+
+  notListed(paths: readonly string[]): Promise<Set<string>> {
+    return this.paths.notListed(paths);
+  }
+
   whyNotMove(from: string, isFolder: boolean): Promise<string | null> {
     return this.paths.whyNotMove(from, isFolder);
   }

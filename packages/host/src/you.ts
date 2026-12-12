@@ -18,6 +18,11 @@ export interface YouSettings {
   color?: string;
   /** Formats whose formatting as you type you turned off, by id. */
   editorsOff?: string[];
+  /**
+   * Exceptions to `editorsOff` (0662): by workspace (as `personFeaturesIn` names them), each format's formatting as you
+   * type on or off there. One setting, the later change winning whole.
+   */
+  editingIn?: Record<string, Record<string, boolean>>;
   /** Features you hid, by id. */
   featuresHidden?: string[];
   /**
@@ -157,18 +162,26 @@ const shortcuts = (v: unknown): Record<string, string> | undefined =>
   (isObject(v) ? Object.fromEntries(Object.entries(v).filter(([id, k]) => id.length <= 200 && typeof k === 'string' && k.length <= 60).slice(0, 1000)) as Record<string, string> : undefined);
 
 /** Features switched on or off (0417 §10): each a feature's id and true or false; the rest passed over. */
-const switched = (v: unknown): Record<string, boolean> | undefined => (isObject(v) ? Object.fromEntries(Object.entries(v).filter(([id, on]) => FEATURE_ID.test(id) && typeof on === 'boolean')) as Record<string, boolean> : undefined);
+const switchedBy = (idOk: (id: string) => boolean) => (v: unknown): Record<string, boolean> | undefined => (isObject(v) ? Object.fromEntries(Object.entries(v).filter(([id, on]) => idOk(id) && typeof on === 'boolean')) as Record<string, boolean> : undefined);
+const switched = switchedBy((id) => FEATURE_ID.test(id));
 
-/** Exceptions to a person's features (0657): by workspace id (at most 200 characters, 500 of them), each workspace's switches; one with none dropped. */
-const switchedIn = (v: unknown): Record<string, Record<string, boolean>> | undefined => {
+/**
+ * Exceptions to a person's features (0657) or to formatting as you type (0662): by workspace id (at most 200 characters,
+ * 500 of them), each workspace's switches; one with none dropped.
+ */
+const switchedInBy = (idOk: (id: string) => boolean) => (v: unknown): Record<string, Record<string, boolean>> | undefined => {
   if (!isObject(v)) return undefined;
   const out: Record<string, Record<string, boolean>> = {};
+  const each = switchedBy(idOk);
   for (const [ws, m] of Object.entries(v).slice(0, 500)) {
-    const on = ws && ws.length <= 200 ? switched(m) : undefined;
+    const on = ws && ws.length <= 200 ? each(m) : undefined;
     if (on && Object.keys(on).length) out[ws] = on;
   }
   return out;
 };
+const switchedIn = switchedInBy((id) => FEATURE_ID.test(id));
+/** A format's id, as a document type's (`rmarkdown`, `pandoc-markdown`, a component's own). */
+const editingIn = switchedInBy((id) => id.length > 0 && id.length <= 100);
 
 /** The theme you chose: a host's, one of your own or one that comes with the app (0558), with the theme then; or the app's own. */
 export type ThemeSetting = { from: 'host' | 'own' | 'kuraa'; id: string; theme: Theme } | { from: 'app' };
@@ -186,6 +199,7 @@ const CHECKS: { [K in Exclude<keyof YouSettings, 'features'>]-?: (v: unknown) =>
   email: (v) => text(v, 320),
   color: (v) => (typeof v === 'string' && COLOR.test(v) ? v.toLowerCase() : undefined),
   editorsOff: strings,
+  editingIn,
   featuresHidden: strings,
   personFeatures: switched,
   personFeaturesIn: switchedIn,

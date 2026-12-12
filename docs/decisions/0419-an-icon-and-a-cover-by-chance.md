@@ -2,7 +2,7 @@
 
 > Extends [0413](0413-a-documents-icon.md) (a document's icon) and [0414](0414-header-art.md) (header art).
 
-**Status: built.** The owner, after Notion: *"When adding an icon or cover, pick something random first. Then, users
+**Status: built.** *Its cover by chance from the workspace's pictures taken away by [0669](0669-no-cover-by-chance-from-the-workspace.md): from Unsplash only, else the picker.* The owner, after Notion: *"When adding an icon or cover, pick something random first. Then, users
 can continue with the choice process to pick something specific."*
 
 ## What changed

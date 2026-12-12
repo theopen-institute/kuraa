@@ -1,7 +1,7 @@
 // A document's icon (0413) and its header art (0414), each first by chance (0419): chosen above the title, kept in its header, the icon drawn in
 // the sidebar, its tab and Quick Open as it is chosen; a cover set by chance, changed to one uploaded through the dialog for images, and removed;
 // the Unsplash key a credential of Header art's (0417), entered in Settings with the person's other keys.
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -11,6 +11,17 @@ import { startHost, type RunningHost } from '../../packages/host/test/kuraa-host
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
 
 const PNG = '89504e470d0a1a0a0000000d49484452000000010000000108060000001f15c4890000000d4944415478da63f8cfc0f01f0005000201a1d5e5a90000000049454e44ae426082';
+
+/**
+ * Unsplash answering Add cover with a photo by chance (0419), as it does where the person has a key: its routes
+ * answered from the page's side, the picture a PNG of the test's own, so nothing reaches Unsplash.
+ */
+async function unsplashAnswers(page: Page) {
+  const photo = { id: 'p1', alt: 'A field', color: null, width: 2400, height: 1600, thumb: 'https://images.unsplash.com/photo-p1?w=400', image: 'https://images.unsplash.com/photo-p1?w=2400', by: 'Ada', byLink: 'https://unsplash.com/@ada', downloadLocation: 'https://api.unsplash.com/photos/p1/download' };
+  await page.route('**/api/features/cover/unsplash/random', (route) => route.fulfill({ json: photo }));
+  await page.route('**/api/features/cover/unsplash/used', (route) => route.fulfill({ json: { ok: true } }));
+  await page.route('**/api/features/cover/image?*', (route) => route.fulfill({ contentType: 'image/png', body: Buffer.from(PNG, 'hex') }));
+}
 
 async function ownHost(o: { managePerson?: boolean } = {}): Promise<{ host: RunningHost; dir: string }> {
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-e2e-icons-'));
@@ -84,7 +95,7 @@ test('an icon is chosen above the title, kept in the header and drawn in the sid
   }
 });
 
-test('header art is set by chance, changed to one uploaded through the dialog for images, and removed', async ({ page }) => {
+test('header art without an Unsplash key is chosen in the picker, changed to one uploaded through the dialog for images, and removed', async ({ page }) => {
   const { host, dir } = await ownHost();
   try {
     await page.goto(`${host.url}/?token=${host.token}&name=Owner`);
@@ -92,9 +103,14 @@ test('header art is set by chance, changed to one uploaded through the dialog fo
     const editor = page.getByTestId('editor');
     await expect(editor.locator('h1.editor-title')).toHaveText('The trip');
 
-    // Add cover sets one by chance (0419): no Unsplash key here, so the workspace's one picture, and no picker.
+    // Add cover without an Unsplash key (0669): the picker, never one of the workspace's pictures by chance; one of
+    // them chosen there.
     await editor.locator('h1.editor-title').hover();
     await page.getByTestId('offer:cover:art').click();
+    await expect(page.getByTestId('cover-picker')).toBeVisible();
+    expect(onDisk(dir)()).not.toContain('cover:');
+    await page.getByTestId('cover-tab-workspace').click();
+    await page.getByTestId('cover-image:pictures/sky.png').click();
     await expect.poll(onDisk(dir)).toMatch(/cover: pictures\/sky\.png/);
     await expect(page.getByTestId('cover-picker')).toHaveCount(0);
     await expect(page.getByTestId('cover-image')).toBeVisible();
@@ -130,6 +146,8 @@ test('Add cover pressed while an image is added: each is a step of its own for â
     writeFileSync(join(dir, 'trip.md'), '---\ntitle: The trip\n---\n\n![Shot](trip.md.files/shot.png)\n');
     execFileSync('git', ['add', '-A'], { cwd: dir });
     execFileSync('git', ['commit', '-q', '-m', 'Shot'], { cwd: dir });
+    // Add cover sets one at once, as where the person has an Unsplash key.
+    await unsplashAnswers(page);
     await page.goto(`${host.url}/?token=${host.token}&name=Owner`);
     await page.getByTestId('file:trip.md').click();
     const editor = page.getByTestId('editor');
@@ -181,11 +199,9 @@ test('header artâ€™s Unsplash key is entered in Settings, where the picker sends
     await expect(editor.locator('h1.editor-title')).toHaveText('The trip');
     await editor.locator('h1.editor-title').hover();
     await page.getByTestId('offer:cover:art').click();
-    await expect(page.getByTestId('cover-image')).toBeVisible();
 
-    // No key yet: the picker's Unsplash tab asks for none itself, but sends you to where your keys are.
-    await page.getByTestId('cover-band').hover();
-    await page.getByTestId('cover-change').click();
+    // No key yet: Add cover opens the picker (0669), whose Unsplash tab asks for none itself, but sends you to where your keys are.
+    await expect(page.getByTestId('cover-picker')).toBeVisible();
     await page.getByTestId('cover-tab-unsplash').click();
     await page.getByTestId('unsplash-enter-key').click();
     const panel = page.getByTestId('credential:features.cover/unsplash');

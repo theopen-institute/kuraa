@@ -105,14 +105,12 @@ describe('Unsplash, with the person’s key (0414)', () => {
 });
 
 describe('a cover by chance (0419)', () => {
-  /** A band's context: the person part answering `random` as given, the workspace's files. */
-  function band(random: unknown, files: string[]) {
+  /** A band's context: the person part answering `random` as given. */
+  function band(random: unknown) {
     const asked: { method: string; path: string; body?: unknown }[] = [];
     return {
       asked,
       ctx: {
-        path: () => 'notes/trip.md',
-        files: () => files.map((path) => ({ path })),
         route: async (def: { method: string; path: string }, input?: { body?: unknown }) => {
           const { method, path } = def;
           asked.push({ method, path, ...(input?.body !== undefined ? { body: input.body } : {}) });
@@ -128,17 +126,14 @@ describe('a cover by chance (0419)', () => {
   const photo = { image: 'https://images.unsplash.com/photo-abc?w=2400', by: 'Ada', byLink: 'https://unsplash.com/@ada', downloadLocation: RAW.links.download_location };
 
   it('is a photo from Unsplash where it answers, told to Unsplash as used', async () => {
-    const { ctx, asked } = band(photo, ['art/sea.jpg']);
+    const { ctx, asked } = band(photo);
     expect(await randomCover(ctx)).toEqual({ cover: photo.image, 'cover-position': null, 'cover-by': 'Ada', 'cover-by-link': photo.byLink });
     expect(asked).toContainEqual({ method: 'POST', path: 'unsplash/used', body: { downloadLocation: photo.downloadLocation } });
   });
 
-  it('is one of the workspace’s pictures without a key, relative to the document', async () => {
-    const { ctx } = band(Object.assign(new Error('needs a key'), { status: 409 }), ['notes/a.md', 'art/sea.jpg', 'art/sky.PNG']);
-    expect(await randomCover(ctx, () => 0.99)).toEqual({ cover: '../art/sky.PNG', 'cover-position': null, 'cover-by': null, 'cover-by-link': null });
-  });
-
-  it('is none where there is nothing to take one from', async () => {
-    expect(await randomCover(band(new Error('offline'), ['notes/a.md']).ctx)).toBeNull();
+  it('is none without a key, or Unsplash not reached: the picker is opened, never a picture of the workspace by chance (0669)', async () => {
+    expect(await randomCover(band(Object.assign(new Error('needs a key'), { status: 409 })).ctx)).toBeNull();
+    expect(await randomCover(band(new Error('offline')).ctx)).toBeNull();
+    expect(await randomCover(band({ image: '' }).ctx)).toBeNull();
   });
 });

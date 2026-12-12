@@ -85,7 +85,8 @@ class RSession implements EngineSession {
     const where = layout(ctx);
     await Promise.all([ctx.files, ctx.scratch, where.lib, where.cache].map((d) => mkdir(d, { recursive: true })));
     await writeIfChanged(join(ctx.files, 'driver.R'), R_DRIVER);
-    if (this.stopped) throw new Error('Stopped before R started.');
+    // Stopped, or the host closed, while the folders were made: no environment is asked to start R.
+    if (this.stopped || ctx.signal?.aborted) throw new Error('Stopped before R started.');
     const proc = await ctx.environment.start({
       name: 'r',
       workspace: ctx.workspace, scratch: ctx.scratch, files: ctx.files, policy: ctx.policy,

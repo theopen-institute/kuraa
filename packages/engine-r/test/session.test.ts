@@ -1,7 +1,7 @@
 // The R engine's session without R: a stand-in environment plays the driver's
 // side of the protocol, so what the engine does with what a process says (which
 // people's code can forge) is tested quickly, everywhere.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -23,13 +23,15 @@ interface Driver {
 }
 
 /** An environment whose one process is played by `play`, once `gate` opens. */
-function standIn(play: (d: Driver) => void, gate: Promise<void> = Promise.resolve()): { environment: Environment; killed: () => boolean; started: () => boolean } {
+function standIn(play: (d: Driver) => void, gate: Promise<void> = Promise.resolve()): { environment: Environment; killed: () => boolean; asked: () => boolean; started: () => boolean } {
   let killed = false;
+  let asked = false;
   let started = false;
   const environment: Environment = {
     id: 'stand-in', label: 'here', sandboxed: true,
     check: async () => ({ available: true, message: '' }),
     async start(req): Promise<SandboxProcess> {
+      asked = true;
       await gate;
       started = true;
       const view = mappedView(req, { workspace: '/work', scratch: '/scratch', files: '/kuraa' }, req.mounts);
@@ -65,7 +67,7 @@ function standIn(play: (d: Driver) => void, gate: Promise<void> = Promise.resolv
       };
     },
   };
-  return { environment, killed: () => killed, started: () => started };
+  return { environment, killed: () => killed, asked: () => asked, started: () => started };
 }
 
 function context(environment: Environment, more: Partial<EngineContext> = {}): EngineContext {
@@ -120,12 +122,21 @@ describe('the R session', () => {
     let open!: () => void;
     const stand = standIn((d) => d.say({ type: 'ready', r: 'R' }), new Promise((r) => (open = r)));
     const session = rEngine.open(context(stand.environment));
-    await new Promise((r) => setTimeout(r, 20));
+    await vi.waitFor(() => expect(stand.asked()).toBe(true));
     await session.stop();
     open();
     expect(await session.ended).toBe('Stopped before R started.');
     expect(stand.killed()).toBe(true);
     await expect(session.ready).rejects.toThrow('Stopped before R started.');
+  });
+
+  it('asks no environment to start R once the host has closed', async () => {
+    const stand = standIn((d) => d.say({ type: 'ready', r: 'R' }));
+    const host = new AbortController();
+    host.abort();
+    const session = rEngine.open(context(stand.environment, { signal: host.signal }));
+    expect(await session.ended).toBe('Stopped before R started.');
+    expect(stand.asked()).toBe(false);
   });
 
   it('starts nothing for a workspace that asks for installs where they are off, saying why (0136)', async () => {
@@ -155,14 +166,15 @@ describe('the R session', () => {
     };
     const one = waiting();
     const stopped = rEngine.open(context(one.environment));
-    await new Promise((r) => setTimeout(r, 20));
+    // Told once the environment is starting R, not after a time a busy runner may not keep.
+    await vi.waitFor(() => expect(one.signal()).toBeDefined());
     expect(one.signal()?.aborted).toBe(false);
     await stopped.stop();
     expect(await stopped.ended).toBe('Building was stopped.');
     const two = waiting();
     const host = new AbortController();
     const closed = rEngine.open(context(two.environment, { signal: host.signal }));
-    await new Promise((r) => setTimeout(r, 20));
+    await vi.waitFor(() => expect(two.signal()).toBeDefined());
     host.abort();
     expect(await closed.ended).toBe('Building was stopped.');
   });
@@ -183,7 +195,7 @@ describe('the R session', () => {
       },
     }));
     await session.ready;
-    await new Promise((r) => setTimeout(r, 20));
+    await vi.waitFor(() => expect(refs).toHaveLength(1));
     await session.stop();
     finish();
     await new Promise((r) => setTimeout(r, 20));
@@ -200,7 +212,7 @@ describe('the R session', () => {
     })());
     const session = rEngine.open(context(environment));
     await session.ready;
-    await new Promise((r) => setTimeout(r, 30));
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
     expect(answers).toEqual([
       { type: 'done', id: 7, ok: true, message: 'Installed.' },
       // A number is all an asking has: anything else is none.

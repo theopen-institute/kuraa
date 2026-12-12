@@ -86,7 +86,7 @@ import { DeviceBudget } from './budget.js';
 import { DeviceMemory, looksItself, watchAvailable } from './memory.js';
 import { cloudService } from './cloud.js';
 import { programsHere } from './programs.js';
-import { YouKeeper, type YouKeeperOptions } from './youStore.js';
+import { forSeat, YouKeeper, type YouKeeperOptions } from './youStore.js';
 import { YourWorkspaces, type Offered, type YoursNow } from './yourWorkspaces.js';
 import { YourServers, type ServerShown } from './yourServers.js';
 import { homePersonFile, identityUnderApp, personAt, personFile, personHere, type PersonAt } from './peers/person.js';
@@ -933,6 +933,8 @@ export class Hub {
           return vouched && { secretKey: (await this.keys.signingKey()).secretKey, vouched };
         },
         redeem: (typed) => redeemed({ bootstrap: this.peerOptions().bootstrap, opaque: this.opaque }, typed, 'server'),
+        // Your settings' store, for a server made your device to take (0702, 0384): never what is sealed.
+        youSource: async () => forSeat(await this.you?.source().catch(() => null)),
         bootstrap: () => this.peerOptions().bootstrap,
         log: (m) => this.log(m),
       });

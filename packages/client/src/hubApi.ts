@@ -674,6 +674,11 @@ export class HubApi extends HostApi {
     return this.json<YourServerStatus>(`/hub/api/servers/${key}/status`);
   }
 
+  /** The server made one of your devices (0702): a one-time link for a passkey there, for your browsers. */
+  yourServerDevice(key: string): Promise<{ link: string; expires: number }> {
+    return this.json<{ link: string; expires: number }>(`/hub/api/servers/${key}/device`, { method: 'POST' });
+  }
+
   /** Words making whoever types them an admin of the server (0451): its owner's. */
   yourServerAdminWords(key: string): Promise<{ code: string; expires: number }> {
     return this.json<{ code: string; expires: number }>(`/hub/api/servers/${key}/admin-words`, { method: 'POST' });

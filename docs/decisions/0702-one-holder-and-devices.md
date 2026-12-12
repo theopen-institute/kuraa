@@ -378,16 +378,23 @@ Each step a worktree and a merge of its own, the wiki's pages (*Working together
    sessions on a server that is your device, where the page that holds it is made anew. Move… back's log judged as
    one with the account's, never by its length (M4). The server as a device in its person's settings workspace moves
    to step 3, with servers made devices (its copy of the workspace's link kept fresh meanwhile, M11). *Step 2 built.*
-3. **The break, devices only**: servers made devices by their person's holder; browsers as sessions on a server that
-   is your device; the identity's line retired (M18 with it); seats, present keys, browser identities and held keys
-   removed; then the break as above, a new rules version, with the release's telling (H1, H8, H9; M17). With it, as
+3. **The break, devices only**, in four merges, so `main` works after each: (a) the identity's line retired; (b)
+   servers made devices by their person's holder, a server's seat being one already in all but its vouch; (c) the
+   old ways in removed (browser seats by code, present keys, browser identities and the vault, held seats), browsers
+   left as sessions on a server that is your device; (d) the break as above, a new rules version, held keys and their
+   checks in judging going with it, with the release's telling (H1, H8, H9; M17). With it, as
    a convenience for 0073, each device's encryption key in its statement and each person's backup key in the
    rotation. *The line retired*: no route copies or takes it (`/api/person/export`, `/import`, the command line's
    `person export`/`import`, the `x-kuraa-identity` header and its CORS allowance, which now allows the account's
    grant instead), and a line typed where words or a recovery key are taken is refused, saying why; a device that
    lost its key, or whose keys were deleted as its person signed out, signs in again by its recovery key or by words
    typed on the holder. M18 goes with it: nothing pasted reaches a request. `exportPerson`/`importPerson` stay for
-   tests alone.
+   tests alone. *A server made a device*: from Your servers, on the holder, after *confirm it is you* (`device-key`,
+   then `device`, as the identity): the server names its seat's key (made now, kept ten minutes, where the person has
+   no seat), the holder vouches for it unmarked, as a device (not held), with the settings' store to take, and the
+   server answers a link good once for an hour (`/auth/device#…`), which makes a passkey in a browser and signs it in.
+   Its owner and admins, and anyone in one of its workspaces, may; removing it from your devices ends its seat
+   (`endedWhy`, as before).
 4. **No witnesses**: written up first, then removed.
 5. **Membership**: H5, H6, H7, M12–M15.
 6. **The low findings**, each as its place is touched; M7 and M16 with them.

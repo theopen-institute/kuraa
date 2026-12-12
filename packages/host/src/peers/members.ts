@@ -705,6 +705,8 @@ export class Members {
   private async sayFounded(workspace: string, genesis: string, f: Founding, key: KeyPair): Promise<void> {
     const signer = key.publicKey.toString('hex');
     await this.node.identity.decide('founded', genesis, { person: f.owner, signer, places: f.roles, proof: sign(foundedMessage(workspace, genesis, f.owner, f.roles), key) });
+    // Said to the devices connected now: the device leaves right after.
+    await this.node.membersChanged();
   }
 
   /** The workspace founded again here, as `f` says (0688): this device has left it (Host.foundAgain). */

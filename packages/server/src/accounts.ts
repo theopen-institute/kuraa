@@ -29,6 +29,7 @@ import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto
 import { readFile } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
 import { accountAskMessage, accountGivenMessage, accountGoneMessage, accountYouMessage, incept, moveBody, moveText, rotate, readEvent, resolveIdentity, revokeKeyMessage, verifyHex, vouchMessage, writePrivate, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
+import { isSealed, openSecret, sealSecret } from './accountsKey.js';
 import type { Mailer } from './mail.js';
 import type { Passkey } from './seats.js';
 
@@ -244,6 +245,12 @@ export interface AccountsOptions {
    * the admins' choice, for the convenience or their control); else only where its person chose it.
    */
   emailPasskeys?: boolean;
+  /**
+   * The key the accounts' identity and recovery keys are sealed with in `file` (0702, M2: accountsKey.ts), kept apart
+   * from the data folder; and where it is, to say so where it is missing. None: kept as they are (tests).
+   */
+  sealKey?: Buffer | null;
+  sealKeyFile?: string;
   log?: (m: string) => void;
   now?: () => number;
 }
@@ -346,7 +353,12 @@ export class Accounts {
     this.kept ??= (async () => {
       try {
         const v = JSON.parse(await readFile(this.o.file, 'utf8')) as { accounts?: Record<string, Account>; invitations?: Record<string, Invitation> };
-        return { accounts: v.accounts ?? {}, invitations: v.invitations ?? {} };
+        const accounts = v.accounts ?? {};
+        for (const a of Object.values(accounts)) {
+          a.key = this.opened(a.key, `${a.person}\0key`);
+          if (a.recovery) a.recovery = this.opened(a.recovery, `${a.person}\0recovery`);
+        }
+        return { accounts, invitations: v.invitations ?? {} };
       } catch (e) {
         if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { accounts: {}, invitations: {} };
         throw new Error(`The accounts kept in ${this.o.file} could not be read: ${(e as Error).message}`, { cause: e });
@@ -360,8 +372,25 @@ export class Accounts {
   }
 
   private async save(): Promise<void> {
-    const { accounts, invitations } = await this.both();
+    const { accounts: open, invitations } = await this.both();
+    // Sealed as written (0702, M2), where the server has its key: a copy of the data folder alone acts as no one.
+    const k = this.o.sealKey;
+    const accounts = k
+      ? Object.fromEntries(Object.entries(open).map(([e, a]) => [e, { ...a, key: sealSecret(k, a.key, `${a.person}\0key`), ...(a.recovery ? { recovery: sealSecret(k, a.recovery, `${a.person}\0recovery`) } : {}) }]))
+      : open;
     await writePrivate(this.o.file, JSON.stringify(Object.keys(invitations).length ? { accounts, invitations } : { accounts }));
+  }
+
+  /** A key kept, opened where it was sealed: refused where the key it was sealed with is not this server's now. */
+  private opened(v: string, about: string): string {
+    if (!isSealed(v)) return v;
+    const where = this.o.sealKeyFile ? ` (${this.o.sealKeyFile})` : '';
+    if (!this.o.sealKey) throw new Error(`The accounts' keys are sealed, and the key they are sealed with is missing${where}: put it back, or give --accounts-key-file`);
+    try {
+      return openSecret(this.o.sealKey, v, about);
+    } catch {
+      throw new Error(`The accounts' keys are sealed with another key than this server's${where}`);
+    }
   }
 
   /** What the server tells the app and its page of its accounts (in `/auth/api/info`). */

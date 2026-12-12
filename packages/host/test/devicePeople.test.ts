@@ -772,3 +772,29 @@ describe('the device’s services by person (0479, step 3)', () => {
     }
   }, 60_000);
 });
+
+describe('quitting a device of hubs', () => {
+  it('says saved once every hub has saved, while what is left after saving still goes (Quit Now, 0131)', async () => {
+    const base = temp();
+    const people = new DevicePeople(join(base, 'kuraa', 'people.json'));
+    let letGo!: () => void;
+    const sending = new Promise<void>((r) => (letGo = r));
+    const device = new DeviceHub({
+      people,
+      data: join(base, 'data'),
+      // A hub that saves at once, then sends to its online copies until let go.
+      start: async () => ({ hub: {} as never, url: 'http://127.0.0.1:1', token: 'tok', close: async (o = {}) => (o.saved?.(), await sending) }),
+      log: () => undefined,
+    });
+    await device.ensure();
+    const saved = vi.fn();
+    let stopped = false;
+    const stopping = device.stop({ saved }).then(() => (stopped = true));
+    // Told while the hub is still sending, not only once it has stopped.
+    await vi.waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
+    expect(stopped).toBe(false);
+    letGo();
+    await stopping;
+    expect(saved).toHaveBeenCalledTimes(1);
+  });
+});

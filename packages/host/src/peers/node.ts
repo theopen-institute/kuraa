@@ -1344,8 +1344,19 @@ export class PeerNode {
     return this.away.settle(deadline, quiet);
   }
 
-  async close(): Promise<void> {
-    if (this.closing) return;
+  /**
+   * Close: once, a second call waiting for the first to be done (a join stopped by its signal closes its node, and
+   * the join's own end closes it again, then takes its folder away: until then, the first close still writes there).
+   */
+  close(): Promise<void> {
+    this.closed ??= this.closeNow();
+    return this.closed;
+  }
+
+  /** The close under way, or done (close). */
+  private closed: Promise<void> | null = null;
+
+  private async closeNow(): Promise<void> {
     this.closing = true;
     this.reaching.close();
     this.announcing.close();

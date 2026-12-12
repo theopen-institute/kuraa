@@ -377,6 +377,11 @@ export type ControlMessage =
        * a device it is shown to cannot join by it with a key of its own.
        */
       linkProof?: string;
+      /**
+       * And (0654) the signing key's own word that it joins from this device (invite.ts, holderProofFor): the link's
+       * key's word, shown to whomever a joining device reaches, lets no one else in from a key of their own.
+       */
+      holderProof?: string;
     }
   /** The answer to a joining device: what it needs to set itself up, and the records (the joining device checks who welcomed it by them). */
   | {

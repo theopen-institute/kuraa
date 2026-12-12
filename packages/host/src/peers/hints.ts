@@ -75,15 +75,23 @@ export class HintsStore {
     }
   }
 
-  /** Kept soon (once for a burst of changes). */
+  /** Kept soon (once for a burst of changes). Not once the node has closed (flush): nothing is written after. */
   save(): void {
+    if (this.flushed) return;
     clearTimeout(this.hintsTimer);
     this.hintsTimer = setTimeout(() => void writeFile(this.hintsFile, JSON.stringify(this.data), { mode: 0o600 }).catch(() => undefined), 1000);
     this.hintsTimer.unref();
   }
 
-  /** Closing: kept now, if they were to be kept soon. */
+  /**
+   * Closing: kept now, if they were to be kept soon, and never again. A hello or a link's end still being taken in as
+   * the node closes noted hints after, and they were written a second later into a folder that may be going by then (a
+   * server started afresh, its copies removed: a file made in .git/kuraa as it was removed, ENOTEMPTY).
+   */
+  private flushed = false;
+
   async flush(): Promise<void> {
+    this.flushed = true;
     if (this.hintsTimer) {
       clearTimeout(this.hintsTimer);
       await writeFile(this.hintsFile, JSON.stringify(this.data), { mode: 0o600 }).catch(() => undefined);

@@ -19,6 +19,8 @@ let testnet: Testnet;
 const dirs: string[] = [];
 const keepers: YouKeeper[] = [];
 const hubs: RunningHub[] = [];
+/** What this test's computers logged: said where it failed, so a wait that ran out names the step it stopped at. */
+const logged: string[] = [];
 
 beforeAll(async () => {
   testnet = await createTestnet(3);
@@ -26,10 +28,15 @@ beforeAll(async () => {
 afterAll(async () => {
   await testnet.destroy();
 });
-afterEach(async () => {
+afterEach(async ({ task }) => {
+  if (task.result?.state === 'fail' && logged.length) console.log(`What the computers logged:\n${logged.slice(-300).join('\n')}`);
+  logged.length = 0;
+  // This test's folders taken now, not after the closing: a closing that outlasts the hook's time (a join still
+  // looking) ends during the next try, and would take that try's folders from under it.
+  const ours = dirs.splice(0);
   for (const k of keepers.splice(0)) await k.close().catch(() => undefined);
   for (const h of hubs.splice(0)) await h.close().catch(() => undefined);
-  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  for (const d of ours) rmSync(d, { recursive: true, force: true });
 });
 
 const temp = (prefix: string) => {
@@ -53,7 +60,10 @@ function computer(person: Person, name: string, changed?: () => void): YouKeeper
     dir: join(temp(`kuraa-you-${name}-`), 'you'),
     peers: () => ({ bootstrap: testnet.bootstrap as never, signing: crypto.keyPair(), person, lan: false }),
     types: standardTypes, timings: FAST,
-    log: process.env.PEER_LOG ? (m) => console.log(`[${name}] ${m}`) : () => undefined,
+    log: (m) => {
+      logged.push(`${new Date().toISOString().slice(11, 23)} [${name}] ${m}`);
+      if (process.env.PEER_LOG) console.log(`[${name}] ${m}`);
+    },
     ...(changed ? { changed } : {}),
   });
   keepers.push(k);
@@ -197,6 +207,26 @@ describe('your settings’ workspace (0205)', () => {
     await until(async () => (await laptop.read())?.color === '#8e4ec6', 30_000, 'the laptop to take the desktop’s change');
     await until(() => laptopTold > toldBefore, 10_000, 'the laptop to say your settings changed');
     expect((await laptop.read())?.editorsOff).toEqual(['text']);
+  });
+
+  it('stops taking them from your other computer as it closes, not looking on for the copy’s two minutes (0613 M7)', async () => {
+    const ada = await createPerson('Ada', join(temp('kuraa-you-person-'), 'person.json'));
+    const laptop = computer(ada, 'laptop');
+    await laptop.start();
+    const src = youOfLine(exportPerson(ada, await laptop.source()))!;
+    // The laptop gone: the desktop looks for it, and would for as long as a copy waits to be let in.
+    await laptop.close();
+    const desktop = computer(ada, 'desktop');
+    await desktop.start();
+    await desktop.change({ name: 'Ada' });
+    const joining = desktop.join(src);
+    await until(() => desktop.arriving && !desktop.host, 10_000, 'the desktop to look for the laptop, its own store shut');
+    const began = Date.now();
+    await desktop.close();
+    await joining;
+    expect(Date.now() - began).toBeLessThan(20_000);
+    // What it had, as it was: put back.
+    expect(readFileSync(join((desktop as unknown as { o: { dir: string } }).o.dir, 'settings.json'), 'utf8')).toContain('Ada');
   });
 
   it('keeps your themes with their fonts, and takes them to your other computer (0471, step 5)', async () => {

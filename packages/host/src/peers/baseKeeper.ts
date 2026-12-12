@@ -96,7 +96,9 @@ export class BaseKeeper {
 
   /**
    * Close the base, not waiting for work under way (an append, a read, which closing it ends), nor long for the base
-   * itself: whatever it holds up, the node goes on closing (its links, its share of the DHT node).
+   * itself: whatever it holds up, the node goes on closing (its links, its share of the DHT node). A base being opened
+   * (ensure: not waited for as the node starts) is waited for, and closed once open: else its store went on being made
+   * after the node closed, in a folder that may be going (a server's copy removed, its database made again in it).
    */
   async close(): Promise<void> {
     this.closed = true;
@@ -106,7 +108,7 @@ export class BaseKeeper {
       resolve();
     }, CLOSE_MS)));
     try {
-      await Promise.race([this.closeNow(false), late]);
+      await Promise.race([this.closeNow(false).then(() => this.run(() => this.closeNow(false))), late]);
     } finally {
       clearTimeout(timer);
     }
@@ -138,6 +140,8 @@ export class BaseKeeper {
     const members = this.membersFor(ws.id);
     const log = (m: string) => this.ctx.log(`peers: ${m}`);
     const named = await id.baseRecord();
+    // Closed meanwhile: no store made.
+    if (this.closed) return;
     if (named) {
       this.dir = storeFor(this.ctx.stateDir, named.encryptionKey!);
       this.base = await PolicyBase.open(this.dir, { bootstrap: named.subject, encryptionKey: named.encryptionKey!, members, log });
@@ -164,6 +168,7 @@ export class BaseKeeper {
    */
   private async makeNow(workspace: string, previous: { key: string; records: MemberRecord[] } | null): Promise<void> {
     const id = this.ctx.identity;
+    if (this.closed) return;
     const encryptionKey = randomBytes(32).toString('hex');
     const dir = storeFor(this.ctx.stateDir, encryptionKey);
     const base = await PolicyBase.open(dir, { bootstrap: null, encryptionKey, members: this.membersFor(workspace), log: (m) => this.ctx.log(`peers: ${m}`) });

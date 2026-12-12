@@ -126,15 +126,17 @@ describe('a device that let this one in, held back (0670)', () => {
   function node(removed: string[]) {
     const refsMissed = vi.fn(async () => undefined);
     const setHeldBack = vi.fn(async () => undefined);
+    // Its rooms told of the device let go of, so they send it what they hold (0670: peers.ts, rooms.connected).
+    const heldIn = vi.fn();
     const welcomer = { key: WELCOMER, accepted: true, closed: false };
     const n = {
       held: new Set([WELCOMER]), removedKeys: new Set<string>(), ws: { id: WS },
       links: new Map([[WELCOMER, welcomer]]),
       identity: { records: async () => records, removed: async () => removed, setHeldBack },
-      o: { log: () => undefined }, refsMissed, refsUnsaid: new WeakSet(), logUnlessClosing: () => undefined,
+      o: { log: () => undefined }, refsMissed, refsUnsaid: new WeakSet(), logUnlessClosing: () => undefined, events: { heldIn },
     };
     const confirm = (by: unknown) => (PeerNode.prototype as unknown as { confirmHeld(this: unknown, by: unknown): Promise<void> }).confirmHeld.call(n, by);
-    return { n, confirm, refsMissed, setHeldBack };
+    return { n, confirm, refsMissed, setHeldBack, heldIn };
   }
   const peer = (key: string, digest: string) => ({ key, accepted: true, closed: false, remote: 'desk', hello: { workspace: WS, digest } });
 
@@ -152,10 +154,12 @@ describe('a device that let this one in, held back (0670)', () => {
     expect(inStill.n.held.size).toBe(0);
     expect(inStill.refsMissed).toHaveBeenCalledTimes(1);
     expect(inStill.setHeldBack).toHaveBeenCalledWith([]);
+    expect(inStill.heldIn).toHaveBeenCalledWith(inStill.n.links.get(WELCOMER));
     const out = node([WELCOMER]);
     await out.confirm(peer(OTHER, digestOf(records)));
     expect(out.n.held.size).toBe(0);
     expect(out.refsMissed).not.toHaveBeenCalled();
+    expect(out.heldIn).not.toHaveBeenCalled();
   });
 });
 

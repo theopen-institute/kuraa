@@ -21,6 +21,7 @@ const HUB: [method: string, path: string, gates: Gate | Gate[]][] = [
   ['GET', '/hub/api/import', 'token'],
   ['POST', '/hub/api/import/update', 'token'],
   ['POST', '/hub/api/workspaces/notes/move', ['owner', 'add']],
+  ['POST', '/hub/api/workspaces/notes/found', ['owner', 'add']],
   ['GET', '/hub/api/workspaces/notes/delete', ['owner', 'add']],
   ['POST', '/hub/api/workspaces/notes/delete', ['owner', 'add']],
   ['GET', '/hub/api/workspaces/notes/only-here', 'token'],
@@ -93,6 +94,11 @@ const HUB: [method: string, path: string, gates: Gate | Gate[]][] = [
   ['POST', `/hub/api/servers/${KEY}/invitations`, 'owner'],
   ['POST', `/hub/api/servers/${KEY}/invitations/resend`, 'owner'],
   ['POST', `/hub/api/servers/${KEY}/invitations/cancel`, 'owner'],
+  ['GET', `/hub/api/servers/${KEY}/given`, 'owner'],
+  ['POST', `/hub/api/servers/${KEY}/given`, 'owner'],
+  ['DELETE', `/hub/api/servers/${KEY}/given/link-1`, 'owner'],
+  ['GET', `/hub/api/servers/${KEY}/for-people`, 'owner'],
+  ['PUT', `/hub/api/servers/${KEY}/for-people`, 'owner'],
   ['PUT', '/hub/api/servers/nothing', 'owner'],
 ];
 

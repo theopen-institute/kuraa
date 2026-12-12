@@ -8,9 +8,14 @@
     "label": "EPUB",
     "host": "./src/component.ts",
     "page": "./src/view/component.ts",
-    "runtimes": ["node", "bare"],
+    "runtimes": [
+      "node",
+      "bare"
+    ],
     "brings": {
-      "formats": ["epub"]
+      "formats": [
+        "epub"
+      ]
     },
     "requires": {
       "kuraa.format": "4.0"
@@ -23,7 +28,8 @@
     "./page-half": "./src/view/component.ts"
   },
   "devDependencies": {
-    "@kuraa-writer/kernel": "workspace:*"
+    "@kuraa-writer/kernel": "workspace:*",
+    "linkedom": "^0.18.15"
   },
   "dependencies": {
     "@kuraa-writer/format-kit": "workspace:*",

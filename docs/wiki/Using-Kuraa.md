@@ -353,7 +353,11 @@ is; once you have put the cursor away from the reading, the player offers **Read
 reading** brings it back ([0692](../decisions/0692-the-cursor-and-the-reading-apart.md)). The player at the foot of the
 page steps a sentence back or forward and sets the speed and the voice. The desktop app
 reads with the Mac's own voices (the premium and enhanced ones you have installed in System Settings ›
-Accessibility › Spoken Content), a browser with its own. **Kokoro**'s natural voices read on this computer,
+Accessibility › Spoken Content), the iPhone app with the iPhone's (Settings › Accessibility › Spoken Content, iOS 17
+or later), a browser with its own. On a Mac and an iPhone the app keeps reading when it is not in front: in a hidden
+window, in the background, with the screen locked; the lock screen, Control Center and the media keys pause it, go on,
+and go a passage on or back. On an iPhone a call pauses it, and so does taking out your headphones
+([0695](../decisions/0695-reading-on-in-the-background.md)). **Kokoro**'s natural voices read on this computer,
 nothing sent away: the player offers them while it reads (a download of 200 MB, kept once per computer and listed
 on Kokoro's page in Settings › Components), and once they are here they come first for English; in French, Spanish,
 Italian, Brazilian Portuguese or Hindi it offers Kokoro's voices for those (24 MB more, pronounced by espeak-ng,
@@ -364,7 +368,13 @@ switched for you in Settings › Components: read aloud gathers their voices
 ([0427](../decisions/0427-run-kits-kinds-become-brokers-points.md)).
 A PDF is read from a passage you select in it (**Read
 Aloud** beside the selection; a click on a word there moves the reading), less its running heads, page numbers, footnotes, captions, equations, references and
-numeric citations ([0254](../decisions/0254-read-aloud-and-voices.md)).
+numeric citations ([0254](../decisions/0254-read-aloud-and-voices.md)). An EPUB is read the same way, from a
+passage you select, chapter after chapter, its pages turned as the reading goes on, a click on a word moving it; its
+notes and the numbers calling them, page numbers, tables and figure captions are left out, as are the chapters a book
+keeps apart from its reading order ([0693](../decisions/0693-books-and-office-documents-read-aloud.md)). So is a Word
+or OpenDocument text document, as it stands while you edit it: select a passage and choose **Read Aloud**; its words
+are marked over its pages as they are said. As in the editor, a click puts your cursor only, so you can write while it
+reads, and ⌥-click on a word moves the reading there. Spreadsheets and presentations are not read aloud.
 
 ## Word counts and targets
 
@@ -762,7 +772,9 @@ kept in `.kuraa/sources.json` ([decision 0215](../decisions/0215-quoting-a-pdf.m
 the same way, whole or at its own size and zoomed (− +, ⌘-scroll, a pinch); drop images from your computer onto a
 folder to add them there (or choose them with the folder's **Add images…**), through the same dialog as for a
 document's images; drag one from the file list onto a document's text with ⌥ held to show it there; and open a
-document's own image from the bar above it (**Open**, or ⌘-click it) ([decision 0209](../decisions/0209-images-a-format-shown-as-they-are.md)). Drop any other file, or a folder, onto a folder (or choose it from **Import…**, [0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)) to keep it there as it is: a folder with everything in it, its empty folders too, and a folder with nothing in it as a folder ([decision 0297](../decisions/0297-any-file-dropped-on-the-file-list.md), [0301](../decisions/0301-folders-dropped-large-files-asked-other-kinds-opened.md)); a Word, Excel or PowerPoint file is kept with its text black on a white page wherever it is opened, where it named the computer's own colours, which a computer in dark mode shows as white text ([0683](../decisions/0683-word-files-in-fixed-colours-and-drawn-as-typed.md)), and so is one Kuraa exports. An EPUB opens as a book, a page at a time (two side by side where there is room) or scrolled: turn its pages with ‹ › or the arrow keys, go to a heading from its **Contents**, and make its type smaller or larger (**A− A+**); it opens again where you left it. Nothing in a book runs, and nothing it names on the web is fetched; a book locked by DRM says so ([decision 0460](../decisions/0460-epubs-a-format-shown-as-it-is.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
+document's own image from the bar above it (**Open**, or ⌘-click it) ([decision 0209](../decisions/0209-images-a-format-shown-as-they-are.md)). Drop any other file, or a folder, onto a folder (or choose it from **Import…**, [0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)) to keep it there as it is: a folder with everything in it, its empty folders too, and a folder with nothing in it as a folder ([decision 0297](../decisions/0297-any-file-dropped-on-the-file-list.md), [0301](../decisions/0301-folders-dropped-large-files-asked-other-kinds-opened.md)); a Word, Excel or PowerPoint file is kept with its text black on a white page wherever it is opened, where it named the computer's own colours, which a computer in dark mode shows as white text ([0683](../decisions/0683-word-files-in-fixed-colours-and-drawn-as-typed.md)), and so is one Kuraa exports. An EPUB opens as a book, a page at a time (two side by side where there is room) or scrolled: turn its pages with ‹ › or the arrow keys, go to a heading from its **Contents**, and make its type smaller or larger (**A− A+**); it opens again where you left it. Nothing in a book runs, and nothing it names on the web is fetched; a book locked by DRM says so ([decision 0460](../decisions/0460-epubs-a-format-shown-as-it-is.md)). Its text is
+highlighted, commented on, coded, quoted and read aloud as a PDF's is, from the bar above a passage you select, each kept
+by its chapter and its words ([decision 0693](../decisions/0693-books-and-office-documents-read-aloud.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
 once and opens it with the cursor in its text ([decision 0303](../decisions/0303-a-new-document-starts-in-its-text.md)),
 its title above it; when you leave it, its filename is made from the title you typed
 (`Tidal notes: Café` → `tidal-notes-cafe.md`). Left with nothing written in it (no title, no text, or both typed and

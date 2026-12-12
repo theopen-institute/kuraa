@@ -1309,6 +1309,8 @@
       "yourServerSettings.people": "People with accounts",
       "yourServerSettings.restart": "Restart…",
       "yourServerSettings.restartByHand": "Restart it where it runs.",
+      "yourServerSettings.restarting": "Usually back within a minute.",
+      "yourServerSettings.restartingButton": "Restarting…",
       "yourServerSettings.revert": "Revert",
       "yourServerSettings.save": "Save",
       "yourServerSettings.saveFirst": "Save first: the test uses the saved mail server",

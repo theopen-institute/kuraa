@@ -4,7 +4,7 @@ import { ServicePoint, Json, Person, FeatureStatus, FeatureSettings, RouteDef, I
 export * from '../feature-kit/index.js';
 export * from '../feature-kit/storage.js';
 import { PlatformServiceName, PlatformServices, PopupMenu } from '../platform-kit/index.js';
-export { DeviceFacts, DeviceService, FileBytes, FolderPurpose, HapticNotice, HapticWeight, HapticsService, MenuBarItem, MenuBarMenu, MenuBarService, OpenService, PickService, PickedFile, Platform, PlatformFile, PlatformServiceName, PlatformServiceRef, PlatformServices, PopupMenu, PopupMenuItem, PopupMenuService, SaveService, ShareService, Shared, SpeechService, SpellingService, SpokenPassage, SpeechService as SystemSpeech, SystemVoice } from '../platform-kit/index.js';
+export { DeviceFacts, DeviceService, FileBytes, FolderPurpose, HapticNotice, HapticWeight, HapticsService, MenuBarItem, MenuBarMenu, MenuBarService, OpenService, PickService, PickedFile, Platform, PlatformFile, PlatformServiceName, PlatformServiceRef, PlatformServices, PopupMenu, PopupMenuItem, PopupMenuService, SaveService, ShareService, Shared, SpeechPlayer, SpeechReading, SpeechReadingEvent, SpeechService, SpellingService, SpokenPassage, SpeechService as SystemSpeech, SystemVoice } from '../platform-kit/index.js';
 import { ImageToAdd, FormatPage, DocumentType as DocumentType$1, HighlightLanguage, WorkspaceFiles, OpenDocumentHeader } from '../format-kit/index.js';
 export { FilePlaces, FileSelection, ImageToAdd, PageLayer, PassageMark } from '../format-kit/index.js';
 import { EditorView, FormatEditor, ProseMirrorRoom } from '../prosemirror-kit/index.js';

@@ -103,13 +103,13 @@ describe('invitations (0642)', { timeout: 60_000 }, () => {
     const asked = await x.a.passcode('dee@example.org');
     expect(asked).toEqual({ id: expect.any(String), expires: expect.any(Number) });
     expect(x.mails.at(-1)).toMatchObject({ to: 'dee@example.org', subject: 'Accounts on Field server are by invitation' });
-    expect(x.mails.at(-1)!.text).not.toMatch(/\b\d{4} \d{4}\b/);
+    expect(x.mails.at(-1)!.text).not.toMatch(/\b\d{3} \d{3}\b/);
     // Invited: a passcode is mailed, so the address can be typed in Kuraa too, without the link.
     x.clock.now += 61_000;
     await x.a.invite({ email: 'dee@example.org', name: 'Dee' }, ada);
     x.clock.now += 61_000;
     const { id } = await x.a.passcode('dee@example.org');
-    const code = /\b(\d{4} \d{4})\b/.exec(x.mails.at(-1)!.text)?.[1];
+    const code = /\b(\d{3} \d{3})\b/.exec(x.mails.at(-1)!.text)?.[1];
     expect(code).toBeTruthy();
     await expect(x.a.confirm(id, code)).resolves.toMatchObject({ proof: expect.any(String) });
     // An address at another domain is not invited.

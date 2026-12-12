@@ -98,6 +98,13 @@ server only where a computer of yours signed it. Everything else in the store, t
 - **What a page signs is what its seat built** (as 0174's changes to a workspace): it signs without asking where its
   passkey was just used, and the hashes do not say what changed. A seat could have a change of its own signed while
   the page waits for one of the person's.
+  Showing the page what it signs before it signs was weighed and left (2026-12-12): the seat also sends the page's
+  code, so one set on slipping a change in would send a page that shows one thing and signs another. It would stop only
+  a seat that changes what it asks for yet leaves the page as it is, which, the two being one program on one machine,
+  does not happen. As 0174 says, a seat run against its people while they are signed in is not guarded against; what
+  this guards against is one taken over after (its disk, a backup, a later operator), which never holds the page's key.
+  Closing it would need the page's code from elsewhere than the seat (an extension carrying Kuraa's code), or only
+  computers of yours: a change of direction, not chosen.
 - **Your own themes** (0471, step 5) are files beside the settings, not settings: a seat can still add or change one in
   your list. The theme you chose is a setting, and is signed.
 - **Browsers** read the seat's copy as it is, checking nothing (0661).

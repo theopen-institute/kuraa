@@ -125,6 +125,18 @@ export const revokeKeyText = (key: string) => signedText('kuraa-revoke-key', key
 export const boxText = (box: string) => signedText('kuraa-box', box);
 
 /**
+ * What a computer's signing key signs to say which settings key is sealed with now (0655): its id, the signing key, and
+ * the time it is dated by in your settings, so that no one but a computer of yours says it, nor says an old one again.
+ */
+export const settingsKeyNowText = (id: string, by: string, at: number) => signedText('kuraa-settings-key-now', id, by, at);
+
+/**
+ * What a computer's signing key signs for the settings key it sealed to another (0655): to whom (their signing key),
+ * to which box of theirs, which key (its id), and what it sealed, so that what a computer opens is a computer of yours'.
+ */
+export const sealedForText = (to: string, box: string, id: string, sealed: string) => signedText('kuraa-sealed-for', to, box, id, sealed);
+
+/**
  * What a present key signs for a seat's ask of its person's computers (0467, yoursAsk.ts): the asking device's key,
  * which binds it to that device alone, what is asked ('list' or 'entry'), of which workspace ('' none), when, a nonce.
  */

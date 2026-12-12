@@ -8,9 +8,13 @@
 // (typed there, entered in the cell), and its sheets as tabs below; LibreOffice is told what is in sight, and the
 // sheet grows as it is scrolled. A presentation shows one slide at a time, fitted to the pane, beside a list of
 // them drawn small.
+//
+// A text document offers its places (0693: ./officePlaces.ts), for read aloud: its text, the passage selected, the
+// words being said marked over its pages, a click's place, all asked of the host's view of reading's own.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import type { FormatViewContext } from '@kuraa-writer/format-kit';
 import { KEY, LOK, TWIPS_PER_PX, keyInput, rectangle, rectangles, type Headers, type OfficeDocumentInfo, type OfficeEvent, type OfficeInput } from '../engine/protocol.js';
+import { OfficePlaces } from './officePlaces.js';
 
 /** What it says. */
 const S = {
@@ -83,11 +87,15 @@ const scroller = ref<HTMLDivElement | null>(null);
 const sizer = ref<HTMLDivElement | null>(null);
 const tiles = ref<HTMLDivElement | null>(null);
 const overlay = ref<HTMLDivElement | null>(null);
+/** Where marks over the text are drawn (0693: the words read aloud), under the selection and the cursor. */
+const marks = ref<HTMLDivElement | null>(null);
 const input = ref<HTMLTextAreaElement | null>(null);
 const formulaInput = ref<HTMLInputElement | null>(null);
 
 const mac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 let viewer: string | null = null;
+/** A text document's places (0693), once offered: offered once, whatever opens again. */
+let places: OfficePlaces | null = null;
 let tilePx = 256;
 let after = 0;
 let alive = true;
@@ -109,6 +117,24 @@ async function answer<T>(r: Response): Promise<T> {
 }
 
 // ---- opening ----------------------------------------------------------------------------------------------------
+
+/** A text document's places offered, once its text is had (0693). */
+async function offerPlaces() {
+  if (places || !props.ctx.offer) return;
+  const p = (places = new OfficePlaces({
+    request: (method, path, o) => request(method, path, o),
+    viewer: () => viewer,
+    k,
+    layer: () => marks.value,
+    scroller: () => scroller.value,
+    sizer: () => sizer.value,
+  }));
+  if (!(await p.load()) || !alive || places !== p) {
+    if (places === p) places = null;
+    return;
+  }
+  props.ctx.offer(p.places());
+}
 
 async function open() {
   phase.value = 'opening';
@@ -138,6 +164,7 @@ async function open() {
     });
     void poll();
     if (j.info.kind === 'presentation') allThumbsStale();
+    if (j.info.kind === 'text') void offerPlaces();
   } catch (e) {
     if (!alive) return;
     phase.value = 'failed';
@@ -234,6 +261,7 @@ function layout() {
     shown.delete(key);
   }
   drawOverlay();
+  places?.paint();
   pump();
   scrollX.value = box.scrollLeft;
   scrollY.value = box.scrollTop;
@@ -417,6 +445,7 @@ let toldAt = 0;
 let afterEdit: ReturnType<typeof setTimeout> | null = null;
 let settled: ReturnType<typeof setTimeout> | null = null;
 function edited() {
+  places?.edited();
   editAt = Date.now();
   afterEdit ??= setTimeout(() => {
     afterEdit = null;
@@ -520,6 +549,8 @@ function handle(e: OfficeEvent) {
       const parts = e.payload.split(',').map((s) => s.trim());
       if (parts[0] === 'EMPTY') invalidate(null, parts[1] !== undefined && parts[1] !== '' ? Number(parts[1]) : null);
       else invalidate(rectangle(e.payload), parts[4] !== undefined ? Number(parts[4]) : null);
+      // Painted again: the text may have moved (someone else's edit too).
+      places?.edited();
       break;
     }
     case LOK.INVALIDATE_VISIBLE_CURSOR:
@@ -534,6 +565,7 @@ function handle(e: OfficeEvent) {
     case LOK.TEXT_SELECTION:
       selection = rectangles(e.payload);
       drawOverlay();
+      places?.selectionMoved(selection);
       break;
     case LOK.GRAPHIC_SELECTION:
       graphic = e.payload.startsWith('EMPTY') ? null : rectangle(e.payload);
@@ -778,6 +810,18 @@ function onMouseDown(e: MouseEvent) {
   if (!sizer.value || e.button > 2) return;
   e.preventDefault();
   input.value?.focus({ preventScroll: true });
+  // ⌥-click while the document is read aloud: the reading moved there, the cursor left where it is (0692), so
+  // LibreOffice is not told of it.
+  if (e.button === 0 && e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey && places?.marking()) {
+    const up = (u: MouseEvent) => {
+      window.removeEventListener('mouseup', up);
+      if (Math.hypot(u.clientX - e.clientX, u.clientY - e.clientY) >= 4) return;
+      const at = twipsAt(u);
+      void places?.pointed(at.x, at.y);
+    };
+    window.addEventListener('mouseup', up);
+    return;
+  }
   dragging = true;
   send({ kind: 'mouse', type: 'down', ...twipsAt(e), count: Math.max(1, e.detail), buttons: buttonOf(e.button), modifier: modifiersOf(e) });
   const move = (m: MouseEvent) => {
@@ -787,7 +831,10 @@ function onMouseDown(e: MouseEvent) {
     dragging = false;
     window.removeEventListener('mousemove', move);
     window.removeEventListener('mouseup', up);
-    send({ kind: 'mouse', type: 'up', ...twipsAt(u), count: Math.max(1, e.detail), buttons: buttonOf(e.button), modifier: modifiersOf(u) });
+    const at = twipsAt(u);
+    send({ kind: 'mouse', type: 'up', ...at, count: Math.max(1, e.detail), buttons: buttonOf(e.button), modifier: modifiersOf(u) });
+    // A click, not a drag: a mark under it said (0693).
+    if (e.button === 0 && e.detail === 1 && Math.hypot(u.clientX - e.clientX, u.clientY - e.clientY) < 4) places?.clicked(at.x, at.y);
   };
   window.addEventListener('mousemove', move);
   window.addEventListener('mouseup', up);
@@ -844,6 +891,7 @@ onMounted(() => {
 });
 onBeforeUnmount(() => {
   alive = false;
+  places?.close();
   resize?.disconnect();
   const v = viewer;
   viewer = null;
@@ -925,6 +973,7 @@ onBeforeUnmount(() => {
         <div ref="scroller" class="format-office-pages" :class="`format-office-${kind}`" tabindex="-1" @scroll="scheduleLayout">
           <div ref="sizer" class="format-office-sizer" :style="{ cursor: pointer === 'text' ? 'text' : pointer }" @mousedown="onMouseDown" @contextmenu.prevent>
             <div ref="tiles" class="format-office-tiles" />
+            <div ref="marks" class="format-office-marks" />
             <div ref="overlay" class="format-office-overlay" />
           </div>
       <textarea

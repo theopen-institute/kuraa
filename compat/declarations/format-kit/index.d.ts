@@ -71,7 +71,7 @@ declare const iconValue: (icon: DocumentIcon) => string;
 type PointVersion = `${number}.${number}`;
 /** format-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.format': "4.7";
+    readonly 'kuraa.format': "4.8";
     readonly 'kuraa.block': "1.2";
 }>;
 /**
@@ -544,6 +544,13 @@ interface FilePlaces {
     }>;
     /** Be told of a click on the file's text that selected nothing, with where in the text it was (0254). Returns how to stop. */
     onPoint?(fn: (offset: number) => void): () => void;
+    /**
+     * The file is edited as it is shown (0693: an Office document, by LibreOffice), so its text is as it is now: `text`
+     * read again each time, made anew by `speech()`, places in it good only for a while. What keeps a passage of it
+     * (an annotation) does not open on it; what reads it as it is (read aloud) does.
+     * @since kuraa.format 4.8
+     */
+    live?: boolean;
 }
 /** A passage selected in a file shown as it is, by its offsets in its text, and where it is on the screen. */
 interface FileSelection {

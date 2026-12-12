@@ -215,7 +215,8 @@ interface Approved { code: string; person?: string }
 /** What signing a browser in by an account answers: as a pairing approved, signed in with that passkey. */
 interface AccountPaired { state: 'account' | 'signed-in'; name: string; credential: string; present?: Approval['present'] }
 
-const shownCode = (code: string) => `${code.slice(0, 4)} ${code.slice(4)}`;
+/** A code as shown to be read and typed: six digits in two groups of three (0694). */
+const shownCode = (code: string) => `${code.slice(0, 3)} ${code.slice(3)}`;
 
 /** An account's passkey used: `app`, an app's ask approved by it; `pair`, this browser signed in by it. */
 async function accountPasskeyUsed<T>(extra: { app?: string; pair?: string }): Promise<T> {

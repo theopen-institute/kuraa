@@ -6,7 +6,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { E2E } from './env.js';
+import { chapterWith, selectIn, simpleBook } from './epubs.js';
 import { pagesPdf } from './pdfs.js';
+import { tinyDocx } from '../../packages/format-office/test/files.js';
 
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
 
@@ -409,6 +411,86 @@ test('a PDF read aloud from a passage selected: the word being said marked over 
   await page.getByTestId('read-aloud-stop').click();
   await expect(player).toBeHidden();
   await expect(page.getByTestId('pdf-mark:read-aloud:word')).toHaveCount(0);
+});
+
+test('an EPUB read aloud from a passage selected: the word being said marked over it, a note left out, a click moving the reading', async ({ page }) => {
+  const path = `runs/read-aloud-${Date.now().toString(36)}.epub`;
+  mkdirSync(dirname(join(E2E.dir, path)), { recursive: true });
+  writeFileSync(
+    join(E2E.dir, path),
+    simpleBook('The Harbour', [
+      ['The Harbour', '<h1>The Harbour</h1><p>The tide came in over the wall<a epub:type="noteref" href="#n1">1</a>.</p><p>The boats rose with it, one by one.</p><p>By evening the quay was quiet again.</p><aside epub:type="footnote" id="n1"><p>An old wall.</p></aside>'],
+    ]),
+  );
+  await fakeSpeech(page);
+  await page.goto(`/?token=${E2E.token}&name=Reader&email=r%40example.org`);
+  await page.getByTestId(`file:${path}`).click();
+  const view = page.getByTestId('shown-file').getByTestId('epub-file');
+  await expect.poll(() => chapterWith(page, 'By evening the quay').then(Boolean), { timeout: 15_000 }).toBe(true);
+  const chapter = (await chapterWith(page, 'By evening the quay'))!;
+
+  // A passage selected: Read Aloud beside it reads from there, once the book's places are offered.
+  await expect
+    .poll(async () => {
+      await selectIn(chapter, 'The tide');
+      return page.getByTestId('read-aloud-selection').isVisible();
+    })
+    .toBe(true);
+  await page.getByTestId('read-aloud-selection').click();
+  const player = page.getByTestId('read-aloud-player');
+  await expect(player).toHaveAttribute('data-state', 'playing');
+  await expect.poll(async () => (await said(page))[0]).toBe('The tide came in over the wall.');
+  await expect(view).toHaveAttribute('data-marked', /read-aloud:word/);
+  await expect(view).toHaveAttribute('data-marked', /read-aloud:sentence/);
+
+  // A click on the last paragraph's words moves the reading there.
+  await chapter.locator('p', { hasText: 'By evening the quay' }).click({ position: { x: 4, y: 6 } });
+  await expect.poll(async () => (await said(page)).at(-1)).toBe('By evening the quay was quiet again.');
+  // The note is never said.
+  expect((await said(page)).join(' ')).not.toContain('An old wall');
+
+  await page.getByTestId('read-aloud-stop').click();
+  await expect(player).toBeHidden();
+  await expect(view).not.toHaveAttribute('data-marked', /read-aloud/);
+});
+
+test('a Word document read aloud from a passage selected: the word being said marked over its page, an ⌥-click moving the reading', async ({ page }) => {
+  const here = await page.request.get(`${E2E.url}/api/formats/office/status`, { headers: { authorization: `Bearer ${E2E.token}` } });
+  test.skip(!((await here.json()) as { here: boolean }).here, 'LibreOffice is not on this computer (Settings › Components › Tools, or KURAA_LIBREOFFICE)');
+  test.setTimeout(120_000);
+  const path = `runs/read-aloud-${Date.now().toString(36)}.docx`;
+  mkdirSync(dirname(join(E2E.dir, path)), { recursive: true });
+  writeFileSync(join(E2E.dir, path), tinyDocx('The tide came in over the wall.', 'The boats rose with it, one by one.', 'By evening the quay was quiet again.'));
+  await fakeSpeech(page);
+  await page.goto(`/?token=${E2E.token}&name=Reader&email=r%40example.org`);
+  await page.getByTestId(`file:${path}`).click();
+  const doc = page.getByTestId('shown-file').getByTestId('office-document');
+  await expect(doc.locator('.format-office-tiles img').first()).toBeVisible({ timeout: 60_000 });
+
+  // A passage selected in LibreOffice, with the keys from the document's start: Read Aloud beside it, once the selection
+  // has settled and its place is known, reads from there.
+  await page.keyboard.press(`${MOD}+Home`);
+  for (let i = 0; i < 'The tide'.length; i++) await page.keyboard.press('Shift+ArrowRight');
+  await expect(page.getByTestId('read-aloud-selection')).toBeVisible({ timeout: 15_000 });
+  await page.getByTestId('read-aloud-selection').click();
+  const player = page.getByTestId('read-aloud-player');
+  await expect(player).toHaveAttribute('data-state', 'playing');
+  await expect.poll(async () => (await said(page))[0]).toBe('The tide came in over the wall.');
+  const sentence = doc.getByTestId('office-mark:read-aloud:sentence').first();
+  await expect(doc.getByTestId('office-mark:read-aloud:word').first()).toBeVisible();
+  await expect(sentence).toBeVisible();
+
+  // An ⌥-click at the start of the third paragraph (lines one under another, no space between them) moves the reading
+  // there: a document written in keeps a plain click for its cursor (0692).
+  const box = (await sentence.boundingBox())!;
+  await page.keyboard.down('Alt');
+  await page.mouse.click(box.x + 2, box.y + box.height * 2.5);
+  await page.keyboard.up('Alt');
+  await expect.poll(async () => (await said(page)).at(-1)).toBe('By evening the quay was quiet again.');
+
+  await page.getByTestId('read-aloud-stop').click();
+  await expect(player).toBeHidden();
+  await expect(doc.getByTestId('office-mark:read-aloud:word')).toHaveCount(0);
 });
 
 /**

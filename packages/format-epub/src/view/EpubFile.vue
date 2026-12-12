@@ -6,10 +6,15 @@
 // is, the type smaller or larger, and one button saying Pages or Scroll, clicked for the other. Where it was left, and how it was read, kept with its tab. Its fetch stopped if it is closed first; a
 // failure said, with Try again; a book that is locked (DRM) or cannot be read said so. Nothing in it runs
 // (./book.ts); a link to the web opens in the browser.
+//
+// Once its chapters are read (0693), the places in it are offered (FilePlaces, 0202: ./bookPlaces.ts): the passage
+// selected, marks over it (highlights, comments, codes, the words read aloud), a click on its text, a place gone to.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef } from 'vue';
 import type { FormatViewContext } from '@kuraa-writer/format-kit';
 import type { View } from 'foliate-js/view.js';
 import { type Book, openBook, titleOf, Unreadable } from './book.js';
+import { BookPlaces } from './bookPlaces.js';
+import { bookText } from './places.js';
 import { bookStyles, type ContentsLine, contentsLines, type Flow, MAX_SIZE, MIN_SIZE, percentText, placeOf, stepSize } from './where.js';
 
 /** What it says. */
@@ -58,11 +63,18 @@ const holder = useTemplateRef<HTMLElement>('holder');
 let view: View | null = null;
 let book: Book | null = null;
 let stop: AbortController | null = null;
+let places: BookPlaces | null = null;
+/** The marks drawn now (`layer:id`), said on the view for tests: foliate-js draws them where nothing outside it sees. */
+const marked = ref('');
+/** The page's scheme: marks blend into a light page, and light up a dark one. */
+const scheme = ref<'light' | 'dark'>('light');
 
 const where = computed(() => percentText(fraction.value));
 
 function close() {
   moving = Promise.resolve();
+  places?.close();
+  places = null;
   view?.close();
   view?.remove();
   view = null;
@@ -99,6 +111,7 @@ async function load() {
   v.addEventListener('relocate', relocated);
   v.addEventListener('load', loaded);
   v.addEventListener('external-link', outside);
+  v.addEventListener('create-overlay', overlaid);
   holder.value.append(v);
   try {
     await v.open(opened);
@@ -110,12 +123,43 @@ async function load() {
     ready.value = view === v;
     // The keys the book's, where nothing else has them (a row of the binder clicked to open it keeps them).
     if (ready.value && (!document.activeElement || document.activeElement === document.body)) toBook();
+    if (ready.value && !fixed.value) void offer(v, opened, mine.signal);
   } catch {
     if (view === v) {
       close();
       unreadable.value = 'damaged';
     }
   }
+}
+
+/**
+ * The places in the book offered (0693), once all its chapters are read: its text is theirs, one after another. A book
+ * laid out page by page by its maker (fixed layout) offers none: its pages are pictures as often as text.
+ */
+async function offer(v: View, opened: Book, signal: AbortSignal) {
+  if (!props.ctx.offer) return;
+  const chapters = opened.sections.map((s) => ({
+    load: () => s.createDocument?.() ?? Promise.reject(new Error('no document')),
+    linear: s.linear !== 'no',
+  }));
+  let text;
+  try {
+    text = await bookText(chapters, signal);
+  } catch {
+    return;
+  }
+  if (signal.aborted || view !== v) return;
+  const p = (places = new BookPlaces(v, text, opened.sections.map((s) => s.cfi), (keys) => (marked.value = keys.join(' '))));
+  // The chapter drawn already.
+  for (const c of (v.renderer as unknown as { getContents?(): { index: number; doc: Document }[] }).getContents?.() ?? []) {
+    p.loaded(c.doc, c.index);
+    p.overlay(c.index);
+  }
+  props.ctx.offer(p.places());
+}
+
+function overlaid(e: Event) {
+  places?.overlay((e as CustomEvent<{ index: number }>).detail.index);
 }
 
 /** The pages laid out as chosen, in the app's colour: again as the flow or the size changes. */
@@ -127,7 +171,8 @@ function look() {
   r.setAttribute('gap', '6%');
   r.setAttribute('max-inline-size', '680px');
   const color = root.value ? getComputedStyle(root.value).color : 'CanvasText';
-  r.setStyles?.(bookStyles({ size: size.value, color, scheme: isLight(color) ? 'dark' : 'light' }));
+  scheme.value = isLight(color) ? 'dark' : 'light';
+  r.setStyles?.(bookStyles({ size: size.value, color, scheme: scheme.value }));
 }
 
 /** Whether a colour is light (text drawn light is on a dark page). */
@@ -150,8 +195,9 @@ function relocated(e: Event) {
 
 /** Each chapter as it is drawn: the keys pressed in it turn the pages, as in the pane around it. */
 function loaded(e: Event) {
-  const { doc } = (e as CustomEvent<{ doc: Document }>).detail;
+  const { doc, index } = (e as CustomEvent<{ doc: Document; index: number }>).detail;
   doc.addEventListener('keydown', key);
+  places?.loaded(doc, index);
 }
 
 /** A link to the web, clicked: opened in the browser (as a PDF's are), never in the book's frame; any other kind not at all. */
@@ -229,7 +275,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="root" class="format-epub-file" data-testid="epub-file" @keydown="key">
+  <div ref="root" class="format-epub-file" data-testid="epub-file" :data-scheme="scheme" :data-marked="marked" @keydown="key">
     <div class="format-epub-bar">
       <span class="format-epub-title" :title="ctx.name" data-testid="epub-file-title">{{ title ?? ctx.name }}</span>
       <template v-if="ready">

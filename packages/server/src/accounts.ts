@@ -2,8 +2,8 @@
 // those in their people's control. The server holds the identity's key (0454: the one place that holds it), and its
 // person signs in with a passkey made on this server's page (0643: no passwords), or a passcode mailed to the address:
 //
-// - Made on the server's page (apps/web auth.ts): the address proved by a passcode mailed to it (eight digits, ten
-//   minutes, five tries) or by an invitation (0642), then a name and a passkey; the identity is made here, its key and
+// - Made on the server's page (apps/web auth.ts): the address proved by a passcode mailed to it (six digits, ten
+//   minutes, five tries, ten wrong a day for an address: 0694) or by an invitation (0642), then a name and a passkey; the identity is made here, its key and
 //   its recovery key kept here.
 // - A device of theirs signing in (the app): it asks the server (an *ask*), opens the server's page in a browser, where
 //   its person uses their passkey (or proves the address and makes one), and the page hands back a one-time code
@@ -35,6 +35,12 @@ import type { Passkey } from './seats.js';
 /** How long a passcode works, and how many tries it takes; how long the proof it gives may be used. */
 export const PASSCODE_MS = 10 * 60_000;
 export const PASSCODE_TRIES = 5;
+/**
+ * Wrong passcodes for one address, whichever passcodes they were for, before its passcodes stop working until the
+ * first of them is a day old (0694): six digits guessed at ten a day, not five for each of the passcodes mailed.
+ */
+export const PASSCODE_WRONG_A_DAY = 10;
+const DAY_MS = 24 * 60 * 60_000;
 export const PROOF_MS = 30 * 60_000;
 /** How long between a move's two steps (in, or out). */
 export const MOVE_MS = 5 * 60_000;
@@ -210,9 +216,11 @@ export function keepAtMost<K, V>(map: Map<K, V>, key: K, value: V): void {
 export const sha256 = (s: string | Buffer) => createHash('sha256').update(s).digest();
 export const token = () => randomBytes(24).toString('base64url');
 const sameHash = (a: Buffer, b: Buffer) => a.length === b.length && timingSafeEqual(a, b);
-const eightDigits = () => String(randomInt(0, 100_000_000)).padStart(8, '0');
-/** Eight digits as shown to be read and typed: two groups of four. */
-export const shownCode = (code: string) => `${code.slice(0, 4)} ${code.slice(4)}`;
+/** A passcode, or an ask's code: six digits (0694). */
+const CODE_DIGITS = 6;
+const sixDigits = () => String(randomInt(0, 10 ** CODE_DIGITS)).padStart(CODE_DIGITS, '0');
+/** Six digits as shown to be read and typed: two groups of three. */
+export const shownCode = (code: string) => `${code.slice(0, 3)} ${code.slice(3)}`;
 
 /** An email address as an account is named by: trimmed, lower-cased; null for anything that is not one. */
 export function emailOf(v: unknown): string | null {
@@ -263,6 +271,8 @@ export class Accounts {
   private readonly movesOut = new Map<string, { email: string; made: number }>();
   /** When each address was last mailed, this hour. */
   private readonly mailed = new Map<string, number[]>();
+  /** When a passcode for each address was typed wrong, this last day (0694). */
+  private readonly wrong = new Map<string, number[]>();
   private readonly domains: string[] | null;
 
   constructor(private readonly o: AccountsOptions) {
@@ -333,6 +343,19 @@ export class Accounts {
     return this.send(to, subject, body).catch(() => undefined);
   }
 
+  /** The wrong passcodes for an address this last day. */
+  private wrongToday(email: string): number[] {
+    const now = this.now();
+    return (this.wrong.get(email) ?? []).filter((t) => now - t < DAY_MS);
+  }
+
+  /** Refused where an address has had its wrong passcodes for the day: the same for any address, account or none. */
+  private notLockedOut(email: string): void {
+    if (this.wrongToday(email).length >= PASSCODE_WRONG_A_DAY) {
+      throw new AccountRefused(429, 'Too many wrong passcodes for this address today: try again tomorrow, or use your passkey');
+    }
+  }
+
   /** Whether an address may be mailed now (a minute since the last, ten an hour); counted if so. */
   private mayMail(email: string): boolean {
     const now = this.now();
@@ -350,6 +373,7 @@ export class Accounts {
    */
   async passcode(raw: unknown, mode: 'any' | 'address' = 'any'): Promise<{ id: string; expires: number }> {
     const email = this.allowed(raw);
+    this.notLockedOut(email);
     const account = await this.taken(email);
     const purpose: Purpose = mode === 'address' ? 'address' : account ? 'sign-in' : 'make';
     // By invitation alone (0642): an address not invited is mailed so, and answered as any other.
@@ -366,7 +390,7 @@ export class Accounts {
       await this.send(email, `You have an account on ${this.o.name}`,
         `Someone, perhaps you, asked to give an account on ${this.o.name} this address. It has an account of its own there already, so it cannot be given to another.\n\nIf it was not you, you need do nothing: nothing has changed.`);
     } else {
-      const code = eightDigits();
+      const code = sixDigits();
       keepAtMost(this.passcodes, id, { email, purpose, hash: sha256(code), made, tries: 0 });
       await this.send(email, `${shownCode(code)} is your passcode for ${this.o.name}`,
         `Your passcode for ${this.o.name} is:\n\n    ${shownCode(code)}\n\nType it where you asked for it. It works for ten minutes. If you did not ask for it, you need do nothing: nothing happens without it. No one from Kuraa will ever ask you for it.`);
@@ -381,15 +405,19 @@ export class Accounts {
   async confirm(id: unknown, code: unknown): Promise<{ proof: string; expires: number; account: boolean }> {
     const p = typeof id === 'string' ? this.passcodes.get(id) : undefined;
     if (!p || this.now() - p.made > PASSCODE_MS) throw new AccountRefused(404, 'This passcode is no longer waiting: ask for a new one');
+    this.notLockedOut(p.email);
     p.tries++;
     const typed = typeof code === 'string' ? code.replace(/\D/g, '') : '';
-    if (p.hash && typed.length === 8 && sameHash(sha256(typed), p.hash)) {
+    if (p.hash && typed.length === CODE_DIGITS && sameHash(sha256(typed), p.hash)) {
       this.passcodes.delete(id as string);
+      this.wrong.delete(p.email);
       const proof = token();
       const made = this.now();
       keepAtMost(this.proofs, sha256(proof).toString('hex'), { email: p.email, made, purpose: p.purpose });
       return { proof, expires: made + PROOF_MS, account: p.purpose === 'sign-in' };
     }
+    keepAtMost(this.wrong, p.email, [...this.wrongToday(p.email), this.now()]);
+    this.notLockedOut(p.email);
     if (p.tries >= PASSCODE_TRIES) {
       this.passcodes.delete(id as string);
       throw new AccountRefused(400, 'Too many wrong passcodes: ask for a new one');
@@ -529,7 +557,7 @@ export class Accounts {
     return a.person ? this.passkeysOf(a.person) : null;
   }
 
-  /** An ask approved by an account's passkey, used on the page: the code to give back to the app (eight digits). */
+  /** An ask approved by an account's passkey, used on the page: the code to give back to the app (six digits). */
   async approve(id: unknown, account: Account): Promise<Approved> {
     const a = this.waiting(id);
     if (a.approved) throw new AccountRefused(409, 'Approved already: go back to Kuraa');
@@ -552,7 +580,7 @@ export class Accounts {
   }
 
   private approved(a: AppAsk, by: { email: string; person: string | null; passkey?: Passkey }): Approved {
-    const code = eightDigits();
+    const code = sixDigits();
     a.approved = { ...by, code: sha256(code) };
     this.o.log?.(`accounts: ${a.for} approved on the page for a device`);
     return { code, ...(a.person ? { person: a.person } : {}) };
@@ -569,7 +597,7 @@ export class Accounts {
     if (!a || !a.approved || a.for !== want || this.now() - a.made > ASK_MS) throw new AccountRefused(401, 'This approval is no longer waiting: start again');
     if (typeof g.secret !== 'string' || g.secret.length > 200 || !sameHash(sha256(g.secret), Buffer.from(a.hash, 'hex'))) throw new AccountRefused(403, 'Not the device that asked');
     const typed = typeof g.code === 'string' ? g.code.replace(/\D/g, '') : '';
-    if (typed.length !== 8 || !sameHash(sha256(typed), a.approved.code)) {
+    if (typed.length !== CODE_DIGITS || !sameHash(sha256(typed), a.approved.code)) {
       if (++a.tries >= ASK_TRIES) this.asks.delete(id);
       throw new AccountRefused(400, 'That is not the code the page shows');
     }

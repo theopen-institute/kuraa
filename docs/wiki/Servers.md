@@ -145,8 +145,9 @@ to its owner and its admins:
   owner (below).
 
 A setting is saved in `settings.json` in the server's folder and takes effect **when the server restarts**: the panel
-says which are waiting, with **Restart…** where a service runs it (it waits for a workspace it is copying, and the
-service starts it again); started by hand, restart it where it runs. Changing settings and letting a workspace go need
+says which are waiting, beside **Save**, with **Restart…** where a service runs it (it waits for a workspace it is
+copying, and the service starts it again; the panel says it is restarting until the server is back, then that its
+settings are in effect); started by hand, restart it where it runs. Changing settings and letting a workspace go need
 the device keeping your identity, as making admins does; seeing them, the test mail and restarting do not.
 
 **The command line wins.** A setting given by a flag (`--name`, `--keep-removed-days`, `--no-seat-backups`,

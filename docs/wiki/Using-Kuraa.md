@@ -260,6 +260,13 @@ workspace's, then your default. Where any is set, the switch in the list shows a
 feature the same everywhere again, the exceptions given up. A format's formatting as you type is set the same way, on
 its page under Document formats ([0662](../decisions/0662-formatting-as-you-type-set-otherwise-on-its-page.md)).
 
+A component's own settings for you can be set otherwise too, where the component allows it (the text editor's smart
+punctuation and the formatting bar's fading, for two): over its settings on its page, **For** chooses *Everywhere* (your
+default), *On this device*, or *In* a workspace, those set otherwise marked, and the settings below are then that
+place's ([0667](../decisions/0667-your-component-settings-set-otherwise.md)). Only what you change there differs from
+everywhere else: change your default later and the rest still follows it. This device's settings come first, then the
+open workspace's, then your default. **Use your default here** gives a place's up.
+
 ### Your keys for a component
 
 Keys of yours that a feature uses are entered on the feature's page, under *Your keys*: Header art's Unsplash

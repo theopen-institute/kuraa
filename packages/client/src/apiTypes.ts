@@ -59,6 +59,11 @@ export interface YouSettings {
   nameInFiles?: boolean;
   /** Each feature's settings for you (0205, part 4), by its id; null in a change: taken away. */
   features?: Record<string, Record<string, Json> | null>;
+  /**
+   * Those set otherwise for a workspace (0667): by workspace (as `personFeaturesIn` names them), then by feature, what
+   * differs from your default there (null: taken away there); a feature's null in a change: none set otherwise there.
+   */
+  featuresIn?: Record<string, Record<string, Record<string, Json | null> | null>>;
   /** Names for keys of yours no device names (0454: a browser's present key), by key; shown among your devices. */
   keyNames?: Record<string, string>;
   /** Which server each browser signs in through (0533): a browser's present key, by key, and its seat's key there. */

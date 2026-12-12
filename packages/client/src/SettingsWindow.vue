@@ -58,7 +58,7 @@ import type { FeatureStatus, ThemeEditorPanel } from '@kuraa-writer/page-kit';
 import { keyLabel } from './keys.js';
 import { WORKSPACE_KEYS } from './workspaceKeys.js';
 import { chosenOn, type ActiveFeature, type FeatureChoices, type FeatureRelations } from './features.js';
-import type { DeviceOverrides } from './you.js';
+import type { DeviceOverrides, YouPlacesView } from './you.js';
 import type { PersonExceptionsView } from './features.js';
 import type { YourWorkspace } from './hubApi.js';
 
@@ -125,6 +125,8 @@ const props = defineProps<{
   personExceptions?: PersonExceptionsView | null;
   /** Formatting as you type set otherwise for a workspace or this device (0662), on each format's page. */
   formatExceptions?: PersonExceptionsView | null;
+  /** A component's settings for you set otherwise for a workspace or this device (0667), on its page. */
+  youPlaces?: YouPlacesView | null;
   setDeviceFeature?: (id: string, on: boolean) => Promise<void>;
   /** The components' theme editors (0212), for Settings › You › Theme: a workspace open or none. */
   themeEditors?: { id: string; panel: ThemeEditorPanel }[];
@@ -419,6 +421,7 @@ function onEscape() {
             :set-person-feature="setPersonFeature ?? (() => undefined)"
             :exceptions="personExceptions ?? null"
             :format-exceptions="formatExceptions ?? null"
+            :you-places="youPlaces ?? null"
             :set-device-feature="setDeviceFeature"
             :turn-feature="turnFeature ?? (async () => undefined)"
             :editors="editors"

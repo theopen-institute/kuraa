@@ -24,12 +24,25 @@ export interface PageException {
   set: (value: 'default' | 'on' | 'off') => void;
   testid: string;
 }
+/** A place a panel of your settings may be drawn for (0667): your default, this device, a workspace. */
+export interface PagePlace {
+  key: string;
+  label: string;
+  /** Set otherwise there. */
+  set: boolean;
+  /** The panel drawn for it: the same function each time, so it is not drawn again as the page is. */
+  mount: (el: HTMLElement) => () => void;
+  /** What it sets otherwise given up (not for your default). */
+  reset?: () => void;
+}
 /** A settings panel of a feature's, at one level (`shell.settings`, 0417): mounted on its page. */
 export interface PagePanel {
   key: string;
   note: string;
   mount: (el: HTMLElement) => () => void;
   testid: string;
+  /** Where it may be drawn for (0667), your default first: a *For* menu over it. */
+  places?: PagePlace[];
 }
 /** A line said of a component: what it is, gives or needs, how it stands. */
 export interface PageLine {
@@ -53,8 +66,9 @@ import ComponentTool from './ComponentTool.vue';
 import CredentialRow from './CredentialRow.vue';
 import HelpTip from './HelpTip.vue';
 import FeatureMount from '@kuraa-writer/feature-ui/FeatureMount.vue';
+import { reactive } from 'vue';
 
-defineProps<{
+const props = defineProps<{
   api: HostApi;
   id: string;
   title: string;
@@ -86,6 +100,12 @@ defineProps<{
 }>();
 const emit = defineEmits<{ back: []; open: [id: string]; host: []; tool: [tool: ToolInfo, action: 'download' | 'remove'] }>();
 const checked = (e: Event) => (e.target as HTMLInputElement).checked;
+
+// The place each panel is drawn for (0667), by its key: your default until another is chosen; one no longer offered,
+// your default again. Each component's page its own (the page is drawn again for another).
+const chosenPlaces = reactive(new Map<string, string>());
+const placeOf = (p: PagePanel): PagePlace | null => (p.places ? (p.places.find((x) => x.key === chosenPlaces.get(`${props.id}:${p.key}`)) ?? p.places[0] ?? null) : null);
+const choosePlace = (p: PagePanel, e: Event) => chosenPlaces.set(`${props.id}:${p.key}`, (e.target as HTMLSelectElement).value);
 </script>
 
 <template>
@@ -115,7 +135,17 @@ const checked = (e: Event) => (e.target as HTMLInputElement).checked;
       <p v-if="panelsLater" class="pref-note">{{ S.components.page.notInUse }}</p>
       <div v-for="p in panels" :key="p.key" class="component-page-panel" :data-testid="p.testid">
         <h5 v-if="panels.length > 1">{{ p.note }}</h5>
-        <FeatureMount :mount="p.mount" />
+        <!-- Where it is drawn for (0667): your default, this device, a workspace; those set otherwise marked. -->
+        <div v-if="p.places && placeOf(p)" class="component-place">
+          <label>
+            <span>{{ S.components.page.forPlace }}<HelpTip :text="S.components.page.forPlaceAbout" :about="S.components.page.forPlace" /></span>
+            <select :value="placeOf(p)!.key" :aria-label="S.components.page.placeLabel(title)" :data-testid="`panel-place-${id}`" @change="choosePlace(p, $event)">
+              <option v-for="pl in p.places" :key="pl.key" :value="pl.key">{{ pl.label }}{{ pl.set ? S.components.page.setThere : '' }}</option>
+            </select>
+          </label>
+          <button v-if="placeOf(p)!.set && placeOf(p)!.reset" type="button" class="link" :data-testid="`panel-place-reset-${id}`" @click="placeOf(p)!.reset!()">{{ S.components.page.useDefaultHere }}</button>
+        </div>
+        <FeatureMount :mount="placeOf(p)?.mount ?? p.mount" />
       </div>
       <p v-if="deviceSettings" class="pref-note" data-testid="component-device-settings">
         {{ S.components.page.deviceSettings }} <button type="button" class="link" data-testid="component-to-host" @click="emit('host')">{{ S.components.page.toHost }}</button>

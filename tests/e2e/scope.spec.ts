@@ -262,3 +262,50 @@ test('formatting as you type set otherwise for one workspace or on this device, 
     await hub.close();
   }
 });
+
+test('a component’s settings for you set otherwise in one workspace, on its page; given up again (0667)', async ({ page }) => {
+  const hub = await ownHub({ workspace: false });
+  try {
+    const w = await hub.hub.create('Notes');
+    writeFileSync(join(w.path!, 'notes.md'), 'Plain text here.\n');
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
+    await page.getByTestId('file:notes.md').click();
+    const editor = page.getByTestId('editor');
+    await expect(editor).toContainText('Plain text here.');
+    const typeAtEnd = async (text: string) => {
+      await editor.locator('p', { hasText: 'Plain text here.' }).click();
+      await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End');
+      await page.keyboard.type(text);
+    };
+    const editorPage = async () => {
+      await openComponents(page, 'workspace');
+      await page.getByTestId('open-component-editor').click();
+    };
+
+    // Smart punctuation off in Notes alone: For, In “Notes”, its switch unticked there; Everywhere still ticked.
+    await editorPage();
+    const place = page.getByTestId('panel-place-editor');
+    await expect(place).toHaveValue('yours');
+    await place.selectOption({ label: 'In “Notes”' });
+    await page.getByTestId('smart-punctuation').uncheck();
+    await expect(place.locator('option:checked')).toHaveText('In “Notes” (set otherwise)');
+    await place.selectOption('yours');
+    await expect(page.getByTestId('smart-punctuation')).toBeChecked();
+    await page.keyboard.press('Escape');
+    await typeAtEnd(' "as typed"');
+    await expect(editor).toContainText('"as typed"');
+
+    // Given up in Notes: your default there again, smart punctuation with it.
+    await editorPage();
+    await place.selectOption({ label: 'In “Notes” (set otherwise)' });
+    await expect(page.getByTestId('smart-punctuation')).not.toBeChecked();
+    await page.getByTestId('panel-place-reset-editor').click();
+    await expect(page.getByTestId('smart-punctuation')).toBeChecked();
+    await expect(page.getByTestId('panel-place-reset-editor')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await typeAtEnd(' "curled"');
+    await expect(editor).toContainText('“curled”');
+  } finally {
+    await hub.close();
+  }
+});

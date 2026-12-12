@@ -838,7 +838,7 @@ describe('reference libraries on a host', () => {
     await start();
     const r = await search('hall');
     expect(r.items).toEqual([]);
-    expect(r.reason).toMatch(/Add your Refs key in Settings › Components › Reference libraries/);
+    expect(r.reason).toMatch(/Add your Refs key in Settings › Components › Library/);
     expect((await post('/api/references/cite', { item: 'http://refs.test/items/HALL', by: ANA })).status).toBe(409);
   }, 30_000);
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { contribute, definePage, contributionPoint, POINTS, SPEND, type FeaturePoints, type FeatureStatus, type PageContext, type PagePart } from '@kuraa-writer/page-kit';
-import { activeFeatures, contributionsFor, FeatureContexts, featureRelations, FeatureMessages, namesPoint, pageFeatures, partsOf, servicesFor, trackedContext, type ActiveFeature, type FeatureApp } from '../src/features.js';
+import { activeFeatures, chosenOn, contributionsFor, defaultOn, FeatureContexts, featureRelations, FeatureMessages, namesPoint, pageFeatures, partsOf, servicesFor, trackedContext, type ActiveFeature, type FeatureApp } from '../src/features.js';
 import type { CoreHost } from '@kuraa-writer/page-kit';
 import { makePlatform } from '@kuraa-writer/platform-kit';
 
@@ -307,5 +307,31 @@ describe('parts of features', () => {
   it('of a part are given the first that is not one, and a loop folds nothing', () => {
     const parts = partsOf([needing('a'), needing('b', 'a'), needing('c', 'b'), needing('x', 'y'), needing('y', 'x')]);
     expect(Object.fromEntries(parts)).toEqual({ b: 'a', c: 'a' });
+  });});
+
+// 0667: a feature listed with another (its manifest's `listedWith`) is that one's, and switched with it.
+describe('a feature listed with another', () => {
+  const person = (id: string, more: Partial<FeatureStatus> = {}): FeatureStatus => ({ ...status(id, true), scope: 'person', onByDefault: true, ...more });
+  const library = person('library', { label: 'Library' });
+  const sources = person('references', { label: 'Library sources', listedWith: 'library' });
+  const zotero = person('zotero', { requires: ['references'] });
+  it('is a part of it, whatever it requires, and so are its own parts', () => {
+    expect(Object.fromEntries(partsOf([library, sources, zotero]))).toEqual({ references: 'library', zotero: 'library' });
+    // What it names is not here: listed as any other, its parts its own.
+    expect(Object.fromEntries(partsOf([sources, zotero]))).toEqual({ zotero: 'references' });
+  });
+  it('is on where that one is chosen on: your default, a workspace’s exception, this device’s', () => {
+    const none = { person: {}, device: {} };
+    expect(chosenOn(sources, none)).toBe(true);
+    expect(chosenOn(sources, { person: { library: false }, device: {} })).toBe(false);
+    expect(defaultOn(sources, { person: { library: false }, device: {} })).toBe(false);
+    // Its own choice, from before it was listed with it, is not read.
+    expect(chosenOn(sources, { person: { references: false }, device: {} })).toBe(true);
+    expect(chosenOn(sources, { person: {}, device: {}, workspace: { library: false } })).toBe(false);
+    expect(chosenOn(sources, { person: { library: false }, device: {}, here: { library: true } })).toBe(true);
+  });
+  it('is named as that one where another needs it', () => {
+    const r = featureRelations([library, sources, zotero], {}, { person: { library: false }, device: {} });
+    expect(r.get('zotero')).toMatchObject({ needs: ['Library'], waitingFor: ['Library'] });
   });
 });

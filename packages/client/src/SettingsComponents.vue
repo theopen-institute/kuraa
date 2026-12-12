@@ -27,7 +27,8 @@ const RUN_FEATURE = 'code';
 //
 // What only serves another component is listed with it (0585, step 1): a feature's block renderers in its row; a
 // part (a source, a voice, an import plan, a kind of annotation or of device: partsOf) straight after the feature it
-// serves, set in, with its own switch.
+// serves, set in, with its own switch. A feature people reach only through another (0667, its manifest's `listedWith`:
+// Library sources, through the Library) has no row: its parts are that one's, its settings and keys on that one's page.
 //
 // A component's name opens its page (0585, step 2, ComponentPage), in place of the list: the level it is switched
 // at, its settings for the workspace and for you, your keys for it, what it gives to running code, its downloads; and
@@ -237,15 +238,15 @@ function toggleEditor(id: string, on: boolean) {
 
 // ── Features: every one the host has (0201: none off for the host), on for the workspace, and shown for you; each
 // with its own settings, if it has them. And any the workspace has on that this host lacks, said so.
-type FeatureRow = { id: string; label: string; description: string; status: FeatureStatus | null; part: ActiveFeature | null; scope: FeatureScope; category: FeatureCategory | null };
+type FeatureRow = { id: string; label: string; description: string; status: FeatureStatus | null; part: ActiveFeature | null; scope: FeatureScope; category: FeatureCategory | null; listedWith: string | null };
 const featureRows = computed<FeatureRow[]>(() => {
   const parts = new Map(props.featureParts.map((p) => [p.feature.id, p]));
-  const row = (x: FeatureStatus): FeatureRow => ({ id: x.id, label: x.label, description: x.description, status: x, part: parts.get(x.id) ?? null, scope: x.scope ?? 'workspace', category: x.category ?? null });
+  const row = (x: FeatureStatus): FeatureRow => ({ id: x.id, label: x.label, description: x.description, status: x, part: parts.get(x.id) ?? null, scope: x.scope ?? 'workspace', category: x.category ?? null, listedWith: x.listedWith ?? null });
   const rows: FeatureRow[] = props.features.map(row);
   // The features for you and for this device, with no workspace open too (0417 §10).
   for (const x of props.scopedFeatures ?? []) if (!rows.some((r) => r.id === x.id)) rows.push(row(x));
   // With no workspace open, its owner still sees every feature the host has.
-  for (const x of view.value?.features ?? []) if (!rows.some((r) => r.id === x.id)) rows.push({ id: x.id, label: x.label, description: x.description, status: null, part: null, scope: x.scope ?? 'workspace', category: x.category ?? null });
+  for (const x of view.value?.features ?? []) if (!rows.some((r) => r.id === x.id)) rows.push({ id: x.id, label: x.label, description: x.description, status: null, part: null, scope: x.scope ?? 'workspace', category: x.category ?? null, listedWith: x.listedWith ?? null });
   return rows;
 });
 /** Which feature each part serves (0585, step 1), among those the host lists. */
@@ -253,11 +254,23 @@ const partOf = computed(() => partsOf(featureRows.value.flatMap((x) => (x.status
 /** A feature's block renderers, said in its row (0585); and those no listed feature brings, left under Blocks. */
 const blocksOf = (id: string) => blockRows.value.filter((b) => b.from === id);
 const ownBlocks = computed(() => blockRows.value.filter((b) => !b.from || !featureRows.value.some((x) => x.id === b.from)));
-/** A feature's rows in the order listed: each not a part, then its parts, set in; a part whose feature is not among them stays where it is. */
+/**
+ * The feature one is listed with (0667, its manifest's `listedWith`), where that is listed among `rows` and has it as a
+ * part: Library sources' the Library. Null for most, and for one whose feature is not there (listed as any other).
+ */
+function listedWithIn(x: FeatureRow, rows: readonly FeatureRow[]): FeatureRow | null {
+  return (x.listedWith && partOf.value.get(x.id) === x.listedWith && rows.find((r) => r.id === x.listedWith)) || null;
+}
+/**
+ * A feature's rows in the order listed: each not a part, then its parts, set in; a part whose feature is not among them
+ * stays where it is. One listed with another (0667) has no row of its own: its parts are that one's.
+ */
 function withParts(rows: FeatureRow[]): { row: FeatureRow; serves: FeatureRow | null }[] {
   const listed = new Map(rows.map((x) => [x.id, x]));
   const servedHere = (x: FeatureRow) => listed.get(partOf.value.get(x.id) ?? '') ?? null;
-  return rows.filter((x) => !servedHere(x)).flatMap((x) => [{ row: x, serves: null }, ...rows.filter((p) => servedHere(p) === x).map((p) => ({ row: p, serves: x }))]);
+  return rows
+    .filter((x) => !servedHere(x))
+    .flatMap((x) => [{ row: x, serves: null }, ...rows.filter((p) => servedHere(p) === x && !listedWithIn(p, rows)).map((p) => ({ row: p, serves: x }))]);
 }
 /** What a feature adds to, but the feature it is listed under. */
 const addsToBesides = (x: FeatureRow, serves: FeatureRow | null) => (props.featureRelations.get(x.id)?.addsTo ?? []).filter((l) => l !== serves?.label);
@@ -497,13 +510,17 @@ async function setDevice(id: string, on: boolean) {
 }
 const featurePage = computed(() => {
   const o = opened.value;
-  const x = o?.kind === 'feature' ? featureRows.value.find((r) => r.id === o.id) : undefined;
+  const asked = o?.kind === 'feature' ? featureRows.value.find((r) => r.id === o.id) : undefined;
+  // One listed with another (0667) has that one's page.
+  const x = asked && (listedWithIn(asked, featureRows.value) ?? asked);
   if (!x) return null;
   const rel = props.featureRelations.get(x.id);
   const ws = props.workspaceName;
   const st = x.status;
   const parent = featureRows.value.find((r) => r.id === partOf.value.get(x.id)) ?? null;
-  const parts = featureRows.value.filter((r) => partOf.value.get(r.id) === x.id);
+  const parts = featureRows.value.filter((r) => partOf.value.get(r.id) === x.id && !listedWithIn(r, featureRows.value));
+  /** Those listed with it (0667): their settings and keys are on its page, under their names. */
+  const listedHere = featureRows.value.filter((r) => listedWithIn(r, featureRows.value) === x);
   const kept = !!props.kept?.includes(x.id);
   const levels: PageLevel[] = [];
   // One level each (0592): the workspace's, for everyone in it; yours, in every workspace; or this device's.
@@ -530,6 +547,11 @@ const featurePage = computed(() => {
   const panels: PagePanel[] = [];
   if (settings.workspace) panels.push({ key: 'workspace', note: S.components.featureSettingsFor(ws ?? ''), mount: mountOf(settings.workspace), testid: `feature-settings-${x.id}` });
   if (settings.you) panels.push({ key: 'you', note: featureSettingsYou.value, mount: mountOf(settings.you), testid: `feature-you-${x.id}` });
+  for (const r of listedHere) {
+    const theirs = settingsOf(r.part);
+    if (theirs.workspace) panels.push({ key: `workspace:${r.id}`, title: r.label, note: S.components.featureSettingsFor(ws ?? ''), mount: mountOf(theirs.workspace), testid: `feature-settings-${r.id}` });
+    if (theirs.you) panels.push({ key: `you:${r.id}`, title: r.label, note: featureSettingsYou.value, mount: mountOf(theirs.you), testid: `feature-you-${r.id}` });
+  }
   const partLabels = new Set(parts.map((r) => r.label));
   const relations: PageLine[] = [];
   const needs = (rel?.needs ?? []).filter((l) => l !== parent?.label);
@@ -559,7 +581,7 @@ const featurePage = computed(() => {
     // Off here, so its settings (if it has any) cannot be drawn; on with no page part, it has none to draw.
     panelsLater: !x.part && !(st?.on && chosenOn(st, choices.value)),
     deviceSettings: x.scope === 'device' && !!settings.device && !!st && chosenOn(st, choices.value),
-    credentials: featureKeys(x.id), tools: toolsOf(x.id),
+    credentials: [x, ...listedHere].flatMap((r) => featureKeys(r.id)), tools: [x, ...listedHere].flatMap((r) => toolsOf(r.id)),
   };
 });
 const formatPage = computed(() => {

@@ -2,7 +2,7 @@
 import { WORKSPACE_BIBLIOGRAPHY } from '@kuraa-writer/page-kit';
 
 /** Where your libraries are switched, and your keys reached from (0427: References' panel). */
-const SETTINGS_PLACE = 'Settings › Components › Reference libraries';
+const SETTINGS_PLACE = 'Settings › Components › Library';
 
 export const S = {
   title: 'Library',
@@ -25,7 +25,7 @@ export const S = {
   settingsPlaceTitle: 'Open Settings there',
   noKey: (label: string) => `Add your ${label} key in ${SETTINGS_PLACE} to browse your library here.`,
   allOff: `Every library your key reaches is switched off, in ${SETTINGS_PLACE}.`,
-  notHere: 'Reference libraries are reached with your own key, on the computer running this host.',
+  notHere: 'Library sources are reached with your own key, on the computer running this host.',
   /** What the Library does names the workspace it goes into (0429): the open one. */
   cited: (key: string, workspace: string) => `Cited as @${key} in ${workspace}`,
   citedIn: (key: string, file: string, workspace: string) => `Cited as @${key} in ${file === WORKSPACE_BIBLIOGRAPHY ? `${workspace}’s bibliography` : `${file}, in ${workspace}`}`,

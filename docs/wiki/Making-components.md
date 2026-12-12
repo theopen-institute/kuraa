@@ -12,7 +12,7 @@ and how it builds, tests and is added to Kuraa is in its README. Why it is shape
 ## A feature is a manifest and up to two parts
 
 Its `package.json` has a `kuraa` manifest, read before any of its code runs: its id (your publisher's name first,
-`acme.wordcount`), its `label`, `description` and `onByDefault`, its `scope` and `category`, what it `requires` and `uses`, what it
+`acme.wordcount`), its `label`, `description` and `onByDefault`, its `scope`, `category` and `listedWith`, what it `requires` and `uses`, what it
 `provides`, and what it `may` do. Its code is one part or two:
 
 - **A page part** (`"page"`), in the window: `definePage(id, (ctx) => ({ contributes: [...], close() {} }))` from
@@ -624,7 +624,7 @@ people know:
 | --- | --- | --- |
 | `"writing"` | Writing | Composition mode, Find and replace, Word counts, Templates |
 | `"organising"` | Organising | Corkboard and outline, Document sets, Links, Graph, Search |
-| `"research"` | Research | Reference libraries, the Library, Annotations, Coding |
+| `"research"` | Research | The Library and its sources, Annotations, Coding |
 | `"code"` | Code and rendering | Running code, R, Podman, Pandoc, Preview, Mermaid |
 | `"reading-aloud"` | Reading aloud | Read aloud and its voices |
 | `"in-and-out"` | Bringing in and sending out | Import, Export, Publish |
@@ -633,6 +633,13 @@ people know:
 
 A feature that says none is listed under *Other*, before the app's own. A part of another feature (a source, a voice,
 an import plan: one whose only required feature is another's) is listed with it, whatever its own says.
+
+A feature people reach only through another says so with `listedWith`, that feature's id, of the same `scope`
+([0667](../decisions/0667-library-sources-listed-with-the-library.md)): Library sources, the hub Zotero and a CSL JSON
+file plug into, says `"listedWith": "library"`. It then has no row of its own: its parts are listed with that feature,
+its settings and keys are on that feature's page under its own `label`, a link to its page opens that one's, and it is
+switched with it (the person's choice for that feature, and its exceptions, are its own). Where that feature is not
+there, it is listed as any other.
 
 ## Testing
 

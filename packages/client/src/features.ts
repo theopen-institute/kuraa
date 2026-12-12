@@ -292,15 +292,23 @@ export const NO_CHOICES: FeatureChoices = { person: {}, device: {} };
  * switched for this device; a person's as set on this device, else for the open workspace, else as your default (0657);
  * else as its manifest's `onByDefault` says.
  */
-export function chosenOn(status: Pick<FeatureStatus, 'id' | 'scope' | 'onByDefault'>, choices: FeatureChoices): boolean {
+export function chosenOn(status: Pick<FeatureStatus, 'id' | 'scope' | 'onByDefault' | 'listedWith'>, choices: FeatureChoices): boolean {
   const scope = status.scope ?? 'workspace';
   if (scope === 'workspace') return true;
-  if (scope === 'person') return choices.here?.[status.id] ?? choices.workspace?.[status.id] ?? defaultOn(status, choices);
-  return choices.device[status.id] ?? status.onByDefault === true;
+  const id = switchedAs(status);
+  if (scope === 'person') return choices.here?.[id] ?? choices.workspace?.[id] ?? defaultOn(status, choices);
+  return choices.device[id] ?? status.onByDefault === true;
 }
 
 /** A person's feature as your default has it (0657): the switch in Settings › Components' list, before any exception. */
-export const defaultOn = (status: Pick<FeatureStatus, 'id' | 'onByDefault'>, choices: FeatureChoices): boolean => choices.person[status.id] ?? status.onByDefault === true;
+export const defaultOn = (status: Pick<FeatureStatus, 'id' | 'onByDefault' | 'listedWith'>, choices: FeatureChoices): boolean => choices.person[switchedAs(status)] ?? status.onByDefault === true;
+
+/**
+ * The id a feature's choice is kept under (0667): the feature it is listed with, where its manifest names one
+ * (`listedWith`: Library sources, the Library's), so that it is switched with it; its own otherwise. Its own
+ * `onByDefault` stands where neither is switched.
+ */
+export const switchedAs = (status: Pick<FeatureStatus, 'id' | 'listedWith'>): string => status.listedWith ?? status.id;
 
 /** Exceptions to a person's default (0657): by workspace (its id where it syncs, else its id on this hub's list), each feature on or off. */
 export type PersonExceptions = Readonly<Record<string, Readonly<Record<string, boolean>>>>;
@@ -423,7 +431,12 @@ const fromKey = (key: string): { id: string; version: number } => ({ id: key.sli
  * does not say, so each is taken to.
  */
 export function featureRelations(status: FeatureStatus[], parts: Record<string, RunningFeature>, choices: FeatureChoices = NO_CHOICES, platform: Platform = NO_PLATFORM): Map<string, FeatureRelations> {
-  const label = (id: string) => status.find((s) => s.id === id)?.label ?? id;
+  // One listed with another (0667) is named as that one, as people see no row of its own: Zotero needs the Library.
+  const label = (id: string) => {
+    const s = status.find((x) => x.id === id);
+    const listed = s?.listedWith ? status.find((x) => x.id === s.listedWith) : undefined;
+    return (listed ?? s)?.label ?? id;
+  };
   const owner = (point: string) => point.slice(0, point.indexOf('.'));
   // Its own points, as its manifest says them (0403), each in its major: the manifest does not say which part offers
   // one, so each part is taken to.
@@ -437,11 +450,11 @@ export function featureRelations(status: FeatureStatus[], parts: Record<string, 
   const loaded = new Set(status.map((s) => s.id));
   const out = new Map<string, FeatureRelations>();
   for (const s of status) {
-    const needs = (s.requires ?? []).map(label);
-    const waitingFor = (s.requires ?? []).filter((r) => {
+    const needs = [...new Set((s.requires ?? []).map(label))];
+    const waitingFor = [...new Set((s.requires ?? []).filter((r) => {
       const x = status.find((y) => y.id === r);
       return !x?.on || !chosenOn(x, choices);
-    }).map(label);
+    }).map(label))];
     const same = (a: { id: string; version: number }, b: { id: string; version: number }) => a.id === b.id && a.version === b.version;
     const addsTo = new Set<string>();
     const builtOnBy = new Set<string>();
@@ -476,13 +489,19 @@ const EDITOR_FEATURE = Object.keys(EDITOR_POINTS)[0]!.split('.')[0]!;
 /**
  * Which feature each part serves (0585, step 1): a feature is a part of another when that is the one feature here it is
  * nothing without (`requires`, 0146), the editor left out as the shell is: drawing in the editor is where a feature
- * shows, not what it belongs to. Zotero is Reference libraries' (`references.sources`), Kokoro Read aloud's, Comments
- * Annotations'. A part of a part is given the first that is not one; a loop folds nothing.
+ * shows, not what it belongs to. Zotero is Library sources' (`references.sources`), Kokoro Read aloud's, Comments
+ * Annotations'. A feature listed with another (0667, `listedWith`) is that one's part, whatever it requires: Library
+ * sources the Library's, and so Zotero too. A part of a part is given the first that is not one; a loop folds nothing.
  */
 export function partsOf(status: readonly FeatureStatus[]): Map<string, string> {
   const here = new Set(status.map((s) => s.id));
   const direct = new Map<string, string>();
   for (const s of status) {
+    // Listed with another (0667): that one's, whatever it requires.
+    if (s.listedWith && s.listedWith !== s.id && here.has(s.listedWith)) {
+      direct.set(s.id, s.listedWith);
+      continue;
+    }
     const served = [...new Set((s.requires ?? []).filter((r) => r && r !== s.id && r !== EDITOR_FEATURE && here.has(r)))];
     if (served.length === 1) direct.set(s.id, served[0]!);
   }

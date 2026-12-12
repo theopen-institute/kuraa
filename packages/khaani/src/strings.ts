@@ -56,7 +56,7 @@ export const S = {
   settings: 'Projects',
   librariesSetting: 'Each project’s library',
   librariesAbout: 'Where New reading response finds the items a project’s reading responses read, and links them from: a Zotero group, say, shared by everyone in it. Your own library is reached by no one else’s key.',
-  librariesNoLibrary: 'Turn Reference libraries on (Settings › Components) to find a project’s readings in your library or a group’s.',
+  librariesNoLibrary: 'Turn the Library on (Settings › Components) to find a project’s readings in your library or a group’s.',
   noProjects: 'No Khaani project in this workspace yet: Create Kuraa Khaani… in the ＋ menu makes one.',
   noNote: (why: string) => `The reading response reads its library entry; no note was added to it there: ${why}`,
   itemLabel: (authors: string[], year: string, title: string) => {

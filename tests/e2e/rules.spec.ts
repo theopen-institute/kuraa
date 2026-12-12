@@ -205,16 +205,15 @@ test('from a document’s settings: an admin says only she can change it; then b
     // Kept as a rule for the file, in the workspace's rules too.
     await expect.poll(async () => (await a.host.peers!.rules()).rules).toEqual([{ path: 'notes.md', by: [asAda.person.id] }]);
 
-    // Bo: read only; his Permissions… says who can change it, and that admins say.
+    // Bo: read only; the document's settings say who reads it and who can change it (0691), with no Change… for him.
     await expect(bo.getByTestId('read-only')).toContainText('Only Ada can change this document', { timeout: 20_000 });
     await bo.getByTestId('document-menu-button').click();
     await bo.getByTestId('menu-document').click();
-    await bo.getByTestId('document-permissions').click();
-    const his = bo.getByTestId('permissions-dialog');
-    await expect(his.getByTestId('writers-now')).toContainText('Ada, by the rule for notes.md');
-    await expect(his).toContainText('Only the workspace’s admins say who can change what');
-    await expect(his.getByTestId('write-me')).toHaveCount(0);
-    await his.getByRole('button', { name: 'Cancel' }).click();
+    const his = bo.getByTestId('settings-document-permissions');
+    await expect(his.getByTestId('document-writers')).toHaveText('Ada');
+    await expect(his.getByTestId('document-readers')).toHaveText('Everyone in the workspace');
+    await expect(his.getByTestId('document-permissions')).toHaveCount(0);
+    await bo.keyboard.press('Escape');
 
     // Ada sets it back: as the workspace says (no rule of its own). Bo can change it again.
     await ada.getByTestId('document-menu-button').click();

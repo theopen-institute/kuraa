@@ -244,10 +244,10 @@ tabs back.
 ### A component's page
 
 A component's name in Settings › Components opens its **page**, with everything about it: what it is, the feature it
-is part of and its parts, what keeps it from working, where it is on (the workspace, you, this device: each level with
-its switch, or who decides it where you may not change it), its settings for the workspace and for you, your keys for
-it, what it gives to running code, and its downloads ([0585](../decisions/0585-components-listed-by-what-they-are.md),
-steps 2 and 3). A device's feature's settings for the device stay in Settings › Host, its page leading there. Whether
+is part of and its parts, what keeps it from working, its settings for the workspace and for you, your keys for it,
+what it gives to running code, its downloads, and last, below all that is its own, where it is on (the workspace, you,
+this device: each level with its switch, or who decides it where you may not change it)
+([0585](../decisions/0585-components-listed-by-what-they-are.md), steps 2 and 3). A device's feature's settings for the device stay in Settings › Host, its page leading there. Whether
 code in documents runs at all, and where, is on **Running code**'s page, for the host's owner.
 
 ### A feature or format of yours, set otherwise in some places

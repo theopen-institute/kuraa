@@ -1,4 +1,4 @@
-// The app's own player for reading aloud (decision 0694), on a Mac and an iPhone: the page hands it a reading (the
+// The app's own player for reading aloud (decision 0695), on a Mac and an iPhone: the page hands it a reading (the
 // text of each passage to come, the voice, where to start) and it plays the passages one after another, the page
 // told which passage and which word is being said. It goes on where the page cannot: in the background on an iPhone
 // (whose page is suspended there), in a hidden window on a Mac (whose page plays no audio); and it answers the

@@ -1,4 +1,4 @@
-# 0694 · Reading on in the background
+# 0695 · Reading on in the background
 
 > Decides what [0254](0254-read-aloud-and-voices.md) left for later (*Reading in the background (the screen locked on
 > a phone, the window hidden)*), and builds the system's voices on an iPhone (0254's step 5, as far as Apple's voices go).

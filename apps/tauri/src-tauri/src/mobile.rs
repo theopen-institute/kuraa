@@ -6,7 +6,7 @@
 //     (src/platform.ts, as build/phone-bridge.js) put in the window, with what the Swift reports, and each method a
 //     command below, by the desktop's names (bridge.rs), which capabilities/ios.json gives the host's page alone, and
 //     which asks the Swift (its `platform`); but for the system's voices and the player that reads with them in the
-//     background (0254, 0694), which are this crate's, as a Mac's (speech.rs, player.rs);
+//     background (0254, 0695), which are this crate's, as a Mac's (speech.rs, player.rs);
 //   - what Tauri's hooks are told: links elsewhere, opened in their own apps, and downloads, offered in the share sheet
 //     (new windows are the plugin's: wry answers them on macOS alone).
 use std::{
@@ -134,7 +134,7 @@ async fn system_speak(voice: String, text: String) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || crate::speech::speak(&voice, &text)).await.map_err(|e| e.to_string())?
 }
 
-/// A reading started in the app's own player (0694), which goes on in the background: as a Mac's (bridge.rs).
+/// A reading started in the app's own player (0695), which goes on in the background: as a Mac's (bridge.rs).
 #[tauri::command]
 fn speech_read(webview: tauri::Webview, reading: Value) -> Result<(), String> {
     let start = crate::player::Start::from_json(&reading)?;
@@ -177,7 +177,7 @@ pub fn run() {
         .setup(|app| {
             // What the Swift gives the page, asked now, before the event loop: put before the bridge in every page the
             // window shows (the host's, which alone is given the commands). And the system's voices, with the app's
-            // player (0694), which are the crate's, not the Swift's.
+            // player (0695), which are the crate's, not the Swift's.
             let mut report = app.kuraa_ios().report();
             if crate::speech::offered() {
                 report["speech"] = json!(if crate::player::offered() { "1.1" } else { "1.0" });

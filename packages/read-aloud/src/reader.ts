@@ -6,7 +6,7 @@
 // the reading goes on; the reading is moved by ⌥-click, or to the cursor by Read from the cursor (the player) or Read
 // from here (beside a selection). A file shown as it is (a PDF), not written in, has the reading moved by a click.
 //
-// Where the app has a player of its own (0694: a Mac's, an iPhone's), a reading with the system's voices or the host's
+// Where the app has a player of its own (0695: a Mac's, an iPhone's), a reading with the system's voices or the host's
 // is handed to it whole: every passage's text at once, so that it reads on in the background (the page suspended on a
 // phone, or not seen); it renders the system's voices itself, and asks the page for the host's as it wants them. The
 // page follows what it tells: the passage begun, the word said, paused from the lock screen, its end.
@@ -225,7 +225,7 @@ export class Reader {
   private shown: Shown = { state: 'stopped', voice: null, voices: [], speed: prefs().speed, following: true, away: false, host: [], asking: null };
   /** How the host's voices are asked for (the reader's host half), where there is a host. */
   private host: HostRequest | null = null;
-  /** The app's own player (0694), where it has one. */
+  /** The app's own player (0695), where it has one. */
   private player: SpeechPlayer | null = null;
   /** How to stop hearing it. */
   private unhear: (() => void) | null = null;
@@ -248,7 +248,7 @@ export class Reader {
 
   /**
    * The voices this page reads with: the host's (Kokoro, once fetched), listed first; and the system's, where the
-   * shell offers them, else the browser's. And the app's own player, where it has one (0694).
+   * shell offers them, else the browser's. And the app's own player, where it has one (0695).
    */
   use(speech: SystemSpeech | null, host: HostRequest | null = null): void {
     const own = speech ? systemSource(speech) : browserSource();
@@ -665,7 +665,7 @@ export class Reader {
     else this.say(0);
   }
 
-  /** Whether a reading goes to the app's player (0694): one there is, with the system's voices or the host's. */
+  /** Whether a reading goes to the app's player (0695): one there is, with the system's voices or the host's. */
   private handsOver(): boolean {
     const id = this.shown.voice?.id ?? '';
     return !!this.player && (id.startsWith('system:') || (id.startsWith('host:') && !!this.host));

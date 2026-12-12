@@ -237,7 +237,7 @@ test('with the system’s voices (the desktop app’s): passages rendered ahead 
 });
 
 /**
- * A stand-in for the app's own player (0694: speech 1.1, a Mac's or an iPhone's), which reads on in the background:
+ * A stand-in for the app's own player (0695: speech 1.1, a Mac's or an iPhone's), which reads on in the background:
  * handed a reading whole, it says each passage itself, a word every `per` ms, telling the page the passage begun, each
  * word and its end, as player.rs does. `window.__player` keeps what the page asked of it; `window.__lockScreen(what)`
  * pauses or goes on as the lock screen would, telling the page.
@@ -328,7 +328,7 @@ async function fakeAppPlayer(page: Page, per = 120) {
   }, { per, hostUrl: E2E.url, token: E2E.token });
 }
 
-test('with the app’s own player (0694): the reading handed over whole, its words marked as it tells them, moved, paused from the lock screen', async ({ page }) => {
+test('with the app’s own player (0695): the reading handed over whole, its words marked as it tells them, moved, paused from the lock screen', async ({ page }) => {
   const path = `runs/read-aloud-app-${Date.now().toString(36)}.md`;
   const res = await fetch(`${E2E.url}/api/files`, {
     method: 'POST',

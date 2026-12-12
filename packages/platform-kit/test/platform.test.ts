@@ -36,7 +36,7 @@ describe('what the device offers (0369)', () => {
     expect(makePlatform({ speech: 1 }, async () => [], { speech: web }).get('speech')).not.toBe(web);
   });
 
-  it("gives the app's player (speech 1.1, 0694) only where the app offers 1.1 and tells the page, its calls and its events as they go", async () => {
+  it("gives the app's player (speech 1.1, 0695) only where the app offers 1.1 and tells the page, its calls and its events as they go", async () => {
     const said: unknown[][] = [];
     const call = async (service: string, method: string, args: unknown[]) => void said.push([service, method, ...args]);
     let told: ((v: unknown) => void) | null = null;

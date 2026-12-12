@@ -272,7 +272,7 @@ const project = [
   '        NSFaceIDUsageDescription: Kuraa asks that it is you before it acts as your identity.',
   '        # Woken now and then in the background to sync (0327), and for longer while charging (0400): the tasks',
   '        # the plugin asks for, by their names (Host.swift). And reading aloud on in the background, the screen',
-  '        # locked (0694: the app\'s player, src-tauri/src/player.rs), only while it reads.',
+  '        # locked (0695: the app\'s player, src-tauri/src/player.rs), only while it reads.',
   `        UIBackgroundModes: [audio, fetch, processing${wakeRelay ? ', remote-notification' : ''}]`,
   ...(wakeRelay ? [`        KuraaWakeRelay: ${JSON.stringify(wakeRelay)}`, `        KuraaPushSandbox: ${mode !== 'archive'}`] : []),
   '        # Links to Kuraa from other apps (0391, step 2): kuraa://open, new, add, command.',

@@ -40,7 +40,7 @@ export const readAloudClient = definePage('read-aloud', (ctx) => {
     const lang = header?.()?.get('lang');
     return typeof lang === 'string' && lang.trim() ? lang.trim() : navigator.language || 'en';
   };
-  // What the lock screen and Control Center call what the app's player reads (0694): the document's title, else its name.
+  // What the lock screen and Control Center call what the app's player reads (0695): the document's title, else its name.
   reader.title = () => {
     const title = header?.()?.get('title');
     if (typeof title === 'string' && title.trim()) return title.trim();

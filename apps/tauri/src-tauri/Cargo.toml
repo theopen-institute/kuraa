@@ -60,7 +60,7 @@ tauri-plugin-kuraa-ios = { path = "../../ios/plugin" }
 objc2-avf-audio = { version = "0.3", default-features = false, features = ["AVAudioSession", "AVAudioSessionTypes", "AVAudioSessionRoute"] }
 
 # A Mac's and an iPhone's alike: the system's voices (src/speech.rs, 0254) and the app's player for reading aloud
-# (src/player.rs, 0694), AVSpeechSynthesizer rendered and played by an AVAudioEngine, with the lock screen's and the
+# (src/player.rs, 0695), AVSpeechSynthesizer rendered and played by an AVAudioEngine, with the lock screen's and the
 # media keys' Now Playing (MediaPlayer).
 [target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
 objc2 = { version = "0.6", features = ["exception"] }
@@ -110,7 +110,7 @@ objc2-foundation = { version = "0.3", features = ["NSRunLoop", "NSDate"] }
 name = "speech"
 harness = false
 
-# The app's player for reading aloud (src/player.rs, 0694), aloud: its own harness, as speech's.
+# The app's player for reading aloud (src/player.rs, 0695), aloud: its own harness, as speech's.
 [[test]]
 name = "player"
 harness = false

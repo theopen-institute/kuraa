@@ -65,14 +65,14 @@ interface SpeechService {
     voices(): Promise<SystemVoice[]>;
     speak(voice: string, text: string): Promise<SpokenPassage>;
     /**
-     * The app's own player (0694), which goes on reading where the page cannot (in the background on a phone, in a
+     * The app's own player (0695), which goes on reading where the page cannot (in the background on a phone, in a
      * hidden window) and answers the lock screen and the media keys: absent where the app has none.
      * @since platform.speech 1.1
      */
     player?: SpeechPlayer;
 }
 /**
- * A reading handed to the app's player (0694): every passage's text at once, so that it can go on with none of the
+ * A reading handed to the app's player (0695): every passage's text at once, so that it can go on with none of the
  * page's help. @since platform.speech 1.1
  */
 interface SpeechReading {
@@ -91,7 +91,7 @@ interface SpeechReading {
     title: string;
 }
 /**
- * What the player tells of a reading (0694): a passage begun, a word said (a range of the passage's text), a passage
+ * What the player tells of a reading (0695): a passage begun, a word said (a range of the passage's text), a passage
  * it wants given (a voice the app does not render), paused or playing again by the person elsewhere (the lock screen,
  * a call, headphones taken out), its end, or why it stopped. @since platform.speech 1.1
  */
@@ -121,7 +121,7 @@ type SpeechReadingEvent = {
     kind: 'error';
     message: string;
 };
-/** The app's own player (0694). One reading at a time: a reading started stops the one before. @since platform.speech 1.1 */
+/** The app's own player (0695). One reading at a time: a reading started stops the one before. @since platform.speech 1.1 */
 interface SpeechPlayer {
     read(reading: SpeechReading): Promise<void>;
     /** A passage it wanted, rendered by the page (a voice of the host's), or why it could not be. */

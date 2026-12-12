@@ -961,7 +961,7 @@ test('the system’s voices (a Mac’s), for reading aloud: a passage rendered w
   const app = await launchTauri({ args: ['--open', dir], timings: TIMINGS });
   try {
     await openNotes(app);
-    expect(await app.evaluate<Record<string, string>>(`window.kuraaPlatform.report`)).toMatchObject({ speech: '1.1' }); // 1.1: with the app's own player (0694)
+    expect(await app.evaluate<Record<string, string>>(`window.kuraaPlatform.report`)).toMatchObject({ speech: '1.1' }); // 1.1: with the app's own player (0695)
     const voices = await app.evaluate<{ id: string; language: string; quality: string }[]>(`window.kuraaPlatform.call('speech', 'voices', [])`);
     expect(voices.length).toBeGreaterThan(0);
     // Rendered: its audio, and a mark at each word, as ranges of the passage, in order. Not every voice says where its
@@ -985,7 +985,7 @@ test('the system’s voices (a Mac’s), for reading aloud: a passage rendered w
       expect(words.every((m, i) => i === 0 || m.at >= words[i - 1]!.at)).toBe(true);
       expect(words.at(-1)!.at).toBeLessThan(seconds);
     }
-    // Read from the ⋯ menu: handed to the app's own player (0694), each word marked as it tells the page. Only where the
+    // Read from the ⋯ menu: handed to the app's own player (0695), each word marked as it tells the page. Only where the
     // page is seen (the window shown, KURAA_SHOW_WINDOWS, and the screen not locked): a page not seen is told no words.
     if (!(await app.visible()) || (await app.evaluate<string>('document.visibilityState')) !== 'visible') return;
     await click(app, 'document-menu-button');

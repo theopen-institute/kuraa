@@ -39,7 +39,7 @@ const PLATFORM: { [service: string]: { [method: string]: (...args: unknown[]) =>
     learn: (word) => invoke('learn_word', { word: String(word) }),
   },
   // The system's voices, for reading aloud (0254): a passage rendered with its marks, which the page plays; or, 1.1,
-  // the app's own player, which reads on in the background (0694: player.rs), told the reading and the passages the
+  // the app's own player, which reads on in the background (0695: player.rs), told the reading and the passages the
   // page renders, its events the app's `speech` `reading`.
   speech: {
     voices: () => invoke('system_voices'),

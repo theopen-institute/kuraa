@@ -147,7 +147,7 @@ gives only words (Cartesia, Inworld) matches them in its own component.
 - **Scanned PDFs** (no text, or OCR that reads badly): later, by the system's OCR (Vision on a
   Mac) giving text in pdf.js's shape, so the map is unchanged.
 - ~~**Reading in the background** (the screen locked on a phone, the window hidden)~~: decided by
-  [0694](0694-reading-on-in-the-background.md), the app's own player on a Mac and an iPhone (with the iPhone's system
+  [0695](0695-reading-on-in-the-background.md), the app's own player on a Mac and an iPhone (with the iPhone's system
   voices). **Saving a reading as an audio file**: later.
 
 ## The spike, as run

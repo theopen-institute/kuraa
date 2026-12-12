@@ -21,7 +21,7 @@ export { TRANSLATIONS } from './translate/index.js';
 // No version of the platform as a whole (0403): each service is a point with its own (POINTS' `platform.…`), a member
 // added to one marked `@since platform.<name> 1.n`. popupMenus 1.1: an item's `keys` (0394), 1.2: its `muted` (0496); notify 1.1: `clear`
 // (0402), 1.3: `withdraw` (0651); menuBar 1.1: an item's `disabled` (0488); keyStore 1.1: `unlock` (0578); speech 1.1:
-// `player` (0694).
+// `player` (0695).
 
 /** The system's spell checker (the desktop app's on a Mac: NSSpellChecker), for menus the page draws itself. */
 export interface SpellingService {
@@ -56,7 +56,7 @@ export interface SpeechService {
   voices(): Promise<SystemVoice[]>;
   speak(voice: string, text: string): Promise<SpokenPassage>;
   /**
-   * The app's own player (0694), which goes on reading where the page cannot (in the background on a phone, in a
+   * The app's own player (0695), which goes on reading where the page cannot (in the background on a phone, in a
    * hidden window) and answers the lock screen and the media keys: absent where the app has none.
    * @since platform.speech 1.1
    */
@@ -64,7 +64,7 @@ export interface SpeechService {
 }
 
 /**
- * A reading handed to the app's player (0694): every passage's text at once, so that it can go on with none of the
+ * A reading handed to the app's player (0695): every passage's text at once, so that it can go on with none of the
  * page's help. @since platform.speech 1.1
  */
 export interface SpeechReading {
@@ -84,7 +84,7 @@ export interface SpeechReading {
 }
 
 /**
- * What the player tells of a reading (0694): a passage begun, a word said (a range of the passage's text), a passage
+ * What the player tells of a reading (0695): a passage begun, a word said (a range of the passage's text), a passage
  * it wants given (a voice the app does not render), paused or playing again by the person elsewhere (the lock screen,
  * a call, headphones taken out), its end, or why it stopped. @since platform.speech 1.1
  */
@@ -96,7 +96,7 @@ export type SpeechReadingEvent =
   | { reading: string; kind: 'end' }
   | { reading: string; kind: 'error'; message: string };
 
-/** The app's own player (0694). One reading at a time: a reading started stops the one before. @since platform.speech 1.1 */
+/** The app's own player (0695). One reading at a time: a reading started stops the one before. @since platform.speech 1.1 */
 export interface SpeechPlayer {
   read(reading: SpeechReading): Promise<void>;
   /** A passage it wanted, rendered by the page (a voice of the host's), or why it could not be. */
@@ -645,7 +645,7 @@ const words = (v: unknown): string[] | null => (Array.isArray(v) ? v.filter((w):
 
 /** Each service made from calls to the app: its methods, said once here for every app. */
 /**
- * The app's player (0694, speech 1.1) from calls to it (`read`, `give`, `control`) and its `reading` event. What it
+ * The app's player (0695, speech 1.1) from calls to it (`read`, `give`, `control`) and its `reading` event. What it
  * is told is not waited on: a failure comes back as the reading's `error`.
  */
 function speechPlayer(call: (method: string, ...args: Json[]) => Promise<unknown>, listen: (event: string, fn: (value: unknown) => void) => () => void): SpeechPlayer {

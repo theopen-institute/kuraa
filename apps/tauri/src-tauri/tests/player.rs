@@ -1,4 +1,4 @@
-// The app's own player for reading aloud (src/player.rs, decision 0694), with a system voice: what it tells as it
+// The app's own player for reading aloud (src/player.rs, decision 0695), with a system voice: what it tells as it
 // reads (each passage begun, its words in order, its end), paused and gone on with, and a reading moved to another
 // passage. Its own harness, as tests/speech.rs: the main thread runs its run loop, which rendering waits on. It plays
 // aloud on this computer's output, so only with --ignored:

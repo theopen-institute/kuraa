@@ -30,7 +30,7 @@ pub fn platform_report() -> Value {
     if spelling::offered() {
         report.insert("spelling".into(), json!("1.0"));
     }
-    // 1.1: the app's own player too (0694), where it has one.
+    // 1.1: the app's own player too (0695), where it has one.
     if speech::offered() {
         report.insert("speech".into(), json!(if crate::player::offered() { "1.1" } else { "1.0" }));
     }
@@ -340,7 +340,7 @@ pub async fn system_speak(app: AppHandle, webview: Webview, voice: String, text:
     tauri::async_runtime::spawn_blocking(move || speech::speak(&voice, &text)).await.map_err(|e| e.to_string())?
 }
 
-/// A reading started in the app's own player (0694: `{ id, voice?, passages, passage, at, rate, title }`), the one
+/// A reading started in the app's own player (0695: `{ id, voice?, passages, passage, at, rate, title }`), the one
 /// before stopped. Its events go to the page that started it, as the platform's `speech` `reading`.
 #[tauri::command]
 pub fn speech_read(app: AppHandle, webview: Webview, reading: Value) -> Result<(), String> {
@@ -349,7 +349,7 @@ pub fn speech_read(app: AppHandle, webview: Webview, reading: Value) -> Result<(
     crate::player::read(start, crate::player::teller(webview))
 }
 
-/// A passage the page rendered for a reading of the player's (0694), or why it could not.
+/// A passage the page rendered for a reading of the player's (0695), or why it could not.
 #[tauri::command]
 pub fn speech_give(app: AppHandle, webview: Webview, reading: String, passage: usize, said: Option<Value>, failed: Option<String>) -> Result<(), String> {
     only(&app, &webview, ANY)?;
@@ -357,7 +357,7 @@ pub fn speech_give(app: AppHandle, webview: Webview, reading: String, passage: u
     Ok(())
 }
 
-/// The page's word on a reading of the player's (0694): pause, resume, stop, rate, seek, quiet.
+/// The page's word on a reading of the player's (0695): pause, resume, stop, rate, seek, quiet.
 #[tauri::command]
 pub fn speech_control(app: AppHandle, webview: Webview, reading: String, what: String, value: Option<Value>) -> Result<(), String> {
     only(&app, &webview, ANY)?;

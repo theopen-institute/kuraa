@@ -157,8 +157,7 @@ function start() {
         <div class="field-head">
           <label :for="`${id}-device`">{{ S.device.label }}</label>
         </div>
-        <input :id="`${id}-device`" v-model="deviceName" v-focus="true" name="deviceName" autocomplete="off" maxlength="60" :aria-describedby="`${id}-device-about`" data-testid="device-name">
-        <p :id="`${id}-device-about`" class="field-about">{{ S.device.about }}</p>
+        <input :id="`${id}-device`" v-model="deviceName" v-focus="true" name="deviceName" autocomplete="off" maxlength="60" data-testid="device-name">
       </div>
       <!-- Your workspaces on your other devices (0376): each copied here only if ticked (0387). -->
       <fieldset v-if="yours.length" class="pref-group welcome-yours" data-testid="welcome-yours">

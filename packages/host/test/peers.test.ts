@@ -982,8 +982,8 @@ describe('equal members, and forks', () => {
 
   // 0659: someone taken out held the link for anyone they joined by, whole, and could join again by it from a new
   // device (or as someone new), welcomed with the secret made anew to keep them out. Revoked as they are taken out, and
-  // unlinked in the policy; a link for anyone they did not join by stays, said in the log.
-  it('revoke the link for anyone a person taken out joined by, and leave the others open (0659)', async () => {
+  // unlinked in the policy; the others stay open, unless the admin asks to close them all (0676), revoked and unlinked too.
+  it.each([false, true])('revoke the link a person taken out joined by, and the others where asked (%s) (0659, 0676)', async (closeLinks) => {
     const people = mkdtempSync(join(tmpdir(), 'kuraa-people-'));
     dirs.push(people);
     const ada = await createPerson('Ada', join(people, 'ada', 'person.json'));
@@ -1002,14 +1002,15 @@ describe('equal members, and forks', () => {
     await until(async () => (await role(a, bo.id)) === 'member', 15_000, 'Bo a member');
     const state = async (code: string) => (await a.host.peers!.links()).find((l) => l.id === decodeLink(code).id)?.state;
     expect(await state(theirs)).toBe('active');
-    await a.host.peers!.removePerson(bo.id);
+    await a.host.peers!.removePerson(bo.id, { closeLinks });
     // The link Bo joined by: revoked on record and unlinked, so no device lets anyone in by it, whoever holds it.
     expect(await state(theirs)).toBe('revoked');
     expect((await a.host.peers!.node.identity.policy()).unlinked.has(decodeLink(theirs).id)).toBe(true);
     expect(await a.host.peers!.node.identity.refuseGrant(decodeLink(theirs))).toBe('the link was revoked');
-    // The one he did not join by: still open.
-    expect(await state(other)).toBe('active');
-    expect(await a.host.peers!.node.identity.refuseGrant(decodeLink(other))).toBeNull();
+    // The one he did not join by: open, unless asked to close every one (0676).
+    expect(await state(other)).toBe(closeLinks ? 'revoked' : 'active');
+    expect(await a.host.peers!.node.identity.refuseGrant(decodeLink(other))).toBe(closeLinks ? 'the link was revoked' : null);
+    expect((await a.host.peers!.node.identity.policy()).unlinked.has(decodeLink(other).id)).toBe(closeLinks);
     await until(async () => (await b.host.peers!.status()).removed, 15_000, 'Bo’s device removed');
   });
 
@@ -1539,6 +1540,49 @@ describe('equal members, and forks', () => {
     await until(async () => (await back.host.peers!.status()).devices.filter((d) => d.online).length === 2, 20_000, 'Ada’s device meets both');
   }, 120_000);
 
+  // 0670: a device that let another in by a link it did not make is held back there (it may be out since the link was
+  // made, with the records of before) until another device of the workspace shows it in still: in the honest case the
+  // hold ends as the link's maker comes back, and work flows again.
+  it('hold back a device that let this one in by a link it did not make, until the link’s maker shows it in (0670)', async () => {
+    const dirA = repo();
+    const a = await start(dirA);
+    const link = await a.host.peers!.inviteLink({ hours: 24, once: false });
+    const joinBy = async (tag: string, name: string) => {
+      const parent = mkdtempSync(join(tmpdir(), `kuraa-peer-${tag}-`));
+      dirs.push(parent);
+      const dir = join(parent, 'notes');
+      await joinWorkspace({ dir, invitation: link, name, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW });
+      git(dir, 'config', 'user.name', name);
+      git(dir, 'config', 'user.email', `${name}@example.org`);
+      return dir;
+    };
+    const dirB = await joinBy('b', 'bee');
+    const b = await start(dirB);
+    const bKey = b.host.peers!.node.myKey;
+    await until(async () => (await a.host.peers!.status()).devices.some((d) => d.key === bKey && d.online), 15_000, 'Bo’s device online on Ada’s');
+    // Ada's device away: Joe joins by the same link, let in by Bo's.
+    await a.close();
+    hosts.splice(hosts.indexOf(a), 1);
+    const dirC = await joinBy('c', 'joe');
+    const c = await start(dirC);
+    // Held as the join said, across the joining node's close and the host's start.
+    expect(c.host.peers!.node.heldBack(bKey)).toBe(true);
+    expect(existsSync(join(dirC, '.git', 'kuraa', 'held-back.json'))).toBe(true);
+    await until(async () => (await c.host.peers!.status()).devices.some((d) => d.key === bKey && d.online), 15_000, 'Bo’s device online on Joe’s');
+    // Held back: Joe's work does not reach Bo's device.
+    await api(c, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'held.md', content: '# Held\n' }) });
+    await new Promise((r) => setTimeout(r, 4000 * SLOW));
+    expect(existsSync(join(dirB, 'held.md'))).toBe(false);
+    expect(c.host.peers!.node.heldBack(bKey)).toBe(true);
+    // Ada's device back: it shows Bo's in, as Joe's now holds the records it holds; the hold ends, and work flows.
+    const back = await start(dirA);
+    await until(() => !c.host.peers!.node.heldBack(bKey), 30_000, 'Bo’s device no longer held back on Joe’s');
+    expect(existsSync(join(dirC, '.git', 'kuraa', 'held-back.json'))).toBe(false);
+    await api(c, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'after.md', content: '# After\n' }) });
+    await until(() => existsSync(join(dirB, 'after.md')), 30_000, 'Joe’s file on Bo’s device');
+    expect(back).toBeTruthy();
+  }, 120_000);
+
   // 0136: what a device sent was kept unchecked, git's own checks of what it is handed being off unless asked for.
   it('keep nothing of a fetch that brings an object git would not make (a folder named .git in a tree), and go on with what is sound', async () => {
     const { a, b, dirA, dirB } = await pair();
@@ -1672,13 +1716,15 @@ describe('invite links', () => {
     const dirC = await joinBy(link, 'cee');
     expect(file(dirC)).toBe(NOTES);
     const c = await start(dirC);
-    // A full device: its work reaches the others, and theirs reaches it.
+    // A full device: its work reaches the others, and theirs reaches it. Not bee at first, which let it in by a link it
+    // did not make (0670): held back on cee until another device shows it in still.
     await api(c, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'from-cee.md', content: '# Cee\n' }) });
-    await until(() => { try { return readFileSync(join(dirB, 'from-cee.md'), 'utf8') === '# Cee\n'; } catch { return false; } }, 15_000, 'cee’s work on bee');
     // Ada's device, back, takes cee in too (cee shows its link; bee vouches for it).
     const a2 = await start(dirA);
     await until(() => git(dirA, 'remote').split('\n').includes('cee'), 20_000, 'Ada’s device pairs with cee');
     await until(() => { try { return readFileSync(join(dirA, 'from-cee.md'), 'utf8') === '# Cee\n'; } catch { return false; } }, 20_000, 'cee’s work on Ada’s device');
+    // Ada's device shows bee in: bee no longer held back, and cee's work reaches it too.
+    await until(() => { try { return readFileSync(join(dirB, 'from-cee.md'), 'utf8') === '# Cee\n'; } catch { return false; } }, 20_000, 'cee’s work on bee');
     void b;
     void a2;
   });
@@ -1857,7 +1903,8 @@ describe('what a device says to whoever connects', () => {
     });
   });
 
-  it('tells one that knows only its key nothing of who it is, nor more for a code made up to show it knows the secret', async () => {
+  // 0674: and its workspace's ID, which never changes: whoever saw the keys of its devices could tie them together.
+  it('tells one that knows only its key nothing of who it is or which workspace, nor more for a code made up to show it knows the secret', async () => {
     const port = await freePort();
     const dirA = repo();
     const a = await start(dirA, { net: { peerPort: port, publicAddress: '127.0.0.1' } });
@@ -1870,15 +1917,15 @@ describe('what a device says to whoever connects', () => {
     link.onMessage((m) => said.push(m));
     await until(() => said.some((m) => m.type === 'hello'), 10_000, 'Ada’s device’s hello');
     const hello = said.find((m) => m.type === 'hello') as Extract<ControlMessage, { type: 'hello' }>;
-    expect(hello.workspace).toBe(ws);
+    expect(hello.workspace).toBe('');
     expect(hello.digest).toBe('');
-    for (const k of ['name', 'version', 'proof', 'heads', 'spaces', 'data', 'tcp', 'dht', 'relay', 'relays', 'link', 'signer']) expect(hello).not.toHaveProperty(k);
+    for (const k of ['forkedFrom', 'name', 'version', 'proof', 'heads', 'spaces', 'data', 'tcp', 'dht', 'relay', 'relays', 'link', 'signer']) expect(hello).not.toHaveProperty(k);
     // A code it made up, and no proof: turned away, told nothing more.
     link.send({ type: 'hello', workspace: ws, forkedFrom: null, merges: '', digest: '', protocol: PROTOCOL, minProtocol: MIN_PROTOCOL, belongs: crypto.randomBytes(32).toString('hex'), name: 'eve' });
     await until(() => said.some((m) => m.type === 'bye'), 10_000, 'the stranger turned away');
     expect(said.filter((m) => m.type === 'hello')).toHaveLength(1);
     const all = JSON.stringify(said);
-    for (const s of [ada.id, ada.publicKey.toString('hex'), 'Ada', device.name]) expect(all).not.toContain(s);
+    for (const s of [ws, ada.id, ada.publicKey.toString('hex'), 'Ada', device.name]) expect(all).not.toContain(s);
     link.close();
   });
 

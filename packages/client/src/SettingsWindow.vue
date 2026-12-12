@@ -58,7 +58,7 @@ import type { FeatureStatus, ThemeEditorPanel } from '@kuraa-writer/page-kit';
 import { keyLabel } from './keys.js';
 import { WORKSPACE_KEYS } from './workspaceKeys.js';
 import { chosenOn, type ActiveFeature, type FeatureChoices, type FeatureRelations } from './features.js';
-import type { DeviceOverrides } from './you.js';
+import type { DeviceOverrides, YouPlacesView } from './you.js';
 import type { PersonExceptionsView } from './features.js';
 import type { YourWorkspace } from './hubApi.js';
 
@@ -125,6 +125,8 @@ const props = defineProps<{
   personExceptions?: PersonExceptionsView | null;
   /** Formatting as you type set otherwise for a workspace or this device (0662), on each format's page. */
   formatExceptions?: PersonExceptionsView | null;
+  /** A component's settings for you set otherwise for a workspace or this device (0669), on its page. */
+  youPlaces?: YouPlacesView | null;
   setDeviceFeature?: (id: string, on: boolean) => Promise<void>;
   /** The components' theme editors (0212), for Settings › You › Theme: a workspace open or none. */
   themeEditors?: { id: string; panel: ThemeEditorPanel }[];
@@ -180,6 +182,8 @@ const nav = computed(() => SETTINGS_SECTIONS.map((id) => ({
     : id === 'host' ? (props.canChangeSettings ? S.sections.thisComputer : deviceFeatures.value.length ? S.sections.deviceAbout(devicesOn.value, deviceFeatures.value.length) : S.sections.elsewhere)
     : id === 'acknowledgments' ? S.sections.acknowledgmentsAbout
     : available.value ? S.sections.componentsOn(available.value.on, available.value.attention) : '',
+  /** Components' count not yet known: a placeholder holds its line, so the list does not shift as the count arrives. */
+  pending: id === 'components' && !available.value,
   /** Nothing here to change now: shown, but quieter. A document not open is not that: it says so beneath, in the same colour. */
   idle: (id === 'workspace' && !props.workspace) || (id === 'host' && !props.canChangeSettings && !deviceFeatures.value.length),
 })));
@@ -315,7 +319,9 @@ function onEscape() {
             @click="section = n.id"
           >
             <span class="settings-tab-label">{{ n.label }}</span>
+            <!-- Each row its two lines always, so none shifts as what it says arrives: a line with nothing to say yet held blank, Components' count by a placeholder. -->
             <span v-if="n.about" class="settings-tab-about">{{ n.about }}</span>
+            <span v-else :class="['settings-tab-about', { pending: n.pending }]" aria-hidden="true">&nbsp;</span>
           </button>
           <!-- Another workspace, the window staying open on it (0552): as its key does, at whatever section is shown. -->
           <label v-if="workspaceChoices.length" class="settings-switch" :title="S.sections.switchWorkspaceTitle(firstKey)">
@@ -419,6 +425,7 @@ function onEscape() {
             :set-person-feature="setPersonFeature ?? (() => undefined)"
             :exceptions="personExceptions ?? null"
             :format-exceptions="formatExceptions ?? null"
+            :you-places="youPlaces ?? null"
             :set-device-feature="setDeviceFeature"
             :turn-feature="turnFeature ?? (async () => undefined)"
             :editors="editors"

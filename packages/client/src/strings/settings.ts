@@ -20,14 +20,10 @@ export const settingsStrings = {
     /** Your recovery key, made with your identity and on this device only (0577). */
     welcomeRecovery: 'Kuraa made you a recovery key, kept on this device only. Save it somewhere else from Settings › You: if this device is lost, your recovery key is lost with it.',
     name: 'Your name',
-    /** Beneath your name, in the welcome and Settings › You (0640). */
-    nameAbout: 'Shown to other users of your workspaces and saved with your changes.',
     /** Your name changed in Settings, before it is saved (0292). */
     nameChangeAbout: 'Everyone in your workspaces will see the new name.',
     changeName: 'Change name',
     email: 'Email (optional)',
-    /** Beneath your email (0640): why it is asked, in the commits' author and co-author lines. */
-    emailAbout: 'Saved with each change you make, in the workspace’s history, so your work stays credited to you. Leave it blank to be credited by name only.',
     colour: 'Cursor colour',
     /**
      * A setting of yours set differently on this device (0201, step 2), where your settings follow you (0205): offered
@@ -52,10 +48,10 @@ export const settingsStrings = {
      * (0386), and a way of its own to a server's account (0611, 0620), signed in to or made, as anyone may make one.
      */
     haveKuraa: 'Sign in from another device',
-    haveKuraaAbout: 'If you use Kuraa on another device, sign in with three words from it; your name and settings come with you.',
+    haveKuraaAbout: 'With three words from it.',
     signInQuestion: 'Sign in from another device',
     useServer: 'Use a server account',
-    useServerAbout: 'Sign in, or make an account, on a server that keeps your identity for you; then sign in on any device with your passkey.',
+    useServerAbout: 'With a passkey, on a server that keeps your identity.',
     useServerHow: 'A server that offers accounts keeps your identity for you. Type its address: its page opens in your browser, where you sign in, or make an account, with a passkey.',
     signInAbout: 'On the device holding your identity, open Settings › You › Add a device…, and type the three words shown here.',
     /** Pasting the identity line instead (0454): it is then held on this device. */
@@ -315,6 +311,16 @@ export const settingsStrings = {
       exceptionLabel: (feature: string, where: string) => `${feature} in ${where}`,
       onThisDevice: 'On this device',
       inWorkspace: (name: string) => `In “${name}”`,
+      /**
+       * A component's settings for you set otherwise (0669): the menu over its panel, where they are drawn for; each
+       * place set otherwise marked; and giving a place's up.
+       */
+      forPlace: 'For',
+      forPlaceAbout: 'Set these otherwise on this device, or in one workspace: only what you change there differs from everywhere else. This device’s settings come first, then the workspace’s.',
+      everywhere: 'Everywhere',
+      setThere: ' (set otherwise)',
+      useDefaultHere: 'Use your default here',
+      placeLabel: (feature: string) => `Where ${feature}’s settings are for`,
       notInUse: 'Any settings it has show here once it is on.',
       deviceSettings: 'Its settings for this device are in Settings › Host.',
       toHost: 'Host ›',

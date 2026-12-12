@@ -428,9 +428,12 @@ pub fn quit_now(app: AppHandle, webview: Webview) -> Result<(), String> {
 /// stderr beside the host's log, where the app was started with KURAA_PAGE_CONSOLE (`pnpm edge --attach`): the whole
 /// app's output in one terminal. Without it the page is never told to send it (desktop.rs), and a line sent anyway is
 /// dropped. Async, so a page logging a lot never holds up the main thread.
+///
+/// Not Tauri's word that it falls back to postMessage: WebKit never lets a page from http://127.0.0.1 (the hub's) fetch
+/// its ipc:// scheme, so every page says it, once for each call already under way, and postMessage serves them all.
 #[tauri::command]
 pub async fn page_console(webview: Webview, level: String, text: String) -> Result<(), String> {
-    if page_console_on() {
+    if page_console_on() && !text.starts_with("IPC custom protocol failed, Tauri will now use the postMessage interface") {
         let level = if matches!(level.as_str(), "log" | "info" | "warn" | "error" | "debug") { level.as_str() } else { "log" };
         let text: String = text.chars().take(20_000).collect();
         eprintln!("[page {}] {level}: {text}", webview.label());

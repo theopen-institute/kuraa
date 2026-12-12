@@ -99,9 +99,10 @@ invites` lists them). Any running device of the workspace can let someone in. A 
 carry the workspace's secret: the device that lets its holder in gives it, and removing a device
 makes a new one, so the removed device can no longer find the others
 ([0050](../decisions/0050-networking-review.md)). Removing someone, or a computer, also revokes the
-link for anyone they joined by, as they hold it still: anyone else who had it is given a new one. Other
-links for anyone stay open, and the log says so: revoke them too if the person removed may have one
-([0659](../decisions/0659-links-after-a-removal.md)).
+link for anyone they joined by, as they hold it still: anyone else who had it is given a new one. To close every other
+invite link still open too, in case they have one, tick the box in the Remove dialog; a computer lost or stolen closes
+them all. Anyone sent one who has not joined yet is then sent a new one
+([0659](../decisions/0659-links-after-a-removal.md), [0676](../decisions/0676-every-open-link-closed-on-a-removal.md)).
 
 Joining in the app says how it is going: looking for a computer the workspace is on, being let in,
 copying, opening; and, on a network that makes direct connections take a few tries, that it may take
@@ -121,7 +122,10 @@ in, and, offline, when it *last synced* ([0551](../decisions/0551-a-device-says-
 runs one and prints its key, to name in Settings (Other computers › Advanced) or with
 `--relay`. Computers on the same local network find each other there too, with or without the
 internet. All the workspaces on a computer share one connection to the DHT, which remembers the
-nodes it knew for next time ([0050](../decisions/0050-networking-review.md)).
+nodes it knew for next time ([0050](../decisions/0050-networking-review.md)). A device that connects to one of yours
+without being of the workspace learns nothing of who it is or which workspace it is in, not even the workspace's ID
+([0136](../decisions/0136-what-a-review-of-the-whole-application-found.md),
+[0674](../decisions/0674-a-hello-names-its-workspace-only-to-its-own.md)).
 
 In the app, Workspace settings' **People** lists the people, by role (owner, admins, members), and
 **Servers** beneath it the servers, each online or not ([0068](../decisions/0068-people-and-their-computers.md),
@@ -141,7 +145,7 @@ copies the workspace; it copies from whichever device of the workspace let it in
 Expired and Revoked, a link for one person saying whether it was used and by whom, each still working
 with **Revoke**; you rename this computer from your own view, and everyone sees it by the
 new name, as you wrote it. At the end of Workspace
-settings, **Leave this workspace…** takes you out (everyone is told; the owner makes someone else owner first, as the button's dialog says to them,
+settings, **Leave this workspace…** takes you out (everyone is told, and the first device still in to hear of it makes the workspace's secret anew, [0670](../decisions/0670-the-removals-gaps.md); the owner makes someone else owner first, as the button's dialog says to them,
 [0484](../decisions/0484-your-name-chosen-where-you-export.md)),
 and **Remove this device from this workspace…** stops this computer syncing it (its folder stays, and no
 one is told). Another copy of the workspace on this computer is shown *on this computer*, and never

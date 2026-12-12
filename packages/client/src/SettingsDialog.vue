@@ -6,7 +6,8 @@
 // call the device too (0332), suggested from your name. Where the host keeps
 // your identity (0047), the welcome offers signing in from another device of
 // yours instead (0386): your name and settings come from it. Where the device keeps others too (0402: someone signed
-// out), they are listed first: Who is using Kuraa? Choosing yourself signs you in again, as you left it.
+// out), they are offered last, as a fallback: Use an identity already on this computer. Choosing yourself signs you in
+// again, as you left it.
 import { computed, onMounted, ref, shallowRef, watch } from 'vue';
 import type { HostApi } from './api.js';
 import type { HubApi, PersonHere, YourWorkspace } from './hubApi.js';
@@ -112,29 +113,6 @@ function onEscape() {
     <div class="modal settings-dialog" data-testid="settings">
       <template v-if="welcome">
         <h2 id="settings-title">{{ S.settings.welcome }}</h2>
-        <!-- Who is using Kuraa? (0402): the others kept on this device, each signed in again by choosing them. -->
-        <fieldset v-if="others.length && !signingIn" class="pref-group who-is" data-testid="who-is">
-          <legend>{{ S.onDevice.whoIs }}</legend>
-          <p class="menu-facts">{{ S.onDevice.whoIsAbout }}</p>
-          <div class="menu-actions">
-            <span v-for="p in others" :key="p.folder" class="who-is-person">
-              <button type="button" :disabled="!!switching || !!forgetting" :data-testid="`who-is:${p.name}`" @click="choose(p)">
-                {{ switching?.folder === p.folder ? S.onDevice.switching(p.name) : p.name }}
-                <span v-if="!p.keys" class="muted">({{ S.onDevice.keysGone }})</span>
-              </button>
-              <!-- Their keys deleted from this device: theirs to sign in to again, or forgotten here (0402, step 3). -->
-              <button v-if="!p.keys" type="button" class="link" :title="S.onDevice.forgetTitle(p.name)" :disabled="!!switching || !!forgetting" :data-testid="`who-is-forget:${p.name}`" @click="forgetting = { person: p, onlyHere: null }">{{ S.onDevice.forget }}</button>
-            </span>
-          </div>
-          <div v-if="forgetting" class="who-is-forget" role="alert" data-testid="who-is-forgetting">
-            <p class="menu-facts">{{ forgetting.onlyHere ? S.onDevice.forgetOnlyHere(forgetting.onlyHere) : S.onDevice.forgetAsk(forgetting.person.name) }}</p>
-            <div class="menu-actions">
-              <button type="button" @click="forgetting = null">{{ S.common.cancel }}</button>
-              <button type="button" class="danger" data-testid="who-is-forget-confirm" @click="forget(!!forgetting.onlyHere)">{{ forgetting.onlyHere ? S.onDevice.forgetAnyway : S.onDevice.forget }}</button>
-            </div>
-          </div>
-          <p v-if="switchError" class="menu-facts person-error" role="status">{{ switchError }}</p>
-        </fieldset>
         <template v-if="!signingIn">
           <!-- What Kuraa is where this device keeps your work (0640): no one else to be asking. -->
           <p v-if="shell.managesHost" class="muted" data-testid="welcome-about">{{ S.settings.welcomeAbout }}</p>
@@ -183,6 +161,29 @@ function onEscape() {
           testid="welcome-server-account"
           @open="signingIn = 'account'"
         />
+        <!-- Others kept on this device (0402), each signed in again by choosing them: last, a fallback, as the welcome
+             shows only on a new device or when a new identity is asked for. -->
+        <fieldset v-if="welcome && others.length" class="pref-group who-is" data-testid="who-is">
+          <legend>{{ S.onDevice.whoIs }}</legend>
+          <div class="menu-actions">
+            <span v-for="p in others" :key="p.folder" class="who-is-person">
+              <button type="button" :disabled="!!switching || !!forgetting" :data-testid="`who-is:${p.name}`" @click="choose(p)">
+                {{ switching?.folder === p.folder ? S.onDevice.switching(p.name) : p.name }}
+                <span v-if="!p.keys" class="muted">({{ S.onDevice.keysGone }})</span>
+              </button>
+              <!-- Their keys deleted from this device: theirs to sign in to again, or forgotten here (0402, step 3). -->
+              <button v-if="!p.keys" type="button" class="link" :title="S.onDevice.forgetTitle(p.name)" :disabled="!!switching || !!forgetting" :data-testid="`who-is-forget:${p.name}`" @click="forgetting = { person: p, onlyHere: null }">{{ S.onDevice.forget }}</button>
+            </span>
+          </div>
+          <div v-if="forgetting" class="who-is-forget" role="alert" data-testid="who-is-forgetting">
+            <p class="menu-facts">{{ forgetting.onlyHere ? S.onDevice.forgetOnlyHere(forgetting.onlyHere) : S.onDevice.forgetAsk(forgetting.person.name) }}</p>
+            <div class="menu-actions">
+              <button type="button" @click="forgetting = null">{{ S.common.cancel }}</button>
+              <button type="button" class="danger" data-testid="who-is-forget-confirm" @click="forget(!!forgetting.onlyHere)">{{ forgetting.onlyHere ? S.onDevice.forgetAnyway : S.onDevice.forget }}</button>
+            </div>
+          </div>
+          <p v-if="switchError" class="menu-facts person-error" role="status">{{ switchError }}</p>
+        </fieldset>
       </template>
     </div>
   </ModalDialog>

@@ -81,8 +81,9 @@ where the desktop shows no tray, opening Kuraa again shows its window.
 ([0479](../decisions/0479-several-people-signed-in-at-once.md)): **Sign in to another account…** in Settings › You,
 beside Sign Out… (or the **Accounts** menu's **New Window As**) signs in someone kept on this computer, or someone new, whose
 window then asks who they are, beside whoever is signed in; nobody is signed out. Each person's workspaces sync
-while the app runs, their window closed or not. The **Accounts** menu in the menu bar, Settings › You and the
-menu bar icon's menu list everyone signed in, each bringing their window forward; each window has its person's
+while the app runs, their window closed or not; closing the window of someone new who has not said who they are yet
+signs them out, as there is nothing of theirs to keep ([0675](../decisions/0675-someone-new-closed-is-gone.md)). The **Accounts** menu in the menu bar, Settings › You and the
+menu bar icon's menu list everyone signed in (Settings › You only those who have said who they are), each bringing their window forward; each window has its person's
 name in its title and, at the page's top right in the place of ⋯, their monogram in their colour, opening the
 document's menu ([0565](../decisions/0565-the-workspace-at-the-top.md), [0568](../decisions/0568-one-line-one-menu-one-button.md)). The **Accounts** menu's **Sign Out** signs out the person of the
 window in front alone, at once, their workspaces and keys kept (Settings › You's **Sign out…** asks whether to remove

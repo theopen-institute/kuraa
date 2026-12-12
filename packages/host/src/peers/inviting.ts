@@ -38,6 +38,8 @@ export interface InvitingContext {
   who(list: MemberRecord[]): Who;
   devices(): Promise<{ in: Map<string, { person: string; name: string }>; out: Set<string> }>;
   revokedLinks(): Promise<string[]>;
+  /** Keys revoked as lost or dropped (Identity.cutKeys): what they signed after their cutoff counts for nothing. */
+  cutKeys(): Promise<Map<string, unknown>>;
   isHeld(key: string): Promise<boolean>;
   /** A seat's person's present key (Identity.present, 0174). */
   present(): PresentSigner | null;
@@ -243,7 +245,9 @@ export class Inviting {
    * whoever made it. A link's expiry is checked only by the clock of the device
    * letting someone in (admit), and every join by a link carries its grant, so
    * anyone in the workspace could let someone in by an old one: unlinked, its
-   * grant lets no one in, whoever holds it. Only an admin's device may (unlink).
+   * grant lets no one in, whoever holds it. Only an admin's device may (unlink). And (0670) a link for anyone revoked on
+   * record, by any device in, that a key now cut (lost, stolen) joined by: its person revokes it as they remove the lost
+   * device (0659), but only an admin may unlink it, and they need not be one; an admin's device does, seeing it.
    */
   async unlinkStale(key: KeyPair, now = Date.now()): Promise<void> {
     if (!(await this.ctx.workspace()) || !(await this.ctx.pin()) || !(await this.ctx.policy()).founded) return;
@@ -262,6 +266,12 @@ export class Inviting {
     for (const r of records) {
       const op = r.kind === 'policy' ? r.op : undefined;
       if (op?.t === 'join' && !op.once && op.role !== 'server' && (expired(op.expires) || (rules13 && !op.linkKey))) stale.add(op.link);
+    }
+    const revoked = new Set(records.filter((r) => r.kind === 'revoke-link' && r.name !== 'used').map((r) => r.subject));
+    const cut = revoked.size ? await this.ctx.cutKeys() : new Map<string, unknown>();
+    for (const r of records) {
+      const op = r.kind === 'policy' ? r.op : undefined;
+      if (op?.t === 'join' && !op.once && op.role !== 'server' && revoked.has(op.link) && r.signer && cut.has(r.signer)) stale.add(op.link);
     }
     for (const id of stale) await this.unlink(id, key);
   }

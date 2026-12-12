@@ -9,10 +9,10 @@ export const TOPIC_WEEK = 7 * 24 * 3600_000;
 
 /**
  * The swarm topics for a workspace: derived from its secret, so only devices
- * that know it find each other, and from the week, so the DHT nodes that keep
- * who announces a topic cannot tell from it that the same workspace is still
- * there weeks later. This week's and last week's: two devices whose clocks are
- * apart by less than a week always share one.
+ * that know it find each other, and from the week, so the topic itself does
+ * not say the same workspace is still there weeks later (the device keys
+ * announcing it do: Known limits, 0670). This week's and last week's: two
+ * devices whose clocks are apart by less than a week always share one.
  */
 export function topicsFor(secret: string, now = Date.now()): Buffer[] {
   const week = Math.floor(now / TOPIC_WEEK);

@@ -237,6 +237,26 @@ async fn bring_back(app: &AppHandle, label: &str) -> Result<(), String> {
     }
 }
 
+/// A person's window closed (0479): hidden, they staying signed in and syncing. Someone new who has not said who they are
+/// yet (0675) is signed out too, as there is nothing of theirs to keep, their window closed as the host says they are
+/// gone; where they were made meanwhile the host refuses, and their window stays hidden, as anyone's.
+pub fn closed(app: &AppHandle, label: &str) {
+    if let Some(w) = app.get_webview_window(label) {
+        let _ = w.hide();
+    }
+    let Some(folder) = state().signed_in.beside.iter().find(|b| b.new && b.person.label == label).map(|b| b.person.folder.clone()) else { return };
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let asked = match app.state::<Shared>().inner().clone().host() {
+            Ok(host) => host.ask("signOutNew", json!({ "folder": folder })).await.map(|_| ()),
+            Err(e) => Err(e),
+        };
+        if let Err(e) = asked {
+            shell::log(&app, format!("[tauri] someone new’s window closed, not signed out: {e}"));
+        }
+    });
+}
+
 /// The Kuraa window last in front: the main one, or a person's.
 pub fn front() -> String {
     state().front.clone().unwrap_or_else(|| "main".into())

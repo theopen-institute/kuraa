@@ -332,11 +332,11 @@ export class Rooms {
   }
 
   /**
-   * Connected devices of this workspace that may read a document: none out of it, its link being let go of (0072);
-   * and only those of this room protocol, unless `any` (what an older device has open is still counted: devicesWith).
+   * Connected devices of this workspace that may read a document: none out of it, its link being let go of (0072), nor
+   * held back (0670: node.ts, heldBack); and only those of this room protocol, unless `any` (what an older device has open is still counted: devicesWith).
    */
   private linksFor(path: string | null, any = false): PeerLink[] {
-    return [...this.node.links.values()].filter((l) => l.accepted && !l.closed && !this.node.isOut(l.key) && l.hello?.workspace === this.node.ws.id && (any || roomsOf(l) >= ROOM_PROTOCOL) && (path === null || this.reads(l, path)));
+    return [...this.node.links.values()].filter((l) => l.accepted && !l.closed && !this.node.isOut(l.key) && !this.node.heldBack(l.key) && l.hello?.workspace === this.node.ws.id && (any || roomsOf(l) >= ROOM_PROTOCOL) && (path === null || this.reads(l, path)));
   }
 
   private said(device: string, key: string): Said | undefined {

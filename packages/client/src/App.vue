@@ -153,7 +153,7 @@ const { hubApi, workspaces: hub, canAdd, canOpenFolder, canChangeSettings, owner
 });
 /** Every workspace here cannot be opened (0644): each said with why, in place of a list that would seem empty. */
 const noneOpens = computed(() => !!hub.value?.length && hub.value.every((w) => !!w.error));
-// Someone kept on this device whose page kept no name in this browser (0402): chosen in Who is using Kuraa?, or the
+// Someone kept on this device whose page kept no name in this browser (0402): chosen in Use an identity already on this computer, or the
 // app's hub at a new address (a browser keeps a page's storage by its address, and the desktop app's hub takes a new
 // port each run). The hub knows them: their name, email and colour from their settings it keeps (0205), else their
 // identity's name, so the welcome is not asked again, nor shown while the hub is asked.
@@ -909,6 +909,8 @@ const you = useYou({
   // The hub's owner; or, signed in to a server, the person whose seat it is (0384), whose settings it keeps.
   owner: () => canChangeSettings.value || !!props.shell.signedIn,
   local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, editingIn: editingIn.value, featuresHidden: fh.hidden.value, personFeatures: fh.personChosen.value, personFeaturesIn: fh.personIn.value, formatBar: formatBar.value, nameInFiles: nameInFiles.on(), workspaceOrder: workspaceKeys.order.value, shortcuts: shortcuts.changes.value, ...(chosenTheme() ? { theme: chosenTheme()! } : {}) }),
+  // The open workspace, as a component's settings set otherwise there name it (0669).
+  workspaceKey: () => openWorkspaceKey(),
   apply: (s) => {
     const next = { ...settings.value, ...(s.name !== undefined ? { name: s.name } : {}), ...(s.email !== undefined ? { email: s.email } : {}), ...(s.color !== undefined ? { color: s.color } : {}) };
     if (next.name !== settings.value.name || next.email !== settings.value.email || next.color !== settings.value.color) {
@@ -2019,6 +2021,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :set-person-feature="setPersonFeature"
       :person-exceptions="hub ? { workspaces: exceptionWorkspaces, in: fh.personIn.value, here: fh.personHere.value, setIn: setPersonFeatureIn, setHere: setPersonFeatureHere } : null"
       :format-exceptions="hub ? { workspaces: exceptionWorkspaces, in: editingIn, here: editingHere, setIn: setEditingInWorkspace, setHere: setEditingOnDevice } : null"
+      :you-places="hub && you.kept.value && !you.readOnly.value ? { workspaces: exceptionWorkspaces, set: you.featureSet, at: you.placeYou, reset: you.resetFeatureAt } : null"
       :set-device-feature="deviceFeatures.set"
       :theme-editors="themeEditors"
       :slot-offers="fh.slotOffers.value"

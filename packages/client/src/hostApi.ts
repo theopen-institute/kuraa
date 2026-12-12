@@ -208,7 +208,7 @@ export class HostApi {
   /** Give the owner's role to someone in the workspace (the owner's to do, 0070). */
   makeOwner(id: string) { return this.json<PeopleInfo>(`/api/peers/owner/${encodeURIComponent(id)}`, { method: 'POST' }); }
   /** Take someone out of the workspace, with their devices (an admin's to do; or yourself). */
-  removePerson(id: string) { return this.json<PeopleInfo>(`/api/peers/people/${encodeURIComponent(id)}`, { method: 'DELETE' }); }
+  removePerson(id: string, closeLinks?: boolean) { return this.json<PeopleInfo>(`/api/peers/people/${encodeURIComponent(id)}`, { method: 'DELETE', ...(closeLinks ? { body: JSON.stringify({ closeLinks }) } : {}) }); }
   /** Who can change the workspace as a whole (0508): everyone in it, or the people chosen (the rest reading only). */
   setChangers(to: 'everyone' | 'chosen') { return this.json<PeopleInfo>('/api/peers/changers', { method: 'POST', body: JSON.stringify({ to }) }); }
   /** Whether someone may change the workspace, or only read it (0508; an admin's to do). */
@@ -230,7 +230,10 @@ export class HostApi {
   /** Take a server out (0099): invited back by a new link; `forGood` (its key lost or stolen), never with that key again. The owner's. */
   removeServer(key: string, forGood = false) { return this.json<PeopleInfo>(`/api/peers/servers/${encodeURIComponent(key)}${forGood ? '?for-good=1' : ''}`, { method: 'DELETE' }); }
   /** A device removed from the workspace; one of your own (0433): `secret`, it may be in someone else's hands, so the workspaces it is in get new secrets. */
-  removeDevice(key: string, secret?: boolean) { return this.json<{ ok: boolean; revoked?: boolean }>(`/api/peers/devices/${encodeURIComponent(key)}`, { method: 'DELETE', ...(secret === undefined ? {} : { body: JSON.stringify({ secret }) }) }); }
+  removeDevice(key: string, secret?: boolean, closeLinks?: boolean) {
+    const said = { ...(secret === undefined ? {} : { secret }), ...(closeLinks ? { closeLinks } : {}) };
+    return this.json<{ ok: boolean; revoked?: boolean }>(`/api/peers/devices/${encodeURIComponent(key)}`, { method: 'DELETE', ...(Object.keys(said).length ? { body: JSON.stringify(said) } : {}) });
+  }
   renameDevice(name: string) { return this.json<{ name: string }>('/api/peers/name', { method: 'POST', body: JSON.stringify({ name }) }); }
   /** Out of the workspace with no way back in (0138): this copy goes on as a workspace of its own, you its owner. */
   startAfresh() { return this.json<{ ok: boolean }>('/api/peers/afresh', { method: 'POST' }); }

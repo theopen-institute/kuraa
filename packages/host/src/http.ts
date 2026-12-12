@@ -1338,13 +1338,14 @@ const peerRoutes: Route[] = [
   // Removing a device: permanent, passed on to every device; it keeps its copy.
   // `secret` (0433), for one's own device whose key is revoked: false, no secret made anew, so it may come back by signing
   // in again on it; true (as before), made anew here and in every other workspace it is in. Another's: always made anew.
+  // `closeLinks` (0676): every invite link still open closed too, not only the one it joined by.
   route('DELETE', /^\/api\/peers\/devices\/([0-9a-f]{64})$/, async ({ host, req, res, params }) => {
     const peers = await host.peersForInvites();
-    const { secret } = await readChecked(req, body({ secret: z.boolean().optional() }));
+    const { secret, closeLinks } = await readChecked(req, body({ secret: z.boolean().optional(), closeLinks: z.boolean().optional() }));
     let revoked: boolean;
     let key: string | null;
     try {
-      ({ revoked, key } = await peers.removeDevice(params[0]!, { secret: secret !== false }));
+      ({ revoked, key } = await peers.removeDevice(params[0]!, { secret: secret !== false, closeLinks: closeLinks === true }));
     } catch (e) {
       // Another copy on this computer (0138): said as it is.
       if (e instanceof HttpError) throw e;
@@ -1406,9 +1407,11 @@ const peerRoutes: Route[] = [
     await allowed(() => peers.makeOwner(params[0]!));
     send(res, 200, await peers.people());
   }),
-  route('DELETE', /^\/api\/peers\/people\/([0-9a-f]{64})$/, async ({ host, res, params }) => {
+  // `closeLinks` (0676): every invite link still open closed too, not only those they joined by.
+  route('DELETE', /^\/api\/peers\/people\/([0-9a-f]{64})$/, async ({ host, req, res, params }) => {
     const peers = await host.peersForInvites();
-    await allowed(() => peers.removePerson(params[0]!));
+    const { closeLinks } = await readChecked(req, body({ closeLinks: z.boolean().optional() }));
+    await allowed(() => peers.removePerson(params[0]!, { closeLinks: closeLinks === true }));
     send(res, 200, await peers.people());
   }),
 

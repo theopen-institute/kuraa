@@ -401,6 +401,12 @@ const OPS: Record<string, (r: Request) => Promise<unknown>> = {
     else await device.signOutAlso(folder);
     return null;
   },
+  // Someone new's window closed before they said who they are (0675): signed out, as there is nothing of theirs to keep.
+  // Refused where they have been made meanwhile: their window is then hidden, as anyone's is.
+  signOutNew: async (r) => {
+    await device.signOutNew(text(r.folder) ?? '');
+    return null;
+  },
   // Whose window is in front (0479): their hub kept while memory is short, and started again where it was closed.
   front: async (r) => {
     if (!PEOPLE) return null;

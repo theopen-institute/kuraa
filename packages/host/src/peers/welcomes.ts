@@ -48,6 +48,8 @@ export interface WelcomesContext {
   /** NodeEvents.out and welcome. */
   out(why: string): void;
   welcomed(link: PeerLink, m: Extract<ControlMessage, { type: 'welcome' }>, fromServer: boolean): void;
+  /** A device that let this one in, held back until another shows it in still (0670: node.ts, holdBack). */
+  holdBack(device: string): Promise<void>;
   log(m: string): void;
 }
 
@@ -157,6 +159,10 @@ export class Welcomes {
       link.accepted = true;
       link.remote = name;
       members = members.filter((x) => known.has(x.key));
+      // Neither the link's maker nor a server (0670): it may have been taken out since the link was made, its records
+      // from before; this device starts from its copy, but gives it nothing of its own until another device of the
+      // workspace shows it in still (node.ts, confirmHeld).
+      if (link.key !== l.issuer.key && !fromServer) await this.ctx.holdBack(link.key);
       this.ctx.tellPresence();
     }
     // The workspace's secret, from the device that let this one in (the link did not carry it, 0050).

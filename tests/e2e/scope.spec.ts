@@ -3,7 +3,7 @@
 // for you with no workspace open too; neither listed for a workspace to switch.
 import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,15 +15,19 @@ import { openYourSettings } from './sidebar.js';
 const STATIC = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));
 const TIMINGS = { flushMs: 200, idleCommitMs: 800, maxCommitMs: 10_000, dropMs: 1000 };
 
-async function ownHub(o: { workspace?: boolean } = {}) {
+/** `you`: the hub keeps your settings (0205), as the desktop app's does, so what follows you is offered (0669). */
+async function ownHub(o: { workspace?: boolean; you?: boolean } = {}) {
   const base = mkdtempSync(join(tmpdir(), 'kuraa-e2e-scope-'));
   const app = join(base, 'app');
+  // Where the desktop app keeps its data, there before the hub starts: your settings' store (`you`) locks beside it.
+  mkdirSync(app, { recursive: true });
   const hub = await startHub({
     defaultRoot: join(base, 'workspaces'),
     registry: join(app, 'workspaces.json'),
     settings: new SettingsStore(join(app, 'settings.json'), {}, app),
     staticDir: STATIC,
     hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS },
+    ...(o.you ? { you: { dir: join(app, 'you') } } : {}),
   });
   if (o.workspace !== false) await hub.hub.create('Notes');
   return hub;
@@ -258,6 +262,53 @@ test('formatting as you type set otherwise for one workspace or on this device, 
     await page.keyboard.press('Escape');
     await typeAtEnd(' **bold** ');
     await expect(editor.locator('strong')).toHaveText('bold');
+  } finally {
+    await hub.close();
+  }
+});
+
+test('a component’s settings for you set otherwise in one workspace, on its page; given up again (0669)', async ({ page }) => {
+  const hub = await ownHub({ workspace: false, you: true });
+  try {
+    const w = await hub.hub.create('Notes');
+    writeFileSync(join(w.path!, 'notes.md'), 'Plain text here.\n');
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
+    await page.getByTestId('file:notes.md').click();
+    const editor = page.getByTestId('editor');
+    await expect(editor).toContainText('Plain text here.');
+    const typeAtEnd = async (text: string) => {
+      await editor.locator('p', { hasText: 'Plain text here.' }).click();
+      await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End');
+      await page.keyboard.type(text);
+    };
+    const editorPage = async () => {
+      await openComponents(page, 'workspace');
+      await page.getByTestId('open-component-editor').click();
+    };
+
+    // Smart punctuation off in Notes alone: For, In “Notes”, its switch unticked there; Everywhere still ticked.
+    await editorPage();
+    const place = page.getByTestId('panel-place-editor');
+    await expect(place).toHaveValue('yours');
+    await place.selectOption({ label: 'In “Notes”' });
+    await page.getByTestId('smart-punctuation').uncheck();
+    await expect(place.locator('option:checked')).toHaveText('In “Notes” (set otherwise)');
+    await place.selectOption('yours');
+    await expect(page.getByTestId('smart-punctuation')).toBeChecked();
+    await page.keyboard.press('Escape');
+    await typeAtEnd(' "as typed"');
+    await expect(editor).toContainText('"as typed"');
+
+    // Given up in Notes: your default there again, smart punctuation with it.
+    await editorPage();
+    await place.selectOption({ label: 'In “Notes” (set otherwise)' });
+    await expect(page.getByTestId('smart-punctuation')).not.toBeChecked();
+    await page.getByTestId('panel-place-reset-editor').click();
+    await expect(page.getByTestId('smart-punctuation')).toBeChecked();
+    await expect(page.getByTestId('panel-place-reset-editor')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await typeAtEnd(' "curled"');
+    await expect(editor).toContainText('“curled”');
   } finally {
     await hub.close();
   }

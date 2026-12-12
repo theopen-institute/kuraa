@@ -120,6 +120,43 @@ describe('your settings in the page (0205)', () => {
     expect(you.featureSettings('words')).toEqual({ target: 900 });
   });
 
+  it('lays a feature’s settings set otherwise in the open workspace and on this device over yours (0669)', async () => {
+    const { hub, calls } = fakeHub({ features: { editor: { smartPunctuation: false } } });
+    const ws = ref<string | null>('w1');
+    const you = useYou({ hub: () => hub, owner: () => true, local: () => ({}), apply: () => undefined, workspaceKey: () => ws.value });
+    await settle();
+    const heard: string[] = [];
+    you.onFeatureSettings((id) => heard.push(id));
+    // On in w1 (absent, where your default has it off): kept there as taken away, sent.
+    you.placeYou('editor', { kind: 'in', workspace: 'w1' }).set(null);
+    await settle();
+    expect(calls.at(-1)).toEqual({ change: { featuresIn: { w1: { editor: { smartPunctuation: null } } } }, fill: false });
+    expect(you.featureSettings('editor')).toEqual({});
+    expect(you.featureAt('editor', { kind: 'yours' })).toEqual({ smartPunctuation: false });
+    expect(you.featureSet('editor')).toEqual({ here: false, in: ['w1'] });
+    // Another workspace opened: the component told, your default there.
+    heard.length = 0;
+    ws.value = 'w2';
+    await settle();
+    expect(heard).toEqual(['editor']);
+    expect(you.featureSettings('editor')).toEqual({ smartPunctuation: false });
+    // On this device: over the workspace's and yours, never sent.
+    const sent = calls.length;
+    you.placeYou('editor', { kind: 'here' }).set({ smartPunctuation: false, formatBarFades: false });
+    expect(calls.length).toBe(sent);
+    expect(you.featureSettings('editor')).toEqual({ smartPunctuation: false, formatBarFades: false });
+    expect(you.featureSet('editor').here).toBe(true);
+    // The component's own change: kept where each setting comes from, this device's here, the other in your default.
+    you.setFeatureSettings('editor', { smartPunctuation: true, formatBarFades: true });
+    await settle();
+    expect(calls.at(-1)).toEqual({ change: { features: { editor: { smartPunctuation: true } } }, fill: false });
+    expect(you.featuresHere.value.editor).toEqual({ formatBarFades: true });
+    // Given up here: your default again.
+    you.resetFeatureAt('editor', { kind: 'here' });
+    expect(you.featureSettings('editor')).toEqual({ smartPunctuation: true });
+    expect(you.featureSet('editor').here).toBe(false);
+  });
+
   it('shows no change of a burst undone by an answer older than it, nor by one given before the hub had it', async () => {
     // A hub that answers each request when told, with what it is told.
     const asked: { change?: YouSettings; answer: (s: YouSettings) => void }[] = [];

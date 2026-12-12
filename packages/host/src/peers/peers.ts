@@ -295,6 +295,8 @@ export class Peers {
       this.statusChanged();
       // A link for one person that let in two devices at once (0659): the secret made anew where this one let the second in.
       void this.members.racedHere().catch((e: Error) => this.host.log(`a link raced: ${e.message}`));
+      // Someone who took themselves out (0670): the secret made anew where none was since, by a device still in.
+      void this.members.leftHere().catch((e: Error) => this.host.log(`someone left: ${e.message}`));
     },
     // A device lost or stolen (0454): the hub says it in each workspace of yours, else this one makes its secret anew.
     lost: (r) => {
@@ -613,7 +615,7 @@ export class Peers {
     return this.members.revokeLink(id);
   }
 
-  removeDevice(key: string, o?: { secret?: boolean }): Promise<{ revoked: boolean; key: string | null }> {
+  removeDevice(key: string, o?: { secret?: boolean; closeLinks?: boolean }): Promise<{ revoked: boolean; key: string | null }> {
     return this.members.removeDevice(key, o);
   }
 
@@ -637,8 +639,8 @@ export class Peers {
     return this.members.setRole(person, role);
   }
 
-  removePerson(person: string): Promise<void> {
-    return this.members.removePerson(person);
+  removePerson(person: string, o?: { closeLinks?: boolean }): Promise<void> {
+    return this.members.removePerson(person, o);
   }
 
   /** Who may change and read what, and pages published (0066, 0069, 0268): pathRules.ts. */

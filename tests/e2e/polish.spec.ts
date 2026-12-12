@@ -440,7 +440,7 @@ test('the file list is a tree for the keyboard: arrows, Enter, F2 and Shift+F10'
   await row(`${dir}/inner`).focus();
   await page.keyboard.press('Shift+F10');
   // stale-specs: New file in inner… is S.tree.newFileMenu(S.tree.inFolder('inner')), made from parts
-  await expect(menu.getByRole('menuitem')).toHaveText(['New file in inner…', 'New folder in inner…', 'Rename…', 'Move to…', 'Delete…', 'Make a document set', 'Use as templates folder', 'Import…', 'Export…']);
+  await expect(menu.getByRole('menuitem')).toHaveText(['New file in inner…', 'New folder in inner…', 'Rename…', 'Move to…', 'Delete…', 'Make a document set', 'Make a section', 'Use as templates folder', 'Create section…', 'Import…', 'Export…']);
   await page.keyboard.press('Escape');
 });
 

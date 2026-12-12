@@ -256,9 +256,9 @@ test('the sidebar shows the workspace name, makes folders, and opens the menu', 
   const plus = page.getByRole('button', { name: 'New document', exact: true });
   const menu = page.getByTestId('context-menu');
   await plus.click({ button: 'right' });
-  // With what features add for the top level (0116): a new document set (0571), under a divider, then Import… (which adds
+  // With what features add for the top level (0116): a new document set (0571) and section (0685), under a divider, then Import… (which adds
   // any file, in place of Add files…) and Export… of the whole workspace. Settings is not in it (0186: the strip's ⚙).
-  await expect(menu.getByRole('menuitem')).toHaveText(['New file…', 'New folder…', 'Create document set…', 'Import…', 'Export…']);
+  await expect(menu.getByRole('menuitem')).toHaveText(['New file…', 'New folder…', 'Create document set…', 'Create section…', 'Import…', 'Export…']);
   // Each item spans the menu, so the pointer anywhere on its row takes it, not only on its words.
   const widths = await menu.getByRole('menuitem').evaluateAll((items) => items.map((b) => b.getBoundingClientRect().width));
   expect(new Set(widths).size).toBe(1);
@@ -268,7 +268,7 @@ test('the sidebar shows the workspace name, makes folders, and opens the menu', 
   const space = page.getByTestId('tree-space');
   await space.scrollIntoViewIfNeeded();
   await space.click({ button: 'right' });
-  await expect(menu.getByRole('menuitem')).toHaveText(['New file…', 'New folder…', 'Create document set…', 'Import…', 'Export…']);
+  await expect(menu.getByRole('menuitem')).toHaveText(['New file…', 'New folder…', 'Create document set…', 'Create section…', 'Import…', 'Export…']);
   await page.keyboard.press('Escape');
   await plus.click({ button: 'right' });
   await page.getByTestId('context:new-folder').click();
@@ -466,6 +466,7 @@ test('the open document deleted from its ⋯ menu at once, and it closes (0374);
   await page.keyboard.press('ControlOrMeta+Shift+z');
   await expect(page.getByTestId(`file:${file}`)).toHaveCount(0);
   await expect(page.getByTestId('notice')).toContainText('Redone: delete “Doomed”.');
+  await expect.poll(() => existsSync(join(E2E.dir, file))).toBe(false);
   // Its row gone with it, focus is nowhere text is typed: ⌘Z there is the files'.
   await page.keyboard.press('ControlOrMeta+z');
   await expect(page.getByTestId(`file:${file}`)).toBeVisible();
@@ -484,6 +485,8 @@ test('the open document deleted from its ⋯ menu at once, and it closes (0374);
   };
   await command('core:redo', 'redo');
   await expect(page.getByTestId(`file:${file}`)).toHaveCount(0);
+  // Deleted on disk before Undo asks for it back (WebKit undid a deletion still under way).
+  await expect.poll(() => existsSync(join(E2E.dir, file))).toBe(false);
   await command('core:undo', 'undo');
   await expect(page.getByTestId(`file:${file}`)).toBeVisible();
   await expect.poll(() => existsSync(join(E2E.dir, file))).toBe(true);
@@ -562,7 +565,8 @@ test('a new document written in and emptied again is taken away when it is left 
   // Left: taken away, the deletion committed, no row left for it.
   await page.getByTestId('tree-space').click();
   await expect.poll(() => existsSync(join(E2E.dir, made))).toBe(false);
-  expect(lastCommitOn(made)).toBe(`Delete ${made} (nothing written in it)`);
+  // The file goes first, its commit a moment after (Firefox and WebKit read it between).
+  await expect.poll(() => lastCommitOn(made)).toBe(`Delete ${made} (nothing written in it)`);
   await expect(page.locator(`[role="treeitem"][data-path="${made}"]`)).toHaveCount(0);
 });
 

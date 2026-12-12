@@ -375,7 +375,9 @@ Each step a worktree and a merge of its own, the wiki's pages (*Working together
    keys sealed at rest (AES-256-GCM) by a key kept apart from the data folder (`--accounts-key-file`); the recovery key
    of an account made on the page made in its person's browser and shown to save, only its public half sent, the
    server never having it (*given*). Its sealing by passkey (PRF), so it need not be saved, waits for step 3's
-   sessions on a server that is your device, where the page that holds it is made anew.
+   sessions on a server that is your device, where the page that holds it is made anew. Move… back's log judged as
+   one with the account's, never by its length (M4). The server as a device in its person's settings workspace moves
+   to step 3, with servers made devices (its copy of the workspace's link kept fresh meanwhile, M11). *Step 2 built.*
 3. **The break, devices only**: servers made devices by their person's holder; browsers as sessions on a server that
    is your device; the identity's line retired (M18 with it); seats, present keys, browser identities and held keys
    removed; then the break as above, a new rules version, with the release's telling (H1, H8, H9; M17). With it, as

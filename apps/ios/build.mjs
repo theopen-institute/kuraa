@@ -116,8 +116,9 @@ if (!readFileSync(join(HERE, 'plugin/ios/Package.swift'), 'utf8').includes(`exac
 }
 // What the crate's library calls of the system, which a static library leaves to the app to link: the frameworks
 // `cargo rustc --lib --crate-type staticlib --target aarch64-apple-ios -- --print native-static-libs` names (its
-// Swift's are linked as the Swift names them).
-const NATIVE = ['WebKit', 'UIKit', 'UserNotifications', 'CoreData', 'CoreLocation', 'CoreText', 'CoreImage', 'CloudKit', 'QuartzCore', 'CoreGraphics', 'Foundation', 'CoreFoundation'];
+// Swift's are linked as the Swift names them). AVFAudio and MediaPlayer: the app's own player (0695: the system's
+// voices, the audio session, the lock screen's controls).
+const NATIVE = ['WebKit', 'UIKit', 'UserNotifications', 'CoreData', 'CoreLocation', 'CoreText', 'CoreImage', 'CloudKit', 'QuartzCore', 'CoreGraphics', 'Foundation', 'CoreFoundation', 'AVFAudio', 'MediaPlayer'];
 
 for (const host of ['ios-arm64', 'ios-arm64-simulator']) {
   if (!existsSync(join(ROOT, 'packages/git-native/prebuilds', host, 'kuraa-writer__git-native.bare'))) {

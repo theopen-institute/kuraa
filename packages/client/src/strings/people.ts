@@ -337,6 +337,8 @@ export const peopleStrings = {
       (servers.length ? `, and add, remove and block its servers (${servers.join(', ')}), which keep running where they are` : ', and add and remove servers') +
       `. ${name} will read every space; you, only those whose readers include you.`,
     removeAsk: (who: string) => `Remove ${who} from this workspace? Their computers stop syncing; they keep their copy up to now. You can invite them back later.`,
+    /** Every invite link still open closed with them (0676), not only the one they joined by. */
+    removeCloseLinks: 'Also close every invite link still open, in case they have one. Anyone sent one who has not joined yet will need a new one.',
     removals: 'Recent removals',
     removal: (kind: 'person' | 'computer' | 'server' | 'server-out', who: string, by: string | null) => (kind === 'person' ? `${who} removed` : kind === 'server-out' ? `The server ${who} removed` : kind === 'server' ? `The server ${who}’s access blocked` : `A computer of ${who}’s blocked`) + (by ? ` by ${by}` : ''),
 

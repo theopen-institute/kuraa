@@ -11,7 +11,7 @@
 // uses: asked, named, and able to come back by signing in again on it.
 import { computed, ref, shallowRef } from 'vue';
 import type { HostApi } from './api.js';
-import { askConfirm, askText } from './ask.js';
+import { askConfirm, askConfirmChecked, askText } from './ask.js';
 import { S } from './strings.js';
 import { personShellFor } from './hostPerson.js';
 import type { PersonShell } from './shell.js';
@@ -84,7 +84,8 @@ async function lostOrStolen(d: Device) {
   const ok = await askConfirm(S.keys.blockAsk(S.devices.on(nameOf(m.value.p), d.name)), S.keys.blockButton, true);
   if (!ok) return;
   note.value = null;
-  await act(() => props.api.removeDevice(d.key));
+  // Lost or stolen: every invite link still open closed too (0676), as whoever has it may hold any.
+  await act(() => props.api.removeDevice(d.key, undefined, true));
 }
 
 /** One of your own computers being removed (0433), in RemoveDeviceDialog. */
@@ -94,7 +95,8 @@ async function removeOwn(elsewhere: boolean): Promise<string | null> {
   const d = removingOwn.value;
   if (!d) return null;
   try {
-    const r = await props.api.removeDevice(d.key, elsewhere);
+    // Lost or stolen (`elsewhere`): every invite link still open closed too (0676); retired, only the one it joined by.
+    const r = await props.api.removeDevice(d.key, elsewhere, elsewhere);
     note.value = r.revoked ? (elsewhere ? S.account.removedElsewhere(d.name) : S.account.removed(d.name)) : S.keys.blockedNotRevoked(d.name);
     return null;
   } catch (e) {
@@ -111,9 +113,12 @@ const mayRemove = computed(() => !!i.value && !!m.value && (m.value.kind === 'pe
 async function remove() {
   if (!m.value) return;
   const target = m.value;
-  const ok = await askConfirm(target.kind === 'person' ? S.people.removeAsk(nameOf(target.p)) : S.servers.removeAsk(target.s.name), S.common.remove, true);
-  if (!ok) return;
-  await act(() => (target.kind === 'person' ? props.api.removePerson(target.p.id) : props.api.removeServer(target.s.key, false)));
+  // A person: the link they joined by closed in any case (0659); every other link still open too, where ticked (0676).
+  const { yes, checked } = target.kind === 'person'
+    ? await askConfirmChecked(S.people.removeAsk(nameOf(target.p)), S.common.remove, S.people.removeCloseLinks, true)
+    : { yes: await askConfirm(S.servers.removeAsk(target.s.name), S.common.remove, true), checked: false };
+  if (!yes) return;
+  await act(() => (target.kind === 'person' ? props.api.removePerson(target.p.id, checked) : props.api.removeServer(target.s.key, false)));
   if (!error.value) emit('back');
 }
 

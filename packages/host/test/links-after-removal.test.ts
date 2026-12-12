@@ -188,19 +188,12 @@ describe('someone who took themselves out (0670)', () => {
     return { members: new Members(n as never, {}, '/nonexistent'), newSecret, revokeLink };
   }
 
-  it('has the secret made anew by a device still in, once', async () => {
-    const { members, newSecret } = node();
+  it('has the secret made anew by a device still in, once, and closes no link: one leaving keeps theirs (0676)', async () => {
+    const { members, newSecret, revokeLink } = node();
     expect(await members.leftHere()).toBe(true);
     expect(await members.leftHere()).toBe(false);
     expect(newSecret).toHaveBeenCalledTimes(1);
-  });
-
-  it('closes every link made before they left, though a secret was made since; one made after stays open (0675)', async () => {
-    for (const since of [false, true]) {
-      const { members, revokeLink } = node({ since });
-      await members.leftHere();
-      expect(revokeLink.mock.calls.map((c) => (c as unknown[])[0])).toEqual(['before']);
-    }
+    expect(revokeLink).not.toHaveBeenCalled();
   });
 
   it('leaves it where another took them out, they are in again, a secret was made since, or this device is out', async () => {

@@ -615,7 +615,7 @@ export class Peers {
     return this.members.revokeLink(id);
   }
 
-  removeDevice(key: string, o?: { secret?: boolean }): Promise<{ revoked: boolean; key: string | null }> {
+  removeDevice(key: string, o?: { secret?: boolean; closeLinks?: boolean }): Promise<{ revoked: boolean; key: string | null }> {
     return this.members.removeDevice(key, o);
   }
 
@@ -639,8 +639,8 @@ export class Peers {
     return this.members.setRole(person, role);
   }
 
-  removePerson(person: string): Promise<void> {
-    return this.members.removePerson(person);
+  removePerson(person: string, o?: { closeLinks?: boolean }): Promise<void> {
+    return this.members.removePerson(person, o);
   }
 
   /** Who may change and read what, and pages published (0066, 0069, 0268): pathRules.ts. */

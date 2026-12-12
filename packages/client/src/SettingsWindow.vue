@@ -319,8 +319,9 @@ function onEscape() {
             @click="section = n.id"
           >
             <span class="settings-tab-label">{{ n.label }}</span>
+            <!-- Each row its two lines always, so none shifts as what it says arrives: a line with nothing to say yet held blank, Components' count by a placeholder. -->
             <span v-if="n.about" class="settings-tab-about">{{ n.about }}</span>
-            <span v-else-if="n.pending" class="settings-tab-about pending" aria-hidden="true">&nbsp;</span>
+            <span v-else :class="['settings-tab-about', { pending: n.pending }]" aria-hidden="true">&nbsp;</span>
           </button>
           <!-- Another workspace, the window staying open on it (0552): as its key does, at whatever section is shown. -->
           <label v-if="workspaceChoices.length" class="settings-switch" :title="S.sections.switchWorkspaceTitle(firstKey)">

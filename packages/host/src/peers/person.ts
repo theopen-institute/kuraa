@@ -29,6 +29,7 @@ import { createPairOnly, forgetKeyFile, outOfStore, readPair, signingPair, store
 import { HttpError } from '../errors.js';
 import { KEY_FORMAT, NewerData, writtenByNewer } from '../newerData.js';
 import { isHexKey } from './shapes.js';
+import { lineOf, readLine } from './lines.js';
 
 export interface Person {
   name: string;
@@ -668,7 +669,7 @@ export async function createPersonFor(name: string, recoveryPublic: string, file
  * computer to take it from this one; an older Kuraa reading the line passes it over.
  */
 export function exportPerson(p: Person, you?: unknown): string {
-  return `kuraa-id:${Buffer.from(JSON.stringify({ name: p.name, secretKey: identityKeyOf(p).secretKey.toString('hex'), events: p.events, ...(you ? { you } : {}) })).toString('base64url')}`;
+  return lineOf('kuraa-id', { name: p.name, secretKey: identityKeyOf(p).secretKey.toString('hex'), events: p.events, ...(you ? { you } : {}) });
 }
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -679,15 +680,8 @@ const isText = (v: unknown): v is string => typeof v === 'string' && v.length > 
  * where the line carries none, or one that is not (an older Kuraa's line, or a damaged one).
  */
 export function youOfLine(code: string): YouOfLine | null {
-  const m = /^kuraa-id:([A-Za-z0-9_-]+)$/.exec(code.trim());
-  if (!m) return null;
-  let v: unknown;
-  try {
-    v = (JSON.parse(Buffer.from(m[1]!, 'base64url').toString('utf8')) as { you?: unknown }).you;
-  } catch {
-    return null;
-  }
-  return youOf(v);
+  const v = readLine(code, 'kuraa-id');
+  return v ? youOf(v.you) : null;
 }
 
 /** Your settings' workspace as one of your computers hands it to another (exportPerson's `you`, a device's vouch: 0454). */
@@ -713,14 +707,9 @@ export function youOf(v: unknown): YouOfLine | null {
 }
 
 function decodeLine(code: string, prefix: string, what: string): { name: string; key: KeyPair; events: unknown } {
-  const m = new RegExp(`^${prefix}:([A-Za-z0-9_-]+)$`).exec(code.trim());
-  if (!m) throw new Error(`Not ${what} (it starts with ${prefix}:)`);
-  let v: { name?: unknown; secretKey?: unknown; events?: unknown };
-  try {
-    v = JSON.parse(Buffer.from(m[1]!, 'base64url').toString('utf8')) as typeof v;
-  } catch {
-    throw new Error(`This ${what.replace(/^an? /, '')} is damaged`);
-  }
+  if (!code.trim().startsWith(`${prefix}:`)) throw new Error(`Not ${what} (it starts with ${prefix}:)`);
+  const v = readLine(code, prefix);
+  if (!v) throw new Error(`This ${what.replace(/^an? /, '')} is damaged`);
   const key = keyFromSecret(v.secretKey);
   if (typeof v.name !== 'string' || !key) throw new Error(`This ${what.replace(/^an? /, '')} is damaged`);
   return { name: v.name, key, events: v.events };
@@ -831,7 +820,7 @@ export async function recoveryLine(file = personFile()): Promise<string | null> 
   const p = await readPerson(file);
   const k = await recoveryKeyHere(file);
   if (!p || !k) return null;
-  return `kuraa-recovery:${Buffer.from(JSON.stringify({ name: p.name, secretKey: k.secretKey.toString('hex'), events: p.events })).toString('base64url')}`;
+  return lineOf('kuraa-recovery', { name: p.name, secretKey: k.secretKey.toString('hex'), events: p.events });
 }
 
 /** The person has kept the recovery key elsewhere: remove it from this computer. */

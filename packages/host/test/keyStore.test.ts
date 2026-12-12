@@ -101,6 +101,22 @@ describe('the key store', () => {
     expect(await plainKeeper(join(dir, 'online')).read('github.com')).toBeNull();
   });
 
+  // 0665: before a credential is taken out of your other computers, this one must be sure it has none here.
+  it('reads surely: a store that fails, or is not given, is said, never taken as none', async () => {
+    const st = store();
+    useKeyStore(st.s);
+    const keeper = plainKeeper(join(dir, 'online'));
+    expect(await keeper.readSure('github.com')).toBeNull();
+    await keeper.keep('github.com', { credential: 'tok', account: { name: 'x' } });
+    expect(await plainKeeper(join(dir, 'online')).readSure('github.com')).toMatchObject({ credential: 'tok' });
+    st.o.fail = true;
+    await expect(plainKeeper(join(dir, 'online')).readSure('github.com')).rejects.toThrow('locked');
+    st.o.fail = false;
+    useKeyStore(null);
+    await expect(plainKeeper(join(dir, 'online')).readSure('github.com')).rejects.toThrow('not given');
+    expect(await plainKeeper(join(dir, 'online')).read('github.com')).toBeNull();
+  });
+
   it('finds every credential in a person’s folder, and forgets each, the store’s too (0402: keys deleted)', async () => {
     const { s: st, kept } = store();
     useKeyStore(st);

@@ -23,7 +23,7 @@
 // Seats and servers never have the sealing key: what a copy of the store there holds, it cannot read.
 import { HttpError } from './errors.js';
 import { personFileOf, type Host } from './host.js';
-import { BACKUP_TOKENS, credentialChanged, everyNamed, keptOf, labelOf, named, plainAt, siteOf, type Named } from './credentialed.js';
+import { BACKUP_TOKENS, credentialChanged, everyNamed, keptOf, keptSurely, labelOf, named, plainAt, siteOf, type Named } from './credentialed.js';
 import { readSealKey, seal, sealedBefore, sealKeys, unsealAny } from './sealing.js';
 
 /** What your settings' store holds of credentials. */
@@ -134,7 +134,11 @@ export async function keptChanged(host: Host, n: Named): Promise<void> {
   if (!store || !held) return;
   const local = await keptOf(n);
   if (!local) {
-    if (n.name in held.sealed) await store.changeSealed({ sealed: { [n.name]: null } });
+    if (!(n.name in held.sealed)) return;
+    // Taken out of your other computers only where this one is sure it has none (0665): a key store that did not answer
+    // (a phone's, still locked; a host not given it) is not none.
+    const none = await keptSurely(n).then((v) => v === null, (e: Error) => (host.log(`${labelOf(n)}: left on your other computers, as this one could not read its own: ${e.message}`), false));
+    if (none) await store.changeSealed({ sealed: { [n.name]: null } });
     return;
   }
   if (!(n.name in held.sealed) && !onAllOf(n, held)) return;

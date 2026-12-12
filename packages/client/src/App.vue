@@ -382,6 +382,7 @@ const windowPrimitives = featureWindow({
   ask: askText,
   confirm: askConfirm,
   chooseImages: (images) => chooseImages(images, shownTypes.value, () => api.value.storage().then((r) => r.history, () => null)),
+  closeLabel: S.common.close,
 });
 // This device's features (0417 §10): kept by its hub where the page is its owner's, else in this browser.
 const deviceFeatures = useDeviceFeatures({ hub: () => hubApi.value, owner: () => canChangeSettings.value });

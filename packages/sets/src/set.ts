@@ -98,6 +98,32 @@ export interface Sort {
 export const OPEN_AS = ['page', 'side-peek', 'center-peek', 'tab', 'beside'] as const;
 export type OpenAs = (typeof OPEN_AS)[number];
 
+/**
+ * How much room the window has for where a document opens (0679): `wide`, panes side by side; `one-pane`, one pane seen
+ * at a time (a new pane is a tab among the pane's); `phone`, a peek the window's width (one at its right and one in its
+ * middle look alike).
+ */
+export type OpenRoom = 'wide' | 'one-pane' | 'phone';
+/** A choice of where a document opens, and the others it stands for in this room (they open alike here). */
+export interface OpenChoice {
+  as: OpenAs;
+  also: readonly OpenAs[];
+}
+/**
+ * The choices Open in offers in a room (0679): only those that differ there. A set's choice is the workspace's, for
+ * every window: one not offered here is shown as the one it opens like, and kept until another is chosen.
+ */
+export function openChoices(room: OpenRoom): OpenChoice[] {
+  if (room === 'wide') return OPEN_AS.map((as) => ({ as, also: [] }));
+  const page: OpenChoice = { as: 'page', also: [] };
+  const tab: OpenChoice = { as: 'tab', also: ['beside'] };
+  if (room === 'one-pane') return [page, { as: 'side-peek', also: [] }, { as: 'center-peek', also: [] }, tab];
+  return [page, { as: 'side-peek', also: ['center-peek'] }, tab];
+}
+/** The choice offered in a room that a set's choice is shown as. */
+export const openChoiceOf = (room: OpenRoom, open: OpenAs): OpenChoice =>
+  openChoices(room).find((c) => c.as === open || c.also.includes(open)) ?? { as: open, also: [] };
+
 /** The list (0142): each document a row, its title and properties, its text below where `body` says. */
 export interface ListView {
   body: boolean;

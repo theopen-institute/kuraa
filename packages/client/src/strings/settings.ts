@@ -339,6 +339,9 @@ export const settingsStrings = {
       missing: 'On for the workspace, not on this host',
       attention: 'Needs attention',
       attentionAbout: 'Each of these keeps from working here, and says why.',
+      /** Those that need what this device does not offer (0679): together at the tab's foot, folded at first. */
+      lacking: 'Not for this device',
+      lackingAbout: 'These need something this device does not offer, such as the system’s menu bar, so they are not used here. Each says what it needs; on a device that offers it, they work as set.',
       /** A person's feature set otherwise somewhere (0657): its switch in the list, mixed. */
       mixed: (label: string) => `${label}: set otherwise in some places. Its page says where; switching it here sets it the same everywhere.`,
       attentionCount: (n: number) => `${n} need${n === 1 ? 's' : ''} attention`,

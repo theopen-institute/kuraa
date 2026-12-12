@@ -657,6 +657,8 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 .component-name { font-weight: 500; }
 .component-about { font-size: var(--fs-12_5); color: var(--muted); overflow-wrap: anywhere; }
 .component-unavailable { color: var(--warn); }
+/* Under Not for this device (0679), what each needs is said plainly: nothing there is wrong. */
+.component-card[data-card$=':lacking'] [data-testid^='feature-lacks-'] { color: var(--muted); }
 /* How a row stands for you (0585, step 3): under its name in All and Needs attention. */
 .components-count { margin: 0 0 var(--sp-6); }
 .component-warn { font-weight: 400; color: var(--warn); }
@@ -769,6 +771,12 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
   border-radius: var(--r-10) var(--r-10) 0 0; padding-bottom: calc(var(--sp-8) + env(safe-area-inset-bottom));
   box-shadow: 0 -6px 24px rgb(0 0 0 / 0.14);
 }
+/* Its handle (0679): at its head, kept there as it scrolls; pressed, or drawn down, it closes the sheet. */
+.window-sheet > .window-sheet-grab {
+  position: sticky; top: 0; z-index: 1; display: block; width: 100%; height: 22px; margin: 0; padding: 0; border: 0;
+  border-radius: 0; background: inherit; touch-action: none; cursor: pointer;
+}
+.window-sheet > .window-sheet-grab::before { content: ''; position: absolute; top: 8px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: var(--r-2); background: var(--border); }
 /* A dialog: the client's modal window (its backdrop, its focus), its box's look and layout the feature's. */
 :where(.window-dialog-box) { background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: var(--r-10); max-width: 94vw; max-height: 90vh; overflow: auto; white-space: normal; font-size: var(--fs-14); text-align: left; }
 html.keyboard dialog.modal-backdrop > .window-dialog-box { max-height: calc(100% - 16px); }

@@ -1,7 +1,7 @@
 // A document set's file (0142): read forgivingly, written with only what
 // changed changed, comments and unknown keys kept.
 import { describe, expect, it } from 'vitest';
-import { emptySet, keyFor, nameFor, readSet, setFolder, writeSet, type DocumentSet } from '../src/set.js';
+import { emptySet, keyFor, nameFor, openChoiceOf, openChoices, readSet, setFolder, writeSet, type DocumentSet, type OpenRoom } from '../src/set.js';
 
 describe('a set’s file', () => {
   it('is found by its name, in a folder or at the top', () => {
@@ -206,5 +206,19 @@ describe('a set’s file', () => {
     expect(keyFor('Priorité!')).toBe('priorite');
     expect(keyFor('  ')).toBe('');
     expect(nameFor('due-date')).toBe('Due date');
+  });
+});
+
+describe('where a document opens, offered by the room the window has (0679)', () => {
+  const offered = (room: OpenRoom) => openChoices(room).map((c) => c.as);
+  it('offers every place beside panes, no new pane where one pane is seen, one peek at a phone’s width', () => {
+    expect(offered('wide')).toEqual(['page', 'side-peek', 'center-peek', 'tab', 'beside']);
+    expect(offered('one-pane')).toEqual(['page', 'side-peek', 'center-peek', 'tab']);
+    expect(offered('phone')).toEqual(['page', 'side-peek', 'tab']);
+  });
+  it('shows a set’s choice not offered as the one it opens like', () => {
+    expect(openChoiceOf('phone', 'center-peek').as).toBe('side-peek');
+    expect(openChoiceOf('one-pane', 'beside').as).toBe('tab');
+    expect(openChoiceOf('wide', 'beside').as).toBe('beside');
   });
 });

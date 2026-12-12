@@ -134,6 +134,14 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     // Device: a device's switch, for this device.
     await componentsTab(page, 'device');
     await expect(device.getByTestId('component:feature:env-podman').getByTestId('feature-this-device-env-podman')).toBeVisible();
+    // What a browser does not offer (the app's menu bar, 0679): out of their groups, together in the tab's last card,
+    // folded until opened, each saying what it needs.
+    const deviceCards = await device.locator('[data-card]').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
+    expect(deviceCards.at(-1)).toBe('component-group:lacking');
+    await expect(device.getByTestId('group-toggle:lacking')).toHaveAttribute('aria-expanded', 'false');
+    await device.getByTestId('group-toggle:lacking').click();
+    await expect(device.getByTestId('component-group:lacking').locator('[data-testid^="feature-lacks-"]').first()).toContainText('which this device does not offer');
+    await expect(device.locator('[data-testid^="component-group:"]:not([data-testid="component-group:lacking"]) [data-testid^="feature-lacks-"]')).toHaveCount(0);
     // What each gives to running code, and its downloads, on its page (0585, step 3), not in the list: R is given
     // (engine-r's), but not on, as the host's flags name no language.
     await expect(page.getByTestId('components').getByTestId('engine:r')).toHaveCount(0);

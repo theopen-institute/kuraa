@@ -94,6 +94,8 @@ function alignIcon(align: ImageAlign): SVGElement {
 }
 
 const ALIGN_LABEL: Record<ImageAlign, string> = { left: 'Left', center: 'Centre', right: 'Right' };
+/** Said by its places while it is as wide as the line (0679). */
+const FILLS_LINE = 'It is as wide as the line: drag an edge in to make it narrower, then place it left, centre or right';
 
 /** The width of what an element's percentages are of: its content box. */
 function contentWidth(el: HTMLElement): number {
@@ -290,9 +292,13 @@ class ImageView implements NodeView {
     }
     if (this.alone()) {
       const now = imageAlign(raw);
+      // As wide as the line (0679), it has nowhere to go: its places not offered until it is narrower, and said why.
+      const line = this.dom.parentElement;
+      const fills = !!line && this.dom.getBoundingClientRect().width >= contentWidth(line) - 1;
       for (const align of ['left', 'center', 'right'] as const) {
-        const b = button(ALIGN_LABEL[align], `${ALIGN_LABEL[align]}`, `image-align-${align}`, () => this.setAttrs(withImageAlign(raw, align)), alignIcon(align));
+        const b = button(ALIGN_LABEL[align], fills ? FILLS_LINE : `${ALIGN_LABEL[align]}`, `image-align-${align}`, () => this.setAttrs(withImageAlign(raw, align)), alignIcon(align));
         b.setAttribute('aria-pressed', String(now === align));
+        b.disabled = fills;
       }
       bar.append(Object.assign(document.createElement('span'), { className: 'format-pandoc-image-bar-gap' }));
     }

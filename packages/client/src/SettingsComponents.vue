@@ -372,7 +372,7 @@ const tabAttention = computed<Record<Tab, number>>(() => {
   return { you: n('you'), workspace: n('workspace') + missingFeatures.value.length, device: n('device') };
 });
 /** The groups folded, by tab (`you:system`): You's app's own at first; the workspace's and the device's none (0610). */
-const folded = ref(new Set<string>(['you:system']));
+const folded = ref(new Set<string>(['you:system', 'you:lacking', 'workspace:lacking', 'device:lacking']));
 function toggleGroup(c: FeatureCard) {
   const next = new Set(folded.value);
   if (!next.delete(c.key)) next.add(c.key);
@@ -406,9 +406,17 @@ const cards = computed<Card[]>(() => {
   }
   const t = tab.value;
   const level: Level = t;
-  const groups: Card[] = groupsOf(withParts(rowsOf(t))).map((g) => ({
+  // Those that need what this device does not offer (0679: a phone's menu bar), out of their groups, together at the
+  // tab's foot and folded at first: listed, with what each needs, but not among what can be used here.
+  const lacks = (x: FeatureRow) => !!props.featureRelations.get(x.id)?.lacks.length;
+  const rows = rowsOf(t);
+  const groups: Card[] = groupsOf(withParts(rows.filter((x) => !lacks(x)))).map((g) => ({
     kind: 'features', key: `${t}:${g.id}`, group: g.id, title: groupTitle(t, g.id), n: g.n, level, entries: g.entries, missing: [], foldable: true, about: null, testid: `component-group:${g.id}`,
   }));
+  const lackingEntries = withParts(rows.filter(lacks));
+  const lacking: Card[] = lackingEntries.length
+    ? [{ kind: 'features', key: `${t}:lacking`, group: null, title: T.lacking, n: lackingEntries.filter((e) => !e.serves).length, level, entries: lackingEntries, missing: [], foldable: true, about: T.lackingAbout, testid: 'component-group:lacking' }]
+    : [];
   if (t === 'you') {
     // The formats (formatting as you type, yours) and the blocks no feature brings before the app's own, which stays last.
     const own = groups.filter((c) => c.kind === 'features' && c.group === 'system');
@@ -417,15 +425,16 @@ const cards = computed<Card[]>(() => {
       ...(formatRows.value.length ? [{ kind: 'formats', key: 'formats', testid: 'components-formats' } as const] : []),
       ...(ownBlocks.value.length ? [{ kind: 'blocks', key: 'blocks', testid: 'components-blocks' } as const] : []),
       ...own,
+      ...lacking,
     ];
   }
   if (t === 'workspace') {
     const missing: Card[] = missingFeatures.value.length
       ? [{ kind: 'features', key: 'workspace:missing', group: null, title: T.missing, n: missingFeatures.value.length, level, entries: [], missing: missingFeatures.value, foldable: false, about: null, testid: 'components-missing' }]
       : [];
-    return [...missing, ...groups];
+    return [...missing, ...groups, ...lacking];
   }
-  return [...groups, ...(tools.value && strayTools.value.length ? [{ kind: 'tools', key: 'tools', testid: 'components-stray-tools' } as const] : [])];
+  return [...groups, ...(tools.value && strayTools.value.length ? [{ kind: 'tools', key: 'tools', testid: 'components-stray-tools' } as const] : []), ...lacking];
 });
 /** Whether a card's rows are folded away. */
 const isFolded = (c: FeatureCard) => c.foldable && folded.value.has(c.key);
@@ -717,9 +726,10 @@ watch(shownPage, (p) => {
               <template v-if="c.kind === 'features'">
                 <header class="component-card-head">
                   <h4 v-if="c.foldable">
-                    <button type="button" class="component-group-toggle" :aria-expanded="!isFolded(c)" :data-testid="`group-toggle:${c.group}`" @click="toggleGroup(c)">
+                    <button type="button" class="component-group-toggle" :aria-expanded="!isFolded(c)" :data-testid="`group-toggle:${c.group ?? c.key.split(':')[1]}`" @click="toggleGroup(c)">
                       <span class="component-group-caret" aria-hidden="true">›</span>{{ c.title }}<span class="component-group-n">{{ c.n }}</span>
                     </button>
+                    <HelpTip v-if="c.about" :text="c.about" :about="c.title" />
                   </h4>
                   <h4 v-else>{{ c.title }}<span class="component-group-n">{{ c.n }}</span><HelpTip v-if="c.about" :text="c.about" :about="c.title" /></h4>
                 </header>

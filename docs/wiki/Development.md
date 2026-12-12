@@ -77,8 +77,8 @@ into the key store ([0576](../decisions/0576-this-devices-keys-in-the-key-store.
 on a Mac it reads them from the Keychain too, and keys it makes stay in files until the app moves them. With
 `KURAA_KEYCHAIN=off`, and on Windows and Linux, it cannot read them: signing refuses, saying the key is in the key store.
 Your identity's own key, where the app has moved it into the key store ([0454](../decisions/0454-one-place-holds-your-identity.md)),
-is never read from here: an act needing it (approving a device, removing one) asks for your identity line, used for that
-request alone. Node never reads that item from the Keychain, so is never let into it, and only the app reads it, once
+is never read from here: an act needing it (approving a device, removing one) is done in the app, which holds it (its key
+is never pasted or copied, [0702](../decisions/0702-one-holder-and-devices.md)). Node never reads that item from the Keychain, so is never let into it, and only the app reads it, once
 you confirm it is you ([0578](../decisions/0578-you-confirm-it-is-you-before-your-identity-signs.md)). Set
 `KURAA_PERSON` to a file of its own for an identity kept in that file, its keys beside it, as the tests do: for development only.
 

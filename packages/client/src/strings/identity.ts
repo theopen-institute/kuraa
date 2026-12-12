@@ -25,8 +25,8 @@ export const identityStrings = {
     recoveryHereShort: 'Your recovery key is on this device only.',
     recoverySaved: 'Your recovery key is saved elsewhere.',
     /** Where this device keeps your identity's key (0454). */
-    identityKeyMemory: 'This device has no key store, so your identity’s key is kept only until Kuraa closes. Copy your identity now and keep it in a password manager: you paste it when something needs it.',
-    identityKeyElsewhere: (holder: string | null) => `Your identity is kept on ${holder ?? 'another device of yours'}. Adding or removing a device is done there, or here with your identity line, pasted when you are asked for it.`,
+    identityKeyMemory: 'This device has no key store, so your identity’s key is kept only until Kuraa closes. Keep your recovery key safe: it brings your identity back.',
+    identityKeyElsewhere: (holder: string | null) => `Your identity is kept on ${holder ?? 'another device of yours'}. Adding or removing a device is done there.`,
     /** The device keeping your identity, in its row (0454). */
     keeps: 'keeps your identity',
     move: 'Move your identity…',
@@ -87,16 +87,16 @@ export const identityStrings = {
     lost: 'Lost a device, or someone has your identity?',
     lostAbout: 'Recovering gives your identity a new key, shutting out any device someone else may have. Your other devices then sign in again, and you save a new recovery key.',
     signInHere: 'Sign in here as you from another device',
-    signInHereAbout: 'Show three words here and type them on the device holding your identity (Settings › You › Add a device…). Or paste your identity line, to keep your identity on this device.',
+    signInHereAbout: 'Show three words here and type them on the device holding your identity (Settings › You › Add a device…).',
     replaceAsk: (name: string) => `This device stops working as ${name}. To let someone else use Kuraa here, sign out instead.`,
     replace: 'Replace it',
     keys: 'Keys',
     /** A device whose key your identity revoked, from another device of yours: it comes back by signing in again. */
     removedHere: 'This device was removed from your workspaces on another of your devices. Sign in again to use them here.',
     again: 'Sign in again',
-    againAbout: 'Type the three words shown here on the device holding your identity (Settings › You › Add a device…), or paste your identity line or recovery key.',
-    againPlaceholder: 'kuraa-id:…  or kuraa-recovery:…',
-    againLabel: 'Your identity, from another device, or your recovery key',
+    againAbout: 'Type the three words shown here on the device holding your identity (Settings › You › Add a device…), or paste your recovery key.',
+    againPlaceholder: 'kuraa-recovery:…',
+    againLabel: 'Your recovery key',
     againDone: 'Signed in again: your workspaces sync here again.',
     /** Removing one of your devices (0433): one dialog, from Account and from a workspace's People. */
     removeAsk: (name: string, seen: string | null) => (seen ? `Remove ${name} (seen ${seen})?` : `Remove ${name}?`),
@@ -181,8 +181,8 @@ export const identityStrings = {
     deleteAnyway: 'Delete them anyway',
     /** Signing in again where your keys were deleted. */
     signInAs: (name: string) => `Sign in as ${name}`,
-    signInAsAbout: (name: string) => `${name}’s keys were deleted when they signed out. Type the three words another of their devices shows (Settings › You › Add a device… › Show as words), or paste their identity line or recovery key.`,
-    signInAsLabel: 'Words, identity line or recovery key',
+    signInAsAbout: (name: string) => `${name}’s keys were deleted when they signed out. Paste their recovery key: it signs them in again here.`,
+    signInAsLabel: 'Recovery key',
     signInAsButton: 'Sign in',
     signingInAs: 'Signing in…',
     notThem: (name: string) => `Not ${name}?`,
@@ -208,13 +208,8 @@ export const identityStrings = {
   }, 'pairing'),
 
   // Confirming a change with the passkey, signed in on a server (0174, step 2).
-  /** Your identity's line, asked for one act on a device that keeps its key nowhere (0454). */
+  /** An act needing your identity's key, where a server keeps it (0611, 0702: no line is pasted any more). */
   identityLine: messages('core', {
-    title: 'Paste your identity',
-    about: 'Your identity’s key is not kept on this device, and this needs it. Paste your identity line (kuraa-id:…): it is used for this alone and kept nowhere.',
-    label: 'Your identity line',
-    placeholder: 'kuraa-id:…',
-    use: 'Use it',
     /** Where a server keeps your identity (0611): its key lent for this act, by your passkey used on its page (0643). */
     accountTitle: 'Confirm with your passkey',
     accountAbout: (server: string, email: string) => `${server} keeps your identity, and this needs its key. Confirm it is you with your passkey on ${server}’s page (${email}): it lends the key to this device for this alone, and it is kept nowhere.`,
@@ -327,17 +322,11 @@ export const identityStrings = {
     yourSignIn: 'Your sign-in…',
     signOut: 'Sign out',
     back: (to: string) => `‹ ${to}`,
-    toUseAnother: 'Your identity’s line, to keep in a password manager: pasted when a device without its key needs it, or to keep your identity on another device. Anyone with it can act as you.',
     recoverHeading: 'Recover with your recovery key',
-    copy: 'Copy identity',
     showWords: 'Show as words',
     wordsAbout: 'Type these words on the device holding your identity (Settings › You › Add a device…), while this one stays open. No one from Kuraa will ever ask you for them.',
     showWordsHere: 'Show words',
-    linePlaceholder: 'kuraa-id:…',
-    lineLabel: 'Your identity, from another computer',
-    import: 'Sign in',
     imported: (after: string) => `Your identity is here now. ${after}`,
-    copied: 'Copied. Paste it on your other computer under Settings › You › Sign in here as you from another device. Send it privately: anyone with it can act as you.',
     nothing: 'Nothing to copy.',
     afterChangeHost: 'What you save from now on is marked as yours.',
     recoveryHere: 'Save your recovery key somewhere safe (a password manager, or printed). If this computer is lost or stolen, it gets your identity back.',

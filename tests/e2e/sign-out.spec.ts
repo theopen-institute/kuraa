@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DeviceHub, DevicePeople, FIRST, startHub } from '../../packages/host/test/kuraa-host.js';
-import { createPerson, exportPerson, readPerson, severalPeople } from '../../packages/host/src/peers/person.js';
+import { createPerson, exportPerson, readPerson, recoveryLine, severalPeople } from '../../packages/host/src/peers/person.js';
 import { standardFeatures } from '../../packages/features/src/index.js';
 import { openYourSettings } from './sidebar.js';
 
@@ -81,7 +81,6 @@ test('deletes your keys as you sign out, warned, and signs you back in only as y
   const data = join(base, 'data');
   const people = new DevicePeople(join(base, 'kuraa', 'people.json'), [data]);
   const ada = await createPerson('Ada', people.personFileOf(FIRST));
-  const line = exportPerson(ada);
   let port = 0;
   const device = new DeviceHub({
     people,
@@ -109,6 +108,7 @@ test('deletes your keys as you sign out, warned, and signs you back in only as y
     await expect(warning).toContainText('This is the only device with your identity');
     await warning.getByTestId('sign-out-show-recovery').click();
     await expect(warning.getByTestId('sign-out-recovery-line')).toHaveValue(/^kuraa-recovery:/);
+    const recovery = await warning.getByTestId('sign-out-recovery-line').inputValue();
     await dialog.getByTestId('sign-out-confirm').click();
     await expect(dialog.getByTestId('sign-out-last-copy')).toBeVisible();
     await dialog.getByTestId('sign-out-delete-anyway').click();
@@ -120,14 +120,18 @@ test('deletes your keys as you sign out, warned, and signs you back in only as y
     expect(await readPerson(people.personFileOf(FIRST))).toBeNull();
     await her.click();
 
-    // Her folder asks for her keys: another's are refused, hers sign her in.
+    // Her folder asks for her recovery key: her line is no longer taken (0702), another's key is refused, hers signs her in.
     const away = page.getByTestId('away-sign-in');
     await expect(away).toContainText('Sign in as Ada', { timeout: 30_000 });
-    const bo = await createPerson('Bo', join(base, 'bo', 'person.json'));
-    await away.getByTestId('away-line').fill(exportPerson(bo));
+    await away.getByTestId('away-line').fill(exportPerson(ada));
+    await away.getByTestId('away-sign-in-button').click();
+    await expect(away.getByTestId('away-error')).toContainText('no longer taken');
+    const boFile = join(base, 'bo', 'person.json');
+    await createPerson('Bo', boFile);
+    await away.getByTestId('away-line').fill((await recoveryLine(boFile))!);
     await away.getByTestId('away-sign-in-button').click();
     await expect(away.getByTestId('away-error')).toContainText('not Ada’s');
-    await away.getByTestId('away-line').fill(line);
+    await away.getByTestId('away-line').fill(recovery);
     await away.getByTestId('away-sign-in-button').click();
     await expect(page.getByTestId('no-workspace')).toBeVisible({ timeout: 30_000 });
     await expect(away).toHaveCount(0);

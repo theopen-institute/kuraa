@@ -33,7 +33,7 @@ signed in to a server.
 The address and the token are kept with your settings, so your other computers back the workspace up
 to it too as they open it, with nothing to add there: a workspace you copy onto another computer
 from your list of workspaces backs up from the start. Where a computer has no token for the site (you
-unticked it, or it cannot open what your other computers sealed: Copy identity again), the backup
+unticked it, or it cannot open what your other computers sealed: sign it in again from the device keeping your identity), the backup
 says so, and is tried again as soon as you give one.
 
 **A workspace comes back from its backup** ([decision 0445](../decisions/0445-a-workspace-copied-from-its-backup.md)).

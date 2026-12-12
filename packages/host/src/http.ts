@@ -773,8 +773,8 @@ async function askServerAs(host: PersonHere, held: import('./peers/person.js').P
   if (!hex(answer.server) || !hex(answer.code)) throw new HttpError(409, 'This server is older than this app and cannot take its approval: update the server');
   const who = device ? keys.deviceWhoFor(p, device, answer.server, answer.code) : keys.whoFor(p, answer.server, answer.code);
   const { key } = await askServer(address, code, '', { who }).catch((e: unknown) => {
-    // A server from before 0473 W3 reads a device's word as no one's: said so, with the identity's line asked for.
-    if (device && e instanceof HttpError && e.status === 403) throw new keys.IdentityKeyNeeded(`${e.message}. Approve it from the device keeping your identity, or paste your identity line here (or update the server)`);
+    // A server from before 0473 W3 reads a device's word as no one's: said so, the holder asked to approve it.
+    if (device && e instanceof HttpError && e.status === 403) throw new keys.IdentityKeyNeeded(`${e.message}. Approve it from the device keeping your identity (or update the server)`);
     throw e;
   });
   if (!hex(key)) throw new HttpError(502, 'The server did not say which key your place there has');
@@ -815,24 +815,6 @@ const personRoutes: Route<PersonHere>[] = [
     await personChanged(host);
     send(res, 201, { person: await hostPerson(host) });
   }),
-  route('POST', '/api/person/import', async ({ host, req, res }) => {
-    await hostPerson(host);
-    const { line } = await readChecked(req, LineIn);
-    // A line pasted: words are shown on this device now, for the one holding your identity to type (0454).
-    if (isPairCode(line)) throw new HttpError(400, WORDS_SHOWN_HERE);
-    await keysDo(async () => (await personKeys(host)).importPerson(line));
-    // Your settings' workspace, where the line carries it (0205): taken from the other computer, in the background,
-    // before the identity's change could found another here.
-    const you = (await personKeys(host)).youOfLine(line);
-    // The key what you share among your computers is sealed with (0206), kept here before the store is taken.
-    if (you?.seal) await keepSealKey(you.seal, personFileOf(host));
-    if (you) void host.person.youJoin(you).catch((e: Error) => host.log(`your settings: ${e.message}`));
-    await personChanged(host);
-    send(res, 200, { person: await hostPerson(host) });
-  }),
-  // Adding a device (0454): the words a new device of yours shows, typed on the device holding your identity, which
-  // vouches for the new device's signing key and hands it your settings' workspace. What asks (its name) comes back
-  // first (202), and nothing is signed until its person says it is theirs (0473 W4: /api/person/asking).
   route('POST', '/api/person/devices/add', async ({ host, req, res }) => {
     await hostPerson(host);
     const { line: typed } = await readChecked(req, LineIn);
@@ -990,8 +972,8 @@ const personRoutes: Route<PersonHere>[] = [
     const said = await host.person.nameKey(p.id, pk, key, name.trim(), seat ?? null, proof);
     send(res, 200, { said });
   }),
-  // Signing in again on this device, removed from another of yours (0433): the words your other device shows, your
-  // identity's line, or your recovery key, only yours; a new signing key, and every workspace's copy starts again.
+  // Signing in again on this device, removed from another of yours (0433): the words this device shows, typed on your
+  // other device, or your recovery key, only yours (0702: never the line); a new signing key, and every copy starts again.
   route('POST', '/api/person/again', async ({ host, req, res }) => {
     const before = await hostPerson(host);
     const { line: typed } = await readChecked(req, LineIn);
@@ -999,7 +981,7 @@ const personRoutes: Route<PersonHere>[] = [
     if (!before.removed) throw new HttpError(409, 'This device was not removed: there is nothing to sign in again to');
     // Words are shown here now (0454): the device holding your identity types them, and this one takes a new key then.
     if (isPairCode(typed)) throw new HttpError(400, WORDS_SHOWN_HERE);
-    // The key pasted, or the recovery key, in hand for the whole act (0578): nothing read from the key store.
+    // The recovery key in hand for the whole act (0578): nothing read from the key store.
     const keys = await personKeys(host);
     await keys.identityAct('sign in again on this device', async () => {
       await keysDo(async () => keys.signInAgain(typed, await knownKeys(host, before.identity!.id)));
@@ -1147,17 +1129,6 @@ const personRoutes: Route<PersonHere>[] = [
       send(res, 200, { ok: true });
     }, { borrow: tag });
   }),
-  route('GET', '/api/person/export', async ({ host, res }) => {
-    await hostPerson(host);
-    const keys = await personKeys(host);
-    const p = await keys.readPerson();
-    if (!p) throw new HttpError(404, 'Your identity is not on this computer');
-    // Never where a server keeps your identity (0702: its key never lent, nor copied).
-    if (!keys.holdsIdentity(p) && (await readAccount(personFileOf(host)))) throw new HttpError(409, 'Your identity is kept on your server, and its key never leaves it');
-    // Its key itself, shown to be copied: asked for your presence where the key store keeps it (0578).
-    const line = await keys.identityAct('show your identity’s line, to copy it', async () => keys.exportPerson(await keys.unlocked(p), await youSource(host)));
-    send(res, 200, { line });
-  }),
   // Your new name said by your identity (0578: renamed while its key is in the key store, 0292): asked for your presence.
   route('POST', '/api/person/name', async ({ host, req, res }) => {
     await hostPerson(host);
@@ -1234,7 +1205,7 @@ async function allowed<T>(fn: () => Promise<T>): Promise<T> {
 
 // Pairing words (0171): a line shown as a code of three words for another computer to type, while both are online,
 // instead of copied. Offered here (an invite link made here, or this computer's identity) and watched by the app until
-// taken; typed where the line would be pasted (Add workspace, the hub's join; Sign in here, /api/person/import).
+// taken; typed where the line would be pasted (Add workspace, the hub's join; Sign in here, on the identity's holder).
 const pairing = () => import('./peers/pairing.js');
 /** The DHT bootstrap servers this host's devices use (none: the public network), for the process's one DHT node. */
 const bootstrapOf = (host: Pick<PersonHere, 'options'>) => (typeof host.options.peers === 'object' ? host.options.peers.bootstrap : undefined) ?? host.options.invites?.peers?.bootstrap;
@@ -1803,12 +1774,7 @@ export function requestUrl(req: IncomingMessage): URL | null {
 }
 
 export function createRequestHandler(host: Host) {
-  // An identity line pasted for this request (0454), held for it alone. A server keeping your identity lends no key
-  // (0702): it signs the act itself (accountAct).
-  const pasted = (req: IncomingMessage, act: () => Promise<boolean>) => {
-    return req.headers['x-kuraa-identity'] ? personKeys(host).then((m) => m.pastedFor(req.headers, act)) : act();
-  };
-  return (req: IncomingMessage, res: ServerResponse): Promise<boolean> => pasted(req, () => handle(req, res)).catch((err: Error) => {
+  return (req: IncomingMessage, res: ServerResponse): Promise<boolean> => handle(req, res).catch((err: Error) => {
     if (!res.headersSent) send(res, err instanceof HttpError ? err.status : 500, errorBody(err));
     return true;
   });

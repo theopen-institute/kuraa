@@ -89,7 +89,7 @@ import { programsHere } from './programs.js';
 import { YouKeeper, type YouKeeperOptions } from './youStore.js';
 import { YourWorkspaces, type Offered, type YoursNow } from './yourWorkspaces.js';
 import { YourServers, type ServerShown } from './yourServers.js';
-import { homePersonFile, identityUnderApp, pastedFor, personAt, personFile, personHere, type PersonAt } from './peers/person.js';
+import { homePersonFile, identityUnderApp, personAt, personFile, personHere, type PersonAt } from './peers/person.js';
 import { backupSignIn, takeShared } from './shared-credentials.js';
 import { backupMakers, backupOffers, makeBackup, type BackupMade, type BackupOffer } from './backupMaking.js';
 import { SettingsKeys } from './settingsKeys.js';
@@ -960,9 +960,7 @@ export class Hub {
         }).catch((e: Error) => this.youFailed(e));
       }
     }
-    // An identity line pasted for a request (0454), held for it alone, as it is passed on to a workspace's host too.
-    // Or your identity's key lent by the server keeping it, for your passkey used on its page (0611, 0643).
-    this.server = createServer((req, res) => void pastedFor(req.headers, () => this.handle(req, res)).catch((err: Error) => {
+    this.server = createServer((req, res) => void this.handle(req, res).catch((err: Error) => {
       if (!res.headersSent) send(res, err instanceof HttpError ? err.status : 500, errorBody(err));
     }));
     this.server.on('upgrade', (req, socket, head) => this.passing.upgrade(req, socket as import('node:net').Socket, head));

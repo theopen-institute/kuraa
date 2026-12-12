@@ -14,8 +14,8 @@ export function notUnderBare(name: string): (...args: unknown[]) => never {
 /**
  * async_hooks.AsyncLocalStorage, which bare-async-hooks has not (Bare carries no async context): a store held from
  * `run` until what it ran settles, the latest held the one got. Less than Node's: something else running in that time
- * gets it too, where Node's gives it only to what `run` started. The host holds in one only an identity line pasted for
- * the act in hand (person.ts, withIdentityLine, 0454), the person's own on their own device.
+ * gets it too, where Node's gives it only to what `run` started. The host holds in one only the keys read for the act
+ * in hand (person.ts, identityAct, 0578), the person's own on their own device.
  */
 export class AsyncLocalStorage<T> {
   #held: { store: T }[] = [];

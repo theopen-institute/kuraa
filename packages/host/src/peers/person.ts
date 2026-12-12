@@ -38,7 +38,7 @@ export interface Person {
   publicKey: Buffer;
   /**
    * Its secret half, where this computer has it in hand (0454): from the file (development, a host with no app), held in
-   * memory, or a line pasted for this act; null where it has none (identityKeyOf says so), or where it is in the
+   * memory; null where it has none (identityKeyOf says so), or where it is in the
    * system's key store (`inStore`), read only for an act the person starts (0578: identityKey).
    */
   secretKey: Buffer | null;
@@ -53,7 +53,7 @@ export interface Person {
   events: KeyEvent[];
   /**
    * Kept here and nowhere else (0454): made here, moved here, or kept only here when asked. An identity copied to
-   * several devices before (a line pasted, an older Kuraa) is not, until it is moved to a key made here.
+   * several devices before (an older Kuraa's line, or a test's) is not, until it is moved to a key made here.
    */
   only?: boolean;
 }
@@ -195,9 +195,8 @@ function checkLog(list: unknown, key: KeyPair | null): { id: string; events: Key
 //
 // On a device's app: in the system's key store (the Keychain, Credential Manager, the Secret Service; this device only),
 // never in a file: person.json keeps the name and the log, the public half, and the name of its secret in the store.
-// Where the app has no key store, nowhere: the person keeps the identity line and pastes it for an act that needs it
-// (withIdentityLine: held for that act, never written), and one made or brought here is held in memory until the host
-// stops. Development (`KURAA_PERSON`) and a host with no app (a server's, the command line's, `pnpm dev`) keep it in
+// Where the app has no key store, in memory until the host stops (0702: never pasted, as its key is never copied: its
+// recovery key brings it back). Development (`KURAA_PERSON`) and a host with no app (a server's, the command line's, `pnpm dev`) keep it in
 // the file, as before; a person kept in a file from before is moved to the store as it is first read (where there is
 // none, it stays in its file until there is: the only copy is never let go of).
 
@@ -234,31 +233,15 @@ export function deviceKeysInStore(dir: string): boolean {
 
 /** Secret halves made or brought here with nowhere to keep them, by public key: until the host stops. */
 const heldHere = new Map<string, Buffer>();
-/** Identity keys pasted for the act in hand (withIdentityLine). */
-const pastedNow = new AsyncLocalStorage<KeyPair[]>();
-
 /**
- * Said where an act needs the identity's key and this computer has none: the person pastes their identity line, and
- * the page asks again with it (`x-kuraa-identity`: pastedFor). 428, saying `needIdentity`.
+ * Said where an act needs the identity's key and this device does not hold it (0702: one holder, its key never copied
+ * nor pasted): done on the device that holds it. 428, saying `needIdentity`, which an account's grant answers (the
+ * server signing the act itself) and nothing else does.
  */
 export class IdentityKeyNeeded extends HttpError {
   readonly needIdentity = true;
-  constructor(message = 'Your identity’s key is not kept on this device: paste your identity line to do this') {
+  constructor(message = 'Your identity is kept on another device of yours: do this there') {
     super(428, message);
-  }
-}
-
-/** The header a request carries an identity line pasted in (withIdentityLine), for that request alone. */
-export const IDENTITY_LINE_HEADER = 'x-kuraa-identity';
-
-/** Answer a request with the identity line it carries, if any (IDENTITY_LINE_HEADER); refused (400) where it is not one. */
-export function pastedFor<T>(headers: Record<string, string | string[] | undefined>, act: () => Promise<T>): Promise<T> {
-  const line = headers[IDENTITY_LINE_HEADER];
-  if (typeof line !== 'string' || !line) return act();
-  try {
-    return withIdentityLine(line, act);
-  } catch (e) {
-    return Promise.reject(new HttpError(400, (e as Error).message));
   }
 }
 
@@ -271,25 +254,6 @@ export function identityKeyOf(p: Person): KeyPair {
   return { publicKey: p.publicKey, secretKey: p.secretKey };
 }
 
-/**
- * Do `act` with the identity line pasted (exportPerson's), its key held for that act alone and never written: what
- * reads the identity in it finds its secret half, where the line's key is the identity's now.
- */
-export function withIdentityLine<T>(line: string, act: () => Promise<T>): Promise<T> {
-  const { key } = decodeLine(line, 'kuraa-id', 'an identity');
-  return pastedNow.run([...(pastedNow.getStore() ?? []), key], act);
-}
-
-/**
- * Do `act` with the identity's key given by the server keeping it (0611: lent for the password), held for that act
- * alone and never written, as a line pasted is.
- */
-export function withIdentityKey<T>(secret: string, act: () => Promise<T>): Promise<T> {
-  const key = keyFromSecret(secret);
-  if (!key) throw new Error('That is not your identity’s key');
-  return pastedNow.run([...(pastedNow.getStore() ?? []), key], act);
-}
-
 // The person's presence for an act (0578) ----------------------------------------
 //
 // Where the identity's key is in the system's key store, it is read only for an act the person has just started
@@ -300,7 +264,7 @@ export function withIdentityKey<T>(secret: string, act: () => Promise<T>): Promi
 // a workspace, asking your servers) never reads it: this device's own signing key says it, vouched for by the identity
 // once (vouchOwn), as a device vouched for by the holder does.
 
-/** Whether this device holds the identity's key: in hand (file, memory, pasted), or in the key store (`inStore`). */
+/** Whether this device holds the identity's key: in hand (file, memory), or in the key store (`inStore`). */
 export const holdsIdentity = (p: Person): boolean => !!p.secretKey || !!p.inStore;
 
 /** An act the person started (identityAct): what the system's dialog says of it, and the identity keys read for it. */
@@ -353,12 +317,12 @@ const actNow = (): Act | null => {
   return a && !a.over ? a : null;
 };
 
-/** A key in hand for the act in hand (made, recovered, pasted, read): not asked for again in it. */
+/** A key in hand for the act in hand (made, recovered, lent by a server, read): not asked for again in it. */
 function remember(key: KeyPair): void {
   actNow()?.keys.set(key.publicKey.toString('hex'), key.secretKey);
 }
 
-/** The identity's key where it is in hand without asking: its file, memory, a line pasted, or read for the act in hand. Null where not. */
+/** The identity's key where it is in hand without asking: its file, memory, or read for the act in hand. Null where not. */
 export function identityInHand(p: Person): KeyPair | null {
   if (p.secretKey) return { publicKey: p.publicKey, secretKey: p.secretKey };
   const read = actNow()?.keys.get(p.publicKey.toString('hex'));
@@ -474,14 +438,11 @@ async function keptAt(file: string): Promise<Kept | null> {
 }
 
 /**
- * The secret half of `current`, where it is in hand: pasted for this act, the file, memory. Or the name of it in the
- * system's key store, where this device's app keeps it there (identityHome): never read here (0578), only for an act the
- * person starts, asking for their presence (identityKey). Neither under `pnpm dev` beside the app (0575): its line is
- * asked for.
+ * The secret half of `current`, where it is in hand: the file, memory. Or the name of it in the system's key store,
+ * where this device's app keeps it there (identityHome): never read here (0578), only for an act the person starts,
+ * asking for their presence (identityKey). Neither under `pnpm dev` beside the app (0575): it is done in the app.
  */
 function secretOf(kept: Kept, current: string, file: string): { secretKey: Buffer | null; inStore?: { name: string; file: string } } {
-  const pasted = pastedNow.getStore()?.find((k) => k.publicKey.toString('hex') === current);
-  if (pasted) return { secretKey: pasted.secretKey };
   const inFile = keyFromSecret(kept.secretKey);
   if (inFile && inFile.publicKey.toString('hex') === current) return { secretKey: inFile.secretKey };
   const held = heldHere.get(current);
@@ -547,9 +508,7 @@ async function personBody(file: string, p: Person, before: Kept | null): Promise
 async function write(file: string, given: Person): Promise<void> {
   await mkdir(dirname(file), { recursive: true });
   const before = await keptAt(file);
-  // A key in hand only for this request (a line pasted, or lent by the server keeping the identity, 0611), which this
-  // device did not keep before: never written, here or in the key store, whatever act writes the person meanwhile.
-  const p = given.secretKey && lentOnly(given, before) ? { ...given, secretKey: null } : given;
+  const p = given;
   const { body, stored } = await personBody(file, p, before);
   // Beside it, flushed, then renamed over it (0473, L1: writeAtomic), so neither a crash nor a power cut leaves it
   // half written or empty.
@@ -557,21 +516,12 @@ async function write(file: string, given: Person): Promise<void> {
   // The same identity's key before (moved, recovered) taken out of the store; another identity's stays, kept aside.
   const ks = systemKeyStore();
   if (ks && stored && before?.id === p.id && typeof before.keyStore === 'string' && before.keyStore !== stored) await ks.store.remove(before.keyStore).catch(() => undefined);
-  // Its key in hand (made, moved, recovered, pasted): the act in hand has it, and this device's own key is vouched for
+  // Its key in hand (made, moved, recovered): the act in hand has it, and this device's own key is vouched for
   // by it, for what is said without asking (0578).
   if (p.secretKey) {
     remember({ publicKey: p.publicKey, secretKey: p.secretKey });
     await vouchOwn(p, file);
   }
-}
-
-/** Whether `p`'s key is in hand only as pasted or lent for this request: not in the file, memory or key store before. */
-function lentOnly(p: Person, before: Kept | null): boolean {
-  const pub = p.publicKey.toString('hex');
-  if (!pastedNow.getStore()?.some((k) => k.publicKey.toString('hex') === pub)) return false;
-  if (keyFromSecret(before?.secretKey)?.publicKey.toString('hex') === pub || heldHere.has(pub)) return false;
-  const named = before?.keyStore;
-  return !(typeof named === 'string' && (named === `identity/${pub}` || named.endsWith(`/identity/${pub}`)));
 }
 
 /** Made only where no identity is kept (createOnly), its secret half kept first where it is kept (personBody): false, and that undone, where one was. */
@@ -669,6 +619,10 @@ export async function createPersonFor(name: string, recoveryPublic: string, file
  * recover it). With `you`, your settings' workspace too (0205), as a device of it here knows it, for the other
  * computer to take it from this one; an older Kuraa reading the line passes it over.
  */
+/**
+ * The identity's key and log as one line (`kuraa-id:`). Retired from the app (0702: nothing exports or pastes the
+ * identity's key): kept for tests alone, which set up a device holding an identity made elsewhere, until the break.
+ */
 export function exportPerson(p: Person, you?: unknown): string {
   return lineOf('kuraa-id', { name: p.name, secretKey: identityKeyOf(p).secretKey.toString('hex'), events: p.events, ...(you ? { you } : {}) });
 }
@@ -732,14 +686,14 @@ async function replace(file: string, p: Person): Promise<void> {
   await write(file, p);
 }
 
-/** Keep a person's identity exported on another computer here (exportPerson). */
+/** Keep an identity exported elsewhere here (exportPerson): for tests alone, as it is (0702). */
 export async function importPerson(code: string, file = personFile()): Promise<Person> {
   const { name, key, events } = decodeLine(code, 'kuraa-id', 'an identity');
   if (events === undefined) throw new Error('This identity was copied from an older kuraa: copy it again there');
   const log = checkLog(events, key);
   if (!log) throw new Error('This identity is damaged, or was recovered since it was copied: copy it again');
   const now = await readPerson(file);
-  // The line's key in hand for the act it is pasted for (0578): not asked for again from the key store.
+  // The line's key in hand for the act (0578): not asked for again from the key store.
   if (log.current === key.publicKey.toString('hex')) remember(key);
   // The same identity, as this computer knows it already, or later: nothing older replaces it. Where only its public
   // half is here (a device vouched for, 0454), the line's key is held here, if it is the identity's key now.
@@ -1132,35 +1086,23 @@ async function movedWithoutSeen(p: Person, file: string): Promise<{ movedWithout
   return m ? { movedWithout: m.seen } : {};
 }
 
+/** Said where an identity's line is pasted (0702): retired, as its key is never copied. */
+export const LINE_RETIRED = 'Your identity’s line is no longer taken (0702: its key is never copied): use the words this device shows, typed on the device holding your identity, or your recovery key';
+
 /**
  * Sign in again on a device whose signing key its identity revoked (0433: removed from another device of yours): only
- * as the identity kept here (another's is refused, saying whose), with its line (exportPerson) or its recovery key
- * (recoveryLine). Any newer log the line carries is taken (a recovery key recovers it, keeping `known`, the keys
- * workspaces know to be yours, but this device's old one); this device's old signing key stays revoked, by the
- * identity's word kept here; and it is given a new one, which each workspace's copy shows as it starts again.
+ * as the identity kept here (another's is refused, saying whose), with its recovery key (recoveryLine), which recovers
+ * it, keeping `known` (the keys workspaces know to be yours) but this device's old one. Or by the words this device
+ * shows, typed on the device holding your identity, elsewhere (pairing). Never its line any more (0702).
  */
 export async function signInAgain(line: string, known: string[], file = personFile()): Promise<Person> {
   const now = await readPerson(file);
   if (!now) throw new Error('No identity is kept on this device: sign in as on a new one');
   const typed = line.trim();
-  const recovering = typed.startsWith('kuraa-recovery:');
-  const who = recovering ? readRecoveryLine(typed) : readIdentityLine(typed);
+  if (!typed.startsWith('kuraa-recovery:')) throw new Error(LINE_RETIRED);
+  const who = readRecoveryLine(typed);
   if (who.id !== now.id) throw new Error(`These are ${who.name || 'someone else'}’s keys, not ${now.name}’s: sign in again with ${now.name}’s`);
-  // Recovered: this computer's signing key made anew in the recovery, its old one revoked there.
-  if (recovering) return recoverPerson(typed, known, file);
-  const signing = signingFile(file);
-  const had = await readFile(signing, 'utf8').then(() => true, () => false);
-  await importPerson(typed, file);
-  // The old key's revocation, as the identity says it now: kept here, and said in each workspace as it syncs.
-  const revocation = had ? await ownRevocation(file) : null;
-  if (revocation) await keepRevoked(revocation, revokedFile(file));
-  await forget(signing);
-  await signingKey(signing);
-  // The new signing key vouched for by the identity's key (the line's, in hand: importPerson).
-  const after = (await readPerson(file))!;
-  const inHand = identityInHand(after);
-  if (inHand) await vouchOwn({ ...after, secretKey: inHand.secretKey }, file);
-  return after;
+  return recoverPerson(typed, known, file);
 }
 
 // A person's keys deleted from a device (0402, step 3) -------------------------
@@ -1204,7 +1146,6 @@ export function personAt(file: string) {
     readPerson: () => readPerson(file),
     createPerson: (name: string) => createPerson(name, file),
     renamePerson: (name: string) => renamePerson(name, file),
-    importPerson: (code: string) => importPerson(code, file),
     recoveryState: () => recoveryState(file),
     recoveryLine: () => recoveryLine(file),
     recoverySaved: () => recoverySaved(file),

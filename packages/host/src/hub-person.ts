@@ -6,9 +6,8 @@ import { dirname } from 'node:path';
 import { HttpError } from './errors.js';
 import { WORDS_SHOWN_HERE } from './http.js';
 import { credentialsIn, forgetCredentials } from './credentials.js';
-import { keepSealKey } from './sealing.js';
 import { isPairCode } from './peers/words.js';
-import { keysTogether, readIdentityLine, readRecoveryLine, youOfLine, type KeysKnown, type PersonAt } from './peers/person.js';
+import { keysTogether, LINE_RETIRED, readRecoveryLine, type KeysKnown, type PersonAt } from './peers/person.js';
 import { revokedFile, revokedKeys } from './peers/revoked.js';
 import { eventHash } from './peers/kel.js';
 import type { Left } from './deviceHub.js';
@@ -290,8 +289,8 @@ export class HubPerson {
   }
 
   /**
-   * Signing in again where someone deleted their keys (0402, step 3): the words their other device shows, the identity's
-   * line, or its recovery key, each only theirs. Their identity kept here again, a new signing key for this device, and
+   * Signing in again where someone deleted their keys (0402, step 3): the words their other device shows, or its
+   * recovery key, each only theirs (0702: never the identity's line). Their identity kept here again, a new signing key for this device, and
    * the workspaces kept for them used again; the revocation they left said everywhere.
    */
   async signInAgain(typed: string): Promise<{ name: string }> {
@@ -310,14 +309,8 @@ export class HubPerson {
         void this.p.settingsKeys()?.anew([...gone]);
         void this.recoveredHere().catch((e: Error) => this.p.log(`your servers: ${e.message}`));
       } else {
-        // Words are shown on a device now, not typed for an identity (0454): only its line here.
-        if (isPairCode(typed)) throw new HttpError(400, WORDS_SHOWN_HERE);
-        const line = typed;
-        theirs(readIdentityLine(line));
-        await this.p.keys.importPerson(line);
-        const you = youOfLine(line);
-        if (you?.seal) await keepSealKey(you.seal, this.p.personFile);
-        if (you) void this.p.you()?.join(you).catch((e: Error) => this.p.log(`your settings: ${e.message}`));
+        // Words are shown on a device now, not typed for an identity (0454); and no line is taken (0702).
+        throw new HttpError(400, isPairCode(typed) ? WORDS_SHOWN_HERE : LINE_RETIRED);
       }
     } catch (e) {
       if (e instanceof HttpError) throw e;

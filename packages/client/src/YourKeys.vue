@@ -445,11 +445,6 @@ async function paired() {
   await done(null, S.person.imported(person.value?.afterChange ?? ''));
 }
 
-/** Your identity's line, to keep in a password manager. */
-async function copy() {
-  message.value = person.value && (await person.value.copy()) ? { ok: true, text: S.person.copied } : { ok: false, text: S.person.nothing };
-}
-
 // The recovery key: saved from the top line --------------------------------------
 
 const saving = ref(false);
@@ -489,35 +484,6 @@ async function signInAgain() {
   }
 }
 
-// Signing in here as you from another device: asked once more where it replaces an identity here -------------------
-
-const line = ref('');
-const importing = ref(false);
-/** Asked: it would replace the identity here. */
-const replacing = ref(false);
-/** Whom a line pasted replaces here: the identity here. */
-const replaces = computed(() => me.value?.identity?.name ?? null);
-function notAsked() {
-  replacing.value = false;
-}
-async function importIdentity(asked = false) {
-  if (!person.value || !line.value.trim() || importing.value) return;
-  const typed = line.value.trim();
-  if (me.value?.identity && !asked) {
-    replacing.value = true;
-    return;
-  }
-  const identity = typed;
-  notAsked();
-  importing.value = true;
-  try {
-    const error = await person.value.import(identity);
-    if (!error) line.value = '';
-    await done(error, S.person.imported(person.value.afterChange));
-  } finally {
-    importing.value = false;
-  }
-}
 
 // Recovering your identity with its recovery key (0066) -----------------------------
 
@@ -791,23 +757,12 @@ const vouchedOn = (k: string) => {
              identity yet (0484): one that has is Add a device…'s other end, and moves its identity by Move your identity…. -->
         <details v-if="!me.identity" :open="signInOpen" data-testid="account-sign-in-here" @toggle="signInOpen = ($event.target as HTMLDetailsElement).open">
           <summary>{{ S.account.signInHere }}</summary>
-          <form class="pref-group subpanel-group" @submit.prevent="importIdentity()">
+          <div class="pref-group subpanel-group">
             <p class="menu-facts">{{ S.account.signInHereAbout }}</p>
             <SubpanelLink v-if="accountMode === 'sign-in'" :title="S.serverAccount.open" :about="S.serverAccount.openAbout" testid="open-account-sign-in" @open="sub = 'account'" />
             <button v-if="!words" type="button" data-testid="person-words" @click="words = true; message = null">{{ S.person.showWordsHere }}</button>
             <PairingCode v-else :source="person.pairing" :about="S.person.wordsAbout" @close="words = false" @paired="paired" />
-            <div class="person-row">
-              <input v-model="line" :placeholder="S.person.linePlaceholder" spellcheck="false" autocapitalize="off" autocorrect="off" :aria-label="S.person.lineLabel" data-testid="person-line" @input="notAsked">
-              <button type="submit" :disabled="!line.trim() || importing" data-testid="person-import">{{ S.person.import }}</button>
-            </div>
-            <div v-if="replacing && replaces" class="account-warning" role="alert" data-testid="person-replace-ask">
-              <p class="menu-facts">{{ S.account.replaceAsk(replaces) }}</p>
-              <div class="menu-actions">
-                <button type="button" @click="notAsked">{{ S.common.cancel }}</button>
-                <button type="button" class="danger" :disabled="importing" data-testid="person-replace" @click="importIdentity(true)">{{ S.account.replace }}</button>
-              </div>
-            </div>
-          </form>
+          </div>
         </details>
         <details class="person-advanced" data-testid="person-advanced">
           <summary>{{ S.account.keys }}</summary>
@@ -815,11 +770,6 @@ const vouchedOn = (k: string) => {
           <p v-if="me.identity" class="menu-facts" data-testid="identity">
             {{ S.person.identity }}<code :title="me.identity.id">{{ short(me.identity.id) }}</code>{{ S.person.identityAbout }}
           </p>
-          <!-- Your identity's line, where it is held here (0454): to keep in a password manager, pasted when asked for. -->
-          <template v-if="me.identity?.keyHere">
-            <p class="menu-facts">{{ S.person.toUseAnother }}</p>
-            <div class="menu-actions"><button type="button" data-testid="person-copy" @click="copy">{{ S.person.copy }}</button></div>
-          </template>
           <ul v-if="keyRows.length > 1" class="person-keys">
             <li v-for="d in keyRows" :key="d.key" :data-testid="`key:${d.key.slice(0, 8)}`">{{ d.name }} <code :title="d.key">{{ short(d.key) }}</code></li>
           </ul>

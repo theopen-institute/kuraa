@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import createTestnet from 'hyperdht/testnet.js';
 import { startHost, startHub } from '../../packages/host/test/kuraa-host.js';
-import { createPerson, exportPerson, readPerson } from '../../packages/host/src/peers/person.js';
+import { readPerson } from '../../packages/host/src/peers/person.js';
 import { openSettings } from './settings.js';
 import { openYourSettings } from './sidebar.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
@@ -687,26 +687,23 @@ test('several chosen together moved by Move to…: within the workspace, still c
   }
 });
 
-test('the welcome on a hub with no workspace signs you in from another device (0386)', async ({ page }) => {
+test('the welcome on a hub with no workspace shows its words for another device of yours, nothing to paste (0386, 0702)', async ({ page }) => {
   test.setTimeout(120_000);
   const base = mkdtempSync(join(tmpdir(), 'kuraa-e2e-hub-welcome-'));
   const was = process.env.KURAA_PERSON;
   process.env.KURAA_PERSON = join(base, 'kuraa', 'person.json');
-  const ada = await createPerson('Ada Lovelace', join(base, 'other', 'person.json'));
   const hub = await startHub({ root: join(base, 'workspaces'), token: 'tok', staticDir: STATIC, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS } });
   try {
     await page.goto(`${hub.url}/?token=tok`);
     const welcome = page.getByRole('dialog', { name: 'Welcome to Kuraa' });
     await expect(welcome.getByLabel('Your name')).toBeVisible();
     await welcome.getByTestId('welcome-other-device').click();
-    await welcome.getByTestId('welcome-paste').locator('summary').click();
-    await welcome.getByTestId('welcome-line').fill(exportPerson(ada));
-    await welcome.getByTestId('welcome-sign-in-button').click();
-    await expect(welcome.getByTestId('welcome-signed-in')).toHaveText('Signed in as Ada Lovelace');
-    expect((await readPerson(process.env.KURAA_PERSON))?.id).toBe(ada.id);
-    await welcome.getByTestId('welcome-start').click();
-    await expect(welcome).toHaveCount(0);
-    await expect(page.getByTestId('no-workspace')).toBeVisible();
+    // This hub's words, for the device holding your identity to type (pairing's own tests pair two hosts).
+    await expect(welcome.getByTestId('pairing-code')).toHaveText(/^\S+ \S+ \S+$/);
+    await expect(welcome.getByTestId('welcome-paste')).toHaveCount(0);
+    expect(await readPerson(process.env.KURAA_PERSON)).toBeNull();
+    await welcome.getByTestId('welcome-new').click();
+    await expect(welcome.getByLabel('Your name')).toBeVisible();
   } finally {
     await hub.close();
     if (was === undefined) delete process.env.KURAA_PERSON;

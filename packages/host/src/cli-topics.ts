@@ -296,8 +296,6 @@ export function hostTopics(program = 'kuraa-host'): HelpTopic[] {
       usage: [
         'person',
         'person create <your name>',
-        'person export',
-        'person import <line>',
         'person recovery [saved]',
         'person recover <recovery key> [<signing key to stop counting>]...',
         'person use [--dir <folder>]',
@@ -305,11 +303,10 @@ export function hostTopics(program = 'kuraa-host'): HelpTopic[] {
       ],
       about: [
         'With no word, says this computer’s signing key and your identity, if it has one. Your identity vouches for the signing keys of each of your computers, so the commits you make on each count as yours.',
-        'create makes an identity; export prints it as a line, to import on your other computers (anyone with that line can vouch for keys as you: keep it private). recovery prints its recovery key, to keep somewhere safe, and recovery saved removes it from this computer. recover takes your identity back with that key, on any computer, if its key was lost or stolen. use says in a workspace that this device signs with your key. revoke says a signing key is no longer yours.',
+        'create makes an identity, held on this computer (your other computers are added from it, in the app: Settings › You › Add a device…; its key is never copied, 0702). recovery prints its recovery key, to keep somewhere safe, and recovery saved removes it from this computer. recover takes your identity back with that key, on any computer, if its key was lost or stolen. use says in a workspace that this device signs with your key. revoke says a signing key is no longer yours.',
       ],
       examples: [
         [`${program} person create "Ada Lovelace"`, 'Make your identity'],
-        [`${program} person export`, 'Print it, to import on your other computer'],
       ],
       see: ['signing-key'],
     },

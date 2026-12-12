@@ -54,8 +54,6 @@ export const settingsStrings = {
     useServerAbout: 'With a passkey, on a server that keeps your identity.',
     useServerHow: 'A server that offers accounts keeps your identity for you. Type its address: its page opens in your browser, where you sign in, or make an account, with a passkey.',
     signInAbout: 'On the device holding your identity, open Settings › You › Add a device…, and type the three words shown here.',
-    /** Pasting the identity line instead (0454): it is then held on this device. */
-    signInPaste: 'Or paste your identity line',
     signingIn: 'Signing in…',
     signInNone: 'Nothing arrived that signs you in. Try again with new words.',
     newHere: 'I am new to Kuraa',

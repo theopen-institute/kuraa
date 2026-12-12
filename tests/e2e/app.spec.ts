@@ -149,7 +149,6 @@ test('the first run signs you in from another device of yours instead, with no i
   // from another computer: answered here, so the shared test host keeps its own.
   let identity: { name: string; id: string; key: string; recovery: 'saved' } | null = null;
   const created: unknown[] = [];
-  const imported: unknown[] = [];
   const named: unknown[] = [];
   const yours = { name: 'Ada Lovelace', email: 'ada@example.org', color: '#30a46c' };
   await page.route('**/api/person', async (route) => {
@@ -170,13 +169,6 @@ test('the first run signs you in from another device of yours instead, with no i
     if (route.request().method() === 'DELETE') return route.fulfill({ json: { ok: true } });
     if (typed) identity = { name: 'Ada Lovelace', id: 'a'.repeat(64), key: 'b'.repeat(64), recovery: 'saved' };
     await route.fulfill({ json: { state: typed ? 'paired' : 'waiting' } });
-  });
-  await page.route('**/api/person/import', async (route) => {
-    const { line } = route.request().postDataJSON() as { line: string };
-    imported.push(line);
-    if (line !== 'kuraa-id:ada') return route.fulfill({ status: 400, json: { error: 'Not an identity.' } });
-    identity = { name: 'Ada Lovelace', id: 'a'.repeat(64), key: 'b'.repeat(64), recovery: 'saved' };
-    await route.fulfill({ json: { person: { signing: 'f'.repeat(64), identity, keys: [] } } });
   });
   // Your settings: kept by the hub only once the identity is here (0205), taken from the other device.
   await page.route('**/hub/api/you', async (route) => {
@@ -215,14 +207,8 @@ test('the first run signs you in from another device of yours instead, with no i
   await expect(welcome.getByLabel('Your name')).toBeVisible();
   await welcome.getByTestId('welcome-other-device').click();
 
-  // Or a line pasted: words there are not a line.
-  await welcome.getByTestId('welcome-paste').locator('summary').click();
-  const line = welcome.getByTestId('welcome-line');
-  await expect(line).toBeFocused();
-  await line.fill('maple guitar sunrise');
-  await line.press('Enter');
-  await expect(welcome.getByTestId('welcome-sign-in-error')).toContainText('type the three words shown here');
-  expect(imported).toEqual([]);
+  // No line to paste (0702: the identity's key is never copied).
+  await expect(welcome.getByTestId('welcome-paste')).toHaveCount(0);
 
   // Typed on the device holding Ada's identity: paired, and signed in here.
   typed = true;
@@ -246,8 +232,6 @@ test('the first run signs you in from another device of yours instead, with no i
   const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('kuraa:settings') ?? '{}') as { name?: string; email?: string; color?: string });
   expect(kept).toMatchObject(yours);
   expect(created).toEqual([]);
-  // Vouched for by the device holding it (0454): nothing pasted, the identity held there.
-  expect(imported).toEqual([]);
   await expect.poll(() => named).toEqual([{ name: mac ? 'Ada’s Mac' : expect.stringMatching(/^Ada’s (PC|computer)$/) }]);
 });
 

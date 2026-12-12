@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { accountAskMessage, accountYouMessage, resolveIdentity, revokeKeyMessage, verifyHex, vouchMessage } from '@kuraa-writer/host';
-import { createPerson, exportPerson, readPerson, renamePerson, signingFile, signingKey, withIdentityLine } from '../../host/src/peers/person.js';
+import { createPerson, readPerson, signingFile, signingKey } from '../../host/src/peers/person.js';
 import { keepVouched, keysToTakeBack, moveOffer, movedAway, requestKey, takeFromServer } from '../../host/src/peers/holder.js';
 import { move, rotate } from '../../host/src/peers/kel.js';
 import { edSigner } from '../../host/src/peers/keyKinds.js';
@@ -431,16 +431,6 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const adding = { kind: 'vouch' as const, key: phone, name: 'Phone' };
     const v = await x.a.act({ grant: await granted(x, account, 'act', account.person, adding), act: adding });
     expect(verifyHex(personKey, vouchMessage(phone, account.person, 'Ada'), (v.vouched as { proof: string }).proof)).toBe(true);
-  });
-
-  it('keeps a key the device holds when the same key is pasted for an act that writes the person', async () => {
-    const holder = join(tmp(), 'person.json');
-    process.env.KURAA_PERSON = holder;
-    const mine = await createPerson('Ada', holder);
-    await withIdentityLine(exportPerson(mine), async () => renamePerson('Ada Lovelace', holder));
-    const after = (await readPerson(holder))!;
-    expect(after.name).toBe('Ada Lovelace');
-    expect(after.secretKey?.equals(mine.secretKey!)).toBe(true);
   });
 
   it('takes an identity from the device holding it (Move…), approved by its new address and passkey; the recovery key stays the person’s', async () => {

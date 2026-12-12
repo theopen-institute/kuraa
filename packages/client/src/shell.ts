@@ -272,10 +272,6 @@ export interface PersonShell {
   get(): Promise<PersonInfo>;
   /** Make your identity; an error message, or null. */
   create(name: string): Promise<string | null>;
-  /** Keep your identity here, its line pasted (held on this device from then on); an error message, or null. */
-  import(line: string): Promise<string | null>;
-  /** Put your identity on the clipboard, as one line: to keep in a password manager, pasted when asked for. */
-  copy(): Promise<boolean>;
   /** Your identity in a server's control (0611), where this host can keep one. */
   account?: AccountShell;
   /**

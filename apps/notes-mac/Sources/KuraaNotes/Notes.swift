@@ -246,14 +246,14 @@ final class NoteStore: ObservableObject {
     if selected == nil, !query.isEmpty { selected = shown.first(where: { $0.title.compare(query, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame })?.file }
   }
 
-  /** The search box's Return: the note of that title, made where there is none. */
-  func openOrCreate() -> String? {
+  /** The search box's Return: the note of that title, made where there is none (`made`). */
+  func openOrCreate() -> (file: String, made: Bool)? {
     let title = query.trimmingCharacters(in: .whitespacesAndNewlines)
-    if let s = selected { return s }
+    if let s = selected { return (s, false) }
     guard !title.isEmpty else { return nil }
     if let hit = notes.first(where: { $0.title.compare(title, options: [.caseInsensitive, .diacriticInsensitive]) == .orderedSame }) {
       selected = hit.file
-      return hit.file
+      return (hit.file, false)
     }
     let file = Self.fileName(title)
     let note = Note(file: file, body: "", modified: Date())
@@ -261,7 +261,7 @@ final class NoteStore: ObservableObject {
     write(file, "")
     refilter()
     selected = file
-    return file
+    return (file, true)
   }
 
   func body(_ file: String) -> String { notes.first { $0.file == file }?.body ?? "" }

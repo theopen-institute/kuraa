@@ -237,9 +237,22 @@ export class DeviceHub {
     this.running = null;
     const others = [...this.others.values()];
     this.others.clear();
+    // `saved` once every hub has saved, not once every hub has stopped: what is left after saving (sending, letting
+    // devices go) may be cut short by Quit Now (0131), which the shell offers only once it is told. Held until every
+    // hub had stopped (0479), Quit Now and quitting again did nothing until then, and people forced the app to quit.
     const { saved, ...rest } = o;
-    await Promise.all([...(h ? [h] : []), ...others].map((x) => x.close(rest).catch((e: Error) => this.o.log(`stopping a hub: ${e.message}`))));
-    saved?.();
+    const hubs = [...(h ? [h] : []), ...others];
+    const saves: Promise<void>[] = [];
+    const stops = hubs.map((x) => {
+      let hubSaved!: () => void;
+      saves.push(new Promise<void>((r) => (hubSaved = r)));
+      return x
+        .close({ ...rest, saved: hubSaved })
+        .catch((e: Error) => this.o.log(`stopping a hub: ${e.message}`))
+        .finally(hubSaved);
+    });
+    void Promise.all(saves).then(() => saved?.());
+    await Promise.all(stops);
   }
 
   /**

@@ -29,7 +29,7 @@ import type { HostTimings } from '../src/host.js';
 import type { RunRecord } from '@kuraa-writer/run-kit';
 import { hashText } from '@kuraa-writer/kernel';
 import { Identity } from '../src/peers/identity.js';
-import { decodeLink, linkProofFor, withoutSecret } from '../src/peers/invite.js';
+import { decodeLink, holderProofFor, linkProofFor, withoutSecret } from '../src/peers/invite.js';
 import { topicsFor } from '../src/peers/topics.js';
 import { peerCommand } from '../src/peers/cli.js';
 import type { PeerNode } from '../src/peers/node.js';
@@ -1724,9 +1724,10 @@ describe('invite links', () => {
     node.events = {};
     const ticket = await inviteFrom(a);
     const l = decodeLink(ticket);
-    const signer = crypto.keyPair().publicKey.toString('hex');
-    const hello = { type: 'hello', workspace: l.workspace.id, forkedFrom: null, merges: '', digest: '', protocol: PROTOCOL, minProtocol: MIN_PROTOCOL, name: 'joiner', link: withoutSecret(ticket), signer, linkProof: linkProofFor(l, signer)! } as ControlMessage;
+    const signing = crypto.keyPair();
+    const signer = signing.publicKey.toString('hex');
     const key = crypto.keyPair().publicKey.toString('hex');
+    const hello = { type: 'hello', workspace: l.workspace.id, forkedFrom: null, merges: '', digest: '', protocol: PROTOCOL, minProtocol: MIN_PROTOCOL, name: 'joiner', link: withoutSecret(ticket), signer, linkProof: linkProofFor(l, signer)!, holderProof: holderProofFor(l, signing, key)! } as ControlMessage;
     const connection = () => {
       const said: ControlMessage[] = [];
       const link = { key, accepted: false, closed: false, belongs: false, proved: false, said: Promise.resolve(), hello: null, present: new Set(), send: (m: ControlMessage) => void (link.closed || said.push(m)), queue: (fn: () => Promise<void>) => void fn(), close: () => void (link.closed = true) };
@@ -1749,6 +1750,43 @@ describe('invite links', () => {
     await third.message(hello);
     expect(third.said.map((m) => m.type)).toContain('welcome');
     expect(third.said.map((m) => m.type)).not.toContain('bye');
+  });
+
+  // 0654: a joining device shows the link's key's word for its signing key to whomever it reaches on the link's topic
+  // (a device removed, a stranger announcing there). Shown again from a key of another's, it lets no one in: the
+  // signing key's own word names the device it joins from. Nor is a hello without that word (an older Kuraa's) taken.
+  it('for one person: let no one in by a joining device’s proof shown again from another device', async () => {
+    const a = await start(repo());
+    const node = a.host.peers!.node;
+    node.events = {};
+    const ticket = await inviteFrom(a);
+    const l = decodeLink(ticket);
+    const signing = crypto.keyPair();
+    const signer = signing.publicKey.toString('hex');
+    const joiner = crypto.keyPair().publicKey.toString('hex');
+    const hello = { type: 'hello', workspace: l.workspace.id, forkedFrom: null, merges: '', digest: '', protocol: PROTOCOL, minProtocol: MIN_PROTOCOL, name: 'joiner', link: withoutSecret(ticket), signer, linkProof: linkProofFor(l, signer)!, holderProof: holderProofFor(l, signing, joiner)! } as ControlMessage;
+    const connection = (key: string) => {
+      const said: ControlMessage[] = [];
+      const link = { key, accepted: false, closed: false, belongs: false, proved: false, said: Promise.resolve(), hello: null, present: new Set(), send: (m: ControlMessage) => void (link.closed || said.push(m)), queue: (fn: () => Promise<void>) => void fn(), close: () => void (link.closed = true) };
+      return { link, said, message: (m: ControlMessage) => (node as unknown as { message(l: unknown, m: ControlMessage): Promise<void> }).message(link, m) };
+    };
+    // The same hello from another device: turned away, nothing given, and the link for one person not used up.
+    const thief = connection(crypto.keyPair().publicKey.toString('hex'));
+    await thief.message(hello);
+    expect(thief.said.map((m) => m.type)).not.toContain('welcome');
+    expect(thief.said.map((m) => m.type)).toContain('bye');
+    expect(thief.link.accepted).toBe(false);
+    // Without the signing key's word, as an older Kuraa joins: turned away, told to update.
+    const { holderProof: _, ...older } = hello as Extract<ControlMessage, { type: 'hello' }>;
+    const old = connection(crypto.keyPair().publicKey.toString('hex'));
+    await old.message(older as ControlMessage);
+    expect(old.said.find((m) => m.type === 'bye')).toMatchObject({ reason: expect.stringContaining('update it') });
+    expect(old.link.accepted).toBe(false);
+    // The device it was made for: welcomed, the link still there for it.
+    const own = connection(joiner);
+    await own.message(hello);
+    expect(own.said.map((m) => m.type)).toContain('welcome');
+    expect(own.link.accepted).toBe(true);
   });
 
   it('stop working once revoked (on every device) or expired, whichever admin made them', async () => {

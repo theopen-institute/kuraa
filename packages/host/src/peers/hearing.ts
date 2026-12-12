@@ -15,7 +15,7 @@ import type { Saying } from './saying.js';
 import type { NodeEvents } from './node.js';
 import { MAX_PROOF } from './identity.js';
 import { belongs } from './topics.js';
-import { decodeLink, linkProven } from './invite.js';
+import { decodeLink, holderProven, linkProven } from './invite.js';
 import { isVersion, heardNewerProtocol, heardRelease } from './versions.js';
 import { MIN_PROTOCOL, PROTOCOL, protocolsMeet, readHeads, readData, type ControlMessage, type PeerLink } from './link.js';
 import { saidByPeer } from './said.js';
@@ -254,6 +254,11 @@ export class Hearing {
         // Its holder, not a device it was shown to (0121): the link's key signed the device's signing key. A server lets
         // no one in by a link from before, which has no key: whoever saw one could be let in by it.
         if (!linkProven(l, h.signer, h.linkProof)) return { why: 'the device did not show it holds the link (it may have been shown it by another)' };
+        // And that the signing key the link's key named joins from this very device (0654): the link's key's word is
+        // shown to whomever a joining device reaches (a device removed, a stranger on the link's topic), and from a key
+        // of its own one of them could show it again and be let in, given the workspace's secret.
+        if (h.linkProof !== undefined && h.holderProof === undefined && l.grant?.linkKey) return { why: 'the device’s Kuraa is older than this one’s: update it to join by this link' };
+        if (!holderProven(l, h.signer, link.key, h.holderProof)) return { why: 'the device did not show it holds the link (it may have been shown it by another)' };
         if (this.ctx.can(this.ctx.myKey(), 'exposed') && l.grant && !l.grant.linkKey) return { why: 'the link was made by an older kuraa, and a server lets no one in by one: ask for a new link' };
         // Its connection gone meanwhile (replaced by another, say): nothing used up for it, nor anyone let in; it is,
         // as it says hello on the one it has now (0225: its link for one person used up, and no welcome sent).

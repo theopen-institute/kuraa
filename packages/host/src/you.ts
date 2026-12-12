@@ -440,10 +440,12 @@ export function changeServers(textOf: string, change: Record<string, string | nu
 /**
  * What is sealed in your store is sealed with the settings key (sealing.ts), which reaches each computer of yours sealed
  * to that computer's box key. Three kinds of setting, each merged as every setting is, the later winning:
- * - `settings-key`: which key is sealed with now (its id, `keyId`) and which signing key made it so;
+ * - `settings-key`: which key is sealed with now (its id, `keyId`) and which signing key made it so, signed by that key
+ *   with the time it is dated by (0655: `sig`; one from before is said unsigned);
  * - `box:<signing key>`: a computer's box key (X25519, its public half), and that signing key's signature over it, so
  *   that no one but that computer names where the key is sealed to it;
- * - `settings-key-for:<signing key>`: the settings key sealed to that computer's box key, and its id.
+ * - `settings-key-for:<signing key>`: the settings key sealed to that computer's box key, and its id; since 0655 also
+ *   the box it was sealed to and the signing key that sealed it, whose signature it carries (`box`, `by`, `sig`).
  * Never given to a page; but for a seat (0583), which says its person's browser's box key, signed by that browser's
  * present key, and gives that browser what is sealed to it, to open there: never the key itself, which it cannot open.
  */
@@ -454,26 +456,46 @@ const KEY_ID = /^[0-9a-f]{16}$/;
 
 /** The settings key's entries, as kept. */
 export interface StoredKeys {
-  /** Which key is sealed with now (null: none said yet), which signing key said so, and when. */
-  current: { id: string; by: string; at: number } | null;
+  /**
+   * Which key is sealed with now (null: none said yet, or not of its form), which signing key said so, when, and its
+   * signature over them (settingsKeyNowText; none in one from before 0655).
+   */
+  current: { id: string; by: string; at: number; sig?: string } | null;
+  /** When `settings-key` is dated, whatever it holds (0 where there is none): a new one is dated after it. */
+  currentAt: number;
   /** The key sealed to each computer's box key, by its signing key. */
-  sealedFor: Record<string, { id: string; sealed: string }>;
+  sealedFor: Record<string, SealedFor>;
   /** Each computer's box key, by its signing key, with that key's signature over it. */
   boxes: Record<string, { box: string; proof: string }>;
+}
+
+/**
+ * The settings key sealed to one computer: its id and what was sealed; since 0655 the box it was sealed to, and the
+ * signing key that sealed it with its signature (sealedForText). One from before has none of these three.
+ */
+export interface SealedFor {
+  id: string;
+  sealed: string;
+  box?: string;
+  by?: string;
+  sig?: string;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
 /** The settings key's entries your store holds. */
 export function readKeys(textOf: string): StoredKeys {
-  const out: StoredKeys = { current: null, sealedFor: {}, boxes: {} };
+  const out: StoredKeys = { current: null, currentAt: 0, sealedFor: {}, boxes: {} };
   for (const [k, x] of Object.entries(entries(textOf))) {
     const v = x.value;
     if (k === KEY_NOW) {
-      if (isObj(v) && typeof v.id === 'string' && KEY_ID.test(v.id) && isHexKey(v.by)) out.current = { id: v.id, by: v.by, at: x.at };
+      out.currentAt = x.at;
+      if (isObj(v) && typeof v.id === 'string' && KEY_ID.test(v.id) && isHexKey(v.by)) out.current = { id: v.id, by: v.by, at: x.at, ...(isSignature(v.sig) ? { sig: v.sig } : {}) };
     } else if (k.startsWith(KEY_FOR_PREFIX)) {
       const sig = k.slice(KEY_FOR_PREFIX.length);
-      if (isHexKey(sig) && isObj(v) && typeof v.id === 'string' && KEY_ID.test(v.id) && typeof v.sealed === 'string' && v.sealed.length <= 512) out.sealedFor[sig] = { id: v.id, sealed: v.sealed };
+      if (isHexKey(sig) && isObj(v) && typeof v.id === 'string' && KEY_ID.test(v.id) && typeof v.sealed === 'string' && v.sealed.length <= 512) {
+        out.sealedFor[sig] = { id: v.id, sealed: v.sealed, ...(isHexKey(v.box) && isHexKey(v.by) && isSignature(v.sig) ? { box: v.box, by: v.by, sig: v.sig } : {}) };
+      }
     } else if (k.startsWith(BOX_PREFIX)) {
       const sig = k.slice(BOX_PREFIX.length);
       if (isHexKey(sig) && isObj(v) && isHexKey(v.box) && isSignature(v.proof)) out.boxes[sig] = { box: v.box, proof: v.proof };
@@ -484,20 +506,25 @@ export function readKeys(textOf: string): StoredKeys {
 
 /** A change to the settings key's entries: each given set (or, as null, taken away), the rest as they are. */
 export interface KeysChange {
-  current?: { id: string; by: string };
-  sealedFor?: Record<string, { id: string; sealed: string } | null>;
+  /** Dated by `at` as it is signed (`sig`, settingsKeyNowText): kept only where that is after what the file has. */
+  current?: { id: string; by: string; at: number; sig: string };
+  sealedFor?: Record<string, Required<SealedFor> | null>;
   boxes?: Record<string, { box: string; proof: string } | null>;
 }
 
-/** The file with the settings key's entries changed, at `at`. */
+/** The file with the settings key's entries changed, at `at` (the key sealed with now, at its own). */
 export function changeKeys(textOf: string, change: KeysChange, at: number): string {
   const e = entries(textOf);
   const set = (k: string, value: unknown) => {
     if (value === null && !e[k]) return;
     e[k] = { value, at: Math.max(at, (e[k]?.at ?? 0) + 1) };
   };
-  if (change.current && KEY_ID.test(change.current.id) && isHexKey(change.current.by)) set(KEY_NOW, { id: change.current.id, by: change.current.by });
-  for (const [sig, v] of Object.entries(change.sealedFor ?? {})) if (isHexKey(sig)) set(`${KEY_FOR_PREFIX}${sig}`, v && KEY_ID.test(v.id) ? { id: v.id, sealed: v.sealed } : null);
+  const c = change.current;
+  // Dated as signed, never again: a later one meanwhile (another computer's) is the one, and this one is not said.
+  if (c && KEY_ID.test(c.id) && isHexKey(c.by) && isSignature(c.sig) && Number.isSafeInteger(c.at) && c.at > (e[KEY_NOW]?.at ?? 0)) e[KEY_NOW] = { value: { id: c.id, by: c.by, sig: c.sig }, at: c.at };
+  for (const [sig, v] of Object.entries(change.sealedFor ?? {})) {
+    if (isHexKey(sig)) set(`${KEY_FOR_PREFIX}${sig}`, v && KEY_ID.test(v.id) && isHexKey(v.box) && isHexKey(v.by) && isSignature(v.sig) ? { id: v.id, sealed: v.sealed, box: v.box, by: v.by, sig: v.sig } : null);
+  }
   for (const [sig, v] of Object.entries(change.boxes ?? {})) if (isHexKey(sig)) set(`${BOX_PREFIX}${sig}`, v && isHexKey(v.box) ? { box: v.box, proof: v.proof } : null);
   return stable(e);
 }

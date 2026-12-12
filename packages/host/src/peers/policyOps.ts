@@ -122,6 +122,14 @@ export const boundGrantMessage = (workspace: string, genesis: string | null, lin
 /** What a link's own key signs (0121): that the holder of this signing key joins by the link. */
 export const linkProofMessage = (workspace: string, link: string, signer: string) => Buffer.from(signedText('kuraa-link-proof', workspace, link, signer));
 
+/**
+ * What the signing key a device joins with signs (0654): that it shows the link from this device (its key, as every
+ * connection proves it). The link's key's word (linkProofMessage) names only the signing key, and a device joining
+ * shows it to whomever it reaches on the link's topic, a device removed or a stranger announcing there too: with this,
+ * none of them can show it again from a key of its own and be let in.
+ */
+export const linkHolderMessage = (workspace: string, link: string, signer: string, device: string) => Buffer.from(signedText('kuraa-link-holder', workspace, link, signer, device));
+
 /** A space's ID, its maker's (0121): no one else can make a space of the same ID. */
 export const spaceIdFor = (workspace: string, maker: string, nonce: string) => sha256(signedText('kuraa-space', workspace, maker, nonce)).slice(0, 32);
 

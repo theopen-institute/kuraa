@@ -11,14 +11,50 @@
 //   it, sealing again what it sealed with its own.
 // - A computer whose box the store has none of yet, or that no computer has sealed the key to yet (its signing key not
 //   yet known to any workspace here as yours), waits: each computer seals as your settings change.
+//
+// Who says so (0655). A seat writes to your settings' store too, and its server could write anything there; so what is
+// taken from the store is a computer of yours' word, checked here against your keys now (`mine`), never the store's:
+// - The key sealed with now is signed by the computer that said so, with the time it is dated by: taken only where
+//   that computer is this one or yours. One said by another (a seat, a key no longer yours) is not taken, nor written
+//   over (where your keys here are behind, it may be a computer of yours this one does not know yet): this computer
+//   waits. One from before 0655, unsigned, is signed again where it names this computer's key, and else waited on.
+// - What is sealed to a computer is signed by the computer that sealed it, with the box it was sealed to: opened only
+//   where that computer is this one or yours, and sealed again where it was sealed to a box no longer the computer's.
+// - A key this computer replaced is never taken again: where the store names one, this computer says its own, later.
+//   So no one, not even a computer of yours whose key is behind, brings back a key a lost device had.
 import crypto from 'hypercore-crypto';
-import { boxText } from '@kuraa-writer/kernel/signed';
+import { boxText, sealedForText, settingsKeyNowText } from '@kuraa-writer/kernel/signed';
 import type { KeyPair } from './keys.js';
 import { boxKeys, keepSealKey, keyId, newSealKey, openSealedTo, readSealKey, sealKeys, sealTo } from './sealing.js';
-import type { KeysChange, StoredKeys } from './you.js';
+import type { KeysChange, SealedFor, StoredKeys } from './you.js';
 
 /** What a computer's signing key signs to say its box key is where to seal to it. */
 export const boxMessage = (box: string) => Buffer.from(boxText(box));
+
+/** What a computer's signing key signs to say which settings key is sealed with now (0655). */
+export const keyNowMessage = (id: string, by: string, at: number) => Buffer.from(settingsKeyNowText(id, by, at));
+
+/** What a computer's signing key signs for the settings key it sealed to another's box (0655). */
+export const sealedForMessage = (to: string, box: string, id: string, sealed: string) => Buffer.from(sealedForText(to, box, id, sealed));
+
+const verify = (message: Buffer, sig: string, key: string) => crypto.verify(message, Buffer.from(sig, 'hex'), Buffer.from(key, 'hex'));
+
+/** A signing key that is this computer's, or yours now (`mine`; null: not known here, so none but this computer's). */
+const ours = (key: string, me: string, mine: Set<string> | null) => key === me || !!mine?.has(key);
+
+/** Whether the key the store says is sealed with now is a computer of yours' word (0655): signed, by this one or yours. */
+export function currentSaid(current: StoredKeys['current'], me: string, mine: Set<string> | null): boolean {
+  return !!current?.sig && ours(current.by, me, mine) && verify(keyNowMessage(current.id, current.by, current.at), current.sig, current.by);
+}
+
+/**
+ * Whether what is sealed to `to` is the key `id`, sealed to `box` (the box `to` says now) by a computer of yours (0655):
+ * signed by the computer that sealed it, this one or yours.
+ */
+export function sealedBy(entry: SealedFor | undefined, to: string, box: string | undefined, id: string, me: string, mine: Set<string> | null): boolean {
+  if (!entry || !box || entry.id !== id || entry.box !== box || !entry.by || !entry.sig) return false;
+  return ours(entry.by, me, mine) && verify(sealedForMessage(to, box, id, entry.sealed), entry.sig, entry.by);
+}
 
 /** Your settings' store, as far as the settings key goes (the hub's YouKeeper): null where it is not open here. */
 export interface KeyStore {
@@ -85,27 +121,61 @@ export class SettingsKeys {
     const me = signing.publicKey.toString('hex');
     const box = await boxKeys(this.o.person);
     const boxHex = box.publicKey.toString('hex');
+    const mine = await this.o.mine();
     const change: KeysChange = {};
     // Where to seal to this computer.
     if (stored.boxes[me]?.box !== boxHex) change.boxes = { [me]: { box: boxHex, proof: crypto.sign(boxMessage(boxHex), signing.secretKey).toString('hex') } };
-    let key = await readSealKey(this.o.person);
-    if (!stored.current) {
-      // None said yet: this computer's, where it has one (made as it first sealed, or before 0454's).
-      if (key) change.current = { id: keyId(key), by: me };
-    } else if (!key || keyId(key) !== stored.current.id) {
-      // Another key is sealed with now: one this computer had, or the one sealed to it.
-      key = await this.take(stored, me, box);
+    const ring = await sealKeys(this.o.person);
+    let key = (await readSealKey(this.o.person)) ?? null;
+    const replaced = new Set(ring.slice(key ? 1 : 0).map((k) => keyId(k)));
+    const current = stored.current;
+    const sayOurs = () => {
+      if (key) change.current = this.keyNow(key, signing, stored);
+    };
+    if (!current) {
+      // None said yet (or none of its form): this computer's, where it has one (made as it first sealed, or before 0454's).
+      sayOurs();
+    } else if (!current.sig) {
+      // Said before 0655, unsigned: this computer's own signed again; another waited on, never taken on the store's word.
+      if (key && keyId(key) === current.id) sayOurs();
+      else this.o.log(`your settings' key: the one said now is not signed; waiting for a computer of yours to say it`);
+    } else if (!currentSaid(current, me, mine)) {
+      // Said by no computer of yours this one knows: not taken, nor written over (it may be one this computer does not know yet).
+      this.o.log(`your settings' key: the one said now is not said by a computer of yours this one knows; waiting`);
+    } else if (key && keyId(key) === current.id) {
+      // As here.
+    } else if (replaced.has(current.id)) {
+      // One this computer replaced: never again. Its own said after it.
+      this.o.log(`your settings' key: the one said now was replaced here; this computer's said again`);
+      sayOurs();
+    } else {
+      // Another key is sealed with now: the one a computer of yours sealed to this one.
+      key = await this.take(stored, me, box, mine);
     }
-    if (key) Object.assign(change, { sealedFor: await this.sealedFor(stored, key, me, boxHex) });
+    if (key) Object.assign(change, { sealedFor: await this.sealedFor(stored, key, signing, boxHex, mine) });
     if (change.boxes || change.current || Object.keys(change.sealedFor ?? {}).length) await store.changeKeys(change);
   }
 
-  /** The key the store says is sealed with now, taken here, where this computer has it or it is sealed to it; else null. */
-  private async take(stored: StoredKeys, me: string, box: Awaited<ReturnType<typeof boxKeys>>): Promise<Buffer | null> {
+  /** This computer's word that `key` is sealed with now (0655): dated after what the store has, signed with that date. */
+  private keyNow(key: Buffer, signing: KeyPair, stored: StoredKeys): NonNullable<KeysChange['current']> {
+    const id = keyId(key);
+    const by = signing.publicKey.toString('hex');
+    const at = Math.max(Date.now(), stored.currentAt + 1);
+    return { id, by, at, sig: crypto.sign(keyNowMessage(id, by, at), signing.secretKey).toString('hex') };
+  }
+
+  /** The key `seal` sealed to `to`'s box, signed by this computer (0655). */
+  private sealedEntry(to: string, box: string, key: Buffer, signing: KeyPair): Required<SealedFor> {
+    const id = keyId(key);
+    const sealed = sealTo(Buffer.from(box, 'hex'), key);
+    return { id, sealed, box, by: signing.publicKey.toString('hex'), sig: crypto.sign(sealedForMessage(to, box, id, sealed), signing.secretKey).toString('hex') };
+  }
+
+  /** The key the store says is sealed with now, taken here, where a computer of yours sealed it to this one; else null. */
+  private async take(stored: StoredKeys, me: string, box: Awaited<ReturnType<typeof boxKeys>>, mine: Set<string> | null): Promise<Buffer | null> {
     const id = stored.current!.id;
-    const had = (await sealKeys(this.o.person)).find((k) => keyId(k) === id);
-    const sealed = stored.sealedFor[me];
-    const key = had ?? (sealed?.id === id ? openSealedTo(box, sealed.sealed) : null);
+    const entry = stored.sealedFor[me];
+    const key = sealedBy(entry, me, box.publicKey.toString('hex'), id, me, mine) ? openSealedTo(box, entry!.sealed) : null;
     if (!key || keyId(key) !== id) {
       this.o.log(`your settings' key: another computer of yours made a new one; waiting for one that has it to seal it to this one`);
       return null;
@@ -116,19 +186,24 @@ export class SettingsKeys {
     return key;
   }
 
-  /** The key sealed to each box of yours that lacks it (this computer's too). */
-  private async sealedFor(stored: StoredKeys, key: Buffer, me: string, myBox: string): Promise<Record<string, { id: string; sealed: string }>> {
+  /** The key sealed to each box of yours that lacks it, as sealed by a computer of yours to the box it says now (this computer's too). */
+  private async sealedFor(stored: StoredKeys, key: Buffer, signing: KeyPair, myBox: string, mine: Set<string> | null): Promise<Record<string, Required<SealedFor>>> {
+    const me = signing.publicKey.toString('hex');
     const id = keyId(key);
-    const out: Record<string, { id: string; sealed: string }> = {};
-    if (stored.sealedFor[me]?.id !== id) out[me] = { id, sealed: sealTo(Buffer.from(myBox, 'hex'), key) };
-    const mine = await this.o.mine();
+    const out: Record<string, Required<SealedFor>> = {};
+    if (!sealedBy(stored.sealedFor[me], me, myBox, id, me, mine)) out[me] = this.sealedEntry(me, myBox, key, signing);
     if (!mine) return out;
-    for (const [sig, b] of Object.entries(stored.boxes)) {
-      if (sig === me || stored.sealedFor[sig]?.id === id || !mine.has(sig)) continue;
-      if (!crypto.verify(boxMessage(b.box), Buffer.from(b.proof, 'hex'), Buffer.from(sig, 'hex'))) continue;
-      out[sig] = { id, sealed: sealTo(Buffer.from(b.box, 'hex'), key) };
+    for (const [sig, b] of this.boxesOf(stored, mine, me)) {
+      if (!sealedBy(stored.sealedFor[sig], sig, b, id, me, mine)) out[sig] = this.sealedEntry(sig, b, key, signing);
     }
     return out;
+  }
+
+  /** Each box of a computer of yours but this one, as that computer's signing key signed it. */
+  private boxesOf(stored: StoredKeys, mine: Set<string>, me: string, except: ReadonlySet<string> = new Set()): [string, string][] {
+    return Object.entries(stored.boxes)
+      .filter(([sig, b]) => sig !== me && !except.has(sig) && mine.has(sig) && verify(boxMessage(b.box), b.proof, sig))
+      .map(([sig, b]) => [sig, b.box]);
   }
 
   /**
@@ -153,18 +228,13 @@ export class SettingsKeys {
     const key = await newSealKey(this.o.person);
     const id = keyId(key);
     const mine = (await this.o.mine()) ?? new Set<string>();
-    const gone = new Set(except);
-    const sealedFor: Record<string, { id: string; sealed: string } | null> = {};
+    const sealedFor: Record<string, Required<SealedFor> | null> = {};
     // Every copy sealed with the key before taken away: the one removed has it, and the rest have this one.
     for (const sig of Object.keys(stored.sealedFor)) sealedFor[sig] = null;
-    const box = await boxKeys(this.o.person);
-    sealedFor[me] = { id, sealed: sealTo(box.publicKey, key) };
-    for (const [sig, b] of Object.entries(stored.boxes)) {
-      if (sig === me || gone.has(sig) || !mine.has(sig)) continue;
-      if (!crypto.verify(boxMessage(b.box), Buffer.from(b.proof, 'hex'), Buffer.from(sig, 'hex'))) continue;
-      sealedFor[sig] = { id, sealed: sealTo(Buffer.from(b.box, 'hex'), key) };
-    }
-    await store.changeKeys({ current: { id, by: me }, sealedFor, boxes: { [me]: { box: box.publicKey.toString('hex'), proof: crypto.sign(boxMessage(box.publicKey.toString('hex')), signing.secretKey).toString('hex') } } });
+    const box = (await boxKeys(this.o.person)).publicKey.toString('hex');
+    sealedFor[me] = this.sealedEntry(me, box, key, signing);
+    for (const [sig, b] of this.boxesOf(stored, mine, me, new Set(except))) sealedFor[sig] = this.sealedEntry(sig, b, key, signing);
+    await store.changeKeys({ current: this.keyNow(key, signing, stored), sealedFor, boxes: { [me]: { box, proof: crypto.sign(boxMessage(box), signing.secretKey).toString('hex') } } });
     this.o.log(`your settings' key: made anew (${id}), sealed to ${Object.values(sealedFor).filter(Boolean).length} computer${Object.values(sealedFor).filter(Boolean).length === 1 ? '' : 's'} of yours`);
     await this.o.changed().catch((e: Error) => this.o.log(`your settings' key: sealing again: ${e.message}`));
     return id;

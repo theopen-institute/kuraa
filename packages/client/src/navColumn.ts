@@ -53,6 +53,10 @@ export function useNavColumn(ctx: NavColumnContext) {
       (document.activeElement as HTMLElement | null)?.blur();
       if (!compact.value) ctx.focusPage();
     }
+    // The drawer opened over a field being typed in (a document, a set's New document…): the field let go of, so a
+    // phone's keyboard goes down and leaves the drawer whole (a press on a button does not take the focus there).
+    const typing = !hidden && compact.value ? (document.activeElement as HTMLElement | null) : null;
+    if (typing && !typing.closest('.layout-area') && typing.matches('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) typing.blur();
   }
   // The drawer open: Escape closes it, where nothing took the key first: its search's field clears itself, and a menu
   // or dialog open over it (still drawn as the key comes here: they go as the page is next drawn) closes alone.

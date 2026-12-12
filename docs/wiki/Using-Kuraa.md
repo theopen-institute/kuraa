@@ -748,8 +748,9 @@ heading and is typed there (↑ at the top of the text goes up to it, Enter come
 **Document settings** shows the whole header as fields
 to fill in, with Pandoc's standard fields (and R Markdown's `output` and `params`) offered by name,
 or as YAML; the Source view shows it as text ([decision 0021](../decisions/0021-document-header.md)).
-In a workspace shared with others, its **Permissions…** is beside the document's name there: who can read it and who
-can change it ([0646](../decisions/0646-a-documents-permissions-in-its-settings.md)).
+In a workspace shared with others, its **Permissions…** is in a tile of its own below them: who can read it and who
+can change it ([0646](../decisions/0646-a-documents-permissions-in-its-settings.md),
+[0656](../decisions/0656-a-documents-permissions-in-the-body-of-its-settings.md)).
 
 ## The document menu and Search
 

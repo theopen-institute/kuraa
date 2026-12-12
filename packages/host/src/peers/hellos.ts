@@ -8,7 +8,7 @@ import type { Ref, Repository } from '../repository.js';
 import type { WorkspaceIdentity } from './config.js';
 import { digestOf } from './gossip.js';
 import type { Identity } from './identity.js';
-import { decodeLink, linkProofFor, withoutSecret } from './invite.js';
+import { decodeLink, holderProofFor, linkProofFor, withoutSecret } from './invite.js';
 import { MIN_PROTOCOL, PROTOCOL, ROOM_PROTOCOL, type ControlMessage, type PeerLink } from './link.js';
 import type { Offer } from './offers.js';
 import type { WakeAddress } from './wake.js';
@@ -129,7 +129,7 @@ export class Hellos {
    * join (a device shown both, already in, is sent the whole of the records again: hello); nothing for a link from
    * before, which has no key.
    */
-  private async joinedProof(shown: string, device: string): Promise<{ signer?: string; linkProof?: string }> {
+  private async joinedProof(shown: string, device: string): Promise<{ signer?: string; linkProof?: string; holderProof?: string }> {
     let l: ReturnType<typeof decodeLink>;
     try {
       l = decodeLink(shown);
@@ -137,17 +137,25 @@ export class Hellos {
       return {};
     }
     if (!l.linkSecret || !l.grant?.linkKey) return {};
-    const signer = (await this.ctx.signingKeyNow()).publicKey.toString('hex');
+    const signing = await this.ctx.signingKeyNow();
+    const signer = signing.publicKey.toString('hex');
     if (await this.ctx.identity.holdsJoin(device, l.id, signer)) return {};
     const proof = linkProofFor(l, signer);
-    return proof ? { signer, linkProof: proof } : {};
+    const holder = holderProofFor(l, signing, this.ctx.myKey());
+    return proof && holder ? { signer, linkProof: proof, holderProof: holder } : {};
   }
 
-  /** Joining by a link: the signing key its join is signed with, and the link's key's word that it is its holder's (0121). */
-  private async joiningProof(ticket: string): Promise<{ signer: string; linkProof?: string }> {
-    const signer = (await this.ctx.signingKeyNow()).publicKey.toString('hex');
-    const proof = linkProofFor(decodeLink(ticket), signer);
-    return { signer, ...(proof ? { linkProof: proof } : {}) };
+  /**
+   * Joining by a link: the signing key its join is signed with, the link's key's word that it is its holder's (0121),
+   * and that key's word that it joins from this device (0654).
+   */
+  private async joiningProof(ticket: string): Promise<{ signer: string; linkProof?: string; holderProof?: string }> {
+    const signing = await this.ctx.signingKeyNow();
+    const signer = signing.publicKey.toString('hex');
+    const l = decodeLink(ticket);
+    const proof = linkProofFor(l, signer);
+    const holder = proof ? holderProofFor(l, signing, this.ctx.myKey()) : null;
+    return { signer, ...(proof ? { linkProof: proof } : {}), ...(holder ? { holderProof: holder } : {}) };
   }
 
   private async linkToShow(): Promise<string | null> {

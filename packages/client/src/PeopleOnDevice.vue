@@ -15,7 +15,8 @@ const props = defineProps<{ hub: HubApi; here: PeopleHere }>();
 const emit = defineEmits<{ signOut: []; changed: [] }>();
 
 const beside = computed(() => peopleBeside(props.here));
-const signed = computed(() => (beside.value ? props.here.people.filter((p) => p.signedIn) : []));
+// Someone new who has not yet said who they are is no one yet (0675): left out, their window (or the Accounts menu) theirs.
+const signed = computed(() => (beside.value ? props.here.people.filter((p) => p.signedIn && (p.name || p.folder === props.here.signedIn)) : []));
 const nameOf = (p: { name?: string | null }) => p.name ?? S.onDevice.someone;
 const signingIn = ref(false);
 const error = ref<string | null>(null);

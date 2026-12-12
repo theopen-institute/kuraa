@@ -768,8 +768,15 @@ export class PeerNode {
     const dht = await useDht(this.o.bootstrap?.map(bootstrapNode), dhtOptions);
     // A fixed port asked for and taken by something else: the DHT node is on another, which members told of the one
     // asked for will not find (0099). Said, so whoever runs it can see why.
-    const on = (dht as unknown as { address?: () => { port?: number } | null }).address?.()?.port;
-    if (this.o.dhtPort && on && on !== this.o.dhtPort) this.o.log(`peers: UDP port ${this.o.dhtPort} is taken by something else: the DHT node is on ${on} instead`);
+    // Its server socket, once bound: address() gives the client socket while the node deems itself firewalled, which
+    // is never the port asked for, and was said as taken when it was not.
+    const asked = this.o.dhtPort;
+    if (asked) {
+      void dht.ready().then(() => {
+        const on = (dht as unknown as { localAddress?: () => { port?: number } | null }).localAddress?.()?.port;
+        if (on && on !== asked) this.o.log(`peers: the DHT node is on UDP port ${on}, not ${asked}: that port is taken by something else, or the node was made without it`);
+      }, () => undefined);
+    }
     // Closed meanwhile: close() found no swarm to destroy, so this lets go of the node.
     if (this.closing) return void (await dht.destroy());
     await this.weeklyKeys();

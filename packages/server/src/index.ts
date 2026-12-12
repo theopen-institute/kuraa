@@ -313,6 +313,8 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     signing,
     name: pairedName,
     ...(o.bootstrap ? { bootstrap: o.bootstrap } : {}),
+    // Its DHT node as its workspaces make it (node.ts): the listener may make it first.
+    dht: { port: o.dhtPort ?? PEER_PORT, ...(o.serveDht === false ? { ephemeral: true } : {}) },
     join: (link) => hub.hub.join(link),
     keyRevoked: (key) => hub.hub.keyRevoked(key),
     release: o.version ?? null,

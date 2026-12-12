@@ -30,6 +30,8 @@ export interface PairedOptions {
   name: string;
   /** DHT bootstrap servers, as its devices use (none: the public network). */
   bootstrap?: unknown[];
+  /** The DHT node's port and serving, as its workspaces' (listenForAdds): whichever of them makes the node first. */
+  dht?: { port?: number; ephemeral?: boolean };
   /** Joins a workspace by an invite link for a server, as `server join` does. */
   join: (link: string) => Promise<unknown>;
   /**
@@ -133,7 +135,7 @@ export class Paired {
     this.listening ??= (async () => {
       try {
         const { addKeyPair, listenForAdds } = await serverAdds();
-        const listener = await listenForAdds({ bootstrap: this.o.bootstrap, keyPair: addKeyPair(this.o.signing.secretKey), answer: (r, who) => this.answer(r, who), log: this.o.log });
+        const listener = await listenForAdds({ bootstrap: this.o.bootstrap, ...(this.o.dht ? { dht: this.o.dht } : {}), keyPair: addKeyPair(this.o.signing.secretKey), answer: (r, who) => this.answer(r, who), log: this.o.log });
         if (this.closed) await listener.close().catch(() => undefined);
         else this.listener = listener;
       } finally {

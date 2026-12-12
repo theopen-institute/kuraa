@@ -369,7 +369,10 @@ Each step a worktree and a merge of its own, the wiki's pages (*Working together
    back with no key leaving the server, the device making the key and the next recovery key, and saying the keys to
    keep (M8); a move to a server kept before it is finished there and finished on the next try where its answer was
    lost, the server answering the same move again, one account for an identity, the log gathered first (M9); the
-   settings' workspace kept as last handed, and handed again with its secret made anew (M11).
+   settings' workspace kept as last handed, and handed again with its secret made anew (M11); passkeys listed for a
+   device and removed by an act (never the last), added from a device of yours by a link good once, or by mail only
+   where the person chose it (an act) or the admins did (`--accounts-email-passkeys`), those added so marked (M2); account
+   keys sealed at rest (AES-256-GCM) by a key kept apart from the data folder (`--accounts-key-file`).
 3. **The break, devices only**: servers made devices by their person's holder; browsers as sessions on a server that
    is your device; the identity's line retired (M18 with it); seats, present keys, browser identities and held keys
    removed; then the break as above, a new rules version, with the release's telling (H1, H8, H9; M17). With it, as

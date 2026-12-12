@@ -151,7 +151,7 @@ settings are in effect); started by hand, restart it where it runs. Changing set
 the device keeping your identity, as making admins does; seeing them, the test mail and restarting do not.
 
 **The command line wins.** A setting given by a flag (`--name`, `--keep-removed-days`, `--no-seat-backups`,
-`--no-seat-credentials`, or `--accounts` with its `--smtp`, `--mail-from`, `--account-domains`, `--accounts-by-invitation` and `--accounts-keep-workspaces`) is shown as set
+`--no-seat-credentials`, or `--accounts` with its `--smtp`, `--mail-from`, `--account-domains`, `--accounts-by-invitation`, `--accounts-keep-workspaces` and `--accounts-email-passkeys`) is shown as set
 there and not changed from the app. Updating itself is the other way about: it is offered in the app only where its
 service was installed with `--auto-update`, and the app can turn it off there (and on again). Its ports, addresses,
 certificates and folder are the command line's alone: nothing set from the app can keep it from starting, and accounts
@@ -278,9 +278,17 @@ asks to do as the account (sign in, an act it signs for the identity, move it, c
 with the passkey; the page names the act (removing a device, adding one, a new name: the only acts the server signs
 for the identity, and it never gives its key out), and sends a code back to the app that asked (or shows it to type),
 which only that app can use; nobody is to be given that code.
-A lost passkey is replaced by a passcode to the address. Passcodes and the page's codes are six digits; a passcode
+Passkeys are listed in Settings › You (*Passkeys*, under the server keeping your identity), where one is removed
+(never the last), and another added by **Add a passkey…**, which opens the server's page with a link good once, for a
+few minutes: a passkey is added only from a device of yours ([0702](../decisions/0702-one-holder-and-devices.md)). A
+passcode to the address adds one only where its person chose that there (*A code mailed to … can add a passkey*), or
+the server's admins chose it for every account (*A code mailed to an account's address adds a passkey* in Accounts,
+or `--accounts-email-passkeys`): whoever reads that mail can then act as them. Passcodes and the page's codes are six digits; a passcode
 works for ten minutes and five tries, and after ten wrong passcodes in a day an address gets none until the next day
-(its passkey still signs in). Nothing changes for a server without `--accounts`.
+(its passkey still signs in). The identity and recovery keys the server keeps for its accounts are sealed in
+`accounts.json` by a key kept apart from the data folder (`~/.config/kuraa-server/accounts-….key`, made with the first
+account, or where `--accounts-key-file` says), so a copy of the data folder alone acts as no one; back that key up
+apart from the data, as without it the accounts open nowhere. Nothing changes for a server without `--accounts`.
 
 ```sh
 KURAA_SMTP='smtp://kuraa%40example.org:app-password@mail.example.org:587' \

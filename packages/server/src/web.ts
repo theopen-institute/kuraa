@@ -310,6 +310,11 @@ export class Web {
           return send(res, 200, await accounts.signIn(body));
         case '/you':
           return send(res, 200, await accounts.keepYou(body));
+        // A device of the account's person (0702): its passkeys listed, and a link to add one with.
+        case '/passkeys/list':
+          return send(res, 200, await accounts.passkeysFor(body));
+        case '/passkeys/link':
+          return send(res, 200, await accounts.passkeyLink(body));
         // A device of the account's person (0698): the workspaces given them, each a link bound to its key, or that they are in.
         // Asked with `wait` and `since` (the digest of its last answer), held until there is something new for it.
         case '/given': {

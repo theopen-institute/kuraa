@@ -102,7 +102,7 @@ export interface YourServerStatus {
 }
 
 /** What a server's owner may set from the app (0638). */
-export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'accountsByInvitation' | 'accountsKeepWorkspaces' | 'mailFrom' | 'smtp' | 'seatBackups' | 'seatCredentials' | 'keepRemovedDays' | 'autoUpdate';
+export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'accountsByInvitation' | 'accountsKeepWorkspaces' | 'accountsEmailPasskeys' | 'mailFrom' | 'smtp' | 'seatBackups' | 'seatCredentials' | 'keepRemovedDays' | 'autoUpdate';
 
 /** A server's settings as its owner and admins are shown them (0638): its SMTP password never, only whether it has one. */
 export interface YourServerSettings {
@@ -112,6 +112,8 @@ export interface YourServerSettings {
   accountsByInvitation: boolean;
   /** The workspaces of the people with accounts here kept here too (0697); none from a server before it. */
   accountsKeepWorkspaces?: boolean;
+  /** Not said by a server before 0702. */
+  accountsEmailPasskeys?: boolean;
   mailFrom: string | null;
   smtp: { host: string; port: number; user: string; secure: boolean; password: boolean } | null;
   seatBackups: boolean;
@@ -139,6 +141,8 @@ export interface YourServerSettingsChange {
   accountDomains?: string[];
   accountsByInvitation?: boolean;
   accountsKeepWorkspaces?: boolean;
+  /** Not said by a server before 0702. */
+  accountsEmailPasskeys?: boolean;
   mailFrom?: string | null;
   smtp?: { host: string; port: number; user: string; password?: string; secure?: boolean } | null;
   seatBackups?: boolean;

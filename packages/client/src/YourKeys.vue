@@ -27,6 +27,7 @@ import { ago } from './labels.js';
 import { S } from './strings.js';
 import { vFocus } from './vue.js';
 import { devicesWithBrowsers, type BrowserRow, type DeviceRow, type KeyRow } from './yourDevices.js';
+import AccountPasskeys from './AccountPasskeys.vue';
 import HelpTip from './HelpTip.vue';
 import LostCredentials from './LostCredentials.vue';
 import type { HubApi, PeopleHere } from './hubApi.js';
@@ -737,6 +738,7 @@ const vouchedOn = (k: string) => {
               {{ S.serverAccount.kept(serverName(account.server), account.email) }}
               <button type="button" class="link" data-testid="account-change-email" @click="changing = 'email'; sub = 'account'">{{ S.serverAccount.changeEmail }}</button>
             </p>
+            <AccountPasskeys v-if="me.identity.keyHere === null && account && person?.account" :account="person.account" :email="account.email" />
             <p v-else-if="me.identity.keyHere === null" class="menu-facts" data-testid="identity-key-elsewhere">{{ S.account.identityKeyElsewhere(holderName) }}</p>
             <!-- Renamed while its key is in the system's key store (0578): said by it once you confirm it is you. -->
             <div v-if="me.identity.nameToSay" class="account-warning" data-testid="name-to-say">

@@ -213,7 +213,8 @@ interface AskShown {
   name: string | null;
   expires: number;
   /** For an act (0702): what the server signs, named here as your passkey approves it, and nothing else. */
-  act?: { kind: 'revoke'; key: string; name: string | null; lost: boolean } | { kind: 'vouch'; key: string; name: string } | { kind: 'name'; name: string; key: string };
+  act?: { kind: 'revoke'; key: string; name: string | null; lost: boolean } | { kind: 'vouch'; key: string; name: string } | { kind: 'name'; name: string; key: string }
+    | { kind: 'passkey-remove'; id: string; label: string } | { kind: 'email-passkeys'; on: boolean };
 }
 
 /** An app's ask approved: its code, and the identity asking where it named one (so the link opens that person's window). */
@@ -309,11 +310,36 @@ const ASKED_FOR: Record<AskShown['for'], string> = {
 function actSaid(act: NonNullable<AskShown['act']>): string {
   if (act.kind === 'revoke') return `remove ${act.name ? `“${act.name}”` : 'a device'} from your devices${act.lost ? ', as lost or stolen' : ''}`;
   if (act.kind === 'vouch') return `add “${act.name}” to your devices`;
+  if (act.kind === 'passkey-remove') return `remove the passkey “${act.label}” from your account`;
+  if (act.kind === 'email-passkeys') return act.on ? 'let a passcode mailed to your address add a passkey to your account: whoever reads that mail could then act as you' : 'stop passcodes mailed to your address adding passkeys to your account';
   return `call you “${act.name}” in your workspaces`;
+}
+
+/**
+ * `/auth/app#passkey=…`: a passkey added to your account, by a link a device of yours asked for (0702: a passkey is
+ * added only from a device of yours, or by mail where you chose that). Good once, for a few minutes.
+ */
+function passkeyByLink(proof: string): void {
+  const err = errorLine();
+  const make = button('Make a passkey on this device', () => undefined, { primary: true, testid: 'auth-link-passkey' });
+  make.onclick = busy(make, err, async () => {
+    const r = await accountPasskeyMade<{ name: string; email: string }>(proof, null, {});
+    show(
+      el('h1', { textContent: 'Passkey added' }),
+      el('p', { className: 'muted', textContent: `It signs in to your account on ${server.name} (${r.email}) from now on. You can close this page.` }),
+    );
+  });
+  show(
+    el('h1', { textContent: 'Add a passkey' }),
+    el('p', { className: 'muted', textContent: `A device of yours asked to add a passkey to your account on ${server.name}. Make one only if you asked for it, on a device of your own.` }),
+    el('div', { className: 'stack' }, make, err),
+  );
 }
 
 /** `/auth/app#ask=…`: an app's ask, approved by the account's passkey (or for a move here, a new address's). */
 async function approveApp(): Promise<void> {
+  const link = new URLSearchParams(location.hash.slice(1)).get('passkey');
+  if (link) return passkeyByLink(link);
   const ask = new URLSearchParams(location.hash.slice(1)).get('ask') ?? '';
   const again = () => void approveApp();
   let asked: AskShown;

@@ -10,11 +10,12 @@ import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
-import { accountYouMessage, resolveIdentity, revokeKeyMessage, verifyHex, vouchMessage } from '@kuraa-writer/host';
+import { accountAskMessage, accountYouMessage, resolveIdentity, revokeKeyMessage, verifyHex, vouchMessage } from '@kuraa-writer/host';
 import { createPerson, exportPerson, readPerson, renamePerson, signingFile, signingKey, withIdentityLine } from '../../host/src/peers/person.js';
 import { keepVouched, keysToTakeBack, moveOffer, movedAway, requestKey, takeFromServer } from '../../host/src/peers/holder.js';
 import { move, rotate } from '../../host/src/peers/kel.js';
 import { edSigner } from '../../host/src/peers/keyKinds.js';
+import { accountsKey, accountsKeyFile } from '../src/accountsKey.js';
 import { Accounts, AccountRefused, emailOf, type Account, type AccountAct, type AccountsOptions, type AskFor } from '../src/accounts.js';
 import type { Mail } from '../src/mail.js';
 import type { Passkey } from '../src/seats.js';
@@ -122,8 +123,39 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     expect(await x.make().byCredential(key.id)).toMatchObject({ account: { email: 'ada@example.org' }, passkey: { id: key.id } });
   });
 
+  it('keeps its accounts’ identity and recovery keys sealed, by a key kept apart from the data folder (0702, M2)', async () => {
+    const sealKey = randomBytes(32);
+    const x = accounts({ sealKey, sealKeyFile: '/elsewhere/accounts.key' });
+    const { account, key } = await made(x);
+    const written = readFileSync(x.file, 'utf8');
+    expect(written).not.toContain(account.key);
+    expect(written).not.toContain(account.recovery!);
+    expect(JSON.parse(written).accounts['ada@example.org'].key).toMatch(/^sealed:/);
+    // Opened by the same key, across a restart: the same keys, the same identity.
+    const again = new Accounts({ file: x.file, mail: async () => undefined, serverKey: SERVER, name: 'Field server', origin: 'https://field.example.org', sealKey });
+    const opened = (await again.byCredential(key.id))!.account;
+    expect([opened.key, opened.recovery]).toEqual([account.key, account.recovery]);
+    // Without it, or with another, they open nowhere, and it says where the key was.
+    const without = new Accounts({ file: x.file, mail: async () => undefined, serverKey: SERVER, name: 'Field server', origin: 'https://field.example.org', sealKeyFile: '/elsewhere/accounts.key' });
+    await expect(without.list()).rejects.toThrow(/missing \(\/elsewhere\/accounts.key\)/);
+    const other = new Accounts({ file: x.file, mail: async () => undefined, serverKey: SERVER, name: 'Field server', origin: 'https://field.example.org', sealKey: randomBytes(32) });
+    await expect(other.list()).rejects.toThrow(/another key/);
+  });
+
+  it('makes the accounts’ key once, apart from the data folder, and reads it after', async () => {
+    const dir = tmp();
+    const file = accountsKeyFile(join(dir, 'data'), join(dir, 'config', 'accounts.key'));
+    expect(await accountsKey(file, false)).toBeNull();
+    const key = await accountsKey(file, true);
+    expect(key).toHaveLength(32);
+    expect(statSync(file).mode & 0o777).toBe(0o600);
+    expect(await accountsKey(file, true)).toEqual(key);
+    expect(accountsKeyFile(join(dir, 'data'))).not.toContain(join(dir, 'data'));
+  });
+
   it('takes a proof once, for what it was asked for, and a name', async () => {
-    const x = accounts();
+    // A passcode adds a passkey here, as the server's admins chose (0702).
+    const x = accounts({ emailPasskeys: true });
     const { proof } = await prove(x, 'ada@example.org');
     await expect(x.a.create({ proof, name: ' ' }, passkey())).rejects.toEqual(refusal(400));
     await x.a.create({ proof, name: 'Ada' }, passkey());
@@ -140,8 +172,57 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     await expect(x.a.create({ proof: address.proof, name: 'Bob' }, passkey())).rejects.toEqual(refusal(401));
   });
 
-  it('answers each address alike, saying only to whoever reads its mail whether it has an account', async () => {
+  it('adds a passkey from a device of its person’s, or by mail only where they chose it; lists them for a device, and removes one by an act (0702, M2)', async () => {
     const x = accounts();
+    const laptop = await made(x);
+    const { account } = laptop;
+    const signing = laptop.asked.key;
+    const asking = (what: 'passkeys' | 'passkey-link', key = signing) => {
+      const at = x.clock.now;
+      return { email: account.email, key: key.publicKey.toString('hex'), at, sig: crypto.sign(accountAskMessage(SERVER, account.email, what, at), key.secretKey).toString('hex') };
+    };
+    // A passcode to the address adds none: mailed so, with no passcode in it.
+    x.clock.now += 61_000;
+    const { id } = await x.a.passcode(account.email);
+    expect(codeIn(x.mails.at(-1)!)).toBeUndefined();
+    expect(x.mails.at(-1)!.text).toMatch(/only from a device of yours/);
+    await expect(x.a.confirm(id, '123456')).rejects.toEqual(refusal(400));
+    // A device of theirs asks for a link: good for that alone, and once.
+    await expect(x.a.passkeyLink({ ...asking('passkeys') })).rejects.toEqual(refusal(403));
+    const stranger = crypto.keyPair();
+    await expect(x.a.passkeyLink(asking('passkey-link', stranger))).rejects.toEqual(refusal(403));
+    const { url } = await x.a.passkeyLink(asking('passkey-link'));
+    const proof = new URL(url).hash.replace('#passkey=', '');
+    expect(url.startsWith('https://field.example.org/auth/app#passkey=')).toBe(true);
+    const second = passkey();
+    expect((await x.a.addPasskey(proof, second)).passkeys).toHaveLength(2);
+    await expect(x.a.addPasskey(proof, passkey())).rejects.toEqual(refusal(401));
+    expect(x.mails.at(-1)!.text).toMatch(/from a device of yours/);
+    // Listed for a device, signed for that.
+    const listed = await x.a.passkeysFor(asking('passkeys'));
+    expect(listed).toEqual({ passkeys: expect.arrayContaining([expect.objectContaining({ id: second.id, byEmail: false }), expect.objectContaining({ id: laptop.key.id, byEmail: false })]), emailPasskeys: { mine: false, server: false } });
+    expect(listed.passkeys).toHaveLength(2);
+    // By mail, once they chose it, by an act approved on the page: marked so.
+    const on = { kind: 'email-passkeys' as const, on: true };
+    await x.a.act({ grant: await granted(x, account, 'act', account.person, on), act: on });
+    const byMail = await prove(x, account.email);
+    const third = passkey();
+    expect((await x.a.addPasskey(byMail.proof, third)).passkeys!.find((p) => p.id === third.id)).toMatchObject({ byEmail: true });
+    // One removed by an act, never the last.
+    const remove = { kind: 'passkey-remove' as const, id: third.id, label: third.label };
+    await x.a.act({ grant: await granted(x, account, 'act', account.person, remove), act: remove });
+    expect((await x.a.passkeysFor(asking('passkeys'))).passkeys.map((p) => p.id)).not.toContain(third.id);
+    for (const p of [second]) {
+      const r = { kind: 'passkey-remove' as const, id: p.id, label: p.label };
+      await x.a.act({ grant: await granted(x, account, 'act', account.person, r), act: r });
+    }
+    const last = { kind: 'passkey-remove' as const, id: laptop.key.id, label: laptop.key.label };
+    await expect(x.a.act({ grant: await granted(x, account, 'act', account.person, last), act: last })).rejects.toEqual(refusal(409));
+  });
+
+  it('answers each address alike, saying only to whoever reads its mail whether it has an account', async () => {
+    // A passcode adds a passkey here, as the server's admins chose (0702): else an account's address gets none.
+    const x = accounts({ emailPasskeys: true });
     await madeAccount(x);
     // A new address that has an account already is mailed so, with no passcode.
     x.clock.now += 61_000;
@@ -163,7 +244,8 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
   });
 
   it('takes ten wrong passcodes a day for an address, whichever passcodes they were for, the same with an account or none (0694)', async () => {
-    const x = accounts();
+    // A passcode adds a passkey here, as the server's admins chose (0702): else an account's address gets none.
+    const x = accounts({ emailPasskeys: true });
     await madeAccount(x);
     const wrong = async (email: string) => {
       x.clock.now += 61_000;

@@ -1452,6 +1452,11 @@ const peerRoutes: Route[] = [
   route('DELETE', /^\/api\/peers\/people\/([0-9a-f]{64})$/, async ({ host, req, res, params }) => {
     const peers = await host.peersForInvites();
     const { closeLinks } = await readChecked(req, body({ closeLinks: z.boolean().optional() }));
+    // A workspace the server keeping your identity gives you to keep (0698): not left from here while it keeps it.
+    if ((await peers.node.me())?.id === params[0]) {
+      const by = await host.person.keptBy?.(peers.node.ws.id);
+      if (by) throw new HttpError(409, `${by} gives you this workspace to keep while it keeps your identity: ask whoever runs it to take you out`);
+    }
     await allowed(() => peers.removePerson(params[0]!, { closeLinks: closeLinks === true }));
     send(res, 200, await peers.people());
   }),

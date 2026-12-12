@@ -162,6 +162,23 @@ export interface YourServerAccounts {
   invitations: YourServerInvitation[];
 }
 
+/** A workspace a server gives its accounts' people (0698): to addresses at `domains`, or those in `emails`. */
+export interface YourServerGiven {
+  /** The workspace's own id (not its id on a hub's list). */
+  workspace: string;
+  name: string;
+  domains: string[];
+  emails: string[];
+  /** Its people may not leave it from their app while the server keeps their identity. */
+  kept: boolean;
+  by: ServerPerson;
+  made: number;
+  /** Links for one person each still waiting to be given. */
+  left: number;
+  /** People given a link who are not in yet. */
+  people: number;
+}
+
 /** How a server stands (0638): its release, since when it runs, its disk, each workspace it holds. */
 export interface YourServerAbout {
   release: string | null;
@@ -666,8 +683,23 @@ export class HubApi extends HostApi {
   }
 
   /** Someone invited to make an account on the server (0642): its owner's; the invitation mailed. */
-  async inviteToYourServer(key: string, email: string, name: string): Promise<YourServerInvitation> {
-    return (await this.json<{ invitation: YourServerInvitation }>(`/hub/api/servers/${key}/invitations`, { method: 'POST', body: JSON.stringify({ email, name }) })).invitation;
+  async inviteToYourServer(key: string, email: string, name: string, workspaces: string[] = []): Promise<YourServerInvitation> {
+    return (await this.json<{ invitation: YourServerInvitation }>(`/hub/api/servers/${key}/invitations`, { method: 'POST', body: JSON.stringify({ email, name, workspaces }) })).invitation;
+  }
+
+  /** The workspaces a server gives its accounts' people (0698): for its owner and admins. */
+  async yourServerGiven(key: string): Promise<YourServerGiven[]> {
+    return (await this.json<{ given: YourServerGiven[] }>(`/hub/api/servers/${key}/given`)).given;
+  }
+
+  /** One of the hub's workspaces (its id here) given by a server to people at its domains or addresses (0698); as its admin. */
+  async giveFromYourServer(key: string, workspace: string, whom: { domains: string[]; emails: string[]; kept: boolean }): Promise<YourServerGiven[]> {
+    return (await this.json<{ given: YourServerGiven[] }>(`/hub/api/servers/${key}/given`, { method: 'POST', body: JSON.stringify({ workspace, ...whom }) })).given;
+  }
+
+  /** A workspace (its own id) no longer given by a server (0698). */
+  async ungiveFromYourServer(key: string, workspace: string): Promise<YourServerGiven[]> {
+    return (await this.json<{ given: YourServerGiven[] }>(`/hub/api/servers/${key}/given/${encodeURIComponent(workspace)}`, { method: 'DELETE' })).given;
   }
 
   /** An invitation sent again with a new link, or called off (0642): its owner's. */

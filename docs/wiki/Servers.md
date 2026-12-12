@@ -298,9 +298,11 @@ people the owner invites** set in Accounts (or `--accounts-by-invitation`), no o
 address not invited is mailed that accounts are by invitation.
 
 **The invitation's link** opens the server's page, where the person gives their name and makes their account with a
-passkey on that device; then **Open Kuraa** takes them to *Sign in with a server account…* with the server's address
-filled in (or, once a workspace there has them in, they sign in in the browser). A passcode's mail has no link: the
-passcode is typed on the page that asked for it.
+passkey on that device, before Kuraa is on their computer if it is not yet; then **Get Kuraa**, and **Open Kuraa**, which
+takes them to *Sign in with a server account…* with the server's address filled in (or, once a workspace there has them
+in, they sign in in the browser). The mail says these steps, and the link keeps working: opened again once the account
+is made, it says so, with the same two buttons. A passcode's mail has no link: the passcode is typed on the page that
+asked for it.
 
 **Their workspaces kept there too** ([0697](../decisions/0697-a-server-keeps-its-accounts-workspaces.md)): with **Keep
 the workspaces of people with accounts** set in Accounts (or `--accounts-keep-workspaces`), each person with an account
@@ -308,6 +310,20 @@ there has every workspace they own kept on the server, as its owner's are, witho
 app lists the server under Your servers as *keeps your identity* and hands it each workspace they own that syncs, once:
 a workspace they take it out of is not handed again (Add a server… adds it back by hand), and unticking *New workspaces*
 there hands it no more. The server takes only workspaces the person owns, by a link one of their devices made.
+
+**Workspaces given** ([0698](../decisions/0698-workspaces-a-server-gives.md)): under **Workspaces given**, below People
+with accounts, the server's owner or an admin who is also an admin of a workspace on their computer chooses **Give a
+workspace…**: the workspace, the domains whose addresses are given it (`example.org`), addresses besides, and whether
+**They may not leave it**. Left without domains or addresses, it is given only to people invited with it: **Add a
+person…** then ticks the workspaces given that they are given. Within the hour of their account being made (or of the
+workspace being given), each person's Kuraa joins it as a member; one they leave, or an admin takes them out of, is not
+joined again. Kept, their Kuraa does not let them leave it while the server keeps their identity (an admin can still
+take them out). **Stop giving…** gives it to no one new; those in stay in.
+The server cannot let anyone into a workspace by itself: the admin's Kuraa hands it links for one person each, ten at a
+time, and more as they are used, hourly, from any computer of its owner's or an admin's that holds the workspace. Each
+person is handed one bound to their own computer, so it is no use to anyone else. Whoever runs the server can give those
+links to anyone whose address the rule takes, so give a workspace to a server you trust as you would a colleague handing
+out invitations.
 
 **Whoever runs the server can act as the people whose identities it keeps**, and so can anyone who breaks into it or
 reads their mail: each person is told so as they choose an account. Accounts are kept in `accounts.json` in the

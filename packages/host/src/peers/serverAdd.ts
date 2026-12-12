@@ -196,6 +196,22 @@ export interface ServerAccountsShown {
   invitations: ServerInvitationShown[];
 }
 
+/** A workspace a server gives the people whose identities it keeps (0698), as its owner and admins are shown it: never a link. */
+export interface ServerGivenShown {
+  workspace: string;
+  name: string;
+  domains: string[];
+  emails: string[];
+  /** Its people may not leave it from their app while their identity is kept there. */
+  kept: boolean;
+  by: ServerPerson;
+  made: number;
+  /** Links for one person each still waiting to be given. */
+  left: number;
+  /** People given a link who are not in yet. */
+  people: number;
+}
+
 /** A request, as a computer of yours sends it (`as` added as it is sent, signed over the connection). */
 export type AddRequest =
   | { t: 'add'; link: string; by: string; as?: AsIdentity }
@@ -213,9 +229,15 @@ export type AddRequest =
   | { t: 'leave'; workspace: string; as?: AsIdentity }
   // Its accounts (0642): listed for its owner and admins; someone invited, an invitation sent again or called off by its owner.
   | { t: 'accounts'; as?: AsIdentity }
-  | { t: 'invite'; email: string; name: string; as?: AsIdentity }
+  | { t: 'invite'; email: string; name: string; /** Workspaces given here, given this address too (0698). */ workspaces?: string[]; as?: AsIdentity }
   | { t: 'resend-invite'; email: string; as?: AsIdentity }
-  | { t: 'cancel-invite'; email: string; as?: AsIdentity };
+  | { t: 'cancel-invite'; email: string; as?: AsIdentity }
+  // Workspaces given to its accounts' people (0698): by its owner and admins, with links for one person each an admin of
+  // the workspace made; more links as they are used; no longer given (the links left said back, to be taken back).
+  | { t: 'given'; as?: AsIdentity }
+  | { t: 'give'; name: string; domains: string[]; emails: string[]; kept: boolean; links: string[]; as?: AsIdentity }
+  | { t: 'give-links'; workspace: string; links: string[]; as?: AsIdentity }
+  | { t: 'ungive'; workspace: string; as?: AsIdentity };
 
 /** What a server takes from your identity alone, not a device of yours (0451, 0638): who runs it, and how. */
 export const identityOnly = (r: AddRequest, me: string): boolean =>
@@ -240,12 +262,14 @@ type Answered =
   | { t: 'about'; about: ServerAbout }
   | { t: 'accounts'; accounts: ServerAccountsShown }
   | { t: 'invited'; invitation: ServerInvitationShown }
+  | { t: 'given'; given: ServerGivenShown[] }
+  | { t: 'ungiven'; links: string[] }
   | { t: 'done' };
 
 /** The server's answer: its name beside it (0645), or a refusal. */
 export type AddAnswer = (Answered & Named) | { t: 'refused'; message: string };
 
-const ANSWERS = new Set(['joining', 'claimed', 'people', 'words', 'settings', 'about', 'accounts', 'invited', 'done']);
+const ANSWERS = new Set(['joining', 'claimed', 'people', 'words', 'settings', 'about', 'accounts', 'invited', 'given', 'ungiven', 'done']);
 
 /** What an identity signs for a request on a connection (0451): the protocol, the connection's handshake hash, its name. */
 const proofMessage = (hash: Buffer, name: string) => Buffer.concat([Buffer.from(`${SERVER_ADD_PROTOCOL}\0as\0`), hash, Buffer.from(name, 'utf8')]);
@@ -334,9 +358,14 @@ const request = z.discriminatedUnion('t', [
   z.object({ t: z.literal('test-mail'), to: z.string().max(254), as }),
   z.object({ t: z.literal('leave'), workspace: z.string().regex(/^[a-z0-9][a-z0-9-]{0,99}$/), as }),
   z.object({ t: z.literal('accounts'), as }),
-  z.object({ t: z.literal('invite'), email: z.string().max(254), name: z.string().max(200), as }),
+  z.object({ t: z.literal('invite'), email: z.string().max(254), name: z.string().max(200), workspaces: z.array(z.string().max(100)).max(100).optional(), as }),
   z.object({ t: z.literal('resend-invite'), email: z.string().max(254), as }),
   z.object({ t: z.literal('cancel-invite'), email: z.string().max(254), as }),
+  // 0698: whom a workspace is given to, and its links, are the server's to check (given.ts there).
+  z.object({ t: z.literal('given'), as }),
+  z.object({ t: z.literal('give'), name: z.string().max(200), domains: z.array(z.string().max(253)).max(2000), emails: z.array(z.string().max(254)).max(2000), kept: z.boolean(), links: z.array(z.string().max(8 * 1024)).max(50), as }),
+  z.object({ t: z.literal('give-links'), workspace: z.string().max(100), links: z.array(z.string().max(8 * 1024)).max(50), as }),
+  z.object({ t: z.literal('ungive'), workspace: z.string().max(100), as }),
 ]);
 
 /** A request as received, saying whose it is, or null where it is not one. */

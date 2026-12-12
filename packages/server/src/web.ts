@@ -31,6 +31,7 @@ import proxyaddr from 'proxy-addr';
 import type { Passkey, Seats, SeatEntry, Session } from './seats.js';
 import type { PushRelay } from './push.js';
 import { AccountRefused, type Account, type Accounts } from './accounts.js';
+import type { GivenWorkspaces } from './given.js';
 import { SESSION_MOST_MS } from './seats.js';
 
 export interface WebOptions {
@@ -66,6 +67,8 @@ export interface WebOptions {
   push?: PushRelay | null;
   /** Accounts (0611), where whoever runs the server offers them: `/auth/api/account/…`. */
   accounts?: Accounts | null;
+  /** The workspaces it gives its accounts' people (0698), with them. */
+  given?: GivenWorkspaces | null;
   log?: (m: string) => void;
 }
 
@@ -304,6 +307,14 @@ export class Web {
           return send(res, 200, await accounts.signIn(body));
         case '/you':
           return send(res, 200, await accounts.keepYou(body));
+        // A device of the account's person (0698): the workspaces given them, each a link bound to its key, or that they are in.
+        case '/given': {
+          const account = await accounts.deviceAsking(body);
+          if (!this.o.given) return send(res, 200, { given: [] });
+          const of = account.person;
+          const member = async (ws: string) => (await this.o.server.workspacesOf(of)).some((w) => w.workspace === ws);
+          return send(res, 200, { given: await this.o.given.forPerson(of, account.email, body.key as string, member) });
+        }
         case '/move-in/start':
           return send(res, 200, await accounts.moveInStart(body));
         case '/move-in/finish':

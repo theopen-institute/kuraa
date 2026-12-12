@@ -31,6 +31,7 @@ import { nodeFeatures, nodeManifests } from '@kuraa-writer/run-components';
 import { isLoopback, keptKey, lockForProcess, processAlive, serverAdds, startHub, writePrivate, type KeyPair, type PeerOptions, type RunningHub } from '@kuraa-writer/host';
 import { Seats } from './seats.js';
 import { Paired } from './paired.js';
+import { GivenWorkspaces } from './given.js';
 import type { PeopleShown } from './people.js';
 export type { PeopleShown } from './people.js';
 export { Seats, type SeatEntry, type Passkey, type Session } from './seats.js';
@@ -298,9 +299,12 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
   });
   // Its accounts (0611), where its web side keeps them: made below, asked of by its owner and admins (0642).
   let accounts: Accounts | null = null;
+  // The workspaces it gives its accounts' people (0698), with them.
+  let given: GivenWorkspaces | null = null;
   const paired = new Paired({
     settings,
     accounts: () => accounts,
+    given: () => given,
     about: async () => ({
       release: o.version ?? null,
       started: part.started,
@@ -369,11 +373,13 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
           send = smtp.send;
         }
         // Their workspaces kept here too (0697): said to the app with where this server listens for them.
-        const keepsAt = a.keepWorkspaces ? (await serverAdds()).addKeyPair(signing.secretKey).publicKey.toString('hex') : undefined;
-        accounts = new Accounts({ file: join(data, 'accounts.json'), mail: send, serverKey: key, name, origin, domains: a.domains, ...(a.byInvitation ? { byInvitation: true } : {}), ...(keepsAt ? { keepsAt } : {}), log: o.log });
+        const at = (await serverAdds()).addKeyPair(signing.secretKey).publicKey.toString('hex');
+        const keepsAt = a.keepWorkspaces ? at : undefined;
+        accounts = new Accounts({ file: join(data, 'accounts.json'), mail: send, serverKey: key, name, origin, domains: a.domains, ...(a.byInvitation ? { byInvitation: true } : {}), ...(keepsAt ? { keepsAt } : {}), at, log: o.log });
+        given = new GivenWorkspaces({ file: join(data, 'given.json'), log: o.log });
         o.log?.(`web: accounts are on${a.domains?.length ? `, for addresses at ${a.domains.join(', ')}` : ''}${a.byInvitation ? ', by invitation alone' : ''}${keepsAt ? ', their workspaces kept here too' : ''}: identities kept here, in its control`);
       }
-      site = new Web({ accounts, push: relay, domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, seats, server: hub.hub, serverKey: key, secret: createHash('sha256').update('kuraa-web\0').update(signing.secretKey).digest(), name, release: o.version ?? null, log: o.log });
+      site = new Web({ accounts, given, push: relay, domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, seats, server: hub.hub, serverKey: key, secret: createHash('sha256').update('kuraa-web\0').update(signing.secretKey).digest(), name, release: o.version ?? null, log: o.log });
       const at = await site.start();
       certs?.onChange((tls) => site!.setTls(tls));
       web = { origin, url: `${certs ? 'https' : 'http'}://${isLoopback(host) || host === '::' || host === '0.0.0.0' ? 'localhost' : host}:${at.port}`, seats, web: site };

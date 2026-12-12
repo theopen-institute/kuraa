@@ -142,7 +142,7 @@ export class Hellos {
     } catch {
       return {};
     }
-    if (!l.linkSecret || !l.grant?.linkKey) return {};
+    if (!(l.linkSecret || l.bound) || !l.grant?.linkKey) return {};
     const signing = await this.ctx.signingKeyNow();
     const signer = signing.publicKey.toString('hex');
     if (await this.ctx.identity.holdsJoin(device, l.id, signer)) return {};

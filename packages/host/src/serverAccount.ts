@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { HttpError } from './errors.js';
 import { writePrivate } from './keys.js';
-import { accountGoneMessage, accountYouMessage } from './peers/records.js';
+import { accountGivenMessage, accountGoneMessage, accountYouMessage } from './peers/records.js';
 import { withIdentityKey } from './peers/person.js';
 
 /** The server keeping this device's person's identity, and the address its account is by. */
@@ -65,6 +65,22 @@ export async function callAccount<T = Record<string, unknown>>(origin: string, c
     throw new HttpError(status, typeof answer.error === 'string' ? answer.error : `${origin} answered ${r.status}`);
   }
   return answer as T;
+}
+
+/**
+ * The workspaces the server keeping your identity gives you (0698), as this device asks, signing with its key the server
+ * vouched for: each a link bound to that key, or that you are in. Null from a server before 0698 (no such call).
+ */
+export async function givenFrom(origin: string, serverKey: string, email: string, signing: { publicKey: Buffer; secretKey: Buffer }): Promise<unknown[] | null> {
+  const at = Date.now();
+  const sig = crypto.sign(accountGivenMessage(serverKey, email, at), signing.secretKey).toString('hex');
+  try {
+    const r = await callAccount<{ given?: unknown }>(origin, '/given', { email, key: signing.publicKey.toString('hex'), at, sig });
+    return Array.isArray(r.given) ? r.given : null;
+  } catch (e) {
+    if (e instanceof HttpError && e.status === 404) return null;
+    throw e;
+  }
 }
 
 /** What a server says of itself (`/auth/api/info`): its key, and whether it keeps accounts. */

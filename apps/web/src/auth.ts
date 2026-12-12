@@ -383,34 +383,58 @@ function handBack(ask: string, r: Approved): void {
 
 // --- An invitation from this server's owner (0642) ----------------------------
 
-/** `/auth/invitation#email&name&invite`: the account made here, with its passkey; then signed in to from Kuraa. */
+/** An invitation's link opened again once the account is made (0698): its name, as the server says it. */
+const madeAlready = (e: unknown): string | null => {
+  const a = (e as { status?: number; answer?: { made?: boolean; name?: string } }).answer;
+  return (e as { status?: number }).status === 409 && a?.made ? (a.name ?? '') : null;
+};
+
+/**
+ * `/auth/invitation#email&name&invite`: the account made here, with its passkey, before Kuraa is on the computer; then
+ * Kuraa got, and signed in to it from there. The link opened again once it is made says so, and how to go on (0698).
+ */
 function invitation(): void {
   const said = new URLSearchParams(location.hash.slice(1));
   const email = said.get('email') ?? '';
   const invite = said.get('invite') ?? '';
-  nameFor({
+  void accountCall('/invitation', { email, invite }).then(() => ask(), (e: unknown) => {
+    const made = madeAlready(e);
+    if (made !== null) invited(made || (said.get('name') ?? ''));
+    else ask();
+  });
+  const ask = () => nameFor({
     heading: `Your invitation to ${server.name}`,
     about: `For ${email}. Your account is made with a passkey on this device, which signs you in to it: in Kuraa, and here.`,
     name: said.get('name') ?? '',
     label: 'Make my account',
     back: start,
     then: async (name) => {
-      const { proof } = await accountCall<{ proof: string }>('/invitation', { email, invite });
-      const made = await accountPasskeyMade<{ name: string }>(proof, name, {});
-      invited(made.name);
+      try {
+        const { proof } = await accountCall<{ proof: string }>('/invitation', { email, invite });
+        const made = await accountPasskeyMade<{ name: string }>(proof, name, {});
+        invited(made.name);
+      } catch (e) {
+        const made = madeAlready(e);
+        if (made === null) throw e;
+        invited(made || name);
+      }
     },
   });
 }
 
+/** The account made (0642, 0698): Kuraa got, if it is not on this computer yet, then opened to sign in to it. */
 function invited(name: string): void {
   const open = el('a', { href: `kuraa://settings?section=you&open=sign-in&server=${encodeURIComponent(location.origin)}`, className: 'button primary', textContent: 'Open Kuraa', dataset: { testid: 'auth-open-in-kuraa' } });
-  const get = el('a', { href: 'https://github.com/theopen-institute/kuraa/releases/latest', textContent: 'get Kuraa', target: '_blank', rel: 'noopener' });
+  const get = el('a', { href: 'https://github.com/theopen-institute/kuraa/releases/latest', className: 'button', textContent: 'Get Kuraa', target: '_blank', rel: 'noopener', dataset: { testid: 'auth-get-kuraa' } });
   show(
-    el('h1', { textContent: `Welcome, ${name}` }),
-    el('p', {}, `Your account on ${server.name} is made. In Kuraa, sign in to it under `, el('strong', { textContent: 'Settings › You › Sign in with a server account…' }), ', with this server’s address:'),
+    el('h1', { textContent: name ? `Welcome, ${name}` : 'Your account is made' }),
+    el('p', {}, `Your account on ${server.name} is made. Two steps are left:`),
+    el('ol', {},
+      el('li', {}, 'No Kuraa on this computer yet? Get it, install it and open it once. ', get),
+      el('li', {}, 'Open Kuraa from here. It asks for this server’s address, filled in for you, and signs you in with your passkey. ', open)),
+    el('p', {}, 'Or in Kuraa, under ', el('strong', { textContent: 'Settings › You › Sign in with a server account…' }), ', with this server’s address:'),
     el('p', { className: 'key', textContent: location.origin }),
-    el('div', { className: 'stack' }, open),
-    el('p', { className: 'muted' }, 'No Kuraa on this computer yet? First ', get, '. Or, once a workspace here has you in, sign in to this server in your browser with “I have an account here”.'),
+    el('p', { className: 'muted' }, 'This link keeps working: open it again on any computer to come back here. Once a workspace here has you in, you can also sign in to this server in your browser with “I have an account here”.'),
   );
 }
 

@@ -66,7 +66,7 @@ export async function onNewerVersion(fn: (protocol?: number, workspace?: string)
 export function serverAdds() {
   return import('./peers/serverAdd.js');
 }
-export type { AddAnswer, AddRequest, CheckedIdentity, IdentitySigner, ServerAbout, ServerAccountsShown, ServerInvitationShown, ServerLine, ServerPerson, ServerPeopleRole, ServerSettingKey, ServerSettingsChange, ServerSettingsChanged, ServerSettingsShown, ServerSmtpShown, ServerWorkspaceShown } from './peers/serverAdd.js';
+export type { AddAnswer, AddRequest, CheckedIdentity, IdentitySigner, ServerAbout, ServerAccountsShown, ServerGivenShown, ServerInvitationShown, ServerLine, ServerPerson, ServerPeopleRole, ServerSettingKey, ServerSettingsChange, ServerSettingsChanged, ServerSettingsShown, ServerSmtpShown, ServerWorkspaceShown } from './peers/serverAdd.js';
 
 /** Pairing words (0171): a line offered as three words, or fetched by them (loaded only when called). */
 export function pairingWords() {
@@ -94,7 +94,7 @@ export { lockForProcess, processAlive } from './processLock.js';
 export { endChildGroups } from './programs.js';
 // A seat's person's present key (0174, step 2): changes to the workspace signed in their browser.
 export { WaitingSigner, type PresentOptions, type PresentVouch } from './peers/present.js';
-export { accountGoneMessage, accountYouMessage, approveMessage, keyNameMessage, vouchMessage } from './peers/records.js';
+export { accountGivenMessage, accountGoneMessage, accountYouMessage, approveMessage, keyNameMessage, vouchMessage } from './peers/records.js';
 // An identity's log, made, read and followed (0611: a server keeping identities makes them, and takes them in by a move).
 export { incept, moveText, readEvent, resolve as resolveIdentity, vouchCounts, type KeyEvent, type UnsignedMove } from './peers/kel.js';
 
@@ -106,6 +106,11 @@ export async function joinWorkspace(o: import('./peers/join.js').JoinOptions) {
 /** Copy a workspace for another computer of a person in it, from a device of it on this computer (0170: a seat). */
 export async function copyFromDevice(o: import('./peers/join.js').CopyOptions) {
   return (await import('./peers/join.js')).copyFromDevice(o);
+}
+
+/** An invite link bound to one signing key (0698): its key's secret half out, its word for that key in; null where it cannot be. */
+export async function linkBoundTo(code: string, signer: string) {
+  return (await import('./peers/invite.js')).boundTo(code, signer);
 }
 
 /** An invite link, read (its workspace, expiry, grant), unchecked: refused if it is not one (0170: joining from a browser). */

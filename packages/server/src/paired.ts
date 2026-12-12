@@ -11,12 +11,14 @@
 //   restarted and a workspace let go of by its owner (changing them, and letting one go, as their identity).
 // - Its name as it is now, beside each answer (0645): what its line would carry, a new name taking effect as it starts.
 // - Its accounts (0642): listed to its owner and admins; someone invited by its owner, as their identity.
+// - The workspaces of its accounts' people (0697), where it keeps them: each handed by its person, as an owner's or an
+//   admin's is, by a link for a server that person granted (the workspace's owner's, which its devices check).
 // - No one paired: it takes workspaces by `server join` alone, run from its shell, as it always did.
 import { randomBytes } from 'node:crypto';
 import { rm } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
-import { pairingWords, serverAdds, type AddAnswer, type AddRequest, type CheckedIdentity, type KeyPair, type OfferEnd, type PairOffer, type ServerAbout, type ServerPeopleRole } from '@kuraa-writer/host';
+import { pairingWords, readInviteLink, serverAdds, type AddAnswer, type AddRequest, type CheckedIdentity, type KeyPair, type OfferEnd, type PairOffer, type ServerAbout, type ServerPeopleRole } from '@kuraa-writer/host';
 import { CLAIM_MS, ServerPeople, type ClaimRole, type PeopleShown } from './people.js';
 import type { ServerSettingsFile } from './settings.js';
 import type { Accounts } from './accounts.js';
@@ -254,9 +256,11 @@ export class Paired {
     }
     const role = this.people.roleOf(me.id);
     if (r.t !== 'add') return this.answerAs(r, me, role);
-    if (!role) return { t: 'refused', message: NO_ROLE };
-    if (!r.link.trim().startsWith('kuraa-invite:')) return { t: 'refused', message: 'that is not an invite link' };
-    this.o.log?.(`people: a workspace handed over by ${me.name}, its ${role}${r.by ? `, from ${r.by}` : ''}`);
+    if (!r.link.trim().startsWith('kuraa-invite:')) return role ? { t: 'refused', message: 'that is not an invite link' } : { t: 'refused', message: NO_ROLE };
+    const as = role ?? (await this.byAccount(r.link.trim(), me));
+    if (!as) return { t: 'refused', message: NO_ROLE };
+    if (typeof as === 'object') return { t: 'refused', message: as.refused };
+    this.o.log?.(`people: a workspace handed over by ${me.name}, ${as === 'account' ? 'whose identity it keeps' : `its ${as}`}${r.by ? `, from ${r.by}` : ''}`);
     const joining = this.o.join(r.link.trim());
     const quick = await Promise.race([
       joining.then(() => null, (e: Error) => e),
@@ -265,6 +269,21 @@ export class Paired {
     if (quick instanceof Error) return { t: 'refused', message: quick.message };
     if (quick === 'slow') joining.catch((e: Error) => this.o.log?.(`people: a workspace handed over did not join: ${e.message}`));
     return { t: 'joining' };
+  }
+
+  /**
+   * A workspace handed over by someone with no role here (0697): taken where the server keeps their identity and the
+   * workspaces of its accounts' people, and the link for a server was granted by them (their identity's key, or a device
+   * of theirs it vouched for), so it is for a workspace they own (the workspace's devices let a server in only by its
+   * owner's link). Null where they have no account here, or it keeps no workspaces of its accounts'.
+   */
+  private async byAccount(link: string, me: CheckedIdentity): Promise<'account' | { refused: string } | null> {
+    const a = this.o.accounts?.();
+    if (!a?.keepsWorkspaces || !(await a.holds(me.id))) return null;
+    const grant = await readInviteLink(link).then((l) => l.grant, () => undefined);
+    if (grant?.role !== 'server') return { refused: 'that is not an invite link for a server' };
+    if (!(await a.keyOf(me.id, grant.granter))) return { refused: 'this server keeps the workspaces you own: that link was made by someone else' };
+    return 'account';
   }
 
   /** The rest, each as an identity: a claim honoured; the people listed; anyone leaving; the owner's acts. */

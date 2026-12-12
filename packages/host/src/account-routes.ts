@@ -104,6 +104,7 @@ export const accountRoutes: Route<PersonHere>[] = [
     if (you) void host.person.youJoin(you).catch((e: Error) => host.log(`your settings: ${e.message}`));
     else await handYou(host, origin, r.email);
     await personChanged(host);
+    host.person.accountServer?.();
     host.log(`signed in with your account on ${origin} (0611, 0643)`);
     send(res, 200, { person: await hostPerson(host) });
   }),
@@ -150,6 +151,7 @@ export const accountRoutes: Route<PersonHere>[] = [
     await keysDo(async () => void (await keys.movedAway(done.event, start.key)));
     await keepAccount(personFileOf(host), { server: origin, email: start.email });
     await personChanged(host);
+    host.person.accountServer?.();
     host.log(`your identity was moved to an account on ${origin} (0611)`);
     send(res, 200, { person: await hostPerson(host) });
   }),
@@ -183,6 +185,7 @@ export const accountRoutes: Route<PersonHere>[] = [
     }
     await forgetAccount(file);
     await personChanged(host);
+    host.person.accountServer?.();
     host.log(`your identity was taken back from ${account.server}, kept on this device now (0611)`);
     send(res, 200, { person: await hostPerson(host), recoveryMade: r.recovery !== null, ...(leftOnServer ? { leftOnServer } : {}) });
   }),

@@ -424,7 +424,7 @@ export interface BookmarkFound {
 }
 
 /**
- * Bookmarks of folders (0698 step 3: on a Mac, the system's bookmark data): a workspace's folder found again after the
+ * Bookmarks of folders (0700 step 3: on a Mac, the system's bookmark data): a workspace's folder found again after the
  * person moved or renamed it on its disk, as the Finder finds an alias's original. The host's side only; where a device
  * offers none, the host asks the person where the folder went.
  */

@@ -1,4 +1,4 @@
-// Send a copy… (docs/decisions/0699-send-a-copy.md): a workspace's files as everyone in it has them, and its settings,
+// Send a copy… (docs/decisions/0701-send-a-copy.md): a workspace's files as everyone in it has them, and its settings,
 // as a zip under a folder of its name; what is open committed first; not its history, nor a space's files (excluded
 // from its branches, as spaces.ts keeps them), nor anything of .git.
 import { afterAll, describe, expect, it } from 'vitest';
@@ -22,7 +22,7 @@ afterAll(async () => {
 const call = (h: RunningHub, path: string, init: RequestInit = {}) =>
   fetch(h.url + path, { ...init, headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' } });
 
-describe('a copy to send (0699)', () => {
+describe('a copy to send (0701)', () => {
   it('holds its files and settings under its name, and nothing of its history, its spaces or .git', async () => {
     const base = realpathSync(mkdtempSync(join(tmpdir(), 'kuraa-copy-')));
     dirs.push(base);

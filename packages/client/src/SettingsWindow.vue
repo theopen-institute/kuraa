@@ -147,7 +147,7 @@ const emit = defineEmits<{
   removeWorkspace: [];
   /** Delete this workspace… (0545): on all your computers. */
   deleteWorkspace: [];
-  /** Send a copy… (0699): the open workspace's files and settings, to save. */
+  /** Send a copy… (0701): the open workspace's files and settings, to save. */
   sendCopy: [];
   invite: [];
   /** One of your workspaces on your other devices, to copy here (0376). */

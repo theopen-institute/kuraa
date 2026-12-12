@@ -1,4 +1,4 @@
-// A workspace's git folder beside its folder, not in it (docs/decisions/0698-a-workspaces-history-beside-its-folder.md):
+// A workspace's git folder beside its folder, not in it (docs/decisions/0700-a-workspaces-history-beside-its-folder.md):
 // the git folder (its history, settings, and what this computer keeps for the workspace) kept on the folder's disk,
 // outside it, in a `.kuraa` folder of this account's (`~/.kuraa/repositories` on the computer's own disk,
 // `<disk>/.kuraa/<account>/repositories` on another), the folder holding only a pointer to it (`.git`, a file: `gitdir:
@@ -159,7 +159,7 @@ export async function moveRepositoryOut(folder: string, home: string): Promise<s
 const FIRST_COMMIT = 'Initialise workspace';
 
 /**
- * Whether a repository is one Kuraa made (0698 step 4: one made before 0698 moved beside its folder): its first commit
+ * Whether a repository is one Kuraa made (0700 step 4: one made before 0700 moved beside its folder): its first commit
  * is Kuraa's. A repository someone keeps (a coder's, opened with Open a folder…) has a first commit of its own: where
  * its git folder is, is its owner's to say.
  */
@@ -172,7 +172,7 @@ export async function madeByKuraa(folder: string): Promise<boolean> {
 }
 
 /**
- * A workspace made before 0698, its git folder still in it, moved beside it (step 4), as it opens: only one Kuraa made
+ * A workspace made before 0700, its git folder still in it, moved beside it (step 4), as it opens: only one Kuraa made
  * (madeByKuraa), on a disk with a place for it (repositoriesFor: not the computer's own disk for a network share's
  * folder), and only while no other Kuraa on this computer has it open (its host's lock, held through the move). Where
  * its history went, or null where it stays.
@@ -242,7 +242,7 @@ async function foundOnDisk(folder: string, pointer: string): Promise<string | nu
   return there;
 }
 
-/** What an open finds of a folder's history (the table in 0698): read only, but for a pointer found again on a renamed disk. */
+/** What an open finds of a folder's history (the table in 0700): read only, but for a pointer found again on a renamed disk. */
 export async function repositoryState(folder: string): Promise<RepositoryState> {
   const dot = join(folder, '.git');
   const what = await lstat(dot).catch(() => null);

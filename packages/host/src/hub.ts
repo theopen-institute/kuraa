@@ -132,11 +132,11 @@ export interface HubOptions {
   /** Where the hub keeps its list of workspaces. Default: `<root>/.kuraa-workspaces.json`. */
   registry?: string;
   /**
-   * Whether the workspaces this hub makes keep their git folders beside their folders, not in them (0698): on the
+   * Whether the workspaces this hub makes keep their git folders beside their folders, not in them (0700): on the
    * folder's disk, in this account's `.kuraa` folder, the folder holding a pointer. Default: yes.
    */
   historyApart?: boolean;
-  /** Where the git folders of workspaces on the computer's own disk are kept (0698). Default: defaultRepositories, `~/.kuraa/repositories`. */
+  /** Where the git folders of workspaces on the computer's own disk are kept (0700). Default: defaultRepositories, `~/.kuraa/repositories`. */
   repositories?: string;
   /**
    * The owner's settings (settings.ts), with the flags given at start winning.
@@ -351,9 +351,9 @@ export interface Entry {
   added: string;
   /** A server's (0121): when it found its owner had taken it out; its copy kept a while (keepRemovedMs), then deleted. */
   removedAt?: string;
-  /** Its git folder, kept beside its folder (0698), as it last opened: a folder chosen by Find it… is told by it, and a folder gone puts it away. */
+  /** Its git folder, kept beside its folder (0700), as it last opened: a folder chosen by Find it… is told by it, and a folder gone puts it away. */
   repository?: string;
-  /** A bookmark of its folder (0698 step 3: the platform's `bookmarks`, on a Mac), by which a folder moved or renamed on its disk is found again. */
+  /** A bookmark of its folder (0700 step 3: the platform's `bookmarks`, on a Mac), by which a folder moved or renamed on its disk is found again. */
   bookmark?: string;
 }
 
@@ -361,7 +361,7 @@ export interface Entry {
  * opens, and after the document they go to was open. */
 /** Why nothing is added or opened while a hub closes (0613 M7). */
 const CLOSING = 'Kuraa is closing: try again once it has started again';
-/** Why a listed workspace is not open, where its folder is not where the list has it (0151; 0698 step 3: asked after). */
+/** Why a listed workspace is not open, where its folder is not where the list has it (0151; 0700 step 3: asked after). */
 const GONE = 'Its folder is gone';
 
 /** The folders the hubs of this process have open, each by the hub that last opened it (0479: one hub to a folder). */
@@ -412,7 +412,7 @@ export interface HubWorkspace {
   error?: string;
   /** It is not open as a newer Kuraa wrote this device's data, or its own (0644): this one is to be updated. */
   newer?: true;
-  /** It is not open as its folder is gone (0698 step 3): the app asks where it went (Find it…). */
+  /** It is not open as its folder is gone (0700 step 3): the app asks where it went (Find it…). */
   gone?: true;
   /** It is still opening (the hub answers meanwhile, 0103): what is asked of it waits. */
   opening?: boolean;
@@ -520,7 +520,7 @@ export class Hub {
   readonly token: string;
   private rootDir: string;
   private readonly registry: string;
-  /** Where the git folders of the workspaces this hub makes are kept, on the computer's own disk (0698). */
+  /** Where the git folders of the workspaces this hub makes are kept, on the computer's own disk (0700). */
   private readonly repositories: string;
   /** Closing: no WebSocket handed on from now on, nor a workspace added or opened (0613 M7). */
   private closing = false;
@@ -1172,7 +1172,7 @@ export class Hub {
   }
 
   /**
-   * A listed workspace's history, kept beside its folder (0698), checked as it opens: a record left behind by a move
+   * A listed workspace's history, kept beside its folder (0700), checked as it opens: a record left behind by a move
    * followed; a folder on another's history, or whose history is not here, not opened, saying why.
    */
   private async repositoryChecked(e: Entry): Promise<void> {
@@ -1188,7 +1188,7 @@ export class Hub {
   }
 
   /**
-   * A workspace made before 0698, its git folder still in its folder, moved beside it as it opens (step 4), where this
+   * A workspace made before 0700, its git folder still in its folder, moved beside it as it opens (step 4), where this
    * hub keeps them so and nothing else on the computer shares its folders (KURAA_SHARE_FOLDERS, `pnpm try`). Said in
    * the log only: nothing changes for the person. Left where it is, saying why, where the move fails.
    */
@@ -1203,7 +1203,7 @@ export class Hub {
   }
 
   /**
-   * Where an open workspace's git folder is (0698), and a bookmark of its folder (step 3, where the device makes them:
+   * Where an open workspace's git folder is (0700), and a bookmark of its folder (step 3, where the device makes them:
    * a Mac's), kept in its entry: the bookmark made once, and again after its folder moved. Saved where either changed.
    */
   private async notePlace(e: Entry): Promise<void> {
@@ -1223,8 +1223,8 @@ export class Hub {
   }
 
   /**
-   * Whether a folder is a listed workspace's, moved (0698 step 3): its history beside it records the workspace's old
-   * folder, or is the one its entry noted; or, made before 0698 (its git folder in it), it is a workspace Kuraa made,
+   * Whether a folder is a listed workspace's, moved (0700 step 3): its history beside it records the workspace's old
+   * folder, or is the one its entry noted; or, made before 0700 (its git folder in it), it is a workspace Kuraa made,
    * the same workspace where both say which.
    */
   private async isItsFolder(e: Entry, dir: string): Promise<boolean> {
@@ -1238,7 +1238,7 @@ export class Hub {
   }
 
   /**
-   * A listed workspace whose folder is gone, found where the system's bookmark of it says it is now (0698 step 3: a
+   * A listed workspace whose folder is gone, found where the system's bookmark of it says it is now (0700 step 3: a
    * folder moved or renamed on its disk, on a Mac), and its entry made to follow. Whether it was.
    */
   private async foundByBookmark(e: Entry): Promise<boolean> {
@@ -1257,7 +1257,7 @@ export class Hub {
   }
 
   /**
-   * A listed workspace whose folder is gone, found again where the person says it went (0698 step 3: Find it…): the
+   * A listed workspace whose folder is gone, found again where the person says it went (0700 step 3: Find it…): the
    * folder chosen is its own (isItsFolder), and its entry follows; else refused, saying why.
    */
   found(id: string, path: string): Promise<HubWorkspace> {
@@ -1300,7 +1300,7 @@ export class Hub {
       steps.begin('finding its history');
       if (!init) await this.repositoryChecked(e);
       await this.claimFolder(e.dir);
-      // One made before 0698, its git folder still in it, moved beside it (step 4), once nothing here holds it.
+      // One made before 0700, its git folder still in it, moved beside it (step 4), once nothing here holds it.
       steps.begin('keeping its history beside it');
       if (!init) await this.repositoryMovedOut(e);
       // A server's settings for the folder (0099: its git's), before its host starts.
@@ -2043,7 +2043,7 @@ export class Hub {
       });
       if (!info.repoRoot) {
         if (!init) throw new HttpError(400, `${dir} is not a git repository`);
-        // A pointer to a history that is not here (0698: a copy from elsewhere): its files made a workspace as any.
+        // A pointer to a history that is not here (0700: a copy from elsewhere): its files made a workspace as any.
         await dropPointer(dir);
         await initWorkspace(dir, name?.trim() || basename(dir));
         await this.repositoryBeside(dir);
@@ -2073,7 +2073,7 @@ export class Hub {
       throw Object.assign(new HttpError(409, `${info.dir} does not keep versions yet`), { notRepository: { name: basename(info.dir), path: info.dir, entries: info.entries } });
     }
     if (info.repoRoot) {
-      // Its history beside it (0698): a folder moved by hand found again on the list, a duplicate asked about.
+      // Its history beside it (0700): a folder moved by hand found again on the list, a duplicate asked about.
       const followed = await this.repositoryFollowed(info.repoRoot, as);
       if (followed) return followed;
       await this.copyMadeOurs(info.repoRoot, as);
@@ -2082,7 +2082,7 @@ export class Hub {
   }
 
   /**
-   * A workspace this hub makes keeps its git folder beside its folder (0698), where the hub is so set: not a server's,
+   * A workspace this hub makes keeps its git folder beside its folder (0700), where the hub is so set: not a server's,
    * nor a seat's (0170), whose workspaces are the server's to keep, and never copied by hand.
    */
   private apartFor(): ((dir: string) => Promise<void>) | undefined {
@@ -2099,7 +2099,7 @@ export class Hub {
   }
 
   /**
-   * What Open a folder… finds of a folder's history kept beside it (0698): moved by hand, the history's record follows,
+   * What Open a folder… finds of a folder's history kept beside it (0700): moved by hand, the history's record follows,
    * and the list's entry for where it was, returned; a duplicate refused (409, `copied`) until asked to open it as a
    * workspace of one's own, then given a history of its own and nothing of the workspace's sync (0696's `own`).
    */
@@ -2326,7 +2326,7 @@ export class Hub {
       // system's search.
       void this.here.tell({ kind: 'removed', workspace: id });
       // Its folder gone (deleted, or moved where it was not found): its history beside it, the last of it here, put
-      // away as a folder is (the Trash, else kept thirty days), never left in .kuraa/repositories for no one (0698).
+      // away as a folder is (the Trash, else kept thirty days), never left in .kuraa/repositories for no one (0700).
       if (!existsSync(e.dir) && e.repository && existsSync(e.repository)) {
         const went = await putAway(e.repository, { trash: this.platform.get('trash'), kept: keptFolderOf(this.registry), log: (m) => this.log(m) }).catch((err: Error) => {
           this.log(`[${e.id}] its history stays in ${e.repository}: ${err.message}`);
@@ -2338,7 +2338,7 @@ export class Hub {
         this.log(`removed workspace ${e.name} from the list (its folder stays: ${e.dir})`);
         return null;
       }
-      // Its history kept beside it (0698) goes with it, back in it: the Trash, or the kept folder, holds it whole.
+      // Its history kept beside it (0700) goes with it, back in it: the Trash, or the kept folder, holds it whole.
       await bringRepositoryIn(e.dir).catch((err: Error) => this.log(`[${e.id}] its history stays beside its folder: ${err.message}`));
       const went = await putAway(e.dir, { trash: this.platform.get('trash'), kept: keptFolderOf(this.registry), log: (m) => this.log(m) });
       this.log(`removed workspace ${e.name} from the list, its folder ${'trash' in went ? 'in the Trash' : 'kept' in went ? `kept ${KEPT_DAYS} days as ${went.kept}` : 'gone already'}`);

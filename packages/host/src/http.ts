@@ -243,7 +243,7 @@ function isDocument(host: Host, path: string): boolean {
   }
 }
 
-/** A workspace's name as a file's and its folder's in a zip (0699): what no system takes in a name made something else. */
+/** A workspace's name as a file's and its folder's in a zip (0701): what no system takes in a name made something else. */
 export function copyName(name: string): string {
   return name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').replace(/^[.\s]+|[.\s]+$/g, '').slice(0, 100) || 'Workspace';
 }
@@ -272,7 +272,7 @@ const workspaceRoutes: Route[] = [
     send(res, 200, { name: await host.rename(b.name, personOf(b.by) ?? undefined) });
   }),
 
-  // A copy to send (0699): its files as everyone in it has them (the branch's last commit, what is open committed
+  // A copy to send (0701): its files as everyone in it has them (the branch's last commit, what is open committed
   // first) and its settings (.kuraa/) with them, under a folder of its name, as a zip. Not its history, nor a space's
   // files (on refs of their own, never on a branch: spaces.ts), nor who is in it (.git/kuraa).
   route('GET', '/api/workspace/copy', async ({ host, res }) => {

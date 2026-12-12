@@ -144,7 +144,7 @@ export class GitProgram {
   }
 
   async serveFetch(stream: Duplex, o: { hidden: string[] }): Promise<void> {
-    // Its git folder as git says it: beside the folder where its history is kept there (0698), which --strict needs.
+    // Its git folder as git says it: beside the folder where its history is kept there (0700), which --strict needs.
     const gitDir = await this.git.gitDir();
     const child = spawnGit([...uploadPackArgs(o.hidden), 'upload-pack', '--strict', '--timeout=600', gitDir], { env: uploadPackEnv(), detached: false });
     child.stderr.resume();

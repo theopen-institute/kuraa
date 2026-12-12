@@ -19,7 +19,7 @@ export interface HubWorkspace {
   error?: string;
   /** It is not open as a newer Kuraa wrote what it needs (0644): this one is to be updated. */
   newer?: true;
-  /** It is not open as its folder is gone (0698 step 3): asked where it went. */
+  /** It is not open as its folder is gone (0700 step 3): asked where it went. */
   gone?: true;
   /** It is still opening (0103): what is asked of it waits until it has. */
   opening?: boolean;
@@ -367,7 +367,7 @@ export type CopiedFolder = { path: string; name: string } & (
   | { kind: 'listed'; listedAs: string; listedId: string }
   | { kind: 'yours'; device: string | null }
   | { kind: 'theirs'; whose: string | null }
-  /** A duplicate of a folder on this computer, on the same history kept beside it (0698): opened as one's own, with a history of its own. */
+  /** A duplicate of a folder on this computer, on the same history kept beside it (0700): opened as one's own, with a history of its own. */
   | { kind: 'duplicate'; of: string }
 );
 
@@ -906,7 +906,7 @@ export class HubApi extends HostApi {
   }
 
   /** Move a workspace's folder out of one a cloud storage service keeps, into the hub's folder for new workspaces (0103). */
-  /** A workspace whose folder is gone, found where the person says it went (0698 step 3): refused (409) where that folder is not its own. */
+  /** A workspace whose folder is gone, found where the person says it went (0700 step 3): refused (409) where that folder is not its own. */
   async found(id: string, path: string): Promise<HubWorkspace> {
     return (await this.json<{ workspace: HubWorkspace }>(`/hub/api/workspaces/${encodeURIComponent(id)}/found`, { method: 'POST', body: JSON.stringify({ path }) })).workspace;
   }

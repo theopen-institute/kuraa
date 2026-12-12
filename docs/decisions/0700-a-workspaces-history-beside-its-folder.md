@@ -1,9 +1,9 @@
-# 0698 · A workspace's history beside its folder, not in it
+# 0700 · A workspace's history beside its folder, not in it
 
 > Follows [0696](0696-a-copied-folder-is-not-that-device.md), whose step 2 (the device key in the key store) this sets
 > aside for the workspaces Kuraa makes. Changes where each workspace's git repository is kept on the disk.
 
-**Status: asked for by the owner (2026-12-12); built, steps 1 to 5 (step 5 is [0699](0699-send-a-copy.md)).** Weighing what a zipped workspace
+**Status: asked for by the owner (2026-12-12); built, steps 1 to 5 (step 5 is [0701](0701-send-a-copy.md)).** Weighing what a zipped workspace
 folder carries (0696), the owner asked: *"can we/should we move the .git folder outside of the repo folder itself?"*
 They added two things: that the git folder should *"document the location that it expects the folder to be"*, so that
 a folder moved by hand is asked after (*"Hey, where'd that folder go?"*) rather than lost, and that the git folder

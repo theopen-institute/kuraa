@@ -1,4 +1,4 @@
-// Bookmarks of folders (0698 step 3: the platform's `bookmarks`, the host's side): a workspace's folder found again
+// Bookmarks of folders (0700 step 3: the platform's `bookmarks`, the host's side): a workspace's folder found again
 // after it was moved or renamed on its disk, as the Finder finds an alias's original (the system's bookmark data, kept
 // by the host in its list as base64). On a Mac only: elsewhere the host asks the person where the folder went.
 use serde_json::{Value, json};

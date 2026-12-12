@@ -146,7 +146,7 @@ const host = run('host', bin('tsx'), [
   // Called <computer>-dev to other devices, not by the computer's name as the desktop app on it is.
   // A device given a name (renamed in the Devices section, or kuraa-host name) keeps it.
   KURAA_DEVICE_NAME: process.env.KURAA_DEVICE_NAME || `${hostname().replace(/\.local$/, '')}-dev`,
-  // The git folders of the workspaces it makes kept with them (0698), not in your ~/.kuraa beside the app's: a worktree's
+  // The git folders of the workspaces it makes kept with them (0700), not in your ~/.kuraa beside the app's: a worktree's
   // .dev-workspaces taken away takes them too.
   KURAA_REPOSITORIES: process.env.KURAA_REPOSITORIES || join(flag === '--workspaces' ? dir : dirname(dir), '.kuraa', 'repositories'),
 });

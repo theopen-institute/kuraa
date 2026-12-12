@@ -82,7 +82,7 @@ export interface JoinOptions {
    */
   inPlace?: boolean;
   /**
-   * Its git folder kept beside the new folder, not in it (0698): called once the repository is made, before anything
+   * Its git folder kept beside the new folder, not in it (0700): called once the repository is made, before anything
    * else is in it or holds it. Not for a join in place.
    */
   apart?: (dir: string) => Promise<void>;
@@ -151,7 +151,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
     await git.init();
     // A link in another device's commits is checked out as a file holding where it points, never as a link (gate.ts refuses them too).
     await git.setSetting('core.symlinks', 'false');
-    // Its git folder beside the folder (0698), had again from where it is now.
+    // Its git folder beside the folder (0700), had again from where it is now.
     if (o.apart) {
       await o.apart(dir);
       git = repositoryAt(dir);
@@ -444,7 +444,7 @@ export interface CopyOptions {
   /** Given up on once this says so (its hub closing, 0613 M7), as a join is (JoinOptions.signal). */
   signal?: AbortSignal;
   /**
-   * Its git folder kept beside the new folder, not in it (0698): called once the repository is made, before anything
+   * Its git folder kept beside the new folder, not in it (0700): called once the repository is made, before anything
    * else is in it or holds it. Not for a join in place.
    */
   apart?: (dir: string) => Promise<void>;
@@ -468,7 +468,7 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
   let git = repositoryAt(dir);
   await git.init();
   await git.setSetting('core.symlinks', 'false');
-  // Its git folder beside the folder (0698), had again from where it is now.
+  // Its git folder beside the folder (0700), had again from where it is now.
   if (o.apart) {
     await o.apart(dir);
     git = repositoryAt(dir);
@@ -599,7 +599,7 @@ export interface BackupCopyOptions {
   /** Given up on once this says so (its hub closing, 0613 M7): before each backup is fetched from, and after. */
   signal?: AbortSignal;
   /**
-   * Its git folder kept beside the new folder, not in it (0698): called once the repository is made, before anything
+   * Its git folder kept beside the new folder, not in it (0700): called once the repository is made, before anything
    * else is in it or holds it. Not for a join in place.
    */
   apart?: (dir: string) => Promise<void>;
@@ -621,7 +621,7 @@ export async function copyFromBackup(o: BackupCopyOptions): Promise<{ dir: strin
   let git = repositoryAt(dir);
   await git.init();
   await git.setSetting('core.symlinks', 'false');
-  // Its git folder beside the folder (0698), had again from where it is now.
+  // Its git folder beside the folder (0700), had again from where it is now.
   if (o.apart) {
     await o.apart(dir);
     git = repositoryAt(dir);

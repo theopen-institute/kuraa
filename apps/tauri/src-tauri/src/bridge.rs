@@ -70,7 +70,7 @@ pub fn platform_report() -> Value {
     if crate::trash::offered() {
         report.insert("trash".into(), json!("1.0"));
     }
-    // Bookmarks of folders (0698), for the host: a workspace's folder found again after it was moved or renamed.
+    // Bookmarks of folders (0700), for the host: a workspace's folder found again after it was moved or renamed.
     if crate::bookmarks::offered() {
         report.insert("bookmarks".into(), json!("1.0"));
     }

@@ -52,7 +52,7 @@ export interface HubYoursPort {
   peerOptions(): PeerOptions;
   /** What this hub's device is called in a workspace it copies. */
   joinName(): string | undefined;
-  /** A new copy's git folder kept beside its folder (0698), where the hub keeps them so. */
+  /** A new copy's git folder kept beside its folder (0700), where the hub keeps them so. */
   apart(): ((dir: string) => Promise<void>) | undefined;
   /** Once every workspace that was opening has opened (or could not). */
   opened(): Promise<void>;

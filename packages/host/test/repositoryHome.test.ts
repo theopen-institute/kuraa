@@ -1,4 +1,4 @@
-// A workspace's history beside its folder, not in it (docs/decisions/0698-a-workspaces-history-beside-its-folder.md):
+// A workspace's history beside its folder, not in it (docs/decisions/0700-a-workspaces-history-beside-its-folder.md):
 // a new workspace keeps its git folder in this account's .kuraa/repositories, the folder a pointer to it; an open tells a
 // folder moved by hand (followed), a duplicate (asked, given a history of its own) and a copy whose history is not here
 // (plain files) apart; a workspace put away takes its history back in with it.
@@ -56,7 +56,7 @@ async function until(cond: () => boolean | Promise<boolean>, ms: number, what: s
   throw new Error(`Timed out waiting for ${what}`);
 }
 
-describe('a workspace’s git folder beside its folder (0698)', () => {
+describe('a workspace’s git folder beside its folder (0700)', () => {
   it('keeps a new one’s history beside it, follows a move, separates a duplicate, and takes it back in when put away', async () => {
     const base = temp();
     const root = join(base, 'Workspaces');
@@ -150,7 +150,7 @@ describe('a workspace’s git folder beside its folder (0698)', () => {
       running.push(h);
       return h;
     };
-    // Made as before 0698: its git folder in its folder.
+    // Made as before 0700: its git folder in its folder.
     let h = await start(false);
     const made = (await (await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Older' }) })).json()) as { workspace: { id: string; path: string } };
     const { id, path: dir } = made.workspace;

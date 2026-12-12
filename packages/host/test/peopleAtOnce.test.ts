@@ -135,7 +135,7 @@ describe('several people’s hubs in one process (0479)', () => {
     expect(joined.status).toBe(201);
     const there = ((await joined.json()) as { workspace: { id: string; path: string } }).workspace;
     expect(readFileSync(join(there.path, 'plan.md'), 'utf8')).toBe('# Plan\n');
-    // Joined, its git folder is kept beside the folder (0698): the folder holds a pointer to it.
+    // Joined, its git folder is kept beside the folder (0700): the folder holds a pointer to it.
     expect(lstatSync(join(there.path, '.git')).isFile()).toBe(true);
     writeFileSync(join(there.path, 'grace.md'), '# From Grace\n');
     const adaCopy = join(base, 'workspaces first', 'shared');

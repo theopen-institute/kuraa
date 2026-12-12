@@ -1,20 +1,20 @@
-# 0699 · Send a copy…
+# 0701 · Send a copy…
 
-> Step 5 of [0698](0698-a-workspaces-history-beside-its-folder.md), which keeps a workspace's history beside its folder,
+> Step 5 of [0700](0700-a-workspaces-history-beside-its-folder.md), which keeps a workspace's history beside its folder,
 > and follows [0696](0696-a-copied-folder-is-not-that-device.md). Adds an action to Settings › Workspace.
 
-**Status: built (2026-12-12).** Asked of 0698 by the owner: *"continue with this feature until it is completely
+**Status: built (2026-12-12).** Asked of 0700 by the owner: *"continue with this feature until it is completely
 done"*, Send a copy… being its last step, its own decision.
 
 ## What was there
 
 To give a workspace to someone who is not in it (a supervisor, an editor, a colleague with no Kuraa), a person zipped
-its folder in the Finder. Before 0698, that zip carried the whole history (every deleted sentence), the device's key,
-the workspace's secret and who is in it (0696). Since 0698 the folder no longer holds any of those. But it still holds:
+its folder in the Finder. Before 0700, that zip carried the whole history (every deleted sentence), the device's key,
+the workspace's secret and who is in it (0696). Since 0700 the folder no longer holds any of those. But it still holds:
 
 - **the files of private spaces** the person reads (0066: they lie in the folder beside the rest);
 - **files not yet committed**, as they are on the disk;
-- **the pointer** to the history (`.git`), useless to anyone else and refused by Kuraa elsewhere as plain files (0698).
+- **the pointer** to the history (`.git`), useless to anyone else and refused by Kuraa elsewhere as plain files (0700).
 
 ## What is decided
 
@@ -33,7 +33,7 @@ whatever lies in the folder. Its name is the workspace's, with what systems refu
 (`Novel: a draft` → `Novel- a draft.zip`).
 
 Opened by someone with Kuraa, the folder is plain files with Kuraa's settings: Open a folder… makes it a new workspace
-of their own (0696, 0698). Opened by someone without, it is Markdown files and their pictures, in folders.
+of their own (0696, 0700). Opened by someone without, it is Markdown files and their pictures, in folders.
 
 ## Not decided
 

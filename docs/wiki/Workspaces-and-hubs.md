@@ -30,9 +30,9 @@ is in it. A folder moved by hand is followed when it is next opened (on a Mac, a
 rename on its disk); one that cannot be found asks *Where did it go?*, with **Find it…** or **Take it off the list**
 (its history then goes to the Trash). A duplicate is asked about and given a history of its own, and a workspace
 deleted takes its history back into its folder before it goes to the Trash
-([0698](../decisions/0698-a-workspaces-history-beside-its-folder.md)). **Send a copy…** (Settings › Workspace) saves a
+([0700](../decisions/0700-a-workspaces-history-beside-its-folder.md)). **Send a copy…** (Settings › Workspace) saves a
 zip of a workspace's files and settings to send to someone not in it: never its history, the files of private spaces,
-or who is in it ([0699](../decisions/0699-send-a-copy.md)). `pnpm dev` keeps its own repositories beside its
+or who is in it ([0701](../decisions/0701-send-a-copy.md)). `pnpm dev` keeps its own repositories beside its
 workspaces (`KURAA_REPOSITORIES`).
 A workspace in a folder iCloud Drive, Dropbox, Google Drive or OneDrive
 keeps in sync says so, as those services hold back its files while they upload them (it can take

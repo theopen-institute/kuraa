@@ -57,7 +57,7 @@ const setting = (dir: string, key: string): string | null => {
     return null;
   }
 };
-/** The folder's git folder, as git says: beside it where its history is kept there (0698). */
+/** The folder's git folder, as git says: beside it where its history is kept there (0700). */
 const gitDirOf = (dir: string): string => execFileSync('git', ['rev-parse', '--absolute-git-dir'], { cwd: dir, encoding: 'utf8' }).trim();
 const deviceKey = (dir: string): string | null => {
   const f = join(gitDirOf(dir), 'kuraa', 'device.json');
@@ -97,7 +97,7 @@ describe('a copied folder opened (0696)', () => {
     expect(deviceKey(adaDir)).toBe(adaDevice);
     const copy = (name: string) => {
       const to = join(temp(), name);
-      // A copy with its history in it, as a workspace's folder was before 0698 kept it beside (and as one with its own
+      // A copy with its history in it, as a workspace's folder was before 0700 kept it beside (and as one with its own
       // .git is): what the guard is for.
       cpSync(adaDir, to, { recursive: true, filter: (from) => from !== join(adaDir, '.git') });
       cpSync(gitDirOf(adaDir), join(to, '.git'), { recursive: true });

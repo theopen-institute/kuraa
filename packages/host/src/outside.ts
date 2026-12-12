@@ -41,7 +41,7 @@ export class OutsideChanges {
   readonly watchTimers = new Map<string, NodeJS.Timeout>();
 
   startWatcher(): void {
-    // A history kept beside the folder (0698): watched by a watcher of its own, closed with the folder's.
+    // A history kept beside the folder (0700): watched by a watcher of its own, closed with the folder's.
     let history: TreeWatcher | null = null;
     let closed = false;
     try {

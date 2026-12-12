@@ -74,7 +74,7 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
         ctx.error.value = S.app.cannotOpenWorkspace(w.name, w.error);
         return;
       }
-      // Its folder gone (0698 step 3): asked where it went, before it is taken off.
+      // Its folder gone (0700 step 3): asked where it went, before it is taken off.
       if (w.gone) {
         const said = await askChoice(S.app.whereGone(w.name, w.path), S.app.findIt, S.app.removeGone);
         if (said === 'ok') await findWorkspace(id);
@@ -92,7 +92,7 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
     chosen.value = id;
   }
 
-  /** Where a workspace whose folder is gone went (0698 step 3): the folder chosen, checked by the host, then opened. */
+  /** Where a workspace whose folder is gone went (0700 step 3): the folder chosen, checked by the host, then opened. */
   async function findWorkspace(id: string) {
     const path = await pickFolder();
     if (!path) return;
@@ -332,7 +332,7 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
   });
 
   /**
-   * Send a copy… (0699): the open workspace's files and settings as a zip, saved where the person says (the app's save
+   * Send a copy… (0701): the open workspace's files and settings as a zip, saved where the person says (the app's save
    * dialog, a phone's share sheet, a browser's downloads), once they are told what it holds and what it does not.
    */
   async function sendCopy() {

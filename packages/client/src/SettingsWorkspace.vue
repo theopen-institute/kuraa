@@ -128,7 +128,7 @@ async function foundAgain() {
       <DevicesSection :api="api" :hub="hub" :hub-workspace="hubWorkspace ?? null" @invite="emit('invite')" @open="(w) => (member = w)" @removal="(op) => (removal = op)" @you="emit('you')" />
       <RulesSection :api="api" @permissions="(p) => emit('permissions', p)" @open="(p) => emit('open', p)" />
       <SlotChoices scope="workspace" :offers="slotOffers" :may-choose="mayChooseSlots" :set-slot="setSlot" />
-      <!-- A copy to send to someone outside it (0699): its files and settings, never its history. -->
+      <!-- A copy to send to someone outside it (0701): its files and settings, never its history. -->
       <section class="settings-part">
         <div class="pref-row">
           <span><button type="button" :title="S.menu.sendCopyTitle" data-testid="menu-send-copy" @click="emit('sendCopy')">{{ S.menu.sendCopy }}</button><HelpTip :text="S.menu.sendCopyAbout" :about="S.menu.sendCopy" /></span>

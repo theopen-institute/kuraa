@@ -217,7 +217,7 @@ export const shellStrings = {
     noEditorSettingsTip: 'Turn an editor on in Settings › Components',
     cannotOpenWorkspace: (name: string, why: string) => `${name} cannot be opened: ${why}`,
     removeBroken: (name: string, why: string) => `${quote(name)} cannot be opened: ${why}. Remove it from this list?`,
-    /** A workspace whose folder is gone (0698 step 3): where it was, if this person may know. */
+    /** A workspace whose folder is gone (0700 step 3): where it was, if this person may know. */
     whereGone: (name: string, path?: string) =>
       `Where did ${quote(name)} go? Its folder is no longer ${path ? `at ${path}` : 'where it was'}. If you moved it, find it and it opens from there. If you deleted it, take it off this list: its history goes to the Trash.`,
     findIt: 'Find it…',
@@ -278,7 +278,7 @@ export const shellStrings = {
     lastVersion: (t: string) => `Last version ${t}`,
     versionDetails: (hash: string) => `Latest version: ${hash}`,
     renameWorkspace: 'Rename workspace…',
-    /** A copy of the workspace to send to someone outside it (0699). */
+    /** A copy of the workspace to send to someone outside it (0701). */
     sendCopy: 'Send a copy…',
     sendCopyTitle: 'Save a copy of its files, to send to someone who is not in it',
     sendCopyAbout: 'A zip of its files as everyone in it has them, with its settings, for someone who is not in it. Not its history, the files of private spaces, or who is in it.',

@@ -391,7 +391,7 @@ describe('a hub', () => {
     // Not shared, not syncing, after a restart too: nothing is announced for them.
     h = await restart(h);
     expect(await syncing(h)).toEqual([false, false]);
-    // Its git folder as git says (0698: beside the folder).
+    // Its git folder as git says (0700: beside the folder).
     const thesisGit = git(join(root, 'thesis'), 'rev-parse', '--absolute-git-dir');
     expect(existsSync(join(thesisGit, 'kuraa', 'bin', 'git-remote-kuraa'))).toBe(false);
     // Made shared outside the hub (kuraa-host invite, say): it syncs from its next start on, and the other still does not.

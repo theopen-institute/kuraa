@@ -98,7 +98,10 @@ changes things or only reads (above); it is for one person
 invites` lists them). Any running device of the workspace can let someone in. A link does not
 carry the workspace's secret: the device that lets its holder in gives it, and removing a device
 makes a new one, so the removed device can no longer find the others
-([0050](../decisions/0050-networking-review.md)).
+([0050](../decisions/0050-networking-review.md)). Removing someone, or a computer, also revokes the
+link for anyone they joined by, as they hold it still: anyone else who had it is given a new one. Other
+links for anyone stay open, and the log says so: revoke them too if the person removed may have one
+([0659](../decisions/0659-links-after-a-removal.md)).
 
 Joining in the app says how it is going: looking for a computer the workspace is on, being let in,
 copying, opening; and, on a network that makes direct connections take a few tries, that it may take

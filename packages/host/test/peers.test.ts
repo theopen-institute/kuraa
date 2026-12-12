@@ -980,6 +980,39 @@ describe('equal members, and forks', () => {
     await until(async () => (await b.host.peers!.status()).removed, 15_000, 'Bo’s device removed');
   });
 
+  // 0659: someone taken out held the link for anyone they joined by, whole, and could join again by it from a new
+  // device (or as someone new), welcomed with the secret made anew to keep them out. Revoked as they are taken out, and
+  // unlinked in the policy; a link for anyone they did not join by stays, said in the log.
+  it('revoke the link for anyone a person taken out joined by, and leave the others open (0659)', async () => {
+    const people = mkdtempSync(join(tmpdir(), 'kuraa-people-'));
+    dirs.push(people);
+    const ada = await createPerson('Ada', join(people, 'ada', 'person.json'));
+    const bo = await createPerson('Bo', join(people, 'bo', 'person.json'));
+    const dirA = repo();
+    const a = await start(dirA, { person: ada });
+    const theirs = await a.host.peers!.inviteLink({ hours: 24, once: false });
+    const other = await a.host.peers!.inviteLink({ hours: 24, once: false });
+    const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-b-'));
+    dirs.push(parent);
+    const dirB = join(parent, 'notes');
+    signingKeys.set(dirB, crypto.keyPair());
+    await joinWorkspace({ dir: dirB, invitation: theirs, name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW, person: bo, signing: signingKeys.get(dirB) });
+    const b = await start(dirB, { person: bo });
+    const role = async (h: RunningHost, id: string) => (await h.host.peers!.people()).people.find((p) => p.id === id)?.role ?? null;
+    await until(async () => (await role(a, bo.id)) === 'member', 15_000, 'Bo a member');
+    const state = async (code: string) => (await a.host.peers!.links()).find((l) => l.id === decodeLink(code).id)?.state;
+    expect(await state(theirs)).toBe('active');
+    await a.host.peers!.removePerson(bo.id);
+    // The link Bo joined by: revoked on record and unlinked, so no device lets anyone in by it, whoever holds it.
+    expect(await state(theirs)).toBe('revoked');
+    expect((await a.host.peers!.node.identity.policy()).unlinked.has(decodeLink(theirs).id)).toBe(true);
+    expect(await a.host.peers!.node.identity.refuseGrant(decodeLink(theirs))).toBe('the link was revoked');
+    // The one he did not join by: still open.
+    expect(await state(other)).toBe('active');
+    expect(await a.host.peers!.node.identity.refuseGrant(decodeLink(other))).toBeNull();
+    await until(async () => (await b.host.peers!.status()).removed, 15_000, 'Bo’s device removed');
+  });
+
   // The audit of 2026-12: someone taken out kept the link their device had to the device that took them out, and a
   // device that paid no heed to being out went on fetching from it and hearing its rooms.
   it('let go of the link of someone taken out, even if their device pays no heed: nothing more is fetched by it (0072)', async () => {

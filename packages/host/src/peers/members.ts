@@ -181,6 +181,8 @@ export class Members {
     const revoked = await this.revokeOwn(key);
     if (!revoked && target) await this.node.identity.dropKey(target, await this.node.branchTips(), await this.node.signingKeyNow());
     if (!revoked || o.secret !== false) await this.node.newSecret();
+    // The links for anyone it joined by, which it holds whole (0659): revoked, so whoever has it cannot join again by one.
+    if (target) await this.revokeJoinedBy((signer) => signer === target);
     // Told first, with the others (it stops syncing once it takes the record); then let go of, in any case.
     const link = this.node.links.get(key);
     await this.node.membersChanged();
@@ -334,7 +336,36 @@ export class Members {
     // With the commits this device has: what they made among them still counts, and nothing else (their cutoff).
     await this.adminOp({ t: 'revoke', group: WORKSPACE, who: person, cutoff: await this.node.branchTips() });
     if (devices.some((d) => d !== this.node.myKey)) await this.node.newSecret();
+    // Taken out by another (0659): the links for anyone they joined by revoked, so they do not come back by one, nor
+    // as someone new. One leaving keeps theirs, for whoever else they shared it with.
+    const me = (await this.node.me())?.id;
+    if (me !== person) await this.revokeJoinedBy(async (signer) => (await this.node.identity.personOfKey(signer)) === person);
     await this.node.membersChanged();
+  }
+
+  /**
+   * Revoke the links for anyone that joins in the policy say a removed person or computer joined by (0659): on record,
+   * so no device lets anyone in by them, and unlinked in the policy where this person may (an admin of the link's
+   * group), so a join by one counts for no one, whoever holds it. Those still open said in the log: a person removed
+   * who holds one, or was sent it again, can join by it. Links for one person are used up already.
+   */
+  private async revokeJoinedBy(joinedBy: (signer: string) => boolean | Promise<boolean>): Promise<void> {
+    const id = this.node.identity;
+    const { policy } = await this.node.policy();
+    const shut = new Set([...(await id.revokedLinks()), ...policy.unlinked]);
+    const theirs = new Set<string>();
+    const open = new Set<string>();
+    for (const e of (await id.policyEntries()).values()) {
+      if (e.op.t !== 'join' || e.op.once || e.op.role === 'server' || shut.has(e.op.link)) continue;
+      if (await joinedBy(e.signer)) theirs.add(e.op.link);
+      else open.add(e.op.link);
+    }
+    const key = await this.node.signingKeyNow();
+    for (const link of theirs) await id.revokeLink(link, key);
+    if (theirs.size) this.node.log(`peers: revoked ${theirs.size} invite link${theirs.size === 1 ? '' : 's'} for anyone that whoever was removed joined by`);
+    for (const l of await id.links()) if (!l.once && !theirs.has(l.id) && !shut.has(l.id) && (!l.expires || l.expires > Date.now())) open.add(l.id);
+    for (const l of theirs) open.delete(l);
+    if (open.size) this.node.log(`peers: ${open.size} other invite link${open.size === 1 ? '' : 's'} for anyone still let people in: whoever was removed may join again by one they hold; revoke ${open.size === 1 ? 'it' : 'them'} under Invite links if so`);
   }
 
   /** Put someone in a group, or take them out (role null): an admin's of the group, or the workspace's. */
@@ -410,9 +441,49 @@ export class Members {
     }
     // Only for a revocation that counts (0473 L4): not one by a key its identity replaced, nor of a key never theirs.
     if (!(await this.node.identity.cutKeys()).has(r.subject)) return false;
+    // Whoever has it holds the links for anyone it joined by, whole (0659): revoked, by the first device to see it.
+    await this.revokeJoinedBy((signer) => signer === r.subject);
     // One made since by a device still in, which every device takes alike; not one the lost device made (0473 M7).
     if (await this.node.identity.secretSince(r)) return false;
     return this.secretAnewFor(r.subject);
+  }
+
+  /** Joins that lost a race for a link for one person, looked at already here (racedHere). */
+  private readonly raced = new Set<string>();
+
+  /**
+   * A link for one person raced (0659): a device let in by it here, and another at another device, before either's use
+   * of it reached the other. The policy keeps the first join in its order, and the other is refused (linkUsed), its
+   * device out; but this device, which let it in, gave it the workspace's secret. Made anew, unless one was made since
+   * that join, or its person is in by another. Whether it was made.
+   */
+  async racedHere(): Promise<boolean> {
+    const { policy } = await this.node.policy();
+    const lost = policy.clashes.filter((c) => c.refused === 'linkUsed' && !this.raced.has(c.lost));
+    if (!lost.length) return false;
+    const id = this.node.identity;
+    const mine = (await this.node.signingKeyNow()).publicKey.toString('hex');
+    const entries = await id.policyEntries();
+    const records = await id.records();
+    let anew = false;
+    for (const c of lost) {
+      this.raced.add(c.lost);
+      const e = entries.get(c.lost);
+      const op = e?.op;
+      if (!e || op?.t !== 'join' || op.role === 'server') continue;
+      // Let in here: this device said so in the policy (admit), for its signing key, by that link.
+      if (![...entries.values()].some((a) => a.op.t === 'admit' && a.signer === mine && a.op.link === op.link && a.op.key === e.signer)) continue;
+      const person = await id.personOfKey(e.signer);
+      if (person && policy.role(person)) continue;
+      const made = records.find((r) => r.kind === 'policy' && r.subject === c.lost);
+      if (made && (await id.secretSince(made))) continue;
+      anew = true;
+    }
+    if (!anew) return false;
+    await this.node.newSecret();
+    this.node.log('peers: a link for one person let in two devices at once; the one whose join came second is out, and the workspace’s secret was made anew');
+    await this.node.membersChanged();
+    return true;
   }
 
   /**

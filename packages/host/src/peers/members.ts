@@ -11,9 +11,10 @@ import { WORKSPACE, type Role } from './policy.js';
 import { isGroupName, type JoinRole, type PolicyOp } from './policyOps.js';
 import { HttpError, NotAllowed } from '../errors.js';
 import { ANOTHER_COPY_HERE } from './identity.js';
-import type { MemberRecord } from './records.js';
-import { continuing, recognise, type ContinuityWork, type Recognised } from './continuity.js';
-import { founding, mayFoundAgain, placesToGive, readFounding, writeFounding, type Founding } from './foundAgain.js';
+import { foundedMessage, sign, type MemberRecord } from './records.js';
+import type { KeyPair } from '../keys.js';
+import { carryOverSpaces, claim, claimed, continuing, recognise, type ContinuityWork, type Recognised } from './continuity.js';
+import { foundedRecords, founding, genesisOf, mayFoundAgain, placesToGive, type Founding } from './foundAgain.js';
 
 /** How long after someone changed their name People says what it was (0292): a month. */
 export const RECENTLY_RENAMED = 30 * 24 * 60 * 60 * 1000;
@@ -32,6 +33,11 @@ export interface PeopleInfo {
   owner: string | null;
   /** Whether this person makes, unmakes and takes out admins: the owner. */
   assignsAdmins: boolean;
+  /**
+   * The workspace was founded again (0689) by someone who has left it, in the place of its owner who lost their
+   * identity: whoever stays asks them for a link to go on in it. Each by their name, where known.
+   */
+  foundedAgain?: { by: { id: string; name: string | null }; owner: { id: string; name: string | null } };
   /** This computer's key is held by a server (0174: a seat), under rules 14: it changes nothing about the workspace. */
   held?: boolean;
   /**
@@ -40,8 +46,9 @@ export interface PeopleInfo {
    */
   /**
    * `continues` (0686): someone who lost their identity, whose place an admin gave this one; by their name, where known.
+   * `claims` (0689): someone here they say they were, who lost their identity: theirs to say, an admin's to give.
    */
-  people: { id: string; role: Role | 'owner'; name: string | null; devices: string[]; you: boolean; formerly?: string; tag?: string; changes?: boolean; continues?: { id: string; name: string | null } }[];
+  people: { id: string; role: Role | 'owner'; name: string | null; devices: string[]; you: boolean; formerly?: string; tag?: string; changes?: boolean; continues?: { id: string; name: string | null }; claims?: { id: string; name: string | null } }[];
   /**
    * Who can change the workspace as a whole (0508, changers.ts): everyone in it; the people chosen (each person's
    * `changes` says whether they are, an admin always), the rest reading only; or as a rule of another shape says,
@@ -290,6 +297,8 @@ export class Members {
     const held = !id.present && policy.rulesVersion >= 14 && (await id.isHeld((await this.node.signingKeyNow()).publicKey.toString('hex')));
     const changers = changersOf(policy);
     const continues = await continuing(this.continuityWork());
+    const claims = await claimed(this.continuityWork());
+    const elsewhere = policy.founded ? (await this.founded()).elsewhere : null;
     return {
       founded: policy.founded,
       changers: changers.state,
@@ -299,6 +308,7 @@ export class Members {
       // The owner (0070), and whether this person makes and unmakes admins (the owner).
       owner: policy.owner,
       assignsAdmins: policy.founded ? policy.mayAssignAdmins(me) : true,
+      ...(elsewhere ? { foundedAgain: { by: { id: elsewhere.founder, name: known.get(elsewhere.founder)?.name || null }, owner: { id: elsewhere.owner, name: known.get(elsewhere.owner)?.name || null } } } : {}),
       people: policy.people().map((p) => {
         const k = known.get(p.id);
         // Not said of yourself: it is there so others know who you are, and you know what you were called.
@@ -308,7 +318,9 @@ export class Members {
         const can = policy.founded ? changes(policy, changers, p.id) : true;
         const lost = continues.get(p.id);
         const lostOne = lost ? { id: lost, name: known.get(lost)?.name || null } : null;
-        return { id: p.id, role: (p.id === policy.owner ? 'owner' : p.role) as Role | 'owner', name: k?.name ?? null, devices: k?.devices ?? [], you: p.id === me, ...(formerly ? { formerly } : {}), ...(tag ? { tag } : {}), ...(can !== null ? { changes: can } : {}), ...(lostOne ? { continues: lostOne } : {}) };
+        const said = claims.get(p.id);
+        const saidOne = said ? { id: said, name: known.get(said)?.name || null } : null;
+        return { id: p.id, role: (p.id === policy.owner ? 'owner' : p.role) as Role | 'owner', name: k?.name ?? null, devices: k?.devices ?? [], you: p.id === me, ...(formerly ? { formerly } : {}), ...(tag ? { tag } : {}), ...(can !== null ? { changes: can } : {}), ...(lostOne ? { continues: lostOne } : {}), ...(saidOne ? { claims: saidOne } : {}) };
       }),
       servers,
       managesServers: policy.founded && policy.isOwner(me),
@@ -418,8 +430,8 @@ export class Members {
       remove: (person) => this.removePerson(person),
       signingKey: () => this.node.signingKeyNow(),
       personOfKey: (key) => id.personOfKey(key),
-      decide: async (subject, extra) => {
-        await id.decide('continues', subject, extra);
+      decide: async (subject, extra, kind = 'continues') => {
+        await id.decide(kind, subject, extra);
       },
       records: () => id.records(),
     };
@@ -439,6 +451,39 @@ export class Members {
     } catch (e) {
       throw e instanceof NotAllowed ? e : new NotAllowed((e as Error).message);
     }
+  }
+
+  /** Say this person is someone here who lost their identity (0689): an admin sees it, and gives them that place. */
+  async claim(lost: string): Promise<void> {
+    if (!(await this.node.me())) throw new NotAllowed('This computer has no identity');
+    try {
+      await claim(this.continuityWork(), lost);
+    } catch (e) {
+      throw e instanceof NotAllowed ? e : new NotAllowed((e as Error).message);
+    }
+    await this.node.membersChanged();
+  }
+
+  /** Spaces carried over (carryOverSpaces), one run at a time. */
+  private carrying: Promise<void> | null = null;
+
+  /**
+   * The spaces this person may change carried over to the new identities of those who lost theirs (0689), where the
+   * admin who recognised them could not change them.
+   */
+  carryOverSpaces(): Promise<void> {
+    return (this.carrying ??= (async () => {
+      try {
+        if (!(await this.node.me())) return;
+        const n = await carryOverSpaces(this.continuityWork());
+        if (n) {
+          this.node.log(`peers: ${n} space${n === 1 ? '' : 's'} carried over to someone's new identity`);
+          await this.node.membersChanged();
+        }
+      } finally {
+        this.carrying = null;
+      }
+    })());
   }
 
   /** Put someone in a group, or take them out (role null): an admin's of the group, or the workspace's. */
@@ -644,33 +689,63 @@ export class Members {
     return founding(policy, me!);
   }
 
+  /**
+   * Said in the workspace before this device leaves it to found it again (0689): under which genesis, in whose place,
+   * and the places to give back, signed by this person's signing key (what its genesis is signed with).
+   */
+  async announceFounding(f: Founding): Promise<void> {
+    const id = this.node.identity;
+    const person = await this.node.me();
+    const ws = await id.workspace();
+    if (!person || !ws) throw new NotAllowed('This computer has no identity');
+    const key = await this.node.signingKeyNow();
+    await this.sayFounded(ws.id, genesisOf(ws.id, person.id, key.publicKey.toString('hex')), f, key);
+  }
+
+  private async sayFounded(workspace: string, genesis: string, f: Founding, key: KeyPair): Promise<void> {
+    const signer = key.publicKey.toString('hex');
+    await this.node.identity.decide('founded', genesis, { person: f.owner, signer, places: f.roles, proof: sign(foundedMessage(workspace, genesis, f.owner, f.roles), key) });
+  }
+
   /** The workspace founded again here, as `f` says (0688): this device has left it (Host.foundAgain). */
   async foundAgain(f: Founding): Promise<void> {
     const person = await this.node.me();
     if (!person) throw new NotAllowed('This computer has no identity');
-    await this.node.identity.foundAgain(person.id, await this.node.signingKeyNow(), f.owner);
-    await writeFounding(this.stateDir, f);
+    const key = await this.node.signingKeyNow();
+    const id = this.node.identity;
+    const genesis = await id.foundAgain(person.id, key, f.owner);
+    // Signed by another key than foreseen (a key a server holds: founded by the present one), said again as it is.
+    const ws = (await id.workspace())!.id;
+    if (genesis !== genesisOf(ws, person.id, key.publicKey.toString('hex'))) await this.sayFounded(ws, genesis, f, key);
+  }
+
+  /** Where the workspace was founded again, as its records say (foundAgain.ts, foundedRecords). */
+  private async founded(): Promise<ReturnType<typeof foundedRecords>> {
+    const id = this.node.identity;
+    const records = await id.records();
+    const signers = new Set(records.flatMap((r) => (r.kind === 'founded' ? [r.signer!] : [])));
+    if (!signers.size) return { here: null, elsewhere: null };
+    const persons = new Map(await Promise.all([...signers].map(async (k) => [k, await id.personOfKey(k)] as const)));
+    const { policy } = await this.node.policy();
+    return foundedRecords(records, await id.policyEntries(), policy, await id.pin(), (k) => persons.get(k) ?? null);
   }
 
   /** Giving back places (giveBackPlaces), one run at a time. */
   private givingBack: Promise<void> | null = null;
 
   /**
-   * The places of those who have come to the workspace founded again here given back (0688): their groups and roles as
-   * they were. Each given once, or let go of where it cannot be; nothing where none is kept.
+   * The places of those who have come to the workspace founded again given back (0688, 0689): their groups and roles as
+   * they were, as far as this person may give them. Each once; nothing where it was not founded again.
    */
   giveBackPlaces(): Promise<void> {
     return (this.givingBack ??= (async () => {
       try {
-        const f = await readFounding(this.stateDir);
+        const f = (await this.founded()).here;
         if (!f) return;
         const { policy, me } = await this.node.policy();
-        const { ops, left } = placesToGive(policy, me, f);
-        if (!ops.length && left.length === f.roles.length) return;
-        for (const op of ops) {
+        for (const op of placesToGive(policy, await this.node.identity.policyEntries(), me, f)) {
           await this.adminOp(op).catch((e: Error) => this.node.log(`peers: could not give back a place in ${op.group}: ${e.message}`));
         }
-        await writeFounding(this.stateDir, { ...f, roles: left });
       } finally {
         this.givingBack = null;
       }

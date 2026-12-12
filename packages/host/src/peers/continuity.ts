@@ -6,7 +6,7 @@
 // For people other than the owner: an owner who lost theirs founds the workspace again.
 import { WORKSPACE, type Policy, type Role } from './policy.js';
 import type { PolicyEntry, PolicyOp } from './policyOps.js';
-import { continuesMessage, sign, type MemberRecord } from './records.js';
+import { claimsMessage, continuesMessage, sign, type MemberRecord } from './records.js';
 import type { KeyPair } from '../keys.js';
 
 /** What recognising someone reaches of the workspace (Members gives it). */
@@ -23,7 +23,8 @@ export interface ContinuityWork {
   signingKey(): Promise<KeyPair>;
   /** The person a signing key is, or was (personOfKey). */
   personOfKey(key: string): Promise<string | null>;
-  decide(subject: string, extra: Pick<MemberRecord, 'person' | 'signer' | 'proof'>): Promise<void>;
+  /** A continues record (0686), or a claims one (0689). */
+  decide(subject: string, extra: Pick<MemberRecord, 'person' | 'signer' | 'proof'>, kind?: 'continues' | 'claims'): Promise<void>;
   records(): Promise<MemberRecord[]>;
 }
 
@@ -128,4 +129,60 @@ export async function continuing(w: Pick<ContinuityWork, 'policy' | 'entries' | 
     if (!had || had.at < r.at) out.set(r.person, { lost: e.op.who, at: r.at });
   }
   return new Map([...out].map(([next, v]) => [next, v.lost]));
+}
+
+/**
+ * The spaces a recognising admin could not change (0689: recognise's spacesLeft), carried over by whoever may change
+ * them as they next see it: each lost identity in a space's readers given its new one's place. Their number.
+ */
+export async function carryOverSpaces(w: Pick<ContinuityWork, 'policy' | 'entries' | 'personOfKey' | 'records' | 'space'>): Promise<number> {
+  const continues = await continuing(w);
+  if (!continues.size) return 0;
+  const { policy, me } = await w.policy();
+  if (!me || !policy.role(me)) return 0;
+  let carried = 0;
+  for (const [id, s] of policy.spaces) {
+    let audience = s.audience;
+    for (const [next, lost] of continues) if (audience.includes(lost)) audience = [...new Set(audience.map((x) => (x === lost ? next : x)))].sort();
+    if (audience === s.audience || !policy.mayChangeSpace(me, id)) continue;
+    await w.space(id, audience);
+    carried++;
+  }
+  return carried;
+}
+
+/** Why `me` may not say they are `lost`, who lost their identity (0689); null where they may. */
+export function mayClaim(policy: Policy, me: string | null, lost: string): string | null {
+  if (!policy.founded) return 'This workspace has no policy yet';
+  if (!me || !policy.role(me)) return 'Only someone in the workspace says whom they were';
+  if (lost === me) return 'That is you as you are';
+  if (!policy.role(lost)) return 'They are not in this workspace';
+  if (policy.isOwner(lost)) return 'Its owner’s place is not given: the workspace is founded again instead';
+  return null;
+}
+
+/** Say this person is `lost`, who lost their identity (0689): a record an admin sees where they give places (0686). */
+export async function claim(w: ContinuityWork, lost: string): Promise<void> {
+  const { policy, me } = await w.policy();
+  const why = mayClaim(policy, me, lost);
+  if (why) throw new Error(why);
+  const key = await w.signingKey();
+  await w.decide(lost, { person: me!, signer: key.publicKey.toString('hex'), proof: sign(claimsMessage(await w.workspace(), lost, me!), key) }, 'claims');
+}
+
+/**
+ * Whom each person in the workspace says they were (0689), as their latest claims record says: signed by a key of
+ * theirs, the one they name still in and someone else. Claimant → the one they say they were.
+ */
+export async function claimed(w: Pick<ContinuityWork, 'policy' | 'personOfKey' | 'records'>): Promise<Map<string, string>> {
+  const records = (await w.records()).filter((r) => r.kind === 'claims');
+  if (!records.length) return new Map();
+  const { policy } = await w.policy();
+  const latest = new Map<string, MemberRecord>();
+  for (const r of records) {
+    if (!r.person || !r.signer || (latest.get(r.person)?.at ?? -1) >= r.at) continue;
+    if ((await w.personOfKey(r.signer)) !== r.person) continue;
+    latest.set(r.person, r);
+  }
+  return new Map([...latest].filter(([next, r]) => policy.role(next) && mayClaim(policy, next, r.subject) === null).map(([next, r]) => [next, r.subject]));
 }

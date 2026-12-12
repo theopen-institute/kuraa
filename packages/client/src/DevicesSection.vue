@@ -119,6 +119,8 @@ const noContact = (i: Info) =>
     </template>
     <p v-if="!info.removed && info.network && S.devices.network[info.network.kind]" class="menu-facts warn" data-testid="this-network">{{ S.devices.network[info.network.kind] }}</p>
 
+    <!-- Founded again elsewhere (0689): its owner lost their identity, so someone took their place in a new beginning. -->
+    <p v-if="info.people?.foundedAgain" class="menu-facts warn" role="status" data-testid="founded-elsewhere">{{ S.people.foundedElsewhere(info.people.foundedAgain.by.name, info.people.foundedAgain.owner.name) }}</p>
     <!-- The people (0111): by role; a line opens their own view, where anything is changed. -->
     <ul v-if="info.people?.founded" class="member-list" data-testid="people">
       <li v-for="m in people(info)" :key="m.id"><MemberRow :info="info" :m="m" @open="(w) => emit('open', w)" /></li>

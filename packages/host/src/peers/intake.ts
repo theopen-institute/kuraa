@@ -25,7 +25,7 @@ export const POLICY_KINDS = new Set<RecordKind>(['policy', 'key-event', 'vouch',
  * workspace has no more people than its operations let in, each with a few of these.
  */
 export const PEOPLE_RECORDS_MOST = 50_000;
-const PEOPLE_KINDS = new Set<RecordKind>(['key-event', 'vouch', 'signs', 'held', 'witness', 'continues']);
+const PEOPLE_KINDS = new Set<RecordKind>(['key-event', 'vouch', 'signs', 'held', 'witness', 'continues', 'founded', 'claims']);
 
 /** A workspace's records of who people are, more than are kept (PEOPLE_RECORDS_MOST). */
 export class PeopleTooMany extends Error {

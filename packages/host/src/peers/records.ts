@@ -48,7 +48,7 @@ import { entrySigned, policyOp, type PolicyEntry, type PolicyOp } from './policy
 import { absent, commit, hexKey, parsed, signature } from './shapes.js';
 import { identityKey, verifyHex } from './keyKinds.js';
 
-export type RecordKind = 'add' | 'remove' | 'revoke-link' | 'signs' | 'vouch' | 'revoke-key' | 'link' | 'secret' | 'key-event' | 'policy' | 'ack' | 'held' | 'witness' | 'base' | 'rekey' | 'continues';
+export type RecordKind = 'add' | 'remove' | 'revoke-link' | 'signs' | 'vouch' | 'revoke-key' | 'link' | 'secret' | 'key-event' | 'policy' | 'ack' | 'held' | 'witness' | 'base' | 'rekey' | 'continues' | 'founded' | 'claims';
 
 export interface MemberRecord {
   v: 1;
@@ -105,7 +105,17 @@ export interface MemberRecord {
    * continues (0686): `subject`, a removal from the workspace (a policy operation's hash) that took out someone who lost
    * their identity; `person`, the identity that takes their place; `signer`, a signing key of whoever recognised it,
    * whose `proof` signs continuesMessage. Said only: what the policy gives each is its operations'.
+   *
+   * claims (0689): someone in the workspace (`person`) saying they are someone else in it (`subject`) who lost their
+   * identity, signed by a signing key of theirs (`signer`, `proof` over claimsMessage): an admin sees it where they
+   * give them that place (0686). Said only.
+   *
+   * founded (0689): the workspace founded again (0688) under `subject`, its new genesis, by whoever's signing key is
+   * `signer`, in the place of `person`, the owner who lost their identity; `places`, each other one's groups and roles
+   * as they were, to give back as they come. `proof` signs foundedMessage. Made before its maker leaves, so those who
+   * stay know where it went on; kept as the copies go on in it, so anyone there who may gives the places back.
    */
+  places?: [string, string, 'admin' | 'member'][];
   /** The device that made it, hex key. */
   by: string;
   /** When (ms), as the device that made it says: which key a device last said it signs with, and a person's latest name. */
@@ -131,8 +141,9 @@ function message(r: Omit<MemberRecord, 'sig'>): Buffer {
   const encryption = r.encryptionKey !== undefined ? ['encryptionKey', r.encryptionKey] : [];
   const previous = r.previous !== undefined ? ['previous', r.previous] : [];
   // What a key is among its person's devices (a vouch's), likewise.
+  const places = r.places !== undefined ? ['places', JSON.stringify(r.places)] : [];
   const keyName = r.keyName !== undefined ? ['keyName', r.keyName, r.seat ?? '', r.keyNameProof ?? ''] : [];
-  return Buffer.from(signedText('kuraa-record', r.v, r.kind, r.workspace, r.subject, r.name ?? '', r.by, r.at, r.proof ?? '', r.person ?? '', r.keyProof ?? '', ...link, ...person, ...event, ...policy, ...heads, ...policyHeads, ...held, ...lost, ...writer, ...encryption, ...previous, ...keyName));
+  return Buffer.from(signedText('kuraa-record', r.v, r.kind, r.workspace, r.subject, r.name ?? '', r.by, r.at, r.proof ?? '', r.person ?? '', r.keyProof ?? '', ...link, ...person, ...event, ...policy, ...heads, ...policyHeads, ...held, ...lost, ...writer, ...encryption, ...previous, ...keyName, ...places));
 }
 
 /**
@@ -157,6 +168,13 @@ export const witnessMessage = (person: string, event: string) => Buffer.from(sig
  * someone whose place an identity (`person`) takes (0686): they lost their identity, and this is theirs now.
  */
 export const continuesMessage = (workspace: string, removal: string, person: string) => Buffer.from(signedText('kuraa-continues', workspace, removal, person));
+/** What a signing key signs to say its person (`person`) is someone in the workspace who lost their identity (`lost`, 0689). */
+export const claimsMessage = (workspace: string, lost: string, person: string) => Buffer.from(signedText('kuraa-claims', workspace, lost, person));
+/**
+ * What a signing key signs to say the workspace was founded again under `genesis` in the place of its owner (`owner`),
+ * with the places to give back (0689).
+ */
+export const foundedMessage = (workspace: string, genesis: string, owner: string, places: [string, string, string][]) => Buffer.from(signedText('kuraa-founded', workspace, genesis, owner, JSON.stringify(places)));
 /** What a signing key signs to say it is held by a server (0174): it changes nothing about the workspace from then on. */
 export const heldMessage = (key: string) => Buffer.from(signedText('kuraa-held', key));
 /**
@@ -264,6 +282,10 @@ const memberRecord = z.discriminatedUnion('kind', [
   // Someone's place taken by a new identity of theirs (0686): the removal that took them out, the new identity, and the
   // signing key of whoever recognised it. An older device reads it as no known kind, and only shows no mark.
   anyRecord.extend({ kind: z.literal('continues'), person: hexKey, signer: hexKey, proof: signature }),
+  // Someone saying they are another here who lost their identity (0689): whom, who says it, and their signing key.
+  anyRecord.extend({ kind: z.literal('claims'), subject: hexKey, person: hexKey, signer: hexKey, proof: signature }),
+  // The workspace founded again (0689): its new genesis, the owner whose place was taken, the places to give back.
+  anyRecord.extend({ kind: z.literal('founded'), person: hexKey, signer: hexKey, proof: signature, places: z.array(z.tuple([z.string().max(200), z.string().max(200), z.enum(['admin', 'member'])])).max(5000) }),
   anyRecord.extend({ kind: z.literal('policy'), op: policyOp, parents: z.array(z.string()), signer: z.string(), proof: signature }),
   anyRecord.extend({ kind: z.literal('ack'), policyHeads }),
 ]);
@@ -287,6 +309,8 @@ export function readRecord(v: unknown): MemberRecord | null {
   if (kind === 'held' && !proven(heldMessage(rec.subject), rec.subject, rec.keyProof)) return null;
   if (kind === 'witness' && !proven(witnessMessage(rec.person!, rec.subject), rec.signer!)) return null;
   if (kind === 'continues' && !proven(continuesMessage(rec.workspace, rec.subject, rec.person!), rec.signer!)) return null;
+  if (kind === 'claims' && !proven(claimsMessage(rec.workspace, rec.subject, rec.person!), rec.signer!)) return null;
+  if (kind === 'founded' && !proven(foundedMessage(rec.workspace, rec.subject, rec.person!, rec.places!), rec.signer!)) return null;
   if (kind === 'revoke-key' && !proven(revokeKeyMessage(rec.subject), rec.personKey!)) return null;
   if (kind === 'policy' && !entrySigned(rec.workspace, policyEntry(rec))) return null;
   return rec;
@@ -324,7 +348,7 @@ const COMING_BACK = new Set<RecordKind>(['signs', 'vouch', 'key-event']);
 export const forAdmins = (k: RecordKind) => k === 'remove';
 
 /** Records whose word is in their own signatures, by people and keys, not in the device that made them (0072): taken from whoever passes them on. */
-export const selfProven = (k: RecordKind) => k === 'key-event' || k === 'vouch' || k === 'revoke-key' || k === 'signs' || k === 'policy' || k === 'held' || k === 'witness' || k === 'continues';
+export const selfProven = (k: RecordKind) => k === 'key-event' || k === 'vouch' || k === 'revoke-key' || k === 'signs' || k === 'policy' || k === 'held' || k === 'witness' || k === 'continues' || k === 'founded' || k === 'claims';
 
 /**
  * Whether to take a record now: 'take', 'wait' (its maker is not known to be in
@@ -334,7 +358,8 @@ export const selfProven = (k: RecordKind) => k === 'key-event' || k === 'vouch' 
 export function judge(r: MemberRecord, s: Standing): 'take' | 'wait' | 'refuse' {
   if (r.workspace !== s.workspace) return 'refuse';
   if (r.by === s.self) return 'take';
-  if (s.removed.has(r.by) && !(s.back?.has(r.by) && COMING_BACK.has(r.kind))) return 'refuse';
+  // Where the workspace went on (0689) is said by someone leaving it: taken however late it comes.
+  if (s.removed.has(r.by) && !(s.back?.has(r.by) && COMING_BACK.has(r.kind)) && r.kind !== 'founded') return 'refuse';
   if (r.at > (s.now ?? Date.now()) + FUTURE_MS) return 'wait';
   // A revocation's cutoff (the commits that still count) is said by a device of the person revoking (0071): no
   // one else may wrap their signature with commits of their own choosing.

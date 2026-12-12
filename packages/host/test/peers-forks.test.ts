@@ -10,6 +10,7 @@ import { searchFeature } from '@kuraa-writer/search';
 import { type HeadlessClient } from '@kuraa-writer/session-prosemirror/testing';
 import { commitSigner } from '../src/signing.js';
 import { revokeKeyMessage } from '../src/peers/records.js';
+import { placesToGive } from '../src/peers/foundAgain.js';
 import { createPerson, identityKeyOf, type Person } from '../src/peers/person.js';
 import { startHost, type RunningHost } from './kuraa-host.js';
 import { ANOTHER_COPY_HERE } from '../src/peers/peers.js';
@@ -50,8 +51,8 @@ describe('someone who lost their identity (0686)', () => {
   });
 });
 
-describe('a workspace founded again (0688)', () => {
-  it('a member founds it again in the lost owner’s place; another goes on there by a link, their places given back; the old workspace holds both out', async () => {
+describe('a workspace founded again (0688, 0689)', () => {
+  it('a member founds it again in the lost owner’s place; another goes on there by a link, their places given back; the old workspace holds both out, and says where it went on', async () => {
     const { a, b } = await pair();
     const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-c-'));
     dirs.push(parent);
@@ -65,6 +66,10 @@ describe('a workspace founded again (0688)', () => {
     await a.host.peers!.setRole(cy, 'admin');
     await a.host.peers!.setGroupRole('field', cy, 'member');
     await until(async () => (await b.host.peers!.node.policy()).policy.role(cy, 'field') === 'member', 15_000, 'Bo sees Cy in field');
+    // Someone saying whom they were (0689): Cy, as Bo (as if Bo had lost theirs); the admins see it. Not the owner.
+    await expect(c.host.peers!.claim(ada)).rejects.toThrow('owner');
+    await c.host.peers!.claim(bo);
+    await until(async () => (await a.host.peers!.people()).people.find((p) => p.id === cy)?.claims?.id === bo, 15_000, 'Ada sees Cy’s claim');
     // The owner does not found it again; Bo, a member, does.
     await expect(a.host.foundAgain()).rejects.toThrow('owner');
     await b.host.foundAgain();
@@ -85,6 +90,15 @@ describe('a workspace founded again (0688)', () => {
     expect(old.role(bo)).toBeNull();
     expect(old.role(cy)).toBeNull();
     expect(git(a.host.dir, 'config', 'kuraa.genesis')).not.toBe(git(b.host.dir, 'config', 'kuraa.genesis'));
+    // Those who stay are told who founded it again, in whose place (0689).
+    await until(async () => (await a.host.peers!.people()).foundedAgain?.by.id === bo, 15_000, 'Ada told it was founded again');
+    expect((await a.host.peers!.people()).foundedAgain?.owner).toEqual({ id: ada, name: 'Ada' });
+    // Given back by whoever may (0689): Cy, an admin there, gives a place in a group, not an admin's (the owner's), and
+    // nothing given or taken since it was founded again.
+    const { policy: now } = await c.host.peers!.node.policy();
+    const entries = await c.host.peers!.node.identity.policyEntries();
+    const ops = placesToGive(now, entries, cy, { owner: ada, roles: [['workspace', cy, 'admin'], ['workspace', bo, 'admin'], ['newgroup', bo, 'member']] });
+    expect(ops).toEqual([{ t: 'grant', group: 'newgroup', who: bo, role: 'member' }]);
   }, 120_000);
 });
 

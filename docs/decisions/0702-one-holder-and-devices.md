@@ -370,7 +370,9 @@ Each step a worktree and a merge of its own, the wiki's pages (*Working together
 - Whether someone may, by their own choice, let their server keep their recovery key unsealed, so that it can recover
   them by email, said plainly as giving the server the last word.
 - Encrypted spaces (0073), for servers that do not read, and for owners who do not read what is not shared with them:
-  see *Trust in content stays with the owner*, below.
+  see *Trust in content stays with the owner*, below. 0073, amended 2026-12-13, asks one thing of the break (step 3):
+  that each device's statement name an encryption key of its own, and that each person's backup key be made beside
+  their recovery key, so that sealing needs no second break.
 - The device key in the key store (0696 step 2).
 
 ## Known limits, kept

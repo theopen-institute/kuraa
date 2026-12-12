@@ -2043,7 +2043,7 @@ describe('finding each other, and what it costs (0050)', () => {
     await until(() => existsSync(join(dirB, 'while-away.md')), 15_000, 'Ada’s work on Bo’s device');
   });
 
-  it('carry no secret in a link: members announce its topic while it lets people in, and not after', async () => {
+  it('carry no secret in a link: members announce its topic while it lets people in, and spent, a while to say so (0677), not once it has expired', async () => {
     const dirA = repo();
     const a = await start(dirA);
     const link = await a.host.peers!.inviteLink({ hours: 24, once: false });
@@ -2058,8 +2058,14 @@ describe('finding each other, and what it costs (0050)', () => {
     dirs.push(parent);
     await joinWorkspace({ dir: join(parent, 'notes'), invitation: link, name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW });
     expect(git(join(parent, 'notes'), 'config', 'kuraa.secret')).toBe(secret);
+    // Revoked: still announced until it expires, so that whoever tries it is told it was revoked (0677).
     await a.host.peers!.revokeLink(l.id);
-    expect(on()).not.toContain(l.topic);
+    await new Promise((r) => setTimeout(r, 500));
+    expect(on()).toContain(l.topic);
+    // Expired: not announced.
+    const expired = decodeLink(await a.host.peers!.inviteLink({ hours: -1, once: false }));
+    await new Promise((r) => setTimeout(r, 500));
+    expect(on()).not.toContain(expired.topic);
   });
 
   it('make the secret anew when a device is removed: the members get it, the removed device does not', async () => {

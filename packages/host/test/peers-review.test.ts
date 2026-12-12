@@ -291,6 +291,7 @@ describe('edits passed on in a room', () => {
       mayWrite: (k: string) => k !== BARRED,
       mayReadSpace: () => true,
       isOut: (k: string) => out.has(k),
+      heldBack: () => false,
       identity: { personOf: async (k: string) => ({ key: k, name: `person of ${k.slice(0, 1)}` }) },
     };
     const r = new Rooms(host as never, node as never);
@@ -342,7 +343,7 @@ describe('the rooms a device says it has open', () => {
     const host = { sessionRelay: { onUpdate: () => () => undefined, onAwareness: () => () => undefined }, liveRoom: () => null, spaceOf: () => null };
     const link = { key: '2'.repeat(64), accepted: true, closed: false, remote: 'bo', hello: { workspace: WS, rooms: ROOM_PROTOCOL }, sendRoom: () => true } as unknown as PeerLink;
     const out = new Set<string>();
-    const node = { links: new Map([[link.key, link]]), ws: { id: WS }, myKey: '1'.repeat(64), mayWrite: () => true, mayReadSpace: () => true, isOut: (k: string) => out.has(k) };
+    const node = { links: new Map([[link.key, link]]), ws: { id: WS }, myKey: '1'.repeat(64), mayWrite: () => true, mayReadSpace: () => true, isOut: (k: string) => out.has(k), heldBack: () => false };
     const r = new Rooms(host as never, node as never);
     said(r, link, { type: 'room', op: 'open', key: 'main\0notes.md\0pandoc@1', session: 's', sv: new Uint8Array() });
     expect(r.devicesWith('notes.md')).toEqual([link]);
@@ -353,7 +354,7 @@ describe('the rooms a device says it has open', () => {
   it('are counted up to a number no one has open, and the rest not kept; one closed makes room for another', () => {
     const host = { sessionRelay: { onUpdate: () => () => undefined, onAwareness: () => () => undefined }, liveRoom: () => null, spaceOf: () => null };
     const link = { key: '2'.repeat(64), accepted: true, closed: false, remote: 'bo', hello: { workspace: WS, rooms: ROOM_PROTOCOL }, sendRoom: () => true } as unknown as PeerLink;
-    const node = { links: new Map([[link.key, link]]), ws: { id: WS }, myKey: '1'.repeat(64), mayWrite: () => true, mayReadSpace: () => true, isOut: () => false };
+    const node = { links: new Map([[link.key, link]]), ws: { id: WS }, myKey: '1'.repeat(64), mayWrite: () => true, mayReadSpace: () => true, isOut: () => false, heldBack: () => false };
     const r = new Rooms(host as never, node as never);
     const opened: string[] = [];
     r.onOpened = (_link, path) => opened.push(path);
@@ -403,7 +404,7 @@ describe('the lead of a room handed on', () => {
       links.set(key, l);
       return l;
     };
-    const node = { links, ws: { id: WS }, myKey: hex(me), key: me, mayWrite: () => true, mayReadSpace: () => true, isOut: () => false, identity: { personOf: async () => null } };
+    const node = { links, ws: { id: WS }, myKey: hex(me), key: me, mayWrite: () => true, mayReadSpace: () => true, isOut: () => false, heldBack: () => false, identity: { personOf: async () => null } };
     const r = new Rooms(host as never, node as never);
     // A writer of the session, linked to this device; the holder, not: what it says comes through the writer.
     const through = link(hex(writer));

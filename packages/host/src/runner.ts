@@ -395,7 +395,9 @@ export class Runner {
    * Whether an environment is there, checked again once the last check is 10 seconds old: one check at a
    * time, shared by all who ask while it is made (Podman's takes seconds on a Mac, where it runs in a
    * machine of its own). `shown`: for what is only shown (the workspace's description, which the page
-   * waits on as it opens and after a file is made elsewhere), the last check's, while the next is made.
+   * waits on as it opens and after a file is made elsewhere), the last check's, while the next is made, if it found the
+   * environment there: one that did not is made again first, or one failed check (Podman busy a moment) refuses every
+   * render asked for until the next is made (0.28.1's candidate: render.spec's second render, and its retry's first).
    */
   private async status(env: Environment, shown = false): Promise<EnvironmentStatus> {
     const hit = this.checked.get(env.id);
@@ -414,7 +416,7 @@ export class Runner {
         .finally(() => this.checking.delete(env.id));
       this.checking.set(env.id, checking);
     }
-    return shown && hit ? hit.status : checking;
+    return shown && hit?.status.available ? hit.status : checking;
   }
 
   private readonly availabilityListeners = new Set<() => void>();

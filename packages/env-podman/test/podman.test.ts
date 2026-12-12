@@ -4,7 +4,7 @@
 // skipped where Podman is not installed.
 import { describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DEFAULT_POLICY, type StartRequest } from '@kuraa-writer/run-kit';
@@ -139,6 +139,24 @@ describe('podman environment', () => {
     expect(run).toMatch(/--entrypoint=\["Rscript"\] localhost\/kuraa-env:[0-9a-f]{16} \/kuraa\/driver\.R$/);
     expect(statuses).toEqual(['Building the environment. The first time takes a few minutes.']);
     expect(proc.view.outside('/scratch/plots/a.png')).toBe(join(ws, 'scratch/plots/a.png'));
+  });
+
+  it('is not asked whether it works while a container of this process runs, and is once none does', async () => {
+    const { bin } = fakePodman(true);
+    // `podman info` that fails, as one waiting on a lock a build holds past its limit did (0.28.1's candidate).
+    const { bin: stuck } = fakePodman(false);
+    expect((await podmanEnvironment.check({ podman: bin })).available).toBe(true);
+    const ws = mkdtempSync(join(tmpdir(), 'kuraa-ws-'));
+    const proc = await podmanEnvironment.start({
+      name: 'r', workspace: ws, scratch: join(ws, 'scratch'), files: join(ws, 'files'), policy: DEFAULT_POLICY,
+      image: { containerfile: 'FROM docker.io/rocker/r-ver:4.5\n' },
+      command: () => ({ argv: ['Rscript', '/kuraa/driver.R'], cwd: '/work' }), log: () => undefined, status: () => undefined,
+    }, { podman: bin });
+    expect(await podmanEnvironment.check({ podman: stuck })).toEqual(expect.objectContaining({ available: true, arch: 'aarch64' }));
+    expect(existsSync(`${stuck}.calls`)).toBe(false);
+    proc.stdin.end();
+    await proc.exited;
+    expect((await podmanEnvironment.check({ podman: stuck })).available).toBe(false);
   });
 });
 

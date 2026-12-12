@@ -102,8 +102,9 @@ export function useListedFiles(ctx: ListedFilesContext) {
     const live = liveTitles.value;
     const c = liveConflicts.value;
     const icons = liveIcons.value;
-    // The app's own files in folders (`.kuraa-order`, a manuscript's: 0093) are not shown: they are about the folder.
-    const listed = files.value.filter((f) => !f.of && !isAppName(f.path.slice(f.path.lastIndexOf('/') + 1)));
+    // The app's own files in folders (`.kuraa-order`, a manuscript's: 0093) are not shown: they are about the folder. Nor
+    // the owner's files whose readers leave them out (0687), known still, so a tab opened on one stays.
+    const listed = files.value.filter((f) => !f.of && !f.unlisted && !isAppName(f.path.slice(f.path.lastIndexOf('/') + 1)));
     if (!live.size && !c.size && !icons.size) return listed;
     return listed.map((f) => {
       let out = f;
@@ -134,8 +135,15 @@ export function useListedFiles(ctx: ListedFilesContext) {
 
   /** The files as shown, by path. */
   const shownByPath = computed(() => byPath(shownFiles.value));
-  /** A file of the list, as shown (with its live title), by path. */
-  const fileAt = (p: string | null) => (p ? shownByPath.value.get(p) ?? null : null);
+  /**
+   * A file of the list, as shown (with its live title), by path; or one of the owner's kept from the list (0687), as
+   * the host has it, so a pane opened on it from Settings › Workspace knows what it is.
+   */
+  const fileAt = (p: string | null) => {
+    if (!p) return null;
+    const unlisted = ctx.fileByPath.value.get(p);
+    return shownByPath.value.get(p) ?? (unlisted?.unlisted ? unlisted : null);
+  };
   /** What a file is called: its title; else when it was made, where its name says so (0270); else its filename. */
   const nameOf = (p: string) => fileAt(p)?.title || untitledName(p) || p.slice(p.lastIndexOf('/') + 1);
   /** What the open file is called: its title, or its filename. */

@@ -458,3 +458,36 @@ describe('a space’s files', () => {
     expect(exclude()).not.toContain('/plans/menu.md');
   });
 });
+
+describe('a private file (0687)', () => {
+  it('is made into a space of its own its maker alone reads, never on the workspace’s own branch', async () => {
+    const { h, dir, ada } = await workspace();
+    const res = await api(h, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'diary.md', content: '# Diary\n', private: true }) });
+    expect(res.status).toBe(201);
+    const space = h.host.spaceOf('diary.md');
+    expect(space).not.toBeNull();
+    const { policy } = await h.host.peers!.node.policy();
+    expect(policy.spaces.get(space!)?.audience).toEqual([ada.id]);
+    // Not even its name on the workspace's own branch, at any point.
+    expect(git(dir, 'log', '--format=%H', 'main', '--', 'diary.md')).toBe('');
+    expect(git(dir, 'show', `${h.host.spaces.refOf(space!)}:diary.md`)).toBe('# Diary');
+    // Its maker's list has it, said to be theirs alone.
+    const tree = (await (await api(h, '/api/tree')).json()) as { files: { path: string; readers?: string }[] };
+    expect(tree.files.find((f) => f.path === 'diary.md')?.readers).toBe('Only you');
+  });
+
+  it('read by others than the owner, is left out of the owner’s list and listed in their permissions', async () => {
+    const { h, dir, ada, bo } = await workspace();
+    // Ada, the owner, gives notes.md to the two of them, then to Bo alone (a space is made holding its maker; the owner
+    // changes any): she still holds it (0110), but her list leaves it out.
+    await h.host.peers!.setAudience('notes.md', [ada.id, bo.id]);
+    await h.host.peers!.setAudience('notes.md', [bo.id]);
+    const tree = (await (await api(h, '/api/tree')).json()) as { files: { path: string; unlisted?: true }[] };
+    expect(tree.files.find((f) => f.path === 'notes.md')?.unlisted).toBe(true);
+    expect(existsSync(join(dir, 'notes.md'))).toBe(true);
+    const rules = await h.host.peers!.rules();
+    // Bo, who never joined here, by the start of his key; then the owner, as who reads it.
+    expect(rules.notListed?.map((f) => f.path)).toEqual(['notes.md']);
+    expect(rules.notListed?.[0]?.readers).toMatch(/^\S+ and you$/);
+  });
+});

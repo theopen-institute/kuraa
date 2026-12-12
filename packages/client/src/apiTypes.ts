@@ -175,6 +175,8 @@ export interface TreeFile {
   of?: string;
   /** Why a file changed on this computer is not committed, so not synced (0373), in words; absent where it is. */
   notSynced?: string;
+  /** The owner's (0687): a file whose readers leave them out, held (0110) but kept from their list; opened from Settings › Workspace. */
+  unlisted?: true;
 }
 /** The workspace's devices, as the host reports them: every member has the same say. */
 export type PeersInfo =
@@ -250,6 +252,8 @@ export interface RulesInfo {
   groups: { name: string; entries: { who: string; role: 'admin' | 'member'; name: string | null }[] }[];
   /** Every file's and folder's permission (0069): its path (null: private, not one you know). */
   permissions?: { path: string | null; private: boolean; write: string[] | null; read: string[] | null }[];
+  /** The owner's alone (0687): files they hold that their file list leaves out, their readers not including them; who reads each in words. */
+  notListed?: { path: string; readers: string }[];
   /** Changes that did not count, the latest first: refused where they fell in the one order (0504), or of two made at the same time the one giving more (0078); in words, with why, and whether you may make it again (not where that would change nothing). */
   clashes?: { lost: string; won: string | null; why: string; words: string; redo: boolean }[];
 }

@@ -12,6 +12,7 @@ import { joinWorkspace, startHost } from '../../packages/host/test/kuraa-host.js
 import { createPerson } from '../../packages/host/src/peers/person.js';
 import { keptKey } from '../../packages/host/src/keys.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
+import { openSettings } from './settings.js';
 
 // Contexts a test opens are closed when it ends: left open, each keeps a page connected to the host for the rest of the run.
 const contexts: BrowserContext[] = [];
@@ -136,8 +137,8 @@ test('a folder’s permissions, from its right-click menu: only she reads it, an
     await expect(bo.getByTestId('file:plans/party.md')).toBeVisible();
     await expect.poll(async () => (await a.host.peers!.people()).people.length, { timeout: 20_000 }).toBe(2);
 
-    // Ada: plans/ is for the admins (she alone is one) to read, from its right-click menu. No one reads
-    // something alone (0110): the owner reads everything, as the dialog says.
+    // Ada: plans/ is for the admins (she alone is one) to read, from its right-click menu. The owner reads
+    // everything (0110), as the dialog says.
     await ada.getByTestId('folder:plans').click({ button: 'right' });
     await ada.getByTestId('context:folder-permissions').click();
     const dialog = ada.getByTestId('permissions-dialog');
@@ -146,10 +147,6 @@ test('a folder’s permissions, from its right-click menu: only she reads it, an
     await expect(dialog.getByTestId('reads-everything')).toContainText('As the workspace’s owner, you read everything in it.');
     await dialog.getByTestId('read-chosen').check();
     await expect(dialog.getByTestId('groups-about')).toContainText('whoever its admins put in it');
-    await dialog.getByTestId('read-person:Ada').check();
-    await dialog.getByTestId('permissions-save').click();
-    await expect(dialog).toContainText('Choose who reads it besides you');
-    await dialog.getByTestId('read-person:Ada').uncheck();
     await dialog.getByTestId('read-group:The workspace’s admins').check();
     await dialog.getByTestId('permissions-save').click();
     await expect(dialog).toBeHidden();
@@ -160,6 +157,78 @@ test('a folder’s permissions, from its right-click menu: only she reads it, an
     // Bo: the folder's file is gone from his list and his folder.
     await expect(bo.getByTestId('file:plans/party.md')).toHaveCount(0, { timeout: 30_000 });
     expect(existsSync(join(dirB, 'plans', 'party.md'))).toBe(false);
+  } finally {
+    await b.close();
+    await a.close();
+    await testnet.destroy();
+  }
+});
+
+test('a new private file (0687): Bo’s alone, told once that the owner can open it, left out of the owner’s list but opened from her Settings', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const testnet = await createTestnet(3);
+  const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
+  const dirA = mkdtempSync(join(tmpdir(), 'kuraa-e2e-private-a-'));
+  git(dirA, 'init', '-q', '-b', 'main');
+  git(dirA, 'config', 'user.name', 'Ada');
+  git(dirA, 'config', 'user.email', 'ada@example.org');
+  writeFileSync(join(dirA, 'notes.md'), '---\ntitle: Field notes\n---\n\nThe tide was out.\n');
+  git(dirA, 'add', '-A');
+  git(dirA, 'commit', '-q', '-m', 'Initial');
+  const peers = { bootstrap: testnet.bootstrap as never };
+  const keys = mkdtempSync(join(tmpdir(), 'kuraa-e2e-private-keys-'));
+  const as = async (name: string) => ({ ...peers, person: await createPerson(name, join(keys, name, 'person.json')), signing: await keptKey(join(keys, name, 'signing.json')) });
+  const asAda = await as('Ada');
+  const a = await startHost({ features: standardFeatures, manifests: standardManifests, dir: dirA, staticDir: STATIC, timings: TIMINGS, peers: asAda, invites: { peers: asAda } });
+  const asBo = await as('Bo');
+  const dirB = join(mkdtempSync(join(tmpdir(), 'kuraa-e2e-private-b-')), 'notes');
+  await joinWorkspace({ dir: dirB, invitation: await a.host.peers!.inviteLink({ hours: 24, once: true }), name: 'bo-laptop', bootstrap: peers.bootstrap, timeoutMs: 20_000, person: asBo.person, signing: asBo.signing });
+  const b = await startHost({ features: standardFeatures, manifests: standardManifests, dir: dirB, staticDir: STATIC, timings: TIMINGS, peers: asBo, invites: { peers: asBo } });
+  try {
+    const open = async (h: typeof a, name: string) => {
+      const page = await (await ownContext(browser)).newPage();
+      await page.goto(`${h.url}/?token=${h.token}&name=${name}`);
+      await page.getByTestId('file:notes.md').click();
+      await expect(page.getByTestId('editor')).toContainText('The tide was out.');
+      return page;
+    };
+    const ada = await open(a, 'Ada');
+    const bo = await open(b, 'Bo');
+    await expect.poll(async () => (await a.host.peers!.people()).people.length, { timeout: 20_000 }).toBe(2);
+
+    // Bo: New private file, from ＋'s menu. Told first that the owner can still open it; asked not to be again.
+    const newPrivate = async () => {
+      await bo.getByTestId('new-menu').click({ button: 'right' });
+      await bo.getByTestId('context:new-private-file').click();
+    };
+    await newPrivate();
+    const ask = bo.getByTestId('ask');
+    await expect(ask).toContainText('The workspace’s owner can still open it');
+    await ask.getByTestId('ask-check').check();
+    await ask.getByRole('button', { name: 'Create' }).click();
+    await expect(bo.getByTestId('readers-line')).toContainText('Only you and the owner can read this document.', { timeout: 15_000 });
+    await bo.getByTestId('editor').click();
+    await bo.keyboard.type('Only mine.');
+    const row = bo.locator('[data-testid^="file:untitled"]');
+    await expect(row).toHaveCount(1);
+    const path = (await row.getAttribute('data-testid'))!.slice('file:'.length);
+    // Never on the workspace's own branch: not even its name.
+    expect(git(dirB, 'log', '--format=%H', 'main', '--', path)).toBe('');
+
+    // A second: not told again. The first, left, is named after its title (its first line), in its space still.
+    await newPrivate();
+    await expect(bo.locator('[data-testid^="file:untitled"]')).toHaveCount(1, { timeout: 15_000 });
+    await expect(bo.getByTestId('file:only-mine.md')).toBeVisible({ timeout: 15_000 });
+    await expect(ask).toHaveCount(0);
+    expect(git(dirB, 'log', '--format=%H', 'main', '--', 'only-mine.md')).toBe('');
+
+    // Ada, the owner: she holds it (0110), but her list leaves it out; Settings › Workspace lists it, and opens it.
+    await expect.poll(() => existsSync(join(dirA, 'only-mine.md')), { timeout: 30_000 }).toBe(true);
+    await expect(ada.getByTestId('file:only-mine.md')).toHaveCount(0);
+    await openSettings(ada);
+    await expect(ada.getByTestId('not-listed:only-mine.md')).toContainText('Bo');
+    await ada.getByTestId('open:only-mine.md').click();
+    await expect(ada.getByTestId('editor')).toContainText('Only mine.', { timeout: 30_000 });
   } finally {
     await b.close();
     await a.close();

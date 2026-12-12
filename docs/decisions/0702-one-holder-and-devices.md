@@ -43,10 +43,16 @@ The review found the model coherent, and eight places where it was not yet: old 
 on a device that knows no log, a stolen-key move uncontested without witnesses, browsers on an account made devices,
 the server's second role understated, *trust is about reading and keeping, never acting* forbidding what servers do, a
 self-managed person's settings workspace not ruled out of servers, and *every key is a device's* forgetting servers'
-own keys. With the owner's two statements it
-found two more: control over an identity is the server's while the server keeps its recovery key, and a server also
-receives content when a member, not the owner, makes it their device. *"Amend 0702 with all of these."* What follows
-is the record as amended.
+own keys. With the owner's two statements it found two more: control over an identity is the server's while the server keeps its recovery key, and a server also
+receives content when a member, not the owner, makes it their device. *"Amend 0702 with all of these."*
+
+Asked then whether one holder still made sense, or whether an identity should be in several places, a server and a
+computer both: what is in one place is the authority to change the identity, not the identity, which every device
+carries; and that authority is already in two, the holder online and the recovery key offline over it. Several
+holders would bring back the forks the audit traced most findings to, and make any one of them, stolen, enough. But
+0702 had tied two choices together that are apart: where the holder is, and which devices are yours. A server can be
+one of your devices without holding your identity, a device like a laptop, which no seat was. *"Yes, amend 0702 to
+allow server devices."* What follows is the record as amended.
 
 ## What the audit found
 
@@ -152,8 +158,8 @@ check and CORS; sessions and WebAuthn; key files written whole, the key store ne
    where it goes, nothing copied), and by Move… back from a server, which moves it on at once to a key of the device's
    own. Nothing else exports, pastes or lends it.
 3. **Every key that signs as a person is a device's.** A device is the person's own computer or phone, or a server
-   that keeps their identity, which is one of their devices while it does. There are no seats, no present keys and no
-   held keys. A server's own key, as a member of a workspace (0099), signs as the server, never as a person.
+   they made one of theirs: by keeping their identity there, or by their holder adding it as a device. There is one
+   kind of device key, wherever it runs: no seats, no present keys and no held keys. A server's own key, as a member of a workspace (0099), signs as the server, never as a person.
 4. **The log is gathered before an identity act.** Recovering, moving, importing and approving first take the
    identity's log from the workspaces and the person's servers, and judge it with what is here as one (`resolve` of
    both); refused where it cannot be had or does not agree. No log is ever judged by its length.
@@ -165,22 +171,29 @@ check and CORS; sessions and WebAuthn; key files written whole, the key store ne
    relaying wake-ups, running work a device sends it (0368). It signs as a person only as a device of that person's,
    because they made it one.
 
-### One kind of identity, held where you put it
+### One kind of identity: where its holder is, and which devices are yours
 
-There are no longer two kinds of identity, only two places its holder can be.
+There are no longer two kinds of identity, only two choices, made apart: where the holder is, and which devices are
+yours, a server among them if you like.
 
-| | Holder on a device of yours | Holder on a server |
-|---|---|---|
-| Your other devices | vouched for by the holder | vouched for by the server |
-| An act needing your identity | done on the holder, after *confirm it is you* (0578) | signed by the server, for the one act its page names, after your passkey |
-| The recovery key | yours | yours: given to you, or kept by the server sealed by your passkey |
-| A browser | none: the app, on a computer or phone | a session on the server, the device that is yours there |
-| Trusting the server | with the content it is given, never your identity | with acting as you while it holds your identity; leaving needs nothing of it |
-| Moving the holder | Move… to a server | Move… back to a device |
+| | Holder on a device of yours | Holder on a device of yours, a server one of your devices | Holder on a server (an account) |
+|---|---|---|---|
+| Your other devices | vouched for by the holder | vouched for by the holder, the server too | vouched for by the server |
+| An act needing your identity | done on the holder, after *confirm it is you* (0578) | the same; never on the server | signed by the server, for the one act its page names, after your passkey |
+| The recovery key | yours | yours | yours: given to you, or kept by the server sealed by your passkey |
+| A browser | none: the app, on a computer or phone | a session on the server | a session on the server |
+| Trusting the server | with the content it is given | with what a device of yours has: your settings, credentials and workspaces, and signing your work in them; never your identity | with acting as you while it holds your identity; leaving needs nothing of it |
+| Moving the holder | Move… to a server | the same | Move… back to a device |
 
-Someone who wants to work from any browser puts their identity's holder on a server; someone who keeps it themselves
-uses the app, on a computer or phone (phones run the app, as first-class hosts). Moving the holder leaves the identity
-the same: its workspaces, its devices and its name stay.
+Someone who wants to work from any browser makes a server one of their devices, keeping their identity themselves or
+on it; someone who wants no server to act for them uses the app, on a computer or phone (phones run the app, as
+first-class hosts). Moving the holder leaves the identity the same: its workspaces, its devices and its name stay.
+
+**Why one holder.** The identity, its log, its name and its devices, is on every device of the person's, and each signs
+their work. Only the authority to change it (vouch, revoke, name, move, rotate) is in one place, and it is in two
+already: the holder, online, and the recovery key, offline and over it. Several holders could each sign at one place
+in the log, forks that something must settle, as witnesses tried; any one stolen would be enough. Acts wanted from a
+device that does not hold are asked of the holder (*Not decided*), not given a second authority.
 
 ### Trust in content
 
@@ -190,11 +203,11 @@ Two trusts are assumed, and nothing in the model goes further than they do:
   who may admit people and servers.
 - **Whoever is given content is trusted with it, and with the devices they keep it on.** Content goes from the owner
   (or an admin) to the members and the servers they admit, and from each person to the devices they choose. A server
-  that keeps a member's identity is one of that member's devices: it holds every workspace they are in, including
-  workspaces whose owner never chose that server, as their laptop would.
+  a member makes their device, keeping their identity or not, holds every workspace they are in, including workspaces
+  whose owner never chose that server, as their laptop would.
 
 Every workspace says where it is kept and through what: *"Kept on* server*, which can read everything in it, Only-you
-files too"*, and, of each member whose identity a server keeps, *"Ana works through* server*"*. Servers that do not
+files too"*, and, of each member one of whose devices a server is, *"Ana works through* server*"*. Servers that do not
 read need encryption (0073), and would be opened in the app alone: a page a server sends is the server's to read.
 
 ### What a server is
@@ -203,11 +216,13 @@ Three relationships, any of which one server may have with different people at o
 
 1. **A host, chosen by a workspace's owner or an admin**: it keeps and syncs the workspace, publishes it, relays
    wake-ups and runs work sent to it, with a member key of its own. It reads everything there and signs as no person.
-2. **A device of the people who keep their identity on it**: their identity's holder, and the device their browsers
-   work through. It acts as them for the acts they approve by passkey, and holds every workspace they are in.
+2. **A device of the people who made it one**: it holds their settings and every workspace they are in, signs their
+   work as them, and is the device their browsers work through. For those who keep their identity on it (an account)
+   it is also the holder, and acts on their identity for the acts they approve by passkey; for those whose holder is
+   elsewhere it never does.
 3. **Run by its own admins**: its accounts, invitations and settings (0638, 0642).
 
-### What a server knows of someone whose identity it does not keep
+### What a server knows of someone who has not made it their device
 
 The workspaces it was given as their host, which it reads (0110), and so their device keys as members; the addresses
 and times of their devices' syncing; push wake tokens, where a phone asks it to wake others. Never their identity's
@@ -216,9 +231,9 @@ workspace goes only to their own devices, never to a host.
 
 ## What goes
 
-- **Browser seats for identities held on their person's own devices**: signing in from a browser by the app's approval (0170, its codes as 0172's
-  words), the seat's key and its vouch, *Approve a browser* and Settings › You ›
-  Add a device › A browser, the device's word for a browser (0473 W3).
+- **Browser seats**: signing in from a browser by the app's approval (0170, its codes as 0172's words), the seat's key
+  and its vouch, *Approve a browser* and Settings › You › Add a device › A browser, the device's word for a browser
+  (0473 W3). A browser reaches you only through a server that is your device.
 - **Browser-held keys**: present keys (0174 step 3), the identity made, sealed and recovered in a browser (`/join`,
   `/recover`, the vault), the identity sealed for another browser (0473 step 6), keys kept for a shared computer's tab
   (0173), the page's quiet signing for its seat.
@@ -256,25 +271,37 @@ workspace goes only to their own devices, never to a host.
   or kept sealed by their passkey (accounts there now: each person is asked to save theirs or seal it, at their next
   sign-in); an account deleted only on a rotation that continues its own log; move-in finished once whatever is
   retried; Move… back keeping only keys this device sees as yours.
-- **A browser on an account is a session, not a key**: it signs in with the account's passkey on the server's page, no
-  code, and works through the one device the person has there, the server. It has no key of its own: the server lists
-  each session, and ending one (on the page, or from any device of the person's) ends it at once.
+- **A server as one of your devices**: from Settings › You › Your servers, a server you paired with (0442) made a
+  device of yours, on the holder, after *confirm it is you*: vouched for like any device, its key bound to that server
+  and made there, the server's admins allowing it as they allow accounts (0642). It joins your settings workspace and
+  your workspaces as your device, and asks a passkey of you on its page, made with a one-time link the holder gives.
+  It never holds your identity's key and asks nothing of it: an act on your identity from it says which device holds.
+  Removing it is removing a device: revoked by the holder, it lets go of your settings and workspaces and ends every
+  session and passkey of yours there. A server that is your device can become your holder by Move… to it, and stop
+  being one by Move… back, staying your device.
+- **A browser is a session, not a key**, on a server that is your device (holding your identity or not): it signs in
+  with your passkey on the server's page, no code, and works through that device. It has no key of its own: the
+  server lists each session and passkey, and ending one (on the page, or from any device of yours) ends it at once;
+  a passkey added in a session goes with it.
 - **Membership**: spaces carried over to a new identity, places given back, keys revoked in a dispute, all as
   proposals to whoever may decide (H5, M5); operations and records counted per signer (H6, M15); a link's maker held
   back like any welcomer, and links a removed device made closed with it (H7); a dropped granter refused (M12); a cutoff
   kept on rejoining (M13); a group's link admitting only to the group (M14); `founded` only from someone who left.
 - **Said plainly**: where each workspace is kept, and that its servers read it; which members work through which
-  server; on a server's account page, that while it keeps your identity it can act as you, and how to leave it.
+  server; when a server is made your device, that it reads your settings and credentials and signs your work as you,
+  never your identity; on a server's account page, that while it keeps your identity it can act as you, and how to
+  leave it.
 
 ## What is lost
 
-- **A browser without the app, for an identity held on its person's own devices**, on any server. They use the app, on a computer or a
-  phone, or keep their identity on a server.
+- **A browser on a server that is not your device**: a browser works only through a server you made one of your
+  devices, never on one that only hosts your workspaces.
 - **The identity's line** as a backup or to paste: the recovery key is the backup.
 - **Changing your identity on a device that does not hold it**: it says which device does (later, perhaps, asking the
   holder to sign, confirmed there).
 - **Browser-only identities and seats there now** (no public use, merit over compatibility): on the release that ends
-  them, each is told to move to an account on that server or into the app, and a seat's own copies are let go of.
+  them, each is told to make that server one of their devices, move to an account there, or use the app, and a seat's own
+  copies are let go of.
 - **Without witnesses**, someone with a stolen holder's key freezes the identity until its person recovers, where today
   they take it over (M6).
 - **An account recovered by its email alone**: the server no longer keeps a recovery key it can use by itself. Someone
@@ -290,8 +317,9 @@ Each step a worktree and a merge of its own, the wiki's pages (*Working together
    log kept until one is heard (H2, H3, M3, M4).
 2. **The server as holder**: the signing route and its page, settings membership, passkeys listed and removed, keys at
    rest, the recovery key given or sealed (principle 1), move-in and Move… back (M1, M2, M8–M11); lending removed.
-3. **Devices only**: browsers on accounts as sessions; seats, present keys and browser identities removed, held keys no
-   longer made and seat keys revoked by their holders, with the release's telling (H1, H8, H9; M17). The held checks
+3. **Devices only**: servers made devices by their person's holder; browsers as sessions on a server that is your
+   device; then seats, present keys and browser identities removed, held keys no longer made and seat keys revoked by
+   their holders, with the release's telling (H1, H8, H9; M17). The held checks
    stay in the policy, so the rules version does not change.
 4. **No copies**: the identity's line retired (M18 with it); then witnesses, written up first.
 5. **Membership**: H5, H6, H7, M12–M15.

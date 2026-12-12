@@ -2,6 +2,8 @@
 
 > Amends [0655](0655-the-settings-key-said-by-your-computers.md) (a key said by no one of yours, never written over)
 > and [0206](0206-credentials-and-the-version-timing.md)'s credentials and 0442's servers sealed in your settings.
+> Amended by [0673](0673-every-setting-said-by-you.md): points 4 and 5, unsigned entries taken only while no time is
+> known, and signed again only in the pass that first says it.
 
 **Status: found in a review of the keys (2026-12-12); the owner's choice A ("A, and start fixes 1 and 2"); built.**
 
@@ -64,3 +66,8 @@ anything new, but 0655 left it two things.
   put back or take out a workspace's entry. Browsers do not check the signatures on what they open either.
 - A computer new to you reads the time from the store alone until it has seen it: a seat that takes it out there has it
   take unsigned entries until it says its own.
+- **Dated back (closed by 0673).** As built here, an unsigned entry dated before the time was taken, and signed again by
+  each computer on every pass: a seat could write a new credential or server under a name not yet used, dated before
+  the time, and have your computers take it and sign it as their own. Since 0673, once a time is known no unsigned entry
+  is taken, whatever its date, and entries are signed again only in the pass that first says the time. So a credential
+  a computer from before sealed offline before the first of yours updated, and synced after, is not taken.

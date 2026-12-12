@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { boxMessage } from '../src/settingsKeys.js';
 import { signer } from '../src/settingsSigned.js';
-import { keepTaken, readTaken, saidMessage, settingHash, signChanged, take, unsignedSaidBefore, type Judge, type Since } from '../src/settingsTaken.js';
+import { keepTaken, readTaken, saidMessage, settingHash, signChanged, take, unsignedSaid, type Judge, type Since } from '../src/settingsTaken.js';
 import { changeKeys, changeSealed, changeWorkspaces, changeYou, entriesText, readEntries, readSealed, readWorkspaces, readYou, type Kept } from '../src/you.js';
 
 const dirs: string[] = [];
@@ -114,14 +114,14 @@ describe('your settings, taken by your computers only from you (0673)', () => {
     expect(rolled.back.name).toEqual(readEntries(newer).name);
   });
 
-  it('takes your settings from before the time your computers sign every setting, and signs them again', () => {
+  it('takes unsigned settings only while no time your computers sign every setting from is known', () => {
     let t = write('', 'name', { value: 'Ada', at: 100 });
     t = write(t, 'theme', { value: { from: 'app' }, at: 600 });
-    // No time known yet: every one taken, as before.
+    // No time known yet: every one taken, as before; all of them signed again as the time is first said.
     expect(readYou(entriesText(take(t, {}, judge, { sealed: null, all: null }).entries))).toEqual({ name: 'Ada', theme: { from: 'app' } });
-    // Dated before it: taken; after it (a seat's, or a Kuraa from before 0673): not.
-    expect(readYou(entriesText(taken(t).entries))).toEqual({ name: 'Ada' });
-    expect(Object.keys(unsignedSaidBefore(t, 500))).toEqual(['name']);
+    expect(Object.keys(unsignedSaid(t))).toEqual(['name', 'theme']);
+    // A time known: none, whatever its date (a seat's dated before it; a Kuraa's from before 0673).
+    expect(readYou(entriesText(taken(t).entries))).toEqual({});
   });
 
   it('keeps a setting a computer of yours since removed signed, as this computer took it, signed again by it', () => {

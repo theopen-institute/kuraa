@@ -10,8 +10,8 @@
 // - A computer takes a setting only where a key of yours signed it; a credential or a server as 0661 says; the
 //   settings key's entries as their own proofs say (settingsKeys.ts); a workspace and its holder, unsigned, only as a
 //   seat says what it holds (0583): sealed by a browser of yours with the settings key, which no seat has, never taken
-//   out. Entries from before are taken until the time your computers sign every setting from (`settings-all-signed`, as
-//   0661's).
+//   out. Unsigned entries are taken only until a time your computers sign every setting from is known
+//   (`settings-all-signed`, as 0661's): the computer that first says it signs every one there was, once.
 // - Taken only from the store's last word, a seat could still hide a setting: write over it, dated later, or take it
 //   out of the file, or put back an older one of yours. So each computer keeps the settings it took (beside its keys,
 //   `settings-taken.json`), and takes the later of the store's, where it takes that, and the one it kept. Where the
@@ -99,11 +99,12 @@ export function verdictOf(name: string, k: Kept, j: Judge): Verdict {
   return ours(k.by, j) ? 'yours' : j.gone?.has(k.by) ? 'not' : 'unknown';
 }
 
-/** Whether a setting dated `at`, unsigned, is from before your computers signed it: taken, as before (0661, 0673). */
-const before = (name: string, at: number, since: Since) => {
-  const t = settingKind(name) === 'sealed' ? since.sealed : since.all;
-  return t === null || at < t;
-};
+/**
+ * Whether a setting, unsigned, is taken as from before your computers signed it: only while no time they sign from is
+ * known here (0661, 0673). Once one is, the first computer to say it signed again every one there was, and a seat could
+ * date one of its own before it, under a name none of yours used: none is taken, whatever its date.
+ */
+const before = (name: string, since: Since) => (settingKind(name) === 'sealed' ? since.sealed : since.all) === null;
 
 /**
  * Whether a setting is taken: signed by a key of yours; unsigned and from before; or, for a workspace and its holder,
@@ -113,7 +114,7 @@ export function taken(name: string, k: Kept, j: Judge, since: Since): boolean {
   const v = verdictOf(name, k, j);
   if (v === 'yours') return true;
   if (v !== 'unsigned') return false;
-  return before(name, k.at, since) || (settingKind(name) === 'held' && k.value !== null);
+  return before(name, since) || (settingKind(name) === 'held' && k.value !== null);
 }
 
 const later = (a: Kept, b: Kept) => (a.at !== b.at ? (a.at > b.at ? a : b) : stable(a) >= stable(b) ? a : b);
@@ -166,12 +167,15 @@ export function take(text: string, keptHere: Record<string, Kept>, j: Judge, sin
   return out;
 }
 
-/** The settings from before the time to sign every one again, as they are, dated after it (0673; 0661 for sealed ones). */
-export function unsignedSaidBefore(text: string, since: number): Record<string, Kept> {
+/**
+ * The unsigned settings, to be signed again as they are, dated after them (0673; 0661 for sealed ones): once, as the time
+ * your computers sign every setting from is first said, when all are from before.
+ */
+export function unsignedSaid(text: string): Record<string, Kept> {
   const out: Record<string, Kept> = {};
   for (const [name, k] of Object.entries(readEntries(text))) {
     const kind = settingKind(name);
-    if ((kind === 'said' || kind === 'held') && !k.sig && k.at < since) out[name] = k;
+    if ((kind === 'said' || kind === 'held') && !k.sig) out[name] = k;
   }
   return out;
 }

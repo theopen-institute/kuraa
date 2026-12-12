@@ -49,11 +49,15 @@ server only where a computer of yours signed it. Everything else in the store, t
    nor does an older one of yours put back win over the later one kept. Where the store has none, or an older one, the
    computer puts the one it kept back, as it was. A later one not taken is never written over: it may be a computer of
    yours this one does not know yet, or a Kuraa from before this.
-5. **Entries from before, until a time, as 0661's.** The first computer of yours to run this says in your store since
-   when your computers sign every setting (`settings-all-signed`, the time in its value, signed by it:
-   `kuraa-settings-all-signed`); each computer keeps the earliest it has seen (in `settings-signed.json`, beside 0661's).
-   An unsigned setting dated before it is taken, and signed again as it is by each computer as it reads your settings,
-   dated after it; one dated from then on is not. Where no time is known yet, unsigned settings are taken.
+5. **Entries from before, signed once.** The first computer of yours to run this says in your store since when your
+   computers sign every setting (`settings-all-signed`, the time in its value, signed by it:
+   `kuraa-settings-all-signed`); each computer keeps the earliest it has seen (in `settings-signed.json`, beside
+   0661's). In that pass alone (no time kept here, none said in the store by a computer of yours), it signs again every
+   unsigned setting there is, as it is, dated after it: all are from before. Once a time is known, here or in the store,
+   no unsigned setting is taken, whatever its date: a seat could date one of its own before the time, under a name none
+   of yours has used (a preference never set), where nothing in the merge competes with it, and a computer signing
+   everything dated before the time on every pass would sign it as its own. Where no time is known yet, unsigned
+   settings are taken. The same now holds for 0661's credentials and servers.
 6. **A key of yours removed.** A setting signed by a device since removed (cut or revoked) is no longer taken from the
    store; where a computer kept that same setting, taken while the key was yours, it signs it again as its own, so your
    name is not lost with the laptop that last set it.
@@ -79,7 +83,9 @@ server only where a computer of yours signed it. Everything else in the store, t
 - **Update your computers together.** A Kuraa from before this writes your settings unsigned. Once one of your computers
   runs this, a change made on one from before is not taken by the others until it runs this too (it stays on that
   one); nor is a change made in a browser through a seat from before this. Your phone counts as a computer: a change made
-  in the iPhone app before it has the update stays there.
+  in the iPhone app before it has the update stays there. A change a computer from before made offline before the first
+  of yours updated, and synced after, is not taken either, though dated before the time: unsigned, it cannot be told
+  from a seat's dated back. The same for 0661's credentials and servers.
 - **A browser's change may ask for the passkey.** Changing a setting in a browser on a server asks the person to confirm
   with their passkey where it was not used in the last few minutes, as a change to a workspace does (0174).
 - Each read of your settings on a computer checks a signature for each setting, and reads what it kept.

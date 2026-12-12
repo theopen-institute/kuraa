@@ -27,8 +27,8 @@ import { boxMessage } from './settingsKeys.js';
 import crypto from 'hypercore-crypto';
 import { changeBackups, changeKeys, changeSealed, changeServers, changeSettingsAllSigned, changeSettingsSigned, changeWorkspaces, changeYou, entriesText, MOST_BATCH, mergeYouFile, readBackups, readEntries, readKeys, readSealed, readServers, readSettingsAllSigned, readWorkspaces, readYou, YOU_FILE, type BackupChange, type Kept, type KeysChange, type SignEntry, type StoredBackup, type StoredKeys, type YouSettings } from './you.js';
 import type { KeyPair } from './keys.js';
-import { keepSignedSince, readSignedSince, signedSinceMessage, signer, sinceOf, storeSince, unsignedBefore, type Said } from './settingsSigned.js';
-import { allSignedMessage, allSinceOf, changedSaid, keepTaken, readTaken, saidMessage, settingHash, signChanged, signKept, storeAllSince, take, unsignedSaidBefore, type Judge, type Since } from './settingsTaken.js';
+import { keepSignedSince, readSignedSince, signedSinceMessage, signer, sinceOf, storeSince, unsignedSealed, type Said } from './settingsSigned.js';
+import { allSignedMessage, allSinceOf, changedSaid, keepTaken, readTaken, saidMessage, settingHash, signChanged, signKept, storeAllSince, take, unsignedSaid, type Judge, type Since } from './settingsTaken.js';
 import { NOT_CONFIRMED, type PresentSigner } from './peers/present.js';
 import { isHexKey, isSignature } from './peers/shapes.js';
 
@@ -506,18 +506,25 @@ export class YouKeeper {
       const before = await readFile(file, 'utf8').catch(() => '');
       const now = Date.now();
       const sign = (m: Buffer) => crypto.sign(m, s.signing.secretKey).toString('hex');
-      const since = await keepSignedSince(sinceOf(before, s.said, await readSignedSince(person)) ?? now, person);
-      const all = await keepSignedSince(allSinceOf(before, s.said, await readSignedSince(person, 'all')) ?? now, person, 'all');
+      const [keptSince, keptAll] = [await readSignedSince(person), await readSignedSince(person, 'all')];
+      const [there, thereAll] = [storeSince(before, s.said), storeAllSince(before, s.said)];
+      // The first pass to say each time (none known here, none said by a computer of yours there): every unsigned entry
+      // is from before, and is signed again, once. Never after, whatever its date: a seat's, dated back (0673).
+      const [firstSealed, firstAll] = [keptSince === null && there === null, keptAll === null && thereAll === null];
+      const since = await keepSignedSince(sinceOf(before, s.said, keptSince) ?? now, person);
+      const all = await keepSignedSince(allSinceOf(before, s.said, keptAll) ?? now, person, 'all');
       let after = before;
-      const there = storeSince(before, s.said);
       if (there === null || there > since) after = changeSettingsSigned(after, { since, by: s.said.me, sig: sign(signedSinceMessage(s.said.me, since)) }, now);
-      const thereAll = storeAllSince(after, s.said);
       if (thereAll === null || thereAll > all) after = changeSettingsAllSigned(after, { since: all, by: s.said.me, sig: sign(allSignedMessage(s.said.me, all)) }, now);
-      const old = unsignedBefore(after, since);
-      after = changeServers(changeSealed(after, { sealed: old.credentials }, now, s.sign), old.servers, now, s.sign);
-      const e = readEntries(after);
-      for (const [name, k] of Object.entries(unsignedSaidBefore(after, all))) e[name] = signKept(name, { value: k.value, at: Math.max(now, k.at + 1) }, s.signing);
-      after = entriesText(e);
+      if (firstSealed) {
+        const old = unsignedSealed(after);
+        after = changeServers(changeSealed(after, { sealed: old.credentials }, now, s.sign), old.servers, now, s.sign);
+      }
+      if (firstAll) {
+        const e = readEntries(after);
+        for (const [name, k] of Object.entries(unsignedSaid(after))) e[name] = signKept(name, { value: k.value, at: Math.max(now, k.at + 1) }, s.signing);
+        after = entriesText(e);
+      }
       // What this computer takes, kept here; what it kept put back.
       const t = take(after, await readTaken(owner, person), s.judge, { sealed: since, all });
       if (Object.keys(t.back).length) {

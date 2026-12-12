@@ -362,10 +362,13 @@ describe('your settings’ workspace (0205)', () => {
       e[key] = { value, at };
       writeFileSync(file, JSON.stringify(e));
     };
-    // From before: unsigned, taken while no time is known.
+    // From before: unsigned, taken while no time is known; signed again as the time is first said.
     write('credential:online/old', 'sealed-old', 1000);
+    write('email', 'ada@example.org', 1000);
     expect((await k.sealed())!.sealed).toEqual({ 'online/old': 'sealed-old' });
+    expect(await k.read()).toEqual({ email: 'ada@example.org' });
     await k.signAgain();
+    expect(JSON.parse(readFileSync(file, 'utf8')).email).toMatchObject({ value: 'ada@example.org', by: mine.publicKey.toString('hex') });
     const since = (await k.signedSince())!;
     expect(since).toBeGreaterThan(1000);
     expect(existsSync(join(folder, 'settings-signed.json'))).toBe(true);
@@ -376,7 +379,7 @@ describe('your settings’ workspace (0205)', () => {
     expect((await k.sealed())!.sealed).toEqual({ 'online/old': 'sealed-old', 'online/now': 'sealed-now' });
     expect(await k.servers()).toEqual({ ['ab'.repeat(32)]: 'sealed-server' });
     // Your settings themselves (0673): signed by this computer as it changes them.
-    expect(await k.change({ name: 'Ada', color: '#30a46c' })).toEqual({ name: 'Ada', color: '#30a46c' });
+    expect(await k.change({ name: 'Ada', color: '#30a46c' })).toEqual({ email: 'ada@example.org', name: 'Ada', color: '#30a46c' });
     expect(JSON.parse(readFileSync(file, 'utf8')).name).toMatchObject({ value: 'Ada', by: mine.publicKey.toString('hex') });
     // What it took, kept beside its keys (0673), as your settings are read.
     await k.signAgain();
@@ -393,11 +396,23 @@ describe('your settings’ workspace (0205)', () => {
     write('color', null, later);
     expect(await k.sealed()).toMatchObject({ sealed: { 'online/old': 'sealed-old', 'online/now': 'sealed-now' }, out: [] });
     expect(await k.servers()).toEqual({ ['ab'.repeat(32)]: 'sealed-server' });
-    expect(await k.read()).toEqual({ name: 'Ada', color: '#30a46c' });
+    expect(await k.read()).toEqual({ email: 'ada@example.org', name: 'Ada', color: '#30a46c' });
+    // A seat's new entries, unsigned, dated before the time, under names not yet used (0673): neither taken, nor signed
+    // again as this computer's.
+    write('credential:online/backdated', 'sealed-by-no-one', 1);
+    write('nameInFiles', false, 1);
+    expect((await k.sealed())!.sealed).not.toHaveProperty('online/backdated');
+    expect(await k.read()).not.toHaveProperty('nameInFiles');
+    await k.signAgain();
+    const after = JSON.parse(readFileSync(file, 'utf8'));
+    expect(after['credential:online/backdated'].value).toBe('sealed-by-no-one');
+    expect(after.nameInFiles).toEqual({ value: false, at: 1 });
+    expect((await k.sealed())!.sealed).not.toHaveProperty('online/backdated');
+    expect(await k.read()).not.toHaveProperty('nameInFiles');
     // Nor is the time moved by the store: this computer keeps the earliest it saw.
     write('settings-signed', null, later);
     write('settings-all-signed', null, later);
     expect(await k.signedSince()).toBe(since);
-    expect(await k.read()).toEqual({ name: 'Ada', color: '#30a46c' });
+    expect(await k.read()).toEqual({ email: 'ada@example.org', name: 'Ada', color: '#30a46c' });
   });
 });

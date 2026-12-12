@@ -7,7 +7,7 @@
 import './auth.css';
 import { browserSupportsWebAuthn, startAuthentication, startRegistration, type PublicKeyCredentialCreationOptionsJSON, type PublicKeyCredentialRequestOptionsJSON, type RegistrationResponseJSON } from '@simplewebauthn/browser';
 import { newRecoveryKey, parseRecoveryLine, recoveryLine, type RecoveryKey } from './recoveryKey.js';
-import { identityId, incept, keyFromSecret, newBox, newKey, openBox, PRF_SALT, rotate, seal, sealFor, sealingKey, sign, unlock, vouchFor, vouchMessage, vouchPresent, type Boxed, type KeyEvent, type KeyHex, type Unsealed } from './identity.js';
+import { identityId, incept, keyFromSecret, newKey, PRF_SALT, rotate, seal, sealingKey, unlock, vouchFor, vouchPresent, type KeyEvent, type Unsealed } from './identity.js';
 import { makeBrowserStorage } from '@kuraa-writer/feature-kit/storage';
 import { TAB_KEYS, openKeys } from './present.js';
 import { forgetSignedOut, forgetUnscoped, retired } from './signout.js';
@@ -132,11 +132,11 @@ function start(): void {
     el('h1', { textContent: `Sign in to ${server.name}` }),
     el('p', { className: 'muted', textContent: 'Kuraa, on this server: your workspaces here, as on a computer of your own.' }),
     el('label', { className: 'check' }, sharedBox, 'This is a shared or public computer'),
-    el('p', { className: 'muted', textContent: 'Nothing of yours is kept in this browser, you are signed out after 30 minutes unused or when the browser closes, and no passkey is left on this computer: use one on your phone or a security key, or approve this browser from the Kuraa app.' }),
+    el('p', { className: 'muted', textContent: 'Nothing of yours is kept in this browser, you are signed out after 30 minutes unused or when the browser closes, and no passkey is left on this computer: use one on your phone or a security key.' }),
     el('div', { className: 'stack' }, signIn, err),
     el('h2', { textContent: 'First time here?' }),
     el('div', { className: 'stack' },
-      button('I use the Kuraa app on my computer', pair, { testid: 'auth-pair' }),
+      button('I use the Kuraa app', fromApp, { testid: 'auth-pair' }),
       // An account here (0611, 0643): this server keeps the identity, and approves this browser itself.
       server.accounts ? button('I have an account here', byAccount, { testid: 'auth-account' }) : null,
       button('I have an invite link', join, { testid: 'auth-join' }),
@@ -144,51 +144,6 @@ function start(): void {
     el('hr'),
     el('p', { className: 'muted' }, 'Lost your passkey? ', button('Use your recovery key', recover, { link: true, testid: 'auth-recover' })),
   );
-}
-
-// --- Approved from the Kuraa app (or a browser signed in) --------------------
-//
-// Whoever approves it, this browser gets a key of its own for changes to the workspace (0174, step 3): it makes one
-// as it asks, which the identity vouches for: from the app approving it, or from a browser approving it that holds the
-// identity (someone who only uses browsers), which seals the identity for it too (for a one-time key it made), the
-// server passing it on unread (0473 M6: never the approving browser's own key). Then sealed by its passkey, as on
-// joining; where it cannot be (a shared computer, a passkey without PRF), kept for this tab alone.
-
-interface Approval {
-  state: string;
-  name?: string;
-  ask?: string;
-  options?: PublicKeyCredentialCreationOptionsJSON;
-  /** The app's word for this browser's key: whose, by which of their identity's keys, and its signature. */
-  present?: { id: string; name: string; personKey: string; proof: string } & KeyName;
-  /** Keys a browser approving this one sealed for it: the identity (0473 M6). */
-  keys?: Boxed;
-}
-
-/** The keys this browser is given by its approval, and (the app's) the key's vouch for its place, with the key's own. */
-interface Given {
-  keys: Unsealed;
-  vouch?: { key: string; proof: string; keyProof: string } & KeyName;
-}
-
-/** What this browser is among its person's devices, as their identity signed it where the app approved it (0550): passed back as given. */
-type KeyName = { keyName?: string; seat?: string; keyNameProof?: string };
-
-async function keysGiven(s: Approval, present: KeyHex, box: { privateKey: CryptoKey }): Promise<Given | null> {
-  const sealed = s.keys ? await openBox(box.privateKey, s.keys) : null;
-  // A page from before 0473 sealed its own present key: taken, as then.
-  if (sealed?.present) return { keys: { ...sealed, present: sealed.present } };
-  if (!s.present) return null;
-  const keyProof = await sign(vouchMessage(present.publicKey, s.present.id, s.present.name), present);
-  const identity = sealed?.identity && sealed.id === s.present.id ? { identity: sealed.identity } : {};
-  const { keyName, seat, keyNameProof } = s.present;
-  const named = keyName && keyNameProof ? { keyName, keyNameProof, ...(seat ? { seat } : {}) } : {};
-  return { keys: { v: 1, id: s.present.id, ...identity, present: present.secretKey }, vouch: { key: present.publicKey, proof: s.present.proof, keyProof, ...named } };
-}
-
-/** Signed in: the app's word for this browser's key given to its place, so it signs changes from here. */
-async function adopt(given: Given | null): Promise<void> {
-  if (given?.vouch) await call('/present', given.vouch);
 }
 
 /** Keys kept for this tab alone (0173: the seat's tab storage), where they cannot be sealed. */
@@ -221,20 +176,20 @@ interface AskShown {
 interface Approved { code: string; person?: string }
 
 /** What signing a browser in by an account answers: as a pairing approved, signed in with that passkey. */
-interface AccountPaired { state: 'account' | 'signed-in'; name: string; credential: string; present?: Approval['present'] }
+interface AccountSignedIn { state: 'account' | 'signed-in'; name: string; credential: string }
 
 /** A code as shown to be read and typed: six digits in two groups of three (0694). */
 const shownCode = (code: string) => `${code.slice(0, 3)} ${code.slice(3)}`;
 
 /** An account's passkey used: `app`, an app's ask approved by it; `pair`, this browser signed in by it. */
-async function accountPasskeyUsed<T>(extra: { app?: string; pair?: string }): Promise<T> {
+async function accountPasskeyUsed<T>(extra: { app?: string; browser?: true; shared?: boolean }): Promise<T> {
   const { challenge, options } = await accountCall<{ challenge: string; options: PublicKeyCredentialRequestOptionsJSON }>('/passkey/use', extra.app ? { ask: extra.app } : {});
   const response = await startAuthentication({ optionsJSON: options });
   return accountCall<T>('/passkey/used', { challenge, response, ...extra });
 }
 
 /** An account's passkey made by an address proved: a new account (with its name), a passkey lost, or a move here. */
-async function accountPasskeyMade<T>(proof: string, name: string | null, extra: { app?: string; pair?: string; recovery?: string }): Promise<T> {
+async function accountPasskeyMade<T>(proof: string, name: string | null, extra: { app?: string; browser?: true; recovery?: string }): Promise<T> {
   const { challenge, options } = await accountCall<{ challenge: string; options: PublicKeyCredentialCreationOptionsJSON }>('/passkey/new', { proof });
   const response = await createPasskey(options);
   return keptOrForgotten(options, response, () => accountCall<T>('/passkey/made', { challenge, response, proof, ...(name ? { name } : {}), ...extra }));
@@ -513,72 +468,20 @@ function invited(name: string): void {
 /** Settings › You › Add a device… › A browser, on a server, in the Kuraa app (0502): this server's address, never its code. */
 const appLink = (): string => `kuraa://settings?section=you&open=add-browser&server=${encodeURIComponent(location.origin)}`;
 
-/** How long a code is shown before a new one: short of the two minutes the server approves one for, to be typed. */
-const CODE_SHOWN_MS = 100_000;
-
-function pair(): void {
-  const err = errorLine();
-  show(el('h1', { textContent: 'Approve this browser' }), el('p', { className: 'muted', textContent: 'Getting a code…' }), err);
-  void (async () => {
-    // This browser's own key, and a one-time key for keys to be sealed for it: only their public halves are sent.
-    const present = await newKey();
-    const box = await newBox();
-    const { id, code } = await call<{ id: string; code: string }>('/pair', { shared, present: present.publicKey, box: box.publicKey });
-    show(
-      el('h1', { textContent: 'Approve this browser' }),
-      el('p', {}, 'In the Kuraa app on your computer, open ', el('strong', { textContent: 'Settings › You › Add a device… › A browser, on a server' }), ', and give it this server’s address and this code:'),
-      el('p', { className: 'key', textContent: location.origin }),
-      el('div', { className: 'code', textContent: code, dataset: { testid: 'auth-code' } }),
-      // Where the app is on this computer, a link opens it there (0502), this server's address filled in: the code is
-      // never in it, typed by the person, and the app asks them to approve, naming the server.
-      el('p', {}, el('a', { href: appLink(), textContent: 'Open it in the Kuraa app', dataset: { testid: 'auth-open-app' } }), ' (on this computer), then type the code there.'),
-      el('p', { className: 'muted', textContent: 'Signed in here in another browser already? Approve this one from there: your name › Approve a browser.' }),
-      el('p', { className: 'muted', textContent: 'Waiting for your approval… A new code shows every two minutes. No one from Kuraa will ever ask you for this code: type it only in your own Kuraa app, now.' }),
-      err,
-      button('Back', start, { link: true }),
-    );
-    // Asked after every second and a half; less often while the server says too often, or cannot be reached, rather
-    // than the code given up.
-    let wait = 1500;
-    // A code is approved only while it is young (0454: approvals said plainly); a new one shown before it is too old.
-    const shown = Date.now();
-    for (;;) {
-      await new Promise((r) => setTimeout(r, wait));
-      if (!document.body.contains(err)) return;
-      const s = await call<Approval>(`/pair/${id}`).catch((e: Error & { status?: number }) => (e.status === undefined || e.status === 429 ? 'again' as const : e));
-      if (s === 'again') {
-        wait = Math.min(wait * 2, 30_000);
-        continue;
-      }
-      if (s instanceof Error) {
-        err.textContent = s.message;
-        return;
-      }
-      wait = 1500;
-      // A new code, the old one withdrawn first (0473 L12): unless it was approved meanwhile, which is then taken.
-      if (s.state === 'waiting' && Date.now() - shown > CODE_SHOWN_MS) {
-        const withdrawn = await call(`/pair/${id}`, undefined, 'DELETE').then(() => true, (e: Error & { status?: number }) => e.status !== 409);
-        if (withdrawn) return pair();
-        continue;
-      }
-      if (s.state !== 'signed-in' && !(s.state === 'approved' && s.options)) continue;
-      return approved(id, s, present, box);
-    }
-  })().catch((e: Error) => {
-    err.textContent = e.message;
-  });
-}
-
-/** Approved (by the app, or a browser): signed in for this visit on a shared computer, else a passkey made. */
-async function approved(id: string, s: Approval, present: KeyHex, box: { privateKey: CryptoKey }): Promise<void> {
-  const given = await keysGiven(s, present, box);
-  // A shared computer: approved is signed in, with no passkey made here (0173); its keys kept for this tab.
-  if (s.state === 'signed-in') {
-    await adopt(given);
-    if (given) await keepForTab(given.keys);
-    return intoApp();
-  }
-  return makePasskey(id, s.name ?? '', s.options!, given);
+/**
+ * Someone with the Kuraa app (0702): this browser signs in once the app, on the device keeping their identity, has
+ * made this server one of their devices, and given a link that makes a passkey here. Where the app is on this
+ * computer, a link opens it there (0502), this server's address filled in.
+ */
+function fromApp(): void {
+  show(
+    el('h1', { textContent: `Use ${server.name} from this browser` }),
+    el('p', {}, 'In the Kuraa app, on the device keeping your identity, open ', el('strong', { textContent: 'Settings › You › Add a device… › A browser, on a server' }), ' and give it this server’s address:'),
+    el('p', { className: 'key', textContent: location.origin }),
+    el('p', {}, el('a', { href: appLink(), textContent: 'Open it in the Kuraa app', dataset: { testid: 'auth-open-app' } }), ' (on this computer).'),
+    el('p', { className: 'muted', textContent: 'It makes this server one of your devices, and gives you a link: open it in this browser to make a passkey here. If you run the server, or are one of its admins, it is under Settings › You › Your servers there.' }),
+    button('Back', start, { link: true }),
+  );
 }
 
 // --- An account here (0611) -------------------------------------------------
@@ -591,14 +494,14 @@ async function approved(id: string, s: Approval, present: KeyHex, box: { private
 function byAccount(): void {
   const err = errorLine();
   const use = button('Sign in with my passkey', () => undefined, { primary: true, testid: 'auth-account-passkey' });
-  use.onclick = busy(use, err, () => signedInByAccount((pair) => accountPasskeyUsed<AccountPaired>({ pair })));
+  use.onclick = busy(use, err, () => signedInByAccount(() => accountPasskeyUsed<AccountSignedIn>({ browser: true, shared })));
   const byAddress = button('No passkey on this device? Use your email address', () => byEmail({
     heading: 'A passkey for your account',
     about: `A passcode is mailed to your account’s address, and you make a passkey for it on this device.`,
     back: byAccount,
     then: async (p) => {
       if (!p.account) throw new Error(`There is no account at this address on ${server.name}. Make one in the Kuraa app, or with the link in your invitation.`);
-      await signedInByAccount((pair) => accountPasskeyMade<AccountPaired>(p.proof, null, { pair }));
+      await signedInByAccount(() => accountPasskeyMade<AccountSignedIn>(p.proof, null, { browser: true }));
     },
   }), { link: true, testid: 'auth-account-email' });
   show(
@@ -611,41 +514,10 @@ function byAccount(): void {
   );
 }
 
-/**
- * This browser signed in by its account: a pairing asked for just before (its own key, and a one-time key for keys to
- * be sealed for it, as when the app approves it), approved by the account's passkey in `by`; then its keys sealed by
- * that passkey, or kept for this tab on a shared computer.
- */
-async function signedInByAccount(by: (pair: string) => Promise<AccountPaired>): Promise<void> {
-  const present = await newKey();
-  const box = await newBox();
-  const { id } = await call<{ id: string }>('/pair', { shared, present: present.publicKey, box: box.publicKey });
-  const s = await by(id);
-  const given = await keysGiven({ state: s.state, present: s.present }, present, box);
-  await adopt(given);
-  if (s.state === 'signed-in') {
-    if (given) await keepForTab(given.keys);
-    return intoApp();
-  }
-  if (given) return lockKeys(s.credential, given.keys, intoApp);
+/** This browser signed in by its account's passkey, used or made in `by` (0702: no code, no keys of its own). */
+async function signedInByAccount(by: () => Promise<AccountSignedIn>): Promise<void> {
+  await by();
   intoApp();
-}
-
-function makePasskey(pairing: string, name: string, options: PublicKeyCredentialCreationOptionsJSON, given: Given | null): void {
-  const err = errorLine();
-  const make = button('Make a passkey', () => undefined, { primary: true, testid: 'auth-make-passkey' });
-  make.onclick = busy(make, err, async () => {
-    const response = await createPasskey(options);
-    const { credential } = await keptOrForgotten(options, response, () => call<{ credential: string }>(`/pair/${pairing}/passkey`, { response }));
-    await adopt(given);
-    if (given) return lockKeys(credential, given.keys, intoApp);
-    intoApp();
-  });
-  show(
-    el('h1', { textContent: `Approved, ${name}` }),
-    el('p', { textContent: 'Now make a passkey for this server: your device keeps it, and signs you in with your fingerprint, face or screen lock from now on.' }),
-    el('div', { className: 'stack' }, make, err),
-  );
 }
 
 // --- Joining from an invite link (someone who only uses a browser) -----------
@@ -846,60 +718,6 @@ async function account(note = ''): Promise<void> {
     if (me.kind !== 'held') await keysFor(credential, me.seat, err);
     await account();
   });
-  const code = el('input', { id: 'code', placeholder: 'maple guitar sunset ocean', autocomplete: 'off', dataset: { testid: 'auth-approve-code' } });
-  const approve = button('Approve', () => undefined, { testid: 'auth-approve' });
-  // The browser asking, said before it is approved (0473 W4): its kind and system, and how long ago it asked.
-  const asking = el('div', { className: 'stack', hidden: true, role: 'alertdialog', dataset: { testid: 'auth-approve-asking' } });
-  const stopAsking = () => {
-    asking.hidden = true;
-    asking.replaceChildren();
-  };
-  type Ask = { browser?: string; waited?: number; box: string | null; present: string | null; vouch?: { id: string; name: string; personKey: string } | null };
-  approve.onclick = busy(approve, err, async () => {
-    stopAsking();
-    const asked = await call<Ask>('/approve-here/ask', { code: code.value }).catch(unconfirmed);
-    if (!asked) return;
-    const minutes = Math.max(0, Math.round((asked.waited ?? 0) / 60_000));
-    const yes = button('Approve it', () => undefined, { primary: true, testid: 'auth-approve-yes' });
-    yes.onclick = busy(yes, err, () => approveAsked(asked));
-    asking.replaceChildren(
-      el('p', { textContent: `${asked.browser || 'A browser'} asks to be signed in as you (${minutes ? `${minutes} minute${minutes === 1 ? '' : 's'} ago` : 'just now'}).` }),
-      el('p', { className: 'muted', textContent: 'Approve it only if it is a browser you are using now, showing this code.' }),
-      el('div', { className: 'row' }, yes, button('Not mine', () => {
-        stopAsking();
-        code.value = '';
-      }, { testid: 'auth-approve-no' })),
-    );
-    asking.hidden = false;
-    yes.focus();
-  });
-  async function approveAsked(asked: Ask) {
-    // Where your identity is in this browser (you use only browsers): it vouches for that browser's own key, and is
-    // sealed for it, so it changes the workspace as this one does (0473 M6). This browser's own key is never given:
-    // signing one out revokes nothing of the other's. Where your identity is in the Kuraa app, the app approves it.
-    const { box, present, vouch } = asked;
-    let keys: Boxed | null = null;
-    let proof: string | null = null;
-    let why = '';
-    if (box && present && vouch && me.kind !== 'held') {
-      try {
-        const mine = await openKeys(makeBrowserStorage({ scope: me.seat, shared: false }).tab);
-        const identity = mine.identity ? await keyFromSecret(mine.identity) : null;
-        if (!identity) why = 'your identity is in the Kuraa app, not this browser';
-        else if (identity.publicKey !== vouch.personKey || mine.id !== vouch.id) why = 'your identity has changed since this server last heard: sign in again here first';
-        else {
-          proof = await sign(vouchMessage(present, vouch.id, vouch.name), identity);
-          keys = await sealFor(box, { v: 1, id: mine.id, identity: mine.identity });
-        }
-      } catch (e) {
-        why = (e as Error).message;
-      }
-    }
-    if (!(await call('/approve-here', { code: code.value, ...(keys && proof ? { keys, present: { proof } } : {}) }).then(() => true, unconfirmed))) return;
-    code.value = '';
-    stopAsking();
-    err.textContent = keys ? 'Approved, with a key of its own: that browser can make its passkey now.' : `Approved: that browser can make its passkey now. It has no key for changing the workspace${why ? ` (${why})` : ''}: approve it from the Kuraa app for one.`;
-  }
   // What was kept in this browser for them goes too (0173).
   // A present key kept for this tab alone revoked by its own word as it goes, as the app's Sign out does (0473 L8).
   const out = button('Sign out', () => void retired(makeBrowserStorage({ scope: me.seat, shared: false }).tab)
@@ -916,20 +734,14 @@ async function account(note = ''): Promise<void> {
     ))),
     // Not on a shared computer, where the next person at it could add theirs, or approve their own browser: the server
     // refuses them there too.
-    me.shared ? el('p', { className: 'muted', textContent: 'Signed in as on a shared computer: add or remove passkeys, and approve other browsers, from a computer or phone of your own.' })
+    me.shared ? el('p', { className: 'muted', textContent: 'Signed in as on a shared computer: add or remove passkeys from a computer or phone of your own.' })
       : open ? add
-        : el('div', { className: 'stack' }, el('p', { className: 'muted', textContent: 'To add or remove a passkey, or approve another browser, confirm it’s you with your passkey.' }), confirm),
+        : el('div', { className: 'stack' }, el('p', { className: 'muted', textContent: 'To add or remove a passkey, confirm it’s you with your passkey.' }), confirm),
     // An identity this server kept (0170), taken into the browser with the recovery key (0174, step 2).
     ...(me.kind === 'held' ? [
       el('h2', { textContent: 'Your identity' }),
       el('p', { className: 'muted', textContent: 'This server keeps your identity, so whoever runs it could change who is in your workspaces in your name. Take it into your browser with your recovery key: it never comes here.' }),
       button('Take it into my browser', () => recover({ heading: 'Take your identity into your browser', about: 'Your recovery key stays in this browser. Afterwards your keys are locked by your passkey, and this server cannot change who is in a workspace in your name. You are signed out everywhere, and make a new passkey.' }), { testid: 'auth-take-identity' }),
-    ] : []),
-    ...(open ? [
-      el('h2', { textContent: 'Approve a browser' }),
-      el('p', { className: 'muted', textContent: 'Signing in on another browser? Choose “I use the Kuraa app” there, and enter the code it shows here.' }),
-      el('div', { className: 'row' }, code, approve),
-      asking,
     ] : []),
     err,
     el('hr'),

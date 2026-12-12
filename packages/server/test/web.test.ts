@@ -1,7 +1,7 @@
 // A server's web side (0170): signing in from a browser, to a seat of one's own. Passkeys from a software
 // authenticator (softAuthenticator.ts), as a browser would answer; the server's own page's origin on every request
 // that changes something, as a browser sends it.
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
@@ -205,7 +205,7 @@ describe('a server’s web side (0170)', () => {
     expect(await shared.text()).toContain('export const shared');
   });
 
-  it('signs in someone with the Kuraa app, approved from it, to a seat holding what they read', async () => {
+  it('signs in someone with the Kuraa app, who made the server one of their devices (0702), to a seat holding what they read', async () => {
     const { h: a, person: ada } = await desktop('Ada');
     const s = await server();
     const w = await joinServer(await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), s.data);
@@ -224,52 +224,38 @@ describe('a server’s web side (0170)', () => {
     expect(page.headers.get('location')).toBe('/auth/');
     expect((await browser.call('/auth/api/info')).body).toMatchObject({ name: 'Test server', domain: 'localhost', key: s.key, signedIn: false });
 
-    // The page asks for a code; Cy's app (her host, with her identity here) asks which server and key, then approves.
-    const pair = await browser.call<{ id: string; code: string }>('/auth/api/pair', {});
-    // Four words (0172), typed however: in capitals by hyphens, or each by its first four letters.
-    expect(pair.body.code).toMatch(/^[a-z]+( [a-z]+){3}$/);
+    // Cy's app (her host, with her identity here) makes the server one of her devices by its address (0702): its seat's
+    // key vouched for as hers, and a link, good once, that makes a passkey in the browser it is opened in.
     process.env.KURAA_PERSON = cyFile;
-    const short = await api(c, '/api/person/server/ask', { address: s.origin, code: pair.body.code.split(' ').slice(0, 3).join(' ') });
-    expect(short.status).toBe(400);
-    expect(((await short.json()) as { error: string }).error).toContain('4 words');
-    const ask = (await (await api(c, '/api/person/server/ask', { address: s.origin, code: pair.body.code.toUpperCase().replace(/ /g, '-') })).json()) as { name: string; key: string; server: string; you: string };
-    expect(ask).toMatchObject({ name: 'Test server', domain: 'localhost', server: s.key, you: 'Cy' });
-    expect((await browser.call<{ state: string }>(`/auth/api/pair/${pair.body.id}`)).body.state).toBe('waiting');
-    const prefixes = pair.body.code.split(' ').map((w) => w.slice(0, 4)).join(' ');
-    expect((await api(c, '/api/person/server/approve', { address: s.origin, code: prefixes, key: ask.key })).status).toBe(200);
-    // Approved: the browser makes its passkey, and is signed in.
-    const approved = await browser.call<{ state: string; options: never; name: string }>(`/auth/api/pair/${pair.body.id}`);
-    expect(approved.body).toMatchObject({ state: 'approved', name: 'Cy' });
-    const made = await browser.call(`/auth/api/pair/${pair.body.id}/passkey`, { response: browser.passkeys.create(approved.body.options, s.origin) });
+    const device = await api(c, '/api/person/server/device', { address: s.origin });
+    expect(device.status).toBe(201);
+    const { link, name: serverName } = (await device.json()) as { link: string; name: string };
+    expect(serverName).toBe('Test server');
+    expect(link.startsWith(`${s.origin}/auth/device#`)).toBe(true);
+    const token = link.split('#')[1]!;
+    const asked = await browser.call<{ ask: string; options: never; name: string }>('/auth/api/device', { token });
+    expect(asked.body.name).toBe('Cy');
+    const made = await browser.call('/auth/api/device/finish', { ask: asked.body.ask, response: browser.passkeys.create(asked.body.options, s.origin) });
     expect(made.status).toBe(200);
     expect(made.headers.get('set-cookie')).toMatch(/^__Host-kuraa=[0-9a-f]{16}\.[A-Za-z0-9_-]{43}; Path=\/; HttpOnly; Secure; SameSite=Lax/);
-    // A code is good once.
-    const again = await api(c, '/api/person/server/ask', { address: s.origin, code: pair.body.code });
-    expect(again.status).toBe(404);
+    // A link is good once.
+    expect((await new Browser(s.origin).call('/auth/api/device', { token })).status).toBe(404);
+    // Her seat's key is hers as a device is (0702): unmarked, not a key a server holds.
+    const seatKey = (await s.web!.seats.key(s.web!.seats.byPerson(cy.id)!.id)).publicKey.toString('hex');
+    expect((await s.web!.seats.vouched(s.web!.seats.byPerson(cy.id)!.id))?.held).toBeUndefined();
 
-    // A device of Cy's without her identity's key (0473 W3) approves another browser into her place here, by its own
-    // key, vouched for: said so, and the place's key the same.
+    // A device of Cy's without her identity's key makes no server hers: the device keeping it does.
     const personKeysNow = await personKeys();
-    const deviceOf = async (who: Person, name: string) => {
-      const file = join(tmp('person'), 'person.json');
-      const key = crypto.keyPair();
-      await keepVouched(personKeysNow.vouchFor(who, key.publicKey.toString('hex'), name), { key, pending: true }, file);
-      return file;
-    };
-    process.env.KURAA_PERSON = await deviceOf(cy, 'Laptop');
-    const second = new Browser(s.origin);
-    const pair2 = await second.call<{ id: string; code: string }>('/auth/api/pair', {});
-    const ask2 = (await (await api(c, '/api/person/server/ask', { address: s.origin, code: pair2.body.code })).json()) as { key: string; byDevice?: boolean };
-    expect(ask2).toMatchObject({ key: ask.key, byDevice: true });
-    const byDevice = await api(c, '/api/person/server/approve', { address: s.origin, code: pair2.body.code, key: ask2.key });
-    expect(await byDevice.json()).toEqual({ ok: true, byDevice: true });
-    expect((await second.call<{ state: string; name: string }>(`/auth/api/pair/${pair2.body.id}`)).body).toMatchObject({ state: 'approved', name: 'Cy' });
-    // Ada has no place here: her device is asked for her identity's line (428), the first sign-in being her identity's.
-    process.env.KURAA_PERSON = await deviceOf(ada, 'Phone');
-    const pair3 = await new Browser(s.origin).call<{ id: string; code: string }>('/auth/api/pair', {});
-    const first = await api(c, '/api/person/server/ask', { address: s.origin, code: pair3.body.code });
-    expect(first.status).toBe(428);
-    expect(await first.json()).toMatchObject({ needIdentity: true, error: expect.stringContaining('first sign-in') });
+    const phoneFile = join(tmp('person'), 'person.json');
+    const phoneKey = crypto.keyPair();
+    await keepVouched(personKeysNow.vouchFor(cy, phoneKey.publicKey.toString('hex'), 'Phone'), { key: phoneKey, pending: true }, phoneFile);
+    process.env.KURAA_PERSON = phoneFile;
+    const fromPhone = await api(c, '/api/person/server/device', { address: s.origin });
+    expect(fromPhone.status).toBe(409);
+    expect(((await fromPhone.json()) as { error: string }).error).toContain('kept on another device');
+    // Nor is a code approved any more: the page's code and the app's approval are gone (0702).
+    expect((await browser.call('/auth/api/pair', {})).status).toBe(404);
+    expect((await fetch(`${s.origin}/auth/api/approve/maple-guitar-sunset-ocean`)).status).not.toBe(200);
     process.env.KURAA_PERSON = cyFile;
 
     // Signed in: the app, its page saying who; her seat holds the workspace, copied from the server's, with the plan.
@@ -289,53 +275,25 @@ describe('a server’s web side (0170)', () => {
     expect(tree.map((f) => f.path)).toContain('notes.md');
     // Her seat is one of her computers, to Ada.
     await until(async () => (await a.host.peers!.status()).devices.some((d) => d.person === 'Cy' && d.name === 'On Test server'), 20_000, 'Cy’s seat, on Ada’s computer');
-    // Her seat's vouch is in the workspace's records, for Ada (or anyone in it) to read (0453, C1): with it alone, a code
-    // of Ada's own approves nothing, as the approval signs this server and this code.
+    // Her seat's vouch is in the workspace's records, for Ada (or anyone in it) to read.
     const records = await a.host.peers!.node.identity.records();
-    const vouch = records.find((r) => r.kind === 'vouch' && r.person === cy.id && r.subject === ask.key)!;
-    expect(vouch).toBeTruthy();
-    const replayed = { id: cy.id, name: vouch.name, personKey: vouch.personKey, proof: vouch.proof, held: true, events: records.filter((r) => r.kind === 'key-event' && r.subject === cy.id).map((r) => r.event) };
-    const mallory = new Browser(s.origin);
-    const mp = await mallory.call<{ id: string; code: string }>('/auth/api/pair', {});
-    const approveAs = (body: unknown) => fetch(`${s.origin}/auth/api/approve/${mp.body.code.replace(/ /g, '-')}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-    expect((await approveAs({ vouched: replayed })).status).toBe(400);
-    expect((await approveAs({ vouched: replayed, approval: '0'.repeat(128) })).status).toBe(400);
-    expect((await mallory.call<{ state: string }>(`/auth/api/pair/${mp.body.id}`)).body.state).toBe('waiting');
-    // Nor does a code of one's own tell whom the server has in, or their seat's key (0453, L1): only an identity's own
-    // word for that code does.
-    const told = (await (await fetch(`${s.origin}/auth/api/approve/${mp.body.code.replace(/ /g, '-')}?person=${cy.id}`)).json()) as { key?: string; code?: string };
-    expect(told.key).toBeUndefined();
-    expect(told.code).toMatch(/^[0-9a-f]{64}$/);
-    expect((await approveAs({ who: { person: cy.id, personKey: vouch.personKey, proof: '0'.repeat(128) } })).status).toBe(403);
-    // A code over two minutes old is approved by no one (0454): one someone was sent has aged by the time it is typed.
-    const realNow = Date.now.bind(Date);
-    const later = vi.spyOn(Date, 'now').mockImplementation(() => realNow() + 3 * 60_000);
-    try {
-      const old = await fetch(`${s.origin}/auth/api/approve/${mp.body.code.replace(/ /g, '-')}`);
-      expect(old.status).toBe(410);
-      expect(((await old.json()) as { error: string }).error).toContain('more than two minutes old');
-      expect((await approveAs({ vouched: replayed })).status).toBe(410);
-    } finally {
-      later.mockRestore();
-    }
+    expect(records.find((r) => r.kind === 'vouch' && r.person === cy.id && r.subject === seatKey)).toBeTruthy();
     // No owner's features in a seat; no workspace made there.
     expect((await browser.call('/hub/api/settings')).status).toBe(403);
     expect((await browser.call('/hub/api/workspaces', { kind: 'new', name: 'Mine' })).status).toBe(403);
 
-    // Her seat's key is held by the server (0174): marked in the vouch her app made, and in its own word. Once the
-    // workspace is judged by rules 14 (Ada's computer, the owner's, says so), it changes nothing about the workspace.
+    // Her seat is a device of hers (0702), not a key the server holds (0174): it changes who reads what, as her phone would.
     const wid = list[0]!.id;
-    await until(async () => (await browser.call<{ held?: boolean }>(`/w/${wid}/api/rules`)).body.held === true, 30_000, 'Cy’s seat held, under rules 14');
-    const refused = await browser.call<{ error: string }>(`/w/${wid}/api/audience`, { path: 'notes.md', audience: [ada.id, cy.id].sort() });
-    expect(refused.status).toBe(403);
-    expect(refused.body.error).toContain('Do this in the Kuraa app');
+    const audience = [ada.id, cy.id].sort();
+    const changed = await browser.call(`/w/${wid}/api/audience`, { path: 'notes.md', audience });
+    expect(changed.status, JSON.stringify(changed.body)).toBe(200);
     // Her edits still count, as hers: they reach Ada's computer.
     expect((await browser.call(`/w/${wid}/api/files`, { path: 'from-the-server.md', content: '# From the server\n' })).status).toBe(201);
     await until(async () => ((await (await api(a, '/api/tree')).json()) as { files: { path: string }[] }).files.some((f) => f.path === 'from-the-server.md'), 30_000, 'Cy’s edit on Ada’s computer');
 
     // From this server's page alone: a request from another origin, or none, changes nothing.
     expect((await browser.call('/hub/api/workspaces', { kind: 'new', name: 'X' }, { origin: 'https://evil.example' })).status).toBe(403);
-    expect((await browser.call('/auth/api/pair', {}, { origin: null })).status).toBe(403);
+    expect((await browser.call('/auth/api/signout-others', {}, { origin: null })).status).toBe(403);
 
     // Another browser: her passkey (the first browser's, synced) signs in there.
     const other = new Browser(s.origin);
@@ -353,98 +311,16 @@ describe('a server’s web side (0170)', () => {
     expect(kin.headers.get('set-cookie')).toMatch(/SameSite=Lax$/);
     expect((await kiosk.call<string>('/')).body).toContain(`&quot;seat&quot;:&quot;${seat}&quot;,&quot;shared&quot;:true,&quot;keys&quot;:true}`);
     expect((await kiosk.call('/auth/api/me')).body).toMatchObject({ seat, shared: true });
-    // Approved from the app, a shared computer is signed in at once: no passkey made on it.
-    const library = new Browser(s.origin);
-    // Its own key for changes to the workspace (0174, step 3), made as it asks, and a one-time key for keys sealed for it.
-    const libraryKey = await web.newKey();
-    const lp = await library.call<{ id: string; code: string }>('/auth/api/pair', { shared: true, present: libraryKey.publicKey, box: (await web.newBox()).publicKey });
-    const lask = (await (await api(c, '/api/person/server/ask', { address: s.origin, code: lp.body.code })).json()) as { key: string; present: string };
-    expect(lask.present).toBe(libraryKey.publicKey);
-    // Named as the app calls it among her devices (0550), signed by her identity with its vouch.
-    expect((await api(c, '/api/person/server/approve', { address: s.origin, code: lp.body.code, key: lask.key, name: 'A library computer, on the server' })).status).toBe(200);
-    const lin = await library.call<{ state: string; options?: unknown; present: { id: string; name: string; personKey: string; proof: string; keyName: string; seat: string; keyNameProof: string } }>(`/auth/api/pair/${lp.body.id}`);
-    expect(lin.body).toMatchObject({ state: 'signed-in', name: 'Cy', present: { id: cy.id, name: 'Cy', keyName: 'A library computer, on the server', seat: lask.key } });
-    expect(lin.body.options).toBeUndefined();
-    expect(lin.headers.get('set-cookie')).toMatch(/SameSite=Lax$/);
-    expect((await library.call('/auth/api/me')).body).toMatchObject({ seat, shared: true });
-    // Its pairing is spent.
-    expect((await library.call(`/auth/api/pair/${lp.body.id}`)).status).toBe(404);
-    // The app's word for its key, with the key's own: Cy's from now on. Another key's word for it: refused. And
-    // another key than the one its approval named: a shared computer keeps only its own.
-    const keyProof = await web.sign(web.vouchMessage(libraryKey.publicKey, cy.id, 'Cy'), libraryKey);
-    const stranger = await web.newKey();
-    expect((await library.call('/auth/api/present', { key: stranger.publicKey, proof: lin.body.present.proof, keyProof: await web.sign(web.vouchMessage(stranger.publicKey, cy.id, 'Cy'), stranger) })).status).toBe(403);
-    expect((await library.call('/auth/api/present', { key: libraryKey.publicKey, proof: lin.body.present.proof, keyProof: await web.sign(web.vouchMessage(libraryKey.publicKey, cy.id, 'Cy'), await web.newKey()) })).status).toBe(400);
-    const { keyName, seat: within, keyNameProof } = lin.body.present;
-    expect((await library.call('/auth/api/present', { key: libraryKey.publicKey, proof: lin.body.present.proof, keyProof, keyName, seat: within, keyNameProof })).status).toBe(200);
-    expect((await library.call('/auth/api/vault')).body).toMatchObject({ present: [libraryKey.publicKey] });
-    // A change to who reads what, from her seat: no longer refused, but signed in that browser by its key.
-    await until(async () => (await library.call<{ present?: boolean }>(`/w/${wid}/api/rules`)).body.present === true, 30_000, 'Cy’s present key signing');
-    // Its name and seat reach her computer with its vouch, not only her settings (0550).
-    let seen = '';
-    await until(async () => {
-      const me = (await (await api(c, '/api/person')).json()) as { person: { keys: { key: string; names: string[]; within: string | null }[] } };
-      const k = me.person.keys.find((x) => x.key === libraryKey.publicKey);
-      seen = JSON.stringify(k ?? me.person.keys);
-      return k?.names[0] === 'A library computer, on the server' && k.within === lask.key;
-    }, 30_000, 'the library computer named on Cy’s computer').catch((e: Error) => {
-      throw new Error(`${e.message}: ${seen}`);
-    });
-    const audience = [ada.id, cy.id].sort();
-    const asking = library.call(`/w/${wid}/api/audience`, { path: 'notes.md', audience });
-    const asked = await until(async () => (await library.call<{ asked: { id: string; messages: Record<string, string> }[] }>('/hub/api/signing')).body.asked[0], 20_000, 'the change waiting for her key');
-    expect(Object.keys(asked.messages)).toEqual([libraryKey.publicKey]);
-    expect((await library.call(`/hub/api/signing/${asked.id}`, { key: libraryKey.publicKey, signature: await web.sign(Buffer.from(asked.messages[libraryKey.publicKey]!, 'hex'), libraryKey) })).status).toBe(200);
-    expect((await asking).status).toBe(200);
     // Nothing that would outlast a shared computer's visit, or change her keys, from it: whoever comes to it next while
-    // it is signed in cannot add a passkey, remove hers, approve their own browser, or seal keys for one of hers.
+    // it is signed in cannot add a passkey, nor remove hers.
     const cyPasskey = browser.passkeys.credentials[0]!.id.toString('base64url');
-    const fourth = new Browser(s.origin);
-    const box = await web.newBox();
-    const fourthKey = await web.newKey();
-    const fp = await fourth.call<{ id: string; code: string }>('/auth/api/pair', { present: fourthKey.publicKey, box: box.publicKey });
-    for (const shared of [library, kiosk]) {
-      expect((await shared.call('/auth/api/me')).body).toMatchObject({ shared: true, confirmed: false });
-      const refusals = [
-        await shared.call<{ error: string }>('/auth/api/passkeys', {}),
-        await shared.call<{ error: string }>('/auth/api/passkeys/finish', { ask: 'x', response: {} }),
-        await shared.call<{ error: string }>(`/auth/api/passkeys/${cyPasskey}`, undefined, { method: 'DELETE' }),
-        await shared.call<{ error: string }>('/auth/api/approve-here/ask', { code: fp.body.code }),
-        await shared.call<{ error: string }>('/auth/api/approve-here', { code: fp.body.code }),
-        await shared.call<{ error: string }>('/auth/api/vault', { credential: cyPasskey, sealed: { v: 1, iv: 'AAAAAAAAAAAAAAAA', ct: 'AAAAAAAAAAAAAAAAAAAAAAAA' } }),
-      ];
-      for (const r of refusals) expect([r.status, r.body.error]).toEqual([403, expect.stringContaining('shared computer')]);
-    }
-    expect((await fourth.call<{ state: string }>(`/auth/api/pair/${fp.body.id}`)).body.state).toBe('waiting');
+    expect((await kiosk.call('/auth/api/me')).body).toMatchObject({ shared: true, confirmed: false });
+    for (const r of [
+      await kiosk.call<{ error: string }>('/auth/api/passkeys', {}),
+      await kiosk.call<{ error: string }>('/auth/api/passkeys/finish', { ask: 'x', response: {} }),
+      await kiosk.call<{ error: string }>(`/auth/api/passkeys/${cyPasskey}`, undefined, { method: 'DELETE' }),
+    ]) expect([r.status, r.body.error]).toEqual([403, expect.stringContaining('shared computer')]);
     expect(await s.web!.seats.passkeys(seat)).toHaveLength(1);
-    // Approving a fourth browser from one of her own, with her passkey used lately: her identity's word for that
-    // browser's own key (0473 M6: never this browser's key), checked as the app's is, and her identity sealed for it,
-    // the server passing it on unread. (Cy keeps hers in the app; a browser-only person's browser does this.)
-    expect((await other.call('/auth/api/me')).body).toMatchObject({ shared: false, confirmed: true });
-    const fask = await other.call<{ browser: string; waited: number; box: string; present: string; vouch: { id: string; name: string; personKey: string } }>('/auth/api/approve-here/ask', { code: fp.body.code });
-    expect(fask.body).toMatchObject({ box: box.publicKey, present: fourthKey.publicKey, vouch: { id: cy.id, name: 'Cy', personKey: cy.publicKey.toString('hex') } });
-    // Which browser asks, and how long it has waited, for the person approving it (0473 W4).
-    expect(fask.body.waited).toBeGreaterThanOrEqual(0);
-    expect(typeof fask.body.browser).toBe('string');
-    const keys = { v: 1 as const, id: cy.id, identity: 'ab'.repeat(32) };
-    const proof = crypto.sign(Buffer.from(web.vouchMessage(fourthKey.publicKey, cy.id, fask.body.vouch.name)), cy.secretKey!).toString('hex');
-    // Approved twice at once (0473 L9): the first stands, the other is refused.
-    const approving = { code: fp.body.code, keys: await web.sealFor(fask.body.box, keys), present: { proof } };
-    const twice = await Promise.all([other.call('/auth/api/approve-here', approving), other.call('/auth/api/approve-here', approving)]);
-    expect(twice.map((r) => r.status).sort()).toEqual([200, 409]);
-    const fin = await fourth.call<{ state: string; keys: web.Boxed; present: { id: string; name: string; personKey: string; proof: string } }>(`/auth/api/pair/${fp.body.id}`);
-    expect(fin.body).toMatchObject({ state: 'approved', present: { id: cy.id, name: 'Cy', personKey: cy.publicKey.toString('hex'), proof } });
-    expect(await web.openBox(box.privateKey, fin.body.keys)).toEqual(keys);
-    expect(JSON.stringify(fin.body.keys)).not.toContain('ab'.repeat(32));
-    // The library's computer signed out (0454): its present key, kept in that tab alone, revoked by its own word and
-    // off her seat, kept for her seat to say in each workspace. Another key's word for it is not taken.
-    const retiring = web.revokeKeyText(libraryKey.publicKey);
-    expect((await kiosk.call('/auth/api/signout', { present: { key: libraryKey.publicKey, proof: await web.sign(retiring, stranger) } })).status).toBe(200);
-    expect((await s.web!.seats.present(seat)).map((p) => p.key)).toContain(libraryKey.publicKey);
-    expect((await library.call('/auth/api/signout', { present: { key: libraryKey.publicKey, proof: await web.sign(retiring, libraryKey) } })).status).toBe(200);
-    expect((await library.call('/auth/api/me')).status).toBe(401);
-    expect((await s.web!.seats.present(seat)).map((p) => p.key)).not.toContain(libraryKey.publicKey);
-    expect(JSON.parse(readFileSync(join(s.data, 'seats', seat, 'revoked.json'), 'utf8'))).toEqual([{ key: libraryKey.publicKey, proof: expect.any(String), by: libraryKey.publicKey }]);
     // Signing out everywhere else: the first browser is out, and the WebSockets its page had open closed (a cookie
     // taken, with a document open, edited on); this browser's own stay open.
     const browserFeed = await feed(browser, wid);
@@ -465,7 +341,6 @@ describe('a server’s web side (0170)', () => {
     for (const r of [
       await other.call<{ error: string; confirm: boolean }>('/auth/api/passkeys', {}),
       await other.call<{ error: string; confirm: boolean }>(`/auth/api/passkeys/${cyPasskey}`, undefined, { method: 'DELETE' }),
-      await other.call<{ error: string; confirm: boolean }>('/auth/api/approve-here/ask', { code: 'maple guitar sunset ocean' }),
     ]) expect([r.status, r.body.confirm]).toEqual([403, true]);
     // Her passkey again, with user verification: one of her own, for that question alone (not one to make a passkey by).
     const c1 = await other.call<{ ask: string; options: { challenge: string; userVerification: string; allowCredentials: { id: string }[] } }>('/auth/api/confirm', {});
@@ -489,30 +364,10 @@ describe('a server’s web side (0170)', () => {
     expect(otherFeed.open()).toBe(true);
     expect((await other.call<{ passkeys: unknown[] }>('/auth/api/me')).body.passkeys).toHaveLength(1);
 
-    // A browser approved from her app (a phished approval, say), its own key named among her devices: removed there
-    // (0473, H3), it is signed out, its passkey gone, while her other browsers stay signed in.
-    const phished = new Browser(s.origin);
-    const phishedKey = await web.newKey();
-    const pp = await phished.call<{ id: string; code: string }>('/auth/api/pair', { present: phishedKey.publicKey });
-    const pask = (await (await api(c, '/api/person/server/ask', { address: s.origin, code: pp.body.code })).json()) as { key: string; present: string };
-    expect(pask.present).toBe(phishedKey.publicKey);
-    expect((await api(c, '/api/person/server/approve', { address: s.origin, code: pp.body.code, key: pask.key })).status).toBe(200);
-    const pin = await phished.call<{ state: string; options: never }>(`/auth/api/pair/${pp.body.id}`);
-    expect((await phished.call(`/auth/api/pair/${pp.body.id}/passkey`, { response: phished.passkeys.create(pin.body.options, s.origin) })).status).toBe(200);
-    expect((await phished.call('/auth/api/me')).status).toBe(200);
-    expect((await s.web!.seats.passkeys(seat)).find((p) => p.present === phishedKey.publicKey)).toBeTruthy();
-    expect((await api(c, '/api/person/revoke', { key: phishedKey.publicKey })).status).toBe(200);
-    await until(async () => {
-      await s.web!.seats.sweepNow();
-      return (await phished.call('/auth/api/me')).status === 401;
-    }, 30_000, 'the browser removed signed out');
-    expect((await s.web!.seats.passkeys(seat)).some((p) => p.present === phishedKey.publicKey)).toBe(false);
-    expect((await other.call('/auth/api/me')).status).toBe(200);
-
     // Removed by Cy, from her app (Remove… beside it in Settings › You, 0433): its key revoked, the seat is removed and
     // signed out, as one blocked is (0453, M1), not left signed in with its copies.
     process.env.KURAA_PERSON = cyFile;
-    expect((await api(c, '/api/person/revoke', { key: ask.key })).status).toBe(200);
+    expect((await api(c, '/api/person/revoke', { key: seatKey })).status).toBe(200);
     await until(async () => {
       await s.web!.seats.sweepNow();
       return !s.web!.seats.list().length;
@@ -696,20 +551,16 @@ describe('a server’s web side (0170)', () => {
     expect(r.body.error).toContain('This recovery cannot be taken here');
   }, 60_000);
 
-  it('counts against an address only what guesses or costs at signing in: a page waiting for its code asks as often as it likes', async () => {
+  it('counts against an address only what guesses or costs at signing in: a page asking what the server is, as often as it likes', async () => {
     const s = await server();
     const b = new Browser(s.origin);
-    const pair = await b.call<{ id: string }>('/auth/api/pair', {});
-    // Every second and a half for ten minutes would be 400; two people behind one address, pairing at once, twice that.
-    for (let i = 0; i < 80; i++) expect((await b.call(`/auth/api/pair/${pair.body.id}`)).status).toBe(200);
-    // Given up for a new code (0473 L12): withdrawn, so nothing approves it now.
-    expect((await b.call(`/auth/api/pair/${pair.body.id}`, undefined, { method: 'DELETE' })).status).toBe(200);
-    expect((await b.call(`/auth/api/pair/${pair.body.id}`)).status).toBe(404);
-    expect((await b.call('/auth/api/info')).status).toBe(200);
+    for (let i = 0; i < 80; i++) expect((await b.call('/auth/api/info')).status).toBe(200);
+    // A link's token guessed is counted, as a passkey's question is.
+    expect((await b.call('/auth/api/device', { token: 'x'.repeat(32) })).status).toBe(404);
     // What guesses still is counted: a passkey's question asked too often, from one address, is refused.
     const asked: number[] = [];
     for (let i = 0; i < 61; i++) asked.push((await b.call('/auth/api/signin', {})).status);
-    expect(asked.slice(0, 58).every((x) => x === 200)).toBe(true);
+    expect(asked.slice(0, 57).every((x) => x === 200)).toBe(true);
     expect(asked.at(-1)).toBe(429);
   }, 60_000);
 
@@ -762,20 +613,17 @@ describe('a server keeping accounts (0611, 0643)', () => {
     expect(moved.status).toBe(200);
     expect(((await moved.json()) as { person: { identity: { keyHere: string | null } } }).person.identity.keyHere).toBeNull();
 
-    // The browser signs in with that passkey: approved by the identity the server keeps, as the app would approve its
-    // code, the passkey signing in to her place here from then on.
-    const pair = await browser.call<{ id: string; code: string }>('/auth/api/pair', {});
+    // The browser signs in with that passkey, no code (0702): the identity the server keeps vouches for her place here,
+    // as for any device of hers, the passkey signing in to it from then on.
     const use = async () => {
       const asked = await browser.call<{ challenge: string; options: never }>('/auth/api/account/passkey/use', {});
-      return browser.call<{ state: string; name: string; credential: string; error?: string }>('/auth/api/account/passkey/used', { challenge: asked.body.challenge, response: browser.passkeys.get(asked.body.options, s.origin), pair: pair.body.id });
+      return browser.call<{ state: string; name: string; credential: string; error?: string }>('/auth/api/account/passkey/used', { challenge: asked.body.challenge, response: browser.passkeys.get(asked.body.options, s.origin), browser: true });
     };
     const signedIn = await use();
     expect(signedIn.status).toBe(200);
     expect(signedIn.body).toMatchObject({ state: 'account', name: 'Cy', credential: browser.passkeys.credentials[0]!.id.toString('base64url') });
     expect(mails.at(-1)!.subject).toBe('A browser signed in to your account on Test server');
     expect((await browser.call('/')).status).toBe(200);
-    // Once only: the code is spent.
-    expect((await use()).status).toBe(404);
     // Signed out, the same passkey signs in to her place as any seat's passkey.
     browser.cookie = '';
     const again = await browser.call<{ ask: string; options: never }>('/auth/api/signin', {});

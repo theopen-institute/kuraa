@@ -177,18 +177,6 @@ export const claimsMessage = (workspace: string, lost: string, person: string) =
 export const foundedMessage = (workspace: string, genesis: string, owner: string, places: [string, string, string][]) => Buffer.from(signedText('kuraa-founded', workspace, genesis, owner, JSON.stringify(places)));
 /** What a signing key signs to say it is held by a server (0174): it changes nothing about the workspace from then on. */
 export const heldMessage = (key: string) => Buffer.from(signedText('kuraa-held', key));
-/**
- * What a person's identity signs to approve one sign-in on a server (0453, C1): that server (its key), the code a browser
- * there waits with (the key the server made for that code alone), and the seat's key. A vouch says a key is theirs, and
- * is published in every workspace the seat is in; this says *this* approval is theirs, so a vouch read from the records
- * signs no one in.
- */
-export const approveMessage = (server: string, code: string, seat: string, person: string) => Buffer.from(signedText('kuraa-approve', server, code, seat, person));
-/**
- * What a person's identity signs to say who it is to a server, for one code there (0453, L1): only then does the server
- * say whether it has them in, and which key their seat has, so no one else learns either.
- */
-export const approveWhoMessage = (server: string, code: string, person: string) => Buffer.from(signedText('kuraa-approve-who', server, code, person));
 /** What a device signs to hand the server keeping its person's identity their settings' workspace (0611); `you` as JSON. */
 export const accountYouMessage = (server: string, email: string, you: string) => Buffer.from(accountYouText(server, email, hashing('sha256').update(you).digest('hex')));
 /** What the identity signs to tell the server keeping it that a device of theirs was removed (0611). */
@@ -200,13 +188,6 @@ export const accountGoneMessage = (server: string, person: string, key: string) 
 export const accountAskMessage = (server: string, email: string, what: string, at: number) => Buffer.from(signedText('kuraa-account-ask', server, email, what, at));
 /** What a device of a person's signs to ask the server keeping their identity which workspaces it gives them (0698). */
 export const accountGivenMessage = (server: string, email: string, at: number) => Buffer.from(accountGivenText(server, email, at));
-/**
- * What a device of a person's signs instead of their identity (0473 W3), with its own key, vouched for: who it is to a
- * server for one code there, and its approval of that sign-in into the place the identity approved there before. Told
- * apart from the identity's own word by what they begin with.
- */
-export const approveWhoDeviceMessage = (server: string, code: string, person: string, device: string) => Buffer.from(signedText('kuraa-approve-who-device', server, code, person, device));
-export const approveDeviceMessage = (server: string, code: string, seat: string, person: string, device: string) => Buffer.from(signedText('kuraa-approve-device', server, code, seat, person, device));
 /** What a person's identity signs to say a signing key is no longer theirs. */
 export const revokeKeyMessage = (key: string) => Buffer.from(revokeKeyText(key));
 

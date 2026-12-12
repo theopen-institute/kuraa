@@ -1036,28 +1036,3 @@ export class HubApi extends HostApi {
   }
 }
 
-/** What a server says of a code its sign-in page shows (0170), asked from your computer. */
-export interface ServerAsk {
-  /** What it is called, its domain and its own key. */
-  name: string;
-  domain: string;
-  server: string;
-  /** The key your seat there signs with: what your identity vouches for. */
-  key: string;
-  /** Your name, as your identity says it. */
-  you: string;
-  /** The release the server runs, and this app's (null: not said, or not a release); `older`: the server's is older than this app's. */
-  release?: string | null;
-  yours?: string | null;
-  older?: boolean;
-  /** The browser waiting with the code, as it says (its kind and system), and when it asked: approve only your own. */
-  browser?: string;
-  asked?: number;
-  /** The browser's own key (0174), which the app vouches for too: named among your devices once approved (0454). */
-  present?: string | null;
-  /**
-   * Approved by this device's own key, your identity's key being elsewhere (0473 W3): into the place your identity
-   * approved there before, the browser with no key for changes to a workspace.
-   */
-  byDevice?: boolean;
-}

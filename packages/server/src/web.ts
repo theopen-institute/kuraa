@@ -23,7 +23,7 @@ import { createServer as createHttps } from 'node:https';
 import { isIP, type AddressInfo, type Socket } from 'node:net';
 import type { SecureContextOptions } from 'node:tls';
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse, type AuthenticationResponseJSON, type RegistrationResponseJSON } from '@simplewebauthn/server';
-import { PUBLISHED_CSP, SIGN_IN_WORDS, forSeat, formatWords, parseWords, approvalCounts, checkVouched, deviceApprovalCounts, deviceWhoCounts, logGoesOn, whoCounts, randomWords, readInviteLink, serveStaticFrom, verifyHex, isHexKey, isSignature, keyNameMessage, vouchMessage, type Hub, type KeyPair } from '@kuraa-writer/host';
+import { PUBLISHED_CSP, forSeat, readInviteLink, serveStaticFrom, isHexKey, type Hub, type KeyPair } from '@kuraa-writer/host';
 import crypto from 'hypercore-crypto';
 import { createProxyServer } from 'http-proxy-3';
 import ipaddr from 'ipaddr.js';
@@ -56,6 +56,8 @@ export interface WebOptions {
   /** The server's hub, its key and what it is called. */
   server: Hub;
   serverKey: string;
+  /** The DHT key it listens on for its people's requests (serverAdd.ts): said by `/info`, to be made a device by its address (0702). */
+  listenAt?: string;
   /**
    * A secret of the server's own, the same at every start (index.ts: from its signing key): what it answers for an
    * identity it keeps no place for is made from it. None: one of this process's.
@@ -75,28 +77,10 @@ export interface WebOptions {
   log?: (m: string) => void;
 }
 
-/** A code too old to approve (APPROVE_MS). */
-const tooOld = (p: { created: number }) => Date.now() - p.created > APPROVE_MS;
-
-/**
- * The identity's word for the key a waiting browser made of its own (0174, step 3; 0473 M6), as the app or a browser
- * approving it gives it: its vouch for that key, signed by the identity as the seat is vouched for (`v`). The word, or
- * undefined where it is not that.
- */
-function presentWord(p: Pairing, v: { id: string; name: string; personKey: string } | null, proof: unknown): string | undefined {
-  return p.present && v && isSignature(proof) && verifyHex(v.personKey, vouchMessage(p.present, v.id, v.name), proof) ? proof : undefined;
-}
-
 /** The session cookie: only ever sent over HTTPS (or to localhost), to this host alone, never to script. */
 const COOKIE = '__Host-kuraa';
 /** How long a code, a passkey's question or a sign-up waits. */
 const PENDING_MS = 10 * 60_000;
-/**
- * How old a code may be to be approved (0454: approvals said plainly): one someone was sent, or read out, has mostly
- * aged past it by the time it is typed. The page waiting shows a new one as its code reaches it.
- */
-const APPROVE_MS = 2 * 60_000;
-const TOO_OLD = 'That code is more than two minutes old. Approve only a browser you are holding now: it shows a new code, type that one';
 /** Requests to the sign-in API that guess or cost (`counted`), from one address, a minute. */
 const TRIES_A_MINUTE = 60;
 /**
@@ -113,13 +97,11 @@ function keepAtMost<K, V>(map: Map<K, V>, key: K, value: V, most = PENDING_MOST)
   while (map.size > most) map.delete(map.keys().next().value as K);
 }
 /**
- * What of the sign-in API counts against an address: what guesses (a code typed, a password: 0611) or costs (a
- * pairing, or a passkey's question, kept; a passkey checked). Not a page asking after its own code, which it does every second and a half
- * while it waits (its id is not to be guessed), nor what a session asks: two people behind one address, pairing at
- * once, were both refused, and their codes given up.
+ * What of the sign-in API counts against an address: what guesses (a link's token, a password: 0611) or costs (a
+ * passkey's question, kept; a passkey checked). Not what a session asks: two people behind one address were both
+ * refused once.
  */
-const counted = (path: string, method: string) =>
-  path === '/pair' ? method === 'POST' : /^\/(signin|join|recover|confirm|approve-here|device)(\/|$)/.test(path);
+const counted = (path: string) => /^\/(signin|join|recover|confirm|device)(\/|$)/.test(path);
 /**
  * How lately someone must have shown it is them (signed in, or their passkey used again) to change how their seat is
  * signed in to: a passkey added or removed, a browser approved, a key kept. A page left open, or a cookie taken, is not
@@ -127,30 +109,6 @@ const counted = (path: string, method: string) =>
  */
 const FRESH_MS = 5 * 60_000;
 
-interface Pairing {
-  id: string;
-  code: string;
-  created: number;
-  /** The browser waiting, as it says (its kind and system), told to the app approving it: approve only one's own. */
-  browser: string;
-  /** The key a new seat would have, kept until the code is approved. */
-  pending: KeyPair;
-  /** Approved: the seat, and the question its passkey answers. */
-  seat?: string;
-  challenge?: string;
-  /** A shared or public computer (0173): approved, it is signed in at once, no passkey made on it. */
-  shared?: boolean;
-  /** The browser's own present key (0174, step 3), made as it asks: the app approving it vouches for it too. */
-  present?: string;
-  /** Its identity's word for that key, from the app approving it (hex), handed to the browser. */
-  presentProof?: string;
-  /** What that key is among its person's devices, and the seat it signs in through, as the identity signed them (0550): handed on with it. */
-  presentName?: { keyName: string; seat: string; keyNameProof: string };
-  /** A one-time public key of the browser's (ECDH P-256, base64url), for a browser approving it to hand it keys sealed for it. */
-  box?: string;
-  /** Those keys, sealed for it by the browser that approved it: passed on, unread. */
-  keys?: unknown;
-}
 
 interface Asked {
   challenge: string;
@@ -180,7 +138,6 @@ const APP_ICONS = new Set(['/favicon.ico', '/apple-touch-icon.png']);
 
 export class Web {
   private server: Server | null = null;
-  private readonly pairings = new Map<string, Pairing>();
   /** One-time links for a passkey on a seat made its person's device (0702), by the token the link carries. */
   private readonly deviceLinks = new Map<string, { seat: string; created: number }>();
   private readonly asked = new Map<string, Asked>();
@@ -438,12 +395,12 @@ export class Web {
   }
 
   /**
-   * What an account's passkey, used or made on the page, was for: an app's ask approved (its code, to give back), or a
-   * browser's code (`pair`) approved by the account and signed in with that passkey; else just whose it is.
+   * What an account's passkey, used or made on the page, was for: an app's ask approved (its code, to give back), or
+   * this browser signed in by it (`browser`, 0702: no code); else just whose it is.
    */
   private async withAccount(req: IncomingMessage, res: ServerResponse, accounts: Accounts, account: Account, passkey: Passkey, body: Record<string, unknown>, more: Record<string, unknown> = {}): Promise<void> {
     if (typeof body.app === 'string') return send(res, 200, { ...(await accounts.approve(body.app, account)), ...more });
-    if (typeof body.pair === 'string') return this.pairByAccount(req, res, accounts, body.pair, account, passkey);
+    if (body.browser === true) return this.browserByAccount(req, res, accounts, account, passkey, body.shared === true);
     return send(res, 200, { name: account.name, email: account.email, ...more });
   }
 
@@ -458,7 +415,6 @@ export class Web {
   /** Codes, questions and counts gone stale. */
   private forget(): void {
     const now = Date.now();
-    for (const [k, p] of this.pairings) if (now - p.created > PENDING_MS) this.pairings.delete(k);
     for (const [k, a] of this.asked) if (now - a.created > PENDING_MS) this.asked.delete(k);
     for (const [k, t] of this.tries) if (now - t.since > 60_000) this.tries.delete(k);
     this.o.accounts?.forget();
@@ -518,14 +474,6 @@ export class Web {
     const method = req.method ?? 'GET';
     const changes = !['GET', 'HEAD', 'OPTIONS'].includes(method);
 
-    // Asked by a person's own Kuraa app, not a page: no cookie is read, so no page elsewhere can use it for them.
-    // The code's words by hyphens, as the app sends them.
-    const approve = /^\/auth\/api\/approve\/([A-Za-z-]{1,80})$/.exec(path);
-    if (approve) {
-      if (this.tooOften(req)) return send(res, 429, { error: 'Too many tries: wait a minute' });
-      return this.approveFromApp(req, res, approve[1]!, method);
-    }
-
     // Accounts (0611): asked by a person's app, and by this server's own pages; no cookie read. A page elsewhere is
     // refused by its Origin, which a browser always sends with what it posts.
     if (path === '/auth/api/account' || path.startsWith('/auth/api/account/')) {
@@ -554,7 +502,7 @@ export class Web {
 
     if (path.startsWith('/auth/api/')) {
       const api = path.slice('/auth/api'.length);
-      if (counted(api, method) && this.tooOften(req)) return send(res, 429, { error: 'Too many tries: wait a minute' });
+      if (counted(api) && this.tooOften(req)) return send(res, 429, { error: 'Too many tries: wait a minute' });
       return this.api(req, res, api, method, url);
     }
     // The sign-in page, and the app's own files it uses (the client's code: nothing private), for anyone. The build's
@@ -691,71 +639,9 @@ export class Web {
 
   private async api(req: IncomingMessage, res: ServerResponse, path: string, method: string, url: URL): Promise<void> {
     try {
-      const pair = /^\/pair\/([A-Za-z0-9_-]{22})(\/passkey)?$/.exec(path);
       if (path === '/info' && method === 'GET') {
-        return send(res, 200, { name: this.o.name, domain: this.o.domain, key: this.o.serverKey, signedIn: !!(await this.o.seats.session(cookieOf(req))), accounts: this.o.accounts?.offered ?? null });
+        return send(res, 200, { name: this.o.name, domain: this.o.domain, key: this.o.serverKey, ...(this.o.listenAt ? { at: this.o.listenAt } : {}), signedIn: !!(await this.o.seats.session(cookieOf(req))), accounts: this.o.accounts?.offered ?? null });
       }
-      // Someone with the Kuraa app: a code for it to approve.
-      if (path === '/pair' && method === 'POST') {
-        const { shared, present, box } = await readJson(req).catch(() => ({}) as Record<string, unknown>);
-        const id = randomBytes(16).toString('base64url');
-        // Words, read aloud or typed (0172): as pairing words are (words.ts).
-        const code = formatWords(randomWords(SIGN_IN_WORDS));
-        keepAtMost(this.pairings, id, {
-          id, code, created: Date.now(), browser: labelOf(req), pending: crypto.keyPair(), ...(shared === true ? { shared: true } : {}),
-          // Its own key for changes to the workspace (0174, step 3), and where keys may be sealed for it.
-          ...(isHexKey(present) ? { present } : {}),
-          ...(typeof box === 'string' && /^[A-Za-z0-9_-]{40,200}$/.test(box) ? { box } : {}),
-        });
-        return send(res, 201, { id, code, expires: Date.now() + PENDING_MS });
-      }
-      // A code the page gives up on, for a new one (0473 L12): withdrawn, so an approval of it now is refused, and the
-      // one approving told; where it was approved already, said, and the page takes that approval.
-      if (pair && !pair[2] && method === 'DELETE') {
-        const p = this.pairings.get(pair[1]!);
-        if (p?.seat) return send(res, 409, { error: 'Approved already', approved: true });
-        this.pairings.delete(pair[1]!);
-        return send(res, 200, { ok: true });
-      }
-      if (pair && !pair[2] && method === 'GET') {
-        const p = this.pairings.get(pair[1]!);
-        if (!p) return send(res, 404, { error: 'This code is no longer waiting: start again' });
-        if (!p.seat) return send(res, 200, { state: 'waiting' });
-        const seat = this.o.seats.get(p.seat);
-        if (!seat) return send(res, 404, { error: 'Start again' });
-        // Its keys (0174, step 3): the app's word for the key it made, or keys another browser sealed for it.
-        const v = await this.o.seats.vouched(seat.id);
-        const given = { ...(p.presentProof && v ? { present: { id: v.id, name: v.name, personKey: v.personKey, proof: p.presentProof, ...(p.presentName ?? {}) } } : {}), ...(p.keys ? { keys: p.keys } : {}) };
-        // A shared computer: the approval signs it in, for this visit; no passkey is left on it (0173).
-        if (p.shared) {
-          this.pairings.delete(p.id);
-          await this.signIn(res, seat, req, true, p.present ? { present: p.present } : {});
-          this.log(`${seat.name} signed in on a shared computer`);
-          return send(res, 200, { state: 'signed-in', name: seat.name, ...given });
-        }
-        if (!p.challenge) {
-          const r = await this.registration(seat.name, seat);
-          p.challenge = r.id;
-          return send(res, 200, { state: 'approved', name: seat.name, ask: r.id, options: r.options, ...given });
-        }
-        return send(res, 200, { state: 'approved', name: seat.name, ...given });
-      }
-      if (pair && pair[2] && method === 'POST') {
-        const p = this.pairings.get(pair[1]!);
-        const { response } = await readJson(req);
-        if (!p?.seat || !p.challenge) return send(res, 404, { error: 'This code is no longer waiting: start again' });
-        const { passkey } = await this.registered(p.challenge, response, req);
-        this.pairings.delete(p.id);
-        const seat = this.o.seats.get(p.seat)!;
-        // That browser, among your devices, by the key the app's approval named for it (0473, H3): removed there, this
-        // passkey and the sessions it signs in end with it.
-        const browser = p.present && p.presentProof ? p.present : undefined;
-        await this.o.seats.addPasskey(seat.id, { ...passkey, ...(browser ? { present: browser } : {}) });
-        await this.signIn(res, seat, req, false, { credential: passkey.id, made: true, ...(browser ? { present: browser } : {}) });
-        this.log(`${seat.name} signed in, with a new passkey`);
-        return send(res, 200, { name: seat.name, credential: passkey.id });
-      }
-
       // A passkey made by the link the holder gave, making this server one of their devices (0702): asked, then made.
       if (path === '/device' && method === 'POST') {
         const { token } = await readJson(req);
@@ -991,37 +877,6 @@ export class Web {
         }
         return send(res, 200, { ok: true });
       }
-      // Approving another browser: first which one is waiting, and where to seal keys for it (0174, step 3); and what
-      // the identity signs for that browser's own key (0473 M6), where this browser holds it: whose seat, as vouched.
-      if (path === '/approve-here/ask' && method === 'POST') {
-        this.mayChange(session);
-        const { code } = await readJson(req);
-        const p = typeof code === 'string' ? this.pairingByCode(code) : null;
-        if (!p || p.seat) return send(res, 404, { error: 'No browser is waiting with that code' });
-        if (tooOld(p)) return send(res, 410, { error: TOO_OLD });
-        const v = await this.o.seats.vouched(seat.id);
-        // The browser waiting, as it says, and how long it has waited (0473 W4): said to the person before they approve it.
-        return send(res, 200, { browser: p.browser, waited: Date.now() - p.created, box: p.box ?? null, present: p.present ?? null, vouch: v ? { id: v.id, name: v.name, personKey: v.personKey } : null });
-      }
-      if (path === '/approve-here' && method === 'POST') {
-        this.mayChange(session);
-        const { code, keys, present } = await readJson(req);
-        const p = typeof code === 'string' ? this.pairingByCode(code) : null;
-        if (!p || p.seat) return send(res, 404, { error: 'No browser is waiting with that code' });
-        if (tooOld(p)) return send(res, 410, { error: TOO_OLD });
-        // The identity's word for that browser's own key (0473 M6), as the app gives it: checked as the app's is.
-        const proof = (present as { proof?: unknown } | null)?.proof;
-        const v = await this.o.seats.vouched(seat.id);
-        // Approved meanwhile, by another (0473 L9): the first approval stands, whole.
-        if (p.seat) return send(res, 409, { error: 'That browser was approved meanwhile' });
-        // Keys sealed for it by this browser (ECDH to its one-time key): passed on, never read here.
-        if (keys && p.box && JSON.stringify(keys).length < 8000) p.keys = keys;
-        const word = presentWord(p, v, proof);
-        if (word) p.presentProof = word;
-        p.seat = seat.id;
-        this.log(`${seat.name} approved another browser`);
-        return send(res, 200, { ok: true });
-      }
       if (path === '/signout' && method === 'POST') {
         // Its present key, kept in that tab alone, revoked by its own word as it signs out (0454).
         const { present } = await readJson(req).catch(() => ({}) as Record<string, unknown>);
@@ -1056,151 +911,28 @@ export class Web {
     if (!fresh(session)) throw new Refused(403, 'Confirm it is you with your passkey first', { confirm: true });
   }
 
-  /** The browser waiting with the code typed (read as words.ts reads words), if one is. */
-  private pairingByCode(code: string): Pairing | null {
-    const words = parseWords(code, SIGN_IN_WORDS);
-    if (!words) return null;
-    const c = formatWords(words);
-    for (const p of this.pairings.values()) if (p.code === c && Date.now() - p.created < PENDING_MS) return p;
-    return null;
-  }
-
   /**
-   * A person's own Kuraa app, approving the code a browser shows (0170): asked
-   * first (GET) which server this is and which key to vouch for, for its person;
-   * then given their identity's word for it (POST). Only someone a workspace here
-   * has in.
+   * This browser signed in by an account here (0611), its passkey used or made on the page (0643), with no code (0702):
+   * the identity this server keeps vouches for the key of its person's seat, as for any device of theirs, and the
+   * browser is signed in with that passkey, which signs in to the seat from then on too (one passkey for a person here).
    */
-  private async approveFromApp(req: IncomingMessage, res: ServerResponse, code: string, method: string): Promise<void> {
-    const p = this.pairingByCode(code);
-    if (!p || p.seat) return send(res, 404, { error: 'No browser is waiting with that code on this server: check it, or start again there' });
-    if (tooOld(p)) return send(res, 410, { error: TOO_OLD });
-    // `code`: the key made for this code alone, which the approval signs with the server's (0453, C1). Nothing about
-    // whom the server has in, nor their seats, until an identity says who it is for this code (0453, L1: `who`, below).
-    const codeKey = p.pending.publicKey.toString('hex');
-    if (method === 'GET') {
-      return send(res, 200, { name: this.o.name, domain: this.o.domain, server: this.o.serverKey, code: codeKey, release: this.o.release ?? null, browser: p.browser, asked: p.created, present: p.present ?? null });
-    }
-    if (method !== 'POST') return send(res, 405, { error: 'Not allowed' });
-    const { who, vouched, approval, present, you, device } = await readJson(req);
-    if ((who as { device?: unknown } | null)?.device !== undefined) {
-      // A device of theirs without the identity's key (0473 W3): who it is, by its own key, vouched for; then only into
-      // the place their identity approved here before.
-      const placed = await this.placeByDevice(who, codeKey);
-      if ('status' in placed) return send(res, placed.status, placed.body);
-      return send(res, 200, { key: placed.seatKey, byDevice: true });
-    }
-    if (device !== undefined) {
-      const placed = await this.placeByDevice(device, codeKey);
-      if ('status' in placed) return send(res, placed.status, placed.body);
-      if (!deviceApprovalCounts(placed.device, approval, this.o.serverKey, codeKey, placed.seatKey, placed.seat.person)) {
-        return send(res, 400, { error: 'The approval is not signed for this code on this server: update the Kuraa app, and start again in the browser' });
-      }
-      // Approved meanwhile, by another (0473 L9): the first approval stands.
-      if (p.seat) return send(res, 409, { error: 'That browser was approved meanwhile' });
-      // Into the seat as it is: its vouch, by the identity, unchanged; no key of the browser's own vouched for.
-      p.seat = placed.seat.id;
-      this.log(`${placed.seat.name} approved a browser from a device of theirs`);
-      return send(res, 200, { ok: true });
-    }
-    if (who !== undefined) {
-      // Who is approving, signed by their identity's key now for this code: only then whether they are in, and their
-      // seat's key (an existing seat's, the same for every code; a new one's, this code's own).
-      const person = typeof (who as { person?: unknown } | null)?.person === 'string' ? (who as { person: string }).person : '';
-      const known = isHexKey(person) ? await this.o.server.identityLog(person) : null;
-      if (!known || !whoCounts(who, known, this.o.serverKey, codeKey)) return send(res, 403, { error: `None of the workspaces on ${this.o.name} has you in, as your identity is now` });
-      if (!(await this.o.server.workspacesOf(person)).length) return send(res, 403, { error: `None of the workspaces on ${this.o.name} has you in` });
-      return send(res, 200, { key: await this.o.seats.keyFor(person, p.pending) });
-    }
-    const seatKey = await this.o.seats.keyFor((vouched as { id?: string } | null)?.id ?? '', p.pending);
-    const checked = checkVouched(vouched, seatKey);
-    if ('why' in checked) return send(res, 400, { error: checked.why });
-    const v = checked.vouched;
-    // This approval, of this code on this server, by the identity's key now (0453, C1): a vouch alone is in every
-    // workspace's records, for anyone in them to read.
-    if (!approvalCounts(v, approval, this.o.serverKey, codeKey, seatKey)) {
-      return send(res, 400, { error: 'The approval is not signed for this code on this server: update the Kuraa app, and start again in the browser' });
-    }
-    // Its identity's log as this server's workspaces know it: an approval's may not be shorter, nor go another way (a
-    // key no longer the identity's, with its log cut short before the recovery that replaced it).
-    const known = await this.o.server.identityLog(v.id);
-    if (known && !logGoesOn(v.events, known)) return send(res, 400, { error: 'Your identity has changed since this approval was made (recovered, or moved): approve again from a device that has it as it is now' });
-    // The app's word for the browser's own key (0174, step 3), checked as far as it can be without the key's own.
-    const proof = (present as { key?: unknown; proof?: unknown } | null)?.proof;
-    const presentProof = (present as { key?: unknown } | null)?.key === p.present ? presentWord(p, v, proof) : undefined;
-    // What it is among their devices (0550), where the app said: kept only as their identity signed it, for this seat.
-    const named = present as { keyName?: unknown; seat?: unknown; keyNameProof?: unknown } | null;
-    const presentName = presentProof && p.present && typeof named?.keyName === 'string' && named.keyName.trim() && !named.keyName.includes('\0') && named.keyName.length <= 200
-      && named.seat === seatKey && typeof named.keyNameProof === 'string' && /^[0-9a-f]+$/.test(named.keyNameProof)
-      && verifyHex(v.personKey, keyNameMessage(p.present, v.id, named.keyName, seatKey), named.keyNameProof)
-      ? { keyName: named.keyName, seat: seatKey, keyNameProof: named.keyNameProof } : undefined;
-    if (!(await this.o.server.workspacesOf(v.id)).length) return send(res, 403, { error: `None of the workspaces on ${this.o.name} has you in` });
+  private async browserByAccount(req: IncomingMessage, res: ServerResponse, accounts: Accounts, account: Account, passkey: Passkey, shared: boolean): Promise<void> {
     try {
-      // Their settings' store (0384), for the seat to take from their computer: checked, and nothing sealed in it.
-      const seat = await this.o.seats.approve(v, p.pending, forSeat(you));
-      // Approved meanwhile, by another (0473 L9): the first approval stands.
-      if (p.seat) return send(res, 409, { error: 'That browser was approved meanwhile' });
-      if (presentProof) p.presentProof = presentProof;
-      if (presentName) p.presentName = presentName;
-      p.seat = seat.id;
-    } catch (e) {
-      return send(res, 409, { error: (e as Error).message });
-    }
-    return send(res, 200, { ok: true });
-  }
-
-  /**
-   * A browser's code approved by an account here (0611), its passkey used or made on the page (0643): the identity this
-   * server keeps vouches for the seat's key (and the browser's own key, where it made one), as the app would approving
-   * the code, and the browser is signed in with that passkey, which signs in to the seat from then on too (one passkey
-   * for a person here, not two). The page then seals its keys with it, or (a shared computer) keeps them for the tab.
-   */
-  private async pairByAccount(req: IncomingMessage, res: ServerResponse, accounts: Accounts, id: string, account: Account, passkey: Passkey): Promise<void> {
-    const p = this.pairings.get(id);
-    if (!p || p.seat) return send(res, 404, { error: 'This code is no longer waiting: start again' });
-    if (tooOld(p)) return send(res, 410, { error: TOO_OLD });
-    try {
-      const got = await accounts.vouchSeat(account, async (person) => {
-        if (!(await this.o.server.workspacesOf(person)).length) throw new AccountRefused(403, `None of the workspaces on ${this.o.name} has you in yet: once one does, sign in here; in the Kuraa app, you can sign in now`);
-        return this.o.seats.keyFor(person, p.pending);
-      }, p.present);
-      const seat = await this.o.seats.approve(got.vouched, p.pending, forSeat(got.you));
-      // Approved meanwhile, by another (0473 L9): the first approval stands.
-      if (p.seat) return send(res, 409, { error: 'That browser was approved meanwhile' });
-      p.seat = seat.id;
-      this.pairings.delete(p.id);
+      const person = account.person;
+      if (!(await this.o.server.workspacesOf(person)).length) throw new AccountRefused(403, `None of the workspaces on ${this.o.name} has you in yet: once one does, sign in here; in the Kuraa app, you can sign in now`);
+      const key = await this.o.seats.deviceKeyPair(person);
+      const got = await accounts.vouchSeat(account, async () => key.publicKey.toString('hex'));
+      const seat = await this.o.seats.approve(got.vouched, key, forSeat(got.you));
       const elsewhere = await this.o.seats.findPasskey(passkey.id);
       if (elsewhere && elsewhere.seat.id !== seat.id) return send(res, 409, { error: 'This passkey signs in to another place here' });
-      if (!elsewhere) await this.o.seats.addPasskey(seat.id, { ...passkey, ...(p.present ? { present: p.present } : {}) });
-      const v = await this.o.seats.vouched(seat.id);
-      const present = got.presentProof && v && p.present ? { present: { id: v.id, name: v.name, personKey: v.personKey, proof: got.presentProof } } : {};
-      await this.signIn(res, seat, req, p.shared === true, { credential: passkey.id, ...(p.shared ? (p.present ? { present: p.present } : {}) : { made: true }) });
+      if (!elsewhere) await this.o.seats.addPasskey(seat.id, passkey);
+      await this.signIn(res, seat, req, shared, { credential: passkey.id, ...(shared ? {} : { made: true }) });
       this.log(`${seat.name} signed in to a browser with their account`);
-      return send(res, 200, { state: p.shared ? 'signed-in' : 'account', name: seat.name, credential: passkey.id, ...present });
+      return send(res, 200, { state: shared ? 'signed-in' : 'account', name: seat.name, credential: passkey.id });
     } catch (e) {
       if (e instanceof AccountRefused) return send(res, e.status, { error: e.message, ...e.more });
       return send(res, 409, { error: (e as Error).message });
     }
-  }
-
-  /**
-   * A device's word for a code (0473 W3), checked: counted by the identity's log as this server's workspaces know it,
-   * not removed in any of them, someone they have in, with a place here their identity approved (not one whose identity
-   * is in a browser or kept here, which signs in by its passkey). That place and its key, or what to answer.
-   */
-  private async placeByDevice(word: unknown, codeKey: string): Promise<{ seat: SeatEntry; seatKey: string; device: string } | { status: number; body: Record<string, unknown> }> {
-    const person = typeof (word as { person?: unknown } | null)?.person === 'string' ? (word as { person: string }).person : '';
-    const known = isHexKey(person) ? await this.o.server.identityLog(person) : null;
-    const d = known ? deviceWhoCounts(word, known, this.o.serverKey, codeKey) : null;
-    if (!d || (await this.o.server.keyRevoked(d.key))) return { status: 403, body: { error: `None of the workspaces on ${this.o.name} has you in, as your identity is now, from this device` } };
-    if (!(await this.o.server.workspacesOf(d.person)).length) return { status: 403, body: { error: `None of the workspaces on ${this.o.name} has you in` } };
-    const seat = this.o.seats.byPerson(d.person);
-    const v = seat?.kind === 'vouched' ? await this.o.seats.vouched(seat.id) : null;
-    const seatKey = seat && v ? (await this.o.seats.key(seat.id)).publicKey.toString('hex') : null;
-    if (!seat || !v || !seatKey || (await this.o.server.keyRevoked(seatKey))) {
-      return { status: 409, body: { error: `Your first sign-in on ${this.o.name} is approved by your identity: approve it from the device keeping your identity`, firstHere: true } };
-    }
-    return { seat, seatKey, device: d.key };
   }
 
   // Passing on to a seat -----------------------------------------------------

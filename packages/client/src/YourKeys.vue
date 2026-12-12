@@ -567,7 +567,7 @@ const vouchedOn = (k: string) => {
       </div>
     </form>
     <section v-if="sub === 'add' && addKind === 'browser' && person" class="settings-part" data-testid="subpanel-server">
-      <SignInOnServer :person="person" :given-address="serverAt" @approved="approvedBrowser" />
+      <SignInOnServer :person="person" :given-address="serverAt" />
     </section>
 
     <!-- Moving your identity (0454): the device to keep it shows three words, typed on the one keeping it now. -->

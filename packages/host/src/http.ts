@@ -39,7 +39,7 @@ import { outsideLinkRoutes } from './outside-links.js';
 import { writingRoutes } from './writing.js';
 import { openFileRoutes } from './open-files.js';
 import { FormatServices } from './format-services.js';
-import { SIGN_IN_WORDS, isPairCode, parseWords } from './peers/words.js';
+import { isPairCode } from './peers/words.js';
 import { corsHeaders, hostAllowed, refuseHost } from './origins.js';
 import { clientUrl, serveComponentFile } from './component-packages.js';
 import { forSeat } from './youStore.js';
@@ -51,7 +51,6 @@ import { HELD_ID } from './deleted-files.js';
 import { errorBody } from './error-kinds.js';
 import { RepositoryNotDeleted } from './backups.js';
 import { create as contentDisposition } from 'content-disposition';
-import { isHexKey } from './peers/shapes.js';
 import { SLOW_MS } from './serial.js';
 
 /** The most a JSON request body may be. Files are made with their content in one, so it is generous. */
@@ -728,62 +727,6 @@ export const keysDo = async (fn: () => Promise<unknown>) => {
   }
 };
 
-/**
- * Ask a server's web side about a code a browser there shows (0170): GET, or POST
- * with `body`. Only over HTTPS (or to this computer, for trying it out); its answer,
- * or why not, in its words.
- */
-async function askServer(address: string, code: string, query: string, body?: unknown): Promise<Record<string, unknown>> {
-  let origin: string;
-  try {
-    const u = new URL(/^[a-z]+:\/\//i.test(address.trim()) ? address.trim() : `https://${address.trim()}`);
-    if (u.protocol !== 'https:' && !(u.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname))) throw new Error();
-    origin = u.origin;
-  } catch {
-    throw new HttpError(400, 'The server’s address, as the page there shows it (https://…)');
-  }
-  const words = parseWords(code, SIGN_IN_WORDS);
-  if (!words) throw new HttpError(400, `The code is ${SIGN_IN_WORDS} words, as the server’s page shows them`);
-  let r: Response;
-  try {
-    r = await fetch(`${origin}/auth/api/approve/${words.join('-')}${query}`, body === undefined ? { signal: AbortSignal.timeout(20_000) } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(20_000) });
-  } catch (e) {
-    throw new HttpError(502, `${origin} did not answer: ${(e as Error).message}`);
-  }
-  const answer = (await r.json().catch(() => ({}))) as Record<string, unknown>;
-  // A first sign-in there, asked by a device without the identity's key (0473 W3): its line asked for, as elsewhere.
-  if (r.status === 409 && answer.firstHere === true) throw new (await import('./peers/person.js')).IdentityKeyNeeded(String(answer.error ?? ''));
-  if (!r.ok) throw new HttpError(r.status === 404 || r.status === 403 || r.status === 400 ? r.status : 502, String(answer.error ?? `${origin} answered ${r.status}`));
-  return answer;
-}
-
-/**
- * A server's word about a code (askServer, GET), and then, with this identity's word for this code there (0453, L1),
- * whether it has you in and your seat's key. Refused where the server is too old to say its code's key. Where the
- * identity's key is not here, this device's own word, vouched for (`device`, 0473 W3): the server takes it only into a
- * place your identity approved there before.
- */
-async function askServerAs(host: PersonHere, held: import('./peers/person.js').Person, address: string, code: string): Promise<Record<string, unknown> & { server: string; code: string; key: string; device: import('./peers/person.js').DeviceSigner | null; person: import('./peers/person.js').Person }> {
-  const keys = await personKeys(host);
-  // The identity, where this device holds it: its key read for the act in hand (0578: identityAct), else this device.
-  const device = keys.holdsIdentity(held) ? null : await deviceSigner(host, held);
-  const p = device ? held : await keys.unlocked(held);
-  const answer = await askServer(address, code, '');
-  const hex = (v: unknown): v is string => isHexKey(v);
-  if (!hex(answer.server) || !hex(answer.code)) throw new HttpError(409, 'This server is older than this app and cannot take its approval: update the server');
-  const who = device ? keys.deviceWhoFor(p, device, answer.server, answer.code) : keys.whoFor(p, answer.server, answer.code);
-  const { key } = await askServer(address, code, '', { who }).catch((e: unknown) => {
-    // A server from before 0473 W3 reads a device's word as no one's: said so, the holder asked to approve it.
-    if (device && e instanceof HttpError && e.status === 403) throw new keys.IdentityKeyNeeded(`${e.message}. Approve it from the device keeping your identity (or update the server)`);
-    throw e;
-  });
-  if (!hex(key)) throw new HttpError(502, 'The server did not say which key your place there has');
-  return { ...answer, server: answer.server, code: answer.code, key, device, person: p };
-}
-
-/** A sign-in on a server by its code (0578): what asking about it and approving it share, the identity's key read once. */
-const signInTag = (address: string, code: string): string => `${address.trim().toLowerCase()}\0${(parseWords(code, SIGN_IN_WORDS) ?? [code.trim()]).join('-')}`;
-
 /** A server's address as the system's dialog says it (0578): its host name. */
 const serverName = (address: string): string => {
   try {
@@ -792,14 +735,6 @@ const serverName = (address: string): string => {
     return address.trim();
   }
 };
-
-/** This device's key and your identity's vouch for it, to sign as a device of yours (0473 W3); IdentityKeyNeeded where none. */
-async function deviceSigner(host: PersonHere, p: import('./peers/person.js').Person): Promise<import('./peers/person.js').DeviceSigner> {
-  const keys = await personKeys(host);
-  const vouched = await keys.vouchedHere();
-  if (!vouched || vouched.held || vouched.id !== p.id) throw new keys.IdentityKeyNeeded();
-  return { key: await keys.signingKey(), vouched };
-}
 
 /** A body with a line of keys (an identity's, or its recovery key). */
 const LineIn = body({ line: given('line') });
@@ -1067,67 +1002,23 @@ const personRoutes: Route<PersonHere>[] = [
     await serverLeft(host);
     send(res, 200, { person: await hostPerson(host) });
   }),
-  // Signing in on a server (0170): the code a browser there shows, asked about, then approved: this identity vouches
-  // for the key of its seat there (person.ts, vouchFor), never leaving this computer.
-  route('POST', '/api/person/server/ask', async ({ host, req, res }) => {
+  // A server made one of your devices by its address (0702, serverDevice.ts): for one you have no role on, so no
+  // pairing (Your servers makes it one for its owner and admins). Its key vouched for as a device of yours, by your
+  // identity on this device alone, after confirm it is you (0578); a one-time link for a passkey there, for a browser.
+  route('POST', '/api/person/server/device', async ({ host, req, res }) => {
     await hostPerson(host);
-    const { address, code } = await readChecked(req, body({ address: given('address'), code: given('code') }));
+    const { address } = await readChecked(req, body({ address: given('address') }));
     const keys = await personKeys(host);
     const p = await keys.readPerson();
-    if (!p) throw new HttpError(409, 'Your identity is not on this computer: make or copy it here first');
-    // Asking and approving are one act (0578): the identity's key read once, kept for the approval of this code alone.
-    const answer = await keys.identityAct(`approve a sign-in on ${serverName(address)}`, () => askServerAs(host, p, address, code), { lend: signInTag(address, code) });
-    // The server's release beside this app's, and whether it is older: an approval an older server cannot read is
-    // refused once signed, so said before it is (none from a server that does not say, or not a release).
-    const { compareVersions, isVersion, kuraaVersion } = await import('./peers/versions.js');
-    const release = typeof answer.release === 'string' && isVersion(answer.release) ? answer.release : null;
-    const yours = kuraaVersion();
-    // Approved by this device, not the identity (0473 W3): said, as that browser gets no key for changes.
-    const { device, person: _held, ...said } = answer;
-    void _held;
-    send(res, 200, { ...said, release, yours, older: !!(release && yours && compareVersions(release, yours) < 0), you: p.name, ...(device ? { byDevice: true } : {}) });
-  }),
-  route('POST', '/api/person/server/approve', async ({ host, req, res }) => {
-    await hostPerson(host);
-    // `name`: what to call the browser among your devices (0550), signed with its vouch for every device of yours to read.
-    const { address, code, key, name } = await readChecked(req, body({ address: given('address'), code: given('code'), key: given('key'), name: z.string().transform(oneLine).optional() }));
-    const keys = await personKeys(host);
-    const p = await keys.readPerson();
-    if (!p) throw new HttpError(409, 'Your identity is not on this computer: make or copy it here first');
-    // This approval, for this server and this code alone (0453, C1): a vouch for the seat's key says it is yours, and is
-    // read in every workspace the seat is in, so it alone must sign no one in.
-    const tag = signInTag(address, code);
-    await keys.identityAct(`approve a sign-in on ${serverName(address)}`, async () => {
-      const asked = await askServerAs(host, p, address, code);
-      if (asked.key !== key) throw new HttpError(409, 'The server names another key for you now: start again in the browser');
-      // From a device of yours without the identity's key (0473 W3): its own approval, into the place your identity
-      // approved there before. It vouches for nothing, so the browser has no key for changes to a workspace.
-      if (asked.device) {
-        const word = keys.deviceWhoFor(p, asked.device, asked.server, asked.code);
-        await askServer(address, code, '', { device: word, approval: keys.deviceApproveFor(p, asked.device, asked.server, asked.code, key) });
-        return send(res, 200, { ok: true, byDevice: true });
-      }
-      const me = asked.person;
-      let vouched, approval;
-      try {
-        // Held by the server (0174): marked in what the identity signs, so the seat changes nothing about the workspace.
-        vouched = keys.vouchFor(me, key, me.name, { held: true });
-        approval = keys.approveFor(me, asked.server, asked.code, key);
-      } catch (e) {
-        throw new HttpError(400, (e as Error).message);
-      }
-      // The browser's own key for changes to the workspace (0174, step 3), made there as it asked: vouched for too, so
-      // that browser changes the workspace, once its person confirms with their passkey, as any of theirs does.
-      const present = isHexKey(asked.present) ? asked.present : null;
-      const presentProof = present ? keys.vouchFor(me, present).proof : null;
-      // What it is among your devices (0550): its name, and the seat it signs in through, as your identity says.
-      const keyName = present && name?.trim() ? { keyName: name.trim(), seat: key, keyNameProof: keys.keyNameFor(me, present, name.trim(), key) } : {};
-      // Your settings' store (0384), for the seat to take from this computer: never what is sealed, nor this computer's
-      // own loopback address. None where this computer keeps none: the seat keeps none until approved from one that does.
-      const you = forSeat(await youSource(host));
-      await askServer(address, code, '', { vouched, approval, ...(present && presentProof ? { present: { key: present, proof: presentProof, ...keyName } } : {}), ...(you ? { you } : {}) });
-      send(res, 200, { ok: true });
-    }, { borrow: tag });
+    if (!p) throw new HttpError(409, 'Your identity is not on this computer: make it here first, or sign in from another device of yours');
+    if (!keys.holdsIdentity(p)) throw new HttpError(409, 'Your identity is kept on another device of yours: make the server one of your devices there');
+    const { serverAt, makeServerDevice } = await import('./serverDevice.js');
+    const line = await serverAt(address);
+    // Your settings' store (0384), for the server to take from this computer: never what is sealed.
+    const you = forSeat(await youSource(host));
+    const made = await keys.identityAct(`make ${line.name} (${serverName(address)}) one of your devices`, async () => makeServerDevice(line, await keys.unlocked(p), you, bootstrapOf(host)));
+    host.log(`${line.name} made one of your devices (0702)`);
+    send(res, 201, { ...made, name: line.name });
   }),
   // Your new name said by your identity (0578: renamed while its key is in the key store, 0292): asked for your presence.
   route('POST', '/api/person/name', async ({ host, req, res }) => {

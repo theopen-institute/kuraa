@@ -326,10 +326,8 @@ export interface PersonShell {
   recover(line: string, drop: string[], undo?: string[]): Promise<string | null>;
   /** The credentials kept here, which travel to your devices (0454: a recovery's list to end with). */
   credentials(): Promise<LostCredential[]>;
-  /** A code a browser on a server shows (0170): which server, and the key to vouch for; or an error message. */
-  askServer(address: string, code: string): Promise<import('./api.js').ServerAsk | string>;
-  /** Approve it, vouching for that key, and for the browser's as `name` (0550); an error message, or null. */
-  approveServer(address: string, code: string, key: string, name?: string): Promise<string | null>;
+  /** A server made one of your devices by its address (0702): its name and a one-time link for a passkey there; or an error message. */
+  makeServerDevice(address: string): Promise<{ link: string; name: string } | string>;
   /**
    * Say, by your identity here, what one of your keys is among your devices (0550: a browser approved before that was
    * signed), and the seat it signs in through; in how many workspaces it was said, or an error message.

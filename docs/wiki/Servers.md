@@ -273,7 +273,8 @@ server's control**, beside the usual way of keeping your identity on a device of
 account signs in by a **passkey**, made and used on the server's own page (`/auth/app`), as a passkey belongs to the
 server's web address. A person makes an account from the app (Settings › You › *Sign in with a server account…*, or the
 welcome), which opens that page: their email address, proved by a passcode the server mails to it, then a passkey. The
-server makes their identity and holds its key, and each device they sign in on is vouched for by it. Whatever the app
+server makes their identity and holds its key; its recovery key is made in their browser and shown to save there, the
+server never having it, so they can always take their identity back with it; and each device they sign in on is vouched for by it. Whatever the app
 asks to do as the account (sign in, an act it signs for the identity, move it, change its address) is approved there
 with the passkey; the page names the act (removing a device, adding one, a new name: the only acts the server signs
 for the identity, and it never gives its key out), and sends a code back to the app that asked (or shows it to type),

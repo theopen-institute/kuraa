@@ -6,7 +6,7 @@
 // passkeys, approving another browser, and signing out. Plain DOM: this page is small, and runs before the app.
 import './auth.css';
 import { browserSupportsWebAuthn, startAuthentication, startRegistration, type PublicKeyCredentialCreationOptionsJSON, type PublicKeyCredentialRequestOptionsJSON, type RegistrationResponseJSON } from '@simplewebauthn/browser';
-import { parseRecoveryLine, recoveryLine, type RecoveryKey } from './recoveryKey.js';
+import { newRecoveryKey, parseRecoveryLine, recoveryLine, type RecoveryKey } from './recoveryKey.js';
 import { identityId, incept, keyFromSecret, newBox, newKey, openBox, PRF_SALT, rotate, seal, sealFor, sealingKey, sign, unlock, vouchFor, vouchMessage, vouchPresent, type Boxed, type KeyEvent, type KeyHex, type Unsealed } from './identity.js';
 import { makeBrowserStorage } from '@kuraa-writer/feature-kit/storage';
 import { TAB_KEYS, openKeys } from './present.js';
@@ -234,10 +234,20 @@ async function accountPasskeyUsed<T>(extra: { app?: string; pair?: string }): Pr
 }
 
 /** An account's passkey made by an address proved: a new account (with its name), a passkey lost, or a move here. */
-async function accountPasskeyMade<T>(proof: string, name: string | null, extra: { app?: string; pair?: string }): Promise<T> {
+async function accountPasskeyMade<T>(proof: string, name: string | null, extra: { app?: string; pair?: string; recovery?: string }): Promise<T> {
   const { challenge, options } = await accountCall<{ challenge: string; options: PublicKeyCredentialCreationOptionsJSON }>('/passkey/new', { proof });
   const response = await createPasskey(options);
   return keptOrForgotten(options, response, () => accountCall<T>('/passkey/made', { challenge, response, proof, ...(name ? { name } : {}), ...extra }));
+}
+
+/**
+ * An account made (0702, principle 1): its recovery key made here, in this browser, and only its public half sent, so
+ * the server never has it; shown to save before anything else, then `then` with what the server answered.
+ */
+async function accountMade<T>(proof: string, name: string, extra: { app?: string }, then: (r: T) => void): Promise<void> {
+  const key = await newRecoveryKey();
+  const r = await accountPasskeyMade<T & { events: unknown[] }>(proof, name, { ...extra, recovery: key.publicKey });
+  saveRecoveryKey(name, key, r.events, 'Your account is made', { label: 'Continue', testid: 'auth-recovery-continue', run: async () => then(r) });
 }
 
 /** An address proved by a passcode mailed to it: the proof, and whether it has an account here. */
@@ -388,7 +398,7 @@ async function approveApp(): Promise<void> {
         about: `On ${server.name}, for ${p.email}, with a passkey on this device to sign in by.`,
         label: 'Make my account',
         back: again,
-        then: async (name) => handBack(ask, await accountPasskeyMade<Approved>(p.proof, name, { app: ask })),
+        then: (name) => accountMade<Approved>(p.proof, name, { app: ask }, (r) => handBack(ask, r)),
       });
     },
   }), { link: true, testid: 'auth-app-email' });
@@ -451,8 +461,7 @@ function invitation(): void {
     then: async (name) => {
       try {
         const { proof } = await accountCall<{ proof: string }>('/invitation', { email, invite });
-        const made = await accountPasskeyMade<{ name: string }>(proof, name, {});
-        invited(made.name);
+        await accountMade<{ name: string }>(proof, name, {}, (made) => invited(made.name));
       } catch (e) {
         const made = madeAlready(e);
         if (made === null) throw e;

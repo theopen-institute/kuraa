@@ -153,6 +153,19 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     expect(accountsKeyFile(join(dir, 'data'))).not.toContain(join(dir, 'data'));
   });
 
+  it('makes an identity whose recovery key its person’s browser made, never seen here; recovered by it, the account gone (0702, principle 1)', async () => {
+    const x = accounts();
+    const { proof } = await prove(x, 'ada@example.org');
+    const mine = crypto.keyPair();
+    await expect(x.a.create({ proof, name: 'Ada', recovery: 'not a key' }, passkey())).rejects.toEqual(refusal(400));
+    const account = await x.a.create({ proof, name: 'Ada', recovery: mine.publicKey.toString('hex') }, passkey());
+    expect(account.recovery).toBeNull();
+    expect(JSON.parse(readFileSync(x.file, 'utf8')).accounts['ada@example.org'].recovery).toBeNull();
+    // Its person rotates with it, wherever they are: the account, whose key acts as no one now, deleted on that log.
+    const rotation = rotate(account.events, mine, crypto.keyPair(), []);
+    expect(await x.a.remove({ email: account.email, events: [...account.events, rotation] })).toEqual({ removed: true });
+  });
+
   it('takes a proof once, for what it was asked for, and a name', async () => {
     // A passcode adds a passkey here, as the server's admins chose (0702).
     const x = accounts({ emailPasskeys: true });

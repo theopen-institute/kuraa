@@ -414,7 +414,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
       const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
         fetch(`http://127.0.0.1:${port}/auth/api${path}`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
       const info = await (await fetch(`http://127.0.0.1:${port}/auth/api/info`)).json() as { accounts: unknown };
-      expect(info.accounts).toEqual({ domains: null, byInvitation: false, passkeys: true });
+      expect(info.accounts).toEqual({ domains: null, byInvitation: false, passkeys: true, at: expect.stringMatching(/^[0-9a-f]{64}$/) });
       expect((await post('/account/passcode', { email: 'ada@example.org' }, { origin: 'https://elsewhere.example' })).status).toBe(403);
       expect(x.mails).toHaveLength(0);
       const asked = await post('/account/passcode', { email: 'ada@example.org' });

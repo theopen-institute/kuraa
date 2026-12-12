@@ -541,8 +541,28 @@ const serverRoutes: HubRoute[] = [
   route('POST', /^\/hub\/api\/servers\/([0-9a-f]{64})\/invitations$/, 'owner', async (c) => {
     const servers = serversOr404(c);
     if (!servers) return;
-    const b = await readChecked(c.req, body({ email: z.string({ error: 'An email address' }).max(254, { error: 'An email address' }), name: z.string().max(200).optional() }));
-    return send(c.res, 201, { invitation: await servers.invite(c.params[0]!, b.email, b.name ?? '') });
+    const b = await readChecked(c.req, body({
+      email: z.string({ error: 'An email address' }).max(254, { error: 'An email address' }), name: z.string().max(200).optional(),
+      workspaces: z.array(z.string().max(100)).max(50).optional(),
+    }));
+    return send(c.res, 201, { invitation: await servers.invite(c.params[0]!, b.email, b.name ?? '', b.workspaces ?? []) });
+  }),
+  // The workspaces it gives its accounts' people (0698): listed for its owner and admins; given, from a workspace here
+  // whose admin you are; no longer given.
+  route('GET', /^\/hub\/api\/servers\/([0-9a-f]{64})\/given$/, 'owner', async (c) => {
+    const servers = serversOr404(c);
+    if (servers) return send(c.res, 200, { given: await servers.given(c.params[0]!) });
+  }),
+  route('POST', /^\/hub\/api\/servers\/([0-9a-f]{64})\/given$/, 'owner', async (c) => {
+    if (!serversOr404(c)) return;
+    const list = (what: string) => z.array(z.string({ error: what }).max(254, { error: what })).max(100, { error: `At most 100 ${what}` });
+    const b = await readChecked(c.req, body({
+      workspace: z.string({ error: 'A workspace' }).max(100), domains: list('domains'), emails: list('addresses'), kept: z.boolean(),
+    }));
+    return send(c.res, 201, { given: await c.hub.giveWorkspace(c.params[0]!, b.workspace, b) });
+  }),
+  route('DELETE', /^\/hub\/api\/servers\/([0-9a-f]{64})\/given\/([A-Za-z0-9_-]{1,100})$/, 'owner', async (c) => {
+    if (serversOr404(c)) return send(c.res, 200, { given: await c.hub.ungiveWorkspace(c.params[0]!, c.params[1]!) });
   }),
   route('POST', /^\/hub\/api\/servers\/([0-9a-f]{64})\/invitations\/(resend|cancel)$/, 'owner', async (c) => {
     const servers = serversOr404(c);

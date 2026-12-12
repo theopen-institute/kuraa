@@ -13,6 +13,8 @@
 // - Its accounts (0642): listed to its owner and admins; someone invited by its owner, as their identity.
 // - The workspaces of its accounts' people (0697), where it keeps them: each handed by its person, as an owner's or an
 //   admin's is, by a link for a server that person granted (the workspace's owner's, which its devices check).
+// - The workspaces it gives its accounts' people (0698, given.ts): listed, given, given more links and no longer given by
+//   its owner and admins; an invitation may give its address some of them.
 // - No one paired: it takes workspaces by `server join` alone, run from its shell, as it always did.
 import { randomBytes } from 'node:crypto';
 import { rm } from 'node:fs/promises';
@@ -22,6 +24,7 @@ import { pairingWords, readInviteLink, serverAdds, type AddAnswer, type AddReque
 import { CLAIM_MS, ServerPeople, type ClaimRole, type PeopleShown } from './people.js';
 import type { ServerSettingsFile } from './settings.js';
 import type { Accounts } from './accounts.js';
+import { GivenRefused, type GivenWorkspaces } from './given.js';
 
 export interface PairedOptions {
   /** The server's folder: people.json kept there. */
@@ -51,6 +54,8 @@ export interface PairedOptions {
   leave?: (workspace: string) => Promise<void>;
   /** Its accounts (0611), where its web side keeps them as it runs: listed, and people invited (0642). */
   accounts?: () => Accounts | null;
+  /** The workspaces it gives its accounts' people (0698), where it keeps accounts as it runs. */
+  given?: () => GivenWorkspaces | null;
   log?: (m: string) => void;
 }
 
@@ -309,6 +314,24 @@ export class Paired {
       if (!a) return { t: 'accounts', accounts: { on: false, byInvitation: false, accounts: [], invitations: [] } };
       return { t: 'accounts', accounts: { on: true, byInvitation: a.offered.byInvitation, accounts: await a.list(), invitations: await a.invitations() } };
     }
+    // The workspaces it gives its accounts' people (0698): its owner's and admins' alike, as who runs it sets them.
+    if (r.t === 'given' || r.t === 'give' || r.t === 'give-links' || r.t === 'ungive') {
+      const g = this.o.given?.();
+      if (!g) return { t: 'refused', message: this.o.given ? 'accounts are not on here as it runs: turn them on in its settings, and restart it' : NOT_HERE };
+      try {
+        if (r.t === 'given') {
+          const h = await g.listHeld({ since: r.since, wait: r.wait });
+          return { t: 'given', given: h.v, digest: h.digest };
+        }
+        if (r.t === 'ungive') return { t: 'ungiven', ...(await g.ungive(r.workspace)) };
+        if (r.t === 'give') await g.give(r, { id: me.id, name: me.name });
+        else await g.addLinks(r.workspace, r.links);
+        return { t: 'given', given: await g.list() };
+      } catch (e) {
+        if (e instanceof GivenRefused) return { t: 'refused', message: e.message };
+        throw e;
+      }
+    }
     // Anyone may leave (0456: the owner too, leaving the server with none); the rest is the owner's.
     if (r.t === 'remove-admin' && r.id === me.id) {
       await this.people.remove(me.id);
@@ -334,7 +357,12 @@ export class Paired {
       if (!a) return { t: 'refused', message: this.o.accounts ? 'accounts are not on here as it runs: turn them on in its settings, and restart it' : NOT_HERE };
       if (r.t === 'cancel-invite') return (await a.cancelInvitation(r.email)).cancelled ? { t: 'done' } : { t: 'refused', message: 'no invitation to that address' };
       const by = { id: me.id, name: me.name };
-      return { t: 'invited', invitation: r.t === 'invite' ? await a.invite({ email: r.email, name: r.name }, by) : await a.resendInvitation(r.email, by) };
+      // Workspaces given here, given this address too (0698): named in the mail, and given as its account is made.
+      const given = r.t === 'invite' && r.workspaces?.length ? this.o.given?.() : null;
+      const brings = given ? (await given.list()).filter((w) => r.t === 'invite' && r.workspaces?.includes(w.workspace)) : [];
+      const invitation = r.t === 'invite' ? await a.invite({ email: r.email, name: r.name }, by, brings.map((w) => w.name)) : await a.resendInvitation(r.email, by);
+      if (given && brings.length) await given.addEmail(brings.map((w) => w.workspace), invitation.email);
+      return { t: 'invited', invitation };
     }
     // How it runs (0638): the owner's.
     if (r.t === 'leave') {

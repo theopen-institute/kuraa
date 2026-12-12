@@ -2,12 +2,12 @@
 // servers as it says so (`/auth/api/info`), unmarked when it no longer does or keeps your identity no longer; each
 // workspace you own handed once, none you do not own, none it is in already; the rest left for the next run where it is
 // not reached; none with New workspaces unticked.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createServer, type Server } from 'node:http';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AccountServer, keepsAt, type WorkspaceHeld } from '../src/hub-accountServer.js';
+import { AccountServer, atOf, keepsAt, type GivenToYou, type WorkspaceHeld } from '../src/hub-accountServer.js';
 import { HttpError } from '../src/errors.js';
 import type { YourServer, YourServers } from '../src/yourServers.js';
 import type { ServerLine } from '../src/peers/serverLine.js';
@@ -16,10 +16,13 @@ const SERVER = 'a'.repeat(64);
 const AT = 'b'.repeat(64);
 const ME = 'c'.repeat(64);
 const dirs: string[] = [];
+/** The keepers made, stopped after each test: each keeps a question open to its server. */
+const keepers: AccountServer[] = [];
 const servers: Server[] = [];
 
 afterEach(async () => {
   for (const s of servers.splice(0)) await new Promise((r) => s.close(r));
+  for (const k of keepers.splice(0)) k.stop();
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
@@ -39,11 +42,19 @@ function yours(start: YourServer[] = []) {
   const kept = new Map(start.map((s) => [s.key, s]));
   const fake = {
     accountServer: async () => [...kept.values()].find((s) => s.account) ?? null,
-    keepAccount: async (line: ServerLine) => {
+    keepAccount: async (line: ServerLine, keeps = true) => {
       const before = kept.get(line.key);
-      const s: YourServer = before ? { ...before, at: line.at, account: true } : { ...line, newWorkspaces: true, paired: 1, account: true };
+      const s: YourServer = before ? { ...before, at: line.at, account: true, keeps: keeps || undefined } : { ...line, newWorkspaces: keeps, paired: 1, account: true, keeps: keeps || undefined };
       kept.set(s.key, s);
       return s;
+    },
+    markJoined: async (key: string, w: string) => {
+      const s = kept.get(key)!;
+      kept.set(key, { ...s, joined: [...(s.joined ?? []), w] });
+    },
+    setKept: async (key: string, ids: string[]) => {
+      const s = kept.get(key)!;
+      kept.set(key, { ...s, kept: ids });
     },
     notAccount: async (key: string) => {
       const s = kept.get(key);
@@ -57,13 +68,17 @@ function yours(start: YourServer[] = []) {
   return { kept, servers: fake as unknown as YourServers };
 }
 
-function keeper(o: { origin: string | null; servers: YourServers; workspaces: WorkspaceHeld[]; give?: (key: string, entry: string) => Promise<void> }) {
+function keeper(o: { origin: string | null; servers: YourServers; workspaces: WorkspaceHeld[]; give?: (key: string, entry: string) => Promise<void>; given?: () => GivenToYou[] | null; held?: string[] }) {
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-account-server-'));
   dirs.push(dir);
   const personFile = join(dir, 'person.json');
   if (o.origin) writeFileSync(join(dir, 'account.json'), JSON.stringify({ server: o.origin, email: 'ada@example.org' }));
   const given: string[] = [];
+  const joined: string[] = [];
   const log: string[] = [];
+  // A question held as the server holds it: answered when the test says something changed (`change`), or let go of.
+  const held = new Set<() => void>();
+  const asked: { wait?: number; since?: string }[] = [];
   const k = new AccountServer({
     personFile,
     servers: () => o.servers,
@@ -73,9 +88,27 @@ function keeper(o: { origin: string | null; servers: YourServers; workspaces: Wo
       await o.give?.(key, entry);
       given.push(entry);
     },
+    given: async (_account, _key, w) => {
+      asked.push({ ...(w?.wait ? { wait: w.wait } : {}), ...(w?.since ? { since: w.since } : {}) });
+      if (w?.wait) {
+        await new Promise<void>((resolve) => {
+          held.add(resolve);
+          w.signal?.addEventListener('abort', () => resolve(), { once: true });
+        });
+      }
+      const g = o.given?.() ?? null;
+      return g && { given: g, digest: JSON.stringify(g) };
+    },
+    held: async (ws) => !!o.held?.includes(ws),
+    join: async (link) => void joined.push(link),
     log: (m) => log.push(m),
   });
-  return { k, given, log };
+  keepers.push(k);
+  const change = () => {
+    for (const f of held) f();
+    held.clear();
+  };
+  return { k, given, joined, log, asked, change, waiting: () => held.size };
 }
 
 const w = (entry: string, o: Partial<WorkspaceHeld> = {}): WorkspaceHeld => ({ entry, id: `id-${entry}`, name: entry, owned: true, servers: new Set(), ...o });
@@ -135,7 +168,43 @@ describe('the server keeping your identity, as your app hands it your workspaces
     expect(kept.get(SERVER)?.account).toBeUndefined();
   });
 
+  it('joins each workspace it gives you once, by the link bound to this device; none you are in, hold, or joined before; remembers those to keep (0698)', async () => {
+    // A server keeping only your identity: kept as yours, no new workspaces handed it; what it gives, taken.
+    const origin = await web(() => ({ key: SERVER, name: 'Ours', accounts: { domains: null, at: AT } }));
+    const { kept, servers } = yours();
+    let given: GivenToYou[] = [
+      { workspace: 'w-new', name: 'New', kept: true, link: 'kuraa-invite:new' },
+      { workspace: 'w-in', name: 'In', kept: false, member: true },
+      { workspace: 'w-here', name: 'Here', kept: false, link: 'kuraa-invite:here' },
+      { workspace: 'w-wait', name: 'Wait', kept: false, waiting: true },
+    ];
+    const one = keeper({ origin, servers, workspaces: [w('mine')], given: () => given, held: ['w-here'] });
+    await one.k.run();
+    expect(kept.get(SERVER)).toMatchObject({ account: true, newWorkspaces: false, kept: ['w-new'] });
+    expect(kept.get(SERVER)!.keeps).toBeFalsy();
+    expect(one.given).toEqual([]);
+    expect(one.joined).toEqual(['kuraa-invite:new']);
+    expect(kept.get(SERVER)!.joined!.sort()).toEqual(['w-here', 'w-in', 'w-new']);
+    // Again, the one left by its person since: not joined again; the one waiting, once its link comes.
+    given = [{ workspace: 'w-new', name: 'New', kept: true, link: 'kuraa-invite:new' }, { workspace: 'w-wait', name: 'Wait', kept: false, link: 'kuraa-invite:wait' }];
+    await one.k.run();
+    expect(one.joined).toEqual(['kuraa-invite:new', 'kuraa-invite:wait']);
+    // Meanwhile a question is kept open, with what it last said: a workspace given now is joined as it answers.
+    await vi.waitFor(() => expect(one.waiting()).toBe(1));
+    expect(one.asked.some((a) => a.wait && a.since)).toBe(true);
+    given = [...given, { workspace: 'w-now', name: 'Now', kept: false, link: 'kuraa-invite:now' }];
+    one.change();
+    await vi.waitFor(() => expect(one.joined).toEqual(['kuraa-invite:new', 'kuraa-invite:wait', 'kuraa-invite:now']));
+    one.k.stop();
+    // A server before 0698 says nothing: nothing joined, nothing changed.
+    const before = keeper({ origin, servers, workspaces: [], given: () => null });
+    await before.k.run();
+    expect(before.joined).toEqual([]);
+  });
+
   it('reads only a key as where to hand them', () => {
+    expect(atOf({ at: AT })).toBe(AT);
+    expect(atOf({ domains: null })).toBeNull();
     expect(keepsAt({ keeps: { at: AT } })).toBe(AT);
     expect(keepsAt({ keeps: { at: 'nope' } })).toBeNull();
     expect(keepsAt(null)).toBeNull();

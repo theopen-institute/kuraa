@@ -13,10 +13,13 @@
 //   last changes made to its settings, by whom.
 // - Its accounts (0642): those made, and those invited, with Add a person… for its owner (an address and a name,
 //   mailed an invitation whose link opens Kuraa with them filled in), and each invitation sent again or called off.
+// - The workspaces it gives its accounts' people (0698): each with whom to (domains, addresses), whether they may leave,
+//   and how many links are left; Give a workspace… (one held here, whose admin you are) and Stop giving. Add a person…
+//   ticks those it gives them besides.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { askConfirm } from './ask.js';
 import ErrorBanner from './ErrorBanner.vue';
-import type { HubApi, ServerSettingKey, YourServer, YourServerAbout, YourServerAccounts, YourServerInvitation, YourServerSettings, YourServerSettingsChange } from './hubApi.js';
+import type { HubApi, HubWorkspace, ServerSettingKey, YourServer, YourServerAbout, YourServerAccounts, YourServerGiven, YourServerInvitation, YourServerSettings, YourServerSettingsChange } from './hubApi.js';
 import { ago, time } from './labels.js';
 import { S } from './strings.js';
 
@@ -32,6 +35,17 @@ const accounts = shallowRef<YourServerAccounts | null>(null);
 const adding = ref(false);
 const newEmail = ref('');
 const newName = ref('');
+/** The workspaces given ticked for someone invited (0698), by their own ids. */
+const newBrings = ref<string[]>([]);
+/** The workspaces it gives (0698); null where it does not say (a server before 0698). */
+const given = shallowRef<YourServerGiven[] | null>(null);
+const giving = ref(false);
+/** The workspaces here that could be given: those that sync, by their id here. */
+const here = shallowRef<HubWorkspace[]>([]);
+const giveWhat = ref('');
+const giveDomains = ref('');
+const giveEmails = ref('');
+const giveKept = ref(false);
 const error = shallowRef<unknown>(null);
 const busy = ref(false);
 /** What was just done, said under the form. */
@@ -87,6 +101,7 @@ onMounted(async () => {
     about.value = a;
     // Asked after: the request limit is per address, and a server before 0642 refuses it (nothing then shown).
     accounts.value = s.web ? await props.hub.yourServerAccounts(props.server.key).catch(() => null) : null;
+    given.value = accounts.value?.on ? await props.hub.yourServerGiven(props.server.key).catch(() => null) : null;
   } catch (e) {
     error.value = e;
   } finally {
@@ -232,10 +247,12 @@ function invite() {
   const email = newEmail.value.trim();
   if (!email) return;
   void act(async () => {
-    const i = await props.hub.inviteToYourServer(props.server.key, email, newName.value.trim());
+    const i = await props.hub.inviteToYourServer(props.server.key, email, newName.value.trim(), newBrings.value);
     accounts.value = await props.hub.yourServerAccounts(props.server.key).catch(() => accounts.value);
+    if (newBrings.value.length) given.value = await props.hub.yourServerGiven(props.server.key).catch(() => given.value);
     newEmail.value = '';
     newName.value = '';
+    newBrings.value = [];
     adding.value = false;
     return T.invited(i.email);
   });
@@ -248,6 +265,44 @@ function invitation(i: YourServerInvitation, act_: 'resend' | 'cancel') {
     return act_ === 'resend' ? T.invited(i.email) : T.inviteCancelled(i.email);
   });
 }
+
+/** Addresses or domains typed, by commas, spaces or lines. */
+const listOf = (typed: string) => typed.split(/[\s,;]+/).map((x) => x.trim().replace(/^@/, '').toLowerCase()).filter(Boolean);
+
+async function openGive() {
+  giving.value = true;
+  giveWhat.value = '';
+  giveDomains.value = '';
+  giveEmails.value = '';
+  giveKept.value = false;
+  const list = await props.hub.workspaces().catch(() => null);
+  const already = new Set(given.value?.map((g) => g.workspace));
+  here.value = (list?.workspaces ?? []).filter((w) => !w.error && !w.copy && !(w.workspace && already.has(w.workspace)));
+}
+
+/** A workspace given (0698): to people at the domains or addresses typed, kept or not. */
+function give() {
+  const w = here.value.find((x) => x.id === giveWhat.value);
+  if (!w) return;
+  const domains = listOf(giveDomains.value);
+  const emails = listOf(giveEmails.value);
+  void act(async () => {
+    given.value = await props.hub.giveFromYourServer(props.server.key, w.id, { domains, emails, kept: giveKept.value });
+    giving.value = false;
+    return T.givenSaid(w.name);
+  });
+}
+
+async function ungive(g: YourServerGiven) {
+  if (!(await askConfirm(T.ungiveAsk(g.name, props.server.name), T.ungive.replace(/…$/, ''), true))) return;
+  void act(async () => {
+    given.value = await props.hub.ungiveFromYourServer(props.server.key, g.workspace);
+    return T.ungivenSaid(g.name);
+  });
+}
+
+/** Whom a workspace is given to, said in a line. */
+const whomOf = (g: YourServerGiven) => [...g.domains.map((d) => `@${d}`), ...g.emails].join(', ') || T.givenInvitedOnly;
 
 /** Why a setting cannot be changed here, where it cannot. */
 function whyFixed(k: ServerSettingKey): string | null {
@@ -410,6 +465,13 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
             <span>{{ T.addName }}</span>
             <input v-model="newName" maxlength="200" :disabled="busy" data-testid="your-server-invite-name">
           </label>
+          <fieldset v-if="given?.length" class="field">
+            <legend>{{ T.addBrings }}</legend>
+            <label v-for="g in given" :key="g.workspace" class="check">
+              <input v-model="newBrings" type="checkbox" :value="g.workspace" :disabled="busy" :data-testid="`your-server-invite-brings:${g.name}`">
+              {{ g.name }}
+            </label>
+          </fieldset>
           <div class="menu-actions">
             <button type="button" :disabled="busy" @click="adding = false">{{ S.common.cancel }}</button>
             <button type="submit" class="primary" :disabled="busy || !newEmail.trim()" data-testid="your-server-invite-send">{{ T.addSend }}</button>
@@ -418,6 +480,48 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
         <div v-else-if="owner" class="menu-actions">
           <button type="button" :disabled="busy" data-testid="your-server-add-person" @click="adding = true">{{ T.addPerson }}</button>
         </div>
+
+        <!-- The workspaces it gives its accounts' people (0698). -->
+        <template v-if="given">
+          <h4>{{ T.given }}</h4>
+          <p class="muted components-note">{{ T.givenAbout }}</p>
+          <ul v-if="given.length" class="your-server-workspaces" data-testid="your-server-given">
+            <li v-for="g in given" :key="g.workspace" :data-testid="`your-server-given:${g.name}`">
+              <span>{{ g.name }} <span class="muted">{{ whomOf(g) }}</span></span>
+              <span class="muted">{{ T.givenLine(g.kept, g.left, g.people, g.by.name) }}</span>
+              <button type="button" class="danger" :disabled="busy" :data-testid="`your-server-ungive:${g.name}`" @click="ungive(g)">{{ T.ungive }}</button>
+            </li>
+          </ul>
+          <form v-if="giving" class="your-server-settings-form" data-testid="your-server-give-form" @submit.prevent="give">
+            <label class="field">
+              <span>{{ T.giveWhat }}</span>
+              <select v-model="giveWhat" :disabled="busy" data-testid="your-server-give-workspace">
+                <option value="" disabled>{{ T.giveChoose }}</option>
+                <option v-for="w in here" :key="w.id" :value="w.id">{{ w.name }}</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>{{ T.giveDomains }}</span>
+              <input v-model="giveDomains" autocapitalize="off" spellcheck="false" :placeholder="T.giveDomainsExample" :disabled="busy" data-testid="your-server-give-domains">
+            </label>
+            <label class="field">
+              <span>{{ T.giveEmails }}</span>
+              <input v-model="giveEmails" autocapitalize="off" spellcheck="false" :disabled="busy" data-testid="your-server-give-emails">
+            </label>
+            <p class="muted components-note">{{ T.giveWhomAbout }}</p>
+            <label class="check" :title="T.giveKeptAbout">
+              <input v-model="giveKept" type="checkbox" :disabled="busy" data-testid="your-server-give-kept">
+              {{ T.giveKept }}
+            </label>
+            <div class="menu-actions">
+              <button type="button" :disabled="busy" @click="giving = false">{{ S.common.cancel }}</button>
+              <button type="submit" class="primary" :disabled="busy || !giveWhat" data-testid="your-server-give-send">{{ T.giveSend }}</button>
+            </div>
+          </form>
+          <div v-else class="menu-actions">
+            <button type="button" :disabled="busy" data-testid="your-server-give" @click="openGive">{{ T.give }}</button>
+          </div>
+        </template>
       </template>
     </template>
 

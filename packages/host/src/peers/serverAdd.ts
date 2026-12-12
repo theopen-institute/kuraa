@@ -35,6 +35,8 @@ export { checkLine, newClaim, readServerLine, serverLine, type ServerLine } from
 export const SERVER_ADD_PROTOCOL = 'kuraa-server-add/1';
 /** How long one exchange may take once asked. */
 const EXCHANGE_MS = 20_000;
+/** The longest a server holds an answer to `given` for a change (0698): its connection kept that much longer. */
+export const GIVEN_HELD_MOST_MS = 20 * 60_000;
 /** Requests a server answers from one address in a minute (0638: thirty, as its owner's settings ask more than 0451's ten allowed). */
 const PER_MINUTE = 30;
 /** An identity's log, sent whole: at most this many events. */
@@ -196,6 +198,22 @@ export interface ServerAccountsShown {
   invitations: ServerInvitationShown[];
 }
 
+/** A workspace a server gives the people whose identities it keeps (0698), as its owner and admins are shown it: never a link. */
+export interface ServerGivenShown {
+  workspace: string;
+  name: string;
+  domains: string[];
+  emails: string[];
+  /** Its people may not leave it from their app while their identity is kept there. */
+  kept: boolean;
+  by: ServerPerson;
+  made: number;
+  /** Links for one person each still waiting to be given. */
+  left: number;
+  /** People given a link who are not in yet. */
+  people: number;
+}
+
 /** A request, as a computer of yours sends it (`as` added as it is sent, signed over the connection). */
 export type AddRequest =
   | { t: 'add'; link: string; by: string; as?: AsIdentity }
@@ -213,9 +231,16 @@ export type AddRequest =
   | { t: 'leave'; workspace: string; as?: AsIdentity }
   // Its accounts (0642): listed for its owner and admins; someone invited, an invitation sent again or called off by its owner.
   | { t: 'accounts'; as?: AsIdentity }
-  | { t: 'invite'; email: string; name: string; as?: AsIdentity }
+  | { t: 'invite'; email: string; name: string; /** Workspaces given here, given this address too (0698). */ workspaces?: string[]; as?: AsIdentity }
   | { t: 'resend-invite'; email: string; as?: AsIdentity }
-  | { t: 'cancel-invite'; email: string; as?: AsIdentity };
+  | { t: 'cancel-invite'; email: string; as?: AsIdentity }
+  // Workspaces given to its accounts' people (0698): by its owner and admins, with links for one person each an admin of
+  // the workspace made; more links as they are used; no longer given (the links left said back, to be taken back).
+  // `wait` (ms) with `since` (the digest of the last answer): held until it changes, as its links are used.
+  | { t: 'given'; wait?: number; since?: string; as?: AsIdentity }
+  | { t: 'give'; name: string; domains: string[]; emails: string[]; kept: boolean; links: string[]; as?: AsIdentity }
+  | { t: 'give-links'; workspace: string; links: string[]; as?: AsIdentity }
+  | { t: 'ungive'; workspace: string; as?: AsIdentity };
 
 /** What a server takes from your identity alone, not a device of yours (0451, 0638): who runs it, and how. */
 export const identityOnly = (r: AddRequest, me: string): boolean =>
@@ -240,12 +265,14 @@ type Answered =
   | { t: 'about'; about: ServerAbout }
   | { t: 'accounts'; accounts: ServerAccountsShown }
   | { t: 'invited'; invitation: ServerInvitationShown }
+  | { t: 'given'; given: ServerGivenShown[]; digest?: string }
+  | { t: 'ungiven'; links: string[] }
   | { t: 'done' };
 
 /** The server's answer: its name beside it (0645), or a refusal. */
 export type AddAnswer = (Answered & Named) | { t: 'refused'; message: string };
 
-const ANSWERS = new Set(['joining', 'claimed', 'people', 'words', 'settings', 'about', 'accounts', 'invited', 'done']);
+const ANSWERS = new Set(['joining', 'claimed', 'people', 'words', 'settings', 'about', 'accounts', 'invited', 'given', 'ungiven', 'done']);
 
 /** What an identity signs for a request on a connection (0451): the protocol, the connection's handshake hash, its name. */
 const proofMessage = (hash: Buffer, name: string) => Buffer.concat([Buffer.from(`${SERVER_ADD_PROTOCOL}\0as\0`), hash, Buffer.from(name, 'utf8')]);
@@ -334,9 +361,14 @@ const request = z.discriminatedUnion('t', [
   z.object({ t: z.literal('test-mail'), to: z.string().max(254), as }),
   z.object({ t: z.literal('leave'), workspace: z.string().regex(/^[a-z0-9][a-z0-9-]{0,99}$/), as }),
   z.object({ t: z.literal('accounts'), as }),
-  z.object({ t: z.literal('invite'), email: z.string().max(254), name: z.string().max(200), as }),
+  z.object({ t: z.literal('invite'), email: z.string().max(254), name: z.string().max(200), workspaces: z.array(z.string().max(100)).max(100).optional(), as }),
   z.object({ t: z.literal('resend-invite'), email: z.string().max(254), as }),
   z.object({ t: z.literal('cancel-invite'), email: z.string().max(254), as }),
+  // 0698: whom a workspace is given to, and its links, are the server's to check (given.ts there).
+  z.object({ t: z.literal('given'), wait: z.number().int().min(0).max(GIVEN_HELD_MOST_MS).optional(), since: z.string().max(64).optional(), as }),
+  z.object({ t: z.literal('give'), name: z.string().max(200), domains: z.array(z.string().max(253)).max(2000), emails: z.array(z.string().max(254)).max(2000), kept: z.boolean(), links: z.array(z.string().max(8 * 1024)).max(50), as }),
+  z.object({ t: z.literal('give-links'), workspace: z.string().max(100), links: z.array(z.string().max(8 * 1024)).max(50), as }),
+  z.object({ t: z.literal('ungive'), workspace: z.string().max(100), as }),
 ]);
 
 /** A request as received, saying whose it is, or null where it is not one. */
@@ -367,7 +399,7 @@ export async function listenForAdds(o: ListenOptions): Promise<{ close(): Promis
     sockets.add(socket);
     socket.on('error', () => undefined);
     socket.on('close', () => sockets.delete(socket));
-    const giveUp = setTimeout(() => socket.destroy(), EXCHANGE_MS);
+    let giveUp = setTimeout(() => socket.destroy(), EXCHANGE_MS);
     giveUp.unref?.();
     let answered = false;
     const ch = channelOn(socket, (m) => void (async () => {
@@ -382,6 +414,12 @@ export async function listenForAdds(o: ListenOptions): Promise<{ close(): Promis
       if (asked.size > 1000) for (const [k, v] of asked) if (now - v.since >= 60_000) asked.delete(k);
       let a: AddAnswer;
       const r = requestOf(m);
+      // An answer held for a change (0698): the connection kept as long as it may be held.
+      if (r?.t === 'given' && r.wait) {
+        clearTimeout(giveUp);
+        giveUp = setTimeout(() => socket.destroy(), r.wait + EXCHANGE_MS);
+        giveUp.unref?.();
+      }
       if (n.count > PER_MINUTE) a = { t: 'refused', message: 'Too many requests: try again in a minute' };
       else if (!r) a = { t: 'refused', message: 'Not a request this server takes' };
       else {

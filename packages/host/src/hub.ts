@@ -41,7 +41,7 @@ import type { Acknowledgment } from '@kuraa-writer/kernel/acknowledgments';
 import { DEFAULT_POLICY } from '@kuraa-writer/run-kit';
 import { DEFAULT_TIMINGS, type CloseOptions, type CloseStep, type Host, type HostOptions } from './host.js';
 import { HttpError } from './errors.js';
-import { accountLentFor } from './serverAccount.js';
+import { accountLentFor, givenFrom } from './serverAccount.js';
 import { gitInUse, libgitHere, repositoryAt } from './repositoryAt.js';
 import { KEPT_DAYS, keptFolderOf, putAway, sweepKept, type PutAway } from './putAway.js';
 import { keepToOwner, renameOver, reservedName, writeAtomic } from './files.js';
@@ -60,7 +60,9 @@ import { DeviceServices } from './hub-device-services.js';
 import { DeviceSettings } from './hub-device-settings.js';
 import { HubComponents } from './hub-components.js';
 import { HubPerson } from './hub-person.js';
-import { AccountServer, type WorkspaceHeld } from './hub-accountServer.js';
+import { AccountServer, type GivenToYou, type WorkspaceHeld } from './hub-accountServer.js';
+import { GIVEN_LINK_HOURS, GivenLinks } from './hub-givenLinks.js';
+import type { ServerGivenShown } from './peers/serverAdd.js';
 import { HubPass } from './hub-pass.js';
 import { HubYours } from './hub-yours.js';
 import { gateFor, isLoopback, type RequestGate } from './origins.js';
@@ -490,6 +492,7 @@ export class Hub {
   /** The server keeping your identity kept among your servers and handed your workspaces (0697), hourly. */
   private accountTimer: ReturnType<typeof setInterval> | undefined;
   private readonly accountServer: AccountServer;
+  private readonly givenLinks: GivenLinks;
   private readonly errors = new Map<string, string>();
   /** Those not open as a newer Kuraa wrote what they need (0644), by id. */
   private readonly newer = new Set<string>();
@@ -570,6 +573,10 @@ export class Hub {
       o, personFile: this.personFile, keys: this.keys, hosts: this.hosts, you: () => this.you, settingsKeys: () => this.settingsKeys, servers: () => this.servers,
       peerOptions: () => this.peerOptions(), opaque: () => this.opaque, deviceName: () => this.deviceName(), rootFollowsPerson: () => this.rootFollowsPerson(), log: (m) => this.log(m),
       accountServer: () => void this.accountServer.run(),
+      keptBy: async (workspace) => {
+        const s = await this.servers?.accountServer().catch(() => null);
+        return s?.kept?.includes(workspace) ? s.name : null;
+      },
     });
     this.accountServer = new AccountServer({
       personFile: this.personFile,
@@ -577,6 +584,24 @@ export class Hub {
       personId: async () => (await this.keys.readPerson())?.id ?? null,
       workspaces: (me) => this.workspacesHeld(me),
       give: (serverKey, entry) => this.giveToServer(serverKey, entry),
+      // The workspaces the server keeping your identity gives you (0698): asked as this device, joined as by a link.
+      given: async (account, serverKey, o) => (await givenFrom(account.server, serverKey, account.email, await this.keys.signingKey(), o)) as { given: GivenToYou[]; digest: string } | null,
+      saving: () => this.savingNow(),
+      held: async (workspace) => !!(await this.heldWorkspace(workspace)),
+      join: async (link) => void (await this.join(link)),
+      log: (m) => this.log(m),
+    });
+    // The workspaces a server of yours gives its accounts' people (0698): links made here, as an admin of each.
+    this.givenLinks = new GivenLinks({
+      servers: () => (this.closing ? null : this.servers),
+      makeLinks: (workspace, n) => this.givenLinksFor(workspace, n),
+      held: async (workspace) => !!(await this.heldWorkspace(workspace)),
+      saving: () => this.savingNow(),
+      revoke: async (workspace, ids) => {
+        const e = await this.heldWorkspace(workspace);
+        const peers = e && this.hosts.get(e.id)?.host.peers;
+        for (const id of peers ? ids : []) await peers!.revokeLink(id).catch(() => undefined);
+      },
       log: (m) => this.log(m),
     });
     this.components = new HubComponents({
@@ -600,6 +625,15 @@ export class Hub {
     this.budget.onBudget((b) => {
       const saving = [b.battery === 'save' ? 'battery' : null, b.data === 'save' ? 'data' : null].filter(Boolean).join(' and ');
       this.log(`this device saves ${saving || 'nothing'} now${b.online ? '' : ', and is offline'}`);
+      // The questions kept open to your servers (0698): let go of while saving; asked again once it no longer does.
+      if (this.o.server || this.closing) return;
+      if (saving) {
+        this.accountServer.stop(true);
+        this.givenLinks.stop(true);
+      } else if (b.online) {
+        void this.accountServer.run();
+        void this.givenLinks.topUp();
+      }
     });
   }
 
@@ -884,14 +918,22 @@ export class Hub {
       this.yoursTimer.unref?.();
       // The server keeping your identity (0697): a minute after your settings open, its workspaces open by then; hourly after.
       if (!this.o.server) {
-        this.accountTimer = setInterval(() => void this.accountServer.run(), 60 * 60_000);
+        this.accountTimer = setInterval(() => {
+          void this.accountServer.run();
+          void this.givenLinks.topUp();
+        }, 60 * 60_000);
         this.accountTimer.unref?.();
       }
       if (!this.newerData) {
         void this.you.start().then(() => {
           this.person.nameIdentity();
           // The server keeping your identity (0697), once your workspaces have had a minute to open and sync.
-          if (!this.o.server) setTimeout(() => void this.accountServer.run(), 60_000).unref?.();
+          if (!this.o.server) {
+            setTimeout(() => {
+              void this.accountServer.run();
+              void this.givenLinks.topUp();
+            }, 60_000).unref?.();
+          }
         }).catch((e: Error) => this.youFailed(e));
       }
     }
@@ -1499,6 +1541,47 @@ export class Hub {
       // Only its own: another made meanwhile (an admin's, in People) lets in whom it was made for.
       await peers.revokeLink(decodeLink(link).id).catch(() => undefined);
       throw e;
+    }
+  }
+
+  /**
+   * A workspace of the hub's given by a server of yours to its accounts' people (0698): to addresses at its domains, or
+   * those listed; kept (they may not leave it) or not. Links for one person each made here, as you are its admin.
+   */
+  async giveWorkspace(serverKey: string, workspace: string, whom: { domains: string[]; emails: string[]; kept: boolean }): Promise<ServerGivenShown[]> {
+    await this.opened();
+    const e = this.entries.find((x) => x.id === workspace);
+    const h = e && this.hosts.get(e.id)?.host;
+    if (!e || !h) throw new HttpError(404, 'No such workspace here');
+    const peers = await h.peersForInvites();
+    await h.ensureName();
+    return this.givenLinks.give(serverKey, { id: peers.node.ws.id, name: e.name }, whom);
+  }
+
+  /** A workspace no longer given by a server of yours (0698), by its own id: the links it had left taken back here. */
+  ungiveWorkspace(serverKey: string, workspace: string): Promise<ServerGivenShown[]> {
+    return this.givenLinks.ungive(serverKey, workspace);
+  }
+
+  /** This device saves its battery or data now (0389): no questions kept open to servers (0698). */
+  private savingNow(): boolean {
+    const b = this.budget.budget();
+    return b.battery === 'save' || b.data === 'save';
+  }
+
+  /** Links for one person each, as a member (0698), for a workspace held here by its own id; null where it is not, or you may not invite. */
+  private async givenLinksFor(workspace: string, n: number): Promise<string[] | null> {
+    const e = await this.heldWorkspace(workspace);
+    const h = e && this.hosts.get(e.id)?.host;
+    if (!h) return null;
+    try {
+      const peers = await h.peersForInvites();
+      const links: string[] = [];
+      for (let i = 0; i < n; i++) links.push(await peers.inviteLink({ hours: GIVEN_LINK_HOURS, once: true }));
+      return links;
+    } catch (err) {
+      this.log(`[${e.id}] no links made to give it: ${(err as Error).message}`);
+      return null;
     }
   }
 
@@ -2398,6 +2481,8 @@ export class Hub {
     this.o.server?.stop();
     clearInterval(this.yoursTimer);
     clearInterval(this.accountTimer);
+    this.accountServer.stop();
+    this.givenLinks.stop();
     this.settingsKeys?.close();
     const closed =new Promise<void>((r) => (this.server ? this.server.close(() => r()) : r()));
     this.server?.closeAllConnections();

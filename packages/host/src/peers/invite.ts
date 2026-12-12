@@ -67,6 +67,11 @@ export interface InviteLink {
   linkSecret?: string;
   /** The hash of the workspace's secret as its maker had it (0121), signed: a server's word on the secret, checked. */
   secretHash?: string;
+  /**
+   * In place of the link's key's secret half (0698): its word for one signing key alone, as a server that holds a link
+   * gives it to a device of someone it lets in by it. Only that key can join by it; the link's secret stays where it is.
+   */
+  bound?: { signer: string; proof: string };
 }
 
 /** What an invite link lets its holder be (0066): signed (boundGrantMessage) by an admin's signing key. */
@@ -95,6 +100,20 @@ function decodeGrant(s: string | undefined): LinkGrant | undefined {
 /** The hash of a workspace's secret, as a link carries it (0121). */
 export const secretHashOf = (secret: string) => hashing('sha256').update(signedText('kuraa-secret', secret)).digest('hex');
 
+/**
+ * A link bound to one signing key (0698): its key's secret half taken out, and its word for that key alone put in. Null
+ * where the link has no key of its own, or not its secret half, to give its word with.
+ */
+export function boundTo(code: string, signer: string): string | null {
+  const l = decodeLink(code);
+  if (!isHexKey(signer)) return null;
+  const proof = linkProofFor(l, signer);
+  if (!proof || !l.linkSecret) return null;
+  const { linkSecret: _, ...rest } = l;
+  void _;
+  return encodeLink({ ...rest, bound: { signer, proof } });
+}
+
 /** A link as shown to another device (0121): without the secret half of its key, which only its holder keeps. */
 export function withoutSecret(code: string): string {
   const l = decodeLink(code);
@@ -104,8 +123,12 @@ export function withoutSecret(code: string): string {
   return encodeLink(rest);
 }
 
-/** The link's key's word (0121) that a signing key is its holder's; null where the link carries no key of its own. */
+/**
+ * The link's key's word (0121) that a signing key is its holder's; null where the link carries no key of its own. A link
+ * bound to one signing key (0698) gives the word it carries, for that key alone.
+ */
 export function linkProofFor(l: InviteLink, signer: string): string | null {
+  if (!l.linkSecret && l.bound && l.grant?.linkKey) return l.bound.signer === signer ? l.bound.proof : null;
   if (!l.linkSecret || !l.grant?.linkKey) return null;
   const secret = Buffer.from(l.linkSecret, 'hex');
   if (secret.length !== 64 || secret.subarray(32).toString('hex') !== l.grant.linkKey) return null;
@@ -172,7 +195,7 @@ export function encodeLink(l: InviteLink): string {
   const grant = encodeGrant(l.grant);
   // Hints, then the grant, then the tip (0099), the link's key's secret half and the secret's hash (0121), each where
   // there is one (empty fields before one that is).
-  const tail = [hints, grant, l.tip ? `p:${l.tip}` : '', l.linkSecret ? `k:${l.linkSecret}` : '', l.secretHash ? `h:${l.secretHash}` : ''];
+  const tail = [hints, grant, l.tip ? `p:${l.tip}` : '', l.linkSecret ? `k:${l.linkSecret}` : '', l.secretHash ? `h:${l.secretHash}` : '', l.bound ? `b:${l.bound.signer}.${l.bound.proof}` : ''];
   while (tail.length && !tail.at(-1)) tail.pop();
   const payload = [l.workspace.id, where, l.workspace.forkedFrom ?? '', l.issuer.key, nameField(l.issuer.name), l.id, String(l.expires), l.once ? '1' : '0', l.signature, l.through.join(','), ...tail].join('|');
   return `kuraa-invite:${Buffer.from(payload, 'utf8').toString('base64url')}`;
@@ -181,7 +204,7 @@ export function encodeLink(l: InviteLink): string {
 export function decodeLink(code: string): InviteLink {
   const m = /^kuraa-invite:([A-Za-z0-9_-]+)$/.exec(code.trim());
   if (!m) throw new Error('Not an invite link (it starts with kuraa-invite:)');
-  const [id, where, forkedFrom, key, name, linkId, expires, once, signature, throughField, hintsField, grantField, tipField, keyField, hashField] = Buffer.from(m[1]!, 'base64url').toString('utf8').split('|');
+  const [id, where, forkedFrom, key, name, linkId, expires, once, signature, throughField, hintsField, grantField, tipField, keyField, hashField, boundField] = Buffer.from(m[1]!, 'base64url').toString('utf8').split('|');
   const through = throughField ? throughField.split(',') : [];
   const topic = where?.startsWith('t:') ? where.slice(2) : null;
   const secret = topic === null ? where : null;
@@ -198,9 +221,12 @@ export function decodeLink(code: string): InviteLink {
   if (keyField && !linkSecret) throw new Error('This invite link is damaged');
   const secretHash = hashField && /^h:[0-9a-f]{64}$/.test(hashField) ? hashField.slice(2) : undefined;
   if (hashField && !secretHash) throw new Error('This invite link is damaged');
+  const b = boundField ? /^b:([0-9a-f]{64})\.([0-9a-f]{128})$/.exec(boundField) : null;
+  if (boundField && !b) throw new Error('This invite link is damaged');
   return {
     workspace: { id, secret: secret ?? null, forkedFrom: forkedFrom || null }, topic, issuer: { key, name: nameOfField(name) }, through, id: linkId, expires: Number(expires), once: once === '1', signature,
     ...(hints ? { hints } : {}), ...(grant ? { grant } : {}), ...(tip ? { tip } : {}), ...(linkSecret ? { linkSecret } : {}), ...(secretHash ? { secretHash } : {}),
+    ...(b ? { bound: { signer: b[1]!, proof: b[2]! } } : {}),
   };
 }
 

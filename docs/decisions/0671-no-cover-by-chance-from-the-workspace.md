@@ -1,4 +1,4 @@
-# 0669 · No cover by chance from the workspace's pictures
+# 0671 · No cover by chance from the workspace's pictures
 
 **Status: asked for by the owner (2026-12-12), from a tester's report; built.** It changes
 [0419](0419-an-icon-and-a-cover-by-chance.md)'s cover by chance.

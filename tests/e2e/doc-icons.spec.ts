@@ -103,7 +103,7 @@ test('header art without an Unsplash key is chosen in the picker, changed to one
     const editor = page.getByTestId('editor');
     await expect(editor.locator('h1.editor-title')).toHaveText('The trip');
 
-    // Add cover without an Unsplash key (0669): the picker, never one of the workspace's pictures by chance; one of
+    // Add cover without an Unsplash key (0671): the picker, never one of the workspace's pictures by chance; one of
     // them chosen there.
     await editor.locator('h1.editor-title').hover();
     await page.getByTestId('offer:cover:art').click();
@@ -200,7 +200,7 @@ test('header art’s Unsplash key is entered in Settings, where the picker sends
     await editor.locator('h1.editor-title').hover();
     await page.getByTestId('offer:cover:art').click();
 
-    // No key yet: Add cover opens the picker (0669), whose Unsplash tab asks for none itself, but sends you to where your keys are.
+    // No key yet: Add cover opens the picker (0671), whose Unsplash tab asks for none itself, but sends you to where your keys are.
     await expect(page.getByTestId('cover-picker')).toBeVisible();
     await page.getByTestId('cover-tab-unsplash').click();
     await page.getByTestId('unsplash-enter-key').click();

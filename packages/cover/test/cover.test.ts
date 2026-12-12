@@ -131,7 +131,7 @@ describe('a cover by chance (0419)', () => {
     expect(asked).toContainEqual({ method: 'POST', path: 'unsplash/used', body: { downloadLocation: photo.downloadLocation } });
   });
 
-  it('is none without a key, or Unsplash not reached: the picker is opened, never a picture of the workspace by chance (0669)', async () => {
+  it('is none without a key, or Unsplash not reached: the picker is opened, never a picture of the workspace by chance (0671)', async () => {
     expect(await randomCover(band(Object.assign(new Error('needs a key'), { status: 409 })).ctx)).toBeNull();
     expect(await randomCover(band(new Error('offline')).ctx)).toBeNull();
     expect(await randomCover(band({ image: '' }).ctx)).toBeNull();

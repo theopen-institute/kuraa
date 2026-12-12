@@ -1,5 +1,5 @@
 // A cover by chance (0419), for Add cover: a photo from Unsplash, where the person has a key and Unsplash answers; else
-// none, and the picker is opened for one chosen (0669: never one of the workspace's own pictures by chance, which are
+// none, and the picker is opened for one chosen (0671: never one of the workspace's own pictures by chance, which are
 // its content, a screenshot or a scan, not a cover). The photo is told to Unsplash as it is set, as one chosen in the
 // picker is.
 import type { PageContext } from '@kuraa-writer/page-kit';

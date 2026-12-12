@@ -3,7 +3,8 @@
 // (deviceData.ts, 0319: run outputs, 0062), and git streams, any number at once. A channel's messages sent before the other end opens it wait there
 // until it does (protomux), and both ends open both as they connect.
 // The connection itself is Hyperswarm's: encrypted (Noise), and the other end
-// proved it holds the key it claims (`remotePublicKey`).
+// proved it holds the key it claims (`remotePublicKey`), or, connected under a key
+// of the week, signed for its device key over the connection (whose.ts, 0677).
 import { Duplex } from 'node:stream';
 import { randomBytes } from '../crypto.js';
 import Protomux, { type Channel, type Encoding, type Message } from 'protomux';
@@ -50,7 +51,7 @@ class ChannelStream extends Duplex {
   }
 }
 
-const CONTROL = 'kuraa/control/1';
+export const CONTROL = 'kuraa/control/1';
 
 /**
  * The version of what devices say to each other (hello, records, rooms, git
@@ -99,9 +100,12 @@ const CONTROL = 'kuraa/control/1';
  * saying what its key is among its person's devices, `keyName` and `seat`, as
  * the identity signed them: an older device drops such a vouch as unreadable, so
  * it counts that browser as no one's, and the seat's changes made by it count
- * nothing there; it sees less, never more, and needs no later rules).
+ * nothing there; it sees less, never more, and needs no later rules); 19: 0677
+ * (a member on the DHT under its key of the week, each connection there saying
+ * whose it is first: an older device dials members by keys they are no longer
+ * under, and cannot tell who calls it, so the two cannot sync: MIN_PROTOCOL).
  */
-export const PROTOCOL = 18;
+export const PROTOCOL = 19;
 /**
  * The oldest protocol this kuraa still syncs in (0121): from now on, a release
  * that changes the protocol keeps syncing with devices on the one before where
@@ -111,9 +115,11 @@ export const PROTOCOL = 18;
  * no later than it. 13: nothing older. 15 since 0283 (0.21): every device from
  * 0.20 on serves packs of Kuraa's own (0227), which a device with no git program
  * (a phone) fetches by, and packs are every device's way; an older device fetches
- * only by git's protocol, and serves only that.
+ * only by git's protocol, and serves only that. 19 since 0677: a device from
+ * before finds no member under its device key, and would take a member that
+ * calls it under its key of the week for a stranger; a hello says why.
  */
-export const MIN_PROTOCOL = 15;
+export const MIN_PROTOCOL = 19;
 
 /**
  * How a device works out who leads a room's session, said in hello (0246): 1 (none said), the lowest key of those
@@ -459,6 +465,8 @@ export interface LinkOptions {
   beforeLetIn?: number;
   /** Where to say what was not sent, or why the link was closed (0615). */
   log?(m: string): void;
+  /** The device key it is known by, where it said whose it is over a connection made under another (whose.ts, 0677). */
+  key?: string;
 }
 
 export class PeerLink {
@@ -534,7 +542,7 @@ export class PeerLink {
   private held = false;
 
   constructor(readonly conn: SwarmConnection, private readonly onClose: () => void, o: LinkOptions = {}) {
-    this.key = conn.remotePublicKey.toString('hex');
+    this.key = o.key ?? conn.remotePublicKey.toString('hex');
     this.beforeLetIn = o.beforeLetIn ?? BEFORE_LET_IN;
     this.log = o.log ?? (() => undefined);
     this.mux = Protomux.from(conn);

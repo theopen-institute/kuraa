@@ -36,7 +36,7 @@ it to the workspace it came from. A device key of its own each week would hide n
 
 - **The device keys still do not change**, so whoever watches the DHT long enough can still see the same keys announce
   under the same topics each week, and tie them together that way; and a device's address is seen by whoever it
-  connects to, as on any network. A device key of its own each week would take that away, for a large change to how
-  members know each other: not chosen.
+  connects to, as on any network. A device key of its own each week takes that away: built after, as
+  [0677](0677-a-device-key-of-the-week.md).
 - What a hello still says to anyone: that the device runs Kuraa, the protocols it speaks, how it merges (`merges`) and
   which room protocol it uses. None of it names a workspace or a person.

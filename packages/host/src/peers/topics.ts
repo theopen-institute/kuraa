@@ -1,4 +1,4 @@
-// What a workspace's secret is turned into for finding and knowing its devices (0028, 0050, 0136, 0673): the swarm
+// What a workspace's secret is turned into for finding and knowing its devices (0028, 0050, 0136, 0677): the swarm
 // topics they announce, the keys its members are under on the DHT each week, the key of their announcements on the
 // local network, and what a device says in its hello to show it knows the secret. Every device derives these alike: nothing here changes what is derived, or how.
 import crypto from 'hypercore-crypto';
@@ -15,7 +15,7 @@ export const weekOf = (now = Date.now()): number => Math.floor(now / TOPIC_WEEK)
 /**
  * The swarm topics for a workspace: derived from its secret, so only devices
  * that know it find each other, and from the week, so neither the topic nor
- * the keys announcing it (weeklyKeyPair, 0673) say the same workspace is still
+ * the keys announcing it (weeklyKeyPair, 0677) say the same workspace is still
  * there weeks later. This week's and last week's: two devices whose clocks are
  * apart by less than a week always share one.
  */
@@ -25,7 +25,7 @@ export function topicsFor(secret: string, now = Date.now()): Buffer[] {
 }
 
 /**
- * A member's key on the DHT for a week (0673): from the workspace's secret, its device key and the week, so the
+ * A member's key on the DHT for a week (0677): from the workspace's secret, its device key and the week, so the
  * members, and only they, work it out to dial it, and whoever watches the DHT sees another key each week. It proves
  * nothing by itself, as every member can make every member's: a device says whose it is over the connection, signed
  * with its device key (whose.ts).

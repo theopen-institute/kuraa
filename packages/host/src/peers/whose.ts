@@ -1,4 +1,4 @@
-// Whose a connection through the DHT is (0673): before anything else, each end says on a channel of its own the device
+// Whose a connection through the DHT is (0677): before anything else, each end says on a channel of its own the device
 // key it is known by, and, where it connected under another key (a member's key of the week), that key's signature over
 // the connection's handshake hash, which no other connection has, so it cannot be said again on another. The link is
 // known by that key (node.ts, connected). An end that says nothing for a while (a Kuraa of before) is known by the key

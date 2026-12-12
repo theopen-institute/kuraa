@@ -1,4 +1,4 @@
-# 0673 · A device key of the week
+# 0677 · A device key of the week
 
 > Answers what [0670](0670-the-removals-gaps.md) left in Known limits, and what
 > [0674](0674-a-hello-names-its-workspace-only-to-its-own.md) left (keys that do not change); changes how devices meet
@@ -18,10 +18,11 @@ it.
 
 ## What is decided
 
-1. **A device says nothing of its workspace to a device it does not know**: built on its own, in
-   [0674](0674-a-hello-names-its-workspace-only-to-its-own.md) (branch `hello-quiet`): its first hello names the
-   workspace only to a device paired with it, one that has shown it knows the secret, a device of the workspace it was
-   forked from, and from a device joining. Without it, a key of the week would hide nothing: the hello would say the ID.
+1. **A device says nothing of its workspace to a device it does not know**: built on its own, as
+   [0674](0674-a-hello-names-its-workspace-only-to-its-own.md), and kept as it is there (`workspace: ''` to a device not
+   known, filled in by the one hearing it where the hello shows it knows the secret, while joining, or where its
+   records say the sender is a member; `merges` still said). Without it, a key of the week would hide nothing: the
+   hello would say the ID.
 2. **Every connection through the DHT starts by saying whose it is** (step 2). Before anything else, each end sends,
    on a channel of its own (`kuraa-whose`), its device key and that key's signature over the connection's handshake
    hash, which no other connection has. The link is known by that key, not by the key the connection was made with.

@@ -30,7 +30,7 @@ export const S = {
     noPhotos: 'Unsplash found no photos for that.',
     more: 'More',
     by: (name: string) => `by ${name}`,
-    keyNeeded: 'Searching Unsplash needs your own access key.',
+    keyNeeded: 'Searching Unsplash needs your own access key. With one, Add cover also puts a photo on at once.',
     keyHow: 'Sign in at Unsplash, make an app and copy its Access Key:',
     keyLink: 'Unsplash’s apps',
     keyEnter: 'Enter your key in Settings…',

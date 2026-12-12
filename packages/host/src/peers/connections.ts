@@ -83,7 +83,7 @@ export interface ConnectionsContext {
   hints(): Hints;
   /** The node's swarm, once there is one (Hyperswarm bans whom its firewall refused). */
   swarm(): unknown;
-  /** The keys a device may be under on the DHT (node.ts, dhtKeysOf: a member's of the week, 0673). */
+  /** The keys a device may be under on the DHT (node.ts, dhtKeysOf: a member's of the week, 0677). */
   dhtKeysOf(device: string): string[];
   refuse(key: string): boolean;
   /** Out of the workspace since it was let in (node.ts, isOut). */

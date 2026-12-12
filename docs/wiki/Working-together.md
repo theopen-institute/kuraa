@@ -121,7 +121,14 @@ in, and, offline, when it *last synced* ([0551](../decisions/0551-a-device-says-
 runs one and prints its key, to name in Settings (Other computers › Advanced) or with
 `--relay`. Computers on the same local network find each other there too, with or without the
 internet. All the workspaces on a computer share one connection to the DHT, which remembers the
-nodes it knew for next time ([0050](../decisions/0050-networking-review.md)).
+nodes it knew for next time ([0050](../decisions/0050-networking-review.md)). A device that connects to one of yours
+without being of the workspace learns nothing of who it is or which workspace it is in, not even the workspace's ID
+([0136](../decisions/0136-what-a-review-of-the-whole-application-found.md),
+[0674](../decisions/0674-a-hello-names-its-workspace-only-to-its-own.md)). On the DHT, a member's device is under a key
+of its own for each week, which only the workspace's members can work out, and says whose it is once connected; a
+server, and a device still joining, is under its own key, as it is found by it
+([0677](../decisions/0677-a-device-key-of-the-week.md)). A device of a release from before that does not sync with
+one after it: update them all.
 
 In the app, Workspace settings' **People** lists the people, by role (owner, admins, members), and
 **Servers** beneath it the servers, each online or not ([0068](../decisions/0068-people-and-their-computers.md),

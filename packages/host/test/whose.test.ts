@@ -1,4 +1,4 @@
-// Whose a connection through the DHT is (0673, whose.ts): the device key an end signs for over the connection, not the
+// Whose a connection through the DHT is (0677, whose.ts): the device key an end signs for over the connection, not the
 // key it connected under; nothing for a claim that does not hold; the key it connected under for an end that says nothing.
 import { createServer, connect, type Socket } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';

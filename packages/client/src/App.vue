@@ -153,7 +153,7 @@ const { hubApi, workspaces: hub, canAdd, canOpenFolder, canChangeSettings, owner
 });
 /** Every workspace here cannot be opened (0644): each said with why, in place of a list that would seem empty. */
 const noneOpens = computed(() => !!hub.value?.length && hub.value.every((w) => !!w.error));
-// Someone kept on this device whose page kept no name in this browser (0402): chosen in Who is using Kuraa?, or the
+// Someone kept on this device whose page kept no name in this browser (0402): chosen in Use an identity already on this computer, or the
 // app's hub at a new address (a browser keeps a page's storage by its address, and the desktop app's hub takes a new
 // port each run). The hub knows them: their name, email and colour from their settings it keeps (0205), else their
 // identity's name, so the welcome is not asked again, nor shown while the hub is asked.

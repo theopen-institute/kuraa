@@ -1,7 +1,7 @@
 // The topics this device is on (0050, 0099, 0121): the workspace's, from its secret (this week's and last), the
 // workspace it was forked from, and every invite link that still lets people in; joining by a link without the
 // secret, only the link's. Chosen again at the next week, the next link expiring, and when the secret or the links
-// change; with them, the local network's codes, and the key this device is under on the DHT (0673). Part of a
+// change; with them, the local network's codes, and the key this device is under on the DHT (0677). Part of a
 // workspace's node (node.ts), which it reaches through AnnouncingContext.
 import type { Discovery } from 'hyperswarm';
 import type { KeyPair } from '../keys.js';
@@ -32,7 +32,7 @@ export interface AnnouncingContext {
   /** Say where this device is on the local network, asking the others to (lan.ts). */
   sayOnLan(): void;
   /**
-   * Be on the DHT under the key this device should be under now (node.ts, rekey: a member's of the week, 0673), its
+   * Be on the DHT under the key this device should be under now (node.ts, rekey: a member's of the week, 0677), its
    * swarm made again where it is another: its topics then joined anew.
    */
   rekey(): Promise<void>;

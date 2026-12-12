@@ -222,7 +222,7 @@ export class PeerNode {
   /** The DHT node's options, for each swarm made on it (rekey). */
   private dhtOptions: { port?: number; ephemeral?: true } = {};
   /**
-   * The members' keys on the DHT (0673, weeklyKeyPair): each key of the week → its device, this week's and last, under
+   * The members' keys on the DHT (0677, weeklyKeyPair): each key of the week → its device, this week's and last, under
    * the secret and under the one before (a member that missed the new one is under that one's); and each device's.
    * Kept for the firewall, which must answer at once, and for dialling; worked out again as the members, the secret or
    * the week change (weeklyKeys).
@@ -309,7 +309,7 @@ export class PeerNode {
     resume: async () => {
       const started = Date.now();
       await this.swarm?.resume({ log: (m) => this.o.log(`peers: resuming, ${Date.now() - started} ms: ${m}`) });
-      // A week begun while away (0673): under its key from now.
+      // A week begun while away (0677): under its key from now.
       void this.retopic();
     },
     close: async () => {
@@ -864,7 +864,7 @@ export class PeerNode {
   }
 
   /**
-   * The key this device is under on the DHT (0673): a member's of the week, from the secret; a server's, or a device's
+   * The key this device is under on the DHT (0677): a member's of the week, from the secret; a server's, or a device's
    * joining (it knows no secret yet), its device key.
    */
   private swarmKey(): KeyPair {
@@ -1287,7 +1287,7 @@ export class PeerNode {
     }
     if (pruned) this.hintsStore.save();
     await this.access.update().catch((e: Error) => this.o.log(`peers: could not read the workspace's policy: ${e.message}`));
-    // The members' keys of the week, as the members now are (0673).
+    // The members' keys of the week, as the members now are (0677).
     if (this.ws) await this.weeklyKeys();
     // The keys commits here are signed with, named by their person (or device), as git checks them.
     const signers: { name: string; key: string }[] = [];
@@ -1311,7 +1311,7 @@ export class PeerNode {
   }
 
   /**
-   * A connection made. Through the DHT, it is known by whose it says it is first (whose.ts, 0673: a member is there
+   * A connection made. Through the DHT, it is known by whose it says it is first (whose.ts, 0677: a member is there
    * under a key of the week), and judged again by that key; this layer's own are made under the device key already.
    */
   private connected(conn: SwarmConnection): void {

@@ -44,7 +44,7 @@ interface Dialler {
 export interface ReachContext {
   /** The node's swarm, once there is one. */
   swarm(): Dialler | null;
-  /** The keys a device may be under on the DHT (node.ts, dhtKeysOf: a member's of the week, 0673). */
+  /** The keys a device may be under on the DHT (node.ts, dhtKeysOf: a member's of the week, 0677). */
   dhtKeysOf(device: string): string[];
   closing(): boolean;
   myKey(): string;
@@ -95,7 +95,7 @@ export class Reaching {
   dial(key: string): void {
     const swarm = this.ctx.swarm();
     if (!swarm || this.ctx.closing() || key === this.ctx.myKey() || this.ctx.links().has(key) || this.dialling.has(key)) return;
-    // Under its key of the week, a member (0673): this week's and last, as clocks may disagree near a week's end.
+    // Under its key of the week, a member (0677): this week's and last, as clocks may disagree near a week's end.
     const pks = this.ctx.dhtKeysOf(key).map((k) => Buffer.from(k, 'hex'));
     for (const pk of pks) swarm.joinPeer(pk);
     const t = setTimeout(() => {

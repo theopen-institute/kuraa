@@ -328,6 +328,15 @@ person is handed one bound to their own computer, so it is no use to anyone else
 links to anyone whose address the rule takes, so give a workspace to a server you trust as you would a colleague handing
 out invitations.
 
+**For people with accounts** ([0699](../decisions/0699-what-a-server-sets-for-its-people.md)): below Workspaces given,
+the server's owner sets each component for the people whose identity it keeps: **As they choose**, **On at first** or
+**Off at first** (their own switch still changes it), or **Always on** or **Always off** (their Kuraa offers no switch
+for it while the server keeps their identity, and says so in Settings › Components). Their Kuraa follows a change within
+seconds where it is open. This is kept by their Kuraa, not enforced: it is what their app does, not a guarantee. Two
+limits are the server's own: **Workspaces kept for each person** and **Room for each person**, counted over the
+workspaces each person hands it as theirs (Keep the workspaces of people with accounts, above); past either, it takes no
+more of theirs, and keeps syncing those it has. Admins see these; only the owner changes them.
+
 **Whoever runs the server can act as the people whose identities it keeps**, and so can anyone who breaks into it or
 reads their mail: each person is told so as they choose an account. Accounts are kept in `accounts.json` in the
 server's folder, with the identities' keys and the accounts' passkeys (their public halves), readable only by the

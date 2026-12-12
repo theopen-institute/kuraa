@@ -32,6 +32,7 @@ import type { Passkey, Seats, SeatEntry, Session } from './seats.js';
 import type { PushRelay } from './push.js';
 import { AccountRefused, type Account, type Accounts } from './accounts.js';
 import type { GivenWorkspaces } from './given.js';
+import type { ForPeople } from './forPeople.js';
 import { SESSION_MOST_MS } from './seats.js';
 
 export interface WebOptions {
@@ -69,6 +70,8 @@ export interface WebOptions {
   accounts?: Accounts | null;
   /** The workspaces it gives its accounts' people (0698), with them. */
   given?: GivenWorkspaces | null;
+  /** What it sets for its accounts' people (0699), told them with the workspaces given them. */
+  forPeople?: ForPeople | null;
   log?: (m: string) => void;
 }
 
@@ -315,8 +318,10 @@ export class Web {
           if (!given) return send(res, 200, { given: [], digest: '' });
           const of = account.person;
           const member = async (ws: string) => (await this.o.server.workspacesOf(of)).some((w) => w.workspace === ws);
-          const ask = (signal?: AbortSignal) => given.forPersonHeld(of, account.email, body.key as string, member, { since: body.since, wait: body.wait, signal })
-            .then((r) => ({ given: r.v, digest: r.digest }));
+          // With what the server sets for them (0699): one answer, held until either changes.
+          const forPeople = this.o.forPeople;
+          const answer = async () => ({ given: await given.forPerson(of, account.email, body.key as string, member), ...(forPeople ? { sets: await forPeople.forYou() } : {}) });
+          const ask = (signal?: AbortSignal) => given.heldForPerson(answer, { since: body.since, wait: body.wait, signal }).then((r) => ({ ...r.v, digest: r.digest }));
           return typeof body.wait === 'number' && body.wait > 0 ? held(res, ask) : send(res, 200, await ask());
         }
         case '/move-in/start':

@@ -162,6 +162,27 @@ export interface YourServerAccounts {
   invitations: YourServerInvitation[];
 }
 
+/** A component as a server sets it for its people (0699): on or off, at first or always. */
+export interface ComponentSet {
+  on: boolean;
+  fixed: boolean;
+}
+
+/** What the server keeping your identity sets for you (0699), by its name; laid over your settings as they are drawn. */
+export interface SetBy {
+  server: string;
+  sets: { components: Record<string, ComponentSet> };
+}
+
+/** What a server sets for its people (0699), as its owner and admins see it. */
+export interface YourServerForPeople {
+  components: Record<string, ComponentSet>;
+  /** The most workspaces it keeps for each person, and the most room they take, in bytes; null for none. */
+  limits: { workspaces: number | null; bytes: number | null };
+  by: ServerPerson | null;
+  changed: number | null;
+}
+
 /** A workspace a server gives its accounts' people (0698): to addresses at `domains`, or those in `emails`. */
 export interface YourServerGiven {
   /** The workspace's own id (not its id on a hub's list). */
@@ -687,6 +708,16 @@ export class HubApi extends HostApi {
     return (await this.json<{ invitation: YourServerInvitation }>(`/hub/api/servers/${key}/invitations`, { method: 'POST', body: JSON.stringify({ email, name, workspaces }) })).invitation;
   }
 
+  /** What a server sets for its people (0699): for its owner and admins. */
+  async yourServerForPeople(key: string): Promise<YourServerForPeople> {
+    return (await this.json<{ forPeople: YourServerForPeople }>(`/hub/api/servers/${key}/for-people`)).forPeople;
+  }
+
+  /** What a server sets for its people changed (0699): its owner's. Components and limits, whole. */
+  async setYourServerForPeople(key: string, change: Pick<YourServerForPeople, 'components' | 'limits'>): Promise<YourServerForPeople> {
+    return (await this.json<{ forPeople: YourServerForPeople }>(`/hub/api/servers/${key}/for-people`, { method: 'PUT', body: JSON.stringify(change) })).forPeople;
+  }
+
   /** The workspaces a server gives its accounts' people (0698): for its owner and admins. */
   async yourServerGiven(key: string): Promise<YourServerGiven[]> {
     return (await this.json<{ given: YourServerGiven[] }>(`/hub/api/servers/${key}/given`)).given;
@@ -741,10 +772,10 @@ export class HubApi extends HostApi {
    * Your settings and whether the hub only reads them (0582: another process on that computer keeps them, or `pnpm dev`);
    * with `fill`, first filling in what is not set yet where it keeps them. Null where it keeps none.
    */
-  async youAsKept(fill?: YouSettings): Promise<{ settings: YouSettings; readOnly: boolean } | null> {
+  async youAsKept(fill?: YouSettings): Promise<{ settings: YouSettings; readOnly: boolean; setBy: SetBy | null } | null> {
     try {
-      const r = await this.json<{ settings: YouSettings; readOnly?: boolean }>('/hub/api/you', fill ? { method: 'PATCH', body: JSON.stringify({ change: fill, fill: true }) } : undefined);
-      return { settings: r.settings, readOnly: r.readOnly === true };
+      const r = await this.json<{ settings: YouSettings; readOnly?: boolean; setBy?: SetBy }>('/hub/api/you', fill ? { method: 'PATCH', body: JSON.stringify({ change: fill, fill: true }) } : undefined);
+      return { settings: r.settings, readOnly: r.readOnly === true, setBy: r.setBy ?? null };
     } catch (e) {
       if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
       throw e;

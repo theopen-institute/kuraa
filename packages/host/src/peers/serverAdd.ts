@@ -168,6 +168,23 @@ export interface ServerWorkspaceShown {
   bytes: number | null;
 }
 
+/** A component as a server sets it for the people whose identities it keeps (0699): on or off, at first or always. */
+export interface ComponentSet {
+  on: boolean;
+  /** Always so: their app offers no switch for it while the server keeps their identity. */
+  fixed: boolean;
+}
+
+/** What a server sets for its people (0699), as its owner and admins are shown it. */
+export interface ServerForPeopleShown {
+  /** Components for you (a person's), by id; one not named as each person chooses. */
+  components: Record<string, ComponentSet>;
+  /** The most workspaces it keeps for each person (0697), and the most room they take, in bytes; null for none. */
+  limits: { workspaces: number | null; bytes: number | null };
+  by: ServerPerson | null;
+  changed: number | null;
+}
+
 /** How a server stands, as its owner and admins are shown it (0638). */
 export interface ServerAbout {
   release: string | null;
@@ -240,11 +257,14 @@ export type AddRequest =
   | { t: 'given'; wait?: number; since?: string; as?: AsIdentity }
   | { t: 'give'; name: string; domains: string[]; emails: string[]; kept: boolean; links: string[]; as?: AsIdentity }
   | { t: 'give-links'; workspace: string; links: string[]; as?: AsIdentity }
-  | { t: 'ungive'; workspace: string; as?: AsIdentity };
+  | { t: 'ungive'; workspace: string; as?: AsIdentity }
+  // What it sets for its people (0699): shown its owner and admins; changed by its owner.
+  | { t: 'for-people'; as?: AsIdentity }
+  | { t: 'set-for-people'; components: Record<string, ComponentSet>; limits: { workspaces: number | null; bytes: number | null }; as?: AsIdentity };
 
 /** What a server takes from your identity alone, not a device of yours (0451, 0638): who runs it, and how. */
 export const identityOnly = (r: AddRequest, me: string): boolean =>
-  r.t === 'admin-words' || r.t === 'owner' || (r.t === 'remove-admin' && r.id !== me) || r.t === 'set-settings' || r.t === 'leave' || r.t === 'invite' || r.t === 'resend-invite';
+  r.t === 'admin-words' || r.t === 'owner' || (r.t === 'remove-admin' && r.id !== me) || r.t === 'set-settings' || r.t === 'set-for-people' || r.t === 'leave' || r.t === 'invite' || r.t === 'resend-invite';
 
 /**
  * What every answer but a refusal says beside it (0645): the server's name as it is now, as its pairing words would
@@ -267,12 +287,13 @@ type Answered =
   | { t: 'invited'; invitation: ServerInvitationShown }
   | { t: 'given'; given: ServerGivenShown[]; digest?: string }
   | { t: 'ungiven'; links: string[] }
+  | { t: 'for-people'; forPeople: ServerForPeopleShown }
   | { t: 'done' };
 
 /** The server's answer: its name beside it (0645), or a refusal. */
 export type AddAnswer = (Answered & Named) | { t: 'refused'; message: string };
 
-const ANSWERS = new Set(['joining', 'claimed', 'people', 'words', 'settings', 'about', 'accounts', 'invited', 'given', 'ungiven', 'done']);
+const ANSWERS = new Set(['joining', 'claimed', 'people', 'words', 'settings', 'about', 'accounts', 'invited', 'given', 'ungiven', 'for-people', 'done']);
 
 /** What an identity signs for a request on a connection (0451): the protocol, the connection's handshake hash, its name. */
 const proofMessage = (hash: Buffer, name: string) => Buffer.concat([Buffer.from(`${SERVER_ADD_PROTOCOL}\0as\0`), hash, Buffer.from(name, 'utf8')]);
@@ -369,6 +390,14 @@ const request = z.discriminatedUnion('t', [
   z.object({ t: z.literal('give'), name: z.string().max(200), domains: z.array(z.string().max(253)).max(2000), emails: z.array(z.string().max(254)).max(2000), kept: z.boolean(), links: z.array(z.string().max(8 * 1024)).max(50), as }),
   z.object({ t: z.literal('give-links'), workspace: z.string().max(100), links: z.array(z.string().max(8 * 1024)).max(50), as }),
   z.object({ t: z.literal('ungive'), workspace: z.string().max(100), as }),
+  // 0699: which components, and the limits, are the server's to check (forPeople.ts there).
+  z.object({ t: z.literal('for-people'), as }),
+  z.object({
+    t: z.literal('set-for-people'),
+    components: z.record(z.string().max(100), z.object({ on: z.boolean(), fixed: z.boolean() })),
+    limits: z.object({ workspaces: z.number().int().min(0).nullable(), bytes: z.number().int().min(0).nullable() }),
+    as,
+  }),
 ]);
 
 /** A request as received, saying whose it is, or null where it is not one. */

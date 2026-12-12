@@ -73,6 +73,8 @@ export interface FeatureHostOptions {
   device?: DeviceFeatures;
   /** The open workspace, as a person's exceptions name it (0657). */
   workspaceKey?: () => string | null;
+  /** What the server keeping your identity sets for you (0699): its components, on or off, at first or always. */
+  serverSets?: () => { name: string; components: Readonly<Record<string, Readonly<{ on: boolean; fixed: boolean }>>> } | undefined;
   person(): Person;
   /** The name a render's file gives as its author where the document names none (0458): yours, unless you turned it off. */
   author?(): string | null;

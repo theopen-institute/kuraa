@@ -56,6 +56,12 @@ function yours(start: YourServer[] = []) {
       const s = kept.get(key)!;
       kept.set(key, { ...s, kept: ids });
     },
+    setSets: async (key: string, sets: YourServer['sets'] | null) => {
+      const s = kept.get(key)!;
+      if (JSON.stringify(s.sets ?? null) === JSON.stringify(sets)) return false;
+      kept.set(key, { ...s, sets: sets ?? undefined });
+      return true;
+    },
     notAccount: async (key: string) => {
       const s = kept.get(key);
       if (s) kept.set(key, { ...s, account: undefined });
@@ -68,7 +74,7 @@ function yours(start: YourServer[] = []) {
   return { kept, servers: fake as unknown as YourServers };
 }
 
-function keeper(o: { origin: string | null; servers: YourServers; workspaces: WorkspaceHeld[]; give?: (key: string, entry: string) => Promise<void>; given?: () => GivenToYou[] | null; held?: string[] }) {
+function keeper(o: { origin: string | null; servers: YourServers; workspaces: WorkspaceHeld[]; give?: (key: string, entry: string) => Promise<void>; given?: () => GivenToYou[] | null; sets?: () => YourServer['sets'] | null; held?: string[] }) {
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-account-server-'));
   dirs.push(dir);
   const personFile = join(dir, 'person.json');
@@ -78,6 +84,7 @@ function keeper(o: { origin: string | null; servers: YourServers; workspaces: Wo
   const log: string[] = [];
   // A question held as the server holds it: answered when the test says something changed (`change`), or let go of.
   const held = new Set<() => void>();
+  const setsTold: number[] = [];
   const asked: { wait?: number; since?: string }[] = [];
   const k = new AccountServer({
     personFile,
@@ -97,10 +104,12 @@ function keeper(o: { origin: string | null; servers: YourServers; workspaces: Wo
         });
       }
       const g = o.given?.() ?? null;
-      return g && { given: g, digest: JSON.stringify(g) };
+      const sets = o.sets?.() ?? null;
+      return g && { given: g, sets, digest: JSON.stringify([g, sets]) };
     },
     held: async (ws) => !!o.held?.includes(ws),
     join: async (link) => void joined.push(link),
+    setsChanged: () => void setsTold.push(1),
     log: (m) => log.push(m),
   });
   keepers.push(k);
@@ -108,7 +117,7 @@ function keeper(o: { origin: string | null; servers: YourServers; workspaces: Wo
     for (const f of held) f();
     held.clear();
   };
-  return { k, given, joined, log, asked, change, waiting: () => held.size };
+  return { k, given, joined, log, asked, change, waiting: () => held.size, setsTold };
 }
 
 const w = (entry: string, o: Partial<WorkspaceHeld> = {}): WorkspaceHeld => ({ entry, id: `id-${entry}`, name: entry, owned: true, servers: new Set(), ...o });
@@ -200,6 +209,26 @@ describe('the server keeping your identity, as your app hands it your workspaces
     const before = keeper({ origin, servers, workspaces: [], given: () => null });
     await before.k.run();
     expect(before.joined).toEqual([]);
+  });
+
+  it('keeps what it sets for you with it, your pages told as it changes; forgotten as your identity is moved back (0699)', async () => {
+    const origin = await web(() => ({ key: SERVER, name: 'Ours', accounts: { domains: null, at: AT } }));
+    const { kept, servers } = yours();
+    let sets: YourServer['sets'] | null = { components: { library: { on: false, fixed: true } } };
+    const one = keeper({ origin, servers, workspaces: [], given: () => [], sets: () => sets });
+    await one.k.run();
+    expect(kept.get(SERVER)!.sets).toEqual({ components: { library: { on: false, fixed: true } } });
+    expect(one.setsTold).toHaveLength(1);
+    // The same again: nothing told.
+    await one.k.run();
+    expect(one.setsTold).toHaveLength(1);
+    // Changed, as the question kept open is answered: told.
+    await vi.waitFor(() => expect(one.waiting()).toBe(1));
+    sets = { components: { library: { on: true, fixed: false } } };
+    one.change();
+    await vi.waitFor(() => expect(one.setsTold).toHaveLength(2));
+    expect(kept.get(SERVER)!.sets).toEqual({ components: { library: { on: true, fixed: false } } });
+    one.k.stop();
   });
 
   it('reads only a key as where to hand them', () => {

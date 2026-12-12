@@ -40,6 +40,8 @@ export interface YouSettings {
   color?: string;
   /** Formats whose formatting as you type you turned off, by id. */
   editorsOff?: string[];
+  /** Exceptions to that (0662): by workspace, each format's formatting as you type on or off there. */
+  editingIn?: Record<string, Record<string, boolean>>;
   /** Features you hid, by id. */
   featuresHidden?: string[];
   /** The features for you (0417 §10: a person's) switched on or off, by id; one not named as its manifest's `onByDefault` says. */

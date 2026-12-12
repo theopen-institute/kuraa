@@ -47,7 +47,6 @@ import { settingsOf } from './pointsInUse.js';
 import { FLAGS, type HostSettingsForm } from './hostSettings.js';
 import { S } from './strings.js';
 import type { DeviceOverrides } from './you.js';
-import DeviceChoice from './DeviceChoice.vue';
 import ErrorBanner from './ErrorBanner.vue';
 import HelpTip from './HelpTip.vue';
 import { CREDENTIALS_CHANGED } from './workspaceFiles.js';
@@ -96,6 +95,8 @@ const props = defineProps<{
    * workspaces of this hub to offer it for, by the key the exceptions name them by. Absent with no hub (none offered).
    */
   exceptions?: PersonExceptionsView | null;
+  /** Formatting as you type set otherwise than your default (0662), the same way, on each format's page. */
+  formatExceptions?: PersonExceptionsView | null;
 }>();
 const emit = defineEmits<{ editorsOff: [ids: string[]]; available: [available: ComponentsAvailable | null]; listed: [listed: boolean]; host: [] }>();
 const { view, f, editable, flagged } = props.form;
@@ -417,7 +418,19 @@ const tabsAbout = computed<Record<Tab, string>>(() => {
   return { you: T.youAbout, workspace: (ws ? T.workspaceAboutIn(ws) : T.workspaceAboutNone) + mayNot, device: T.deviceAbout };
 });
 /** A person's feature set otherwise somewhere (0657): for a workspace (here or not), or on this device. Its switch in the list is then mixed. */
-const excepted = (id: string) => !!props.exceptions && (id in props.exceptions.here || Object.values(props.exceptions.in).some((m) => id in m));
+const exceptedIn = (ex: PersonExceptionsView | null | undefined, id: string) => !!ex && (id in ex.here || Object.values(ex.in).some((m) => id in m));
+const excepted = (id: string) => exceptedIn(props.exceptions, id);
+/** A format's formatting as you type set otherwise somewhere (0662): its switch in the list mixed. */
+const formatExcepted = (id: string) => exceptedIn(props.formatExceptions, id);
+/** The rows of a page's *Except* (0657, 0662): this device's, then each workspace of this hub's, each the default, on or off. */
+function exceptionRows(ex: PersonExceptionsView, id: string, dflt: boolean): PageException[] {
+  const value = (v: boolean | undefined) => (v === undefined ? 'default' : v ? 'on' : 'off');
+  const of = (v: 'default' | 'on' | 'off') => (v === 'default' ? null : v === 'on');
+  return [
+    { key: 'here', label: P.onThisDevice, dflt, value: value(ex.here[id]), set: (v) => ex.setHere(id, of(v)), testid: `exception-here-${id}` },
+    ...ex.workspaces.map((w): PageException => ({ key: `in:${w.key}`, label: P.inWorkspace(w.name), dflt, value: value(ex.in[w.key]?.[id]), set: (v) => ex.setIn(w.key, id, of(v)), testid: `exception-in-${id}` })),
+  ];
+}
 // Components from elsewhere (0196, step 8), the host owner's, at the foot of the Device tab (0614), with the host's other downloads.
 watch([attention, opened, tab], ([a, o, t]) => emit('listed', !o && !a && t === 'device'), { immediate: true });
 
@@ -467,7 +480,7 @@ function switchOf(c: Level, x: FeatureRow): 'workspace' | 'person' | 'device' {
 /** The two columns' heads: Needs attention's one switch column, and formatting as you type. */
 const heads = computed(() => ({
   on: { label: S.components.onHead, who: S.components.onHeadWho, about: S.components.onHeadAbout },
-  editing: { label: L.editing, who: L.editingWho, about: props.here && !props.here.on.includes('editorsOff') ? L.editingAboutKept : L.editingAbout },
+  editing: { label: L.editing, who: L.editingWho, about: props.here ? L.editingAboutKept : L.editingAbout },
 }));
 /** What a feature's settings for you say they apply to: on every device of yours where your settings follow you (0205). */
 const featureSettingsYou = computed(() => (props.here ? S.components.featureSettingsYouKept : S.components.featureSettingsYou));
@@ -510,16 +523,8 @@ const featurePage = computed(() => {
     const lacks = rel?.lacks ?? [];
     levels.push({ id: 'device', label: P.thisDevice, who: P.thisDeviceWho, on: !!st && chosenOn(st, choices.value), may: !!st && !!props.setDeviceFeature && !lacks.length, why: lacks.length ? S.components.lacks(lacks) : null, set: (on) => void setDevice(x.id, on) });
   }
-  // Its exceptions (0657): this device's, then each workspace of this hub's, each the default, on or off.
-  const exceptions: PageException[] = [];
-  const ex = props.exceptions;
-  if (x.scope === 'person' && st && ex) {
-    const dflt = defaultOn(st, choices.value);
-    const value = (v: boolean | undefined) => (v === undefined ? 'default' : v ? 'on' : 'off');
-    const of = (v: 'default' | 'on' | 'off') => (v === 'default' ? null : v === 'on');
-    exceptions.push({ key: 'here', label: P.onThisDevice, dflt, value: value(ex.here[x.id]), set: (v) => ex.setHere(x.id, of(v)), testid: `exception-here-${x.id}` });
-    for (const w of ex.workspaces) exceptions.push({ key: `in:${w.key}`, label: P.inWorkspace(w.name), dflt, value: value(ex.in[w.key]?.[x.id]), set: (v) => ex.setIn(w.key, x.id, of(v)), testid: `exception-in-${x.id}` });
-  }
+  // Its exceptions (0657).
+  const exceptions = x.scope === 'person' && st && props.exceptions ? exceptionRows(props.exceptions, x.id, defaultOn(st, choices.value)) : [];
   const settings = settingsOf(x.part);
   const mountOf = (panel: NonNullable<typeof settings.you>) => (el: HTMLElement) => panel.mount(el, { beside: null });
   const panels: PagePanel[] = [];
@@ -562,12 +567,16 @@ const formatPage = computed(() => {
   const t = o?.kind === 'format' ? formatRows.value.find((r) => r.id === o.id) : undefined;
   if (!t) return null;
   const editor = props.editors[t.id];
-  const levels: PageLevel[] = editor && edits(editor)
-    ? [{ id: 'editing', label: L.editing, who: L.editingWho, on: !props.editorsOff.includes(t.id), may: true, why: null, set: (on) => toggleEditor(t.id, on) }]
+  // Formatting as you type, your default; and its exceptions (0662), as a person's feature's.
+  const editing = !!editor && edits(editor);
+  const dflt = !props.editorsOff.includes(t.id);
+  const levels: PageLevel[] = editing
+    ? [{ id: 'editing', label: L.editing, who: L.editingWho, on: dflt, mixed: formatExcepted(t.id), may: true, why: null, set: (on) => toggleEditor(t.id, on) }]
     : [];
+  const exceptions = editing && props.formatExceptions ? exceptionRows(props.formatExceptions, t.id, dflt) : [];
   return {
     id: t.id, title: t.label, description: t.description, partOf: null, parts: [],
-    about: t.extensions.length ? [{ text: S.components.files(t.extensions.join(', ')) }] : [], relations: [], problems: [], levels, exceptions: [], noLevel: P.noLevel, panels: [],
+    about: t.extensions.length ? [{ text: S.components.files(t.extensions.join(', ')) }] : [], relations: [], problems: [], levels, exceptions, noLevel: P.noLevel, panels: [],
     panelsLater: false, deviceSettings: false, credentials: [], tools: toolsOf(t.id),
   };
 });
@@ -751,7 +760,6 @@ watch(shownPage, (p) => {
               <template v-else-if="c.kind === 'formats'">
                 <header class="component-card-head">
                   <h4>{{ S.components.kinds.formats }}<span class="component-group-n">{{ formatRows.length }}</span><HelpTip :text="S.components.kindAbout.formats" :about="S.components.kinds.formats" /></h4>
-                  <DeviceChoice v-if="here" :overrides="here" setting="editorsOff" :label="S.components.deviceChoice.items.formats" />
                 </header>
                 <table class="component-table">
                   <thead>
@@ -771,8 +779,9 @@ watch(shownPage, (p) => {
                           <input
                             type="checkbox"
                             :checked="!editorsOff.includes(t.id)"
+                            :indeterminate="formatExcepted(t.id)"
                             :aria-label="editors[t.id]!.label ?? t.label"
-                            :title="S.components.editorTitle(editors[t.id]!.label ?? t.label, editors[t.id]!.description ?? '')"
+                            :title="formatExcepted(t.id) ? S.components.parts.mixed(t.label) : S.components.editorTitle(editors[t.id]!.label ?? t.label, editors[t.id]!.description ?? '')"
                             :data-testid="`editor-${t.id}`"
                             @change="toggleEditor(t.id, checked($event))"
                           >

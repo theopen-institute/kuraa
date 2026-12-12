@@ -9,7 +9,8 @@ import type { FormatPageContext, FormatView, HighlightLanguage } from '@kuraa-wr
 import type { EditorFormat, FormatEditor } from '@kuraa-writer/prosemirror-kit';
 import { serviceName, servicesByName, type FormatsService } from '@kuraa-writer/page-kit';
 import type { TreeFile, WorkspaceInfo } from './api.js';
-import { loadEditorsOff } from './editor-choices.js';
+import { loadEditingHere, loadEditingIn, loadEditorsOff, saveEditingHere, saveEditingIn } from './editor-choices.js';
+import type { PersonExceptions } from './features.js';
 
 export interface FormatsContext {
   /** The app's own types and formats' page halves (AppProps): first where a component's have the same id. */
@@ -21,6 +22,8 @@ export interface FormatsContext {
   fileAt: (p: string | null) => TreeFile | null;
   /** Whether a path is a new document with no file yet (0097). */
   isDraft: (p: string) => boolean;
+  /** The open workspace, as your exceptions name it (0657, 0662): its id where it syncs, else its id on the hub's list. */
+  workspaceKey?: () => string | null;
 }
 
 export function useFormats(ctx: FormatsContext) {
@@ -85,11 +88,29 @@ export function useFormats(ctx: FormatsContext) {
     return markRaw(r);
   });
 
-  // Each format's editor module, unless this person turned it off (Components).
+  // Each format's editor module, unless this person turned it off (Components): your default, and its exceptions (0662),
+  // on this device first, then for the open workspace.
   const editorsOff = ref(loadEditorsOff());
-  const editorFor = (typeId: string) => (editorsOff.value.includes(typeId) ? undefined : allEditors.value[typeId]);
+  const editingIn = shallowRef<PersonExceptions>(loadEditingIn());
+  const editingHere = shallowRef<Record<string, boolean>>(loadEditingHere());
+  /** Formatting as you type for a format, where you are now. */
+  const editingOn = (typeId: string) => {
+    const key = ctx.workspaceKey?.() ?? null;
+    return editingHere.value[typeId] ?? (key ? editingIn.value[key]?.[typeId] : undefined) ?? !editorsOff.value.includes(typeId);
+  };
+  /** The formats whose editor module is off where you are now. */
+  const editorsOffNow = computed(() => Object.keys(allEditors.value).filter((id) => !editingOn(id)));
+  const editorFor = (typeId: string) => (editorsOffNow.value.includes(typeId) ? undefined : allEditors.value[typeId]);
   /** The editor modules that are on: their cues and keys are on the Markdown and shortcuts sheet. */
-  const editorsOn = computed(() => Object.fromEntries(Object.entries(allEditors.value).filter(([id]) => !editorsOff.value.includes(id))));
+  const editorsOn = computed(() => Object.fromEntries(Object.entries(allEditors.value).filter(([id]) => !editorsOffNow.value.includes(id))));
+  function setEditingIn(all: PersonExceptions) {
+    editingIn.value = all;
+    saveEditingIn(all);
+  }
+  function setEditingHere(switches: Record<string, boolean>) {
+    editingHere.value = switches;
+    saveEditingHere(switches);
+  }
 
   /** A file's type: as the file list says it, or for a draft (no file yet, 0097), as its name says it. */
   const typeAt = (p: string | null) => {
@@ -127,8 +148,8 @@ export function useFormats(ctx: FormatsContext) {
     source: (typeId) => allPages.value[typeId]?.source?.(formatContext) ?? null,
     type: (typeId) => registry.value.get(typeId) ?? null,
     languages: () => formatLanguages.value,
-    onChange: (fn) => watch([allPages, editorsOff], () => fn()),
+    onChange: (fn) => watch([allPages, editorsOffNow], () => fn()),
   };
 
-  return { service, formatContext, componentFormats, allTypes, allPages, allEditors, allViews, registry, shownTypes, hostRegistry, editorsOff, editorFor, editorsOn, typeAt, mismatchAt };
+  return { service, formatContext, componentFormats, allTypes, allPages, allEditors, allViews, registry, shownTypes, hostRegistry, editorsOff, editingIn, editingHere, setEditingIn, setEditingHere, editorFor, editorsOn, typeAt, mismatchAt };
 }

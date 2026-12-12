@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { HttpError } from './errors.js';
 import { writePrivate } from './keys.js';
-import { accountGivenMessage, accountGoneMessage, accountYouMessage } from './peers/records.js';
+import { accountAskMessage, accountGivenMessage, accountGoneMessage, accountYouMessage } from './peers/records.js';
 import { setsOf, type SetForYou } from './serverSets.js';
 
 /** The server keeping this device's person's identity, and the address its account is by. */
@@ -170,7 +170,32 @@ export function grantOf(given: unknown): { ask: string; code: string; secret: st
 export type AccountAct =
   | { kind: 'revoke'; key: string; name: string | null; lost: boolean }
   | { kind: 'vouch'; key: string; name: string }
-  | { kind: 'name'; name: string; key: string };
+  | { kind: 'name'; name: string; key: string }
+  | { kind: 'passkey-remove'; id: string; label: string }
+  | { kind: 'email-passkeys'; on: boolean };
+
+/** Your account's passkeys, as the server keeping your identity lists them for a device of yours (0702). */
+export interface AccountPasskeys {
+  passkeys: { id: string; label: string; created: number; lastUsed: number | null; byEmail: boolean }[];
+  /** Whether a passcode mailed to your address adds a passkey: by your choice, or the server's admins' for everyone. */
+  emailPasskeys: { mine: boolean; server: boolean };
+}
+
+/**
+ * One thing of your account's asked of the server keeping your identity by this device (0702), signed with its key for
+ * that alone: its passkeys listed, or a link to add one with (opened in your browser).
+ */
+async function askAccount<T>(personFile: string, signing: { publicKey: Buffer; secretKey: Buffer }, what: 'passkeys' | 'passkey-link'): Promise<T> {
+  const account = await readAccount(personFile);
+  if (!account) throw new HttpError(404, 'No server keeps your identity');
+  const { key: server } = await serverInfo(account.server);
+  const at = Date.now();
+  const sig = crypto.sign(accountAskMessage(server, account.email, what, at), signing.secretKey).toString('hex');
+  return callAccount<T>(account.server, what === 'passkeys' ? '/passkeys/list' : '/passkeys/link', { email: account.email, key: signing.publicKey.toString('hex'), at, sig });
+}
+
+export const accountPasskeys = (personFile: string, signing: { publicKey: Buffer; secretKey: Buffer }) => askAccount<AccountPasskeys>(personFile, signing, 'passkeys');
+export const passkeyLink = (personFile: string, signing: { publicKey: Buffer; secretKey: Buffer }) => askAccount<{ url: string; expires: number }>(personFile, signing, 'passkey-link');
 
 /** An act needing the server's signature, with no grant yet: 428, `needIdentity`, and the act for the page to show. */
 export class AccountActNeeded extends HttpError {

@@ -96,7 +96,7 @@ export interface ServerPerson {
 }
 
 /** A server's setting its owner may change from the app (0638). */
-export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'accountsByInvitation' | 'accountsKeepWorkspaces' | 'mailFrom' | 'smtp' | 'seatBackups' | 'seatCredentials' | 'keepRemovedDays' | 'autoUpdate';
+export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'accountsByInvitation' | 'accountsKeepWorkspaces' | 'accountsEmailPasskeys' | 'mailFrom' | 'smtp' | 'seatBackups' | 'seatCredentials' | 'keepRemovedDays' | 'autoUpdate';
 
 /** A server's SMTP server as the app is shown it (0638): where it goes and as whom, its password only said as set. */
 export interface ServerSmtpShown {
@@ -122,6 +122,7 @@ export interface ServerSettingsShown {
   accountsByInvitation: boolean;
   /** The workspaces of the people with accounts here kept here too (0697); none from a server before it. */
   accountsKeepWorkspaces?: boolean;
+  accountsEmailPasskeys?: boolean;
   mailFrom: string | null;
   smtp: ServerSmtpShown | null;
   seatBackups: boolean;
@@ -148,6 +149,7 @@ export interface ServerSettingsChange {
   accountDomains?: string[];
   accountsByInvitation?: boolean;
   accountsKeepWorkspaces?: boolean;
+  accountsEmailPasskeys?: boolean;
   mailFrom?: string | null;
   smtp?: { host: string; port: number; user: string; password?: string; secure?: boolean } | null;
   seatBackups?: boolean;

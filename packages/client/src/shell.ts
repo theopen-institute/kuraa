@@ -248,6 +248,21 @@ export interface AccountShell {
   changeEmail(o: { proof: string; grant: AccountGrant }): Promise<string | null>;
   /** Your identity taken back from the server to this device; whether a new recovery key was made, and whether the server kept the account all the same. */
   moveOut(grant: AccountGrant): Promise<{ recoveryMade: boolean; leftOnServer?: string } | string>;
+  /** Your account's passkeys (0702), and whether a passcode mailed to you adds one; an error message where not. */
+  passkeys(): Promise<AccountPasskeys | string>;
+  /** A link to add a passkey with, for your browser to open. */
+  passkeyLink(): Promise<{ url: string } | string>;
+  /** A passkey removed, approved on the server's page: the passkeys after. */
+  removePasskey(id: string, label: string): Promise<AccountPasskeys | string>;
+  /** Whether a passcode mailed to you adds a passkey, approved on the server's page: the passkeys after. */
+  emailPasskeys(on: boolean): Promise<AccountPasskeys | string>;
+}
+
+/** Your account's passkeys, as the server keeping your identity lists them (0702). */
+export interface AccountPasskeys {
+  passkeys: { id: string; label: string; created: number; lastUsed: number | null; byEmail: boolean }[];
+  /** Whether a passcode mailed to your address adds a passkey: by your choice, or the server's admins' for everyone. */
+  emailPasskeys: { mine: boolean; server: boolean };
 }
 
 /** You on this computer: kept by the host, where it listens only on this computer (hostPerson.ts). */

@@ -14,7 +14,7 @@ import { HttpError } from './errors.js';
 import { personFileOf } from './host.js';
 import type { PersonHere } from './person-scope.js';
 import type { MoveInPending } from './peers/holder.js';
-import { callAccount, forgetAccount, keepAccount, keptAddress, offerYou, readAccount, serverInfo, serverOrigin } from './serverAccount.js';
+import { accountAct, accountPasskeys, callAccount, forgetAccount, keepAccount, keptAddress, offerYou, passkeyLink, readAccount, serverInfo, serverOrigin } from './serverAccount.js';
 import { isHexKey } from './peers/shapes.js';
 
 const route = (method: Route['method'], path: string, handle: (c: Context<PersonHere>) => Promise<void>): Route<PersonHere> => ({ method, path, handle });
@@ -136,6 +136,29 @@ export const accountRoutes: Route<PersonHere>[] = [
   }),
   // The bridge from your control to the server's: your identity moved from this device (which keeps it) to a key the
   // server made, as 0454's Move… to another device, by a grant its new address and passkey were approved by on the
+  // Your account's passkeys (0702): listed for this device, a link to add one (opened in your browser: a passkey added
+  // only from a device of yours, or by mail where you chose it), one removed, and whether mail may add one: the last two
+  // acts the server signs, approved by a passkey on its page, as every act for your identity there.
+  route('GET', '/api/person/account/passkeys', async ({ host, res }) => {
+    const keys = await personKeys(host);
+    send(res, 200, await accountPasskeys(personFileOf(host), await keys.signingKey()));
+  }),
+  route('POST', '/api/person/account/passkeys/link', async ({ host, res }) => {
+    const keys = await personKeys(host);
+    send(res, 200, await passkeyLink(personFileOf(host), await keys.signingKey()));
+  }),
+  route('POST', '/api/person/account/passkeys/remove', async ({ host, req, res }) => {
+    const { id, label } = await readChecked(req, body({ id: z.string().regex(/^[A-Za-z0-9_-]{1,512}$/), label: z.string().max(200) }));
+    await accountAct(req.headers, personFileOf(host), { kind: 'passkey-remove', id, label });
+    const keys = await personKeys(host);
+    send(res, 200, await accountPasskeys(personFileOf(host), await keys.signingKey()));
+  }),
+  route('POST', '/api/person/account/email-passkeys', async ({ host, req, res }) => {
+    const { on } = await readChecked(req, body({ on: z.boolean() }));
+    await accountAct(req.headers, personFileOf(host), { kind: 'email-passkeys', on });
+    const keys = await personKeys(host);
+    send(res, 200, await accountPasskeys(personFileOf(host), await keys.signingKey()));
+  }),
   // server's page; this device goes on as one vouched for. Your recovery key stays yours.
   route('POST', '/api/person/account/move-in', async ({ host, req, res }) => {
     await hostPerson(host);

@@ -28,7 +28,7 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
-import { accountGivenMessage, accountGoneMessage, accountYouMessage, incept, moveBody, moveText, rotate, readEvent, resolveIdentity, revokeKeyMessage, verifyHex, vouchMessage, writePrivate, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
+import { accountAskMessage, accountGivenMessage, accountGoneMessage, accountYouMessage, incept, moveBody, moveText, rotate, readEvent, resolveIdentity, revokeKeyMessage, verifyHex, vouchMessage, writePrivate, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
 import type { Mailer } from './mail.js';
 import type { Passkey } from './seats.js';
 
@@ -88,7 +88,12 @@ export interface Account {
   /** Its recovery key's secret half, where the identity was made here; none where it came from its person's device. */
   recovery: string | null;
   /** The passkeys its person signs in with (0643), made on this server's page; none until they make one. */
-  passkeys?: Passkey[];
+  passkeys?: AccountPasskey[];
+  /**
+   * Whether a passcode mailed to its address may add a passkey (0702: their choice, off unless they or the server's
+   * admins chose it): whoever reads that mail can act as them then.
+   */
+  emailPasskeys?: boolean;
   devices: AccountDevice[];
   /** The person's settings' workspace, as a device of theirs handed it here, for those that sign in after. */
   you?: unknown;
@@ -150,10 +155,15 @@ const FOR_SOMEONE: readonly AskFor[] = ['act', 'move-out', 'email'];
  * never lent. Removing a device (its key, its name as the app knows it, whether it may be in someone else's hands);
  * adding one (its key and name); a new name (said with the device asking's vouch, signed anew under it).
  */
+/** A passkey of an account's, and whether a passcode mailed to its address added it (never sealed for, 0702). */
+export type AccountPasskey = Passkey & { byEmail?: true };
+
 export type AccountAct =
   | { kind: 'revoke'; key: string; name: string | null; lost: boolean }
   | { kind: 'vouch'; key: string; name: string }
-  | { kind: 'name'; name: string; key: string };
+  | { kind: 'name'; name: string; key: string }
+  | { kind: 'passkey-remove'; id: string; label: string }
+  | { kind: 'email-passkeys'; on: boolean };
 
 /** An act as an app names it, checked; null where it is not one. */
 export function actOf(v: unknown): AccountAct | null {
@@ -163,6 +173,8 @@ export function actOf(v: unknown): AccountAct | null {
   if (o.kind === 'revoke' && key) return { kind: 'revoke', key, name, lost: o.lost === true };
   if (o.kind === 'vouch' && key && name) return { kind: 'vouch', key, name };
   if (o.kind === 'name' && key && name) return { kind: 'name', name, key };
+  if (o.kind === 'passkey-remove' && typeof o.id === 'string' && /^[A-Za-z0-9_-]{1,512}$/.test(o.id)) return { kind: 'passkey-remove', id: o.id, label: typeof o.label === 'string' ? o.label.slice(0, 200) : 'A passkey' };
+  if (o.kind === 'email-passkeys' && typeof o.on === 'boolean') return { kind: 'email-passkeys', on: o.on };
   return null;
 }
 
@@ -227,15 +239,21 @@ export interface AccountsOptions {
   keepsAt?: string;
   /** The DHT key the server listens on for what its people's apps ask of it as theirs (0698), said to the app (`offered.at`). */
   at?: string;
+  /**
+   * Whether a passcode mailed to an account's address adds a passkey for every account here (0702: `--accounts-email-passkeys`,
+   * the admins' choice, for the convenience or their control); else only where its person chose it.
+   */
+  emailPasskeys?: boolean;
   log?: (m: string) => void;
   now?: () => number;
 }
 
 /**
  * What a passcode proves: an address with no account (to make one, or move an identity to), one with an account (to
- * sign in to it, a passkey made), or a new address for an account (whatever the server's invitations).
+ * sign in to it, a passkey made), or a new address for an account (whatever the server's invitations). And `passkey`: no
+ * passcode's, but a link a device of the account's person asked for, to add a passkey with (0702).
  */
-export type Purpose = 'make' | 'sign-in' | 'address';
+export type Purpose = 'make' | 'sign-in' | 'address' | 'passkey';
 
 interface Passcode {
   email: string;
@@ -356,13 +374,14 @@ export class Accounts {
    * A device of an account's person asking which workspaces it is given (0698): the account, where its signing key is
    * one the server vouched for, and it signed the ask within five minutes of now.
    */
-  async deviceAsking(body: { email?: unknown; key?: unknown; at?: unknown; sig?: unknown }): Promise<Account> {
+  async deviceAsking(body: { email?: unknown; key?: unknown; at?: unknown; sig?: unknown }, what?: 'passkeys' | 'passkey-link'): Promise<Account> {
     const email = emailOf(body.email);
     const account = email ? (await this.load())[email] : undefined;
     if (!account || typeof body.key !== 'string' || !account.devices.some((d) => d.key === body.key)) throw new AccountRefused(403, 'Not a device of this account');
     const at = typeof body.at === 'number' ? body.at : Number.NaN;
     if (!(Math.abs(this.now() - at) < ASKED_WITHIN_MS)) throw new AccountRefused(403, 'Asked too long ago: see that this computer’s clock is right');
-    if (typeof body.sig !== 'string' || !verifyHex(body.key, accountGivenMessage(this.o.serverKey, account.email, at), body.sig)) throw new AccountRefused(403, 'Not signed by that device');
+    const message = what ? accountAskMessage(this.o.serverKey, account.email, what, at) : accountGivenMessage(this.o.serverKey, account.email, at);
+    if (typeof body.sig !== 'string' || !verifyHex(body.key, message, body.sig)) throw new AccountRefused(403, 'Not signed by that device');
     return account;
   }
 
@@ -469,6 +488,9 @@ export class Accounts {
     this.notLockedOut(email);
     const account = await this.taken(email);
     const purpose: Purpose = mode === 'address' ? 'address' : account ? 'sign-in' : 'make';
+    // A passkey added by mail only where its person, or the server's admins, chose that (0702).
+    const kept = purpose === 'sign-in' ? (await this.load())[email] : undefined;
+    const notByMail = !!kept && !this.byMail(kept);
     // By invitation alone (0642): an address not invited is mailed so, and answered as any other.
     const uninvited = purpose === 'make' && !!this.o.byInvitation && !(await this.invitationFor(email));
     if (!this.mayMail(email)) throw new AccountRefused(429, 'A passcode was sent to this address a moment ago: look for it, or wait a minute');
@@ -478,6 +500,10 @@ export class Accounts {
       keepAtMost(this.passcodes, id, { email, purpose, hash: null, made, tries: 0 });
       await this.send(email, `Accounts on ${this.o.name} are by invitation`,
         `Someone, perhaps you, asked to make an account on ${this.o.name} with this address. Its accounts are made only by people its owner invites: ask whoever runs ${this.o.name} to invite you, and use the link in the invitation.\n\nIf it was not you, you need do nothing.`);
+    } else if (notByMail) {
+      keepAtMost(this.passcodes, id, { email, purpose, hash: null, made, tries: 0 });
+      await this.send(email, `Your account on ${this.o.name}`,
+        `Someone, perhaps you, asked for a passcode to add a passkey to your account on ${this.o.name}. Your account adds passkeys only from a device of yours: in Kuraa, Settings › You › Add a passkey…, on a device signed in to it. No passcode was sent.\n\nLost every device and passkey? Your recovery key takes your identity back.\n\nIf it was not you, you need do nothing: nothing has changed.`);
     } else if (purpose === 'address' && account) {
       keepAtMost(this.passcodes, id, { email, purpose, hash: null, made, tries: 0 });
       await this.send(email, `You have an account on ${this.o.name}`,
@@ -564,7 +590,7 @@ export class Accounts {
   }
 
   /** A passkey kept for an account, the one used longest ago let go of past the most kept. */
-  private keepPasskey(account: Account, passkey: Passkey): void {
+  private keepPasskey(account: Account, passkey: AccountPasskey): void {
     const kept = (account.passkeys ?? []).filter((p) => p.id !== passkey.id);
     kept.push(passkey);
     kept.sort((a, b) => (b.lastUsed ?? b.created) - (a.lastUsed ?? a.created));
@@ -576,16 +602,48 @@ export class Accounts {
    * passkeys): kept, and the address mailed so.
    */
   async addPasskey(proof: unknown, passkey: Passkey): Promise<Account> {
-    const email = this.useProof(proof, 'sign-in');
+    const byDevice = this.proofSays(proof)?.purpose === 'passkey';
+    const email = this.useProof(proof, byDevice ? 'passkey' : 'sign-in');
     const account = (await this.load())[email];
     if (!account) throw new AccountRefused(404, 'There is no account at this address: make one');
-    this.keepPasskey(account, passkey);
+    if (!byDevice && !this.byMail(account)) throw new AccountRefused(403, 'Your account adds passkeys only from a device of yours: in Kuraa, Settings › You › Add a passkey…');
+    this.keepPasskey(account, byDevice ? passkey : { ...passkey, byEmail: true });
     account.changed = this.now();
     await this.save();
-    this.o.log?.('accounts: a passkey made for an account, by a passcode');
-    await this.tell(email, `A passkey was made for your account on ${this.o.name}`,
-      `A passkey was made for your account on ${this.o.name} (${passkey.label}), by a passcode sent to this address. It signs in to your account from now on.\n\nIf it was not you, someone can read your mail: change your email password, and tell whoever runs ${this.o.name}.`);
+    this.o.log?.(`accounts: a passkey made for an account, ${byDevice ? 'from a device of its person’s' : 'by a passcode'}`);
+    await this.tell(email, `A passkey was made for your account on ${this.o.name}`, byDevice
+      ? `A passkey was made for your account on ${this.o.name} (${passkey.label}), from a device of yours. It signs in to your account from now on.\n\nIf it was not you, remove it (Settings › You), and the device that asked for it.`
+      : `A passkey was made for your account on ${this.o.name} (${passkey.label}), by a passcode sent to this address. It signs in to your account from now on.\n\nIf it was not you, someone can read your mail: change your email password, and tell whoever runs ${this.o.name}.`);
     return account;
+  }
+
+  /**
+   * Whether a passcode mailed to an account's address may add it a passkey (0702): where its person chose that, or the
+   * server's admins did for every account; and for an account with no passkey at all, which nothing else reaches.
+   */
+  private byMail(account: Account): boolean {
+    return !!this.o.emailPasskeys || account.emailPasskeys === true || !account.passkeys?.length;
+  }
+
+  /** An account's passkeys, and how passkeys may be added, for a device of its person's (0702), signed for that. */
+  async passkeysFor(body: Record<string, unknown>): Promise<{ passkeys: { id: string; label: string; created: number; lastUsed: number | null; byEmail: boolean }[]; emailPasskeys: { mine: boolean; server: boolean } }> {
+    const account = await this.deviceAsking(body, 'passkeys');
+    return {
+      passkeys: (account.passkeys ?? []).map((p) => ({ id: p.id, label: p.label, created: p.created, lastUsed: p.lastUsed, byEmail: p.byEmail === true })),
+      emailPasskeys: { mine: account.emailPasskeys === true, server: !!this.o.emailPasskeys },
+    };
+  }
+
+  /**
+   * A link to add a passkey to an account with, for a device of its person's that asked (0702: a passkey added only from
+   * a session a passkey or a device of theirs began, or by mail where they chose it): good once, for as long as a proof.
+   */
+  async passkeyLink(body: Record<string, unknown>): Promise<{ url: string; expires: number }> {
+    const account = await this.deviceAsking(body, 'passkey-link');
+    const proof = token();
+    const made = this.now();
+    keepAtMost(this.proofs, sha256(proof).toString('hex'), { email: account.email, made, purpose: 'passkey' });
+    return { url: `${this.o.origin}/auth/app#passkey=${proof}`, expires: made + PROOF_MS };
   }
 
   /** An account made on the server's page, by an address proved, a name and a passkey: a new identity, made and kept here. */
@@ -892,10 +950,19 @@ export class Accounts {
       out = { revoked: { key: act.key, proof: crypto.sign(revokeKeyMessage(act.key), secret).toString('hex'), by, ...(act.lost ? { lost: true as const } : {}) } };
     } else if (act.kind === 'vouch') {
       out = { vouched: this.vouch(account, { signing: act.key, name: act.name }) };
-    } else {
+    } else if (act.kind === 'name') {
       account.name = act.name;
       const device = account.devices.find((d) => d.key === act.key);
       out = { vouched: this.vouch(account, { signing: act.key, name: device?.name ?? 'A device' }) };
+    } else if (act.kind === 'passkey-remove') {
+      const left = (account.passkeys ?? []).filter((p) => p.id !== act.id);
+      if (left.length === account.passkeys?.length) throw new AccountRefused(404, 'That passkey is not one of your account’s');
+      if (!left.length) throw new AccountRefused(409, 'Your only passkey: add another before you remove this one');
+      account.passkeys = left;
+      out = {};
+    } else {
+      account.emailPasskeys = act.on;
+      out = {};
     }
     account.changed = this.now();
     await this.save();

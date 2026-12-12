@@ -26,6 +26,8 @@ export interface ServerSettings {
   accountsByInvitation?: boolean;
   /** The workspaces of the people with accounts kept here, as its owner's and admins' are (0697). */
   accountsKeepWorkspaces?: boolean;
+  /** A passcode mailed to an account's address adds it a passkey, for every account here (0702): off unless chosen. */
+  accountsEmailPasskeys?: boolean;
   mailFrom?: string;
   /** An smtp:// or smtps:// address, its user and password in it. Never said back to the app, only where it goes. */
   smtp?: string;
@@ -40,9 +42,9 @@ export interface ServerSettings {
 
 export type SettingKey = ServerSettingKey;
 export type { ServerSettingsChange, ServerSettingsShown };
-export const SETTING_KEYS: readonly SettingKey[] = ['name', 'accounts', 'accountDomains', 'accountsByInvitation', 'accountsKeepWorkspaces', 'mailFrom', 'smtp', 'seatBackups', 'seatCredentials', 'keepRemovedDays', 'autoUpdate'];
+export const SETTING_KEYS: readonly SettingKey[] = ['name', 'accounts', 'accountDomains', 'accountsByInvitation', 'accountsKeepWorkspaces', 'accountsEmailPasskeys', 'mailFrom', 'smtp', 'seatBackups', 'seatCredentials', 'keepRemovedDays', 'autoUpdate'];
 /** Accounts' own: given on the command line (--accounts), all of them are the command line's. */
-export const ACCOUNT_KEYS: readonly SettingKey[] = ['accounts', 'accountDomains', 'accountsByInvitation', 'accountsKeepWorkspaces', 'mailFrom', 'smtp'];
+export const ACCOUNT_KEYS: readonly SettingKey[] = ['accounts', 'accountDomains', 'accountsByInvitation', 'accountsKeepWorkspaces', 'accountsEmailPasskeys', 'mailFrom', 'smtp'];
 
 /** A change made, kept with the settings: when, by whom, which (never what to: a password is among them). */
 export type SettingsChanged = ServerSettingsChanged;
@@ -66,6 +68,7 @@ export const settingsChange = z.object({
   accountDomains: z.array(z.string().trim().toLowerCase().regex(DOMAIN, 'Not a domain')).max(20).optional(),
   accountsByInvitation: z.boolean().optional(),
   accountsKeepWorkspaces: z.boolean().optional(),
+  accountsEmailPasskeys: z.boolean().optional(),
   mailFrom: z.string().trim().max(300).refine(isMailFrom, 'Not an address to send mail from (kuraa@example.org, or "Kuraa <kuraa@example.org>")').nullable().optional(),
   smtp: z.object({
     host: z.string().trim().regex(HOST, 'Not a mail server’s address'),
@@ -111,6 +114,7 @@ const keptShape = z.object({
   accountDomains: z.array(z.string()).optional().catch(undefined),
   accountsByInvitation: z.boolean().optional().catch(undefined),
   accountsKeepWorkspaces: z.boolean().optional().catch(undefined),
+  accountsEmailPasskeys: z.boolean().optional().catch(undefined),
   mailFrom: z.string().optional().catch(undefined),
   smtp: z.string().optional().catch(undefined),
   seatBackups: z.boolean().optional().catch(undefined),
@@ -206,6 +210,7 @@ export class ServerSettingsFile {
       accountDomains: s.accountDomains ?? [],
       accountsByInvitation: !!s.accountsByInvitation,
       accountsKeepWorkspaces: !!s.accountsKeepWorkspaces,
+      accountsEmailPasskeys: !!s.accountsEmailPasskeys,
       mailFrom: s.mailFrom ?? null,
       smtp: smtp ? { host: smtp.host, port: smtp.port, user: smtp.user, secure: smtp.secure, password: smtp.password } : null,
       seatBackups: s.seatBackups !== false,
@@ -244,6 +249,7 @@ export class ServerSettingsFile {
     if (c.accountDomains !== undefined) set('accountDomains', c.accountDomains.length ? [...new Set(c.accountDomains)] : null);
     if (c.accountsByInvitation !== undefined) set('accountsByInvitation', c.accountsByInvitation || null);
     if (c.accountsKeepWorkspaces !== undefined) set('accountsKeepWorkspaces', c.accountsKeepWorkspaces || null);
+    if (c.accountsEmailPasskeys !== undefined) set('accountsEmailPasskeys', c.accountsEmailPasskeys || null);
     set('mailFrom', c.mailFrom);
     if (c.smtp === null) delete next.smtp;
     else if (c.smtp) {

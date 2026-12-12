@@ -1,6 +1,6 @@
 // The host's HTTP API (api.ts's): a workspace's host, asked over HTTP, and its change feed over a WebSocket.
 import type { ChunkRef, RunRecord } from '@kuraa-writer/run-kit';
-import type { AccountAskFor, AccountGrant, AccountServer, DeviceAsking, LostCredential, PersonInfo, ServerAccountInfo } from './shell.js';
+import type { AccountAskFor, AccountGrant, AccountPasskeys, AccountServer, DeviceAsking, LostCredential, PersonInfo, ServerAccountInfo } from './shell.js';
 import { inFlightWhile } from './presentSigning.js';
 import { ACCOUNT_GRANT_HEADER, IDENTITY_LINE_HEADER, identityHeaders, identityLineFor } from './identityLine.js';
 import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type FeatureStatus, type Json, type RouteDef, type SlotChoices } from '@kuraa-writer/feature-kit';
@@ -60,7 +60,7 @@ export class HostApi {
       } catch { /* not JSON */ }
       // An act needing your identity's key, kept nowhere here (0454): asked for the line, then asked again with it, once.
       const headers = (init.headers ?? {}) as Record<string, string>;
-      // Where a server keeps your identity (0611), your passkey on its page instead (0643), for the server to lend its key.
+      // Where a server keeps your identity (0611), your passkey on its page instead (0643), for the server to sign the act (0702).
       if (res.status === 428 && (body as { needIdentity?: unknown } | undefined)?.needIdentity === true && !headers[IDENTITY_LINE_HEADER] && !headers[ACCOUNT_GRANT_HEADER]) {
         const account = await this.serverAccount().catch(() => null);
         // The act the server is to sign, as the host named it (0702): its page shows it as your passkey approves it.
@@ -312,6 +312,10 @@ export class HostApi {
   accountSignIn(o: { server: string; grant: AccountGrant }) { return this.json('/api/person/account/sign-in', { method: 'POST', body: JSON.stringify(o) }); }
   accountMoveIn(o: { server: string; grant: AccountGrant }) { return this.json('/api/person/account/move-in', { method: 'POST', body: JSON.stringify(o) }); }
   accountChangeEmail(o: { proof: string; grant: AccountGrant }) { return this.json<{ account: ServerAccountInfo | null }>('/api/person/account/email', { method: 'POST', body: JSON.stringify(o) }); }
+  accountPasskeys() { return this.json<AccountPasskeys>('/api/person/account/passkeys'); }
+  accountPasskeyLink() { return this.json<{ url: string }>('/api/person/account/passkeys/link', { method: 'POST', body: '{}' }); }
+  accountRemovePasskey(id: string, label: string) { return this.json<AccountPasskeys>('/api/person/account/passkeys/remove', { method: 'POST', body: JSON.stringify({ id, label }) }); }
+  accountEmailPasskeys(on: boolean) { return this.json<AccountPasskeys>('/api/person/account/email-passkeys', { method: 'POST', body: JSON.stringify({ on }) }); }
   accountMoveOut(grant: AccountGrant) { return this.json<{ recoveryMade: boolean; leftOnServer?: string }>('/api/person/account/move-out', { method: 'POST', body: JSON.stringify({ grant }) }); }
   importPerson(line: string) { return this.json('/api/person/import', { method: 'POST', body: JSON.stringify({ line }) }); }
   exportPerson() { return this.json<{ line: string }>('/api/person/export').then((r) => r.line); }

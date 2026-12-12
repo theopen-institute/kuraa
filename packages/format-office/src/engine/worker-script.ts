@@ -221,6 +221,9 @@ function takeOver(port) {
       const n = TILE * TILE * 4;
       const buf = _malloc(n);
       try {
+        // Cleared first: LibreOffice paints nothing beyond the document's pages, where memory left from an earlier tile
+        // (its text) or never written showed (0683); clear, the viewer's own surface shows there.
+        u8().fill(0, buf, buf + n);
         dcall(d, D.paintPartTile, buf, t.part | 0, 0, TILE, TILE, t.col * t.tileTwips, t.row * t.tileTwips, t.tileTwips, t.tileTwips);
         return pixels(d, buf, n);
       } finally { _free(buf); }
@@ -235,6 +238,7 @@ function takeOver(port) {
       const n = w * h * 4;
       const buf = _malloc(n);
       try {
+        u8().fill(0, buf, buf + n);
         // Drawn at its own scale (the view's zoom, as its tiles set it, would draw it at theirs): the next tile sets
         // the view's again.
         dcall(d, D.setClientZoom, w, h, size.width, size.height);

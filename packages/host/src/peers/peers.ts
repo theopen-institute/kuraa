@@ -643,6 +643,11 @@ export class Peers {
     return this.members.removePerson(person, o);
   }
 
+  /** Someone who lost their identity, recognised in a new one (0686: continuity.ts). */
+  recognise(lost: string, next: string): Promise<{ spacesLeft: number }> {
+    return this.members.recognise(lost, next);
+  }
+
   /** Who may change and read what, and pages published (0066, 0069, 0268): pathRules.ts. */
   access(path: string): Promise<FileAccess> {
     return this.paths.access(path);

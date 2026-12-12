@@ -137,8 +137,12 @@ In the app, Workspace settings' **People** lists the people, by role (owner, adm
 their own: their role (a menu, for whoever may change it), their computers, each with how it is
 connected and, for one of your own, **Remove…** (the same dialog as Settings › You's, below), or, for
 an admin, **Block…** beside someone else's (blocking its key, for good), and
-**Remove from workspace…** (they can be invited back). Admins have **Invite people…**, at the foot of
-People, which makes
+**Remove from workspace…** (they can be invited back). Someone who lost their identity and made a new one is
+invited as anyone is; then, on the new identity's view, an admin sure it is them gives it the old one's place
+(**Lost identity**, *Takes the place of*, **Give their place…**): its groups, roles and what it could read and
+change, the old identity taken out, and the new one shown as *continues …*. The owner gives an admin's place; the
+owner's own is not given this way ([0686](../decisions/0686-a-new-identity-takes-a-lost-ones-place.md)). Admins have
+**Invite people…**, at the foot of People, which makes
 invite links: a link made is offered two ways, *To join later*, the link to send (**Share…**, **Copy**), and *To
 join right now*, the same link as three words to read out while both computers have Kuraa open, typed under Add a
 workspace… › Join from an invite link

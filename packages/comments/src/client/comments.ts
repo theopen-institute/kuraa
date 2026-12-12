@@ -25,7 +25,7 @@
 import { TextSelection } from 'prosemirror-state';
 import { Decoration, type EditorView } from 'prosemirror-view';
 import type { Node } from 'prosemirror-model';
-import { KURAA_RENDERS, contribute, definePage, SHELL_MENUS_2, SHELL_SURFACES_2, type SentComment, type FeatureState, type Json, type PageContext, type SurfaceFrame } from '@kuraa-writer/page-kit';
+import { KURAA_RENDERS, browserStorage, contribute, definePage, SHELL_MENUS_2, SHELL_SURFACES_2, type SentComment, type FeatureState, type Json, type PageContext, type SurfaceFrame } from '@kuraa-writer/page-kit';
 import { EDITOR_PLUGINS, type EditorParts, type MarginItem } from '@kuraa-writer/editor/contract';
 import { DEVICE_SERVICE, type DeviceMark, type DeviceService, type DeviceView } from '@kuraa-writer/devices/contract';
 import { INLINE_CLASS, KINDS, button, creator, creatorColourOf, el, findPassage, imageOf, isInline, namesOf, screenAt, select, shownText, textOf, topAction, viewLink, when, whoMade, type ClientKind, type Item, type KindEditor, type PeopleContext, type RoomAnnotation, type Shown, type Store, type Whose } from '@kuraa-writer/annotations/contract';
@@ -82,6 +82,26 @@ const byView = new WeakMap<EditorView, Doc>();
  * with no workspace activated, as in a test. The base's, which its drawing is given, is the annotations base's.
  */
 let ownCtx: PageContext | null = null;
+
+/**
+ * Comments hidden (0680): the reader's choice, for every document, kept in this browser (as whose are shown, 0082),
+ * from the document's ⋯ menu. Hidden, a document draws none of them, and says under its title how many there are, with
+ * Show; writing one shows them again. The Comments panel still lists them, being asked for.
+ */
+const HIDDEN_KEY = 'kuraa:comments-hidden';
+let hidden = browserStorage().local.get(HIDDEN_KEY) === '1';
+function setHidden(on: boolean) {
+  if (on === hidden) return;
+  hidden = on;
+  browserStorage().local.set(HIDDEN_KEY, on ? '1' : '0');
+  for (const d of docs.values()) {
+    d.card?.close('away');
+    d.base.tell();
+    d.base.redrawSoon();
+  }
+}
+/** How many comments a document has (threads: a reply is part of its comment's), as they are shown to this reader. */
+const commentCount = (base: Store, doc: Node) => base.collect(doc).filter((s) => s.kind === 'comment').length;
 
 /** Its surfaces: the document's comments (the feature's own id), and the workspace's newest. */
 const COMMENTS = 'comments';
@@ -211,6 +231,7 @@ function openCommentBox(store: Doc, view: EditorView, range?: { from: number; to
   const { ctx } = store.base;
   const room = ctx.state;
   if (!room || view.isDestroyed) return false;
+  setHidden(false);
   const { from, to } = range ?? view.state.selection;
   const quote = from < to ? view.state.doc.textBetween(from, to, ' ') : '';
   if (!quote.trim()) return false;
@@ -544,6 +565,7 @@ function openInline(store: Doc, view: EditorView): boolean {
   const { ctx } = store.base;
   const room = ctx.state;
   if (!room || view.isDestroyed) return false;
+  setHidden(false);
   const sel = view.state.selection;
   let { from, to } = sel;
   if (from === to) {
@@ -655,6 +677,7 @@ function documentThreadFor(store: Doc, view: EditorView, id: string): ThreadView
 /** Begin a comment on the document as a whole, in a thread at its top. False where none can be written. */
 function beginDocumentComment(store: Doc, view: EditorView): boolean {
   if (!store.base.ctx.state || view.isDestroyed) return false;
+  setHidden(false);
   store.base.closeOpen();
   if (!store.onDocument) {
     for (const k of [...store.base.drafts.keys()]) if (k.startsWith(`inline:${DOC_NEW}:`)) store.base.drafts.delete(k);
@@ -708,11 +731,12 @@ function editor(base: Store): KindEditor {
   return {
     decorations: (doc) => {
       const size = doc.content.size;
-      const shown = base.collect(doc).filter((s) => s.from !== null && s.to !== null && s.to <= size);
+      // Hidden (0680): none drawn in the text, nor a device's marks.
+      const shown = hidden ? [] : base.collect(doc).filter((s) => s.from !== null && s.to !== null && s.to <= size);
       const decos = shown.filter((s) => threaded(s.kind) && !isInline(s.item)).map((s) =>
         Decoration.inline(s.from!, s.to!, { class: s.id === store.focus ? 'comments-commented comments-commented-focus' : 'comments-commented', 'data-annotation': s.id }));
       // Marks made on a device, not kept: underlined in their colour, yours alone (0181).
-      for (const p of placedMarks(store, doc)) {
+      for (const p of hidden ? [] : placedMarks(store, doc)) {
         const ink = p.mark.kind === 'ink';
         decos.push(Decoration.inline(p.from, p.to, { class: 'comments-device-mark', 'data-device-mark': p.mark.id, style: `--kuraa-mark: ${ink ? '#555555' : (MARK_COLOURS[p.mark.colour] ?? MARK_COLOURS.yellow)}`, title: `${ink ? 'Written on' : 'Highlighted on'} ${p.mark.device.label}: keep it from the Comments panel` }));
       }
@@ -757,7 +781,7 @@ function editor(base: Store): KindEditor {
     },
     // A speech bubble at each comment, in its maker's colour (yours as it is now, for your own), opening its thread below its passage.
     // Not an inline comment's: its thread is in the text (0133).
-    margin: (view) => base.collect(view.state.doc).filter((s) => s.from !== null && threaded(s.kind) && !isInline(s.item)).map((s) => ({
+    margin: (view) => (hidden ? [] : base.collect(view.state.doc)).filter((s) => s.from !== null && threaded(s.kind) && !isInline(s.item)).map((s) => ({
       key: s.id,
       pos: s.from!,
       label: 'Comment',
@@ -774,9 +798,24 @@ function editor(base: Store): KindEditor {
         section = el('div', { cls: 'comments-top-threads' });
         return { action: topAction(COMMENT_ICON, 'Comment', 'Comment on the document', 'document-comment-add', live((view) => void beginDocumentComment(store, view))), section };
       },
-      // What begins one: where yours can be written (the document need not be one you may change).
-      wants: (doc) => ({ has: documentThreads(store, doc).length > 0, canBegin: !!ctx.state }),
+      // What begins one: where yours can be written (the document need not be one you may change). Hidden (0680): how
+      // many there are, said, where there are any.
+      wants: (doc) => ({ has: hidden ? commentCount(base, doc) > 0 : documentThreads(store, doc).length > 0, canBegin: !!ctx.state }),
       draw: (view, doc) => {
+        if (hidden) {
+          const n = commentCount(base, doc);
+          const text = n === 1 ? '1 comment, hidden' : `${n} comments, hidden`;
+          const box = section!;
+          const note = box.firstElementChild?.classList.contains('comments-hidden-note') ? (box.firstElementChild as HTMLElement) : null;
+          if (note?.dataset.text === text) return;
+          const show = button('Show', () => setHidden(false), 'comments-show', 'comments-show');
+          show.title = 'Show comments again, in every document';
+          const line = el('p', { cls: 'comments-hidden-note', testid: 'comments-hidden-note' }, el('span', {}, text), ' · ', show);
+          line.dataset.text = text;
+          box.replaceChildren(line);
+          return;
+        }
+        section!.querySelector(':scope > .comments-hidden-note')?.remove();
         const ids = documentThreads(store, doc);
         for (const id of ids) store.kept.add(id);
         // The threads, in order: each element moved only where it is not already in its place.
@@ -1286,7 +1325,13 @@ export const commentsPage = definePage('comments', (ctx) => {
         ],
         // The comments' surface, under Show (0192). An inline comment is made at the selection (its actions, its keys);
         // a comment on the document as a whole, under its title (shown while it is pointed at).
-        documentMenu: () => [{ command: COMMENTS, testid: 'menu-comments' }],
+        documentMenu: () => [
+          { command: COMMENTS, testid: 'menu-comments' },
+          // Hidden or shown (0680), for every document: the item says what it does.
+          hidden
+            ? { label: 'Show comments', title: 'Show comments in the text and the margin again, in every document', run: () => setHidden(false), testid: 'menu-comments-show' }
+            : { label: 'Hide comments', title: 'Hide comments in every document, for you: each says how many it has, under its title', run: () => setHidden(true), testid: 'menu-comments-hide' },
+        ],
       }),
       // Beside the document, and beside a PDF too (0214), listing its comments and highlights.
       contribute(SHELL_SURFACES_2, {

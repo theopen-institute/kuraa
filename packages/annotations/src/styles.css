@@ -35,6 +35,11 @@
 .annotations-top { position: relative; margin: 0 0 1.2em; display: flex; flex-direction: column; gap: 8px; font: 13.5px/1.45 var(--font, system-ui); white-space: normal; cursor: default; user-select: text; }
 .annotations-top:not(.annotations-top-empty) { padding-top: 6px; }
 .annotations-top.annotations-top-empty { display: block; margin: 0; }
+/* What no type in use shows (0680): a quiet line under the title, and the way to the type's page in Settings. */
+.annotations-unshown { margin: 0 0 1.2em; font: 13px/1.45 var(--font, system-ui); color: var(--muted); white-space: normal; cursor: default; user-select: text; }
+.annotations-unshown p { margin: 0; }
+.annotations-unshown-open { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; }
+.annotations-unshown-open:hover { text-decoration: underline; }
 .annotations-top-actions { position: absolute; left: -6px; bottom: 100%; display: flex; gap: 2px; visibility: hidden; opacity: 0; transition: opacity 0.15s, visibility 0s 0.15s; }
 .annotations-top-actions[hidden] { display: none; }
 .annotations-top:has(> .annotations-top-actions:not([hidden])) { padding-top: 10px; }

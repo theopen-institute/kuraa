@@ -7,6 +7,7 @@ import { readdir, readFile, writeFile, mkdir, stat } from 'node:fs/promises';
 import { extname, join, posix, relative, sep } from 'node:path';
 import type { ConvertedComment, ConvertRequest, ConvertResult, RendererContext } from '@kuraa-writer/run-kit';
 import { docxHasComments, keepComments, takeComments } from './comments.js';
+import { editorTables } from './import-tables.js';
 import type { Programs } from './programs.js';
 
 /** pandoc's reader for each extension it converts from. */
@@ -56,28 +57,25 @@ export async function convertToMarkdown(ctx: RendererContext, req: ConvertReques
   };
   ctx.status('Converting…');
   // A Word document's comments, where they are asked for and it has some (0199): read with every change Word
-  // tracks, made as if accepted here, each comment marked where it is; then written as Markdown.
+  // tracks, made as if accepted here, each comment marked where it is. Else changes a Word file tracks: as they
+  // would read once accepted. Read into pandoc's tree, its tables made ones the editor holds (0683), then written as
+  // Markdown.
   const withComments = req.comments === true && reader === 'docx' && docxHasComments(bytes);
   let comments: ConvertedComment[] | undefined;
-  if (withComments) {
-    const read = await run([`/work/in${ext}`, '-f', reader, '-t', 'json', '--track-changes=all', '--extract-media=/out/media', '-o', '/work/doc.json']);
-    const no = await failed(read);
-    if (no) return no;
-    const doc = JSON.parse(await readFile(join(work, 'doc.json'), 'utf8')) as { blocks: { t: string; c?: unknown }[] };
-    const found = keepComments(doc);
-    await writeFile(join(work, 'doc.json'), JSON.stringify(doc));
-    const wrote = await run(['/work/doc.json', '-f', 'json', '-t', 'markdown', '--standalone', '--wrap=none', '-o', '/out/out.md']);
-    const not = await failed(wrote);
-    if (not) return not;
+  const reading = [`/work/in${ext}`, '-f', reader, '-t', 'json', '--extract-media=/out/media', '-o', '/work/doc.json'];
+  if (reader === 'docx') reading.push(withComments ? '--track-changes=all' : '--track-changes=accept');
+  const no = await failed(await run(reading));
+  if (no) return no;
+  const doc = JSON.parse(await readFile(join(work, 'doc.json'), 'utf8')) as { blocks: { t: string; c?: unknown }[] };
+  const found = withComments ? keepComments(doc) : null;
+  doc.blocks = editorTables(doc.blocks);
+  await writeFile(join(work, 'doc.json'), JSON.stringify(doc));
+  const not = await failed(await run(['/work/doc.json', '-f', 'json', '-t', 'markdown', '--standalone', '--wrap=none', '-o', '/out/out.md']));
+  if (not) return not;
+  if (found) {
     const taken = takeComments(await readFile(join(out, 'out.md'), 'utf8'), found);
     await writeFile(join(out, 'out.md'), taken.markdown);
     comments = taken.comments;
-  } else {
-    const args = [`/work/in${ext}`, '-f', reader, '-t', 'markdown', '--standalone', '--wrap=none', '--extract-media=/out/media', '-o', '/out/out.md'];
-    // Changes a Word file tracks: as they would read once accepted.
-    if (reader === 'docx') args.push('--track-changes=accept');
-    const no = await failed(await run(args));
-    if (no) return no;
   }
   const said = (await readFile(log, 'utf8').catch(() => '')).trim().slice(-MAX_LOG);
   const markdown = await readFile(join(out, 'out.md'), 'utf8');

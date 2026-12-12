@@ -202,8 +202,11 @@ Each feature is switched at one level, by where it is relevant and to whom
   *You* tab, the same on all your devices. A feature's page can set it otherwise for one workspace or on this device
   ([0657](../decisions/0657-a-persons-feature-set-otherwise-on-its-page.md)).
 - **The workspace.** A few are about how it is organised or what its documents hold for everyone (Document details,
-  Shapes, Document sets, Links, Annotations with Comments and Coding, Kuraa Khaani, Templates, Publish, the Editor):
-  on or off for everyone in it, switched by whoever may change its settings, in the *Workspace* tab.
+  Shapes, Document sets, Sections, Links, Annotations with Comments and Coding, Kuraa Khaani, Templates, Publish, the Editor):
+  on or off for everyone in it, switched by whoever may change its settings, in the *Workspace* tab. With Comments
+  or Coding off, a document that has comments or codings says how many under its title, with the way to their page
+  in Settings. To read without comments yourself, the document's ⋯ menu has **Hide comments**, for every document in
+  this browser: each then says how many it has, with **Show** ([0680](../decisions/0680-comments-not-there-unseen.md)).
 - **The device.** A few are about the computer or phone you are on: the menu bar, pop-up menus, taps felt on a phone
   and notifications. Each is on or off there, in **Settings › This device**, which also holds their settings for it
   (which notifications this device shows: the kinds are yours, on every device). A feature the device cannot run (the
@@ -317,7 +320,9 @@ project (2 or 3, its folder or a .zip of it) is made a folder of documents, conv
 pandoc, unless you choose **Add it as it is**; any other file (a PDF, a picture, a recording), or several
 files at once, is added to the folder as it is, as a drop on the file list adds it ([0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)). A Word document gets a document for each chapter (or
 section), its comments as comments on the words they were on, its tracked changes accepted
-([0199](../decisions/0199-word-comments-imported.md)), and back out: the Comments panel's **Export to Word with
+([0199](../decisions/0199-word-comments-imported.md)), its tables as tables where a document can hold them, and a table
+that lays out a page (a CV's, a form's: cells joined, lists in cells) as the paragraphs and lists in it
+([0683](../decisions/0683-word-files-in-fixed-colours-and-drawn-as-typed.md)), and back out: the Comments panel's **Export to Word with
 comments** saves a document as Word with its comments as Word's own, each on its words
 ([0216](../decisions/0216-comments-exported-to-word.md)); a Scrivener project its binder's folders and documents in order, with each one's synopsis,
 label, status and keywords, what goes in its book and its title, author and target for its book, its
@@ -486,10 +491,20 @@ and the other documents coded with them. **Depth** says how many links away it r
 it, and the local graph follows; the button at its top right shows the whole graph
 ([0572](../decisions/0572-the-graph.md)).
 
+## Sections
+
+A **section** gathers folders under a heading in the file tree: right-click a folder for **Make a section**, or choose
+**Create section…** on ＋'s menu (or a folder's) for a new one, by name. Its name is drawn as a heading in small
+capitals, and what is in it is listed under it at the heading's own indent rather than one step further in; click the
+heading to fold it away and again to unfold it (⌘-click shows the folder, as a folder's name does). It is still a
+folder: drag folders and documents into it, rename it, delete it. **No longer a section** on its menu makes it an
+ordinary folder again, nothing in it moved. A section is kept as a `.kuraa-section.yml` in its folder, so everyone in the
+workspace sees the same sections; whether one is folded is yours ([0685](../decisions/0685-sections.md)).
+
 ## Document sets
 
 A **document set** is a folder whose documents are seen as one: right-click a folder for **Make a
-document set**, or choose **Create document set…** on ＋'s menu for a new one, by name ([0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)). An ordinary folder's menu offers each kind (a document set, a templates folder, a Khaani project) together, after **Delete…**, and a folder that is one already offers only its way back to an ordinary folder ([0608](../decisions/0608-a-folder-of-a-kind-offered-its-way-back.md)). Clicked, it shows as a **List**: a row
+document set**, or choose **Create document set…** on ＋'s menu for a new one, by name ([0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)). An ordinary folder's menu offers each kind (a document set, a templates folder, a Khaani project, a section) together, after **Delete…**, and a folder that is one already offers only its way back to an ordinary folder ([0608](../decisions/0608-a-folder-of-a-kind-offered-its-way-back.md)). Clicked, it shows as a **List**: a row
 for each of its documents, with its title, its text below (an image by its description, and the images it has said
 first, as *2 images*; a - where there is nothing), and the set's columns, each a field of the
 documents' headers (a checkbox, text, a number, a date, a choice, tags), with a default for a document
@@ -509,7 +524,9 @@ beside Sort, says where: as a **Page** (in place of the set), in a **Side peek**
 ([0490](../decisions/0490-peeks-over-the-page.md)), or in a **New tab** or a **New pane** beside the set
 ([0541](../decisions/0541-a-set-opens-in-a-tab-or-pane.md)); ⌘-click and ⌥-click still open a tab or a pane beside.
 In a narrow window it offers only what differs there: no New pane where one pane is seen at a time, and one **Peek**
-at a phone's width, where the two peeks look alike ([0679](../decisions/0679-a-phones-frictions.md)). A picture pasted
+at a phone's width, where the two peeks look alike ([0679](../decisions/0679-a-phones-frictions.md)). **New document…**,
+at the top of the list, adds a document by its title; it shows just under the box, newest first, until the list is
+sorted, filtered or arranged again ([0681](../decisions/0681-a-sets-new-document-box-at-the-top.md)). A picture pasted
 into **New document…** makes a document with the picture in it, called what you typed (or *Picture*). To
 change a title, click the ✎ that shows at its right as you point at it
 ([0493](../decisions/0493-a-sets-title-opens-its-document.md)); drag a title to move its document. Filter and Columns drop down from their
@@ -741,10 +758,11 @@ kept in `.kuraa/sources.json` ([decision 0215](../decisions/0215-quoting-a-pdf.m
 the same way, whole or at its own size and zoomed (− +, ⌘-scroll, a pinch); drop images from your computer onto a
 folder to add them there (or choose them with the folder's **Add images…**), through the same dialog as for a
 document's images; drag one from the file list onto a document's text with ⌥ held to show it there; and open a
-document's own image from the bar above it (**Open**, or ⌘-click it) ([decision 0209](../decisions/0209-images-a-format-shown-as-they-are.md)). Drop any other file, or a folder, onto a folder (or choose it from **Import…**, [0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)) to keep it there as it is: a folder with everything in it, its empty folders too, and a folder with nothing in it as a folder ([decision 0297](../decisions/0297-any-file-dropped-on-the-file-list.md), [0301](../decisions/0301-folders-dropped-large-files-asked-other-kinds-opened.md)). An EPUB opens as a book, a page at a time (two side by side where there is room) or scrolled: turn its pages with ‹ › or the arrow keys, go to a heading from its **Contents**, and make its type smaller or larger (**A− A+**); it opens again where you left it. Nothing in a book runs, and nothing it names on the web is fetched; a book locked by DRM says so ([decision 0460](../decisions/0460-epubs-a-format-shown-as-it-is.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
+document's own image from the bar above it (**Open**, or ⌘-click it) ([decision 0209](../decisions/0209-images-a-format-shown-as-they-are.md)). Drop any other file, or a folder, onto a folder (or choose it from **Import…**, [0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)) to keep it there as it is: a folder with everything in it, its empty folders too, and a folder with nothing in it as a folder ([decision 0297](../decisions/0297-any-file-dropped-on-the-file-list.md), [0301](../decisions/0301-folders-dropped-large-files-asked-other-kinds-opened.md)); a Word, Excel or PowerPoint file is kept with its text black on a white page wherever it is opened, where it named the computer's own colours, which a computer in dark mode shows as white text ([0683](../decisions/0683-word-files-in-fixed-colours-and-drawn-as-typed.md)), and so is one Kuraa exports. An EPUB opens as a book, a page at a time (two side by side where there is room) or scrolled: turn its pages with ‹ › or the arrow keys, go to a heading from its **Contents**, and make its type smaller or larger (**A− A+**); it opens again where you left it. Nothing in a book runs, and nothing it names on the web is fetched; a book locked by DRM says so ([decision 0460](../decisions/0460-epubs-a-format-shown-as-it-is.md)). **＋**, ⌘N in the desktop app or ⌥⌘N (Ctrl+Alt+N) anywhere, makes an untitled Markdown document at
 once and opens it with the cursor in its text ([decision 0303](../decisions/0303-a-new-document-starts-in-its-text.md)),
 its title above it; when you leave it, its filename is made from the title you typed
-(`Tidal notes: Café` → `tidal-notes-cafe.md`). **Rename…** changes a document's title and its filename, together or
+(`Tidal notes: Café` → `tidal-notes-cafe.md`). Left with nothing written in it (no title, no text, or both typed and
+taken away again), it leaves nothing behind ([decision 0682](../decisions/0682-a-new-document-left-empty-leaves-nothing.md)). **Rename…** changes a document's title and its filename, together or
 apart ([decision 0022](../decisions/0022-titles-and-filenames.md)), and any file's kind: Markdown, R Markdown, a text
 file ([decision 0056](../decisions/0056-new-files-at-once.md)). Drag a file or folder onto a folder to move it there, or onto the
 workspace name to move it to the top level; each move is committed. In the desktop app on a Mac, drag a file or

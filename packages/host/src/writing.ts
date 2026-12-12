@@ -71,6 +71,23 @@ export function cleanBy(shown: readonly ShownType[], path: string, bytes: Uint8A
   return type?.clean ? type.clean(bytes) : 'none';
 }
 
+/**
+ * A file's bytes as the workspace keeps it when it is added (0683): made fixed by the shown type of this host that
+ * keeps a file of its name (the office format: its system colours made the colours they stand for); as given where
+ * none does, nothing changes, or it fails.
+ */
+export async function keptBy(host: Pick<Host, 'shown' | 'log'>, name: string, bytes: Buffer): Promise<Buffer> {
+  const type = shownTypeFor(host.shown.filter((t) => t.kept), name);
+  if (!type?.kept) return bytes;
+  try {
+    const kept = await type.kept(bytes);
+    return kept ? Buffer.from(kept.buffer, kept.byteOffset, kept.byteLength) : bytes;
+  } catch (e) {
+    host.log(`${type.id}: ${name} kept as it was given: ${(e as Error).message}`);
+    return bytes;
+  }
+}
+
 /** Said where no format here cleans an image (0630): the core keeps none it cannot clean (0108). */
 export const NO_CLEANER = 'Images cannot be added here: none of its formats can remove their details.';
 
@@ -314,7 +331,7 @@ export async function addFilesToFolder(host: Host, folder: string, files: FileTo
     } else if (bytes.length > MAX_FILE_BYTES) {
       skipped.push({ path: f.path, why: TOO_LARGE_FILE });
       continue;
-    }
+    } else bytes = await keptBy(host, safe[safe.length - 1]!, bytes);
     if (safe.length > 1) {
       const path = under(safe.join('/'));
       if (!free(path)) {

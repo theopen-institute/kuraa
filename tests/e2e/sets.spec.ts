@@ -399,7 +399,7 @@ test('a document added under filters takes what they set; a default stands as a 
   // Added under the filters: given what they set, so shown where it was added; the note, held by its default, not written.
   await page.getByTestId('set-new').fill('Water the plants');
   await page.getByTestId('set-new').press('Enter');
-  await expect.poll(rowsIn(page)).toBe('milk.md water-the-plants.md');
+  await expect.poll(rowsIn(page)).toBe('water-the-plants.md milk.md');
   const added = withoutId(readIn(`${folder}/water-the-plants.md`));
   expect(added).toContain('status: doing\n');
   expect(added).toContain('done: true\n');
@@ -439,7 +439,7 @@ test('a document added under filters takes what they set; a default stands as a 
   await expect.poll(rowsIn(page)).toBe('water-the-plants.md');
 });
 
-test('documents added to a sorted set stay at its foot, marked, until it is sorted again (0388)', async ({ page }) => {
+test('documents added to a sorted set stay at its top, under the field, newest first, marked, until it is sorted again (0388, 0681)', async ({ page }) => {
   const id = Date.now().toString(36);
   const folder = `sorted-${id}`;
   expect((await doc(`${folder}/milk.md`, '---\ntitle: Buy milk\n---\n')).status).toBe(201);
@@ -450,11 +450,12 @@ test('documents added to a sorted set stay at its foot, marked, until it is sort
   await page.getByTestId(`folder:${folder}`).click();
   await expect.poll(rowsIn(page)).toBe('milk.md report.md');
 
-  // Two added, each sorted to the top by its title: shown at the foot as added, marked, the field kept for the next.
+  // Two added, the second sorted after the first by its title: shown at the top, newest first, as added, marked, the
+  // field kept for the next.
   const field = page.getByTestId('set-new');
   await field.fill('Answer the letter');
   await field.press('Enter');
-  await expect.poll(rowsIn(page)).toBe('milk.md report.md answer-the-letter.md');
+  await expect.poll(rowsIn(page)).toBe('answer-the-letter.md milk.md report.md');
   await expect(field).toBeFocused();
   // Shown at once as Enter is pressed, the field emptied and kept for the next, while the host is still making it; then
   // the document it is, in the same place.
@@ -467,25 +468,26 @@ test('documents added to a sorted set stay at its foot, marked, until it is sort
   await field.fill('Ask about the roof');
   await field.press('Enter');
   await expect(page.getByTestId('set-adding:Ask about the roof')).toBeVisible();
+  await expect(page.locator('.sets-new + .sets-row')).toHaveAttribute('data-testid', 'set-adding:Ask about the roof');
   await expect(field).toHaveValue('');
   await expect(field).toBeEnabled();
   await expect(field).toBeFocused();
   made();
-  await expect.poll(rowsIn(page)).toBe('milk.md report.md answer-the-letter.md ask-about-the-roof.md');
+  await expect.poll(rowsIn(page)).toBe('ask-about-the-roof.md answer-the-letter.md milk.md report.md');
   await expect(page.getByTestId('set-adding:Ask about the roof')).toHaveCount(0);
   await page.unroute('**/api/features/sets/item');
   await expect(page.getByTestId(`set-row:${folder}/ask-about-the-roof.md`)).toHaveClass(/\bsets-fresh\b/);
   await expect(page.getByTestId(`set-row:${folder}/milk.md`)).not.toHaveClass(/\bsets-fresh\b/);
   await expect(field).toBeFocused();
 
-  // ↑ from the empty field: into the row just added, its title, to fill it in.
-  await field.press('ArrowUp');
+  // ↓ from the empty field: into the row just added, under it, its title, to fill it in.
+  await field.press('ArrowDown');
   await expect(page.getByTestId(`set-item-title:${folder}/ask-about-the-roof.md`)).toBeFocused();
 
   // A title typed and the field left by a click elsewhere, no Enter: added all the same, the field not taking the focus back.
   await field.fill('Mend the fence');
   await page.getByTestId('set-title').click();
-  await expect.poll(rowsIn(page)).toBe('milk.md report.md answer-the-letter.md ask-about-the-roof.md mend-the-fence.md');
+  await expect.poll(rowsIn(page)).toBe('mend-the-fence.md ask-about-the-roof.md answer-the-letter.md milk.md report.md');
   await expect(field).toHaveValue('');
   await expect(field).not.toBeFocused();
 

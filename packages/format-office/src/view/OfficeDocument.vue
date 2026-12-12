@@ -406,6 +406,34 @@ function pump() {
   }
 }
 
+// LibreOffice says nothing here of what to paint again in a text document (0683: no INVALIDATE_TILES from Writer in
+// this build), so what was typed stayed unseen until a save drew the page again. After an edit it says nothing of
+// within a moment, the tiles from the cursor's line down are painted again (where typing moves the text), as often as
+// that while the typing goes on; once it stops, all in sight, and the document's size asked for (a page added).
+const PAINT_AFTER_EDIT_MS = 150;
+const SETTLED_MS = 700;
+let editAt = 0;
+let toldAt = 0;
+let afterEdit: ReturnType<typeof setTimeout> | null = null;
+let settled: ReturnType<typeof setTimeout> | null = null;
+function edited() {
+  editAt = Date.now();
+  afterEdit ??= setTimeout(() => {
+    afterEdit = null;
+    const i = info.value;
+    if (toldAt >= editAt || !i) return;
+    const y = cursor ? Math.max(0, cursor.y - tileTwips()) : 0;
+    invalidate({ x: 0, y, w: i.width + 1, h: i.height + 1 }, i.part);
+  }, PAINT_AFTER_EDIT_MS);
+  if (settled) clearTimeout(settled);
+  settled = setTimeout(() => {
+    settled = null;
+    if (toldAt >= editAt) return;
+    invalidate(null, null);
+    scheduleInfo();
+  }, SETTLED_MS);
+}
+
 /** Where LibreOffice says to paint again (twips of a part; null: everything). */
 function invalidate(r: { x: number; y: number; w: number; h: number } | null, part: number | null) {
   for (const [key, t] of shown) {
@@ -488,6 +516,7 @@ function field(payload: string, name: string): string {
 function handle(e: OfficeEvent) {
   switch (e.type) {
     case LOK.INVALIDATE_TILES: {
+      toldAt = Date.now();
       const parts = e.payload.split(',').map((s) => s.trim());
       if (parts[0] === 'EMPTY') invalidate(null, parts[1] !== undefined && parts[1] !== '' ? Number(parts[1]) : null);
       else invalidate(rectangle(e.payload), parts[4] !== undefined ? Number(parts[4]) : null);
@@ -621,6 +650,8 @@ function send(i: OfficeInput) {
   // A drag's moves, one at a time: only where it is now.
   if (i.kind === 'mouse' && i.type === 'move' && last?.kind === 'mouse' && last.type === 'move') queue[queue.length - 1] = i;
   else queue.push(i);
+  // What may change the text: painted again after, where LibreOffice does not say to.
+  if (!readOnly.value && (i.kind === 'text' || i.kind === 'command' || (i.kind === 'key' && i.type === 'down'))) edited();
   void flush();
 }
 
@@ -819,7 +850,7 @@ onBeforeUnmount(() => {
   stop.abort();
   clearTiles();
   for (const u of thumbs.value) if (u) URL.revokeObjectURL(u);
-  for (const t of [sheetTimer, infoTimer, thumbTimer]) if (t) clearTimeout(t);
+  for (const t of [sheetTimer, infoTimer, thumbTimer, afterEdit, settled]) if (t) clearTimeout(t);
   // Its view let go of (and the document saved, if no one else has it open).
   if (v) void props.ctx.request('POST', 'close', { body: { viewer: v } }).catch(() => undefined);
   stop = new AbortController();

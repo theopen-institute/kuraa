@@ -43,4 +43,6 @@ export const officeFile: ShownType = {
   match: (path) => officeFormatOf(path) !== null,
   mediaType: 'application/octet-stream',
   icon: (path) => officeIconOf(path),
+  // Its system colours fixed as it is added (0683): read where a file is added, not where one is only shown.
+  kept: async (bytes) => (await import('./kept.js')).keptOffice(bytes),
 };

@@ -339,6 +339,19 @@ export const peopleStrings = {
     removeAsk: (who: string) => `Remove ${who} from this workspace? Their computers stop syncing; they keep their copy up to now. You can invite them back later.`,
     /** Every invite link still open closed with them (0676), not only the one they joined by. */
     removeCloseLinks: 'Also close every invite link still open, in case they have one. Anyone sent one who has not joined yet will need a new one.',
+    /** A new identity in someone's place, who lost theirs (0686): beside its name. */
+    continues: (name: string) => `continues ${name}`,
+    continuesTitle: 'They lost their identity and made a new one; an admin gave this one the place the old one had.',
+    continuesSomeone: 'someone who left',
+    /** Giving a new identity the place of someone who lost theirs (0686), on the new one's page. */
+    takesPlace: 'Lost identity',
+    takesPlaceAbout: (name: string) => `If ${name} is someone here who lost their identity and made a new one, give this one their place: their groups, roles, and what they could read and change. The old identity is taken out.`,
+    takesPlaceOf: 'Takes the place of',
+    takesPlaceChoose: 'Choose someone…',
+    takesPlaceButton: 'Give their place…',
+    takesPlaceAsk: (next: string, lost: string) =>
+      `Give ${next} the place of ${lost}? Do this only once you are sure ${next} is ${lost} — ask them something only they would know, or check with them in person. ${lost}’s old identity is taken out of the workspace with every computer of theirs, and what they made here stays theirs.`,
+    takesPlaceLeft: (n: number) => `Done. ${n === 1 ? 'One space' : `${n} spaces`} they read can only have readers added by ${n === 1 ? 'its' : 'their'} maker or the owner: ask them to add the new identity.`,
     removals: 'Recent removals',
     removal: (kind: 'person' | 'computer' | 'server' | 'server-out', who: string, by: string | null) => (kind === 'person' ? `${who} removed` : kind === 'server-out' ? `The server ${who} removed` : kind === 'server' ? `The server ${who}’s access blocked` : `A computer of ${who}’s blocked`) + (by ? ` by ${by}` : ''),
 

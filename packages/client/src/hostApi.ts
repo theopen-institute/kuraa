@@ -175,6 +175,8 @@ export class HostApi {
   renameFile(from: string, to: string, title?: string) { return this.json('/api/files', { method: 'PATCH', body: JSON.stringify({ from, to, title }) }); }
   /** Delete a file or folder; `undo`, what puts it back while the host holds it (0397), null where it could not. */
   deleteFile(path: string) { return this.json<{ path: string; commit: string | null; undo?: string | null }>(`/api/files?path=${encodeURIComponent(path)}`, { method: 'DELETE' }); }
+  /** A document deleted only if nothing is written in it (0682): `kept` where something is; neither where there is no file. */
+  deleteIfUnwritten(path: string) { return this.json<{ path: string; commit: string | null; kept?: boolean }>(`/api/files?path=${encodeURIComponent(path)}&unwritten=1`, { method: 'DELETE' }); }
   /** A delete undone (0397): what it took away put back, by the `undo` it gave. */
   restoreDeleted(undo: string) { return this.json<{ path: string; paths: string[]; commit: string | null }>('/api/files/restore', { method: 'POST', body: JSON.stringify({ undo }) }); }
   version(path: string | null, message: string) { return this.json<{ commit: string | null }>('/api/versions', { method: 'POST', body: JSON.stringify({ path, message }) }); }
@@ -208,6 +210,8 @@ export class HostApi {
   /** Give the owner's role to someone in the workspace (the owner's to do, 0070). */
   makeOwner(id: string) { return this.json<PeopleInfo>(`/api/peers/owner/${encodeURIComponent(id)}`, { method: 'POST' }); }
   /** Take someone out of the workspace, with their devices (an admin's to do; or yourself). */
+  /** Someone who lost their identity (`lost`) recognised in a new one already in (`id`), taking their place (0686). */
+  recognise(id: string, lost: string) { return this.json<PeopleInfo & { spacesLeft: number }>(`/api/peers/people/${encodeURIComponent(id)}/continues`, { method: 'POST', body: JSON.stringify({ lost }) }); }
   removePerson(id: string, closeLinks?: boolean) { return this.json<PeopleInfo>(`/api/peers/people/${encodeURIComponent(id)}`, { method: 'DELETE', ...(closeLinks ? { body: JSON.stringify({ closeLinks }) } : {}) }); }
   /** Who can change the workspace as a whole (0508): everyone in it, or the people chosen (the rest reading only). */
   setChangers(to: 'everyone' | 'chosen') { return this.json<PeopleInfo>('/api/peers/changers', { method: 'POST', body: JSON.stringify({ to }) }); }

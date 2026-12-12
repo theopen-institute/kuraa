@@ -17,6 +17,7 @@ import { pausedBecause, type GitState } from './git-state.js';
 import { assertInTurn } from './serial.js';
 import type { Host } from './host.js';
 import { AUTOSAVE_TRAILER, describeEdit } from './messages.js';
+import { nothingWritten } from './nothing-written.js';
 import type { RoomCache, Unsaved } from './room-cache.js';
 import { fileSeen, leads, noteBase, stopTimers, type RoomRecord, type RoomTable } from './room-records.js';
 
@@ -96,6 +97,9 @@ export class Saving {
     if (text !== rec.previous.text || notText) {
       // A draft's file is made now (0097): in its folder's space where that is one (as POST /api/files makes one).
       const making = rec.draft && !existsSync(abs);
+      // Nothing written in it yet (0682): its id (0182) and a title typed and taken away again are not, nor its folder's
+      // template untouched; it stays a draft, no file made, until something is.
+      if (making && !notText && nothingWritten(rec.type, text, (await this.host.features.draftText(rec.path)) ?? '')) return;
       if (making) rec.madeInSpace = rec.openedIn = this.host.peers ? await this.host.peers.spaceForNew(rec.path) : null;
       try {
         if (making) await mkdir(dirname(abs), { recursive: true });

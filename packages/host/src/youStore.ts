@@ -114,6 +114,8 @@ export class YouKeeper {
   private closed = false;
   /** Joining a store from another computer of yours: nothing founds one meanwhile. */
   private joining: Promise<void> | null = null;
+  /** Closing: a join under way given up on (0613 M7, as the hub's copies are), not waited for to its end. */
+  private readonly stopping = new AbortController();
   /** One opening at a time. */
   private opening: Promise<void> = Promise.resolve();
   private retry: ReturnType<typeof setInterval> | undefined;
@@ -586,7 +588,7 @@ export class YouKeeper {
     let copied;
     try {
       copied = await copyFromDevice({
-        dir: this.o.dir, workspace: src.workspace, from: src.from, bootstrap, relays, lan, keep: true, log: (m) => this.o.log(`[your settings] ${m}`),
+        signal: this.stopping.signal, dir: this.o.dir, workspace: src.workspace, from: src.from, bootstrap, relays, lan, keep: true, log: (m) => this.o.log(`[your settings] ${m}`),
         ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(heldByServer ? { heldByServer } : {}), ...(present ? { present } : {}),
         ...(signing ? { signing } : {}), ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), ...(personFile ? { personFile } : {}),
       });
@@ -623,6 +625,8 @@ export class YouKeeper {
   async close(): Promise<void> {
     this.closed = true;
     clearInterval(this.retry);
+    // A join still looking for your other computer would hold closing up for as long as it looks (two minutes): stopped.
+    this.stopping.abort();
     await this.joining?.catch(() => undefined);
     await this.opening;
     await this.shut();

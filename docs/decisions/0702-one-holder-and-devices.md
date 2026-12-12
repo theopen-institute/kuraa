@@ -394,7 +394,13 @@ Each step a worktree and a merge of its own, the wiki's pages (*Working together
    no seat), the holder vouches for it unmarked, as a device (not held), with the settings' store to take, and the
    server answers a link good once for an hour (`/auth/device#…`), which makes a passkey in a browser and signs it in.
    Its owner and admins, and anyone in one of its workspaces, may; removing it from your devices ends its seat
-   (`endedWhy`, as before).
+   (`endedWhy`, as before). *Browser seats by code removed* (c, first part): no page shows a code for the app or
+   another browser to approve (`/auth/api/pair*`, `/approve-here*`, `/api/person/server/ask` and `/approve` gone,
+   with their messages and counts); the app's *A browser, on a server* makes the server one of your devices by its
+   address (its `/auth/api/info` saying its key for asks), as Your servers does, for anyone in one of its
+   workspaces; an account's browser is signed in by the account's passkey alone, its seat's key vouched for by the
+   identity the server keeps. A seat marks its key held only where its vouch says so, so a server made your device
+   changes who reads what as a phone of yours would. Browser identities, present keys, the vault and held seats go next.
 4. **No witnesses**: written up first, then removed.
 5. **Membership**: H5, H6, H7, M12–M15.
 6. **The low findings**, each as its place is touched; M7 and M16 with them.

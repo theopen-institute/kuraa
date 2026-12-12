@@ -211,24 +211,14 @@ workspaces, holding only what they may read. There is no open sign-up and no pas
   browser, it makes a passkey there that signs that browser in from then on
   ([0702](../decisions/0702-one-holder-and-devices.md)). For now its owner and admins, and anyone in one of its
   workspaces, once the server is among their servers. Removing it from their devices ends its seat there;
-- someone with the Kuraa app chooses **I use the Kuraa app** on the sign-in page, and approves the code
-  it shows in the app, in **Settings › You › Add a device… › A browser, on a server**, within two minutes (the page
-  shows a new code every two minutes; no one from Kuraa ever asks for it). The browser is then listed among their
-  devices by what it is and where (*Chrome on Windows, on Field server*). Any device of theirs approves it once the
-  device keeping their identity has approved a first one on that server: from another, the browser signs in and
-  writes as them, with no key for changing who reads what until the device keeping their identity approves it
-  ([0473](../decisions/0473-the-second-identity-review.md));
+- someone with the Kuraa app and no role on the server does the same from **Settings › You › Add a device… › A
+  browser, on a server**, by the server's address; the sign-in page's **I use the Kuraa app** says how;
 - someone with only a browser chooses **I have an invite link** (a link for a workspace the server
   holds), and keeps the recovery key their browser makes, which the server never has (shown first, before their
   passkey locks their keys, so a page closed halfway loses nothing it cannot give back): with it, a lost
   passkey is replaced (**Use your recovery key**: the new recovery key is shown to save first, and the
   recovery is taken only once the new passkey is made, so one given up halfway changes nothing);
-- after that, their passkey; another browser, a passkey the platform syncs, or the same code approved
-  from the app or a browser signed in (its name › **Approve a browser**, which says what browser asks, and since when,
-  before **Approve it**). Each browser has a key of its own for
-  changes to a workspace, so signing one out takes nothing from the others: approved from a browser holding their
-  identity (someone with only a browser), it is given one there; approved from a browser of someone with the app, it
-  has none until the app approves it ([0473](../decisions/0473-the-second-identity-review.md)).
+- after that, their passkey; another browser, a passkey the platform syncs, or a new link from the app.
 
 The server keeps a key that signs as each person signed in to it, so whoever runs it could make
 changes in their name; anyone may block their seat under their computers, as a lost laptop is.
@@ -362,8 +352,8 @@ server's folder, with the identities' keys and the accounts' passkeys (their pub
 server's user: back it up with the server's keys, and keep it as safe.
 
 In a browser, the server's sign-in page offers **I have an account here**: the account's passkey (or one made by a
-passcode to its address), and the identity the server keeps approves that browser as the app would; that passkey signs
-in there from then on (on a shared computer, for that visit alone).
+passcode to its address), and the identity the server keeps vouches for that seat's key, as for a device of theirs;
+that passkey signs in there from then on (on a shared computer, for that visit alone).
 
 A person can move their identity between the two ways at any time, from Settings › You: from the device holding it to
 an account (*Move your identity to a server account…*), their recovery key staying theirs; or back to a device of

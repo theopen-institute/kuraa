@@ -17,7 +17,7 @@ import { copyFile, mkdir, readdir, readFile, rename } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative } from 'node:path';
 import crypto from 'hypercore-crypto';
-import { approveDeviceMessage, approveMessage, approveWhoDeviceMessage, approveWhoMessage, keyNameMessage, revokeKeyMessage, vouchMessage } from './records.js';
+import { keyNameMessage, revokeKeyMessage, vouchMessage } from './records.js';
 import { incept, move, nextDigest, readEvent, resolve, rotate, type IdentityState, type KeyEvent } from './kel.js';
 import { edSigner } from './keyKinds.js';
 import { readVouched } from './approvals.js';
@@ -376,7 +376,7 @@ export async function identityKey(p: Person): Promise<KeyPair> {
   return k;
 }
 
-/** `p` with its key in hand for the act in hand (identityKey), for what signs at once (vouchFor, approveFor, moveOffer…). */
+/** `p` with its key in hand for the act in hand (identityKey), for what signs at once (vouchFor, moveOffer…). */
 export async function unlocked(p: Person): Promise<Person> {
   const k = await identityKey(p);
   return { ...p, secretKey: k.secretKey };
@@ -945,43 +945,6 @@ export async function vouchedHere(file = personFile()): Promise<Vouched | null> 
   } catch {
     return null;
   }
-}
-
-/** This identity's approval of one sign-in on a server (records.ts, approveMessage; 0453, C1), hex. */
-export function approveFor(p: Person, server: string, code: string, seat: string): string {
-  for (const k of [server, code, seat]) if (!isHexKey(k)) throw new Error('Not a key');
-  return crypto.sign(approveMessage(server, code, seat, p.id), identityKeyOf(p).secretKey).toString('hex');
-}
-
-/** Who this identity is, to a server, for one code there (records.ts, approveWhoMessage; 0453, L1). */
-export function whoFor(p: Person, server: string, code: string): { person: string; personKey: string; proof: string } {
-  for (const k of [server, code]) if (!isHexKey(k)) throw new Error('Not a key');
-  return { person: p.id, personKey: p.publicKey.toString('hex'), proof: crypto.sign(approveWhoMessage(server, code, p.id), identityKeyOf(p).secretKey).toString('hex') };
-}
-
-/**
- * A device's word to a server where the identity's key is not here (0473 W3): its key, the identity's vouch for it and
- * the identity's log, signed by the device for one code on that server. Refused (IdentityKeyNeeded) for a key a server
- * holds, or one vouched for by another identity.
- */
-export interface DeviceWord { person: string; events: KeyEvent[]; device: { key: string; personKey: string; name: string; vouch: string }; proof: string }
-/** This device's key and the identity's vouch for it, as vouchedHere gives it. */
-export interface DeviceSigner { key: KeyPair; vouched: Vouched }
-export function deviceWhoFor(p: Person, d: DeviceSigner, server: string, code: string): DeviceWord {
-  for (const k of [server, code]) if (!isHexKey(k)) throw new Error('Not a key');
-  if (d.vouched.held || d.vouched.id !== p.id) throw new IdentityKeyNeeded();
-  const key = d.key.publicKey.toString('hex');
-  return {
-    person: p.id,
-    events: p.events,
-    device: { key, personKey: d.vouched.personKey, name: d.vouched.name, vouch: d.vouched.proof },
-    proof: crypto.sign(approveWhoDeviceMessage(server, code, p.id, key), d.key.secretKey).toString('hex'),
-  };
-}
-/** A device's approval of one sign-in on a server, into the place its identity has there (0473 W3), hex. */
-export function deviceApproveFor(p: Person, d: DeviceSigner, server: string, code: string, seat: string): string {
-  for (const k of [server, code, seat]) if (!isHexKey(k)) throw new Error('Not a key');
-  return crypto.sign(approveDeviceMessage(server, code, seat, p.id, d.key.publicKey.toString('hex')), d.key.secretKey).toString('hex');
 }
 
 // This computer's signing key, for this person (0035) ---------------------------

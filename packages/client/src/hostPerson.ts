@@ -105,14 +105,13 @@ export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
     },
     recover: (line, drop, undo) => attempt(() => api.recover(line, drop, undo)),
     credentials: () => api.personCredentials().catch(() => []),
-    askServer: async (address, code) => {
+    makeServerDevice: async (address) => {
       try {
-        return await api.askServer(address, code);
+        return await api.makeServerDevice(address);
       } catch (e) {
         return said(e);
       }
     },
-    approveServer: (address, code, key, name) => attempt(() => api.approveServer(address, code, key, name)),
     nameKey: async (key, name, seat) => {
       try {
         return (await api.nameKey(key, name, seat)).said;

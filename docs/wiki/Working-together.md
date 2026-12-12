@@ -196,8 +196,9 @@ words (Sign in from another device, in its welcome or Settings › You) and you 
 your identity, which says what the device asking is called and, once you say **It’s mine** and confirm it is you
 (Touch ID or your password, Face ID, Windows Hello: [0578](../decisions/0578-you-confirm-it-is-you-before-your-identity-signs.md)),
 vouches for the new one's key and hands it your settings (**Not mine** signs nothing, and its words still stand); your identity stays where it is
-([0454](../decisions/0454-one-place-holds-your-identity.md), [0473](../decisions/0473-the-second-identity-review.md)); for a browser on a server it takes the four words that server's sign-in page shows,
-and vouches for the key the server keeps for you and the browser's own, never giving it your identity. The server is then
+([0454](../decisions/0454-one-place-holds-your-identity.md), [0473](../decisions/0473-the-second-identity-review.md)); for a browser on a server it takes the server's address, makes the server one of
+your devices (vouching for the key it keeps for you, never giving it your identity) and gives a link, good once for an
+hour, that signs a browser in there with a passkey it makes ([0702](../decisions/0702-one-holder-and-devices.md)). The server is then
 one row among your devices (*On field-server · browser on a server · Safari on macOS*), each browser signing in there
 within it, and several each with a **Remove…** of their own ([0533](../decisions/0533-a-server-and-its-browsers-one-row.md)).
 What a browser is called, and which server it signs in through, your identity signs with its vouch, so every device of

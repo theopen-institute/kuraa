@@ -296,8 +296,13 @@ export class Seats {
    * (10 minutes), for their identity's word to name.
    */
   async deviceKey(person: string): Promise<string> {
+    return (await this.deviceKeyPair(person)).publicKey.toString('hex');
+  }
+
+  /** The key pair `deviceKey` names: the seat's own, else the one kept for its person a while. */
+  async deviceKeyPair(person: string): Promise<KeyPair> {
     const e = this.byPerson(person);
-    if (e) return (await this.key(e.id)).publicKey.toString('hex');
+    if (e) return this.key(e.id);
     const now = Date.now();
     for (const [k, p] of this.pendingDevices) if (now - p.at > DEVICE_KEY_MS) this.pendingDevices.delete(k);
     let p = this.pendingDevices.get(person);
@@ -306,7 +311,7 @@ export class Seats {
       p = { key: crypto.keyPair(), at: now };
       this.pendingDevices.set(person, p);
     }
-    return p.key.publicKey.toString('hex');
+    return p.key;
   }
 
   /**
@@ -735,6 +740,8 @@ export class Seats {
     const signing = await this.key(id);
     const keys = await personKeys();
     let who: Pick<PeerOptions, 'person' | 'vouched' | 'revokedFile' | 'present'>;
+    // Its key held by the server (0174), as its person's word says; a server made one of their devices (0702) is not.
+    let held = true;
     if (e.kind === 'held') {
       const person = await keys.readPerson(join(dir, 'person.json'));
       if (!person) throw new Error('This seat’s identity cannot be read');
@@ -742,6 +749,7 @@ export class Seats {
     } else {
       const vouched = readVouched(JSON.parse(await readFile(join(dir, 'vouch.json'), 'utf8')), signing.publicKey.toString('hex'));
       if (!vouched) throw new Error('This seat’s approval cannot be read: sign in again from your computer');
+      held = vouched.held === true;
       // Their present keys (0174), one in each browser given one: changes to the workspace signed there, as they confirm.
       const present = await this.present(id);
       // Present keys revoked by their own word (a browser signed out, 0454), said in each workspace.
@@ -777,7 +785,7 @@ export class Seats {
         ...(this.o.timings ? { timings: this.o.timings } : {}),
         run: { engines: [] },
       },
-      peers: { ...this.o.peers, ...who, signing, heldByServer: true, lan: false, computer: `seat:${id}` } as PeerOptions,
+      peers: { ...this.o.peers, ...who, signing, heldByServer: held, lan: false, computer: `seat:${id}` } as PeerOptions,
       // Its person's settings (0384): taken from their computer where they approved the seat from one; founded by their
       // browser's key, once they confirm, where they only use a browser. A seat from before 0174 (`held`) keeps none.
       ...(e.kind === 'held' ? {} : { you: { dir: join(dir, 'you'), seat: { found: e.kind === 'browser', source: () => this.youSource(id) } } }),

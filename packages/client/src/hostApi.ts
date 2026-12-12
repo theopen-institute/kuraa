@@ -10,7 +10,7 @@ import type { OfferedLanguage } from './language.js';
 import type { KeptDrawing } from './blockDrawings.js';
 
 import type { WorkspaceInfo, ComponentsInfo, PackageInfo, ToolsInfo, PackageResult, RunRequest, RunSessionInfo, TreeFile, PeersInfo, FileAccess, PermissionsInfo, PublicationsInfo, RulesInfo, PeopleInfo, OutsideLinkView, CredentialsInfo, CredentialView, InviteLinkInfo, RoomInfo, CommitInfo, RenderFormat, RenderState, RenderInfo, BackupsInfo } from './apiTypes.js';
-import type { PairingOffer, PairingState, ServerAsk } from './hubApi.js';
+import type { PairingOffer, PairingState } from './hubApi.js';
 import type { SentComment } from '@kuraa-writer/page-kit';
 
 /** Your backups as each kind's (0422): a kind as a sync was, its backups its targets. */
@@ -325,10 +325,8 @@ export class HostApi {
   recover(line: string, drop: string[], undo: string[] = []) { return this.json('/api/person/recover', { method: 'POST', body: JSON.stringify({ line, drop, undo }) }); }
   /** The credentials kept here, by component and account (0454): never the credential itself. */
   personCredentials() { return this.json<{ credentials: LostCredential[] }>('/api/person/credentials').then((r) => r.credentials); }
-  /** A code a browser on a server shows (0170): which server, and the key its seat for you would sign with. */
-  askServer(address: string, code: string) { return this.json<ServerAsk>('/api/person/server/ask', { method: 'POST', body: JSON.stringify({ address, code }) }); }
-  /** Approve it: your identity vouches for that key, there. */
-  approveServer(address: string, code: string, key: string, name?: string) { return this.json('/api/person/server/approve', { method: 'POST', body: JSON.stringify({ address, code, key, ...(name ? { name } : {}) }) }); }
+  /** A server made one of your devices by its address (0702): its link for a passkey there. */
+  makeServerDevice(address: string) { return this.json<{ link: string; expires: number; name: string }>('/api/person/server/device', { method: 'POST', body: JSON.stringify({ address }) }); }
   nameKey(key: string, name: string, seat: string | null) { return this.json<{ said: number }>('/api/person/keys/name', { method: 'POST', body: JSON.stringify({ key, name, seat }) }); }
   /** Sync; how many changes came in, and how many conflicts their merges kept. */
   sync() { return this.json<{ ok: boolean; message: string; brought?: number; conflicts?: number }>('/api/sync', { method: 'POST' }); }

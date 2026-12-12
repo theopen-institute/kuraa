@@ -38,16 +38,15 @@ describe('yoursShown', () => {
   });
 });
 
-// In a browser signed in to a server (0467): your computers asked for the list, as you confirm with your passkey.
+// In a browser signed in to a server (0467): your computers asked for the list.
 describe('asked in a browser on a server (0467)', () => {
   const macbook = { name: 'MacBook', online: true, lastSeen: at };
   it('offers to ask, then again, saying what they answered; or why it cannot', () => {
     expect(yoursAskLine({ workspaces: [], arriving: false, computers: [macbook], ask: 'ask' }))
-      .toEqual({ text: 'This server can’t see which workspaces are on your other devices. Ask them, and confirm with your passkey.', button: 'Ask your other devices…' });
+      .toEqual({ text: 'This server can’t see which workspaces are on your other devices. Ask them.', button: 'Ask your other devices…' });
     expect(yoursAskLine({ workspaces: [], arriving: false, computers: [macbook], ask: 'asked' }))
       .toEqual({ text: 'Your other devices have no workspace that isn’t here already.', button: 'Ask again…' });
     expect(yoursAskLine({ workspaces: [{ id: 'f00dfeedf00dfeed', name: 'Grant', on: ['MacBook'] }], arriving: false, computers: [macbook], ask: 'asked' })?.button).toBe('Ask again…');
-    expect(yoursAskLine({ workspaces: [], arriving: false, computers: [macbook], ask: 'no-key' })?.button).toBeNull();
   });
 
   it('says nothing to ask where no other device of yours is known, nor on a computer', () => {

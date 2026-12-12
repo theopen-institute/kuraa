@@ -14,7 +14,6 @@ import { writeAllowedSigners } from '../signing.js';
 import type { Capability } from './policy.js';
 import { SPACES } from '../spaces.js';
 import type { Person, Vouched } from './person.js';
-import type { PresentOptions } from './present.js';
 import type { KeyPair } from '../keys.js';
 import type { Duplex } from 'node:stream';
 import Hyperswarm, { type Discovery, type SwarmConnection } from 'hyperswarm';
@@ -111,8 +110,6 @@ export interface NodeOptions {
   vouched?: Vouched;
   /** This computer's signing key is held by a server (0174: a seat): it says so in each workspace, and vouches for it so. */
   heldByServer?: boolean;
-  /** A seat's person's present key (0174, step 2): changes to the workspace signed by it, in their browser. */
-  present?: PresentOptions;
   /** This computer's signing key for its person; undefined: the one this computer keeps (made on first use). Tests give theirs. */
   signing?: KeyPair;
   /** Where the keys this computer's person revoked are kept; undefined: beside this computer's identity (person.ts). */
@@ -158,7 +155,7 @@ export interface NodeOptions {
 }
 
 /** What a node joining a workspace (join.ts) takes on when it goes on as the workspace's device for its host. */
-export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'rooms' | 'data' | 'person' | 'vouched' | 'heldByServer' | 'present' | 'signing' | 'revokedFile' | 'personFile'>;
+export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'rooms' | 'data' | 'person' | 'vouched' | 'heldByServer' | 'signing' | 'revokedFile' | 'personFile'>;
 
 /** How long a device that connected may take to be let in (its hello, an invite link) before its link is closed (0071). */
 const HELLO_MS = 60_000;
@@ -363,7 +360,6 @@ export class PeerNode {
       logUnlessClosing: (e) => this.logUnlessClosing(e),
     }, o.wake?.() ?? null);
     this.identity = new Identity(o.git, o.stateDir);
-    this.identity.present = o.present?.signer ?? null;
     // Whom this device is for and its signing key, and what they reach of this node (becomeMember replaces options).
     this.self = new Self({
       identity: this.identity,
@@ -377,7 +373,6 @@ export class PeerNode {
       revokedFile: () => this.o.revokedFile,
       personFile: () => this.o.personFile,
       heldByServer: () => this.o.heldByServer,
-      present: () => this.o.present,
       branchTips: () => this.branchTips(),
     });
     // Letting a device in, and what it reaches of this node.

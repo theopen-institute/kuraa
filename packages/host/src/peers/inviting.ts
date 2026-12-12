@@ -14,7 +14,6 @@ import type { WorkspaceIdentity } from './config.js';
 import { encodeLink, linkMessage, linkProofFor, secretHashOf, type InviteLink, type IssuedLink, type LinkGrant, type LinkHints } from './invite.js';
 import { WORKSPACE, type Policy } from './policy.js';
 import { admittedGrantMessage, boundGrantMessage, isGroupName, type JoinRole, type PolicyOp } from './policyOps.js';
-import { NOT_CONFIRMED, describeChange, type PresentSigner } from './present.js';
 import type { MemberRecord, RecordKind } from './records.js';
 import type { Who } from './who.js';
 import { isHexKey } from './shapes.js';
@@ -48,8 +47,6 @@ export interface InvitingContext {
   /** Keys revoked as lost or dropped (Identity.cutKeys): what they signed after their cutoff counts for nothing. */
   cutKeys(): Promise<Map<string, unknown>>;
   isHeld(key: string): Promise<boolean>;
-  /** A seat's person's present key (Identity.present, 0174). */
-  present(): PresentSigner | null;
   makePolicy(op: PolicyOp, key: KeyPair): Promise<string>;
   decide(kind: RecordKind, subject: string, extra?: { name?: string; topic?: string; expires?: number }): Promise<MemberRecord>;
   /** Said where a workspace with no genesis pinned is asked to change its policy; where a key a server holds is (identity.ts). */
@@ -109,12 +106,9 @@ export class Inviting {
       const group = grant.group ?? WORKSPACE;
       const role = grant.role ?? 'member';
       if (!isGroupName(group)) throw new Error('Not a group');
-      // A link a key a server holds granted (0174) would let no one in: granted by the person's present key, in their
-      // browser, once they confirm it (step 2); with none, not made.
-      const heldGrant = policy.rulesVersion >= 14 && (await this.ctx.isHeld(grant.key.publicKey.toString('hex')));
-      if (heldGrant && !this.ctx.present()) throw new Error(this.ctx.heldHere);
-      // Its person, by the key that will grant it: any of their present keys (each theirs) where it is held.
-      const who = this.ctx.who(await this.ctx.records()).personOf.get(heldGrant ? this.ctx.present()!.keys[0]! : grant.key.publicKey.toString('hex'))?.key ?? null;
+      // A link a key a server holds granted (0174) would let no one in: not made.
+      if (policy.rulesVersion >= 14 && (await this.ctx.isHeld(grant.key.publicKey.toString('hex')))) throw new Error(this.ctx.heldHere);
+      const who = this.ctx.who(await this.ctx.records()).personOf.get(grant.key.publicKey.toString('hex'))?.key ?? null;
       if (!policy.isAdmin(who, group)) throw new Error(group === WORKSPACE ? 'Only an admin of this workspace can invite people to it' : `Only an admin of ${group} can invite people to it`);
       if (group === WORKSPACE && role === 'admin' && !policy.mayAssignAdmins(who)) throw new Error('Only the workspace’s owner invites people as admins');
       // An admin by a link for one person only (0112): a link for anyone that makes admins is one any holder, or anyone
@@ -129,9 +123,7 @@ export class Inviting {
       linkKeys = crypto.keyPair();
       const linkKey = linkKeys.publicKey.toString('hex');
       const granting = boundGrantMessage(ws.id, genesis, id, group, role, once, expires, issuer, linkKey, role === 'server' ? 'all' : '');
-      const signed = heldGrant ? await this.ctx.present()!.sign(() => granting, describeChange({ t: 'invite' }, () => null)) : { key: grant.key.publicKey.toString('hex'), signature: crypto.sign(granting, grant.key.secretKey).toString('hex') };
-      if (heldGrant && (!this.ctx.present()!.keys.includes(signed.key) || !crypto.verify(granting, Buffer.from(signed.signature, 'hex'), Buffer.from(signed.key, 'hex')))) throw new Error(NOT_CONFIRMED);
-      granted = { group, role, genesis, granter: signed.key, linkKey, signature: signed.signature };
+      granted = { group, role, genesis, granter: grant.key.publicKey.toString('hex'), linkKey, signature: crypto.sign(granting, grant.key.secretKey).toString('hex') };
     }
     const through = await this.cameInThrough();
     // Its own topic, not the workspace's secret: whoever holds the link finds the members by it

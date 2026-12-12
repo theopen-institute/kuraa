@@ -25,11 +25,10 @@ import { readPerson } from './peers/person.js';
 import { readSealKey } from './sealing.js';
 import { boxMessage } from './settingsKeys.js';
 import crypto from 'hypercore-crypto';
-import { changeBackups, changeKeys, changeSealed, changeServers, changeSettingsAllSigned, changeSettingsSigned, changeWorkspaces, changeYou, entriesText, MOST_BATCH, mergeYouFile, readBackups, readEntries, readKeys, readSealed, readServers, readSettingsAllSigned, readWorkspaces, readYou, YOU_FILE, type BackupChange, type Kept, type KeysChange, type SignEntry, type StoredBackup, type StoredKeys, type YouSettings } from './you.js';
+import { changeBackups, changeKeys, changeSealed, changeServers, changeSettingsAllSigned, changeSettingsSigned, changeWorkspaces, changeYou, entriesText, mergeYouFile, readBackups, readEntries, readKeys, readSealed, readServers, readSettingsAllSigned, readWorkspaces, readYou, YOU_FILE, type BackupChange, type KeysChange, type SignEntry, type StoredBackup, type StoredKeys, type YouSettings } from './you.js';
 import type { KeyPair } from './keys.js';
 import { keepSignedSince, readSignedSince, signedSinceMessage, signer, sinceOf, storeSince, unsignedSealed, type Said } from './settingsSigned.js';
-import { allSignedMessage, allSinceOf, changedSaid, keepTaken, readTaken, saidMessage, settingHash, signChanged, signKept, storeAllSince, take, unsignedSaid, type Judge, type Since } from './settingsTaken.js';
-import { NOT_CONFIRMED, type PresentSigner } from './peers/present.js';
+import { allSignedMessage, allSinceOf, changedSaid, keepTaken, readTaken, signChanged, signKept, storeAllSince, take, unsignedSaid, type Judge, type Since } from './settingsTaken.js';
 import { isHexKey, isSignature } from './peers/shapes.js';
 
 /** The store's one file, as a type of its own, known only to the store's host: merged by setting (you.ts). */
@@ -391,9 +390,9 @@ export class YouKeeper {
     if (signs && fill) return { text: before, moved: false };
     const changed = changedSaid(before, fn(before));
     if (!Object.keys(changed).length) return { text: before, moved: false };
-    const present = this.o.peers().present?.signer;
-    if (signs && !present) this.o.log('your settings: changed here unsigned, as this browser has no key of yours: your computers will not take it');
-    const signed = signs && present ? await presentSigned(changed, present) : changed;
+    // Unsigned until a seat signs as the device of yours it is (0702, the break): your computers do not take it yet.
+    if (signs) this.o.log('your settings: changed here unsigned, as this seat signs no settings yet: your computers will not take it');
+    const signed = changed;
     return r.host.serial(async () => {
       const now = await readFile(file, 'utf8').catch(() => '');
       const e = readEntries(now);
@@ -745,12 +744,12 @@ export class YouKeeper {
     }
     await this.shut();
     const aside = existsSync(this.o.dir) ? await this.putAside() : null;
-    const { bootstrap, relays, lan, person, vouched, heldByServer, present, signing, computer, revokedFile, personFile } = this.o.peers();
+    const { bootstrap, relays, lan, person, vouched, heldByServer, signing, computer, revokedFile, personFile } = this.o.peers();
     let copied;
     try {
       copied = await copyFromDevice({
         signal: this.stopping.signal, dir: this.o.dir, workspace: src.workspace, from: src.from, bootstrap, relays, lan, keep: true, log: (m) => this.o.log(`[your settings] ${m}`),
-        ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(heldByServer ? { heldByServer } : {}), ...(present ? { present } : {}),
+        ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(heldByServer ? { heldByServer } : {}),
         ...(signing ? { signing } : {}), ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), ...(personFile ? { personFile } : {}),
       });
     } catch (e) {
@@ -802,21 +801,3 @@ export function youDir(personFile: string): string {
 }
 
 
-/**
- * The settings a page changed through its seat signed by its present key (0673), all at once: the seat asks the page,
- * which signs where its passkey was just used, else asks the person to confirm; checked here as your computers check it.
- */
-async function presentSigned(changed: Record<string, Kept>, present: PresentSigner): Promise<Record<string, Kept>> {
-  const names = Object.keys(changed).sort();
-  const hashes = names.map((n) => settingHash(n, changed[n]!));
-  if (names.length > MOST_BATCH || hashes.some((h) => h === null)) throw new HttpError(400, 'Too many settings changed at once, or one that cannot be signed');
-  const list = hashes as string[];
-  let got: { key: string; signature: string };
-  try {
-    got = await present.sign((key) => saidMessage(key, list), 'Change your settings, for your computers too');
-  } catch {
-    throw new HttpError(403, NOT_CONFIRMED);
-  }
-  if (!present.keys.includes(got.key) || !crypto.verify(saidMessage(got.key, list), Buffer.from(got.signature, 'hex'), Buffer.from(got.key, 'hex'))) throw new HttpError(403, NOT_CONFIRMED);
-  return Object.fromEntries(names.map((n) => [n, { ...changed[n]!, by: got.key, sig: got.signature, ...(list.length > 1 ? { batch: list } : {}) }]));
-}

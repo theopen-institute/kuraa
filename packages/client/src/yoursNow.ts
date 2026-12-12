@@ -3,9 +3,8 @@
 // device listing a workspace it holds) shows without anything else to do. With the list, how far this device has
 // heard from your others, so a list that lacks a workspace says why it may: not yet heard from where it is.
 //
-// In a browser signed in to a server (0467), the server cannot read the list: this browser opens it where your settings
-// key is sealed to it (0583), else your computers are asked for it, as you confirm with your passkey (ask), and it
-// lists what they answered.
+// In a browser signed in to a server (0467), the server cannot read the list: your computers are asked for it (ask), by
+// the server as the device of yours it is (0702), and it lists what they answered.
 import { onBeforeUnmount, ref, shallowRef, type Ref } from 'vue';
 import type { HubApi, YoursNow } from './hubApi.js';
 import { useForApi } from './forApi.js';
@@ -77,7 +76,6 @@ export function yoursSyncLine(now: YoursNow, at = Date.now()): string | null {
  */
 export function yoursAskLine(now: YoursNow): { text: string; button: string | null } | null {
   if (!now.ask || !now.computers.length) return null;
-  if (now.ask === 'no-key') return { text: S.settings.yoursAskNoKey, button: null };
   if (now.ask === 'ask') return { text: S.settings.yoursAskAbout, button: S.settings.yoursAsk };
   return { text: now.workspaces.length ? S.settings.yoursAsked : S.settings.yoursAskedNone, button: S.settings.yoursAskAgain };
 }

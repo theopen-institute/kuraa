@@ -1539,7 +1539,7 @@ export class Host {
         dir: this.dir, invitation, inPlace: true, log: (m) => this.log(m),
         ...(o.bootstrap ? { bootstrap: o.bootstrap } : {}), ...(o.relays ? { relays: o.relays } : {}), ...(o.lan !== undefined ? { lan: o.lan } : {}),
         ...(o.person !== undefined ? { person: o.person } : {}), ...(o.personMade ? { personMade: o.personMade } : {}), ...(o.signing ? { signing: o.signing } : {}),
-        ...(o.vouched ? { vouched: o.vouched } : {}), ...(o.heldByServer ? { heldByServer: o.heldByServer } : {}), ...(o.present ? { present: o.present } : {}),
+        ...(o.vouched ? { vouched: o.vouched } : {}), ...(o.heldByServer ? { heldByServer: o.heldByServer } : {}),
         ...(o.computer ? { computer: o.computer } : {}), ...(o.revokedFile ? { revokedFile: o.revokedFile } : {}), ...(o.personFile ? { personFile: o.personFile } : {}),
       });
     } finally {

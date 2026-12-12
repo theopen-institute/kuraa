@@ -245,8 +245,6 @@ export type { Publications as PublicationsInfo } from '@kuraa-writer/page-kit';
 export interface RulesInfo {
   /** This computer's key is held by a server (0174: signed in on one): it changes nothing about the workspace. */
   held?: boolean;
-  /** Changes to the workspace are signed by your present key, in this browser, once you confirm with your passkey (0174, step 2). */
-  present?: boolean;
   admin: boolean;
   rules: { path: string; by: string[] }[];
   groups: { name: string; entries: { who: string; role: 'admin' | 'member'; name: string | null }[] }[];

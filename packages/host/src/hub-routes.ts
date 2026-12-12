@@ -398,9 +398,10 @@ const yoursRoutes: HubRoute[] = [
   }),
   // A seat's browser opening your settings' sealed part itself (0583): what is sealed to it, read; its box key said;
   // the names of your workspaces it opened, listed here as your computers' answer is.
-  route('GET', '/hub/api/you/sealed', 'seat', async ({ hub, own, q, res }) => {
+  route('GET', '/hub/api/you/sealed', 'seat', async ({ own, q, res }) => {
     // A credential your computers share, by its name, for your browser to open and give this seat to keep (0587).
-    const sealed = await own.you()?.forBrowsers(hub.o.peers?.present?.signer.keys ?? [], q.get('credential') ?? undefined);
+    // No browser holds a key of yours any more (0702): nothing is sealed to one, until the seat reads them as your device.
+    const sealed = await own.you()?.forBrowsers([], q.get('credential') ?? undefined);
     if (!sealed) return send(res, 404, { error: NOT_KEPT });
     // What it holds that you are in, for your browser to seal into your settings as a computer of yours does its own.
     const holding = (await own.heldHere()).filter((h) => h.inside).map(({ inside: _inside, ...h }) => h);
@@ -420,15 +421,6 @@ const yoursRoutes: HubRoute[] = [
     const you = own.you();
     if (!you) return send(res, 404, { error: NOT_KEPT });
     await you.changeWorkspaces({ workspaces: Object.fromEntries(workspaces) as Record<string, string>, holders: holders.map((h) => ({ id: h.id as string, key: h.key as string, sealed: h.sealed as string })) });
-    return send(res, 200, { ok: true });
-  }),
-  route('POST', '/hub/api/you/box', 'seat', async ({ hub, own, req, res }) => {
-    const b = await readBody(req);
-    const key = String(b.key ?? '');
-    if (!hub.o.peers?.present?.signer.keys.includes(key)) throw new HttpError(403, 'That is not a key of yours in this browser');
-    const you = own.you();
-    if (!you) return send(res, 404, { error: NOT_KEPT });
-    await you.sayBrowserBox(key, String(b.box ?? ''), String(b.proof ?? ''));
     return send(res, 200, { ok: true });
   }),
   route('POST', '/hub/api/yours/opened', 'seat', async ({ hub, own, req, res }) => {
@@ -665,21 +657,8 @@ function joinStatus({ hub, res, params }: HubContext): void {
   return status ? send(res, 200, status) : send(res, 404, { error: 'No join under way by that id' });
 }
 
-/** A seat's person's present key (0174, step 2): the changes waiting for it, and the page's answer to each. */
-const signingRoutes: HubRoute[] = [
-  route('GET', '/hub/api/signing', 'token', ({ hub, res }) => send(res, 200, { asked: hub.o.peers?.present?.signer.asked() ?? [] })),
-  route('POST', /^\/hub\/api\/signing\/([A-Za-z0-9_-]{1,40})$/, 'token', async ({ hub, req, res, params }) => {
-    const signer = hub.o.peers?.present?.signer;
-    const b = await readBody(req);
-    if (!signer) return send(res, 404, { error: 'Nothing here is signed in your browser' });
-    if (b.refuse === true) return send(res, signer.refuse(params[0]!) ? 200 : 404, { ok: true });
-    if (typeof b.key !== 'string' || typeof b.signature !== 'string' || !signer.answer(params[0]!, b.key, b.signature)) return send(res, 400, { error: 'That is not your key’s signature for this change' });
-    return send(res, 200, { ok: true });
-  }),
-];
-
 /** The hub's API in the app (everything but a server's). */
-export const HUB_ROUTES: readonly HubRoute[] = [...workspaceRoutes, ...signingRoutes, ...peopleRoutes, ...deviceRoutes, ...ownerRoutes, ...yoursRoutes, ...serverRoutes];
+export const HUB_ROUTES: readonly HubRoute[] = [...workspaceRoutes, ...peopleRoutes, ...deviceRoutes, ...ownerRoutes, ...yoursRoutes, ...serverRoutes];
 
 /**
  * A server's API (0099), beside its part's own routes (the workspaces it holds and how each stands, its status and

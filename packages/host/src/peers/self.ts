@@ -13,7 +13,6 @@ import { RecoveryKeyUsed } from './keyRecords.js';
 import { createPerson, IdentityKeyNeeded, identityInHand, keepOwnVouch, vouchedHere, personFile, readPerson, signingFile, signingKey, type Person, type Vouched } from './person.js';
 import { revokedFile, revokedKeys } from './revoked.js';
 import type { Policy } from './policy.js';
-import type { PresentOptions } from './present.js';
 import { revokeKeyMessage } from './records.js';
 
 /** A move of the identity from the key this device holds, which it never made (0702, M6): not followed. */
@@ -26,7 +25,7 @@ export interface SelfContext {
   log(m: string): void;
   /** What this device is called to its peers. */
   name(): string;
-  /** NodeOptions: the person, a vouch from another computer, the signing key, where revoked keys are, held by a server, the present key. */
+  /** NodeOptions: the person, a vouch from another computer, the signing key, where revoked keys are, held by a server. */
   person(): Person | null | undefined;
   /** An identity made here (ensurePerson), said to whoever waits on one (NodeOptions.personMade). */
   personMade(): void;
@@ -36,7 +35,6 @@ export interface SelfContext {
   /** Whose device this is, by their identity's file (NodeOptions.personFile); undefined: personFile(). */
   personFile(): string | undefined;
   heldByServer(): boolean | undefined;
-  present(): PresentOptions | undefined;
   /** The commits this device's branches and spaces are at (tips.ts). */
   branchTips(): Promise<string[]>;
 }
@@ -210,8 +208,6 @@ export class Self {
         for (const r of own) await this.ctx.identity.revokeKey(vouched.id, r.key, r.key, r.proof, heads);
       }
     }
-    // Its person's present key (0174, step 2): theirs, as their identity said, so what it signs is theirs.
-    for (const v of this.ctx.present()?.vouches ?? []) await this.ctx.identity.passVouch(v);
     // An identity recovered on another computer since it was copied here (0066): its key here no
     // longer counts, and vouches for nothing until it is copied here again.
     const there = person && (await this.ctx.identity.identityState(person.id));

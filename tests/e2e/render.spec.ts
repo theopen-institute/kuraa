@@ -22,6 +22,29 @@ const DOC = [
 
 test.skip(!podmanWorks(), 'Podman is not installed and running');
 
+// Failed on Linux: what Podman and what it started were doing, attached (0.28.0's and 0.28.1's candidates: the render
+// after the R image's build, then every podman command, waited for ever, and the runner's report said no more).
+test.afterEach(async ({ page }, info) => {
+  if (info.status === info.expectedStatus || process.platform !== 'linux') return;
+  const said = (cmd: string, args: string[]) => {
+    try {
+      return execFileSync(cmd, args, { encoding: 'utf8', timeout: 15_000, stdio: ['ignore', 'pipe', 'pipe'] });
+    } catch (e) {
+      const err = e as { stdout?: string; stderr?: string; message: string };
+      return `(${err.message.split('\n')[0]})\n${err.stdout ?? ''}${err.stderr ?? ''}`;
+    }
+  };
+  const status = await page.getByTestId('render-status').textContent({ timeout: 2_000 }).catch(() => '(none shown)');
+  const body = [
+    `render status: ${status}`,
+    '== processes', said('ps', ['-eo', 'pid,ppid,pgid,stat,etime,args', '--forest']).split('\n').filter((l) => /podman|conmon|crun|runc|catatonit|slirp|pasta|Rscript|buildah|PID/.test(l)).join('\n'),
+    '== podman ps -a', said('podman', ['ps', '-a', '--format', '{{.ID}} {{.Names}} {{.Status}} {{.Labels}}']),
+    '== podman info', said('podman', ['info', '--format', '{{.Host.Arch}} {{.Store.GraphDriverName}}']),
+  ].join('\n');
+  await info.attach('podman, at the failure', { body, contentType: 'text/plain' });
+  console.log(body);
+});
+
 test('the Preview panel renders the document as it is now, and saves Word', async ({ page }) => {
   test.setTimeout(600_000);
   const path = `runs/render-${Date.now().toString(36)}.Rmd`;

@@ -31,7 +31,7 @@ import { renderRoutes } from './render-routes.js';
 import { toolRoutes } from './tool-routes.js';
 import { credentialRoutes } from './credential-routes.js';
 import { accountRoutes } from './account-routes.js';
-import { accountAct, callAccount, forgetAccount, readAccount, tellDeviceGone } from './serverAccount.js';
+import { accountAct, callAccount, forgetAccount, handYouAgain, readAccount, tellDeviceGone } from './serverAccount.js';
 import { keepSealKey } from './sealing.js';
 import { personRoute } from './person-parts.js';
 import { serveTyped } from './feature-routes.js';
@@ -965,6 +965,8 @@ const personRoutes: Route<PersonHere>[] = [
       await secretsAnew(host, key);
       // What your other devices share, sealed with a key it does not have (0454; 0453, M2).
       await settingsKeyAnew(host, [key]);
+      // And the server keeping your identity given the new secret, for the devices that sign in after (0702, M11).
+      await handYouAgain({ personFile: personFileOf(host), source: () => youSource(host).then((y) => y ?? null), signing: () => keys.signingKey(), log: (m) => host.log(m) });
     }
     send(res, 200, { person: await hostPerson(host) });
   }),

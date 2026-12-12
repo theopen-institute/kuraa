@@ -275,8 +275,11 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     expect(r.you).toEqual({ workspace: { id: 'w1', secret: 's' }, from: { key: 'k', name: 'Laptop' } });
     expect(x.mails.at(-1)!.subject).toBe('Phone signed in to your account on Field server');
     await keepVouched(r.vouched, phone.asked, phone.file);
-    // The first kept: a second does not replace it.
+    // The same again changes nothing; its secret made anew (a device removed as lost, 0702, M11) replaces it.
     expect(await x.a.keepYou({ email: 'ada@example.org', you, key: firstKey.publicKey.toString('hex'), sig: sig(you) })).toEqual({ kept: false });
+    const anew = { ...you, workspace: { id: 'w1', secret: 't' } };
+    expect(await x.a.keepYou({ email: 'ada@example.org', you: anew, key: firstKey.publicKey.toString('hex'), sig: sig(anew) })).toEqual({ kept: true });
+    expect((await x.a.signIn({ grant: await granted(x, first.account, 'sign-in'), device: phone.said('Phone') })).you).toEqual({ workspace: { id: 'w1', secret: 't' }, from: { key: 'k', name: 'Laptop' } });
     // Signing in again on the same device mails nothing more.
     const mailed = x.mails.length;
     await x.a.signIn({ grant: await granted(x, first.account, 'sign-in'), device: phone.said('Phone') });

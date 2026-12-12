@@ -774,7 +774,9 @@ export class Accounts {
 
   /**
    * The person's settings' workspace, handed here by a device of theirs (signed with its key, which the identity here
-   * vouched for), for devices that sign in after; kept once, as the first device founds it.
+   * vouched for), for devices that sign in after. Kept as last handed (0702, M11): its secret is made anew when a device
+   * is removed as lost, and one kept once would give the devices after an old secret, which finds no one; a device
+   * removed is no longer one of the account's, so it hands nothing.
    */
   async keepYou(body: { email?: unknown; you?: unknown; key?: unknown; sig?: unknown }): Promise<{ kept: boolean }> {
     const email = emailOf(body.email);
@@ -782,7 +784,7 @@ export class Accounts {
     const you = youOf(body.you);
     if (!account || !you || typeof body.key !== 'string' || !account.devices.some((d) => d.key === body.key)) throw new AccountRefused(403, 'Not a device of this account');
     if (typeof body.sig !== 'string' || !verifyHex(body.key, accountYouMessage(this.o.serverKey, account.email, JSON.stringify(body.you)), body.sig)) throw new AccountRefused(403, 'Not signed by that device');
-    if (account.you) return { kept: false };
+    if (account.you && JSON.stringify(account.you) === JSON.stringify(you)) return { kept: false };
     account.you = you;
     await this.save();
     return { kept: true };

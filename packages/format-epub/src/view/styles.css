@@ -11,3 +11,6 @@
 .format-epub-pane { flex: 1; min-height: 0; position: relative; outline: none; }
 .format-epub-pane:focus-visible { box-shadow: inset 0 0 0 2px var(--accent, #2563eb); }
 .format-epub-view { display: block; position: absolute; inset: 0; }
+/* Marks over the text (0693: highlights, comments' and coded passages, the words read aloud), foliate-js's overlay: as a PDF's are. */
+.format-epub-view { --overlayer-highlight-opacity: 0.35; --overlayer-highlight-blend-mode: multiply; }
+.format-epub-file[data-scheme="dark"] .format-epub-view { --overlayer-highlight-blend-mode: screen; }

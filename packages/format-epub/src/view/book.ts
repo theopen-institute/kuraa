@@ -15,7 +15,8 @@ import { isLocked } from './where.js';
 export interface Book {
   metadata?: { title?: unknown; language?: unknown };
   toc?: import('./where.js').ContentsItem[];
-  sections: unknown[];
+  /** Its chapters, in the order the book is read (its spine): each parsed on its own, where it is, and whether in that order. */
+  sections: { createDocument?(): Promise<Document>; cfi?: string; linear?: string }[];
   rendition?: { layout?: string };
   destroy?(): void;
 }

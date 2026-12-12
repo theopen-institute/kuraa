@@ -3,15 +3,17 @@
 // Its owner changes them; an admin sees them. Asked of the server itself, as its identity proves who asks.
 //
 // - Each setting as the server has it: one given on its command line is fixed there, said so and not changed here.
-// - Saved, a change is in effect once the server starts again: said, with Restart where a service starts it again. A
-//   new name shows on its row once it is back (0645): restarted from here, its row asks it again until it says it.
+// - Saved, a change is in effect once the server starts again: said beside Save, with Restart… where a service starts
+//   it again. Restarting, it is said there with a running bar until the server says it started since (or two minutes
+//   pass), and its settings are then asked again. A new name shows on its row once it is back (0645): restarted from here,
+//   its row asks it again until it says it.
 // - Its SMTP password is never said back, only whether one is kept: left empty, it is kept as it is.
 // - Send a test mail tries the mail server saved, so whoever sets accounts up knows they will work.
 // - How it stands: its release, since when it runs, its disk, each workspace it holds (Let go… for its owner), and the
 //   last changes made to its settings, by whom.
 // - Its accounts (0642): those made, and those invited, with Add a person… for its owner (an address and a name,
 //   mailed an invitation whose link opens Kuraa with them filled in), and each invitation sent again or called off.
-import { computed, onMounted, ref, shallowRef } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { askConfirm } from './ask.js';
 import ErrorBanner from './ErrorBanner.vue';
 import type { HubApi, ServerSettingKey, YourServer, YourServerAbout, YourServerAccounts, YourServerInvitation, YourServerSettings, YourServerSettingsChange } from './hubApi.js';
@@ -161,14 +163,55 @@ function testMail() {
   });
 }
 
+/**
+ * Restarted from here, until it is back with its settings in effect (or has not come back): said beside the button,
+ * with a running bar, where it is in view as it is clicked (what is said under the form may be scrolled out of it).
+ */
+const restarting = ref(false);
+/** How the last restart from here went: back, or not within the time given. */
+const restartSaid = ref('');
+let gone = false;
+onBeforeUnmount(() => {
+  gone = true;
+});
+
+/** How long it is given to come back, and how often it is asked meanwhile. */
+const BACK_WITHIN_MS = 120_000;
+const ASK_EVERY_MS = 3_000;
+
 async function restart() {
   if (!(await askConfirm(T.restartAsk(props.server.name), T.restart.replace(/…$/, '')))) return;
   const name = !!settings.value?.pending.includes('name');
-  void act(async () => {
+  const startedBefore = about.value?.started;
+  error.value = null;
+  said.value = '';
+  restartSaid.value = '';
+  busy.value = true;
+  restarting.value = true;
+  try {
     await props.hub.restartYourServer(props.server.key);
     emit('restarted', name);
-    return T.restarting(props.server.name);
-  });
+    // Back once it says it started since: it answers for a moment before it stops, as it was.
+    const until = Date.now() + BACK_WITHIN_MS;
+    while (Date.now() < until) {
+      await new Promise((r) => setTimeout(r, ASK_EVERY_MS));
+      if (gone) return;
+      const a = await props.hub.yourServerAbout(props.server.key).catch(() => null);
+      if (!a || a.started === startedBefore) continue;
+      about.value = a;
+      const s = await props.hub.yourServerSettings(props.server.key).catch(() => null);
+      if (s) fill(s);
+      if (s?.web) accounts.value = await props.hub.yourServerAccounts(props.server.key).catch(() => accounts.value);
+      restartSaid.value = T.restarted(props.server.name);
+      return;
+    }
+    restartSaid.value = T.restartLate(props.server.name);
+  } catch (e) {
+    error.value = e;
+  } finally {
+    busy.value = false;
+    restarting.value = false;
+  }
 }
 
 async function leave(w: YourServerAbout['workspaces'][number]) {
@@ -219,11 +262,6 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
     <p class="muted">{{ owner ? T.aboutOwner : T.aboutAdmin }}</p>
     <p v-if="!settings && busy" class="muted">{{ S.yourServers.peopleLoading }}</p>
     <template v-if="settings">
-      <p v-if="settings.pending.length" class="device-tag warn your-server-pending" data-testid="your-server-settings-pending">
-        {{ T.pending(settings.pending.map(keyName)) }}
-        <button v-if="owner && settings.canRestart" type="button" :disabled="busy" data-testid="your-server-restart" @click="restart">{{ T.restart }}</button>
-        <span v-else-if="owner">{{ T.restartByHand }}</span>
-      </p>
       <p v-if="shownFixed.length" class="muted components-note" data-testid="your-server-settings-fixed">{{ T.fixedList(shownFixed.map(keyName)) }}</p>
       <form class="your-server-settings-form" @submit.prevent="save">
         <label class="field" :title="whyFixed('name') ?? T.nameAbout">
@@ -304,10 +342,23 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
           </div>
         </template>
 
-        <div v-if="owner" class="menu-actions">
+        <div v-if="owner" class="menu-actions your-server-actions">
           <button type="button" :disabled="busy || !dirty" @click="revert">{{ T.revert }}</button>
           <button type="submit" class="primary" :disabled="busy || !dirty" data-testid="your-server-settings-save">{{ T.save }}</button>
+          <template v-if="restarting">
+            <button type="button" disabled data-testid="your-server-restart">{{ T.restartingButton }}</button>
+            <span class="signing-out-bar" aria-hidden="true" />
+            <span class="muted" role="status" data-testid="your-server-restarting">{{ T.restarting }}</span>
+          </template>
+          <template v-else-if="settings.pending.length">
+            <button v-if="settings.canRestart" type="button" :disabled="busy" data-testid="your-server-restart" @click="restart">{{ T.restart }}</button>
+            <span class="muted" data-testid="your-server-settings-pending">
+              {{ T.pending(settings.pending.map(keyName)) }}<template v-if="!settings.canRestart"> {{ T.restartByHand }}</template>
+            </span>
+          </template>
+          <span v-else-if="restartSaid" class="muted" role="status" data-testid="your-server-restarted">{{ restartSaid }}</span>
         </div>
+        <p v-else-if="settings.pending.length" class="muted components-note" data-testid="your-server-settings-pending">{{ T.pending(settings.pending.map(keyName)) }}</p>
       </form>
       <p v-if="said" class="muted" role="status" data-testid="your-server-settings-said">{{ said }}</p>
       <ErrorBanner v-if="error" :error="error" inline />

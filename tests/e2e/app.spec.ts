@@ -28,8 +28,6 @@ test('the first run welcomes you and asks your name; the menu changes it', async
   await page.goto('/');
   await expect(page.getByRole('dialog', { name: 'Welcome to Kuraa' })).toBeVisible();
   await expect(page.getByText('How others see you')).toBeVisible();
-  // The email says why it is asked (0640).
-  await expect(page.getByText('so your work stays credited to you')).toBeVisible();
   await expect(page.getByLabel('Your name')).toBeFocused();
   // No link brought the host's address and access code, so they are asked for too.
   await expect(page.getByLabel('Host address')).toHaveValue(E2E.url);

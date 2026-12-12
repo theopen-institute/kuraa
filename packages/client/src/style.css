@@ -1003,8 +1003,6 @@ button.device-tag:disabled { cursor: progress; }
 /* Signing in from another device instead (0386): below the welcome's questions, set apart from them. */
 .welcome-other-device { margin-top: var(--sp-4); }
 .welcome-sign-in .welcome-question { margin: 0; }
-/* What a field of yours is for (0640), beneath it. */
-.field-about { margin: 0; }
 
 /* Notes with something to do (an outside edit to open or compare, an update to restart for): the buttons on a
    line below the words, the first at the left and the last (the one to do) at the right. */
@@ -1499,7 +1497,7 @@ button.device-tag:disabled { cursor: progress; }
 .device-badge { padding: 0 var(--sp-6); border: 1px solid var(--accent, var(--border)); border-radius: var(--r-6); color: var(--accent, var(--text)); font-size: var(--fs-12); }
 .device-swatch { display: inline-block; width: 0.9em; height: 0.9em; margin-right: var(--sp-4); border: 1px solid var(--border); border-radius: var(--r-3); vertical-align: -0.1em; }
 .device-note .link { border: 0; background: none; padding: 0; color: var(--accent, var(--text)); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
-/* Who is using Kuraa? (0402): someone whose keys were deleted, with Forget beside their name. */
+/* An identity already on this computer (0402): someone whose keys were deleted, with Forget beside their name. */
 .who-is-person { display: inline-flex; align-items: center; gap: var(--sp-6); }
 .who-is-person .link { border: 0; background: none; padding: 0; color: var(--accent, var(--text)); font: inherit; font-size: var(--fs-12_5); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .who-is-forget { margin-top: var(--sp-6); }

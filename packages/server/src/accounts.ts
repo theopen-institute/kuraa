@@ -1043,7 +1043,10 @@ export class Accounts {
     const given = logOf(body.events);
     const after = given && resolveIdentity([...account.events, ...given], account.person);
     const held = [account.key, ...(account.recovery ? [account.recovery] : [])].map((k) => Buffer.from(k, 'hex').subarray(32).toString('hex'));
-    if (!after || after.disputed || after.events.length <= account.events.length || held.includes(after.current)) throw new AccountRefused(400, 'That does not move your identity from the keys kept here');
+    // Judged as one log with the account's, never by its length (0702, M4): it goes on from it, to a key not kept here.
+    const kept = new Set(account.events.map((e) => e.sig));
+    const goesOn = !!after && account.events.every((e) => after.events.some((f) => f.sig === e.sig)) && after.events.some((e) => !kept.has(e.sig));
+    if (!after || after.disputed || !goesOn || held.includes(after.current)) throw new AccountRefused(400, 'That does not move your identity from the keys kept here');
     this.movesOut.delete(key);
     delete accounts[account.email];
     await this.save();

@@ -30,6 +30,7 @@ function menu(pressed: string[] = [], o: { elsewhere?: YourWorkspace[]; elsewher
       b: ['Ada’s phone runs an older Kuraa: the two do not sync until it is updated.'],
       d: ['never said: it cannot open'],
     },
+    level: { b: 'delayed' },
   }, act, NOW);
 }
 
@@ -61,10 +62,10 @@ describe('the workspaces menu', () => {
     expect(item(undefined, false)).not.toHaveProperty('status');
   });
 
-  it('warns on the row of each workspace kept from syncing, and on no other (no sync icon: 0377)', () => {
+  it('marks the row of each workspace kept from syncing, red or yellow as its light (0662), and no other (0377)', () => {
     const items = menu();
-    expect(items[0]!.icons?.map((i) => [i.icon, i.testid, i.warn])).toEqual([['warning', 'workspace-trouble', true]]);
-    expect(items[1]!.icons?.map((i) => i.testid)).toEqual(['workspace-trouble:b']);
+    expect(items[0]!.icons?.map((i) => [i.icon, i.testid])).toEqual([['sync-failing', 'workspace-trouble']]);
+    expect(items[1]!.icons?.map((i) => [i.icon, i.testid])).toEqual([['sync-delayed', 'workspace-trouble:b']]);
     // In step: none; one that cannot open: none either (it says why in its name).
     expect(items[2]!.icons).toBeUndefined();
     expect(items[3]!.icons).toBeUndefined();

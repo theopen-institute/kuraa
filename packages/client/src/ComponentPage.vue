@@ -45,10 +45,10 @@ export interface PageLine {
 <script setup lang="ts">
 // A component's page in Settings › Components (0585, step 2): everything about one component in one place, in place
 // of the list. What it is and how it stands with others (the feature it is part of, its parts, what it needs and adds
-// to); what keeps it from working; where it is on, one level under another, each with its switch, or who decides it
-// where this person may not (never hidden, never a dash); its settings at each level, and your keys for it; and what
-// this computer holds of it (its downloads; for Running code, whether code runs and where, 0585 step 3, in the
-// `computer` slot). Drawn only: SettingsComponents says what.
+// to); what keeps it from working; its settings at each level, and your keys for it; what this computer holds of it
+// (its downloads; for Running code, whether code runs and where, 0585 step 3, in the `computer` slot); and, always at
+// the foot, below all that is its own, where it is on, one level under another, each with its switch, or who decides
+// it where this person may not (never hidden, never a dash). Drawn only: SettingsComponents says what.
 import type { CredentialView, HostApi, ToolInfo } from './api.js';
 import { S } from './strings.js';
 import ComponentTool from './ComponentTool.vue';
@@ -110,32 +110,6 @@ const checked = (e: Event) => (e.target as HTMLInputElement).checked;
       <p v-for="(l, i) in problems" :key="`p${i}`" class="component-page-line component-unavailable" :data-testid="l.testid">{{ l.text }}</p>
     </section>
 
-    <!-- Where it is on: each level it is switched at, one under another (this workspace, you, this device). -->
-    <section class="settings-part" data-testid="component-levels">
-      <h4>{{ S.components.page.whereOn }}</h4>
-      <p v-if="!levels.length" class="pref-note">{{ noLevel ?? S.components.page.noLevel }}</p>
-      <div v-for="l in levels" :key="l.id" class="component-level" :data-testid="`page-level-${l.id}`">
-        <label class="pref-check">
-          <input type="checkbox" :checked="l.on" :indeterminate="!!l.mixed" :disabled="!l.may" @change="l.set(checked($event))">
-          <span class="component-level-name">{{ l.label }}</span>
-          <span v-if="l.who" class="component-col-about">{{ l.who }}</span>
-        </label>
-        <p v-if="l.why" class="pref-hint component-level-why" :data-testid="`page-level-why-${l.id}`">{{ l.why }}</p>
-      </div>
-      <!-- Its exceptions to your default (0657): on this device, in each workspace here; each the default, on or off. -->
-      <div v-if="exceptions.length" class="component-exceptions" data-testid="component-exceptions">
-        <h5>{{ S.components.page.except }}<HelpTip :text="S.components.page.exceptAbout" :about="S.components.page.except" /></h5>
-        <label v-for="e in exceptions" :key="e.key" class="component-exception" :data-testid="e.testid">
-          <span>{{ e.label }}</span>
-          <select :value="e.value" :class="{ set: e.value !== 'default' }" :aria-label="S.components.page.exceptionLabel(title, e.label)" @change="e.set(($event.target as HTMLSelectElement).value as PageException['value'])">
-            <option value="default">{{ S.components.page.asDefault(e.dflt) }}</option>
-            <option value="on">{{ S.components.page.on }}</option>
-            <option value="off">{{ S.components.page.off }}</option>
-          </select>
-        </label>
-      </div>
-    </section>
-
     <!-- Its settings: the workspace's, yours; this device's where they are kept (Settings › Host). -->
     <section v-if="panels.length || panelsLater || deviceSettings" class="settings-part" data-testid="component-settings">
       <!-- Whom its settings are for: behind a (?) where there is one panel, over each where there are two (0657). -->
@@ -165,6 +139,33 @@ const checked = (e: Event) => (e.target as HTMLInputElement).checked;
       <h4>{{ S.components.page.thisComputer }}</h4>
       <slot name="computer" />
       <ComponentTool v-for="t in tools" :key="t.id" :tool="t" :allow-installs="allowInstalls" @action="(a) => emit('tool', t, a)" />
+    </section>
+
+    <!-- Where it is on, always last, below what is the component's own: each level it is switched at, one under another
+         (this workspace, you, this device). -->
+    <section class="settings-part" data-testid="component-levels">
+      <h4>{{ S.components.page.whereOn }}</h4>
+      <p v-if="!levels.length" class="pref-note">{{ noLevel ?? S.components.page.noLevel }}</p>
+      <div v-for="l in levels" :key="l.id" class="component-level" :data-testid="`page-level-${l.id}`">
+        <label class="pref-check">
+          <input type="checkbox" :checked="l.on" :indeterminate="!!l.mixed" :disabled="!l.may" @change="l.set(checked($event))">
+          <span class="component-level-name">{{ l.label }}</span>
+          <span v-if="l.who" class="component-col-about">{{ l.who }}</span>
+        </label>
+        <p v-if="l.why" class="pref-hint component-level-why" :data-testid="`page-level-why-${l.id}`">{{ l.why }}</p>
+      </div>
+      <!-- Its exceptions to your default (0657): on this device, in each workspace here; each the default, on or off. -->
+      <div v-if="exceptions.length" class="component-exceptions" data-testid="component-exceptions">
+        <h5>{{ S.components.page.except }}<HelpTip :text="S.components.page.exceptAbout" :about="S.components.page.except" /></h5>
+        <label v-for="e in exceptions" :key="e.key" class="component-exception" :data-testid="e.testid">
+          <span>{{ e.label }}</span>
+          <select :value="e.value" :class="{ set: e.value !== 'default' }" :aria-label="S.components.page.exceptionLabel(title, e.label)" @change="e.set(($event.target as HTMLSelectElement).value as PageException['value'])">
+            <option value="default">{{ S.components.page.asDefault(e.dflt) }}</option>
+            <option value="on">{{ S.components.page.on }}</option>
+            <option value="off">{{ S.components.page.off }}</option>
+          </select>
+        </label>
+      </div>
     </section>
   </div>
 </template>

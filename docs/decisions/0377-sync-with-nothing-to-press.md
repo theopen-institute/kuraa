@@ -1,6 +1,7 @@
 # 0377 · Sync with nothing to press, and a warning when it cannot
 
-**Status: built.** No workspace has a sync icon any more. Each syncs by itself, and the open one is also synced with
+**Status: built.** *Its light and warning changed by [0666](0666-the-light-says-how-it-syncs.md): the light is how
+the workspace syncs, offline is grey and no warning.* No workspace has a sync icon any more. Each syncs by itself, and the open one is also synced with
 its online copies when something suggests it might be behind: when it opens, when the window comes back to the front,
 and when the workspaces' menu opens. If something keeps a workspace from syncing as it should, there is a warning: in
 place of the light beside its name, and on its row in the workspaces' menu. This replaces the icon of

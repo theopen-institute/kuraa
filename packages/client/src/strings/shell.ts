@@ -29,7 +29,7 @@ export const shellStrings = {
 
   /** The banners at the top of the page while the connection is lost. */
   offline: messages('core', {
-    title: 'You are offline.',
+    title: 'Connection lost.',
     kept: 'Your changes are kept and will be sent when the connection returns.',
     unsent: (n: number) => (n ? `${count(n, 'change', 'changes')} not yet sent.` : 'Nothing is waiting to be sent.'),
     retry: 'Try again now',

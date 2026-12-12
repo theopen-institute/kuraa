@@ -244,10 +244,10 @@ tabs back.
 ### A component's page
 
 A component's name in Settings › Components opens its **page**, with everything about it: what it is, the feature it
-is part of and its parts, what keeps it from working, where it is on (the workspace, you, this device: each level with
-its switch, or who decides it where you may not change it), its settings for the workspace and for you, your keys for
-it, what it gives to running code, and its downloads ([0585](../decisions/0585-components-listed-by-what-they-are.md),
-steps 2 and 3). A device's feature's settings for the device stay in Settings › Host, its page leading there. Whether
+is part of and its parts, what keeps it from working, its settings for the workspace and for you, your keys for it,
+what it gives to running code, its downloads, and last, below all that is its own, where it is on (the workspace, you,
+this device: each level with its switch, or who decides it where you may not change it)
+([0585](../decisions/0585-components-listed-by-what-they-are.md), steps 2 and 3). A device's feature's settings for the device stay in Settings › Host, its page leading there. Whether
 code in documents runs at all, and where, is on **Running code**'s page, for the host's owner.
 
 ### A feature or format of yours, set otherwise in some places
@@ -817,11 +817,15 @@ file open it at the document, a component's link at its own settings
 from Settings: by its key (⌘1, ⌘2…, as in [Workspaces](Workspaces-and-hubs.md)) or **Workspace** at the foot of the
 list of sections; Settings stays open on it, at the section shown ([0552](../decisions/0552-another-workspace-from-settings.md)). In the menu of the workspace's name, ⟳ at the right
 of a workspace's row, where it syncs, syncs it now (with how many saves your backup lacks). A light left of the workspace's name
-says whether you are connected (green), and its tooltip who else is here. In a document, each other person
+says how it syncs with your other devices and online copies: green, all is well; grey, this computer is offline (your
+work syncs once it is back); yellow with a "!", syncing is delayed; red with a "!", it fails. Yellow and red say why
+when pointed at, and pressed, sync again and open Settings where it is seen to; the workspaces' menu marks the same
+two on a workspace's row. A workspace with nothing to sync with has no light. Its tooltip also says who else is here
+([decision 0666](../decisions/0666-the-light-says-how-it-syncs.md)). In a document, each other person
 in it is the first letter of their name in a circle of their colour, in the left margin on the line their
 cursor is on (their name on hover); their cursor itself is shown only while they type
-([decision 0436](../decisions/0436-others-quietly-in-the-margin.md)). While the connection is lost, a banner says so, with how many changes are waiting to be sent and
-**Try again now**. Saving paused or failing (git busy outside the app) is a banner while it lasts.
+([decision 0436](../decisions/0436-others-quietly-in-the-margin.md)). While the connection is lost for more than a few seconds, a banner says so (*Connection lost.*), with how many
+changes are waiting to be sent and **Try again now**. Saving paused or failing (git busy outside the app) is a banner while it lasts.
 Passing news (an outside edit merged) appears as a note in the corner; an outside edit that
 conflicted has **Open** and **Compare** in its note. Errors are said in plain words, with what was
 actually said behind **Details** ([decision 0044](../decisions/0044-polish.md)).

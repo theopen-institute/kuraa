@@ -1334,7 +1334,7 @@ declare const POINTS: Readonly<{
     readonly 'kuraa.page.files': "1.2";
     readonly 'kuraa.page.window': "1.0";
     readonly 'kuraa.drag': "1.0";
-    readonly 'shell.surfaces': "2.3";
+    readonly 'shell.surfaces': "2.4";
     readonly 'editor.footer': "1.0";
     readonly 'shown.places': "1.0";
     readonly 'shown.view': "1.2";
@@ -2666,6 +2666,13 @@ interface ConnectionInfo {
      * some, navigation warns of it, and pressed, the warning is the navigation region's `syncTrouble()`.
      */
     trouble: string[];
+    /**
+     * How the workspace's syncing stands (0662), as navigation's light shows it: good (green), delayed or uneven (yellow,
+     * with `trouble` to say why), failing (red, the same), or this computer offline (grey). None while the host does not
+     * answer, or where the workspace has nothing to sync with: no light then.
+     * @since shell.surfaces 2.4
+     */
+    sync?: 'good' | 'delayed' | 'failing' | 'offline';
     /** Who has the open document open, by name, you marked as you. */
     peers: string[];
 }

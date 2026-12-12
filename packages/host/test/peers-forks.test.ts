@@ -50,6 +50,44 @@ describe('someone who lost their identity (0686)', () => {
   });
 });
 
+describe('a workspace founded again (0688)', () => {
+  it('a member founds it again in the lost owner’s place; another goes on there by a link, their places given back; the old workspace holds both out', async () => {
+    const { a, b } = await pair();
+    const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-c-'));
+    dirs.push(parent);
+    const dirC = join(parent, 'notes');
+    await joinWorkspace({ dir: dirC, invitation: await inviteFrom(a), name: 'cee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW });
+    const c = await start(dirC);
+    const ada = (await a.host.peers!.node.me())!.id;
+    const bo = (await b.host.peers!.node.me())!.id;
+    const cy = (await c.host.peers!.node.me())!.id;
+    await until(async () => (await a.host.peers!.node.policy()).policy.role(cy) !== null, 15_000, 'Cy in');
+    await a.host.peers!.setRole(cy, 'admin');
+    await a.host.peers!.setGroupRole('field', cy, 'member');
+    await until(async () => (await b.host.peers!.node.policy()).policy.role(cy, 'field') === 'member', 15_000, 'Bo sees Cy in field');
+    // The owner does not found it again; Bo, a member, does.
+    await expect(a.host.foundAgain()).rejects.toThrow('owner');
+    await b.host.foundAgain();
+    const founded = (await b.host.peers!.node.policy()).policy;
+    expect(founded.owner).toBe(bo);
+    expect(founded.role(cy)).toBeNull();
+    // Cy goes on there, by Bo's link: this copy, not a new one.
+    const link = await b.host.peers!.inviteLink({ hours: 24, once: false });
+    await c.host.goOnIn(link);
+    await until(async () => {
+      const p = (await c.host.peers!.node.policy()).policy;
+      return p.owner === bo && p.role(cy) === 'admin' && p.role(cy, 'field') === 'member';
+    }, 30_000, 'Cy’s places given back, as Cy’s copy sees it');
+    expect(git(dirC, 'config', 'kuraa.genesis')).toBe(git(b.host.dir, 'config', 'kuraa.genesis'));
+    // The old workspace: as it was, Bo and Cy out of it, nothing of the new one counted there.
+    const old = (await a.host.peers!.node.policy()).policy;
+    expect(old.owner).toBe(ada);
+    expect(old.role(bo)).toBeNull();
+    expect(old.role(cy)).toBeNull();
+    expect(git(a.host.dir, 'config', 'kuraa.genesis')).not.toBe(git(b.host.dir, 'config', 'kuraa.genesis'));
+  }, 120_000);
+});
+
 describe('equal members, and forks', () => {
   it('let only admins invite and remove: a link puts its holder in as a member unless it says admin (0066)', async () => {
     const people = mkdtempSync(join(tmpdir(), 'kuraa-people-'));

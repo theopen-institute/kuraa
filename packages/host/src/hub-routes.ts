@@ -566,13 +566,14 @@ const workspaceRoutes: HubRoute[] = [
       // With the servers of yours to hand it to as it is made (0442), by key; and the repositories to make for its
       // backups (0466), by their offers' keys.
       body({ kind: z.literal('new'), name: opaque, servers: z.array(z.string().max(64)).max(20).optional(), backups: z.array(z.string().max(200)).max(10).optional(), progress: z.string().regex(JOIN_ID).optional().catch(undefined) }),
-      joinIn('Paste an invitation or subscription link').extend({ kind: z.literal('join') }),
+      // `goOn` (0688): a link for a workspace held here founded again, the copy here going on there, as asked.
+      joinIn('Paste an invitation or subscription link').extend({ kind: z.literal('join'), goOn: z.boolean().optional() }),
     ], { error: 'Add a new workspace (kind: new) or join one (kind: join)' }));
     if (b.kind === 'new') {
       const { servers, backups, ...made } = await hub.create(String(b.name ?? ''), hub.owner ? (b.servers ?? []) : [], hub.owner ? (b.backups ?? []) : [], b.progress);
       return send(res, 201, { workspace: own.shown(made), ...(servers ? { servers } : {}), ...(backups ? { backups } : {}) });
     }
-    return send(res, 201, { workspace: own.shown(await hub.join(b.invitation, b.progress)) });
+    return send(res, 201, { workspace: own.shown(await hub.join(b.invitation, b.progress, b.goOn === true)) });
   }),
   route('GET', /^\/hub\/api\/joins\/([^/]+)$/, 'token', joinStatus),
   // A file or folder moved to another of the hub's workspaces (0393); several chosen together (`paths`), each checked

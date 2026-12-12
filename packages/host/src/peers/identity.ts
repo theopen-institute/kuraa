@@ -678,9 +678,35 @@ export class Identity {
    */
   async startAfresh(person: string, key: KeyPair): Promise<string> {
     if (!(await this.mayStartAfresh(person, key))) throw new Error('Only a device out of its workspace starts it afresh, as the person whose key it still signs with');
-    const old = await this.policy();
-    const perms = [...old.perms].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-    const spaces = [...old.spaces].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    return this.beginAgain(person, key, null);
+  }
+
+  /**
+   * Found the workspace again (0688): as startAfresh, on a device that has just left it, with the owner's place (`owner`,
+   * who lost their identity) given to this person wherever a permission or space named them. Who else is in it is put
+   * back as each comes (Members: the roles kept to give back). Its genesis.
+   */
+  async foundAgain(person: string, key: KeyPair, owner: string): Promise<string> {
+    if (!(await this.mayStartAfresh(person, key))) throw new Error('Only a device that has left its workspace founds it again, as the person whose key it still signs with');
+    return this.beginAgain(person, key, owner);
+  }
+
+  /**
+   * This copy goes on in the workspace founded again under `genesis` (0688): its old policy, links, secrets and base let
+   * go of, its secret too (the new one comes as the link lets it in), and the new genesis pinned. Its files, history and
+   * who signs with which key stay.
+   */
+  async leaveFor(genesis: string): Promise<void> {
+    await this.letGoOfPolicy();
+    await this.settings.write((g) => g.unsetSetting('kuraa.secret'));
+    await this.setPin(genesis);
+  }
+
+  /**
+   * The workspace's policy, links, secrets and base let go of here (startAfresh, foundAgain, leaveFor): who signs with
+   * which key (signs, vouches, key events) stays on record.
+   */
+  private async letGoOfPolicy(): Promise<void> {
     const LET_GO: RecordKind[] = ['policy', 'ack', 'secret', 'rekey', 'link', 'revoke-link', 'base'];
     await this.serial(async () => {
       if (this.unapplied) await this.reconcileNow();
@@ -691,6 +717,19 @@ export class Identity {
       await this.settings.write((g) => g.unsetSetting('kuraa.genesis'));
       await rm(this.inviting.linksFile, { force: true });
     });
+  }
+
+  /** The workspace begun again here, this person its owner (startAfresh, foundAgain); `swap`, whose place they take. */
+  private async beginAgain(person: string, key: KeyPair, swap: string | null): Promise<string> {
+    const old = await this.policy();
+    const named = (list: string[] | undefined) => (list && swap && list.includes(swap) ? [...new Set(list.map((x) => (x === swap ? person : x)))].sort() : list);
+    const perms = [...old.perms].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([path, p]) => {
+      const write = named(p.write);
+      const read = named(p.read);
+      return [path, { ...(write ? { write } : {}), ...(read ? { read } : {}), ...(p.space ? { space: p.space } : {}) }] as const;
+    });
+    const spaces = [...old.spaces].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([id, s]) => [id, { audience: named(s.audience)! }] as const);
+    await this.letGoOfPolicy();
     await this.newSecret();
     await this.secret.applySecret();
     const genesis = await this.makePolicy({ t: 'genesis', admins: [person], legacy: false }, key);

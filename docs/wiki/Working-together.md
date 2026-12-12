@@ -148,7 +148,11 @@ an admin, **Block…** beside someone else's (blocking its key, for good), and
 invited as anyone is; then, on the new identity's view, an admin sure it is them gives it the old one's place
 (**Lost identity**, *Takes the place of*, **Give their place…**): its groups, roles and what it could read and
 change, the old identity taken out, and the new one shown as *continues …*. The owner gives an admin's place; the
-owner's own is not given this way ([0686](../decisions/0686-a-new-identity-takes-a-lost-ones-place.md)). Admins have
+owner's own is not given this way ([0686](../decisions/0686-a-new-identity-takes-a-lost-ones-place.md)): someone in it
+chooses **Found again…** at the foot of Workspace settings, leaves it, and their copy becomes the workspace founded again
+with them its owner, its groups, permissions and spaces as they were. The others open an invite link from them and
+choose **Continue there**: their copy goes on in it, their places given back
+([0688](../decisions/0688-a-workspace-founded-again.md)). Admins have
 **Invite people…**, at the foot of People, which makes
 invite links: a link made is offered two ways, *To join later*, the link to send (**Share…**, **Copy**), and *To
 join right now*, the same link as three words to read out while both computers have Kuraa open, typed under Add a

@@ -22,6 +22,9 @@ export const workspacesStrings = {
     newAbout: 'A new folder, saved as you work, with every version kept.',
     joinAbout: 'Paste the invite link someone gave you, or type the three words they read out.',
     folderAbout: 'A folder already on this computer. Its files stay as they are, and every version is kept from now on.',
+    /** A link for a workspace this computer has a copy of, founded again (0688): whether that copy continues there. */
+    goOnAsk: (name: string) => `This link is for ${name}, founded again by someone in it — usually because its owner lost their identity. Continue there? Your copy here leaves the old workspace and becomes part of the one founded again, with your place given back. Do this only if you trust who sent you the link.`,
+    goOnButton: 'Continue there',
     link: 'Invite link, or three words',
     linkPlaceholder: 'kuraa-invite:…  or  maple guitar sunset',
     name: 'Name',

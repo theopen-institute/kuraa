@@ -283,6 +283,13 @@ export const shellStrings = {
     deleteWorkspaceAbout: 'For a workspace no one else is in: taken off all your computers, each folder moved to the Trash. Your personal backups of it are kept.',
     /** Leave this workspace… chosen by its owner when no one else is in it (0545): no one to hand it to. */
     leaveAlone: (name: string) => `No one else is in ${quote(name)}, so there is no one to leave it to. To be rid of it, use Delete this workspace…`,
+    /** Founding the workspace again in the place of an owner who lost their identity (0688). */
+    foundAgain: 'Found again…',
+    foundAgainTitle: 'If the owner lost their identity, found this workspace again with you in their place',
+    foundAgainAbout: 'For when the owner lost their identity and can no longer run the workspace. You leave it and your copy becomes the workspace founded again, with you its owner: its groups, permissions and spaces as they were. Send the others an invite link; each who opens it can continue there, with their place given back.',
+    foundAgainAsk: (name: string) => `Found ${quote(name)} again, in its owner’s place? Do this only if its owner lost their identity. You leave it, and your copy becomes the workspace founded again with you its owner. Everyone else stays in the old one until they open an invite link from you and choose to continue there; their places are given back as they come.`,
+    foundAgainButton: 'Found again',
+    foundAgainDone: 'Founded again. Invite the others under People: each who opens your link can continue here, with their place given back.',
     leaveWorkspace: 'Leave this workspace…',
     leaveTitle: 'Take yourself out of this workspace; everyone in it is told',
     leaveAbout: 'You are taken out, on all your computers, and everyone is told. You keep your copy; someone can invite you back.',

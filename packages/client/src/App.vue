@@ -713,7 +713,7 @@ async function openMatch(p: string, target: MatchTarget) {
 
 // Who may change each pane's file, its link outside the workspace, whether the workspace syncs with other devices:
 // whether a pane's document is shown or edited (paneAccess.ts).
-const { sharedWithDevices, sharedKnown, checkShared, loadAllAccess, linkOf, linkAct, readOnlyIn, readOnly } = usePaneAccess({
+const { sharedWithDevices, sharedKnown, youOwn, checkShared, loadAllAccess, linkOf, linkAct, readOnlyIn, readOnly } = usePaneAccess({
   api,
   savingBattery,
   ready,
@@ -1911,6 +1911,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :shown="shownPaths"
       :registry="hostRegistry"
       :shared="sharedWithDevices"
+      :you-own="youOwn"
       :feature-items="fh.fileMenu"
       :new-items="viewItems"
       :orders="orders"
@@ -2041,6 +2042,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       @invite="invite"
       @open-yours="(w) => void openYours(w)"
       @permissions="openPermissions"
+      @open-file="(p: string) => (fileByPath.has(p) ? select(p) : void refreshTree().then(() => select(p)))"
       @close="closeSettings"
     />
     <FolderPicker v-if="pickingFolder" :hub="hubApi" :title="S.openFolder.choose" @chosen="(p) => pickingFolder?.(p)" @cancel="pickingFolder?.(null)" />

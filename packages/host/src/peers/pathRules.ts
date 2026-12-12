@@ -85,6 +85,11 @@ export interface RulesInfo {
   /** This computer's key is held by a server, under rules 14, and its person's present key signs changes in their browser instead (0174, step 2). */
   present?: boolean;
   rules: { path: string; by: string[] }[];
+  /**
+   * The owner's alone (0687): the files they hold but their file list leaves out, as their audience does not hold
+   * them, each with who reads it in words.
+   */
+  notListed?: { path: string; readers: string }[];
   groups: { name: string; entries: { who: string; role: Role; name: string | null }[] }[];
   /** Every file's and folder's permission (0069): its path (null: private, not one this device knows), who may change it, who reads what is made there. */
   permissions: { path: string | null; private: boolean; write: string[] | null; read: string[] | null }[];
@@ -238,7 +243,6 @@ export class PathRules {
     if (!policy.founded || !me) throw new NotAllowed('Who reads what is for a workspace shared with other people, once it has a policy');
     if (!(await this.access(path)).canWrite) throw new NotAllowed('Only someone who may change this file says who reads it');
     const wanted = audience && this.cleanAudience(audience);
-    if (wanted) this.notYouAlone(wanted, me);
     const current = this.host.spaceOf(path);
     const folder = policy.readFor(path);
     let target: string | null;
@@ -255,12 +259,30 @@ export class PathRules {
   }
 
   /**
-   * No one makes something read by themselves alone (0110): the owner and the
-   * workspace's servers read everything, so it would not be; what is to be
-   * one's own alone is kept in a workspace one owns.
+   * A space for a new file read by its maker alone (0687: New private file): a space of its own, as a file's own
+   * audience makes one (0072), so people added to it later are added to it alone. The owner and the workspace's
+   * servers read it, as they read every space (0110); it is only kept out of the owner's file list.
    */
-  private notYouAlone(audience: string[], me: string): void {
-    if (audience.length === 1 && audience[0] === me) throw new NotAllowed('Choose who besides you reads it: what is only yours belongs in a workspace of your own (the owner reads everything in this one)');
+  async privateSpace(): Promise<string> {
+    const { policy, me } = await this.node.policy();
+    if (!policy.founded || !me) throw new NotAllowed('A private file is for a workspace shared with other people, once it has a policy');
+    return this.newSpace([me]);
+  }
+
+  /**
+   * The files of spaces whose audience does not hold this person (0687): the owner's (and a server's), who hold every
+   * space (0110) but see in their file list only what is theirs to read by its audience. Anyone else holds none.
+   */
+  async notListed(paths: readonly string[]): Promise<Set<string>> {
+    const { policy, me } = await this.node.policy();
+    const out = new Set<string>();
+    if (!policy.founded || !me) return out;
+    for (const path of paths) {
+      const space = this.host.spaceOf(path);
+      const audience = space ? policy.spaces.get(space)?.audience : undefined;
+      if (audience && !policy.audienceHolds(audience, me)) out.add(path);
+    }
+    return out;
   }
 
   /** An audience as the policy names one: sorted, each entry someone it can name. */
@@ -455,7 +477,6 @@ export class PathRules {
     const write = clean(change.write);
     const read = clean(change.read);
     for (const l of [write, read]) if (l && !l.every(isWriter)) throw new NotAllowed('Name people, groups or admins');
-    if (read) this.notYouAlone(read, me);
     if (write !== undefined || (folder && read !== undefined)) {
       if (!policy.isAdmin(me)) throw new NotAllowed('Only an admin of this workspace says who can change what, and who reads a folder');
       const own = policy.permAt(path);
@@ -584,6 +605,14 @@ export class PathRules {
       })),
       // Everyone sees them (every device holds the operations anyway); admins may make the one that lost again (0078).
       clashes: await clashWords(policy, await id.policyEntries(), (key) => id.personOfKey(key), names, me, shown),
+      // The owner's: what their file list leaves out (0687), to open from here.
+      ...(policy.founded && me && policy.owner === me ? { notListed: await this.notListedInWords(known.files, names, policy, me) } : {}),
     };
+  }
+
+  /** The files left out of this person's list (notListed), sorted, each with who reads it in words. */
+  private async notListedInWords(files: string[], names: Map<string, string>, policy: Policy, me: string): Promise<{ path: string; readers: string }[]> {
+    const left = [...(await this.notListed(files))].filter((p) => !p.endsWith('/.gitkeep')).sort();
+    return left.map((path) => ({ path, readers: readersWords(policy.spaces.get(this.host.spaceOf(path)!)?.audience ?? [], me, names, policy) }));
   }
 }

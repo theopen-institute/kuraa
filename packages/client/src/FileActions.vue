@@ -10,7 +10,8 @@ import { inAppFolder, type TypeRegistry } from '@kuraa-writer/kernel';
 import type { FeatureMenuItem, WindowMenuItem } from '@kuraa-writer/page-kit';
 import type { HostApi, TreeFile } from './api.js';
 import type { Notice } from './types.js';
-import { askConfirm, askText } from './ask.js';
+import { askConfirm, askConfirmChecked, askText } from './ask.js';
+import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 import { FileUndo, type FileStep } from './fileUndo.js';
 import { fileTypeChoices } from './tree.js';
 import { createdStamp, pathForTitle, slugify } from './filenames.js';
@@ -28,8 +29,10 @@ const props = defineProps<{
   shown?: string[];
   /** The document types this client opens; offered when creating a file. */
   registry: TypeRegistry;
-  /** The workspace is shared with other people's devices: Permissions… is offered (0066, 0067). */
+  /** The workspace is shared with other people's devices: Permissions… is offered (0066, 0067), and New private file (0687). */
   shared?: boolean;
+  /** This person owns the workspace (0110): New private file says nothing first, as it is theirs alone (0687). */
+  youOwn?: boolean;
   /** What features add to a file's menu (0082), after its own items. */
   featureItems?: (path: string) => ContextItem[];
   /** What the navigation views add to ＋ (0087), after New file and New folder. */
@@ -390,6 +393,32 @@ async function made(file: { path: string; type: string; title: string | null }) 
   const content = file.title && titled ? titled.write('', file.title) : '';
   emit('reveal', file.path);
   if (await act(() => props.api.createFile(file.path, content), file.path)) undoing.push(madeStep(S.fileUndo.newFile(file.title || nameOf(file.path)), file.path, false));
+}
+
+/** Whether New private file's notice was asked not to be shown again on this device (0687). */
+const PRIVATE_NOTICE_SEEN = 'kuraa.privateFileNoticeSeen';
+
+/**
+ * New private file (0687): a document of the default kind, in `folder`, made at once into a space its maker alone
+ * reads (the host's `private`), so nothing of it, not even its name, reaches the others. Anyone but the owner is told
+ * first, until they ask not to be, that the owner can still open it; who reads it is said beside it after, as always.
+ */
+async function newPrivate(folder: string) {
+  if (!(await mayMake(folder))) return;
+  const store = browserStorage().local;
+  if (!props.youOwn && store.get(PRIVATE_NOTICE_SEEN) !== '1') {
+    const said = await askConfirmChecked(S.readers.privateNotice, S.readers.privateCreate, S.readers.privateDontShow);
+    if (!said.yes) return;
+    if (said.checked) store.set(PRIVATE_NOTICE_SEEN, '1');
+  }
+  const type = typeChoices.value.find((t) => t.id === newType.value);
+  if (!type) return;
+  const path = pathForTitle(`${S.tree.untitledName} ${createdStamp(new Date())} ${freshLetters()}`, type.extension, folder ? `${folder}/` : '', paths.value);
+  emit('reveal', path);
+  if (await act(() => props.api.createFile(path, '', { private: true }), path)) {
+    undoing.push(madeStep(S.fileUndo.newFile(nameOf(path)), path, false));
+    emit('created', path);
+  }
 }
 
 async function newFolder(inside?: string) {
@@ -800,6 +829,8 @@ function menuItems(path: string, plus = false, may = true): ContextItem[] {
     // itself and a folder's ＋ make a document at once (0097). Each asks again as it is chosen, the rules perhaps changed.
     ...(may ? [
       { label: S.tree.newFileMenu(where), run: () => void newFile(folder), testid: 'context:new-file' },
+      // Read by you alone (0687), where others share the workspace.
+      ...(props.shared ? [{ label: S.tree.newPrivateMenu(where), run: () => void newPrivate(folder), testid: 'context:new-private-file' }] : []),
       { label: S.tree.newFolderMenu(where), run: () => void newFolder(folder), testid: 'context:new-folder' },
       // Files of their own (0209, 0297), as a drop on the folder adds them: where no component's item does it (0571).
       ...(addsFiles ? [] : [{ label: S.tree.addFilesMenu(where), run: () => emit('addFiles', folder), testid: 'context:add-files' }]),

@@ -399,6 +399,10 @@ const fileRoutes: Route[] = [
       const m = marks.files.get(f.path);
       if (m) Object.assign(f, m);
     }
+    // The owner holds every space (0110) but their list shows only what its audience gives them (0687): the rest are
+    // marked, kept from the list but known (a tab opened on one from Settings › Workspace stays).
+    const left = host.peers ? await host.peers.notListed(paths) : new Set<string>();
+    for (const f of files) if (left.has(f.path)) f.unlisted = true;
     // Folders in the order people arranged them (0093), by folder ('' for the top).
     const orders = Object.fromEntries(await readOrders(host.workspaceFiles, paths));
     send(res, 200, { files, folders: marks.folders, orders });
@@ -468,14 +472,17 @@ const fileRoutes: Route[] = [
   }),
 
   route('POST', '/api/files', async ({ host, req, res }) => {
-    const b = await readChecked(req, body({ path: given('path'), content: z.string().catch('') }));
+    const b = await readChecked(req, body({ path: given('path'), content: z.string().catch(''), private: z.boolean().optional().catch(undefined) }));
     const path = host.relPath(b.path);
     checkPortable(path);
     const abs = host.resolvePath(path);
     if (existsSync(abs)) throw new HttpError(409, 'File exists');
     const content = b.content;
-    // Made in a folder fewer read: into their space, never onto the workspace's own branch (0069).
-    const space = host.peers ? await host.peers.spaceForNew(path) : null;
+    // Private (0687): into a space of its own that its maker alone reads, made first, so nothing of it, not even its
+    // name, is on the workspace's own branch. Else made in a folder fewer read: into their space, never onto the
+    // workspace's own branch (0069). A workspace no one else shares is private as it is.
+    const peers = host.peers;
+    const space = peers ? (b.private ? await allowed(() => peers.privateSpace()) : await peers.spaceForNew(path)) : null;
     const commit = await host.serial(async () => {
       await host.requireWritable();
       // Written whole and committed, or not left there (0136).

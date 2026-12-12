@@ -32,6 +32,8 @@ export interface TreeEntry {
   of?: string;
   /** Why a file changed on this computer is not committed, so not synced (0373: larger than 50 MB, say), in words. */
   notSynced?: string;
+  /** The owner's (0687): a file of a space whose readers leave them out, held (0110) but kept from their list. */
+  unlisted?: true;
 }
 
 /** What the file list remembers of a file not open in a room: its title, conflicts and why it cannot open, with when it was read. */

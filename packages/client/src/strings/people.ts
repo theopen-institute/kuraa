@@ -244,7 +244,10 @@ export const peopleStrings = {
     readsEverything: (youOwn: boolean) => (youOwn ? 'As the workspace’s owner, you read everything in it.' : 'The workspace’s owner reads everything in it.'),
     /** Where groups are among those who may be chosen (0110): a group's readers are its admins' to say. */
     groupsAbout: 'A group’s readers are whoever its admins put in it.',
-    notYouAlone: 'Choose who reads it besides you. What is only yours belongs in a workspace of your own: the owner reads everything in this one.',
+    /** New private file (0687), the first time, for anyone but the owner: what it hides and what it does not. */
+    privateNotice: 'Only you will see this file in your list. The workspace’s owner can still open it, as they can open everything in the workspace.',
+    privateCreate: 'Create',
+    privateDontShow: 'Don’t show this again on this device',
     locked: 'Who reads it is for whoever chose that, or the workspace’s owner, to change.',
     chosen: 'These people and groups:',
     save: 'Save',
@@ -257,6 +260,10 @@ export const peopleStrings = {
     about: 'Who can read and change files and folders. Set them here, or from a file’s or folder’s Permissions… (right-click it). A file’s or folder’s own permissions count instead of those of the folders it is in, and the Default counts where none says otherwise.',
     change: 'Change…',
     private: 'A file or folder you cannot read',
+    /** The owner's (0687): files they hold that their file list leaves out, as those who read them do not include them. */
+    notListed: 'Not in your file list',
+    notListedAbout: 'Files whose readers don’t include you. As the workspace’s owner you can still open them; they are left out of your file list to keep it tidy.',
+    open: 'Open',
     says: (read: string[] | null, write: string[] | null) => [read ? `read by ${list(read)}` : '', write ? `changed by ${list(write)}` : ''].filter(Boolean).join('; '),
     setFor: 'Set permissions…',
     none: 'No file or folder has permissions of its own.',

@@ -21,7 +21,7 @@ import HelpTip from './HelpTip.vue';
 import ChangersSection from './ChangersSection.vue';
 
 const props = defineProps<{ api: HostApi }>();
-const emit = defineEmits<{ permissions: [path: string] }>();
+const emit = defineEmits<{ permissions: [path: string]; open: [path: string] }>();
 const rules = shallowRef<RulesInfo | null>(null);
 const people = shallowRef<PeopleInfo | null>(null);
 /** The group of the people chosen to change the workspace (0508): its own tile above, named in words, never by its name. */
@@ -132,6 +132,18 @@ function addToGroup(group: string, who: string, role: 'admin' | 'member') {
       <input v-model="newPath" :placeholder="S.rules.pathHint" spellcheck="false" data-testid="rule-path">
       <button type="submit" :disabled="!newPath.trim()" data-testid="rule-open">{{ S.rules.setFor }}</button>
     </form>
+  </section>
+
+  <!-- The owner's (0687): files whose readers leave them out, not in their file list, opened from here. -->
+  <section v-if="rules.notListed?.length" class="menu-section" data-testid="not-listed">
+    <h3>{{ S.rules.notListed }}<HelpTip :text="S.rules.notListedAbout" :about="S.rules.notListed" /></h3>
+    <ul class="menu-devices permissions-list">
+      <li v-for="f in rules.notListed" :key="f.path" :data-testid="`not-listed:${f.path}`">
+        <code class="device-who">{{ f.path }}</code>
+        <span class="device-state">{{ f.readers }}</span>
+        <button type="button" :data-testid="`open:${f.path}`" @click="emit('open', f.path)">{{ S.rules.open }}</button>
+      </li>
+    </ul>
   </section>
 
   <!-- Clashes (0078): shown, never settled silently; the one that lost made again on purpose. -->

@@ -1,9 +1,9 @@
 // pdf.js's viewer stylesheet, kept to the PDF view (0426 step 6): every selector of pdfjs-dist's `web/pdf_viewer.css`
 // put under the view's own class (`.format-pdf-view`), its `:root` that class itself, so that it styles nothing the
-// view does not draw (it once styled the sidebar's `.sidebar`), and the format's `styles` pass the seal's check (each
-// selector under one of its own classes, 0426 §3). Written to src/view/pdf-viewer.css, which the view's page half
-// imports as a string; run again when pdfjs-dist is updated (`node packages/format-pdf/scripts/viewer-css.mjs`), and
-// pdf-viewer-css.test.ts fails until it is.
+// view does not draw (it once styled the sidebar's `.sidebar`), and it passes the seal's check as the format's `styles`
+// do (each selector under one of its own classes, 0426 §3). Written to src/view/pdf-viewer.css, which the view imports
+// as a string and puts on the page with the first PDF shown (src/view/mount.ts, 0664); run again when pdfjs-dist is
+// updated (`node packages/format-pdf/scripts/viewer-css.mjs`), and pdf-viewer-css.test.ts fails until it is.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import process from 'node:process';

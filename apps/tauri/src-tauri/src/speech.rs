@@ -1,8 +1,9 @@
-// The system's voices, for reading aloud (decision 0254). On a Mac,
+// The system's voices, for reading aloud (decision 0254). On a Mac and an iPhone,
 // AVSpeechSynthesizer renders a passage to audio with its marks (which part of
 // the passage is heard when), rather than speaking it live: the page plays the
-// audio, seeks in it and changes its speed itself. Elsewhere none yet: the page
-// then speaks with the webview's Web Speech.
+// audio, or the app's own player does (player.rs, 0695), seeking in it and
+// changing its speed. Elsewhere none yet: the page then speaks with the
+// webview's Web Speech.
 //
 // The synthesizer calls back on the main thread, whichever thread asked, and
 // only while the main thread's run loop runs (the app's always does). So a
@@ -15,32 +16,33 @@
 
 use serde_json::Value;
 
-/// Whether the app offers the system's voices to the page (0369): a Mac's, from macOS 14, which renders with marks.
-#[cfg(not(target_os = "macos"))]
+/// Whether the app offers the system's voices to the page (0369): a Mac's from macOS 14, an iPhone's from iOS 17,
+/// which render with marks.
+#[cfg(not(any(target_os = "macos", target_os = "ios")))]
 pub fn offered() -> bool {
     false
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "ios")))]
 pub fn voices() -> Vec<Value> {
     Vec::new()
 }
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "ios")))]
 pub fn speak(_voice: &str, _text: &str) -> Result<Value, String> {
     Err("There are no system voices here.".into())
 }
 
-#[cfg(target_os = "macos")]
-pub use mac::{speak, voices};
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+pub use apple::{render, speak, voices, Rendered};
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "ios"))]
 pub fn offered() -> bool {
-    mac::can_render()
+    apple::can_render()
 }
 
-#[cfg(target_os = "macos")]
-mod mac {
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+mod apple {
     use super::Value;
     use base64::Engine;
     use block2::RcBlock;
@@ -61,9 +63,10 @@ mod mac {
     /// The most of a passage said at once, in UTF-16 units: the page asks for a sentence group at a time.
     const MOST: usize = 20_000;
 
-    /// Rendering with marks is macOS 14's (`writeUtterance:toBufferCallback:toMarkerCallback:`): before it, no voices are offered.
+    /// Rendering with marks is macOS 14's and iOS 17's (`writeUtterance:toBufferCallback:toMarkerCallback:`): before
+    /// them, no voices are offered.
     pub(super) fn can_render() -> bool {
-        available!(macos = 14.0)
+        available!(macos = 14.0, ios = 17.0)
     }
 
     /// What AVFAudio is asked, its Objective-C exception (if it throws one) an error.
@@ -211,12 +214,41 @@ mod mac {
         }
     }
 
+    /// A mark of a passage rendered: a word or a sentence, its range of the passage (UTF-16 units), at seconds from the
+    /// audio's start.
+    pub struct RenderedMark {
+        pub kind: &'static str,
+        pub from: usize,
+        pub to: usize,
+        pub at: f64,
+    }
+
+    /// A passage rendered: its audio, 16-bit mono at the voice's own sample rate, and its marks in order.
+    pub struct Rendered {
+        pub sample_rate: f64,
+        pub samples: Vec<i16>,
+        pub marks: Vec<RenderedMark>,
+    }
+
     /// A passage said by a voice, rendered: its audio (16-bit PCM, mono, base64) at the voice's own sample rate, and its
     /// word and sentence marks as ranges of the passage in UTF-16 units (as the page's strings count), at seconds from
     /// the start. Not on the main thread: it waits for the main thread's callbacks.
     pub fn speak(voice: &str, text: &str) -> Result<Value, String> {
+        let r = render(voice, text)?;
+        let marks: Vec<Value> = r.marks.iter().map(|m| json!({ "from": m.from, "to": m.to, "at": m.at, "kind": m.kind })).collect();
+        let bytes: Vec<u8> = r.samples.iter().flat_map(|s| s.to_le_bytes()).collect();
+        Ok(json!({
+            "sampleRate": r.sample_rate,
+            "audio": base64::engine::general_purpose::STANDARD.encode(bytes),
+            "marks": marks,
+        }))
+    }
+
+    /// A passage rendered by a voice, as `speak` says it, its audio as samples (the app's player's, 0695). Not on the
+    /// main thread.
+    pub fn render(voice: &str, text: &str) -> Result<Rendered, String> {
         if !can_render() {
-            return Err("The system's voices need macOS 14 or later.".into());
+            return Err("The system's voices need macOS 14 or iOS 17, or later.".into());
         }
         if MainThreadMarker::new().is_some() {
             return Err("A passage is not said on the main thread.".into());
@@ -276,17 +308,12 @@ mod mac {
             return Err("The voice said nothing.".into());
         }
         let per_frame = heard.bytes_per_frame.max(1);
-        let marks: Vec<Value> = heard
+        let marks = heard
             .marks
             .iter()
             .filter(|m| m.from <= m.to && m.to <= units)
-            .map(|m| json!({ "from": m.from, "to": m.to, "at": (m.chunk + m.offset / per_frame) as f64 / heard.sample_rate, "kind": m.kind }))
+            .map(|m| RenderedMark { kind: m.kind, from: m.from, to: m.to, at: (m.chunk + m.offset / per_frame) as f64 / heard.sample_rate })
             .collect();
-        let bytes: Vec<u8> = heard.samples.iter().flat_map(|s| s.to_le_bytes()).collect();
-        Ok(json!({
-            "sampleRate": heard.sample_rate,
-            "audio": base64::engine::general_purpose::STANDARD.encode(bytes),
-            "marks": marks,
-        }))
+        Ok(Rendered { sample_rate: heard.sample_rate, samples: heard.samples, marks })
     }
 }

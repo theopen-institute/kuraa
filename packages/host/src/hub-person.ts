@@ -42,6 +42,10 @@ export interface HubPersonPort {
   deviceName(): Promise<{ name: string; chosen: boolean }>;
   /** Where new workspaces go, following the person's name where it does (0402). */
   rootFollowsPerson(): void;
+  /** The server keeping your identity kept among your servers, and handed your workspaces (0697), in the background. */
+  accountServer(): void;
+  /** The server keeping your identity, by name, where it gives you a workspace to keep (0698). */
+  keptBy(workspace: string): Promise<string | null>;
   log(m: string): void;
 }
 
@@ -103,6 +107,8 @@ export class HubPerson {
     youSource: async () => (await this.p.you()?.source()) ?? null,
     youJoin: async (src) => this.p.you()?.join(src),
     deviceName: async () => (await this.p.deviceName()).name,
+    accountServer: () => this.p.accountServer(),
+    keptBy: (workspace) => this.p.keptBy(workspace),
   };
 
   /**

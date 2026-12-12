@@ -285,6 +285,13 @@ export interface FeatureChoices {
   workspace?: Readonly<Record<string, boolean>>;
   /** A person's features set otherwise on this device (0657), over the workspace's and your default. */
   here?: Readonly<Record<string, boolean>>;
+  /**
+   * What the server keeping your identity sets for you (0699): a component on or off at first, under your own switch;
+   * or always (`fixed`), over every switch of yours, which is then not offered.
+   */
+  server?: Readonly<Record<string, Readonly<{ on: boolean; fixed: boolean }>>>;
+  /** That server's name, to say where a switch is not offered. */
+  serverName?: string;
 }
 export const NO_CHOICES: FeatureChoices = { person: {}, device: {} };
 
@@ -297,12 +304,29 @@ export function chosenOn(status: Pick<FeatureStatus, 'id' | 'scope' | 'onByDefau
   const scope = status.scope ?? 'workspace';
   if (scope === 'workspace') return true;
   const id = switchedAs(status);
-  if (scope === 'person') return choices.here?.[id] ?? choices.workspace?.[id] ?? defaultOn(status, choices);
+  if (scope === 'person') {
+    const fixed = fixedOn(status, choices);
+    return fixed ?? choices.here?.[id] ?? choices.workspace?.[id] ?? defaultOn(status, choices);
+  }
   return choices.device[id] ?? status.onByDefault === true;
 }
 
-/** A person's feature as your default has it (0657): the switch in Settings › Components' list, before any exception. */
-export const defaultOn = (status: Pick<FeatureStatus, 'id' | 'onByDefault' | 'listedWith'>, choices: FeatureChoices): boolean => choices.person[switchedAs(status)] ?? status.onByDefault === true;
+/**
+ * A person's feature as your default has it (0657): the switch in Settings › Components' list, before any exception;
+ * where you never switched it, as the server keeping your identity sets it (0699), else as its manifest says. Always
+ * as that server sets it, where it fixed it.
+ */
+export const defaultOn = (status: Pick<FeatureStatus, 'id' | 'onByDefault' | 'listedWith'>, choices: FeatureChoices): boolean => {
+  const id = switchedAs(status);
+  const set = choices.server?.[id];
+  return (set?.fixed ? set.on : undefined) ?? choices.person[id] ?? set?.on ?? status.onByDefault === true;
+};
+
+/** A person's feature the server keeping your identity set always on or off (0699): how; null where it did not. */
+export const fixedOn = (status: Pick<FeatureStatus, 'id' | 'listedWith'>, choices: FeatureChoices): boolean | null => {
+  const set = choices.server?.[switchedAs(status)];
+  return set?.fixed ? set.on : null;
+};
 
 /**
  * The id a feature's choice is kept under (0667): the feature it is listed with, where its manifest names one

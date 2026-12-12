@@ -31,6 +31,8 @@ import proxyaddr from 'proxy-addr';
 import type { Passkey, Seats, SeatEntry, Session } from './seats.js';
 import type { PushRelay } from './push.js';
 import { AccountRefused, type Account, type Accounts } from './accounts.js';
+import type { GivenWorkspaces } from './given.js';
+import type { ForPeople } from './forPeople.js';
 import { SESSION_MOST_MS } from './seats.js';
 
 export interface WebOptions {
@@ -66,6 +68,10 @@ export interface WebOptions {
   push?: PushRelay | null;
   /** Accounts (0611), where whoever runs the server offers them: `/auth/api/account/…`. */
   accounts?: Accounts | null;
+  /** The workspaces it gives its accounts' people (0698), with them. */
+  given?: GivenWorkspaces | null;
+  /** What it sets for its accounts' people (0699), told them with the workspaces given them. */
+  forPeople?: ForPeople | null;
   log?: (m: string) => void;
 }
 
@@ -304,6 +310,20 @@ export class Web {
           return send(res, 200, await accounts.signIn(body));
         case '/you':
           return send(res, 200, await accounts.keepYou(body));
+        // A device of the account's person (0698): the workspaces given them, each a link bound to its key, or that they are in.
+        // Asked with `wait` and `since` (the digest of its last answer), held until there is something new for it.
+        case '/given': {
+          const account = await accounts.deviceAsking(body);
+          const given = this.o.given;
+          if (!given) return send(res, 200, { given: [], digest: '' });
+          const of = account.person;
+          const member = async (ws: string) => (await this.o.server.workspacesOf(of)).some((w) => w.workspace === ws);
+          // With what the server sets for them (0699): one answer, held until either changes.
+          const forPeople = this.o.forPeople;
+          const answer = async () => ({ given: await given.forPerson(of, account.email, body.key as string, member), ...(forPeople ? { sets: await forPeople.forYou() } : {}) });
+          const ask = (signal?: AbortSignal) => given.heldForPerson(answer, { since: body.since, wait: body.wait, signal }).then((r) => ({ ...r.v, digest: r.digest }));
+          return typeof body.wait === 'number' && body.wait > 0 ? held(res, ask) : send(res, 200, await ask());
+        }
         case '/move-in/start':
           return send(res, 200, await accounts.moveInStart(body));
         case '/move-in/finish':
@@ -1258,6 +1278,31 @@ function send(res: ServerResponse, status: number, body: unknown): void {
   const text = JSON.stringify(body);
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'content-length': Buffer.byteLength(text) });
   res.end(text);
+}
+
+/** How often a held answer says it is still there: a proxy (nginx's is 60 seconds) drops a connection silent for longer. */
+const HELD_BEAT_MS = 25_000;
+
+/**
+ * An answer held until there is something to say (0698): its status and headers at once, then a space every so often
+ * (JSON allows them before it), then the answer. Asked no more once the asker has gone. A failure while held is said in
+ * the body, as `{ error }`, its status already sent.
+ */
+async function held(res: ServerResponse, answer: (signal: AbortSignal) => Promise<unknown>): Promise<void> {
+  const gone = new AbortController();
+  res.on('close', () => gone.abort());
+  res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-accel-buffering': 'no' });
+  res.write(' ');
+  const beat = setInterval(() => res.write(' '), HELD_BEAT_MS);
+  beat.unref?.();
+  try {
+    const v = await answer(gone.signal);
+    if (!gone.signal.aborted) res.end(JSON.stringify(v));
+  } catch (e) {
+    if (!gone.signal.aborted) res.end(JSON.stringify({ error: (e as Error).message }));
+  } finally {
+    clearInterval(beat);
+  }
 }
 
 /** A JSON body, of at most 256 KiB: `{}` for none, refused for anything else. */

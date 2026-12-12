@@ -22,6 +22,7 @@ import type { PageYou } from '@kuraa-writer/page-kit';
 import { differences, layered, routed, type Differences, type YouPlace } from './youLayers.js';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 import { ApiError, type HubApi, type YouSettings } from './api.js';
+import type { SetBy } from './hubApi.js';
 
 export interface YouOptions {
   /** The hub the page uses, and whether its person is the page's (its owner, 0047). */
@@ -113,6 +114,8 @@ export function useYou(o: YouOptions) {
   const kept = ref(false);
   /** The hub only reads them (0582): changes stay in this browser (`readHere`). */
   const readOnly = ref(false);
+  /** What the server keeping your identity sets for you (0699), as the hub says with them: laid over them as drawn. */
+  const setBy = shallowRef<SetBy | null>(null);
   let readHere: YouSettings = loadReadHere();
   /** This device's overrides (Only on this device). */
   const here = ref<YouSettings>(loadHere());
@@ -212,6 +215,7 @@ export function useYou(o: YouOptions) {
       }
       kept.value = true;
       readOnly.value = r.readOnly;
+      if (JSON.stringify(r.setBy) !== JSON.stringify(setBy.value)) setBy.value = r.setBy;
       // Asked before a change made here: older than it, so not shown (it would undo the change until the next).
       if (n < newestChange) return;
       take(r.readOnly ? withChange(r.settings, readHere) : withUnanswered(r.settings));
@@ -390,7 +394,7 @@ export function useYou(o: YouOptions) {
     told(ids);
   });
 
-  return { kept, readOnly, here, everywhere, load, change, setHere, featureSettings, setFeatureSettings, onFeatureSettings, featureAt, setFeatureAt, resetFeatureAt, featureSet, placeYou, featuresHere };
+  return { kept, readOnly, setBy, here, everywhere, load, change, setHere, featureSettings, setFeatureSettings, onFeatureSettings, featureAt, setFeatureAt, resetFeatureAt, featureSet, placeYou, featuresHere };
 }
 
 /** Changes made in this browser while the hub only reads your settings (0582), as kept. */

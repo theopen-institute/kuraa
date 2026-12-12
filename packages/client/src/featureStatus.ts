@@ -23,6 +23,8 @@ export interface FeatureStatusOptions {
   device?: DeviceFeatures;
   /** The open workspace, as a person's exceptions name it (0657): its id where it syncs, else its id on the hub's list. */
   workspaceKey?: () => string | null;
+  /** What the server keeping your identity sets for you (0699): its components, on or off, at first or always. */
+  serverSets?: () => { name: string; components: NonNullable<FeatureChoices['server']> } | undefined;
   person(): Person;
   notify(text: string, kind?: 'info' | 'warn', options?: { document?: boolean }): void;
 }
@@ -44,7 +46,8 @@ export function useFeatureStatus(o: FeatureStatusOptions) {
   /** Which features for you and for this device are switched on or off: your default, and its exceptions where you are now. */
   const choices = computed((): FeatureChoices => {
     const key = o.workspaceKey?.() ?? null;
-    return { person: personChosen.value, device: o.device?.choices() ?? {}, workspace: (key && personIn.value[key]) || {}, here: personHere.value };
+    const set = o.serverSets?.();
+    return { person: personChosen.value, device: o.device?.choices() ?? {}, workspace: (key && personIn.value[key]) || {}, here: personHere.value, ...(set ? { server: set.components, serverName: set.name } : {}) };
   });
   /** How the features for you and for this device stand with no workspace open, as the hub says (0417 §10). */
   const scopedStatus = shallowRef<FeatureStatus[]>([]);

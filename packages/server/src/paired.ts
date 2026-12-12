@@ -11,15 +11,21 @@
 //   restarted and a workspace let go of by its owner (changing them, and letting one go, as their identity).
 // - Its name as it is now, beside each answer (0645): what its line would carry, a new name taking effect as it starts.
 // - Its accounts (0642): listed to its owner and admins; someone invited by its owner, as their identity.
+// - The workspaces of its accounts' people (0697), where it keeps them: each handed by its person, as an owner's or an
+//   admin's is, by a link for a server that person granted (the workspace's owner's, which its devices check).
+// - The workspaces it gives its accounts' people (0698, given.ts): listed, given, given more links and no longer given by
+//   its owner and admins; an invitation may give its address some of them.
 // - No one paired: it takes workspaces by `server join` alone, run from its shell, as it always did.
 import { randomBytes } from 'node:crypto';
 import { rm } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join } from 'node:path';
-import { pairingWords, serverAdds, type AddAnswer, type AddRequest, type CheckedIdentity, type KeyPair, type OfferEnd, type PairOffer, type ServerAbout, type ServerPeopleRole } from '@kuraa-writer/host';
+import { pairingWords, readInviteLink, serverAdds, type AddAnswer, type AddRequest, type CheckedIdentity, type KeyPair, type OfferEnd, type PairOffer, type ServerAbout, type ServerPeopleRole } from '@kuraa-writer/host';
 import { CLAIM_MS, ServerPeople, type ClaimRole, type PeopleShown } from './people.js';
 import type { ServerSettingsFile } from './settings.js';
 import type { Accounts } from './accounts.js';
+import { GivenRefused, type GivenWorkspaces } from './given.js';
+import { ForPeopleRefused, type ForPeople } from './forPeople.js';
 
 export interface PairedOptions {
   /** The server's folder: people.json kept there. */
@@ -49,6 +55,12 @@ export interface PairedOptions {
   leave?: (workspace: string) => Promise<void>;
   /** Its accounts (0611), where its web side keeps them as it runs: listed, and people invited (0642). */
   accounts?: () => Accounts | null;
+  /** The workspaces it gives its accounts' people (0698), where it keeps accounts as it runs. */
+  given?: () => GivenWorkspaces | null;
+  /** What it sets for its accounts' people (0699), where it keeps accounts as it runs. */
+  forPeople?: () => ForPeople | null;
+  /** Of the workspaces named (their own ids), how many it holds and the room they take: for 0699's limits. */
+  heldOf?: (workspaces: string[]) => Promise<{ count: number; bytes: number }>;
   log?: (m: string) => void;
 }
 
@@ -254,9 +266,19 @@ export class Paired {
     }
     const role = this.people.roleOf(me.id);
     if (r.t !== 'add') return this.answerAs(r, me, role);
-    if (!role) return { t: 'refused', message: NO_ROLE };
-    if (!r.link.trim().startsWith('kuraa-invite:')) return { t: 'refused', message: 'that is not an invite link' };
-    this.o.log?.(`people: a workspace handed over by ${me.name}, its ${role}${r.by ? `, from ${r.by}` : ''}`);
+    if (!r.link.trim().startsWith('kuraa-invite:')) return role ? { t: 'refused', message: 'that is not an invite link' } : { t: 'refused', message: NO_ROLE };
+    const as = role ?? (await this.byAccount(r.link.trim(), me));
+    if (!as) return { t: 'refused', message: NO_ROLE };
+    if (typeof as === 'object') return { t: 'refused', message: as.refused };
+    // Kept for a person with an account (0697): within what it keeps for each (0699), and remembered as theirs.
+    const forPeople = as === 'account' ? this.o.forPeople?.() : null;
+    if (forPeople) {
+      const why = await forPeople.refusal(me.id, this.o.heldOf ?? (async () => ({ count: 0, bytes: 0 })));
+      if (why) return { t: 'refused', message: why };
+      const ws = await readInviteLink(r.link.trim()).then((l) => l.workspace.id, () => null);
+      if (ws) await forPeople.keptFor(ws, me.id);
+    }
+    this.o.log?.(`people: a workspace handed over by ${me.name}, ${as === 'account' ? 'whose identity it keeps' : `its ${as}`}${r.by ? `, from ${r.by}` : ''}`);
     const joining = this.o.join(r.link.trim());
     const quick = await Promise.race([
       joining.then(() => null, (e: Error) => e),
@@ -265,6 +287,21 @@ export class Paired {
     if (quick instanceof Error) return { t: 'refused', message: quick.message };
     if (quick === 'slow') joining.catch((e: Error) => this.o.log?.(`people: a workspace handed over did not join: ${e.message}`));
     return { t: 'joining' };
+  }
+
+  /**
+   * A workspace handed over by someone with no role here (0697): taken where the server keeps their identity and the
+   * workspaces of its accounts' people, and the link for a server was granted by them (their identity's key, or a device
+   * of theirs it vouched for), so it is for a workspace they own (the workspace's devices let a server in only by its
+   * owner's link). Null where they have no account here, or it keeps no workspaces of its accounts'.
+   */
+  private async byAccount(link: string, me: CheckedIdentity): Promise<'account' | { refused: string } | null> {
+    const a = this.o.accounts?.();
+    if (!a?.keepsWorkspaces || !(await a.holds(me.id))) return null;
+    const grant = await readInviteLink(link).then((l) => l.grant, () => undefined);
+    if (grant?.role !== 'server') return { refused: 'that is not an invite link for a server' };
+    if (!(await a.keyOf(me.id, grant.granter))) return { refused: 'this server keeps the workspaces you own: that link was made by someone else' };
+    return 'account';
   }
 
   /** The rest, each as an identity: a claim honoured; the people listed; anyone leaving; the owner's acts. */
@@ -289,6 +326,37 @@ export class Paired {
       const a = this.o.accounts();
       if (!a) return { t: 'accounts', accounts: { on: false, byInvitation: false, accounts: [], invitations: [] } };
       return { t: 'accounts', accounts: { on: true, byInvitation: a.offered.byInvitation, accounts: await a.list(), invitations: await a.invitations() } };
+    }
+    // The workspaces it gives its accounts' people (0698): its owner's and admins' alike, as who runs it sets them.
+    if (r.t === 'given' || r.t === 'give' || r.t === 'give-links' || r.t === 'ungive') {
+      const g = this.o.given?.();
+      if (!g) return { t: 'refused', message: this.o.given ? 'accounts are not on here as it runs: turn them on in its settings, and restart it' : NOT_HERE };
+      try {
+        if (r.t === 'given') {
+          const h = await g.listHeld({ since: r.since, wait: r.wait });
+          return { t: 'given', given: h.v, digest: h.digest };
+        }
+        if (r.t === 'ungive') return { t: 'ungiven', ...(await g.ungive(r.workspace)) };
+        if (r.t === 'give') await g.give(r, { id: me.id, name: me.name });
+        else await g.addLinks(r.workspace, r.links);
+        return { t: 'given', given: await g.list() };
+      } catch (e) {
+        if (e instanceof GivenRefused) return { t: 'refused', message: e.message };
+        throw e;
+      }
+    }
+    // What it sets for its people (0699): shown its owner and admins; changed by its owner alone.
+    if (r.t === 'for-people' || r.t === 'set-for-people') {
+      const f = this.o.forPeople?.();
+      if (!f) return { t: 'refused', message: this.o.forPeople ? 'accounts are not on here as it runs: turn them on in its settings, and restart it' : NOT_HERE };
+      if (r.t === 'for-people') return { t: 'for-people', forPeople: await f.shown() };
+      if (role !== 'owner') return { t: 'refused', message: 'only the server’s owner may do that' };
+      try {
+        return { t: 'for-people', forPeople: await f.set(r, { id: me.id, name: me.name }) };
+      } catch (e) {
+        if (e instanceof ForPeopleRefused) return { t: 'refused', message: e.message };
+        throw e;
+      }
     }
     // Anyone may leave (0456: the owner too, leaving the server with none); the rest is the owner's.
     if (r.t === 'remove-admin' && r.id === me.id) {
@@ -315,7 +383,12 @@ export class Paired {
       if (!a) return { t: 'refused', message: this.o.accounts ? 'accounts are not on here as it runs: turn them on in its settings, and restart it' : NOT_HERE };
       if (r.t === 'cancel-invite') return (await a.cancelInvitation(r.email)).cancelled ? { t: 'done' } : { t: 'refused', message: 'no invitation to that address' };
       const by = { id: me.id, name: me.name };
-      return { t: 'invited', invitation: r.t === 'invite' ? await a.invite({ email: r.email, name: r.name }, by) : await a.resendInvitation(r.email, by) };
+      // Workspaces given here, given this address too (0698): named in the mail, and given as its account is made.
+      const given = r.t === 'invite' && r.workspaces?.length ? this.o.given?.() : null;
+      const brings = given ? (await given.list()).filter((w) => r.t === 'invite' && r.workspaces?.includes(w.workspace)) : [];
+      const invitation = r.t === 'invite' ? await a.invite({ email: r.email, name: r.name }, by, brings.map((w) => w.name)) : await a.resendInvitation(r.email, by);
+      if (given && brings.length) await given.addEmail(brings.map((w) => w.workspace), invitation.email);
+      return { t: 'invited', invitation };
     }
     // How it runs (0638): the owner's.
     if (r.t === 'leave') {

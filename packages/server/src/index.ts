@@ -28,9 +28,11 @@ import { standardTypes } from '@kuraa-writer/formats';
 import { standardFormatManifests, standardFormatServices } from '@kuraa-writer/formats/host';
 import { standardLanguages } from '@kuraa-writer/language-en';
 import { nodeFeatures, nodeManifests } from '@kuraa-writer/run-components';
-import { isLoopback, keptKey, lockForProcess, processAlive, startHub, writePrivate, type KeyPair, type PeerOptions, type RunningHub } from '@kuraa-writer/host';
+import { isLoopback, keptKey, lockForProcess, processAlive, serverAdds, startHub, writePrivate, type KeyPair, type PeerOptions, type RunningHub } from '@kuraa-writer/host';
 import { Seats } from './seats.js';
 import { Paired } from './paired.js';
+import { GivenWorkspaces } from './given.js';
+import { ForPeople } from './forPeople.js';
 import type { PeopleShown } from './people.js';
 export type { PeopleShown } from './people.js';
 export { Seats, type SeatEntry, type Passkey, type Session } from './seats.js';
@@ -144,7 +146,7 @@ export interface WebSideOptions {
    * passkey made on its page (0643). Mail by SMTP (`--smtp`, `--mail-from`), or a test's mailer; addresses only at `domains`
    * (`--account-domains`), or any.
    */
-  accounts?: { smtp?: string; mailFrom?: string; domains?: string[]; mailer?: Mailer; /** Only those its owner invites (0642). */ byInvitation?: boolean };
+  accounts?: { smtp?: string; mailFrom?: string; domains?: string[]; mailer?: Mailer; /** Only those its owner invites (0642). */ byInvitation?: boolean; /** Their workspaces kept here too (0697). */ keepWorkspaces?: boolean };
   /** Tests: how pushes are sent, in place of Apple's service. */
   pushSender?: PushSender;
   /** Tests: how soon a seat stops unused, and its hosts' timings. */
@@ -298,9 +300,21 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
   });
   // Its accounts (0611), where its web side keeps them: made below, asked of by its owner and admins (0642).
   let accounts: Accounts | null = null;
+  // The workspaces it gives its accounts' people (0698), with them; and what it sets for them (0699).
+  let given: GivenWorkspaces | null = null;
+  let forPeople: ForPeople | null = null;
   const paired = new Paired({
     settings,
     accounts: () => accounts,
+    given: () => given,
+    forPeople: () => forPeople,
+    // Of the workspaces named (their own ids), those it holds and is in, and the room they take (0699's limits).
+    heldOf: async (ids) => {
+      const want = new Set(ids);
+      const here = new Set(hub.hub.list().filter((w) => w.workspace && want.has(w.workspace)).map((w) => w.id));
+      const held = (await part.status()).filter((w) => here.has(w.id) && w.in);
+      return { count: held.length, bytes: held.reduce((n, w) => n + (w.bytes ?? 0), 0) };
+    },
     about: async () => ({
       release: o.version ?? null,
       started: part.started,
@@ -368,10 +382,22 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
           mail = smtp;
           send = smtp.send;
         }
-        accounts = new Accounts({ file: join(data, 'accounts.json'), mail: send, serverKey: key, name, origin, domains: a.domains, ...(a.byInvitation ? { byInvitation: true } : {}), log: o.log });
-        o.log?.(`web: accounts are on${a.domains?.length ? `, for addresses at ${a.domains.join(', ')}` : ''}${a.byInvitation ? ', by invitation alone' : ''}: identities kept here, in its control`);
+        // Their workspaces kept here too (0697): said to the app with where this server listens for them.
+        const at = (await serverAdds()).addKeyPair(signing.secretKey).publicKey.toString('hex');
+        const keepsAt = a.keepWorkspaces ? at : undefined;
+        accounts = new Accounts({ file: join(data, 'accounts.json'), mail: send, serverKey: key, name, origin, domains: a.domains, ...(a.byInvitation ? { byInvitation: true } : {}), ...(keepsAt ? { keepsAt } : {}), at, log: o.log });
+        const kept = accounts;
+        given = new GivenWorkspaces({
+          file: join(data, 'given.json'), log: o.log,
+          // Those with an account here a workspace is newly given, told by mail (0698), unless they are in it already.
+          told: (g) => void kept.tellGiven(g, async (person) => (await hub.hub.workspacesOf(person)).some((w) => w.workspace === g.workspace))
+            .catch((e: Error) => o.log?.(`accounts: not told of a workspace given: ${e.message}`)),
+        });
+        const told = given;
+        forPeople = new ForPeople({ file: join(data, 'for-people.json'), log: o.log, changed: () => told.changed() });
+        o.log?.(`web: accounts are on${a.domains?.length ? `, for addresses at ${a.domains.join(', ')}` : ''}${a.byInvitation ? ', by invitation alone' : ''}${keepsAt ? ', their workspaces kept here too' : ''}: identities kept here, in its control`);
       }
-      site = new Web({ accounts, push: relay, domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, seats, server: hub.hub, serverKey: key, secret: createHash('sha256').update('kuraa-web\0').update(signing.secretKey).digest(), name, release: o.version ?? null, log: o.log });
+      site = new Web({ accounts, given, forPeople, push: relay, domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, seats, server: hub.hub, serverKey: key, secret: createHash('sha256').update('kuraa-web\0').update(signing.secretKey).digest(), name, release: o.version ?? null, log: o.log });
       const at = await site.start();
       certs?.onChange((tls) => site!.setTls(tls));
       web = { origin, url: `${certs ? 'https' : 'http'}://${isLoopback(host) || host === '::' || host === '0.0.0.0' ? 'localhost' : host}:${at.port}`, seats, web: site };

@@ -134,7 +134,7 @@ to its owner and its admins:
 - **Its settings**, which its owner changes: its **name** (in pairing words, on its sign-in page and in the app, on
   its row once it restarts with it; by default its domain or the computer's name), how many **days** it keeps a workspace it was taken out of (7), whether it
   **updates itself**, what **seats** may keep (people's personal backups, their credentials), and **accounts** with
-  their mail: on or off, the addresses allowed, the address mail is sent from, and the mail server (host, port, user,
+  their mail: on or off, the addresses allowed, whether their people's workspaces are kept there too, the address mail is sent from, and the mail server (host, port, user,
   password, TLS from the start). **Send a test mail** tries the mail server saved. Any mail server that takes SMTP will
   do, such as Mailgun's, SendGrid's, Postmark's or Amazon SES's.
 - **How it stands**: the release it runs, since when, its free disk, and each workspace it holds (devices connected,
@@ -145,12 +145,13 @@ to its owner and its admins:
   owner (below).
 
 A setting is saved in `settings.json` in the server's folder and takes effect **when the server restarts**: the panel
-says which are waiting, with **Restart…** where a service runs it (it waits for a workspace it is copying, and the
-service starts it again); started by hand, restart it where it runs. Changing settings and letting a workspace go need
+says which are waiting, beside **Save**, with **Restart…** where a service runs it (it waits for a workspace it is
+copying, and the service starts it again; the panel says it is restarting until the server is back, then that its
+settings are in effect); started by hand, restart it where it runs. Changing settings and letting a workspace go need
 the device keeping your identity, as making admins does; seeing them, the test mail and restarting do not.
 
 **The command line wins.** A setting given by a flag (`--name`, `--keep-removed-days`, `--no-seat-backups`,
-`--no-seat-credentials`, or `--accounts` with its `--smtp`, `--mail-from`, `--account-domains` and `--accounts-by-invitation`) is shown as set
+`--no-seat-credentials`, or `--accounts` with its `--smtp`, `--mail-from`, `--account-domains`, `--accounts-by-invitation` and `--accounts-keep-workspaces`) is shown as set
 there and not changed from the app. Updating itself is the other way about: it is offered in the app only where its
 service was installed with `--auto-update`, and the app can turn it off there (and on again). Its ports, addresses,
 certificates and folder are the command line's alone: nothing set from the app can keep it from starting, and accounts
@@ -266,7 +267,7 @@ people (or set from the app); `--acme-staging`, Let's Encrypt's service for tryi
 
 ### Accounts: an email address and a passkey
 
-*Decisions [0611](../decisions/0611-server-held-identities.md) and [0643](../decisions/0643-passkeys-not-passwords.md).*
+*Decisions [0611](../decisions/0611-server-held-identities.md), [0643](../decisions/0643-passkeys-not-passwords.md) and [0694](../decisions/0694-six-digit-codes.md).*
 With `--accounts`, a server with a web side keeps accounts, and the identities of the people who choose one: **in the
 server's control**, beside the usual way of keeping your identity on a device of your own. There are no passwords: an
 account signs in by a **passkey**, made and used on the server's own page (`/auth/app`), as a passkey belongs to the
@@ -275,7 +276,9 @@ welcome), which opens that page: their email address, proved by a passcode the s
 server makes their identity and holds its key, and each device they sign in on is vouched for by it. Whatever the app
 asks to do as the account (sign in, lend the identity's key for an act, move it, change its address) is approved there
 with the passkey; the page sends a code back to the app that asked (or shows it to type), which only that app can use.
-A lost passkey is replaced by a passcode to the address. Nothing changes for a server without `--accounts`.
+A lost passkey is replaced by a passcode to the address. Passcodes and the page's codes are six digits; a passcode
+works for ten minutes and five tries, and after ten wrong passcodes in a day an address gets none until the next day
+(its passkey still signs in). Nothing changes for a server without `--accounts`.
 
 ```sh
 KURAA_SMTP='smtp://kuraa%40example.org:app-password@mail.example.org:587' \
@@ -295,9 +298,44 @@ people the owner invites** set in Accounts (or `--accounts-by-invitation`), no o
 address not invited is mailed that accounts are by invitation.
 
 **The invitation's link** opens the server's page, where the person gives their name and makes their account with a
-passkey on that device; then **Open Kuraa** takes them to *Sign in with a server account…* with the server's address
-filled in (or, once a workspace there has them in, they sign in in the browser). A passcode's mail has no link: the
-passcode is typed on the page that asked for it.
+passkey on that device, before Kuraa is on their computer if it is not yet; then **Get Kuraa**, and **Open Kuraa**, which
+takes them to *Sign in with a server account…* with the server's address filled in (or, once a workspace there has them
+in, they sign in in the browser). The mail says these steps, and the link keeps working: opened again once the account
+is made, it says so, with the same two buttons. A passcode's mail has no link: the passcode is typed on the page that
+asked for it.
+
+**Their workspaces kept there too** ([0697](../decisions/0697-a-server-keeps-its-accounts-workspaces.md)): with **Keep
+the workspaces of people with accounts** set in Accounts (or `--accounts-keep-workspaces`), each person with an account
+there has every workspace they own kept on the server, as its owner's are, without being its owner or an admin. Their
+app lists the server under Your servers as *keeps your identity* and hands it each workspace they own that syncs, once:
+a workspace they take it out of is not handed again (Add a server… adds it back by hand), and unticking *New workspaces*
+there hands it no more. The server takes only workspaces the person owns, by a link one of their devices made.
+
+**Workspaces given** ([0698](../decisions/0698-workspaces-a-server-gives.md)): under **Workspaces given**, below People
+with accounts, the server's owner or an admin who is also an admin of a workspace on their computer chooses **Give a
+workspace…**: the workspace, the domains whose addresses are given it (`example.org`), addresses besides, and whether
+**They may not leave it**. Left without domains or addresses, it is given only to people invited with it: **Add a
+person…** then ticks the workspaces given that they are given. Each person's Kuraa joins it as a member as they first
+sign in to the server, and, once signed in, within seconds of its being given while Kuraa is open (it keeps a question
+open to the server, except while the computer saves its battery or data; otherwise hourly); one they leave, or an admin
+takes them out of, is not joined again. People with an account whom a workspace is newly given are told by mail. Kept, their Kuraa does not let them leave it while the server keeps their identity (an admin can still
+take them out). **Stop giving…** gives it to no one new; those in stay in.
+The server cannot let anyone into a workspace by itself: the admin's Kuraa hands it links for one person each, ten at a
+time, and more as soon as they are used, from any computer of its owner's or an admin's that holds the workspace and is
+on. A proxy in front of the server needs no change for the questions Kuraa keeps open: the server says something every
+25 seconds, within nginx's 60-second `proxy_read_timeout`. Each
+person is handed one bound to their own computer, so it is no use to anyone else. Whoever runs the server can give those
+links to anyone whose address the rule takes, so give a workspace to a server you trust as you would a colleague handing
+out invitations.
+
+**For people with accounts** ([0699](../decisions/0699-what-a-server-sets-for-its-people.md)): below Workspaces given,
+the server's owner sets each component for the people whose identity it keeps: **As they choose**, **On at first** or
+**Off at first** (their own switch still changes it), or **Always on** or **Always off** (their Kuraa offers no switch
+for it while the server keeps their identity, and says so in Settings › Components). Their Kuraa follows a change within
+seconds where it is open. This is kept by their Kuraa, not enforced: it is what their app does, not a guarantee. Two
+limits are the server's own: **Workspaces kept for each person** and **Room for each person**, counted over the
+workspaces each person hands it as theirs (Keep the workspaces of people with accounts, above); past either, it takes no
+more of theirs, and keeps syncing those it has. Admins see these; only the owner changes them.
 
 **Whoever runs the server can act as the people whose identities it keeps**, and so can anyone who breaks into it or
 reads their mail: each person is told so as they choose an account. Accounts are kept in `accounts.json` in the

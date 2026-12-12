@@ -7,8 +7,9 @@ import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { HttpError } from './errors.js';
 import { writePrivate } from './keys.js';
-import { accountGoneMessage, accountYouMessage } from './peers/records.js';
+import { accountGivenMessage, accountGoneMessage, accountYouMessage } from './peers/records.js';
 import { withIdentityKey } from './peers/person.js';
+import { setsOf, type SetForYou } from './serverSets.js';
 
 /** The server keeping this device's person's identity, and the address its account is by. */
 export interface ServerAccount {
@@ -52,19 +53,45 @@ export function serverOrigin(address: unknown): string {
 }
 
 /** One of the server's account calls: its answer, or why not in its words (a status the page can say). */
-export async function callAccount<T = Record<string, unknown>>(origin: string, call: string, body: unknown, ms = 30_000): Promise<T> {
+export async function callAccount<T = Record<string, unknown>>(origin: string, call: string, body: unknown, ms = 30_000, stop?: AbortSignal): Promise<T> {
   let r: Response;
+  const signal = stop ? AbortSignal.any([AbortSignal.timeout(ms), stop]) : AbortSignal.timeout(ms);
   try {
-    r = await fetch(`${origin}/auth/api/account${call}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(ms) });
+    r = await fetch(`${origin}/auth/api/account${call}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal });
   } catch (e) {
     throw new HttpError(502, `${origin} did not answer: ${(e as Error).message}`);
   }
   const answer = (await r.json().catch(() => ({}))) as Record<string, unknown>;
+  // An answer held (0698) says a failure while held in its body, its status sent before.
+  if (r.ok && typeof answer.error === 'string') throw new HttpError(502, answer.error);
   if (!r.ok) {
     const status = [400, 401, 403, 404, 409, 429].includes(r.status) ? r.status : 502;
     throw new HttpError(status, typeof answer.error === 'string' ? answer.error : `${origin} answered ${r.status}`);
   }
   return answer as T;
+}
+
+/**
+ * The workspaces the server keeping your identity gives you (0698), as this device asks, signing with its key the server
+ * vouched for: each a link bound to that key, or that you are in; with the answer's digest. Asked with `wait` and
+ * `since` (the digest last had), the server holds its answer until there is something new, or the wait ends. Null from a
+ * server before 0698 (no such call).
+ */
+export async function givenFrom(
+  origin: string, serverKey: string, email: string, signing: { publicKey: Buffer; secretKey: Buffer },
+  o: { wait?: number; since?: string; signal?: AbortSignal } = {},
+): Promise<{ given: unknown[]; sets: SetForYou | null; digest: string } | null> {
+  const at = Date.now();
+  const sig = crypto.sign(accountGivenMessage(serverKey, email, at), signing.secretKey).toString('hex');
+  try {
+    const held = o.wait ? { wait: o.wait, ...(o.since ? { since: o.since } : {}) } : {};
+    const r = await callAccount<{ given?: unknown; sets?: unknown; digest?: unknown }>(origin, '/given', { email, key: signing.publicKey.toString('hex'), at, sig, ...held }, (o.wait ?? 0) + 30_000, o.signal);
+    // With what it sets for you (0699); none from a server before it.
+    return Array.isArray(r.given) ? { given: r.given, sets: setsOf(r.sets), digest: typeof r.digest === 'string' ? r.digest : '' } : null;
+  } catch (e) {
+    if (e instanceof HttpError && e.status === 404) return null;
+    throw e;
+  }
 }
 
 /** What a server says of itself (`/auth/api/info`): its key, and whether it keeps accounts. */
@@ -119,12 +146,12 @@ export function offerYou(o: { origin: string; email: string; source: () => Promi
  */
 export const ACCOUNT_GRANT_HEADER = 'x-kuraa-account-grant';
 
-/** A grant as the header carries it; null where it is not one. */
+/** A grant as the header carries it; null where it is not one. Its code six digits (0694), or eight from a server before. */
 export function grantOf(given: unknown): { ask: string; code: string; secret: string } | null {
   if (typeof given !== 'string' || given.length > 400) return null;
   const [ask, code, secret, ...more] = given.split('.');
   const part = /^[A-Za-z0-9_-]+$/;
-  return !more.length && ask && code && secret && part.test(ask) && /^\d{8}$/.test(code) && part.test(secret) ? { ask, code, secret } : null;
+  return !more.length && ask && code && secret && part.test(ask) && /^\d{6}(?:\d{2})?$/.test(code) && part.test(secret) ? { ask, code, secret } : null;
 }
 
 /**

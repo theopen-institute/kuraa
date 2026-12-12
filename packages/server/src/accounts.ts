@@ -2,8 +2,8 @@
 // those in their people's control. The server holds the identity's key (0454: the one place that holds it), and its
 // person signs in with a passkey made on this server's page (0643: no passwords), or a passcode mailed to the address:
 //
-// - Made on the server's page (apps/web auth.ts): the address proved by a passcode mailed to it (eight digits, ten
-//   minutes, five tries) or by an invitation (0642), then a name and a passkey; the identity is made here, its key and
+// - Made on the server's page (apps/web auth.ts): the address proved by a passcode mailed to it (six digits, ten
+//   minutes, five tries, ten wrong a day for an address: 0694) or by an invitation (0642), then a name and a passkey; the identity is made here, its key and
 //   its recovery key kept here.
 // - A device of theirs signing in (the app): it asks the server (an *ask*), opens the server's page in a browser, where
 //   its person uses their passkey (or proves the address and makes one), and the page hands back a one-time code
@@ -28,13 +28,19 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
-import { accountGoneMessage, accountYouMessage, incept, moveText, readEvent, resolveIdentity, verifyHex, vouchMessage, writePrivate, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
+import { accountGivenMessage, accountGoneMessage, accountYouMessage, incept, moveText, readEvent, resolveIdentity, verifyHex, vouchMessage, writePrivate, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
 import type { Mailer } from './mail.js';
 import type { Passkey } from './seats.js';
 
 /** How long a passcode works, and how many tries it takes; how long the proof it gives may be used. */
 export const PASSCODE_MS = 10 * 60_000;
 export const PASSCODE_TRIES = 5;
+/**
+ * Wrong passcodes for one address, whichever passcodes they were for, before its passcodes stop working until the
+ * first of them is a day old (0694): six digits guessed at ten a day, not five for each of the passcodes mailed.
+ */
+export const PASSCODE_WRONG_A_DAY = 10;
+const DAY_MS = 24 * 60 * 60_000;
 export const PROOF_MS = 30 * 60_000;
 /** How long between a move's two steps (in, or out). */
 export const MOVE_MS = 5 * 60_000;
@@ -51,6 +57,11 @@ const PASSKEYS_MOST = 20;
 const LOG_MOST = 200;
 const YOU_MOST = 64 * 1024;
 export const HEX64 = /^[0-9a-f]{64}$/;
+/** How near now a device's signed ask must be (0698). */
+const ASKED_WITHIN_MS = 5 * 60_000;
+
+/** An account's identity's key, its public half (hex): what its secret half, kept here, signs with. */
+const identityKeyOf = (a: Account): string => Buffer.from(a.key, 'hex').subarray(32).toString('hex');
 
 /** Why a request was refused: an HTTP status, and what to say. */
 export class AccountRefused extends Error {
@@ -181,6 +192,13 @@ export interface AccountsOptions {
   domains?: string[];
   /** Accounts made only by those its owner invited (0642: `--accounts-by-invitation`, or set from the app). */
   byInvitation?: boolean;
+  /**
+   * The workspaces of the people with accounts kept here too (0697: `--accounts-keep-workspaces`, or set from the app):
+   * the DHT key the server listens on for them, said to the app (`offered`) so it hands them there.
+   */
+  keepsAt?: string;
+  /** The DHT key the server listens on for what its people's apps ask of it as theirs (0698), said to the app (`offered.at`). */
+  at?: string;
   log?: (m: string) => void;
   now?: () => number;
 }
@@ -210,9 +228,11 @@ export function keepAtMost<K, V>(map: Map<K, V>, key: K, value: V): void {
 export const sha256 = (s: string | Buffer) => createHash('sha256').update(s).digest();
 export const token = () => randomBytes(24).toString('base64url');
 const sameHash = (a: Buffer, b: Buffer) => a.length === b.length && timingSafeEqual(a, b);
-const eightDigits = () => String(randomInt(0, 100_000_000)).padStart(8, '0');
-/** Eight digits as shown to be read and typed: two groups of four. */
-export const shownCode = (code: string) => `${code.slice(0, 4)} ${code.slice(4)}`;
+/** A passcode, or an ask's code: six digits (0694). */
+const CODE_DIGITS = 6;
+const sixDigits = () => String(randomInt(0, 10 ** CODE_DIGITS)).padStart(CODE_DIGITS, '0');
+/** Six digits as shown to be read and typed: two groups of three. */
+export const shownCode = (code: string) => `${code.slice(0, 3)} ${code.slice(3)}`;
 
 /** An email address as an account is named by: trimmed, lower-cased; null for anything that is not one. */
 export function emailOf(v: unknown): string | null {
@@ -263,6 +283,8 @@ export class Accounts {
   private readonly movesOut = new Map<string, { email: string; made: number }>();
   /** When each address was last mailed, this hour. */
   private readonly mailed = new Map<string, number[]>();
+  /** When a passcode for each address was typed wrong, this last day (0694). */
+  private readonly wrong = new Map<string, number[]>();
   private readonly domains: string[] | null;
 
   constructor(private readonly o: AccountsOptions) {
@@ -297,8 +319,44 @@ export class Accounts {
   }
 
   /** What the server tells the app and its page of its accounts (in `/auth/api/info`). */
-  get offered(): { domains: string[] | null; byInvitation: boolean; passkeys: true } {
-    return { domains: this.domains, byInvitation: !!this.o.byInvitation, passkeys: true };
+  get offered(): { domains: string[] | null; byInvitation: boolean; passkeys: true; at?: string; keeps?: { at: string } } {
+    const at = this.o.at ?? this.o.keepsAt;
+    return { domains: this.domains, byInvitation: !!this.o.byInvitation, passkeys: true, ...(at ? { at } : {}), ...(this.o.keepsAt ? { keeps: { at: this.o.keepsAt } } : {}) };
+  }
+
+  /**
+   * A device of an account's person asking which workspaces it is given (0698): the account, where its signing key is
+   * one the server vouched for, and it signed the ask within five minutes of now.
+   */
+  async deviceAsking(body: { email?: unknown; key?: unknown; at?: unknown; sig?: unknown }): Promise<Account> {
+    const email = emailOf(body.email);
+    const account = email ? (await this.load())[email] : undefined;
+    if (!account || typeof body.key !== 'string' || !account.devices.some((d) => d.key === body.key)) throw new AccountRefused(403, 'Not a device of this account');
+    const at = typeof body.at === 'number' ? body.at : Number.NaN;
+    if (!(Math.abs(this.now() - at) < ASKED_WITHIN_MS)) throw new AccountRefused(403, 'Asked too long ago: see that this computer’s clock is right');
+    if (typeof body.sig !== 'string' || !verifyHex(body.key, accountGivenMessage(this.o.serverKey, account.email, at), body.sig)) throw new AccountRefused(403, 'Not signed by that device');
+    return account;
+  }
+
+  /** Whether the server keeps an account for an identity. */
+  async holds(person: string): Promise<boolean> {
+    return !!(await this.ofPerson(person));
+  }
+
+  /** Whether its account's people have their workspaces kept here too (0697). */
+  get keepsWorkspaces(): boolean {
+    return !!this.o.keepsAt;
+  }
+
+  /**
+   * Whether a signing key is an account's person's here (0697): their identity's present key, or a device of theirs this
+   * server vouched for (or a move here named). False where the server keeps no account for the identity.
+   */
+  async keyOf(person: string, key: string): Promise<boolean> {
+    const a = await this.ofPerson(person);
+    if (!a || !HEX64.test(key)) return false;
+    if (a.devices.some((d) => d.key === key)) return true;
+    return identityKeyOf(a) === key;
   }
 
   /** Whether an address has an account. */
@@ -328,9 +386,39 @@ export class Accounts {
     }
   }
 
+  /**
+   * The people with an account here whose address a workspace newly given takes (0698), told by mail: their Kuraa joins
+   * it the next time it is open and signed in to this server. Not those `inAlready` (by their identity); each at most once
+   * a minute, as any mail.
+   */
+  async tellGiven(g: { name: string; by: string; kept: boolean; takes: (email: string) => boolean }, inAlready: (person: string) => Promise<boolean>): Promise<number> {
+    let told = 0;
+    for (const a of Object.values(await this.load())) {
+      if (!g.takes(a.email) || (await inAlready(a.person).catch(() => false)) || !this.mayMail(a.email)) continue;
+      await this.tell(a.email, `${g.name}, on ${this.o.name}`,
+        `${g.by} gave you ${g.name}, a workspace on ${this.o.name}.${g.kept ? ` You stay in it while ${this.o.name} keeps your identity.` : ''}\n\nOpen Kuraa: it joins ${g.name} for you as soon as it is signed in to ${this.o.name}. Not signed in yet? In Kuraa: Settings › You › Sign in with a server account…, with ${this.o.origin}.`);
+      told++;
+    }
+    if (told) this.o.log?.(`accounts: ${told} told of a workspace given them`);
+    return told;
+  }
+
   /** Mail that tells of something done: not sent is said in the log, and refuses nothing. */
   tell(to: string, subject: string, body: string): Promise<void> {
     return this.send(to, subject, body).catch(() => undefined);
+  }
+
+  /** The wrong passcodes for an address this last day. */
+  private wrongToday(email: string): number[] {
+    const now = this.now();
+    return (this.wrong.get(email) ?? []).filter((t) => now - t < DAY_MS);
+  }
+
+  /** Refused where an address has had its wrong passcodes for the day: the same for any address, account or none. */
+  private notLockedOut(email: string): void {
+    if (this.wrongToday(email).length >= PASSCODE_WRONG_A_DAY) {
+      throw new AccountRefused(429, 'Too many wrong passcodes for this address today: try again tomorrow, or use your passkey');
+    }
   }
 
   /** Whether an address may be mailed now (a minute since the last, ten an hour); counted if so. */
@@ -350,6 +438,7 @@ export class Accounts {
    */
   async passcode(raw: unknown, mode: 'any' | 'address' = 'any'): Promise<{ id: string; expires: number }> {
     const email = this.allowed(raw);
+    this.notLockedOut(email);
     const account = await this.taken(email);
     const purpose: Purpose = mode === 'address' ? 'address' : account ? 'sign-in' : 'make';
     // By invitation alone (0642): an address not invited is mailed so, and answered as any other.
@@ -366,7 +455,7 @@ export class Accounts {
       await this.send(email, `You have an account on ${this.o.name}`,
         `Someone, perhaps you, asked to give an account on ${this.o.name} this address. It has an account of its own there already, so it cannot be given to another.\n\nIf it was not you, you need do nothing: nothing has changed.`);
     } else {
-      const code = eightDigits();
+      const code = sixDigits();
       keepAtMost(this.passcodes, id, { email, purpose, hash: sha256(code), made, tries: 0 });
       await this.send(email, `${shownCode(code)} is your passcode for ${this.o.name}`,
         `Your passcode for ${this.o.name} is:\n\n    ${shownCode(code)}\n\nType it where you asked for it. It works for ten minutes. If you did not ask for it, you need do nothing: nothing happens without it. No one from Kuraa will ever ask you for it.`);
@@ -381,15 +470,19 @@ export class Accounts {
   async confirm(id: unknown, code: unknown): Promise<{ proof: string; expires: number; account: boolean }> {
     const p = typeof id === 'string' ? this.passcodes.get(id) : undefined;
     if (!p || this.now() - p.made > PASSCODE_MS) throw new AccountRefused(404, 'This passcode is no longer waiting: ask for a new one');
+    this.notLockedOut(p.email);
     p.tries++;
     const typed = typeof code === 'string' ? code.replace(/\D/g, '') : '';
-    if (p.hash && typed.length === 8 && sameHash(sha256(typed), p.hash)) {
+    if (p.hash && typed.length === CODE_DIGITS && sameHash(sha256(typed), p.hash)) {
       this.passcodes.delete(id as string);
+      this.wrong.delete(p.email);
       const proof = token();
       const made = this.now();
       keepAtMost(this.proofs, sha256(proof).toString('hex'), { email: p.email, made, purpose: p.purpose });
       return { proof, expires: made + PROOF_MS, account: p.purpose === 'sign-in' };
     }
+    keepAtMost(this.wrong, p.email, [...this.wrongToday(p.email), this.now()]);
+    this.notLockedOut(p.email);
     if (p.tries >= PASSCODE_TRIES) {
       this.passcodes.delete(id as string);
       throw new AccountRefused(400, 'Too many wrong passcodes: ask for a new one');
@@ -529,7 +622,7 @@ export class Accounts {
     return a.person ? this.passkeysOf(a.person) : null;
   }
 
-  /** An ask approved by an account's passkey, used on the page: the code to give back to the app (eight digits). */
+  /** An ask approved by an account's passkey, used on the page: the code to give back to the app (six digits). */
   async approve(id: unknown, account: Account): Promise<Approved> {
     const a = this.waiting(id);
     if (a.approved) throw new AccountRefused(409, 'Approved already: go back to Kuraa');
@@ -552,7 +645,7 @@ export class Accounts {
   }
 
   private approved(a: AppAsk, by: { email: string; person: string | null; passkey?: Passkey }): Approved {
-    const code = eightDigits();
+    const code = sixDigits();
     a.approved = { ...by, code: sha256(code) };
     this.o.log?.(`accounts: ${a.for} approved on the page for a device`);
     return { code, ...(a.person ? { person: a.person } : {}) };
@@ -569,7 +662,7 @@ export class Accounts {
     if (!a || !a.approved || a.for !== want || this.now() - a.made > ASK_MS) throw new AccountRefused(401, 'This approval is no longer waiting: start again');
     if (typeof g.secret !== 'string' || g.secret.length > 200 || !sameHash(sha256(g.secret), Buffer.from(a.hash, 'hex'))) throw new AccountRefused(403, 'Not the device that asked');
     const typed = typeof g.code === 'string' ? g.code.replace(/\D/g, '') : '';
-    if (typed.length !== 8 || !sameHash(sha256(typed), a.approved.code)) {
+    if (typed.length !== CODE_DIGITS || !sameHash(sha256(typed), a.approved.code)) {
       if (++a.tries >= ASK_TRIES) this.asks.delete(id);
       throw new AccountRefused(400, 'That is not the code the page shows');
     }
@@ -821,7 +914,7 @@ export class Accounts {
    * Someone invited by the server's owner (0642): an address and their name, mailed a link to the server's page, where
    * they make their passkey. Refused for an address with an account already; one invited before is invited afresh.
    */
-  async invite(given: { email?: unknown; name?: unknown }, by: { id: string; name: string }): Promise<InvitationShown> {
+  async invite(given: { email?: unknown; name?: unknown }, by: { id: string; name: string }, brings: string[] = []): Promise<InvitationShown> {
     const email = this.allowed(given.email);
     const name = typeof given.name === 'string' ? given.name.trim().slice(0, 200) : '';
     if (await this.taken(email)) throw new AccountRefused(409, 'This address has an account here already');
@@ -831,8 +924,10 @@ export class Accounts {
     const invitation: Invitation = { email, name, by: { id: by.id, name: by.name.slice(0, 200) }, made: now, expires: now + INVITATION_MS, hash: sha256(secret).toString('hex') };
     const link = this.pageLink({ email, ...(name ? { name } : {}), invite: secret });
     const until = new Date(invitation.expires).toUTCString().replace(/ \d\d:\d\d:\d\d GMT$/, '');
+    // As steps (0698): the account and the identity made on the page, Kuraa got, then signed in to by the same link.
+    const waiting = brings.length ? `\n\nWaiting for you there: ${brings.slice(0, 10).join(', ')}${brings.length > 10 ? `, and ${brings.length - 10} more` : ''}.` : '';
     await this.send(email, `${invitation.by.name} invited you to ${this.o.name}`,
-      `${invitation.by.name} invited you to make an account on ${this.o.name}, a Kuraa server: your Kuraa identity kept there, and you signed in with a passkey on any device.\n\nOpen this link, and make your passkey:\n\n    ${link}\n\nThen sign in in Kuraa (get it at https://github.com/theopen-institute/kuraa/releases/latest), under Settings › You › Sign in with a server account…, or in your browser at ${this.o.origin}.\n\nThe invitation works until ${until}. If you did not expect it, you need do nothing.`);
+      `${invitation.by.name} invited you to ${this.o.name}, a Kuraa server, which will keep your Kuraa identity: you sign in with a passkey on any device.${waiting}\n\n1. Open this link, and make your account with a passkey:\n\n    ${link}\n\n2. Get Kuraa, if it is not on your computer yet: https://github.com/theopen-institute/kuraa/releases/latest\n\n3. Open the link again, and choose Open Kuraa: you sign in there with your passkey. (Or, in Kuraa: Settings › You › Sign in with a server account…, with ${this.o.origin}.)\n\nThe invitation works until ${until}. If you did not expect it, you need do nothing.`);
     (await this.both()).invitations[email] = invitation;
     await this.save();
     this.o.log?.(`accounts: an address invited by ${invitation.by.name}`);
@@ -859,18 +954,26 @@ export class Accounts {
     return { cancelled: true };
   }
 
-  /** The invitations waiting, for the server's owner and admins: those whose address has an account since let go of. */
+  /**
+   * The invitations waiting, for the server's owner and admins: not those whose address has an account since, which are
+   * kept until they end (0698), so their link opened again says the account is made; those ended, let go of.
+   */
   async invitations(): Promise<InvitationShown[]> {
     const invitations = (await this.both()).invitations;
     let dropped = false;
-    for (const [email] of Object.entries(invitations)) {
-      if (await this.taken(email)) {
+    const shown: InvitationShown[] = [];
+    for (const [email, i] of Object.entries(invitations)) {
+      const taken = await this.taken(email);
+      if (taken && i.expires <= this.now()) {
         delete invitations[email];
         dropped = true;
+      } else if (!taken) {
+        const { hash: _hash, ...rest } = i;
+        shown.push(rest);
       }
     }
     if (dropped) await this.save();
-    return Object.values(invitations).map(({ hash: _hash, ...shown }) => shown).sort((a, b) => a.email.localeCompare(b.email));
+    return shown.sort((a, b) => a.email.localeCompare(b.email));
   }
 
   /**
@@ -886,11 +989,13 @@ export class Accounts {
     if (!i || !given || !want || !sameHash(given, want)) {
       throw new AccountRefused(404, 'This invitation no longer works: ask whoever invited you to send it again');
     }
-    if (await this.taken(i.email)) throw new AccountRefused(409, 'This address has an account here already: sign in');
+    // Its account made by it already (0698): the link opened again, once Kuraa is there, says so, and how to sign in.
+    const made = (await this.load())[i.email];
+    if (made) throw new AccountRefused(409, 'Your account here is made: sign in to it in Kuraa', { made: true, name: made.name });
     const proof = token();
-    const made = this.now();
-    keepAtMost(this.proofs, sha256(proof).toString('hex'), { email: i.email, made, purpose: 'make' });
-    return { proof, expires: made + PROOF_MS, name: i.name };
+    const at = this.now();
+    keepAtMost(this.proofs, sha256(proof).toString('hex'), { email: i.email, made: at, purpose: 'make' });
+    return { proof, expires: at + PROOF_MS, name: i.name };
   }
 
   /** The accounts, for whoever runs the server: address, identity, name, how many devices and passkeys, when made. */

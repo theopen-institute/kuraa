@@ -20,7 +20,8 @@ export { TRANSLATIONS } from './translate/index.js';
 
 // No version of the platform as a whole (0403): each service is a point with its own (POINTS' `platform.…`), a member
 // added to one marked `@since platform.<name> 1.n`. popupMenus 1.1: an item's `keys` (0394), 1.2: its `muted` (0496); notify 1.1: `clear`
-// (0402), 1.3: `withdraw` (0651); menuBar 1.1: an item's `disabled` (0488); keyStore 1.1: `unlock` (0578).
+// (0402), 1.3: `withdraw` (0651); menuBar 1.1: an item's `disabled` (0488); keyStore 1.1: `unlock` (0578); speech 1.1:
+// `player` (0695).
 
 /** The system's spell checker (the desktop app's on a Mac: NSSpellChecker), for menus the page draws itself. */
 export interface SpellingService {
@@ -50,10 +51,66 @@ export interface SpokenPassage {
   marks: { from: number; to: number; at: number; kind: 'word' | 'sentence' }[];
 }
 
-/** The system's voices (0254: the desktop app's, on a Mac from macOS 14). */
+/** The system's voices (0254: the desktop app's, on a Mac from macOS 14; the iPhone app's, from iOS 17). */
 export interface SpeechService {
   voices(): Promise<SystemVoice[]>;
   speak(voice: string, text: string): Promise<SpokenPassage>;
+  /**
+   * The app's own player (0695), which goes on reading where the page cannot (in the background on a phone, in a
+   * hidden window) and answers the lock screen and the media keys: absent where the app has none.
+   * @since platform.speech 1.1
+   */
+  player?: SpeechPlayer;
+}
+
+/**
+ * A reading handed to the app's player (0695): every passage's text at once, so that it can go on with none of the
+ * page's help. @since platform.speech 1.1
+ */
+export interface SpeechReading {
+  /** The page's id for it: each event names it, and each call. */
+  id: string;
+  /** The system's voice that says it, which the app renders itself; absent, the page gives each passage as it is wanted. */
+  voice?: string;
+  /** Each passage's text, in order. */
+  passages: string[];
+  /** Where it starts: a passage, and a place in its text (UTF-16 units). */
+  passage: number;
+  at: number;
+  /** Its speed: 1 the voice's own. */
+  rate: number;
+  /** What the lock screen and Control Center call it: the document's title. */
+  title: string;
+}
+
+/**
+ * What the player tells of a reading (0695): a passage begun, a word said (a range of the passage's text), a passage
+ * it wants given (a voice the app does not render), paused or playing again by the person elsewhere (the lock screen,
+ * a call, headphones taken out), its end, or why it stopped. @since platform.speech 1.1
+ */
+export type SpeechReadingEvent =
+  | { reading: string; kind: 'passage'; passage: number }
+  | { reading: string; kind: 'word'; passage: number; from: number; to: number }
+  | { reading: string; kind: 'want'; passage: number }
+  | { reading: string; kind: 'state'; state: 'playing' | 'paused' }
+  | { reading: string; kind: 'end' }
+  | { reading: string; kind: 'error'; message: string };
+
+/** The app's own player (0695). One reading at a time: a reading started stops the one before. @since platform.speech 1.1 */
+export interface SpeechPlayer {
+  read(reading: SpeechReading): Promise<void>;
+  /** A passage it wanted, rendered by the page (a voice of the host's), or why it could not be. */
+  give(reading: string, passage: number, said: SpokenPassage | { failed: string }): void;
+  pause(reading: string): void;
+  resume(reading: string): void;
+  stop(reading: string): void;
+  setRate(reading: string, rate: number): void;
+  /** Read from a place: a passage, and a place in its text. */
+  seek(reading: string, passage: number, at: number): void;
+  /** While the page is not seen: no word told (it goes on telling the passages). */
+  quiet(reading: string, quiet: boolean): void;
+  /** Told what it does, of every reading. Returns how to stop. */
+  onReading(fn: (event: SpeechReadingEvent) => void): () => void;
 }
 
 /** Bytes, as a page or a host has them: a `Blob` is one (anything with `arrayBuffer()`), so is a `Uint8Array`. */
@@ -608,19 +665,62 @@ const words = (v: unknown): string[] | null => (Array.isArray(v) ? v.filter((w):
 
 /** Each service made from calls to the app: its methods, said once here for every app. */
 /**
+ * The app's player (0695, speech 1.1) from calls to it (`read`, `give`, `control`) and its `reading` event. What it
+ * is told is not waited on: a failure comes back as the reading's `error`.
+ */
+function speechPlayer(call: (method: string, ...args: Json[]) => Promise<unknown>, listen: (event: string, fn: (value: unknown) => void) => () => void): SpeechPlayer {
+  const control = (reading: string, what: string, value: Json = null) => void call('control', String(reading), what, value).catch(() => undefined);
+  return {
+    read: async (r) => {
+      await call('read', {
+        id: String(r.id),
+        ...(r.voice ? { voice: String(r.voice) } : {}),
+        passages: r.passages.map(String),
+        passage: Number(r.passage) || 0,
+        at: Number(r.at) || 0,
+        rate: Number(r.rate) || 1,
+        title: String(r.title ?? ''),
+      });
+    },
+    give: (reading, passage, said) =>
+      void call('give', String(reading), Number(passage), 'failed' in said ? null : { sampleRate: said.sampleRate, audio: said.audio, marks: said.marks }, 'failed' in said ? String(said.failed) : null).catch(
+        () => undefined,
+      ),
+    pause: (reading) => control(reading, 'pause'),
+    resume: (reading) => control(reading, 'resume'),
+    stop: (reading) => control(reading, 'stop'),
+    setRate: (reading, rate) => control(reading, 'rate', Number(rate) || 1),
+    seek: (reading, passage, at) => control(reading, 'seek', { passage: Number(passage) || 0, at: Number(at) || 0 }),
+    quiet: (reading, quiet) => control(reading, 'quiet', quiet === true),
+    onReading: (fn) =>
+      listen('reading', (v) => {
+        const e = v as SpeechReadingEvent | null;
+        if (e && typeof e === 'object' && typeof e.reading === 'string' && typeof e.kind === 'string') fn(e);
+      }),
+  };
+}
+
+/**
  * Each service as the app gives it, from calls to it and, for one the app tells of, its events: null where it cannot
- * be (a menu bar whose choices the page is never told of is none).
+ * be (a menu bar whose choices the page is never told of is none). `version`: the one the app offers, for members it
+ * may lack (an older app's).
  */
 const FROM_CALLS: {
-  [K in PlatformServiceName]: (call: (method: string, ...args: Json[]) => Promise<unknown>, listen: ((event: string, fn: (value: unknown) => void) => () => void) | null) => Partial<PlatformServices[K]> | null;
+  [K in PlatformServiceName]: (
+    call: (method: string, ...args: Json[]) => Promise<unknown>,
+    listen: ((event: string, fn: (value: unknown) => void) => () => void) | null,
+    version: PointVersion | null,
+  ) => Partial<PlatformServices[K]> | null;
 } = {
   spelling: (call) => ({
     suggest: (word) => call('suggest', String(word)).then(words, () => null),
     learn: (word) => void call('learn', String(word)).catch(() => undefined),
   }),
-  speech: (call) => ({
+  speech: (call, listen, version) => ({
     voices: () => call('voices').then((v) => (Array.isArray(v) ? (v as SystemVoice[]) : [])),
     speak: (voice, text) => call('speak', String(voice), String(text)) as Promise<SpokenPassage>,
+    // The app's player, where it offers 1.1 and can tell the page what it does.
+    ...(listen && version && serves(version, '1.1') ? { player: speechPlayer(call, listen) } : {}),
   }),
   save: (call) => ({
     save: async (file) => void (await call('save', await fileForCall(file))),
@@ -831,7 +931,7 @@ export function makePlatform(report: PlatformReport = {}, call?: PlatformCall, w
     let s = made.get(name) as PlatformServices[K] | undefined;
     if (!s) {
       const told = listen ? (event: string, fn: (value: unknown) => void) => listen(name, event, fn) : null;
-      const app = fromApp(name) ? FROM_CALLS[name]((method, ...args) => call!(name, method, args), told) : null;
+      const app = fromApp(name) ? FROM_CALLS[name]((method, ...args) => call!(name, method, args), told, offeredBy(name)) : null;
       const page = web[name];
       // Each method the app's where it gives it, else the page's own (`pick`: the app's folder, the page's files).
       s = (app && page ? { ...page, ...app } : (app ?? page)) as PlatformServices[K] | undefined;

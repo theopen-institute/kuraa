@@ -43,7 +43,7 @@ import { hashing } from '../crypto.js';
 import crypto from 'hypercore-crypto';
 import * as z from 'zod';
 import { eventHash, eventIdentity, keyEvent, type KeyEvent } from './kel.js';
-import { accountGoneText, accountYouText, keyNameText, revokeKeyText, signedList, signedText, vouchText } from '@kuraa-writer/kernel/signed';
+import { accountGivenText, accountGoneText, accountYouText, keyNameText, revokeKeyText, signedList, signedText, vouchText } from '@kuraa-writer/kernel/signed';
 import { entrySigned, policyOp, type PolicyEntry, type PolicyOp } from './policyOps.js';
 import { absent, commit, hexKey, parsed, signature } from './shapes.js';
 import { identityKey, verifyHex } from './keyKinds.js';
@@ -193,6 +193,8 @@ export const approveWhoMessage = (server: string, code: string, person: string) 
 export const accountYouMessage = (server: string, email: string, you: string) => Buffer.from(accountYouText(server, email, hashing('sha256').update(you).digest('hex')));
 /** What the identity signs to tell the server keeping it that a device of theirs was removed (0611). */
 export const accountGoneMessage = (server: string, person: string, key: string) => Buffer.from(accountGoneText(server, person, key));
+/** What a device of a person's signs to ask the server keeping their identity which workspaces it gives them (0698). */
+export const accountGivenMessage = (server: string, email: string, at: number) => Buffer.from(accountGivenText(server, email, at));
 /**
  * What a device of a person's signs instead of their identity (0473 W3), with its own key, vouched for: who it is to a
  * server for one code there, and its approval of that sign-in into the place the identity approved there before. Told

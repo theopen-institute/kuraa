@@ -41,7 +41,7 @@ function accounts(o: Partial<AccountsOptions> = {}) {
 }
 type X = ReturnType<typeof accounts>;
 
-const codeIn = (m: Mail) => /\b(\d{4} ?\d{4})\b/.exec(m.text)?.[1]?.replace(' ', '');
+const codeIn = (m: Mail) => /\b(\d{3} ?\d{3})\b/.exec(m.text)?.[1]?.replace(' ', '');
 
 /** A passkey as the web side keeps one it checked (the page made it). */
 const passkey = (): Passkey => ({ id: randomBytes(16).toString('base64url'), publicKey: 'AA', counter: 0, created: 1, lastUsed: null, label: 'Safari on macOS' });
@@ -146,7 +146,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const { id } = await x.a.passcode('ada@example.org', 'address');
     expect(codeIn(x.mails.at(-1)!)).toBeUndefined();
     expect(x.mails.at(-1)!.subject).toBe('You have an account on Field server');
-    await expect(x.a.confirm(id, '00000000')).rejects.toEqual(refusal(400, 'That passcode is not right'));
+    await expect(x.a.confirm(id, '000000')).rejects.toEqual(refusal(400, 'That passcode is not right'));
     // On the page, either: its passcode says which once typed.
     expect((await prove(x, 'ada@example.org')).account).toBe(true);
     expect((await prove(x, 'bob@example.org')).account).toBe(false);
@@ -160,6 +160,49 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     expect(x.a.offered).toEqual({ domains: ['example.org'], byInvitation: false, passkeys: true });
   });
 
+  it('takes ten wrong passcodes a day for an address, whichever passcodes they were for, the same with an account or none (0694)', async () => {
+    const x = accounts();
+    await madeAccount(x);
+    const wrong = async (email: string) => {
+      x.clock.now += 61_000;
+      const { id } = await x.a.passcode(email);
+      const code = codeIn(x.mails.at(-1)!)!;
+      return { id, wrong: code === '000000' ? '111111' : '000000' };
+    };
+    for (const email of ['ada@example.org', 'bob@example.org']) {
+      // Five on one passcode end it; five on the next end the day.
+      const first = await wrong(email);
+      for (let i = 0; i < 4; i++) await expect(x.a.confirm(first.id, first.wrong)).rejects.toEqual(refusal(400, 'That passcode is not right'));
+      await expect(x.a.confirm(first.id, first.wrong)).rejects.toEqual(refusal(400, 'Too many wrong passcodes: ask for a new one'));
+      const second = await wrong(email);
+      // One waiting meanwhile stops working with the tenth wrong try, right or not.
+      x.clock.now += 61_000;
+      const waiting = await x.a.passcode(email);
+      const right = codeIn(x.mails.at(-1)!)!;
+      for (let i = 0; i < 4; i++) await expect(x.a.confirm(second.id, second.wrong)).rejects.toEqual(refusal(400));
+      await expect(x.a.confirm(second.id, second.wrong)).rejects.toEqual(refusal(429, 'Too many wrong passcodes for this address today: try again tomorrow, or use your passkey'));
+      await expect(x.a.confirm(waiting.id, right)).rejects.toEqual(refusal(429));
+      x.clock.now += 61_000;
+      await expect(x.a.passcode(email)).rejects.toEqual(refusal(429));
+    }
+    // Another address is not held back by them.
+    expect((await prove(x, 'cy@example.org')).account).toBe(false);
+    // A day after the first wrong try, passcodes work again.
+    x.clock.now += 24 * 60 * 60_000;
+    expect((await prove(x, 'ada@example.org')).account).toBe(true);
+  });
+
+  it('forgets an address’s wrong passcodes once one is right', async () => {
+    const x = accounts();
+    for (let round = 0; round < 3; round++) {
+      x.clock.now += 61_000;
+      const { id } = await x.a.passcode('ada@example.org');
+      const code = codeIn(x.mails.at(-1)!)!;
+      for (let i = 0; i < 4; i++) await expect(x.a.confirm(id, code === '000000' ? '111111' : '000000')).rejects.toEqual(refusal(400));
+      await expect(x.a.confirm(id, code)).resolves.toMatchObject({ account: false });
+    }
+  });
+
   it('keeps an approval to the app that asked: its secret, its code, once, and five wrong codes end it', async () => {
     const x = accounts();
     const { account } = await madeAccount(x);
@@ -170,9 +213,9 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const { id, url } = x.a.ask({ for: 'sign-in', device: 'Phone', hash });
     expect(url).toBe(`https://field.example.org/auth/app#ask=${id}`);
     expect(await x.a.askShown(id)).toMatchObject({ for: 'sign-in', device: 'Phone', name: null });
-    await expect(x.a.signIn({ grant: { ask: id, code: '12345678', secret }, device: d.said('Phone') })).rejects.toEqual(refusal(401));
+    await expect(x.a.signIn({ grant: { ask: id, code: '123456', secret }, device: d.said('Phone') })).rejects.toEqual(refusal(401));
     const { code } = await x.a.approve(id, account);
-    expect(code).toMatch(/^\d{8}$/);
+    expect(code).toMatch(/^\d{6}$/);
     // Approved once; the page says so after.
     await expect(x.a.askShown(id)).rejects.toEqual(refusal(409));
     // The code without the secret (someone who saw the page): refused, and the ask still waits.
@@ -180,7 +223,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     // For something else: refused.
     await expect(x.a.lend({ grant: { ask: id, code, secret } })).rejects.toEqual(refusal(401));
     // Wrong codes: four refused, the fifth ends it.
-    const wrong = code === '00000000' ? '11111111' : '00000000';
+    const wrong = code === '000000' ? '111111' : '000000';
     for (let i = 0; i < 4; i++) await expect(x.a.signIn({ grant: { ask: id, code: wrong, secret }, device: d.said('Phone') })).rejects.toEqual(refusal(400));
     expect(await x.a.signIn({ grant: { ask: id, code, secret }, device: d.said('Phone') })).toMatchObject({ email: 'ada@example.org' });
     // Used up.
@@ -206,7 +249,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     expect((await x.a.askPasskeys(id))!.map((p) => p.id)).toEqual([ada.key.id]);
     await expect(x.a.approve(id, bob.account)).rejects.toEqual(refusal(403));
     // The link back names the identity, so it opens that person's window.
-    expect(await x.a.approve(id, ada.account)).toEqual({ code: expect.stringMatching(/^\d{8}$/), person: ada.account.person });
+    expect(await x.a.approve(id, ada.account)).toEqual({ code: expect.stringMatching(/^\d{6}$/), person: ada.account.person });
     // An ask for no one in particular: any account's passkey.
     expect(await x.a.askPasskeys(x.a.ask({ for: 'sign-in', device: 'Laptop', hash }).id)).toBeNull();
   });
@@ -371,7 +414,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
       const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
         fetch(`http://127.0.0.1:${port}/auth/api${path}`, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) });
       const info = await (await fetch(`http://127.0.0.1:${port}/auth/api/info`)).json() as { accounts: unknown };
-      expect(info.accounts).toEqual({ domains: null, byInvitation: false, passkeys: true });
+      expect(info.accounts).toEqual({ domains: null, byInvitation: false, passkeys: true, at: expect.stringMatching(/^[0-9a-f]{64}$/) });
       expect((await post('/account/passcode', { email: 'ada@example.org' }, { origin: 'https://elsewhere.example' })).status).toBe(403);
       expect(x.mails).toHaveLength(0);
       const asked = await post('/account/passcode', { email: 'ada@example.org' });

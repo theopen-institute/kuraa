@@ -3,18 +3,26 @@
 // Its owner changes them; an admin sees them. Asked of the server itself, as its identity proves who asks.
 //
 // - Each setting as the server has it: one given on its command line is fixed there, said so and not changed here.
-// - Saved, a change is in effect once the server starts again: said, with Restart where a service starts it again. A
-//   new name shows on its row once it is back (0645): restarted from here, its row asks it again until it says it.
+// - Saved, a change is in effect once the server starts again: said beside Save, with Restart… where a service starts
+//   it again. Restarting, it is said there with a running bar until the server says it started since (or two minutes
+//   pass), and its settings are then asked again. A new name shows on its row once it is back (0645): restarted from here,
+//   its row asks it again until it says it.
 // - Its SMTP password is never said back, only whether one is kept: left empty, it is kept as it is.
 // - Send a test mail tries the mail server saved, so whoever sets accounts up knows they will work.
 // - How it stands: its release, since when it runs, its disk, each workspace it holds (Let go… for its owner), and the
 //   last changes made to its settings, by whom.
 // - Its accounts (0642): those made, and those invited, with Add a person… for its owner (an address and a name,
 //   mailed an invitation whose link opens Kuraa with them filled in), and each invitation sent again or called off.
-import { computed, onMounted, ref, shallowRef } from 'vue';
+// - The workspaces it gives its accounts' people (0698): each with whom to (domains, addresses), whether they may leave,
+//   and how many links are left; Give a workspace… (one held here, whose admin you are) and Stop giving. Add a person…
+//   ticks those it gives them besides.
+// - What it sets for those people (0699): each component for you as they choose, on or off at first, or always on or
+//   off; and the most workspaces it keeps for each, and the room they take. Changed by its owner, shown to its admins.
+import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { askConfirm } from './ask.js';
 import ErrorBanner from './ErrorBanner.vue';
-import type { HubApi, ServerSettingKey, YourServer, YourServerAbout, YourServerAccounts, YourServerInvitation, YourServerSettings, YourServerSettingsChange } from './hubApi.js';
+import type { FeatureStatus } from '@kuraa-writer/feature-kit';
+import type { ComponentSet, HubApi, HubWorkspace, ServerSettingKey, YourServer, YourServerAbout, YourServerAccounts, YourServerForPeople, YourServerGiven, YourServerInvitation, YourServerSettings, YourServerSettingsChange } from './hubApi.js';
 import { ago, time } from './labels.js';
 import { S } from './strings.js';
 
@@ -30,6 +38,56 @@ const accounts = shallowRef<YourServerAccounts | null>(null);
 const adding = ref(false);
 const newEmail = ref('');
 const newName = ref('');
+/** The workspaces given ticked for someone invited (0698), by their own ids. */
+const newBrings = ref<string[]>([]);
+/** The workspaces it gives (0698); null where it does not say (a server before 0698). */
+const given = shallowRef<YourServerGiven[] | null>(null);
+const giving = ref(false);
+/** The workspaces here that could be given: those that sync, by their id here. */
+const here = shallowRef<HubWorkspace[]>([]);
+const giveWhat = ref('');
+const giveDomains = ref('');
+const giveEmails = ref('');
+const giveKept = ref(false);
+/** What it sets for its people (0699); null where it does not say (a server before 0699). */
+const forPeople = shallowRef<YourServerForPeople | null>(null);
+/** The components for you this app has, to set: those switched on their own (not with another's). */
+const personComponents = shallowRef<FeatureStatus[]>([]);
+/** Each component as set in the form: as they choose (''), on or off at first, or always. */
+type SetMode = '' | 'on' | 'off' | 'always-on' | 'always-off';
+const setModes = ref<Record<string, SetMode>>({});
+const limitWorkspaces = ref('');
+const limitGb = ref('');
+const modeOf = (c: ComponentSet | undefined): SetMode => (!c ? '' : c.fixed ? (c.on ? 'always-on' : 'always-off') : c.on ? 'on' : 'off');
+function fillForPeople(f: YourServerForPeople) {
+  forPeople.value = f;
+  setModes.value = Object.fromEntries(Object.entries(f.components).map(([id, c]) => [id, modeOf(c)]));
+  limitWorkspaces.value = f.limits.workspaces === null ? '' : String(f.limits.workspaces);
+  limitGb.value = f.limits.bytes === null ? '' : String(Math.round((f.limits.bytes / 1e9) * 100) / 100);
+}
+/** The form as the server would keep it, or why not. */
+const forPeopleChange = computed((): Pick<YourServerForPeople, 'components' | 'limits'> | string => {
+  const components: Record<string, ComponentSet> = {};
+  for (const [id, m] of Object.entries(setModes.value)) if (m) components[id] = { on: m === 'on' || m === 'always-on', fixed: m.startsWith('always') };
+  const n = limitWorkspaces.value.trim();
+  const gb = limitGb.value.trim();
+  if (n && !/^\d+$/.test(n)) return T.limitNotNumber;
+  if (gb && !(Number(gb) > 0)) return T.limitNotNumber;
+  return { components, limits: { workspaces: n ? Number(n) : null, bytes: gb ? Math.round(Number(gb) * 1e9) : null } };
+});
+const forPeopleDirty = computed(() => {
+  const c = forPeopleChange.value;
+  const f = forPeople.value;
+  return typeof c !== 'string' && !!f && JSON.stringify(c) !== JSON.stringify({ components: f.components, limits: f.limits });
+});
+function saveForPeople() {
+  const c = forPeopleChange.value;
+  if (typeof c === 'string') return;
+  void act(async () => {
+    fillForPeople(await props.hub.setYourServerForPeople(props.server.key, c));
+    return T.forPeopleSaved;
+  });
+}
 const error = shallowRef<unknown>(null);
 const busy = ref(false);
 /** What was just done, said under the form. */
@@ -46,6 +104,7 @@ const form = ref({
   accounts: false,
   accountDomains: '',
   accountsByInvitation: false,
+  accountsKeepWorkspaces: false,
   mailFrom: '',
   smtpHost: '',
   smtpPort: 587,
@@ -66,6 +125,7 @@ function fill(s: YourServerSettings) {
     accounts: s.accounts,
     accountDomains: s.accountDomains.join(', '),
     accountsByInvitation: s.accountsByInvitation,
+    accountsKeepWorkspaces: !!s.accountsKeepWorkspaces,
     mailFrom: s.mailFrom ?? '',
     smtpHost: s.smtp?.host ?? '',
     smtpPort: s.smtp?.port ?? 587,
@@ -83,6 +143,13 @@ onMounted(async () => {
     about.value = a;
     // Asked after: the request limit is per address, and a server before 0642 refuses it (nothing then shown).
     accounts.value = s.web ? await props.hub.yourServerAccounts(props.server.key).catch(() => null) : null;
+    given.value = accounts.value?.on ? await props.hub.yourServerGiven(props.server.key).catch(() => null) : null;
+    // What it sets for them (0699), with the components for you this app has.
+    const f = accounts.value?.on ? await props.hub.yourServerForPeople(props.server.key).catch(() => null) : null;
+    if (f) {
+      personComponents.value = ((await props.hub.scopedFeatures().catch(() => null)) ?? []).filter((x) => x.scope === 'person' && !x.listedWith).sort((a, b) => a.label.localeCompare(b.label));
+      fillForPeople(f);
+    }
   } catch (e) {
     error.value = e;
   } finally {
@@ -111,6 +178,8 @@ const change = computed<YourServerSettingsChange>(() => {
   if (!fixed('accounts') && f.accounts !== s.accounts) c.accounts = f.accounts;
   if (!fixed('accountDomains') && domains(f.accountDomains).join(',') !== s.accountDomains.join(',')) c.accountDomains = domains(f.accountDomains);
   if (!fixed('accountsByInvitation') && f.accountsByInvitation !== s.accountsByInvitation) c.accountsByInvitation = f.accountsByInvitation;
+  // Not offered by a server before 0697, which says nothing of it.
+  if (s.accountsKeepWorkspaces !== undefined && !fixed('accountsKeepWorkspaces') && f.accountsKeepWorkspaces !== s.accountsKeepWorkspaces) c.accountsKeepWorkspaces = f.accountsKeepWorkspaces;
   const mailFrom = f.mailFrom.trim();
   if (!fixed('mailFrom') && mailFrom !== (s.mailFrom ?? '')) c.mailFrom = mailFrom || null;
   if (!fixed('smtp')) {
@@ -161,14 +230,55 @@ function testMail() {
   });
 }
 
+/**
+ * Restarted from here, until it is back with its settings in effect (or has not come back): said beside the button,
+ * with a running bar, where it is in view as it is clicked (what is said under the form may be scrolled out of it).
+ */
+const restarting = ref(false);
+/** How the last restart from here went: back, or not within the time given. */
+const restartSaid = ref('');
+let gone = false;
+onBeforeUnmount(() => {
+  gone = true;
+});
+
+/** How long it is given to come back, and how often it is asked meanwhile. */
+const BACK_WITHIN_MS = 120_000;
+const ASK_EVERY_MS = 3_000;
+
 async function restart() {
   if (!(await askConfirm(T.restartAsk(props.server.name), T.restart.replace(/…$/, '')))) return;
   const name = !!settings.value?.pending.includes('name');
-  void act(async () => {
+  const startedBefore = about.value?.started;
+  error.value = null;
+  said.value = '';
+  restartSaid.value = '';
+  busy.value = true;
+  restarting.value = true;
+  try {
     await props.hub.restartYourServer(props.server.key);
     emit('restarted', name);
-    return T.restarting(props.server.name);
-  });
+    // Back once it says it started since: it answers for a moment before it stops, as it was.
+    const until = Date.now() + BACK_WITHIN_MS;
+    while (Date.now() < until) {
+      await new Promise((r) => setTimeout(r, ASK_EVERY_MS));
+      if (gone) return;
+      const a = await props.hub.yourServerAbout(props.server.key).catch(() => null);
+      if (!a || a.started === startedBefore) continue;
+      about.value = a;
+      const s = await props.hub.yourServerSettings(props.server.key).catch(() => null);
+      if (s) fill(s);
+      if (s?.web) accounts.value = await props.hub.yourServerAccounts(props.server.key).catch(() => accounts.value);
+      restartSaid.value = T.restarted(props.server.name);
+      return;
+    }
+    restartSaid.value = T.restartLate(props.server.name);
+  } catch (e) {
+    error.value = e;
+  } finally {
+    busy.value = false;
+    restarting.value = false;
+  }
 }
 
 async function leave(w: YourServerAbout['workspaces'][number]) {
@@ -185,10 +295,12 @@ function invite() {
   const email = newEmail.value.trim();
   if (!email) return;
   void act(async () => {
-    const i = await props.hub.inviteToYourServer(props.server.key, email, newName.value.trim());
+    const i = await props.hub.inviteToYourServer(props.server.key, email, newName.value.trim(), newBrings.value);
     accounts.value = await props.hub.yourServerAccounts(props.server.key).catch(() => accounts.value);
+    if (newBrings.value.length) given.value = await props.hub.yourServerGiven(props.server.key).catch(() => given.value);
     newEmail.value = '';
     newName.value = '';
+    newBrings.value = [];
     adding.value = false;
     return T.invited(i.email);
   });
@@ -201,6 +313,44 @@ function invitation(i: YourServerInvitation, act_: 'resend' | 'cancel') {
     return act_ === 'resend' ? T.invited(i.email) : T.inviteCancelled(i.email);
   });
 }
+
+/** Addresses or domains typed, by commas, spaces or lines. */
+const listOf = (typed: string) => typed.split(/[\s,;]+/).map((x) => x.trim().replace(/^@/, '').toLowerCase()).filter(Boolean);
+
+async function openGive() {
+  giving.value = true;
+  giveWhat.value = '';
+  giveDomains.value = '';
+  giveEmails.value = '';
+  giveKept.value = false;
+  const list = await props.hub.workspaces().catch(() => null);
+  const already = new Set(given.value?.map((g) => g.workspace));
+  here.value = (list?.workspaces ?? []).filter((w) => !w.error && !w.copy && !(w.workspace && already.has(w.workspace)));
+}
+
+/** A workspace given (0698): to people at the domains or addresses typed, kept or not. */
+function give() {
+  const w = here.value.find((x) => x.id === giveWhat.value);
+  if (!w) return;
+  const domains = listOf(giveDomains.value);
+  const emails = listOf(giveEmails.value);
+  void act(async () => {
+    given.value = await props.hub.giveFromYourServer(props.server.key, w.id, { domains, emails, kept: giveKept.value });
+    giving.value = false;
+    return T.givenSaid(w.name);
+  });
+}
+
+async function ungive(g: YourServerGiven) {
+  if (!(await askConfirm(T.ungiveAsk(g.name, props.server.name), T.ungive.replace(/…$/, ''), true))) return;
+  void act(async () => {
+    given.value = await props.hub.ungiveFromYourServer(props.server.key, g.workspace);
+    return T.ungivenSaid(g.name);
+  });
+}
+
+/** Whom a workspace is given to, said in a line. */
+const whomOf = (g: YourServerGiven) => [...g.domains.map((d) => `@${d}`), ...g.emails].join(', ') || T.givenInvitedOnly;
 
 /** Why a setting cannot be changed here, where it cannot. */
 function whyFixed(k: ServerSettingKey): string | null {
@@ -219,11 +369,6 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
     <p class="muted">{{ owner ? T.aboutOwner : T.aboutAdmin }}</p>
     <p v-if="!settings && busy" class="muted">{{ S.yourServers.peopleLoading }}</p>
     <template v-if="settings">
-      <p v-if="settings.pending.length" class="device-tag warn your-server-pending" data-testid="your-server-settings-pending">
-        {{ T.pending(settings.pending.map(keyName)) }}
-        <button v-if="owner && settings.canRestart" type="button" :disabled="busy" data-testid="your-server-restart" @click="restart">{{ T.restart }}</button>
-        <span v-else-if="owner">{{ T.restartByHand }}</span>
-      </p>
       <p v-if="shownFixed.length" class="muted components-note" data-testid="your-server-settings-fixed">{{ T.fixedList(shownFixed.map(keyName)) }}</p>
       <form class="your-server-settings-form" @submit.prevent="save">
         <label class="field" :title="whyFixed('name') ?? T.nameAbout">
@@ -265,6 +410,10 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
             <input v-model="form.accountsByInvitation" type="checkbox" :disabled="locked('accountsByInvitation')" data-testid="your-server-setting-by-invitation">
             {{ T.byInvitation }}
           </label>
+          <label v-if="settings.accountsKeepWorkspaces !== undefined" class="check" :title="T.keepWorkspacesAbout">
+            <input v-model="form.accountsKeepWorkspaces" type="checkbox" :disabled="locked('accountsKeepWorkspaces')" data-testid="your-server-setting-keep-workspaces">
+            {{ T.keepWorkspaces }}
+          </label>
           <label class="field">
             <span>{{ T.accountDomains }}</span>
             <input v-model="form.accountDomains" :placeholder="T.accountDomainsPlaceholder" :disabled="locked('accountDomains')" autocapitalize="off" spellcheck="false" data-testid="your-server-setting-domains">
@@ -304,10 +453,23 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
           </div>
         </template>
 
-        <div v-if="owner" class="menu-actions">
+        <div v-if="owner" class="menu-actions your-server-actions">
           <button type="button" :disabled="busy || !dirty" @click="revert">{{ T.revert }}</button>
           <button type="submit" class="primary" :disabled="busy || !dirty" data-testid="your-server-settings-save">{{ T.save }}</button>
+          <template v-if="restarting">
+            <button type="button" disabled data-testid="your-server-restart">{{ T.restartingButton }}</button>
+            <span class="signing-out-bar" aria-hidden="true" />
+            <span class="muted" role="status" data-testid="your-server-restarting">{{ T.restarting }}</span>
+          </template>
+          <template v-else-if="settings.pending.length">
+            <button v-if="settings.canRestart" type="button" :disabled="busy" data-testid="your-server-restart" @click="restart">{{ T.restart }}</button>
+            <span class="muted" data-testid="your-server-settings-pending">
+              {{ T.pending(settings.pending.map(keyName)) }}<template v-if="!settings.canRestart"> {{ T.restartByHand }}</template>
+            </span>
+          </template>
+          <span v-else-if="restartSaid" class="muted" role="status" data-testid="your-server-restarted">{{ restartSaid }}</span>
         </div>
+        <p v-else-if="settings.pending.length" class="muted components-note" data-testid="your-server-settings-pending">{{ T.pending(settings.pending.map(keyName)) }}</p>
       </form>
       <p v-if="said" class="muted" role="status" data-testid="your-server-settings-said">{{ said }}</p>
       <ErrorBanner v-if="error" :error="error" inline />
@@ -351,6 +513,13 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
             <span>{{ T.addName }}</span>
             <input v-model="newName" maxlength="200" :disabled="busy" data-testid="your-server-invite-name">
           </label>
+          <fieldset v-if="given?.length" class="field">
+            <legend>{{ T.addBrings }}</legend>
+            <label v-for="g in given" :key="g.workspace" class="check">
+              <input v-model="newBrings" type="checkbox" :value="g.workspace" :disabled="busy" :data-testid="`your-server-invite-brings:${g.name}`">
+              {{ g.name }}
+            </label>
+          </fieldset>
           <div class="menu-actions">
             <button type="button" :disabled="busy" @click="adding = false">{{ S.common.cancel }}</button>
             <button type="submit" class="primary" :disabled="busy || !newEmail.trim()" data-testid="your-server-invite-send">{{ T.addSend }}</button>
@@ -359,6 +528,86 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
         <div v-else-if="owner" class="menu-actions">
           <button type="button" :disabled="busy" data-testid="your-server-add-person" @click="adding = true">{{ T.addPerson }}</button>
         </div>
+
+        <!-- The workspaces it gives its accounts' people (0698). -->
+        <template v-if="given">
+          <h4>{{ T.given }}</h4>
+          <p class="muted components-note">{{ T.givenAbout }}</p>
+          <ul v-if="given.length" class="your-server-workspaces" data-testid="your-server-given">
+            <li v-for="g in given" :key="g.workspace" :data-testid="`your-server-given:${g.name}`">
+              <span>{{ g.name }} <span class="muted">{{ whomOf(g) }}</span></span>
+              <span class="muted">{{ T.givenLine(g.kept, g.left, g.people, g.by.name) }}</span>
+              <button type="button" class="danger" :disabled="busy" :data-testid="`your-server-ungive:${g.name}`" @click="ungive(g)">{{ T.ungive }}</button>
+            </li>
+          </ul>
+          <form v-if="giving" class="your-server-settings-form" data-testid="your-server-give-form" @submit.prevent="give">
+            <label class="field">
+              <span>{{ T.giveWhat }}</span>
+              <select v-model="giveWhat" :disabled="busy" data-testid="your-server-give-workspace">
+                <option value="" disabled>{{ T.giveChoose }}</option>
+                <option v-for="w in here" :key="w.id" :value="w.id">{{ w.name }}</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>{{ T.giveDomains }}</span>
+              <input v-model="giveDomains" autocapitalize="off" spellcheck="false" :placeholder="T.giveDomainsExample" :disabled="busy" data-testid="your-server-give-domains">
+            </label>
+            <label class="field">
+              <span>{{ T.giveEmails }}</span>
+              <input v-model="giveEmails" autocapitalize="off" spellcheck="false" :disabled="busy" data-testid="your-server-give-emails">
+            </label>
+            <p class="muted components-note">{{ T.giveWhomAbout }}</p>
+            <label class="check" :title="T.giveKeptAbout">
+              <input v-model="giveKept" type="checkbox" :disabled="busy" data-testid="your-server-give-kept">
+              {{ T.giveKept }}
+            </label>
+            <div class="menu-actions">
+              <button type="button" :disabled="busy" @click="giving = false">{{ S.common.cancel }}</button>
+              <button type="submit" class="primary" :disabled="busy || !giveWhat" data-testid="your-server-give-send">{{ T.giveSend }}</button>
+            </div>
+          </form>
+          <div v-else class="menu-actions">
+            <button type="button" :disabled="busy" data-testid="your-server-give" @click="openGive">{{ T.give }}</button>
+          </div>
+        </template>
+
+        <!-- What it sets for its people (0699). -->
+        <template v-if="forPeople">
+          <h4>{{ T.forPeople }}</h4>
+          <p class="muted components-note">{{ owner ? T.forPeopleAbout : T.aboutAdmin }}</p>
+          <form class="your-server-settings-form" data-testid="your-server-for-people" @submit.prevent="saveForPeople">
+            <table class="your-server-for-people">
+              <tbody>
+                <tr v-for="c in personComponents" :key="c.id" :data-testid="`your-server-for-people:${c.id}`">
+                  <th scope="row">{{ c.label }}</th>
+                  <td>
+                    <select v-model="setModes[c.id]" :disabled="busy || !owner" :aria-label="T.setModeFor(c.label)" :data-testid="`your-server-set:${c.id}`">
+                      <option value="">{{ T.setModes.chosen(c.onByDefault === true) }}</option>
+                      <option value="on">{{ T.setModes.on }}</option>
+                      <option value="off">{{ T.setModes.off }}</option>
+                      <option value="always-on">{{ T.setModes.alwaysOn }}</option>
+                      <option value="always-off">{{ T.setModes.alwaysOff }}</option>
+                    </select>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <label class="field">
+              <span>{{ T.limitWorkspaces }}</span>
+              <input v-model="limitWorkspaces" inputmode="numeric" :placeholder="T.noLimit" :disabled="busy || !owner" data-testid="your-server-limit-workspaces">
+            </label>
+            <label class="field">
+              <span>{{ T.limitRoom }}</span>
+              <input v-model="limitGb" inputmode="decimal" :placeholder="T.noLimit" :disabled="busy || !owner" data-testid="your-server-limit-room">
+            </label>
+            <p class="muted components-note">{{ T.limitsAbout }}</p>
+            <p v-if="typeof forPeopleChange === 'string'" class="muted" role="alert">{{ forPeopleChange }}</p>
+            <p v-if="forPeople.by && forPeople.changed" class="muted">{{ T.forPeopleChanged(forPeople.by.name, ago(forPeople.changed)) }}</p>
+            <div v-if="owner" class="menu-actions">
+              <button type="submit" class="primary" :disabled="busy || !forPeopleDirty" data-testid="your-server-for-people-save">{{ S.common.save }}</button>
+            </div>
+          </form>
+        </template>
       </template>
     </template>
 

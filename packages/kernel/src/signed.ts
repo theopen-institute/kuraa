@@ -182,6 +182,8 @@ export const yoursAskText = (device: string, op: string, workspace: string, at: 
 export const accountYouText = (server: string, email: string, digest: string) => signedText('kuraa-account-you', server, email, digest);
 /** What a person's identity signs to tell the server keeping it that a device of theirs was removed (0611): the identity's id, the device's signing key. */
 export const accountGoneText = (server: string, person: string, key: string) => signedText('kuraa-account-gone', server, person, key);
+/** What a device of a person's signs to ask the server keeping their identity which workspaces it gives them (0698): the server, the account's address, when. */
+export const accountGivenText = (server: string, email: string, at: number) => signedText('kuraa-account-given', server, email, at);
 
 /**
  * What the device holding a room's session lead signs as it hands it on (0246, 0613 L15), so that a device it reaches

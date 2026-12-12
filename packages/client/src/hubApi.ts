@@ -43,6 +43,8 @@ export interface YourServer {
   role: 'owner' | 'admin' | null;
   /** Your identity was recovered since you last looked at its owner and admins (0473 M9): look again. */
   recovered?: boolean;
+  /** It keeps your identity, and the workspaces you own (0697): handed them with no role there. */
+  account?: boolean;
 }
 
 /**
@@ -100,7 +102,7 @@ export interface YourServerStatus {
 }
 
 /** What a server's owner may set from the app (0638). */
-export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'accountsByInvitation' | 'mailFrom' | 'smtp' | 'seatBackups' | 'seatCredentials' | 'keepRemovedDays' | 'autoUpdate';
+export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'accountsByInvitation' | 'accountsKeepWorkspaces' | 'mailFrom' | 'smtp' | 'seatBackups' | 'seatCredentials' | 'keepRemovedDays' | 'autoUpdate';
 
 /** A server's settings as its owner and admins are shown them (0638): its SMTP password never, only whether it has one. */
 export interface YourServerSettings {
@@ -108,6 +110,8 @@ export interface YourServerSettings {
   accounts: boolean;
   accountDomains: string[];
   accountsByInvitation: boolean;
+  /** The workspaces of the people with accounts here kept here too (0697); none from a server before it. */
+  accountsKeepWorkspaces?: boolean;
   mailFrom: string | null;
   smtp: { host: string; port: number; user: string; secure: boolean; password: boolean } | null;
   seatBackups: boolean;
@@ -134,6 +138,7 @@ export interface YourServerSettingsChange {
   accounts?: boolean;
   accountDomains?: string[];
   accountsByInvitation?: boolean;
+  accountsKeepWorkspaces?: boolean;
   mailFrom?: string | null;
   smtp?: { host: string; port: number; user: string; password?: string; secure?: boolean } | null;
   seatBackups?: boolean;
@@ -157,6 +162,44 @@ export interface YourServerAccounts {
   byInvitation: boolean;
   accounts: { email: string; person: string; name: string; devices: number; passkeys: number; made: number }[];
   invitations: YourServerInvitation[];
+}
+
+/** A component as a server sets it for its people (0699): on or off, at first or always. */
+export interface ComponentSet {
+  on: boolean;
+  fixed: boolean;
+}
+
+/** What the server keeping your identity sets for you (0699), by its name; laid over your settings as they are drawn. */
+export interface SetBy {
+  server: string;
+  sets: { components: Record<string, ComponentSet> };
+}
+
+/** What a server sets for its people (0699), as its owner and admins see it. */
+export interface YourServerForPeople {
+  components: Record<string, ComponentSet>;
+  /** The most workspaces it keeps for each person, and the most room they take, in bytes; null for none. */
+  limits: { workspaces: number | null; bytes: number | null };
+  by: ServerPerson | null;
+  changed: number | null;
+}
+
+/** A workspace a server gives its accounts' people (0698): to addresses at `domains`, or those in `emails`. */
+export interface YourServerGiven {
+  /** The workspace's own id (not its id on a hub's list). */
+  workspace: string;
+  name: string;
+  domains: string[];
+  emails: string[];
+  /** Its people may not leave it from their app while the server keeps their identity. */
+  kept: boolean;
+  by: ServerPerson;
+  made: number;
+  /** Links for one person each still waiting to be given. */
+  left: number;
+  /** People given a link who are not in yet. */
+  people: number;
 }
 
 /** How a server stands (0638): its release, since when it runs, its disk, each workspace it holds. */
@@ -678,8 +721,33 @@ export class HubApi extends HostApi {
   }
 
   /** Someone invited to make an account on the server (0642): its owner's; the invitation mailed. */
-  async inviteToYourServer(key: string, email: string, name: string): Promise<YourServerInvitation> {
-    return (await this.json<{ invitation: YourServerInvitation }>(`/hub/api/servers/${key}/invitations`, { method: 'POST', body: JSON.stringify({ email, name }) })).invitation;
+  async inviteToYourServer(key: string, email: string, name: string, workspaces: string[] = []): Promise<YourServerInvitation> {
+    return (await this.json<{ invitation: YourServerInvitation }>(`/hub/api/servers/${key}/invitations`, { method: 'POST', body: JSON.stringify({ email, name, workspaces }) })).invitation;
+  }
+
+  /** What a server sets for its people (0699): for its owner and admins. */
+  async yourServerForPeople(key: string): Promise<YourServerForPeople> {
+    return (await this.json<{ forPeople: YourServerForPeople }>(`/hub/api/servers/${key}/for-people`)).forPeople;
+  }
+
+  /** What a server sets for its people changed (0699): its owner's. Components and limits, whole. */
+  async setYourServerForPeople(key: string, change: Pick<YourServerForPeople, 'components' | 'limits'>): Promise<YourServerForPeople> {
+    return (await this.json<{ forPeople: YourServerForPeople }>(`/hub/api/servers/${key}/for-people`, { method: 'PUT', body: JSON.stringify(change) })).forPeople;
+  }
+
+  /** The workspaces a server gives its accounts' people (0698): for its owner and admins. */
+  async yourServerGiven(key: string): Promise<YourServerGiven[]> {
+    return (await this.json<{ given: YourServerGiven[] }>(`/hub/api/servers/${key}/given`)).given;
+  }
+
+  /** One of the hub's workspaces (its id here) given by a server to people at its domains or addresses (0698); as its admin. */
+  async giveFromYourServer(key: string, workspace: string, whom: { domains: string[]; emails: string[]; kept: boolean }): Promise<YourServerGiven[]> {
+    return (await this.json<{ given: YourServerGiven[] }>(`/hub/api/servers/${key}/given`, { method: 'POST', body: JSON.stringify({ workspace, ...whom }) })).given;
+  }
+
+  /** A workspace (its own id) no longer given by a server (0698). */
+  async ungiveFromYourServer(key: string, workspace: string): Promise<YourServerGiven[]> {
+    return (await this.json<{ given: YourServerGiven[] }>(`/hub/api/servers/${key}/given/${encodeURIComponent(workspace)}`, { method: 'DELETE' })).given;
   }
 
   /** An invitation sent again with a new link, or called off (0642): its owner's. */
@@ -721,10 +789,10 @@ export class HubApi extends HostApi {
    * Your settings and whether the hub only reads them (0582: another process on that computer keeps them, or `pnpm dev`);
    * with `fill`, first filling in what is not set yet where it keeps them. Null where it keeps none.
    */
-  async youAsKept(fill?: YouSettings): Promise<{ settings: YouSettings; readOnly: boolean } | null> {
+  async youAsKept(fill?: YouSettings): Promise<{ settings: YouSettings; readOnly: boolean; setBy: SetBy | null } | null> {
     try {
-      const r = await this.json<{ settings: YouSettings; readOnly?: boolean }>('/hub/api/you', fill ? { method: 'PATCH', body: JSON.stringify({ change: fill, fill: true }) } : undefined);
-      return { settings: r.settings, readOnly: r.readOnly === true };
+      const r = await this.json<{ settings: YouSettings; readOnly?: boolean; setBy?: SetBy }>('/hub/api/you', fill ? { method: 'PATCH', body: JSON.stringify({ change: fill, fill: true }) } : undefined);
+      return { settings: r.settings, readOnly: r.readOnly === true, setBy: r.setBy ?? null };
     } catch (e) {
       if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
       throw e;

@@ -340,8 +340,10 @@ const yoursRoutes: HubRoute[] = [
   route('GET', '/hub/api/you', 'yours', async ({ own, res }) => {
     const you = own.you();
     const settings = await you?.read();
+    // What the server keeping your identity sets for you (0699), beside them: the page lays it over them as it draws them.
+    const setBy = settings ? await own.servers()?.setForYou().catch(() => null) : null;
     // Only read here (0582): the page keeps its changes on this device.
-    return settings ? send(res, 200, { settings, ...(you?.readOnly ? { readOnly: true } : {}) }) : send(res, 404, { error: NOT_KEPT });
+    return settings ? send(res, 200, { settings, ...(you?.readOnly ? { readOnly: true } : {}), ...(setBy ? { setBy } : {}) }) : send(res, 404, { error: NOT_KEPT });
   }),
   route('PATCH', '/hub/api/you', 'yours', async ({ hub, own, req, res }) => {
     const b = await readChecked(req, z.object({ change: z.record(z.string(), z.unknown()), fill: z.boolean().optional() }, { error: 'The settings to change (change), and whether only to fill in those not set (fill)' }));
@@ -544,8 +546,42 @@ const serverRoutes: HubRoute[] = [
   route('POST', /^\/hub\/api\/servers\/([0-9a-f]{64})\/invitations$/, 'owner', async (c) => {
     const servers = serversOr404(c);
     if (!servers) return;
-    const b = await readChecked(c.req, body({ email: z.string({ error: 'An email address' }).max(254, { error: 'An email address' }), name: z.string().max(200).optional() }));
-    return send(c.res, 201, { invitation: await servers.invite(c.params[0]!, b.email, b.name ?? '') });
+    const b = await readChecked(c.req, body({
+      email: z.string({ error: 'An email address' }).max(254, { error: 'An email address' }), name: z.string().max(200).optional(),
+      workspaces: z.array(z.string().max(100)).max(50).optional(),
+    }));
+    return send(c.res, 201, { invitation: await servers.invite(c.params[0]!, b.email, b.name ?? '', b.workspaces ?? []) });
+  }),
+  // The workspaces it gives its accounts' people (0698): listed for its owner and admins; given, from a workspace here
+  // whose admin you are; no longer given.
+  route('GET', /^\/hub\/api\/servers\/([0-9a-f]{64})\/given$/, 'owner', async (c) => {
+    const servers = serversOr404(c);
+    if (servers) return send(c.res, 200, { given: await servers.given(c.params[0]!) });
+  }),
+  // What it sets for its people (0699): shown its owner and admins; changed by its owner.
+  route('GET', /^\/hub\/api\/servers\/([0-9a-f]{64})\/for-people$/, 'owner', async (c) => {
+    const servers = serversOr404(c);
+    if (servers) return send(c.res, 200, { forPeople: await servers.forPeople(c.params[0]!) });
+  }),
+  route('PUT', /^\/hub\/api\/servers\/([0-9a-f]{64})\/for-people$/, 'owner', async (c) => {
+    const servers = serversOr404(c);
+    if (!servers) return;
+    const b = await readChecked(c.req, body({
+      components: z.record(z.string().max(100), z.object({ on: z.boolean(), fixed: z.boolean() })).refine((v) => Object.keys(v).length <= 500, { error: 'At most 500 components' }),
+      limits: z.object({ workspaces: z.number().int().min(0).nullable(), bytes: z.number().int().min(0).nullable() }),
+    }));
+    return send(c.res, 200, { forPeople: await servers.setForPeople(c.params[0]!, b) });
+  }),
+  route('POST', /^\/hub\/api\/servers\/([0-9a-f]{64})\/given$/, 'owner', async (c) => {
+    if (!serversOr404(c)) return;
+    const list = (what: string) => z.array(z.string({ error: what }).max(254, { error: what })).max(100, { error: `At most 100 ${what}` });
+    const b = await readChecked(c.req, body({
+      workspace: z.string({ error: 'A workspace' }).max(100), domains: list('domains'), emails: list('addresses'), kept: z.boolean(),
+    }));
+    return send(c.res, 201, { given: await c.hub.giveWorkspace(c.params[0]!, b.workspace, b) });
+  }),
+  route('DELETE', /^\/hub\/api\/servers\/([0-9a-f]{64})\/given\/([A-Za-z0-9_-]{1,100})$/, 'owner', async (c) => {
+    if (serversOr404(c)) return send(c.res, 200, { given: await c.hub.ungiveWorkspace(c.params[0]!, c.params[1]!) });
   }),
   route('POST', /^\/hub\/api\/servers\/([0-9a-f]{64})\/invitations\/(resend|cancel)$/, 'owner', async (c) => {
     const servers = serversOr404(c);

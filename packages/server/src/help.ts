@@ -77,6 +77,7 @@ export function serverTopics(run = 'kuraa-host server', base = 'server'): HelpTo
             ['--mail-from <address>', 'What accounts’ mail comes from (kuraa@example.org).'],
             ['--account-domains <example.org,…>', 'Accounts only for addresses at these domains. Repeatable.'],
             ['--accounts-by-invitation', 'Accounts only for those its owner invites, from the app (Your servers › the server › Add a person…).'],
+            ['--accounts-keep-workspaces', 'Each person with an account here has the workspaces they own kept here too, as its owner’s and admins’ are: their app hands it each one.'],
           ],
         },
         {

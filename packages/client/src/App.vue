@@ -388,8 +388,11 @@ const windowPrimitives = featureWindow({
 const deviceFeatures = useDeviceFeatures({ hub: () => hubApi.value, owner: () => canChangeSettings.value });
 onBeforeUnmount(deviceFeatures.stop);
 const queries = useQueryClient();
+/** What the server keeping your identity sets for you (0699), as your settings come with it: taken from `you`, below. */
+const serverSets = shallowRef<{ name: string; components: Record<string, { on: boolean; fixed: boolean }> } | undefined>(undefined);
 const fh = useFeatureHost({
   queries,
+  serverSets: () => serverSets.value,
   clients: () => props.features,
   manifests: () => props.manifests ?? [],
   // The features for you and for this device, with no workspace open too (0417 §10).
@@ -936,6 +939,7 @@ const you = useYou({
     if (s.shortcuts) shortcuts.apply(s.shortcuts);
   },
 });
+watch(() => you.setBy.value, (by) => (serverSets.value = by ? { name: by.server, components: by.sets.components } : undefined), { immediate: true });
 // Your theme, and your own themes with their fonts, follow you where your settings do (0471, step 5): the theme chosen
 // here sent as a setting of yours; your themes kept in your settings' store, this browser keeping a copy.
 onThemeChosen((choice) => you.change({ theme: choice ?? { from: 'app' } }));

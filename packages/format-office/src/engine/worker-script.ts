@@ -200,6 +200,10 @@ function takeOver(port) {
     createView(doc) {
       const d = docOf(doc);
       const view = dcall(d, D.createView);
+      // Readied for rendering as the first view was (0693): without it, LibreOffice takes a click in the view to be past
+      // the document's end, wherever it is.
+      on(d, view);
+      withStrings(['{}'], (a) => dcall(d, D.initializeForRendering, a));
       register(d, view);
       return view;
     },

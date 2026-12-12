@@ -42,7 +42,7 @@ import { POINTS, type FeatureStatus, type SettingsPanel } from '@kuraa-writer/pa
 import type { ComponentsInfo, CredentialsInfo, HostApi, ToolInfo, ToolsInfo } from './api.js';
 import ComponentTool from './ComponentTool.vue';
 import ComponentPage, { type PageException, type PageLevel, type PageLine, type PagePanel, type PagePlace } from './ComponentPage.vue';
-import { chosenOn, defaultOn, partsOf, type ActiveFeature, type FeatureChoices, type FeatureRelations, type PersonExceptionsView } from './features.js';
+import { chosenOn, defaultOn, fixedOn, partsOf, type ActiveFeature, type FeatureChoices, type FeatureRelations, type PersonExceptionsView } from './features.js';
 import { FEATURE_CATEGORIES, type FeatureCategory, type FeatureScope } from '@kuraa-writer/feature-kit';
 import { settingsOf } from './pointsInUse.js';
 import { FLAGS, type HostSettingsForm } from './hostSettings.js';
@@ -577,13 +577,15 @@ const featurePage = computed(() => {
     // Your default (0657), as the list's switch; mixed where it is set otherwise somewhere.
     const on = !!st && defaultOn(st, choices.value);
     const keptOn = !!st && chosenOn(st, choices.value) && kept;
-    levels.push({ id: 'you', label: P.onForYou, who: '', on, mixed: excepted(x.id), may: !!st && !!props.setPersonFeature && !keptOn, why: keptOn ? S.components.onlyEditor : null, set: (on) => props.setPersonFeature?.(x.id, on) });
+    // Set always so by the server keeping your identity (0699): no switch, and said why.
+    const fixed = !!st && fixedOn(st, choices.value) !== null;
+    levels.push({ id: 'you', label: P.onForYou, who: '', on, mixed: !fixed && excepted(x.id), may: !!st && !!props.setPersonFeature && !keptOn && !fixed, why: fixed ? S.components.setByServer(choices.value.serverName ?? '') : keptOn ? S.components.onlyEditor : null, set: (on) => props.setPersonFeature?.(x.id, on) });
   } else {
     const lacks = rel?.lacks ?? [];
     levels.push({ id: 'device', label: P.thisDevice, who: P.thisDeviceWho, on: !!st && chosenOn(st, choices.value), may: !!st && !!props.setDeviceFeature && !lacks.length, why: lacks.length ? S.components.lacks(lacks) : null, set: (on) => void setDevice(x.id, on) });
   }
   // Its exceptions (0657).
-  const exceptions = x.scope === 'person' && st && props.exceptions ? exceptionRows(props.exceptions, x.id, defaultOn(st, choices.value)) : [];
+  const exceptions = x.scope === 'person' && st && props.exceptions && fixedOn(st, choices.value) === null ? exceptionRows(props.exceptions, x.id, defaultOn(st, choices.value)) : [];
   const settings = settingsOf(x.part);
   const mountOf = (panel: NonNullable<typeof settings.you>) => (el: HTMLElement) => panel.mount(el, { beside: null });
   const panels: PagePanel[] = [];
@@ -788,9 +790,9 @@ watch(shownPage, (p) => {
                               <input
                                 type="checkbox"
                                 :checked="defaultOn(x.status, choices)"
-                                :indeterminate="excepted(x.id)"
-                                :disabled="chosenOn(x.status, choices) && !!kept?.includes(x.id)"
-                                :title="kept?.includes(x.id) ? S.components.onlyEditor : excepted(x.id) ? S.components.parts.mixed(x.label) : undefined"
+                                :indeterminate="fixedOn(x.status, choices) === null && excepted(x.id)"
+                                :disabled="fixedOn(x.status, choices) !== null || (chosenOn(x.status, choices) && !!kept?.includes(x.id))"
+                                :title="fixedOn(x.status, choices) !== null ? S.components.setByServer(choices.serverName ?? '') : kept?.includes(x.id) ? S.components.onlyEditor : excepted(x.id) ? S.components.parts.mixed(x.label) : undefined"
                                 :aria-label="S.components.onForYou(x.label)"
                                 :data-testid="`feature-person-${x.id}`"
                                 @change="setPersonFeature?.(x.id, checked($event))"

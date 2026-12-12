@@ -433,8 +433,12 @@ export function editor(ctx: AnnotatedDocument): EditorParts {
   };
 }
 
-/** A file shown as it is (0202: a PDF): each type in use that shows annotations there, with the base's context. */
+/**
+ * A file shown as it is (0202: a PDF): each type in use that shows annotations there, with the base's context. Not one
+ * edited as it is shown (0693: an Office document): its text moves under what an annotation would keep of it.
+ */
 export function shown(ctx: AnnotatedFile): ShownParts {
+  if (ctx.places.live) return {};
   const all = ctx.contributions(KINDS).flatMap((c): ShownParts[] => {
     const s = c.value.shown?.(ctx);
     return typeof s === 'function' ? [{ stop: s }] : s ? [s] : [];

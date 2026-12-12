@@ -33,7 +33,7 @@ const call = (r: RunningHost, path: string, body?: unknown, headers: Record<stri
 const json = async <T = Record<string, unknown>>(r: Response): Promise<T> => (await r.json()) as T;
 type Identity = { id: string; name: string; keyHere: string | null } | null;
 const identityOf = async (h: RunningHost) => (await json<{ person: { identity: Identity } }>(await call(h, '/api/person'))).person.identity;
-const codeIn = (m: Mail) => /\b(\d{4} \d{4})\b/.exec(m.text)![1]!.replace(' ', '');
+const codeIn = (m: Mail) => /\b(\d{3} \d{3})\b/.exec(m.text)![1]!.replace(' ', '');
 
 async function serverWithAccounts() {
   const mails: Mail[] = [];
@@ -119,7 +119,7 @@ describe('accounts in the app', { timeout: 60_000 }, () => {
       return browser.made<{ code: string }>(proof, 'Ada', { app: id });
     }, s.server);
     // A grant typed wrong is refused; right, the device is signed in.
-    const wrongCode = first.code === '00000000' ? '11111111' : '00000000';
+    const wrongCode = first.code === '000000' ? '111111' : '000000';
     expect((await call(laptop, '/api/person/account/sign-in', { server: s.server, grant: { ...first, code: wrongCode } })).status).toBe(400);
     expect((await call(laptop, '/api/person/account/sign-in', { server: s.server, grant: first })).status).toBe(200);
     const made = await identityOf(laptop);

@@ -122,12 +122,15 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
     if (!hub.value) return [];
     const current = ready.value ? chosen.value : null;
     const trouble: Record<string, string[]> = {};
+    const level: Record<string, 'delayed' | 'failing'> = {};
     for (const w of hub.value) {
       const l = w.id === current ? link.value : otherLinks.value.get(w.id);
-      if (l?.reachable && l.trouble.length) trouble[w.id] = l.trouble;
+      if (!l?.reachable || !l.trouble.length) continue;
+      trouble[w.id] = l.trouble;
+      level[w.id] = l.health === 'delayed' ? 'delayed' : 'failing';
     }
     return workspaceMenuItems(
-      { workspaces: hub.value, current, name: ctx.workspaceTitle(), canAdd: o.add !== false && ctx.canAdd.value, trouble, elsewhere: elsewhere.value, elsewhereNote: elsewhereNote.value, computers: computers.value, elsewhereAsk: elsewhereAsk.value, keyOf: ctx.keyOf, ...(unchecked ? { unchecked } : {}) },
+      { workspaces: hub.value, current, name: ctx.workspaceTitle(), canAdd: o.add !== false && ctx.canAdd.value, trouble, level, elsewhere: elsewhere.value, elsewhereNote: elsewhereNote.value, computers: computers.value, elsewhereAsk: elsewhereAsk.value, keyOf: ctx.keyOf, ...(unchecked ? { unchecked } : {}) },
       {
         switch: (id) => {
           told?.(id);
@@ -255,5 +258,5 @@ export function useWorkspaceSync(ctx: WorkspaceSyncContext) {
     },
   };
 
-  return { link, syncState, hubItems, openWorkspaceMenu, showTrouble };
+  return { link, loadLink, syncState, hubItems, openWorkspaceMenu, showTrouble };
 }

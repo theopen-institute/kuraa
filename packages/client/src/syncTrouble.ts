@@ -53,33 +53,65 @@ export function syncStateOf(peers: PeersInfo | null, backups: (SyncTargetInfo & 
   return { removed: !!i.removed, offline: i.network?.kind === 'unreachable', noContactSince: i.noContactSince ?? null, standings: [...online, ...devices] };
 }
 
-/** What keeps it from syncing, from the facts of how it syncs: none where nothing does. */
-export function troubleOf(state: SyncState | null, now = Date.now()): string[] {
+/**
+ * How a workspace's syncing stands, as its light shows it (0662): good (green), delayed or uneven
+ * (yellow), failing (red), or this computer offline (grey). None where nothing syncs.
+ */
+export type SyncHealth = 'good' | 'delayed' | 'failing' | 'offline';
+
+/** One thing that keeps it from syncing, and how badly: delayed lines are yellow, failing ones red. */
+export interface TroubleLine {
+  level: 'delayed' | 'failing';
+  text: string;
+}
+
+/**
+ * What keeps it from syncing, from the facts of how it syncs: none where nothing does. Being offline
+ * is not trouble (the light is grey, and the work syncs once it is back), nor are the errors an
+ * online copy gives while this computer is offline.
+ */
+export function troubleLinesOf(state: SyncState | null, now = Date.now()): TroubleLine[] {
   if (!state) return [];
-  const out: string[] = [];
-  for (const s of state.standings) if (s.kind === 'online' && s.why?.reason === 'error') out.push(S.syncTrouble.online(s.why.detail ?? ''));
-  if (state.removed) return [...out, S.syncTrouble.removed];
+  const out: TroubleLine[] = [];
+  const failing = (text: string) => out.push({ level: 'failing', text });
+  if (!state.offline) for (const s of state.standings) if (s.kind === 'online' && s.why?.reason === 'error') failing(S.syncTrouble.online(s.why.detail ?? ''));
+  if (state.removed) {
+    failing(S.syncTrouble.removed);
+    return out;
+  }
   const devices = state.standings.filter((s) => s.kind === 'device');
   const said = new Set<string>();
-  const once = (line: string) => {
-    if (!said.has(line)) out.push(line);
-    said.add(line);
+  const once = (level: TroubleLine['level'], text: string) => {
+    if (!said.has(text)) out.push({ level, text });
+    said.add(text);
   };
   for (const d of devices) {
     const who = label({ name: d.name, person: d.person ?? null });
-    if (d.why?.reason === 'newer-kuraa') once(S.syncTrouble.newer(who));
-    else if (d.why?.reason === 'older-kuraa') once(S.syncTrouble.older(who));
+    if (d.why?.reason === 'newer-kuraa') once('failing', S.syncTrouble.newer(who));
+    else if (d.why?.reason === 'older-kuraa') once('failing', S.syncTrouble.older(who));
     if (!d.server || !d.connected) continue;
-    if (d.why?.reason === 'lacks-yours' && d.since && now - d.since >= LONG_BEHIND_MS) once(S.syncTrouble.serverBehind(d.name, time(new Date(d.since).toISOString())));
-    if (d.why?.reason === 'full') once(S.syncTrouble.serverFull(d.name));
+    if (d.why?.reason === 'lacks-yours' && d.since && now - d.since >= LONG_BEHIND_MS) once('delayed', S.syncTrouble.serverBehind(d.name, time(new Date(d.since).toISOString())));
+    if (d.why?.reason === 'full') once('failing', S.syncTrouble.serverFull(d.name));
   }
-  if (devices.length && !devices.some((d) => d.connected)) {
-    // Offline: nothing reaches the others until it is back.
-    if (state.offline) out.push(S.syncTrouble.offline);
-    // A server is always on: none connected for long is something wrong (this device removed while it was away, say).
-    else if (devices.some((d) => d.server) && state.noContactSince && now - state.noContactSince >= NO_CONTACT_MS) out.push(S.syncTrouble.noServer(time(new Date(state.noContactSince).toISOString())));
-  }
+  // A server is always on: none connected for long, while online, is something wrong (this device removed while it was away, say).
+  if (!state.offline && devices.some((d) => d.server) && !devices.some((d) => d.connected) && state.noContactSince && now - state.noContactSince >= NO_CONTACT_MS)
+    out.push({ level: 'delayed', text: S.syncTrouble.noServer(time(new Date(state.noContactSince).toISOString())) });
   return out;
+}
+
+/** What keeps it from syncing, as lines to read. */
+export function troubleOf(state: SyncState | null, now = Date.now()): string[] {
+  return troubleLinesOf(state, now).map((t) => t.text);
+}
+
+/** How its syncing stands (0662): none where there is nothing to sync with. */
+export function healthOf(state: SyncState | null, now = Date.now()): SyncHealth | null {
+  if (!state) return null;
+  const lines = troubleLinesOf(state, now);
+  if (lines.some((t) => t.level === 'failing')) return 'failing';
+  if (!state.standings.length) return null;
+  if (state.offline) return 'offline';
+  return lines.length ? 'delayed' : 'good';
 }
 
 /** What keeps it from syncing, from how its devices and online copies stand: none where nothing does. */

@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PeersInfo, SyncTargetInfo } from '../src/api.js';
 import type { SyncState, SyncStateService } from '@kuraa-writer/page-kit';
-import { syncStateOf, syncTrouble, troubleOf } from '../src/syncTrouble.js';
+import { healthOf, syncStateOf, syncTrouble, troubleLinesOf, troubleOf } from '../src/syncTrouble.js';
 import { S } from '../src/strings.js';
 
 type Info = Extract<PeersInfo, { enabled: true }>;
@@ -66,11 +66,41 @@ describe('what keeps a workspace from syncing', () => {
     expect(syncTrouble(peers([device({ name: 'srv', online: false, server: true })]), [], NOW)).toEqual([expect.stringMatching(/^No server or other device has connected since /)]);
     // Not for a moment: a server restarting.
     expect(syncTrouble(peers([device({ name: 'srv', online: false, server: true })], { noContactSince: NOW - 5 * MIN }), [], NOW)).toEqual([]);
-    expect(syncTrouble(peers([device({ name: 'desk', online: false })], { network: { kind: 'unreachable', tcp: null, lan: false } }), [], NOW)).toEqual(['This computer is offline: your work syncs once it is back online.']);
+    // Offline is not trouble (0662): the light is grey, and neither the server away nor a backup's error is said then.
+    const offline = { network: { kind: 'unreachable' as const, tcp: null, lan: false } };
+    expect(syncTrouble(peers([device({ name: 'desk', online: false })], offline), [], NOW)).toEqual([]);
+    expect(syncTrouble(peers([device({ name: 'srv', online: false, server: true })], offline), [target({ error: 'fatal: unable to access' })], NOW)).toEqual([]);
   });
 
   it('says a device removed, and nothing of its devices then', () => {
     expect(syncTrouble(peers([device({ name: 'desk', kuraa: 'newer' })], { removed: true }), [], NOW)).toEqual(['This device was removed from the workspace, so it no longer syncs with the others.']);
+  });
+});
+
+describe('how its syncing stands, as the light shows it (0662)', () => {
+  const health = (p: PeersInfo | null, t: (SyncTargetInfo & { kind: string })[] = []) => healthOf(syncStateOf(p, t), NOW);
+  it('is none where there is nothing to sync with', () => {
+    expect(health(null)).toBeNull();
+    expect(health({ enabled: false, canInvite: true })).toBeNull();
+    expect(health(peers([]))).toBeNull();
+  });
+  it('is good while all is well, devices merely off included', () => {
+    expect(health(peers([device({ name: 'phone' })]))).toBe('good');
+    expect(health(peers([device({ name: 'desk', online: false })]))).toBe('good');
+    expect(health(null, [target({ pending: 2, busy: true })])).toBe('good');
+  });
+  it('is offline while this computer is, whatever else stands', () => {
+    expect(health(peers([device({ name: 'srv', online: false, server: true })], { network: { kind: 'unreachable', tcp: null, lan: false } }), [target({ error: 'fatal: no' })])).toBe('offline');
+  });
+  it('is delayed for a server long behind or none reached, failing for what stops syncing', () => {
+    expect(health(peers([device({ name: 'srv', server: true, holdsMine: false, behindSince: NOW - 20 * MIN })]))).toBe('delayed');
+    expect(health(peers([device({ name: 'srv', online: false, server: true })]))).toBe('delayed');
+    expect(health(null, [target({ error: 'fatal: no' })])).toBe('failing');
+    expect(health(peers([device({ name: 'desk', kuraa: 'newer' })]))).toBe('failing');
+    expect(health(peers([device({ name: 'srv', server: true, health: { freeBytes: 1, lastFetch: null, lowOnSpace: true } })]))).toBe('failing');
+    expect(health(peers([], { removed: true }))).toBe('failing');
+    // Each line says its own level: a failing one among delayed ones makes it red.
+    expect(troubleLinesOf(syncStateOf(peers([device({ name: 'srv', server: true, holdsMine: false, behindSince: NOW - 20 * MIN }), device({ name: 'desk', kuraa: 'older' })]), []), NOW).map((t) => t.level)).toEqual(['delayed', 'failing']);
   });
 });
 
@@ -95,7 +125,7 @@ describe('how a workspace syncs, as facts (0417 §6: kuraa.sync-state)', () => {
     expect(state.standings[2]).toMatchObject({ person: 'Ada', since: NOW - 5 * MIN, connected: false });
   });
 
-  it('is what the warning triangle reads: its words from the service alone, as any surface could say them', () => {
+  it('is what the light reads: its words from the service alone, as any surface could say them', () => {
     let now: SyncState | null = null;
     const service: SyncStateService = { now: () => now, onChange: () => () => undefined };
     expect(troubleOf(service.now(), NOW)).toEqual([]);

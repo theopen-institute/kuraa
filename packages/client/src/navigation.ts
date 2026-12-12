@@ -9,7 +9,7 @@ import type { FileIcon } from '@kuraa-writer/kernel';
 import { ApiError, type HostApi } from './api.js';
 import type { RoomStatus, WorkspaceLink } from './types.js';
 import { connectionLabel, S } from './strings.js';
-import { syncStateOf, troubleOf } from './syncTrouble.js';
+import { healthOf, syncStateOf, troubleOf } from './syncTrouble.js';
 
 /** What the app gives navigation: its state, as it is now, and what it does. */
 export interface NavigationApp {
@@ -214,10 +214,11 @@ export async function loadWorkspaceLink(api: HostApi): Promise<WorkspaceLink> {
       online: targets.length ? { pending: targets.reduce((n, t) => n + (t.pending ?? 0), 0), busy: targets.some((t) => t.busy), failed: targets.find((t) => t.error)?.kind ?? null } : null,
       state,
       trouble: troubleOf(state),
+      health: healthOf(state),
     };
   } catch (e) {
     // Answered, but refused (not allowed here, say): reachable all the same.
-    return { reachable: e instanceof ApiError && e.status > 0, devices: null, online: null, state: null, trouble: [] };
+    return { reachable: e instanceof ApiError && e.status > 0, devices: null, online: null, state: null, trouble: [], health: null };
   }
 }
 
@@ -247,10 +248,13 @@ export function connectionInfo(status: RoomStatus | null, hasDocument: boolean, 
   const label = hasDocument ? connectionLabel(state) : !link ? connectionLabel('connecting') : link.reachable ? S.connection.host : S.connection.noHost;
   const syncing = link ? syncLines(link) : [];
   const first = others.length ? `${label} · ${S.connection.here(others.length)}: ${others.map((p) => p.name || S.common.anonymous).join(', ')}` : label;
+  // The light is how its syncing stands (0662): none while the host does not answer (the banner says that), nor where there is nothing to sync with.
+  const sync = link?.reachable ? link.health ?? undefined : undefined;
   return {
     state,
     label,
-    title: [first, ...syncing, ...(link?.trouble.length ? [S.syncTrouble.more] : [])].join('\n'),
+    title: [...(sync ? [S.syncHealth[sync]] : []), first, ...syncing, ...(link?.trouble.length ? [S.syncTrouble.more] : [])].join('\n'),
+    ...(sync ? { sync } : {}),
     syncing,
     trouble: link?.reachable ? link.trouble : [],
     peers: peers.map((p) => `${p.name || S.common.anonymous}${p.self ? S.common.you : ''}`),

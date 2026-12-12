@@ -73,7 +73,7 @@ describe('images', () => {
 /** A build that never ends by itself, and says when it is asked to end. */
 const SLOW_BUILD = `trap 'echo "build stopped" >> "$0.calls"; exit 143' TERM; sleep 30 & wait`;
 
-/** A stand-in podman: records each call; `image exists` fails, `info` per `infoOk`, `run` echoes stdin, `build` does as told. */
+/** A stand-in podman: records each call; `image exists` fails, `info` per `infoOk`, `run` echoes stdin (`kill` ending it, as Podman ends the container and so its run), `build` does as told. */
 function fakePodman(infoOk: boolean, build = 'echo "STEP 1/2: FROM x"; exit 0'): { bin: string; dir: string; calls: () => string[] } {
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-fakepodman-'));
   const bin = join(dir, 'podman');
@@ -82,11 +82,12 @@ function fakePodman(infoOk: boolean, build = 'echo "STEP 1/2: FROM x"; exit 0'):
 echo "$*" >> "${log}"
 case "$1" in
   ps) cat "${dir}/ps.json" 2>/dev/null || echo '[]' ;;
-  rm|kill) exit 0 ;;
+  rm) exit 0 ;;
+  kill) [ -f "${dir}/run.pid" ] && kill -9 "$(cat "${dir}/run.pid")" 2>/dev/null; exit 0 ;;
   info) ${infoOk ? 'echo arm64; exit 0' : 'echo "Cannot connect to Podman: is the machine running?" >&2; exit 125'} ;;
   image) exit 1 ;;
   build) ${build} ;;
-  run) exec cat ;;
+  run) echo $$ > "${dir}/run.pid"; exec cat ;;
 esac
 `);
   chmodSync(bin, 0o755);

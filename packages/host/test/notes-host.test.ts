@@ -97,8 +97,9 @@ describe('the notes host (0601)', () => {
     // Written in Kuraa: in the app's folder, and the app told.
     const res = await fetch(`${kuraa!.url}/api/files`, { method: 'POST', headers: { authorization: `Bearer ${kuraa!.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ path: 'shells.md', content: '# Shells\n\nA whelk.\n' }) });
     expect(res.status).toBe(201);
+    // The app told once the note is written, and what changed read from git: a moment after the file is there.
     await until(() => text(notesDir, 'shells.md') === '# Shells\n\nA whelk.\n', 20_000, 'Kuraa’s note in the app');
-    expect(told.some((p) => p?.includes('shells.md'))).toBe(true);
+    await until(() => told.some((p) => p?.includes('shells.md')), 20_000, 'the app told of Kuraa’s note');
   });
 
   it('merges one note edited on both at once alike on each, by its blocks', async () => {

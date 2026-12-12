@@ -131,7 +131,10 @@ describe('a server, run from its folder (0099)', () => {
     // In again, and its owner's device connected to it once more: `in` is the workspace's rules as the server keeps
     // them, true at once on a restart, before any member has found it; a key given up with no member online to hear it
     // is noted unheard, and the second step then refuses (startAfresh's 'No member was online to hear').
+    // Online both ways: the server's word that it gave up its key is taken only on a link its owner's device has let
+    // it in on (records on one not let in yet are dropped), and the server, out at once, closes before it could be asked again.
     await until(async () => (await statusServer(data)).workspaces.some((x) => x.id === w.id && x.in && x.online === 1), 20_000, 'the server in again after its restart, its owner online');
+    await until(async () => (await a.host.peers!.status()).devices.some((d) => d.server && d.online), 20_000, 'the server let in again on its owner’s device');
     // Running: its own key blocked in the workspace, as its owner's device hears.
     const done = await retireServerKey(data);
     expect(done).toMatchObject([{ id: w.id, dropped: true, heardBy: 1 }]);

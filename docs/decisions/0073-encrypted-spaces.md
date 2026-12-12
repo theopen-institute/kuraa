@@ -54,13 +54,18 @@ untouched.
   signing key, and it is named in the statement that makes the device its person's (0702, *The break*, step 3). The
   first version converted the signing key instead (Ed25519 to X25519). A separate key keeps signing and opening apart,
   and lets one change without the other.
-  - **This has to happen at 0702's break.** The break starts device statements afresh. Adding the field later would
-    mean a second break.
-- **Each person has a backup key, kept with their recovery key.** It is an X25519 key printed or saved beside the
-  recovery key. On an account it is kept sealed by passkey, as 0702 keeps the recovery key there, so the server cannot
-  open it. Spaces are sealed for it as for a device. So someone who loses every device gets their spaces back when they
-  recover, not only their identity. It is a key of its own because the recovery key's public half must stay unrevealed
-  until it is used (pre-rotation, 0066).
+  - **It comes with 0702's break, as a convenience.** The break has every holder vouch anew for every device, so
+    the field costs nothing there. Added later it would be a field and a protocol bump, as 0550's `keyName` was, not
+    a break: an older device drops what it cannot read and sees less, never more.
+- **Each person has a backup key, derived from their recovery key.** It is an X25519 key derived from the recovery
+  key (HKDF, with a label of its own), so there is nothing more to save: whoever has the recovery key has the backup
+  key, on an account too, where the recovery key is kept sealed by passkey (0702) and the server can open neither.
+  Spaces are sealed for it as for a device. So someone who loses every device gets their spaces back when they
+  recover, not only their identity. Sealing for the recovery key itself would reveal its public half, which must stay
+  unrevealed until it is used (pre-rotation, 0066); a derived key reveals nothing of it. Its public half is named in
+  the rotation that makes the recovery key, which only the moment that key is in hand can do: at 0702's break, as
+  each identity rotates once, and at every recovery after. Later, it would need everyone to give their recovery key
+  again.
 - **Each space has a key, by epoch.** The first epoch's key is made with the space. Each later epoch's key seals the
   epoch before it, so whoever holds the current key can open the whole history. A new reader is given one key, not one
   per past epoch. Keybase's per-team keys are chained the same way.
@@ -219,8 +224,10 @@ owner's own machine, so a server that reads while the owner does not changes lit
 
 Each step is a worktree and a merge of its own.
 
-0. **At 0702's break (its step 3):** each device's encryption key in the statement that makes it its person's, and
-   each person's backup key made beside their recovery key. Cheap there, a break of its own later.
+0. **With 0702's break (its step 3), as a convenience:** each device's encryption key in the statement that makes it
+   its person's, and each person's backup key, derived from their new recovery key, named in the rotation. Nothing
+   uses them until step 2; everything after this step is additive, a protocol and rules version of its own, with no
+   break.
 1. **A spike:** encrypted Hypercores carried by blind peers on Bare and on an iPhone; an Autobase indexer without the
    content key; the cost of lockboxes and new epochs in a workspace of a few dozen devices.
 2. **Space keys:** epochs chained, lockboxes, a new epoch before sealing, sealing only on a reader's word, the backup

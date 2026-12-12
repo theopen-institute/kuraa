@@ -130,6 +130,8 @@ export interface GossipContext {
   helloFor(link: PeerLink, same: { heads: Record<string, string>; spaces: Ref[]; data: Record<string, string>; digest: string }): Promise<ControlMessage>;
   /** The members changed (NodeEvents.members). */
   members(): void;
+  /** A device said it holds the records this one holds (0670: node.ts, confirmHeld). */
+  sameRecords(link: PeerLink): Promise<void>;
 }
 
 export class Gossip {
@@ -210,7 +212,9 @@ export class Gossip {
    */
   private async gossip(link: PeerLink, h: Extract<ControlMessage, { type: 'hello' }>): Promise<void> {
     const mine = await this.ctx.identity.records();
-    if (typeof h.digest === 'string' && h.digest !== digestOf(mine)) link.send({ type: 'want', have: [...new Set(mine.map(shortKey))] });
+    if (typeof h.digest !== 'string') return;
+    if (h.digest !== digestOf(mine)) link.send({ type: 'want', have: [...new Set(mine.map(shortKey))] });
+    else await this.ctx.sameRecords(link);
   }
 
   /**

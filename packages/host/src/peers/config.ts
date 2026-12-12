@@ -8,7 +8,7 @@
 //   `kuraa.removed`; links revoked or used, `kuraa.revokedlinks`. Identity makes these what the records say.
 // - The link this device joined by: .git/kuraa/joined-link.
 import { randomBytes } from '../crypto.js';
-import { chmod, readFile, stat, writeFile } from 'node:fs/promises';
+import { chmod, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { hostname } from 'node:os';
 import { join } from 'node:path';
 import type { Repository } from '../repository.js';
@@ -235,5 +235,25 @@ export class WorkspaceConfig {
   async setJoinedLink(link: string): Promise<void> {
     await makeFolderIn(this.stateDir);
     await writeFile(join(this.stateDir, 'joined-link'), link, { mode: 0o600 });
+  }
+
+  /**
+   * The devices that let this one in and are not yet shown by another to be in still (0670): nothing of this device's
+   * own is given them meanwhile. Kept across the join's node and the host's.
+   */
+  async heldBack(): Promise<string[]> {
+    try {
+      const v = JSON.parse(await readFile(join(this.stateDir, 'held-back.json'), 'utf8')) as unknown;
+      return Array.isArray(v) ? v.filter((k): k is string => isHexKey(k)) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  async setHeldBack(keys: string[]): Promise<void> {
+    const file = join(this.stateDir, 'held-back.json');
+    if (!keys.length) return void (await rm(file, { force: true }));
+    await makeFolderIn(this.stateDir);
+    await writeFile(file, JSON.stringify(keys), { mode: 0o600 });
   }
 }

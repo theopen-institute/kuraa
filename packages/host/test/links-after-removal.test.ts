@@ -1,8 +1,15 @@
 // 0659: links after a removal. A welcome from a device that does not hold the link joined by (a device removed before
 // it was made) is not taken; a device that let in the device whose join lost a race for a link for one person makes
-// the workspace's secret anew.
+// the workspace's secret anew. 0670: a welcome from a device not the link's maker is held back until another shows it
+// in; someone leaving has the secret made anew by a member still in; a lost device's link is unlinked by an admin's.
 import { describe, expect, it, vi } from 'vitest';
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
+import { digestOf } from '../src/peers/gossip.js';
+import { Inviting, type InvitingContext } from '../src/peers/inviting.js';
+import { PeerNode } from '../src/peers/node.js';
 import { Welcomes, type WelcomesContext } from '../src/peers/welcomes.js';
 import { encodeLink, type InviteLink } from '../src/peers/invite.js';
 import { signRecord, type MemberRecord } from '../src/peers/records.js';
@@ -23,6 +30,7 @@ describe('a welcome, as a device joining takes it (0659)', () => {
 
   function joining(welcomer: string) {
     const adopt = vi.fn(async () => undefined);
+    const holdBack = vi.fn(async () => undefined);
     const ctx = {
       identity: { devicesIn: async () => new Set([welcomer]), addRemote: async () => 'remote', adopt, removed: async () => [] },
       ws: () => ({ id: WS, secret: '', forkedFrom: null }),
@@ -30,10 +38,10 @@ describe('a welcome, as a device joining takes it (0659)', () => {
       branch: async () => 'main', parts: () => ({ most: 100, bytes: 1 << 20, welcome: 1 << 20 }), takeRecords: async () => undefined,
       tellPresence: () => undefined, retopic: async () => undefined, sayAgain: () => undefined, syncPerson: async () => false, me: async () => null,
       signingKeyNow: async () => crypto.keyPair(), membersChanged: async () => undefined, close: async () => undefined, out: () => undefined,
-      welcomed: vi.fn(), log: () => undefined,
+      welcomed: vi.fn(), holdBack, log: () => undefined,
     } as unknown as WelcomesContext;
     const peer = { key: welcomer, accepted: false, hello: { type: 'hello', workspace: WS, name: 'laptop' }, close: vi.fn() } as unknown as PeerLink & { close: ReturnType<typeof vi.fn> };
-    return { welcomes: new Welcomes(ctx), adopt, peer };
+    return { welcomes: new Welcomes(ctx), adopt, peer, holdBack };
   }
   const welcome = (records: unknown[]): ControlMessage => ({ type: 'welcome', name: 'laptop', members: [], branch: 'main', records, secret: '12'.repeat(32) });
 
@@ -59,6 +67,15 @@ describe('a welcome, as a device joining takes it (0659)', () => {
     await welcomes.take(peer, welcome([linkRecord]));
     expect(peer.close).not.toHaveBeenCalled();
     expect(adopt).toHaveBeenCalledWith({ id: WS, secret: '12'.repeat(32), forkedFrom: null });
+  });
+
+  it('holds back a device that let it in other than the link’s maker, until another shows it in (0670)', async () => {
+    const other = joining('aa'.repeat(32));
+    await other.welcomes.take(other.peer, welcome([linkRecord]));
+    expect(other.holdBack).toHaveBeenCalledWith('aa'.repeat(32));
+    const byMaker = joining(hex(maker.publicKey));
+    await byMaker.welcomes.take(byMaker.peer, welcome([linkRecord]));
+    expect(byMaker.holdBack).not.toHaveBeenCalled();
   });
 });
 
@@ -98,6 +115,123 @@ describe('a link for one person raced at two devices (0659)', () => {
       const { members, newSecret } = node(o);
       expect(await members.racedHere()).toBe(false);
       expect(newSecret).not.toHaveBeenCalled();
+    }
+  });
+});
+
+describe('a device that let this one in, held back (0670)', () => {
+  const WELCOMER = 'aa'.repeat(32);
+  const OTHER = 'bb'.repeat(32);
+  const records = [{ kind: 'link', subject: 'x', at: 1, sig: 'ab' } as unknown as MemberRecord];
+  function node(removed: string[]) {
+    const refsMissed = vi.fn(async () => undefined);
+    const setHeldBack = vi.fn(async () => undefined);
+    const welcomer = { key: WELCOMER, accepted: true, closed: false };
+    const n = {
+      held: new Set([WELCOMER]), removedKeys: new Set<string>(), ws: { id: WS },
+      links: new Map([[WELCOMER, welcomer]]),
+      identity: { records: async () => records, removed: async () => removed, setHeldBack },
+      o: { log: () => undefined }, refsMissed, refsUnsaid: new WeakSet(), logUnlessClosing: () => undefined,
+    };
+    const confirm = (by: unknown) => (PeerNode.prototype as unknown as { confirmHeld(this: unknown, by: unknown): Promise<void> }).confirmHeld.call(n, by);
+    return { n, confirm, refsMissed, setHeldBack };
+  }
+  const peer = (key: string, digest: string) => ({ key, accepted: true, closed: false, remote: 'desk', hello: { workspace: WS, digest } });
+
+  it('stays held while only it, or a device holding other records, has spoken', async () => {
+    const { n, confirm, refsMissed } = node([]);
+    await confirm(peer(WELCOMER, digestOf(records)));
+    await confirm(peer(OTHER, 'ff'.repeat(32)));
+    expect(n.held.has(WELCOMER)).toBe(true);
+    expect(refsMissed).not.toHaveBeenCalled();
+  });
+
+  it('is let go of once another device holds the same records: told what it missed if in, nothing if out', async () => {
+    const inStill = node([]);
+    await inStill.confirm(peer(OTHER, digestOf(records)));
+    expect(inStill.n.held.size).toBe(0);
+    expect(inStill.refsMissed).toHaveBeenCalledTimes(1);
+    expect(inStill.setHeldBack).toHaveBeenCalledWith([]);
+    const out = node([WELCOMER]);
+    await out.confirm(peer(OTHER, digestOf(records)));
+    expect(out.n.held.size).toBe(0);
+    expect(out.refsMissed).not.toHaveBeenCalled();
+  });
+});
+
+describe('someone who took themselves out (0670)', () => {
+  const me = crypto.keyPair();
+  const LEAVER = 'p'.repeat(64);
+  const leaverKey = 'dd'.repeat(32);
+  const leave = (signer: string): PolicyEntry => ({ id: 'l1', op: { t: 'revoke', group: 'workspace', who: LEAVER }, parents: [], signer, proof: '' });
+
+  function node(o: { signer?: string; personIn?: boolean; since?: boolean; meOut?: boolean } = {}) {
+    const entries = new Map<string, PolicyEntry>([['l1', leave(o.signer ?? leaverKey)]]);
+    const newSecret = vi.fn(async () => undefined);
+    const n = {
+      myKey: hex(me.publicKey),
+      policy: async () => ({ policy: { role: () => (o.personIn ? 'member' : null) }, me: null }),
+      me: async () => ({ id: 'q'.repeat(64), name: 'Ada' }),
+      identity: {
+        removed: async () => (o.meOut ? [hex(me.publicKey)] : []),
+        policyEntries: async () => entries,
+        records: async () => [{ kind: 'policy', subject: 'l1', at: 5, sig: 'ab' } as unknown as MemberRecord],
+        personOfKey: async (k: string) => (k === leaverKey ? LEAVER : 'r'.repeat(64)),
+        secretSince: async () => !!o.since,
+      },
+      newSecret, log: () => undefined, membersChanged: async () => undefined,
+    };
+    return { members: new Members(n as never, {}, '/nonexistent'), newSecret };
+  }
+
+  it('has the secret made anew by a device still in, once', async () => {
+    const { members, newSecret } = node();
+    expect(await members.leftHere()).toBe(true);
+    expect(await members.leftHere()).toBe(false);
+    expect(newSecret).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves it where another took them out, they are in again, a secret was made since, or this device is out', async () => {
+    for (const o of [{ signer: 'ee'.repeat(32) }, { personIn: true }, { since: true }, { meOut: true }]) {
+      const { members, newSecret } = node(o);
+      expect(await members.leftHere()).toBe(false);
+      expect(newSecret).not.toHaveBeenCalled();
+    }
+  });
+});
+
+describe('the link a lost device joined by (0670)', () => {
+  const admin = crypto.keyPair();
+  const lost = 'dd'.repeat(32);
+  const LINK = '0123456789abcdef';
+  function inviting(o: { cut: boolean; revoked?: boolean; admin?: boolean }) {
+    const records = [
+      { kind: 'policy', subject: 'j1', signer: lost, op: { t: 'join', group: 'workspace', role: 'member', link: LINK, once: false, granter: 'aa'.repeat(32), grant: 'bb'.repeat(64), expires: 0, issuer: 'cc'.repeat(32), linkKey: 'ee'.repeat(32) } },
+      ...(o.revoked === false ? [] : [{ kind: 'revoke-link', subject: LINK, by: 'ff'.repeat(32) }]),
+    ] as unknown as MemberRecord[];
+    const makePolicy = vi.fn(async () => 'h');
+    const policy = { founded: true, rulesVersion: 14, unlinked: new Set<string>(), dropped: new Set<string>(), isAdmin: () => o.admin !== false };
+    const ctx = {
+      stateDir: mkdtempSync(join(tmpdir(), 'kuraa-inviting-')),
+      workspace: async () => ({ id: WS, secret: '12'.repeat(32), forkedFrom: null }), pin: async () => 'pin', policy: async () => policy,
+      isHeld: async () => false, records: async () => records, deviceKey: async () => admin,
+      who: () => ({ personOf: new Map([[hex(admin.publicKey), { key: 'q'.repeat(64) }]]) }),
+      cutKeys: async () => new Map(o.cut ? [[lost, {}]] : []), makePolicy,
+    } as unknown as InvitingContext;
+    return { inviting: new Inviting(ctx), makePolicy };
+  }
+
+  it('is unlinked by an admin’s device, though another revoked it on record', async () => {
+    const { inviting: i, makePolicy } = inviting({ cut: true });
+    await i.unlinkStale(admin);
+    expect(makePolicy).toHaveBeenCalledWith({ t: 'unlink', link: LINK, group: 'workspace' }, admin);
+  });
+
+  it('is not where the key that joined by it is not cut, the link is not revoked, or the device is no admin’s', async () => {
+    for (const o of [{ cut: false }, { cut: true, revoked: false }, { cut: true, admin: false }]) {
+      const { inviting: i, makePolicy } = inviting(o);
+      await i.unlinkStale(admin);
+      expect(makePolicy).not.toHaveBeenCalled();
     }
   });
 });

@@ -115,7 +115,8 @@ async function server(data = tmp('data'), more: { accounts?: { mailer: (m: Mail)
   const port = await freePort();
   const s = await startServer({
     data, port: 0, peerPort: 0, dhtPort: 0, bootstrap: testnet.bootstrap as never, log,
-    web: { domain: 'localhost', behindProxy: true, port, staticDir: webClient(), name: 'Test server', seatTimings: timings, ...more },
+    // The accounts' key kept beside the data in a test, never in the user's config (0702).
+    web: { domain: 'localhost', behindProxy: true, port, staticDir: webClient(), name: 'Test server', seatTimings: timings, ...more, ...(more.accounts ? { accounts: { ...more.accounts, keyFile: join(data, '..', 'accounts.key') } } : {}) },
   });
   running.push(s);
   return Object.assign(s, { origin: s.web!.origin });

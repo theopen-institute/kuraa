@@ -15,6 +15,7 @@ import { createPerson, exportPerson, readPerson, renamePerson, signingFile, sign
 import { keepVouched, keysToTakeBack, moveOffer, movedAway, requestKey, takeFromServer } from '../../host/src/peers/holder.js';
 import { move, rotate } from '../../host/src/peers/kel.js';
 import { edSigner } from '../../host/src/peers/keyKinds.js';
+import { accountsKey, accountsKeyFile } from '../src/accountsKey.js';
 import { Accounts, AccountRefused, emailOf, type Account, type AccountAct, type AccountsOptions, type AskFor } from '../src/accounts.js';
 import type { Mail } from '../src/mail.js';
 import type { Passkey } from '../src/seats.js';
@@ -120,6 +121,36 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     // Across a restart.
     expect(await x.make().list()).toEqual([{ email: 'ada@example.org', person: v.id, name: 'Ada', devices: 1, passkeys: 1, made: expect.any(Number) }]);
     expect(await x.make().byCredential(key.id)).toMatchObject({ account: { email: 'ada@example.org' }, passkey: { id: key.id } });
+  });
+
+  it('keeps its accounts’ identity and recovery keys sealed, by a key kept apart from the data folder (0702, M2)', async () => {
+    const sealKey = randomBytes(32);
+    const x = accounts({ sealKey, sealKeyFile: '/elsewhere/accounts.key' });
+    const { account, key } = await made(x);
+    const written = readFileSync(x.file, 'utf8');
+    expect(written).not.toContain(account.key);
+    expect(written).not.toContain(account.recovery!);
+    expect(JSON.parse(written).accounts['ada@example.org'].key).toMatch(/^sealed:/);
+    // Opened by the same key, across a restart: the same keys, the same identity.
+    const again = new Accounts({ file: x.file, mail: async () => undefined, serverKey: SERVER, name: 'Field server', origin: 'https://field.example.org', sealKey });
+    const opened = (await again.byCredential(key.id))!.account;
+    expect([opened.key, opened.recovery]).toEqual([account.key, account.recovery]);
+    // Without it, or with another, they open nowhere, and it says where the key was.
+    const without = new Accounts({ file: x.file, mail: async () => undefined, serverKey: SERVER, name: 'Field server', origin: 'https://field.example.org', sealKeyFile: '/elsewhere/accounts.key' });
+    await expect(without.list()).rejects.toThrow(/missing \(\/elsewhere\/accounts.key\)/);
+    const other = new Accounts({ file: x.file, mail: async () => undefined, serverKey: SERVER, name: 'Field server', origin: 'https://field.example.org', sealKey: randomBytes(32) });
+    await expect(other.list()).rejects.toThrow(/another key/);
+  });
+
+  it('makes the accounts’ key once, apart from the data folder, and reads it after', async () => {
+    const dir = tmp();
+    const file = accountsKeyFile(join(dir, 'data'), join(dir, 'config', 'accounts.key'));
+    expect(await accountsKey(file, false)).toBeNull();
+    const key = await accountsKey(file, true);
+    expect(key).toHaveLength(32);
+    expect(statSync(file).mode & 0o777).toBe(0o600);
+    expect(await accountsKey(file, true)).toEqual(key);
+    expect(accountsKeyFile(join(dir, 'data'))).not.toContain(join(dir, 'data'));
   });
 
   it('takes a proof once, for what it was asked for, and a name', async () => {

@@ -210,6 +210,8 @@ export class HostApi {
   /** Give the owner's role to someone in the workspace (the owner's to do, 0070). */
   makeOwner(id: string) { return this.json<PeopleInfo>(`/api/peers/owner/${encodeURIComponent(id)}`, { method: 'POST' }); }
   /** Take someone out of the workspace, with their devices (an admin's to do; or yourself). */
+  /** Someone who lost their identity (`lost`) recognised in a new one already in (`id`), taking their place (0686). */
+  recognise(id: string, lost: string) { return this.json<PeopleInfo & { spacesLeft: number }>(`/api/peers/people/${encodeURIComponent(id)}/continues`, { method: 'POST', body: JSON.stringify({ lost }) }); }
   removePerson(id: string, closeLinks?: boolean) { return this.json<PeopleInfo>(`/api/peers/people/${encodeURIComponent(id)}`, { method: 'DELETE', ...(closeLinks ? { body: JSON.stringify({ closeLinks }) } : {}) }); }
   /** Who can change the workspace as a whole (0508): everyone in it, or the people chosen (the rest reading only). */
   setChangers(to: 'everyone' | 'chosen') { return this.json<PeopleInfo>('/api/peers/changers', { method: 'POST', body: JSON.stringify({ to }) }); }

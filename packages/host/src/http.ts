@@ -1422,6 +1422,13 @@ const peerRoutes: Route[] = [
     await allowed(() => peers.makeOwner(params[0]!));
     send(res, 200, await peers.people());
   }),
+  // Someone who lost their identity recognised in a new one already in (0686): the new one takes their place.
+  route('POST', /^\/api\/peers\/people\/([0-9a-f]{64})\/continues$/, async ({ host, req, res, params }) => {
+    const peers = await host.peersForInvites();
+    const { lost } = await readChecked(req, body({ lost: z.string().regex(/^[0-9a-f]{64}$/, { error: 'Whom they take the place of' }) }));
+    const { spacesLeft } = await allowed(() => peers.recognise(lost, params[0]!));
+    send(res, 200, { ...(await peers.people()), spacesLeft });
+  }),
   // `closeLinks` (0676): every invite link still open closed too, not only those they joined by.
   route('DELETE', /^\/api\/peers\/people\/([0-9a-f]{64})$/, async ({ host, req, res, params }) => {
     const peers = await host.peersForInvites();

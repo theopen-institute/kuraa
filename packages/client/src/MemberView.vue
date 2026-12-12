@@ -21,7 +21,7 @@ import { useAction } from './actions.js';
 import ErrorBanner from './ErrorBanner.vue';
 import RemoveDeviceDialog from './RemoveDeviceDialog.vue';
 import {
-  deviceState, deviceSync, offersOf, kindWord, managesServers, mayBlock, mayManagePerson, memberDevices, memberName, members, memberState, nameOf, rolesFor, serverHealth, serverHolds,
+  deviceState, deviceSync, offersOf, isAdmin, kindWord, managesServers, mayBlock, mayManagePerson, memberDevices, memberName, members, memberState, nameOf, rolesFor, serverHealth, serverHolds,
   type Device, type Info, type Member, type RoleChoice, type Who,
 } from './peopleView.js';
 
@@ -122,6 +122,33 @@ async function remove() {
   if (!error.value) emit('back');
 }
 
+/**
+ * Whom this person may take the place of (0686), as you could give it: others here, not you, not the owner, an admin
+ * only where you make admins (the owner). None where you may not.
+ */
+const placesOf = computed<{ id: string; name: string }[]>(() => {
+  const x = i.value;
+  if (!x || m.value?.kind !== 'person' || m.value.p.you || !isAdmin(x) || !x.canInvite || x.removed) return [];
+  const next = m.value.p.id;
+  return (x.people?.people ?? [])
+    .filter((p) => p.id !== next && !p.you && p.role !== 'owner' && (p.role === 'member' || !!x.people?.assignsAdmins))
+    .map((p) => ({ id: p.id, name: nameOf(p) }));
+});
+const lostChosen = ref('');
+async function takePlace() {
+  if (m.value?.kind !== 'person') return;
+  const next = m.value.p;
+  const lost = placesOf.value.find((p) => p.id === lostChosen.value);
+  if (!lost || !(await askConfirm(S.people.takesPlaceAsk(nameOf(next), lost.name), S.people.takesPlaceButton.replace(/…$/, ''), true))) return;
+  note.value = null;
+  let left = 0;
+  await act(async () => {
+    left = (await props.api.recognise(next.id, lost.id)).spacesLeft;
+  });
+  lostChosen.value = '';
+  if (!error.value && left) note.value = S.people.takesPlaceLeft(left);
+}
+
 async function rename(current: string) {
   const name = (await askText(S.devices.renameAsk, current, S.common.rename))?.trim();
   if (name && name !== current) await act(() => props.api.renameDevice(name));
@@ -135,6 +162,7 @@ async function rename(current: string) {
       <h4 data-testid="member-title">{{ m ? memberName(m) : '' }}<template v-if="m?.kind === 'person' && m.p.you">{{ S.people.you }}</template></h4>
       <span v-if="m?.kind === 'person' && m.p.tag" class="device-tag id-tag" :title="S.people.tagTitle">{{ m.p.tag }}</span>
       <span v-if="m?.kind === 'person' && m.p.formerly" class="device-tag" :title="S.people.formerlyTitle">{{ S.people.formerly(m.p.formerly) }}</span>
+      <span v-if="m?.kind === 'person' && m.p.continues" class="device-tag" :title="S.people.continuesTitle" data-testid="member-continues">{{ S.people.continues(m.p.continues.name ?? S.people.continuesSomeone) }}</span>
     </div>
     <section v-if="i && m" class="settings-part member-part">
       <div class="member-facts">
@@ -194,6 +222,19 @@ async function rename(current: string) {
       <p v-if="note" class="menu-facts" role="status" data-testid="device-note">{{ note }}</p>
       <RemoveDeviceDialog v-if="removingOwn" :name="removingOwn.name" :seen="removingOwn.lastSeen ?? null" :remove="removeOwn" :device-key="removingOwn.key" :person="ownPerson" @cancel="removingOwn = null" @removed="ownRemoved" />
 
+      <!-- A new identity of someone who lost theirs (0686): given their place, by an admin sure it is them. -->
+      <div v-if="placesOf.length" class="member-place" data-testid="member-place">
+        <h4 class="menu-subhead">{{ S.people.takesPlace }}</h4>
+        <p class="menu-facts">{{ S.people.takesPlaceAbout(m.kind === 'person' ? nameOf(m.p) : '') }}</p>
+        <div class="member-place-row">
+          <select v-model="lostChosen" :aria-label="S.people.takesPlaceOf" :disabled="busy" data-testid="member-place-lost">
+            <option value="" disabled>{{ S.people.takesPlaceChoose }}</option>
+            <option v-for="p in placesOf" :key="p.id" :value="p.id">{{ p.name }}</option>
+          </select>
+          <button type="button" :disabled="busy || !lostChosen" data-testid="member-place-give" @click="takePlace">{{ S.people.takesPlaceButton }}</button>
+        </div>
+      </div>
+
       <div v-if="mayRemove || mayBlockServer" class="member-remove">
         <template v-if="mayRemove">
           <button type="button" class="danger" :disabled="busy" data-testid="member-remove" @click="remove">{{ m.kind === 'server' ? S.servers.removeFromWorkspace : S.people.removeFromWorkspace }}</button>
@@ -220,6 +261,8 @@ async function rename(current: string) {
 .member-view .menu-devices li:has(.device-offers) { flex-wrap: wrap; }
 .member-view .menu-devices .device-offers { flex-basis: 100%; padding-left: calc(7px + var(--sp-6)); color: var(--muted); font-size: var(--fs-12); }
 .member-view .menu-devices button.lost { color: var(--warn); }
+.member-place { display: grid; gap: var(--sp-4); justify-items: start; padding-top: var(--sp-10); border-top: 1px solid var(--border); }
+.member-place-row { display: flex; gap: var(--sp-8); align-items: center; }
 .member-remove { display: grid; gap: var(--sp-4); justify-items: start; padding-top: var(--sp-10); border-top: 1px solid var(--border); }
 .member-remove button.danger { color: var(--warn); }
 .member-remove .member-block { margin-top: 8px; }

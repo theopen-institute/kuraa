@@ -941,6 +941,38 @@ describe('joining, and staying connected', () => {
   });
 });
 
+describe('someone who lost their identity (0686)', () => {
+  it('an admin gives a new identity of theirs their place: groups, roles, permissions and spaces; the old one out; shown as continuing it', async () => {
+    const dir = repo();
+    mkdirSync(join(dir, 'field'));
+    writeFileSync(join(dir, 'field', 'day.md'), '# Day\n');
+    git(dir, 'add', '-A');
+    git(dir, 'commit', '-q', '-m', 'Field');
+    const a = await start(dir);
+    const peers = a.host.peers!;
+    const ada = (await peers.node.me())!.id;
+    const old = (await personFor(`device:${await deviceOfSomeone(a, 'Bo')}`)).id;
+    const next = (await personFor(`device:${await deviceOfSomeone(a, 'Bo')}`)).id;
+    await peers.setGroupRole('field', old, 'admin');
+    await peers.setPermissions('field/', { write: [old, 'admins'], read: [old, 'admins'] });
+    // The owner's own place is not given this way; nor someone's to themselves.
+    await expect(peers.recognise(ada, next)).rejects.toThrow('founds the workspace again');
+    await expect(peers.recognise(old, old)).rejects.toThrow('their own place');
+    expect(await peers.recognise(old, next)).toEqual({ spacesLeft: 0 });
+    const { policy } = await peers.node.policy();
+    expect(policy.role(old)).toBeNull();
+    expect(policy.role(next)).toBe('member');
+    expect(policy.role(next, 'field')).toBe('admin');
+    expect(policy.mayWrite(next, 'field/day.md')).toBe(true);
+    expect(policy.mayWrite(old, 'field/day.md')).toBe(false);
+    const read = policy.readFor('field/day.md')!;
+    expect(policy.mayRead(next, read.space ?? null)).toBe(true);
+    expect(read.audience).not.toContain(old);
+    const shown = (await peers.people()).people.find((p) => p.id === next);
+    expect(shown?.continues).toEqual({ id: old, name: 'Bo' });
+  });
+});
+
 describe('equal members, and forks', () => {
   it('let only admins invite and remove: a link puts its holder in as a member unless it says admin (0066)', async () => {
     const people = mkdtempSync(join(tmpdir(), 'kuraa-people-'));

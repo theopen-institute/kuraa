@@ -46,6 +46,7 @@ commits. Its ID is the hash of what it says, its parents and its signer.
 | Taking someone out (`remove-person`), or leaving | `revoke`, with the commits the remover had (its *cutoff*) |
 | Block… a computer; a key lost or stolen | `drop` of its key, for good |
 | Make owner… (`owner`) | `owner` |
+| Lost identity › Give their place… on a new identity's page ([0686](../decisions/0686-a-new-identity-takes-a-lost-ones-place.md)) | `grant`s, `perm`s and `space`s naming the new identity where the old one was, then the old one's `revoke`; and a `continues` record, which only shows it |
 | A file's or folder's Permissions… (`rule`) | `rule`, `perm`, `space` |
 | Publish, and taking a page down | `publish`, `unpublish` |
 | The owner's device moving the workspace to newer rules | `rules` (below) |

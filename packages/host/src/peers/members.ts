@@ -12,6 +12,7 @@ import { isGroupName, type JoinRole, type PolicyOp } from './policyOps.js';
 import { HttpError, NotAllowed } from '../errors.js';
 import { ANOTHER_COPY_HERE } from './identity.js';
 import type { MemberRecord } from './records.js';
+import { continuing, recognise, type ContinuityWork, type Recognised } from './continuity.js';
 
 /** How long after someone changed their name People says what it was (0292): a month. */
 export const RECENTLY_RENAMED = 30 * 24 * 60 * 60 * 1000;
@@ -36,7 +37,10 @@ export interface PeopleInfo {
    * Each person: `formerly`, the name they went by before, for a while after they changed it (0292: RECENTLY_RENAMED), never of you;
    * `tag`, the start of their identity ID, where someone else here goes by the same name, to tell them apart.
    */
-  people: { id: string; role: Role | 'owner'; name: string | null; devices: string[]; you: boolean; formerly?: string; tag?: string; changes?: boolean }[];
+  /**
+   * `continues` (0686): someone who lost their identity, whose place an admin gave this one; by their name, where known.
+   */
+  people: { id: string; role: Role | 'owner'; name: string | null; devices: string[]; you: boolean; formerly?: string; tag?: string; changes?: boolean; continues?: { id: string; name: string | null } }[];
   /**
    * Who can change the workspace as a whole (0508, changers.ts): everyone in it; the people chosen (each person's
    * `changes` says whether they are, an admin always), the rest reading only; or as a rule of another shape says,
@@ -284,6 +288,7 @@ export class Members {
     }
     const held = !id.present && policy.rulesVersion >= 14 && (await id.isHeld((await this.node.signingKeyNow()).publicKey.toString('hex')));
     const changers = changersOf(policy);
+    const continues = await continuing(this.continuityWork());
     return {
       founded: policy.founded,
       changers: changers.state,
@@ -300,7 +305,9 @@ export class Members {
         const formerly = was && was.from.trim() && Date.now() - was.at < RECENTLY_RENAMED ? was.from : null;
         const tag = k?.name && (alike.get(sameName(k.name)) ?? 0) > 1 ? idTag(p.id) : null;
         const can = policy.founded ? changes(policy, changers, p.id) : true;
-        return { id: p.id, role: (p.id === policy.owner ? 'owner' : p.role) as Role | 'owner', name: k?.name ?? null, devices: k?.devices ?? [], you: p.id === me, ...(formerly ? { formerly } : {}), ...(tag ? { tag } : {}), ...(can !== null ? { changes: can } : {}) };
+        const lost = continues.get(p.id);
+        const lostOne = lost ? { id: lost, name: known.get(lost)?.name || null } : null;
+        return { id: p.id, role: (p.id === policy.owner ? 'owner' : p.role) as Role | 'owner', name: k?.name ?? null, devices: k?.devices ?? [], you: p.id === me, ...(formerly ? { formerly } : {}), ...(tag ? { tag } : {}), ...(can !== null ? { changes: can } : {}), ...(lostOne ? { continues: lostOne } : {}) };
       }),
       servers,
       managesServers: policy.founded && policy.isOwner(me),
@@ -390,6 +397,47 @@ export class Members {
     if (theirs.size) this.node.log(`peers: revoked ${theirs.size} invite link${theirs.size === 1 ? '' : 's'} for anyone that whoever was removed joined by`);
     const left = [...open].filter((l) => !theirs.has(l)).length;
     if (left) this.node.log(`peers: ${left} other invite link${left === 1 ? '' : 's'} still let people in: whoever was removed may join again by one they hold; revoke ${left === 1 ? 'it' : 'them'} under Invite links if so`);
+  }
+
+  /** What recognising someone who lost their identity works with (continuity.ts, 0686), as this person. */
+  private continuityWork(): ContinuityWork {
+    const id = this.node.identity;
+    return {
+      workspace: async () => (await id.workspace())?.id ?? '',
+      policy: () => this.node.policy(),
+      entries: () => id.policyEntries(),
+      op: (op) => this.adminOp(op),
+      space: async (space, audience) => {
+        try {
+          await id.makeSpace(space, audience, await this.node.signingKeyNow());
+        } catch (e) {
+          throw new NotAllowed((e as Error).message);
+        }
+      },
+      remove: (person) => this.removePerson(person),
+      signingKey: () => this.node.signingKeyNow(),
+      personOfKey: (key) => id.personOfKey(key),
+      decide: async (subject, extra) => {
+        await id.decide('continues', subject, extra);
+      },
+      records: () => id.records(),
+    };
+  }
+
+  /**
+   * Someone who lost their identity, recognised in a new one already in the workspace (0686): an admin's to do (the
+   * owner's, for someone who has been an admin), never the owner's own place. The new one takes the lost one's groups,
+   * roles, and what permissions and spaces you may change say of them; the lost one is taken out.
+   */
+  async recognise(lost: string, next: string): Promise<Recognised> {
+    if (!(await this.node.me())) throw new NotAllowed('This computer has no identity');
+    try {
+      const r = await recognise(this.continuityWork(), lost, next);
+      await this.node.membersChanged();
+      return r;
+    } catch (e) {
+      throw e instanceof NotAllowed ? e : new NotAllowed((e as Error).message);
+    }
   }
 
   /** Put someone in a group, or take them out (role null): an admin's of the group, or the workspace's. */

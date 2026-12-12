@@ -36,6 +36,41 @@ interface Base extends Store {
   row: OverTitleDocument | null;
   /** What was last offered there (the types', by their component), so it is offered again only as that changes; null, nothing yet. */
   rowShown: string | null;
+  /** Said under the title (0680): what the document has that no type in use shows, as last said. */
+  unshown: { text: string; element: HTMLElement } | null;
+}
+
+// ---------------------------------------------------------------------------
+// What no type in use shows (0680): the core's own types, by what their annotations are for (W3C's motivations, as
+// `kindOf` reads them). One switched off for the workspace (Comments, Coding), what it would show is still in each
+// person's file beside the document: said under the title, so that it is not there unseen, with the way to its page in
+// Settings (which says who may switch it).
+const OWN_TYPES: { kind: ReturnType<typeof kindOf>; component: string; label: string; one: string; many: string }[] = [
+  { kind: 'comment', component: 'comments', label: 'Comments', one: 'comment', many: 'comments' },
+  { kind: 'coding', component: 'coding', label: 'Coding', one: 'coding', many: 'codings' },
+];
+
+/** What the document has that no type in use shows, said; null where there is nothing so. */
+function unshown(store: Base, doc: Node, inUse: ReadonlySet<string>): HTMLElement | null {
+  const off = OWN_TYPES.filter((t) => !inUse.has(t.component));
+  if (!off.length) return null;
+  const shown = collect(store, doc);
+  const lines = off.flatMap((t) => {
+    const n = shown.filter((s) => s.kind === t.kind).length;
+    return n ? [{ t, n, text: `${n} ${n === 1 ? t.one : t.many} on this document ${n === 1 ? 'is' : 'are'} not shown: ${t.label} is off in this workspace.` }] : [];
+  });
+  const text = lines.map((l) => l.text).join(' ');
+  if (!text) return (store.unshown = null);
+  if (store.unshown?.text === text) return store.unshown.element;
+  const element = el('div', { cls: 'annotations-unshown', testid: 'annotations-unshown' }, ...lines.map(({ t, text }) => {
+    const open = el('button', { cls: 'annotations-unshown-open', text: `${t.label} settings…`, testid: `annotations-unshown-open:${t.component}`, title: `${t.label}'s page in Settings, where it is switched on, by whoever may change the workspace's settings` });
+    open.type = 'button';
+    open.onclick = () => store.ctx.window.openSettings({ section: 'components', kind: 'features', id: t.component });
+    return el('p', { testid: `annotations-unshown:${t.component}` }, el('span', { text }), ' ', open);
+  }));
+  element.contentEditable = 'false';
+  store.unshown = { text, element };
+  return element;
 }
 
 // Whose are shown: the reader's choice (0082), kept in this browser.
@@ -227,9 +262,11 @@ export function editor(ctx: AnnotatedDocument): EditorParts {
   let parts: TopPart[] = [];
   /** Each part's component (comments, coding): its offer's id in the row above the title. */
   let partsFrom: string[] = [];
+  /** The types in use, by their component (0680: what none of them shows, said). */
+  let inUse: ReadonlySet<string> = new Set();
   let queued = false;
   const store: Base = {
-    ctx, view: null, files: [], drafts: new Map(), listeners: new Set(), cached: { doc: null, shown: [] }, all: null, top: null, row: null, rowShown: null,
+    ctx, view: null, files: [], drafts: new Map(), listeners: new Set(), cached: { doc: null, shown: [] }, all: null, top: null, row: null, rowShown: null, unshown: null,
     collect: (doc) => collect(store, doc),
     tell: () => tell(store),
     stale: (files) => stale(store, files),
@@ -275,6 +312,7 @@ export function editor(ctx: AnnotatedDocument): EditorParts {
       return e ? [{ from: c.from, editor: e }] : [];
     });
     editors = made.map((m) => m.editor);
+    inUse = new Set(made.map((m) => m.from));
     parts = made.flatMap((m) => (m.editor.top ? [m.editor.top] : []));
     partsFrom = made.flatMap((m) => (m.editor.top ? [m.from] : []));
     if (store.view) for (const e of editors) e.mounted?.(store.view);
@@ -305,15 +343,22 @@ export function editor(ctx: AnnotatedDocument): EditorParts {
         // Their actions in the row above the title, where the editor draws one (0530).
         const wants = store.view ? safely('say what is on the document', [], () => parts.map((p) => p.wants(state.doc))) : [];
         if (store.view) safely('offer what begins one on the document', undefined, () => offerTop(store, parts, partsFrom, wants));
+        /** After the header block its format draws as its title (0428 §2: its type's `header.block`), first in it. */
+        const titleEnd = () => {
+          const first = state.doc.firstChild;
+          return first && ctx.type.header?.block?.is(first) ? first.nodeSize : 0;
+        };
         if (store.view && parts.length && wants.length === parts.length) {
           const view = store.view;
           if (safely('draw what is on the document', false, () => drawTop(store, parts, wants, view, state.doc))) {
-            const first = state.doc.firstChild;
-            // After the header block its format draws as its title (0428 §2: its type's `header.block`), first in it.
-            const at = first && ctx.type.header?.block?.is(first) ? first.nodeSize : 0;
+            const at = titleEnd();
             decos.push(Decoration.widget(at, () => store.top!.element, { side: at ? -1 : 1, key: 'document-top', ignoreSelection: true, stopEvent: () => true }));
           }
         }
+        // What no type in use shows (0680), after the band.
+        const note = store.view ? safely('say what is not shown', null, () => unshown(store, state.doc, inUse)) : null;
+        const at = note ? safely('say what is not shown', null, titleEnd) : null;
+        if (note && at !== null) decos.push(Decoration.widget(at, () => note, { side: at ? -1 : 1, key: `unshown:${store.unshown!.text}`, ignoreSelection: true, stopEvent: () => true }));
         for (const e of editors) e.drawn?.();
         return DecorationSet.create(state.doc, decos);
       },

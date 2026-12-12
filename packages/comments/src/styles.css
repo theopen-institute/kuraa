@@ -74,4 +74,8 @@
 /* Under the title: the threads on the document as a whole. */
 .comments-top-threads { display: flex; flex-direction: column; gap: 8px; }
 .comments-top-threads:empty { display: none; }
+/* Hidden (0680): how many, under the title, and Show. */
+.comments-hidden-note { margin: 0; font-size: 13px; color: var(--muted); }
+.comments-show { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; cursor: pointer; }
+.comments-show:hover { text-decoration: underline; }
 .annotations-top .comments-inline { margin: 0; }

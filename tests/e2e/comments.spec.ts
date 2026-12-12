@@ -157,6 +157,12 @@ test('comments: on a passage and on the document, replied to, edited, kept besid
   await expect(editor.locator('.comments-commented')).toHaveCount(0);
   await expect(top.getByTestId('document-thread')).toHaveCount(0);
   await expect(editor.getByTestId('offer:annotations:document:comments')).toHaveCount(0);
+  // But not there unseen (0680): how many, said under the title, with the way to Comments' page in Settings.
+  const unshown = editor.getByTestId('annotations-unshown:comments');
+  await expect(unshown).toHaveText('2 comments on this document are not shown: Comments is off in this workspace. Comments settings…');
+  await unshown.getByTestId('annotations-unshown-open:comments').click();
+  await expect(page.getByTestId('component-page:comments')).toBeVisible();
+  await page.getByTestId('settings-close').click();
   await editor.locator('p', { hasText: 'council' }).selectText();
   // Nothing beside the selection: coding is off here too.
   await expect(page.getByTestId('selection-actions')).toHaveCount(0);
@@ -167,6 +173,32 @@ test('comments: on a passage and on the document, replied to, edited, kept besid
   await page.getByTestId('settings-close').click();
   await expect(page.getByTestId('feature-mark')).toHaveCount(1);
   await expect(top.getByTestId('document-thread')).toHaveCount(1);
+  await expect(unshown).toHaveCount(0);
+
+  // Hidden for you (0680), from the ⋯ menu: none drawn, how many said under the title, with Show; the menu then offers
+  // Show comments. Writing one shows them again.
+  await page.getByTestId('document-menu-button').click();
+  await page.getByTestId('menu-comments-hide').click();
+  await expect(page.getByTestId('feature-mark')).toHaveCount(0);
+  await expect(editor.locator('.comments-commented')).toHaveCount(0);
+  await expect(top.getByTestId('document-thread')).toHaveCount(0);
+  await expect(top.getByTestId('comments-hidden-note')).toHaveText('2 comments, hidden · Show');
+  await top.getByTestId('comments-show').click();
+  await expect(page.getByTestId('feature-mark')).toHaveCount(1);
+  await expect(top.getByTestId('document-thread')).toHaveCount(1);
+  await expect(top.getByTestId('comments-hidden-note')).toHaveCount(0);
+  await page.getByTestId('document-menu-button').click();
+  await page.getByTestId('menu-comments-hide').click();
+  await expect(page.getByTestId('feature-mark')).toHaveCount(0);
+  await page.getByTestId('document-menu-button').click();
+  await expect(page.getByTestId('menu-comments-show')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await editor.locator('p', { hasText: 'Nobody' }).selectText();
+  await page.getByTestId('annotations-comment').click();
+  await expect(page.getByTestId('comment-box')).toBeVisible();
+  await expect(page.getByTestId('feature-mark')).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('comment-box')).toHaveCount(0);
 
   // The comments again (⌥⌘K), and one taken away: its reply stays, no longer found with it gone.
   await editor.locator('p', { hasText: 'Nobody' }).click();

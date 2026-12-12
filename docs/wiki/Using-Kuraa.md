@@ -203,7 +203,10 @@ Each feature is switched at one level, by where it is relevant and to whom
   ([0657](../decisions/0657-a-persons-feature-set-otherwise-on-its-page.md)).
 - **The workspace.** A few are about how it is organised or what its documents hold for everyone (Document details,
   Shapes, Document sets, Links, Annotations with Comments and Coding, Kuraa Khaani, Templates, Publish, the Editor):
-  on or off for everyone in it, switched by whoever may change its settings, in the *Workspace* tab.
+  on or off for everyone in it, switched by whoever may change its settings, in the *Workspace* tab. With Comments
+  or Coding off, a document that has comments or codings says how many under its title, with the way to their page
+  in Settings. To read without comments yourself, the document's ⋯ menu has **Hide comments**, for every document in
+  this browser: each then says how many it has, with **Show** ([0680](../decisions/0680-comments-not-there-unseen.md)).
 - **The device.** A few are about the computer or phone you are on: the menu bar, pop-up menus, taps felt on a phone
   and notifications. Each is on or off there, in **Settings › This device**, which also holds their settings for it
   (which notifications this device shows: the kinds are yours, on every device). A feature the device cannot run (the

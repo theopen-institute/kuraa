@@ -3,7 +3,7 @@ import { AnyTranslation, PointVersion, Json } from '../feature-kit/index.js';
 /** platform-kit's points, by id. */
 declare const POINTS: Readonly<{
     readonly 'platform.spelling': "1.0";
-    readonly 'platform.speech': "1.0";
+    readonly 'platform.speech': "1.1";
     readonly 'platform.save': "1.0";
     readonly 'platform.share': "1.0";
     readonly 'platform.open': "1.0";
@@ -60,10 +60,84 @@ interface SpokenPassage {
         kind: 'word' | 'sentence';
     }[];
 }
-/** The system's voices (0254: the desktop app's, on a Mac from macOS 14). */
+/** The system's voices (0254: the desktop app's, on a Mac from macOS 14; the iPhone app's, from iOS 17). */
 interface SpeechService {
     voices(): Promise<SystemVoice[]>;
     speak(voice: string, text: string): Promise<SpokenPassage>;
+    /**
+     * The app's own player (0694), which goes on reading where the page cannot (in the background on a phone, in a
+     * hidden window) and answers the lock screen and the media keys: absent where the app has none.
+     * @since platform.speech 1.1
+     */
+    player?: SpeechPlayer;
+}
+/**
+ * A reading handed to the app's player (0694): every passage's text at once, so that it can go on with none of the
+ * page's help. @since platform.speech 1.1
+ */
+interface SpeechReading {
+    /** The page's id for it: each event names it, and each call. */
+    id: string;
+    /** The system's voice that says it, which the app renders itself; absent, the page gives each passage as it is wanted. */
+    voice?: string;
+    /** Each passage's text, in order. */
+    passages: string[];
+    /** Where it starts: a passage, and a place in its text (UTF-16 units). */
+    passage: number;
+    at: number;
+    /** Its speed: 1 the voice's own. */
+    rate: number;
+    /** What the lock screen and Control Center call it: the document's title. */
+    title: string;
+}
+/**
+ * What the player tells of a reading (0694): a passage begun, a word said (a range of the passage's text), a passage
+ * it wants given (a voice the app does not render), paused or playing again by the person elsewhere (the lock screen,
+ * a call, headphones taken out), its end, or why it stopped. @since platform.speech 1.1
+ */
+type SpeechReadingEvent = {
+    reading: string;
+    kind: 'passage';
+    passage: number;
+} | {
+    reading: string;
+    kind: 'word';
+    passage: number;
+    from: number;
+    to: number;
+} | {
+    reading: string;
+    kind: 'want';
+    passage: number;
+} | {
+    reading: string;
+    kind: 'state';
+    state: 'playing' | 'paused';
+} | {
+    reading: string;
+    kind: 'end';
+} | {
+    reading: string;
+    kind: 'error';
+    message: string;
+};
+/** The app's own player (0694). One reading at a time: a reading started stops the one before. @since platform.speech 1.1 */
+interface SpeechPlayer {
+    read(reading: SpeechReading): Promise<void>;
+    /** A passage it wanted, rendered by the page (a voice of the host's), or why it could not be. */
+    give(reading: string, passage: number, said: SpokenPassage | {
+        failed: string;
+    }): void;
+    pause(reading: string): void;
+    resume(reading: string): void;
+    stop(reading: string): void;
+    setRate(reading: string, rate: number): void;
+    /** Read from a place: a passage, and a place in its text. */
+    seek(reading: string, passage: number, at: number): void;
+    /** While the page is not seen: no word told (it goes on telling the passages). */
+    quiet(reading: string, quiet: boolean): void;
+    /** Told what it does, of every reading. Returns how to stop. */
+    onReading(fn: (event: SpeechReadingEvent) => void): () => void;
 }
 /** Bytes, as a page or a host has them: a `Blob` is one (anything with `arrayBuffer()`), so is a `Uint8Array`. */
 interface FileBytes {
@@ -544,4 +618,4 @@ declare function platformLacks(requires: {
 declare const platformServiceLabel: (name: string) => string;
 
 export { NO_PLATFORM, PLATFORM_SERVICES, POINTS, PresenceDeclined, SERVED, TRANSLATIONS, base64, bytesOf, deviceFacts, isPlatformService, makePlatform, notificationJson, openedOf, platformLacks, platformServiceLabel, platformServiceOf, platformVersion, reportFor, reportedVersion, searchItemJson };
-export type { DeviceFacts, DeviceService, DragOutService, FileBytes, FolderPurpose, HapticNotice, HapticWeight, HapticsService, KeyStoreService, LinksService, MenuBarItem, MenuBarMenu, MenuBarService, NotifyService, OpenService, PickService, PickedFile, Platform, PlatformCall, PlatformFile, PlatformListen, PlatformReport, PlatformServiceInfo, PlatformServiceName, PlatformServiceRef, PlatformServices, PlatformSide, PopupMenu, PopupMenuItem, PopupMenuService, SaveService, SearchIndexService, SearchItem, ShareService, Shared, SpeechService, SpellingService, SpokenPassage, SystemNotification, SystemVoice, TrashService, WakeRegistration, WakeService };
+export type { DeviceFacts, DeviceService, DragOutService, FileBytes, FolderPurpose, HapticNotice, HapticWeight, HapticsService, KeyStoreService, LinksService, MenuBarItem, MenuBarMenu, MenuBarService, NotifyService, OpenService, PickService, PickedFile, Platform, PlatformCall, PlatformFile, PlatformListen, PlatformReport, PlatformServiceInfo, PlatformServiceName, PlatformServiceRef, PlatformServices, PlatformSide, PopupMenu, PopupMenuItem, PopupMenuService, SaveService, SearchIndexService, SearchItem, ShareService, Shared, SpeechPlayer, SpeechReading, SpeechReadingEvent, SpeechService, SpellingService, SpokenPassage, SystemNotification, SystemVoice, TrashService, WakeRegistration, WakeService };

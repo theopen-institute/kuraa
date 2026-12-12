@@ -5,14 +5,19 @@
 // The cursor and the reading are apart (0692): a click puts the cursor only, and the person writes where it is while
 // the reading goes on; the reading is moved by ⌥-click, or to the cursor by Read from the cursor (the player) or Read
 // from here (beside a selection). A file shown as it is (a PDF), not written in, has the reading moved by a click.
+//
+// Where the app has a player of its own (0694: a Mac's, an iPhone's), a reading with the system's voices or the host's
+// is handed to it whole: every passage's text at once, so that it reads on in the background (the page suspended on a
+// phone, or not seen); it renders the system's voices itself, and asks the page for the host's as it wants them. The
+// page follows what it tells: the passage begun, the word said, paused from the lock screen, its end.
 import { Plugin, PluginKey, type EditorState } from 'prosemirror-state';
 import type { Mapping } from 'prosemirror-transform';
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view';
-import type { FilePlaces, SystemSpeech } from '@kuraa-writer/page-kit';
+import type { FilePlaces, SpeechPlayer, SpeechReadingEvent, SpokenPassage, SystemSpeech } from '@kuraa-writer/page-kit';
 import { mapRuns, passages, sentences, speechText, toDoc, toSpeech, wordAt, type Span, type SpeechText, type SpokenType } from './text.js';
 import { browserSource, hostSpeech, hostVoices, mixedSource, renderedSource, systemSource, type Around, type HostRequest, type HostVoiceSource, type Saying, type Voice, type VoiceSource } from './voices.js';
 import { prefs, setPrefs } from './prefs.js';
-import { CONSENT, FETCH } from './routes.js';
+import { CONSENT, FETCH, SAY } from './routes.js';
 
 export type ReaderState = 'stopped' | 'starting' | 'playing' | 'paused';
 
@@ -61,6 +66,10 @@ const key = new PluginKey<DecorationSet>('read-aloud');
 const QUALITY = { premium: 3, enhanced: 2, default: 1 } as const;
 /** How much of the text around a passage a voice is told. */
 const AROUND = 400;
+/** The host's passages given to the app's player, kept a while by voice and text: a reading begun again after an edit asks for them again. */
+const KEEP_GIVEN = 8;
+/** Each reading handed to the app's player, numbered on this page. */
+let readings = 0;
 
 /** Whether a voice may be used here without asking: one that sends the text away, only once the person said yes. */
 export const mayUse = (v: Voice): boolean => !v.sends || v.sends.consented;
@@ -216,6 +225,14 @@ export class Reader {
   private shown: Shown = { state: 'stopped', voice: null, voices: [], speed: prefs().speed, following: true, away: false, host: [], asking: null };
   /** How the host's voices are asked for (the reader's host half), where there is a host. */
   private host: HostRequest | null = null;
+  /** The app's own player (0694), where it has one. */
+  private player: SpeechPlayer | null = null;
+  /** How to stop hearing it. */
+  private unhear: (() => void) | null = null;
+  /** The reading handed to it, while one is: its id. */
+  private native: string | null = null;
+  /** The host's passages given to it, by voice and text. */
+  private readonly given = new Map<string, Promise<SpokenPassage>>();
   /** A source's fetch being followed, by its id. */
   private readonly fetching = new Set<string>();
   private readonly listeners = new Set<(s: Shown) => void>();
@@ -226,14 +243,30 @@ export class Reader {
   onError: (error: unknown) => void = (e) => console.error('[kuraa] read aloud:', e);
   /** Told when reading starts and stops. */
   onActive: (active: boolean) => void = () => undefined;
+  /** What the lock screen calls what is read (the app's player): the document's title. */
+  title: () => string = () => document.title;
 
   /**
    * The voices this page reads with: the host's (Kokoro, once fetched), listed first; and the system's, where the
-   * shell offers them, else the browser's.
+   * shell offers them, else the browser's. And the app's own player, where it has one (0694).
    */
   use(speech: SystemSpeech | null, host: HostRequest | null = null): void {
     const own = speech ? systemSource(speech) : browserSource();
     this.host = host;
+    this.unhear?.();
+    // Only in a page (not where its module is merely loaded, without one).
+    this.player = typeof document === 'undefined' ? null : (speech?.player ?? null);
+    const player = this.player;
+    if (player) {
+      const off = player.onReading((e) => this.heard(e));
+      // Not seen (the app in the background, the window hidden): no word told, none marked.
+      const seen = () => this.native && player.quiet(this.native, document.visibilityState === 'hidden');
+      document.addEventListener('visibilitychange', seen);
+      this.unhear = () => {
+        off();
+        document.removeEventListener('visibilitychange', seen);
+      };
+    }
     const parts = [...(host ? [{ prefix: 'host', source: renderedSource('host', hostSpeech(host)) }] : []), ...(own ? [{ prefix: speech ? 'system' : 'browser', source: own }] : [])];
     this.source = parts.length ? mixedSource(parts) : null;
     this.voiceList = null;
@@ -446,6 +479,7 @@ export class Reader {
     this.starts++;
     this.saying?.stop();
     this.saying = null;
+    this.native = null;
     this.unscroll?.();
     this.unscroll = null;
     const was = this.shown.state !== 'stopped';
@@ -569,8 +603,17 @@ export class Reader {
     })();
   }
 
-  /** Go to a place in the speech: within the passage being said where its audio allows, else from there anew. */
+  /**
+   * Go to a place in the speech: within the passage being said where its audio allows, else from there anew. The app's
+   * player goes to any of the passages it was given.
+   */
   private jump(at: number): void {
+    const i = this.parts.findIndex((x) => at >= x.from && at < x.to);
+    if (this.native && this.player && i >= 0) {
+      this.player.seek(this.native, i, at - this.parts[i]!.from);
+      if (this.shown.state === 'paused') this.resume();
+      return;
+    }
     const p = this.parts[this.part];
     if (p && at >= p.from && at < p.to && this.saying?.seek(at - p.from)) {
       if (this.shown.state === 'paused') this.resume();
@@ -614,10 +657,135 @@ export class Reader {
   private begin(at: number): void {
     this.saying?.stop();
     this.saying = null;
+    this.native = null;
     this.parts = passages(this.st.text, this.said, at);
     this.part = 0;
     if (this.shown.state === 'paused' || this.shown.state === 'stopped') this.set({ state: 'starting' });
-    this.say(0);
+    if (this.handsOver()) this.hand();
+    else this.say(0);
+  }
+
+  /** Whether a reading goes to the app's player (0694): one there is, with the system's voices or the host's. */
+  private handsOver(): boolean {
+    const id = this.shown.voice?.id ?? '';
+    return !!this.player && (id.startsWith('system:') || (id.startsWith('host:') && !!this.host));
+  }
+
+  /** The passages handed to the app's player, from the first: it says them one after another, telling what it says. */
+  private hand(): void {
+    const player = this.player!;
+    const voice = this.shown.voice!;
+    const first = this.parts[0];
+    if (!first) {
+      this.stop();
+      return;
+    }
+    const id = `${Date.now().toString(36)}-${++readings}`;
+    this.native = id;
+    this.part = 0;
+    this.nextPos = toDoc(this.st, first.from, first.to)?.to ?? this.nextPos;
+    const system = voice.id.startsWith('system:');
+    void player
+      .read({
+        id,
+        ...(system ? { voice: voice.id.slice('system:'.length) } : {}),
+        passages: this.parts.map((p) => this.st.text.slice(p.from, p.to)),
+        passage: 0,
+        at: 0,
+        rate: this.shown.speed,
+        title: this.title(),
+      })
+      .catch((e: unknown) => {
+        if (this.native !== id) return;
+        this.onError(e);
+        this.stop();
+      });
+    this.saying = {
+      pause: () => player.pause(id),
+      resume: () => player.resume(id),
+      stop: () => player.stop(id),
+      setRate: (r) => player.setRate(id, r),
+      seek: () => false,
+    };
+    if (document.visibilityState === 'hidden') player.quiet(id, true);
+  }
+
+  /** What the app's player tells of the reading handed to it. */
+  private heard(e: SpeechReadingEvent): void {
+    const id = this.native;
+    if (!id || e.reading !== id) return;
+    switch (e.kind) {
+      case 'passage': {
+        const p = this.parts[e.passage];
+        if (!p) return;
+        // The document changed since: the passages found again from where the last one ended, and handed over anew.
+        if (this.dirty && e.passage > this.part) {
+          void this.anew();
+          return;
+        }
+        this.part = e.passage;
+        this.nextPos = toDoc(this.st, p.from, p.to)?.to ?? this.nextPos;
+        return;
+      }
+      case 'word': {
+        const p = this.parts[e.passage];
+        if (!p || (this.dirty && e.passage > this.part)) return;
+        if (this.shown.state === 'starting') this.set({ state: 'playing' });
+        this.part = e.passage;
+        this.mark(p.from + e.from, p.from + e.to);
+        return;
+      }
+      case 'want':
+        this.give(id, e.passage);
+        return;
+      case 'state':
+        if (this.shown.state !== 'stopped') this.set({ state: e.state });
+        return;
+      case 'end':
+        this.stop();
+        return;
+      case 'error':
+        this.onError(new Error(e.message));
+        this.stop();
+        return;
+    }
+  }
+
+  /** A passage of the host's voice the app's player wants: said by the host, given to it (or why it could not be). */
+  private give(id: string, i: number): void {
+    const p = this.parts[i];
+    const voice = this.shown.voice;
+    if (!p || !voice || !this.host || !this.player) return;
+    const text = this.st.text.slice(p.from, p.to);
+    const key = `${voice.id}\n${text}`;
+    let said = this.given.get(key);
+    if (said) this.given.delete(key);
+    else {
+      const own = voice.id.slice('host:'.length);
+      const at = own.indexOf(':');
+      said = this.host(SAY, { body: { source: own.slice(0, at), voice: own.slice(at + 1), text, ...this.around(p) } });
+      said.catch(() => this.given.delete(key));
+    }
+    this.given.set(key, said);
+    while (this.given.size > KEEP_GIVEN) this.given.delete(this.given.keys().next().value!);
+    const player = this.player;
+    said.then(
+      (s) => player.give(id, i, s),
+      (e: unknown) => player.give(id, i, { failed: e instanceof Error ? e.message : String(e) }),
+    );
+  }
+
+  /** The document changed: the passages found again in it as it is now, from where the last one said ended. */
+  private async anew(): Promise<void> {
+    const mine = this.starts;
+    await this.rebuild();
+    if (mine !== this.starts) return;
+    const at = toSpeech(this.st, this.nextPos);
+    if (!this.st.text.slice(at).trim()) {
+      this.stop();
+      return;
+    }
+    this.begin(at);
   }
 
   private say(i: number): void {
@@ -658,15 +826,7 @@ export class Reader {
       this.say(i + 1);
       return;
     }
-    const mine = this.starts;
-    await this.rebuild();
-    if (mine !== this.starts) return;
-    const at = toSpeech(this.st, this.nextPos);
-    if (!this.st.text.slice(at).trim()) {
-      this.stop();
-      return;
-    }
-    this.begin(at);
+    await this.anew();
   }
 
   /** The word being said, and its sentence, marked. */

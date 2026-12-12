@@ -36,6 +36,38 @@ describe('what the device offers (0369)', () => {
     expect(makePlatform({ speech: 1 }, async () => [], { speech: web }).get('speech')).not.toBe(web);
   });
 
+  it("gives the app's player (speech 1.1, 0694) only where the app offers 1.1 and tells the page, its calls and its events as they go", async () => {
+    const said: unknown[][] = [];
+    const call = async (service: string, method: string, args: unknown[]) => void said.push([service, method, ...args]);
+    let told: ((v: unknown) => void) | null = null;
+    const listen = (service: string, event: string, fn: (v: unknown) => void) => {
+      if (service === 'speech' && event === 'reading') told = fn;
+      return () => (told = null);
+    };
+    expect(makePlatform({ speech: '1.0' }, call, {}, listen).get('speech')!.player).toBeUndefined();
+    expect(makePlatform({ speech: '1.1' }, call).get('speech')!.player).toBeUndefined();
+    const player = makePlatform({ speech: '1.1' }, call, {}, listen).get('speech')!.player!;
+    await player.read({ id: 'r1', voice: 'v', passages: ['One.', 'Two.'], passage: 1, at: 2, rate: 1.5, title: 'Notes' });
+    player.give('r1', 1, { sampleRate: 22050, audio: 'AAA=', marks: [{ from: 0, to: 4, at: 0, kind: 'word' }] });
+    player.give('r1', 2, { failed: 'no' });
+    player.seek('r1', 1, 3);
+    player.quiet('r1', true);
+    expect(said).toEqual([
+      ['speech', 'read', { id: 'r1', voice: 'v', passages: ['One.', 'Two.'], passage: 1, at: 2, rate: 1.5, title: 'Notes' }],
+      ['speech', 'give', 'r1', 1, { sampleRate: 22050, audio: 'AAA=', marks: [{ from: 0, to: 4, at: 0, kind: 'word' }] }, null],
+      ['speech', 'give', 'r1', 2, null, 'no'],
+      ['speech', 'control', 'r1', 'seek', { passage: 1, at: 3 }],
+      ['speech', 'control', 'r1', 'quiet', true],
+    ]);
+    const heard: unknown[] = [];
+    const stop = player.onReading((e) => heard.push(e));
+    told!({ reading: 'r1', kind: 'word', passage: 1, from: 0, to: 3 });
+    told!('nonsense');
+    stop();
+    expect(heard).toEqual([{ reading: 'r1', kind: 'word', passage: 1, from: 0, to: 3 }]);
+    expect(told).toBeNull();
+  });
+
   it('says what a feature requires that the device lacks, a service this page does not know among it', () => {
     const p = makePlatform({ speech: 1 }, async () => null);
     expect(platformLacks({ 'platform.speech': '1.0', 'platform.spelling': '1.0', 'platform.teleport': '1.0' }, p)).toEqual(['spelling', 'teleport']);

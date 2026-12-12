@@ -38,10 +38,15 @@ const PLATFORM: { [service: string]: { [method: string]: (...args: unknown[]) =>
     suggest: (word) => invoke<string[] | null>('spelling', { word: String(word) }),
     learn: (word) => invoke('learn_word', { word: String(word) }),
   },
-  // The system's voices, for reading aloud (0254): a passage rendered with its marks, which the page plays.
+  // The system's voices, for reading aloud (0254): a passage rendered with its marks, which the page plays; or, 1.1,
+  // the app's own player, which reads on in the background (0694: player.rs), told the reading and the passages the
+  // page renders, its events the app's `speech` `reading`.
   speech: {
     voices: () => invoke('system_voices'),
     speak: (voice, text) => invoke('system_speak', { voice: String(voice), text: String(text) }),
+    read: (reading) => invoke('speech_read', { reading }),
+    give: (reading, passage, said, failed) => invoke('speech_give', { reading: String(reading), passage: Number(passage), said: said ?? null, failed: failed ?? null }),
+    control: (reading, what, value) => invoke('speech_control', { reading: String(reading), what: String(what), value: value ?? null }),
   },
   // A folder of this computer's, for the host on it, with the system's dialog (0369, step 4): only the app's own
   // pages are told the app has it (bridge.ts); the page chooses files with its own picker, the system's here too.

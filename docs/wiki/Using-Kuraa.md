@@ -353,7 +353,11 @@ is; once you have put the cursor away from the reading, the player offers **Read
 reading** brings it back ([0692](../decisions/0692-the-cursor-and-the-reading-apart.md)). The player at the foot of the
 page steps a sentence back or forward and sets the speed and the voice. The desktop app
 reads with the Mac's own voices (the premium and enhanced ones you have installed in System Settings ›
-Accessibility › Spoken Content), a browser with its own. **Kokoro**'s natural voices read on this computer,
+Accessibility › Spoken Content), the iPhone app with the iPhone's (Settings › Accessibility › Spoken Content, iOS 17
+or later), a browser with its own. On a Mac and an iPhone the app keeps reading when it is not in front: in a hidden
+window, in the background, with the screen locked; the lock screen, Control Center and the media keys pause it, go on,
+and go a passage on or back. On an iPhone a call pauses it, and so does taking out your headphones
+([0694](../decisions/0694-reading-on-in-the-background.md)). **Kokoro**'s natural voices read on this computer,
 nothing sent away: the player offers them while it reads (a download of 200 MB, kept once per computer and listed
 on Kokoro's page in Settings › Components), and once they are here they come first for English; in French, Spanish,
 Italian, Brazilian Portuguese or Hindi it offers Kokoro's voices for those (24 MB more, pronounced by espeak-ng,

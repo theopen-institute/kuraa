@@ -169,7 +169,9 @@ async function fakeShell(page: Page, per = 0.2) {
       leave: async () => undefined,
       home: async () => undefined,
     };
-    const platform = { report: { speech: 1 }, call: async (_service: string, method: string, args: string[]) => (method === 'voices' ? voices() : speak(args[0]!, args[1]!)) };
+    // Speech at the version read aloud asks (1.1), but telling the page nothing (no `on`): no player of the app's, so
+    // the page plays each passage itself, as it does a host's voice in a browser.
+    const platform = { report: { speech: '1.1' }, call: async (_service: string, method: string, args: string[]) => (method === 'voices' ? voices() : speak(args[0]!, args[1]!)) };
     function voices() {
       return [{ id: 'stand-in', name: 'Stand-in', language: 'en-US', quality: 'premium' }];
     }
@@ -231,6 +233,145 @@ test('with the system’s voices (the desktop app’s): passages rendered ahead 
   // Faster: the same audio, played faster.
   await player.getByTestId('read-aloud-speed').selectOption('2');
   await expect.poll(() => said(page), { timeout: 15_000 }).toContain('A last paragraph.');
+  await expect(player).toBeHidden({ timeout: 15_000 });
+});
+
+/**
+ * A stand-in for the app's own player (0694: speech 1.1, a Mac's or an iPhone's), which reads on in the background:
+ * handed a reading whole, it says each passage itself, a word every `per` ms, telling the page the passage begun, each
+ * word and its end, as player.rs does. `window.__player` keeps what the page asked of it; `window.__lockScreen(what)`
+ * pauses or goes on as the lock screen would, telling the page.
+ */
+async function fakeAppPlayer(page: Page, per = 120) {
+  await page.addInitScript(({ per, hostUrl, token }: { per: number; hostUrl: string; token: string }) => {
+    const asked: unknown[][] = [];
+    const listeners = new Set<(v: unknown) => void>();
+    const tell = (value: object) => listeners.forEach((fn) => fn(value));
+    let reading: { id: string; passages: string[]; passage: number; word: number; timer: number | null; paused: boolean } | null = null;
+    const words = (text: string) => [...text.matchAll(/\S+/g)];
+    const step = () => {
+      const r = reading;
+      if (!r || r.paused) return;
+      const ws = words(r.passages[r.passage]!);
+      if (r.word === 0) tell({ reading: r.id, kind: 'passage', passage: r.passage });
+      const w = ws[r.word];
+      if (w) {
+        tell({ reading: r.id, kind: 'word', passage: r.passage, from: w.index, to: w.index + w[0].length });
+        r.word++;
+      } else if (r.passage + 1 < r.passages.length) {
+        r.passage++;
+        r.word = 0;
+      } else {
+        clearInterval(r.timer!);
+        reading = null;
+        tell({ reading: r.id, kind: 'end' });
+        return;
+      }
+    };
+    const call = async (_service: string, method: string, args: unknown[]) => {
+      asked.push([method, ...args]);
+      if (method === 'voices') return [{ id: 'stand-in', name: 'Stand-in', language: 'en-US', quality: 'premium' }];
+      if (method === 'read') {
+        if (reading?.timer) clearInterval(reading.timer);
+        const r = args[0] as { id: string; passages: string[]; passage: number; at: number };
+        reading = { id: r.id, passages: r.passages, passage: r.passage, word: 0, timer: null, paused: false };
+        reading.timer = setInterval(step, per) as unknown as number;
+        return null;
+      }
+      if (method === 'control') {
+        const [id, what, value] = args as [string, string, { passage: number; at: number } | null];
+        if (!reading || reading.id !== id) return null;
+        if (what === 'pause') reading.paused = true;
+        if (what === 'resume') reading.paused = false;
+        if (what === 'stop') {
+          clearInterval(reading.timer!);
+          reading = null;
+          return null;
+        }
+        if (what === 'seek' && value) {
+          reading.passage = value.passage;
+          reading.word = words(reading.passages[value.passage]!).findIndex((w) => w.index + w[0].length > value.at);
+        }
+        return null;
+      }
+      return null;
+    };
+    const platform = {
+      report: { speech: '1.1' },
+      call,
+      on: (service: string, event: string, fn: (v: unknown) => void) => {
+        if (service !== 'speech' || event !== 'reading') return () => undefined;
+        listeners.add(fn);
+        return () => listeners.delete(fn);
+      },
+    };
+    const bridge = {
+      config: () => ({ hostUrl, token, name: 'Reader', email: 'r@example.org', managesHost: false }),
+      openFolder: async () => undefined,
+      join: async () => null,
+      leave: async () => undefined,
+      home: async () => undefined,
+    };
+    Object.defineProperty(window, 'kuraa', { value: bridge, configurable: false, writable: false });
+    Object.defineProperty(window, 'kuraaPlatform', { value: platform, configurable: false, writable: false });
+    const marked: string[] = [];
+    new MutationObserver(() => {
+      const t = document.querySelector('.read-aloud-word')?.textContent;
+      if (t && t !== marked.at(-1)) marked.push(t);
+    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'], characterData: true });
+    const lockScreen = (what: 'pause' | 'play') => {
+      if (!reading) return;
+      reading.paused = what === 'pause';
+      tell({ reading: reading.id, kind: 'state', state: what === 'pause' ? 'paused' : 'playing' });
+    };
+    Object.assign(window, { __player: asked, __marked: marked, __lockScreen: lockScreen });
+  }, { per, hostUrl: E2E.url, token: E2E.token });
+}
+
+test('with the app’s own player (0694): the reading handed over whole, its words marked as it tells them, moved, paused from the lock screen', async ({ page }) => {
+  const path = `runs/read-aloud-app-${Date.now().toString(36)}.md`;
+  const res = await fetch(`${E2E.url}/api/files`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ path, content: 'First there was one sentence. Then another came after it and stayed a while longer than the first.\n\nA last paragraph.\n' }),
+  });
+  expect(res.status).toBe(201);
+  await fakeAppPlayer(page);
+  await page.goto(`/?token=${E2E.token}&name=Reader&email=r%40example.org`);
+  await page.getByTestId(`file:${path}`).click();
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  const editor = page.getByTestId('editor');
+  const asked = () => page.evaluate(() => (window as unknown as { __player: unknown[][] }).__player.filter((a) => a[0] !== 'voices'));
+
+  await editor.locator('p', { hasText: 'First there was' }).click({ position: { x: 2, y: 4 } });
+  await page.getByTestId('document-menu-button').click();
+  await page.getByTestId('menu-read-aloud').click();
+  const player = page.getByTestId('read-aloud-player');
+  await expect(player).toHaveAttribute('data-state', 'playing');
+  // Handed over whole: every passage's text, the system's voice the app renders itself, the speed, a title.
+  const read = (await asked()).find((a) => a[0] === 'read')![1] as { id: string; voice: string; passages: string[]; passage: number; rate: number; title: string };
+  expect(read).toMatchObject({ voice: 'stand-in', passages: ['First there was one sentence.', 'Then another came after it and stayed a while longer than the first.', 'A last paragraph.'], passage: 0, rate: 1 });
+  expect(read.title).toBeTruthy();
+  await expect.poll(() => marked(page)).toContain('another');
+  expect((await marked(page)).slice(0, 6)).toEqual(['First', 'there', 'was', 'one', 'sentence.', 'Then']);
+
+  // ⌥-click on a word of the first passage: the app's player told to go there.
+  await editor.locator('p', { hasText: 'First there was' }).getByText('First there was', { exact: false }).click({ position: { x: 2, y: 4 }, modifiers: ['Alt'] });
+  await expect.poll(async () => (await asked()).filter((a) => a[0] === 'control' && a[2] === 'seek')).toEqual([['control', read.id, 'seek', { passage: 0, at: 0 }]]);
+  const at = (await marked(page)).lastIndexOf('First');
+  await expect.poll(async () => (await marked(page)).slice(at + 1)).toContain('there');
+
+  // Paused on the lock screen: the player says so; its ▶ goes on, in the app.
+  await page.evaluate(() => (window as unknown as { __lockScreen(w: string): void }).__lockScreen('pause'));
+  await expect(player).toHaveAttribute('data-state', 'paused');
+  await player.getByTestId('read-aloud-toggle').click();
+  await expect(player).toHaveAttribute('data-state', 'playing');
+  await expect.poll(async () => (await asked()).some((a) => a[0] === 'control' && a[2] === 'resume')).toBe(true);
+
+  // Faster: told to the app; read to its end, the player gone.
+  await player.getByTestId('read-aloud-speed').selectOption('2');
+  await expect.poll(async () => (await asked()).filter((a) => a[0] === 'control' && a[2] === 'rate').map((a) => a[3])).toEqual([2]);
+  await expect.poll(() => marked(page), { timeout: 15_000 }).toContain('paragraph.');
   await expect(player).toBeHidden({ timeout: 15_000 });
 });
 

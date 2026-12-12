@@ -39,7 +39,10 @@ mod people;
 mod presence;
 #[cfg(desktop)]
 mod shell;
-#[cfg(desktop)]
+// The system's voices and the app's player for reading aloud (0254, 0694): a computer's and an iPhone's.
+#[cfg(any(desktop, target_os = "ios"))]
+mod player;
+#[cfg(any(desktop, target_os = "ios"))]
 mod speech;
 #[cfg(desktop)]
 mod spelling;

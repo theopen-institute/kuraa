@@ -27,8 +27,10 @@ function read(view: EditorView | null): boolean {
 }
 
 export const readAloudClient = definePage('read-aloud', (ctx) => {
-  /** The open document's header, while the player is shown: its language. */
+  /** The open document's header, while the player is shown: its language and its title. */
   let header: (() => DocumentHeader | null) | null = null;
+  /** The open document's path, while the player is shown: its name, where it has no title. */
+  let path: (() => string | null) | null = null;
   /** Until it goes out of use: the player is opened and closed only while it is in use. */
   let inUse = true;
   // The system's voices, where the device offers them (0369): a Mac's in the desktop app; and the host's (Kokoro),
@@ -37,6 +39,13 @@ export const readAloudClient = definePage('read-aloud', (ctx) => {
   reader.language = () => {
     const lang = header?.()?.get('lang');
     return typeof lang === 'string' && lang.trim() ? lang.trim() : navigator.language || 'en';
+  };
+  // What the lock screen and Control Center call what the app's player reads (0694): the document's title, else its name.
+  reader.title = () => {
+    const title = header?.()?.get('title');
+    if (typeof title === 'string' && title.trim()) return title.trim();
+    const name = path?.()?.split('/').pop()?.replace(/\.[^.]+$/, '');
+    return name || document.title;
   };
   reader.onError = (e) => {
     const why = e instanceof Error ? e.message : String(e);
@@ -85,11 +94,13 @@ export const readAloudClient = definePage('read-aloud', (ctx) => {
         opens: { help: false },
         mount(element, frame) {
           header = () => frame.document?.header() ?? null;
+          path = () => frame.document?.path() ?? null;
           const app = createApp(Player, { frame });
           app.mount(element);
           return () => {
             app.unmount();
             header = null;
+            path = null;
           };
         },
       }),

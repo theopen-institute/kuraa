@@ -5,7 +5,8 @@
 //   - what the app offers its page of the platform's services (0369, step 4 of 0399): the desktop app's own bridge
 //     (src/platform.ts, as build/phone-bridge.js) put in the window, with what the Swift reports, and each method a
 //     command below, by the desktop's names (bridge.rs), which capabilities/ios.json gives the host's page alone, and
-//     which asks the Swift (its `platform`);
+//     which asks the Swift (its `platform`); but for the system's voices and the player that reads with them in the
+//     background (0254, 0695), which are this crate's, as a Mac's (speech.rs, player.rs);
 //   - what Tauri's hooks are told: links elsewhere, opened in their own apps, and downloads, offered in the share sheet
 //     (new windows are the plugin's: wry answers them on macOS alone).
 use std::{
@@ -115,6 +116,43 @@ async fn open_file(app: AppHandle, file: Value) -> Result<Value, String> {
     ask(&app, "open", "file", json!([file])).await
 }
 
+/// The system's voices (0254, as a Mac's: speech.rs), from iOS 17: each as { id, name, language, quality }. Listed on
+/// the main thread, as a Mac's are.
+#[tauri::command]
+async fn system_voices(app: AppHandle) -> Result<Vec<Value>, String> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    app.run_on_main_thread(move || {
+        let _ = tx.send(crate::speech::voices());
+    })
+    .map_err(|e| e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || rx.recv().map_err(|e| e.to_string())).await.map_err(|e| e.to_string())?
+}
+
+/// A passage said by a system voice, rendered (as a Mac's: speech.rs): not on the main thread, whose callbacks it waits for.
+#[tauri::command]
+async fn system_speak(voice: String, text: String) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || crate::speech::speak(&voice, &text)).await.map_err(|e| e.to_string())?
+}
+
+/// A reading started in the app's own player (0695), which goes on in the background: as a Mac's (bridge.rs).
+#[tauri::command]
+fn speech_read(webview: tauri::Webview, reading: Value) -> Result<(), String> {
+    let start = crate::player::Start::from_json(&reading)?;
+    crate::player::read(start, crate::player::teller(webview))
+}
+
+/// A passage the page rendered for a reading of the player's, or why it could not.
+#[tauri::command]
+fn speech_give(reading: String, passage: usize, said: Option<Value>, failed: Option<String>) {
+    crate::player::give(&reading, passage, said.as_ref().ok_or_else(|| failed.unwrap_or_else(|| "The passage could not be said.".into())));
+}
+
+/// The page's word on a reading of the player's: pause, resume, stop, rate, seek, quiet.
+#[tauri::command]
+fn speech_control(reading: String, what: String, value: Option<Value>) {
+    crate::player::control(&reading, &what, &value.unwrap_or(Value::Null));
+}
+
 #[tauri::mobile_entry_point]
 pub fn run() {
     tauri::Builder::default()
@@ -129,12 +167,21 @@ pub fn run() {
             links_take,
             share,
             open_link,
-            open_file
+            open_file,
+            system_voices,
+            system_speak,
+            speech_read,
+            speech_give,
+            speech_control
         ])
         .setup(|app| {
             // What the Swift gives the page, asked now, before the event loop: put before the bridge in every page the
-            // window shows (the host's, which alone is given the commands).
-            let report = app.kuraa_ios().report();
+            // window shows (the host's, which alone is given the commands). And the system's voices, with the app's
+            // player (0695), which are the crate's, not the Swift's.
+            let mut report = app.kuraa_ios().report();
+            if crate::speech::offered() {
+                report["speech"] = json!(if crate::player::offered() { "1.1" } else { "1.0" });
+            }
             let opener = app.handle().clone();
             let sharer = app.handle().clone();
             // Where each download was asked to go: the finished event has no path on Apple's platforms.

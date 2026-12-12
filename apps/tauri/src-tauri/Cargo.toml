@@ -57,6 +57,18 @@ trash = "5"
 # The iOS app's own (src/mobile.rs, 0399): its Swift, as a plugin (apps/ios/plugin).
 [target.'cfg(target_os = "ios")'.dependencies]
 tauri-plugin-kuraa-ios = { path = "../../ios/plugin" }
+objc2-avf-audio = { version = "0.3", default-features = false, features = ["AVAudioSession", "AVAudioSessionTypes", "AVAudioSessionRoute"] }
+
+# A Mac's and an iPhone's alike: the system's voices (src/speech.rs, 0254) and the app's player for reading aloud
+# (src/player.rs, 0695), AVSpeechSynthesizer rendered and played by an AVAudioEngine, with the lock screen's and the
+# media keys' Now Playing (MediaPlayer).
+[target.'cfg(any(target_os = "macos", target_os = "ios"))'.dependencies]
+objc2 = { version = "0.6", features = ["exception"] }
+objc2-foundation = { version = "0.3", features = ["NSString", "NSArray", "NSRange", "NSDictionary", "NSValue", "NSNotification", "NSOperation", "NSError", "NSObjCRuntime", "block2"] }
+objc2-avf-audio = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-core-audio-types", "AVSpeechSynthesis", "AVAudioBuffer", "AVAudioFormat", "AVAudioTypes", "AVAudioEngine", "AVAudioNode", "AVAudioPlayerNode", "AVAudioMixerNode", "AVAudioIONode", "AVAudioUnit", "AVAudioUnitEffect", "AVAudioUnitTimeEffect", "AVAudioUnitTimePitch", "AVAudioTime", "AVAudioMixing", "AVAudioConnectionPoint", "AVAudioChannelLayout"] }
+objc2-media-player = { version = "0.3", default-features = false, features = ["std", "block2", "MPNowPlayingInfoCenter", "MPRemoteCommandCenter", "MPRemoteCommand", "MPRemoteCommandEvent", "MPMediaItem", "MPMediaEntity"] }
+block2 = "0.6"
+base64 = "0.22"
 
 # Whether the tray's library loads, before the tray is offered (src/tray.rs): its crate would panic without it.
 [target.'cfg(target_os = "linux")'.dependencies]
@@ -68,9 +80,7 @@ objc2 = { version = "0.6", features = ["exception"] }
 objc2-foundation = { version = "0.3", features = ["NSString", "NSDictionary", "NSValue", "NSUserDefaults", "NSArray", "NSRange", "NSObjCRuntime", "NSProcessInfo", "NSNotification", "NSOperation", "NSUserActivity", "NSError", "NSAttributedString", "NSGeometry", "block2"] }
 objc2-app-kit = { version = "0.3", features = ["NSSpellChecker", "NSHapticFeedback", "NSMenu", "NSMenuItem", "NSFont", "NSFontDescriptor", "NSColor", "NSAttributedString", "NSResponder", "NSView", "NSControl", "NSButton", "NSWindow"] }
 # (NSWindow, NSView, NSButton: the window's buttons placed, src/window_buttons.rs, 0568.)
-# The system's voices (src/speech.rs, decision 0254): AVSpeechSynthesizer rendered to PCM with its marks.
-objc2-avf-audio = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-core-audio-types", "AVSpeechSynthesis", "AVAudioBuffer", "AVAudioFormat", "AVAudioTypes"] }
-block2 = "0.6"
+# (The system's voices and the player, a Mac's and an iPhone's alike: above.)
 # Memory short (src/memory.rs, decision 0401): the system's memory-pressure source (already built for objc2's crates).
 dispatch2 = "0.3"
 # The system's notifications (src/notifications.rs, decision 0391).
@@ -98,6 +108,11 @@ objc2-foundation = { version = "0.3", features = ["NSRunLoop", "NSDate"] }
 # Its own harness, for the main thread (tests/speech.rs); it runs only with --ignored.
 [[test]]
 name = "speech"
+harness = false
+
+# The app's player for reading aloud (src/player.rs, 0695), aloud: its own harness, as speech's.
+[[test]]
+name = "player"
 harness = false
 
 [profile.release]

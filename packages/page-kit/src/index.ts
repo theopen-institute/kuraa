@@ -153,7 +153,7 @@ export type SettingsPlace =
   | { section: 'components'; kind?: ComponentKind; id?: string };
 
 /** The system's voices and what they say (0254), now the platform contract's (0369). */
-export type { SpeechService as SystemSpeech, SpokenPassage, SystemVoice } from '@kuraa-writer/platform-kit';
+export type { SpeechPlayer, SpeechReading, SpeechReadingEvent, SpeechService as SystemSpeech, SpokenPassage, SystemVoice } from '@kuraa-writer/platform-kit';
 
 /** The open document's header fields (0094), as YAML has them. */
 export interface DocumentHeader {

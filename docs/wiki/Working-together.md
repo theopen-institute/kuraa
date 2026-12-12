@@ -70,7 +70,7 @@ comes back by signing in again on it. Workspace settings list recent removals; e
 it so far and who not yet ([0503](../decisions/0503-people-said-by-their-dots.md)).
 
 **Permissions** are on files and folders ([0069](../decisions/0069-permissions-on-files-and-folders.md)):
-a file's or folder's **Permissions…** (its right-click menu, or beside a document's name in **Document settings**) say who can
+a file's or folder's **Permissions…** (its right-click menu, or a document's **Document settings**) say who can
 read it and who can change it, each its own or as the folder above says (the nearest up the tree
 counts). Who can change anything is the admins' to say; who reads a file, whoever may change it;
 who reads a folder (and so what is made in it, which goes straight to its readers), the admins'.

@@ -1,0 +1,35 @@
+Kuraa-Release: v0.28.0
+
+## Update every device and server
+
+**Devices and servers on 0.27 can't sync with this version, nor it with them.** Update every computer, phone and server you sync with, and Kuraa Notes too. Servers that update themselves take this release within hours. This release makes the keys that let devices into a workspace harder to misuse, and older versions don't speak that way.
+
+## New
+
+- **The light says how a workspace syncs** (0666): green when all is well, grey while this computer is offline, yellow with a "!" when syncing is delayed, red with a "!" when it fails. Point at it to see what is wrong; press it to sync again. A workspace with nothing to sync with shows no light. **Connection lost** is said in a banner.
+- **Settings set otherwise in a workspace or on this device** (0657, 0662, 0669): a feature, Formatting as you type, and a component's settings for you (such as the text editor's smart punctuation) have your default, and can differ in one workspace or on one device. On its page, **For** picks *Everywhere*, *On this device* or a workspace.
+- **Close every invite link when removing someone** (0676): the Remove dialog has a box to also close every invite link still open. Marking a computer as lost or stolen closes them all.
+- **Open the PDF** (0668): above a document made from a reMarkable PDF or EPUB, a banner opens the file itself.
+- **Library sources listed with the Library** (0667): Reference libraries and other sources are now under the Library's page, switched on and off with it.
+
+## Changed
+
+- **Settings says less** (0657): explanations are behind a (?) beside each heading, and rows no longer shift as they load.
+- **A quieter welcome** (0672): shorter link words, no words beneath the fields, and *Use an identity already on this computer* last.
+- **Someone new who closes the window is gone** (0675): closing the window before saying who you are signs that person out, and Settings › You lists only people who have said who they are.
+- **A cover is never picked for you** (0671) from the workspace's pictures: *Add cover* offers Unsplash, or the picker.
+- **A document's Permissions…** is a tile in Settings › Document (0656).
+- **Add a theme from a file…** replaces *Open a theme file…*.
+- **On a phone** (0679): a sheet has a handle to close it, and closes on a tap outside it; *Open in* offers only what differs at that width; components the device can't use are kept apart. Image handles are a finger's width, deleting is shown at once, and the keyboard no longer leaves the page out of place.
+- **Small frictions** (0678): reMarkable asking Kuraa to slow down is said once, not three times; a field's pressed mark fades; an empty Search goes away with the sidebar; a file dropped again says so.
+- PDFs open faster: the PDF viewer loads only when a PDF is shown.
+
+## Fixed
+
+- **Quit Now** works again while workspaces are still sending.
+- A browser on a server is no longer left blank after an update.
+- Several keys are harder to misuse (0654, 0655, 0659–0661, 0665, 0670, 0673, 0674, 0677): a link proof can't be replayed from another device, a removed person's links are closed, settings and saved credentials are signed by your own computers so a server's seat can't change them, a workspace's ID is said only to devices that know its secret, and a device's address on the network changes every week.
+
+## Kuraa Notes
+
+- On iPhone: no title over the notes, the search field at the top with sync's menu (☰) beside it, and the keyboard where you type next.

@@ -149,6 +149,19 @@ export class GivenWorkspaces {
     return this.held('people', () => this.forPerson(person, email, signer, member), o);
   }
 
+  /**
+   * Any answer for a person, held as theirs is (forPersonHeld): with the workspaces given them, what else they are told
+   * with it (0699: what the server sets for them), so that a change of either answers.
+   */
+  heldForPerson<T>(answer: () => Promise<T>, o: { since?: unknown; wait?: unknown; signal?: AbortSignal } = {}): Promise<{ v: T; digest: string }> {
+    return this.held('people', answer, o);
+  }
+
+  /** Something its people are told changed (0699: what it sets for them): those waiting answered. */
+  changed(): void {
+    this.wake('people');
+  }
+
   /** The workspaces given (list), held until they change where `since` says them already: as links are used, for their admins. */
   listHeld(o: { since?: unknown; wait?: unknown; signal?: AbortSignal } = {}): Promise<{ v: ServerGivenShown[]; digest: string }> {
     return this.held('admins', () => this.list(), o);

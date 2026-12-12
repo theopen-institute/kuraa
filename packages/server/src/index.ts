@@ -32,6 +32,7 @@ import { isLoopback, keptKey, lockForProcess, processAlive, serverAdds, startHub
 import { Seats } from './seats.js';
 import { Paired } from './paired.js';
 import { GivenWorkspaces } from './given.js';
+import { ForPeople } from './forPeople.js';
 import type { PeopleShown } from './people.js';
 export type { PeopleShown } from './people.js';
 export { Seats, type SeatEntry, type Passkey, type Session } from './seats.js';
@@ -299,12 +300,21 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
   });
   // Its accounts (0611), where its web side keeps them: made below, asked of by its owner and admins (0642).
   let accounts: Accounts | null = null;
-  // The workspaces it gives its accounts' people (0698), with them.
+  // The workspaces it gives its accounts' people (0698), with them; and what it sets for them (0699).
   let given: GivenWorkspaces | null = null;
+  let forPeople: ForPeople | null = null;
   const paired = new Paired({
     settings,
     accounts: () => accounts,
     given: () => given,
+    forPeople: () => forPeople,
+    // Of the workspaces named (their own ids), those it holds and is in, and the room they take (0699's limits).
+    heldOf: async (ids) => {
+      const want = new Set(ids);
+      const here = new Set(hub.hub.list().filter((w) => w.workspace && want.has(w.workspace)).map((w) => w.id));
+      const held = (await part.status()).filter((w) => here.has(w.id) && w.in);
+      return { count: held.length, bytes: held.reduce((n, w) => n + (w.bytes ?? 0), 0) };
+    },
     about: async () => ({
       release: o.version ?? null,
       started: part.started,
@@ -383,9 +393,11 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
           told: (g) => void kept.tellGiven(g, async (person) => (await hub.hub.workspacesOf(person)).some((w) => w.workspace === g.workspace))
             .catch((e: Error) => o.log?.(`accounts: not told of a workspace given: ${e.message}`)),
         });
+        const told = given;
+        forPeople = new ForPeople({ file: join(data, 'for-people.json'), log: o.log, changed: () => told.changed() });
         o.log?.(`web: accounts are on${a.domains?.length ? `, for addresses at ${a.domains.join(', ')}` : ''}${a.byInvitation ? ', by invitation alone' : ''}${keepsAt ? ', their workspaces kept here too' : ''}: identities kept here, in its control`);
       }
-      site = new Web({ accounts, given, push: relay, domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, seats, server: hub.hub, serverKey: key, secret: createHash('sha256').update('kuraa-web\0').update(signing.secretKey).digest(), name, release: o.version ?? null, log: o.log });
+      site = new Web({ accounts, given, forPeople, push: relay, domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, seats, server: hub.hub, serverKey: key, secret: createHash('sha256').update('kuraa-web\0').update(signing.secretKey).digest(), name, release: o.version ?? null, log: o.log });
       const at = await site.start();
       certs?.onChange((tls) => site!.setTls(tls));
       web = { origin, url: `${certs ? 'https' : 'http'}://${isLoopback(host) || host === '::' || host === '0.0.0.0' ? 'localhost' : host}:${at.port}`, seats, web: site };

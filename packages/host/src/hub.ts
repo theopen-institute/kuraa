@@ -62,6 +62,8 @@ import { HubComponents } from './hub-components.js';
 import { HubPerson } from './hub-person.js';
 import { AccountServer, type GivenToYou, type WorkspaceHeld } from './hub-accountServer.js';
 import { GIVEN_LINK_HOURS, GivenLinks } from './hub-givenLinks.js';
+import { withServerSets, type SetForYou } from './serverSets.js';
+import type { YouSettings } from './you.js';
 import type { ServerGivenShown } from './peers/serverAdd.js';
 import { HubPass } from './hub-pass.js';
 import { HubYours } from './hub-yours.js';
@@ -585,7 +587,8 @@ export class Hub {
       workspaces: (me) => this.workspacesHeld(me),
       give: (serverKey, entry) => this.giveToServer(serverKey, entry),
       // The workspaces the server keeping your identity gives you (0698): asked as this device, joined as by a link.
-      given: async (account, serverKey, o) => (await givenFrom(account.server, serverKey, account.email, await this.keys.signingKey(), o)) as { given: GivenToYou[]; digest: string } | null,
+      given: async (account, serverKey, o) => (await givenFrom(account.server, serverKey, account.email, await this.keys.signingKey(), o)) as { given: GivenToYou[]; sets: SetForYou | null; digest: string } | null,
+      setsChanged: () => this.setsChanged(),
       saving: () => this.savingNow(),
       held: async (workspace) => !!(await this.heldWorkspace(workspace)),
       join: async (link) => void (await this.join(link)),
@@ -888,7 +891,7 @@ export class Hub {
         held: () => this.yourWorkspaces.heldHere(),
         // A kind of backup of a feature you turned off (Settings › Components) is not copied from.
         backupOn: async () => {
-          const chosen = (await you.read().catch(() => null))?.personFeatures ?? {};
+          const chosen = (await this.yoursSet().catch(() => null))?.personFeatures ?? {};
           return (kind: string) => chosen[kind.split('.')[0]!] !== false;
         },
         heldIds: () => this.yourWorkspaces.heldWorkspaceIds(),
@@ -1275,7 +1278,8 @@ export class Hub {
         // The key to seal them with (0660): the one your store says, never one of this computer's own while it waits.
         youSealKey: async () => (await this.settingsKeys?.sealKeyNow()) ?? null,
         // Your settings, for the features' parts for you (0417 §4).
-        yourSettings: async () => (this.you ? ((await this.you.read()) ?? null) : null),
+        // With what the server keeping your identity sets for you laid over them (0699).
+        yourSettings: () => this.yoursSet(),
         // Renamed from a workspace's Devices: the device, in all of them (0332), where the hub keeps settings.
         ...(this.o.settings && this.owner && !this.o.server ? { renameDevice: (name: string) => this.setDeviceName(name) } : {}),
       });
@@ -1494,7 +1498,7 @@ export class Hub {
   }
 
   private async backupMakersHere() {
-    const chosen = (await this.you?.read().catch(() => null))?.personFeatures ?? {};
+    const chosen = (await this.yoursSet().catch(() => null))?.personFeatures ?? {};
     return backupMakers(this.o.hosts?.features, this.o.hosts?.manifests, chosen);
   }
 
@@ -1561,6 +1565,18 @@ export class Hub {
   /** A workspace no longer given by a server of yours (0698), by its own id: the links it had left taken back here. */
   ungiveWorkspace(serverKey: string, workspace: string): Promise<ServerGivenShown[]> {
     return this.givenLinks.ungive(serverKey, workspace);
+  }
+
+  /** Your settings, with what the server keeping your identity sets for you laid over them (0699); null where not kept here. */
+  private async yoursSet(): Promise<YouSettings | null> {
+    const yours = this.you ? ((await this.you.read()) ?? null) : null;
+    return yours && withServerSets(yours, (await this.servers?.setForYou().catch(() => null))?.sets);
+  }
+
+  /** What the server keeping your identity sets for you changed (0699): every page told, as when your settings change. */
+  private setsChanged(): void {
+    for (const h of this.hosts.values()) h.host.changes?.youChanged();
+    [...this.hosts.values()][0]?.host.yourSettingsChanged?.();
   }
 
   /** This device saves its battery or data now (0389): no questions kept open to servers (0698). */

@@ -9,6 +9,7 @@ import { HttpError } from './errors.js';
 import { writePrivate } from './keys.js';
 import { accountGivenMessage, accountGoneMessage, accountYouMessage } from './peers/records.js';
 import { withIdentityKey } from './peers/person.js';
+import { setsOf, type SetForYou } from './serverSets.js';
 
 /** The server keeping this device's person's identity, and the address its account is by. */
 export interface ServerAccount {
@@ -79,13 +80,14 @@ export async function callAccount<T = Record<string, unknown>>(origin: string, c
 export async function givenFrom(
   origin: string, serverKey: string, email: string, signing: { publicKey: Buffer; secretKey: Buffer },
   o: { wait?: number; since?: string; signal?: AbortSignal } = {},
-): Promise<{ given: unknown[]; digest: string } | null> {
+): Promise<{ given: unknown[]; sets: SetForYou | null; digest: string } | null> {
   const at = Date.now();
   const sig = crypto.sign(accountGivenMessage(serverKey, email, at), signing.secretKey).toString('hex');
   try {
     const held = o.wait ? { wait: o.wait, ...(o.since ? { since: o.since } : {}) } : {};
-    const r = await callAccount<{ given?: unknown; digest?: unknown }>(origin, '/given', { email, key: signing.publicKey.toString('hex'), at, sig, ...held }, (o.wait ?? 0) + 30_000, o.signal);
-    return Array.isArray(r.given) ? { given: r.given, digest: typeof r.digest === 'string' ? r.digest : '' } : null;
+    const r = await callAccount<{ given?: unknown; sets?: unknown; digest?: unknown }>(origin, '/given', { email, key: signing.publicKey.toString('hex'), at, sig, ...held }, (o.wait ?? 0) + 30_000, o.signal);
+    // With what it sets for you (0699); none from a server before it.
+    return Array.isArray(r.given) ? { given: r.given, sets: setsOf(r.sets), digest: typeof r.digest === 'string' ? r.digest : '' } : null;
   } catch (e) {
     if (e instanceof HttpError && e.status === 404) return null;
     throw e;

@@ -16,6 +16,7 @@
 import { readAccount, serverInfo } from './serverAccount.js';
 import { isHexKey } from './peers/shapes.js';
 import type { YourServer, YourServers } from './yourServers.js';
+import type { SetForYou } from './serverSets.js';
 
 /** A workspace here, as handing it is decided: its entry on the hub, its own id, whether you own it, its servers' keys. */
 export interface WorkspaceHeld {
@@ -40,7 +41,9 @@ export interface AccountServerPort {
    * The workspaces the server keeping your identity gives you (0698), as this device asks, with the answer's digest;
    * with `wait` and `since`, held until there is something new. Null from one before.
    */
-  given(account: { server: string; email: string }, serverKey: string, o?: { wait?: number; since?: string; signal?: AbortSignal }): Promise<{ given: GivenToYou[]; digest: string } | null>;
+  given(account: { server: string; email: string }, serverKey: string, o?: { wait?: number; since?: string; signal?: AbortSignal }): Promise<{ given: GivenToYou[]; sets?: SetForYou | null; digest: string } | null>;
+  /** What the server keeping your identity sets for you changed (0699): your pages told, to draw it. */
+  setsChanged?(): void;
   /** This computer saves its battery or data now: no question kept open. */
   saving?(): boolean;
   /** Whether this computer holds a workspace, by its own id. */
@@ -116,8 +119,11 @@ export class AccountServer {
     const account = await readAccount(this.p.personFile);
     const kept = await servers.accountServer();
     if (!account) {
-      // Your identity taken back from it (Move…): no longer marked as keeping it.
-      if (kept) await servers.notAccount(kept.key);
+      // Your identity taken back from it (Move…): no longer marked as keeping it, nor setting anything for you (0699).
+      if (kept) {
+        await servers.notAccount(kept.key);
+        if (kept.sets) this.p.setsChanged?.();
+      }
       return;
     }
     const info = await serverInfo(account.server);
@@ -209,6 +215,8 @@ export class AccountServer {
     const answer = await this.p.given(account, s.key);
     if (!answer) return false;
     this.since = answer.digest;
+    // What it sets for you (0699), kept with it among your servers; your pages told where it changed.
+    if (await servers.setSets(s.key, answer.sets ?? null)) this.p.setsChanged?.();
     const given = answer.given;
     await servers.setKept(s.key, given.filter((g) => g.kept).map((g) => g.workspace));
     const joined = new Set(s.joined ?? []);

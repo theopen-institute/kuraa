@@ -265,6 +265,8 @@ export const settingsStrings = {
     noWorkspace: 'Open a workspace to switch components for it.',
     workspaceMayNot: 'Only someone who may change the workspace’s settings turns its features on and off.',
     onlyEditor: 'The only editor in use: documents would have nothing to open them. Turn another on first.',
+    /** A component the server keeping your identity set always on or off (0699). */
+    setByServer: (server: string) => `Set by ${server || 'the server keeping your identity'}, while it keeps your identity`,
     /** A feature the workspace has on that this host lacks (0201). */
     featureMissing: 'On for this workspace, but this host doesn’t have it: it does nothing here.',
     /** How a feature stands with others (0146): what it requires, adds to, and what builds on it. */

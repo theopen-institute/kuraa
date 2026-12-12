@@ -19,11 +19,12 @@
 import { hkdf } from './crypto.js';
 import { HttpError } from './errors.js';
 import type { Person, Vouched } from './peers/person.js';
-import type { AddAnswer, AddRequest, IdentitySigner, ServerAbout, ServerAccountsShown, ServerGivenShown, ServerInvitationShown, ServerPerson, ServerPeopleRole, ServerSettingsChange, ServerSettingsShown } from './peers/serverAdd.js';
+import type { AddAnswer, AddRequest, ComponentSet, IdentitySigner, ServerAbout, ServerForPeopleShown, ServerAccountsShown, ServerGivenShown, ServerInvitationShown, ServerPerson, ServerPeopleRole, ServerSettingsChange, ServerSettingsShown } from './peers/serverAdd.js';
 import { checkLine, checkName, readServerLine, type ServerLine } from './peers/serverLine.js';
 import { readSealKey, seal, sealKeys, unsealAny } from './sealing.js';
 import { SERVER_KEY, serverSetting } from './you.js';
 import { isHexKey } from './peers/shapes.js';
+import { setsOf, type SetForYou } from './serverSets.js';
 
 /** Talking to a server (the DHT, and Protomux with it): loaded only when first asked, as the peer layer is. */
 const talk = () => import('./peers/serverAdd.js');
@@ -59,6 +60,8 @@ export interface YourServer extends ServerLine {
   joined?: string[];
   /** The workspaces it gives you to keep (0698), as it last said: not left from your app. */
   kept?: string[];
+  /** What it sets for you (0699), as it last said: laid over your settings while it keeps your identity. */
+  sets?: SetForYou;
 }
 
 /** The most workspaces an entry says it was handed (0697), or joined (0698): past it, the earliest let go of. */
@@ -136,7 +139,7 @@ export function openServer(keys: Buffer | readonly Buffer[], serverKey: string, 
   // A claim is used once, as it is paired: never kept. (A pairing, 0442's, checkLine leaves out.)
   const { claim, ...kept } = line;
   void claim;
-  return { ...kept, newWorkspaces: v.newWorkspaces !== false, paired: typeof v.paired === 'number' ? v.paired : 0, ...(v.role === 'owner' || v.role === 'admin' ? { role: v.role } : {}), ...(typeof v.recovered === 'number' && v.recovered > 0 ? { recovered: v.recovered } : {}), ...(v.account === true ? { account: true as const } : {}), ...(v.keeps === true ? { keeps: true as const } : {}), ...(Array.isArray(v.handed) ? { handed: ids(v.handed) } : {}), ...(Array.isArray(v.joined) ? { joined: ids(v.joined) } : {}), ...(Array.isArray(v.kept) ? { kept: ids(v.kept) } : {}), ...(o!.by > 0 ? { stale: true as const } : {}) };
+  return { ...kept, newWorkspaces: v.newWorkspaces !== false, paired: typeof v.paired === 'number' ? v.paired : 0, ...(v.role === 'owner' || v.role === 'admin' ? { role: v.role } : {}), ...(typeof v.recovered === 'number' && v.recovered > 0 ? { recovered: v.recovered } : {}), ...(v.account === true ? { account: true as const } : {}), ...(v.keeps === true ? { keeps: true as const } : {}), ...(Array.isArray(v.handed) ? { handed: ids(v.handed) } : {}), ...(Array.isArray(v.joined) ? { joined: ids(v.joined) } : {}), ...(Array.isArray(v.kept) ? { kept: ids(v.kept) } : {}), ...(setsOf(v.sets) ? { sets: setsOf(v.sets)! } : {}), ...(o!.by > 0 ? { stale: true as const } : {}) };
 }
 
 export const sealServer = (key: Buffer, s: YourServer) => seal(key, s, serverSetting(s.key));
@@ -427,16 +430,53 @@ export class YourServers {
     await o.store.changeServers({ [s.key]: sealServer(o.key, kept.length ? { ...rest, kept } : rest) });
   }
 
+  /** What it sets for you (0699), as it says now; whether that changed. */
+  async setSets(serverKey: string, sets: SetForYou | null): Promise<boolean> {
+    const o = await this.open();
+    const s = o?.servers.find((x) => x.key === serverKey);
+    const now = sets && Object.keys(sets.components).length ? sets : null;
+    if (!o?.key || !s || JSON.stringify(s.sets ?? null) === JSON.stringify(now)) return false;
+    const { sets: _, ...rest } = s;
+    void _;
+    await o.store.changeServers({ [s.key]: sealServer(o.key, now ? { ...rest, sets: now } : rest) });
+    return true;
+  }
+
+  /** What the server keeping your identity sets for you (0699), with its name; null where none does, or it sets nothing. */
+  async setForYou(): Promise<{ server: string; sets: SetForYou } | null> {
+    const s = await this.accountServer().catch(() => null);
+    return s?.sets ? { server: s.name, sets: s.sets } : null;
+  }
+
+  /** What a server sets for its people (0699), for its owner and admins. */
+  async forPeople(serverKey: string): Promise<ServerForPeopleShown> {
+    const o = await this.one(serverKey);
+    return this.forPeopleOf(o.s, await this.ask(o.s, o.person, { t: 'for-people' }));
+  }
+
+  /** What a server sets for its people changed (0699), by its owner: components and limits, whole. */
+  async setForPeople(serverKey: string, change: { components: Record<string, ComponentSet>; limits: { workspaces: number | null; bytes: number | null } }): Promise<ServerForPeopleShown> {
+    const o = await this.one(serverKey);
+    return this.forPeopleOf(o.s, await this.ask(o.s, o.person, { t: 'set-for-people', ...change }));
+  }
+
+  private forPeopleOf(s: ServerLine, a: AddAnswer): ServerForPeopleShown {
+    if (a.t !== 'for-people') throw new HttpError(502, `“${s.name}” gave an answer this app does not read: update it`);
+    return a.forPeople;
+  }
+
   /** It no longer keeps your workspaces as your identity's (0697): the mark taken off, what it was handed remembered. */
   async notAccount(serverKey: string): Promise<void> {
     const o = await this.open();
     const s = o?.servers.find((x) => x.key === serverKey);
     if (!o?.key || !s?.account) return;
     // What it gave you to keep (0698) is yours to leave once it no longer keeps your identity.
-    const { account: _, keeps: _k, kept: _kept, ...rest } = s;
+    // And what it set for you (0699).
+    const { account: _, keeps: _k, kept: _kept, sets: _sets, ...rest } = s;
     void _;
     void _k;
     void _kept;
+    void _sets;
     await o.store.changeServers({ [s.key]: sealServer(o.key, rest) });
   }
 

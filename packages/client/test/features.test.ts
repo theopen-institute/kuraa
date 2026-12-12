@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { contribute, definePage, contributionPoint, POINTS, SPEND, type FeaturePoints, type FeatureStatus, type PageContext, type PagePart } from '@kuraa-writer/page-kit';
-import { activeFeatures, chosenOn, contributionsFor, defaultOn, FeatureContexts, featureRelations, FeatureMessages, namesPoint, pageFeatures, partsOf, servicesFor, trackedContext, type ActiveFeature, type FeatureApp } from '../src/features.js';
+import { activeFeatures, chosenOn, contributionsFor, defaultOn, FeatureContexts, fixedOn, featureRelations, FeatureMessages, namesPoint, pageFeatures, partsOf, servicesFor, trackedContext, type ActiveFeature, type FeatureApp } from '../src/features.js';
 import type { CoreHost } from '@kuraa-writer/page-kit';
 import { makePlatform } from '@kuraa-writer/platform-kit';
 
@@ -333,5 +333,29 @@ describe('a feature listed with another', () => {
   it('is named as that one where another needs it', () => {
     const r = featureRelations([library, sources, zotero], {}, { person: { library: false }, device: {} });
     expect(r.get('zotero')).toMatchObject({ needs: ['Library'], waitingFor: ['Library'] });
+  });
+});
+
+describe('a component as the server keeping your identity sets it (0699)', () => {
+  const library: FeatureStatus = { ...status('library', true), scope: 'person', onByDefault: true, label: 'Library' };
+  const sources: FeatureStatus = { ...library, id: 'references', label: 'Library sources', listedWith: 'library' };
+  it('on or off at first, under every switch of yours', () => {
+    const off = { library: { on: false, fixed: false } };
+    expect(chosenOn(library, { person: {}, device: {}, server: off })).toBe(false);
+    expect(defaultOn(library, { person: {}, device: {}, server: off })).toBe(false);
+    expect(fixedOn(library, { person: {}, device: {}, server: off })).toBeNull();
+    // Your own switch, a workspace's, this device's: each above it.
+    expect(chosenOn(library, { person: { library: true }, device: {}, server: off })).toBe(true);
+    expect(chosenOn(library, { person: {}, device: {}, workspace: { library: true }, server: off })).toBe(true);
+    expect(chosenOn(library, { person: {}, device: {}, here: { library: true }, server: off })).toBe(true);
+  });
+  it('always, over every switch of yours; and for what is listed with it', () => {
+    const always = { library: { on: false, fixed: true } };
+    const yours = { person: { library: true }, device: {}, workspace: { library: true }, here: { library: true }, server: always };
+    expect(chosenOn(library, yours)).toBe(false);
+    expect(defaultOn(library, yours)).toBe(false);
+    expect(fixedOn(library, yours)).toBe(false);
+    expect(chosenOn(sources, yours)).toBe(false);
+    expect(fixedOn(library, { person: {}, device: {}, server: { library: { on: true, fixed: true } } })).toBe(true);
   });
 });

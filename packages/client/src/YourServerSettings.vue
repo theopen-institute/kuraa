@@ -16,10 +16,13 @@
 // - The workspaces it gives its accounts' people (0698): each with whom to (domains, addresses), whether they may leave,
 //   and how many links are left; Give a workspace… (one held here, whose admin you are) and Stop giving. Add a person…
 //   ticks those it gives them besides.
+// - What it sets for those people (0699): each component for you as they choose, on or off at first, or always on or
+//   off; and the most workspaces it keeps for each, and the room they take. Changed by its owner, shown to its admins.
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from 'vue';
 import { askConfirm } from './ask.js';
 import ErrorBanner from './ErrorBanner.vue';
-import type { HubApi, HubWorkspace, ServerSettingKey, YourServer, YourServerAbout, YourServerAccounts, YourServerGiven, YourServerInvitation, YourServerSettings, YourServerSettingsChange } from './hubApi.js';
+import type { FeatureStatus } from '@kuraa-writer/feature-kit';
+import type { ComponentSet, HubApi, HubWorkspace, ServerSettingKey, YourServer, YourServerAbout, YourServerAccounts, YourServerForPeople, YourServerGiven, YourServerInvitation, YourServerSettings, YourServerSettingsChange } from './hubApi.js';
 import { ago, time } from './labels.js';
 import { S } from './strings.js';
 
@@ -46,6 +49,45 @@ const giveWhat = ref('');
 const giveDomains = ref('');
 const giveEmails = ref('');
 const giveKept = ref(false);
+/** What it sets for its people (0699); null where it does not say (a server before 0699). */
+const forPeople = shallowRef<YourServerForPeople | null>(null);
+/** The components for you this app has, to set: those switched on their own (not with another's). */
+const personComponents = shallowRef<FeatureStatus[]>([]);
+/** Each component as set in the form: as they choose (''), on or off at first, or always. */
+type SetMode = '' | 'on' | 'off' | 'always-on' | 'always-off';
+const setModes = ref<Record<string, SetMode>>({});
+const limitWorkspaces = ref('');
+const limitGb = ref('');
+const modeOf = (c: ComponentSet | undefined): SetMode => (!c ? '' : c.fixed ? (c.on ? 'always-on' : 'always-off') : c.on ? 'on' : 'off');
+function fillForPeople(f: YourServerForPeople) {
+  forPeople.value = f;
+  setModes.value = Object.fromEntries(Object.entries(f.components).map(([id, c]) => [id, modeOf(c)]));
+  limitWorkspaces.value = f.limits.workspaces === null ? '' : String(f.limits.workspaces);
+  limitGb.value = f.limits.bytes === null ? '' : String(Math.round((f.limits.bytes / 1e9) * 100) / 100);
+}
+/** The form as the server would keep it, or why not. */
+const forPeopleChange = computed((): Pick<YourServerForPeople, 'components' | 'limits'> | string => {
+  const components: Record<string, ComponentSet> = {};
+  for (const [id, m] of Object.entries(setModes.value)) if (m) components[id] = { on: m === 'on' || m === 'always-on', fixed: m.startsWith('always') };
+  const n = limitWorkspaces.value.trim();
+  const gb = limitGb.value.trim();
+  if (n && !/^\d+$/.test(n)) return T.limitNotNumber;
+  if (gb && !(Number(gb) > 0)) return T.limitNotNumber;
+  return { components, limits: { workspaces: n ? Number(n) : null, bytes: gb ? Math.round(Number(gb) * 1e9) : null } };
+});
+const forPeopleDirty = computed(() => {
+  const c = forPeopleChange.value;
+  const f = forPeople.value;
+  return typeof c !== 'string' && !!f && JSON.stringify(c) !== JSON.stringify({ components: f.components, limits: f.limits });
+});
+function saveForPeople() {
+  const c = forPeopleChange.value;
+  if (typeof c === 'string') return;
+  void act(async () => {
+    fillForPeople(await props.hub.setYourServerForPeople(props.server.key, c));
+    return T.forPeopleSaved;
+  });
+}
 const error = shallowRef<unknown>(null);
 const busy = ref(false);
 /** What was just done, said under the form. */
@@ -102,6 +144,12 @@ onMounted(async () => {
     // Asked after: the request limit is per address, and a server before 0642 refuses it (nothing then shown).
     accounts.value = s.web ? await props.hub.yourServerAccounts(props.server.key).catch(() => null) : null;
     given.value = accounts.value?.on ? await props.hub.yourServerGiven(props.server.key).catch(() => null) : null;
+    // What it sets for them (0699), with the components for you this app has.
+    const f = accounts.value?.on ? await props.hub.yourServerForPeople(props.server.key).catch(() => null) : null;
+    if (f) {
+      personComponents.value = ((await props.hub.scopedFeatures().catch(() => null)) ?? []).filter((x) => x.scope === 'person' && !x.listedWith).sort((a, b) => a.label.localeCompare(b.label));
+      fillForPeople(f);
+    }
   } catch (e) {
     error.value = e;
   } finally {
@@ -521,6 +569,44 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
           <div v-else class="menu-actions">
             <button type="button" :disabled="busy" data-testid="your-server-give" @click="openGive">{{ T.give }}</button>
           </div>
+        </template>
+
+        <!-- What it sets for its people (0699). -->
+        <template v-if="forPeople">
+          <h4>{{ T.forPeople }}</h4>
+          <p class="muted components-note">{{ owner ? T.forPeopleAbout : T.aboutAdmin }}</p>
+          <form class="your-server-settings-form" data-testid="your-server-for-people" @submit.prevent="saveForPeople">
+            <table class="your-server-for-people">
+              <tbody>
+                <tr v-for="c in personComponents" :key="c.id" :data-testid="`your-server-for-people:${c.id}`">
+                  <th scope="row">{{ c.label }}</th>
+                  <td>
+                    <select v-model="setModes[c.id]" :disabled="busy || !owner" :aria-label="T.setModeFor(c.label)" :data-testid="`your-server-set:${c.id}`">
+                      <option value="">{{ T.setModes.chosen(c.onByDefault === true) }}</option>
+                      <option value="on">{{ T.setModes.on }}</option>
+                      <option value="off">{{ T.setModes.off }}</option>
+                      <option value="always-on">{{ T.setModes.alwaysOn }}</option>
+                      <option value="always-off">{{ T.setModes.alwaysOff }}</option>
+                    </select>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <label class="field">
+              <span>{{ T.limitWorkspaces }}</span>
+              <input v-model="limitWorkspaces" inputmode="numeric" :placeholder="T.noLimit" :disabled="busy || !owner" data-testid="your-server-limit-workspaces">
+            </label>
+            <label class="field">
+              <span>{{ T.limitRoom }}</span>
+              <input v-model="limitGb" inputmode="decimal" :placeholder="T.noLimit" :disabled="busy || !owner" data-testid="your-server-limit-room">
+            </label>
+            <p class="muted components-note">{{ T.limitsAbout }}</p>
+            <p v-if="typeof forPeopleChange === 'string'" class="muted" role="alert">{{ forPeopleChange }}</p>
+            <p v-if="forPeople.by && forPeople.changed" class="muted">{{ T.forPeopleChanged(forPeople.by.name, ago(forPeople.changed)) }}</p>
+            <div v-if="owner" class="menu-actions">
+              <button type="submit" class="primary" :disabled="busy || !forPeopleDirty" data-testid="your-server-for-people-save">{{ S.common.save }}</button>
+            </div>
+          </form>
         </template>
       </template>
     </template>

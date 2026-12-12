@@ -25,6 +25,7 @@ import { CLAIM_MS, ServerPeople, type ClaimRole, type PeopleShown } from './peop
 import type { ServerSettingsFile } from './settings.js';
 import type { Accounts } from './accounts.js';
 import { GivenRefused, type GivenWorkspaces } from './given.js';
+import { ForPeopleRefused, type ForPeople } from './forPeople.js';
 
 export interface PairedOptions {
   /** The server's folder: people.json kept there. */
@@ -56,6 +57,10 @@ export interface PairedOptions {
   accounts?: () => Accounts | null;
   /** The workspaces it gives its accounts' people (0698), where it keeps accounts as it runs. */
   given?: () => GivenWorkspaces | null;
+  /** What it sets for its accounts' people (0699), where it keeps accounts as it runs. */
+  forPeople?: () => ForPeople | null;
+  /** Of the workspaces named (their own ids), how many it holds and the room they take: for 0699's limits. */
+  heldOf?: (workspaces: string[]) => Promise<{ count: number; bytes: number }>;
   log?: (m: string) => void;
 }
 
@@ -265,6 +270,14 @@ export class Paired {
     const as = role ?? (await this.byAccount(r.link.trim(), me));
     if (!as) return { t: 'refused', message: NO_ROLE };
     if (typeof as === 'object') return { t: 'refused', message: as.refused };
+    // Kept for a person with an account (0697): within what it keeps for each (0699), and remembered as theirs.
+    const forPeople = as === 'account' ? this.o.forPeople?.() : null;
+    if (forPeople) {
+      const why = await forPeople.refusal(me.id, this.o.heldOf ?? (async () => ({ count: 0, bytes: 0 })));
+      if (why) return { t: 'refused', message: why };
+      const ws = await readInviteLink(r.link.trim()).then((l) => l.workspace.id, () => null);
+      if (ws) await forPeople.keptFor(ws, me.id);
+    }
     this.o.log?.(`people: a workspace handed over by ${me.name}, ${as === 'account' ? 'whose identity it keeps' : `its ${as}`}${r.by ? `, from ${r.by}` : ''}`);
     const joining = this.o.join(r.link.trim());
     const quick = await Promise.race([
@@ -329,6 +342,19 @@ export class Paired {
         return { t: 'given', given: await g.list() };
       } catch (e) {
         if (e instanceof GivenRefused) return { t: 'refused', message: e.message };
+        throw e;
+      }
+    }
+    // What it sets for its people (0699): shown its owner and admins; changed by its owner alone.
+    if (r.t === 'for-people' || r.t === 'set-for-people') {
+      const f = this.o.forPeople?.();
+      if (!f) return { t: 'refused', message: this.o.forPeople ? 'accounts are not on here as it runs: turn them on in its settings, and restart it' : NOT_HERE };
+      if (r.t === 'for-people') return { t: 'for-people', forPeople: await f.shown() };
+      if (role !== 'owner') return { t: 'refused', message: 'only the server’s owner may do that' };
+      try {
+        return { t: 'for-people', forPeople: await f.set(r, { id: me.id, name: me.name }) };
+      } catch (e) {
+        if (e instanceof ForPeopleRefused) return { t: 'refused', message: e.message };
         throw e;
       }
     }

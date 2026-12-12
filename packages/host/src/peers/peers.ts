@@ -293,6 +293,8 @@ export class Peers {
     members: () => {
       this.sync.retryNow();
       this.statusChanged();
+      // A link for one person that let in two devices at once (0659): the secret made anew where this one let the second in.
+      void this.members.racedHere().catch((e: Error) => this.host.log(`a link raced: ${e.message}`));
     },
     // A device lost or stolen (0454): the hub says it in each workspace of yours, else this one makes its secret anew.
     lost: (r) => {

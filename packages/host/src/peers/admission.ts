@@ -2,9 +2,11 @@
 // while as it connects anew before its join comes; and weighing what a device not known to be in shows, at a pace,
 // as anyone can connect. What a hello says, and what is done with it, is the node's (node.ts, heard); this is what it
 // asks. Part of a workspace's node, which it reaches through AdmissionContext.
+import type { KeyPair } from '../keys.js';
 import type { Capability } from './policy.js';
 import type { Identity } from './identity.js';
-import { checkLink, decodeLink } from './invite.js';
+import type { ControlMessage, PeerLink } from './link.js';
+import { checkLink, decodeLink, holderProven, linkProven, type InviteLink } from './invite.js';
 
 /** How long a device let in by an invite link is let in again, connecting anew, before its join comes (0072). */
 const LET_IN_MS = 10 * 60_000;
@@ -25,8 +27,14 @@ export interface AdmissionContext {
   workspace(): string;
   /** What a device does by its kind (access.ts, can). */
   can(device: string, cap: Capability): boolean;
+  /** This device's signing key now: what it says in the policy who it let in with (admit). */
+  signingKeyNow(): Promise<KeyPair>;
+  log(m: string): void;
   logUnlessClosing(e: Error): void;
 }
+
+/** A hello, as a device joining by a link says it. */
+type Hello = Extract<ControlMessage, { type: 'hello' }>;
 
 export class Admission {
   constructor(private readonly ctx: AdmissionContext) {}
@@ -89,6 +97,44 @@ export class Admission {
       }, LET_IN_MS + 5000).unref();
     }
     return remote;
+  }
+
+  /**
+   * Let in, here, a device that is not in and shows an invite link in its hello (0071, 0121, 0654): the link checked
+   * (made by a device in, signed, not expired, revoked or used, its grant an admin's in the policy), its holder shown
+   * to be the device on this connection, then the device let in; a link for one person used up, and who was let in
+   * said in the policy. One at a time here (0071): two at once by a link for one person would both pass the check
+   * before either used it up. Why not, or the link and the name the device is let in as.
+   */
+  byLink(link: PeerLink, h: Hello): Promise<{ why: string } | { l: InviteLink; name: string }> {
+    return this.oneAtATime(async () => {
+      const why = await this.refuseLink(h.link!);
+      if (why) return { why: `not paired with this device, and ${why}` };
+      const l = decodeLink(h.link!);
+      const exposed = this.ctx.can(this.ctx.myKey(), 'exposed');
+      // A server lets people in by a link for one person only (0112): its admit counts for no other (policy.ts), and
+      // by a link for anyone, a stranger with fresh keys could be let in, and fetch everything, over and over.
+      if (exposed && !l.once) return { why: 'a server lets people in only by a link for one person' };
+      // Its holder, not a device it was shown to (0121): the link's key signed the device's signing key. A server lets
+      // no one in by a link from before, which has no key: whoever saw one could be let in by it.
+      if (!linkProven(l, h.signer, h.linkProof)) return { why: 'the device did not show it holds the link (it may have been shown it by another)' };
+      // And that the signing key the link's key named joins from this very device (0654): the link's key's word is
+      // shown to whomever a joining device reaches (a device removed, a stranger on the link's topic), and from a key
+      // of its own one of them could show it again and be let in, given the workspace's secret.
+      if (h.linkProof !== undefined && h.holderProof === undefined && l.grant?.linkKey) return { why: 'the device’s Kuraa is older than this one’s: update it to join by this link' };
+      if (!holderProven(l, h.signer, link.key, h.holderProof)) return { why: 'the device did not show it holds the link (it may have been shown it by another)' };
+      if (exposed && l.grant && !l.grant.linkKey) return { why: 'the link was made by an older kuraa, and a server lets no one in by one: ask for a new link' };
+      // Its connection gone meanwhile (replaced by another, say): nothing used up for it, nor anyone let in; it is,
+      // as it says hello on the one it has now (0225: its link for one person used up, and no welcome sent).
+      if (link.closed) return { why: 'its connection closed' };
+      const name = await this.admit(link.key, h.name ?? 'device');
+      if (!name) return { why: 'this device was removed from the workspace' };
+      // A link for one person lets one device in: used up, on record, so no other device lets anyone else in by it.
+      if (l.once) await this.ctx.identity.useLink(l.id);
+      // Let in by it, in the policy (admit): its holder's join counts, the link checked here, by this device's clock.
+      if (h.signer !== undefined) await this.ctx.identity.admit(l.id, h.signer, await this.ctx.signingKeyNow()).catch((e: Error) => this.ctx.log(`peers: could not say in the policy who was let in: ${e.message}`));
+      return { l, name };
+    });
   }
 
   /** Why an invite link does not let a device in here, or null if it does. */

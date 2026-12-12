@@ -1487,6 +1487,64 @@ export class Host {
   }
 
   /**
+   * Found the workspace again (0688): its owner lost their identity, so this person takes their place. This device
+   * leaves the old workspace first (its devices then take nothing of the new one), then its copy begins again here,
+   * this person its owner, its permissions and spaces as they were; each who comes by a link is given back their place.
+   */
+  async foundAgain(): Promise<void> {
+    const peers = this.peers;
+    if (!peers) throw new HttpError(409, 'Turn syncing on to found this workspace again');
+    const f = await peers.founding();
+    await peers.leave();
+    this.peers = null;
+    this.peerRooms = null;
+    await peers.close();
+    let again: Peers;
+    try {
+      await peers.foundAgain(f);
+    } finally {
+      again = await this.startPeers(this.peerOptions);
+    }
+    // This person's own places in other groups, and the owner's, theirs at once.
+    await again.giveBackPlaces().catch((e: Error) => this.log(`giving back places: ${e.message}`));
+    this.log('founded again: this copy is the workspace founded again, with you its owner, in the place of the one before (0688)');
+  }
+
+  /**
+   * Go on in the workspace founded again that an invite link is for (0688): this copy leaves the old workspace, lets go
+   * of its policy, is let in by the link where it is, and syncs as the new workspace's. Its files and history stay.
+   */
+  async goOnIn(invitation: string): Promise<void> {
+    const peers = this.peers;
+    if (!peers) throw new HttpError(409, 'Turn syncing on to go on in the workspace founded again');
+    const { decodeLink } = await import('./peers/invite.js');
+    const link = decodeLink(invitation.trim());
+    const genesis = link.grant?.genesis ?? null;
+    const why = await peers.mayGoOnIn({ workspace: link.workspace.id, genesis });
+    if (why) throw new HttpError(409, why);
+    // Left on record, so those who stay see who went; nothing it says from now on is taken there.
+    await peers.leave().catch((e: Error) => this.log(`leaving the workspace before: ${e.message}`));
+    this.peers = null;
+    this.peerRooms = null;
+    await peers.close();
+    try {
+      await peers.leaveFor(genesis!);
+      const { joinWorkspace } = await import('./peers/join.js');
+      const o = this.peerOptions;
+      await joinWorkspace({
+        dir: this.dir, invitation, inPlace: true, log: (m) => this.log(m),
+        ...(o.bootstrap ? { bootstrap: o.bootstrap } : {}), ...(o.relays ? { relays: o.relays } : {}), ...(o.lan !== undefined ? { lan: o.lan } : {}),
+        ...(o.person !== undefined ? { person: o.person } : {}), ...(o.personMade ? { personMade: o.personMade } : {}), ...(o.signing ? { signing: o.signing } : {}),
+        ...(o.vouched ? { vouched: o.vouched } : {}), ...(o.heldByServer ? { heldByServer: o.heldByServer } : {}), ...(o.present ? { present: o.present } : {}),
+        ...(o.computer ? { computer: o.computer } : {}), ...(o.revokedFile ? { revokedFile: o.revokedFile } : {}), ...(o.personFile ? { personFile: o.personFile } : {}),
+      });
+    } finally {
+      await this.startPeers(this.peerOptions);
+    }
+    this.log('went on in the workspace founded again (0688)');
+  }
+
+  /**
    * Start syncing again, as this device signs now (0433: signed in again on a device removed, with a new signing key):
    * a copy that took itself out starts again, says its new key and its person's vouch in its hello, and the others
    * take it back where it was out only for its old key. Nothing where this copy does not sync.

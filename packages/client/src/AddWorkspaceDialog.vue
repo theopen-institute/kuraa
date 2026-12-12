@@ -13,6 +13,8 @@ import type { BackupMade, BackupOffer, HubApi, HubWorkspace, JoinStatus, ServerG
 import { useForApi } from './forApi.js';
 import { serverKeyStart } from './labels.js';
 import { S } from './strings.js';
+import { askConfirm } from './ask.js';
+import { ApiError } from './hostApi.js';
 import { vFocus } from './vue.js';
 import ErrorBanner from './ErrorBanner.vue';
 import ModalDialog from './ModalDialog.vue';
@@ -163,7 +165,15 @@ async function submit() {
     else {
       const id = joinId();
       follow(id);
-      w = await props.hub.join(invitation.value.trim(), id);
+      try {
+        w = await props.hub.join(invitation.value.trim(), id);
+      } catch (e) {
+        // A workspace this computer has a copy of, founded again (0688): that copy continues there, if they say so.
+        const here = e instanceof ApiError && e.status === 409 ? (e.body as { foundedAgain?: unknown } | undefined)?.foundedAgain : undefined;
+        if (typeof here !== 'string') throw e;
+        if (!(await askConfirm(S.addWorkspace.goOnAsk(here), S.addWorkspace.goOnButton))) return;
+        w = await props.hub.join(invitation.value.trim(), id, true);
+      }
     }
     emit('added', w);
   } catch (e) {

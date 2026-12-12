@@ -1381,6 +1381,12 @@ const peerRoutes: Route[] = [
     send(res, 200, { ok: true, revoked });
   }),
 
+  // Founded again (0688): its owner lost their identity; you take their place, this copy the workspace founded again.
+  route('POST', '/api/peers/found-again', async ({ host, res }) => {
+    await allowed(() => host.foundAgain());
+    send(res, 200, { ok: true });
+  }),
+
   // This copy started afresh (0138): out of its workspace with no way back in, a workspace of its own, you its owner.
   route('POST', '/api/peers/afresh', async ({ host, res }) => {
     await host.startAfresh();

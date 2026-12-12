@@ -41,6 +41,7 @@ import { PathRules, type FileAccess, type PermissionsInfo, type PublicationsInfo
 
 /** Removing a device that signs with this computer's key: another copy of the workspace here (0138). Said by the command line too. */
 export { ANOTHER_COPY_HERE };
+import type { Founding } from './foundAgain.js';
 
 /** How soon this device tells the others its device data changed (run outputs), in ms: sooner than branches, which come in bursts. */
 const DATA_ANNOUNCE_MS = 20;
@@ -297,6 +298,8 @@ export class Peers {
       void this.members.racedHere().catch((e: Error) => this.host.log(`a link raced: ${e.message}`));
       // Someone who took themselves out (0670): the secret made anew where none was since, by a device still in.
       void this.members.leftHere().catch((e: Error) => this.host.log(`someone left: ${e.message}`));
+      // Founded again here (0688): those who have come given back their places.
+      void this.members.giveBackPlaces().catch((e: Error) => this.host.log(`giving back places: ${e.message}`));
     },
     // A device lost or stolen (0454): the hub says it in each workspace of yours, else this one makes its secret anew.
     lost: (r) => {
@@ -751,6 +754,31 @@ export class Peers {
 
   startAfresh(): Promise<void> {
     return this.members.startAfresh();
+  }
+
+  /** Founding the workspace again (0688: foundAgain.ts, Host.foundAgain). */
+  founding(): Promise<Founding> {
+    return this.members.founding();
+  }
+
+  foundAgain(f: Founding): Promise<void> {
+    return this.members.foundAgain(f);
+  }
+
+  giveBackPlaces(): Promise<void> {
+    return this.members.giveBackPlaces();
+  }
+
+  mayGoOnIn(link: { workspace: string; genesis: string | null }): Promise<string | null> {
+    return this.members.mayGoOnIn(link);
+  }
+
+  leaveFor(genesis: string): Promise<void> {
+    return this.members.leaveFor(genesis);
+  }
+
+  leave(): Promise<void> {
+    return this.members.leave();
   }
 
   async status(): Promise<PeersStatus> {

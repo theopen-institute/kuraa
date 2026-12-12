@@ -25,9 +25,11 @@ import { readPerson } from './peers/person.js';
 import { readSealKey } from './sealing.js';
 import { boxMessage } from './settingsKeys.js';
 import crypto from 'hypercore-crypto';
-import { changeBackups, changeKeys, changeSealed, changeServers, changeSettingsSigned, changeWorkspaces, changeYou, mergeYouFile, readBackups, readKeys, readSealed, readServers, readWorkspaces, readYou, YOU_FILE, type BackupChange, type KeysChange, type SignEntry, type StoredBackup, type StoredKeys, type YouSettings } from './you.js';
+import { changeBackups, changeKeys, changeSealed, changeServers, changeSettingsAllSigned, changeSettingsSigned, changeWorkspaces, changeYou, entriesText, MOST_BATCH, mergeYouFile, readBackups, readEntries, readKeys, readSealed, readServers, readSettingsAllSigned, readWorkspaces, readYou, YOU_FILE, type BackupChange, type Kept, type KeysChange, type SignEntry, type StoredBackup, type StoredKeys, type YouSettings } from './you.js';
 import type { KeyPair } from './keys.js';
-import { keepSignedSince, readSignedSince, sealedSaid, serversSaid, signedSinceMessage, signer, sinceOf, storeSince, unsignedBefore, type Said } from './settingsSigned.js';
+import { keepSignedSince, readSignedSince, signedSinceMessage, signer, sinceOf, storeSince, unsignedBefore, type Said } from './settingsSigned.js';
+import { allSignedMessage, allSinceOf, changedSaid, keepTaken, readTaken, saidMessage, settingHash, signChanged, signKept, storeAllSince, take, unsignedSaidBefore, type Judge, type Since } from './settingsTaken.js';
+import { NOT_CONFIRMED, type PresentSigner } from './peers/present.js';
 import { isHexKey, isSignature } from './peers/shapes.js';
 
 /** The store's one file, as a type of its own, known only to the store's host: merged by setting (you.ts). */
@@ -99,7 +101,8 @@ export interface YouKeeperOptions {
    * Kept by a seat on a server (0384): never founded as the hub starts. Joined from a computer of its person's, where
    * their approval brought the store (`source`); else, for someone who only uses a browser (`found`), founded when a
    * page of theirs first asks, by their browser's key once they confirm with their passkey. Never handed on (no source
-   * for another), and never with the key what is shared among your computers is sealed with (0206).
+   * for another), and never with the key what is shared among your computers is sealed with (0206). Where your computers
+   * sign every setting (0673), a change from a page here is signed by that browser's present key, as the page confirms.
    */
   seat?: { found: boolean; source: () => Promise<YouSource | null> };
   /**
@@ -112,7 +115,13 @@ export interface YouKeeperOptions {
    * yours now (`mine`, as SettingsKeys has them), and whose identity's file this is (where the time your computers sign
    * from is kept). What is sealed in the store is then taken only where a computer of yours said it. None: taken as kept.
    */
-  said?: { signing: () => Promise<KeyPair>; mine: () => Promise<Set<string> | null>; person: string };
+  said?: {
+    signing: () => Promise<KeyPair>;
+    mine: () => Promise<Set<string> | null>;
+    person: string;
+    /** Every setting taken only where a key of yours signed it (0673): the keys known here surely not yours now (held by a server, cut, revoked). */
+    cut?: () => Promise<Set<string>>;
+  };
 }
 
 export class YouKeeper {
@@ -338,38 +347,98 @@ export class YouKeeper {
   /** Your settings, or null where this host does not keep them. */
   async read(): Promise<YouSettings | null> {
     if (!this.readable) return null;
-    return readYou(await readFile(join(this.o.dir, YOU_FILE), 'utf8').catch(() => ''));
+    return readYou((await this.judged()).text);
   }
 
   /** Change some of your settings (with `fill`, only those not set yet), committed at once; what they are now. */
   async change(change: Partial<Record<keyof YouSettings, unknown>>, o: { fill?: boolean } = {}): Promise<YouSettings> {
     const r = this.running;
     if (!r) throw this.notKept();
+    if (this.o.seat) return readYou((await this.changeOnSeat(r, (before) => changeYou(before, change, Date.now(), o), 'Change your settings', o.fill === true)).text);
+    await this.write(r, (before) => changeYou(before, change, Date.now(), o), 'Change your settings');
+    return readYou((await this.judged()).text);
+  }
+
+  /**
+   * A change written into your store and committed at once, where it changes anything: on a computer of yours, each
+   * setting it changes signed by this computer (0673). Whether it changed anything.
+   */
+  private async write(r: KeptHost, fn: (before: string) => string, message: string): Promise<boolean> {
+    const signing = this.o.said && !this.o.seat ? await this.o.said.signing() : null;
     return r.host.serial(async () => {
       const file = join(this.o.dir, YOU_FILE);
       const before = await readFile(file, 'utf8').catch(() => '');
-      const after = changeYou(before, change, Date.now(), o);
-      if (after !== before) {
-        await writeAtomic(file, after);
-        await r.host.commitPaths([YOU_FILE], 'Change your settings');
-      }
-      return readYou(after);
+      let after = fn(before);
+      if (after === before) return false;
+      if (signing) after = entriesText(signChanged(before, after, signing));
+      await writeAtomic(file, after);
+      await r.host.commitPaths([YOU_FILE], message);
+      return true;
     });
   }
 
-  /** Who signs here and whose keys are yours (0661), and how this computer signs; null where nothing is said here. */
-  private async saying(): Promise<{ said: Said; sign: SignEntry; signing: KeyPair } | null> {
+  /**
+   * On a seat (0673): a change a page of its person's asks for. Where their computers sign every setting (the store says
+   * since when), each setting it changes is signed by the page's present key (0174), the page asking them to confirm with
+   * their passkey where it has not just done so: not confirmed, nothing changed. Nothing filled in then (`fill`), which
+   * would ask as the page opens. For someone who only uses a browser, written as it is. The store's text now, and
+   * whether it changed.
+   */
+  private async changeOnSeat(r: KeptHost, fn: (before: string) => string, message: string, fill = false): Promise<{ text: string; moved: boolean }> {
+    const file = join(this.o.dir, YOU_FILE);
+    const before = await readFile(file, 'utf8').catch(() => '');
+    const signs = !!readSettingsAllSigned(before);
+    if (signs && fill) return { text: before, moved: false };
+    const changed = changedSaid(before, fn(before));
+    if (!Object.keys(changed).length) return { text: before, moved: false };
+    const present = this.o.peers().present?.signer;
+    if (signs && !present) this.o.log('your settings: changed here unsigned, as this browser has no key of yours: your computers will not take it');
+    const signed = signs && present ? await presentSigned(changed, present) : changed;
+    return r.host.serial(async () => {
+      const now = await readFile(file, 'utf8').catch(() => '');
+      const e = readEntries(now);
+      // Each where it is still the later: one changed meanwhile, later, stays.
+      let moved = false;
+      for (const [name, k] of Object.entries(signed)) {
+        if (e[name] && e[name].at >= k.at) continue;
+        e[name] = k;
+        moved = true;
+      }
+      if (!moved) return { text: now, moved };
+      const after = entriesText(e);
+      await writeAtomic(file, after);
+      await r.host.commitPaths([YOU_FILE], message);
+      return { text: after, moved };
+    });
+  }
+
+  /** Who signs here and whose keys are yours (0661, 0673), and how this computer signs; null where nothing is said here. */
+  private async saying(): Promise<{ said: Said; judge: Judge; sign: SignEntry; signing: KeyPair } | null> {
     const o = this.o.said;
     if (!o) return null;
     const signing = await o.signing();
-    return { said: { me: signing.publicKey.toString('hex'), mine: await o.mine() }, sign: signer(signing), signing };
+    const said = { me: signing.publicKey.toString('hex'), mine: await o.mine() };
+    const judge = { ...said, gone: (await o.cut?.()) ?? null };
+    return { said, judge, sign: signer(signing), signing };
   }
 
-  /** Your store's text, and, where this computer says who wrote what (0661), who is yours and since when they sign. */
-  private async judged(): Promise<{ text: string; said: Said; since: number | null } | { text: string; said?: undefined; since?: undefined }> {
-    const text = await readFile(join(this.o.dir, YOU_FILE), 'utf8').catch(() => '');
+  /** Since when your computers sign (0661, 0673): the earliest of the store's, where one of yours said it, and the one kept here. */
+  private async since(text: string, said: Said): Promise<Since> {
+    const person = this.o.said!.person;
+    return { sealed: sinceOf(text, said, await readSignedSince(person)), all: allSinceOf(text, said, await readSignedSince(person, 'all')) };
+  }
+
+  /**
+   * Your store as this computer takes it (0673): only what a key of yours said, the later of it and what this computer
+   * kept of it (`text`), and since when your computers sign. Where nothing is said here (a seat), the store as it is.
+   */
+  private async judged(): Promise<{ text: string; since: Since | null }> {
+    const kept = await readFile(join(this.o.dir, YOU_FILE), 'utf8').catch(() => '');
     const s = await this.saying();
-    return s ? { text, said: s.said, since: sinceOf(text, s.said, await readSignedSince(this.o.said!.person)) } : { text };
+    if (!s) return { text: kept, since: null };
+    const since = await this.since(kept, s.said);
+    const owner = (await this.person())?.id;
+    return { text: entriesText(take(kept, owner ? await readTaken(owner, this.o.said!.person) : {}, s.judge, since).entries), since };
   }
 
   /**
@@ -379,8 +448,7 @@ export class YouKeeper {
   async sealed(): Promise<ReturnType<typeof readSealed> | null> {
     // A seat opens nothing sealed (0384, 0206): none is given it, and the key here would be the server's.
     if (!this.running || this.o.seat) return null;
-    const j = await this.judged();
-    return j.said ? sealedSaid(j.text, j.said, j.since) : readSealed(j.text);
+    return readSealed((await this.judged()).text);
   }
 
   /** Credentials sealed into your store or taken out of it, and travel allowed (0206), committed at once; signed (0661). */
@@ -388,55 +456,42 @@ export class YouKeeper {
     const r = this.running;
     if (!r || this.o.seat) throw this.notKept();
     const sign = (await this.saying())?.sign;
-    await r.host.serial(async () => {
-      const file = join(this.o.dir, YOU_FILE);
-      const before = await readFile(file, 'utf8').catch(() => '');
-      const after = changeSealed(before, change, Date.now(), sign);
-      if (after === before) return;
-      await writeAtomic(file, after);
-      await r.host.commitPaths([YOU_FILE], 'Change which credentials your computers share');
-    });
+    await this.write(r, (before) => changeSealed(before, change, Date.now(), sign), 'Change which credentials your computers share');
     this.o.changed?.();
   }
 
   /** The workspaces your store lists for your computers (0376), sealed; null where this host does not keep it. */
   async workspaces(): Promise<ReturnType<typeof readWorkspaces> | null> {
     if (!this.readable) return null;
-    return readWorkspaces(await readFile(join(this.o.dir, YOU_FILE), 'utf8').catch(() => ''));
+    return readWorkspaces((await this.judged()).text);
   }
 
   /** Workspaces' entries and their holders written into your store (0376), committed at once. */
   async changeWorkspaces(change: Parameters<typeof changeWorkspaces>[1]): Promise<void> {
     const r = this.running;
     if (!r) throw this.notKept();
-    await r.host.serial(async () => {
-      const file = join(this.o.dir, YOU_FILE);
-      const before = await readFile(file, 'utf8').catch(() => '');
-      const after = changeWorkspaces(before, change, Date.now());
-      if (after === before) return;
-      await writeAtomic(file, after);
-      await r.host.commitPaths([YOU_FILE], 'Change which workspaces your computers know of');
-    });
+    // On a seat, what it says of the workspaces it holds (0583), as it is: taken by your computers as a seat's word (0673).
+    await this.write(r, (before) => changeWorkspaces(before, change, Date.now()), 'Change which workspaces your computers know of');
   }
 
   /** The servers paired with you (0442), sealed, by key; null where this host does not keep your settings. Only those a computer of yours said (0661). */
   async servers(): Promise<Record<string, string> | null> {
     if (!this.running || this.o.seat) return null;
-    const j = await this.judged();
-    return j.said ? serversSaid(j.text, j.said, j.since) : readServers(j.text);
+    return readServers((await this.judged()).text);
   }
 
   /** The time your computers sign what they seal in your store from (0661), where it is known here; else null. */
   async signedSince(): Promise<number | null> {
     if (!this.running || this.o.seat) return null;
-    return (await this.judged()).since ?? null;
+    return (await this.judged()).since?.sealed ?? null;
   }
 
   /**
-   * What this computer seals in your store said by your computers (0661), as your settings are read: the time your
-   * computers sign from kept here (the earliest seen) and said in the store where it says none as early; and each entry
-   * from before, unsigned, signed again as it is (never opened), dated after it, so that none a seat writes dated before
-   * that time wins over it.
+   * What this computer writes in your store said by your computers (0661, 0673), as your settings are read: the times
+   * your computers sign from kept here (the earliest seen) and said in the store where it says none as early; each entry
+   * from before, unsigned, signed again as it is (what is sealed never opened), dated after it, so that none a seat
+   * writes dated before that time wins over it; and what this computer takes of the store kept here, put back where the
+   * store lacks it or has an older one, and signed again where a key of yours since removed signed it (settingsTaken.ts).
    */
   async signAgain(): Promise<void> {
     const r = this.running;
@@ -444,21 +499,40 @@ export class YouKeeper {
     const s = await this.saying();
     if (!s) return;
     const person = this.o.said.person;
+    const owner = (await this.person())?.id;
+    if (!owner) return;
     await r.host.serial(async () => {
       const file = join(this.o.dir, YOU_FILE);
       const before = await readFile(file, 'utf8').catch(() => '');
       const now = Date.now();
+      const sign = (m: Buffer) => crypto.sign(m, s.signing.secretKey).toString('hex');
       const since = await keepSignedSince(sinceOf(before, s.said, await readSignedSince(person)) ?? now, person);
+      const all = await keepSignedSince(allSinceOf(before, s.said, await readSignedSince(person, 'all')) ?? now, person, 'all');
       let after = before;
       const there = storeSince(before, s.said);
-      if (there === null || there > since) {
-        after = changeSettingsSigned(after, { since, by: s.said.me, sig: crypto.sign(signedSinceMessage(s.said.me, since), s.signing.secretKey).toString('hex') }, now);
-      }
+      if (there === null || there > since) after = changeSettingsSigned(after, { since, by: s.said.me, sig: sign(signedSinceMessage(s.said.me, since)) }, now);
+      const thereAll = storeAllSince(after, s.said);
+      if (thereAll === null || thereAll > all) after = changeSettingsAllSigned(after, { since: all, by: s.said.me, sig: sign(allSignedMessage(s.said.me, all)) }, now);
       const old = unsignedBefore(after, since);
       after = changeServers(changeSealed(after, { sealed: old.credentials }, now, s.sign), old.servers, now, s.sign);
+      const e = readEntries(after);
+      for (const [name, k] of Object.entries(unsignedSaidBefore(after, all))) e[name] = signKept(name, { value: k.value, at: Math.max(now, k.at + 1) }, s.signing);
+      after = entriesText(e);
+      // What this computer takes, kept here; what it kept put back.
+      const t = take(after, await readTaken(owner, person), s.judge, { sealed: since, all });
+      if (Object.keys(t.back).length) {
+        const e = readEntries(after);
+        for (const [name, k] of Object.entries(t.back)) {
+          const v = t.signs.has(name) ? signKept(name, k, s.signing) : k;
+          e[name] = v;
+          t.kept[name] = v;
+        }
+        after = entriesText(e);
+      }
+      await keepTaken(t.kept, owner, person);
       if (after === before) return;
       await writeAtomic(file, after);
-      await r.host.commitPaths([YOU_FILE], 'Sign what your computers seal in your settings');
+      await r.host.commitPaths([YOU_FILE], 'Sign what your computers write in your settings');
     });
   }
 
@@ -597,22 +671,15 @@ export class YouKeeper {
 
   async backups(): Promise<StoredBackup[] | null> {
     if (!this.readable) return null;
-    return readBackups(await readFile(join(this.o.dir, YOU_FILE), 'utf8').catch(() => ''));
+    return readBackups((await this.judged()).text);
   }
 
   /** Personal backups added, changed or removed (0422), committed at once; your other computers told as they take it. */
   async changeBackups(change: readonly BackupChange[], message = 'Change your backups'): Promise<void> {
     const r = this.running;
     if (!r) throw this.notKept();
-    const changed = await r.host.serial(async () => {
-      const file = join(this.o.dir, YOU_FILE);
-      const before = await readFile(file, 'utf8').catch(() => '');
-      const after = changeBackups(before, change, Date.now());
-      if (after === before) return false;
-      await writeAtomic(file, after);
-      await r.host.commitPaths([YOU_FILE], message);
-      return true;
-    });
+    const fn = (before: string) => changeBackups(before, change, Date.now());
+    const changed = this.o.seat ? (await this.changeOnSeat(r, fn, message)).moved : await this.write(r, fn, message);
     if (changed) this.o.changed?.();
   }
 
@@ -727,3 +794,22 @@ export function youDir(personFile: string): string {
   return join(dirname(personFile), 'you');
 }
 
+
+/**
+ * The settings a page changed through its seat signed by its present key (0673), all at once: the seat asks the page,
+ * which signs where its passkey was just used, else asks the person to confirm; checked here as your computers check it.
+ */
+async function presentSigned(changed: Record<string, Kept>, present: PresentSigner): Promise<Record<string, Kept>> {
+  const names = Object.keys(changed).sort();
+  const hashes = names.map((n) => settingHash(n, changed[n]!));
+  if (names.length > MOST_BATCH || hashes.some((h) => h === null)) throw new HttpError(400, 'Too many settings changed at once, or one that cannot be signed');
+  const list = hashes as string[];
+  let got: { key: string; signature: string };
+  try {
+    got = await present.sign((key) => saidMessage(key, list), 'Change your settings, for your computers too');
+  } catch {
+    throw new HttpError(403, NOT_CONFIRMED);
+  }
+  if (!present.keys.includes(got.key) || !crypto.verify(saidMessage(got.key, list), Buffer.from(got.signature, 'hex'), Buffer.from(got.key, 'hex'))) throw new HttpError(403, NOT_CONFIRMED);
+  return Object.fromEntries(names.map((n) => [n, { ...changed[n]!, by: got.key, sig: got.signature, ...(list.length > 1 ? { batch: list } : {}) }]));
+}

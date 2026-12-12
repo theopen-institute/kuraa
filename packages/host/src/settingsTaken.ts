@@ -1,0 +1,244 @@
+// Your settings, taken by your computers only from you (decision 0673). A seat on a server keeps a copy of your
+// settings' store and writes to it: what its browsers say of themselves (their box keys), the workspaces it holds, a
+// new key asked for, and, for its pages, your settings themselves. 0661 had your computers take what is sealed only as
+// a computer of yours signed it; this takes every setting so:
+//
+// - Each setting a key of yours writes is signed (`settingsSaidText` over the hash of its name, value and date): by a
+//   computer, each alone; by a browser on a seat, a whole change at once, with its present key (0174), the seat asking
+//   it as it asks for any change of the person's. A present key is vouched for by your identity as any key of yours,
+//   unmarked, so it is among `mine`; a seat's own key is vouched held, and is not.
+// - A computer takes a setting only where a key of yours signed it; a credential or a server as 0661 says; the
+//   settings key's entries as their own proofs say (settingsKeys.ts); a workspace and its holder, unsigned, only as a
+//   seat says what it holds (0583): sealed by a browser of yours with the settings key, which no seat has, never taken
+//   out. Entries from before are taken until the time your computers sign every setting from (`settings-all-signed`, as
+//   0661's).
+// - Taken only from the store's last word, a seat could still hide a setting: write over it, dated later, or take it
+//   out of the file, or put back an older one of yours. So each computer keeps the settings it took (beside its keys,
+//   `settings-taken.json`), and takes the later of the store's, where it takes that, and the one it kept. Where the
+//   store has none, or an older one, it puts the one it kept back, as it is. A later one not taken is never written
+//   over: it may be a computer of yours this one does not know yet, or a Kuraa from before this; so it is passed over
+//   here, and the one kept taken, until a key of yours writes the setting again.
+// - A setting signed by a key of yours since removed (cut or revoked) is no longer taken from the store; where this
+//   computer kept that same setting, taken while the key was yours, it signs it again as its own.
+//
+// The merge (you.ts) is the file's alone, the same on every device; what is taken is judged by each computer as it
+// reads, by the keys it knows to be yours (`mine`) and what it kept.
+import crypto from 'hypercore-crypto';
+import { hashing } from './crypto.js';
+import { readFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { settingsAllSignedText, settingsSaidText, settingText } from '@kuraa-writer/kernel/signed';
+import { stable } from './featureFiles.js';
+import { writePrivate, type KeyPair } from './keys.js';
+import { personFile } from './peers/person.js';
+import { entrySaid, type Said } from './settingsSigned.js';
+import { readEntries, readSettingsAllSigned, sealedEntryOf, settingKind, type Kept } from './you.js';
+
+/** Who judges here (0661's `Said`), and, of keys not yours now, those known here surely not to be (held, cut, revoked). */
+export interface Judge extends Said {
+  /** Held by a server, cut or revoked: surely no key of yours now. */
+  gone: Set<string> | null;
+}
+
+/** Since when your computers sign: what they seal (0661), and every setting (0673); null where not known here. */
+export interface Since {
+  sealed: number | null;
+  all: number | null;
+}
+
+const verify = (message: Buffer, sig: string, key: string) => {
+  try {
+    return crypto.verify(message, Buffer.from(sig, 'hex'), Buffer.from(key, 'hex'));
+  } catch {
+    return false;
+  }
+};
+
+/** A setting's hash, as a change's signature lists it (`settingText`); null where its name cannot be signed. */
+export function settingHash(name: string, k: Kept): string | null {
+  try {
+    return hashing('sha256').update(settingText(name, stable(k.value), k.at)).digest('hex');
+  } catch {
+    return null;
+  }
+}
+
+/** What a key of yours signs for a change of these settings, as hashes (`settingsSaidText`). */
+export const saidMessage = (by: string, hashes: readonly string[]) => Buffer.from(settingsSaidText(by, hashes));
+
+/** A setting signed by this computer alone (0673): its key and signature, dated as it is. */
+export function signKept(name: string, k: Kept, signing: KeyPair): Kept {
+  const by = signing.publicKey.toString('hex');
+  const hash = settingHash(name, k);
+  if (!hash) return k;
+  const { batch: _b, by: _by, sig: _s, ...plain } = k;
+  return { ...plain, by, sig: crypto.sign(saidMessage(by, [hash]), signing.secretKey).toString('hex') };
+}
+
+/**
+ * Whose word a setting is: a key of yours (`yours`), surely none of yours (`not`: its signature not its key's, or its
+ * key gone), a key not known here either way (`unknown`), or none (`unsigned`). Not for `proof` settings.
+ */
+export type Verdict = 'yours' | 'not' | 'unknown' | 'unsigned';
+
+const ours = (key: string, j: Judge) => key === j.me || !!j.mine?.has(key);
+
+export function verdictOf(name: string, k: Kept, j: Judge): Verdict {
+  if (settingKind(name) === 'sealed') {
+    const e = sealedEntryOf(name, k);
+    if (!e) return 'not';
+    if (!e.by || !e.sig) return 'unsigned';
+    // Its signature checked as 0661 checks it: by any key (judged next), so as to tell a forged one from an unknown one.
+    if (!entrySaid(name, e, { me: e.by, mine: null }, null)) return 'not';
+    return ours(e.by, j) ? 'yours' : j.gone?.has(e.by) ? 'not' : 'unknown';
+  }
+  if (!k.by || !k.sig) return 'unsigned';
+  const hash = settingHash(name, k);
+  const list = k.batch ?? (hash ? [hash] : []);
+  if (!hash || !list.includes(hash) || !verify(saidMessage(k.by, list), k.sig, k.by)) return 'not';
+  return ours(k.by, j) ? 'yours' : j.gone?.has(k.by) ? 'not' : 'unknown';
+}
+
+/** Whether a setting dated `at`, unsigned, is from before your computers signed it: taken, as before (0661, 0673). */
+const before = (name: string, at: number, since: Since) => {
+  const t = settingKind(name) === 'sealed' ? since.sealed : since.all;
+  return t === null || at < t;
+};
+
+/**
+ * Whether a setting is taken: signed by a key of yours; unsigned and from before; or, for a workspace and its holder,
+ * unsigned, as a seat says what it holds (0583): sealed by a browser of yours, never null (taken out).
+ */
+export function taken(name: string, k: Kept, j: Judge, since: Since): boolean {
+  const v = verdictOf(name, k, j);
+  if (v === 'yours') return true;
+  if (v !== 'unsigned') return false;
+  return before(name, k.at, since) || (settingKind(name) === 'held' && k.value !== null);
+}
+
+const later = (a: Kept, b: Kept) => (a.at !== b.at ? (a.at > b.at ? a : b) : stable(a) >= stable(b) ? a : b);
+const same = (a: Kept | undefined, b: Kept | undefined) => !!a && !!b && stable(a) === stable(b);
+
+/** What a computer takes of your store, and what it would write back and keep. */
+export interface Taking {
+  /** The settings taken, of every kind: `proof` ones as the store has them, each judged where it is read. */
+  entries: Record<string, Kept>;
+  /** Settings to write back into the store: as they are, or, those in `signs`, signed again here. */
+  back: Record<string, Kept>;
+  /** Of `back`, those this computer signs again, dated as given. */
+  signs: Set<string>;
+  /** What this computer keeps of what it took: every setting judged, as taken now or as kept before. */
+  kept: Record<string, Kept>;
+}
+
+/**
+ * Your store as this computer takes it (0673): each setting the later of the store's, where taken, and the one kept here,
+ * where still taken; what to put back where the store lacks it; and what to keep.
+ */
+export function take(text: string, keptHere: Record<string, Kept>, j: Judge, since: Since): Taking {
+  const store = readEntries(text);
+  const out: Taking = { entries: {}, back: {}, signs: new Set(), kept: { ...keptHere } };
+  for (const name of new Set([...Object.keys(store), ...Object.keys(keptHere)])) {
+    const s = store[name];
+    if (settingKind(name) === 'proof') {
+      if (s) out.entries[name] = s;
+      delete out.kept[name];
+      continue;
+    }
+    const m = keptHere[name];
+    const sTaken = !!s && taken(name, s, j, since);
+    const mTaken = !!m && taken(name, m, j, since);
+    let r = sTaken && mTaken ? later(s, m) : sTaken ? s : mTaken ? m : undefined;
+    // Kept here, as the store still has it, signed by a key of yours since removed: signed again here, as it is.
+    if (!r && m && same(s, m) && settingKind(name) !== 'sealed' && m.by && j.gone?.has(m.by)) {
+      r = { ...m, at: m.at + 1 };
+      out.back[name] = r;
+      out.signs.add(name);
+    }
+    if (!r) continue;
+    out.entries[name] = r;
+    out.kept[name] = r;
+    if (r === s || out.back[name]) continue;
+    // Kept here, and not in the store, or later than the store's (an older one put back, or one written over by
+    // rewriting the file): put back as it was, signed as it is. Over a later one not taken, read so here alone.
+    if (!s || r.at > s.at) out.back[name] = r;
+  }
+  return out;
+}
+
+/** The settings from before the time to sign every one again, as they are, dated after it (0673; 0661 for sealed ones). */
+export function unsignedSaidBefore(text: string, since: number): Record<string, Kept> {
+  const out: Record<string, Kept> = {};
+  for (const [name, k] of Object.entries(readEntries(text))) {
+    const kind = settingKind(name);
+    if ((kind === 'said' || kind === 'held') && !k.sig && k.at < since) out[name] = k;
+  }
+  return out;
+}
+
+/**
+ * The settings of `after` changed from `before`, unsigned, signed here (0673): every kind but the settings key's own and
+ * what is sealed (each signed in its value, 0661).
+ */
+export function signChanged(before: string, after: string, signing: KeyPair): Record<string, Kept> {
+  const b = readEntries(before);
+  const a = readEntries(after);
+  for (const [name, k] of Object.entries(a)) {
+    const kind = settingKind(name);
+    if ((kind === 'said' || kind === 'held') && !k.sig && !same(b[name], k)) a[name] = signKept(name, k, signing);
+  }
+  return a;
+}
+
+/** The settings of `after` a page changed through its seat (0673): `said` ones changed from `before`, unsigned. */
+export function changedSaid(before: string, after: string): Record<string, Kept> {
+  const b = readEntries(before);
+  const out: Record<string, Kept> = {};
+  for (const [name, k] of Object.entries(readEntries(after))) if (settingKind(name) === 'said' && !k.sig && !same(b[name], k)) out[name] = k;
+  return out;
+}
+
+// Since when every setting is signed (0673) ------------------------------------------------------------------------------
+
+/** What a computer's signing key signs to say since when your computers sign every setting they write. */
+export const allSignedMessage = (by: string, since: number) => Buffer.from(settingsAllSignedText(by, since));
+
+/** The store's time every setting is signed from, where a computer of yours said it; else null. */
+export function storeAllSince(text: string, s: Said): number | null {
+  const v = readSettingsAllSigned(text);
+  return v && ours(v.by, { ...s, gone: null }) && verify(allSignedMessage(v.by, v.since), v.sig, v.by) ? v.since : null;
+}
+
+/** The earliest of the store's time and the one kept here. */
+export function allSinceOf(text: string, s: Said, kept: number | null): number | null {
+  const there = storeAllSince(text, s);
+  return there === null ? kept : kept === null ? there : Math.min(there, kept);
+}
+
+// Kept here -----------------------------------------------------------------------------------------------------------
+
+/** Where this computer keeps the settings it took (0673). */
+export const takenFile = (person = personFile()) => join(dirname(person), 'settings-taken.json');
+
+/**
+ * The settings this computer kept, as taken, of whose settings (`owner`, your identity's id): none where none are, or
+ * where those kept are another identity's (this computer's was replaced).
+ */
+export async function readTaken(owner: string, person = personFile()): Promise<Record<string, Kept>> {
+  const text = await readFile(takenFile(person), 'utf8').catch(() => '');
+  let v: unknown;
+  try {
+    v = JSON.parse(text);
+  } catch {
+    return {};
+  }
+  const o = v as { owner?: unknown; entries?: unknown } | null;
+  return o && typeof o === 'object' && o.owner === owner && o.entries ? readEntries(JSON.stringify(o.entries)) : {};
+}
+
+/** Keep what this computer took of `owner`'s settings, where it changed. */
+export async function keepTaken(kept: Record<string, Kept>, owner: string, person = personFile()): Promise<void> {
+  const text = stable({ owner, entries: kept });
+  const was = await readFile(takenFile(person), 'utf8').catch(() => '');
+  if (was !== text) await writePrivate(takenFile(person), text);
+}

@@ -154,6 +154,22 @@ export const settingEntryText = (name: string, sealed: string | null, by: string
 export const settingsSignedText = (by: string, since: number) => signedText('kuraa-settings-signed', by, since);
 
 /**
+ * A setting as it is kept (0673): its name, its value as JSON (null where it was taken away) and the date it is kept at.
+ * Hashed (SHA-256, hex) for a change's list of settings (`settingsSaidText`), so that each setting is checked alone.
+ */
+export const settingText = (name: string, json: string, at: number) => signedText('kuraa-setting', name, json, at);
+
+/**
+ * What a key of yours signs for a change to your settings it makes (0673): the key, and the hash of each setting it
+ * changed (`settingText`), so that no seat writes one, puts an old one back, or changes one it did not ask for. A
+ * computer signs each setting alone; a browser, through its seat, all of one change at once, with its present key.
+ */
+export const settingsSaidText = (by: string, hashes: readonly string[]) => signedText('kuraa-settings-said', by, signedList(hashes));
+
+/** What a computer's signing key signs to say since when your computers sign every setting they write (0673). */
+export const settingsAllSignedText = (by: string, since: number) => signedText('kuraa-settings-all-signed', by, since);
+
+/**
  * What a present key signs for a seat's ask of its person's computers (0467, yoursAsk.ts): the asking device's key,
  * which binds it to that device alone, what is asked ('list' or 'entry'), of which workspace ('' none), when, a nonce.
  */

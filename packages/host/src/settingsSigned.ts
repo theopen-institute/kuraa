@@ -94,22 +94,35 @@ export function unsignedBefore(text: string, since: number): { credentials: Reco
 /** Where this computer keeps the time your computers sign from (0661). */
 export const signedFile = (person = personFile()) => join(dirname(person), 'settings-signed.json');
 
-/** The time kept here, or null where none is (or what is there is not one). */
-export async function readSignedSince(person = personFile()): Promise<number | null> {
+/**
+ * Which time: since when your computers sign what they seal (`since`, 0661), or every setting they write (`all`, 0673).
+ */
+export type SignedField = 'since' | 'all';
+
+async function readKept(person: string): Promise<Record<string, unknown>> {
   const text = await readFile(signedFile(person), 'utf8').catch(() => null);
-  if (!text) return null;
+  if (!text) return {};
   try {
-    const v = (JSON.parse(text) as { since?: unknown }).since;
-    return typeof v === 'number' && Number.isSafeInteger(v) && v > 0 ? v : null;
+    const v = JSON.parse(text) as unknown;
+    return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
   } catch {
-    return null;
+    return {};
   }
 }
 
+/** The time kept here, or null where none is (or what is there is not one). */
+export async function readSignedSince(person = personFile(), field: SignedField = 'since'): Promise<number | null> {
+  const v = (await readKept(person))[field];
+  return typeof v === 'number' && Number.isSafeInteger(v) && v > 0 ? v : null;
+}
+
 /** The time kept here: the earliest of the one kept and `since`. */
-export async function keepSignedSince(since: number, person = personFile()): Promise<number> {
-  const before = await readSignedSince(person);
+export async function keepSignedSince(since: number, person = personFile(), field: SignedField = 'since'): Promise<number> {
+  const before = await readSignedSince(person, field);
   const now = before === null ? since : Math.min(before, since);
-  if (now !== before) await writePrivate(signedFile(person), `${JSON.stringify({ since: now })}\n`);
+  if (now !== before) {
+    const kept = await readKept(person);
+    await writePrivate(signedFile(person), `${JSON.stringify({ ...kept, [field]: now })}\n`);
+  }
   return now;
 }

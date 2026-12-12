@@ -375,16 +375,29 @@ describe('your settings’ workspace (0205)', () => {
     await k.changeServers({ ['ab'.repeat(32)]: 'sealed-server' });
     expect((await k.sealed())!.sealed).toEqual({ 'online/old': 'sealed-old', 'online/now': 'sealed-now' });
     expect(await k.servers()).toEqual({ ['ab'.repeat(32)]: 'sealed-server' });
-    // A seat writes: unsigned, an old value put back, one taken out, one signed by its own key. None taken.
+    // Your settings themselves (0673): signed by this computer as it changes them.
+    expect(await k.change({ name: 'Ada', color: '#30a46c' })).toEqual({ name: 'Ada', color: '#30a46c' });
+    expect(JSON.parse(readFileSync(file, 'utf8')).name).toMatchObject({ value: 'Ada', by: mine.publicKey.toString('hex') });
+    // What it took, kept beside its keys (0673), as your settings are read.
+    await k.signAgain();
+    expect(existsSync(join(folder, 'settings-taken.json'))).toBe(true);
+    // A seat writes: unsigned, an old value put back, one taken out, one signed by its own key; your name and colour,
+    // as PATCH /hub/api/you on a seat writes them for its page. None taken: what this computer took is (0673: a seat
+    // writing over an entry with a later date no longer hides it).
     const later = Date.now() + 60_000;
     write('credential:online/old', 'sealed-before-that', later);
     write('credential:online/now', null, later);
     write(`server:${'ab'.repeat(32)}`, null, later);
     write('credential:online/theirs', { sealed: 'x', by: seat.publicKey.toString('hex'), sig: crypto.sign(Buffer.from('anything'), seat.secretKey).toString('hex') }, later);
-    expect(await k.sealed()).toMatchObject({ sealed: {}, out: [] });
-    expect(await k.servers()).toEqual({});
+    write('name', 'Mallory', later);
+    write('color', null, later);
+    expect(await k.sealed()).toMatchObject({ sealed: { 'online/old': 'sealed-old', 'online/now': 'sealed-now' }, out: [] });
+    expect(await k.servers()).toEqual({ ['ab'.repeat(32)]: 'sealed-server' });
+    expect(await k.read()).toEqual({ name: 'Ada', color: '#30a46c' });
     // Nor is the time moved by the store: this computer keeps the earliest it saw.
     write('settings-signed', null, later);
+    write('settings-all-signed', null, later);
     expect(await k.signedSince()).toBe(since);
+    expect(await k.read()).toEqual({ name: 'Ada', color: '#30a46c' });
   });
 });

@@ -175,6 +175,8 @@ export class HostApi {
   renameFile(from: string, to: string, title?: string) { return this.json('/api/files', { method: 'PATCH', body: JSON.stringify({ from, to, title }) }); }
   /** Delete a file or folder; `undo`, what puts it back while the host holds it (0397), null where it could not. */
   deleteFile(path: string) { return this.json<{ path: string; commit: string | null; undo?: string | null }>(`/api/files?path=${encodeURIComponent(path)}`, { method: 'DELETE' }); }
+  /** A document deleted only if nothing is written in it (0682): `kept` where something is; neither where there is no file. */
+  deleteIfUnwritten(path: string) { return this.json<{ path: string; commit: string | null; kept?: boolean }>(`/api/files?path=${encodeURIComponent(path)}&unwritten=1`, { method: 'DELETE' }); }
   /** A delete undone (0397): what it took away put back, by the `undo` it gave. */
   restoreDeleted(undo: string) { return this.json<{ path: string; paths: string[]; commit: string | null }>('/api/files/restore', { method: 'POST', body: JSON.stringify({ undo }) }); }
   version(path: string | null, message: string) { return this.json<{ commit: string | null }>('/api/versions', { method: 'POST', body: JSON.stringify({ path, message }) }); }

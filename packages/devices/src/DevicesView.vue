@@ -126,7 +126,20 @@ onBeforeUnmount(() => {
 });
 
 /** A tree of a library: its rows, those in open folders shown; filtered, every document whose name matches, by its folders. */
-function rowsOf(device: string): { e: DeviceLibraryEntry; depth: number; more: boolean; path?: string }[] {
+/**
+ * What is wrong with a device, each said once (0672): a cloud pausing Kuraa refuses every request alike, and the same
+ * line for each of them, or the library's again below, says nothing more.
+ */
+function problemsOf(d: { problems: string[] }): string[] {
+  return [...new Set(d.problems)];
+}
+/** Why its library could not be read, where the device's lines above do not already say it. */
+function libraryProblem(d: { id: string; problems: string[] }): string | null {
+  const why = libraryFailed.value.get(d.id);
+  return why && !d.problems.includes(why) ? why : null;
+}
+
+function rowsOf(device: string):{ e: DeviceLibraryEntry; depth: number; more: boolean; path?: string }[] {
   const l = libraries.value.get(device);
   if (!l) return [];
   const words = filter.value.trim().toLowerCase();
@@ -302,7 +315,7 @@ const pairNote = computed(() => {
           <button v-if="libraries.get(d.id)?.changes" type="button" class="devices-refresh" :disabled="busy.has(d.id)" :title="S.newFolderTitle(d.label)" :aria-label="S.newFolderTitle(d.label)" data-testid="devices-new-folder" @click="newFolder(d, null)">＋</button>
           <button type="button" class="devices-refresh" :disabled="looking" :title="S.refresh" :aria-label="S.refresh" data-testid="devices-refresh" @click="look(true)">{{ looking ? '…' : '↻' }}</button>
         </div>
-        <p v-for="p in d.problems" :key="p" class="devices-note warn" role="alert">{{ p }}</p>
+        <p v-for="p in problemsOf(d)" :key="p" class="devices-note warn" role="alert">{{ p }}</p>
         <!-- The whole library linked (0465): where, and Unlink. -->
         <p v-if="linkedAt(d.id, '')" class="devices-note" data-testid="devices-linked-all">
           <span :title="S.linkedAtTitle(linkedAt(d.id, '')!, d.label)">{{ S.linkedAt(linkedAt(d.id, '')!) }}</span>
@@ -311,7 +324,8 @@ const pairNote = computed(() => {
 
         <div v-if="d.browse" class="devices-library">
           <input v-model="filter" type="search" class="devices-filter" :placeholder="S.filter" :aria-label="S.filter" spellcheck="false" data-testid="devices-filter">
-          <p v-if="libraryFailed.get(d.id)" class="devices-note warn" role="alert">{{ libraryFailed.get(d.id) }}</p>
+          <p v-if="libraryProblem(d)" class="devices-note warn" role="alert">{{ libraryProblem(d) }}</p>
+          <p v-else-if="libraryFailed.get(d.id)" class="devices-note warn" role="status">{{ S.libraryNotRead }}</p>
           <p v-else-if="!libraries.get(d.id)" class="devices-note">{{ S.loading }}</p>
           <template v-else>
             <ul class="devices-tree" role="tree" :aria-label="`${d.label}: ${S.library}`" data-testid="devices-library">

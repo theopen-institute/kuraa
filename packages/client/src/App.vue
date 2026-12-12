@@ -1088,6 +1088,7 @@ const { textFocus, madeHere, created, drafts, askedDrafts, openDraft, newDocumen
   readOnly: () => readOnly.value,
   shownTypes: () => shownTypes.value,
   mayMakeIn: (folder) => mayMake.mayMakeIn(folder),
+  reveal: (p) => navEvents.reveal.tell(p),
 });
 /** Whether you may make a file where ＋ makes one, and in any folder (0508: someone who only reads may not). */
 const mayMake = useMayMake({ api, folder: newDocumentFolder, shared: computed(() => !sharedKnown.value || sharedWithDevices.value), historyKey, savingBattery });

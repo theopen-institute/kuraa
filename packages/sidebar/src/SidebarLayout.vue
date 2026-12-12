@@ -90,13 +90,16 @@ const YOURS_KEY = 'kuraa:sidebar-yours';
 const workspaceKey = () => workspace.value.id ?? workspace.value.name;
 const storageKey = () => `${VIEW_KEY}:${workspaceKey()}`;
 const searchKey = () => `${storageKey()}:search`;
+/** What is typed in the search field (below). */
+const query = ref('');
 /** The workspace's view chosen for it (its key), and whether Search is open over the view shown. */
 const chosen = ref<string | null>(null);
 const inSearch = ref(false);
 const readChosen = () => {
   const store = browserStorage().local;
   chosen.value = store.get(storageKey());
-  inSearch.value = store.get(searchKey()) === '1';
+  // Search again where something is typed in it; with nothing typed (the page opened again), the view under it (0672).
+  inSearch.value = store.get(searchKey()) === '1' && query.value.trim() !== '';
 };
 readChosen();
 watch(workspaceKey, readChosen);
@@ -219,8 +222,8 @@ const stopViewAsked = nav.onViewAsked((key) => {
 onBeforeUnmount(stopViewAsked);
 
 // The search field (0156), at the top of Search's view, in the bar (0190): what is typed is the search's query; while
-// there is any, what it finds is shown below it. What is typed is kept while another view is shown.
-const query = ref('');
+// there is any, what it finds is shown below it. What is typed is kept while another view is shown. (`query`, the
+// field's words, is declared with the views above: whether Search is open again reads it.)
 const input = useTemplateRef<HTMLInputElement>('input');
 const queryListeners = new Set<() => void>();
 const downListeners = new Set<() => void>();
@@ -306,10 +309,37 @@ onMounted(() => {
   });
 });
 onBeforeUnmount(() => stopDrop());
+
+// Search with nothing typed is left as the sidebar is put away (0672): shown again, it is the view under it, not an
+// empty field. Put away, the sidebar is styled out of sight, not taken down (a computer's: no width; a drawer: slid out
+// of the window), so it watches itself go. (What is typed is kept while it is away, and Search with it.)
+const surface = useTemplateRef<HTMLElement>('surface');
+const watching: { disconnect(): void }[] = [];
+function awayNow() {
+  const el = surface.value;
+  if (!el || !inSearch.value || query.value.trim()) return;
+  const r = el.getBoundingClientRect();
+  if (r.width < 2 || r.right <= 0 || getComputedStyle(el).visibility === 'hidden') keepSearch(false);
+}
+onMounted(() => {
+  const el = surface.value;
+  if (!el) return;
+  if (typeof ResizeObserver !== 'undefined') {
+    const r = new ResizeObserver(awayNow);
+    r.observe(el);
+    watching.push(r);
+  }
+  if (typeof IntersectionObserver !== 'undefined') {
+    const i = new IntersectionObserver(awayNow);
+    i.observe(el);
+    watching.push(i);
+  }
+});
+onBeforeUnmount(() => watching.forEach((w) => w.disconnect()));
 </script>
 
 <template>
-  <div class="sidebar-surface" data-testid="sidebar">
+  <div ref="surface" class="sidebar-surface" data-testid="sidebar">
     <!-- The top line (0565): the place shown, the sidebar's heading (0156, 0429), the workspace's name or one of yours (the
          Library, Devices), and its menu: the places, the workspaces and yours apart below them (the workspace's views
          are in the bar's, 0232). On a Mac, after the window's own buttons, room left for them; the window is dragged by

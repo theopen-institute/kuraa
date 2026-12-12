@@ -40,6 +40,8 @@ export interface NewFilesContext {
   shownTypes: () => readonly ShownType[];
   /** Whether you may make a file in a folder (0508, mayMake.ts): no blank page, and no files added, where you may not. */
   mayMakeIn?: (folder: string) => Promise<boolean>;
+  /** A file shown where it is in the file list (navigation's reveal): one dropped that was there already (0672). */
+  reveal?: (path: string) => void;
 }
 
 /** Gives the window's shared state the new documents with no file yet (drafts). */
@@ -172,9 +174,12 @@ export function useNewFiles(ctx: NewFilesContext) {
 
     const added: { i: number; path: string }[] = [];
     const failed: string[] = [];
+    // The very files there already (the host keeps one of each, 0301): said, not taken for nothing done (0672).
+    const already: string[] = [];
     const said = (path: string, why: string) => failed.push(S.addFiles.failed(path, why));
     const tell = () => {
-      if (failed.length) notice.value = { kind: 'warn', text: failed.join(' ') };
+      if (failed.length) notice.value = { kind: 'warn', text: [...failed, ...(already.length ? [S.addFiles.already(already)] : [])].join(' ') };
+      else if (already.length) notice.value = { kind: 'info', text: S.addFiles.already(already) };
     };
     const images = items.filter((x) => !x.path.includes('/') && isImageFile(x.file));
     const asIs: typeof items = [];
@@ -216,7 +221,10 @@ export function useNewFiles(ctx: NewFilesContext) {
       try {
         const done = await asked.addFolderFiles(folder, lot, person(), these);
         // Each added (or there already) by the path it was sent with; the rest left out, said.
-        for (const f of done.added) added.push({ i: lot.find((x) => x.path === f.from)?.i ?? items.length, path: f.path });
+        for (const f of done.added) {
+          added.push({ i: lot.find((x) => x.path === f.from)?.i ?? items.length, path: f.path });
+          if (f.existed) already.push(f.path);
+        }
         for (const f of done.skipped) said(f.path, f.why);
       } catch (e) {
         for (const f of [...lot, ...these.map((path) => ({ path }))]) said(f.path, e instanceof Error ? e.message : String(e));
@@ -227,7 +235,9 @@ export function useNewFiles(ctx: NewFilesContext) {
     if (asked !== api.value) return added.map((a) => a.path);
     for (const im of chosen ?? []) {
       try {
-        added.push({ i: images.find((x) => x.file.name === im.name)?.i ?? items.length, path: (await asked.addFolderImage(folder, im.name, im.file, person())).path });
+        const one = await asked.addFolderImage(folder, im.name, im.file, person());
+        added.push({ i: images.find((x) => x.file.name === im.name)?.i ?? items.length, path: one.path });
+        if (one.existed) already.push(one.path);
       } catch (e) {
         said(im.name, e instanceof Error ? e.message : String(e));
       }
@@ -238,6 +248,8 @@ export function useNewFiles(ctx: NewFilesContext) {
     if (added1.length) await state.refreshTree();
     const opened = added1.find((p) => files.value.find((f) => f.path === p)?.type);
     if (opened) state.select(opened);
+    // One there already that the app does not open: shown in the file list, where it is.
+    else if (already.length) ctx.reveal?.(already[0]!);
     tell();
     return added1;
   }

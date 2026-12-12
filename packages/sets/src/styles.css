@@ -196,7 +196,10 @@ button.sets-chip { cursor: pointer; padding-right: var(--sp-8); }
 .sets-fields-head { display: flex; align-items: baseline; gap: var(--sp-10); padding-bottom: var(--sp-4); border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); }
 .sets-fields-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .sets-fields-field { display: grid; grid-template-columns: minmax(5em, 34%) minmax(0, 1fr); align-items: center; gap: var(--sp-8); padding: var(--sp-2) var(--sp-4); border-radius: var(--r-6); }
-.sets-fields-pressed { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.sets-fields-pressed { background: color-mix(in srgb, var(--accent) 9%, transparent); animation: sets-pressed-fades 1.2s ease-out 1.2s forwards; }
+/* The field pressed marked for a moment, to say which it is, then not (0672): left, it read as chosen, on a touch screen
+   where it takes no focus. */
+@keyframes sets-pressed-fades { to { background: transparent; } }
 .sets-fields-name { color: var(--muted); font-size: var(--fs-12); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sets-fields-innate { color: var(--muted); font-size: var(--fs-12); }
 .sets-fields .field-input > input:not([type='checkbox']), .sets-fields .field-input > select { padding: var(--sp-3) var(--sp-6); }

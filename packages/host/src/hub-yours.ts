@@ -52,6 +52,8 @@ export interface HubYoursPort {
   peerOptions(): PeerOptions;
   /** What this hub's device is called in a workspace it copies. */
   joinName(): string | undefined;
+  /** A new copy's git folder kept beside its folder (0700), where the hub keeps them so. */
+  apart(): ((dir: string) => Promise<void>) | undefined;
   /** Once every workspace that was opening has opened (or could not). */
   opened(): Promise<void>;
   /** Workspaces may be added (not to a hub of one folder; not while it closes). */
@@ -298,6 +300,7 @@ export class HubYours {
       const copied = await copyFromBackup({
         signal: this.p.signal, dir, workspace: entry.workspace, backups, env: NON_INTERACTIVE, log: (m) => this.p.log(`[${id}] ${m}`),
         login: (url) => backupSignIn(this.p.personFile, store, url), ...(this.p.joinName() ? { name: this.p.joinName() } : {}), ...(deviceKey ? { deviceKey } : {}),
+        apart: this.p.apart(),
       });
       return { backup: shownBackup(copied.from) };
     });

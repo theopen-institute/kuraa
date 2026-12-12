@@ -121,7 +121,8 @@
       "platform.keyStore": "1.1",
       "platform.wake": "1.0",
       "platform.dragOut": "1.0",
-      "platform.trash": "1.0"
+      "platform.trash": "1.0",
+      "platform.bookmarks": "1.0"
     },
     "served": {}
   },

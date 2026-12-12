@@ -71,6 +71,10 @@ pub fn platform_report() -> Value {
     if crate::trash::offered() {
         report.insert("trash".into(), json!("1.0"));
     }
+    // Bookmarks of folders (0700), for the host: a workspace's folder found again after it was moved or renamed.
+    if crate::bookmarks::offered() {
+        report.insert("bookmarks".into(), json!("1.0"));
+    }
     // A folder by the system's dialog (choose_folder), for the host on this computer: bridge.ts tells only its own pages.
     report.insert("pick".into(), json!("1.0"));
     Value::Object(report)
@@ -95,6 +99,7 @@ pub async fn host_call(app: &AppHandle, service: &str, method: &str, args: Vec<V
         ("searchIndex", _) => crate::spotlight::call(method, args).await,
         ("keyStore", _) => crate::keystore::call(method, args).await,
         ("trash", _) => crate::trash::call(method, args).await,
+        ("bookmarks", _) if crate::bookmarks::offered() => crate::bookmarks::call(method, args).await,
         _ => Err(format!("The app gives its host no {service}.{method}.")),
     }
 }

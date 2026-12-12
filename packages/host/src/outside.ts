@@ -2,7 +2,7 @@
 // file (merged, or kept beside), committed for a room another device leads, and a room whose file went closed.
 import { isUtf8 } from 'node:buffer';
 import { existsSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, isAbsolute, join, relative } from 'node:path';
 import { mergeLines, type DocumentType, type MergeSide } from '@kuraa-writer/kernel';
 import type { Relay, RoomMessage } from '@kuraa-writer/session/server';
 import { encodeDoc, roomContent } from '@kuraa-writer/session-prosemirror/server';
@@ -41,8 +41,11 @@ export class OutsideChanges {
   readonly watchTimers = new Map<string, NodeJS.Timeout>();
 
   startWatcher(): void {
+    // A history kept beside the folder (0700): watched by a watcher of its own, closed with the folder's.
+    let history: TreeWatcher | null = null;
+    let closed = false;
     try {
-      this.watcher = watchTree(this.host.dir, (rel) => {
+      const heard = (rel: string) => {
         // A branch switched, a commit made (a branch's ref, packed or not: 0613 M2), or an operation begun or ended,
         // outside the app: follow it (and the poll does, if this is missed). Not git's locks, gone a moment after.
         const gitFile = /^\.git\/(HEAD|MERGE_HEAD|CHERRY_PICK_HEAD|REVERT_HEAD|BISECT_LOG|rebase-merge|rebase-apply|packed-refs|refs\/heads\/.+)$/.test(rel) && !rel.endsWith('.lock');
@@ -60,10 +63,13 @@ export class OutsideChanges {
           if (!gitFile) this.port.commitSoon(rel);
           (gitFile ? this.host.checkGit() : this.host.checkPath(rel)).catch((e) => this.host.log(`checking ${rel} failed: ${e}`));
         }, 50));
-      }, (err) => {
+      };
+      const folder = watchTree(this.host.dir, heard, (err) => {
         // Watches run out (Linux, a large folder): said once, the watching given up, rather than an error nothing catches
         // each time a file is made.
         this.host.log(`file watching stopped: ${err.message} (edits made outside the app are taken up when the app next saves the file, and committed when it next starts)`);
+        closed = true;
+        history?.close();
         this.watcher = null;
       }, {
         // Where folders are watched one by one (Linux): git's own folder, not the thousands inside it (objects, other
@@ -76,6 +82,22 @@ export class OutsideChanges {
         // where each is watched by itself) is heard nowhere: git looked at once they all are (0613 M2).
         ready: () => void this.host.checkGit(),
       });
+      // Git's own files watched there, heard as they would be in the folder.
+      this.watcher = {
+        close: () => {
+          closed = true;
+          folder.close();
+          history?.close();
+        },
+      };
+      void this.host.git.gitDir().then((gitDir) => {
+        const inside = relative(this.host.dir, gitDir);
+        if (closed || (!inside.startsWith('..') && !isAbsolute(inside))) return;
+        history = watchTree(gitDir, (rel) => heard(`.git/${rel}`), (err) => this.host.log(`watching its history stopped: ${err.message} (changes made there outside the app are found by looking every so often)`), {
+          skip: (rel) => rel !== 'refs' && rel !== 'refs/heads' && !rel.startsWith('refs/heads/'),
+          ignore: (rel) => rel.endsWith('.lock'),
+        });
+      }).catch((e: Error) => this.host.log(`watching its history unavailable: ${e.message}`));
     } catch (err) {
       this.host.log(`file watching unavailable: ${err}`);
     }

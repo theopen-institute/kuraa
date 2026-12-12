@@ -2,8 +2,8 @@
 // added or taken off the list, one kept in a cloud service's folder moved out of it (0103), the open one renamed for
 // everyone (0061), and people invited to it.
 import { shallowRef, watch, type Ref } from 'vue';
-import type { HostApi, HubApi, HubWorkspace, NotRepository, WorkspaceInfo, YourWorkspace } from './api.js';
-import { askConfirm, askConfirmChecked, askTell, askText } from './ask.js';
+import type { CopiedFolder, HostApi, HubApi, HubWorkspace, NotRepository, WorkspaceInfo, YourWorkspace } from './api.js';
+import { askChoice, askConfirm, askConfirmChecked, askTell, askText } from './ask.js';
 import type { PutAway } from './hubApi.js';
 import type { Settings } from './settings.js';
 import type { Shell } from './shell.js';
@@ -74,7 +74,12 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
         ctx.error.value = S.app.cannotOpenWorkspace(w.name, w.error);
         return;
       }
-      if (!(await askConfirm(S.app.removeBroken(w.name, w.error), S.common.remove, true))) return;
+      // Its folder gone (0700 step 3): asked where it went, before it is taken off.
+      if (w.gone) {
+        const said = await askChoice(S.app.whereGone(w.name, w.path), S.app.findIt, S.app.removeGone);
+        if (said === 'ok') await findWorkspace(id);
+        if (said !== 'other') return;
+      } else if (!(await askConfirm(S.app.removeBroken(w.name, w.error), S.common.remove, true))) return;
       try {
         await hubApi.value.remove(id);
         await ctx.loadHub();
@@ -85,6 +90,18 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
     }
     leaveWorkspace({ carry: !!o.carry });
     chosen.value = id;
+  }
+
+  /** Where a workspace whose folder is gone went (0700 step 3): the folder chosen, checked by the host, then opened. */
+  async function findWorkspace(id: string) {
+    const path = await pickFolder();
+    if (!path) return;
+    try {
+      await hubApi.value.found(id, path);
+      await ctx.loadHub(id);
+    } catch (e) {
+      fail(e);
+    }
   }
 
   /** Choosing a folder to open: the system's dialog where the app has one for its host (0369: `pick.folder`), else in the page. */
@@ -119,6 +136,21 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
         if (!(await askConfirm(`${S.openFolder.useAsk(n.name)} ${S.openFolder.useDetail(n.entries)}`, S.openFolder.use))) return;
         answer = await hubApi.value.openFolder(n.path, true);
         if ('notRepository' in answer) return;
+      }
+      if ('copied' in answer) {
+        // A copy of another device's workspace (0696): never opened as that device; as this computer's, once asked.
+        const c: CopiedFolder = answer.copied;
+        const as = c.kind === 'yours' ? 'device' : 'own';
+        const ask = c.kind === 'yours'
+          ? S.openFolder.copyYours(c.name, c.device)
+          : c.kind === 'theirs'
+            ? S.openFolder.copyTheirs(c.name, c.whose)
+            : c.kind === 'duplicate'
+              ? S.openFolder.copyDuplicate(c.name, c.of)
+              : S.openFolder.copyListed(c.name, c.listedAs);
+        if (!(await askConfirm(ask, as === 'device' ? S.openFolder.asYours : S.openFolder.asOwn))) return;
+        answer = await hubApi.value.openFolder(c.path, false, as);
+        if (!('workspace' in answer)) return;
       }
       const w = answer.workspace;
       leaveWorkspace();
@@ -299,5 +331,21 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
     if (now && was && now !== was) void ctx.loadHub();
   });
 
-  return { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, openYours, copyYours, removeWorkspace, deleteWorkspace, renameWorkspace };
+  /**
+   * Send a copy… (0701): the open workspace's files and settings as a zip, saved where the person says (the app's save
+   * dialog, a phone's share sheet, a browser's downloads), once they are told what it holds and what it does not.
+   */
+  async function sendCopy() {
+    const w = ctx.workspace();
+    if (!w) return;
+    if (!(await askConfirm(S.menu.sendCopyAsk(w.name), S.menu.sendCopySave))) return;
+    try {
+      const data = await api.value.workspaceCopy();
+      await ctx.shell().platform?.get('save')?.save({ name: `${w.name}.zip`, type: 'application/zip', data });
+    } catch (e) {
+      fail(e);
+    }
+  }
+
+  return { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, openYours, copyYours, removeWorkspace, deleteWorkspace, renameWorkspace, sendCopy };
 }

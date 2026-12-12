@@ -474,6 +474,24 @@ export interface TrashService {
   put(path: string): Promise<void>;
 }
 
+/** Where a bookmark's folder is now (BookmarksService.resolve), and whether its bookmark is to be made again. */
+export interface BookmarkFound {
+  path: string;
+  stale: boolean;
+}
+
+/**
+ * Bookmarks of folders (0700 step 3: on a Mac, the system's bookmark data): a workspace's folder found again after the
+ * person moved or renamed it on its disk, as the Finder finds an alias's original. The host's side only; where a device
+ * offers none, the host asks the person where the folder went.
+ */
+export interface BookmarksService {
+  /** A bookmark of the file or folder at this absolute path, as text to keep; thrown where none could be made. */
+  make(path: string): Promise<string>;
+  /** Where a bookmark's file or folder is now; null where it is gone (deleted, or on a disk not here). Never asks the person, nor mounts a disk. */
+  resolve(bookmark: string): Promise<BookmarkFound | null>;
+}
+
 /** This device's registration for waking by push (0400): the app's wake relay, its push token, its environment. */
 export interface WakeRegistration {
   /** The wake relay the app was built for (https): a server holding the app's push key. */
@@ -513,6 +531,7 @@ export interface PlatformServices {
   wake: WakeService;
   dragOut: DragOutService;
   trash: TrashService;
+  bookmarks: BookmarksService;
 }
 
 /** A service by its name: 'spelling'. */
@@ -553,6 +572,7 @@ export const PLATFORM_SERVICES: { readonly [K in PlatformServiceName]: PlatformS
   // Files of the computer the app is on: for the pages of its own host alone, whose workspaces are there.
   dragOut: { sides: ['page'], anyPage: false, label: 'dragging files to other apps' },
   trash: { sides: ['host'], anyPage: false, label: "the system's Trash" },
+  bookmarks: { sides: ['host'], anyPage: false, label: "the system's bookmarks of folders" },
 });
 
 /** The version this catalog speaks of a service (POINTS' `platform.<name>`): '1.1'. */
@@ -810,6 +830,16 @@ const FROM_CALLS: {
   // Said and forgotten: a drag the app could not take out of the page stays the page's.
   trash: (call) => ({
     put: async (path) => void (await call('put', String(path))),
+  }),
+  bookmarks: (call) => ({
+    make: (path) => call('make', String(path)).then((v) => {
+      if (typeof v !== 'string' || !v) throw new Error('No bookmark was made');
+      return v;
+    }),
+    resolve: (bookmark) => call('resolve', String(bookmark)).then((v) => {
+      const o = (v ?? {}) as { [k: string]: unknown };
+      return typeof o.path === 'string' && o.path ? { path: o.path, stale: o.stale === true } : null;
+    }),
   }),
   dragOut: (call) => ({
     carry: (paths) => void call('carry', paths.map(String)).catch(() => undefined),

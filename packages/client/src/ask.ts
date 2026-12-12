@@ -17,6 +17,8 @@ interface AskOptions {
   check?: string;
   /** Only told, nothing asked: OK alone, no Cancel. */
   tell?: boolean;
+  /** A second answer, between Cancel and the first (answered: `'other'`). */
+  other?: string;
 }
 
 function open(message: string, opts: AskOptions): Promise<string | null> {
@@ -64,8 +66,14 @@ function open(message: string, opts: AskOptions): Promise<string | null> {
     ok.type = 'submit';
     ok.className = opts.danger ? 'primary danger' : 'primary';
     ok.textContent = opts.ok ?? S.common.ok;
+    const other = opts.other === undefined ? null : document.createElement('button');
+    if (other) {
+      other.type = 'button';
+      other.textContent = opts.other!;
+      other.dataset.testid = 'ask-other';
+    }
     if (opts.tell) actions.append(ok);
-    else actions.append(cancel, ok);
+    else actions.append(cancel, ...(other ? [other] : []), ok);
     form.append(label, ...(check ? [checkRow] : []), actions);
     dialog.append(form);
 
@@ -80,6 +88,7 @@ function open(message: string, opts: AskOptions): Promise<string | null> {
       close(input ? input.value : check?.checked ? 'checked' : '');
     });
     cancel.addEventListener('click', () => close(null));
+    other?.addEventListener('click', () => close(OTHER));
     dialog.addEventListener('mousedown', (e) => {
       if (e.target === dialog) close(null);
     });
@@ -110,6 +119,15 @@ export async function askConfirmChecked(message: string, ok: string, check: stri
 /** Say why something cannot be done (0484): OK alone. Resolves once it is closed. */
 export async function askTell(message: string): Promise<void> {
   await open(message, { tell: true });
+}
+
+/** What `open` says for the second answer: never a text field's (a question with two answers has none). */
+const OTHER = '\u0000other';
+
+/** Ask a question with two answers besides Cancel: `ok` the first (its button the main one), `other` the second. */
+export async function askChoice(message: string, ok: string, other: string): Promise<'ok' | 'other' | null> {
+  const said = await open(message, { ok, other });
+  return said === null ? null : said === OTHER ? 'other' : 'ok';
 }
 
 /** Ask a yes/no question. */

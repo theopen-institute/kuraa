@@ -25,6 +25,7 @@ export const POINTS = Object.freeze({
   'platform.wake': '1.0', // service point
   'platform.dragOut': '1.0', // service point
   'platform.trash': '1.0', // service point
+  'platform.bookmarks': '1.0', // service point
 } as const satisfies { readonly [id: string]: PointVersion });
 
 /**

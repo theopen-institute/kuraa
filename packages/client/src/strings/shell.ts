@@ -217,6 +217,11 @@ export const shellStrings = {
     noEditorSettingsTip: 'Turn an editor on in Settings › Components',
     cannotOpenWorkspace: (name: string, why: string) => `${name} cannot be opened: ${why}`,
     removeBroken: (name: string, why: string) => `${quote(name)} cannot be opened: ${why}. Remove it from this list?`,
+    /** A workspace whose folder is gone (0700 step 3): where it was, if this person may know. */
+    whereGone: (name: string, path?: string) =>
+      `Where did ${quote(name)} go? Its folder is no longer ${path ? `at ${path}` : 'where it was'}. If you moved it, find it and it opens from there. If you deleted it, take it off this list: its history goes to the Trash.`,
+    findIt: 'Find it…',
+    removeGone: 'Take it off the list',
     /** `onlyHere` (0545): this device holds work no other has, said before its folder may go to the Trash. */
     removeWorkspace: (name: string, path?: string, onlyHere = false) =>
       `Remove this device from ${quote(name)}? This computer stops syncing it. The folder stays${path ? ` (${path})` : ''} unless you tick below, you stay in the workspace, and no one is told. To leave it, use Leave this workspace.${onlyHere ? ' No other device has all of its work yet: if its folder goes to the Trash, the Trash holds the only copy.' : ''}`,
@@ -273,6 +278,13 @@ export const shellStrings = {
     lastVersion: (t: string) => `Last version ${t}`,
     versionDetails: (hash: string) => `Latest version: ${hash}`,
     renameWorkspace: 'Rename workspace…',
+    /** A copy of the workspace to send to someone outside it (0701). */
+    sendCopy: 'Send a copy…',
+    sendCopyTitle: 'Save a copy of its files, to send to someone who is not in it',
+    sendCopyAbout: 'A zip of its files as everyone in it has them, with its settings, for someone who is not in it. Not its history, the files of private spaces, or who is in it.',
+    sendCopyAsk: (name: string) =>
+      `Save a copy of ${quote(name)} to send? It holds its files as everyone in it has them now, and its settings (its name, codes and sources, and what it imported from other workspaces). It does not hold its history, the files of private spaces, or who is in it and their devices.`,
+    sendCopySave: 'Save copy…',
     renameWorkspaceTitle: 'Rename this workspace for everyone in it',
     removeWorkspace: 'Remove this device from this workspace…',
     removeWorkspaceTitle: 'Stop syncing it on this computer; the folder stays unless you choose to move it to the Trash',

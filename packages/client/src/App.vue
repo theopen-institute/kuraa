@@ -762,7 +762,7 @@ function leaveWorkspace(o: { carry?: boolean } = {}) {
 
 // What is done to the host's workspaces: switched to, a folder opened as one, added, taken off the list, moved out of
 // a cloud service's folder (0103), renamed (0061), people invited (workspaceActions.ts).
-const { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, openYours, copyYours, removeWorkspace, deleteWorkspace, renameWorkspace } = useWorkspaceActions({
+const { invite, switchWorkspace, pickingFolder, openFolder, workspaceAdded, openYours, copyYours, removeWorkspace, deleteWorkspace, renameWorkspace, sendCopy } = useWorkspaceActions({
   hubApi,
   api,
   hub,
@@ -2042,6 +2042,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       @rename-workspace="renameWorkspace"
       @remove-workspace="chosen && removeWorkspace(chosen)"
       @delete-workspace="chosen && deleteWorkspace(chosen)"
+      @send-copy="sendCopy"
       @switch-workspace="(id: string) => void switchWorkspace(id)"
       @invite="invite"
       @open-yours="(w) => void openYours(w)"

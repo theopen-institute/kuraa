@@ -44,7 +44,7 @@ const props = defineProps<{
   setSlot: (slot: SlotOffer['slot'], chosen: string | null) => Promise<void>;
 }>();
 /** `you`: Settings › You, where a device removed from another of yours signs in again (0433). */
-const emit = defineEmits<{ remove: []; delete: []; invite: []; permissions: [path: string]; open: [path: string]; you: [] }>();
+const emit = defineEmits<{ remove: []; delete: []; invite: []; permissions: [path: string]; open: [path: string]; you: []; sendCopy: [] }>();
 /** A person's or server's own view, open in the section's place (0111); the rest stays, hidden. */
 const member = ref<Who | null>(null);
 /** A recent removal's own view (0072), by its policy entry, open in the section's place the same way. */
@@ -128,6 +128,12 @@ async function foundAgain() {
       <DevicesSection :api="api" :hub="hub" :hub-workspace="hubWorkspace ?? null" @invite="emit('invite')" @open="(w) => (member = w)" @removal="(op) => (removal = op)" @you="emit('you')" />
       <RulesSection :api="api" @permissions="(p) => emit('permissions', p)" @open="(p) => emit('open', p)" />
       <SlotChoices scope="workspace" :offers="slotOffers" :may-choose="mayChooseSlots" :set-slot="setSlot" />
+      <!-- A copy to send to someone outside it (0701): its files and settings, never its history. -->
+      <section class="settings-part">
+        <div class="pref-row">
+          <span><button type="button" :title="S.menu.sendCopyTitle" data-testid="menu-send-copy" @click="emit('sendCopy')">{{ S.menu.sendCopy }}</button><HelpTip :text="S.menu.sendCopyAbout" :about="S.menu.sendCopy" /></span>
+        </div>
+      </section>
       <section v-if="me || canRemove" class="settings-part settings-danger">
         <!-- The owner may not leave (0230): the dialog it opens says why, and what to do (0484), as it is rare. -->
         <div v-if="me" class="pref-row leave-row">

@@ -147,6 +147,8 @@ const emit = defineEmits<{
   removeWorkspace: [];
   /** Delete this workspace… (0545): on all your computers. */
   deleteWorkspace: [];
+  /** Send a copy… (0701): the open workspace's files and settings, to save. */
+  sendCopy: [];
   invite: [];
   /** One of your workspaces on your other devices, to copy here (0376). */
   openYours: [w: YourWorkspace];
@@ -385,6 +387,7 @@ function onEscape() {
             @you="section = 'you'"
             @remove="thenClose(() => emit('removeWorkspace'))"
             @delete="thenClose(() => emit('deleteWorkspace'))"
+            @send-copy="emit('sendCopy')"
             @invite="thenClose(() => emit('invite'))"
             @permissions="(p) => thenClose(() => emit('permissions', p))"
             @open="(p) => thenClose(() => emit('openFile', p))"

@@ -78,6 +78,10 @@ export class HostApi {
 
   workspace() { return this.json<WorkspaceInfo>('/api/workspace'); }
   /** Rename the workspace for everyone (0061): committed, and synced to every device. */
+  /** A copy of the workspace to send (0701): its files and settings, as a zip, what is open committed first. */
+  async workspaceCopy(): Promise<Blob> {
+    return (await this.req('/api/workspace/copy')).blob();
+  }
   async renameWorkspace(name: string, by: { name: string; email: string }) {
     return (await this.json<{ name: string }>('/api/workspace/name', { method: 'PATCH', body: JSON.stringify({ name, by }) })).name;
   }

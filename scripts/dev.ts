@@ -32,7 +32,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { hostname } from 'node:os';
-import { isAbsolute, join, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { gitIdentity, startHub } from '../packages/host/src/index.js';
 import { standardTypes } from '../packages/formats/src/index.js';
@@ -146,6 +146,9 @@ const host = run('host', bin('tsx'), [
   // Called <computer>-dev to other devices, not by the computer's name as the desktop app on it is.
   // A device given a name (renamed in the Devices section, or kuraa-host name) keeps it.
   KURAA_DEVICE_NAME: process.env.KURAA_DEVICE_NAME || `${hostname().replace(/\.local$/, '')}-dev`,
+  // The git folders of the workspaces it makes kept with them (0700), not in your ~/.kuraa beside the app's: a worktree's
+  // .dev-workspaces taken away takes them too.
+  KURAA_REPOSITORIES: process.env.KURAA_REPOSITORIES || join(flag === '--workspaces' ? dir : dirname(dir), '.kuraa', 'repositories'),
 });
 
 const web = run('web', bin('vite'), ['--port', values.port!, '--strictPort', '--host', '127.0.0.1'], {

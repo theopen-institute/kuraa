@@ -19,6 +19,7 @@ declare const POINTS: Readonly<{
     readonly 'platform.wake': "1.0";
     readonly 'platform.dragOut': "1.0";
     readonly 'platform.trash': "1.0";
+    readonly 'platform.bookmarks': "1.0";
 }>;
 /**
  * The older majors of platform-kit's points still served (0434 §2), each at its last minor (`{ 'shell.tabs': ['1.3'] }`), each
@@ -483,6 +484,22 @@ interface TrashService {
     /** The file or folder at this absolute path moved to the Trash; thrown where it could not be. */
     put(path: string): Promise<void>;
 }
+/** Where a bookmark's folder is now (BookmarksService.resolve), and whether its bookmark is to be made again. */
+interface BookmarkFound {
+    path: string;
+    stale: boolean;
+}
+/**
+ * Bookmarks of folders (0700 step 3: on a Mac, the system's bookmark data): a workspace's folder found again after the
+ * person moved or renamed it on its disk, as the Finder finds an alias's original. The host's side only; where a device
+ * offers none, the host asks the person where the folder went.
+ */
+interface BookmarksService {
+    /** A bookmark of the file or folder at this absolute path, as text to keep; thrown where none could be made. */
+    make(path: string): Promise<string>;
+    /** Where a bookmark's file or folder is now; null where it is gone (deleted, or on a disk not here). Never asks the person, nor mounts a disk. */
+    resolve(bookmark: string): Promise<BookmarkFound | null>;
+}
 /** This device's registration for waking by push (0400): the app's wake relay, its push token, its environment. */
 interface WakeRegistration {
     /** The wake relay the app was built for (https): a server holding the app's push key. */
@@ -520,6 +537,7 @@ interface PlatformServices {
     wake: WakeService;
     dragOut: DragOutService;
     trash: TrashService;
+    bookmarks: BookmarksService;
 }
 /** A service by its name: 'spelling'. */
 type PlatformServiceName = keyof PlatformServices;
@@ -618,4 +636,4 @@ declare function platformLacks(requires: {
 declare const platformServiceLabel: (name: string) => string;
 
 export { NO_PLATFORM, PLATFORM_SERVICES, POINTS, PresenceDeclined, SERVED, TRANSLATIONS, base64, bytesOf, deviceFacts, isPlatformService, makePlatform, notificationJson, openedOf, platformLacks, platformServiceLabel, platformServiceOf, platformVersion, reportFor, reportedVersion, searchItemJson };
-export type { DeviceFacts, DeviceService, DragOutService, FileBytes, FolderPurpose, HapticNotice, HapticWeight, HapticsService, KeyStoreService, LinksService, MenuBarItem, MenuBarMenu, MenuBarService, NotifyService, OpenService, PickService, PickedFile, Platform, PlatformCall, PlatformFile, PlatformListen, PlatformReport, PlatformServiceInfo, PlatformServiceName, PlatformServiceRef, PlatformServices, PlatformSide, PopupMenu, PopupMenuItem, PopupMenuService, SaveService, SearchIndexService, SearchItem, ShareService, Shared, SpeechPlayer, SpeechReading, SpeechReadingEvent, SpeechService, SpellingService, SpokenPassage, SystemNotification, SystemVoice, TrashService, WakeRegistration, WakeService };
+export type { BookmarkFound, BookmarksService, DeviceFacts, DeviceService, DragOutService, FileBytes, FolderPurpose, HapticNotice, HapticWeight, HapticsService, KeyStoreService, LinksService, MenuBarItem, MenuBarMenu, MenuBarService, NotifyService, OpenService, PickService, PickedFile, Platform, PlatformCall, PlatformFile, PlatformListen, PlatformReport, PlatformServiceInfo, PlatformServiceName, PlatformServiceRef, PlatformServices, PlatformSide, PopupMenu, PopupMenuItem, PopupMenuService, SaveService, SearchIndexService, SearchItem, ShareService, Shared, SpeechPlayer, SpeechReading, SpeechReadingEvent, SpeechService, SpellingService, SpokenPassage, SystemNotification, SystemVoice, TrashService, WakeRegistration, WakeService };

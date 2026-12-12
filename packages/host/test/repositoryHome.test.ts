@@ -1,0 +1,257 @@
+// A workspace's history beside its folder, not in it (docs/decisions/0700-a-workspaces-history-beside-its-folder.md):
+// a new workspace keeps its git folder in this account's .kuraa/repositories, the folder a pointer to it; an open tells a
+// folder moved by hand (followed), a duplicate (asked, given a history of its own) and a copy whose history is not here
+// (plain files) apart; a workspace put away takes its history back in with it.
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { cpSync, existsSync, lstatSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
+import type { Platform } from '@kuraa-writer/platform-kit';
+import { startHub, type RunningHub } from './kuraa-host.js';
+
+const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
+const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1);
+let testnet: Testnet;
+const dirs: string[] = [];
+const running: RunningHub[] = [];
+
+beforeAll(async () => {
+  testnet = await createTestnet(3);
+});
+
+afterAll(async () => {
+  for (const h of running.splice(0)) await h.close().catch(() => undefined);
+  await testnet.destroy();
+  for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+});
+
+function temp(): string {
+  const d = realpathSync(mkdtempSync(join(tmpdir(), 'kuraa-history-')));
+  dirs.push(d);
+  return d;
+}
+
+const call = (h: RunningHub, path: string, init: RequestInit = {}) =>
+  fetch(h.url + path, { ...init, headers: { authorization: `Bearer ${h.token}`, 'content-type': 'application/json' } });
+const open = (h: RunningHub, path: string, o: { init?: boolean; as?: string } = {}) =>
+  call(h, '/hub/api/workspaces/open', { method: 'POST', body: JSON.stringify({ path, ...o }) });
+const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
+const setting = (dir: string, key: string): string | null => {
+  try {
+    return git(dir, 'config', '--get', key);
+  } catch {
+    return null;
+  }
+};
+const pointer = (dir: string) => readFileSync(join(dir, '.git'), 'utf8').replace(/^gitdir:\s*/, '').trim();
+
+async function until(cond: () => boolean | Promise<boolean>, ms: number, what: string): Promise<void> {
+  const end = Date.now() + ms * SLOW;
+  while (Date.now() < end) {
+    if (await cond()) return;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  throw new Error(`Timed out waiting for ${what}`);
+}
+
+describe('a workspace’s git folder beside its folder (0700)', () => {
+  it('keeps a new one’s history beside it, follows a move, separates a duplicate, and takes it back in when put away', async () => {
+    const base = temp();
+    const root = join(base, 'Workspaces');
+    const data = join(base, 'data');
+    const start = async () => {
+      const h = await startHub({ root, registry: join(data, 'workspaces.json'), repositories: join(base, '.kuraa', 'repositories'), token: 'tok', hosts: { timings: FAST }, peers: { bootstrap: testnet.bootstrap as never } });
+      running.push(h);
+      return h;
+    };
+    let h = await start();
+
+    // A new workspace: its folder holds a pointer, its git folder is in .kuraa/repositories, recording the folder.
+    const made = (await (await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Novel' }) })).json()) as { workspace: { id: string; path: string } };
+    const id = made.workspace.id;
+    const dir = made.workspace.path;
+    expect(lstatSync(join(dir, '.git')).isFile()).toBe(true);
+    const history = pointer(dir);
+    expect(history.startsWith(join(base, '.kuraa', 'repositories', 'novel-'))).toBe(true);
+    expect(existsSync(join(history, 'HEAD'))).toBe(true);
+    expect(setting(dir, 'kuraa.folder')).toBe(dir);
+    // It works as any: an edit saved and committed, git in the folder seeing it.
+    await call(h, `/w/${id}/api/files`, { method: 'POST', body: JSON.stringify({ path: 'chapter.md', content: '# One\n' }) });
+    await until(() => git(dir, 'log', '--format=%s').split('\n').length >= 2, 15_000, 'the edit committed');
+    expect(git(dir, 'status', '--porcelain')).toBe('');
+    // A folder zipped carries none of it.
+    expect(readdirSync(dir).sort()).toEqual(['.git', '.kuraa', 'chapter.md']);
+    // A branch switched outside the app is heard in the history beside the folder, as it was in the folder's .git.
+    const host = (h.hub as unknown as { hosts: Map<string, { host: { checkGit(): Promise<void> } }> }).hosts.get(id)!.host;
+    let checked = 0;
+    const checkGit = host.checkGit.bind(host);
+    host.checkGit = () => {
+      checked++;
+      return checkGit();
+    };
+    await new Promise((r) => setTimeout(r, 500));
+    checked = 0;
+    git(dir, 'checkout', '-q', '-b', 'drafts');
+    await until(() => checked > 0, 10_000, 'the switch heard');
+    git(dir, 'checkout', '-q', '-');
+
+    // Moved by hand while Kuraa was closed: listed as gone, then found again by opening it where it went.
+    await h.close();
+    running.splice(running.indexOf(h), 1);
+    const moved = join(base, 'Elsewhere', 'Novel');
+    execFileSync('mkdir', ['-p', join(base, 'Elsewhere')]);
+    renameSync(dir, moved);
+    h = await start();
+    const followed = await open(h, moved);
+    expect(followed.status).toBe(201);
+    expect(((await followed.json()) as { workspace: { id: string; path: string } }).workspace).toMatchObject({ id, path: moved });
+    expect(setting(moved, 'kuraa.folder')).toBe(moved);
+    expect(((await (await call(h, '/hub/api/workspaces')).json()) as { workspaces: { id: string }[] }).workspaces.map((w) => w.id)).toEqual([id]);
+
+    // A duplicate: the same history under two folders. Asked about, then given a history of its own; the original untouched.
+    const twin = join(base, 'Novel copy');
+    cpSync(moved, twin, { recursive: true });
+    const asked = await open(h, twin);
+    expect(asked.status).toBe(409);
+    expect(((await asked.json()) as { copied: unknown }).copied).toMatchObject({ kind: 'duplicate', of: moved, path: twin });
+    expect((await open(h, twin, { as: 'own' })).status).toBe(201);
+    expect(pointer(twin)).not.toBe(pointer(moved));
+    expect(setting(twin, 'kuraa.folder')).toBe(twin);
+    expect(setting(moved, 'kuraa.folder')).toBe(moved);
+    expect(git(twin, 'log', '--format=%s')).toBe(git(moved, 'log', '--format=%s'));
+
+    // A copy whose history is not on this computer: its files, made a workspace only once asked, with a history of its own.
+    const sent = join(base, 'From someone');
+    cpSync(moved, sent, { recursive: true });
+    writeFileSync(join(sent, '.git'), 'gitdir: /nowhere/at/all/repositories/novel-000000.git\n');
+    const plain = await open(h, sent);
+    expect(plain.status).toBe(409);
+    expect(await plain.json()).toHaveProperty('notRepository');
+    expect((await open(h, sent, { init: true })).status).toBe(201);
+    expect(pointer(sent).startsWith(join(base, '.kuraa', 'repositories'))).toBe(true);
+    expect(git(sent, 'log', '--format=%s')).toBe('Initialise workspace');
+
+    // Put away: its history goes back into its folder first, so what is kept is the whole workspace.
+    const went = (await (await call(h, `/hub/api/workspaces/${id}/delete`, { method: 'POST' })).json()) as { went: { kept?: string } };
+    expect(went.went.kept).toBeTruthy();
+    expect(lstatSync(join(went.went.kept!, '.git')).isDirectory()).toBe(true);
+    expect(existsSync(history)).toBe(false);
+    expect(git(went.went.kept!, 'log', '--format=%s').split('\n').length).toBeGreaterThanOrEqual(2);
+  }, 90_000);
+
+  it('moves an older workspace’s git folder beside it as it opens, and leaves a repository someone keeps where it is', async () => {
+    const base = temp();
+    const root = join(base, 'Workspaces');
+    const repositories = join(base, '.kuraa', 'repositories');
+    const start = async (apart: boolean) => {
+      const h = await startHub({ root, registry: join(base, 'data', 'workspaces.json'), repositories, ...(apart ? {} : { historyApart: false }), token: 'tok', hosts: { timings: FAST }, peers: { bootstrap: testnet.bootstrap as never } });
+      running.push(h);
+      return h;
+    };
+    // Made as before 0700: its git folder in its folder.
+    let h = await start(false);
+    const made = (await (await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Older' }) })).json()) as { workspace: { id: string; path: string } };
+    const { id, path: dir } = made.workspace;
+    expect(lstatSync(join(dir, '.git')).isDirectory()).toBe(true);
+    // And a coder's repository, opened with Open a folder…: a first commit of its own.
+    const code = join(base, 'Code');
+    execFileSync('mkdir', ['-p', code]);
+    git(code, 'init', '-q');
+    writeFileSync(join(code, 'notes.md'), '# Notes\n');
+    git(code, 'add', '.');
+    git(code, '-c', 'user.name=A Coder', '-c', 'user.email=coder@example.invalid', 'commit', '-q', '-m', 'Start');
+    const opened = await open(h, code);
+    expect(opened.status).toBe(201);
+    const codeId = ((await opened.json()) as { workspace: { id: string } }).workspace.id;
+    await h.close();
+    running.splice(running.indexOf(h), 1);
+
+    // Opened again where the hub keeps them beside: the older one's moved out, its history whole; the coder's stays.
+    h = await start(true);
+    expect((await call(h, `/w/${id}/api/tree`)).status).toBe(200);
+    expect((await call(h, `/w/${codeId}/api/tree`)).status).toBe(200);
+    expect(lstatSync(join(dir, '.git')).isFile()).toBe(true);
+    expect(pointer(dir).startsWith(join(repositories, 'older-'))).toBe(true);
+    expect(setting(dir, 'kuraa.folder')).toBe(dir);
+    expect(existsSync(join(pointer(dir), 'kuraa', 'host.lock'))).toBe(true);
+    expect(git(dir, 'log', '--format=%s').split('\n').at(-1)).toBe('Initialise workspace');
+    await call(h, `/w/${id}/api/files`, { method: 'POST', body: JSON.stringify({ path: 'later.md', content: '# Later\n' }) });
+    await until(() => git(dir, 'status', '--porcelain') === '' && existsSync(join(dir, 'later.md')), 15_000, 'the edit committed');
+    expect(lstatSync(join(code, '.git')).isDirectory()).toBe(true);
+  }, 90_000);
+
+  it('asks where a gone folder went: found by its bookmark, or where the person says, and its history put away once it is taken off', async () => {
+    const base = temp();
+    const root = join(base, 'Workspaces');
+    const registry = join(base, 'data', 'workspaces.json');
+    // The system's bookmarks, as a Mac's follow a folder moved on its disk: here, told by the test where it went.
+    const marked = new Map<string, string>();
+    const bookmarks = {
+      make: async (path: string) => {
+        const token = `bookmark-${marked.size}`;
+        marked.set(token, path);
+        return token;
+      },
+      resolve: async (token: string) => (marked.has(token) ? { path: marked.get(token)!, stale: false } : null),
+    };
+    const platform = { get: (n: string) => (n === 'bookmarks' ? bookmarks : null), has: (n: string) => n === 'bookmarks', offered: () => ['bookmarks'] } as unknown as Platform;
+    const start = async (o: { platform?: Platform } = {}) => {
+      const h = await startHub({ root, registry, repositories: join(base, '.kuraa', 'repositories'), token: 'tok', ...o, hosts: { timings: FAST }, peers: { bootstrap: testnet.bootstrap as never } });
+      running.push(h);
+      return h;
+    };
+    const listed = () => JSON.parse(readFileSync(registry, 'utf8')) as { id: string; dir: string; repository?: string; bookmark?: string }[];
+    const stop = async (h: RunningHub) => {
+      await h.close();
+      running.splice(running.indexOf(h), 1);
+    };
+    const add = async (h: RunningHub, name: string) => ((await (await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name }) })).json()) as { workspace: { id: string; path: string } }).workspace;
+    const listing = async (h: RunningHub) => ((await (await call(h, '/hub/api/workspaces')).json()) as { workspaces: { id: string; path: string; error?: string; gone?: true; opening?: boolean }[] }).workspaces;
+
+    let h = await start({ platform });
+    const novel = await add(h, 'Novel');
+    const essay = await add(h, 'Essay');
+    // Its entry notes where its history is, and a bookmark of its folder.
+    await until(() => listed().every((e) => e.repository && e.bookmark), 10_000, 'their places noted');
+    expect(listed().find((e) => e.id === novel.id)!.repository).toBe(realpathSync(pointer(novel.path)));
+    await stop(h);
+
+    // Moved on its disk while Kuraa was closed: found again by its bookmark, nothing asked.
+    const renamed = join(root, 'Novel, second draft');
+    renameSync(novel.path, renamed);
+    marked.set(listed().find((e) => e.id === novel.id)!.bookmark!, renamed);
+    // Moved where no bookmark follows (another disk, here a computer without bookmarks): asked after.
+    const elsewhere = join(base, 'Elsewhere');
+    execFileSync('mkdir', ['-p', elsewhere]);
+    renameSync(essay.path, join(elsewhere, 'Essay'));
+    h = await start({ platform });
+    await until(async () => (await listing(h)).every((w) => !w.opening && (w.id === essay.id ? w.error : true)), 10_000, 'both tried');
+    const now = await listing(h);
+    expect(now.find((w) => w.id === novel.id)).toMatchObject({ path: renamed });
+    expect(now.find((w) => w.id === novel.id)!.error).toBeUndefined();
+    expect(now.find((w) => w.id === essay.id)).toMatchObject({ gone: true });
+    expect(setting(renamed, 'kuraa.folder')).toBe(renamed);
+
+    // Find it…: a folder that is not it refused; its own followed, and open.
+    const found = (path: string) => call(h, `/hub/api/workspaces/${essay.id}/found`, { method: 'POST', body: JSON.stringify({ path }) });
+    expect((await found(renamed)).status).toBe(409);
+    expect((await found(base)).status).toBe(409);
+    const followed = await found(join(elsewhere, 'Essay'));
+    expect(followed.status).toBe(200);
+    expect(((await followed.json()) as { workspace: { path: string; error?: string } }).workspace).toMatchObject({ path: join(elsewhere, 'Essay') });
+    expect((await call(h, `/w/${essay.id}/api/tree`)).status).toBe(200);
+    expect(setting(join(elsewhere, 'Essay'), 'kuraa.folder')).toBe(join(elsewhere, 'Essay'));
+    await stop(h);
+
+    // Deleted by hand: taken off the list, its history beside it is put away too (kept, with no Trash here), not left behind.
+    const history = pointer(renamed);
+    rmSync(renamed, { recursive: true, force: true });
+    h = await start();
+    await until(async () => !!(await listing(h)).find((w) => w.id === novel.id)?.gone, 10_000, 'the novel listed as gone');
+    expect((await call(h, `/hub/api/workspaces/${novel.id}`, { method: 'DELETE' })).status).toBe(200);
+    expect(existsSync(history)).toBe(false);
+    expect(readdirSync(join(base, 'data', 'Deleted workspaces')).some((n) => n.startsWith('novel-'))).toBe(true);
+  }, 90_000);
+});

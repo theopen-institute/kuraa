@@ -25,6 +25,7 @@ import type { RenderFormat, RenderRequest, RenderResult, RendererContext } from 
 import { headerOf, headerOptions } from './header.js';
 import { alignWordStyles, layOut, type LayoutFormat } from './layout.js';
 import { applyLooks, lookWordHeadings, lookWordStyles } from './looks.js';
+import { fixedThemeColours } from './word-theme.js';
 import { cropImages, cropWordImages, type PixelSize } from './crop.js';
 import { imageSize } from 'image-size';
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
@@ -431,9 +432,12 @@ async function alignWordFile(file: string, styled: StyleSettings | null): Promis
   let changed = false;
   let left: string[] = [];
   for (const [name, bytes] of Object.entries(files)) {
-    if (!/^word\/[^/]+\.xml$/.test(name)) continue;
+    if (!/^word\/(?:theme\/)?[^/]+\.xml$/.test(name)) continue;
     const before = strFromU8(bytes);
     let after = name === 'word/styles.xml' ? lookWordStyles(alignWordStyles(before)) : lookWordHeadings(cropWordImages(before));
+    // Its theme's system colours fixed (0683): black text on a white page wherever it is opened, not white text where
+    // the system is dark.
+    if (/^word\/theme\/[^/]+\.xml$/.test(name)) after = fixedThemeColours(before);
     // An export style's settings, where no Word template is named (0471, step 2).
     if (styled && name === 'word/styles.xml') after = styleWordStyles(after, styled);
     if (styled && name === 'word/document.xml') {

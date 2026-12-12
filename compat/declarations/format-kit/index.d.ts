@@ -71,7 +71,7 @@ declare const iconValue: (icon: DocumentIcon) => string;
 type PointVersion = `${number}.${number}`;
 /** format-kit's points, by id. */
 declare const POINTS: Readonly<{
-    readonly 'kuraa.format': "4.6";
+    readonly 'kuraa.format': "4.7";
     readonly 'kuraa.block': "1.2";
 }>;
 /**

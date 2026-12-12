@@ -1,0 +1,20 @@
+Kuraa-Release: v0.28.1
+
+## New
+
+- **Sections** (0685): a folder can be shown as a heading in the file tree, with what is in it listed beneath, so groups of folders read as a list with headings rather than a deeper tree. Choose **Make a section** among a folder's kinds, or **Create section…** on ＋'s menu. A section is still a folder in every other way.
+- **New private file** (0687): ＋'s menu and a folder's offer **New private file**, a document only you read from the start, its name included. Add people later with its **Permissions…**. The workspace's owner can still open it, but it no longer clutters their file list: such files are listed in Settings › Workspace instead.
+- **Someone who lost their identity can carry on** (0686, 0689): if a person loses their identity and its recovery key, they make a new one and are invited again. An admin then opens the new identity under Workspace settings › People and chooses **Give their place…**: groups, roles, permissions and private spaces pass to the new identity, and People shows it as continuing the old one. The new identity can also ask for this itself with **Ask for their place…**.
+- **A workspace founded again** (0688, 0689): if the owner loses their identity, anyone else in the workspace can choose **Found again…** in Workspace settings. It begins again in place, its permissions and spaces as they were, with the founder in the owner's place. Those who stay are told under People who founded it again, and can ask for a link to follow; their places are given back as they join.
+- **Hidden comments are counted** (0680): with Comments or Coding off for a workspace, a document says under its title how many comments it has that aren't shown, with the way to turn them on. **Hide comments** in a document’s ⋯ menu hides them, for every document, on this device.
+
+## Changed
+
+- **A set's New document box is at the top** (0681), under the column headings, so it is in reach however long the set. Documents added there appear just beneath it, newest first.
+- **A new document left empty leaves nothing behind** (0682): no file is made until something is written in it, and an untitled document left empty is deleted as you leave it.
+
+## Fixed
+
+- **Word files keep their colours** (0683): a Word or Office file added, or a Word export, keeps black text on a white page instead of taking a dark system's colours. Text typed in a Word file is shown as you type it, without speckles beside the page, and tables used only for layout are imported as their paragraphs.
+- **Your servers reaches a server again**: a server now listens on its own network port from the start, instead of one its firewall keeps closed, so adding or managing it from Settings › You › Your servers works.
+- An EPUB no longer shows an error after its chapter changes while scrolling.

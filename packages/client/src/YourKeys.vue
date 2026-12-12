@@ -338,6 +338,17 @@ async function movedHere() {
   sub.value = null;
   await done(null, S.account.keptHereNow);
 }
+/** A move this device never made (0702, M6), stopped by a move of its own at the same place. */
+const stoppingMove = ref(false);
+async function stopMove() {
+  if (!person.value || stoppingMove.value) return;
+  stoppingMove.value = true;
+  try {
+    await done(await person.value.stopMove(), S.account.moveStopped);
+  } finally {
+    stoppingMove.value = false;
+  }
+}
 /** Kept here alone (copied to several before): moved to a key made here. */
 const keepingOnly = ref(false);
 async function keepOnlyHere() {
@@ -725,6 +736,11 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
             <div v-if="me.identity.nameToSay" class="account-warning" data-testid="name-to-say">
               <p class="menu-facts">{{ S.account.nameToSay(me.identity.name) }}</p>
               <div class="menu-actions"><button type="button" :disabled="sayingName" data-testid="say-name" @click="sayName">{{ S.account.sayName }}</button></div>
+            </div>
+            <!-- Moved from this device's key by a move it never made (0702, M6): its key kept, the move to stop. -->
+            <div v-if="me.identity.movedWithout" class="account-warning" data-testid="moved-without">
+              <p class="menu-facts">{{ S.account.movedWithout }}</p>
+              <div class="menu-actions"><button type="button" :disabled="stoppingMove" data-testid="stop-move" @click="stopMove">{{ S.account.stopMove }}</button></div>
             </div>
             <!-- Copied to several devices before (0454): kept only here, once asked. -->
             <div v-if="me.identity.keyHere && me.identity.only === false" class="account-warning" data-testid="keep-only-ask">

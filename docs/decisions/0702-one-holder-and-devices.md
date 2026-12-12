@@ -268,10 +268,14 @@ workspace goes only to their own devices, never to a host.
   kept, not published, until the log is heard from a workspace or a server; then it is judged with it, and let go of
   if the recovery key it used was revealed already. On a server, the recovery key sealed by your passkey is opened
   only by it.
-- **The holder tells, keeps its key, and counters**, where it sees a move from its own key it did not make: it moves
-  at the same place, so the two stand as a dispute and the identity is frozen, not taken, until its person recovers;
-  and says *Your identity was moved from a device you did not approve: recover it now.* Each move the holder makes is
-  written down, signed, before it is sent, so a Move… of its own cut short is known as its own, never countered.
+- **The holder tells, keeps its key, and counters**, where it sees a move from its own key it did not make: it does
+  not follow it, keeps its key, and says so in You, with **Stop the move**: a move of its own at the same place, so the
+  two stand as a dispute and the identity is frozen, not taken, until its person recovers. The person's act, not the
+  device's alone: the key store gives the identity's key only for an act the person starts (0578). Each move the holder
+  makes is written down before it is sent (`moves-made.json`, beside the identity), so a Move… of its own cut short is
+  known as its own, never countered. Only where the holder keeps the identity alone (`only`): a copy from before
+  (0454) follows another copy's move, as likely its person's own, until the break ends copies. A recovery after the
+  move is followed, as a rotation outweighs any move.
 - **The server as holder, wholly**: one signing route, for a stated act (a vouch, a revocation, a name, a request to a
   server), approved by passkey on a page that names it (*Remove iPhone from your devices*), for the app and the browser
   alike; the server a device in its person's settings workspace (their settings in its browsers, kept up to date);
@@ -345,7 +349,8 @@ Each step a worktree and a merge of its own, the wiki's pages (*Working together
 *Running a host*) said again as each changes what they say.
 
 1. **What cannot be undone, first**: H4 (an account deleted only on a continuing rotation; *built*); M6 (the holder tells, keeps
-   its key and counters, its moves written down first); principle 4 and the recovery procedure, a recovery without a
+   its key and counters, its moves written down first; *built*: the counter is the person's, **Stop the move**, as
+   the key store gives the key only for an act they start, 0578); principle 4 and the recovery procedure, a recovery without a
    log kept until one is heard (H2, H3, M3, M4).
 2. **The server as holder**: the signing route and its page, settings membership, passkeys listed and removed, keys at
    rest, the recovery key given or sealed (principle 1), move-in and Move… back (M1, M2, M8–M11); lending removed.

@@ -21,7 +21,7 @@ import { approveDeviceMessage, approveMessage, approveWhoDeviceMessage, approveW
 import { incept, nextDigest, readEvent, resolve, rotate, type KeyEvent } from './kel.js';
 import { readVouched } from './approvals.js';
 import { forgetRevoked, keepRevoked, revokedFile, revokedKeys, revokeKey, type Revoked } from './revoked.js';
-import { adoptLog, keepOnlyHere, keepVouched, movedAway, moveHere, requestKey, takeFromServer, takeMove, type HeldGiven } from './holder.js';
+import { adoptLog, keepOnlyHere, keepVouched, movedAway, movedWithout, moveHere, moveOffer, requestKey, stopMove, takeFromServer, takeMove, type HeldGiven } from './holder.js';
 import { createOnly, keyFromSecret, keyJson, writePrivate, type KeyPair } from '../keys.js';
 import { renameOver, writeAtomic } from '../files.js';
 import { systemKeyStore } from '../credentials.js';
@@ -1063,8 +1063,10 @@ export interface PersonInfo {
    * `keyHere` (0454): where this device keeps the identity's key (the key store, its file, memory until the host stops),
    * or null: nowhere. `only`: kept here and nowhere else (made, moved or recovered here, or kept only here when asked).
    * `nameToSay`: renamed while its key is in the key store, the new name not yet said by it (0578: Say it).
+   * `movedWithout`: when a move of the identity from this device's key, which this device never made, was seen (0702,
+   * M6): its key kept, until the person stops the move (holder.ts, stopMove) or recovers the identity.
    */
-  identity: { name: string; id: string; key: string; recovery: 'here' | 'saved' | 'missing'; keyHere: IdentityHome | null; only: boolean; nameToSay?: true } | null;
+  identity: { name: string; id: string; key: string; recovery: 'here' | 'saved' | 'missing'; keyHere: IdentityHome | null; only: boolean; nameToSay?: true; movedWithout?: number } | null;
   /**
    * Your keys: this computer's, and those workspaces know to be yours, but those revoked. Each with the names of the
    * devices signing with it (0332's, as your workspaces know them), whether a server holds it (a seat, 0174), and when
@@ -1093,10 +1095,16 @@ export async function personInfo(known: string[] = [], about: KeysKnown = { keys
   const of = new Map(about.keys.map((k) => [k.key, k]));
   return {
     signing,
-    identity: p && { name: p.name, id: p.id, key: p.publicKey.toString('hex'), recovery: await recoveryState(file), keyHere: holdsIdentity(p) ? identityHome(file) : null, only: holdsIdentity(p) && p.only === true, ...((await nameToSay(p, file)) ? { nameToSay: true as const } : {}) },
+    identity: p && { name: p.name, id: p.id, key: p.publicKey.toString('hex'), recovery: await recoveryState(file), keyHere: holdsIdentity(p) ? identityHome(file) : null, only: holdsIdentity(p) && p.only === true, ...((await nameToSay(p, file)) ? { nameToSay: true as const } : {}), ...(await movedWithoutSeen(p, file)) },
     keys: keys.map((key) => ({ key, thisComputer: key === signing, names: of.get(key)?.names ?? [], held: of.get(key)?.held ?? false, seen: of.get(key)?.seen ?? null, within: of.get(key)?.within ?? null })),
     removed,
   };
+}
+
+/** A move this device never made, as personInfo says it: only while this device still holds the identity. */
+async function movedWithoutSeen(p: Person, file: string): Promise<{ movedWithout?: number }> {
+  const m = holdsIdentity(p) ? await movedWithout(file) : null;
+  return m ? { movedWithout: m.seen } : {};
 }
 
 /**
@@ -1191,6 +1199,8 @@ export function personAt(file: string) {
     movedAway: (given: unknown, to: string) => movedAway(given, to, file),
     adoptLog: (events: KeyEvent[]) => adoptLog(events, file),
     keepOnlyHere: (keep: string[]) => keepOnlyHere(keep, file),
+    moveOffer: (p: Person, to: string, keep: string[]) => moveOffer(p, to, keep, file),
+    stopMove: (keep: string[]) => stopMove(keep, file),
     takeFromServer: (given: HeldGiven, keep: string[]) => takeFromServer(given, keep, file),
     keepOwnVouch: (v: Vouched) => keepOwnVouch(v, file),
     sayName: () => sayName(file),

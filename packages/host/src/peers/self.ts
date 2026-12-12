@@ -8,12 +8,15 @@ import crypto from 'hypercore-crypto';
 import type { KeyPair } from '../keys.js';
 import type { Repository } from '../repository.js';
 import type { Identity } from './identity.js';
-import { adoptLog } from './holder.js';
+import { adoptLog, movedWithout } from './holder.js';
 import { createPerson, IdentityKeyNeeded, identityInHand, keepOwnVouch, vouchedHere, personFile, readPerson, signingFile, signingKey, type Person, type Vouched } from './person.js';
 import { revokedFile, revokedKeys } from './revoked.js';
 import type { Policy } from './policy.js';
 import type { PresentOptions } from './present.js';
 import { revokeKeyMessage } from './records.js';
+
+/** A move of the identity from the key this device holds, which it never made (0702, M6): not followed. */
+const MOVED_WITHOUT = 'peers: your identity was moved from this device’s key by a move this device never made: its key kept here, the move not followed; stop it, or recover your identity (Settings › You)';
 
 /** What this device's person and signing reach of the node they are part of (node.ts builds it): each read when asked. */
 export interface SelfContext {
@@ -146,7 +149,10 @@ export class Self {
     const there = await this.ctx.identity.identityState(person.id);
     if (!there || there.disputed || there.events.length <= person.events.length) return false;
     const adopted = await adoptLog(there.events, this.file());
-    if (!adopted) return false;
+    if (!adopted) {
+      if (await movedWithout(this.file())) this.ctx.log(MOVED_WITHOUT);
+      return false;
+    }
     this.personRead = null;
     this.ctx.log(adopted.publicKey.equals(person.publicKey)
       ? 'peers: your identity’s log, as another device of yours said it, taken in here'
@@ -214,7 +220,7 @@ export class Self {
         this.saidFor = null;
         return this.syncPerson();
       }
-      this.ctx.log(`peers: your identity’s log in this workspace does not go on from the one kept here: sign in on this device again`);
+      this.ctx.log((await movedWithout(this.file())) ? MOVED_WITHOUT : `peers: your identity’s log in this workspace does not go on from the one kept here: sign in on this device again`);
     } else if (person) {
       // Vouched for once, by the identity's key: where this device has not its secret half in hand (0454: beside `pnpm
       // dev`; or pasted when needed), one vouched before stands, and one not yet waits for the device that has it. Where

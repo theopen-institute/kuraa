@@ -5,9 +5,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useKeyStore } from '../src/credentials.js';
-import { resolve, vouchCounts } from '../src/peers/kel.js';
-import { createPerson, exportPerson, identityUnderApp, importPerson, readPerson, signingFile, signingKey, vouchedFile } from '../src/peers/person.js';
-import { adoptLog, keepOnlyHere, moveHere, moveOffer, movedAway, moveRequest, readMoveRequest, takeMove } from '../src/peers/holder.js';
+import crypto from 'hypercore-crypto';
+import { move, moveText, resolve, rotate, vouchCounts, type Move } from '../src/peers/kel.js';
+import { edSigner } from '../src/peers/keyKinds.js';
+import { keyFromSecret } from '../src/keys.js';
+import { createPerson, exportPerson, identityKeyOf, identityUnderApp, importPerson, personInfo, readPerson, recoveryFile, signingFile, signingKey, vouchedFile } from '../src/peers/person.js';
+import { adoptLog, keepOnlyHere, moveHere, moveNotMadeHere, moveOffer, movedAway, movedWithout, moveRequest, readMoveRequest, stopMove, takeMove } from '../src/peers/holder.js';
 import { readVouched } from '../src/peers/approvals.js';
 
 const dir = () => mkdtempSync(join(tmpdir(), 'kuraa-one-holder-'));
@@ -78,7 +81,7 @@ describe('one place holds your identity (0454)', () => {
 
     // On the holder: the move to that key, signed by its key now.
     const holder = (await readPerson(a))!;
-    const offer = JSON.parse(JSON.stringify(moveOffer(holder, asked.key, [sa, sb]))) as unknown;
+    const offer = JSON.parse(JSON.stringify(await moveOffer(holder, asked.key, [sa, sb], a))) as unknown;
     // Another key than the one made there: refused.
     await expect(takeMove(offer, (await moveHere(b)).key, b)).rejects.toThrow('not to the key this device made');
     const event = await takeMove(offer, key, b);
@@ -95,6 +98,49 @@ describe('one place holds your identity (0454)', () => {
     expect(onFile(a).secretKey).toBeUndefined();
     expect(readVouched(JSON.parse(readFileSync(vouchedFile(a), 'utf8')), sa)?.personKey).toBe(holder.publicKey.toString('hex'));
     expect(vouchCounts(resolve(after.events)!, holder.publicKey.toString('hex'), sa)).toBe(true);
+  });
+
+  it('keeps its key from a move it never made, and stops it by one of its own; follows its own moves, and a recovery (0702, M6)', async () => {
+    const made = await createPerson('Ada', a);
+    const sa = await signingOf(a);
+    // Someone with the identity's key moves it to a key of theirs: this device never made that move.
+    const thief = crypto.keyPair();
+    const taken = await move(made.events, edSigner(identityKeyOf(made)), edSigner(thief), []);
+    expect(await moveNotMadeHere([...made.events, taken], a)).toMatchObject({ key: thief.publicKey.toString('hex') });
+    expect(await adoptLog([...made.events, taken], a)).toBeNull();
+    const kept = (await readPerson(a))!;
+    expect(kept.secretKey?.equals(made.secretKey!)).toBe(true);
+    expect(await movedWithout(a)).toMatchObject({ to: thief.publicKey.toString('hex') });
+    expect((await personInfo([], undefined, a)).identity?.movedWithout).toEqual(expect.any(Number));
+
+    // Stopped: a move of this device's own at the same place, so the two are a dispute wherever both are known.
+    const stopped = await stopMove([sa], a);
+    const counter = stopped.events.at(-1)!;
+    expect(counter).toMatchObject({ t: 'mov', prior: taken.prior });
+    expect(resolve([...stopped.events, taken])!.disputed).toBe(true);
+    expect(await movedWithout(a)).toBeNull();
+    await expect(stopMove([sa], a)).rejects.toThrow('No move of your identity');
+
+    // A move this device made itself (Move… cut short, seen later in a workspace): followed, its key let go of.
+    const own = await createPerson('Bea', b);
+    const to = crypto.keyPair();
+    const offer = await moveOffer(own, to.publicKey.toString('hex'), [], b);
+    const finished = { ...offer.move, keySig: crypto.sign(moveText(offer.move), to.secretKey).toString('hex') };
+    expect(await moveNotMadeHere([...own.events, finished as Move], b)).toBeNull();
+    expect((await adoptLog([...own.events, finished as Move], b))?.secretKey).toBeNull();
+  });
+
+  it('follows a recovery made after a move it never made: a rotation outweighs any move (0702, M6)', async () => {
+    const made = await createPerson('Ada', a);
+    const thief = crypto.keyPair();
+    const taken = await move(made.events, edSigner(identityKeyOf(made)), edSigner(thief), []);
+    // The person recovers with their recovery key, after the thief's move, on another device.
+    const recovery = keyFromSecret((onFile(recoveryFile(a)).secretKey as string))!;
+    const rotation = rotate([...made.events, taken], recovery, crypto.keyPair(), []);
+    expect(await moveNotMadeHere([...made.events, taken, rotation], a)).toBeNull();
+    const after = await adoptLog([...made.events, taken, rotation], a);
+    expect(after?.publicKey.toString('hex')).toBe(recovery.publicKey.toString('hex'));
+    expect(after?.secretKey).toBeNull();
   });
 
   it('is not moved to a device with nowhere to keep its key: an app with no key store', async () => {

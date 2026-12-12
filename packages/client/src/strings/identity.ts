@@ -44,6 +44,9 @@ export const identityStrings = {
     keptHereNow: 'Your identity is kept on this device now. If you keep its line in a password manager, copy it again: the old line no longer works.',
     onlyAsk: 'Your identity may also be kept on other devices of yours, copied there before. Keep it only on this device: it moves to a key made here, and your other devices go on as devices vouched for.',
     keepOnly: 'Keep it only here',
+    movedWithout: 'Your identity was moved from this device by a move it never made: someone may have its key. This device kept it. Stop the move now, so that whoever made it cannot act as you, then recover your identity with your recovery key.',
+    stopMove: 'Stop the move',
+    moveStopped: 'The move is stopped: neither it nor this device can change your identity now. Recover your identity with your recovery key to go on.',
     keptOnly: 'Your identity is kept only on this device now. If you keep its line in a password manager, copy it again: the old line no longer works.',
     // 0578: renamed while the identity's key is in the system's key store, which Kuraa reads only when you confirm it is you.
     nameToSay: (name: string) => `Your workspaces still show your old name. Your identity says ${quote(name)} to them once you confirm it is you.`,

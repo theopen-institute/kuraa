@@ -6,6 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { E2E } from './env.js';
+import { chapterWith, selectIn, simpleBook } from './epubs.js';
 import { pagesPdf } from './pdfs.js';
 
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
@@ -244,6 +245,47 @@ test('a PDF read aloud from a passage selected: the word being said marked over 
   await page.getByTestId('read-aloud-stop').click();
   await expect(player).toBeHidden();
   await expect(page.getByTestId('pdf-mark:read-aloud:word')).toHaveCount(0);
+});
+
+test('an EPUB read aloud from a passage selected: the word being said marked over it, a note left out, a click moving the reading', async ({ page }) => {
+  const path = `runs/read-aloud-${Date.now().toString(36)}.epub`;
+  mkdirSync(dirname(join(E2E.dir, path)), { recursive: true });
+  writeFileSync(
+    join(E2E.dir, path),
+    simpleBook('The Harbour', [
+      ['The Harbour', '<h1>The Harbour</h1><p>The tide came in over the wall<a epub:type="noteref" href="#n1">1</a>.</p><p>The boats rose with it, one by one.</p><p>By evening the quay was quiet again.</p><aside epub:type="footnote" id="n1"><p>An old wall.</p></aside>'],
+    ]),
+  );
+  await fakeSpeech(page);
+  await page.goto(`/?token=${E2E.token}&name=Reader&email=r%40example.org`);
+  await page.getByTestId(`file:${path}`).click();
+  const view = page.getByTestId('shown-file').getByTestId('epub-file');
+  await expect.poll(() => chapterWith(page, 'By evening the quay').then(Boolean), { timeout: 15_000 }).toBe(true);
+  const chapter = (await chapterWith(page, 'By evening the quay'))!;
+
+  // A passage selected: Read Aloud beside it reads from there, once the book's places are offered.
+  await expect
+    .poll(async () => {
+      await selectIn(chapter, 'The tide');
+      return page.getByTestId('read-aloud-selection').isVisible();
+    })
+    .toBe(true);
+  await page.getByTestId('read-aloud-selection').click();
+  const player = page.getByTestId('read-aloud-player');
+  await expect(player).toHaveAttribute('data-state', 'playing');
+  await expect.poll(async () => (await said(page))[0]).toBe('The tide came in over the wall.');
+  await expect(view).toHaveAttribute('data-marked', /read-aloud:word/);
+  await expect(view).toHaveAttribute('data-marked', /read-aloud:sentence/);
+
+  // A click on the last paragraph's words moves the reading there.
+  await chapter.locator('p', { hasText: 'By evening the quay' }).click({ position: { x: 4, y: 6 } });
+  await expect.poll(async () => (await said(page)).at(-1)).toBe('By evening the quay was quiet again.');
+  // The note is never said.
+  expect((await said(page)).join(' ')).not.toContain('An old wall');
+
+  await page.getByTestId('read-aloud-stop').click();
+  await expect(player).toBeHidden();
+  await expect(view).not.toHaveAttribute('data-marked', /read-aloud/);
 });
 
 /**

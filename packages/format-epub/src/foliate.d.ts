@@ -44,3 +44,16 @@ declare module 'foliate-js/view.js' {
     next(distance?: number): Promise<void>;
   }
 }
+
+declare module 'foliate-js/overlayer.js' {
+  /** An SVG over a chapter drawn: marks over ranges of it, each by its key. */
+  export class Overlayer {
+    readonly element: SVGSVGElement;
+    add(key: string, range: Range | ((root: Node) => Range), draw: (rects: DOMRectList, options?: unknown) => SVGElement, options?: unknown): void;
+    remove(key: string): void;
+    redraw(): void;
+    hitTest(e: { x: number; y: number }): [string, Range] | [];
+    static highlight(rects: DOMRectList, options?: { color?: string }): SVGGElement;
+    static underline(rects: DOMRectList, options?: { color?: string; width?: number; writingMode?: string }): SVGGElement;
+  }
+}

@@ -11,7 +11,7 @@
 // - each page gets the import map, first in its head, and the hash of the map in its policy's script-src, since
 //   only the app's own scripts run (an inline map is a script).
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import vue from '@vitejs/plugin-vue';
 import { build, normalizePath, type Plugin } from 'vite';
@@ -26,8 +26,22 @@ const NAMES = new Set(SHARED.map((s) => s.name));
 /** A shared module's file in shared/: its name made a file's ('@kuraa-writer/page-kit' → kuraa__page-kit.js). */
 export const fileOf = (name: string) => `${name.replace(/^@/, '').replace(/[/.]/g, '__')}.js`;
 
-/** The import map: each shared module's file, relative to the page (built with `base: './'`). */
-export const importMap = () => JSON.stringify({ imports: Object.fromEntries(SHARED.map((s) => [s.name, `./shared/${fileOf(s.name)}`])) });
+/**
+ * The import map: each shared module's file, relative to the page (built with `base: './'`), with `?v=` and its content's
+ * hash once built (`versions`). Their names are fixed, which components' builds rely on, so a copy a cache kept of an
+ * older release's would be taken with a newer page and its modules, and the page stay empty (a name one of them imports
+ * not found, as a seat behind a proxy showed after an update): by the hash, a changed file is asked for anew.
+ */
+export const importMap = (versions: Record<string, string> = {}) =>
+  JSON.stringify({ imports: Object.fromEntries(SHARED.map((s) => [s.name, `./shared/${fileOf(s.name)}${versions[s.name] ? `?v=${versions[s.name]}` : ''}`])) });
+
+/** The shared modules' styles, linked by each page; `?v=` as the modules'. */
+const cssHref = (version?: string) => `./shared/shared.css${version ? `?v=${version}` : ''}`;
+
+/** A file's content's hash, short: what changes its URL. */
+const versionOf = (file: string) => createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 12);
+
+const mapHash = (map: string) => `'sha256-${createHash('sha256').update(map).digest('base64')}'`;
 
 /**
  * The source files that are themselves shared modules: imported from within their package, still the shared one. By
@@ -141,12 +155,32 @@ async function buildShared(root: string, outDir: string, mode: string): Promise<
 /** The import map first in a page's head, and its hash let in by the page's policy. */
 export function withImportMap(html: string): string {
   const map = importMap();
-  const hash = createHash('sha256').update(map).digest('base64');
-  const policed = html.replace(/(script-src 'self')/, `$1 'sha256-${hash}'`);
+  const policed = html.replace(/(script-src 'self')/, `$1 ${mapHash(map)}`);
   if (policed === html && /Content-Security-Policy/.test(html)) throw new Error("A page's policy has no script-src 'self' to let the import map in");
   return policed
     .replace(/<head>/, `<head>\n    <script type="importmap">${map}</script>`)
-    .replace(/<\/head>/, '    <link rel="stylesheet" href="./shared/shared.css" />\n  </head>');
+    .replace(/<\/head>/, `    <link rel="stylesheet" href="${cssHref()}" />\n  </head>`);
+}
+
+/**
+ * Once the shared modules are built, each page's map (and the styles' link) given their hashes, and its policy the
+ * new map's: the pages are written before the shared modules are built, so `withImportMap` could not know them.
+ */
+export function versionPages(outDir: string): void {
+  const versions = Object.fromEntries(SHARED.map((s) => [s.name, versionOf(join(outDir, 'shared', fileOf(s.name)))]));
+  const css = join(outDir, 'shared', 'shared.css');
+  const was = importMap();
+  const now = importMap(versions);
+  const tag = (map: string) => `<script type="importmap">${map}</script>`;
+  const link = (href: string) => `<link rel="stylesheet" href="${href}" />`;
+  const cssNow = existsSync(css) ? cssHref(versionOf(css)) : cssHref();
+  for (const name of readdirSync(outDir, { recursive: true, encoding: 'utf8' })) {
+    if (!name.endsWith('.html')) continue;
+    const file = join(outDir, name);
+    const html = readFileSync(file, 'utf8');
+    if (!html.includes(tag(was))) continue;
+    writeFileSync(file, html.replace(tag(was), tag(now)).replaceAll(mapHash(was), mapHash(now)).replace(link(cssHref()), link(cssNow)));
+  }
 }
 
 /** The plugin: the app's build leaves the shared modules out, builds them apart, and gives each page the map. */
@@ -188,6 +222,7 @@ export function sharedModules(): Plugin {
     transformIndexHtml: { order: 'post', handler: (html, ctx) => (/(^|[\\/])render\.html$/.test(ctx.filename) ? html : withImportMap(html)) },
     async closeBundle() {
       await buildShared(root, outDir, mode);
+      versionPages(outDir);
     },
   };
 }

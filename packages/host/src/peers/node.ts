@@ -180,6 +180,8 @@ const LET_GO_MS = 1000;
 export interface NodeEvents {
   /** A device's hello was accepted: it can be fetched from, and talked to. */
   accepted?(link: PeerLink): void;
+  /** A device held back (0670) shown in still: what was not sent it meanwhile (the rooms open here) is sent now. */
+  heldIn?(link: PeerLink): void;
   closed?(link: PeerLink): void;
   /** A device says its branches changed. */
   refs?(link: PeerLink): void;
@@ -1268,6 +1270,7 @@ export class PeerNode {
       if (l?.accepted && !l.closed) {
         this.refsUnsaid.add(l);
         void this.refsMissed(l).catch((e: Error) => this.logUnlessClosing(e));
+        this.events.heldIn?.(l);
       }
     }
     await this.identity.setHeldBack([...this.held]);

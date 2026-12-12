@@ -538,6 +538,18 @@ const named = (d: Device): string | null => {
   return room && l?.session === room.session ? l.leader : null;
 };
 const leading = (d: Device) => !!d.host.host.liveRooms()[0]?.session && !!d.host.host.liveRooms()[0]?.leading;
+/** What a device's rooms hold of its room's session (0246): the views of the others, whom it is with, what each link says it is in. For a failure. */
+function roomState(d: Device, short: (k: string | null) => string | null) {
+  const room = d.host.host.liveRooms()[0];
+  type L = { session: string | null; with: string[]; views: Map<string, { seq: number; sees: string[]; holds: boolean }>; lost: unknown; orphan: boolean; said: string };
+  const rooms = d.host.host.peers!.rooms as unknown as { local: Map<string, L>; remote: Map<string, Map<string, { session: string; leader: string | null }>> };
+  const l = room ? rooms.local.get(room.key) : undefined;
+  return {
+    local: short(l?.session ?? null), with: l?.with.map(short), lost: !!l?.lost, orphan: l?.orphan, said: l?.said,
+    views: l && Object.fromEntries([...l.views].map(([k, v]) => [short(k), { seq: v.seq % 100_000, sees: v.sees.map(short), holds: v.holds }])),
+    remote: room && Object.fromEntries([...rooms.remote].map(([k, m]) => [short(k), short(m.get(room.key)?.session ?? null)])),
+  };
+}
 /** Every 50 ms until stopped: any session two devices lead at once, said. */
 function watchLeads(devices: Device[]): { twice: string[]; stop: () => void } {
   const twice: string[] = [];
@@ -623,13 +635,15 @@ describe('the lead of a session, where not every device sees every other (0246)'
 
   it('a holder not linked to a device is missed by it: the one apart goes on in a fork after rejoinMs; mended, each edit once', async () => {
     const { net, devices, ps, holder, x, px, y, py } = await three();
-    // Each device's session, whom it names, whether it leads, whom it is linked to and holds back (0670), said if X is
-    // not in the holder's session through Y: on every try in one job of 0.28.0's first candidate and of 0.28.1's, and
-    // no one held back then.
+    // Each device's session, whom it names, whether it leads, whom it is linked to and holds back (0670), the views it
+    // holds and the session each link says it is in, said if X is not in the holder's session through Y. (0.28.0's and
+    // 0.28.1's candidates: Y had held X back as it joined, and never told it its session once X was shown in, so X,
+    // cut from the holder, saw no one: peers.ts, heldIn.)
     const short = (k: string | null) => k?.slice(0, 6) ?? null;
     const held = () => 'devices: ' + JSON.stringify(devices.map((d) => ({
       me: short(d.key), role: d === holder ? 'holder' : d === x ? 'x' : 'y', session: session(d), named: short(named(d)), leading: leading(d),
       links: [...d.node.links.keys()].map(short), held: [...(d.node as unknown as { held: Set<string> }).held].map(short),
+      ...roomState(d, short),
     })));
     // X reaches the holder only through Y.
     net.cut(x, holder);

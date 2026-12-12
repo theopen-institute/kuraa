@@ -33,6 +33,7 @@ import { shapesPage } from '@kuraa-writer/shapes/client';
 import { setsClient } from '@kuraa-writer/sets/client';
 import { subdocumentsClient } from '@kuraa-writer/subdocuments/client';
 import { templatesClient } from '@kuraa-writer/templates/client';
+import { sectionsPage } from '@kuraa-writer/sections/client';
 import { oneTextClient } from '@kuraa-writer/onetext/client';
 import { referencesPage } from '@kuraa-writer/references/client';
 import { libraryClient } from '@kuraa-writer/library/client';
@@ -74,6 +75,7 @@ export const standardFeatureClients: Record<string, Page> = {
   sets: setsClient,
   subdocuments: subdocumentsClient,
   templates: templatesClient,
+  sections: sectionsPage,
   onetext: oneTextClient,
   annotations: annotationsPage,
   comments: commentsPage,

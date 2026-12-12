@@ -5,7 +5,8 @@
 // as arranged, where it has one; else folders, then files by name); documents by title, other files by filename.
 // Features' marks (a manuscript's folder, a document left out of it) are drawn beside the name; a folder that is one
 // thing (0149: a document set) is drawn by its mark's icon, in place of a folder's, and never opened here. A document
-// with an icon of its own (0413) is drawn by it, and a folder with text by its text's.
+// with an icon of its own (0413) is drawn by it, and a folder with text by its text's. A folder that is a section (0684:
+// its mark's `section`) is drawn as a heading, a fold before its name, and what is in it at its indent, not one further.
 import { computed, inject, type Directive } from 'vue';
 import { TreeItem, type FlattenedItem } from 'reka-ui';
 import type { FileMark, NavigationFile as TreeFile } from '@kuraa-writer/page-kit';
@@ -20,14 +21,17 @@ const PAGES = { paths: ['M5.5 14.5h8v-10l-2.5-2.5h-5.5z', 'M11 2v2.5h2.5', 'M3.5
 /** A folder's icon, drawn as files' are (FileIcon): closed, or open while its contents show. */
 const FOLDER = { paths: ['M1.5 12.5v-9h4.25l1.5 1.5h7.25v7.5z'] };
 const FOLDER_OPEN = { paths: ['M1.5 12.5v-9h4.25l1.5 1.5h5.75v2', 'M1.5 12.5l2.25-5.5h11l-2.25 5.5z'] };
+/** A section's fold (0684): pointing down while what is in it shows, right while it is folded. */
+const OPEN = { paths: ['M4 6l4 4l4-4'] };
+const SHUT = { paths: ['M6 4l4 4l-4 4'] };
 
 const props = defineProps<{ item: FlattenedItem<Row> }>();
 const t = inject(TREE)!;
 const { selected, collapsed, dragging, over, tabStop, line, onto, chosen, naming } = t;
 
 const row = computed(() => props.item.value);
-/** Its depth: 0 at the top. */
-const depth = computed(() => props.item.level - 1);
+/** Its depth, as drawn: 0 at the top, less by the sections it is in (0684), each listing what is in it at its own indent. */
+const depth = computed(() => props.item.level - 1 - t.sectionsAbove(row.value.path));
 const indent = computed(() => ({ paddingLeft: `${8 + depth.value * 14}px` }));
 /** The line a dragged row would land by (0093), drawn by this row: its side, and from the indent of the row it is beside. */
 const lineHere = computed(() => (line.value?.path === row.value.path ? line.value : null));
@@ -54,8 +58,10 @@ const fileLabel = (f: TreeFile, marks: FileMark[]) => [shownName(f), ...marks.ma
 const marks = computed(() => t.marksOf(row.value.key));
 /** A folder's mark that makes it one thing (0149), if it has one. */
 const wholeMark = computed(() => marks.value.find((m) => m.whole));
-/** The marks drawn after a folder's name: all but the one drawn as its icon. */
-const marksAfter = computed(() => marks.value.filter((m) => !m.whole));
+/** A folder's mark that makes it a section (0684), drawn as a heading; a whole folder (0149) is drawn as one thing all the same. */
+const sectionMark = computed(() => (wholeMark.value ? undefined : marks.value.find((m) => m.section)));
+/** The marks drawn after a folder's name: all but the one drawn as its icon, or as its heading. */
+const marksAfter = computed(() => marks.value.filter((m) => !m.whole && m !== sectionMark.value));
 /** A folder's icon: a page over another for one with text (0147); else closed or open. */
 const folderIcon = (f: Folder) => (f.text ? PAGES : collapsed.value.has(f.path) ? FOLDER : FOLDER_OPEN);
 /** Marked as the open file is: its text open (0147), or (a whole folder, not opened here) a document in it. */
@@ -64,6 +70,8 @@ const holdsOpen = (f: Folder) => (wholeMark.value ? t.wholeFolderOf(selected.val
 const folderName = (f: Folder) => (f.text ? shownName(f.text) : f.name);
 /** A folder's name clicked: its text opened, where it has one (0147); else the folder shown (its corkboard, its outline; a set's list). */
 const clickFolder = (f: Folder, how: Parameters<typeof t.open>[1] = 'here') => (f.text?.type && !wholeMark.value ? t.open(f.text.path, how) : t.openFolder(f.path, how));
+/** A section's heading clicked (0684): folded or unfolded, as a heading is; with ⌘ or ⌥, shown in a tab or beside, as a folder is. */
+const clickSection = (f: Folder, how: Parameters<typeof t.open>[1] = 'here') => (how === 'here' ? t.fold(f.path) : t.openFolder(f.path, how));
 
 /**
  * An element attached to the drag as it is drawn (the page's drags, `ctx.drag`: 0426 H4), let go of as it goes: where a
@@ -132,7 +140,7 @@ const fileRow = (f: TreeFile): DropAt => ({ folder: folderOf(f.path), row: { pat
       :data-path="row.path"
       :style="lineAt"
       :aria-current="holdsOpen(row.folder) ? 'page' : undefined"
-      :class="['files-tree-dir', lineClass, around, { 'files-chosen': chosen.has(row.key), 'files-with-text': !!row.folder.text && !wholeMark, 'files-whole': !!wholeMark, 'files-selected': holdsOpen(row.folder), 'files-untitled': !!row.folder.text && !wholeMark && untitled(row.folder.text), 'files-shown': t.shownFolder.value === row.path, 'files-drop-target': over === row.path, muted: marks.some((m) => m.muted) }]"
+      :class="['files-tree-dir', lineClass, around, { 'files-chosen': chosen.has(row.key), 'files-with-text': !!row.folder.text && !wholeMark, 'files-whole': !!wholeMark, 'files-section': !!sectionMark, 'files-after-section': t.afterSection(row.path), 'files-selected': holdsOpen(row.folder), 'files-untitled': !!row.folder.text && !wholeMark && untitled(row.folder.text), 'files-shown': t.shownFolder.value === row.path, 'files-drop-target': over === row.path, muted: marks.some((m) => m.muted) }]"
       @focus.self="t.focused(row.path)"
       @keydown="t.key"
     >
@@ -141,12 +149,13 @@ const fileRow = (f: TreeFile): DropAt => ({ folder: folderOf(f.path), row: { pat
         class="files-tree-dir-row"
         :data-testid="`folder:${row.path}`"
         @contextmenu="t.contextMenu($event, row.path, 'folder')"
-        @click="t.click($event, row.path, true, (how) => clickFolder(row.folder!, how))"
+        @click="t.click($event, row.path, true, (how) => (sectionMark ? clickSection : clickFolder)(row.folder!, how))"
       >
         <span class="files-tree-row files-tree-folder" :style="indent">
           <!-- The icon opens and closes the folder; the rest of the row shows it (0096: its corkboard, its outline).
                A whole folder's (0149) is its mark, and shows it as the rest of the row does. -->
           <template v-if="wholeMark"><span class="files-tree-fold" :title="wholeMark.label" :data-testid="wholeMark.testid"><FileIcon class="files-tree-icon" :icon="wholeMark.icon ?? FOLDER" /></span><span class="files-tree-name">{{ row.folder.name }}</span></template>
+          <template v-else-if="sectionMark"><span class="files-tree-fold" :title="collapsed.has(row.path) ? S.unfold : S.fold" :data-testid="sectionMark.testid ?? `fold:${row.path}`"><FileIcon class="files-tree-icon" :icon="collapsed.has(row.path) ? SHUT : OPEN" /></span><span class="files-tree-name" :title="sectionMark.label">{{ folderName(row.folder) }}</span></template>
           <template v-else><span class="files-tree-fold" :title="collapsed.has(row.path) ? S.unfold : S.fold" :data-testid="`fold:${row.path}`" @click.stop="t.fold(row.path)"><DocIcon class="files-tree-icon" :icon="row.folder.text?.icon" :fallback="folderIcon(row.folder)" /></span><span class="files-tree-name" :title="row.folder.text ? tip(row.folder.text, []) : undefined" :data-testid="row.folder.text ? `folder-text:${row.path}` : undefined">{{ folderName(row.folder) }}</span></template>
           <span v-for="m in marksAfter" :key="m.label" class="files-tree-mark" :title="m.label" :data-testid="m.testid"><FileIcon v-if="m.icon" :icon="m.icon" /><span v-else-if="m.color" class="files-tree-mark-dot" :style="{ backgroundColor: m.color }" /></span>
           <template v-if="t.folderMarks.value.has(row.path)">
@@ -165,7 +174,7 @@ const fileRow = (f: TreeFile): DropAt => ({ folder: folderOf(f.path), row: { pat
       :tabindex="tabStop === row.path ? 0 : -1"
       :data-path="row.path"
       :style="lineAt"
-      :class="['files-tree-file', lineClass, around, { 'files-chosen': chosen.has(row.key), 'files-selected': selected === row.path, 'files-untyped': !row.file.type, 'files-untitled': untitled(row.file), 'files-drop-onto': onto === row.path, muted: marks.some((m) => m.muted) }]"
+      :class="['files-tree-file', lineClass, around, { 'files-after-section': t.afterSection(row.path), 'files-chosen': chosen.has(row.key), 'files-selected': selected === row.path, 'files-untyped': !row.file.type, 'files-untitled': untitled(row.file), 'files-drop-onto': onto === row.path, muted: marks.some((m) => m.muted) }]"
       @focus.self="t.focused(row.path)"
       @keydown="t.key"
       @contextmenu="t.contextMenu($event, row.path, 'file')"

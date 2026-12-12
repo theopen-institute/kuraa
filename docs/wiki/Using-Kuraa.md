@@ -202,7 +202,7 @@ Each feature is switched at one level, by where it is relevant and to whom
   *You* tab, the same on all your devices. A feature's page can set it otherwise for one workspace or on this device
   ([0657](../decisions/0657-a-persons-feature-set-otherwise-on-its-page.md)).
 - **The workspace.** A few are about how it is organised or what its documents hold for everyone (Document details,
-  Shapes, Document sets, Links, Annotations with Comments and Coding, Kuraa Khaani, Templates, Publish, the Editor):
+  Shapes, Document sets, Sections, Links, Annotations with Comments and Coding, Kuraa Khaani, Templates, Publish, the Editor):
   on or off for everyone in it, switched by whoever may change its settings, in the *Workspace* tab. With Comments
   or Coding off, a document that has comments or codings says how many under its title, with the way to their page
   in Settings. To read without comments yourself, the document's ⋯ menu has **Hide comments**, for every document in
@@ -491,10 +491,20 @@ and the other documents coded with them. **Depth** says how many links away it r
 it, and the local graph follows; the button at its top right shows the whole graph
 ([0572](../decisions/0572-the-graph.md)).
 
+## Sections
+
+A **section** gathers folders under a heading in the file tree: right-click a folder for **Make a section**, or choose
+**Create section…** on ＋'s menu (or a folder's) for a new one, by name. Its name is drawn as a heading in small
+capitals, and what is in it is listed under it at the heading's own indent rather than one step further in; click the
+heading to fold it away and again to unfold it (⌘-click shows the folder, as a folder's name does). It is still a
+folder: drag folders and documents into it, rename it, delete it. **No longer a section** on its menu makes it an
+ordinary folder again, nothing in it moved. A section is kept as a `.kuraa-section.yml` in its folder, so everyone in the
+workspace sees the same sections; whether one is folded is yours ([0684](../decisions/0684-sections.md)).
+
 ## Document sets
 
 A **document set** is a folder whose documents are seen as one: right-click a folder for **Make a
-document set**, or choose **Create document set…** on ＋'s menu for a new one, by name ([0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)). An ordinary folder's menu offers each kind (a document set, a templates folder, a Khaani project) together, after **Delete…**, and a folder that is one already offers only its way back to an ordinary folder ([0608](../decisions/0608-a-folder-of-a-kind-offered-its-way-back.md)). Clicked, it shows as a **List**: a row
+document set**, or choose **Create document set…** on ＋'s menu for a new one, by name ([0571](../decisions/0571-import-adds-any-file-and-create-in-plus.md)). An ordinary folder's menu offers each kind (a document set, a templates folder, a Khaani project, a section) together, after **Delete…**, and a folder that is one already offers only its way back to an ordinary folder ([0608](../decisions/0608-a-folder-of-a-kind-offered-its-way-back.md)). Clicked, it shows as a **List**: a row
 for each of its documents, with its title, its text below (an image by its description, and the images it has said
 first, as *2 images*; a - where there is nothing), and the set's columns, each a field of the
 documents' headers (a checkbox, text, a number, a date, a choice, tags), with a default for a document

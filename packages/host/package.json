@@ -87,6 +87,7 @@
     "@kuraa-writer/render-pandoc": "workspace:*",
     "@kuraa-writer/run-components": "workspace:*",
     "@kuraa-writer/search": "workspace:*",
+    "@kuraa-writer/sections": "workspace:*",
     "@kuraa-writer/sets": "workspace:*",
     "@kuraa-writer/subdocuments": "workspace:*",
     "@kuraa-writer/sync-git": "workspace:*",

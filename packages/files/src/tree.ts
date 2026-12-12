@@ -55,6 +55,38 @@ export function choose(order: readonly string[], chosen: readonly string[], anch
   return { chosen: order.slice(Math.min(a, b), Math.max(a, b) + 1), anchor: from };
 }
 
+/**
+ * How many sections a file or folder is in (0684): the folders above it that are sections (`section`), each of which
+ * lists what is in it at its own indent, as though it were beside it. Not the path itself.
+ */
+export function sectionsAbove(path: string, section: (folder: string) => boolean): number {
+  const parts = path.replace(/\/+$/, '').split('/');
+  let n = 0;
+  for (let i = 1; i < parts.length; i++) if (section(parts.slice(0, i).join('/'))) n++;
+  return n;
+}
+
+/**
+ * The rows just after a section ends (0684), each given room above it, as a heading has: what is in a section is listed
+ * at its heading's indent, so without it the row after its last would read as one more of it. Not a heading (which has
+ * its room already).
+ */
+export function afterSections(items: readonly TreeItem[], section: (folder: string) => boolean): Set<string> {
+  /** The sections a row is in, or is (a section folded is a section's end too). */
+  const within = (path: string) => {
+    const parts = path.split('/');
+    return parts.map((_, i) => parts.slice(0, i + 1).join('/')).filter(section);
+  };
+  const out = new Set<string>();
+  for (let i = 1; i < items.length; i++) {
+    const path = items[i]!.path;
+    if (items[i]!.folder && section(path)) continue;
+    const now = new Set(within(path));
+    if (within(items[i - 1]!.path).some((s) => !now.has(s))) out.add(path);
+  }
+  return out;
+}
+
 /** The rows the sidebar shows, top to bottom, each folder's in its order; nothing inside a closed folder, or one that is whole. */
 export function visibleItems(root: Folder, collapsed: ReadonlySet<string>, whole: (folder: string) => boolean = () => false, level = 1): TreeItem[] {
   const out: TreeItem[] = [];
@@ -179,6 +211,10 @@ export interface TreeContext {
   marksOf(path: string): FileMark[];
   /** The whole folder (0149: a document set, never opened in the tree) a path is in, if it is in one. */
   wholeFolderOf(path: string | null): string | null;
+  /** How many sections (0684: folders marked `section`) a path is in: its row drawn that many steps less indented. */
+  sectionsAbove(path: string): number;
+  /** Whether a row comes just after a section ends (0684), given room above it. */
+  afterSection(path: string): boolean;
   /** A file opened (0192): here, in a tab of its own, or beside. */
   open(path: string, how?: OpenIn): void;
   /** The rows chosen together (0150), by key (a folder's ending in `/`). */

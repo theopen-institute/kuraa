@@ -498,6 +498,12 @@ interface FileMark {
      * folder to list what is in it; clicked, the folder is shown.
      */
     whole?: boolean;
+    /**
+     * On a folder: the folder is a section of what is beside it (0684), not a container to go into: a heading over what is
+     * in it, which is listed under it as though it were beside it. Still a folder (dropped into, renamed, folded). A
+     * surface draws it as headings are drawn there; one that draws no headings, as a folder. @since kuraa.file-marks 1.1
+     */
+    section?: boolean;
     /** How the file stands with something outside the workspace (0417 §6). @since kuraa.file-marks 1.0 */
     state?: FileState;
     /** For tests. */
@@ -2240,7 +2246,7 @@ declare const POINTS: Readonly<{
     readonly 'editor.footer': "1.0";
     readonly 'shown.places': "1.0";
     readonly 'shown.view': "1.2";
-    readonly 'kuraa.file-marks': "1.0";
+    readonly 'kuraa.file-marks': "1.1";
     readonly 'shell.menus': "2.2";
     readonly 'shell.settings': "1.1";
     readonly 'shell.tabs': "2.0";

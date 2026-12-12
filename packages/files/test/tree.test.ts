@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import type { NavigationFile as TreeFile } from '@kuraa-writer/page-kit';
 import { buildTree } from '@kuraa-writer/feature-kit/workspace';
-import { choose, lineOf, openFolders, rowsOf, treeKey, visibleItems, type TreeItem } from '../src/tree.js';
+import { afterSections, choose, lineOf, openFolders, rowsOf, sectionsAbove, treeKey, visibleItems, type TreeItem } from '../src/tree.js';
 
 describe('rows chosen together (0150)', () => {
   const order = ['notes/', 'notes/x.md', 'a.md', 'b.md', 'c.md'];
@@ -103,5 +103,34 @@ describe('the file tree in an order of its own (0093)', () => {
   it('shows what a folder’s order does not name first, by name; then what it names, as it names it, files and folders together (0306)', () => {
     const orders = (f: string) => ({ '': ['c.md', 'notes', 'gone.md'], notes: ['x.md'] } as Record<string, string[]>)[f] ?? null;
     expect(visibleItems(buildTree(files, orders), new Set()).map((x) => x.path)).toEqual(['a.md', 'b.md', 'c.md', 'notes', 'notes/w.md', 'notes/x.md']);
+  });
+});
+
+describe('sections (0684)', () => {
+  const sections = new Set(['Sociology', 'Sociology/Papers']);
+  const section = (f: string) => sections.has(f);
+  it('counts the sections a row is in, not the row itself', () => {
+    expect(sectionsAbove('Sociology', section)).toBe(0);
+    expect(sectionsAbove('Sociology/', section)).toBe(0);
+    expect(sectionsAbove('Sociology/9699', section)).toBe(1);
+    expect(sectionsAbove('Sociology/Papers/p1.md', section)).toBe(2);
+    expect(sectionsAbove('Geography/9696/a.md', section)).toBe(0);
+  });
+  it('gives room to the row after a section ends, not to a heading, nor to what is still in it', () => {
+    const items: TreeItem[] = [
+      { path: 'Drama', folder: true, level: 1, expanded: true },
+      { path: 'Sociology', folder: true, level: 1, expanded: true },
+      { path: 'Sociology/9699', folder: true, level: 2, expanded: true },
+      { path: 'Sociology/9699/a.md', folder: false, level: 3, expanded: false },
+      { path: 'Sociology/Papers', folder: true, level: 2, expanded: true },
+      { path: 'Sociology/Papers/p1.md', folder: false, level: 3, expanded: false },
+      { path: 'Sociology/z.md', folder: false, level: 2, expanded: false },
+      { path: 'Maths', folder: true, level: 1, expanded: false },
+      { path: 'Other', folder: true, level: 1, expanded: false },
+    ];
+    expect([...afterSections(items, section)]).toEqual(['Sociology/z.md', 'Maths']);
+    // A section folded is its own end.
+    const folded = [items[1]!, items[7]!];
+    expect([...afterSections(folded, section)]).toEqual(['Maths']);
   });
 });

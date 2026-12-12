@@ -44,6 +44,7 @@
     "@kuraa-writer/read-aloud": "workspace:*",
     "@kuraa-writer/references": "workspace:*",
     "@kuraa-writer/search": "workspace:*",
+    "@kuraa-writer/sections": "workspace:*",
     "@kuraa-writer/sets": "workspace:*",
     "@kuraa-writer/shapes": "workspace:*",
     "@kuraa-writer/sidebar": "workspace:*",

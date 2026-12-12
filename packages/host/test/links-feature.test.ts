@@ -108,6 +108,32 @@ describe('Links: ids', () => {
     expect(git(dir, 'show', `${first}:drafts/harbour.md`)).toContain(`kuraa-document-id: ${id}`);
   });
 
+  it('makes no file for a draft with nothing written in it, its id and an emptied title not; a document left empty deleted only when asked to (0682)', async () => {
+    const { room } = (await (await api(`/api/rooms?path=${encodeURIComponent('drafts/empty.md')}&draft=1`)).json()) as { room: string };
+    const c = connectHeadless({ url: running.url.replace(/^http/, 'ws') + '/collab', room, token: running.token, user: ANA, schema: pandocMarkdown.schema });
+    clients.push(c);
+    await c.ready;
+    const id = ID_LINE.exec(pandocMarkdown.serialize(c.read()))?.[1];
+    expect(id).toBeTruthy();
+    // A title typed and taken away again (its field left empty), the text an empty paragraph: still no file.
+    c.write(pandocMarkdown.parse(`---\ntitle: ""\nkuraa-document-id: ${id}\n---\n\n`).doc);
+    await new Promise((r) => setTimeout(r, 600));
+    expect(existsSync(join(dir, 'drafts/empty.md'))).toBe(false);
+    // Asked to delete it if nothing is written: there is nothing to delete.
+    expect(await (await api(`/api/files?path=${encodeURIComponent('drafts/empty.md')}&unwritten=1`, { method: 'DELETE' })).json()).toMatchObject({ commit: null, kept: false });
+    // Written in: made. Then emptied again: kept while something is written, deleted, and committed so, once nothing is.
+    c.write(pandocMarkdown.parse(`---\nkuraa-document-id: ${id}\n---\n\nA word.\n`).doc);
+    await until(async () => (existsSync(join(dir, 'drafts/empty.md')) ? read('drafts/empty.md') : ''), (t) => t.includes('A word.'), 'the file made');
+    expect(await (await api(`/api/files?path=${encodeURIComponent('drafts/empty.md')}&unwritten=1`, { method: 'DELETE' })).json()).toMatchObject({ commit: null, kept: true });
+    expect(existsSync(join(dir, 'drafts/empty.md'))).toBe(true);
+    c.write(pandocMarkdown.parse(`---\nkuraa-document-id: ${id}\n---\n\n`).doc);
+    // (Asked again until the room has the emptied text: it is kept while it has the word.)
+    const unwritten = async () => (await (await api(`/api/files?path=${encodeURIComponent('drafts/empty.md')}&unwritten=1`, { method: 'DELETE' })).json()) as { commit: string | null };
+    await until(unwritten, (r) => r.commit !== null, 'deleted once nothing is written');
+    expect(existsSync(join(dir, 'drafts/empty.md'))).toBe(false);
+    expect(git(dir, 'log', '-1', '--format=%s', '--', 'drafts/empty.md')).toBe('Delete drafts/empty.md (nothing written in it)');
+  });
+
   it('keeps the id a document comes with, unless another document has it already: a copy is given its own', async () => {
     await make('moved-in.md', '---\ntitle: From elsewhere\nkuraa-document-id: zz99yy88\n---\n');
     expect(read('moved-in.md')).toContain('kuraa-document-id: zz99yy88');

@@ -543,6 +543,29 @@ test('nothing open is a blank document: untouched, never written; written in, a 
   await expect(untitledRows).toHaveCount(before);
 });
 
+test('a new document written in and emptied again is taken away when it is left (0682)', async ({ page }) => {
+  await openApp(page);
+  await expect(page.locator('[role="treeitem"]').first()).toBeVisible();
+  const current = page.locator('[role="treeitem"][aria-current="page"]');
+  const editor = page.getByTestId('editor');
+
+  // ＋: the cursor in its text. A letter typed makes its file; taken away again, nothing is written in it.
+  await page.getByRole('button', { name: 'New document', exact: true }).click();
+  await expect(editor).toBeFocused();
+  await page.keyboard.type('x');
+  await expect(current).toHaveAttribute('data-path', /^untitled-\d{8}t\d{4}z-[a-z0-9]{5}(-\d+)?\.md$/);
+  const made = (await current.getAttribute('data-path'))!;
+  await expect.poll(() => existsSync(join(E2E.dir, made))).toBe(true);
+  await page.keyboard.press('Backspace');
+  await expect.poll(() => (existsSync(join(E2E.dir, made)) ? withoutId(readFileSync(join(E2E.dir, made), 'utf8')) : 'x')).not.toContain('x');
+
+  // Left: taken away, the deletion committed, no row left for it.
+  await page.getByTestId('tree-space').click();
+  await expect.poll(() => existsSync(join(E2E.dir, made))).toBe(false);
+  expect(lastCommitOn(made)).toBe(`Delete ${made} (nothing written in it)`);
+  await expect(page.locator(`[role="treeitem"][data-path="${made}"]`)).toHaveCount(0);
+});
+
 test('a blank document that opens late leaves the cursor where the person has gone meanwhile (0139)', async ({ page }) => {
   const stamp = Date.now().toString(36);
   // The live editing held back: the blank document opens only once it is let through.

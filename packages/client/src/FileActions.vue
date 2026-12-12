@@ -317,7 +317,7 @@ watch(() => [props.selected, props.files, props.shown] as const, ([selected, fil
   if (left) {
     if (shown.has(left.path)) aside.set(left.path, left.api);
     else if (left.title && paths.value.includes(left.path)) void nameAfterTitle(left);
-    else waiting.set(left.path, { api: left.api, at: Date.now() });
+    else leftUntitled(left.path, left.api);
   }
   // Those still shown in another pane: followed again if worked in, left once no pane shows them.
   for (const [path, api] of aside) {
@@ -327,7 +327,7 @@ watch(() => [props.selected, props.files, props.shown] as const, ([selected, fil
       const listed = files.find((f) => f.path === path);
       const title = listed && 'title' in listed ? listed.title : null;
       if (title) void nameAfterTitle({ path, title, api });
-      else waiting.set(path, { api, at: Date.now() });
+      else leftUntitled(path, api);
     }
   }
   // Those left before the list had them with their title: named once it has, unless opened again (then followed as
@@ -342,6 +342,19 @@ watch(() => [props.selected, props.files, props.shown] as const, ([selected, fil
     }
   }
 });
+
+/**
+ * A new document left with no title the list knows of: named once the list has one (one typed just before it was left);
+ * taken away, if it was made and nothing is written in it (0682: a title typed and taken away again, its text emptied),
+ * as the host finds it, its live text too: it says when something is, and then it is kept.
+ */
+function leftUntitled(path: string, api: HostApi) {
+  waiting.set(path, { api, at: Date.now() });
+  if (!paths.value.includes(path)) return;
+  void api.deleteIfUnwritten(path).then((r) => {
+    if (r.commit !== null) waiting.delete(path);
+  }, () => undefined);
+}
 
 /**
  * The names new documents are being given, until the file list has them: two left about the same time with one title

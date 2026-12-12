@@ -26,6 +26,7 @@ import { HttpError, NotAllowed } from './errors.js';
 import { hasGitProgram } from './repositoryLibgit.js';
 import { renameOver } from './files.js';
 import { checkPortable, commitRestored, deleteFile, lexists, renameFile } from './file-moves.js';
+import { nothingWritten } from './nothing-written.js';
 import { renderRoutes } from './render-routes.js';
 import { toolRoutes } from './tool-routes.js';
 import { credentialRoutes } from './credential-routes.js';
@@ -522,7 +523,21 @@ const fileRoutes: Route[] = [
   }),
 
   route('DELETE', '/api/files', async ({ host, res, q }) => {
-    const path = host.relPath(query(PathIn, q).path, { link: 'self' });
+    const asked = query(PathIn.extend({ unwritten: z.literal('1').optional().catch(undefined) }), q);
+    const path = host.relPath(asked.path, { link: 'self' });
+    // Only where nothing is written in it (0682: a document New file made, left empty): kept, said so, where something
+    // is, or it cannot be told; nothing done where it was never made.
+    if (asked.unwritten) {
+      const abs = host.resolvePath(path, { link: 'self' });
+      // Never made (a draft, its room open still): nothing to delete.
+      if (!lexists(abs)) return send(res, 200, { path, commit: null, undo: null, kept: false });
+      const type = host.typeFor(path);
+      const text = (await host.liveTextOf(path).catch(() => undefined)) ?? (await readFile(abs, 'utf8').catch(() => null));
+      if (text === null) return send(res, 200, { path, commit: null, undo: null, kept: true });
+      if (!type || !nothingWritten(type, text, (await host.features.draftText(path)) ?? '')) return send(res, 200, { path, commit: null, undo: null, kept: true });
+      const { commit, undo } = await deleteFile(host, path, { message: `Delete ${path} (nothing written in it)` });
+      return send(res, 200, { path, commit, undo });
+    }
     // As the file tree deletes, so a feature's part (0465): file-moves.ts.
     const { commit, undo } = await deleteFile(host, path);
     send(res, 200, { path, commit, undo });

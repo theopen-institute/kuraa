@@ -194,6 +194,18 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
     treeShown = ++treeAsked;
   }
 
+  /**
+   * A file or folder being deleted, gone from the list at once, as a move is shown (above): a large folder took the host
+   * seconds on a phone, and stayed meanwhile as if the delete had not been asked. Where it fails, the list as the host
+   * has it again (FileActions says why, and asks for it).
+   */
+  function removedAtOnce(path: string) {
+    path = path.replace(/\/+$/, '');
+    const gone = (p: string) => p === path || p.startsWith(`${path}/`);
+    files.value = files.value.filter((f) => !gone(f.path));
+    treeShown = ++treeAsked;
+  }
+
   state.give({ refreshTree, layoutRestored });
-  return { refreshTree, layoutRestored, treeSoon, shownDrawn, movedAtOnce };
+  return { refreshTree, layoutRestored, treeSoon, shownDrawn, movedAtOnce, removedAtOnce };
 }

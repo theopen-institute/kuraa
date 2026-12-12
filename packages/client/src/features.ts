@@ -277,18 +277,76 @@ export class FeatureContexts {
 
 /** Which features for you and for this device are switched on or off (0417 §10, featureScopes.ts), by id. */
 export interface FeatureChoices {
+  /** A person's features as you switched them: your default, everywhere (0657). */
   person: Readonly<Record<string, boolean>>;
   device: Readonly<Record<string, boolean>>;
+  /** A person's features set otherwise for the open workspace (0657), over your default. */
+  workspace?: Readonly<Record<string, boolean>>;
+  /** A person's features set otherwise on this device (0657), over the workspace's and your default. */
+  here?: Readonly<Record<string, boolean>>;
 }
 export const NO_CHOICES: FeatureChoices = { person: {}, device: {} };
 
 /**
- * Whether a feature is on by its scope's choice (0417 §10): a workspace's always (the host has said); a person's or a
- * device's as switched for you or for this device, else as its manifest's `onByDefault` says.
+ * Whether a feature is on by its scope's choice (0417 §10): a workspace's always (the host has said); a device's as
+ * switched for this device; a person's as set on this device, else for the open workspace, else as your default (0657);
+ * else as its manifest's `onByDefault` says.
  */
 export function chosenOn(status: Pick<FeatureStatus, 'id' | 'scope' | 'onByDefault'>, choices: FeatureChoices): boolean {
   const scope = status.scope ?? 'workspace';
-  return scope === 'workspace' || (choices[scope][status.id] ?? status.onByDefault === true);
+  if (scope === 'workspace') return true;
+  if (scope === 'person') return choices.here?.[status.id] ?? choices.workspace?.[status.id] ?? defaultOn(status, choices);
+  return choices.device[status.id] ?? status.onByDefault === true;
+}
+
+/** A person's feature as your default has it (0657): the switch in Settings › Components' list, before any exception. */
+export const defaultOn = (status: Pick<FeatureStatus, 'id' | 'onByDefault'>, choices: FeatureChoices): boolean => choices.person[status.id] ?? status.onByDefault === true;
+
+/** Exceptions to a person's default (0657): by workspace (its id where it syncs, else its id on this hub's list), each feature on or off. */
+export type PersonExceptions = Readonly<Record<string, Readonly<Record<string, boolean>>>>;
+
+/**
+ * Settings' view of a person's exceptions (0657): the workspaces of this hub to offer one for, by their key among them;
+ * yours for each workspace and this device's; and setting one (true, false) or giving it up (null).
+ */
+export interface PersonExceptionsView {
+  workspaces: { key: string; name: string }[];
+  in: PersonExceptions;
+  here: Readonly<Record<string, boolean>>;
+  setIn: (workspace: string, id: string, on: boolean | null) => void;
+  setHere: (id: string, on: boolean | null) => void;
+}
+
+/** How a workspace is named among the exceptions: its own id where it syncs, the same on every device; else its id on this hub's list. */
+export const exceptionKey = (w: { id: string; workspace?: string }): string => w.workspace ?? w.id;
+
+/** The exceptions as kept: each workspace's switches, those not a switch passed over, an empty one dropped. */
+export function exceptionsOf(v: unknown): PersonExceptions {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
+  const out: Record<string, Record<string, boolean>> = {};
+  for (const [ws, m] of Object.entries(v)) {
+    if (!m || typeof m !== 'object' || Array.isArray(m)) continue;
+    const switches = Object.fromEntries(Object.entries(m).filter(([, on]) => typeof on === 'boolean')) as Record<string, boolean>;
+    if (Object.keys(switches).length) out[ws] = switches;
+  }
+  return out;
+}
+
+/** The exceptions with one workspace's switch for a feature set (true, false) or given up (null). */
+export function withException(all: PersonExceptions, workspace: string, id: string, on: boolean | null): PersonExceptions {
+  const m = { ...all[workspace] };
+  if (on === null) delete m[id];
+  else m[id] = on;
+  const next = { ...all, [workspace]: m };
+  if (!Object.keys(m).length) delete next[workspace];
+  return next;
+}
+
+/** The exceptions without any for a feature: your default switched, it is that everywhere (0657). */
+export function withoutExceptions(all: PersonExceptions, id: string): PersonExceptions {
+  let next = all;
+  for (const ws of Object.keys(all)) if (id in all[ws]!) next = withException(next, ws, id, null);
+  return next;
 }
 
 /**

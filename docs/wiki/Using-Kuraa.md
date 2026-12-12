@@ -199,7 +199,8 @@ Each feature is switched at one level, by where it is relevant and to whom
 
 - **You.** Most are ways of seeing and working that nobody else notices (Composition mode, Corkboard and outline,
   Search, Preview, Running code, the theme editor…): on or off for you in every workspace, in Settings › Components'
-  *You* tab, the same on all your devices or (**This device**) only here.
+  *You* tab, the same on all your devices. A feature's page can set it otherwise for one workspace or on this device
+  ([0657](../decisions/0657-a-persons-feature-set-otherwise-on-its-page.md)).
 - **The workspace.** A few are about how it is organised or what its documents hold for everyone (Document details,
   Shapes, Document sets, Links, Annotations with Comments and Coding, Kuraa Khaani, Templates, Publish, the Editor):
   on or off for everyone in it, switched by whoever may change its settings, in the *Workspace* tab.
@@ -212,16 +213,17 @@ Each feature is switched at one level, by where it is relevant and to whom
 
 Settings › Components has a tab for each level a feature is switched at, **You**, **Workspace** and **Device**
 ([0614](../decisions/0614-components-in-tabs-by-level.md)), each feature in the one where its switch is; it opens at
-You, and a tab with something that needs attention says how many. Under each tab, a line says whose its switches are,
-then each group is a card of its own, its name and how many as its heading, folded and unfolded from there
+You, and a tab with something that needs attention says how many; whose each tab's switches are is behind the (?)
+at the head of the list ([0657](../decisions/0657-a-persons-feature-set-otherwise-on-its-page.md)). Under each tab, each
+group is a card of its own, its name and how many as its heading, folded and unfolded from there
 ([0610](../decisions/0610-components-list-in-cards-and-groups.md)):
 
 - **You**: grouped by what each does for you (Writing, Organising, Research, Code and rendering, Reading aloud,
   Bringing in and sending out, Devices and copies); then **Document formats**, each with formatting as you type, and
   the blocks no feature brings; the app's own (Sidebar, File tree, the theme editor) last, folded until opened
   ([0585](../decisions/0585-components-listed-by-what-they-are.md), step 4);
-- **Workspace**: the open workspace's (Writing, Organising, Research, Bringing in and sending out, The app itself), with
-  how many of its features are on, and first any it has on that this host lacks;
+- **Workspace**: the open workspace's (Writing, Organising, Research, Bringing in and sending out, The app itself), and
+  first any it has on that this host lacks;
 - **Device**: the device's (Code and rendering, The system), then the downloads no component gives and, for whoever
   runs the host, components added from elsewhere.
 
@@ -247,6 +249,15 @@ its switch, or who decides it where you may not change it), its settings for the
 it, what it gives to running code, and its downloads ([0585](../decisions/0585-components-listed-by-what-they-are.md),
 steps 2 and 3). A device's feature's settings for the device stay in Settings › Host, its page leading there. Whether
 code in documents runs at all, and where, is on **Running code**'s page, for the host's owner.
+
+### A feature of yours, set otherwise in some places
+
+A feature of yours has one switch in the list: your default, the same in every workspace and on all your devices. Its
+page has it too, and under it, **Except**: *On this device*, and *In* each workspace on this device, each **Default**,
+**On** or **Off** ([0657](../decisions/0657-a-persons-feature-set-otherwise-on-its-page.md)). Set for a workspace, it
+follows you to your other devices; set on this device, it stays here. This device's choice comes first, then the
+workspace's, then your default. Where any is set, the switch in the list shows as mixed; switching it there sets the
+feature the same everywhere again, the exceptions given up.
 
 ### Your keys for a component
 

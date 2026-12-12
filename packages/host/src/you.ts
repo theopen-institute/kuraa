@@ -25,6 +25,11 @@ export interface YouSettings {
    * its manifest's `onByDefault` says. One setting, the later change winning whole.
    */
   personFeatures?: Record<string, boolean>;
+  /**
+   * Exceptions to `personFeatures` (0657): by workspace (its own id where it syncs, else its id on the list of the hub
+   * that set it), each feature switched on or off there whatever the default. One setting, the later change winning whole.
+   */
+  personFeaturesIn?: Record<string, Record<string, boolean>>;
   /** The formatting bar over the text, on a computer (0396): shown (absent: shown). */
   formatBar?: boolean;
   /**
@@ -154,6 +159,17 @@ const shortcuts = (v: unknown): Record<string, string> | undefined =>
 /** Features switched on or off (0417 §10): each a feature's id and true or false; the rest passed over. */
 const switched = (v: unknown): Record<string, boolean> | undefined => (isObject(v) ? Object.fromEntries(Object.entries(v).filter(([id, on]) => FEATURE_ID.test(id) && typeof on === 'boolean')) as Record<string, boolean> : undefined);
 
+/** Exceptions to a person's features (0657): by workspace id (at most 200 characters, 500 of them), each workspace's switches; one with none dropped. */
+const switchedIn = (v: unknown): Record<string, Record<string, boolean>> | undefined => {
+  if (!isObject(v)) return undefined;
+  const out: Record<string, Record<string, boolean>> = {};
+  for (const [ws, m] of Object.entries(v).slice(0, 500)) {
+    const on = ws && ws.length <= 200 ? switched(m) : undefined;
+    if (on && Object.keys(on).length) out[ws] = on;
+  }
+  return out;
+};
+
 /** The theme you chose: a host's, one of your own or one that comes with the app (0558), with the theme then; or the app's own. */
 export type ThemeSetting = { from: 'host' | 'own' | 'kuraa'; id: string; theme: Theme } | { from: 'app' };
 const themeSetting = (v: unknown): ThemeSetting | undefined => {
@@ -172,6 +188,7 @@ const CHECKS: { [K in Exclude<keyof YouSettings, 'features'>]-?: (v: unknown) =>
   editorsOff: strings,
   featuresHidden: strings,
   personFeatures: switched,
+  personFeaturesIn: switchedIn,
   keyNames,
   browserSeats,
   identityHolder: (v) => (isHexKey(v) ? v : undefined),

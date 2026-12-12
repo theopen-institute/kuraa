@@ -366,6 +366,8 @@ export class PeerNode {
       myKey: () => this.myKey,
       workspace: () => this.ws.id,
       can: (device, cap) => this.can(device, cap),
+      signingKeyNow: () => this.signingKeyNow(),
+      log: (m) => this.log(m),
       logUnlessClosing: (e) => this.logUnlessClosing(e),
     });
     // What this device says to another, and what saying it reaches of this node.
@@ -438,7 +440,7 @@ export class PeerNode {
       joining: () => !!this.o.joining,
       identity: this.identity,
       signingKeyNow: () => this.signingKeyNow(),
-      log: (m) => this.o.log(m),
+      log: (m) => this.log(m),
       logUnlessClosing: (e) => this.logUnlessClosing(e),
       membersChanged: () => this.membersChanged(),
       sayOnLan: () => this.lan?.say(true),
@@ -1281,6 +1283,11 @@ export class PeerNode {
   }
 
   /** Something that went wrong in the background, logged; not once this device is closing (what it worked on may be gone). */
+  /** Said in the log, as the node says what it does. */
+  log(m: string): void {
+    this.o.log(m);
+  }
+
   private logUnlessClosing(e: Error): void {
     if (!this.closing) this.o.log(`peers: ${e.message}`);
   }

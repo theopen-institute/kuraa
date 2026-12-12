@@ -109,6 +109,9 @@
 /* Over the picture's edges, past the room beside it. */
 .format-pandoc-image-handle-left { left: -2px; }
 .format-pandoc-image-handle-right { right: -2px; }
+/* On a touch screen a finger's width to land on (44px, 0318), the handle drawn as it is: an 8px one was missed, and
+   the finger scrolled the page instead. */
+@media (pointer: coarse) { .format-pandoc-image-handle::before { content: ''; position: absolute; inset: -8px -18px; } }
 .ProseMirror-focused .format-pandoc-image.ProseMirror-selectednode .format-pandoc-image-handle, .format-pandoc-image.format-pandoc-image-resizing .format-pandoc-image-handle { display: block; }
 .format-pandoc-image-bar { display: none; position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); z-index: 3; align-items: center; gap: var(--sp-2); padding: var(--sp-3); white-space: nowrap; text-indent: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-7); box-shadow: 0 4px 14px rgb(0 0 0 / 0.14); font: 12px var(--font); font-variation-settings: var(--font-axes); line-height: 1; }
 .ProseMirror-focused .format-pandoc-image.ProseMirror-selectednode:not(.format-pandoc-image-resizing) .format-pandoc-image-bar { display: flex; }

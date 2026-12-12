@@ -10,6 +10,7 @@ import type { CredentialView, HostApi } from './api.js';
 import { askConfirm } from './ask.js';
 import ErrorBanner from './ErrorBanner.vue';
 import { S } from './strings.js';
+import HelpTip from './HelpTip.vue';
 import { CREDENTIALS_CHANGED } from './workspaceFiles.js';
 import { opensHere, sharedCredential } from './openedYours.js';
 
@@ -77,7 +78,8 @@ async function remove() {
       <p class="muted components-note" data-testid="credential-not-on-server">{{ S.credentials.notOnServer(shown.componentLabel) }}</p>
     </template>
     <template v-else-if="canConnect">
-      <h4>{{ S.credentials.yours(shown.site ?? shown.componentLabel, shown.credential.label) }}</h4>
+      <!-- Where it is kept, behind a (?) beside its name (0657). -->
+      <h4>{{ S.credentials.yours(shown.site ?? shown.componentLabel, shown.credential.label) }}<HelpTip :about="shown.credential.label"><span data-testid="credential-about">{{ onServer ? S.credentials.aboutOnServer : S.credentials.about }}</span></HelpTip></h4>
       <template v-if="shown.account">
         <p data-testid="credential-account">{{ S.credentials.kept(shown.account.name) }}<template v-if="shown.account.limits"> {{ shown.account.limits }}</template></p>
         <button type="button" :disabled="!!busy" data-testid="credential-remove" @click="remove">{{ S.credentials.remove(shown.credential.label) }}</button>
@@ -130,7 +132,6 @@ async function remove() {
         </form>
         <p v-if="shown.credential.help" class="muted components-note">{{ shown.credential.help }}</p>
       </template>
-      <p class="muted components-note" data-testid="credential-about">{{ onServer ? S.credentials.aboutOnServer : S.credentials.about }}</p>
     </template>
     <p v-else class="muted components-note">{{ S.credentials.notHere }}</p>
     <ErrorBanner v-if="error" :error="error" inline />

@@ -299,11 +299,13 @@ export class Inviting {
     // Made by a person's device in the workspace (0099: not a server's, which makes none), the latest 32: every member
     // announces each, so a device that made thousands would have them all announce thousands.
     const policy = await this.ctx.policy();
-    const { in: inside } = await this.ctx.devices();
+    const { in: inside, out } = await this.ctx.devices();
     const self = (await this.ctx.deviceKey()).publicKey.toString('hex');
     const made = (await this.ctx.records())
       .filter((r) => r.kind === 'link' && r.workspace === ws?.id && !!r.topic && !revoked.has(r.subject) && !(r.expires && r.expires <= now))
-      .filter((r) => !policy.founded || r.by === self || (inside.has(r.by) && !policy.isServer(inside.get(r.by)!.person)))
+      // Not a device's out of the workspace (0659): it may still know a link's topic, but a link of its own lets no one
+      // in (checkLink), and announced here it would only lead whoever has it to the others; so too where there is no policy.
+      .filter((r) => r.by === self || (policy.founded ? inside.has(r.by) && !policy.isServer(inside.get(r.by)!.person) : !out.has(r.by)))
       .sort((a, b) => b.at - a.at)
       .slice(0, MAX_LINK_TOPICS);
     for (const r of made) {

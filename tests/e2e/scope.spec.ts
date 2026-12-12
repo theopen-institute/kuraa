@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SettingsStore, startHost, startHub } from '../../packages/host/test/kuraa-host.js';
 import { standardFeatures, standardManifests } from '../../packages/features/src/index.js';
-import { componentsTab, openSettings, unfoldAppsOwn } from './settings.js';
+import { componentsTab, openComponents, openSettings, unfoldAppsOwn } from './settings.js';
 import { openYourSettings } from './sidebar.js';
 
 const STATIC = fileURLToPath(new URL('../../apps/web/dist', import.meta.url));
@@ -149,6 +149,56 @@ test('a person’s feature with no workspace open: the theme editor offered in S
     // A theme is opened from a file alone (0566): no Edit….
     await expect(page.getByTestId('settings-theme').getByTestId('theme-from-file')).toBeVisible();
     await expect(page.getByTestId('settings-theme').getByTestId('theme-edit-copy')).toHaveCount(0);
+  } finally {
+    await hub.close();
+  }
+});
+
+test('a person’s feature set otherwise for one workspace or on this device, on its page; the list’s switch sets it everywhere again (0657)', async ({ page }) => {
+  const hub = await ownHub();
+  try {
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
+    await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
+    await openComponents(page);
+    const list = page.getByTestId('feature-person-composition');
+    await expect(list).toBeChecked();
+    // On its page, its exceptions under your default: off in Notes, so not in use here (its settings not drawn).
+    await page.getByTestId('open-component-composition').click();
+    const composition = page.getByTestId('component-page:composition');
+    await expect(composition.getByTestId('feature-you-composition')).toBeVisible();
+    const inNotes = composition.getByTestId('exception-in-composition').locator('select');
+    await inNotes.selectOption('off');
+    await expect(composition.getByTestId('feature-you-composition')).toHaveCount(0);
+    await expect(composition.getByTestId('page-level-you').locator('input')).toHaveJSProperty('indeterminate', true);
+    // In the list, your default still on, mixed.
+    await page.getByTestId('subpanel-back').click();
+    await expect(list).toBeChecked();
+    await expect(list).toHaveJSProperty('indeterminate', true);
+
+    // Kept with your settings: so after a reload.
+    await page.reload();
+    await expect(page.getByTestId('workspace-name')).toHaveText('Notes');
+    await openComponents(page);
+    await expect(list).toHaveJSProperty('indeterminate', true);
+    await page.getByTestId('open-component-composition').click();
+    await expect(inNotes).toHaveValue('off');
+
+    // The list's switch sets it the same everywhere: the exception given up.
+    await page.getByTestId('subpanel-back').click();
+    await list.uncheck();
+    await list.check();
+    await expect(list).toHaveJSProperty('indeterminate', false);
+    await page.getByTestId('open-component-composition').click();
+    await expect(inNotes).toHaveValue('default');
+    await expect(composition.getByTestId('feature-you-composition')).toBeVisible();
+
+    // Off on this device: this device's choice, before the workspace's.
+    const here = composition.getByTestId('exception-here-composition').locator('select');
+    await inNotes.selectOption('on');
+    await here.selectOption('off');
+    await expect(composition.getByTestId('feature-you-composition')).toHaveCount(0);
+    await here.selectOption('default');
+    await expect(composition.getByTestId('feature-you-composition')).toBeVisible();
   } finally {
     await hub.close();
   }

@@ -105,11 +105,10 @@ const dropClass = (id: string) => (dropAt.value?.id === id ? `workspace-drop-${d
 <template>
   <fieldset v-if="listed || $slots.default" class="pref-group you-setting" data-testid="settings-workspace-keys">
     <legend>
-      {{ S.workspaceKeys.legend }}<HelpTip :text="S.workspaceKeys.about" :about="S.workspaceKeys.legend" />
+      {{ S.workspaceKeys.legend }}<HelpTip :text="`${S.workspaceKeys.intro} ${S.workspaceKeys.about}`" :about="S.workspaceKeys.legend" />
       <DeviceOverride v-if="here && listed" setting="workspaceOrder" :overrides="here" part="offer" offered />
     </legend>
     <template v-if="wk && listed">
-    <p class="muted">{{ S.workspaceKeys.intro }}</p>
     <ul v-rows class="workspace-order" :aria-label="S.workspaceKeys.order">
       <li
         v-for="(w, i) in wk.workspaces.value"

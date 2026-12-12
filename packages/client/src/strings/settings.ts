@@ -121,9 +121,6 @@ export const settingsStrings = {
     hostScope: 'Applies to this computer, whoever uses it, in every workspace on it.',
     hostElsewhere: 'This device’s features are changed here. The host’s settings apply to everyone using it; only whoever runs it can change them.',
     hostHelp: 'This device’s features (its menu bar, pop-up menus, taps and notifications) are on or off for this device only. The host is what keeps your workspaces, syncs them and runs code: in the Kuraa app, Kuraa on this computer; in a browser, the server it is signed in to.',
-    /** Settings › Components (0095): every component, switched for the host, the workspace and you. */
-    componentsScope: 'What the app can do, and where each part is on.',
-    componentsElsewhere: 'What the app can do, and where each part is on.',
     /** Beneath Host in the list: whose it is. */
     thisComputer: 'This computer',
     elsewhere: 'Shown only',
@@ -260,16 +257,10 @@ export const settingsStrings = {
       workspace: 'Workspace',
       workspaceWho: 'everyone in it',
       workspaceAbout: 'On for everyone in the open workspace.',
-      you: 'You',
-      youWho: 'this browser',
-      youAbout: 'On for you only, in every workspace, on this device. Nobody else sees a difference.',
       editing: 'Formatting',
       editingWho: 'as you type',
       editingAbout: 'Formatting as you type, on this device. Off, you edit the file’s text as written.',
-      /** Where your settings follow you (0205), and where a kind of them is set differently on this device (0241). */
-      youWhoKept: 'your devices',
-      youWhoHere: 'this device',
-      youAboutKept: 'On for you only, in every workspace, on all your devices. Nobody else sees a difference.',
+      /** Where your settings follow you (0205). */
       editingAboutKept: 'Formatting as you type, on all your devices. Off, you edit the file’s text as written.',
       notHere: 'Not switched at this level',
     },
@@ -295,9 +286,9 @@ export const settingsStrings = {
       owner
         ? `Written for version ${version} of ${owner}’s ${point.slice(point.indexOf('.') + 1)}, which this ${owner} does not offer (it offers ${list(offered.map(String))}): not used.`
         : `Adds to ${point}, which no component here offers: not used.`,
-    featureSettingsFor: (workspace: string) => `For ${workspace}: everyone in it.`,
-    featureSettingsYou: 'For you alone, on this device.',
-    featureSettingsYouKept: 'For you alone, on every device of yours.',
+    featureSettingsFor: (workspace: string) => `For everyone in ${quote(workspace)}`,
+    featureSettingsYou: 'For you, on this device',
+    featureSettingsYouKept: 'For you, on all your devices',
     /** A component's page (0585, step 2): everything about it, each level it is switched at with who decides. */
     page: {
       open: (label: string) => `${label}: where it is on, and its settings`,
@@ -308,10 +299,22 @@ export const settingsStrings = {
       keys: 'Your keys',
       thisComputer: 'On this computer',
       noLevel: 'Nothing switches it: it is on wherever this host has it.',
-      everyWorkspace: 'in every workspace',
       thisDevice: 'This device',
       thisDeviceWho: 'here only',
       setByWorkspace: (workspace: string) => `Set by whoever may change “${workspace}”’s settings.`,
+      /**
+       * A person's feature (0657): your default, the list's switch; and its exceptions, for this device and for each
+       * workspace here, each a choice of the default, on or off.
+       */
+      onForYou: 'On for you',
+      except: 'Except',
+      exceptAbout: 'Set it otherwise on this device, or in one workspace. This device’s choice comes first, then the workspace’s. Switching it in the list sets it the same everywhere again.',
+      asDefault: (on: boolean) => `Default (${on ? 'on' : 'off'})`,
+      on: 'On',
+      off: 'Off',
+      exceptionLabel: (feature: string, where: string) => `${feature} in ${where}`,
+      onThisDevice: 'On this device',
+      inWorkspace: (name: string) => `In “${name}”`,
       notInUse: 'Any settings it has show here once it is on.',
       deviceSettings: 'Its settings for this device are in Settings › Host.',
       toHost: 'Host ›',
@@ -322,11 +325,16 @@ export const settingsStrings = {
      * count at the head, pressed, shows only what keeps from working here.
      */
     parts: {
-      deviceAbout: 'On or off for this device only: what it uses of the computer. Their settings for it are in Settings › Host.',
-      workspaceAboutIn: (name: string) => `On for everyone in “${name}” or for nobody: what its documents carry and how they hang together. Set by whoever may change its settings.`,
+      /** The (?) beside the count at the list's head (0657): whose each tab's switches are, in place of a line under each. */
+      youAbout: 'You: on or off for you, in every workspace. A feature’s page can set it otherwise for one workspace or this device.',
+      deviceAbout: 'Device: on or off for this device only. Their settings are in Settings › Host.',
+      workspaceAboutIn: (name: string) => `Workspace: on for everyone in “${name}” or for nobody, set by whoever may change its settings.`,
+      workspaceAboutNone: 'Workspace: on for everyone in the open workspace or for nobody.',
       missing: 'On for the workspace, not on this host',
       attention: 'Needs attention',
       attentionAbout: 'Each of these keeps from working here, and says why.',
+      /** A person's feature set otherwise somewhere (0657): its switch in the list, mixed. */
+      mixed: (label: string) => `${label}: set otherwise in some places. Its page says where; switching it here sets it the same everywhere.`,
       attentionCount: (n: number) => `${n} need${n === 1 ? 's' : ''} attention`,
       showAll: 'Show all',
     },
@@ -361,7 +369,7 @@ export const settingsStrings = {
     deviceChoice: {
       default: 'Default',
       here: 'This device',
-      items: { formats: 'Formatting as you type', features: 'Which features are on for you' } as Record<'formats' | 'features', string>,
+      items: { formats: 'Formatting as you type' } as Record<'formats', string>,
       label: (what: string) => `${what}: Default or This device`,
       about: 'Default: the same on all your devices. This device: a change made here stays here. Set back to Default, this device takes your other devices’ choices.',
     },
@@ -417,7 +425,6 @@ export const settingsStrings = {
     },
     credentialYours: (name: string) => `Added: ${name}.`,
     credentialNone: 'Not added yet.',
-    onOf: (on: number, all: number) => `${on} of ${all} on`,
     /** Shown to whoever may not change the host's settings. */
     setBy: 'Whoever runs the host decides which components it has, and what it lets code do.',
     /** Shown to its owner. */

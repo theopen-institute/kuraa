@@ -365,7 +365,7 @@ export interface HostOptions {
    * Your settings as the hub keeps them (0205), for a feature's part for you to read its own (`PersonContext.settings`,
    * 0417 §4): null where it keeps none. Told as they change through `yourSettingsChanged`.
    */
-  yourSettings?: () => Promise<{ features?: { [id: string]: unknown }; personFeatures?: Record<string, boolean> } | null>;
+  yourSettings?: () => Promise<{ features?: { [id: string]: unknown }; personFeatures?: Record<string, boolean>; personFeaturesIn?: Record<string, Record<string, boolean>> } | null>;
   timings?: Partial<HostTimings>;
   log?: (msg: string) => void;
 }
@@ -738,7 +738,10 @@ export class Host {
         store: () => this.options.yourBackups?.() ?? null,
         kinds: async () => {
           const yours = await this.options.yourSettings?.().catch(() => null);
-          return this.features.backupKinds().filter((k) => yours?.personFeatures?.[k.feature] ?? k.onByDefault);
+          // Your exceptions for this workspace over your default (0657), by its own id.
+          const id = yours?.personFeaturesIn ? await this.git.setting('kuraa.workspace').catch(() => null) : null;
+          const here = (id && yours?.personFeaturesIn?.[id]) || {};
+          return this.features.backupKinds().filter((k) => here[k.feature] ?? yours?.personFeatures?.[k.feature] ?? k.onByDefault);
         },
         seat: !!this.options.seatBackups,
         nonInteractive: NON_INTERACTIVE,

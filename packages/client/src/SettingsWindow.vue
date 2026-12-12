@@ -59,6 +59,7 @@ import { keyLabel } from './keys.js';
 import { WORKSPACE_KEYS } from './workspaceKeys.js';
 import { chosenOn, type ActiveFeature, type FeatureChoices, type FeatureRelations } from './features.js';
 import type { DeviceOverrides } from './you.js';
+import type { PersonExceptionsView } from './features.js';
 import type { YourWorkspace } from './hubApi.js';
 
 const props = defineProps<{
@@ -120,6 +121,8 @@ const props = defineProps<{
   featureChoices?: FeatureChoices;
   deviceKeptByHub?: boolean;
   setPersonFeature?: (id: string, on: boolean) => void;
+  /** A person's features set otherwise for a workspace or this device (0657), on each feature's page. */
+  personExceptions?: PersonExceptionsView | null;
   setDeviceFeature?: (id: string, on: boolean) => Promise<void>;
   /** The components' theme editors (0212), for Settings › You › Theme: a workspace open or none. */
   themeEditors?: { id: string; panel: ThemeEditorPanel }[];
@@ -186,11 +189,14 @@ const heading = computed((): { title: string; scope: string; help?: string } => 
     case 'you': return props.youReadOnly ? { title: S.sections.you, scope: S.sections.youScopeRead, help: S.sections.youHelpRead } : props.youHere ? { title: S.sections.you, scope: S.sections.youScopeKept, help: S.sections.youHelpKept } : { title: S.sections.you, scope: S.sections.youScope };
     case 'document': return { title: props.docName ?? S.sections.document, scope: props.path && props.docName ? S.sections.documentScope(props.docName) : '' };
     case 'workspace': return { title: props.workspace?.name ?? S.sections.workspace, scope: props.workspace ? S.sections.workspaceScope(props.workspace.name) : '' };
-    case 'components': return { title: S.sections.components, scope: props.canChangeSettings ? S.sections.componentsScope : S.sections.componentsElsewhere, help: props.canChangeSettings ? S.components.ownerSets : S.components.setBy };
+    case 'components': return { title: S.sections.components, scope: '', help: props.canChangeSettings ? S.components.ownerSets : S.components.setBy };
     case 'acknowledgments': return { title: S.sections.acknowledgments, scope: S.sections.acknowledgmentsScope, help: S.sections.acknowledgmentsHelp };
     default: return { title: S.sections.host, scope: props.canChangeSettings ? S.sections.hostScope : S.sections.hostElsewhere, help: S.sections.hostHelp };
   }
 });
+
+/** Who the section applies to and the rest of what it says, in one (?) beside its name (0657), not in lines under it. */
+const headingHelp = computed(() => [heading.value.scope, heading.value.help].filter(Boolean).join(' '));
 
 /** A host setting was changed: applied as the window closes, and said by Done. */
 const hostChanged = computed(() => hostForm.changed.value);
@@ -321,10 +327,11 @@ function onEscape() {
           <header class="settings-head">
             <div class="settings-head-title">
               <h3 data-testid="settings-title"><span :data-testid="section === 'workspace' && workspace ? 'settings-workspace-name' : undefined">{{ heading.title }}</span></h3>
+              <!-- Who the section applies to, and what more there is to say of that: behind a (?) beside its name (0657). -->
+              <span v-if="headingHelp" class="settings-scope" data-testid="settings-scope"><HelpTip :key="section" :text="headingHelp" :about="heading.title" /></span>
               <!-- The workspace's name is its heading: renamed here, for everyone in it (0061). -->
               <button v-if="section === 'workspace' && workspace" type="button" :title="S.menu.renameWorkspaceTitle" data-testid="menu-rename-workspace" @click="emit('renameWorkspace')">{{ S.menu.renameWorkspace }}</button>
             </div>
-            <p v-if="heading.scope" class="settings-scope" data-testid="settings-scope">{{ heading.scope }}<HelpTip v-if="heading.help" :key="section" :text="heading.help" :about="heading.title" /></p>
           </header>
           <SettingsYou
             v-show="section === 'you'"
@@ -408,6 +415,7 @@ function onEscape() {
             :scoped-features="scopedFeatures ?? []"
             :feature-choices="featureChoices ?? { person: {}, device: {} }"
             :set-person-feature="setPersonFeature ?? (() => undefined)"
+            :exceptions="personExceptions ?? null"
             :set-device-feature="setDeviceFeature"
             :turn-feature="turnFeature ?? (async () => undefined)"
             :editors="editors"

@@ -90,6 +90,11 @@ const noContact = (i: Info) =>
 </script>
 
 <template>
+  <!-- Not known yet (the workspace still opening): its place held and said, not a section that looked empty. -->
+  <section v-if="info === null" class="menu-section" data-testid="devices-loading">
+    <h3>{{ S.people.title }}</h3>
+    <p class="muted">{{ S.common.loading }}</p>
+  </section>
   <section v-if="info && !info.enabled && info.canInvite" class="menu-section" data-testid="devices">
     <h3>{{ S.people.title }}</h3>
     <p class="menu-facts">{{ S.devices.alone }}<HelpTip :text="S.devices.aloneHelp" /></p>

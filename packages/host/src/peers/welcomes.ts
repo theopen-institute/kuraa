@@ -10,6 +10,7 @@ import type { ControlMessage, PeerLink } from './link.js';
 import { MAX_RECORDS, inParts, type RecordParts } from './gossip.js';
 import { decodeLink } from './invite.js';
 import { saidByPeer } from './said.js';
+import { readRecord } from './records.js';
 
 /**
  * The most parts of records a welcome is said to come in (0615: welcome, parts), each MAX_RECORDS at the most: more
@@ -129,6 +130,19 @@ export class Welcomes {
       fromServer = !people.has(link.key);
       if (!known.has(link.key)) {
         this.ctx.log(`peers: ${saidByPeer(m.name ?? link.hello.name ?? 'a device')} (${link.key.slice(0, 8)}…) offered to let this device in, but the records it sent do not show it to be in the workspace; not joining through it`);
+        link.close();
+        return;
+      }
+      // Holding the link this device joins by (0659): its maker's record of it, which every member announces its topic
+      // from. A device removed before the link was made, which may have come by its topic since, has none, and gives
+      // a secret made before its removal; the device that made the link, and every member, has it.
+      const linkRecord = (r: unknown) => {
+        const raw = r as { kind?: unknown; subject?: unknown } | null;
+        if (raw?.kind !== 'link' || raw.subject !== l.id) return false;
+        return readRecord(r)?.workspace === this.ctx.ws().id;
+      };
+      if (l.topic && !records.some(linkRecord)) {
+        this.ctx.log(`peers: ${saidByPeer(m.name ?? link.hello.name ?? 'a device')} (${link.key.slice(0, 8)}…) offered to let this device in, but the records it sent do not hold the invite link; not joining through it`);
         link.close();
         return;
       }

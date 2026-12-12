@@ -59,7 +59,8 @@ jobs.forEach(({ job, sha }, i) => {
   for (const [test, outcome] of outcomes(logs[i])) {
     const t = tally.get(test) ?? { flaky: 0, failed: 0, engines: new Set(), commits: new Set() };
     t[outcome]++;
-    t.engines.add(job.name);
+    // An engine in parts (chromium (1/3)): named once.
+    t.engines.add(job.name.replace(/ \(\d+\/\d+\)$/, ''));
     t.commits.add(sha);
     tally.set(test, t);
   }

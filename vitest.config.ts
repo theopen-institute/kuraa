@@ -11,7 +11,8 @@ const TESTS = ['packages/*/test/**/*.test.ts', 'apps/*/test/**/*.test.ts', 'temp
 // Two projects (0193): integration, the tests that start a host or a server or open real network
 // connections (the slow ones: most of the suite's time), and unit, the rest. Told apart by what a
 // file does, so a new test lands in the right one by itself. `pnpm test` runs both.
-const NETWORKED = /\b(startHost|startServer|startHub|startRelay|createServer|listenTcp)\s*\(|\.listen\s*\(|hyperdht\/testnet|from 'node:net'/;
+// A file that takes its devices from the peers' shared setup (peers-setup.ts, which starts them) is one of them too.
+const NETWORKED = /\b(startHost|startServer|startHub|startRelay|createServer|listenTcp)\s*\(|\.listen\s*\(|hyperdht\/testnet|from 'node:net'|from '\.\/peers-setup\.js'/;
 const integration = globSync(TESTS, { cwd: ROOT }).filter((f) => NETWORKED.test(readFileSync(join(ROOT, f), 'utf8')));
 
 export default defineConfig({

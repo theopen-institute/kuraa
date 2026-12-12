@@ -1,6 +1,6 @@
 // Several people on one device (0402): signing out from Settings › You, the device then as on a first run for whoever
-// uses it next, and signing back in by choosing yourself under Who is using Kuraa?. The device's hub is the app's own
-// (DeviceHub), started here as the desktop app starts it.
+// uses it next, and signing back in by choosing yourself under Use an identity already on this computer. The device's
+// hub is the app's own (DeviceHub), started here as the desktop app starts it.
 import { expect, test } from '@playwright/test';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

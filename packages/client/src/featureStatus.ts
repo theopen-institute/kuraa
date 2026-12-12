@@ -8,8 +8,8 @@ import type { FeatureStatus, Person } from '@kuraa-writer/page-kit';
 import type { SlotChoices } from '@kuraa-writer/feature-kit';
 import type { HostApi } from './api.js';
 import type { HubApi } from './hubApi.js';
-import { loadHiddenFeatures, saveHiddenFeatures, type FeatureChoices } from './features.js';
-import { loadPersonFeatures, savePersonFeatures, type DeviceFeatures } from './featureScopes.js';
+import { loadHiddenFeatures, saveHiddenFeatures, type FeatureChoices, type PersonExceptions } from './features.js';
+import { loadPersonExceptions, loadPersonFeatures, loadPersonHere, savePersonExceptions, savePersonFeatures, savePersonHere, type DeviceFeatures } from './featureScopes.js';
 import { S } from './strings.js';
 
 /** Who is asked how features stand, and who is told of a feature turned on or off. */
@@ -21,6 +21,8 @@ export interface FeatureStatusOptions {
   hub?: () => HubApi | null;
   /** This device's features as switched here (0417 §10, featureScopes.ts). */
   device?: DeviceFeatures;
+  /** The open workspace, as a person's exceptions name it (0657): its id where it syncs, else its id on the hub's list. */
+  workspaceKey?: () => string | null;
   person(): Person;
   notify(text: string, kind?: 'info' | 'warn', options?: { document?: boolean }): void;
 }
@@ -36,8 +38,14 @@ export function useFeatureStatus(o: FeatureStatusOptions) {
   const hidden = ref(loadHiddenFeatures());
   /** The features for you switched on or off (0417 §10), as this page has them: yours, kept as your settings are. */
   const personChosen = shallowRef<Record<string, boolean>>(loadPersonFeatures());
-  /** Which features for you and for this device are switched on or off. */
-  const choices = computed((): FeatureChoices => ({ person: personChosen.value, device: o.device?.choices() ?? {} }));
+  /** A person's features set otherwise for a workspace (0657), yours as the default is; and on this device, its own. */
+  const personIn = shallowRef<PersonExceptions>(loadPersonExceptions());
+  const personHere = shallowRef<Record<string, boolean>>(loadPersonHere());
+  /** Which features for you and for this device are switched on or off: your default, and its exceptions where you are now. */
+  const choices = computed((): FeatureChoices => {
+    const key = o.workspaceKey?.() ?? null;
+    return { person: personChosen.value, device: o.device?.choices() ?? {}, workspace: (key && personIn.value[key]) || {}, here: personHere.value };
+  });
   /** How the features for you and for this device stand with no workspace open, as the hub says (0417 §10). */
   const scopedStatus = shallowRef<FeatureStatus[]>([]);
   /** What the open workspace chose for its slots (0417 §7), as its host says: asked with how features stand. */
@@ -115,9 +123,19 @@ export function useFeatureStatus(o: FeatureStatusOptions) {
     personChosen.value = switches;
     savePersonFeatures(switches);
   }
+  /** A person's features set otherwise for workspaces, whole (yours from another computer, or changed here): kept in this browser too. */
+  function setPersonExceptions(all: PersonExceptions) {
+    personIn.value = all;
+    savePersonExceptions(all);
+  }
+  /** A person's features set otherwise on this device, whole: kept on it alone. */
+  function setPersonHere(switches: Record<string, boolean>) {
+    personHere.value = switches;
+    savePersonHere(switches);
+  }
   /** No more asking again (the page closed). */
   function stop() {
     clearTimeout(retry);
   }
-  return { status, known, hidden, personChosen, choices, workspaceSlots, load, settled, statusNow, scoped, turn, setHidden, setPersonChoices, stop };
+  return { status, known, hidden, personChosen, personIn, personHere, choices, workspaceSlots, load, settled, statusNow, scoped, turn, setHidden, setPersonChoices, setPersonExceptions, setPersonHere, stop };
 }

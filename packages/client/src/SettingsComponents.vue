@@ -40,8 +40,8 @@ import type { FormatEditor } from '@kuraa-writer/prosemirror-kit';
 import { POINTS, type FeatureStatus } from '@kuraa-writer/page-kit';
 import type { ComponentsInfo, CredentialsInfo, HostApi, ToolInfo, ToolsInfo } from './api.js';
 import ComponentTool from './ComponentTool.vue';
-import ComponentPage, { type PageLevel, type PageLine, type PagePanel } from './ComponentPage.vue';
-import { chosenOn, partsOf, type ActiveFeature, type FeatureChoices, type FeatureRelations } from './features.js';
+import ComponentPage, { type PageException, type PageLevel, type PageLine, type PagePanel } from './ComponentPage.vue';
+import { chosenOn, defaultOn, partsOf, type ActiveFeature, type FeatureChoices, type FeatureRelations, type PersonExceptionsView } from './features.js';
 import { FEATURE_CATEGORIES, type FeatureCategory, type FeatureScope } from '@kuraa-writer/feature-kit';
 import { settingsOf } from './pointsInUse.js';
 import { FLAGS, type HostSettingsForm } from './hostSettings.js';
@@ -91,6 +91,11 @@ const props = defineProps<{
   at?: ComponentsPlace | null;
   /** Turn a device's feature on or off for this device (0417 §10), as Settings › Host does: on its page too (0585). */
   setDeviceFeature?: (id: string, on: boolean) => Promise<void>;
+  /**
+   * A person's features set otherwise than your default (0657): for a workspace, yours; on this device, its own. The
+   * workspaces of this hub to offer it for, by the key the exceptions name them by. Absent with no hub (none offered).
+   */
+  exceptions?: PersonExceptionsView | null;
 }>();
 const emit = defineEmits<{ editorsOff: [ids: string[]]; available: [available: ComponentsAvailable | null]; listed: [listed: boolean]; host: [] }>();
 const { view, f, editable, flagged } = props.form;
@@ -341,7 +346,6 @@ const SCOPE_OF: Record<Tab, FeatureScope> = { you: 'person', workspace: 'workspa
 const tabOf = (x: FeatureRow): Tab => (x.scope === 'person' ? 'you' : x.scope);
 const tab = ref<Tab>('you');
 const rowsOf = (t: Tab) => featureRows.value.filter((x) => x.scope === SCOPE_OF[t]);
-const workspaceRows = computed(() => rowsOf('workspace'));
 /** How many need attention in each tab: said beside its name. */
 const tabAttention = computed<Record<Tab, number>>(() => {
   const n = (t: Tab) => rowsOf(t).filter(needsAttention).length;
@@ -405,14 +409,15 @@ const cards = computed<Card[]>(() => {
 });
 /** Whether a card's rows are folded away. */
 const isFolded = (c: FeatureCard) => c.foldable && folded.value.has(c.key);
-/** What the tab shown says under its name, of whom its switches are. */
-const tabAbout = computed(() => {
+/** Whose each tab's switches are (0657): behind the (?) at the list's head, not a line under each tab. */
+const tabsAbout = computed<Record<Tab, string>>(() => {
   const T = S.components.parts;
   const ws = props.workspaceName;
-  if (tab.value === 'you') return props.here && !props.here.on.includes('personFeatures') ? L.youAboutKept : L.youAbout;
-  if (tab.value === 'workspace') return ws ? T.workspaceAboutIn(ws) : S.components.noWorkspace;
-  return T.deviceAbout;
+  const mayNot = ws && props.features.some((x) => !x.mayChange) ? ` ${S.components.workspaceMayNot}` : '';
+  return { you: T.youAbout, workspace: (ws ? T.workspaceAboutIn(ws) : T.workspaceAboutNone) + mayNot, device: T.deviceAbout };
 });
+/** A person's feature set otherwise somewhere (0657): for a workspace (here or not), or on this device. Its switch in the list is then mixed. */
+const excepted = (id: string) => !!props.exceptions && (id in props.exceptions.here || Object.values(props.exceptions.in).some((m) => id in m));
 // Components from elsewhere (0196, step 8), the host owner's, at the foot of the Device tab (0614), with the host's other downloads.
 watch([attention, opened, tab], ([a, o, t]) => emit('listed', !o && !a && t === 'device'), { immediate: true });
 
@@ -459,13 +464,10 @@ function switchOf(c: Level, x: FeatureRow): 'workspace' | 'person' | 'device' {
   if (c === 'you') return 'person';
   return c === 'device' ? 'device' : 'workspace';
 }
-const heads = computed<Record<Level, { label: string; who: string; about: string }>>(() => ({
+/** The two columns' heads: Needs attention's one switch column, and formatting as you type. */
+const heads = computed(() => ({
   on: { label: S.components.onHead, who: S.components.onHeadWho, about: S.components.onHeadAbout },
-  workspace: { label: L.workspace, who: L.workspaceWho, about: L.workspaceAbout },
-  // Yours: in this browser, or on every device of yours where they follow you (0205), or this device's where set differently here (0241).
-  you: { label: L.you, who: !props.here ? L.youWho : props.here.on.includes('personFeatures') ? L.youWhoHere : L.youWhoKept, about: props.here && !props.here.on.includes('personFeatures') ? L.youAboutKept : L.youAbout },
   editing: { label: L.editing, who: L.editingWho, about: props.here && !props.here.on.includes('editorsOff') ? L.editingAboutKept : L.editingAbout },
-  device: { label: P.thisDevice, who: P.thisDeviceWho, about: S.components.deviceFeaturesAbout },
 }));
 /** What a feature's settings for you say they apply to: on every device of yours where your settings follow you (0205). */
 const featureSettingsYou = computed(() => (props.here ? S.components.featureSettingsYouKept : S.components.featureSettingsYou));
@@ -500,11 +502,23 @@ const featurePage = computed(() => {
       set: (on) => void setFeature(x, on),
     });
   } else if (x.scope === 'person') {
-    const on = !!st && chosenOn(st, choices.value);
-    levels.push({ id: 'you', label: L.you, who: P.everyWorkspace, on, may: !!st && !!props.setPersonFeature && !(on && kept), why: on && kept ? S.components.onlyEditor : null, set: (on) => props.setPersonFeature?.(x.id, on) });
+    // Your default (0657), as the list's switch; mixed where it is set otherwise somewhere.
+    const on = !!st && defaultOn(st, choices.value);
+    const keptOn = !!st && chosenOn(st, choices.value) && kept;
+    levels.push({ id: 'you', label: P.onForYou, who: '', on, mixed: excepted(x.id), may: !!st && !!props.setPersonFeature && !keptOn, why: keptOn ? S.components.onlyEditor : null, set: (on) => props.setPersonFeature?.(x.id, on) });
   } else {
     const lacks = rel?.lacks ?? [];
     levels.push({ id: 'device', label: P.thisDevice, who: P.thisDeviceWho, on: !!st && chosenOn(st, choices.value), may: !!st && !!props.setDeviceFeature && !lacks.length, why: lacks.length ? S.components.lacks(lacks) : null, set: (on) => void setDevice(x.id, on) });
+  }
+  // Its exceptions (0657): this device's, then each workspace of this hub's, each the default, on or off.
+  const exceptions: PageException[] = [];
+  const ex = props.exceptions;
+  if (x.scope === 'person' && st && ex) {
+    const dflt = defaultOn(st, choices.value);
+    const value = (v: boolean | undefined) => (v === undefined ? 'default' : v ? 'on' : 'off');
+    const of = (v: 'default' | 'on' | 'off') => (v === 'default' ? null : v === 'on');
+    exceptions.push({ key: 'here', label: P.onThisDevice, dflt, value: value(ex.here[x.id]), set: (v) => ex.setHere(x.id, of(v)), testid: `exception-here-${x.id}` });
+    for (const w of ex.workspaces) exceptions.push({ key: `in:${w.key}`, label: P.inWorkspace(w.name), dflt, value: value(ex.in[w.key]?.[x.id]), set: (v) => ex.setIn(w.key, x.id, of(v)), testid: `exception-in-${x.id}` });
   }
   const settings = settingsOf(x.part);
   const mountOf = (panel: NonNullable<typeof settings.you>) => (el: HTMLElement) => panel.mount(el, { beside: null });
@@ -536,7 +550,7 @@ const featurePage = computed(() => {
   ];
   return {
     id: x.id, title: x.label, description: x.description, partOf: parent && { id: parent.id, label: parent.label }, parts: parts.map((r) => ({ id: r.id, label: r.label })),
-    about, relations, problems, levels, noLevel: null, panels,
+    about, relations, problems, levels, exceptions, noLevel: null, panels,
     // Off here, so its settings (if it has any) cannot be drawn; on with no page part, it has none to draw.
     panelsLater: !x.part && !(st?.on && chosenOn(st, choices.value)),
     deviceSettings: x.scope === 'device' && !!settings.device && !!st && chosenOn(st, choices.value),
@@ -553,7 +567,7 @@ const formatPage = computed(() => {
     : [];
   return {
     id: t.id, title: t.label, description: t.description, partOf: null, parts: [],
-    about: t.extensions.length ? [{ text: S.components.files(t.extensions.join(', ')) }] : [], relations: [], problems: [], levels, noLevel: P.noLevel, panels: [],
+    about: t.extensions.length ? [{ text: S.components.files(t.extensions.join(', ')) }] : [], relations: [], problems: [], levels, exceptions: [], noLevel: P.noLevel, panels: [],
     panelsLater: false, deviceSettings: false, credentials: [], tools: toolsOf(t.id),
   };
 });
@@ -608,10 +622,12 @@ watch(shownPage, (p) => {
         <ErrorBanner v-if="componentsError" :error="componentsError" inline />
         <ErrorBanner v-if="toolError" :error="toolError" inline />
         <!-- How many are on for you; and how many need attention, pressed to show only those (0592, step 3). -->
-        <p v-if="available" class="pref-note components-count" data-testid="components-count">
-          {{ S.sections.componentsOn(available.on, 0) }}<template v-if="available.attention"> ·
+        <!-- Whose each tab's switches are, behind a (?) (0657). -->
+        <p v-if="available" class="pref-note components-count">
+          <span data-testid="components-count">{{ S.sections.componentsOn(available.on, 0) }}<template v-if="available.attention"> ·
             <button type="button" class="components-attention" :aria-pressed="attention" data-testid="show-attention" @click="toggleAttention()">{{ attention ? S.components.parts.showAll : S.components.parts.attentionCount(available.attention) }}</button>
-          </template>
+          </template></span>
+          <HelpTip :about="S.components.tabsLabel"><span v-for="t in TABS" :key="t" :data-testid="`components-about-${t}`">{{ tabsAbout[t] }}</span></HelpTip>
         </p>
         <div v-if="featureError" class="components-error" role="alert">{{ featureError }}</div>
 
@@ -624,14 +640,6 @@ watch(shownPage, (p) => {
             </TabsTrigger>
           </TabsList>
           <component :is="attention ? 'div' : TabsContent" :value="tab" class="component-tab-body" :data-level="attention ? 'attention' : tab" :data-testid="attention ? undefined : `components-${tab}`">
-            <!-- Whose the tab's switches are, and how they are kept. -->
-            <div v-if="!attention" class="component-tab-intro">
-              <p class="pref-note component-tier-about" :data-testid="`components-about-${tab}`">{{ tabAbout }}</p>
-              <span v-if="tab === 'workspace' && workspaceName" class="component-kind-state" data-testid="components-workspace-on">{{ S.components.onOf(workspaceRows.filter((x) => x.status?.workspace).length, workspaceRows.length) }}</span>
-              <!-- Default (the same on all your devices) or This device (0486), where your settings follow you (0205). -->
-              <DeviceChoice v-if="tab === 'you' && here" :overrides="here" setting="personFeatures" :label="S.components.deviceChoice.items.features" />
-            </div>
-            <p v-if="!attention && tab === 'workspace' && workspaceName && features.some((x) => !x.mayChange)" class="muted components-note">{{ S.components.workspaceMayNot }}</p>
             <p v-if="!attention && !cards.length" class="muted components-note" data-testid="components-empty">{{ S.components.tabEmpty }}</p>
 
             <section v-for="c in cards" :key="c.key" class="settings-part component-panel component-card" :data-card="c.key" :data-testid="c.testid">
@@ -643,9 +651,8 @@ watch(shownPage, (p) => {
                       <span class="component-group-caret" aria-hidden="true">›</span>{{ c.title }}<span class="component-group-n">{{ c.n }}</span>
                     </button>
                   </h4>
-                  <h4 v-else>{{ c.title }}<span class="component-group-n">{{ c.n }}</span></h4>
+                  <h4 v-else>{{ c.title }}<span class="component-group-n">{{ c.n }}</span><HelpTip v-if="c.about" :text="c.about" :about="c.title" /></h4>
                 </header>
-                <p v-if="c.about" class="pref-note component-tier-about">{{ c.about }}</p>
                 <table v-if="!isFolded(c)" class="component-table">
                   <!-- Under Needs attention, the one column says where each is switched. -->
                   <thead v-if="c.level === 'on'">
@@ -694,14 +701,16 @@ watch(shownPage, (p) => {
                             </label>
                             <span v-else class="component-none" :title="workspaceName ? L.notHere : S.components.noWorkspace">–</span>
                           </template>
-                          <!-- A person's feature (0417 §10): on or off for you, with a workspace open or none, kept with your settings. -->
+                          <!-- A person's feature (0417 §10): your default, with a workspace open or none, kept with your settings;
+                               mixed where its page sets it otherwise for a workspace or this device (0657). -->
                           <template v-else-if="switchOf(c.level, x) === 'person'">
                             <label v-if="x.status" class="component-check">
                               <input
                                 type="checkbox"
-                                :checked="chosenOn(x.status, choices)"
+                                :checked="defaultOn(x.status, choices)"
+                                :indeterminate="excepted(x.id)"
                                 :disabled="chosenOn(x.status, choices) && !!kept?.includes(x.id)"
-                                :title="kept?.includes(x.id) ? S.components.onlyEditor : undefined"
+                                :title="kept?.includes(x.id) ? S.components.onlyEditor : excepted(x.id) ? S.components.parts.mixed(x.label) : undefined"
                                 :aria-label="S.components.onForYou(x.label)"
                                 :data-testid="`feature-person-${x.id}`"
                                 @change="setPersonFeature?.(x.id, checked($event))"
@@ -741,10 +750,9 @@ watch(shownPage, (p) => {
               <!-- Document formats: every one the host has, on (0201); formatting as you type, yours. -->
               <template v-else-if="c.kind === 'formats'">
                 <header class="component-card-head">
-                  <h4>{{ S.components.kinds.formats }}<span class="component-group-n">{{ formatRows.length }}</span></h4>
+                  <h4>{{ S.components.kinds.formats }}<span class="component-group-n">{{ formatRows.length }}</span><HelpTip :text="S.components.kindAbout.formats" :about="S.components.kinds.formats" /></h4>
                   <DeviceChoice v-if="here" :overrides="here" setting="editorsOff" :label="S.components.deviceChoice.items.formats" />
                 </header>
-                <p class="pref-note component-tier-about" data-testid="components-about-formats">{{ S.components.kindAbout.formats }}</p>
                 <table class="component-table">
                   <thead>
                     <tr>
@@ -778,8 +786,7 @@ watch(shownPage, (p) => {
 
               <!-- Blocks (0196, step 12): the block renderers this page has that no feature listed brings (0585: a feature's are in its row). -->
               <template v-else-if="c.kind === 'blocks'">
-                <header class="component-card-head"><h4>{{ S.components.kinds.blocks }}<span class="component-group-n">{{ ownBlocks.length }}</span></h4></header>
-                <p class="pref-note component-tier-about">{{ S.components.kindAbout.blocks }}</p>
+                <header class="component-card-head"><h4>{{ S.components.kinds.blocks }}<span class="component-group-n">{{ ownBlocks.length }}</span><HelpTip :text="S.components.kindAbout.blocks" :about="S.components.kinds.blocks" /></h4></header>
                 <table class="component-table">
                   <tbody>
                     <tr v-for="r in ownBlocks" :key="r.id" class="component-row" :data-testid="`component:block:${r.id}`">

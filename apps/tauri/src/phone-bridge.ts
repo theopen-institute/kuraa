@@ -3,6 +3,12 @@
 // which asks the app's Swift (apps/ios/plugin). The window shows only the host on the phone, the app's own, so the page
 // is given everything the app reports. The app tells the page of a service's event through `__kuraaShell.emit`, as
 // the desktop app does.
+//
+// And `window.kuraa`, the ShellBridge, as far as a phone has one: the host the page is shown from is the app's own, on
+// this phone (Host.swift loads its page with `?token=`), so the page knows it manages its host. Without it the page
+// took itself for a browser's, and Settings › You offered to point the phone's app at another host (the tester's
+// "Host" card), and the welcome did not ask the device's name (0332). Kept for the tab, so a reload keeps it.
+import type { ShellBridge, ShellConfig } from '@kuraa-writer/client';
 import { definePlatform, platformTold } from './platform.js';
 
 window.__kuraaShell = {
@@ -11,3 +17,38 @@ window.__kuraaShell = {
   },
 };
 definePlatform(window.__kuraaPlatform ?? {});
+
+const KEY = 'kuraa:shell-config';
+/** The app's own host's connection: the address the page is shown from and its access code, from the page's address. */
+function ownHost(): ShellConfig | null {
+  const params = new URLSearchParams(location.search);
+  const token = params.get('token');
+  if (token && /^https?:$/.test(location.protocol)) {
+    const workspace = params.get('w') ?? undefined;
+    const config: ShellConfig = { hostUrl: location.origin, token, name: '', email: '', managesHost: true, ...(workspace ? { workspace } : {}) };
+    try {
+      sessionStorage.setItem(KEY, JSON.stringify(config));
+    } catch {
+      // Storage refused: this load keeps it all the same.
+    }
+    return config;
+  }
+  try {
+    const kept = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as ShellConfig | null;
+    return kept?.hostUrl === location.origin ? kept : null;
+  } catch {
+    return null;
+  }
+}
+const config = ownHost();
+if (config) {
+  // The phone's app shows its own host alone: nothing to leave or open, and a page that lost its host is given the new
+  // address by the app (Host.swift), so going home is loading this page again.
+  const bridge: ShellBridge = {
+    config: () => config,
+    openFolder: async () => undefined,
+    leave: async () => location.reload(),
+    home: async () => location.reload(),
+  };
+  Object.defineProperty(window, 'kuraa', { value: Object.freeze(bridge), configurable: false, writable: false });
+}

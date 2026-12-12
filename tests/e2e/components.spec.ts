@@ -115,7 +115,10 @@ test('the host’s flags decide; the panel only shows them', async ({ page }) =>
     // Workspace: how the workspace is organised, every feature it switches, for everyone in it.
     await componentsTab(page, 'workspace');
     await expect(yours).toHaveCount(0);
-    await expect(page.getByTestId('components-about-workspace')).toHaveText(/^On for everyone in “.+”/);
+    // Whose each tab's switches are, behind the (?) at the list's head (0657).
+    await page.getByTestId('components').locator('.components-count').getByTestId('help-tip').hover();
+    await expect(page.getByTestId('components-about-workspace')).toHaveText(/^Workspace: on for everyone in “.+”/);
+    await page.keyboard.press('Escape');
     // Comments and Coding straight after Annotations, which they serve (0585, step 1).
     await expect(organised.getByTestId('component:feature:comments')).toHaveAttribute('data-part-of', 'annotations');
     const order = await organised.locator('[data-testid^="component:feature:"]').evaluateAll((rows) => rows.map((r) => r.getAttribute('data-testid')));

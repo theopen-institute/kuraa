@@ -94,49 +94,49 @@ struct NotesPhoneApp: App {
 /** Whether sync was started (by the window's first frame, or a round). */
 @MainActor var syncStarted = false
 
-/** The notes: a search field (a title and Return makes one), the notes it finds, a note opened to edit. */
+/**
+ * The notes: a search field at the top (a title and Return makes one), the sync menu beside it, the notes it finds, a
+ * note opened to edit. Coming back to the notes (by the back button or by swiping from the left edge), the search field
+ * takes the keyboard; a note made by it opens with the cursor at its top and the keyboard up, a note opened from the
+ * list with neither, to be read.
+ */
 struct PhoneNotesView: View {
   @ObservedObject var store: NoteStore
   @ObservedObject var host: NotesHost
   @State private var path: [String] = []
+  /** The note just made by the search field: opened to type in at once. */
+  @State private var made: String?
+  @FocusState private var searching: Bool
 
   var body: some View {
     NavigationStack(path: $path) {
-      List(store.shown) { note in
-        NavigationLink(value: note.file) {
-          VStack(alignment: .leading, spacing: 2) {
-            HStack {
-              if note.clashes { Text("⚠︎") }
-              Text(note.title).font(.headline).lineLimit(1)
+      VStack(spacing: 0) {
+        HStack(spacing: 12) {
+          searchField
+          syncMenu
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .padding(.bottom, 8)
+        List(store.shown) { note in
+          NavigationLink(value: note.file) {
+            VStack(alignment: .leading, spacing: 2) {
+              HStack {
+                if note.clashes { Text("⚠︎") }
+                Text(note.title).font(.headline).lineLimit(1)
+              }
+              Text(note.body.prefix(120).replacingOccurrences(of: "\n", with: " ")).foregroundStyle(.secondary).lineLimit(2)
             }
-            Text(note.body.prefix(120).replacingOccurrences(of: "\n", with: " ")).foregroundStyle(.secondary).lineLimit(2)
+          }
+          .swipeActions {
+            Button("Delete", role: .destructive) { store.delete(note.file) }
           }
         }
-        .swipeActions {
-          Button("Delete", role: .destructive) { store.delete(note.file) }
-        }
+        .listStyle(.plain)
       }
-      .listStyle(.plain)
-      .searchable(text: $store.query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search or create")
-      .onSubmit(of: .search) {
-        if let file = store.openOrCreate() { path = [file] }
-      }
-      .navigationTitle("Notes")
+      .toolbar(.hidden, for: .navigationBar)
       .navigationDestination(for: String.self) { file in
-        PhoneNoteEditor(store: store, file: file)
-      }
-      .toolbar {
-        ToolbarItem(placement: .topBarTrailing) {
-          Menu {
-            Text(host.joining ?? (bundlesFolder == nil ? "Not syncing" : host.said))
-            if let when = host.syncedSaid() { Text(when) }
-            Button("Invite a Device…") { host.sheet = .invite }.disabled(!host.ready)
-            Button("Join a Workspace…") { host.sheet = .join }.disabled(bundlesFolder == nil || host.joining != nil)
-            Button("Make This One of Your Devices…") { host.sheet = .yours }.disabled(!host.ready || host.whose?.vouched != false)
-          } label: {
-            Image(systemName: "arrow.triangle.2.circlepath")
-          }
-        }
+        PhoneNoteEditor(store: store, file: file, typeAtOnce: file == made)
       }
       .safeAreaInset(edge: .bottom) {
         // When the notes last synced, while no other device is there to sync with now (looked at again each minute).
@@ -160,13 +160,70 @@ struct PhoneNotesView: View {
         .presentationDetents([.medium, .large])
       }
     }
+    .onChange(of: path) { _, now in
+      guard now.isEmpty else {
+        // A note opened: the search field lets the keyboard go (the note's editor takes it where the note is new).
+        searching = false
+        return
+      }
+      made = nil
+      // Back at the notes: the search field takes the keyboard, once the note's editor has let it go.
+      DispatchQueue.main.async { searching = true }
+    }
+  }
+
+  private var searchField: some View {
+    HStack(spacing: 6) {
+      Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+      TextField("Search or create", text: $store.query)
+        .focused($searching)
+        .submitLabel(.search)
+        .onSubmit {
+          guard let opened = store.openOrCreate() else { return }
+          made = opened.made ? opened.file : nil
+          path = [opened.file]
+        }
+      if !store.query.isEmpty {
+        Button {
+          store.query = ""
+        } label: {
+          Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Clear")
+      }
+    }
+    .padding(.horizontal, 8)
+    .frame(minHeight: 36)
+    .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10))
+  }
+
+  private var syncMenu: some View {
+    Menu {
+      Text(host.joining ?? (bundlesFolder == nil ? "Not syncing" : host.said))
+      if let when = host.syncedSaid() { Text(when) }
+      Button("Invite a Device…") { host.sheet = .invite }.disabled(!host.ready)
+      Button("Join a Workspace…") { host.sheet = .join }.disabled(bundlesFolder == nil || host.joining != nil)
+      Button("Make This One of Your Devices…") { host.sheet = .yours }.disabled(!host.ready || host.whose?.vouched != false)
+    } label: {
+      Image(systemName: "line.3.horizontal")
+        .font(.title3)
+        .frame(width: 36, height: 36)
+        .contentShape(Rectangle())
+    }
+    .accessibilityLabel("Sync")
   }
 }
 
-/** A note, to edit: its conflicts above it, as on the Mac (ClashView). */
+/**
+ * A note, to edit: its conflicts above it, as on the Mac (ClashView). `typeAtOnce` (a note just made): the cursor at
+ * its top and the keyboard up; else neither, until the note is tapped.
+ */
 struct PhoneNoteEditor: View {
   @ObservedObject var store: NoteStore
   let file: String
+  let typeAtOnce: Bool
+  @FocusState private var typing: Bool
 
   var body: some View {
     VStack(spacing: 0) {
@@ -175,6 +232,11 @@ struct PhoneNoteEditor: View {
       }
       TextEditor(text: Binding(get: { store.body(file) }, set: { store.edit(file, $0) }))
         .padding(.horizontal, 8)
+        .focused($typing)
+    }
+    .onAppear {
+      guard typeAtOnce else { return }
+      DispatchQueue.main.async { typing = true }
     }
     .navigationTitle((file as NSString).deletingPathExtension)
     .navigationBarTitleDisplayMode(.inline)

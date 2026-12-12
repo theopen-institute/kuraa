@@ -60,8 +60,8 @@ const panels = computed(() => {
 <template>
   <div class="settings-device" data-testid="settings-device">
     <section class="settings-part components-part" data-testid="device-features">
-      <h4>{{ S.components.deviceFeatures }}</h4>
-      <p class="pref-note">{{ S.components.deviceFeaturesAbout }} {{ keptByHub ? S.components.deviceKeptHub : S.components.deviceKeptBrowser }}</p>
+      <!-- Whose they are and where kept, behind a (?) (0657). -->
+      <h4>{{ S.components.deviceFeatures }}<HelpTip :text="`${S.components.deviceFeaturesAbout} ${keptByHub ? S.components.deviceKeptHub : S.components.deviceKeptBrowser}`" :about="S.components.deviceFeatures" /></h4>
       <p v-if="!shown.length" class="muted components-note">{{ S.components.deviceNone }}</p>
       <table v-else class="component-table">
         <tbody>

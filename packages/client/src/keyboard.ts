@@ -66,16 +66,33 @@ export function keyboardFit(win: Window = window): () => void {
     if (now && !up) requestAnimationFrame(() => caretInView(view!));
     up = now;
   }
+  // Looked at again a little after each change: WebKit's web views do not always say where the keyboard came to rest
+  // (its row of suggestions shown after it, another keyboard chosen, an animation in two steps), and the formatting bar
+  // was left partly under it, fitted to a keyboard as it was on its way.
+  const AGAIN_MS = [120, 350, 700];
+  let again: ReturnType<typeof setTimeout>[] = [];
   const soon = () => {
     if (!frame) frame = requestAnimationFrame(fit);
+    for (const t of again) clearTimeout(t);
+    again = AGAIN_MS.map((ms) => setTimeout(() => {
+      if (!frame) frame = requestAnimationFrame(fit);
+    }, ms));
   };
   view.addEventListener('resize', soon);
   view.addEventListener('scroll', soon);
+  // A field taken or let go of brings the keyboard up or down; the window resized (turned) moves it.
+  win.addEventListener('focusin', soon);
+  win.addEventListener('focusout', soon);
+  win.addEventListener('resize', soon);
   fit();
   return () => {
     cancelAnimationFrame(frame);
+    for (const t of again) clearTimeout(t);
     view.removeEventListener('resize', soon);
     view.removeEventListener('scroll', soon);
+    win.removeEventListener('focusin', soon);
+    win.removeEventListener('focusout', soon);
+    win.removeEventListener('resize', soon);
     root.classList.remove('keyboard');
     root.style.removeProperty('--keyboard');
     root.style.removeProperty('--viewport-top');

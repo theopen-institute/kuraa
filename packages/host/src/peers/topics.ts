@@ -1,22 +1,37 @@
-// What a workspace's secret is turned into for finding and knowing its devices (0028, 0050, 0136): the swarm
-// topics they announce, the key of their announcements on the local network, and what a device says in its hello
-// to show it knows the secret. Every device derives these alike: nothing here changes what is derived, or how.
+// What a workspace's secret is turned into for finding and knowing its devices (0028, 0050, 0136, 0673): the swarm
+// topics they announce, the keys its members are under on the DHT each week, the key of their announcements on the
+// local network, and what a device says in its hello to show it knows the secret. Every device derives these alike: nothing here changes what is derived, or how.
+import crypto from 'hypercore-crypto';
 import { hashing, keyedHashing, sameSecret } from '../crypto.js';
+import type { KeyPair } from '../keys.js';
 import { isHexKey } from './shapes.js';
 
 /** How long a workspace's topic lasts before the next (topicsFor). */
 export const TOPIC_WEEK = 7 * 24 * 3600_000;
 
+/** The week a time is in (topicsFor, weeklyKeyPair): every device counts them alike, from 1970. */
+export const weekOf = (now = Date.now()): number => Math.floor(now / TOPIC_WEEK);
+
 /**
  * The swarm topics for a workspace: derived from its secret, so only devices
- * that know it find each other, and from the week, so the topic itself does
- * not say the same workspace is still there weeks later (the device keys
- * announcing it do: Known limits, 0670). This week's and last week's: two
- * devices whose clocks are apart by less than a week always share one.
+ * that know it find each other, and from the week, so neither the topic nor
+ * the keys announcing it (weeklyKeyPair, 0673) say the same workspace is still
+ * there weeks later. This week's and last week's: two devices whose clocks are
+ * apart by less than a week always share one.
  */
 export function topicsFor(secret: string, now = Date.now()): Buffer[] {
-  const week = Math.floor(now / TOPIC_WEEK);
+  const week = weekOf(now);
   return [week, week - 1].map((w) => hashing('sha256').update(`kuraa workspace topic\0${secret}\0${w}`).digest());
+}
+
+/**
+ * A member's key on the DHT for a week (0673): from the workspace's secret, its device key and the week, so the
+ * members, and only they, work it out to dial it, and whoever watches the DHT sees another key each week. It proves
+ * nothing by itself, as every member can make every member's: a device says whose it is over the connection, signed
+ * with its device key (whose.ts).
+ */
+export function weeklyKeyPair(secret: string, device: string, week: number): KeyPair {
+  return crypto.keyPair(hashing('sha256').update(`kuraa device of the week\0${secret}\0${device}\0${week}`).digest());
 }
 
 /** The key a device's announcements on the local network are made with (lan.ts): from the secret, so only devices that know it can tell them. */

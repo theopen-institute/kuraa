@@ -1,13 +1,13 @@
 // The topics this device is on (0050, 0099, 0121): the workspace's, from its secret (this week's and last), the
 // workspace it was forked from, and every invite link that still lets people in; joining by a link without the
 // secret, only the link's. Chosen again at the next week, the next link expiring, and when the secret or the links
-// change; with them, the local network's codes. Part of a workspace's node (node.ts), which it reaches through
-// AnnouncingContext.
+// change; with them, the local network's codes, and the key this device is under on the DHT (0673). Part of a
+// workspace's node (node.ts), which it reaches through AnnouncingContext.
 import type { Discovery } from 'hyperswarm';
 import type { KeyPair } from '../keys.js';
 import type { WorkspaceIdentity } from './config.js';
 import type { Identity } from './identity.js';
-import { TOPIC_WEEK, lanKeyFor, topicsFor } from './topics.js';
+import { TOPIC_WEEK, lanKeyFor, topicsFor, weekOf } from './topics.js';
 
 /** The swarm, as announcing uses it. */
 interface Announcer {
@@ -31,6 +31,11 @@ export interface AnnouncingContext {
   membersChanged(): Promise<void>;
   /** Say where this device is on the local network, asking the others to (lan.ts). */
   sayOnLan(): void;
+  /**
+   * Be on the DHT under the key this device should be under now (node.ts, rekey: a member's of the week, 0673), its
+   * swarm made again where it is another: its topics then joined anew.
+   */
+  rekey(): Promise<void>;
 }
 
 export class Announcing {
@@ -60,10 +65,11 @@ export class Announcing {
   }
 
   private async retopicNow(): Promise<void> {
+    await this.ctx.rekey();
     const swarm = this.ctx.swarm();
     if (!swarm || this.ctx.closing()) return;
     const want = new Map<string, { server: boolean; client: boolean }>();
-    let next = (Math.floor(Date.now() / TOPIC_WEEK) + 1) * TOPIC_WEEK;
+    let next = (weekOf() + 1) * TOPIC_WEEK;
     if (!this.ctx.ws().secret) {
       const joinTopic = this.ctx.joinTopic();
       if (joinTopic !== undefined) want.set(joinTopic, { server: false, client: true });

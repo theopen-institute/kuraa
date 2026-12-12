@@ -825,6 +825,9 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
 .account-device-line { display: flex; align-items: baseline; gap: var(--sp-8); flex-wrap: wrap; }
 .account-device-name { font-weight: 600; }
 .account-device-remove { margin-left: auto; }
+/* What is known of a device (a server's browser, when it was seen) takes the room left on its line and wraps within it,
+   its Remove… beside it: as a box its own width, long facts went to a line of their own and took the button with them. */
+.account-device-line > .menu-facts { flex: 1 1 12ch; min-width: 0; }
 .account-browsers { list-style: none; margin: var(--sp-6) 0 0; padding: 0 0 0 var(--sp-16); }
 .account-browsers li { border-bottom: none; padding: var(--sp-2) 0; }
 .account-folded details { margin: 6px 0; }

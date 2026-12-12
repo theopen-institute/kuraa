@@ -342,6 +342,13 @@ const requestOf = (m: unknown): (AddRequest & { as: AsIdentity }) | null => pars
 export interface ListenOptions {
   /** DHT bootstrap servers (none: the public network), as the server's devices use. */
   bootstrap?: unknown[];
+  /**
+   * The process's DHT node as the server's workspaces make it: its fixed UDP port (--dht-port), and whether it serves
+   * the DHT. This listener may be the first to make the node, before any workspace's sync reaches it: made without
+   * them, the node sat on HyperDHT's default port, which the server's firewall does not open, and the app asking from
+   * outside was not reached.
+   */
+  dht?: { port?: number; ephemeral?: boolean };
   keyPair: KeyPair;
   /** What to answer a request: `who`, the identity it was checked to come from (0451). */
   answer: (r: AddRequest, who: CheckedIdentity) => Promise<AddAnswer>;
@@ -350,7 +357,7 @@ export interface ListenOptions {
 
 /** A server's side: listening for requests under its key pair, until closed. */
 export async function listenForAdds(o: ListenOptions): Promise<{ close(): Promise<void> }> {
-  const dht = await useDht(o.bootstrap?.map(bootstrapNode));
+  const dht = await useDht(o.bootstrap?.map(bootstrapNode), o.dht);
   const asked = new Map<string, { count: number; since: number }>();
   const sockets = new Set<NoiseSocket>();
   const server = dht.createServer(undefined, (socket) => {

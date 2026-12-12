@@ -68,7 +68,7 @@ export function useElsewhere(o: ElsewhereOptions) {
 }
 
 /**
- * Who is using Kuraa, as the hub knows them, where this page kept no name (0402): their name, email and colour from
+ * Who uses this device, as the hub knows them, where this page kept no name (0402): their name, email and colour from
  * their settings it keeps (0205), else their identity's name; null where it knows none, or does not answer in a while.
  */
 export async function whoFromHub(h: HubApi): Promise<By | null> {

@@ -280,7 +280,10 @@ export interface ServerHealth {
 export type ControlMessage =
   | {
       type: 'hello';
-      /** The workspace, and the one it was forked from. */
+      /**
+       * The workspace, and the one it was forked from: only to a device paired with, one that has shown it knows the
+       * secret, a device of the workspace it was forked from, and from a device joining (0674); else '' and no forkedFrom.
+       */
       workspace: string;
       forkedFrom?: string | null;
       /**

@@ -159,9 +159,7 @@ onBeforeUnmount(() => {
         <div class="field-head">
           <label :for="`${id}-name`">{{ S.settings.name }}</label>
         </div>
-        <input :id="`${id}-name`" v-model="s.name" v-focus="autoFocus" name="name" autocomplete="name" :aria-describedby="`${id}-name-about`" required>
-        <!-- Who sees it and where it goes (0640), and the email's reason beneath it. -->
-        <p :id="`${id}-name-about`" class="field-about">{{ S.settings.nameAbout }}</p>
+        <input :id="`${id}-name`" v-model="s.name" v-focus="autoFocus" name="name" autocomplete="name" required>
         <!-- Your name changed (0292): saved only when you say so, as everyone in your workspaces will see it. -->
         <div v-if="nameEdited" class="name-confirm" data-testid="name-confirm">
           <p class="menu-facts">{{ S.settings.nameChangeAbout }}</p>
@@ -177,9 +175,14 @@ onBeforeUnmount(() => {
           <label :for="`${id}-email`">{{ S.settings.email }}</label>
           <DeviceOverride v-if="here" setting="email" :overrides="here" part="offer" offered @set="focusField('email')" />
         </div>
-        <input :id="`${id}-email`" ref="emailInput" v-model="s.email" name="email" type="email" autocomplete="email" :aria-describedby="`${id}-email-about`">
-        <p :id="`${id}-email-about`" class="field-about">{{ S.settings.emailAbout }}</p>
+        <input :id="`${id}-email`" ref="emailInput" v-model="s.email" name="email" type="email" autocomplete="email">
         <DeviceOverride v-if="here" setting="email" :overrides="here" part="note" />
+      </div>
+      <div v-if="askDevice" class="field">
+        <div class="field-head">
+          <label :for="`${id}-device`">{{ S.device.label }}</label>
+        </div>
+        <input :id="`${id}-device`" v-model="deviceName" name="deviceName" autocomplete="off" maxlength="60" data-testid="device-name">
       </div>
       <div class="field you-setting">
         <div class="field-head">
@@ -187,13 +190,6 @@ onBeforeUnmount(() => {
         </div>
         <input :id="`${id}-color`" v-model="s.color" name="color" type="color">
         <DeviceOverride v-if="here" setting="color" :overrides="here" part="note" kind="colour" />
-      </div>
-      <div v-if="askDevice" class="field">
-        <div class="field-head">
-          <label :for="`${id}-device`">{{ S.device.label }}</label>
-        </div>
-        <input :id="`${id}-device`" v-model="deviceName" name="deviceName" autocomplete="off" maxlength="60" :aria-describedby="`${id}-device-about`" data-testid="device-name">
-        <p :id="`${id}-device-about`" class="field-about">{{ S.device.about }}</p>
       </div>
     </template>
     <template v-if="part !== 'profile' && !shell.managesHost">

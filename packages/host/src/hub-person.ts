@@ -279,7 +279,7 @@ export class HubPerson {
     const away = people?.away;
     if (!people || !away) throw new HttpError(409, 'No one whose keys were deleted is signing in here');
     const theirs = (who: { id: string; name: string }) => {
-      if (who.id !== away.id) throw new HttpError(400, `These are ${who.name || 'someone else'}’s keys, not ${away.name}’s: sign in with ${away.name}’s, or go back to Who is using Kuraa?`);
+      if (who.id !== away.id) throw new HttpError(400, `These are ${who.name || 'someone else'}’s keys, not ${away.name}’s: sign in with ${away.name}’s, or go back and choose another identity already on this computer`);
     };
     try {
       if (typed.startsWith('kuraa-recovery:')) {

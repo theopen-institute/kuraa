@@ -4,7 +4,7 @@
 // shown view's name in the bar (0232; peers, 0276; with ＋'s, 0568), after going back to the open
 // workspace from the header's menu where one of yours is shown; back from Search
 // first. Settings from the foot of the header's menu (0429).
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 /** The person's views (`scope: 'person'`, 0429), in the header's menu; every other is the workspace's. */
 const YOURS = new Set(['library:library', 'devices:devices']);
@@ -42,6 +42,11 @@ export async function showView(page: Page, key: string): Promise<void> {
 
 /** Settings, at You (0304), from the foot of the header's menu (0429; ⚙ at the sidebar's foot before). */
 export async function openYourSettings(page: Page): Promise<void> {
-  await page.getByTestId('workspace-switcher').click();
-  await page.getByTestId('context-menu').getByTestId('workspace-settings').click();
+  // The menu opened again until Settings… is clicked: a header drawn again as the page settles (the workspaces
+  // listed, say) can close it under the first click, and the item is then waited for until the test's time is up.
+  const item = page.getByTestId('context-menu').getByTestId('workspace-settings');
+  await expect(async () => {
+    if (!(await item.isVisible())) await page.getByTestId('workspace-switcher').click();
+    await item.click({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
 }

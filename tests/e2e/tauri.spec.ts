@@ -828,13 +828,17 @@ test('preferences, from the menu, apply at once and are kept where the Electron 
     await expect.poll(() => existsSync(join(helper, 'git-remote-kuraa'))).toBe(true);
     // The helper names the app's Node (with forward slashes on Windows, for git's sh).
     expect(readFileSync(join(helper, 'git-remote-kuraa'), 'utf8')).toContain(TAURI_NODE.replace(/\\/g, '/'));
-    let answer = '';
-    try {
-      execFileSync('git', ['ls-remote', `kuraa://${'ab'.repeat(32)}`], { cwd: dir, env: { ...process.env, PATH: `${helper}${delimiter}${process.env.PATH}` }, stdio: 'pipe' });
-    } catch (e) {
-      answer = String((e as { stderr: Buffer }).stderr);
-    }
-    expect(answer).toContain('kuraa: the device abababab… is not connected');
+    // Asked until the host answers: the workspaces were opened again with the preference, and the old host's
+    // peer.json goes with it, the new one's written only once it listens (the helper stays on disk across).
+    const answer = () => {
+      try {
+        execFileSync('git', ['ls-remote', `kuraa://${'ab'.repeat(32)}`], { cwd: dir, env: { ...process.env, PATH: `${helper}${delimiter}${process.env.PATH}` }, stdio: 'pipe' });
+        return '';
+      } catch (e) {
+        return String((e as { stderr: Buffer }).stderr);
+      }
+    };
+    await expect.poll(answer, { timeout: 20_000 }).toContain('kuraa: the device abababab… is not connected');
   } finally {
     await app.quit();
   }

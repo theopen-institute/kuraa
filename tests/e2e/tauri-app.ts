@@ -280,13 +280,22 @@ export async function launchTauri(o: LaunchOptions = {}): Promise<Launched> {
     async waitFor<T>(js: string, w: { timeout?: number; window?: string } = {}): Promise<T> {
       const end = Date.now() + (w.timeout ?? 15_000);
       let last: unknown;
+      // A script the page never answered (it was given to a page that then loaded again, as the app's does as it
+      // opens) is waited for 30 s, past the limit: asked once more then, of the page there now.
+      let askedAgain = false;
       for (;;) {
+        let unanswered = false;
         try {
           const v = await evaluate<T>(js, w.window);
           if (v) return v;
           last = v;
         } catch (e) {
           last = e;
+          unanswered = (e as Error).message?.includes('the page did not answer') ?? false;
+        }
+        if (unanswered && !askedAgain && Date.now() > end) {
+          askedAgain = true;
+          continue;
         }
         if (Date.now() > end) {
           // What the window showed then, to tell why from the runner's report alone (Windows, where nothing else says).

@@ -623,15 +623,17 @@ describe('the lead of a session, where not every device sees every other (0246)'
 
   it('a holder not linked to a device is missed by it: the one apart goes on in a fork after rejoinMs; mended, each edit once', async () => {
     const { net, devices, ps, holder, x, px, y, py } = await three();
-    console.log('DIAG', JSON.stringify(devices.map((d) => ({ me: d.key.slice(0, 6), role: d === holder ? 'holder' : d === x ? 'x' : 'y', held: [...((d.node as unknown as { held: Set<string> }).held)].map((k) => k.slice(0, 6)) }))));
+    // Whom each device holds back (0670), said if X is not in the holder's session through Y: it failed on every try
+    // on 0.28.0's first candidate, and passed after.
+    const held = () => 'held back: ' + JSON.stringify(devices.map((d) => ({ me: d.key.slice(0, 6), role: d === holder ? 'holder' : d === x ? 'x' : 'y', held: [...(d.node as unknown as { held: Set<string> }).held].map((k) => k.slice(0, 6)) })));
     // X reaches the holder only through Y.
     net.cut(x, holder);
     await apart(x, holder);
     await sleep(1000);
     const w = watchLeads(devices);
     const before = session(holder);
-    expect(session(x)).toBe(before);
-    expect(named(x)).toBe(holder.key);
+    expect(session(x), held()).toBe(before);
+    expect(named(x), held()).toBe(holder.key);
     net.cut(x, y);
     await apart(x, y);
     await until(() => session(x) !== before && leading(x), 10_000, 'X going on in a fork of its own');

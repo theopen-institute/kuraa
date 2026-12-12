@@ -803,6 +803,7 @@ export class Hub {
         store: () => (you.host ? you : null),
         signing: () => this.keys.signingKey(),
         mine: () => this.person.yourKeysNow(),
+        cut: () => this.person.yourKeysCut(),
         person: this.personFile,
         // The key changed here: what this computer opens, sealed again with it.
         changed: async () => {
@@ -820,6 +821,8 @@ export class Hub {
           return p === null ? null : (p ?? (await this.keys.readPerson()));
         },
         personFile: this.personFile,
+        // Sealed with the key your store says, never one of this computer's own while it waits for it (0657).
+        sealKey: async () => (await this.settingsKeys?.sealKeyNow()) ?? null,
         held: () => this.yourWorkspaces.heldHere(),
         // A kind of backup of a feature you turned off (Settings › Components) is not copied from.
         backupOn: async () => {
@@ -838,6 +841,7 @@ export class Hub {
           return p === null ? null : (p ?? (await this.keys.readPerson()));
         },
         personFile: this.personFile,
+        sealKey: async () => (await this.settingsKeys?.sealKeyNow()) ?? null,
         // Where your identity is kept on another device, this one asks as itself, vouched for (0473 W1).
         device: async () => {
           const vouched = await this.keys.vouchedHere();
@@ -1187,6 +1191,8 @@ export class Hub {
         // Never a seat's (0384): it has no key for what is sealed, and the server's own must never open it.
         // Shared only where your settings are kept, not read (0582): sealing one in changes them.
         youCredentials: () => (this.o.you?.seat || !this.you?.host ? null : this.you),
+        // The key to seal them with (0657): the one your store says, never one of this computer's own while it waits.
+        youSealKey: async () => (await this.settingsKeys?.sealKeyNow()) ?? null,
         // Your settings, for the features' parts for you (0417 §4).
         yourSettings: async () => (this.you ? ((await this.you.read()) ?? null) : null),
         // Renamed from a workspace's Devices: the device, in all of them (0332), where the hub keeps settings.
@@ -2311,6 +2317,7 @@ export class Hub {
     this.components.close();
     this.o.server?.stop();
     clearInterval(this.yoursTimer);
+    this.settingsKeys?.close();
     const closed =new Promise<void>((r) => (this.server ? this.server.close(() => r()) : r()));
     this.server?.closeAllConnections();
     this.passing.closeSockets();

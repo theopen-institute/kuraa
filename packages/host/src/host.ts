@@ -359,6 +359,8 @@ export interface HostOptions {
   renameDevice?: (name: string) => Promise<unknown>;
   /** Your settings' store, for the credentials you share among your computers (0206): null where this host does not keep it. */
   youCredentials?: () => import('./shared-credentials.js').CredentialStore | null;
+  /** The key to seal them with now (0657: SettingsKeys.sealKeyNow), or null while this computer waits for it. */
+  youSealKey?: () => Promise<Buffer | null>;
   /**
    * Your settings as the hub keeps them (0205), for a feature's part for you to read its own (`PersonContext.settings`,
    * 0417 §4): null where it keeps none. Told as they change through `yourSettingsChanged`.

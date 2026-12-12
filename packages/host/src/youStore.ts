@@ -441,6 +441,27 @@ export class YouKeeper {
     });
   }
 
+  /**
+   * On a seat (0657): a new settings key asked of your computers, as a device of yours was removed here (a browser's
+   * removal). Unsigned, as a seat has no key of yours: a computer makes it only where each device it names is yours no
+   * longer there. Beside one asked before and not yet made.
+   */
+  async askKeyAnew(except: readonly string[]): Promise<void> {
+    const r = this.running;
+    if (!r || !this.o.seat) return;
+    const named = except.filter(isHexKey);
+    if (!named.length) return;
+    await r.host.serial(async () => {
+      const file = join(this.o.dir, YOU_FILE);
+      const before = await readFile(file, 'utf8').catch(() => '');
+      const k = readKeys(before);
+      const was = k.anew && !(k.current && k.current.at > k.anew.at) ? k.anew.except : [];
+      const at = Math.max(Date.now(), (k.anew?.at ?? 0) + 1);
+      await writeAtomic(file, changeKeys(before, { anew: { except: [...new Set([...was, ...named])], at } }, at));
+      await r.host.commitPaths([YOU_FILE], 'Ask your computers for a new settings key');
+    });
+  }
+
   /** The settings key's entries (0454): which is sealed with now, each computer's box key, the key sealed to each. */
   async keys(): Promise<StoredKeys | null> {
     if (!this.running || this.o.seat) return null;

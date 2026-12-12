@@ -137,6 +137,12 @@ export const settingsKeyNowText = (id: string, by: string, at: number) => signed
 export const sealedForText = (to: string, box: string, id: string, sealed: string) => signedText('kuraa-sealed-for', to, box, id, sealed);
 
 /**
+ * What a computer's signing key signs to ask your computers for a new settings key (0657): the keys of the devices
+ * removed (none for a recovery), the signing key asking, and when, so that no one but a computer of yours asks it so.
+ */
+export const settingsKeyAnewText = (except: readonly string[], by: string, at: number) => signedText('kuraa-settings-key-anew', signedList(except), by, at);
+
+/**
  * What a present key signs for a seat's ask of its person's computers (0467, yoursAsk.ts): the asking device's key,
  * which binds it to that device alone, what is asked ('list' or 'entry'), of which workspace ('' none), when, a nonce.
  */

@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import type { HostFeature } from '@kuraa-writer/host-kit';
 import type { Host } from '../src/host.js';
 import { changeSealed, readSealed, readYou } from '../src/you.js';
-import { keepSealKey, readSealKey, seal, unseal } from '../src/sealing.js';
+import { ensureSealKey, keepSealKey, readSealKey, seal, unseal } from '../src/sealing.js';
 import { credentialNamed, keptChanged, setAllowed, setShared, sharingOf, takeShared, type CredentialStore } from '../src/shared-credentials.js';
 import { keptOf } from '../src/credentialed.js';
 import { youOfLine, exportPerson } from '../src/peers/person.js';
@@ -56,8 +56,18 @@ describe('credentials on all your computers (0206)', () => {
   const on = (person: string) => {
     process.env.KURAA_PERSON = person;
   };
+  /**
+   * The key to seal with (0657), as the hub's SettingsKeys says it, stood in for: this computer's, or one made where the
+   * store holds nothing sealed yet (no key said there); none while another computer's key is what is sealed with.
+   */
+  const sealKeyNow = async (st: CredentialStore | null): Promise<Buffer | null> => {
+    const key = await readSealKey();
+    if (key) return key;
+    const held = await st?.sealed();
+    return held && Object.keys(held.sealed).length ? null : ensureSealKey();
+  };
   const host = (o: { store?: CredentialStore | null } = {}) => ({
-    options: { managePerson: true, youCredentials: () => (o.store === undefined ? shared : o.store) },
+    options: { managePerson: true, youCredentials: () => (o.store === undefined ? shared : o.store), youSealKey: () => sealKeyNow(o.store === undefined ? shared : o.store) },
     features: { loaded: new Map([[voices.id, voices], [tablet.id, tablet]]), backupKinds: () => [], networkRule: () => ({ may: true, hosts: [] }) },
     syncs: new Map(),
     log: () => undefined,
@@ -119,7 +129,7 @@ describe('credentials on all your computers (0206)', () => {
     on(b);
     await takeShared(host());
     expect(await read('features.test-voices/refs')).toBeNull();
-    expect((await sharingOf(host(), credentialNamed(host(), 'features.test-voices/refs'))).why).toMatch(/take your identity from it again/);
+    expect((await sharingOf(host(), credentialNamed(host(), 'features.test-voices/refs'))).why).toMatch(/has not reached this computer yet/);
 
     // The key carried in your identity's line (Copy identity): B takes the credential as its own.
     expect(await keepSealKey(sealKey)).toBe(true);

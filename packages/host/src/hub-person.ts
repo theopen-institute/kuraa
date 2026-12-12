@@ -93,7 +93,12 @@ export class HubPerson {
     nameKey: (...a) => this.nameKey(...a),
     recovered: () => this.recoveredHere(),
     lostKey: (r) => this.lostKey(r),
-    settingsKeyAnew: async (except) => void (await this.p.settingsKeys()?.anew(except)),
+    // Kept until made (0657); on a seat, which has no key, asked of your computers in your settings.
+    settingsKeyAnew: async (except) => {
+      const keys = this.p.settingsKeys();
+      if (keys) await keys.anew(except);
+      else await this.p.you()?.askKeyAnew(except);
+    },
     comeBack: () => this.comeBack(),
     youSource: async () => (await this.p.you()?.source()) ?? null,
     youJoin: async (src) => this.p.you()?.join(src),
@@ -168,6 +173,21 @@ export class HubPerson {
     for (const k of seen.keys) if (k.held) out.delete(k.key);
     for (const k of seen.cut) out.delete(k);
     for (const r of await this.p.keys.revokedKeys()) out.delete(r.key);
+    return out;
+  }
+
+  /**
+   * The signing keys known here to have been your identity's and to be yours no longer, or never yours to seal to
+   * (0657): held by a server (a seat's), cut, revoked. Empty where your identity is not here.
+   */
+  async yourKeysCut(): Promise<Set<string>> {
+    const given = this.p.peerOptions().person;
+    const p = given === null ? null : (given ?? (await this.p.keys.readPerson()));
+    if (!p) return new Set();
+    const seen = await this.keysSeen(p.id);
+    const out = new Set<string>(seen.cut);
+    for (const k of seen.keys) if (k.held) out.add(k.key);
+    for (const r of await this.p.keys.revokedKeys()) out.add(r.key);
     return out;
   }
 

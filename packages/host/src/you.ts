@@ -452,7 +452,10 @@ export function changeServers(textOf: string, change: Record<string, string | nu
 const KEY_NOW = 'settings-key';
 const KEY_FOR_PREFIX = 'settings-key-for:';
 const BOX_PREFIX = 'box:';
+const KEY_ANEW = 'settings-key-anew';
 const KEY_ID = /^[0-9a-f]{16}$/;
+/** The most devices one request for a new key names (0657). */
+const ANEW_MOST = 64;
 
 /** The settings key's entries, as kept. */
 export interface StoredKeys {
@@ -467,6 +470,21 @@ export interface StoredKeys {
   sealedFor: Record<string, SealedFor>;
   /** Each computer's box key, by its signing key, with that key's signature over it. */
   boxes: Record<string, { box: string; proof: string }>;
+  /**
+   * A new key asked for (0657): the keys of the devices removed, when, and where a computer of yours asked it, its
+   * signing key and signature (settingsKeyAnewText); a seat asks unsigned. Done once the key now is said after it.
+   */
+  anew: AnewEntry | null;
+  /** When `settings-key-anew` is dated, whatever it holds (0 where there is none): a request written again is dated after it. */
+  anewAt: number;
+}
+
+/** A request for a new settings key, as kept (0657). */
+export interface AnewEntry {
+  except: string[];
+  at: number;
+  by?: string;
+  sig?: string;
 }
 
 /**
@@ -485,7 +503,7 @@ const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 
 
 /** The settings key's entries your store holds. */
 export function readKeys(textOf: string): StoredKeys {
-  const out: StoredKeys = { current: null, currentAt: 0, sealedFor: {}, boxes: {} };
+  const out: StoredKeys = { current: null, currentAt: 0, sealedFor: {}, boxes: {}, anew: null, anewAt: 0 };
   for (const [k, x] of Object.entries(entries(textOf))) {
     const v = x.value;
     if (k === KEY_NOW) {
@@ -499,6 +517,11 @@ export function readKeys(textOf: string): StoredKeys {
     } else if (k.startsWith(BOX_PREFIX)) {
       const sig = k.slice(BOX_PREFIX.length);
       if (isHexKey(sig) && isObj(v) && isHexKey(v.box) && isSignature(v.proof)) out.boxes[sig] = { box: v.box, proof: v.proof };
+    } else if (k === KEY_ANEW) {
+      out.anewAt = x.at;
+      if (isObj(v) && Array.isArray(v.except) && v.except.length <= ANEW_MOST && v.except.every(isHexKey)) {
+        out.anew = { except: v.except as string[], at: x.at, ...(isHexKey(v.by) && isSignature(v.sig) ? { by: v.by, sig: v.sig } : {}) };
+      }
     }
   }
   return out;
@@ -510,6 +533,8 @@ export interface KeysChange {
   current?: { id: string; by: string; at: number; sig: string };
   sealedFor?: Record<string, Required<SealedFor> | null>;
   boxes?: Record<string, { box: string; proof: string } | null>;
+  /** A new key asked for (0657), dated by `at` as it is signed (or, from a seat, unsigned): kept only where that is after what the file has. */
+  anew?: AnewEntry;
 }
 
 /** The file with the settings key's entries changed, at `at` (the key sealed with now, at its own). */
@@ -526,6 +551,10 @@ export function changeKeys(textOf: string, change: KeysChange, at: number): stri
     if (isHexKey(sig)) set(`${KEY_FOR_PREFIX}${sig}`, v && KEY_ID.test(v.id) && isHexKey(v.box) && isHexKey(v.by) && isSignature(v.sig) ? { id: v.id, sealed: v.sealed, box: v.box, by: v.by, sig: v.sig } : null);
   }
   for (const [sig, v] of Object.entries(change.boxes ?? {})) if (isHexKey(sig)) set(`${BOX_PREFIX}${sig}`, v && isHexKey(v.box) ? { box: v.box, proof: v.proof } : null);
+  const a = change.anew;
+  if (a && a.except.length <= ANEW_MOST && a.except.every(isHexKey) && Number.isSafeInteger(a.at) && a.at > (e[KEY_ANEW]?.at ?? 0)) {
+    e[KEY_ANEW] = { value: { except: [...a.except].sort(), ...(a.by && a.sig && isHexKey(a.by) && isSignature(a.sig) ? { by: a.by, sig: a.sig } : {}) }, at: a.at };
+  }
   return stable(e);
 }
 

@@ -8,7 +8,6 @@ import crypto from 'hypercore-crypto';
 import { HttpError } from './errors.js';
 import { writePrivate } from './keys.js';
 import { accountGivenMessage, accountGoneMessage, accountYouMessage } from './peers/records.js';
-import { withIdentityKey } from './peers/person.js';
 import { setsOf, type SetForYou } from './serverSets.js';
 
 /** The server keeping this device's person's identity, and the address its account is by. */
@@ -155,21 +154,35 @@ export function grantOf(given: unknown): { ask: string; code: string; secret: st
 }
 
 /**
- * Answer a request with your identity's key lent by the server keeping it (0611), where the request carries a grant
- * (ACCOUNT_GRANT_HEADER: your passkey used on the server's page, 0643): asked of the server, held for this request
- * alone, never written, as a line pasted is (withIdentityLine). Without the header, as it is.
+ * An act the server keeping your identity signs (0702: the server as holder, wholly; its key never lent): removing a
+ * device, adding one, a new name. Named as the request is answered (AccountActNeeded) for the page to show as your
+ * passkey approves it, and named again with the grant, which signs that act and no other.
  */
-export async function accountLentFor<T>(headers: Record<string, string | string[] | undefined>, personFile: string, act: () => Promise<T>): Promise<T> {
+export type AccountAct =
+  | { kind: 'revoke'; key: string; name: string | null; lost: boolean }
+  | { kind: 'vouch'; key: string; name: string }
+  | { kind: 'name'; name: string; key: string };
+
+/** An act needing the server's signature, with no grant yet: 428, `needIdentity`, and the act for the page to show. */
+export class AccountActNeeded extends HttpError {
+  readonly needIdentity = true;
+  constructor(readonly act: AccountAct, server: string) {
+    super(428, `Your identity is kept on ${server}: approve this there with your passkey`);
+  }
+}
+
+/**
+ * The act signed by the server keeping your identity, where it does and this device does not hold it: by the grant the
+ * request carries (ACCOUNT_GRANT_HEADER), or asked for (AccountActNeeded). Null where no server keeps it.
+ */
+export async function accountAct(headers: Record<string, string | string[] | undefined>, personFile: string, act: AccountAct): Promise<{ revoked?: { key: string; proof: string; by: string; lost?: true }; vouched?: unknown } | null> {
+  const account = await readAccount(personFile);
+  if (!account) return null;
   const given = headers[ACCOUNT_GRANT_HEADER];
-  if (typeof given !== 'string' || !given) return act();
+  if (typeof given !== 'string' || !given) throw new AccountActNeeded(act, new URL(account.server).hostname);
   const grant = grantOf(given);
   if (!grant) throw new HttpError(400, 'Not an approval from your server’s page');
-  const account = await readAccount(personFile);
-  if (!account) throw new HttpError(400, 'No server keeps your identity: there is nothing to approve there');
-  const lent = await callAccount<{ key: string; email?: string }>(account.server, '/key', { grant });
-  if (typeof lent.key !== 'string') throw new HttpError(502, `${account.server} did not give your identity’s key`);
-  await keptAddress(personFile, account, lent.email);
-  return withIdentityKey(lent.key, act);
+  return callAccount(account.server, '/act', { grant, act });
 }
 
 /**

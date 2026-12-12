@@ -31,7 +31,7 @@ import { renderRoutes } from './render-routes.js';
 import { toolRoutes } from './tool-routes.js';
 import { credentialRoutes } from './credential-routes.js';
 import { accountRoutes } from './account-routes.js';
-import { ACCOUNT_GRANT_HEADER, accountLentFor, callAccount, forgetAccount, readAccount, tellDeviceGone } from './serverAccount.js';
+import { accountAct, callAccount, forgetAccount, readAccount, tellDeviceGone } from './serverAccount.js';
 import { keepSealKey } from './sealing.js';
 import { personRoute } from './person-parts.js';
 import { serveTyped } from './feature-routes.js';
@@ -840,6 +840,8 @@ const personRoutes: Route<PersonHere>[] = [
     const keys = await personKeys(host);
     const p = await keys.readPerson();
     if (!p) throw new HttpError(404, 'Your identity is not on this device');
+    // Where a server keeps your identity (0702): the new device signs in with your passkey there, and is vouched for.
+    if (!keys.holdsIdentity(p) && (await readAccount(personFileOf(host)))) throw new HttpError(409, 'Your identity is kept on your server: sign in on the new device with your account there, and it is added to your devices');
     // Asked for (pasted, 428) before the words are spent, where this device has not its key.
     if (!keys.holdsIdentity(p)) throw new keys.IdentityKeyNeeded();
     await askByWords(host, res, typed, 'device', {
@@ -942,7 +944,15 @@ const personRoutes: Route<PersonHere>[] = [
     await hostPerson(host);
     const { key, elsewhere } = await readChecked(req, body({ key: given('key'), elsewhere: z.boolean().optional() }));
     const keys = await personKeys(host);
-    await keys.identityAct('remove a device from yours', () => keysDo(async () => {
+    const held = await keys.readPerson();
+    // Where a server keeps your identity (0702: the server as holder, wholly): the removal signed there, after your
+    // passkey on its page, which names the device; its key never lent.
+    if (held && !keys.holdsIdentity(held) && (await readAccount(personFileOf(host)))) {
+      const name = (await keysSeen(host, held.id)).keys.find((k) => k.key === key)?.names[0] ?? null;
+      const r = await accountAct(req.headers, personFileOf(host), { kind: 'revoke', key, name, lost: elsewhere === true });
+      if (!r?.revoked || r.revoked.key !== key) throw new HttpError(502, 'Your server did not sign the removal');
+      await keysDo(async () => keys.keepRevoked(r.revoked!));
+    } else await keys.identityAct('remove a device from yours', () => keysDo(async () => {
       await keys.revokeKey(key, { lost: elsewhere === true });
       // The server keeping your identity told too (0611), by the key in hand for this act.
       const p = await keys.readPerson();
@@ -1140,16 +1150,27 @@ const personRoutes: Route<PersonHere>[] = [
     const keys = await personKeys(host);
     const p = await keys.readPerson();
     if (!p) throw new HttpError(404, 'Your identity is not on this computer');
+    // Never where a server keeps your identity (0702: its key never lent, nor copied).
+    if (!keys.holdsIdentity(p) && (await readAccount(personFileOf(host)))) throw new HttpError(409, 'Your identity is kept on your server, and its key never leaves it');
     // Its key itself, shown to be copied: asked for your presence where the key store keeps it (0578).
     const line = await keys.identityAct('show your identity’s line, to copy it', async () => keys.exportPerson(await keys.unlocked(p), await youSource(host)));
     send(res, 200, { line });
   }),
   // Your new name said by your identity (0578: renamed while its key is in the key store, 0292): asked for your presence.
-  route('POST', '/api/person/name', async ({ host, res }) => {
+  route('POST', '/api/person/name', async ({ host, req, res }) => {
     await hostPerson(host);
     const keys = await personKeys(host);
     const p = await keys.readPerson();
     if (!p) throw new HttpError(404, 'Your identity is not on this computer');
+    // Where a server keeps your identity (0702): your name kept there, and this device's vouch signed anew under it.
+    if (!keys.holdsIdentity(p) && (await readAccount(personFileOf(host)))) {
+      const signing = await keys.signingKey();
+      const r = await accountAct(req.headers, personFileOf(host), { kind: 'name', name: p.name, key: signing.publicKey.toString('hex') });
+      if (!r?.vouched) throw new HttpError(502, 'Your server did not sign your name');
+      await keysDo(async () => void (await keys.keepVouched(r.vouched, { key: signing, pending: false })));
+      await personChanged(host);
+      return send(res, 200, { person: await hostPerson(host) });
+    }
     await keys.identityAct(`say your name, ${p.name}, in your workspaces`, async () => {
       await keysDo(() => keys.sayName());
       await personChanged(host);
@@ -1780,11 +1801,10 @@ export function requestUrl(req: IncomingMessage): URL | null {
 }
 
 export function createRequestHandler(host: Host) {
-  // An identity line pasted for this request (0454), held for it alone.
-  // Or your identity's key lent by the server keeping it, for your passkey used on its page (0611, 0643).
+  // An identity line pasted for this request (0454), held for it alone. A server keeping your identity lends no key
+  // (0702): it signs the act itself (accountAct).
   const pasted = (req: IncomingMessage, act: () => Promise<boolean>) => {
-    const withLine = () => (req.headers['x-kuraa-identity'] ? personKeys(host).then((m) => m.pastedFor(req.headers, act)) : act());
-    return req.headers[ACCOUNT_GRANT_HEADER] ? accountLentFor(req.headers, personFileOf(host), withLine) : withLine();
+    return req.headers['x-kuraa-identity'] ? personKeys(host).then((m) => m.pastedFor(req.headers, act)) : act();
   };
   return (req: IncomingMessage, res: ServerResponse): Promise<boolean> => pasted(req, () => handle(req, res)).catch((err: Error) => {
     if (!res.headersSent) send(res, err instanceof HttpError ? err.status : 500, errorBody(err));

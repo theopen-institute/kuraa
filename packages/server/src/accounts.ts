@@ -28,7 +28,7 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
-import { accountGivenMessage, accountGoneMessage, accountYouMessage, incept, moveText, readEvent, resolveIdentity, verifyHex, vouchMessage, writePrivate, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
+import { accountGivenMessage, accountGoneMessage, accountYouMessage, incept, moveBody, moveText, rotate, readEvent, resolveIdentity, revokeKeyMessage, verifyHex, vouchMessage, writePrivate, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
 import type { Mailer } from './mail.js';
 import type { Passkey } from './seats.js';
 
@@ -144,8 +144,34 @@ const ASK_FOR: readonly AskFor[] = ['sign-in', 'act', 'move-in', 'move-out', 'em
 /** What asks for an identity the app names: approved only by that identity's account. */
 const FOR_SOMEONE: readonly AskFor[] = ['act', 'move-out', 'email'];
 
+/**
+ * An act the server signs with the identity it keeps, for the app (0702: the server as holder, wholly): named by the app
+ * as it asks, shown on the page as the passkey approves it, and nothing else signed for that grant. The key itself is
+ * never lent. Removing a device (its key, its name as the app knows it, whether it may be in someone else's hands);
+ * adding one (its key and name); a new name (said with the device asking's vouch, signed anew under it).
+ */
+export type AccountAct =
+  | { kind: 'revoke'; key: string; name: string | null; lost: boolean }
+  | { kind: 'vouch'; key: string; name: string }
+  | { kind: 'name'; name: string; key: string };
+
+/** An act as an app names it, checked; null where it is not one. */
+export function actOf(v: unknown): AccountAct | null {
+  const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
+  const key = typeof o.key === 'string' && HEX64.test(o.key) ? o.key : null;
+  const name = typeof o.name === 'string' && o.name.trim() ? o.name.trim().slice(0, 200) : null;
+  if (o.kind === 'revoke' && key) return { kind: 'revoke', key, name, lost: o.lost === true };
+  if (o.kind === 'vouch' && key && name) return { kind: 'vouch', key, name };
+  if (o.kind === 'name' && key && name) return { kind: 'name', name, key };
+  return null;
+}
+
+const sameAct = (a: AccountAct, b: AccountAct) => JSON.stringify(a) === JSON.stringify(b);
+
 interface AppAsk {
   for: AskFor;
+  /** For 'act': the act the grant signs, and nothing else (0702). */
+  act?: AccountAct;
   /** The device asking, as it names itself: said on the page, so its person approves only their own. */
   device: string;
   /** The identity it is for, where the app knows (an act, a move back, a new address). */
@@ -155,7 +181,7 @@ interface AppAsk {
   made: number;
   tries: number;
   /** Approved on the page: for which account (by its address and identity), the code's hash, and (moving in) the passkey made there. */
-  approved?: { email: string; person: string | null; code: Buffer; passkey?: Passkey };
+  approved?: { email: string; person: string | null; code: Buffer; passkey?: Passkey; act?: AccountAct };
 }
 
 /** What the page shows of an ask: what it is for, the device asking, and whose account it must be. */
@@ -167,6 +193,8 @@ export interface Approved { code: string; person?: string }
 
 export interface AskShown {
   for: AskFor;
+  /** For 'act': what it signs, said on the page as the passkey approves it (0702, M1). */
+  act?: AccountAct;
   device: string;
   name: string | null;
   expires: number;
@@ -588,16 +616,18 @@ export class Accounts {
    * An app asks for something its person approves on this server's page: what for, the device (as it names itself),
    * the identity (where it knows it), and the hash of a secret it keeps. The page's address to open, with the ask's id.
    */
-  ask(body: { for?: unknown; device?: unknown; person?: unknown; hash?: unknown }): { id: string; url: string; expires: number } {
+  ask(body: { for?: unknown; device?: unknown; person?: unknown; hash?: unknown; act?: unknown }): { id: string; url: string; expires: number } {
     const kind = ASK_FOR.find((f) => f === body.for);
     if (!kind) throw new AccountRefused(400, 'Not something to ask for');
+    const act = kind === 'act' ? actOf(body.act) : null;
+    if (kind === 'act' && !act) throw new AccountRefused(400, 'Not an act this server signs for your identity: removing a device, adding one, or a new name');
     if (typeof body.hash !== 'string' || !HEX64.test(body.hash)) throw new AccountRefused(400, 'No secret to keep the approval to this device');
     const person = typeof body.person === 'string' && HEX64.test(body.person) ? body.person : null;
     if (FOR_SOMEONE.includes(kind) && !person) throw new AccountRefused(400, 'Whose identity this is for');
     const device = typeof body.device === 'string' && body.device.trim() ? body.device.trim().slice(0, 200) : 'A device';
     const id = token();
     const made = this.now();
-    keepAtMost(this.asks, id, { for: kind, device, person, hash: body.hash, made, tries: 0 });
+    keepAtMost(this.asks, id, { for: kind, device, person, hash: body.hash, made, tries: 0, ...(act ? { act } : {}) });
     return { id, url: `${this.o.origin.replace(/\/$/, '')}/auth/app#ask=${id}`, expires: made + ASK_MS };
   }
 
@@ -613,7 +643,7 @@ export class Accounts {
     if (a.approved) throw new AccountRefused(409, 'Approved already: go back to Kuraa');
     const account = a.person ? await this.ofPerson(a.person) : undefined;
     if (a.person && !account) throw new AccountRefused(404, `${this.o.name} keeps no account for the identity asking`);
-    return { for: a.for, device: a.device, name: account?.name ?? null, expires: a.made + ASK_MS };
+    return { for: a.for, device: a.device, name: account?.name ?? null, expires: a.made + ASK_MS, ...(a.act ? { act: a.act } : {}) };
   }
 
   /** The passkeys that may approve an ask: an identity's own where it names one; any account's where it does not. */
@@ -646,7 +676,7 @@ export class Accounts {
 
   private approved(a: AppAsk, by: { email: string; person: string | null; passkey?: Passkey }): Approved {
     const code = sixDigits();
-    a.approved = { ...by, code: sha256(code) };
+    a.approved = { ...by, code: sha256(code), ...(a.act ? { act: a.act } : {}) };
     this.o.log?.(`accounts: ${a.for} approved on the page for a device`);
     return { code, ...(a.person ? { person: a.person } : {}) };
   }
@@ -655,7 +685,7 @@ export class Accounts {
    * A grant, as the app gives it: its ask approved, for this, the code the page showed and the secret only that app
    * has; used up. Five wrong codes and the ask is let go of.
    */
-  private grant(raw: unknown, want: AskFor): { email: string; person: string | null; passkey?: Passkey } {
+  private grant(raw: unknown, want: AskFor): { email: string; person: string | null; passkey?: Passkey; act?: AccountAct } {
     const g = (raw && typeof raw === 'object' ? raw : {}) as Grant;
     const id = typeof g.ask === 'string' ? g.ask : '';
     const a = this.asks.get(id);
@@ -832,24 +862,63 @@ export class Accounts {
   }
 
   /**
-   * The identity's key lent to a device of its person's, by a grant, for one act that needs it (approving a browser's
-   * sign-in, removing a device, saying a new name): held there for that request alone, as a line pasted is.
+   * An act signed by the identity kept here, by a grant whose ask named it (0702: the server as holder, wholly; the key
+   * never lent): only the act approved on the page, the app naming it again. Removing a device: its revocation, and it
+   * forgotten here. Adding one: its vouch, kept among the account's. A new name: kept, and the device asking's vouch
+   * under it.
    */
-  async lend(body: { grant?: unknown }): Promise<{ key: string; email: string }> {
-    const account = await this.granted(body.grant, 'act');
-    this.o.log?.('accounts: an identity’s key lent to a device of its person’s, for an act');
-    return { key: account.key, email: account.email };
+  async act(body: { grant?: unknown; act?: unknown }): Promise<{ revoked?: { key: string; proof: string; by: string; lost?: true }; vouched?: Vouched }> {
+    const g = this.grant(body.grant, 'act');
+    const asked = actOf(body.act);
+    if (!g.act || !asked || !sameAct(g.act, asked)) throw new AccountRefused(403, 'Not the act approved on the page');
+    const accounts = await this.load();
+    const account = (g.person ? await this.ofPerson(g.person) : undefined) ?? accounts[g.email];
+    if (!account) throw new AccountRefused(404, 'There is no account here for this now');
+    const secret = Buffer.from(account.key, 'hex');
+    const by = secret.subarray(32).toString('hex');
+    const act = g.act;
+    let out: Awaited<ReturnType<Accounts['act']>>;
+    if (act.kind === 'revoke') {
+      account.devices = account.devices.filter((d) => d.key !== act.key);
+      out = { revoked: { key: act.key, proof: crypto.sign(revokeKeyMessage(act.key), secret).toString('hex'), by, ...(act.lost ? { lost: true as const } : {}) } };
+    } else if (act.kind === 'vouch') {
+      out = { vouched: this.vouch(account, { signing: act.key, name: act.name }) };
+    } else {
+      account.name = act.name;
+      const device = account.devices.find((d) => d.key === act.key);
+      out = { vouched: this.vouch(account, { signing: act.key, name: device?.name ?? 'A device' }) };
+    }
+    account.changed = this.now();
+    await this.save();
+    this.o.log?.(`accounts: an act signed for a device of its person's (${act.kind})`);
+    return out;
   }
 
   /**
-   * A move back to a device of its person's begun, by a grant: the key held here, and the recovery key where the
-   * identity was made here, for the device to move the identity to keys of its own; and the devices to keep.
+   * A move back to a device of its person's begun, by a grant (0702: no key leaves the server): the device names the key
+   * it made to keep the identity (`to`), the next recovery key it made (`next`, its public half: where the server made
+   * the identity and keeps its recovery key, the server rotates to it, so the recovery key is the person's from then
+   * on), and the keys to keep as theirs (M8: those the device knows to be theirs, not a list the server gives). The
+   * server's half of the move to `to`, signed here, and the log it goes on from: the device signs it too.
    */
-  async moveOutStart(body: { grant?: unknown }): Promise<{ id: string; events: KeyEvent[]; key: string; recovery: string | null; keep: string[]; email: string }> {
+  async moveOutStart(body: { grant?: unknown; to?: unknown; next?: unknown; keep?: unknown }): Promise<{ id: string; events: KeyEvent[]; move: UnsignedMove & { sig: string }; email: string }> {
+    const to = typeof body.to === 'string' && HEX64.test(body.to) ? body.to : null;
+    const next = typeof body.next === 'string' && HEX64.test(body.next) ? body.next : null;
+    const keep = Array.isArray(body.keep) ? [...new Set(body.keep.filter((k): k is string => typeof k === 'string' && HEX64.test(k)))].slice(0, 1000) : null;
+    if (!to || !next || !keep) throw new AccountRefused(400, 'The keys the device made, and those to keep');
     const account = await this.granted(body.grant, 'move-out');
+    const pair = (hex: string) => ({ secretKey: Buffer.from(hex, 'hex'), publicKey: Buffer.from(hex, 'hex').subarray(32) });
+    let events = account.events;
+    let from = pair(account.key);
+    if (account.recovery) {
+      const recovery = pair(account.recovery);
+      events = [...events, rotate(events, recovery, { publicKey: Buffer.from(next, 'hex') }, keep)];
+      from = recovery;
+    }
+    const unsigned = moveBody(events, from.publicKey.toString('hex'), to, keep);
     const id = token();
     keepAtMost(this.movesOut, sha256(id).toString('hex'), { email: account.email, made: this.now() });
-    return { id, events: account.events, key: account.key, recovery: account.recovery, keep: account.devices.map((d) => d.key), email: account.email };
+    return { id, events, move: { ...unsigned, sig: crypto.sign(moveText(unsigned), from.secretKey).toString('hex') }, email: account.email };
   }
 
   /**

@@ -89,9 +89,9 @@ async function device() {
  * An ask from a device, as the app makes one: its secret kept, its hash sent; the page's address opened, and approved
  * there by `approve` (the ask's id) with the code it shows. The grant the app then gives.
  */
-async function asked(h: RunningHost, kind: AskFor, approve: (id: string) => Promise<{ code: string }>, server?: string) {
+async function asked(h: RunningHost, kind: AskFor, approve: (id: string) => Promise<{ code: string }>, server?: string, act?: unknown) {
   const secret = randomBytes(24).toString('base64url');
-  const r = await call(h, '/api/person/account/ask', { ...(server ? { server } : {}), for: kind, hash: createHash('sha256').update(secret).digest('hex') });
+  const r = await call(h, '/api/person/account/ask', { ...(server ? { server } : {}), for: kind, hash: createHash('sha256').update(secret).digest('hex'), ...(act ? { act } : {}) });
   expect(r.status).toBe(201);
   const { id, url } = await json<{ id: string; url: string }>(r);
   expect(url).toBe(`${ORIGIN}/auth/app#ask=${id}`);
@@ -101,7 +101,7 @@ async function asked(h: RunningHost, kind: AskFor, approve: (id: string) => Prom
 const header = (g: { ask: string; code: string; secret: string }) => ({ 'x-kuraa-account-grant': `${g.ask}.${g.code}.${g.secret}` });
 
 describe('accounts in the app', { timeout: 60_000 }, () => {
-  it('makes an account on the page, signs in to it on two devices, lends the key for an act, and moves the identity back and forth', async () => {
+  it('makes an account on the page, signs in to it on two devices, has the server sign an act, and moves the identity back and forth', async () => {
     const s = await serverWithAccounts();
     const browser = page(s);
     const laptop = await device();
@@ -134,24 +134,8 @@ describe('accounts in the app', { timeout: 60_000 }, () => {
     expect((await call(phone, '/api/person/account/sign-in', { server: s.server, grant: second })).status).toBe(200);
     expect(await identityOf(phone)).toMatchObject({ id: made!.id, keyHere: null });
 
-    // An act needing the identity's key (its line copied): asked for, then done by a grant from the page.
-    const needed = await call(phone, '/api/person/export');
-    expect(needed.status).toBe(428);
-    expect(await json(needed)).toMatchObject({ needIdentity: true });
-    const act = await asked(phone, 'act', async (id) => {
-      // Asked for this identity: the page shows whose, and asks for its account's passkey alone.
-      expect(await browser.post('/ask/show', { ask: id })).toMatchObject({ for: 'act', name: 'Ada' });
-      return browser.used<{ code: string; person: string }>({ app: id }).then((r) => {
-        expect(r.person).toBe(made!.id);
-        return r;
-      });
-    });
-    const line = await call(phone, '/api/person/export', undefined, header(act));
-    expect(line.status).toBe(200);
-    expect((await json<{ line: string }>(line)).line).toMatch(/^kuraa-id:/);
-    // Held for that request alone, and a grant used once.
-    expect((await call(phone, '/api/person/export')).status).toBe(428);
-    expect((await call(phone, '/api/person/export', undefined, header(act))).status).toBe(401);
+    // The identity's line is not given where a server keeps the identity (0702: no copies, no key lent).
+    expect((await call(phone, '/api/person/export')).status).toBe(409);
 
     // The address changed on the laptop: the phone, knowing the old one, still reaches the account by the identity's id,
     // and learns the new address from the server's answer.
@@ -162,17 +146,24 @@ describe('accounts in the app', { timeout: 60_000 }, () => {
     expect((await call(laptop, '/api/person/account/email', { proof: moved, grant: email })).status).toBe(200);
     expect(await json(await call(laptop, '/api/person/account'))).toEqual({ account: { server: s.server, email: 'ada@elsewhere.org' } });
     expect(s.mails.slice(-2).map((m) => m.to)).toEqual(['ada@example.org', 'ada@elsewhere.org']);
-    const again = await asked(phone, 'act', (id) => browser.used<{ code: string }>({ app: id }));
-    expect((await call(phone, '/api/person/export', undefined, header(again))).status).toBe(200);
-    expect(await json(await call(phone, '/api/person/account'))).toEqual({ account: { server: s.server, email: 'ada@elsewhere.org' } });
 
     // The phone removed from the laptop, by a grant: the server no longer counts it among the account's devices, and a
     // removal not signed by the identity is refused.
     const phoneKey = (await json<{ person: { signing: string } }>(await call(phone, '/api/person'))).person.signing;
     expect(await s.accounts.list()).toMatchObject([{ devices: 2, passkeys: 1 }]);
     expect((await fetch(`${s.server}/auth/api/account/devices/forget`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'ada@elsewhere.org', key: phoneKey, sig: '00'.repeat(64) }) })).status).toBe(403);
-    const revoke = await asked(laptop, 'act', (id) => browser.used<{ code: string }>({ app: id }));
+    // The removal named as it is asked for (0702): signed by the server, for that act alone, the key never lent.
+    const needed = await call(laptop, '/api/person/revoke', { key: phoneKey });
+    expect(needed.status).toBe(428);
+    const { act } = await json<{ needIdentity: true; act: { kind: string; key: string } }>(needed);
+    expect(act).toMatchObject({ kind: 'revoke', key: phoneKey, lost: false });
+    const revoke = await asked(laptop, 'act', async (id) => {
+      expect(await browser.post('/ask/show', { ask: id })).toMatchObject({ for: 'act', name: 'Ada', act });
+      return browser.used<{ code: string }>({ app: id });
+    }, undefined, act);
     expect((await call(laptop, '/api/person/revoke', { key: phoneKey }, header(revoke))).status).toBe(200);
+    // Spent: the same grant signs nothing more.
+    expect((await call(laptop, '/api/person/revoke', { key: phoneKey }, header(revoke))).status).toBe(401);
     expect(await s.accounts.list()).toMatchObject([{ devices: 1 }]);
 
     // Taken back to the laptop: held there now, a new recovery key made; the account gone, with its passkey.
@@ -246,7 +237,7 @@ describe('accounts in the app', { timeout: 60_000 }, () => {
     expect(await identityOf(laptop)).toMatchObject({ id: kept.person, name: 'Dee' });
     // An act for that identity, where its account has no passkey: the page is told to use the address.
     delete kept.passkeys;
-    const r = await call(laptop, '/api/person/account/ask', { for: 'act', hash: 'ab'.repeat(32) });
+    const r = await call(laptop, '/api/person/account/ask', { for: 'act', hash: 'ab'.repeat(32), act: { kind: 'name', name: 'Dee', key: 'ab'.repeat(32) } });
     await expect(browser.used({ app: (await json<{ id: string }>(r)).id })).rejects.toMatchObject({ status: 409, answer: { noPasskey: true } });
   });
 

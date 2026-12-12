@@ -135,7 +135,8 @@ start a host or a server or open network connections (most of the time), and *un
 
 The browser tests run in Chromium (`web`), WebKit (`webkit`: Safari, and a webview on macOS and
 Linux) and Firefox (`firefox`), the same tests in each ([0122](../decisions/0122-every-browser-engine.md)).
-GitHub runs them on every push to `main` and to a candidate, and every pull request (the Browsers workflow, a job for each).
+GitHub runs them on every push to `main` and to a candidate, and every pull request (the Browsers workflow: each engine's
+specs in three jobs, each a third of the files on a runner of its own, `--shard`; the Check workflow's tests likewise in two).
 There a test that fails is run once more: one that then passes is reported **flaky** (each failed
 attempt an annotation on the run, its trace kept), not passed. `pnpm flaky` lists the tests that failed
 or were flaky in the Browsers workflow's last 30 runs (`pnpm flaky 60`: the last 60), most often first

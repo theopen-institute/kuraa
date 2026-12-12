@@ -2,8 +2,9 @@
 # to a release candidate (candidate/**, 0237, 0272; not its release commit, the version
 # alone: the changes job) and every pull request, on each platform it ships on (macOS, Windows, Linux: the
 # system's webview each, WKWebView, WebView2, WebKitGTK; and Linux on Arm): built
-# for its desktop tests (tauri.spec.ts) and tested; then built as the Release
-# workflow builds it, but unsigned and with an updater key made for the run,
+# for its desktop tests (tauri.spec.ts) and tested; and, on runners of their own
+# beside them (0684), built as the Release workflow builds it, but unsigned and
+# with an updater key made for the run,
 # started once (scripts/smoke.mjs), and what the release tells installed copies
 # made from every platform's part (updater-manifest.mjs): a rehearsal of
 # release.yml's build and manifests jobs. A workflow of its own: pnpm release
@@ -117,6 +118,60 @@ jobs:
           name: tauri-test-results-${{ matrix.name }}
           path: test-results/
           retention-days: 7
+
+  # Built as released, on runners of its own beside the tests (0684): one after the other they made each platform's job
+  # 16 to 29 minutes.
+  release-build:
+    needs: changes
+    if: needs.changes.outputs.test == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            name: macos
+          - os: windows-latest
+            name: windows
+          - os: ubuntu-22.04
+            name: linux
+          - os: ubuntu-22.04-arm
+            name: linux-arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    name: ${{ matrix.name }} (as released)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: pnpm
+      # Rust, as the runners have rustup.
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      # What Tauri builds against on Linux: WebKitGTK and GTK; rpm, for its .rpm package; a display to start it once.
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev libayatana-appindicator3-dev libxdo-dev libssl-dev patchelf rpm file xvfb xauth dbus dbus-x11
+      - run: pnpm install --frozen-lockfile
+      # libgit2, the app's git (0288): the pinned release where it is this checkout's; where not (before a pin, or with
+      # es-git.patch changed since), es-git built here, with Check's cache, and carried in its place, so the app's tests
+      # still run. A release carries the pin alone (release.yml).
+      - id: libgit2
+        shell: bash
+        run: node packages/git-native/build/pinned.mjs >> "$GITHUB_OUTPUT"
+      - if: steps.libgit2.outputs.pinned != 'true'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            packages/git-native/build/work/es-git/target
+            ~/.cargo/registry
+          key: es-git-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('packages/git-native/build/sources.json', 'packages/git-native/build/es-git.patch', 'packages/git-native/build/build-es-git.mjs') }}
+          restore-keys: es-git-${{ runner.os }}-${{ runner.arch }}-
+      - if: steps.libgit2.outputs.pinned != 'true'
+        run: node packages/git-native/build/build-es-git.mjs
+      # What it carries (the web client, Node, libgit2, pandoc and Typst).
+      - run: pnpm --filter @kuraa-writer/tauri gather
+        env:
+          KURAA_GIT_NATIVE_LOCAL: ${{ steps.libgit2.outputs.pinned != 'true' && '1' || '' }}
       # As the Release workflow builds it (the tests' build differs only by its feature), but unsigned, its updates
       # signed with a key made for this run.
       - name: An updater key for this run
@@ -175,7 +230,7 @@ jobs:
   # What the release would tell installed copies, from every platform's part (as release.yml's manifests job).
   # The Intel Mac's part is the one platform missing: release.yml builds it on a runner of its own.
   manifests:
-    needs: build
+    needs: release-build
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

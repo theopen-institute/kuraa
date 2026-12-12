@@ -776,8 +776,8 @@ export class Hub {
         ...(this.o.hosts?.timings ? { timings: this.o.hosts.timings } : {}), log: (m) => this.log(m),
         // pnpm dev's (0582): only read, as the desktop app keeps it.
         ...(this.o.you.readOnly ? { readOnly: true } : {}),
-        // What is sealed in it signed by this computer, and taken only where a computer of yours said it (0661).
-        said: { signing: () => this.keys.signingKey(), mine: () => this.person.yourKeysNow(), person: this.personFile },
+        // What it writes signed by this computer, and taken only where a key of yours said it (0661, 0673).
+        said: { signing: () => this.keys.signingKey(), mine: () => this.person.yourKeysNow(), cut: () => this.person.yourKeysCut(), person: this.personFile },
         // Every page of every workspace told at once, for it to ask again (0204's feed).
         changed: () => {
           for (const h of this.hosts.values()) {
@@ -798,7 +798,7 @@ export class Hub {
           void this.syncAllMadeBefore().then(() => this.yours?.note());
           // Your settings key (0454): taken where another computer of yours made it anew, sealed to any of yours lacking it.
           void this.settingsKeys?.sync();
-          // What is sealed in it from before 0661 signed again by this computer, as it is.
+          // What is in it from before 0661 and 0673 signed again by this computer, as it is; what it took kept (0673).
           void this.you.signAgain().catch((e: Error) => this.log(`your settings: what is sealed in them not signed again: ${e.message}`));
         },
       });

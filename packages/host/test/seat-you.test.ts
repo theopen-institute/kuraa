@@ -2,7 +2,7 @@
 // they confirm (never by the key the server holds); taken, for someone approved from their computer, from that computer,
 // and never founded there; nothing sealed opened, nothing handed on.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -12,6 +12,8 @@ import { createPerson, vouchFor, type Person } from '../src/peers/person.js';
 import { vouchMessage } from '../src/peers/records.js';
 import { WaitingSigner, type PresentVouch } from '../src/peers/present.js';
 import { forSeat, YouKeeper, type YouSource } from '../src/youStore.js';
+import { allSignedMessage, take } from '../src/settingsTaken.js';
+import { changeSettingsAllSigned, entriesText, readYou } from '../src/you.js';
 import { startHub, type RunningHub } from './kuraa-host.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
@@ -120,6 +122,44 @@ describe('a seat keeps its person’s settings (0384)', () => {
     // Handed on to no one, and nothing sealed opened.
     expect(await s.keeper.source()).toBeNull();
     expect(await s.keeper.sealed()).toBeNull();
+  });
+
+  // 0673: where her computers sign every setting, a change made in her browser on the seat is signed by its present key.
+  it('where her computers sign every setting: a change in her browser signed by its present key, as she confirms', async () => {
+    const ada = await createPerson('Ada', join(temp('kuraa-you-person-'), 'person.json'));
+    const s = seat(ada, { found: true });
+    await s.keeper.start();
+    const founding = s.keeper.found();
+    await until(() => s.signer.asked().length > 0, 20_000, 'the founding to be asked');
+    s.confirm();
+    expect(await founding).toBe(true);
+    // Before her computers say so (someone who only uses a browser): written as it is, nothing asked.
+    expect(await s.keeper.change({ name: 'Ada' })).toEqual({ name: 'Ada' });
+    expect(s.signer.asked()).toEqual([]);
+    // A computer of hers says since when they sign every setting.
+    const laptop = crypto.keyPair();
+    const file = join(s.keeper.host!.host.dir, 'settings.json');
+    const sinceNow = Date.now();
+    writeFileSync(file, changeSettingsAllSigned(readFileSync(file, 'utf8'), { since: sinceNow, by: hex(laptop), sig: crypto.sign(allSignedMessage(hex(laptop), sinceNow), laptop.secretKey).toString('hex') }, sinceNow));
+    // Filling in what the page kept would ask as it opens: nothing filled in.
+    expect(await s.keeper.change({ email: 'ada@example.org' }, { fill: true })).toEqual({ name: 'Ada' });
+    expect(s.signer.asked()).toEqual([]);
+    // A change: asked of her browser, signed by its key; her computers take it.
+    const changing = s.keeper.change({ color: '#30a46c', name: 'Ada L.' });
+    await until(() => s.signer.asked().length > 0, 20_000, 'the change to be asked of her browser');
+    expect(s.signer.asked()[0]!.what).toMatch(/Change your settings/);
+    s.confirm();
+    expect(await changing).toEqual({ name: 'Ada L.', color: '#30a46c' });
+    const text = readFileSync(file, 'utf8');
+    expect(JSON.parse(text).color).toMatchObject({ value: '#30a46c', by: hex(s.browser) });
+    const judge = { me: hex(laptop), mine: new Set([hex(laptop), hex(s.browser)]), gone: new Set([hex(s.signing)]) };
+    expect(readYou(entriesText(take(text, {}, judge, { sealed: sinceNow, all: sinceNow }).entries))).toEqual({ name: 'Ada L.', color: '#30a46c' });
+    // Not confirmed: nothing changed.
+    const refused = s.keeper.change({ color: '#e5484d' });
+    await until(() => s.signer.asked().length > 0, 20_000, 'the next change to be asked');
+    s.signer.refuse(s.signer.asked()[0]!.id);
+    await expect(refused).rejects.toThrow(/Not confirmed/);
+    expect((await s.keeper.read())!.color).toBe('#30a46c');
   });
 
   it('not confirmed: nothing kept, and not asked again while the seat runs', async () => {

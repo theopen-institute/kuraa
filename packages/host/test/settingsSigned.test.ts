@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
-import { entryMessage, keepSignedSince, readSignedSince, sealedSaid, serversSaid, signedSinceMessage, signer, sinceOf, unsignedBefore, type Said } from '../src/settingsSigned.js';
+import { entryMessage, keepSignedSince, readSignedSince, sealedSaid, serversSaid, signedSinceMessage, signer, sinceOf, unsignedSealed, type Said } from '../src/settingsSigned.js';
 import { changeSealed, changeServers, changeSettingsSigned, readSealedEntries } from '../src/you.js';
 
 const dirs: string[] = [];
@@ -68,25 +68,22 @@ describe('what is sealed in your settings, said by your computers (0661)', () =>
     expect(serversSaid(write('', `server:${SERVER}`, 'old', 3000), said, 500)).toEqual({});
   });
 
-  it('takes an entry from before, unsigned, until the time your computers sign from, and signs it again as it is', () => {
+  it('takes an unsigned entry only while no time is known, and signs every one again as it is when the time is first said', () => {
     let t = write('', 'credential:online/a', 'legacy-a', 100);
     t = write(t, 'credential:online/b', null, 120);
     t = write(t, `server:${SERVER}`, 'legacy-server', 150);
     // No time known yet: taken, as before.
     expect(sealedSaid(t, said, null)).toMatchObject({ sealed: { 'online/a': 'legacy-a' }, out: ['online/b'] });
-    // Dated before it: taken; after it: not.
-    expect(sealedSaid(t, said, 200).sealed).toEqual({ 'online/a': 'legacy-a' });
-    expect(sealedSaid(t, said, 90).sealed).toEqual({});
-    expect(serversSaid(t, said, 200)).toEqual({ [SERVER]: 'legacy-server' });
-    // Signed again, as it is, dated after it.
-    const old = unsignedBefore(t, 200);
+    // A time known: none unsigned taken, whatever its date (0673: a seat's, dated before it, under a name not yet used).
+    expect(sealedSaid(t, said, 200)).toMatchObject({ sealed: {}, out: [] });
+    expect(serversSaid(t, said, 200)).toEqual({});
+    // Signed again, as it is, as the time is first said: every unsigned one.
+    const old = unsignedSealed(t);
     expect(old).toEqual({ credentials: { 'online/a': 'legacy-a', 'online/b': null }, servers: { [SERVER]: 'legacy-server' } });
     const again = changeServers(changeSealed(t, { sealed: old.credentials }, 300, signer(sa)), old.servers, 300, signer(sa));
-    expect(unsignedBefore(again, 200)).toEqual({ credentials: {}, servers: {} });
+    expect(unsignedSealed(again)).toEqual({ credentials: {}, servers: {} });
     expect(sealedSaid(again, said, 200)).toMatchObject({ sealed: { 'online/a': 'legacy-a' }, out: ['online/b'] });
     expect(serversSaid(again, said, 200)).toEqual({ [SERVER]: 'legacy-server' });
-    // So a seat's, unsigned and dated before the time, loses to it.
-    expect(entryOf(again, 'credential:online/a').at).toBeGreaterThan(199);
   });
 
   it('takes the time your computers sign from only where a computer of yours said it, the earliest kept here', async () => {

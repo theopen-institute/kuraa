@@ -52,7 +52,17 @@ carries; and that authority is already in two, the holder online and the recover
 holders would bring back the forks the audit traced most findings to, and make any one of them, stolen, enough. But
 0702 had tied two choices together that are apart: where the holder is, and which devices are yours. A server can be
 one of your devices without holding your identity, a device like a laptop, which no seat was. *"Yes, amend 0702 to
-allow server devices."* What follows is the record as amended.
+allow server devices."*
+
+Three more were then agreed. Of a server that is your device: *"trusting a server is a bit like trusting a personal
+device. If somebody malicious has control of my phone, they can act as me. If somebody malicious has control of my
+server device, they can also act as me. Identity, including the right to revoke devices, however, remains with
+wherever it (and the recovery key) is stored."* Of passkeys added by an email code, which reach an identity a server
+holds: *"Understood and accepted, for users who want that convenience or organizations who want that centralized
+control."* And of what is there now: *"This application is still in prototyping with no public users. If it makes more
+sense to restart the records rather than plan complex migrations, that is acceptable."* It does: one break, below,
+in place of a migration that would keep old marks honoured for good, hunt old browser keys and guard against old
+versions. What follows is the record as amended.
 
 ## What the audit found
 
@@ -237,11 +247,10 @@ workspace goes only to their own devices, never to a host.
 - **Browser-held keys**: present keys (0174 step 3), the identity made, sealed and recovered in a browser (`/join`,
   `/recover`, the vault), the identity sealed for another browser (0473 step 6), keys kept for a shared computer's tab
   (0173), the page's quiet signing for its seat.
-- **Held keys made anew** (0174): no held vouch is made, no `held` record written, `browsersRemoved` goes. What was
-  marked stays marked: the held checks in judging (rules 14) are kept, a key ever marked held (by its vouch, or by its
-  own `held` record, as seats before 0174 were) counting for nothing outside the operations it had, for good; were they
-  dropped, every seat key would become a device of its person's. On the release that ends seats each person's holder
-  revokes their seat keys too. Not a server joining a workspace as a member, with a key of its own (0099): that stays.
+- **Held keys** (0174): the held vouch, the `held` record, the held checks in judging (rules 14), `browsersRemoved`.
+  They can go, held checks too, only because of the break (below), from which no vouch made before counts at all;
+  kept without it, an old seat's vouch read without its mark would make a full device. Not a server joining a
+  workspace as a member, with a key of its own (0099): that stays.
 - **Your settings, credentials and workspaces opened from a server** (0583, 0587), and a seat asking your computers
   (0467).
 - **Copies of the identity's key**: the `kuraa-id:` line, shown and pasted (`x-kuraa-identity`, `withIdentityLine`), and
@@ -267,9 +276,12 @@ workspace goes only to their own devices, never to a host.
   server), approved by passkey on a page that names it (*Remove iPhone from your devices*), for the app and the browser
   alike; the server a device in its person's settings workspace (their settings in its browsers, kept up to date);
   the devices it vouched for and the keys it revoked kept by it; passkeys listed and removed; account keys encrypted
-  at rest, by a key kept apart from the data folder; the recovery key given to its person when the account is made,
-  or kept sealed by their passkey (accounts there now: each person is asked to save theirs or seal it, at their next
-  sign-in); an account deleted only on a rotation that continues its own log; move-in finished once whatever is
+  at rest, by a key kept apart from the data folder; the recovery key made in its person's browser, never seen by
+  the server, and given to them or kept sealed by their passkey (sealed once for each passkey, never for one an email
+  code added; where a browser cannot seal by passkey, given); a passkey added only in a session a passkey or a device
+  of yours began, or by an email code only where the person chose that, or the server's admins chose it for its
+  accounts, said plainly on the page as letting whoever reads the email act as them; an account deleted only on a
+  rotation that continues its own log; move-in finished once whatever is
   retried; Move… back keeping only keys this device sees as yours.
 - **A server as one of your devices**: from Settings › You › Your servers, a server you paired with (0442) made a
   device of yours, on the holder, after *confirm it is you*: vouched for like any device, its key bound to that server
@@ -288,8 +300,9 @@ workspace goes only to their own devices, never to a host.
   back like any welcomer, and links a removed device made closed with it (H7); a dropped granter refused (M12); a cutoff
   kept on rejoining (M13); a group's link admitting only to the group (M14); `founded` only from someone who left.
 - **Said plainly**: where each workspace is kept, and that its servers read it; which members work through which
-  server; when a server is made your device, that it reads your settings and credentials and signs your work as you,
-  never your identity; on a server's account page, that while it keeps your identity it can act as you, and how to
+  server; when a server is made your device, that it is trusted as your phone is: whoever controls it can read your
+  settings and credentials and act as you in your workspaces, but your identity, and the right to remove the server,
+  stay with your holder and your recovery key; on a server's account page, that while it keeps your identity it can act as you, and how to
   leave it.
 
 ## What is lost
@@ -299,13 +312,32 @@ workspace goes only to their own devices, never to a host.
 - **The identity's line** as a backup or to paste: the recovery key is the backup.
 - **Changing your identity on a device that does not hold it**: it says which device does (later, perhaps, asking the
   holder to sign, confirmed there).
-- **Browser-only identities and seats there now** (no public use, merit over compatibility): on the release that ends
-  them, each is told to make that server one of their devices, move to an account there, or use the app, and a seat's own
-  copies are let go of.
+- **What was there before the break** (no public users, merit over compatibility): seats, browser-only identities,
+  accounts' old keys, and the vouches for devices, which each holder makes anew (below).
 - **Without witnesses**, someone with a stolen holder's key freezes the identity until its person recovers, where today
   they take it over (M6).
 - **An account recovered by its email alone**: the server no longer keeps a recovery key it can use by itself. Someone
   who loses their passkeys and their recovery key has lost the identity, as with one kept on their own devices.
+
+## The break, not a migration
+
+There are no public users, so the identity model changes at one release, a break, and nothing older is carried
+forward to be honoured or guarded against. Workspaces keep their content and history; what restarts is what says who
+is whose.
+
+1. **Older versions refused.** The release does not sync with versions before it, nor they with it, so no old app can
+   vouch the old way for a key that new devices would count.
+2. **Each identity rotates once**: a new identity key and a new recovery key, made where they will stay (on the holder;
+   for an account, the recovery key in its person's browser). Every copy of an older key, a pasted line, a lent key, a
+   seat's, a vault's, is worth nothing after it.
+3. **Devices counted afresh.** From a new rules version, marking the point in each workspace's policy, a device counts
+   only by a new statement that names it as a device of its person's; no vouch made before counts, held or not, seat
+   or present key. Each holder vouches anew for its person's devices, the person confirming the list, a server among
+   them where they choose. No old browser key needs finding or revoking.
+4. **What has no holder goes**: seats; identities kept only in a browser, whose people start again in the app or with
+   an account (or move their identity there first, before the break, where they can); accounts kept, once rotated.
+5. **Work already in a workspace stays as it is**, whoever's key signed it: step 3 checks how judging treats what keys
+   no longer counted signed before the break, and keeps it.
 
 ## Order
 
@@ -317,11 +349,10 @@ Each step a worktree and a merge of its own, the wiki's pages (*Working together
    log kept until one is heard (H2, H3, M3, M4).
 2. **The server as holder**: the signing route and its page, settings membership, passkeys listed and removed, keys at
    rest, the recovery key given or sealed (principle 1), move-in and Move… back (M1, M2, M8–M11); lending removed.
-3. **Devices only**: servers made devices by their person's holder; browsers as sessions on a server that is your
-   device; then seats, present keys and browser identities removed, held keys no longer made and seat keys revoked by
-   their holders, with the release's telling (H1, H8, H9; M17). The held checks
-   stay in the policy, so the rules version does not change.
-4. **No copies**: the identity's line retired (M18 with it); then witnesses, written up first.
+3. **The break, devices only**: servers made devices by their person's holder; browsers as sessions on a server that
+   is your device; the identity's line retired (M18 with it); seats, present keys, browser identities and held keys
+   removed; then the break as above, a new rules version, with the release's telling (H1, H8, H9; M17).
+4. **No witnesses**: written up first, then removed.
 5. **Membership**: H5, H6, H7, M12–M15.
 6. **The low findings**, each as its place is touched; M7 and M16 with them.
 

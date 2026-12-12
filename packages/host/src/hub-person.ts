@@ -10,6 +10,7 @@ import { keepSealKey } from './sealing.js';
 import { isPairCode } from './peers/words.js';
 import { keysTogether, readIdentityLine, readRecoveryLine, youOfLine, type KeysKnown, type PersonAt } from './peers/person.js';
 import { revokedFile, revokedKeys } from './peers/revoked.js';
+import { eventHash } from './peers/kel.js';
 import type { Left } from './deviceHub.js';
 import type { Host } from './host.js';
 import type { HubOptions } from './hub.js';
@@ -104,6 +105,19 @@ export class HubPerson {
       else await this.p.you()?.askKeyAnew(except);
     },
     comeBack: () => this.comeBack(),
+    identityLog: async (id) => {
+      const all = (await Promise.all(this.allHosts().map(async (h) => (await h.peers?.node.identity.identityEvents(id).catch(() => [])) ?? []))).flat();
+      return [...new Map(all.map((e) => [eventHash(e), e])).values()];
+    },
+    vouchesOf: async (id) => {
+      const all = (await Promise.all(this.allHosts().map(async (h) => (await h.peers?.node.identity.vouchesOf(id).catch(() => [])) ?? []))).flat();
+      const first = new Map<string, { key: string; by: string; at: number }>();
+      for (const v of all) {
+        const had = first.get(`${v.key}\0${v.by}`);
+        if (!had || v.at < had.at) first.set(`${v.key}\0${v.by}`, v);
+      }
+      return [...first.values()];
+    },
     youSource: async () => (await this.p.you()?.source()) ?? null,
     youJoin: async (src) => this.p.you()?.join(src),
     deviceName: async () => (await this.p.deviceName()).name,

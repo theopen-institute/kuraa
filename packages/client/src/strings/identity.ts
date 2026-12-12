@@ -336,7 +336,8 @@ export const identityStrings = {
     recoverPlaceholder: 'kuraa-recovery:…',
     recoverLabel: 'Your recovery key',
     recoverCheck: 'Next',
-    recoverWhose: (name: string) => `This recovers ${name}’s identity. Keys still yours (untick any you do not recognise):`,
+    recoverWhose: (name: string) => `This recovers ${name}’s identity. Keys still yours: tick each you recognise. Those vouched for since your identity may have been taken are not ticked.`,
+    vouchedOn: (date: string) => `vouched for ${date}`,
     recoverNoKeys: 'None of your other computers’ keys are known here: only this computer’s will be yours. Add your other devices again afterwards (Settings › You › Add a device…).',
     /** Keys the identity's key revoked, offered back (0454): whoever had that key may have done it. */
     recoverRevoked: 'Removed by your identity’s key before. If you did not remove one, whoever had the key may have: tick it to keep it yours.',

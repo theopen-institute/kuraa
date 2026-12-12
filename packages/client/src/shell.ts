@@ -306,7 +306,11 @@ export interface PersonShell {
   /** You kept the recovery key elsewhere: remove it from this computer; an error message, or null. */
   recoverySaved(): Promise<string | null>;
   /** Whose a recovery key is, and the signing keys workspaces know to be theirs; or an error message. */
-  previewRecovery(line: string): Promise<{ id: string; name: string; keys: string[]; revoked?: { key: string; names: string[] }[] } | string>;
+  /**
+   * Whose a recovery key is, and the keys to keep (0702, H3): every key vouched for along the identity's log, `suggested`
+   * those ticked at first, `vouched` when each was vouched for; an error message where the key was used before.
+   */
+  previewRecovery(line: string): Promise<{ id: string; name: string; keys: string[]; suggested?: string[]; vouched?: { key: string; by: string; at: number }[]; revoked?: { key: string; names: string[] }[] } | string>;
   /** Recover your identity with its recovery key, all its known keys staying yours but `drop`; an error message, or null. */
   recover(line: string, drop: string[], undo?: string[]): Promise<string | null>;
   /** The credentials kept here, which travel to your devices (0454: a recovery's list to end with). */

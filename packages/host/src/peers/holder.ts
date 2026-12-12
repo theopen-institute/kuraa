@@ -7,7 +7,7 @@
 import { copyFile, readFile, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
-import { eventHash, move, moveBody, moveText, readEvent, resolve, rotate, type KeyEvent, type Move, type UnsignedMove } from './kel.js';
+import { eventHash, move, moveBody, moveText, readEvent, resolve, rotate, type IdentityState, type KeyEvent, type Move, type UnsignedMove } from './kel.js';
 import { edSigner } from './keyKinds.js';
 import { isIdentityKey, logGoesOn, readVouched } from './approvals.js';
 import { keyFromSecret, writePrivate, type KeyPair } from '../keys.js';
@@ -16,7 +16,7 @@ import { SIGNING, writePair } from '../storedKeys.js';
 import { isHexKey } from './shapes.js';
 import { lineOf, readLine } from './lines.js';
 import {
-  holdsIdentity, identityHome, identityInHand, identityKey, identityKeyOf, personFile, personOwn as own, readPerson, recoveryFile, signingFile, signingKey,
+  holdsIdentity, identityHome, sameLog, identityInHand, identityKey, identityKeyOf, personFile, personOwn as own, readPerson, recoveryFile, signingFile, signingKey,
   vouchedFile, vouchedHere, vouchFor, type Person,
 } from './person.js';
 
@@ -285,6 +285,16 @@ export async function takeFromServer(given: HeldGiven, keep: string[], file = pe
 }
 
 /**
+ * The identity's log as it stands with `theirs` and `mine` judged as one (0702, M4: never by length or prefix), where it
+ * is not `mine`: gone on from it, or a recovery that undid a move this device took. Null where `mine` stands, or a
+ * dispute.
+ */
+export function newerLog(mine: readonly KeyEvent[], theirs: readonly KeyEvent[], id: string): IdentityState | null {
+  const state = resolve([...mine, ...theirs], id);
+  return state && !state.disputed && !sameLog(state.events, mine) ? state : null;
+}
+
+/**
  * A log that goes on from the one kept here, as your devices say it (0454): a move to another device, or a recovery
  * made on one. Taken in; where the identity's key is another now, whatever this device had of it let go of, as the
  * old holder does. Null where it does not go on from this one (another identity's, a dispute, nothing new).
@@ -297,8 +307,8 @@ export async function adoptLog(events: KeyEvent[], file = personFile()): Promise
     if (!(await movedWithout(file))) await writePrivate(movedWithoutFile(file), JSON.stringify({ seen: Date.now(), to: taken.key }));
     return null;
   }
-  const state = resolve(events);
-  if (!p || !state || state.disputed || state.id !== p.id || state.events.length <= p.events.length || !logGoesOn(state.events, p.events)) return null;
+  const state = p && newerLog(p.events, events, p.id);
+  if (!p || !state) return null;
   await rm(movedWithoutFile(file), { force: true });
   return letGo(p, state.events, file);
 }

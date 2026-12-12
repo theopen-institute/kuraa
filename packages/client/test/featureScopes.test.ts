@@ -4,7 +4,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { nextTick } from 'vue';
 import { definePage, SPEND, type FeatureStatus } from '@kuraa-writer/page-kit';
-import { activeFeatures, chosenOn, FeatureContexts, hiddenAsChoices, FeatureMessages, pageFeatures, type FeatureApp } from '../src/features.js';
+import { activeFeatures, chosenOn, defaultOn, exceptionsOf, FeatureContexts, hiddenAsChoices, FeatureMessages, pageFeatures, withException, withoutExceptions, type FeatureApp } from '../src/features.js';
 import { loadPersonFeatures, savePersonFeatures, useDeviceFeatures } from '../src/featureScopes.js';
 import type { HubApi } from '../src/hubApi.js';
 
@@ -39,6 +39,27 @@ describe('a person’s and a device’s features in use', () => {
     expect(chosenOn(theme, { person: { theme: false }, device: {} })).toBe(false);
     expect(ids()).toEqual(['taps', 'theme', 'words']);
     expect(ids({ person: { theme: false, words: false }, device: { taps: false, menus: true } })).toEqual(['menus', 'words']);
+  });
+
+  it('a person’s: as set on this device, else for the open workspace, else your default (0657)', () => {
+    const none = { person: {}, device: {} };
+    expect(chosenOn(theme, { ...none, workspace: { theme: false } })).toBe(false);
+    expect(chosenOn(theme, { person: { theme: false }, device: {}, workspace: { theme: true } })).toBe(true);
+    expect(chosenOn(theme, { ...none, workspace: { theme: true }, here: { theme: false } })).toBe(false);
+    // Your default, the list's switch, is not moved by them; nor is a device's feature.
+    expect(defaultOn(theme, { ...none, workspace: { theme: false }, here: { theme: false } })).toBe(true);
+    expect(chosenOn(taps, { ...none, here: { taps: false }, workspace: { taps: false } })).toBe(true);
+  });
+
+  it('exceptions set, given up, and all given up for a feature (0657)', () => {
+    let all = withException({}, 'ws-a', 'theme', false);
+    all = withException(all, 'ws-b', 'theme', true);
+    all = withException(all, 'ws-b', 'words', false);
+    expect(all).toEqual({ 'ws-a': { theme: false }, 'ws-b': { theme: true, words: false } });
+    expect(withException(all, 'ws-a', 'theme', null)).toEqual({ 'ws-b': { theme: true, words: false } });
+    expect(withoutExceptions(all, 'theme')).toEqual({ 'ws-b': { words: false } });
+    expect(withoutExceptions(all, 'menus')).toBe(all);
+    expect(exceptionsOf({ a: { theme: true, bad: 'x' }, b: {}, c: 3, d: [] })).toEqual({ a: { theme: true } });
   });
 
   it('carry over what someone hid before 0592: a person’s switched off where not switched already, a workspace’s let go', () => {

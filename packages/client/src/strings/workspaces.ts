@@ -164,7 +164,7 @@ export const workspacesStrings = {
     /** The list to arrange, beneath the section's legend (0484). */
     order: 'Workspace order and keys',
     about: 'The order the workspaces menu lists your workspaces in. The first nine open by a key, by their place: the first with ⌘1, the second with ⌘2, and so on (Ctrl on Windows and Linux; ⌃⌘ in a browser on a Mac). The order follows you to your other devices.',
-    intro: 'Drag a workspace to where it goes in the menu. The first is ⌘1, the second ⌘2, and so on. The order follows you to your other devices.',
+    intro: 'Drag a workspace to where it goes in the menu.',
     drag: 'Drag to change where it is in the menu',
     up: message('Move {name} up', 'name'),
     down: message('Move {name} down', 'name'),

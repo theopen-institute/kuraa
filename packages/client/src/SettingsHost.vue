@@ -109,8 +109,7 @@ defineExpose({ picking });
         </fieldset>
         <!-- Styles its owner added (0212, step 4): full access, said plainly, to its owner and everyone else. -->
         <fieldset v-if="styles.length" class="settings-part pref-group" data-testid="host-styles">
-          <legend>{{ S.style.hostLegend }}</legend>
-          <p class="pref-note">{{ canChangeSettings ? S.style.hostOwner : S.style.hostOthers }}</p>
+          <legend>{{ S.style.hostLegend }}<HelpTip :text="canChangeSettings ? S.style.hostOwner : S.style.hostOthers" :about="S.style.hostLegend" /></legend>
           <ul class="host-allows">
             <li v-for="s in styles" :key="s.id" :data-testid="`host-style-${s.id}`">{{ s.label }}</li>
           </ul>

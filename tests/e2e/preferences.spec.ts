@@ -40,8 +40,11 @@ test('Settings in the browser: a wrong value refused, no kind of document turned
     await page.getByTestId('settings-tab-you').click();
     // One window of sections (decision 0064): opened at You; this computer's host is a section of its own, with this device's features (0485).
     await expect(page.getByTestId('settings-you').getByLabel('Your name')).toHaveValue('Owner');
+    // Whom each section applies to, behind a (?) beside its name (0657).
+    await page.getByTestId('settings-scope').getByTestId('help-tip').hover();
     await expect(page.getByTestId('settings-scope')).toContainText('Applies to you alone. Kept on this device');
     await page.getByTestId('settings-tab-host').click();
+    await page.getByTestId('settings-scope').getByTestId('help-tip').hover();
     await expect(page.getByTestId('settings-scope')).toContainText('Applies to this computer, whoever uses it, in every workspace on it');
     // This device's features are in it too (0485), above the host's settings.
     await expect(page.getByTestId('device-features')).toBeVisible();

@@ -89,7 +89,7 @@ import { connectionInfo, navigationEvents, Prefetcher, viewNavigation, type Navi
 import { troubleOf } from './syncTrouble.js';
 import type { MatchTarget } from './docActions.js';
 import { useFeatureHost } from './featureHost.js';
-import { hiddenAsChoices } from './features.js';
+import { exceptionKey, exceptionsOf, hiddenAsChoices, withException, withoutExceptions } from './features.js';
 import { providersFor } from './pointsInUse.js';
 import type { SurfacePanel } from './surfaces.js';
 import { useDeviceFeatures } from './featureScopes.js';
@@ -392,6 +392,11 @@ const fh = useFeatureHost({
   // The features for you and for this device, with no workspace open too (0417 §10).
   hub: () => hubApi.value,
   device: deviceFeatures,
+  // The open workspace, as your exceptions to a feature's default name it (0657).
+  workspaceKey: () => {
+    const w = chosen.value ? hub.value?.find((x) => x.id === chosen.value) : undefined;
+    return w ? exceptionKey(w) : null;
+  },
   budget: () => deviceBudget.budget(),
   onBudget: (fn) => deviceBudget.onBudget(fn),
   // Each feature's settings for you (0205, part 4), kept with your settings (asked once the page has started).
@@ -859,7 +864,7 @@ const you = useYou({
   hub: () => hubApi.value,
   // The hub's owner; or, signed in to a server, the person whose seat it is (0384), whose settings it keeps.
   owner: () => canChangeSettings.value || !!props.shell.signedIn,
-  local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, featuresHidden: fh.hidden.value, personFeatures: fh.personChosen.value, formatBar: formatBar.value, nameInFiles: nameInFiles.on(), workspaceOrder: workspaceKeys.order.value, shortcuts: shortcuts.changes.value, ...(chosenTheme() ? { theme: chosenTheme()! } : {}) }),
+  local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, featuresHidden: fh.hidden.value, personFeatures: fh.personChosen.value, personFeaturesIn: fh.personIn.value, formatBar: formatBar.value, nameInFiles: nameInFiles.on(), workspaceOrder: workspaceKeys.order.value, shortcuts: shortcuts.changes.value, ...(chosenTheme() ? { theme: chosenTheme()! } : {}) }),
   apply: (s) => {
     const next = { ...settings.value, ...(s.name !== undefined ? { name: s.name } : {}), ...(s.email !== undefined ? { email: s.email } : {}), ...(s.color !== undefined ? { color: s.color } : {}) };
     if (next.name !== settings.value.name || next.email !== settings.value.email || next.color !== settings.value.color) {
@@ -872,6 +877,7 @@ const you = useYou({
     }
     if (s.featuresHidden && JSON.stringify(s.featuresHidden) !== JSON.stringify(fh.hidden.value)) fh.setHidden(s.featuresHidden);
     if (s.personFeatures && JSON.stringify(s.personFeatures) !== JSON.stringify(fh.personChosen.value)) fh.setPersonChoices(s.personFeatures);
+    if (s.personFeaturesIn && JSON.stringify(s.personFeaturesIn) !== JSON.stringify(fh.personIn.value)) fh.setPersonExceptions(exceptionsOf(s.personFeaturesIn));
     if (s.workspaceOrder) workspaceKeys.applyOrder(s.workspaceOrder);
     if (s.formatBar !== undefined && s.formatBar !== formatBar.value) {
       formatBar.value = s.formatBar;
@@ -905,12 +911,48 @@ watch([fh.known, fh.hidden], ([known, hidden]) => {
   fh.setHidden([]);
   you.change({ featuresHidden: [], ...(next !== was ? { personFeatures: { ...next } } : {}) });
 }, { immediate: true });
-/** A feature for you switched on or off (0417 §10): kept with your settings, so it follows you where they do. */
+/**
+ * A feature for you switched on or off (0417 §10): kept with your settings, so it follows you where they do. Your default
+ * switched, it is that everywhere (0657): its exceptions, for a workspace or this device, given up.
+ */
 function setPersonFeature(id: string, on: boolean) {
   const next = { ...fh.personChosen.value, [id]: on };
   fh.setPersonChoices(next);
-  you.change({ personFeatures: next });
+  const was = fh.personIn.value;
+  const exceptions = withoutExceptions(was, id);
+  if (exceptions !== was) fh.setPersonExceptions(exceptions);
+  if (id in fh.personHere.value) {
+    const here = { ...fh.personHere.value };
+    delete here[id];
+    fh.setPersonHere(here);
+  }
+  you.change({ personFeatures: next, ...(exceptions !== was ? { personFeaturesIn: exceptions } : {}) });
 }
+/** A feature for you set otherwise for one workspace (0657), or (null) as your default there: kept with your settings. */
+function setPersonFeatureIn(workspace: string, id: string, on: boolean | null) {
+  const next = withException(fh.personIn.value, workspace, id, on);
+  fh.setPersonExceptions(next);
+  you.change({ personFeaturesIn: next });
+}
+/** A feature for you set otherwise on this device (0657), or (null) as elsewhere: this device's alone. */
+function setPersonFeatureHere(id: string, on: boolean | null) {
+  const next = { ...fh.personHere.value };
+  if (on === null) delete next[id];
+  else next[id] = on;
+  fh.setPersonHere(next);
+}
+/**
+ * Which features are on for you, set differently on this device as a whole before 0657: each that differs from your
+ * default now an exception on this device, and the list as a whole yours again. Once your settings have come.
+ */
+watch(() => [you.kept.value, you.here.value.personFeatures] as const, ([kept, whole]) => {
+  if (!kept || !whole) return;
+  const yours = you.everywhere.value.personFeatures ?? {};
+  const here = { ...fh.personHere.value };
+  for (const [id, on] of Object.entries(whole)) if (yours[id] !== on && !(id in here)) here[id] = on;
+  fh.setPersonHere(here);
+  you.setHere('personFeatures', false);
+}, { immediate: true });
 
 function toggleHelp() {
   helpOpen.value = !helpOpen.value;
@@ -1904,6 +1946,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       :feature-choices="fh.choices.value"
       :device-kept-by-hub="deviceFeatures.keptByHub()"
       :set-person-feature="setPersonFeature"
+      :person-exceptions="hub ? { workspaces: (arranged ?? []).filter((w) => !w.error).map((w) => ({ key: exceptionKey(w), name: w.name })), in: fh.personIn.value, here: fh.personHere.value, setIn: setPersonFeatureIn, setHere: setPersonFeatureHere } : null"
       :set-device-feature="deviceFeatures.set"
       :theme-editors="themeEditors"
       :slot-offers="fh.slotOffers.value"

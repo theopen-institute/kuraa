@@ -65,7 +65,7 @@ import { HubYours } from './hub-yours.js';
 import { gateFor, isLoopback, type RequestGate } from './origins.js';
 import { cleanName, initWorkspace, inspectFolder, readWorkspaceName } from './workspace.js';
 import { copiedFolder, makeCopyOurs, type CopiedAs } from './copiedFolder.js';
-import { bringRepositoryIn, defaultRepositories, dropPointer, followMove, moveRepositoryOut, repositoryState, separateRepository } from './repositoryHome.js';
+import { bringRepositoryIn, defaultRepositories, dropPointer, followMove, moveOutIfFree, moveRepositoryOut, repositoryState, separateRepository } from './repositoryHome.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
 import type { KeyPair } from './keys.js';
 import type { JoinProgress } from './peers/join.js';
@@ -1174,6 +1174,21 @@ export class Hub {
     }
   }
 
+  /**
+   * A workspace made before 0698, its git folder still in its folder, moved beside it as it opens (step 4), where this
+   * hub keeps them so and nothing else on the computer shares its folders (KURAA_SHARE_FOLDERS, `pnpm try`). Said in
+   * the log only: nothing changes for the person. Left where it is, saying why, where the move fails.
+   */
+  private async repositoryMovedOut(e: Entry): Promise<void> {
+    if (!this.apartFor() || process.env.KURAA_SHARE_FOLDERS === '1') return;
+    try {
+      const to = await moveOutIfFree(e.dir, this.repositories);
+      if (to) this.log(`[${e.id}] its git folder moved beside it, to ${to}`);
+    } catch (err) {
+      this.log(`[${e.id}] its git folder stays in it: ${(err as Error).message}`);
+    }
+  }
+
   private async openNow(e: Entry, init: boolean, joined?: PeerNode): Promise<void> {
     // Its steps timed, in the hub (slowSteps.ts); its host times its own.
     const steps = stepTimer('the hub opening it', (m) => this.log(`[${e.id}] ${m}`));
@@ -1186,6 +1201,9 @@ export class Hub {
       steps.begin('finding its history');
       if (!init) await this.repositoryChecked(e);
       await this.claimFolder(e.dir);
+      // One made before 0698, its git folder still in it, moved beside it (step 4), once nothing here holds it.
+      steps.begin('keeping its history beside it');
+      if (!init) await this.repositoryMovedOut(e);
       // A server's settings for the folder (0099: its git's), before its host starts.
       steps.begin('readying its folder for a server');
       await this.o.server?.prepare(e.dir);

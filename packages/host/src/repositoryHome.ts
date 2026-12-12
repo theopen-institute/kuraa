@@ -9,6 +9,7 @@ import { cp, lstat, mkdir, readFile, realpath, rename, rm, stat, writeFile } fro
 import { userInfo } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
 import { homePersonFile } from './peers/person.js';
+import { lockForProcess } from './processLock.js';
 import { repositoryAt } from './repositoryAt.js';
 
 /** The git folder's record of the folder it belongs to: Kuraa's own, never git's `core.worktree` (with which git in a duplicate would work on the original). */
@@ -143,7 +144,55 @@ export async function moveRepositoryOut(folder: string, home: string): Promise<s
   if (!(await lstat(dot)).isDirectory()) throw new Error(`${folder}'s history is not in it`);
   const to = await newPlace(folder, home);
   await moveDir(dot, to);
-  await pointTo(folder, to);
+  try {
+    await pointTo(folder, to);
+  } catch (e) {
+    // Never a folder left with no history: moved back, as it was.
+    await rm(dot, { force: true }).catch(() => undefined);
+    await moveDir(to, dot);
+    throw e;
+  }
+  return to;
+}
+
+/** The first commit of a workspace Kuraa makes (workspace.ts, initWorkspace), the same since its first day: a joined or copied one has it too. */
+const FIRST_COMMIT = 'Initialise workspace';
+
+/**
+ * Whether a repository is one Kuraa made (0698 step 4: one made before 0698 moved beside its folder): its first commit
+ * is Kuraa's. A repository someone keeps (a coder's, opened with Open a folder…) has a first commit of its own: where
+ * its git folder is, is its owner's to say.
+ */
+export async function madeByKuraa(folder: string): Promise<boolean> {
+  const git = repositoryAt(folder);
+  const head = await git.head();
+  if (!head) return false;
+  const [first] = await git.walk([head]);
+  return !!first && (await git.commit(first.oid))?.message.trim() === FIRST_COMMIT;
+}
+
+/**
+ * A workspace made before 0698, its git folder still in it, moved beside it (step 4), as it opens: only one Kuraa made
+ * (madeByKuraa), on a disk with a place for it (repositoriesFor: not the computer's own disk for a network share's
+ * folder), and only while no other Kuraa on this computer has it open (its host's lock, held through the move). Where
+ * its history went, or null where it stays.
+ */
+export async function moveOutIfFree(folder: string, home: string): Promise<string | null> {
+  if ((await repositoryState(folder)).kind !== 'inside') return null;
+  if (!(await repositoriesFor(folder, home)).sameDisk) return null;
+  if (!(await madeByKuraa(folder))) return null;
+  await mkdir(join(folder, '.git', 'kuraa'), { recursive: true });
+  const lock = await lockForProcess(join(folder, '.git', 'kuraa', 'host.lock'));
+  if ('heldBy' in lock) return null;
+  let to: string;
+  try {
+    to = await moveRepositoryOut(folder, home);
+  } catch (e) {
+    await lock.release();
+    throw e;
+  }
+  // The lock moved with it: let go of where it is now.
+  await rm(join(to, 'kuraa', 'host.lock'), { force: true });
   return to;
 }
 

@@ -139,4 +139,45 @@ describe('a workspace’s git folder beside its folder (0698)', () => {
     expect(existsSync(history)).toBe(false);
     expect(git(went.went.kept!, 'log', '--format=%s').split('\n').length).toBeGreaterThanOrEqual(2);
   }, 90_000);
+
+  it('moves an older workspace’s git folder beside it as it opens, and leaves a repository someone keeps where it is', async () => {
+    const base = temp();
+    const root = join(base, 'Workspaces');
+    const repositories = join(base, '.kuraa', 'repositories');
+    const start = async (apart: boolean) => {
+      const h = await startHub({ root, registry: join(base, 'data', 'workspaces.json'), repositories, ...(apart ? {} : { historyApart: false }), token: 'tok', hosts: { timings: FAST }, peers: { bootstrap: testnet.bootstrap as never } });
+      running.push(h);
+      return h;
+    };
+    // Made as before 0698: its git folder in its folder.
+    let h = await start(false);
+    const made = (await (await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Older' }) })).json()) as { workspace: { id: string; path: string } };
+    const { id, path: dir } = made.workspace;
+    expect(lstatSync(join(dir, '.git')).isDirectory()).toBe(true);
+    // And a coder's repository, opened with Open a folder…: a first commit of its own.
+    const code = join(base, 'Code');
+    execFileSync('mkdir', ['-p', code]);
+    git(code, 'init', '-q');
+    writeFileSync(join(code, 'notes.md'), '# Notes\n');
+    git(code, 'add', '.');
+    git(code, '-c', 'user.name=A Coder', '-c', 'user.email=coder@example.invalid', 'commit', '-q', '-m', 'Start');
+    const opened = await open(h, code);
+    expect(opened.status).toBe(201);
+    const codeId = ((await opened.json()) as { workspace: { id: string } }).workspace.id;
+    await h.close();
+    running.splice(running.indexOf(h), 1);
+
+    // Opened again where the hub keeps them beside: the older one's moved out, its history whole; the coder's stays.
+    h = await start(true);
+    expect((await call(h, `/w/${id}/api/tree`)).status).toBe(200);
+    expect((await call(h, `/w/${codeId}/api/tree`)).status).toBe(200);
+    expect(lstatSync(join(dir, '.git')).isFile()).toBe(true);
+    expect(pointer(dir).startsWith(join(repositories, 'older-'))).toBe(true);
+    expect(setting(dir, 'kuraa.folder')).toBe(dir);
+    expect(existsSync(join(pointer(dir), 'kuraa', 'host.lock'))).toBe(true);
+    expect(git(dir, 'log', '--format=%s').split('\n').at(-1)).toBe('Initialise workspace');
+    await call(h, `/w/${id}/api/files`, { method: 'POST', body: JSON.stringify({ path: 'later.md', content: '# Later\n' }) });
+    await until(() => git(dir, 'status', '--porcelain') === '' && existsSync(join(dir, 'later.md')), 15_000, 'the edit committed');
+    expect(lstatSync(join(code, '.git')).isDirectory()).toBe(true);
+  }, 90_000);
 });

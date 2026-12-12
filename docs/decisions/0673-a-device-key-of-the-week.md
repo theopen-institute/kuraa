@@ -1,11 +1,11 @@
 # 0673 · A device key of the week
 
-> Answers what [0670](0670-the-removals-gaps.md) left in Known limits; changes how devices meet on the DHT
-> ([0050](0050-networking-review.md)'s weekly topics, [0136](0136-what-a-review-of-the-whole-application-found.md)'s
-> hello).
+> Answers what [0670](0670-the-removals-gaps.md) left in Known limits, and what
+> [0674](0674-a-hello-names-its-workspace-only-to-its-own.md) left (keys that do not change); changes how devices meet
+> on the DHT ([0050](0050-networking-review.md)'s weekly topics).
 
 **Status: found in a review of the keys (2026-12-12), asked for by the owner ("Do both option B and the weekly
-topics"); being built, in the steps below.**
+topics"); being built, in steps 2 and 3 below; step 1 is 0674, built beside it.**
 
 ## Where it stood
 
@@ -18,16 +18,12 @@ it.
 
 ## What is decided
 
-1. **A device says nothing of its workspace to a device it does not know** (step 1). Its first hello to a device it is
-   not paired with, that has not shown it knows the secret (0136), carries no workspace ID, no `forkedFrom` and no
-   `merges`: only the protocol, and the word that shows it knows the secret (`belongs`, which only a device that knows
-   it can read, and which differs for each pair of keys). A device whose hello shows it knows the secret is told the
-   rest at once, in a hello of its own (with what shows this device is in, if it asked: 0136's `prove`). A hello with
-   no workspace but whose `belongs` holds is from the workspace; one where it does not is turned away as not in it.
-   A device joining by a link still says its workspace and its link to whomever it reaches (it knows no secret to show,
-   and must ask), and waits on a hello that names none for its welcome.
+1. **A device says nothing of its workspace to a device it does not know**: built on its own, in
+   [0674](0674-a-hello-names-its-workspace-only-to-its-own.md) (branch `hello-quiet`): its first hello names the
+   workspace only to a device paired with it, one that has shown it knows the secret, a device of the workspace it was
+   forked from, and from a device joining. Without it, a key of the week would hide nothing: the hello would say the ID.
 2. **Every connection through the DHT starts by saying whose it is** (step 2). Before anything else, each end sends,
-   on a channel of its own (`kuraa-who`), its device key and that key's signature over the connection's handshake
+   on a channel of its own (`kuraa-whose`), its device key and that key's signature over the connection's handshake
    hash, which no other connection has. The link is known by that key, not by the key the connection was made with.
    Where they are the same (a server, a device joining, a device of before), nothing needs checking. One that says
    nothing in a few seconds (an older Kuraa) is known by the key it connected with, as before, so it hears why the two
@@ -58,13 +54,12 @@ it.
 
 ## What each costs
 
-- Step 1: nothing a member sees. A device that knows the secret learns the workspace one hello later.
 - Step 2: one message each way on each DHT connection, and one signature. A device of before waits a few seconds
   before it is told why the two do not sync.
 - Step 3: a DHT lookup for each member's key of this week and of last, where there was one (both, in case clocks
   disagree near the week's end); at each new week, every DHT connection made again. Working out the keys is a hash and
   a key pair for each member, twice, once a week (and when the members or the secret change).
-- Step 4: devices on different sides of the update do not sync until both are updated (merit over compatibility).
+- Protocol 19: devices on different sides of the update do not sync until both are updated (merit over compatibility).
 
 ## What this leaves
 

@@ -71,6 +71,8 @@ export interface FeatureHostOptions {
   hub?: () => HubApi | null;
   /** This device's features as switched here (0417 §10, featureScopes.ts); none switched where not given. */
   device?: DeviceFeatures;
+  /** The open workspace, as a person's exceptions name it (0657). */
+  workspaceKey?: () => string | null;
   person(): Person;
   /** The name a render's file gives as its author where the document names none (0458): yours, unless you turned it off. */
   author?(): string | null;
@@ -183,7 +185,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const messages = new FeatureMessages();
   const momentListeners = new Set<(m: Moment) => void>();
   const { clients, stop: stopClients } = useComponentClients(o);
-  const { status, known, hidden, personChosen, choices, workspaceSlots, load, settled, statusNow, scoped, turn, setHidden, setPersonChoices, stop: stopStatus } = useFeatureStatus(o);
+  const { status, known, hidden, personChosen, personIn, personHere, choices, workspaceSlots, load, settled, statusNow, scoped, turn, setHidden, setPersonChoices, setPersonExceptions, setPersonHere, stop: stopStatus } = useFeatureStatus(o);
 
   /** Told when the host says a tool changed (downloaded, removed): components that follow tools (0089). */
   const toolListeners = new Set<() => void>();
@@ -718,7 +720,7 @@ export function useFeatureHost(o: FeatureHostOptions) {
   const documentSurfaceOffered = computed(() => surfaceToTurnOn(statusNow.value, new Set(features.value.map((f) => f.feature.id)), [...manifestPoints.value.keys()], (s) => s.points ?? ownPoints(s.id)));
 
   return {
-    status, known, hidden, setHidden, personChosen, setPersonChoices, choices, scoped, load, turn, messages, coreHost, toolsChanged, codeChanged, historyChanged,
+    status, known, hidden, setHidden, personChosen, setPersonChoices, personIn, setPersonExceptions, personHere, setPersonHere, choices, scoped, load, turn, messages, coreHost, toolsChanged, codeChanged, historyChanged,
     slotOffers, setSlot, citing,
     features, forSettings, relations, dispose,
     sidePanel, inspectorPanel, overPanels, dialogPanels, footPanels, askPanel, closePanel, panelOpen, panelButtons, pageAlone, setPageAlone,

@@ -6,11 +6,23 @@ export interface PageLevel {
   /** For whom it applies: everyone in it, this browser, your devices… */
   who: string;
   on: boolean;
+  /** Set otherwise in some places (0657: a person's feature with exceptions): its switch mixed. */
+  mixed?: boolean;
   /** Whether this person may change it here and now. */
   may: boolean;
   /** Who decides it, or what it waits for, where it may not be changed. */
   why: string | null;
   set: (on: boolean) => void;
+}
+/** An exception to a person's default (0657): on this device, or in one workspace; the default, on or off. */
+export interface PageException {
+  key: string;
+  label: string;
+  /** The default it would otherwise be. */
+  dflt: boolean;
+  value: 'default' | 'on' | 'off';
+  set: (value: 'default' | 'on' | 'off') => void;
+  testid: string;
 }
 /** A settings panel of a feature's, at one level (`shell.settings`, 0417): mounted on its page. */
 export interface PagePanel {
@@ -39,6 +51,7 @@ import type { CredentialView, HostApi, ToolInfo } from './api.js';
 import { S } from './strings.js';
 import ComponentTool from './ComponentTool.vue';
 import CredentialRow from './CredentialRow.vue';
+import HelpTip from './HelpTip.vue';
 import FeatureMount from '@kuraa-writer/feature-ui/FeatureMount.vue';
 
 defineProps<{
@@ -55,6 +68,8 @@ defineProps<{
   /** What keeps it from working here. */
   problems: PageLine[];
   levels: PageLevel[];
+  /** A person's feature's exceptions to your default (0657), under it. */
+  exceptions: PageException[];
   /** Said where no level switches it (a format: every one the host has is on, 0201). */
   noLevel?: string | null;
   panels: PagePanel[];
@@ -99,20 +114,33 @@ const checked = (e: Event) => (e.target as HTMLInputElement).checked;
       <p v-if="!levels.length" class="pref-note">{{ noLevel ?? S.components.page.noLevel }}</p>
       <div v-for="l in levels" :key="l.id" class="component-level" :data-testid="`page-level-${l.id}`">
         <label class="pref-check">
-          <input type="checkbox" :checked="l.on" :disabled="!l.may" @change="l.set(checked($event))">
+          <input type="checkbox" :checked="l.on" :indeterminate="!!l.mixed" :disabled="!l.may" @change="l.set(checked($event))">
           <span class="component-level-name">{{ l.label }}</span>
-          <span class="component-col-about">{{ l.who }}</span>
+          <span v-if="l.who" class="component-col-about">{{ l.who }}</span>
         </label>
         <p v-if="l.why" class="pref-hint component-level-why" :data-testid="`page-level-why-${l.id}`">{{ l.why }}</p>
+      </div>
+      <!-- Its exceptions to your default (0657): on this device, in each workspace here; each the default, on or off. -->
+      <div v-if="exceptions.length" class="component-exceptions" data-testid="component-exceptions">
+        <h5>{{ S.components.page.except }}<HelpTip :text="S.components.page.exceptAbout" :about="S.components.page.except" /></h5>
+        <label v-for="e in exceptions" :key="e.key" class="component-exception" :data-testid="e.testid">
+          <span>{{ e.label }}</span>
+          <select :value="e.value" :class="{ set: e.value !== 'default' }" :aria-label="S.components.page.exceptionLabel(title, e.label)" @change="e.set(($event.target as HTMLSelectElement).value as PageException['value'])">
+            <option value="default">{{ S.components.page.asDefault(e.dflt) }}</option>
+            <option value="on">{{ S.components.page.on }}</option>
+            <option value="off">{{ S.components.page.off }}</option>
+          </select>
+        </label>
       </div>
     </section>
 
     <!-- Its settings: the workspace's, yours; this device's where they are kept (Settings › Host). -->
     <section v-if="panels.length || panelsLater || deviceSettings" class="settings-part" data-testid="component-settings">
-      <h4>{{ S.components.page.settings }}</h4>
+      <!-- Whom its settings are for: behind a (?) where there is one panel, over each where there are two (0657). -->
+      <h4>{{ S.components.page.settings }}<HelpTip v-if="panels.length === 1" :text="panels[0]!.note" :about="S.components.page.settings" /></h4>
       <p v-if="panelsLater" class="pref-note">{{ S.components.page.notInUse }}</p>
       <div v-for="p in panels" :key="p.key" class="component-page-panel" :data-testid="p.testid">
-        <p class="pref-note">{{ p.note }}</p>
+        <h5 v-if="panels.length > 1">{{ p.note }}</h5>
         <FeatureMount :mount="p.mount" />
       </div>
       <p v-if="deviceSettings" class="pref-note" data-testid="component-device-settings">
@@ -122,8 +150,7 @@ const checked = (e: Event) => (e.target as HTMLInputElement).checked;
 
     <!-- Your keys for it (0298): yours alone, whichever level it is on at. -->
     <section v-if="credentials.length" class="settings-part" data-testid="component-keys">
-      <h4>{{ S.components.page.keys }}</h4>
-      <p class="pref-note">{{ credentialNote }}</p>
+      <h4>{{ S.components.page.keys }}<HelpTip :text="credentialNote" :about="S.components.page.keys" /></h4>
       <!-- Each its own row (`credential:<name>`), as Settings › You lists every one. -->
       <CredentialRow v-for="c in credentials" :key="c.name" :api="api" :view="c" :can-connect="canConnect" :on-server="onServer" />
     </section>

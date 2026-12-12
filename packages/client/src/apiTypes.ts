@@ -44,6 +44,8 @@ export interface YouSettings {
   featuresHidden?: string[];
   /** The features for you (0417 §10: a person's) switched on or off, by id; one not named as its manifest's `onByDefault` says. */
   personFeatures?: Record<string, boolean>;
+  /** Exceptions to that (0657): by workspace (its id where it syncs, else its id on the hub's list), each feature on or off there. */
+  personFeaturesIn?: Record<string, Record<string, boolean>>;
   /** The formatting bar over the text, on a computer (0396): shown (absent: shown). */
   formatBar?: boolean;
   /**

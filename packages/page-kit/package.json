@@ -1,6 +1,6 @@
 {
   "name": "@kuraa-writer/page-kit",
-  "version": "2.8.0",
+  "version": "2.9.0",
   "description": "The kit a Kuraa component's page half is written against: its context (definePage, kuraa.page), the shell's points (surfaces, tabs, menus, settings, views, providers), the page's services, drags and the window.",
   "private": true,
   "type": "module",

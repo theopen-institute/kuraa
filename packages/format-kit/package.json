@@ -1,6 +1,6 @@
 {
   "name": "@kuraa-writer/format-kit",
-  "version": "5.7.0",
+  "version": "5.8.0",
   "description": "The contract a Kuraa format is written against: its type (its meaning, for every engine), its page half's neutral members and a shown type's service in the host (/host). ProseMirror's editor module is @kuraa-writer/prosemirror-kit's (0434).",
   "private": true,
   "type": "module",

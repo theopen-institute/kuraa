@@ -333,11 +333,18 @@ is whose.
    vouch the old way for a key that new devices would count.
 2. **Each identity rotates once**: a new identity key and a new recovery key, made where they will stay (on the holder;
    for an account, the recovery key in its person's browser). Every copy of an older key, a pasted line, a lent key, a
-   seat's, a vault's, is worth nothing after it.
+   seat's, a vault's, is worth nothing after it. With the new recovery key, while it is in hand, its **backup key** for
+   sealed spaces (0073): an X25519 key derived from the recovery key (HKDF, a label of its own), so there is nothing
+   more to save, and the recovery key's public half stays unrevealed; the rotation names the backup key's public half,
+   and every later recovery's rotation names the next. A convenience: nothing uses it until sealing is built, and later
+   it would need everyone to give their recovery key again.
 3. **Devices counted afresh.** From a new rules version, marking the point in each workspace's policy, a device counts
    only by a new statement that names it as a device of its person's; no vouch made before counts, held or not, seat
    or present key. Each holder vouches anew for its person's devices, the person confirming the list, a server among
-   them where they choose. No old browser key needs finding or revoking.
+   them where they choose. No old browser key needs finding or revoking. The new statement also names the device's
+   **encryption key** (0073): an X25519 key of its own, made on the device and kept beside its signing key, with the
+   device's proof, as `keyProof` is given now. A convenience: nothing uses it until sealing is built, and added later
+   it would be a field and a protocol bump, as 0550's `keyName` was.
 4. **What has no holder goes**: seats; identities kept only in a browser, whose people start again in the app or with
    an account (or move their identity there first, before the break, where they can); accounts kept, once rotated.
 5. **Work already in a workspace stays as it is**, whoever's key signed it: step 3 checks how judging treats what keys
@@ -363,7 +370,9 @@ Each step a worktree and a merge of its own, the wiki's pages (*Working together
    keep (M8).
 3. **The break, devices only**: servers made devices by their person's holder; browsers as sessions on a server that
    is your device; the identity's line retired (M18 with it); seats, present keys, browser identities and held keys
-   removed; then the break as above, a new rules version, with the release's telling (H1, H8, H9; M17).
+   removed; then the break as above, a new rules version, with the release's telling (H1, H8, H9; M17). With it, as
+   a convenience for 0073, each device's encryption key in its statement and each person's backup key in the
+   rotation.
 4. **No witnesses**: written up first, then removed.
 5. **Membership**: H5, H6, H7, M12–M15.
 6. **The low findings**, each as its place is touched; M7 and M16 with them.
@@ -377,7 +386,9 @@ Each step a worktree and a merge of its own, the wiki's pages (*Working together
 - Whether someone may, by their own choice, let their server keep their recovery key unsealed, so that it can recover
   them by email, said plainly as giving the server the last word.
 - Encrypted spaces (0073), for servers that do not read, and for owners who do not read what is not shared with them:
-  see *Trust in content stays with the owner*, below.
+  see *Trust in content stays with the owner*, below. Of 0073, amended 2026-12-13, only its keys come with the break,
+  as a convenience (*The break*, steps 2 and 3; the owner: *"add backup keys and device encryption keys to 0702 as a
+  convenience"*); sealing itself is additive, a later protocol and rules version, and needs no break.
 - The device key in the key store (0696 step 2).
 
 ## Known limits, kept

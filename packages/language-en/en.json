@@ -812,6 +812,7 @@
       "people.removalGone": "No longer among the recent removals.",
       "people.removals": "Recent removals",
       "people.removeAbout": "Their computers stop syncing here; you can invite them back. For a lost or stolen computer, use Lost or stolen… beside it instead.",
+      "people.removeCloseLinks": "Also close every invite link still open, in case they have one. Anyone sent one who has not joined yet will need a new one.",
       "people.removeFromWorkspace": "Remove from workspace…",
       "people.role": "Role",
       "people.roleChoice.admin": "Admin",

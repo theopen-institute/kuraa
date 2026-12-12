@@ -162,6 +162,8 @@ html.keyboard .editor-format-bar { padding-bottom: 0; }
 .editor-prose h1, .editor-prose h2, .editor-prose h3, .editor-prose h4, .editor-prose code, .editor-prose pre, .editor-prose .editor-code-node { font-variant-numeric: lining-nums; }
 .editor-prose table { font-variant-numeric: lining-nums tabular-nums; }
 .editor-prose code, .editor-prose pre, .editor-prose .editor-code-node, .editor-prose table { hanging-punctuation: none; }
+/* Nor in a monospaced face (0678, measured by the page: `data-doc-mono`): a bracket or quote out in the margin breaks its grid. */
+:root[data-doc-mono] .editor-prose { hanging-punctuation: none; }
 
 /* A document's Markdown marks, shown around what they make (0274, step 7), where the theme says so (`"marks": "shown"`,
    theme 1.5: theme.ts sets data-doc-marks on the root). Drawn here, not typed: dimmed, never selected, copied or typed

@@ -163,10 +163,11 @@ export class Members {
    * device has; what it signs from now on counts for nothing. The workspace's
    * secret is made anew, so the device, which knew the old one, can no longer
    * find the others (0050). One's own whose key is revoked, not where `secret`
-   * is false (0433): it may then come back by signing in again on it. Whether
-   * its key was revoked, and the key it signed with.
+   * is false (0433): it may then come back by signing in again on it. The link
+   * for anyone it joined by closed; with `closeLinks`, every link still open
+   * (0676). Whether its key was revoked, and the key it signed with.
    */
-  async removeDevice(key: string, o: { secret?: boolean } = {}): Promise<{ revoked: boolean; key: string | null }> {
+  async removeDevice(key: string, o: { secret?: boolean; closeLinks?: boolean } = {}): Promise<{ revoked: boolean; key: string | null }> {
     if (key === this.node.myKey) throw new Error('This is this device: another device removes it');
     if (!(await this.node.identity.members()).some((m) => m.key === key)) throw new Error('No such device in this workspace');
     // A server's device (0099): removing it would drop the whole server's key, for good. A server is taken out as one.
@@ -182,8 +183,8 @@ export class Members {
     if (!revoked && target) await this.node.identity.dropKey(target, await this.node.branchTips(), await this.node.signingKeyNow());
     if (!revoked || o.secret !== false) await this.node.newSecret();
     // The links for anyone it joined by, which it holds whole (0659): revoked, so whoever has it cannot join again by one.
-    // Every link still open closed (0675): it may hold any of them.
-    await this.closeOpenLinks();
+    // Every link still open too, where asked (0676): lost or stolen, it may hold any of them.
+    await this.closeLinks(o.closeLinks ? {} : { joinedBy: (signer) => signer === target });
     // Told first, with the others (it stops syncing once it takes the record); then let go of, in any case.
     const link = this.node.links.get(key);
     await this.node.membersChanged();
@@ -330,30 +331,34 @@ export class Members {
 
   /**
    * Take a person out of the workspace (an admin's to do; or anyone, themselves):
-   * their devices are out with them (0072), and the secret is made anew (0050).
+   * their devices are out with them (0072), and the secret is made anew (0050). Taken out by another, the link for
+   * anyone they joined by closed (0659); with `closeLinks`, every link still open (0676).
    */
-  async removePerson(person: string): Promise<void> {
+  async removePerson(person: string, o: { closeLinks?: boolean } = {}): Promise<void> {
     const devices = (await this.node.identity.people()).find((p) => p.key === person)?.devices ?? [];
     // With the commits this device has: what they made among them still counts, and nothing else (their cutoff).
     await this.adminOp({ t: 'revoke', group: WORKSPACE, who: person, cutoff: await this.node.branchTips() });
     if (devices.some((d) => d !== this.node.myKey)) await this.node.newSecret();
-    // Taken out by another: every link still open closed (0675), so they come back by none, nor as someone new. One
-    // leaving is out as they leave, and what they revoke counts for nothing: the first device still in to see it closes
-    // them (leftHere).
+    // Taken out by another (0659): the links for anyone they joined by closed, so they do not come back by one, nor as
+    // someone new; every link still open, where asked (0676). One leaving keeps theirs, for whoever else they shared it with.
     const me = (await this.node.me())?.id;
-    if (me !== person) await this.closeOpenLinks();
+    if (me !== person) await this.closeLinks(o.closeLinks ? {} : { joinedBy: async (signer) => (await this.node.identity.personOfKey(signer)) === person });
     await this.node.membersChanged();
   }
 
   /**
-   * Close every invite link still open (0675), whoever made it: revoked on record, so no device lets anyone in by it,
-   * and unlinked in the policy where this person may (an admin of its group). Whoever was taken out may hold any of
-   * them, or know their topics (every member announces each), and could come back by one, as someone new too (0659
-   * closed only those they joined by): for anyone, and for one person or a server where not yet used. Those who were
-   * sent one and have not joined yet need a new one: said in the log, and the links list says them revoked. Only those
-   * made by `before` (a removal's time): one looked at again, after a restart, leaves links made since open.
+   * Close invite links still open: revoked on record, so no device lets anyone in by them, and unlinked in the policy
+   * where this person may (an admin of the link's group).
+   *
+   * - `joinedBy` (0659): the links for anyone that joins in the policy say whoever was taken out joined by, which they
+   *   hold whole. The others still open said in the log: closed under Invite links if they may hold one.
+   * - Else (0676): every link still open, whoever made it, for anyone, and for one person or a server where not yet
+   *   used: whoever was taken out may hold any, or know their topics (every member announces each), and could come back
+   *   by one, as someone new too. Those who were sent one and have not joined yet need a new one. Only those made by
+   *   `before` (a removal's time): one looked at again, after a restart, leaves links made since open.
    */
-  private async closeOpenLinks(before = Date.now()): Promise<void> {
+  private async closeLinks(o: { before?: number; joinedBy?: (signer: string) => boolean | Promise<boolean> } = {}): Promise<void> {
+    const before = o.before ?? Date.now();
     const id = this.node.identity;
     const ws = await id.workspace();
     const { policy } = await this.node.policy();
@@ -367,14 +372,24 @@ export class Members {
       if (r.kind === 'link' && r.workspace === ws?.id && r.at <= before && !shut.has(r.subject) && !(r.expires && r.expires <= now)) open.add(r.subject);
     }
     const at = new Map(records.filter((r) => r.kind === 'policy').map((r) => [r.subject, r.at]));
+    const theirs = new Set<string>();
     for (const [hash, e] of await id.policyEntries()) {
       if (e.op.t !== 'join' || e.op.once || shut.has(e.op.link) || (e.op.expires && e.op.expires <= now)) continue;
       if ((at.get(hash) ?? Infinity) <= before) open.add(e.op.link);
+      if (o.joinedBy && (await o.joinedBy(e.signer))) theirs.add(e.op.link);
     }
-    if (!open.size) return;
-    const key = await this.node.signingKeyNow();
-    for (const link of open) await id.revokeLink(link, key);
-    this.node.log(`peers: closed ${open.size} invite link${open.size === 1 ? '' : 's'} still open as someone was taken out of the workspace; whoever was sent one and has not joined needs a new one`);
+    const closing = o.joinedBy ? theirs : open;
+    if (closing.size) {
+      const key = await this.node.signingKeyNow();
+      for (const link of closing) await id.revokeLink(link, key);
+    }
+    if (!o.joinedBy) {
+      if (closing.size) this.node.log(`peers: closed ${closing.size} invite link${closing.size === 1 ? '' : 's'} still open as someone was taken out of the workspace; whoever was sent one and has not joined needs a new one`);
+      return;
+    }
+    if (theirs.size) this.node.log(`peers: revoked ${theirs.size} invite link${theirs.size === 1 ? '' : 's'} for anyone that whoever was removed joined by`);
+    const left = [...open].filter((l) => !theirs.has(l)).length;
+    if (left) this.node.log(`peers: ${left} other invite link${left === 1 ? '' : 's'} still let people in: whoever was removed may join again by one they hold; revoke ${left === 1 ? 'it' : 'them'} under Invite links if so`);
   }
 
   /** Put someone in a group, or take them out (role null): an admin's of the group, or the workspace's. */
@@ -450,8 +465,9 @@ export class Members {
     }
     // Only for a revocation that counts (0473 L4): not one by a key its identity replaced, nor of a key never theirs.
     if (!(await this.node.identity.cutKeys()).has(r.subject)) return false;
-    // Whoever has it may hold any link still open, or know its topic (0675): every one closed, by the first device to see it.
-    await this.closeOpenLinks(r.at);
+    // Lost or stolen, whoever has it may hold any link still open, or know its topic (0676): every one closed, by the first
+    // device to see it.
+    await this.closeLinks({ before: r.at });
     // One made since by a device still in, which every device takes alike; not one the lost device made (0473 M7).
     if (await this.node.identity.secretSince(r)) return false;
     return this.secretAnewFor(r.subject);
@@ -476,7 +492,6 @@ export class Members {
     const me = (await this.node.me())?.id ?? null;
     let records: MemberRecord[] | null = null;
     let anew = false;
-    let leaving = 0;
     for (const [hash, e] of fresh) {
       this.left.add(hash);
       const op = e.op;
@@ -485,16 +500,11 @@ export class Members {
       if (op.who === me || policy.role(op.who) || (await id.personOfKey(e.signer)) !== op.who) continue;
       records ??= await id.records();
       const made = records.find((r) => r.kind === 'policy' && r.subject === hash);
-      if (made) leaving = Math.max(leaving, made.at);
       if (!made || (await id.secretSince(made))) continue;
       anew = true;
     }
     // Every link still open closed (0675), whether or not the secret was made since: they may hold any of them.
-    if (leaving) await this.closeOpenLinks(leaving);
-    if (!anew) {
-      if (leaving) await this.node.membersChanged();
-      return false;
-    }
+    if (!anew) return false;
     await this.node.newSecret();
     this.node.log('peers: someone took themselves out of the workspace; its secret was made anew, so their devices no longer find the others');
     await this.node.membersChanged();

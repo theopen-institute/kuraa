@@ -1,5 +1,6 @@
 /* The PDF format's look (0426 step 6, 0428 §5): its view's and the viewer's it shares (PdfView.vue), its page half's
-   `styles` after pdf.js's own (pdf-viewer.css, kept to .format-pdf-view), so that these win where both say; every class
+   `styles`, with pdf.js's own (pdf-viewer.css, kept to .format-pdf-view) put just before them once a PDF is shown
+   (mount.ts, 0664), so that these win where both say; every class
    format-pdf-…. Rules over pdf.js's elements are under .format-pdf-view too, as its own now are, so that they win as before. */
 .format-pdf-file { height: 100%; min-height: 0; display: flex; flex-direction: column; }
 .format-pdf-file > .format-pdf-view { flex: 1; }

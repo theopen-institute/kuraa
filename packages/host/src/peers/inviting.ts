@@ -21,6 +21,13 @@ import { isHexKey } from './shapes.js';
 
 /** At most this many invite links' topics are announced (the latest): each member announces every one (0099). */
 const MAX_LINK_TOPICS = 32;
+/**
+ * Spent links (used or revoked) still announced, so a device trying one is told why at once (0677: the members are under
+ * keys of the week, so it can no longer dial the link's maker by its key and hear it refused): the latest 8, until each
+ * expires, or for a week from when it was made where it never does.
+ */
+const MAX_SPENT_LINK_TOPICS = 8;
+const SPENT_LINK_MS = 7 * 24 * 3_600_000;
 /** How long after a link expires it is unlinked (0121): a join of someone let in just before has time to come. */
 const GRACE_MS = 3600_000;
 
@@ -299,7 +306,9 @@ export class Inviting {
   /**
    * The topics of the invite links members made that still let people in (not
    * revoked or used, and not expired): every member announces them, so the
-   * link's holder finds one, whichever is online. With when the soonest expires.
+   * link's holder finds one, whichever is online. And of the latest spent ones
+   * (used or revoked, not expired), so that whoever tries one is told why at
+   * once, not left to wait for no one (0677). With when the soonest expires.
    */
   async linkTopics(now = Date.now()): Promise<{ topics: string[]; next: number }> {
     const ws = await this.ctx.workspace();
@@ -311,16 +320,18 @@ export class Inviting {
     const policy = await this.ctx.policy();
     const { in: inside, out } = await this.ctx.devices();
     const self = (await this.ctx.deviceKey()).publicKey.toString('hex');
-    const made = (await this.ctx.records())
-      .filter((r) => r.kind === 'link' && r.workspace === ws?.id && !!r.topic && !revoked.has(r.subject) && !(r.expires && r.expires <= now))
+    const links = (await this.ctx.records())
+      .filter((r) => r.kind === 'link' && r.workspace === ws?.id && !!r.topic && !(r.expires && r.expires <= now))
       // Not a device's out of the workspace (0659): it may still know a link's topic, but a link of its own lets no one
       // in (checkLink), and announced here it would only lead whoever has it to the others; so too where there is no policy.
       .filter((r) => r.by === self || (policy.founded ? inside.has(r.by) && !policy.isServer(inside.get(r.by)!.person) : !out.has(r.by)))
-      .sort((a, b) => b.at - a.at)
-      .slice(0, MAX_LINK_TOPICS);
-    for (const r of made) {
+      .sort((a, b) => b.at - a.at);
+    const live = links.filter((r) => !revoked.has(r.subject)).slice(0, MAX_LINK_TOPICS);
+    const spent = links.filter((r) => revoked.has(r.subject) && (r.expires || now - r.at < SPENT_LINK_MS)).slice(0, MAX_SPENT_LINK_TOPICS);
+    for (const r of [...live, ...spent]) {
       topics.add(r.topic!);
-      if (r.expires && (!next || r.expires < next)) next = r.expires;
+      const ends = r.expires || (revoked.has(r.subject) ? r.at + SPENT_LINK_MS : 0);
+      if (ends && (!next || ends < next)) next = ends;
     }
     return { topics: [...topics], next };
   }

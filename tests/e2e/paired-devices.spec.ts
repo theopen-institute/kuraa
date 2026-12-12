@@ -292,7 +292,11 @@ test('a device paired under Components, and a document sent to it from Export', 
   await sub.getByTestId('credential-secret').fill(CODE);
   await sub.getByTestId('credential-keep').click();
   await expect(sub.getByTestId('credential-account')).toHaveText('Added: ana@example.org.');
-  await expect(sub).toContainText('Kept on this computer only');
+  // Where it is kept: behind its (?) since 0657; Escape closes the tip alone.
+  await sub.getByTestId('help-tip').first().click();
+  await expect(page.getByTestId('help-tip-text')).toContainText('Kept on this computer only');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('help-tip-text')).toHaveCount(0);
   await expect(page.getByTestId('settings-window')).not.toContainText(TOKEN);
   await page.getByTestId('subpanel-back').click();
   await expect(page.getByTestId(`feature-key-${PAIRING}`)).toContainText('Added: ana@example.org.');

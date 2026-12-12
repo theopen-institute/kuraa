@@ -992,7 +992,7 @@ describe('a device and its records', () => {
     expect(statSync(join(other.dir, '.git', 'config')).mode & 0o077).toBe(0);
   });
 
-  it('puts the links it makes on record, with their topic, announced while they let people in', async () => {
+  it('puts the links it makes on record, with their topic, announced while they let people in, and spent ones a while to say so (0677)', async () => {
     const { id } = repo();
     await id.found();
     const day = decodeLink(await id.createLink(24, false));
@@ -1000,9 +1000,11 @@ describe('a device and its records', () => {
     const revoked = decodeLink(await id.createLink(null, true));
     await id.revokeLink(revoked.id);
     const { topics, next } = await id.linkTopics();
-    expect(topics).toEqual([day.topic]);
+    // The revoked one, which never expires, for a week from when it was made: whoever tries it is told it was revoked.
+    expect(topics.sort()).toEqual([day.topic, revoked.topic].sort());
     expect(next).toBe(day.expires);
     expect(gone.topic).not.toBe(day.topic);
+    expect((await id.linkTopics(Date.now() + 8 * 24 * 3_600_000)).topics).toEqual([]);
   });
 
   it('makes invite links for one person or anyone, and knows those used up', async () => {

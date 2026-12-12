@@ -78,3 +78,12 @@ it.
   ahead finds it, so they meet all the same.
 - A device joining by a link shows the workspace's ID and the link (without its secret half) to whoever announces under
   the link's topic: someone who saw the link, as before (0654: what it shows cannot be used again).
+- **A spent link (used or revoked) is announced a while still** (found on 0.28.0's candidate; the owner chose it). Its
+  topic had stopped being announced once it was spent, and its holder had dialled the link's maker by its device key
+  and been refused with the reason; under keys of the week it found no one, and waited out the join's two minutes.
+  The latest 8 spent links' topics are announced until each expires (a week from when it was made, for one that never
+  does), so a device trying one is told at once that it was used or revoked. Whoever holds a spent link sees the
+  members' keys of the week and addresses meanwhile (in 0.27 they saw their lasting device keys). A join that finds no
+  one at all still says the link may have been used or revoked.
+- A device that has just joined over a DHT connection is let in once more as it goes on under its key of the week (its
+  DHT connections made again); over the local network, not.

@@ -761,8 +761,9 @@ describe('joining, and staying connected', () => {
     await until(() => existsSync(join(dirA, 'from-bee.md')), 15_000, 'bee’s work on Ada’s device');
     await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'from-ada.md', content: '# Ada\n' }) });
     await until(() => existsSync(join(dirB, 'from-ada.md')), 15_000, 'Ada’s work on bee');
-    // Let in once, on one connection, never connected anew.
-    expect(accepted.filter((k) => k === node.myKey)).toHaveLength(1);
+    // Let in on the connection the join made; once more at most where that was a DHT one: a device that has joined goes
+    // on under its key of the week (0677), its DHT connections made again (on the local network, never connected anew).
+    expect(accepted.filter((k) => k === node.myKey).length).toBeLessThanOrEqual(2);
   });
 
   /** Ada's device, and bee's joined to it, both online. */
@@ -812,10 +813,13 @@ describe('joining, and staying connected', () => {
     expect(devices.find((d) => d.name === 'above')).toMatchObject({ online: false, through: [bee] });
     expect(devices.find((d) => d.name === 'below')).toMatchObject({ online: false, through: [bee] });
     expect(devices.find((d) => d.name === 'bee')).toMatchObject({ online: true, through: [] });
-    // Ada's device dials the one above it, for a while, then lets it be; the one below dials Ada's.
-    expect(seen.dialled).toContain(above);
-    expect(seen.dialled).not.toContain(below);
-    await until(() => seen.left.includes(above), 3000, 'above let be');
+    // Ada's device dials the one above it, for a while, then lets it be; the one below dials Ada's. Each under its keys
+    // of the week (0677), as members are on the DHT.
+    const dhtKeysOf = (k: string) => (node as unknown as { dhtKeysOf(device: string): string[] }).dhtKeysOf(k);
+    expect(dhtKeysOf(above)).not.toContain(above);
+    expect(seen.dialled).toEqual(expect.arrayContaining(dhtKeysOf(above)));
+    expect(seen.dialled.filter((k) => dhtKeysOf(below).includes(k) || k === below)).toEqual([]);
+    await until(() => dhtKeysOf(above).every((k) => seen.left.includes(k)), 3000, 'above let be');
     // Bee no longer connected to them: no longer online through it.
     b.host.peers!.node.links.get(node.myKey)!.send({ type: 'present', keys: [] });
     await until(async () => (await a.host.peers!.status()).devices.find((d) => d.name === 'above')?.through.length === 0, 5000, 'above offline');
@@ -1790,7 +1794,8 @@ describe('invite links', () => {
     const b = await start(dirB);
     await until(async () => (await b.host.peers!.status()).devices.some((d) => d.online), 15_000, 'bee paired');
     expect((await a.host.peers!.links()).map((l) => l.state)).toEqual(['used']);
-    // Used up on every device: Bo's device learns it too, and lets no one else in by it.
+    // Used up on every device: Bo's device learns it too, and lets no one else in by it, saying why (its topic still
+    // announced a while: 0677).
     await until(async () => (await b.host.peers!.node.identity.revokedLinks()).includes(decodeLink(link).id), 15_000, 'Bo’s device learns it was used');
     await expect(joinBy(link, 'late', 20_000)).rejects.toThrow('Could not join: the link was used, or revoked');
   });
@@ -2070,7 +2075,7 @@ describe('finding each other, and what it costs (0050)', () => {
     await until(() => existsSync(join(dirB, 'while-away.md')), 15_000, 'Ada’s work on Bo’s device');
   });
 
-  it('carry no secret in a link: members announce its topic while it lets people in, and not after', async () => {
+  it('carry no secret in a link: members announce its topic while it lets people in, and spent, a while to say so (0677), not once it has expired', async () => {
     const dirA = repo();
     const a = await start(dirA);
     const link = await a.host.peers!.inviteLink({ hours: 24, once: false });
@@ -2085,8 +2090,14 @@ describe('finding each other, and what it costs (0050)', () => {
     dirs.push(parent);
     await joinWorkspace({ dir: join(parent, 'notes'), invitation: link, name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW });
     expect(git(join(parent, 'notes'), 'config', 'kuraa.secret')).toBe(secret);
+    // Revoked: still announced until it expires, so that whoever tries it is told it was revoked (0677).
     await a.host.peers!.revokeLink(l.id);
-    expect(on()).not.toContain(l.topic);
+    await new Promise((r) => setTimeout(r, 500));
+    expect(on()).toContain(l.topic);
+    // Expired: not announced.
+    const expired = decodeLink(await a.host.peers!.inviteLink({ hours: -1, once: false }));
+    await new Promise((r) => setTimeout(r, 500));
+    expect(on()).not.toContain(expired.topic);
   });
 
   it('make the secret anew when a device is removed: the members get it, the removed device does not', async () => {

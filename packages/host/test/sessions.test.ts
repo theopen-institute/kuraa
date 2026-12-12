@@ -623,6 +623,7 @@ describe('the lead of a session, where not every device sees every other (0246)'
 
   it('a holder not linked to a device is missed by it: the one apart goes on in a fork after rejoinMs; mended, each edit once', async () => {
     const { net, devices, ps, holder, x, px, y, py } = await three();
+    console.log('DIAG', JSON.stringify(devices.map((d) => ({ me: d.key.slice(0, 6), role: d === holder ? 'holder' : d === x ? 'x' : 'y', held: [...((d.node as unknown as { held: Set<string> }).held)].map((k) => k.slice(0, 6)) }))));
     // X reaches the holder only through Y.
     net.cut(x, holder);
     await apart(x, holder);

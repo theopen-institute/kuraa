@@ -780,7 +780,10 @@ test('a host’s style (0212, step 4): shown only once chosen, said plainly to b
     expect(await token(page, '--doc-leading')).toBe('1.6');
     await openSettings(page);
     await page.getByTestId('settings-tab-host').click();
-    await expect(page.getByTestId('host-styles')).toContainText('can change anything on the page');
+    // Its warning behind the (?) beside its heading (0657); Escape closes the tip alone.
+    await page.getByTestId('host-styles').getByTestId('help-tip').first().click();
+    await expect(page.getByTestId('help-tip-text')).toContainText('can change anything on the page');
+    await page.keyboard.press('Escape');
     await expect(page.getByTestId('host-style-acme.compact')).toHaveText('Compact');
 
     await page.getByTestId('settings-tab-you').click();

@@ -264,6 +264,10 @@ export class Peers {
       void this.waitingRuns?.tryAll();
       this.statusChanged();
     },
+    // Held back (0670) until now: the sessions this device is in were not said to it (rooms' linksFor), so it would not
+    // see this one in them, nor reach a holder through it (sessions.test: a device that had only the holder and one it
+    // held back went on in a fork of its own once cut from the holder).
+    heldIn: (link) => this.rooms?.connected(link),
     closed: (link) => {
       if (this.opts.sayConnections && link.accepted) this.host.log(`peers: ${this.said(link)} gone`);
       this.rooms?.disconnected(link);

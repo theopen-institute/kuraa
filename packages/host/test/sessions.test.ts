@@ -550,6 +550,15 @@ function roomState(d: Device, short: (k: string | null) => string | null) {
     remote: room && Object.fromEntries([...rooms.remote].map(([k, m]) => [short(k), short(m.get(room.key)?.session ?? null)])),
   };
 }
+/** Each device's session, whom it names, whether it leads, whom it is linked to and holds back (0670), and its rooms' state. For a failure. */
+function sessionState(devices: Device[], holder: Device, x: Device): string {
+  const short = (k: string | null) => k?.slice(0, 6) ?? null;
+  return 'devices: ' + JSON.stringify(devices.map((d) => ({
+    me: short(d.key), role: d === holder ? 'holder' : d === x ? 'x' : 'y', session: session(d), named: short(named(d)), leading: leading(d),
+    links: [...d.node.links.keys()].map(short), held: [...(d.node as unknown as { held: Set<string> }).held].map(short),
+    ...roomState(d, short),
+  })));
+}
 /** Every 50 ms until stopped: any session two devices lead at once, said. */
 function watchLeads(devices: Device[]): { twice: string[]; stop: () => void } {
   const twice: string[] = [];
@@ -594,8 +603,8 @@ describe('the lead of a session, where not every device sees every other (0246)'
     await apart(holder, x);
     const w = watchLeads(devices);
     await sleep(1000);
-    expect(devices.map(session)).toEqual(devices.map(() => session(holder)));
-    expect(devices.map(named)).toEqual(devices.map(() => holder.key));
+    expect(devices.map(session), sessionState(devices, holder, x)).toEqual(devices.map(() => session(holder)));
+    expect(devices.map(named), sessionState(devices, holder, x)).toEqual(devices.map(() => holder.key));
     const [pa, pb, pc] = ps as [Someone, Someone, Someone];
     pa.type('The tide', 'A1 ');
     pb.type('We counted', 'B1 ');
@@ -606,7 +615,7 @@ describe('the lead of a session, where not every device sees every other (0246)'
     await settled(devices, ps, 40_000);
     w.stop();
     expect(w.twice).toEqual([]);
-    expect(devices.map(named)).toEqual(devices.map(() => holder.key));
+    expect(devices.map(named), sessionState(devices, holder, x)).toEqual(devices.map(() => holder.key));
     for (const t of [...ps.map((p) => p.text()), ...devices.map(file)]) for (const token of ['A1 ', 'B1 ', 'C1 ', 'C2 ', 'oH ', 'oX ']) expect(count(t, token), token).toBe(1);
   });
 
@@ -639,12 +648,7 @@ describe('the lead of a session, where not every device sees every other (0246)'
     // holds and the session each link says it is in, said if X is not in the holder's session through Y. (0.28.0's and
     // 0.28.1's candidates: Y had held X back as it joined, and never told it its session once X was shown in, so X,
     // cut from the holder, saw no one: peers.ts, heldIn.)
-    const short = (k: string | null) => k?.slice(0, 6) ?? null;
-    const held = () => 'devices: ' + JSON.stringify(devices.map((d) => ({
-      me: short(d.key), role: d === holder ? 'holder' : d === x ? 'x' : 'y', session: session(d), named: short(named(d)), leading: leading(d),
-      links: [...d.node.links.keys()].map(short), held: [...(d.node as unknown as { held: Set<string> }).held].map(short),
-      ...roomState(d, short),
-    })));
+    const held = () => sessionState(devices, holder, x);
     // X reaches the holder only through Y.
     net.cut(x, holder);
     await apart(x, holder);

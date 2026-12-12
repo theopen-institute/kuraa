@@ -325,6 +325,16 @@ export interface ServerRole {
 }
 
 /** A workspace as the hub keeps it. */
+/**
+ * A link for a workspace this hub holds a copy of, founded again (0688): the page asks whether that copy goes on there
+ * (the join asked again, `goOn`), by the copy's name.
+ */
+export class FoundedAgainHere extends HttpError {
+  constructor(readonly foundedAgain: string) {
+    super(409, `This link is for ${foundedAgain}, founded again by someone in it: your copy here can go on there`);
+  }
+}
+
 export interface Entry {
   id: string;
   name: string;
@@ -1497,11 +1507,11 @@ export class Hub {
    * that names itself nowhere (shared before 0061) is "Shared workspace" until
    * someone renames it.
    */
-  join(invitation: string, progress?: string): Promise<HubWorkspace> {
-    return this.keptUnderWay(this.joinNow(invitation, progress));
+  join(invitation: string, progress?: string, goOn = false): Promise<HubWorkspace> {
+    return this.keptUnderWay(this.joinNow(invitation, progress, goOn));
   }
 
-  private async joinNow(invitation: string, progress?: string): Promise<HubWorkspace> {
+  private async joinNow(invitation: string, progress?: string, goOn = false): Promise<HubWorkspace> {
     const tell = (s: JoinStatus) => {
       if (progress) this.joins.set(progress, s);
     };
@@ -1520,7 +1530,7 @@ export class Hub {
     try {
       // The list's turn only for what is quick (0099): which folder, whether held already; the copy, which may be
       // long, is made outside it, so it holds up no other join, nor taking a workspace off the list.
-      const prep = await this.serial(async (): Promise<{ held: HubWorkspace } | { id: string; dir: string; workspace: string }> => {
+      const prep = await this.serial(async (): Promise<{ held: HubWorkspace } | { goOn: Entry; workspace: string } | { id: string; dir: string; workspace: string }> => {
         this.mayAdd();
         let link: ReturnType<typeof decodeLink>;
         try {
@@ -1532,6 +1542,17 @@ export class Hub {
         if (this.o.server && link.grant?.role !== 'server') throw new HttpError(400, 'A server joins by an invite link for a server: ask the workspace’s owner for one (Workspace settings › People › Add a server…)');
         const workspace = link.workspace.id;
         if (this.joiningWorkspaces.has(workspace)) throw new HttpError(409, 'This workspace is being joined already: wait for that join to finish');
+        // A copy of it here, and the link is for it founded again (0688): that copy goes on there, once asked.
+        if (!this.o.server) {
+          await this.opened();
+          const here = await this.heldWorkspace(workspace);
+          const peers = here ? this.hosts.get(here.id)?.host.peers : undefined;
+          if (here && peers && (await peers.mayGoOnIn({ workspace, genesis: link.grant?.genesis ?? null })) === null) {
+            if (!goOn) throw new FoundedAgainHere(here.name);
+            this.joiningWorkspaces.add(workspace);
+            return { goOn: here, workspace };
+          }
+        }
         // A server holding the workspace already (0099): in it, that one; taken out since, the old copy let go of, and
         // joined again (as the same device: deviceKeyFor).
         if (this.o.server) {
@@ -1555,6 +1576,15 @@ export class Hub {
         return { id, dir: join(this.root, id), workspace };
       });
       if ('held' in prep) return prep.held;
+      if ('goOn' in prep) {
+        try {
+          tell({ step: 'letting-in', slowNetwork: false });
+          await this.hosts.get(prep.goOn.id)!.host.goOnIn(invitation);
+          return this.list().find((w) => w.id === prep.goOn.id)!;
+        } finally {
+          this.joiningWorkspaces.delete(prep.workspace);
+        }
+      }
       const { id, dir, workspace } = prep;
       try {
         let joined;

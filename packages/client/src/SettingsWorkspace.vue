@@ -95,6 +95,28 @@ async function leave() {
     await loadPeers();
   }
 }
+
+/**
+ * Found the workspace again in its owner's place (0688), for whoever is in it and not its owner: asked first, then
+ * this copy is the workspace founded again, with you its owner; the others come by your invite links.
+ */
+const founded = ref(false);
+async function foundAgain() {
+  const you = me.value;
+  if (!you || you.role === 'owner' || !props.workspace) return;
+  if (!(await askConfirm(S.menu.foundAgainAsk(props.workspace.name), S.menu.foundAgainButton, true))) return;
+  leaving.value = true;
+  leaveError.value = null;
+  try {
+    await props.api.foundAgain();
+    founded.value = true;
+  } catch (e) {
+    leaveError.value = e;
+  } finally {
+    leaving.value = false;
+    await loadPeers();
+  }
+}
 </script>
 
 <template>
@@ -113,6 +135,13 @@ async function leave() {
             <button type="button" class="danger" :disabled="leaving" :title="S.menu.leaveTitle" data-testid="menu-leave-workspace" @click="leave">{{ S.menu.leaveWorkspace }}</button><HelpTip :text="S.menu.leaveAbout" :about="S.menu.leaveWorkspace" />
           </span>
         </div>
+        <!-- Founded again in the owner's place (0688): anyone in it but its owner, for an owner who lost their identity. -->
+        <div v-if="me && me.role !== 'owner'" class="pref-row leave-row">
+          <span class="leave-line">
+            <button type="button" class="danger" :disabled="leaving" :title="S.menu.foundAgainTitle" data-testid="menu-found-again" @click="foundAgain">{{ S.menu.foundAgain }}</button><HelpTip :text="S.menu.foundAgainAbout" :about="S.menu.foundAgain" />
+          </span>
+        </div>
+        <p v-if="founded" class="pref-note" role="status" data-testid="founded-again">{{ S.menu.foundAgainDone }}</p>
         <div v-if="canRemove" class="pref-row leave-row">
           <span><button type="button" class="danger" :title="S.menu.removeWorkspaceTitle" data-testid="menu-remove-workspace" @click="emit('remove')">{{ S.menu.removeWorkspace }}</button><HelpTip :text="S.menu.removeWorkspaceAbout" :about="S.menu.removeWorkspace" /></span>
         </div>

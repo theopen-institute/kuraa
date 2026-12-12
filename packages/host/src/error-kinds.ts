@@ -71,9 +71,11 @@ export function errorKind(error: unknown): ErrorKind | null {
 }
 
 /** An error's answer: its message, and its kind where it has one (`{ error, kind }`). */
-export function errorBody(error: unknown): { error: string; kind?: ErrorKind; needIdentity?: true } {
+export function errorBody(error: unknown): { error: string; kind?: ErrorKind; needIdentity?: true; foundedAgain?: string } {
   const kind = errorKind(error);
   // An act needing the identity's key, not kept here (0454): the page asks for the identity line and tries again.
   const needIdentity = (error as { needIdentity?: unknown } | null)?.needIdentity === true;
-  return { error: error instanceof Error ? error.message : String(error ?? ''), ...(kind ? { kind } : {}), ...(needIdentity ? { needIdentity: true as const } : {}) };
+  // A link to a workspace held here, founded again (0688): the page asks whether its copy goes on there, by its name.
+  const foundedAgain = (error as { foundedAgain?: unknown } | null)?.foundedAgain;
+  return { error: error instanceof Error ? error.message : String(error ?? ''), ...(kind ? { kind } : {}), ...(needIdentity ? { needIdentity: true as const } : {}), ...(typeof foundedAgain === 'string' ? { foundedAgain } : {}) };
 }

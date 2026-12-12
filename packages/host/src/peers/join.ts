@@ -76,6 +76,11 @@ export interface JoinOptions {
   personFile?: string;
   /** Given up on once this says so (its hub closing, 0613 M7): its node closed, and the join refused (STOPPED). */
   signal?: AbortSignal;
+  /**
+   * A copy of the workspace already in `dir`, going on in it as founded again (0688; Identity.leaveFor first): let in by
+   * the link, its welcome's records and secret taken, and nothing copied or checked out; its host syncs after, as any.
+   */
+  inPlace?: boolean;
 }
 
 /** Why a join or copy given up on by its `signal` (a hub closing) ended. */
@@ -134,14 +139,16 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
   if (l.grant?.role === 'server' && (o.person !== null || o.vouched)) throw new Error('This invite link is for a server: give it to kuraa-server join, on the server');
   const dir = resolve(o.dir);
   const log = o.log ?? (() => undefined);
-  await mkdir(dir, { recursive: true });
-  if ((await readdir(dir)).length) throw new Error(`${dir} is not empty: join into a new folder`);
   const git = repositoryAt(dir);
-  await git.init();
-  // A link in another device's commits is checked out as a file holding where it points, never as a link (gate.ts refuses them too).
-  await git.setSetting('core.symlinks', 'false');
+  if (!o.inPlace) {
+    await mkdir(dir, { recursive: true });
+    if ((await readdir(dir)).length) throw new Error(`${dir} is not empty: join into a new folder`);
+    await git.init();
+    // A link in another device's commits is checked out as a file holding where it points, never as a link (gate.ts refuses them too).
+    await git.setSetting('core.symlinks', 'false');
+  }
   const stateDir = join(await git.gitDir(), 'kuraa');
-  if (o.deviceKey) await createOnly(join(stateDir, 'device.json'), keyJson(o.deviceKey));
+  if (o.deviceKey && !o.inPlace) await createOnly(join(stateDir, 'device.json'), keyJson(o.deviceKey));
   // A link carries no secret (0050): the members are found by its own topic, and by dialling the
   // devices it names; the secret comes with the welcome. A link made before carries the secret.
   // Ways in besides the DHT the link names (0053): servers that take TCP, and relays.
@@ -227,6 +234,12 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
     log('looking for a device of the workspace…');
     await welcomed;
     clearInterval(watch);
+    // Going on in a copy already here (0688): let in; what it lacks comes as its host syncs.
+    if (o.inPlace) {
+      await node.identity.setJoinedLink(link);
+      log(`joined: ${dir} goes on in the workspace founded again, let in by ${welcomes.first!.from}`);
+      return { dir, branch: welcomes.first!.branch, inviter: welcomes.first!.remote };
+    }
     // Besides the devices that let it in, one of the workspace's connected to it now, as a member (0518): a server's
     // judged as one that let it in is (people: the devices of the workspace's people, as its records say).
     const offered = new Set<string>();

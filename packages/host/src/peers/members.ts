@@ -13,6 +13,7 @@ import { HttpError, NotAllowed } from '../errors.js';
 import { ANOTHER_COPY_HERE } from './identity.js';
 import type { MemberRecord } from './records.js';
 import { continuing, recognise, type ContinuityWork, type Recognised } from './continuity.js';
+import { founding, mayFoundAgain, placesToGive, readFounding, writeFounding, type Founding } from './foundAgain.js';
 
 /** How long after someone changed their name People says what it was (0292): a month. */
 export const RECENTLY_RENAMED = 30 * 24 * 60 * 60 * 1000;
@@ -630,5 +631,78 @@ export class Members {
     if (!(await this.mayStartAfresh())) throw new HttpError(409, 'This device is in its workspace, or its key is no longer yours: there is nothing to start afresh');
     const person = (await this.node.me())!;
     await this.node.identity.startAfresh(person.id, await this.node.signingKeyNow());
+  }
+
+  /**
+   * What founding the workspace again starts from (0688, foundAgain.ts): whose place this person takes, and the places
+   * to give back as each comes. Refused where they may not: not in it, or its owner.
+   */
+  async founding(): Promise<Founding> {
+    const { policy, me } = await this.node.policy();
+    const why = mayFoundAgain(policy, me);
+    if (why) throw new NotAllowed(why);
+    return founding(policy, me!);
+  }
+
+  /** The workspace founded again here, as `f` says (0688): this device has left it (Host.foundAgain). */
+  async foundAgain(f: Founding): Promise<void> {
+    const person = await this.node.me();
+    if (!person) throw new NotAllowed('This computer has no identity');
+    await this.node.identity.foundAgain(person.id, await this.node.signingKeyNow(), f.owner);
+    await writeFounding(this.stateDir, f);
+  }
+
+  /** Giving back places (giveBackPlaces), one run at a time. */
+  private givingBack: Promise<void> | null = null;
+
+  /**
+   * The places of those who have come to the workspace founded again here given back (0688): their groups and roles as
+   * they were. Each given once, or let go of where it cannot be; nothing where none is kept.
+   */
+  giveBackPlaces(): Promise<void> {
+    return (this.givingBack ??= (async () => {
+      try {
+        const f = await readFounding(this.stateDir);
+        if (!f) return;
+        const { policy, me } = await this.node.policy();
+        const { ops, left } = placesToGive(policy, me, f);
+        if (!ops.length && left.length === f.roles.length) return;
+        for (const op of ops) {
+          await this.adminOp(op).catch((e: Error) => this.node.log(`peers: could not give back a place in ${op.group}: ${e.message}`));
+        }
+        await writeFounding(this.stateDir, { ...f, roles: left });
+      } finally {
+        this.givingBack = null;
+      }
+    })());
+  }
+
+  /**
+   * Whether this copy may go on in the workspace a link is for, founded again (0688): the same workspace, under another
+   * genesis; not its owner's (whose it is). Why not, or null.
+   */
+  async mayGoOnIn(link: { workspace: string; genesis: string | null }): Promise<string | null> {
+    const ws = await this.node.identity.workspace();
+    const pin = await this.node.identity.pin();
+    if (!ws || ws.id !== link.workspace) return 'That link is for another workspace';
+    if (!link.genesis || link.genesis === pin) return 'That link is for this workspace as it is: you are in it already';
+    const { policy, me } = await this.node.policy();
+    if (me && policy.isOwner(me)) return 'You are this workspace’s owner: it was founded again without you';
+    return null;
+  }
+
+  /**
+   * This person leaves the workspace (0688: as it is founded again, or they go on in it founded again): on record, so
+   * its devices hold this one out from then on; nothing else (the secret is not made anew, nor links closed).
+   */
+  async leave(): Promise<void> {
+    const me = (await this.node.me())?.id;
+    if (!me) throw new NotAllowed('This computer has no identity');
+    await this.adminOp({ t: 'revoke', group: WORKSPACE, who: me, cutoff: await this.node.branchTips() });
+  }
+
+  /** This copy's old policy let go of, to go on in the workspace founded again under `genesis` (0688). */
+  leaveFor(genesis: string): Promise<void> {
+    return this.node.identity.leaveFor(genesis);
   }
 }

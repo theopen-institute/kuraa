@@ -25,7 +25,9 @@ import { readPerson } from './peers/person.js';
 import { readSealKey } from './sealing.js';
 import { boxMessage } from './settingsKeys.js';
 import crypto from 'hypercore-crypto';
-import { changeBackups, changeKeys, changeSealed, changeServers, changeWorkspaces, changeYou, mergeYouFile, readBackups, readKeys, readSealed, readServers, readWorkspaces, readYou, YOU_FILE, type BackupChange, type KeysChange, type StoredBackup, type StoredKeys, type YouSettings } from './you.js';
+import { changeBackups, changeKeys, changeSealed, changeServers, changeSettingsSigned, changeWorkspaces, changeYou, mergeYouFile, readBackups, readKeys, readSealed, readServers, readWorkspaces, readYou, YOU_FILE, type BackupChange, type KeysChange, type SignEntry, type StoredBackup, type StoredKeys, type YouSettings } from './you.js';
+import type { KeyPair } from './keys.js';
+import { keepSignedSince, readSignedSince, sealedSaid, serversSaid, signedSinceMessage, signer, sinceOf, storeSince, unsignedBefore, type Said } from './settingsSigned.js';
 import { isHexKey, isSignature } from './peers/shapes.js';
 
 /** The store's one file, as a type of its own, known only to the store's host: merged by setting (you.ts). */
@@ -105,6 +107,12 @@ export interface YouKeeperOptions {
    * must change nothing your other computers take, nor hold the lock the desktop app would wait for.
    */
   readOnly?: boolean;
+  /**
+   * On a computer of yours (0658): what it signs the sealed settings it writes with (its signing key), whose keys are
+   * yours now (`mine`, as SettingsKeys has them), and whose identity's file this is (where the time your computers sign
+   * from is kept). What is sealed in the store is then taken only where a computer of yours said it. None: taken as kept.
+   */
+  said?: { signing: () => Promise<KeyPair>; mine: () => Promise<Set<string> | null>; person: string };
 }
 
 export class YouKeeper {
@@ -349,21 +357,41 @@ export class YouKeeper {
     });
   }
 
-  /** The credentials sealed in your store, and those you allow to travel (0206); null where this host does not keep it. */
+  /** Who signs here and whose keys are yours (0658), and how this computer signs; null where nothing is said here. */
+  private async saying(): Promise<{ said: Said; sign: SignEntry; signing: KeyPair } | null> {
+    const o = this.o.said;
+    if (!o) return null;
+    const signing = await o.signing();
+    return { said: { me: signing.publicKey.toString('hex'), mine: await o.mine() }, sign: signer(signing), signing };
+  }
+
+  /** Your store's text, and, where this computer says who wrote what (0658), who is yours and since when they sign. */
+  private async judged(): Promise<{ text: string; said: Said; since: number | null } | { text: string; said?: undefined; since?: undefined }> {
+    const text = await readFile(join(this.o.dir, YOU_FILE), 'utf8').catch(() => '');
+    const s = await this.saying();
+    return s ? { text, said: s.said, since: sinceOf(text, s.said, await readSignedSince(this.o.said!.person)) } : { text };
+  }
+
+  /**
+   * The credentials sealed in your store, and those you allow to travel (0206); null where this host does not keep it.
+   * Only those a computer of yours said (0658): one not, neither there nor taken out.
+   */
   async sealed(): Promise<ReturnType<typeof readSealed> | null> {
     // A seat opens nothing sealed (0384, 0206): none is given it, and the key here would be the server's.
     if (!this.running || this.o.seat) return null;
-    return readSealed(await readFile(join(this.o.dir, YOU_FILE), 'utf8').catch(() => ''));
+    const j = await this.judged();
+    return j.said ? sealedSaid(j.text, j.said, j.since) : readSealed(j.text);
   }
 
-  /** Credentials sealed into your store or taken out of it, and travel allowed (0206), committed at once. */
+  /** Credentials sealed into your store or taken out of it, and travel allowed (0206), committed at once; signed (0658). */
   async changeSealed(change: Parameters<typeof changeSealed>[1]): Promise<void> {
     const r = this.running;
     if (!r || this.o.seat) throw this.notKept();
+    const sign = (await this.saying())?.sign;
     await r.host.serial(async () => {
       const file = join(this.o.dir, YOU_FILE);
       const before = await readFile(file, 'utf8').catch(() => '');
-      const after = changeSealed(before, change, Date.now());
+      const after = changeSealed(before, change, Date.now(), sign);
       if (after === before) return;
       await writeAtomic(file, after);
       await r.host.commitPaths([YOU_FILE], 'Change which credentials your computers share');
@@ -391,10 +419,47 @@ export class YouKeeper {
     });
   }
 
-  /** The servers paired with you (0442), sealed, by key; null where this host does not keep your settings. */
+  /** The servers paired with you (0442), sealed, by key; null where this host does not keep your settings. Only those a computer of yours said (0658). */
   async servers(): Promise<Record<string, string> | null> {
     if (!this.running || this.o.seat) return null;
-    return readServers(await readFile(join(this.o.dir, YOU_FILE), 'utf8').catch(() => ''));
+    const j = await this.judged();
+    return j.said ? serversSaid(j.text, j.said, j.since) : readServers(j.text);
+  }
+
+  /** The time your computers sign what they seal in your store from (0658), where it is known here; else null. */
+  async signedSince(): Promise<number | null> {
+    if (!this.running || this.o.seat) return null;
+    return (await this.judged()).since ?? null;
+  }
+
+  /**
+   * What this computer seals in your store said by your computers (0658), as your settings are read: the time your
+   * computers sign from kept here (the earliest seen) and said in the store where it says none as early; and each entry
+   * from before, unsigned, signed again as it is (never opened), dated after it, so that none a seat writes dated before
+   * that time wins over it.
+   */
+  async signAgain(): Promise<void> {
+    const r = this.running;
+    if (!r || this.o.seat || !this.o.said) return;
+    const s = await this.saying();
+    if (!s) return;
+    const person = this.o.said.person;
+    await r.host.serial(async () => {
+      const file = join(this.o.dir, YOU_FILE);
+      const before = await readFile(file, 'utf8').catch(() => '');
+      const now = Date.now();
+      const since = await keepSignedSince(sinceOf(before, s.said, await readSignedSince(person)) ?? now, person);
+      let after = before;
+      const there = storeSince(before, s.said);
+      if (there === null || there > since) {
+        after = changeSettingsSigned(after, { since, by: s.said.me, sig: crypto.sign(signedSinceMessage(s.said.me, since), s.signing.secretKey).toString('hex') }, now);
+      }
+      const old = unsignedBefore(after, since);
+      after = changeServers(changeSealed(after, { sealed: old.credentials }, now, s.sign), old.servers, now, s.sign);
+      if (after === before) return;
+      await writeAtomic(file, after);
+      await r.host.commitPaths([YOU_FILE], 'Sign what your computers seal in your settings');
+    });
   }
 
   /**
@@ -486,10 +551,11 @@ export class YouKeeper {
   async changeServers(change: Record<string, string | null>): Promise<void> {
     const r = this.running;
     if (!r || this.o.seat) throw this.notKept();
+    const sign = (await this.saying())?.sign;
     await r.host.serial(async () => {
       const file = join(this.o.dir, YOU_FILE);
       const before = await readFile(file, 'utf8').catch(() => '');
-      const after = changeServers(before, change, Date.now());
+      const after = changeServers(before, change, Date.now(), sign);
       if (after === before) return;
       await writeAtomic(file, after);
       await r.host.commitPaths([YOU_FILE], 'Change which servers your computers know of');

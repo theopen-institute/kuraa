@@ -143,6 +143,17 @@ export const sealedForText = (to: string, box: string, id: string, sealed: strin
 export const settingsKeyAnewText = (except: readonly string[], by: string, at: number) => signedText('kuraa-settings-key-anew', signedList(except), by, at);
 
 /**
+ * What a computer's signing key signs for a sealed setting it writes (0658): the setting's name (`credential:<name>`,
+ * `server:<key>`), whether it is there or taken out and what is sealed, the signing key, and the date it is kept at, so
+ * that no seat writes one, puts an old one back, or takes one out.
+ */
+export const settingEntryText = (name: string, sealed: string | null, by: string, at: number) =>
+  signedText('kuraa-setting-sealed', name, sealed === null ? 'gone' : 'there', sealed ?? '', by, at);
+
+/** What a computer's signing key signs to say since when your computers sign the sealed settings they write (0658). */
+export const settingsSignedText = (by: string, since: number) => signedText('kuraa-settings-signed', by, since);
+
+/**
  * What a present key signs for a seat's ask of its person's computers (0467, yoursAsk.ts): the asking device's key,
  * which binds it to that device alone, what is asked ('list' or 'entry'), of which workspace ('' none), when, a nonce.
  */

@@ -296,6 +296,33 @@ const TRAVEL_PREFIX = 'travel:';
 const MOST_SEALED = 64 * 1024;
 
 /**
+ * A sealed setting as kept (0658): what is sealed (null: taken out), when, and, where a computer of yours wrote it since
+ * 0658, its signing key and signature over the setting's name, what is sealed and when (`settingEntryText`). Kept as
+ * `{ sealed, by, sig }`; one from before, as the sealed text alone (or null).
+ */
+export interface SealedEntry {
+  sealed: string | null;
+  at: number;
+  by?: string;
+  sig?: string;
+}
+
+/** What a computer of yours signs for a sealed setting it writes (0658): by the setting's name, what is sealed (null: taken out), and when. */
+export type SignEntry = (name: string, sealed: string | null, at: number) => { by: string; sig: string };
+
+/** A sealed setting as kept, of either form; undefined where it is not one (too long, or of no form). */
+function sealedEntry(x: Kept, most: number): SealedEntry | undefined {
+  const v = x.value;
+  const fits = (t: unknown): t is string | null => t === null || (typeof t === 'string' && t.length <= most);
+  if (fits(v)) return { sealed: v, at: x.at };
+  if (isObject(v) && fits(v.sealed) && isHexKey(v.by) && isSignature(v.sig)) return { sealed: v.sealed, at: x.at, by: v.by, sig: v.sig };
+  return undefined;
+}
+
+/** A sealed setting as written: signed where it is given how (0658), else as the sealed text alone. */
+const sealedValue = (name: string, sealed: string | null, at: number, sign?: SignEntry): unknown => (sign ? { sealed, ...sign(name, sealed, at) } : sealed);
+
+/**
  * The credentials sealed in the store, by name (none taken out); those taken out (`out`: the store held them once, so
  * none given before 0440 is put there again by itself); and whether you let each travel (`travel`), where you said.
  */
@@ -306,9 +333,9 @@ export function readSealed(textOf: string): { sealed: Record<string, string>; tr
   for (const [k, x] of Object.entries(entries(textOf))) {
     if (k.startsWith(CREDENTIAL_PREFIX)) {
       const name = k.slice(CREDENTIAL_PREFIX.length);
-      if (!CREDENTIAL_NAME.test(name)) continue;
-      if (typeof x.value === 'string' && x.value.length <= MOST_SEALED) sealed[name] = x.value;
-      else if (x.value === null) out.push(name);
+      const e = CREDENTIAL_NAME.test(name) ? sealedEntry(x, MOST_SEALED) : undefined;
+      if (e && e.sealed !== null) sealed[name] = e.sealed;
+      else if (e) out.push(name);
     } else if (k.startsWith(TRAVEL_PREFIX)) {
       const name = k.slice(TRAVEL_PREFIX.length);
       if (CREDENTIAL_NAME.test(name) && typeof x.value === 'boolean') travel[name] = x.value;
@@ -317,16 +344,37 @@ export function readSealed(textOf: string): { sealed: Record<string, string>; tr
   return { sealed, travel, out };
 }
 
-/** The file with credentials sealed (a value) or taken out (null), and travel allowed or not, at `at`. */
-export function changeSealed(textOf: string, change: { sealed?: Record<string, string | null>; travel?: Record<string, boolean> }, at: number): string {
+/** Each credential's entry, as kept (0658: with who signed it, to be judged by the reader), by name. */
+export function readSealedEntries(textOf: string): Record<string, SealedEntry> {
+  const out: Record<string, SealedEntry> = {};
+  for (const [k, x] of Object.entries(entries(textOf))) {
+    if (!k.startsWith(CREDENTIAL_PREFIX)) continue;
+    const name = k.slice(CREDENTIAL_PREFIX.length);
+    const e = CREDENTIAL_NAME.test(name) ? sealedEntry(x, MOST_SEALED) : undefined;
+    if (e) out[name] = e;
+  }
+  return out;
+}
+
+/** The setting a credential's entry is kept as (and signed by, 0658). */
+export const credentialSetting = (name: string) => `${CREDENTIAL_PREFIX}${name}`;
+
+/**
+ * The file with credentials sealed (a value) or taken out (null), and travel allowed or not, at `at`; each entry signed
+ * where `sign` is given (0658), with the date it is kept at.
+ */
+export function changeSealed(textOf: string, change: { sealed?: Record<string, string | null>; travel?: Record<string, boolean> }, at: number, sign?: SignEntry): string {
   const e = entries(textOf);
+  const when = (k: string) => Math.max(at, (e[k]?.at ?? 0) + 1);
   const set = (k: string, value: unknown) => {
-    e[k] = { value, at: Math.max(at, (e[k]?.at ?? 0) + 1) };
+    e[k] = { value, at: when(k) };
   };
   for (const [name, v] of Object.entries(change.sealed ?? {})) {
     if (!CREDENTIAL_NAME.test(name) || (v !== null && (typeof v !== 'string' || v.length > MOST_SEALED))) continue;
-    if (v === null && !e[`${CREDENTIAL_PREFIX}${name}`]) continue;
-    set(`${CREDENTIAL_PREFIX}${name}`, v);
+    const k = credentialSetting(name);
+    if (v === null && !e[k]) continue;
+    const t = when(k);
+    e[k] = { value: sealedValue(k, v, t, sign), at: t };
   }
   for (const [name, v] of Object.entries(change.travel ?? {})) if (CREDENTIAL_NAME.test(name) && typeof v === 'boolean') set(`${TRAVEL_PREFIX}${name}`, v);
   return stable(e);
@@ -411,26 +459,62 @@ const MOST_SERVER = 8 * 1024;
 /** The setting name a server's entry is kept as: what it is sealed bound to. */
 export const serverSetting = (key: string) => `${SERVER_PREFIX}${key}`;
 
-/** The servers your store lists, by key, sealed (none removed). */
+/** The servers your store lists, by key, sealed (none removed), of either form, as kept: not judged (0658: readServerEntries). */
 export function readServers(textOf: string): Record<string, string> {
   const out: Record<string, string> = {};
+  for (const [key, e] of Object.entries(readServerEntries(textOf))) if (e.sealed !== null) out[key] = e.sealed;
+  return out;
+}
+
+/** Each server's entry, as kept (0658: with who signed it, to be judged by the reader), by key. */
+export function readServerEntries(textOf: string): Record<string, SealedEntry> {
+  const out: Record<string, SealedEntry> = {};
   for (const [k, x] of Object.entries(entries(textOf))) {
     if (!k.startsWith(SERVER_PREFIX)) continue;
     const key = k.slice(SERVER_PREFIX.length);
-    if (SERVER_KEY.test(key) && typeof x.value === 'string' && x.value.length <= MOST_SERVER) out[key] = x.value;
+    const e = SERVER_KEY.test(key) ? sealedEntry(x, MOST_SERVER) : undefined;
+    if (e) out[key] = e;
   }
   return out;
 }
 
-/** The file with servers sealed (a value) or removed (null), at `at`. A null for one it does not have is passed over. */
-export function changeServers(textOf: string, change: Record<string, string | null>, at: number): string {
+/**
+ * The file with servers sealed (a value) or removed (null), at `at`; each signed where `sign` is given (0658). A null
+ * for one it does not have is passed over.
+ */
+export function changeServers(textOf: string, change: Record<string, string | null>, at: number, sign?: SignEntry): string {
   const e = entries(textOf);
   for (const [key, v] of Object.entries(change)) {
     if (!SERVER_KEY.test(key) || (v !== null && (typeof v !== 'string' || v.length > MOST_SERVER))) continue;
     const k = serverSetting(key);
     if (v === null && !e[k]) continue;
-    e[k] = { value: v, at: Math.max(at, (e[k]?.at ?? 0) + 1) };
+    const t = Math.max(at, (e[k]?.at ?? 0) + 1);
+    e[k] = { value: sealedValue(k, v, t, sign), at: t };
   }
+  return stable(e);
+}
+
+// ---------------------------------------------------------------------------
+// Since when your sealed settings are signed (0658)
+
+/**
+ * `settings-signed`: since when your computers sign the sealed settings they write (credentials, servers), said and
+ * signed by the computer that said it (`settingsSignedText`). An entry unsigned and dated from then on is no computer of
+ * yours' (a seat's, or a Kuraa from before), and is not taken. Since when is in the value, not the entry's date, so that
+ * an entry dated far ahead moves nothing.
+ */
+const SETTINGS_SIGNED = 'settings-signed';
+
+/** Since when, as kept, and who said it; null where none is (or not of the form). */
+export function readSettingsSigned(textOf: string): { since: number; by: string; sig: string } | null {
+  const v = entries(textOf)[SETTINGS_SIGNED]?.value;
+  return isObject(v) && Number.isSafeInteger(v.since) && (v.since as number) > 0 && isHexKey(v.by) && isSignature(v.sig) ? { since: v.since as number, by: v.by, sig: v.sig } : null;
+}
+
+/** The file with since when said, at `at`. */
+export function changeSettingsSigned(textOf: string, said: { since: number; by: string; sig: string }, at: number): string {
+  const e = entries(textOf);
+  e[SETTINGS_SIGNED] = { value: { since: said.since, by: said.by, sig: said.sig }, at: Math.max(at, (e[SETTINGS_SIGNED]?.at ?? 0) + 1) };
   return stable(e);
 }
 

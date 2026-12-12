@@ -342,4 +342,49 @@ describe('your settings’ workspace (0205)', () => {
     const r = await fetch(`${h.url}/hub/api/you`, { headers: { authorization: `Bearer ${h.token}` } });
     expect(r.status).toBe(404);
   });
+
+  // 0658: what is sealed in it, signed by the computer that wrote it; what a seat writes there not taken.
+  it('signs what it seals, signs again what was sealed before, and takes nothing a seat writes after (0658)', async () => {
+    const folder = temp('kuraa-you-person-');
+    const ada = await createPerson('Ada', join(folder, 'person.json'));
+    const [mine, seat] = [crypto.keyPair(), crypto.keyPair()];
+    const k = new YouKeeper({
+      dir: join(temp('kuraa-you-signed-'), 'you'),
+      peers: () => ({ bootstrap: testnet.bootstrap as never, signing: mine, person: ada, lan: false }),
+      types: standardTypes, timings: FAST, log: (m) => logged.push(m),
+      said: { signing: async () => mine, mine: async () => new Set([mine.publicKey.toString('hex')]), person: join(folder, 'person.json') },
+    });
+    keepers.push(k);
+    await k.start();
+    const file = join(k.host!.host.dir, 'settings.json');
+    const write = (key: string, value: unknown, at: number) => {
+      const e = (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {}) as Record<string, unknown>;
+      e[key] = { value, at };
+      writeFileSync(file, JSON.stringify(e));
+    };
+    // From before: unsigned, taken while no time is known.
+    write('credential:online/old', 'sealed-old', 1000);
+    expect((await k.sealed())!.sealed).toEqual({ 'online/old': 'sealed-old' });
+    await k.signAgain();
+    const since = (await k.signedSince())!;
+    expect(since).toBeGreaterThan(1000);
+    expect(existsSync(join(folder, 'settings-signed.json'))).toBe(true);
+    expect(JSON.parse(readFileSync(file, 'utf8'))['credential:online/old'].value).toMatchObject({ sealed: 'sealed-old', by: mine.publicKey.toString('hex') });
+    // Sealed here: signed, taken.
+    await k.changeSealed({ sealed: { 'online/now': 'sealed-now' } });
+    await k.changeServers({ ['ab'.repeat(32)]: 'sealed-server' });
+    expect((await k.sealed())!.sealed).toEqual({ 'online/old': 'sealed-old', 'online/now': 'sealed-now' });
+    expect(await k.servers()).toEqual({ ['ab'.repeat(32)]: 'sealed-server' });
+    // A seat writes: unsigned, an old value put back, one taken out, one signed by its own key. None taken.
+    const later = Date.now() + 60_000;
+    write('credential:online/old', 'sealed-before-that', later);
+    write('credential:online/now', null, later);
+    write(`server:${'ab'.repeat(32)}`, null, later);
+    write('credential:online/theirs', { sealed: 'x', by: seat.publicKey.toString('hex'), sig: crypto.sign(Buffer.from('anything'), seat.secretKey).toString('hex') }, later);
+    expect(await k.sealed()).toMatchObject({ sealed: {}, out: [] });
+    expect(await k.servers()).toEqual({});
+    // Nor is the time moved by the store: this computer keeps the earliest it saw.
+    write('settings-signed', null, later);
+    expect(await k.signedSince()).toBe(since);
+  });
 });

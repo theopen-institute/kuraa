@@ -180,6 +180,38 @@ describe('the settings key among your computers', () => {
     expect(readKeys(s.text()).current?.by).toBe(hex(sc));
   });
 
+  // 0658: a key said by a key known to be no computer of yours (a server's, cut, revoked), or signed by none, would hold
+  // every computer of yours to a key none has; written over. One unknown here is still waited on.
+  it('writes over a key said by a server’s key, by no key, or unsigned since your computers sign (0658)', async () => {
+    const { s, b, sb, sc, yours, kb, first } = await yoursAndASeat();
+    const theirs = keyId(crypto.randomBytes(32));
+    const far = Date.now() + 10 * 365 * 24 * 3600_000;
+    let since: number | null = null;
+    const held = new SettingsKeys({ store: () => s, signing: async () => sb, mine: async () => yours, cut: async () => new Set([hex(sc)]), since: async () => since, changed: async () => undefined, log: () => undefined });
+    as(b);
+    s.write('settings-key', { id: theirs, by: hex(sc), sig: sign(keyNowMessage(theirs, hex(sc), far), sc) }, far);
+    // Not known here to be a server's: waited on.
+    await kb.sync();
+    expect(readKeys(s.text()).current?.by).toBe(hex(sc));
+    await held.sync();
+    const now = readKeys(s.text()).current!;
+    expect(now).toMatchObject({ id: keyId(first), by: hex(sb) });
+    expect(now.at).toBeGreaterThan(far);
+    // Signed by none: said to be another's, the signature a stranger's.
+    const stranger = crypto.randomBytes(32).toString('hex');
+    s.write('settings-key', { id: theirs, by: stranger, sig: sign(keyNowMessage(theirs, stranger, far + 10), crypto.keyPair()) }, far + 10);
+    await kb.sync();
+    expect(readKeys(s.text()).current).toMatchObject({ id: keyId(first), by: hex(sb) });
+    // Unsigned: waited on before your computers sign (it may be a computer of yours from before 0655), written over after.
+    s.write('settings-key', { id: theirs, by: stranger }, far + 20);
+    await held.sync();
+    expect(readKeys(s.text()).current?.id).toBe(theirs);
+    since = Date.now();
+    await held.sync();
+    expect(readKeys(s.text()).current).toMatchObject({ id: keyId(first), by: hex(sb) });
+    expect((await readSealKey())!.equals(first)).toBe(true);
+  });
+
   it('takes no key said or sealed unsigned, as before 0655, nor one a computer of yours did not seal (0655)', async () => {
     const { s, b, sa, sb, kb, first } = await yoursAndASeat();
     const theirs = crypto.randomBytes(32);

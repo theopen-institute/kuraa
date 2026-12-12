@@ -15,9 +15,11 @@
 // Who says so (0655). A seat writes to your settings' store too, and its server could write anything there; so what is
 // taken from the store is a computer of yours' word, checked here against your keys now (`mine`), never the store's:
 // - The key sealed with now is signed by the computer that said so, with the time it is dated by: taken only where
-//   that computer is this one or yours. One said by another (a seat, a key no longer yours) is not taken, nor written
-//   over (where your keys here are behind, it may be a computer of yours this one does not know yet): this computer
-//   waits. One from before 0655, unsigned, is signed again where it names this computer's key, and else waited on.
+//   that computer is this one or yours. One said by another is not taken. It is written over with this computer's
+//   (0658) where it is surely no computer's word: its signature not its key's, or its key known here to be no computer
+//   of yours (a server's, cut, revoked). Else (where your keys here are behind, it may be a computer of yours this one
+//   does not know yet) this computer waits. One from before 0655, unsigned, is signed again where it names this
+//   computer's key, written over where it is dated since your computers sign what they write (0658), else waited on.
 // - What is sealed to a computer is signed by the computer that sealed it, with the box it was sealed to: opened only
 //   where that computer is this one or yours, and sealed again where it was sealed to a box no longer the computer's.
 // - A key this computer replaced is never taken again: where the store names one, this computer says its own, later.
@@ -108,6 +110,11 @@ export interface SettingsKeysOptions {
    * server (a seat's), cut, revoked (0657: a seat's request for a new key is taken only for these). None: an empty set.
    */
   cut?: () => Promise<Set<string>>;
+  /**
+   * The time your computers sign what they write in your settings from (0658: YouKeeper's signedSince), or null where
+   * none is known: a key said unsigned from then on is no computer of yours', and is written over.
+   */
+  since?: () => Promise<number | null>;
   /** The key changed here: what this computer opens sealed again with it. */
   changed: () => Promise<void>;
   log: (m: string) => void;
@@ -211,7 +218,8 @@ export class SettingsKeys {
         stored = (await store.keys()) ?? stored;
       }
     }
-    const asked = anewToMake(stored, me, mine, (await this.o.cut?.()) ?? new Set());
+    const cut = (await this.o.cut?.()) ?? new Set<string>();
+    const asked = anewToMake(stored, me, mine, cut);
     if (asked) {
       this.made = await this.makeAnew(store, stored, asked.except, signing, mine);
       return;
@@ -233,12 +241,24 @@ export class SettingsKeys {
       // None said yet (or none of its form): this computer's, where it has one (made as it first sealed, or before 0454's).
       sayOurs();
     } else if (!current.sig) {
-      // Said before 0655, unsigned: this computer's own signed again; another waited on, never taken on the store's word.
+      // Said before 0655, unsigned: this computer's own signed again; another waited on, never taken on the store's word;
+      // written over where it is dated after your computers sign what they write (0658): a seat's, not a computer's.
+      const since = (await this.o.since?.()) ?? null;
       if (key && keyId(key) === current.id) sayOurs();
-      else this.o.log(`your settings' key: the one said now is not signed; waiting for a computer of yours to say it`);
+      else if (key && since !== null && current.at >= since) {
+        this.o.log(`your settings' key: the one said now is not signed, and said since your computers sign; this computer's said over it`);
+        sayOurs();
+      } else this.o.log(`your settings' key: the one said now is not signed; waiting for a computer of yours to say it`);
     } else if (!currentSaid(current, me, mine)) {
-      // Said by no computer of yours this one knows: not taken, nor written over (it may be one this computer does not know yet).
-      this.o.log(`your settings' key: the one said now is not said by a computer of yours this one knows; waiting`);
+      // Said by no computer of yours this one knows: not taken. Written over where it is no computer's word (0658): its
+      // signature not its signing key's, or that key known here to be no computer of yours (a server's, cut, revoked),
+      // which would otherwise hold every computer of yours to a key none has. Else waited on: it may be a computer of
+      // yours this one does not know yet.
+      const no = !verify(keyNowMessage(current.id, current.by, current.at), current.sig, current.by) || cut.has(current.by);
+      if (key && no) {
+        this.o.log(`your settings' key: the one said now is said by no computer of yours; this computer's said over it`);
+        sayOurs();
+      } else this.o.log(`your settings' key: the one said now is not said by a computer of yours this one knows; waiting`);
     } else if (key && keyId(key) === current.id) {
       // As here.
     } else if (replaced.has(current.id)) {

@@ -601,13 +601,13 @@ export const settingsStrings = {
     yoursGroup: 'Yours, in this browser',
     remove: 'Remove this theme…',
     /** Asked before a theme of yours is removed (0560), as it cannot be undone. */
-    removeAsk: message('Remove the theme “{label}”? This can’t be undone, though a copy saved as a file can be opened again with Open a theme file….', 'label'),
+    removeAsk: message('Remove the theme “{label}”? This can’t be undone, though a copy saved as a file can be added again with Add a theme from a file….', 'label'),
     removeOk: 'Remove theme',
     /** A save the theme editor makes after its theme is removed (as it is let go): not kept. */
     removed: 'it was removed',
     notAdded: message('That theme was not added: {problem}.', 'problem'),
     /** Beside Edit… (0566): a theme saved as a file, opened and added as one of yours. */
-    fromFile: 'Open a theme file…',
+    fromFile: 'Add a theme from a file…',
     edit: 'Edit…',
     /** Edit…'s tooltip on a theme not one's own (0566): what it opens. */
     editNotYours: message('{label} can’t be changed: edit a theme of your own, based on it', 'label'),

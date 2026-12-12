@@ -1,0 +1,266 @@
+// Joining by invite link and staying connected, and a shared room with a third device (peers-setup.ts, 0684).
+import { describe, expect, it } from 'vitest';
+import { existsSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { type RunningHost } from './kuraa-host.js';
+import type { PeerNode } from '../src/peers/node.js';
+import { PeerLink } from '../src/peers/link.js';
+import { digestOf } from '../src/peers/gossip.js';
+import type { JoinProgress } from '../src/peers/join.js';
+import { ADA, BO, NOTES, SLOW, api, connect, deviceOfSomeone, dirs, file, follow, git, head, hosts, insertAt, inviteFrom, joinWorkspace, pair, repo, start, testnet, until } from './peers-setup.js';
+
+describe('joining, and staying connected', () => {
+  it('go on with the connection the join made: the device that let it in sees it once, and it is online at once', async () => {
+    const dirA = repo();
+    const a = await start(dirA);
+    const invitation = await inviteFrom(a);
+    // Each time Ada's device lets a device in, it is a new connection.
+    const events = a.host.peers!.node.events;
+    const was = events.accepted!;
+    const accepted: string[] = [];
+    events.accepted = (link) => {
+      accepted.push(link.key);
+      was(link);
+    };
+    const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-b-'));
+    dirs.push(parent);
+    const dirB = join(parent, 'notes');
+    const steps: JoinProgress['step'][] = [];
+    const joined = await joinWorkspace({ dir: dirB, invitation, name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW, keep: true, progress: (p) => steps.push(p.step) });
+    expect(steps[0]).toBe('looking');
+    expect(steps.at(-1)).toBe('copying');
+    const node = joined.node!;
+    // Still connected, as the join left it.
+    expect([...node.links.values()].some((l) => l.accepted && !l.closed)).toBe(true);
+    git(dirB, 'config', 'user.name', 'Bo');
+    git(dirB, 'config', 'user.email', 'bo@example.org');
+    const b = await start(dirB, { node });
+    expect(b.host.peers!.node).toBe(node);
+    expect((await b.host.peers!.status()).devices.find((d) => d.key === a.host.peers!.node.myKey)?.online).toBe(true);
+    // It now says how it merges (the join's hello did not), so neither takes the other for another version.
+    await until(() => !a.host.peers!.node.mergesDiffer(node.myKey), 5000, 'Ada’s device knows how bee merges');
+    // A full device: its work reaches Ada's, and Ada's reaches it.
+    await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'from-bee.md', content: '# Bee\n' }) });
+    await until(() => existsSync(join(dirA, 'from-bee.md')), 15_000, 'bee’s work on Ada’s device');
+    await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'from-ada.md', content: '# Ada\n' }) });
+    await until(() => existsSync(join(dirB, 'from-ada.md')), 15_000, 'Ada’s work on bee');
+    // Let in on the connection the join made; once more at most where that was a DHT one: a device that has joined goes
+    // on under its key of the week (0677), its DHT connections made again (on the local network, never connected anew).
+    expect(accepted.filter((k) => k === node.myKey).length).toBeLessThanOrEqual(2);
+  });
+
+  /** Ada's device, and bee's joined to it, both online. */
+  async function joinedPair(o: { dialMs?: number; lookupsMs?: number[] } = {}) {
+    const dirA = repo();
+    const a = await start(dirA, o);
+    const invitation = await inviteFrom(a);
+    const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-b-'));
+    dirs.push(parent);
+    const joined = await joinWorkspace({ dir: join(parent, 'notes'), invitation, name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW, keep: true });
+    const b = await start(join(parent, 'notes'), { node: joined.node });
+    await until(async () => (await a.host.peers!.status()).devices.some((d) => d.name === 'bee' && d.online), 10_000, 'bee online on Ada’s device');
+    return { a, b };
+  }
+
+  /** Watch a node's swarm: whom it dials, and lets be. */
+  function watchSwarm(node: PeerNode) {
+    const swarm = (node as unknown as { swarm: { joinPeer(key: Buffer): void; leavePeer(key: Buffer): void } }).swarm;
+    const dial = swarm.joinPeer.bind(swarm);
+    const leave = swarm.leavePeer.bind(swarm);
+    const seen = { dialled: [] as string[], left: [] as string[] };
+    swarm.joinPeer = (key) => {
+      seen.dialled.push(key.toString('hex'));
+      dial(key);
+    };
+    swarm.leavePeer = (key) => {
+      seen.left.push(key.toString('hex'));
+      leave(key);
+    };
+    return seen;
+  }
+
+  it('tell each other whom they are connected to: a device reached through another is online through it, and of two, the lower key dials', async () => {
+    const { a, b } = await joinedPair({ dialMs: 300 });
+    const node = a.host.peers!.node;
+    const bee = b.host.peers!.node.myKey;
+    // Two devices of people in the workspace that Ada's device cannot reach: one with a key above its own, one below.
+    // (Ada's host may be writing .git/config at the same moment: git.ts waits its turn.)
+    const above = await deviceOfSomeone(a, 'above', { above: node.myKey });
+    const below = await deviceOfSomeone(a, 'below', { below: node.myKey });
+    const seen = watchSwarm(node);
+    // Bee says it is connected to both.
+    await new Promise((r) => setTimeout(r, 400));
+    b.host.peers!.node.links.get(node.myKey)!.send({ type: 'present', keys: [above, below] });
+    await until(async () => (await a.host.peers!.status()).devices.find((d) => d.name === 'above')?.through.length === 1, 5000, 'above online through bee');
+    const devices = (await a.host.peers!.status()).devices;
+    expect(devices.find((d) => d.name === 'above')).toMatchObject({ online: false, through: [bee] });
+    expect(devices.find((d) => d.name === 'below')).toMatchObject({ online: false, through: [bee] });
+    expect(devices.find((d) => d.name === 'bee')).toMatchObject({ online: true, through: [] });
+    // Ada's device dials the one above it, for a while, then lets it be; the one below dials Ada's. Each under its keys
+    // of the week (0677), as members are on the DHT.
+    const dhtKeysOf = (k: string) => (node as unknown as { dhtKeysOf(device: string): string[] }).dhtKeysOf(k);
+    expect(dhtKeysOf(above)).not.toContain(above);
+    expect(seen.dialled).toEqual(expect.arrayContaining(dhtKeysOf(above)));
+    expect(seen.dialled.filter((k) => dhtKeysOf(below).includes(k) || k === below)).toEqual([]);
+    await until(() => dhtKeysOf(above).every((k) => seen.left.includes(k)), 3000, 'above let be');
+    // Bee no longer connected to them: no longer online through it.
+    b.host.peers!.node.links.get(node.myKey)!.send({ type: 'present', keys: [] });
+    await until(async () => (await a.host.peers!.status()).devices.find((d) => d.name === 'above')?.through.length === 0, 5000, 'above offline');
+  });
+
+  it('look the workspace up again while a device is missing, less and less often, then at the last interval, and not while every device is here', async () => {
+    const { a, b } = await joinedPair({ lookupsMs: [50, 100, 200, 1500] });
+    const node = a.host.peers!.node;
+    // Each lookup looks up every topic it is on as a client: this week's and last week's.
+    const topics = [...(node as unknown as { discoveries: Map<string, { d: { refresh(): Promise<void> }; client: boolean }> }).discoveries.values()].filter((t) => t.client);
+    expect(topics).toHaveLength(2);
+    let refreshes = 0;
+    for (const { d } of topics) {
+      const refresh = d.refresh.bind(d);
+      d.refresh = () => {
+        refreshes++;
+        return refresh();
+      };
+    }
+    const lookups = () => refreshes / topics.length;
+    // Everyone here: the schedule starts (as after a network change) and finds nothing to look for.
+    (node as unknown as { lookAgain(): void }).lookAgain();
+    await new Promise((r) => setTimeout(r, 600));
+    expect(lookups()).toBe(0);
+    // Bee goes: looked up three times, as the schedule says; then at the last interval, for as long as it is missing (0071).
+    await b.close();
+    hosts.splice(hosts.indexOf(b), 1);
+    await until(() => lookups() === 3, 5000, 'three lookups');
+    await new Promise((r) => setTimeout(r, 600));
+    expect(lookups()).toBe(3);
+    await until(() => lookups() === 4, 5000, 'a fourth lookup');
+    await until(() => lookups() === 5, 5000, 'and a fifth, as long after');
+  });
+
+  it('let go of each other while one is in the background (a phone), and sync again once it is back (0291)', async () => {
+    const { a, b, dirA, dirB } = await pair();
+    const online = async (h: RunningHost) => (await h.host.peers!.status()).devices.some((d) => d.online);
+    // Bee goes to the background: its links closed, its swarm and DHT node suspended; Ada's device sees it go.
+    await b.host.peers!.node.suspend();
+    await until(async () => !(await online(a)), 15_000, 'bee offline on Ada’s device');
+    // Work done meanwhile on each stays where it was done.
+    await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'while-away.md', content: '# Away\n' }) });
+    await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'while-here.md', content: '# Here\n' }) });
+    await new Promise((r) => setTimeout(r, 1000));
+    expect(existsSync(join(dirA, 'while-away.md'))).toBe(false);
+    expect(existsSync(join(dirB, 'while-here.md'))).toBe(false);
+    // Back: both online again, and each has the other's work.
+    await b.host.peers!.node.resume();
+    await until(async () => (await online(a)) && (await online(b)), 20_000, 'both online again');
+    await until(() => existsSync(join(dirA, 'while-away.md')) && existsSync(join(dirB, 'while-here.md')), 15_000, 'each one’s work on the other');
+    await until(() => head(dirA) === head(dirB), 15_000, 'the same commit on both');
+  });
+
+  it('woken in the background for a round, is done only once each has the other’s work (0327)', async () => {
+    const { a, b, dirA, dirB } = await pair();
+    await b.host.peers!.node.suspend();
+    await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'while-away.md', content: '# Away\n' }) });
+    await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'while-here.md', content: '# Here\n' }) });
+    await b.host.serial(() => b.host.commitAll());
+    await a.host.serial(() => a.host.commitAll());
+    // The round: Bee back, and waited on until it says it is done, with no waiting of the test's own after.
+    await b.host.peers!.node.resume();
+    const round = await b.host.peers!.node.settle(Date.now() + 30_000);
+    expect(round).toMatchObject({ met: 1, settled: true });
+    // Ada's device dialled again at once, not at the first lookup of the schedule (15 s on).
+    expect(round.metMs).toBeLessThan(5000);
+    expect(existsSync(join(dirA, 'while-away.md'))).toBe(true);
+    expect(existsSync(join(dirB, 'while-here.md'))).toBe(true);
+    expect(head(dirA)).toBe(head(dirB));
+  });
+
+  it('tells a device let in on a new connection of a commit made after its hello there went, before the device was let in', async () => {
+    const { a, b, dirA, dirB } = await pair();
+    const aNode = a.host.peers!.node as unknown as {
+      hearing: { hello(link: PeerLink, h: unknown): Promise<void> };
+      broadcastRefs(heads: Record<string, string>, data: Record<string, string>): Promise<void>;
+    };
+    const bNode = b.host.peers!.node;
+    const dial = (key: string) => (bNode as unknown as { dial(key: string): void }).dial(key);
+    const aKey = a.host.peers!.node.myKey;
+    const bKey = bNode.myKey;
+    // Connected once more first, so that each has all the other says on a new connection (records, the workspace's base):
+    // what Ada's device would say again of itself as they come, its branches with it, is said by then, as between two
+    // devices long in step (your settings' on two computers, 0376), where a commit's word lost was never said again.
+    const was = a.host.peers!.node.links.get(bKey);
+    bNode.links.get(aKey)!.close();
+    dial(aKey);
+    await until(() => { const l = a.host.peers!.node.links.get(bKey); return !!l && l !== was && l.accepted && !!bNode.links.get(aKey)?.accepted; }, 15_000, 'connected again');
+    await until(async () => digestOf(await a.host.peers!.node.identity.records()) === digestOf(await bNode.identity.records()), 15_000, 'the same records on both');
+    const first = a.host.peers!.node.links.get(bKey)!;
+    // Ada's device takes Bee's hello on a new connection only when let: its own hello there has gone (heads and all).
+    let letIn!: () => void;
+    const held = new Promise<void>((r) => (letIn = r));
+    let holding: PeerLink | null = null;
+    const hello = aNode.hearing.hello.bind(aNode.hearing);
+    aNode.hearing.hello = async (link, h) => {
+      if (link !== first) {
+        holding = link;
+        await held;
+      }
+      return hello(link, h);
+    };
+    bNode.links.get(aKey)!.close();
+    dial(aKey);
+    await until(() => !!holding && a.host.peers!.node.links.get(bKey) === holding, 15_000, 'Bee’s hello on a new connection, held');
+    // A commit meanwhile, its branches said to every device let in: not yet Bee, on this connection.
+    let late: string | null = null;
+    let said!: () => void;
+    const broadcast = new Promise<void>((r) => (said = r));
+    const broadcastRefs = aNode.broadcastRefs.bind(aNode);
+    aNode.broadcastRefs = async (heads, data) => {
+      await broadcastRefs(heads, data);
+      if (late && Object.values(heads).includes(late)) said();
+    };
+    writeFileSync(join(dirA, 'late.md'), '# Late\n');
+    late = await a.host.serial(() => a.host.commitPaths(['late.md'], 'Late'));
+    await broadcast;
+    expect(a.host.peers!.node.links.get(bKey)?.accepted).toBe(false);
+    // Let in: told where Ada's branches are now, so it fetches the commit its hello there came before (before, it took
+    // itself to be up to date with Ada's device, and waited for a next commit to hear of it).
+    letIn();
+    await until(() => head(dirB) === late, 15_000, 'the commit on Bee’s device');
+  });
+});
+
+describe('a shared room and a third device', () => {
+  it('takes a commit from a device not in the room into the room once', async () => {
+    const { a, b, dirA, dirB } = await pair();
+    const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-c-'));
+    dirs.push(parent);
+    const dirC = join(parent, 'notes');
+    await joinWorkspace({ dir: dirC, invitation: await inviteFrom(a), name: 'cee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW });
+    git(dirC, 'config', 'user.name', 'Cy');
+    git(dirC, 'config', 'user.email', 'cy@example.org');
+    // Cee edits apart (its host not running); Ada and Bo have the document open together.
+    writeFileSync(join(dirC, 'notes.md'), NOTES.replace('We counted crabs.', 'We counted many crabs.'));
+    git(dirC, 'commit', '-q', '-am', 'Cy, apart');
+    let ada = await connect(a, ADA);
+    let bo = await connect(b, BO);
+    ada.write(insertAt(ada.read(), 'It rained', 'Ada: '));
+    // Opened at once on both, the two may start a session each; one gives way to the other (0077): followed.
+    await until(async () => {
+      bo = await follow(bo, b, BO);
+      return bo.read().textContent.includes('Ada: ');
+    }, 15_000, 'the shared room');
+    await start(dirC);
+    const want = (t: string) => t.includes('We counted many crabs.') && t.includes('Ada: It rained');
+    await until(async () => {
+      ada = await follow(ada, a, ADA);
+      bo = await follow(bo, b, BO);
+      return want(ada.read().textContent) && want(bo.read().textContent);
+    }, 25_000, 'Cy’s edit in the room');
+    expect(ada.read().textContent.match(/many/g)).toHaveLength(1);
+    expect(ada.read().eq(bo.read())).toBe(true);
+    await until(() => want(file(dirA)) && file(dirA) === file(dirB) && file(dirB) === file(dirC) && head(dirA) === head(dirB) && head(dirB) === head(dirC), 25_000, 'all three the same');
+    expect(file(dirA).match(/many/g)).toHaveLength(1);
+  });
+});
+
+// A room kept warm on one device while the other goes on (0075): sessions.test.ts (0077).

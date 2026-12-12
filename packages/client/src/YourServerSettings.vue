@@ -105,6 +105,7 @@ const form = ref({
   accountDomains: '',
   accountsByInvitation: false,
   accountsKeepWorkspaces: false,
+  accountsEmailPasskeys: false,
   mailFrom: '',
   smtpHost: '',
   smtpPort: 587,
@@ -126,6 +127,7 @@ function fill(s: YourServerSettings) {
     accountDomains: s.accountDomains.join(', '),
     accountsByInvitation: s.accountsByInvitation,
     accountsKeepWorkspaces: !!s.accountsKeepWorkspaces,
+    accountsEmailPasskeys: !!s.accountsEmailPasskeys,
     mailFrom: s.mailFrom ?? '',
     smtpHost: s.smtp?.host ?? '',
     smtpPort: s.smtp?.port ?? 587,
@@ -180,6 +182,8 @@ const change = computed<YourServerSettingsChange>(() => {
   if (!fixed('accountsByInvitation') && f.accountsByInvitation !== s.accountsByInvitation) c.accountsByInvitation = f.accountsByInvitation;
   // Not offered by a server before 0697, which says nothing of it.
   if (s.accountsKeepWorkspaces !== undefined && !fixed('accountsKeepWorkspaces') && f.accountsKeepWorkspaces !== s.accountsKeepWorkspaces) c.accountsKeepWorkspaces = f.accountsKeepWorkspaces;
+  // Not offered by a server before 0702.
+  if (s.accountsEmailPasskeys !== undefined && !fixed('accountsEmailPasskeys') && f.accountsEmailPasskeys !== s.accountsEmailPasskeys) c.accountsEmailPasskeys = f.accountsEmailPasskeys;
   const mailFrom = f.mailFrom.trim();
   if (!fixed('mailFrom') && mailFrom !== (s.mailFrom ?? '')) c.mailFrom = mailFrom || null;
   if (!fixed('smtp')) {
@@ -413,6 +417,10 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
           <label v-if="settings.accountsKeepWorkspaces !== undefined" class="check" :title="T.keepWorkspacesAbout">
             <input v-model="form.accountsKeepWorkspaces" type="checkbox" :disabled="locked('accountsKeepWorkspaces')" data-testid="your-server-setting-keep-workspaces">
             {{ T.keepWorkspaces }}
+          </label>
+          <label v-if="settings.accountsEmailPasskeys !== undefined" class="check" :title="T.emailPasskeysAbout">
+            <input v-model="form.accountsEmailPasskeys" type="checkbox" :disabled="locked('accountsEmailPasskeys')" data-testid="your-server-setting-email-passkeys">
+            {{ T.emailPasskeys }}
           </label>
           <label class="field">
             <span>{{ T.accountDomains }}</span>

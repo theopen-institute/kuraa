@@ -4,7 +4,7 @@
 // a click keeps it shown until another click, Escape, a click elsewhere or
 // scrolling. Reka UI's tooltip (0160): placed beside the (?), kept within the
 // window, and the button's description while shown; Escape closes it alone
-// (Settings stays open). Drawn where it is (not at the page's end), so it is in the
+// (Settings stays open), and it stays closed while the pointer rests on the (?). Drawn where it is (not at the page's end), so it is in the
 // dialog, above it and not inert.
 import { onBeforeUnmount, ref } from 'vue';
 import { TooltipContent, TooltipProvider, TooltipRoot, TooltipTrigger } from 'reka-ui';
@@ -20,6 +20,14 @@ defineProps<{
 const shown = ref(false);
 /** Kept shown by a click. */
 const pinned = ref(false);
+/**
+ * Closed by Escape while pointed at or focused: not shown again by that same pointing or focus (the tooltip's own
+ * opening on pointing may come just after, as a click came quickly), until the pointer comes or goes or focus leaves.
+ */
+let dismissed = false;
+const undismiss = () => {
+  dismissed = false;
+};
 
 function hide() {
   pinned.value = false;
@@ -30,8 +38,9 @@ function hide() {
 }
 /** The tooltip's own showing and hiding (pointing, focus), except that a click keeps it. */
 function update(open: boolean) {
-  if (open) show();
-  else if (!pinned.value) hide();
+  if (open) {
+    if (!dismissed) show();
+  } else if (!pinned.value) hide();
 }
 function show() {
   shown.value = true;
@@ -40,6 +49,7 @@ function show() {
   document.addEventListener('keydown', key, true);
 }
 function click() {
+  undismiss();
   if (pinned.value) return hide();
   pinned.value = true;
   show();
@@ -51,6 +61,7 @@ function click() {
 function key(e: KeyboardEvent) {
   if (e.key !== 'Escape') return;
   e.preventDefault();
+  dismissed = true;
   hide();
 }
 /** A press elsewhere closes it; on the (?) itself, its click does. */
@@ -69,6 +80,9 @@ onBeforeUnmount(hide);
           :aria-label="about ? S.common.aboutThis(about) : S.common.moreAbout"
           data-testid="help-tip"
           @click.prevent="click"
+          @pointerenter="undismiss"
+          @pointerleave="undismiss"
+          @blur="undismiss"
         >?</TooltipTrigger>
         <TooltipContent
           class="help-tip-pop"

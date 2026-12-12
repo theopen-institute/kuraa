@@ -13,6 +13,7 @@ import { keyFromSecret, writePrivate, type KeyPair } from '../keys.js';
 import { systemKeyStore } from '../credentials.js';
 import { SIGNING, writePair } from '../storedKeys.js';
 import { isHexKey } from './shapes.js';
+import { lineOf, readLine } from './lines.js';
 import {
   holdsIdentity, identityHome, identityInHand, identityKey, identityKeyOf, personFile, personOwn as own, readPerson, recoveryFile, signingFile, signingKey,
   vouchedFile, vouchedHere, vouchFor, type Person,
@@ -28,19 +29,12 @@ import {
 /** A device's request to be vouched for, as its words carry it: its signing key and what it is called. */
 export function deviceRequest(signing: string, name: string): string {
   if (!isHexKey(signing)) throw new Error('Not a key');
-  return `kuraa-device:${Buffer.from(JSON.stringify({ signing, name: name.slice(0, 200) })).toString('base64url')}`;
+  return lineOf('kuraa-device', { signing, name: name.slice(0, 200) });
 }
 
 /** A device's request (deviceRequest), read; refused where it is not one. */
 export function readDeviceRequest(line: string): { signing: string; name: string } {
-  const m = /^kuraa-device:([A-Za-z0-9_-]+)$/.exec(line.trim());
-  const v = ((): { signing?: unknown; name?: unknown } | null => {
-    try {
-      return m ? (JSON.parse(Buffer.from(m[1]!, 'base64url').toString('utf8')) as { signing?: unknown; name?: unknown }) : null;
-    } catch {
-      return null;
-    }
-  })();
+  const v = readLine(line, 'kuraa-device');
   if (!v || !isHexKey(v.signing) || typeof v.name !== 'string') throw new Error('Not a device’s request');
   return { signing: v.signing, name: v.name.slice(0, 200) };
 }
@@ -94,19 +88,12 @@ export interface MoveRequest {
 }
 
 export function moveRequest(r: MoveRequest): string {
-  return `kuraa-move:${Buffer.from(JSON.stringify({ key: r.key, signing: r.signing, name: r.name.slice(0, 200) })).toString('base64url')}`;
+  return lineOf('kuraa-move', { key: r.key, signing: r.signing, name: r.name.slice(0, 200) });
 }
 
 /** A move request, read; refused where it is not one. */
 export function readMoveRequest(line: string): MoveRequest {
-  const m = /^kuraa-move:([A-Za-z0-9_-]+)$/.exec(line.trim());
-  const v = ((): Partial<Record<keyof MoveRequest, unknown>> | null => {
-    try {
-      return m ? (JSON.parse(Buffer.from(m[1]!, 'base64url').toString('utf8')) as Partial<Record<keyof MoveRequest, unknown>>) : null;
-    } catch {
-      return null;
-    }
-  })();
+  const v = readLine(line, 'kuraa-move');
   if (!v || typeof v.key !== 'string' || !isIdentityKey(v.key) || !isHexKey(v.signing) || typeof v.name !== 'string') {
     throw new Error('Not a device’s request to keep your identity');
   }

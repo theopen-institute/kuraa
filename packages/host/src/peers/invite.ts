@@ -153,8 +153,10 @@ function decodeHints(s: string | undefined): LinkHints | undefined {
 }
 
 /** What a link's maker signs: all it says but the secret (a link before 0050 has one, and no topic). */
-export const linkMessage = (workspace: string, id: string, expires: number, once: boolean, issuer: string, through: string[], topic: string | null, tip?: string, linkKey?: string, secretHash?: string) =>
-  Buffer.from(signedText('kuraa-invite', workspace, id, expires, once ? 'once' : 'anyone', issuer, signedList(through), ...(topic ? [topic] : []), ...(tip ? [`tip:${tip}`] : []), ...(linkKey ? [`key:${linkKey}`] : []), ...(secretHash ? [`secret:${secretHash}`] : [])));
+export const linkMessage = (workspace: string, id: string, expires: number, once: boolean, issuer: string, through: string[], topic: string | null, tip?: string, linkKey?: string, secretHash?: string, forkedFrom?: string | null) =>
+  Buffer.from(signedText('kuraa-invite', workspace, id, expires, once ? 'once' : 'anyone', issuer, signedList(through), ...(topic ? [topic] : []), ...(tip ? [`tip:${tip}`] : []), ...(linkKey ? [`key:${linkKey}`] : []), ...(secretHash ? [`secret:${secretHash}`] : []),
+    // The workspace it was forked from (0665): the device joining takes it as its own, and fetches from that one's devices.
+    ...(forkedFrom ? [`fork:${forkedFrom}`] : [])));
 
 /**
  * The name of a link's maker, as a field of the link (0361): its fields are joined by `|`, so a `|` in it (and the `%`
@@ -218,5 +220,5 @@ export function checkLink(l: InviteLink, o: { workspace: string; members: string
 
 /** Whether a link is as the device it names made it: its signature over all it says but the workspace's secret. */
 export function linkSigned(l: InviteLink): boolean {
-  return crypto.verify(linkMessage(l.workspace.id, l.id, l.expires, l.once, l.issuer.key, l.through, l.topic, l.tip, l.grant?.linkKey, l.secretHash), Buffer.from(l.signature, 'hex'), Buffer.from(l.issuer.key, 'hex'));
+  return crypto.verify(linkMessage(l.workspace.id, l.id, l.expires, l.once, l.issuer.key, l.through, l.topic, l.tip, l.grant?.linkKey, l.secretHash, l.workspace.forkedFrom), Buffer.from(l.signature, 'hex'), Buffer.from(l.issuer.key, 'hex'));
 }

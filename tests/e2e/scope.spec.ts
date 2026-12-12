@@ -3,7 +3,7 @@
 // for you with no workspace open too; neither listed for a workspace to switch.
 import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -19,6 +19,8 @@ const TIMINGS = { flushMs: 200, idleCommitMs: 800, maxCommitMs: 10_000, dropMs: 
 async function ownHub(o: { workspace?: boolean; you?: boolean } = {}) {
   const base = mkdtempSync(join(tmpdir(), 'kuraa-e2e-scope-'));
   const app = join(base, 'app');
+  // Where the desktop app keeps its data, there before the hub starts: your settings' store (`you`) locks beside it.
+  mkdirSync(app, { recursive: true });
   const hub = await startHub({
     defaultRoot: join(base, 'workspaces'),
     registry: join(app, 'workspaces.json'),
@@ -287,9 +289,7 @@ test('a component’s settings for you set otherwise in one workspace, on its pa
     // Smart punctuation off in Notes alone: For, In “Notes”, its switch unticked there; Everywhere still ticked.
     await editorPage();
     const place = page.getByTestId('panel-place-editor');
-    // Offered once the hub's store of your settings has answered (0669: only where they follow you), which on a busy
-    // computer may take a while after the page opens.
-    await expect(place).toHaveValue('yours', { timeout: 20_000 });
+    await expect(place).toHaveValue('yours');
     await place.selectOption({ label: 'In “Notes”' });
     await page.getByTestId('smart-punctuation').uncheck();
     await expect(place.locator('option:checked')).toHaveText('In “Notes” (set otherwise)');

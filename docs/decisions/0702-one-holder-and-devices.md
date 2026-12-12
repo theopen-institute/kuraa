@@ -364,7 +364,8 @@ Each step a worktree and a merge of its own, the wiki's pages (*Working together
   its requests worded strictly, limited per device and compared on both screens (as M1 and M17 warn).
 - Whether someone may, by their own choice, let their server keep their recovery key unsealed, so that it can recover
   them by email, said plainly as giving the server the last word.
-- Encrypted spaces (0073), for servers that do not read.
+- Encrypted spaces (0073), for servers that do not read, and for owners who do not read what is not shared with them:
+  see *Trust in content stays with the owner*, below.
 - The device key in the key store (0696 step 2).
 
 ## Known limits, kept
@@ -375,3 +376,30 @@ login, not the person. All acts rest on the holder, so a weak key store where it
 While a server keeps someone's identity, its admins can act as them; the recovery key bounds that, it does not prevent
 it. Commits are judged by the policy as it is now, not as it was when made. A space whose readers
 name a group is open to the workspace's admins, who may join any group.
+
+### Trust in content stays with the owner
+
+0702 is about who controls an identity. Trust in content it leaves where it was, on purpose: *"Trust over content is
+still concentrated in the workspace owner and, by extension, any server they delegate. This is a known and deliberate
+limitation"* (the owner, 2026-12-13). The owner asked whether removing it would take encryption and ownerless
+workspaces, each with its own complexity and risk. Both have costs; they answer different trusts, and the second may
+not be needed:
+
+- **Encryption (0073)** answers servers' reading, and the owner's. Each space's content key sealed for each device of
+  each reader: keys made anew on a removal, protecting only what comes after (git's history cannot be re-encrypted
+  without new hashes), and a key lost with its devices losing what it opened, unless someone else keeps a copy, a
+  trust again; an established group-key protocol (MLS, RFC 9420) rather than one of Kuraa's own. Encrypting each git
+  object would leave the server no deltas, diffs, merges or collection; encrypting where content is stored and synced
+  instead (plain repositories on devices, sealed bundles on the server, as git-remote-gcrypt does) leaves git as it
+  is. A server that cannot read can neither publish, nor run work (0368), nor serve browser sessions, nor search: a
+  fourth relationship, a blind relay that keeps and passes on. Who syncs, when and how much stay seen. Spaces sealed
+  for their readers alone, the owner not among them, end the owner's reading of what is not shared with them, Only-you
+  files meaning only you, while the owner still governs: so encryption alone answers *individuals decide about their
+  own data* for reading.
+- **Ownerless workspaces** answer the owner's governing: who is admitted and removed, which servers keep it. Without
+  one authority nothing settles two members removing each other at once, but a rule that picks (a vote, seniority) or
+  a workspace split in two: the identity's fork again, a workspace wide. Not pursued unless governing, not reading,
+  proves to matter.
+
+With encryption, what is left to trust in an owner is availability (they may remove you, or stop keeping the
+workspace), not privacy: your own copies stay yours, and your identity was never theirs.

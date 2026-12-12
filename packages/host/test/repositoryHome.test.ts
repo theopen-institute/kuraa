@@ -1,5 +1,5 @@
 // A workspace's history beside its folder, not in it (docs/decisions/0698-a-workspaces-history-beside-its-folder.md):
-// a new workspace keeps its git folder in Histories/, beside the hub's list, the folder a pointer to it; an open tells a
+// a new workspace keeps its git folder in this account's .kuraa/repositories, the folder a pointer to it; an open tells a
 // folder moved by hand (followed), a duplicate (asked, given a history of its own) and a copy whose history is not here
 // (plain files) apart; a workspace put away takes its history back in with it.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -55,25 +55,25 @@ async function until(cond: () => boolean | Promise<boolean>, ms: number, what: s
   throw new Error(`Timed out waiting for ${what}`);
 }
 
-describe('a workspace’s history beside its folder (0698)', () => {
+describe('a workspace’s git folder beside its folder (0698)', () => {
   it('keeps a new one’s history beside it, follows a move, separates a duplicate, and takes it back in when put away', async () => {
     const base = temp();
     const root = join(base, 'Workspaces');
     const data = join(base, 'data');
     const start = async () => {
-      const h = await startHub({ root, registry: join(data, 'workspaces.json'), token: 'tok', hosts: { timings: FAST }, peers: { bootstrap: testnet.bootstrap as never } });
+      const h = await startHub({ root, registry: join(data, 'workspaces.json'), repositories: join(base, '.kuraa', 'repositories'), token: 'tok', hosts: { timings: FAST }, peers: { bootstrap: testnet.bootstrap as never } });
       running.push(h);
       return h;
     };
     let h = await start();
 
-    // A new workspace: its folder holds a pointer, its history is in Histories/ beside the list, recording the folder.
+    // A new workspace: its folder holds a pointer, its git folder is in .kuraa/repositories, recording the folder.
     const made = (await (await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Novel' }) })).json()) as { workspace: { id: string; path: string } };
     const id = made.workspace.id;
     const dir = made.workspace.path;
     expect(lstatSync(join(dir, '.git')).isFile()).toBe(true);
     const history = pointer(dir);
-    expect(history.startsWith(join(data, 'Histories', 'novel-'))).toBe(true);
+    expect(history.startsWith(join(base, '.kuraa', 'repositories', 'novel-'))).toBe(true);
     expect(existsSync(join(history, 'HEAD'))).toBe(true);
     expect(setting(dir, 'kuraa.folder')).toBe(dir);
     // It works as any: an edit saved and committed, git in the folder seeing it.
@@ -124,12 +124,12 @@ describe('a workspace’s history beside its folder (0698)', () => {
     // A copy whose history is not on this computer: its files, made a workspace only once asked, with a history of its own.
     const sent = join(base, 'From someone');
     cpSync(moved, sent, { recursive: true });
-    writeFileSync(join(sent, '.git'), 'gitdir: /nowhere/at/all/Histories/novel-000000.git\n');
+    writeFileSync(join(sent, '.git'), 'gitdir: /nowhere/at/all/repositories/novel-000000.git\n');
     const plain = await open(h, sent);
     expect(plain.status).toBe(409);
     expect(await plain.json()).toHaveProperty('notRepository');
     expect((await open(h, sent, { init: true })).status).toBe(201);
-    expect(pointer(sent).startsWith(join(data, 'Histories'))).toBe(true);
+    expect(pointer(sent).startsWith(join(base, '.kuraa', 'repositories'))).toBe(true);
     expect(git(sent, 'log', '--format=%s')).toBe('Initialise workspace');
 
     // Put away: its history goes back into its folder first, so what is kept is the whole workspace.

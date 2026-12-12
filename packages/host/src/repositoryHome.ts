@@ -1,38 +1,50 @@
-// A workspace's history beside its folder, not in it (docs/decisions/0698-a-workspaces-history-beside-its-folder.md):
-// the git folder kept on the folder's disk, outside it, the folder holding only a pointer to it (`.git`, a file:
-// `gitdir: <path>`, git's own way), and the history recording the folder it belongs to (`kuraa.folder`), so that an
-// open tells a folder moved by hand from a duplicate, and a copy from elsewhere (its pointer leading nowhere) from both.
+// A workspace's git folder beside its folder, not in it (docs/decisions/0698-a-workspaces-history-beside-its-folder.md):
+// the git folder (its history, settings, and what this computer keeps for the workspace) kept on the folder's disk,
+// outside it, in a `.kuraa` folder of this account's (`~/.kuraa/repositories` on the computer's own disk,
+// `<disk>/.kuraa/<account>/repositories` on another), the folder holding only a pointer to it (`.git`, a file: `gitdir:
+// <path>`, git's own way), and the git folder recording the folder it belongs to (`kuraa.folder`), so that an open tells
+// a folder moved by hand from a duplicate, and a copy from elsewhere (its pointer leading nowhere) from both.
 import { randomBytes } from './crypto.js';
 import { cp, lstat, mkdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { userInfo } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
+import { homePersonFile } from './peers/person.js';
 import { repositoryAt } from './repositoryAt.js';
 
-/** The history's record of the folder it belongs to: Kuraa's own, never git's `core.worktree` (with which git in a duplicate would work on the original). */
+/** The git folder's record of the folder it belongs to: Kuraa's own, never git's `core.worktree` (with which git in a duplicate would work on the original). */
 export const FOLDER_SETTING = 'kuraa.folder';
 
-/** The folder the histories of a disk are kept in, at its top (`<disk>/.kuraa/<account>/Histories`), and beside the hub's list. */
-export const HISTORIES = 'Histories';
+/** The folder in a `.kuraa` folder that the git folders kept beside their workspaces are in. */
+export const REPOSITORIES = 'repositories';
 
-/** What an open finds of a folder's history. */
-export type HistoryState =
+/**
+ * Where the git folders of workspaces on the computer's own disk are kept: `repositories` in the folder this account's
+ * identity is kept in (`~/.kuraa`, 0035), or where KURAA_REPOSITORIES says (`pnpm dev`, beside its workspaces). Tests,
+ * whose KURAA_PERSON is a folder of their own, keep theirs there.
+ */
+export function defaultRepositories(): string {
+  return process.env.KURAA_REPOSITORIES || join(dirname(homePersonFile()), REPOSITORIES);
+}
+
+/** What an open finds of a folder's git folder. */
+export type RepositoryState =
   /** No `.git` at all: not a repository (or one further up). */
   | { kind: 'none' }
   /** A `.git` folder in it, as any repository: left where it is (a folder someone keeps so, or one from before). */
   | { kind: 'inside' }
   /** Kept beside it, and recording this folder. */
   | { kind: 'here'; gitDir: string }
-  /** A pointer to a history that records no folder of Kuraa's: one someone keeps that way themselves. */
+  /** A pointer to a git folder that records no folder of Kuraa's: one someone keeps that way themselves. */
   | { kind: 'theirs'; gitDir: string }
   /** Recording a folder that is gone, or no longer points to it: this one was moved by hand. */
   | { kind: 'moved'; gitDir: string; from: string }
-  /** Recording another folder, still there and pointing to it: this one is a duplicate, on the same history. */
+  /** Recording another folder, still there and pointing to it: this one is a duplicate, on the same git folder. */
   | { kind: 'duplicate'; gitDir: string; of: string }
-  /** A pointer leading nowhere: a copy from elsewhere (sent, or synced from another computer), its history not here. */
+  /** A pointer leading nowhere: a copy from elsewhere (sent, or synced from another computer), its git folder not here. */
   | { kind: 'nowhere'; pointer: string };
 
 /** Where a folder's `.git` pointer leads (resolved), or null where `.git` is no pointer file. */
-async function pointerOf(folder: string): Promise<string | null> {
+export async function pointerOf(folder: string): Promise<string | null> {
   let text: string;
   try {
     if (!(await lstat(join(folder, '.git'))).isFile()) return null;
@@ -49,6 +61,13 @@ const isDir = async (path: string): Promise<boolean> => (await stat(path).catch(
 
 const real = async (path: string): Promise<string> => realpath(path).catch(() => resolve(path));
 
+/** The device (disk) a path is on: its own, or its nearest folder's that is there. */
+async function diskOf(path: string): Promise<number> {
+  let here = resolve(path);
+  while (!(await stat(here).catch(() => null))) here = dirname(here);
+  return (await stat(here)).dev;
+}
+
 /** The top of the disk `path` is on: going up while the device stays the same. */
 async function diskTop(path: string): Promise<string> {
   let here = resolve(path);
@@ -61,7 +80,7 @@ async function diskTop(path: string): Promise<string> {
   }
 }
 
-/** This account's name, as a folder's: the histories of one account apart from another's on a shared disk. */
+/** This account's name, as a folder's: the git folders of one account apart from another's on a shared disk. */
 function account(): string {
   try {
     return userInfo().username.replace(/[^A-Za-z0-9._-]/g, '_') || 'me';
@@ -71,41 +90,37 @@ function account(): string {
 }
 
 /**
- * Where a history goes beside `folder`: on the disk `dataHome` is on (the hub's), `dataHome`; on another disk, at its
- * top (`.kuraa/<account>/Histories`, for this account alone); where that cannot be written, `dataHome` after all.
+ * Where a git folder goes beside `folder`, and whether that is on its disk: on the disk `home` is on (this account's
+ * `~/.kuraa/repositories`), `home`; on another disk, `.kuraa/<account>/repositories` at its top, for this account alone;
+ * where that cannot be written (a network share, a locked disk), `home` after all, on another disk.
  */
-export async function historiesFor(folder: string, dataHome: string): Promise<string> {
-  const onDisk = async (p: string) => {
-    let here = resolve(p);
-    while (!(await stat(here).catch(() => null))) here = dirname(here);
-    return (await stat(here)).dev;
-  };
-  if ((await onDisk(folder)) === (await onDisk(dataHome))) return dataHome;
-  const top = await diskTop(folder);
-  const mine = join(top, '.kuraa', account());
+export async function repositoriesFor(folder: string, home: string): Promise<{ dir: string; sameDisk: boolean }> {
+  if ((await diskOf(folder)) === (await diskOf(home))) return { dir: home, sameDisk: true };
+  const mine = join(await diskTop(folder), '.kuraa', account());
   try {
     await mkdir(mine, { recursive: true, mode: 0o700 });
-    const there = join(mine, HISTORIES);
+    const there = join(mine, REPOSITORIES);
     await mkdir(there, { recursive: true });
-    return there;
+    return { dir: there, sameDisk: true };
   } catch {
-    return dataHome;
+    return { dir: home, sameDisk: false };
   }
 }
 
-/** A history kept beside its folder, given back: the pointer written (the full path) and the folder recorded in it. */
+/** A git folder kept beside its folder, given back: the pointer written (the full path) and the folder recorded in it. */
 async function pointTo(folder: string, gitDir: string): Promise<void> {
-  // The pointer is written in place of what was there: a `.git` file is git's own pointer to a history elsewhere.
+  // The pointer is written in place of what was there: a `.git` file is git's own pointer to a git folder elsewhere.
   await writeFile(join(folder, '.git'), `gitdir: ${gitDir.split(sep).join('/')}\n`);
   await repositoryAt(folder).setSetting(FOLDER_SETTING, await real(folder));
 }
 
-/** A new place for a history beside `folder`, named for it and a few random letters (`Novel-3f9a2c.git`). */
-async function newPlace(folder: string, dataHome: string): Promise<string> {
-  const home = await historiesFor(folder, dataHome);
-  await mkdir(home, { recursive: true });
+/** A new place for a git folder beside `folder`, named for it and a few random letters (`Novel-3f9a2c.git`). */
+async function newPlace(folder: string, home: string): Promise<string> {
+  const { dir } = await repositoriesFor(folder, home);
+  // For this account alone, as `~/.kuraa` is: its keys are in it.
+  await mkdir(dir, { recursive: true, mode: 0o700 });
   const name = basename(resolve(folder)).replace(/[^\p{L}\p{N} ._-]/gu, '_').slice(0, 60) || 'workspace';
-  return join(home, `${name}-${randomBytes(3).toString('hex')}.git`);
+  return join(dir, `${name}-${randomBytes(3).toString('hex')}.git`);
 }
 
 /** Move a folder, or copy and remove it where it cannot be moved (another disk). */
@@ -123,10 +138,10 @@ async function moveDir(from: string, to: string): Promise<void> {
  * Keep a folder's history beside it: its `.git` folder moved out, on the same disk, and a pointer left in its place.
  * Where the history went. Nothing holds the repository meanwhile (the hub's own, before its host starts).
  */
-export async function moveHistoryOut(folder: string, dataHome: string): Promise<string> {
+export async function moveRepositoryOut(folder: string, home: string): Promise<string> {
   const dot = join(folder, '.git');
   if (!(await lstat(dot)).isDirectory()) throw new Error(`${folder}'s history is not in it`);
-  const to = await newPlace(folder, dataHome);
+  const to = await newPlace(folder, home);
   await moveDir(dot, to);
   await pointTo(folder, to);
   return to;
@@ -136,7 +151,7 @@ export async function moveHistoryOut(folder: string, dataHome: string): Promise<
  * Bring a folder's history back into it (before the folder is put away, 0545: the Trash, or the kept folder, holds the
  * whole workspace, put back whole). Nothing where its history is in it already, or nowhere.
  */
-export async function bringHistoryIn(folder: string): Promise<void> {
+export async function bringRepositoryIn(folder: string): Promise<void> {
   const gitDir = await pointerOf(folder);
   if (!gitDir || !(await isDir(gitDir))) return;
   await rm(join(folder, '.git'), { force: true });
@@ -145,10 +160,10 @@ export async function bringHistoryIn(folder: string): Promise<void> {
 }
 
 /** A duplicate given a history of its own: the one it shared copied beside it, and pointed to. Where it went. */
-export async function separateHistory(folder: string, dataHome: string): Promise<string> {
+export async function separateRepository(folder: string, home: string): Promise<string> {
   const shared = await pointerOf(folder);
   if (!shared || !(await isDir(shared))) throw new Error(`${folder} has no history beside it to copy`);
-  const to = await newPlace(folder, dataHome);
+  const to = await newPlace(folder, home);
   await cp(shared, to, { recursive: true, preserveTimestamps: true, verbatimSymlinks: true });
   await pointTo(folder, to);
   return to;
@@ -156,7 +171,7 @@ export async function separateHistory(folder: string, dataHome: string): Promise
 
 /** A pointer that leads nowhere, taken away: the folder is its files, to be made a workspace as any. */
 export async function dropPointer(folder: string): Promise<void> {
-  if ((await historyState(folder)).kind === 'nowhere') await rm(join(folder, '.git'), { force: true });
+  if ((await repositoryState(folder)).kind === 'nowhere') await rm(join(folder, '.git'), { force: true });
 }
 
 /** The history records this folder from now on (a move followed). */
@@ -179,7 +194,7 @@ async function foundOnDisk(folder: string, pointer: string): Promise<string | nu
 }
 
 /** What an open finds of a folder's history (the table in 0698): read only, but for a pointer found again on a renamed disk. */
-export async function historyState(folder: string): Promise<HistoryState> {
+export async function repositoryState(folder: string): Promise<RepositoryState> {
   const dot = join(folder, '.git');
   const what = await lstat(dot).catch(() => null);
   if (!what) return { kind: 'none' };

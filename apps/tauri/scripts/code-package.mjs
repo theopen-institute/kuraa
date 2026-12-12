@@ -92,15 +92,18 @@ function packedFrom(target) {
   return signed;
 }
 
-/** A folder's files, as listed, in a tar compressed with Brotli at its most (as ONNX Runtime's are: 0271). */
-export function packBrotli(dir, files, archive) {
+/**
+ * A folder's files, as listed, in a tar compressed with Brotli: at its most for a release (as ONNX Runtime's are: 0271),
+ * over a minute for the app's code; the desktop tests' made-up releases ask for less (0684), which reads back the same.
+ */
+export function packBrotli(dir, files, archive, quality = 11) {
   const tar = `${archive}.tar`;
   const list = `${archive}.files`;
   // The files, as listed: no folders' own entries, nothing else (on a Mac, no ._ files for extended attributes).
   writeFileSync(list, `${files.map(([rel]) => rel).join('\n')}\n`);
   execFileSync('tar', ['-cf', tar, '-C', dir, '-T', list], { env: { ...env, COPYFILE_DISABLE: '1' } });
   const data = readFileSync(tar);
-  const params = { [constants.BROTLI_PARAM_QUALITY]: 11, [constants.BROTLI_PARAM_LGWIN]: 24, [constants.BROTLI_PARAM_SIZE_HINT]: data.length };
+  const params = { [constants.BROTLI_PARAM_QUALITY]: quality, [constants.BROTLI_PARAM_LGWIN]: 24, [constants.BROTLI_PARAM_SIZE_HINT]: data.length };
   writeFileSync(archive, brotliCompressSync(data, { params }));
   rmSync(tar);
   rmSync(list);

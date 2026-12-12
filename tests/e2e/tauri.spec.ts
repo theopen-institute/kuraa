@@ -566,7 +566,7 @@ async function serveCodeRelease(
   const { codeFiles, codeManifest, packBrotli } = (await import('../../apps/tauri/scripts/code-package.mjs' as string)) as {
     codeFiles: (dir: string) => [string, string][];
     codeManifest: (files: [string, string][], shell: string, v: string) => object;
-    packBrotli: (dir: string, files: [string, string][], archive: string) => void;
+    packBrotli: (dir: string, files: [string, string][], archive: string, quality?: number) => void;
   };
   const { shellFingerprint } = (await import('../../apps/tauri/scripts/shell-fingerprint.mjs' as string)) as { shellFingerprint: () => string };
   const dir = mkdtempSync(join(tmpdir(), 'kuraa-release-'));
@@ -589,7 +589,8 @@ async function serveCodeRelease(
     const base = `Kuraa-${version}-code`;
     writeFileSync(join(dir, `${base}.json`), `${JSON.stringify(codeManifest(files, shellFingerprint(), version), null, 2)}\n`);
     tauriCli('signer', 'sign', '-f', keyFile, '-p', '', join(dir, `${base}.json`));
-    packBrotli(code, files, join(dir, `${base}.tar.br`));
+    // Quickly (quality 1, a second or two): a release's 11 took over a minute an archive here, three times over (0684).
+    packBrotli(code, files, join(dir, `${base}.tar.br`), 1);
     return base;
   };
   const asked: string[] = [];
@@ -618,7 +619,7 @@ async function serveCodeRelease(
 }
 
 test('updates: a release with code for this shell is taken as its code alone, run from the next start, and not if it changed since (0145)', async () => {
-  // Two releases packed (Brotli, over a minute each here), and three starts.
+  // Two releases packed (Brotli, quickly), and three starts.
   test.setTimeout(420_000);
   const release = await serveCodeRelease('9.9.9');
   const data = mkdtempSync(join(tmpdir(), 'kuraa-tauri-data-'));

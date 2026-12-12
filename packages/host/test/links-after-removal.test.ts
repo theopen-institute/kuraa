@@ -168,20 +168,24 @@ describe('someone who took themselves out (0670)', () => {
   function node(o: { signer?: string; personIn?: boolean; since?: boolean; meOut?: boolean } = {}) {
     const entries = new Map<string, PolicyEntry>([['l1', leave(o.signer ?? leaverKey)]]);
     const newSecret = vi.fn(async () => undefined);
+    const revokeLink = vi.fn(async () => undefined);
+    const link = (subject: string, at: number) => ({ kind: 'link', workspace: WS, subject, at, expires: 0 }) as unknown as MemberRecord;
     const n = {
       myKey: hex(me.publicKey),
-      policy: async () => ({ policy: { role: () => (o.personIn ? 'member' : null) }, me: null }),
+      policy: async () => ({ policy: { role: () => (o.personIn ? 'member' : null), unlinked: new Set<string>() }, me: null }),
+      signingKeyNow: async () => me,
       me: async () => ({ id: 'q'.repeat(64), name: 'Ada' }),
       identity: {
         removed: async () => (o.meOut ? [hex(me.publicKey)] : []),
         policyEntries: async () => entries,
-        records: async () => [{ kind: 'policy', subject: 'l1', at: 5, sig: 'ab' } as unknown as MemberRecord],
+        records: async () => [{ kind: 'policy', subject: 'l1', at: 5, sig: 'ab' } as unknown as MemberRecord, link('before', 4), link('after', 6)],
+        workspace: async () => ({ id: WS }), revokedLinks: async () => [], usedLinks: async () => [], revokeLink,
         personOfKey: async (k: string) => (k === leaverKey ? LEAVER : 'r'.repeat(64)),
         secretSince: async () => !!o.since,
       },
       newSecret, log: () => undefined, membersChanged: async () => undefined,
     };
-    return { members: new Members(n as never, {}, '/nonexistent'), newSecret };
+    return { members: new Members(n as never, {}, '/nonexistent'), newSecret, revokeLink };
   }
 
   it('has the secret made anew by a device still in, once', async () => {
@@ -189,6 +193,14 @@ describe('someone who took themselves out (0670)', () => {
     expect(await members.leftHere()).toBe(true);
     expect(await members.leftHere()).toBe(false);
     expect(newSecret).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes every link made before they left, though a secret was made since; one made after stays open (0675)', async () => {
+    for (const since of [false, true]) {
+      const { members, revokeLink } = node({ since });
+      await members.leftHere();
+      expect(revokeLink.mock.calls.map((c) => (c as unknown[])[0])).toEqual(['before']);
+    }
   });
 
   it('leaves it where another took them out, they are in again, a secret was made since, or this device is out', async () => {

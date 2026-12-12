@@ -981,9 +981,10 @@ describe('equal members, and forks', () => {
   });
 
   // 0659: someone taken out held the link for anyone they joined by, whole, and could join again by it from a new
-  // device (or as someone new), welcomed with the secret made anew to keep them out. Revoked as they are taken out, and
-  // unlinked in the policy; a link for anyone they did not join by stays, said in the log.
-  it('revoke the link for anyone a person taken out joined by, and leave the others open (0659)', async () => {
+  // device (or as someone new), welcomed with the secret made anew to keep them out. 0675: every link still open is
+  // closed as they are taken out, revoked on record and unlinked in the policy, as one they did not join by may have
+  // reached them too.
+  it('revoke every open link as a person is taken out, the one they joined by and the others (0659, 0675)', async () => {
     const people = mkdtempSync(join(tmpdir(), 'kuraa-people-'));
     dirs.push(people);
     const ada = await createPerson('Ada', join(people, 'ada', 'person.json'));
@@ -1007,9 +1008,9 @@ describe('equal members, and forks', () => {
     expect(await state(theirs)).toBe('revoked');
     expect((await a.host.peers!.node.identity.policy()).unlinked.has(decodeLink(theirs).id)).toBe(true);
     expect(await a.host.peers!.node.identity.refuseGrant(decodeLink(theirs))).toBe('the link was revoked');
-    // The one he did not join by: still open.
-    expect(await state(other)).toBe('active');
-    expect(await a.host.peers!.node.identity.refuseGrant(decodeLink(other))).toBeNull();
+    // The one he did not join by: closed too (0675), as it may have been forwarded to him.
+    expect(await state(other)).toBe('revoked');
+    expect(await a.host.peers!.node.identity.refuseGrant(decodeLink(other))).toBe('the link was revoked');
     await until(async () => (await b.host.peers!.status()).removed, 15_000, 'Bo’s device removed');
   });
 

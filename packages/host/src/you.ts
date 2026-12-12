@@ -76,6 +76,13 @@ export interface YouSettings {
    * feature's settings apart, each a key of them, lose neither change. Given as null in a change: taken away.
    */
   features?: Record<string, Record<string, unknown>>;
+  /**
+   * Those set otherwise for a workspace (0669): by workspace (as `personFeaturesIn` names them), then by feature, what
+   * differs from your default there (a null in it: taken away there). Each feature's in each workspace kept whole, an
+   * entry of its own (`featureIn:<feature>:<workspace>`), the later change winning, as 0657's exceptions are. Given as
+   * null in a change, for a feature in a workspace: none set otherwise there.
+   */
+  featuresIn?: Record<string, Record<string, Record<string, unknown>>>;
 }
 
 /**
@@ -89,6 +96,32 @@ const MOST_FEATURE_BYTES = 64 * 1024;
 const featureSettings = (v: unknown): Record<string, unknown> | undefined => (isObjectValue(v) && JSON.stringify(v).length <= MOST_FEATURE_BYTES ? v : undefined);
 function isObjectValue(v: unknown): v is Record<string, unknown> {
   return !!v && typeof v === 'object' && !Array.isArray(v);
+}
+
+/** A feature's settings set otherwise in a workspace (0669): `featureIn:<feature>:<workspace, URI-encoded>`. */
+const FEATURE_IN_PREFIX = 'featureIn:';
+const featureInKey = (id: string, ws: string) => `${FEATURE_IN_PREFIX}${id}:${encodeURIComponent(ws)}`;
+const workspaceKeyOk = (ws: string) => ws.length > 0 && ws.length <= 200;
+
+/** Each feature's settings set otherwise in each workspace (0669), as the file keeps them: by workspace, then by feature. */
+function featuresInOf(e: Record<string, Kept>): Record<string, Record<string, Record<string, unknown>>> | undefined {
+  const out: Record<string, Record<string, Record<string, unknown>>> = {};
+  for (const [k, x] of Object.entries(e)) {
+    if (!k.startsWith(FEATURE_IN_PREFIX) || !isObjectValue(x.value) || !Object.keys(x.value).length) continue;
+    const rest = k.slice(FEATURE_IN_PREFIX.length);
+    const colon = rest.indexOf(':');
+    if (colon < 0) continue;
+    const id = rest.slice(0, colon);
+    let ws: string;
+    try {
+      ws = decodeURIComponent(rest.slice(colon + 1));
+    } catch {
+      continue;
+    }
+    if (!FEATURE_ID.test(id) || !workspaceKeyOk(ws)) continue;
+    (out[ws] ??= {})[id] = x.value;
+  }
+  return Object.keys(out).length ? out : undefined;
 }
 
 /** A setting as kept: its value, and when it was set (ms since 1970, by the computer that set it). */
@@ -194,7 +227,7 @@ const themeSetting = (v: unknown): ThemeSetting | undefined => {
 };
 
 /** Each setting's check: its value as kept, or undefined where it is not one. */
-const CHECKS: { [K in Exclude<keyof YouSettings, 'features'>]-?: (v: unknown) => YouSettings[K] } = {
+const CHECKS: { [K in Exclude<keyof YouSettings, 'features' | 'featuresIn'>]-?: (v: unknown) => YouSettings[K] } = {
   name: (v) => text(v, 200),
   email: (v) => text(v, 320),
   color: (v) => (typeof v === 'string' && COLOR.test(v) ? v.toLowerCase() : undefined),
@@ -248,6 +281,8 @@ export function readYou(textOf: string): YouSettings {
     const v = featureObject(keys);
     if (v) (out.features ??= {})[id] = v;
   }
+  const featuresIn = featuresInOf(e);
+  if (featuresIn) out.featuresIn = featuresIn;
   return out;
 }
 
@@ -282,6 +317,22 @@ export function changeYou(textOf: string, change: Partial<Record<keyof YouSettin
         if (stable(value) === stable(was?.get(key)?.value ?? null)) continue;
         const k = `${FEATURE_PREFIX}${id}:${key}`;
         e[k] = { value, at: Math.max(at, (e[k]?.at ?? 0) + 1, whole + 1) };
+      }
+    }
+  }
+  // Each feature's settings set otherwise in a workspace (0669), given whole, or null (none there): kept whole, dated.
+  if (isObjectValue(change.featuresIn)) {
+    for (const [ws, m] of Object.entries(change.featuresIn)) {
+      if (!workspaceKeyOk(ws) || !isObjectValue(m)) continue;
+      for (const [id, given] of Object.entries(m)) {
+        if (!FEATURE_ID.test(id)) continue;
+        const v = given === null ? null : featureSettings(given);
+        if (v === undefined) continue;
+        const k = featureInKey(id, ws);
+        if (o.fill && e[k]) continue;
+        const value = v && Object.keys(v).length ? v : null;
+        if (stable(value) === stable(e[k]?.value ?? null)) continue;
+        e[k] = { value, at: Math.max(at, (e[k]?.at ?? 0) + 1) };
       }
     }
   }

@@ -124,7 +124,7 @@ internet. All the workspaces on a computer share one connection to the DHT, whic
 nodes it knew for next time ([0050](../decisions/0050-networking-review.md)). A device that connects to one of yours
 without being of the workspace learns nothing of who it is or which workspace it is in, not even the workspace's ID
 ([0136](../decisions/0136-what-a-review-of-the-whole-application-found.md),
-[0671](../decisions/0671-a-hello-names-its-workspace-only-to-its-own.md)).
+[0674](../decisions/0674-a-hello-names-its-workspace-only-to-its-own.md)).
 
 In the app, Workspace settings' **People** lists the people, by role (owner, admins, members), and
 **Servers** beneath it the servers, each online or not ([0068](../decisions/0068-people-and-their-computers.md),
@@ -144,7 +144,7 @@ copies the workspace; it copies from whichever device of the workspace let it in
 Expired and Revoked, a link for one person saying whether it was used and by whom, each still working
 with **Revoke**; you rename this computer from your own view, and everyone sees it by the
 new name, as you wrote it. At the end of Workspace
-settings, **Leave this workspace…** takes you out (everyone is told; the owner makes someone else owner first, as the button's dialog says to them,
+settings, **Leave this workspace…** takes you out (everyone is told, and the first device still in to hear of it makes the workspace's secret anew, [0670](../decisions/0670-the-removals-gaps.md); the owner makes someone else owner first, as the button's dialog says to them,
 [0484](../decisions/0484-your-name-chosen-where-you-export.md)),
 and **Remove this device from this workspace…** stops this computer syncing it (its folder stays, and no
 one is told). Another copy of the workspace on this computer is shown *on this computer*, and never

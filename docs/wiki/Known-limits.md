@@ -34,3 +34,9 @@
   ([0504](../decisions/0504-the-policy-settled.md); [The policy](Policy.md)). A workspace whose owner's
   device has not opened it since it was updated has no base to settle in yet: there, as before, a change
   made on a device long offline can still undo one made long ago.
+- Whoever runs part of the public directory devices meet through (the DHT), or watches it, can tell which devices
+  belong together over time, their internet addresses and when they are online: a workspace's devices announce
+  themselves under a name made from its secret that changes each week, but each under its own device key, which does
+  not change. They learn nothing of what is in it, what it is called, or who the people are, nor its ID, which a device
+  tells only its own ([0050](../decisions/0050-networking-review.md), [0136](../decisions/0136-what-a-review-of-the-whole-application-found.md),
+  [0674](../decisions/0674-a-hello-names-its-workspace-only-to-its-own.md)).

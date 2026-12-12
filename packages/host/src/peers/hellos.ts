@@ -1,6 +1,6 @@
 // What this device says to another (0071, 0072, 0099, 0112, 0121, 0136): its hello, which tells a device paired with
 // it, or one that has shown it knows the workspace's secret, who it is, which records it holds, its branches, the
-// spaces that device's person may read and how to reach it, and tells anyone else not even which workspace (0671); the
+// spaces that device's person may read and how to reach it, and tells anyone else not even which workspace (0674); the
 // link a device joining, or joined, shows, with its key's word; and what shows it is in, to a device that does not
 // know it. Part of a workspace's node (node.ts), which it reaches through HellosContext.
 import type { KeyPair } from '../keys.js';
@@ -69,7 +69,7 @@ export class Hellos {
     // anything is heard. A device joining says it, asking to be let in.
     const told = paired || link.belongs || !!this.ctx.joining();
     // Its workspace, and the one it was forked from, to the same and to a device of the workspace it was forked from,
-    // which meets this one as a fork's (0671): to anyone else, a name that never changes would tie this workspace's
+    // which meets this one as a fork's (0674): to anyone else, a name that never changes would tie this workspace's
     // devices together, week after week, whatever its topics. A device of the same workspace knows it by `belongs`.
     const named = told || (await this.ofOrigin(link.key));
     const version = kuraaVersion();

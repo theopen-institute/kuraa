@@ -38,16 +38,17 @@ const RUN_FEATURE = 'code';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui';
 import type { FormatEditor } from '@kuraa-writer/prosemirror-kit';
-import { POINTS, type FeatureStatus } from '@kuraa-writer/page-kit';
+import { POINTS, type FeatureStatus, type SettingsPanel } from '@kuraa-writer/page-kit';
 import type { ComponentsInfo, CredentialsInfo, HostApi, ToolInfo, ToolsInfo } from './api.js';
 import ComponentTool from './ComponentTool.vue';
-import ComponentPage, { type PageException, type PageLevel, type PageLine, type PagePanel } from './ComponentPage.vue';
+import ComponentPage, { type PageException, type PageLevel, type PageLine, type PagePanel, type PagePlace } from './ComponentPage.vue';
 import { chosenOn, defaultOn, partsOf, type ActiveFeature, type FeatureChoices, type FeatureRelations, type PersonExceptionsView } from './features.js';
 import { FEATURE_CATEGORIES, type FeatureCategory, type FeatureScope } from '@kuraa-writer/feature-kit';
 import { settingsOf } from './pointsInUse.js';
 import { FLAGS, type HostSettingsForm } from './hostSettings.js';
 import { S } from './strings.js';
-import type { DeviceOverrides } from './you.js';
+import type { DeviceOverrides, YouPlacesView } from './you.js';
+import type { YouPlace } from './youLayers.js';
 import ErrorBanner from './ErrorBanner.vue';
 import HelpTip from './HelpTip.vue';
 import { CREDENTIALS_CHANGED } from './workspaceFiles.js';
@@ -98,6 +99,11 @@ const props = defineProps<{
   exceptions?: PersonExceptionsView | null;
   /** Formatting as you type set otherwise than your default (0662), the same way, on each format's page. */
   formatExceptions?: PersonExceptionsView | null;
+  /**
+   * A component's settings for you set otherwise in a workspace or on this device (0669), where its `you` panel says
+   * `varies`. Absent where your settings do not follow you (none offered).
+   */
+  youPlaces?: YouPlacesView | null;
 }>();
 const emit = defineEmits<{ editorsOff: [ids: string[]]; available: [available: ComponentsAvailable | null]; listed: [listed: boolean]; host: [] }>();
 const { view, f, editable, flagged } = props.form;
@@ -444,6 +450,33 @@ function exceptionRows(ex: PersonExceptionsView, id: string, dflt: boolean): Pag
     ...ex.workspaces.map((w): PageException => ({ key: `in:${w.key}`, label: P.inWorkspace(w.name), dflt, value: value(ex.in[w.key]?.[id]), set: (v) => ex.setIn(w.key, id, of(v)), testid: `exception-in-${id}` })),
   ];
 }
+/**
+ * Each panel drawn for a place (0669), the same function each time it is asked for, so that a change made in it (which
+ * draws the page again) does not draw the panel again.
+ */
+const placeMounts = new WeakMap<SettingsPanel, Map<string, (el: HTMLElement) => () => void>>();
+function placeMount(panel: SettingsPanel, id: string, key: string, place: YouPlace, view: YouPlacesView) {
+  const by = placeMounts.get(panel) ?? new Map<string, (el: HTMLElement) => () => void>();
+  placeMounts.set(panel, by);
+  let m = by.get(`${id}:${key}`);
+  if (!m) by.set(`${id}:${key}`, (m = (el) => panel.mount(el, { beside: null, you: view.at(id, place) })));
+  return m;
+}
+/** Where a `you` panel that says `varies` may be drawn for (0669): your default, this device, each workspace of this hub's. */
+function placesOf(id: string, panel: SettingsPanel): PagePlace[] | undefined {
+  const view = props.youPlaces;
+  const varies = panel.varies ?? [];
+  if (!view || !varies.length) return undefined;
+  const set = view.set(id);
+  const at = (key: string, label: string, place: YouPlace, isSet: boolean): PagePlace => ({
+    key, label, set: isSet, mount: placeMount(panel, id, key, place, view), ...(place.kind === 'yours' ? {} : { reset: () => view.reset(id, place) }),
+  });
+  return [
+    at('yours', P.everywhere, { kind: 'yours' }, false),
+    ...(varies.includes('device') ? [at('here', P.onThisDevice, { kind: 'here' }, set.here)] : []),
+    ...(varies.includes('workspace') ? view.workspaces.map((w) => at(`in:${w.key}`, P.inWorkspace(w.name), { kind: 'in', workspace: w.key }, set.in.includes(w.key))) : []),
+  ];
+}
 // Components from elsewhere (0196, step 8), the host owner's, at the foot of the Device tab (0614), with the host's other downloads.
 watch([attention, opened, tab], ([a, o, t]) => emit('listed', !o && !a && t === 'device'), { immediate: true });
 
@@ -546,11 +579,17 @@ const featurePage = computed(() => {
   const mountOf = (panel: NonNullable<typeof settings.you>) => (el: HTMLElement) => panel.mount(el, { beside: null });
   const panels: PagePanel[] = [];
   if (settings.workspace) panels.push({ key: 'workspace', note: S.components.featureSettingsFor(ws ?? ''), mount: mountOf(settings.workspace), testid: `feature-settings-${x.id}` });
-  if (settings.you) panels.push({ key: 'you', note: featureSettingsYou.value, mount: mountOf(settings.you), testid: `feature-you-${x.id}` });
+  if (settings.you) {
+    const places = placesOf(x.id, settings.you);
+    panels.push({ key: 'you', note: featureSettingsYou.value, mount: mountOf(settings.you), testid: `feature-you-${x.id}`, ...(places ? { places } : {}) });
+  }
   for (const r of listedHere) {
     const theirs = settingsOf(r.part);
     if (theirs.workspace) panels.push({ key: `workspace:${r.id}`, title: r.label, note: S.components.featureSettingsFor(ws ?? ''), mount: mountOf(theirs.workspace), testid: `feature-settings-${r.id}` });
-    if (theirs.you) panels.push({ key: `you:${r.id}`, title: r.label, note: featureSettingsYou.value, mount: mountOf(theirs.you), testid: `feature-you-${r.id}` });
+    if (theirs.you) {
+      const places = placesOf(r.id, theirs.you);
+      panels.push({ key: `you:${r.id}`, title: r.label, note: featureSettingsYou.value, mount: mountOf(theirs.you), testid: `feature-you-${r.id}`, ...(places ? { places } : {}) });
+    }
   }
   const partLabels = new Set(parts.map((r) => r.label));
   const relations: PageLine[] = [];

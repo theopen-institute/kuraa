@@ -43,7 +43,7 @@ async function addByChance() {
   adding.value = true;
   offer();
   try {
-    const cover = await randomCover({ route: props.ctx.route, files: () => props.ctx.files.list(), path: () => props.doc.path() });
+    const cover = await randomCover({ route: props.ctx.route });
     if (!cover) props.openPicker();
     else if (!props.doc.readOnly()) props.doc.header()?.set(cover);
   } finally {

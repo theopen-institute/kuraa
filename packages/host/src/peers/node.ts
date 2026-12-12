@@ -38,7 +38,7 @@ import { Reaching } from './reach.js';
 import { Announcing } from './announcing.js';
 import { NetworkView } from './network.js';
 import { BaseKeeper, type Settling } from './baseKeeper.js';
-import { Gossip } from './gossip.js';
+import { digestOf, Gossip } from './gossip.js';
 import { Hellos } from './hellos.js';
 import { Admission } from './admission.js';
 import { Self } from './self.js';
@@ -241,6 +241,11 @@ export class PeerNode {
   // Kept for the firewall, which must answer at once; and for links let in before their device was out (isOut).
   private removedKeys = new Set<string>();
   /**
+   * Devices that let this one in by a link, not its maker nor a server, and not yet shown by another device to be in
+   * still (0670: Identity.heldBack): nothing of this device's own is served or sent them meanwhile (heldBack).
+   */
+  private held = new Set<string>();
+  /**
    * Of those, devices out only because their own person revoked their key (0433: Identity.mayComeBack): not turned
    * away before their hello, which may show a new key their person vouched for, but out until it does.
    */
@@ -422,6 +427,7 @@ export class PeerNode {
       heads: () => this.heads(),
       helloFor: (link, same) => this.helloFor(link, same),
       members: () => this.events.members?.(),
+      sameRecords: (link) => this.confirmHeld(link),
     });
     this.keeping = new BaseKeeper({
       identity: this.identity,
@@ -531,7 +537,8 @@ export class PeerNode {
       links: () => this.links,
       myKey: () => this.myKey,
       binDir: () => this.bridge.binDir,
-      isOut: (device) => this.isOut(device),
+      // Nor to a device held back (0670): it fetches nothing of this one's until another shows it in still.
+      isOut: (device) => this.isOut(device) || this.heldBack(device),
       can: (device, cap) => this.can(device, cap),
       hintsFrom: (device) => this.access.hintsFrom(device),
       hiddenRefs: (device) => this.access.hiddenRefs(device),
@@ -591,6 +598,7 @@ export class PeerNode {
       close: () => this.close(),
       out: (why) => this.events.out?.(why),
       welcomed: (link, m, fromServer) => this.events.welcome?.(link, m, fromServer),
+      holdBack: (device) => this.holdBack(device),
       log: (m) => this.o.log(m),
     });
     // Hearing a device's hello, and what it reaches of this node (becomeMember replaces options and events).
@@ -700,6 +708,7 @@ export class PeerNode {
     // Joining by a link without the secret: the workspace is known by its id until the welcome brings the secret.
     this.ws = ws ?? (joinAs ? { id: joinAs.id, secret: '', forkedFrom: joinAs.forkedFrom } : await this.identity.found());
     this.key = await this.identity.deviceKey();
+    this.held = new Set(await this.identity.heldBack());
     // Named for every workspace at once (0332): this one takes it, if it had another (renamed while it was closed).
     if (this.o.deviceName && this.o.deviceName !== (await this.identity.deviceName())) await this.identity.setDeviceName(this.o.deviceName);
     this.name = await this.identity.deviceName();
@@ -1104,6 +1113,50 @@ export class PeerNode {
   }
 
   /**
+   * Whether a device that let this one in is held back (0670): it may have been taken out since the link was made, and
+   * welcomed this one from what it had then. Until another device of the workspace shows it in still (confirmHeld),
+   * nothing of this device's own is served it (fetches), sent it (rooms' edits) or said to it (where its branches are).
+   */
+  heldBack(device: string): boolean {
+    return this.held.has(device);
+  }
+
+  /** Hold back a device that let this one in (welcomes.ts), until another shows it in still. */
+  async holdBack(device: string): Promise<void> {
+    if (this.held.has(device)) return;
+    this.held.add(device);
+    await this.identity.setHeldBack([...this.held]);
+    this.o.log(`peers: ${device.slice(0, 8)}… let this device in; nothing of this device's is given it until another device of the workspace shows it is in still`);
+  }
+
+  /**
+   * Another device of the workspace (`by`) said which records it holds (its hello's digest), and this one now holds
+   * the same (its records taken, or the same already): the devices held back are in, as both now say, or out, and let
+   * go of already (gossip.ts, changed).
+   */
+  private async confirmHeld(by: PeerLink): Promise<void> {
+    if (!this.held.size || !by.accepted || by.closed || this.held.has(by.key) || this.removedKeys.has(by.key)) return;
+    const said = by.hello?.workspace === this.ws.id ? by.hello.digest : undefined;
+    if (typeof said !== 'string' || said !== digestOf(await this.identity.records())) return;
+    const out = new Set(await this.identity.removed());
+    for (const k of [...this.held]) {
+      this.held.delete(k);
+      if (out.has(k)) {
+        this.o.log(`peers: ${k.slice(0, 8)}…, which let this device in, is out of the workspace, as ${by.remote ?? by.key.slice(0, 8)} shows: nothing of this device's was given it`);
+        continue;
+      }
+      this.o.log(`peers: ${k.slice(0, 8)}…, which let this device in, is in the workspace still, as ${by.remote ?? by.key.slice(0, 8)} shows`);
+      // Told where this device's branches are now: what it fetched meanwhile was refused (transfer.ts).
+      const l = this.links.get(k);
+      if (l?.accepted && !l.closed) {
+        this.refsUnsaid.add(l);
+        void this.refsMissed(l).catch((e: Error) => this.logUnlessClosing(e));
+      }
+    }
+    await this.identity.setHeldBack([...this.held]);
+  }
+
+  /**
    * A link of a device out of the workspace: closed in a moment (LET_GO_MS), so it
    * hears first that it is out (one reached only through this device would never
    * hear otherwise); once only, however often its removal is said.
@@ -1245,6 +1298,7 @@ export class PeerNode {
   private async takeRecords(link: PeerLink, records: unknown[]): Promise<void> {
     await this.gossiping.takeRecords(link, records);
     this.keepBase();
+    await this.confirmHeld(link);
   }
 
   /** The base opened, or made, and given the records it lacks (0504): after records taken or made here. */
@@ -1309,6 +1363,11 @@ export class PeerNode {
     const listed = await this.o.git.refs(SPACES);
     for (const link of this.links.values()) {
       if (this.removedKeys.has(link.key)) continue;
+      // Held back (0670): told once another device shows it in still (confirmHeld).
+      if (this.held.has(link.key)) {
+        this.refsUnsaid.add(link);
+        continue;
+      }
       if (link.accepted) link.send({ type: 'refs', heads, data, spaces: await this.access.spaceHeads(link.key, listed) });
       else if (!link.closed) this.refsUnsaid.add(link);
     }

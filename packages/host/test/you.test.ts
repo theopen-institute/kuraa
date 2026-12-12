@@ -86,6 +86,23 @@ describe('your settings’ file (0205)', () => {
     expect(readYou(odd).features).toBeUndefined();
   });
 
+  it('keeps a feature’s settings set otherwise in a workspace, each in each workspace apart, given up by null (0669)', () => {
+    const base = changeYou('', { features: { editor: { smartPunctuation: false } }, featuresIn: { 'ws:1': { editor: { smartPunctuation: null } }, 'ws/2': { editor: { formatBarFades: false } } } }, 1000);
+    // A null in it (taken away there) kept; a workspace's key with a colon or slash in it kept as it is.
+    expect(readYou(base).featuresIn).toEqual({ 'ws:1': { editor: { smartPunctuation: null } }, 'ws/2': { editor: { formatBarFades: false } } });
+    // Changed in two workspaces on two computers apart: neither lost.
+    const here = changeYou(base, { featuresIn: { 'ws:1': { editor: { smartPunctuation: null, formatBarFades: false } } } }, 2000);
+    const there = changeYou(base, { featuresIn: { 'ws/2': { editor: null } } }, 3000);
+    expect(readYou(mergeYouFile(base, here, there).text).featuresIn).toEqual({ 'ws:1': { editor: { smartPunctuation: null, formatBarFades: false } } });
+    // Given up everywhere: none.
+    expect(readYou(changeYou(there, { featuresIn: { 'ws:1': { editor: {} } } }, 4000)).featuresIn).toBeUndefined();
+    // Not a feature's id, a workspace's key too long, or too large: passed over.
+    const odd = changeYou('', { featuresIn: { w: { 'Not An Id': { a: 1 }, big: { s: 'x'.repeat(70_000) } }, ['x'.repeat(201)]: { editor: { a: 1 } } } }, 1);
+    expect(readYou(odd).featuresIn).toBeUndefined();
+    // Filling in leaves one set as it is.
+    expect(readYou(changeYou(base, { featuresIn: { 'ws:1': { editor: { a: 1 } } } }, 5000, { fill: true })).featuresIn?.['ws:1']).toEqual({ editor: { smartPunctuation: null } });
+  });
+
   it('merges a feature’s settings key by key: two computers changing two keys apart lose neither (0379)', () => {
     const base = changeYou('', { features: { files: { a: ['x'], b: ['y'] } } }, 1000);
     // Each computer sets the feature's settings whole, as ctx.you does, with the other's change not yet come.

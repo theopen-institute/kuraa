@@ -1,7 +1,8 @@
-# 0671 · A hello names its workspace only to its own
+# 0674 · A hello names its workspace only to its own
 
 > Amends [0136](0136-what-a-review-of-the-whole-application-found.md)'s first hello, which already told a device not
-> known no more than the workspace; follows [0050](0050-networking-review.md)'s weekly topics.
+> known no more than the workspace; follows [0050](0050-networking-review.md)'s weekly topics, and answers half of what
+> [0670](0670-the-removals-gaps.md) left (a device answering anyone with its workspace's ID).
 
 **Status: asked for by the owner (2026-12-12), after a talk of what the keys' review left; built.**
 

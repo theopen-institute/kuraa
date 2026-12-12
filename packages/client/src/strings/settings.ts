@@ -315,6 +315,16 @@ export const settingsStrings = {
       exceptionLabel: (feature: string, where: string) => `${feature} in ${where}`,
       onThisDevice: 'On this device',
       inWorkspace: (name: string) => `In “${name}”`,
+      /**
+       * A component's settings for you set otherwise (0669): the menu over its panel, where they are drawn for; each
+       * place set otherwise marked; and giving a place's up.
+       */
+      forPlace: 'For',
+      forPlaceAbout: 'Set these otherwise on this device, or in one workspace: only what you change there differs from everywhere else. This device’s settings come first, then the workspace’s.',
+      everywhere: 'Everywhere',
+      setThere: ' (set otherwise)',
+      useDefaultHere: 'Use your default here',
+      placeLabel: (feature: string) => `Where ${feature}’s settings are for`,
       notInUse: 'Any settings it has show here once it is on.',
       deviceSettings: 'Its settings for this device are in Settings › Host.',
       toHost: 'Host ›',

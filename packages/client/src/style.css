@@ -1055,6 +1055,9 @@ button.device-tag:disabled { cursor: progress; }
 .settings-switch { display: grid; gap: var(--sp-4); margin-top: auto; padding: var(--sp-12) var(--sp-10) 0; font-size: var(--fs-12); color: var(--muted); }
 .settings-switch select { min-width: 0; font-size: var(--fs-13); }
 .settings-tab-about { font-size: var(--fs-12); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A count not yet known (Components'): a faint bar where it will be, holding the line's height so nothing shifts. */
+.settings-tab-about.pending { display: flex; align-items: center; }
+.settings-tab-about.pending::before { content: ''; width: 9em; height: 0.75em; border-radius: var(--r-4); background: var(--border); }
 /* The shown section on a quieter ground than its parts (the nav's), its corner the window's. One column no wider than
    the window: an auto column took the widest part's least width (a select, a row of buttons), and every card with it,
    so a phone's Settings scrolled sideways. */
@@ -1165,6 +1168,10 @@ button.device-tag:disabled { cursor: progress; }
 .component-exception > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .component-page .component-exception > select { flex: none; width: auto; font-size: var(--fs-12_5); color: var(--muted); }
 .component-page .component-exception > select.set { color: var(--text); border-color: var(--accent, var(--border)); }
+/* Where a panel of your settings is drawn for (0669): For, its menu, and giving a place's up. */
+.component-place { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-4) var(--sp-10); margin: 0 0 var(--sp-6); font-size: var(--fs-13); }
+.component-place > label { display: flex; align-items: center; gap: var(--sp-6); color: var(--muted); }
+.component-page .component-place select { width: auto; font-size: var(--fs-12_5); }
 .component-page .link { border: 0; background: none; padding: 0; color: var(--accent, var(--text)); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .component-page .settings-part > h4 { margin: 0 0 var(--sp-6); }
 .component-table th:not(.component-col-name), .component-table .component-cell { width: 112px; }

@@ -266,7 +266,7 @@ people (or set from the app); `--acme-staging`, Let's Encrypt's service for tryi
 
 ### Accounts: an email address and a passkey
 
-*Decisions [0611](../decisions/0611-server-held-identities.md) and [0643](../decisions/0643-passkeys-not-passwords.md).*
+*Decisions [0611](../decisions/0611-server-held-identities.md), [0643](../decisions/0643-passkeys-not-passwords.md) and [0694](../decisions/0694-six-digit-codes.md).*
 With `--accounts`, a server with a web side keeps accounts, and the identities of the people who choose one: **in the
 server's control**, beside the usual way of keeping your identity on a device of your own. There are no passwords: an
 account signs in by a **passkey**, made and used on the server's own page (`/auth/app`), as a passkey belongs to the
@@ -275,7 +275,9 @@ welcome), which opens that page: their email address, proved by a passcode the s
 server makes their identity and holds its key, and each device they sign in on is vouched for by it. Whatever the app
 asks to do as the account (sign in, lend the identity's key for an act, move it, change its address) is approved there
 with the passkey; the page sends a code back to the app that asked (or shows it to type), which only that app can use.
-A lost passkey is replaced by a passcode to the address. Nothing changes for a server without `--accounts`.
+A lost passkey is replaced by a passcode to the address. Passcodes and the page's codes are six digits; a passcode
+works for ten minutes and five tries, and after ten wrong passcodes in a day an address gets none until the next day
+(its passkey still signs in). Nothing changes for a server without `--accounts`.
 
 ```sh
 KURAA_SMTP='smtp://kuraa%40example.org:app-password@mail.example.org:587' \

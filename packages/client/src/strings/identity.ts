@@ -238,7 +238,7 @@ export const identityStrings = {
     sendPasscode: 'Send a passcode',
     passcodeSent: (email: string) => `A passcode was sent to ${email}. Type it here; it works for ten minutes.`,
     passcode: 'Passcode',
-    passcodePlaceholder: '8 digits',
+    passcodePlaceholder: '6 digits',
     confirm: 'Continue',
     /** Where the server keeps it, said as it is chosen (0611). */
     byServerAbout: 'Whoever runs the server could act as you, and so could anyone who reads your mail: a lost passkey is replaced by a passcode mailed to you.',

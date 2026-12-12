@@ -119,12 +119,12 @@ export function offerYou(o: { origin: string; email: string; source: () => Promi
  */
 export const ACCOUNT_GRANT_HEADER = 'x-kuraa-account-grant';
 
-/** A grant as the header carries it; null where it is not one. */
+/** A grant as the header carries it; null where it is not one. Its code six digits (0694), or eight from a server before. */
 export function grantOf(given: unknown): { ask: string; code: string; secret: string } | null {
   if (typeof given !== 'string' || given.length > 400) return null;
   const [ask, code, secret, ...more] = given.split('.');
   const part = /^[A-Za-z0-9_-]+$/;
-  return !more.length && ask && code && secret && part.test(ask) && /^\d{8}$/.test(code) && part.test(secret) ? { ask, code, secret } : null;
+  return !more.length && ask && code && secret && part.test(ask) && /^\d{6}(?:\d{2})?$/.test(code) && part.test(secret) ? { ask, code, secret } : null;
 }
 
 /**

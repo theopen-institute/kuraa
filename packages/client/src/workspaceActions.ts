@@ -124,7 +124,13 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
         // A copy of another device's workspace (0696): never opened as that device; as this computer's, once asked.
         const c: CopiedFolder = answer.copied;
         const as = c.kind === 'yours' ? 'device' : 'own';
-        const ask = c.kind === 'yours' ? S.openFolder.copyYours(c.name, c.device) : c.kind === 'theirs' ? S.openFolder.copyTheirs(c.name, c.whose) : S.openFolder.copyListed(c.name, c.listedAs);
+        const ask = c.kind === 'yours'
+          ? S.openFolder.copyYours(c.name, c.device)
+          : c.kind === 'theirs'
+            ? S.openFolder.copyTheirs(c.name, c.whose)
+            : c.kind === 'duplicate'
+              ? S.openFolder.copyDuplicate(c.name, c.of)
+              : S.openFolder.copyListed(c.name, c.listedAs);
         if (!(await askConfirm(ask, as === 'device' ? S.openFolder.asYours : S.openFolder.asOwn))) return;
         answer = await hubApi.value.openFolder(c.path, false, as);
         if (!('workspace' in answer)) return;

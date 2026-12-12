@@ -99,6 +99,8 @@ export const workspacesStrings = {
       `${quote(name)} is a copy of ${whose ? `${whose}’s workspace` : 'a workspace'}, which you are not in. Open it as a workspace of your own? Its files and history stay, but it won’t sync with ${whose ?? 'theirs'}. To work in theirs, ask for an invite link.`,
     copyListed: (name: string, listedAs: string) =>
       `${quote(name)} is a copy of ${quote(listedAs)}, already in your list. Open it as a separate workspace of your own? Its files and history stay, but it won’t sync; ${quote(listedAs)} goes on as it was.`,
+    copyDuplicate: (name: string, of: string) =>
+      `${quote(name)} is a duplicate of the folder at ${of}, and shares its history. Open it as a separate workspace of your own? It gets a history of its own, and won’t sync; the original goes on as it was.`,
     asOwn: 'Open as my own',
   }, 'openFolder'),
 

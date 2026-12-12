@@ -391,13 +391,15 @@ describe('a hub', () => {
     // Not shared, not syncing, after a restart too: nothing is announced for them.
     h = await restart(h);
     expect(await syncing(h)).toEqual([false, false]);
-    expect(existsSync(join(root, 'thesis', '.git', 'kuraa', 'bin', 'git-remote-kuraa'))).toBe(false);
+    // Its git folder as git says (0698: beside the folder).
+    const thesisGit = git(join(root, 'thesis'), 'rev-parse', '--absolute-git-dir');
+    expect(existsSync(join(thesisGit, 'kuraa', 'bin', 'git-remote-kuraa'))).toBe(false);
     // Made shared outside the hub (kuraa-host invite, say): it syncs from its next start on, and the other still does not.
     git(join(root, 'thesis'), 'config', 'kuraa.workspace', 'ab'.repeat(16));
     git(join(root, 'thesis'), 'config', 'kuraa.secret', 'cd'.repeat(32));
     h = await restart(h);
     expect(await syncing(h)).toEqual([true, false]);
-    await until(() => existsSync(join(root, 'thesis', '.git', 'kuraa', 'bin', 'git-remote-kuraa')), 10_000, 'syncing started');
+    await until(() => existsSync(join(thesisGit, 'kuraa', 'bin', 'git-remote-kuraa')), 10_000, 'syncing started');
   });
 
   it('back from the background while it was still saving: its devices kept, not let go of once the saving ends (0327)', async () => {

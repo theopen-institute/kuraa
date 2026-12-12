@@ -57,8 +57,10 @@ const setting = (dir: string, key: string): string | null => {
     return null;
   }
 };
+/** The folder's git folder, as git says: beside it where its history is kept there (0698). */
+const gitDirOf = (dir: string): string => execFileSync('git', ['rev-parse', '--absolute-git-dir'], { cwd: dir, encoding: 'utf8' }).trim();
 const deviceKey = (dir: string): string | null => {
-  const f = join(dir, '.git', 'kuraa', 'device.json');
+  const f = join(gitDirOf(dir), 'kuraa', 'device.json');
   return existsSync(f) ? (JSON.parse(readFileSync(f, 'utf8')) as { publicKey: string }).publicKey : null;
 };
 
@@ -95,7 +97,11 @@ describe('a copied folder opened (0696)', () => {
     expect(deviceKey(adaDir)).toBe(adaDevice);
     const copy = (name: string) => {
       const to = join(temp(), name);
-      cpSync(adaDir, to, { recursive: true });
+      // A copy with its history in it, as a workspace's folder was before 0698 kept it beside (and as one with its own
+      // .git is): what the guard is for.
+      cpSync(adaDir, to, { recursive: true, filter: (from) => from !== join(adaDir, '.git') });
+      cpSync(gitDirOf(adaDir), join(to, '.git'), { recursive: true });
+      execFileSync('git', ['config', '--unset', 'kuraa.folder'], { cwd: to });
       rmSync(join(to, '.git', 'kuraa', 'host.lock'), { force: true });
       return to;
     };

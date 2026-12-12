@@ -365,6 +365,8 @@ export type CopiedFolder = { path: string; name: string } & (
   | { kind: 'listed'; listedAs: string; listedId: string }
   | { kind: 'yours'; device: string | null }
   | { kind: 'theirs'; whose: string | null }
+  /** A duplicate of a folder on this computer, on the same history kept beside it (0698): opened as one's own, with a history of its own. */
+  | { kind: 'duplicate'; of: string }
 );
 
 /** A hub's own API: its workspaces, and adding them. Each workspace is a host at `<hub>/w/<id>`. */

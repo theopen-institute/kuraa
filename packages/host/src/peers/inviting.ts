@@ -133,7 +133,7 @@ export class Inviting {
     const tip = (await this.ctx.git.commitAt('HEAD')) ?? undefined;
     // The workspace's secret's hash (0121), signed with the rest: a device let in by a server checks the secret it gives.
     const secretHash = ws.secret ? secretHashOf(ws.secret) : undefined;
-    const signature = crypto.sign(linkMessage(ws.id, id, expires, once, issuer, through, topic, tip, granted?.linkKey, secretHash), key.secretKey).toString('hex');
+    const signature = crypto.sign(linkMessage(ws.id, id, expires, once, issuer, through, topic, tip, granted?.linkKey, secretHash, ws.forkedFrom), key.secretKey).toString('hex');
     await makeFolderIn(this.ctx.stateDir);
     await this.issued.change((list) => [...list, { id, expires, once, created: Date.now(), ...(granted ? { group: granted.group, admitted: true, bound: true, ...(granted.role === 'server' ? { server: true } : {}) } : {}) }]);
     await this.ctx.decide('link', id, { topic, expires });

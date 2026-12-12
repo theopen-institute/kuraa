@@ -4,8 +4,9 @@
 // network.
 import { randomBytes } from '../crypto.js';
 import { isHexKey } from './shapes.js';
+import { lineOf, readLine } from './lines.js';
 
-const PREFIX = 'kuraa-server:';
+const PREFIX = 'kuraa-server';
 
 /** What a server's line carries (0442, 0451, 0456). */
 export interface ServerLine {
@@ -39,20 +40,14 @@ export function checkLine(v: unknown): ServerLine | null {
 
 /** A line its words carried, read: null where it is not a server's, or carries no claim (a server before 0456). */
 export function readServerLine(line: string): ServerLine | null {
-  const t = line.trim();
-  if (!t.startsWith(PREFIX)) return null;
-  try {
-    const v = JSON.parse(Buffer.from(t.slice(PREFIX.length), 'base64url').toString('utf8')) as { v?: number } | null;
-    const read = v?.v === 1 ? checkLine(v) : null;
-    return read?.claim ? read : null;
-  } catch {
-    return null;
-  }
+  const v = readLine(line, PREFIX);
+  const read = v?.v === 1 ? checkLine(v) : null;
+  return read?.claim ? read : null;
 }
 
 /** A server's line, to offer by pairing words. */
 export function serverLine(s: ServerLine & { claim: string }): string {
-  return PREFIX + Buffer.from(JSON.stringify({ v: 1, ...s })).toString('base64url');
+  return lineOf(PREFIX, { v: 1, ...s });
 }
 
 /** A new claim's token (0451): what pairing words carry, honoured once. */

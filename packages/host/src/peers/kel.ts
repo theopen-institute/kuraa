@@ -17,7 +17,7 @@
 //   rotation outweighs moves: the recovery key is the stronger.
 //
 // An identity's key is Ed25519 or P-256 (a secure chip's: keyKinds.ts); the
-// recovery key, printed as words, Ed25519.
+// recovery key, Ed25519, kept as a line to paste (`kuraa-recovery:`, person.ts).
 //
 // What an identity's key signs (vouching for a computer's signing key, revoking
 // one) counts as the identity's while that key is its key; after a rotation,

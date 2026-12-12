@@ -70,6 +70,11 @@ export interface KeptCredential {
  */
 export interface CredentialKeeper {
   read(id: string): Promise<KeptCredential | null>;
+  /**
+   * As read, but a key store that does not answer (or is not given this host) thrown, never taken as none (0662): for
+   * what would take the credential out of your other computers too.
+   */
+  readSure(id: string): Promise<KeptCredential | null>;
   /** Kept as checked (or as taken from the store, `fromStore`), what the kind keeps beside it staying as it was. */
   keep(id: string, checked: { credential: string; account: { name: string; limits?: string } }, o?: { fromStore?: boolean }): Promise<void>;
   remove(id: string): Promise<void>;
@@ -113,14 +118,36 @@ export class PersonCredentials<T extends { credential: string }> implements Pick
     return k;
   }
 
-  private async readNow(id: string): Promise<T | null> {
+  /** What is kept for `id`, as read; but a key store that fails thrown, never taken as none (CredentialKeeper.readSure). */
+  async readSure(id: string): Promise<T | null> {
+    let text: string;
+    try {
+      text = await readFile(this.file(id), 'utf8');
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null;
+      throw e;
+    }
+    try {
+      JSON.parse(text);
+    } catch {
+      return null;
+    }
+    const v = await this.readNow(id, true);
+    this.kept.set(id, Promise.resolve(v));
+    return v;
+  }
+
+  private async readNow(id: string, sure = false): Promise<T | null> {
     const file = this.file(id);
     const v = JSON.parse(await readFile(file, 'utf8')) as T & { inKeyStore?: boolean };
     if (!v || typeof v !== 'object') return null;
     const store = keyStore;
     if (v.inKeyStore === true) {
-      // Its credential in the store: none here where there is none (no app, or another device's file).
-      if (!store) return null;
+      // Its credential in the store: none here where there is none (no app, or another device's file); not for readSure.
+      if (!store) {
+        if (sure) throw new Error(`${keyStoreName(file)} is in the system's key store, which this host is not given`);
+        return null;
+      }
       const credential = await store.get(keyStoreName(file)).catch((e: Error) => {
         logFor(file)(`the key store did not give ${keyStoreName(file)}: ${e.message}`);
         throw e;
@@ -178,6 +205,7 @@ export function plainKeeper(dir: string): CredentialKeeper {
   const store = new PersonCredentials<KeptCredential>(dir, (v) => !!v.account && typeof v.account.name === 'string');
   return {
     read: (id) => store.read(id),
+    readSure: (id) => store.readSure(id),
     keep: (id, c, o) => store.keep(id, { credential: c.credential, account: { name: c.account.name, ...(typeof c.account.limits === 'string' ? { limits: c.account.limits } : {}) }, ...(o?.fromStore ? { fromStore: true } : {}) }),
     remove: (id) => store.remove(id),
     ids: () => store.ids(),

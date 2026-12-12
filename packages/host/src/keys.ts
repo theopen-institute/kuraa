@@ -4,8 +4,7 @@
 // all (a temporary file, linked into place), so two hosts starting at once agree
 // on one key, and a file that cannot be read is never replaced: a key lost that
 // way would be a device or a computer no one recognises.
-import { randomBytes } from './crypto.js';
-import { link, mkdir, open, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { makeFolderIn, writeAtomic } from './files.js';
@@ -60,33 +59,14 @@ export function writePrivate(file: string, content: string): Promise<void> {
 export async function createOnly(file: string, content: string, o: { parents?: boolean } = {}): Promise<boolean> {
   if (o.parents === false) await makeFolderIn(dirname(file));
   else await mkdir(dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}-${randomBytes(4).toString('hex')}.tmp`;
-  // Flushed before it is linked into place (0473, L1): a key file a power cut left empty would be no key at all.
-  const fh = await open(tmp, 'wx', 0o600);
+  // Flushed before it is given its name, and its folder after (0473, L1; 0662: writeAtomic's, the one way): a key file a
+  // power cut left empty, or left out, would be no key at all.
   try {
-    await fh.chmod(0o600);
-    await fh.writeFile(content);
-    await fh.sync();
-  } finally {
-    await fh.close();
-  }
-  try {
-    await link(tmp, file);
+    await writeAtomic(file, content, { mode: 0o600, exclusive: true });
     return true;
   } catch (e) {
-    const code = (e as NodeJS.ErrnoException).code;
-    if (code === 'EEXIST') return false;
-    // A file system without hard links: created exclusively, at least.
-    if (code !== 'EPERM' && code !== 'ENOTSUP' && code !== 'ENOSYS') throw e;
-    try {
-      await writeFile(file, content, { mode: 0o600, flag: 'wx' });
-      return true;
-    } catch (e2) {
-      if ((e2 as NodeJS.ErrnoException).code === 'EEXIST') return false;
-      throw e2;
-    }
-  } finally {
-    await rm(tmp, { force: true });
+    if ((e as NodeJS.ErrnoException).code === 'EEXIST') return false;
+    throw e;
   }
 }
 

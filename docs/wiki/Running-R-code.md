@@ -158,7 +158,7 @@ their own in Settings › You › Theme, beside **Kuraa Default** (Recursive, it
 theme; on any other, which can't be changed, a theme of your own based on it, kept once you change something. The editor
 shows what the theme changes from the one it is based on, each value put back to that one's by **Reset** and all at once
 by **Reset all**; **Based on** takes another, your changes kept and the rest from it. The base is kept beside the theme,
-never in its file ([0566](../decisions/0566-a-theme-based-on-another.md)). **Open a theme file…** opens one saved as a file
+never in its file ([0566](../decisions/0566-a-theme-based-on-another.md)). **Add a theme from a file…** adds one saved as a file
 (its JSON, or a .zip with its fonts); the editor saves it as such a file too, and removes it (**Remove this theme**). It saves
 as each change is made; colours too hard to read are kept as a draft beside the theme, not in use until they can be read,
 the theme keeping the colours it could read meanwhile, and **Edit…** goes on from the draft ([0559](../decisions/0559-a-theme-too-hard-to-read-kept-as-a-draft.md)). Where your settings follow you (the desktop app,

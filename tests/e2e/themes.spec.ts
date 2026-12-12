@@ -261,7 +261,7 @@ test('a theme made in the theme editor (0212, 0405): the app shown in it as it g
     await expect.poll(() => token(page, '--accent')).toBe('#7a1f5c');
     await expect.poll(probe).toEqual({ text: '12px', corner: '6px', padding: '8px' });
 
-    // Saved as a file: what Open a theme file… takes.
+    // Saved as a file: what Add a theme from a file… takes.
     await theme.getByTestId('theme-edit').click();
     const download = page.waitForEvent('download');
     await editor.getByTestId('theme-editor-save-file').click();

@@ -46,6 +46,7 @@ const form = ref({
   accounts: false,
   accountDomains: '',
   accountsByInvitation: false,
+  accountsKeepWorkspaces: false,
   mailFrom: '',
   smtpHost: '',
   smtpPort: 587,
@@ -66,6 +67,7 @@ function fill(s: YourServerSettings) {
     accounts: s.accounts,
     accountDomains: s.accountDomains.join(', '),
     accountsByInvitation: s.accountsByInvitation,
+    accountsKeepWorkspaces: !!s.accountsKeepWorkspaces,
     mailFrom: s.mailFrom ?? '',
     smtpHost: s.smtp?.host ?? '',
     smtpPort: s.smtp?.port ?? 587,
@@ -111,6 +113,8 @@ const change = computed<YourServerSettingsChange>(() => {
   if (!fixed('accounts') && f.accounts !== s.accounts) c.accounts = f.accounts;
   if (!fixed('accountDomains') && domains(f.accountDomains).join(',') !== s.accountDomains.join(',')) c.accountDomains = domains(f.accountDomains);
   if (!fixed('accountsByInvitation') && f.accountsByInvitation !== s.accountsByInvitation) c.accountsByInvitation = f.accountsByInvitation;
+  // Not offered by a server before 0695, which says nothing of it.
+  if (s.accountsKeepWorkspaces !== undefined && !fixed('accountsKeepWorkspaces') && f.accountsKeepWorkspaces !== s.accountsKeepWorkspaces) c.accountsKeepWorkspaces = f.accountsKeepWorkspaces;
   const mailFrom = f.mailFrom.trim();
   if (!fixed('mailFrom') && mailFrom !== (s.mailFrom ?? '')) c.mailFrom = mailFrom || null;
   if (!fixed('smtp')) {
@@ -264,6 +268,10 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
           <label class="check" :title="T.byInvitationAbout">
             <input v-model="form.accountsByInvitation" type="checkbox" :disabled="locked('accountsByInvitation')" data-testid="your-server-setting-by-invitation">
             {{ T.byInvitation }}
+          </label>
+          <label v-if="settings.accountsKeepWorkspaces !== undefined" class="check" :title="T.keepWorkspacesAbout">
+            <input v-model="form.accountsKeepWorkspaces" type="checkbox" :disabled="locked('accountsKeepWorkspaces')" data-testid="your-server-setting-keep-workspaces">
+            {{ T.keepWorkspaces }}
           </label>
           <label class="field">
             <span>{{ T.accountDomains }}</span>

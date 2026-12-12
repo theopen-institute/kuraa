@@ -28,7 +28,7 @@ import { standardTypes } from '@kuraa-writer/formats';
 import { standardFormatManifests, standardFormatServices } from '@kuraa-writer/formats/host';
 import { standardLanguages } from '@kuraa-writer/language-en';
 import { nodeFeatures, nodeManifests } from '@kuraa-writer/run-components';
-import { isLoopback, keptKey, lockForProcess, processAlive, startHub, writePrivate, type KeyPair, type PeerOptions, type RunningHub } from '@kuraa-writer/host';
+import { isLoopback, keptKey, lockForProcess, processAlive, serverAdds, startHub, writePrivate, type KeyPair, type PeerOptions, type RunningHub } from '@kuraa-writer/host';
 import { Seats } from './seats.js';
 import { Paired } from './paired.js';
 import type { PeopleShown } from './people.js';
@@ -144,7 +144,7 @@ export interface WebSideOptions {
    * passkey made on its page (0643). Mail by SMTP (`--smtp`, `--mail-from`), or a test's mailer; addresses only at `domains`
    * (`--account-domains`), or any.
    */
-  accounts?: { smtp?: string; mailFrom?: string; domains?: string[]; mailer?: Mailer; /** Only those its owner invites (0642). */ byInvitation?: boolean };
+  accounts?: { smtp?: string; mailFrom?: string; domains?: string[]; mailer?: Mailer; /** Only those its owner invites (0642). */ byInvitation?: boolean; /** Their workspaces kept here too (0695). */ keepWorkspaces?: boolean };
   /** Tests: how pushes are sent, in place of Apple's service. */
   pushSender?: PushSender;
   /** Tests: how soon a seat stops unused, and its hosts' timings. */
@@ -368,8 +368,10 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
           mail = smtp;
           send = smtp.send;
         }
-        accounts = new Accounts({ file: join(data, 'accounts.json'), mail: send, serverKey: key, name, origin, domains: a.domains, ...(a.byInvitation ? { byInvitation: true } : {}), log: o.log });
-        o.log?.(`web: accounts are on${a.domains?.length ? `, for addresses at ${a.domains.join(', ')}` : ''}${a.byInvitation ? ', by invitation alone' : ''}: identities kept here, in its control`);
+        // Their workspaces kept here too (0695): said to the app with where this server listens for them.
+        const keepsAt = a.keepWorkspaces ? (await serverAdds()).addKeyPair(signing.secretKey).publicKey.toString('hex') : undefined;
+        accounts = new Accounts({ file: join(data, 'accounts.json'), mail: send, serverKey: key, name, origin, domains: a.domains, ...(a.byInvitation ? { byInvitation: true } : {}), ...(keepsAt ? { keepsAt } : {}), log: o.log });
+        o.log?.(`web: accounts are on${a.domains?.length ? `, for addresses at ${a.domains.join(', ')}` : ''}${a.byInvitation ? ', by invitation alone' : ''}${keepsAt ? ', their workspaces kept here too' : ''}: identities kept here, in its control`);
       }
       site = new Web({ accounts, push: relay, domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, seats, server: hub.hub, serverKey: key, secret: createHash('sha256').update('kuraa-web\0').update(signing.secretKey).digest(), name, release: o.version ?? null, log: o.log });
       const at = await site.start();

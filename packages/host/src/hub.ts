@@ -60,6 +60,7 @@ import { DeviceServices } from './hub-device-services.js';
 import { DeviceSettings } from './hub-device-settings.js';
 import { HubComponents } from './hub-components.js';
 import { HubPerson } from './hub-person.js';
+import { AccountServer, type WorkspaceHeld } from './hub-accountServer.js';
 import { HubPass } from './hub-pass.js';
 import { HubYours } from './hub-yours.js';
 import { gateFor, isLoopback, type RequestGate } from './origins.js';
@@ -486,6 +487,9 @@ export class Hub {
   /** Your settings key, from one computer of yours to another (0454). */
   private settingsKeys: SettingsKeys | null = null;
   private yoursTimer: ReturnType<typeof setInterval> | undefined;
+  /** The server keeping your identity kept among your servers and handed your workspaces (0695), hourly. */
+  private accountTimer: ReturnType<typeof setInterval> | undefined;
+  private readonly accountServer: AccountServer;
   private readonly errors = new Map<string, string>();
   /** Those not open as a newer Kuraa wrote what they need (0644), by id. */
   private readonly newer = new Set<string>();
@@ -565,6 +569,15 @@ export class Hub {
     this.person = new HubPerson({
       o, personFile: this.personFile, keys: this.keys, hosts: this.hosts, you: () => this.you, settingsKeys: () => this.settingsKeys, servers: () => this.servers,
       peerOptions: () => this.peerOptions(), opaque: () => this.opaque, deviceName: () => this.deviceName(), rootFollowsPerson: () => this.rootFollowsPerson(), log: (m) => this.log(m),
+      accountServer: () => void this.accountServer.run(),
+    });
+    this.accountServer = new AccountServer({
+      personFile: this.personFile,
+      servers: () => (this.closing ? null : this.servers),
+      personId: async () => (await this.keys.readPerson())?.id ?? null,
+      workspaces: (me) => this.workspacesHeld(me),
+      give: (serverKey, entry) => this.giveToServer(serverKey, entry),
+      log: (m) => this.log(m),
     });
     this.components = new HubComponents({
       o, serial: this.serial, mayOwn: () => this.mayOwn(), runsHere: (id) => this.device.runsHere(id), reconfigure: () => this.reconfigure(), settingsView: () => this.settingsView(), log: (m) => this.log(m),
@@ -869,7 +882,18 @@ export class Hub {
       // A new secret, a new name, you taken out: said within minutes, without waiting for anything else to change.
       this.yoursTimer = setInterval(() => void this.yours?.note(), 5 * 60_000);
       this.yoursTimer.unref?.();
-      if (!this.newerData) void this.you.start().then(() => this.person.nameIdentity()).catch((e: Error) => this.youFailed(e));
+      // The server keeping your identity (0695): a minute after your settings open, its workspaces open by then; hourly after.
+      if (!this.o.server) {
+        this.accountTimer = setInterval(() => void this.accountServer.run(), 60 * 60_000);
+        this.accountTimer.unref?.();
+      }
+      if (!this.newerData) {
+        void this.you.start().then(() => {
+          this.person.nameIdentity();
+          // The server keeping your identity (0695), once your workspaces have had a minute to open and sync.
+          if (!this.o.server) setTimeout(() => void this.accountServer.run(), 60_000).unref?.();
+        }).catch((e: Error) => this.youFailed(e));
+      }
     }
     // An identity line pasted for a request (0454), held for it alone, as it is passed on to a workspace's host too.
     // Or your identity's key lent by the server keeping it, for your passkey used on its page (0611, 0643).
@@ -1709,6 +1733,27 @@ export class Hub {
     return out;
   }
 
+  /**
+   * The workspaces here that sync, as `me` is in them (0695: handed to the server keeping your identity): whether you own
+   * each (its policy founded, you its owner), and the servers in it.
+   */
+  private async workspacesHeld(me: string): Promise<WorkspaceHeld[]> {
+    await this.opened();
+    const out: WorkspaceHeld[] = [];
+    for (const e of this.entries) {
+      const node = this.hosts.get(e.id)?.host.peers?.node;
+      if (!node || e.removedAt) continue;
+      try {
+        const [{ policy }, ws] = await Promise.all([node.policy(), node.identity.workspace()]);
+        if (!ws) continue;
+        out.push({ entry: e.id, id: ws.id, name: e.name, owned: policy.founded && policy.isOwner(me), servers: policy.servers });
+      } catch (err) {
+        this.log(`[${e.id}] not read for the server keeping your identity: ${(err as Error).message}`);
+      }
+    }
+    return out;
+  }
+
   /** Whether any workspace this hub holds has blocked a signing key (a drop, 0072): a seat's, cut off (0170). */
   async keyDropped(key: string): Promise<boolean> {
     for (const e of this.entries) {
@@ -2352,6 +2397,7 @@ export class Hub {
     this.components.close();
     this.o.server?.stop();
     clearInterval(this.yoursTimer);
+    clearInterval(this.accountTimer);
     this.settingsKeys?.close();
     const closed =new Promise<void>((r) => (this.server ? this.server.close(() => r()) : r()));
     this.server?.closeAllConnections();

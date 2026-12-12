@@ -43,6 +43,11 @@ export interface PersonScope {
   youJoin(source: YouSource): Promise<void>;
   /** What this device is called (its hub's name for it), for a request to be vouched for (0454). */
   deviceName(): Promise<string>;
+  /**
+   * The server keeping your identity kept among your servers, where it keeps your workspaces too, and handed those you
+   * own (0695), in the background. None on a host on its own, which keeps no servers of yours.
+   */
+  accountServer?(): void;
 }
 
 /** What a host on its own is, to act for its person in its own workspace alone. */

@@ -52,6 +52,9 @@ const LOG_MOST = 200;
 const YOU_MOST = 64 * 1024;
 export const HEX64 = /^[0-9a-f]{64}$/;
 
+/** An account's identity's key, its public half (hex): what its secret half, kept here, signs with. */
+const identityKeyOf = (a: Account): string => Buffer.from(a.key, 'hex').subarray(32).toString('hex');
+
 /** Why a request was refused: an HTTP status, and what to say. */
 export class AccountRefused extends Error {
   constructor(readonly status: number, message: string, readonly more: Record<string, unknown> = {}) {
@@ -181,6 +184,11 @@ export interface AccountsOptions {
   domains?: string[];
   /** Accounts made only by those its owner invited (0642: `--accounts-by-invitation`, or set from the app). */
   byInvitation?: boolean;
+  /**
+   * The workspaces of the people with accounts kept here too (0695: `--accounts-keep-workspaces`, or set from the app):
+   * the DHT key the server listens on for them, said to the app (`offered`) so it hands them there.
+   */
+  keepsAt?: string;
   log?: (m: string) => void;
   now?: () => number;
 }
@@ -297,8 +305,29 @@ export class Accounts {
   }
 
   /** What the server tells the app and its page of its accounts (in `/auth/api/info`). */
-  get offered(): { domains: string[] | null; byInvitation: boolean; passkeys: true } {
-    return { domains: this.domains, byInvitation: !!this.o.byInvitation, passkeys: true };
+  get offered(): { domains: string[] | null; byInvitation: boolean; passkeys: true; keeps?: { at: string } } {
+    return { domains: this.domains, byInvitation: !!this.o.byInvitation, passkeys: true, ...(this.o.keepsAt ? { keeps: { at: this.o.keepsAt } } : {}) };
+  }
+
+  /** Whether the server keeps an account for an identity. */
+  async holds(person: string): Promise<boolean> {
+    return !!(await this.ofPerson(person));
+  }
+
+  /** Whether its account's people have their workspaces kept here too (0695). */
+  get keepsWorkspaces(): boolean {
+    return !!this.o.keepsAt;
+  }
+
+  /**
+   * Whether a signing key is an account's person's here (0695): their identity's present key, or a device of theirs this
+   * server vouched for (or a move here named). False where the server keeps no account for the identity.
+   */
+  async keyOf(person: string, key: string): Promise<boolean> {
+    const a = await this.ofPerson(person);
+    if (!a || !HEX64.test(key)) return false;
+    if (a.devices.some((d) => d.key === key)) return true;
+    return identityKeyOf(a) === key;
   }
 
   /** Whether an address has an account. */

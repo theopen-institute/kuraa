@@ -41,6 +41,8 @@ export interface YourServer {
   role: 'owner' | 'admin' | null;
   /** Your identity was recovered since you last looked at its owner and admins (0473 M9): look again. */
   recovered?: boolean;
+  /** It keeps your identity, and the workspaces you own (0695): handed them with no role there. */
+  account?: boolean;
 }
 
 /**
@@ -98,7 +100,7 @@ export interface YourServerStatus {
 }
 
 /** What a server's owner may set from the app (0638). */
-export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'accountsByInvitation' | 'mailFrom' | 'smtp' | 'seatBackups' | 'seatCredentials' | 'keepRemovedDays' | 'autoUpdate';
+export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'accountsByInvitation' | 'accountsKeepWorkspaces' | 'mailFrom' | 'smtp' | 'seatBackups' | 'seatCredentials' | 'keepRemovedDays' | 'autoUpdate';
 
 /** A server's settings as its owner and admins are shown them (0638): its SMTP password never, only whether it has one. */
 export interface YourServerSettings {
@@ -106,6 +108,8 @@ export interface YourServerSettings {
   accounts: boolean;
   accountDomains: string[];
   accountsByInvitation: boolean;
+  /** The workspaces of the people with accounts here kept here too (0695); none from a server before it. */
+  accountsKeepWorkspaces?: boolean;
   mailFrom: string | null;
   smtp: { host: string; port: number; user: string; secure: boolean; password: boolean } | null;
   seatBackups: boolean;
@@ -132,6 +136,7 @@ export interface YourServerSettingsChange {
   accounts?: boolean;
   accountDomains?: string[];
   accountsByInvitation?: boolean;
+  accountsKeepWorkspaces?: boolean;
   mailFrom?: string | null;
   smtp?: { host: string; port: number; user: string; password?: string; secure?: boolean } | null;
   seatBackups?: boolean;

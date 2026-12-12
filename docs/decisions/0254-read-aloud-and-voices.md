@@ -131,10 +131,9 @@ gives only words (Cartesia, Inworld) matches them in its own component.
 
 ## Not decided
 
-- **A click while reading, in a document that can be written in.** Proposed: a click moves the
-  reading *and* the cursor, so it is also an ordinary click. Alternatives: the reading moves only
-  on a click in its shaded sentence, or only in a reading mode where the document can't be
-  changed.
+- ~~**A click while reading, in a document that can be written in.**~~ Decided by
+  [0692](0692-the-cursor-and-the-reading-apart.md): a click puts the cursor only; ⌥-click, Read from the cursor (the
+  player) and Read from here (beside a selection) move the reading.
 - ~~**Kokoro's pronunciation.**~~ Decided (*Step 2, as built*): misaki's, built in (misaki-js), and espeak as
   an optional download for Kokoro's other languages. kokoro-js reached it through an espeak-ng build, the
   `phonemizer` package, labelled Apache-2.0 though espeak-ng is GPL-3.0.
@@ -204,7 +203,8 @@ The reader in the editor, with the system's voices: `@kuraa/read-aloud`, a featu
   ends after the document changed is followed by the passages found again from where it ended, in the document as it
   is then.
 - **A click** on a word while reading moves the reading there and puts the cursor there too, as the record
-  proposed; it was not asked again. Within the passage being said, a system voice's audio jumps there at once;
+  proposed; it was not asked again. (Changed by [0692](0692-the-cursor-and-the-reading-apart.md): in a document a click
+  puts the cursor only, and ⌥-click moves the reading.) Within the passage being said, a system voice's audio jumps there at once;
   elsewhere the reading begins anew from the word.
 - **The player**, at the page's foot while reading: a sentence back (to this one's start, once past its first word)
   and forward, pause and go on, speed (0.75× to 3×), the voice, and stop. **Back to the reading** shows once the page

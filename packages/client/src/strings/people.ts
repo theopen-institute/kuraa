@@ -350,6 +350,8 @@ export const peopleStrings = {
     continues: (name: string) => `continues ${name}`,
     continuesTitle: 'They lost their identity and made a new one; an admin gave this one the place the old one had.',
     continuesSomeone: 'someone who left',
+    /** A lost identity's name where what it made is shown (0689): comments, annotations, coding. */
+    continuedAs: (was: string, now: string) => (was === now ? `${was} (before)` : `${was} (now ${now})`),
     /** Giving a new identity the place of someone who lost theirs (0686), on the new one's page. */
     takesPlace: 'Lost identity',
     takesPlaceAbout: (name: string) => `If ${name} is someone here who lost their identity and made a new one, give this one their place: their groups, roles, and what they could read and change. The old identity is taken out.`,
@@ -358,7 +360,20 @@ export const peopleStrings = {
     takesPlaceButton: 'Give their place…',
     takesPlaceAsk: (next: string, lost: string) =>
       `Give ${next} the place of ${lost}? Do this only once you are sure ${next} is ${lost} — ask them something only they would know, or check with them in person. ${lost}’s old identity is taken out of the workspace with every computer of theirs, and what they made here stays theirs.`,
-    takesPlaceLeft: (n: number) => `Done. ${n === 1 ? 'One space' : `${n} spaces`} they read can only have readers added by ${n === 1 ? 'its' : 'their'} maker or the owner: ask them to add the new identity.`,
+    /** A new identity saying whom it was (0689): beside its name, on its page, and on your own. */
+    claimsTag: (name: string) => `says they were ${name}`,
+    claimsTitle: 'They say they lost their identity and made this one. An admin who is sure of it gives them the old one’s place, on their page.',
+    claimSays: (next: string, lost: string) => `${next} says they are ${lost}. Make sure it is them before you give their place.`,
+    claimAbout: 'If you were someone here before and lost that identity, say who. An admin who is sure it is you can then give you their place: their groups, roles, and what they could read and change.',
+    claimed: (lost: string) => `You said you were ${lost}. An admin who is sure it is you gives you their place; until then you can say someone else.`,
+    claimOf: 'You were',
+    claimSummary: 'Lost an identity you had here?',
+    claimButton: 'Ask for their place…',
+    claimAsk: (lost: string) => `Say that you are ${lost}, who lost their identity? Every admin here sees it. Tell one how to be sure it is you: they decide.`,
+    claimDone: (lost: string) => `Done. The admins see that you say you are ${lost}.`,
+    takesPlaceLeft: (n: number) => `Done. ${n === 1 ? 'One space' : `${n} spaces`} they read can only be changed by ${n === 1 ? 'its' : 'their'} maker or the owner: the new identity is added as soon as one of their computers is next online.`,
+    /** The workspace founded again by someone who has left it, in the place of its owner who lost their identity (0689). */
+    foundedElsewhere: (by: string | null, owner: string | null) => `${by ?? 'Someone'} founded this workspace again, in the place of ${owner ?? 'its owner'}, who lost their identity. Ask ${by ? 'them' : 'whoever did'} for a link: opening it continues your copy there, with your place given back.`,
     removals: 'Recent removals',
     removal: (kind: 'person' | 'computer' | 'server' | 'server-out', who: string, by: string | null) => (kind === 'person' ? `${who} removed` : kind === 'server-out' ? `The server ${who} removed` : kind === 'server' ? `The server ${who}’s access blocked` : `A computer of ${who}’s blocked`) + (by ? ` by ${by}` : ''),
 

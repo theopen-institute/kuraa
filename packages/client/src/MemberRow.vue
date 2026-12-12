@@ -27,6 +27,7 @@ const behindLong = () => {
     <span v-if="m.kind === 'person' && m.p.tag" class="device-tag id-tag" :title="S.people.tagTitle" :data-testid="`id-tag:${m.p.tag}`">{{ m.p.tag }}</span>
     <span class="device-tag" :data-testid="`role:${name()}`">{{ kindWord(m) }}</span>
     <span v-if="m.kind === 'person' && m.p.formerly" class="device-tag" :title="S.people.formerlyTitle" :data-testid="`formerly:${name()}`">{{ S.people.formerly(m.p.formerly) }}</span>
+    <span v-if="m.kind === 'person' && m.p.claims && !m.p.continues" class="device-tag" :title="S.people.claimsTitle" :data-testid="`claims:${name()}`">{{ S.people.claimsTag(m.p.claims.name ?? S.people.continuesSomeone) }}</span>
     <span v-if="m.kind === 'person' && m.p.continues" class="device-tag" :title="S.people.continuesTitle" :data-testid="`continues:${name()}`">{{ S.people.continues(m.p.continues.name ?? S.people.continuesSomeone) }}</span>
     <span v-if="m.kind === 'server' && releaseOf(memberDevices(info, m))" class="device-tag" :title="S.devices.releaseTitle(releaseOf(memberDevices(info, m))!)" :data-testid="`release-of:${name()}`">{{ releaseOf(memberDevices(info, m)) }}</span>
     <span v-if="kuraaOf(memberDevices(info, m))" class="device-tag warn" :title="kuraaOf(memberDevices(info, m)) === 'newer' ? S.devices.newerTitle : S.devices.olderTitle">{{ kuraaOf(memberDevices(info, m)) === 'newer' ? S.devices.newer : S.devices.older }}</span>

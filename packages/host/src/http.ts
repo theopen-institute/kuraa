@@ -1442,6 +1442,12 @@ const peerRoutes: Route[] = [
     const { spacesLeft } = await allowed(() => peers.recognise(lost, params[0]!));
     send(res, 200, { ...(await peers.people()), spacesLeft });
   }),
+  // Someone saying they are another here who lost their identity (0689): for an admin to give them that place.
+  route('POST', /^\/api\/peers\/people\/([0-9a-f]{64})\/claim$/, async ({ host, res, params }) => {
+    const peers = await host.peersForInvites();
+    await allowed(() => peers.claim(params[0]!));
+    send(res, 200, await peers.people());
+  }),
   // `closeLinks` (0676): every invite link still open closed too, not only those they joined by.
   route('DELETE', /^\/api\/peers\/people\/([0-9a-f]{64})$/, async ({ host, req, res, params }) => {
     const peers = await host.peersForInvites();

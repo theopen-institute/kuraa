@@ -300,6 +300,8 @@ export class Peers {
       void this.members.leftHere().catch((e: Error) => this.host.log(`someone left: ${e.message}`));
       // Founded again here (0688): those who have come given back their places.
       void this.members.giveBackPlaces().catch((e: Error) => this.host.log(`giving back places: ${e.message}`));
+      // Someone's new identity (0686): the spaces this person may change carried over to it (0689).
+      void this.members.carryOverSpaces().catch((e: Error) => this.host.log(`carrying over spaces: ${e.message}`));
     },
     // A device lost or stolen (0454): the hub says it in each workspace of yours, else this one makes its secret anew.
     lost: (r) => {
@@ -756,9 +758,19 @@ export class Peers {
     return this.members.startAfresh();
   }
 
+  /** Say this person is someone here who lost their identity (0689: continuity.ts). */
+  claim(lost: string): Promise<void> {
+    return this.members.claim(lost);
+  }
+
   /** Founding the workspace again (0688: foundAgain.ts, Host.foundAgain). */
   founding(): Promise<Founding> {
     return this.members.founding();
+  }
+
+  /** Said where it is founded again from, before leaving it (0689). */
+  announceFounding(f: Founding): Promise<void> {
+    return this.members.announceFounding(f);
   }
 
   foundAgain(f: Founding): Promise<void> {

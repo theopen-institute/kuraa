@@ -9,7 +9,7 @@
 // goes astray: its access is blocked, beside removing it. Neither is offered in the list, where a
 // click is easily made. One of your own computers is not blocked but removed (0433), by the dialog Settings › You
 // uses: asked, named, and able to come back by signing in again on it.
-import { computed, ref, shallowRef } from 'vue';
+import { computed, ref, shallowRef, watch } from 'vue';
 import type { HostApi } from './api.js';
 import { askConfirm, askConfirmChecked, askText } from './ask.js';
 import { S } from './strings.js';
@@ -135,6 +135,26 @@ const placesOf = computed<{ id: string; name: string }[]>(() => {
     .map((p) => ({ id: p.id, name: nameOf(p) }));
 });
 const lostChosen = ref('');
+// Whom they say they were (0689), chosen already where you may give it: you still decide.
+watch(() => (m.value?.kind === 'person' ? m.value.p.claims?.id : undefined), (id) => {
+  if (id && !lostChosen.value && placesOf.value.some((p) => p.id === id)) lostChosen.value = id;
+}, { immediate: true });
+
+/** Whom you may say you were (0689), on your own page: others here, not the owner (founded again instead). */
+const claimsOf = computed<{ id: string; name: string }[]>(() => {
+  const x = i.value;
+  if (!x || m.value?.kind !== 'person' || !m.value.p.you || !x.people?.founded || x.removed) return [];
+  return (x.people.people ?? []).filter((p) => !p.you && p.role !== 'owner').map((p) => ({ id: p.id, name: nameOf(p) }));
+});
+const claimChosen = ref('');
+async function claimPlace() {
+  const lost = claimsOf.value.find((p) => p.id === claimChosen.value);
+  if (!lost || !(await askConfirm(S.people.claimAsk(lost.name), S.people.claimButton.replace(/…$/, '')))) return;
+  note.value = null;
+  await act(() => props.api.claim(lost.id));
+  claimChosen.value = '';
+  if (!error.value) note.value = S.people.claimDone(lost.name);
+}
 async function takePlace() {
   if (m.value?.kind !== 'person') return;
   const next = m.value.p;
@@ -226,6 +246,7 @@ async function rename(current: string) {
       <div v-if="placesOf.length" class="member-place" data-testid="member-place">
         <h4 class="menu-subhead">{{ S.people.takesPlace }}</h4>
         <p class="menu-facts">{{ S.people.takesPlaceAbout(m.kind === 'person' ? nameOf(m.p) : '') }}</p>
+        <p v-if="m.kind === 'person' && m.p.claims" class="menu-facts" data-testid="member-claims">{{ S.people.claimSays(nameOf(m.p), m.p.claims.name ?? S.people.continuesSomeone) }}</p>
         <div class="member-place-row">
           <select v-model="lostChosen" :aria-label="S.people.takesPlaceOf" :disabled="busy" data-testid="member-place-lost">
             <option value="" disabled>{{ S.people.takesPlaceChoose }}</option>
@@ -234,6 +255,19 @@ async function rename(current: string) {
           <button type="button" :disabled="busy || !lostChosen" data-testid="member-place-give" @click="takePlace">{{ S.people.takesPlaceButton }}</button>
         </div>
       </div>
+
+      <!-- Your own new identity, if you lost one (0689): say whom you were, for an admin to give you that place. -->
+      <details v-if="claimsOf.length" class="member-place" data-testid="member-claim" :open="m.kind === 'person' && !!m.p.claims">
+        <summary class="menu-subhead">{{ S.people.claimSummary }}</summary>
+        <p class="menu-facts">{{ m.kind === 'person' && m.p.claims ? S.people.claimed(m.p.claims.name ?? S.people.continuesSomeone) : S.people.claimAbout }}</p>
+        <div class="member-place-row">
+          <select v-model="claimChosen" :aria-label="S.people.claimOf" :disabled="busy" data-testid="member-claim-lost">
+            <option value="" disabled>{{ S.people.takesPlaceChoose }}</option>
+            <option v-for="p in claimsOf" :key="p.id" :value="p.id">{{ p.name }}</option>
+          </select>
+          <button type="button" :disabled="busy || !claimChosen" data-testid="member-claim-ask" @click="claimPlace">{{ S.people.claimButton }}</button>
+        </div>
+      </details>
 
       <div v-if="mayRemove || mayBlockServer" class="member-remove">
         <template v-if="mayRemove">

@@ -6,7 +6,8 @@
 import { signedList, signedText } from '@kuraa-writer/kernel/signed';
 import { hashing } from '../crypto.js';
 import crypto from 'hypercore-crypto';
-import { linkProofMessage, type JoinRole } from './policyOps.js';
+import { linkHolderMessage, linkProofMessage, type JoinRole } from './policyOps.js';
+import type { KeyPair } from '../keys.js';
 import type { Member } from './config.js';
 import { isHexKey, isSignature } from './shapes.js';
 
@@ -116,6 +117,22 @@ export function linkProven(l: InviteLink, signer: unknown, proof: unknown): bool
   if (!l.grant?.linkKey) return true;
   if (!isHexKey(signer) || !isSignature(proof)) return false;
   return crypto.verify(linkProofMessage(l.workspace.id, l.id, signer), Buffer.from(proof, 'hex'), Buffer.from(l.grant.linkKey, 'hex'));
+}
+
+/** The signing key's word (0654) that the link is shown from `device` (this device's key), for a hello: null where the link has no key. */
+export function holderProofFor(l: InviteLink, signing: KeyPair, device: string): string | null {
+  if (!l.grant?.linkKey) return null;
+  return crypto.sign(linkHolderMessage(l.workspace.id, l.id, signing.publicKey.toString('hex'), device), signing.secretKey).toString('hex');
+}
+
+/**
+ * Whether the device on a connection (`device`, the key the connection proved) is the one its signing key joins from
+ * (0654): that key's word for it. Links without a key: yes, as linkProven.
+ */
+export function holderProven(l: InviteLink, signer: unknown, device: string, proof: unknown): boolean {
+  if (!l.grant?.linkKey) return true;
+  if (!isHexKey(signer) || !isHexKey(device) || !isSignature(proof)) return false;
+  return crypto.verify(linkHolderMessage(l.workspace.id, l.id, signer, device), Buffer.from(proof, 'hex'), Buffer.from(signer, 'hex'));
 }
 
 /** Ways into a workspace besides the DHT, as an invite link carries them. */

@@ -60,6 +60,7 @@ const hello = z.looseObject({
   proof: z.array(z.unknown()).optional(),
   signer: z.string().optional(),
   linkProof: z.string().optional(),
+  holderProof: z.string().optional(),
 });
 
 const welcome = z.looseObject({

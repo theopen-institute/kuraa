@@ -30,8 +30,9 @@ pub fn platform_report() -> Value {
     if spelling::offered() {
         report.insert("spelling".into(), json!("1.0"));
     }
+    // 1.1: the app's own player too (0695), where it has one.
     if speech::offered() {
-        report.insert("speech".into(), json!("1.0"));
+        report.insert("speech".into(), json!(if crate::player::offered() { "1.1" } else { "1.0" }));
     }
     // The app's menu bar, on every system it runs on (0369, step 4): Kuraa's items in it, beside the app's own.
     report.insert("menuBar".into(), json!("1.1"));
@@ -337,6 +338,31 @@ pub async fn system_speak(app: AppHandle, webview: Webview, voice: String, text:
     static RENDERING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
     let _turn = RENDERING.lock().await;
     tauri::async_runtime::spawn_blocking(move || speech::speak(&voice, &text)).await.map_err(|e| e.to_string())?
+}
+
+/// A reading started in the app's own player (0695: `{ id, voice?, passages, passage, at, rate, title }`), the one
+/// before stopped. Its events go to the page that started it, as the platform's `speech` `reading`.
+#[tauri::command]
+pub fn speech_read(app: AppHandle, webview: Webview, reading: Value) -> Result<(), String> {
+    only(&app, &webview, ANY)?;
+    let start = crate::player::Start::from_json(&reading)?;
+    crate::player::read(start, crate::player::teller(webview))
+}
+
+/// A passage the page rendered for a reading of the player's (0695), or why it could not.
+#[tauri::command]
+pub fn speech_give(app: AppHandle, webview: Webview, reading: String, passage: usize, said: Option<Value>, failed: Option<String>) -> Result<(), String> {
+    only(&app, &webview, ANY)?;
+    crate::player::give(&reading, passage, said.as_ref().ok_or_else(|| failed.unwrap_or_else(|| "The passage could not be said.".into())));
+    Ok(())
+}
+
+/// The page's word on a reading of the player's (0695): pause, resume, stop, rate, seek, quiet.
+#[tauri::command]
+pub fn speech_control(app: AppHandle, webview: Webview, reading: String, what: String, value: Option<Value>) -> Result<(), String> {
+    only(&app, &webview, ANY)?;
+    crate::player::control(&reading, &what, &value.unwrap_or(Value::Null));
+    Ok(())
 }
 
 /// The updates window's page has loaded: what to show.

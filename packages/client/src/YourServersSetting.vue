@@ -179,6 +179,10 @@ function setNew(s: YourServer, on: boolean) {
   void act(async () => void (await props.hub.setYourServer(s.key, { newWorkspaces: on })));
 }
 
+/** Its role there; or, with none, that it keeps your identity (0697), else that it counts you no longer. */
+const roleTag = (s: YourServer) => (!s.role && s.account ? S.yourServers.account : S.yourServers.role(s.role));
+const roleTitle = (s: YourServer) => (s.role ? undefined : s.account ? S.yourServers.accountAbout : S.yourServers.noRoleAbout);
+
 /** Removed: back to the list, where what was done is said. */
 async function remove(s: YourServer) {
   if (!(await askConfirm(S.yourServers.removeAsk(s.name, s.role), S.yourServers.remove.replace(/…$/, ''), true))) return;
@@ -269,17 +273,18 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
       <section class="settings-part your-server-part">
         <div class="your-server-facts">
           <span class="your-server-label">{{ S.people.role }}</span>
-          <span class="device-tag" :title="shown.role ? undefined : S.yourServers.noRoleAbout" :data-testid="`your-server-role:${shown.key}`">{{ S.yourServers.role(shown.role) }}</span>
+          <span class="device-tag" :title="roleTitle(shown)" :data-testid="`your-server-role:${shown.key}`">{{ roleTag(shown) }}</span>
           <span :class="['device-dot', 'your-server-dot', dot(shown.key).class]" aria-hidden="true" :data-testid="`your-server-status:${shown.key}`" :data-status="dot(shown.key).class" />
           <span class="your-server-state" data-testid="your-server-state">{{ dot(shown.key).label }}</span>
           <button v-if="rechecking[shown.key]" type="button" disabled aria-busy="true" :data-testid="`your-server-check:${shown.key}`">{{ S.yourServers.checkingAgain }}</button>
           <button v-else-if="unreached(shown.key)" type="button" :disabled="busy" :data-testid="`your-server-check:${shown.key}`" @click="checkAgain(shown.key)">{{ S.yourServers.checkAgain }}</button>
         </div>
-        <p v-if="!shown.role" class="menu-facts warn" data-testid="your-server-no-role">{{ S.yourServers.noRoleAbout }}</p>
+        <p v-if="!shown.role && !shown.account" class="menu-facts warn" data-testid="your-server-no-role">{{ S.yourServers.noRoleAbout }}</p>
+        <p v-if="!shown.role && shown.account" class="menu-facts" :data-testid="`your-server-account:${shown.key}`">{{ S.yourServers.accountAbout }}</p>
         <p v-if="shown.recovered" class="menu-facts warn" :data-testid="`your-server-recovered:${shown.key}`">{{ shown.role ? S.yourServers.recoveredAbout : S.yourServers.recoveredNoRole }}</p>
         <label class="check your-server-new">
           <input type="checkbox" :checked="shown.newWorkspaces" :disabled="busy" :data-testid="`your-server-new:${shown.key}`" @change="setNew(shown, ($event.target as HTMLInputElement).checked)">
-          <span>{{ S.yourServers.newWorkspaces }} <span class="muted">{{ S.yourServers.newWorkspacesAbout(shown.name) }}</span></span>
+          <span>{{ S.yourServers.newWorkspaces }} <span class="muted">{{ shown.account ? S.yourServers.newWorkspacesAccount : S.yourServers.newWorkspacesAbout(shown.name) }}</span></span>
         </label>
 
         <!-- Its owner and admins (0451), asked of it as the view opened. -->
@@ -315,8 +320,9 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
         <p v-if="said" class="muted" role="status" data-testid="your-servers-said">{{ said }}</p>
         <ErrorBanner v-if="error" :error="error" inline />
         <div class="your-server-remove">
-          <button type="button" class="danger" :disabled="busy" :data-testid="`your-server-remove:${shown.key}`" @click="remove(shown)">{{ S.yourServers.remove }}</button>
-          <span class="menu-facts">{{ S.yourServers.removeAbout }}</span>
+          <span v-if="shown.account && !shown.role" class="menu-facts" :data-testid="`your-server-account-stays:${shown.key}`">{{ S.yourServers.accountRemoveAbout }}</span>
+          <button v-else type="button" class="danger" :disabled="busy" :data-testid="`your-server-remove:${shown.key}`" @click="remove(shown)">{{ S.yourServers.remove }}</button>
+          <span v-if="!shown.account || shown.role" class="menu-facts">{{ S.yourServers.removeAbout }}</span>
         </div>
       </section>
     </div>
@@ -332,7 +338,7 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
               <span class="your-server-row-dot" :title="dot(s.key).label"><span :class="['device-dot', dot(s.key).class]" role="img" :aria-label="dot(s.key).label" :data-testid="`your-server-dot:${s.key}`" :data-status="dot(s.key).class" /></span>
               <span class="device-who">{{ s.name }}</span>
               <span v-if="keyStart(s)" class="device-tag" :title="S.yourServers.keyStartTitle(keyStart(s)!)" :data-testid="`your-server-key:${s.key}`">{{ keyStart(s) }}</span>
-              <span class="device-tag" :title="s.role ? undefined : S.yourServers.noRoleAbout" :data-testid="`your-server-row-role:${s.key}`">{{ S.yourServers.role(s.role) }}</span>
+              <span class="device-tag" :title="roleTitle(s)" :data-testid="`your-server-row-role:${s.key}`">{{ roleTag(s) }}</span>
               <span v-if="release(s.key)" class="device-tag" :title="S.yourServers.releaseTitle(release(s.key)!)">{{ release(s.key) }}</span>
               <span v-if="unreached(s.key)" class="device-tag warn" :title="dot(s.key).label" :data-testid="`your-server-unreached:${s.key}`">{{ S.yourServers.notReached }}</span>
               <span v-if="s.recovered" class="device-tag warn" :title="s.role ? S.yourServers.recoveredAbout : S.yourServers.recoveredNoRole">{{ S.yourServers.recovered }}</span>

@@ -203,3 +203,62 @@ test('a person’s feature set otherwise for one workspace or on this device, on
     await hub.close();
   }
 });
+
+test('formatting as you type set otherwise for one workspace or on this device, on its format’s page; the list’s switch sets it everywhere again (0662)', async ({ page }) => {
+  const hub = await ownHub({ workspace: false });
+  try {
+    const w = await hub.hub.create('Notes');
+    writeFileSync(join(w.path!, 'notes.md'), 'Plain text here.\n');
+    await page.goto(`${hub.url}/?token=${hub.token}&name=Owner`);
+    await page.getByTestId('file:notes.md').click();
+    const editor = page.getByTestId('editor');
+    await expect(editor).toContainText('Plain text here.');
+    const typeAtEnd = async (text: string) => {
+      await editor.locator('p', { hasText: 'Plain text here.' }).click();
+      await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowRight' : 'End');
+      await page.keyboard.type(text);
+    };
+
+    // Off in Notes, on its format's page: what is typed stays as typed; your default, the list's switch, mixed.
+    await openComponents(page);
+    await page.getByTestId('open-component-pandoc-markdown').click();
+    const markdown = page.getByTestId('component-page:pandoc-markdown');
+    await expect(markdown.getByTestId('page-level-editing').locator('input')).toBeChecked();
+    const inNotes = markdown.getByTestId('exception-in-pandoc-markdown').locator('select');
+    await inNotes.selectOption('off');
+    await expect(markdown.getByTestId('page-level-editing').locator('input')).toHaveJSProperty('indeterminate', true);
+    await page.getByTestId('subpanel-back').click();
+    const list = page.getByTestId('editor-pandoc-markdown');
+    await expect(list).toBeChecked();
+    await expect(list).toHaveJSProperty('indeterminate', true);
+    await page.keyboard.press('Escape');
+    await typeAtEnd(' **as typed** ');
+    await expect(editor).toContainText('**as typed**');
+    await expect(editor.locator('strong')).toHaveCount(0);
+
+    // The list's switch sets it the same everywhere: the exception given up.
+    await openComponents(page);
+    await list.uncheck();
+    await list.check();
+    await expect(list).toHaveJSProperty('indeterminate', false);
+    await page.getByTestId('open-component-pandoc-markdown').click();
+    await expect(inNotes).toHaveValue('default');
+
+    // Off on this device: before the workspace's.
+    const here = markdown.getByTestId('exception-here-pandoc-markdown').locator('select');
+    await inNotes.selectOption('on');
+    await here.selectOption('off');
+    await page.keyboard.press('Escape');
+    await typeAtEnd(' **still typed** ');
+    await expect(editor).toContainText('**still typed**');
+    // Back to the default here: formatting as you type again.
+    await openComponents(page);
+    await page.getByTestId('open-component-pandoc-markdown').click();
+    await here.selectOption('default');
+    await page.keyboard.press('Escape');
+    await typeAtEnd(' **bold** ');
+    await expect(editor.locator('strong')).toHaveText('bold');
+  } finally {
+    await hub.close();
+  }
+});

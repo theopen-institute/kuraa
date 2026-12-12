@@ -123,6 +123,8 @@ const props = defineProps<{
   setPersonFeature?: (id: string, on: boolean) => void;
   /** A person's features set otherwise for a workspace or this device (0657), on each feature's page. */
   personExceptions?: PersonExceptionsView | null;
+  /** Formatting as you type set otherwise for a workspace or this device (0662), on each format's page. */
+  formatExceptions?: PersonExceptionsView | null;
   setDeviceFeature?: (id: string, on: boolean) => Promise<void>;
   /** The components' theme editors (0212), for Settings › You › Theme: a workspace open or none. */
   themeEditors?: { id: string; panel: ThemeEditorPanel }[];
@@ -416,6 +418,7 @@ function onEscape() {
             :feature-choices="featureChoices ?? { person: {}, device: {} }"
             :set-person-feature="setPersonFeature ?? (() => undefined)"
             :exceptions="personExceptions ?? null"
+            :format-exceptions="formatExceptions ?? null"
             :set-device-feature="setDeviceFeature"
             :turn-feature="turnFeature ?? (async () => undefined)"
             :editors="editors"

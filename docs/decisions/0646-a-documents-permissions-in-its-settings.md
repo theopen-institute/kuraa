@@ -5,7 +5,7 @@
 > ([0064](0064-four-kinds-of-settings.md)). What the dialog does, and who may change what
 > ([0066](0066-permissions-without-a-centre.md)), are as there.
 
-**Status: asked for by the owner (2026-12-11); built.** The owner: *"Move "Permissions..." out of the document ...
+**Status: asked for by the owner (2026-12-11); built; its place in Settings › Document changed by [0656](0656-a-documents-permissions-in-the-body-of-its-settings.md) (in the body, not the heading).** The owner: *"Move "Permissions..." out of the document ...
 menu and into the document settings panel."*
 
 ## What was there

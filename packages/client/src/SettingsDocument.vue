@@ -8,7 +8,9 @@
 // again while the window is open (a feature turned on, its format's editing
 // turned off, its room started again) leaves the form as it is, what was
 // changed in it kept and written as the window closes, through the editor's
-// view as it is by then. Another document open, the form is that one's.
+// view as it is by then. Another document open, the form is that one's. In a
+// workspace shared with others, a tile after it opens the document's
+// Permissions (0646, 0656), whatever its kind.
 import { onBeforeUnmount, shallowRef, useTemplateRef, watch } from 'vue';
 import type { DocumentType } from '@kuraa-writer/kernel';
 import type { FormatPage, FormatPageContext, HeaderForm, OpenDocumentHeader } from '@kuraa-writer/format-kit';
@@ -27,7 +29,10 @@ const props = defineProps<{
   view: () => EditorView | null;
   /** The open document's header as its surface gives it (`OpenDocument.header`, 0423 step 4), as it is when asked. */
   openHeader: () => OpenDocumentHeader | null;
+  /** The workspace is shared with other people's devices: the document's Permissions… is offered (0646, 0656). */
+  shared: boolean;
 }>();
+const emit = defineEmits<{ permissions: [path: string] }>();
 
 /** The header the form shows: the last one given for this document, kept while the window is open on it. */
 const held = shallowRef<Header | null>(props.header);
@@ -82,5 +87,10 @@ defineExpose({ commit, escape });
     <section v-if="path && held" :key="path" ref="mount" class="settings-part" />
     <p v-else-if="path && opening" class="muted">{{ S.common.loading }}</p>
     <p v-else class="pref-note settings-none" data-testid="settings-document-none">{{ path ? S.sections.documentNone : S.sections.noDocument }}</p>
+    <section v-if="path && shared" class="settings-part" data-testid="settings-document-permissions">
+      <h3>{{ S.permissions.documentHeading }}</h3>
+      <p class="pref-note">{{ S.permissions.documentTitle }}.</p>
+      <div class="pref-row"><button type="button" :title="S.permissions.documentTitle" data-testid="document-permissions" @click="emit('permissions', path)">{{ S.permissions.menu }}</button></div>
+    </section>
   </div>
 </template>

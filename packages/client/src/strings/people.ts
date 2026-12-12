@@ -207,7 +207,8 @@ export const peopleStrings = {
 
   permissions: messages('core', {
     menu: 'Permissions…',
-    /** Beside the document's name in Settings › Document (0646), where its Permissions… is. */
+    /** Settings › Document's tile of the document's permissions (0646, 0656): its heading, and what it is about. */
+    documentHeading: 'Permissions',
     documentTitle: 'Who can read this document, and who can change it',
     title: (name: string) => `Permissions for ${name}`,
     read: 'Who can read it',

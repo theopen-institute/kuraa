@@ -86,7 +86,7 @@ const props = defineProps<{
   path: string | null;
   docName: string | null;
   header: { type: DocumentType; form: NonNullable<FormatPage['headerForm']>; service: FormatPageContext['service']; version: number; hidden?: string[] } | null;
-  /** The workspace is shared with other people's devices: the open document's Permissions… is offered (0646). */
+  /** The workspace is shared with other people's devices: the open document's Permissions… is offered (0646, 0656). */
   shared?: boolean;
   /** The open document's editor is not ready yet. */
   opening: boolean;
@@ -323,8 +323,6 @@ function onEscape() {
               <h3 data-testid="settings-title"><span :data-testid="section === 'workspace' && workspace ? 'settings-workspace-name' : undefined">{{ heading.title }}</span></h3>
               <!-- The workspace's name is its heading: renamed here, for everyone in it (0061). -->
               <button v-if="section === 'workspace' && workspace" type="button" :title="S.menu.renameWorkspaceTitle" data-testid="menu-rename-workspace" @click="emit('renameWorkspace')">{{ S.menu.renameWorkspace }}</button>
-              <!-- Who can read the open document, and who can change it (0646: no longer in its ⋯ menu), in a workspace shared with others. -->
-              <button v-if="section === 'document' && path && shared" type="button" :title="S.permissions.documentTitle" data-testid="document-permissions" @click="thenClose(() => emit('permissions', path!))">{{ S.permissions.menu }}</button>
             </div>
             <p v-if="heading.scope" class="settings-scope" data-testid="settings-scope">{{ heading.scope }}<HelpTip v-if="heading.help" :key="section" :text="heading.help" :about="heading.title" /></p>
           </header>
@@ -342,7 +340,18 @@ function onEscape() {
             @save-settings="(s) => emit('saveSettings', s)"
             @open-yours="(w) => thenClose(() => emit('openYours', w))"
           />
-          <SettingsDocument v-show="section === 'document'" ref="documentPart" :path="path" :header="header" :opening="opening" :view="documentView" :open-header="documentHeader" />
+          <!-- Its Permissions… a tile in it (0656), in a workspace shared with others, not beside its name in the heading (0646). -->
+          <SettingsDocument
+            v-show="section === 'document'"
+            ref="documentPart"
+            :path="path"
+            :header="header"
+            :opening="opening"
+            :view="documentView"
+            :open-header="documentHeader"
+            :shared="shared ?? false"
+            @permissions="(p) => thenClose(() => emit('permissions', p))"
+          />
           <!-- Read again for each workspace opened while the window is (0552). -->
           <SettingsWorkspace
             v-show="section === 'workspace'"

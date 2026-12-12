@@ -50,7 +50,6 @@ export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
       return p;
     },
     create: (name) => attempt(() => api.createPerson(name)),
-    import: (line) => attempt(() => api.importPerson(line)),
     addDevice: async (words) => {
       try {
         return await api.addDevice(words);
@@ -77,7 +76,6 @@ export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
     stopMove: () => attempt(() => api.stopMove()),
     revoke: (key, elsewhere) => attempt(() => api.revokeKey(key, elsewhere)),
     again: (line) => attempt(() => api.personAgain(line)),
-    copy: () => copied(() => api.exportPerson()),
     account: {
       get: () => api.serverAccount().catch(() => null),
       server: (address) => answered(() => api.accountServer(address)),

@@ -209,7 +209,7 @@ with your identity. Removing the server's row signs out every browser there too.
 naming it (and plainly, if it was in use within the hour), then revokes its key: it stops syncing all your
 workspaces and keeps its copies. A device removed this way says so in Settings › You and in each
 workspace's People, and **Sign in again** there (words shown there and typed on the device holding your
-identity, your identity's line, or your recovery key) gives it a new key and brings its workspaces back. Ticking **This device is lost or stolen**, in
+identity, or your recovery key) gives it a new key and brings its workspaces back. Ticking **This device is lost or stolen**, in
 red, also gives each workspace it is in a new secret, so it can come back only by joining each again. A device that
 never held your identity (any but the one keeping it) held only its own key, and removing it is enough; where the lost
 device keeps your identity, or may (a copy from before one device kept it), the same dialog recovers your identity at
@@ -246,11 +246,11 @@ and a recovery ends such a dispute ([0473](../decisions/0473-the-second-identity
 and the others say where it is. **Move your identity…** there takes the three words that **Keep your identity on this
 device…** shows on another of yours, says what that device is called, and once you say so moves it to a key made
 there; the device it leaves goes on as one vouched
-for, and a line kept from before no longer works (copy it again). An identity copied to several devices before is
+for. An identity copied to several devices before is
 asked, on each, to be **kept only here**: the others let theirs go as they learn of it. **Sign in here
-as you from another device**, folded beside it, shows this device's words (or takes your identity's line
-pasted, which holds it here), and asks once more before it replaces an identity already here. A device
-without your identity's key asks for its line, pasted for that one act, where something needs it.
+as you from another device**, folded beside it, shows this device's words. A device without your identity's key says so where something needs it: that is done on the
+device holding it, as its key is never copied or pasted ([0702](../decisions/0702-one-holder-and-devices.md)); there is
+no identity line any more, and your recovery key is your backup.
 **Or a server keeps it** ([0611](../decisions/0611-server-held-identities.md),
 [0643](../decisions/0643-passkeys-not-passwords.md)), where one offers accounts: **Sign in with a server account…** (in
 *Sign in here*, and as *Use a server account* in the welcome) takes the server's address and opens its page in your browser, where you approve
@@ -264,7 +264,7 @@ passcode, and confirmed with your passkey.
 **Move your identity to a server account…** takes one held on this device there (your recovery key stays yours), and
 **Keep your identity on this device instead…** takes it back, to keys only this device has, the account deleted; so
 does recovering your identity with your recovery key, where the account kept it. From the command line, `pnpm host
-person [create | export | import | recovery [saved] | recover <recovery key> | revoke <key>]`;
+person [create | recovery [saved] | recover <recovery key> | revoke <key>]`;
 `pnpm host signing-key` prints this computer's signing key, to add to GitHub as a signing key.
 
 **Your settings follow you** ([0205](../decisions/0205-your-settings-kept-in-step.md)): your name,

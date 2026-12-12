@@ -10,7 +10,7 @@
 //   kuraa-host devices  [--dir .]                     this device and the others in the workspace, and whose they are
 //   kuraa-host name <name> [--dir .]                  what this device is called
 //   kuraa-host remove-device <name> [--dir .]         out of the workspace for good (it keeps its copy)
-//   kuraa-host person [create <name> | export | import <line> | use [--dir .] | revoke <key>]
+//   kuraa-host person [create <name> | use [--dir .] | revoke <key>]
 //                                                     your identity, and this computer's signing key (person.ts)
 //   kuraa-host fork     [--dir .]                     make this copy a workspace of its own
 //   kuraa-host signing-key                            the key commits made on this computer are signed with, for GitHub
@@ -38,7 +38,7 @@ import { WORKSPACE } from './policy.js';
 import { changersFor } from './changers.js';
 import type { Person } from './person.js';
 import type { KeyPair } from '../keys.js';
-import { createPerson, exportPerson, importPerson, personFile, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState, signingFile, signingKey } from './person.js';
+import { createPerson, personFile, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState, signingFile, signingKey } from './person.js';
 import { revokeKey } from './revoked.js';
 import { isHexKey } from './shapes.js';
 
@@ -301,7 +301,7 @@ export async function peerCommand(argv: string[]): Promise<void> {
       if (!arg) {
         const p = await readPerson(file);
         say(`This computer's signing key, for you: ${signing} (${signingFile()}). It signs the commits you make here.`);
-        if (!p) return say(`You have no identity here. kuraa-host person create <your name> makes one (kept in ${file}), which vouches for your signing keys; or import the one from your other computer.`);
+        if (!p) return say(`You have no identity here. kuraa-host person create <your name> makes one (kept in ${file}), which vouches for your signing keys; or add this computer from the one holding yours (in the app, Settings › You › Add a device…).`);
         say(`Your identity: ${p.name} ${p.id} (${file}). It vouches for this computer's key when your workspaces next sync.`);
         if ((await recoveryState(file)) === 'here') say('Its recovery key is still on this computer: kuraa-host person recovery prints it, to keep somewhere safe.');
         return;
@@ -309,18 +309,8 @@ export async function peerCommand(argv: string[]): Promise<void> {
       if (arg === 'create') {
         const p = await createPerson(more.join(' '), file);
         say(`Made ${p.name}'s identity: ${p.id}, kept in ${file}.`);
-        say('It vouches for this computer\'s signing key when your workspaces next sync. On your other computers, import it (kuraa-host person export, then import).');
+        say('It vouches for this computer\'s signing key when your workspaces next sync. Add your other computers from this one (in the app, Settings › You › Add a device…).');
         return say('Keep its recovery key somewhere safe: kuraa-host person recovery prints it.');
-      }
-      if (arg === 'export') {
-        const p = await readPerson(file);
-        if (!p) throw new Error('This computer has no identity to export');
-        say(exportPerson(p));
-        return say('\nAnyone with this line can vouch for keys as you: keep it private. On your other computer: kuraa-host person import <line>');
-      }
-      if (arg === 'import') {
-        const p = await importPerson(more.join(''), file);
-        return say(`Your identity is here now: ${p.name} ${p.id}. It vouches for this computer's signing key when your workspaces next sync.`);
       }
       if (arg === 'recovery') {
         if (more[0] === 'saved') {
@@ -344,7 +334,7 @@ export async function peerCommand(argv: string[]): Promise<void> {
         const p = await recoverPerson(line, keep, file);
         say(`Recovered ${p.name}'s identity (${p.id}): its key is now the recovery key, and what the old key signs from now on is no one's.`);
         if (keep.length) say(`Still yours: ${keep.map((k) => k.slice(0, 8)).join(', ')}.`);
-        return say('A new recovery key was made: kuraa-host person recovery prints it, to keep somewhere safe. On your other computers, copy your identity again (kuraa-host person export, then import).');
+        return say('A new recovery key was made: kuraa-host person recovery prints it, to keep somewhere safe. Your other computers follow it as they hear of it.');
       }
       if (arg === 'use') {
         const { id } = await identityAt(values.dir!);
@@ -360,7 +350,7 @@ export async function peerCommand(argv: string[]): Promise<void> {
         await revokeKey(key, file);
         return say(`${key.slice(0, 8)}… is no longer yours: what it signs no longer counts as yours on each device as this reaches it (what a device already has stays yours). Each of your workspaces says so when it next syncs.`);
       }
-      throw new Error('Usage: kuraa-host person [create <name> | export | import <line> | recovery [saved] | recover <recovery key> [<key>…] | use | revoke <key>]');
+      throw new Error('Usage: kuraa-host person [create <name> | recovery [saved] | recover <recovery key> [<key>…] | use | revoke <key>]');
     }
     case 'online':
       // Kept in your settings since 0422, which the command line does not keep: each of your computers' apps keeps them.

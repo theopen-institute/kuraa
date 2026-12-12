@@ -42,9 +42,9 @@ export interface PersonScope {
   settingsKeyAnew(except: string[]): Promise<void>;
   /** Every workspace's syncing started again, as this device now signs (0433: signed in again, Host.comeBack). */
   comeBack(): Promise<void>;
-  /** Your settings' workspace as a device of it here knows it (0205), for the identity's line to carry; null where none is kept. */
+  /** Your settings' workspace as a device of it here knows it (0205), for a device signing in to be given; null where none is kept. */
   youSource(): Promise<unknown>;
-  /** Your settings' workspace taken from another computer of yours, where an identity line imported here carries it. */
+  /** Your settings' workspace taken from another computer of yours, given with your identity as this device signs in. */
   youJoin(source: YouSource): Promise<void>;
   /** What this device is called (its hub's name for it), for a request to be vouched for (0454). */
   deviceName(): Promise<string>;

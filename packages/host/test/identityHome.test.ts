@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { useKeyStore } from '../src/credentials.js';
-import { createPerson, deleteKeys, exportPerson, identityHome, identityKeyOf, IdentityKeyNeeded, identityUnderApp, personHere, readPerson, recoverPerson, recoveryLine, vouchFor, withIdentityLine } from '../src/peers/person.js';
+import { createPerson, deleteKeys, exportPerson, identityHome, identityKeyOf, IdentityKeyNeeded, identityUnderApp, personHere, readPerson, recoverPerson, recoveryLine, vouchFor } from '../src/peers/person.js';
 
 /** A stand-in for the system's key store: names to secrets. */
 function fakeStore() {
@@ -92,11 +92,10 @@ describe('the identity’s key, where it is kept (0454)', () => {
     expect((await readPerson())!.secretKey?.equals(identityKeyOf(made).secretKey)).toBe(true);
   });
 
-  it('is asked for where this device has it nowhere (beside the app that keeps it), pasted for one act alone', async () => {
+  it('is not in hand where this device has it nowhere (beside the app that keeps it): the act is the app’s (0702: no line pasted)', async () => {
     useKeyStore(fakeStore(), () => undefined);
     identityUnderApp(true, false);
     const made = await createPerson('Fay');
-    const line = exportPerson(made);
     // Another program's host on this computer (`pnpm dev`): no app, so no key store.
     identityUnderApp(false);
     useKeyStore(null);
@@ -105,9 +104,6 @@ describe('the identity’s key, where it is kept (0454)', () => {
     expect(here.secretKey).toBeNull();
     expect(() => vouchFor(here, SIGNING)).toThrow(IdentityKeyNeeded);
     expect(() => exportPerson(here)).toThrow(IdentityKeyNeeded);
-    const inAct = await withIdentityLine(line, async () => vouchFor((await readPerson())!, SIGNING));
-    expect(inAct.personKey).toBe(made.publicKey.toString('hex'));
-    expect((await readPerson())!.secretKey).toBeNull();
     // Written again here (renamed, say), the file still names where the app keeps it.
     const { renamePerson } = await import('../src/peers/person.js');
     await renamePerson('Fay B');

@@ -226,7 +226,7 @@ describe('a hub', () => {
     expect(own.listing().ownerOff).toBeUndefined();
   });
 
-  it('keeps its owner’s identity with no workspace open: made, copied from another device, and paired (0386)', async () => {
+  it('keeps its owner’s identity with no workspace open: made, and paired (0386); a line pasted is refused (0702)', async () => {
     const was = process.env.KURAA_PERSON;
     process.env.KURAA_PERSON = join(temp('kuraa-hub-person-'), 'person.json');
     try {
@@ -235,12 +235,10 @@ describe('a hub', () => {
       const api = (path: string, init: RequestInit = {}, token = 'tok') => fetch(`${h.url}${path}`, { ...init, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' } });
       expect((await api('/api/person', {}, 'wrong')).status).toBe(401);
       expect(((await (await api('/api/person')).json()) as { person: { identity: unknown } }).person.identity).toBeNull();
-      // Copied from another device, as the welcome does (0386): this hub's identity now.
-      const { createPerson, exportPerson } = await import('../src/peers/person.js');
-      const ada = await createPerson('Ada', join(temp('kuraa-hub-other-'), 'person.json'));
-      const copied = await api('/api/person/import', { method: 'POST', body: JSON.stringify({ line: exportPerson(ada) }) });
-      expect(copied.status).toBe(200);
-      expect(((await copied.json()) as { person: { identity: { id: string; name: string } } }).person.identity).toMatchObject({ id: ada.id, name: 'Ada' });
+      // Copied from another device, as the welcome did (0386): no longer taken (0702, its key never copied).
+      expect((await api('/api/person/import', { method: 'POST', body: JSON.stringify({ line: 'kuraa-id:x' }) })).status).toBe(404);
+      // Made here, as the welcome does.
+      expect((await api('/api/person', { method: 'POST', body: JSON.stringify({ name: 'Ada' }) })).status).toBe(201);
       // Its words shown, asking the device holding your identity to vouch for this one (0454), and asked how it went.
       const offered = await api('/api/pair', { method: 'POST', body: JSON.stringify({ kind: 'device' }) });
       expect(offered.status).toBe(201);
@@ -281,8 +279,9 @@ describe('a hub', () => {
     expect(other.headers['access-control-allow-origin']).toBeUndefined();
     const named = await ask(`/w/${id}/api/tree`, { host: `127.0.0.1:${port}`, origin: 'http://dev.example:5173' }, 'OPTIONS');
     expect(named.headers['access-control-allow-origin']).toBe('http://dev.example:5173');
-    // The identity's line pasted for one request may be sent from it too (0473 L11).
-    expect(named.headers['access-control-allow-headers']).toContain('x-kuraa-identity');
+    // A server account's grant for one act may be sent from it too (0702), as the identity's line was (0473 L11).
+    expect(named.headers['access-control-allow-headers']).toContain('x-kuraa-account-grant');
+    expect(named.headers['access-control-allow-headers']).not.toContain('x-kuraa-identity');
     // Every method the routes take, PUT too (0613 L4: the hub's settings, the device's, a workspace's files).
     expect(named.headers['access-control-allow-methods']?.split(', ')).toEqual(expect.arrayContaining(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']));
     expect((await ask('/hub/api/workspaces', { host: `127.0.0.1:${port}`, origin: 'http://dev.example:5173' })).headers['access-control-allow-origin']).toBe('http://dev.example:5173');

@@ -1152,7 +1152,7 @@ export class Web {
     const v = seat?.kind === 'vouched' ? await this.o.seats.vouched(seat.id) : null;
     const seatKey = seat && v ? (await this.o.seats.key(seat.id)).publicKey.toString('hex') : null;
     if (!seat || !v || !seatKey || (await this.o.server.keyRevoked(seatKey))) {
-      return { status: 409, body: { error: `Your first sign-in on ${this.o.name} is approved by your identity: approve it from the device keeping your identity, or paste your identity line here`, firstHere: true } };
+      return { status: 409, body: { error: `Your first sign-in on ${this.o.name} is approved by your identity: approve it from the device keeping your identity`, firstHere: true } };
     }
     return { seat, seatKey, device: d.key };
   }

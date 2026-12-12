@@ -137,8 +137,8 @@ describe('accounts in the app', { timeout: 60_000 }, () => {
     expect((await call(phone, '/api/person/account/sign-in', { server: s.server, grant: second })).status).toBe(200);
     expect(await identityOf(phone)).toMatchObject({ id: made!.id, keyHere: null });
 
-    // The identity's line is not given where a server keeps the identity (0702: no copies, no key lent).
-    expect((await call(phone, '/api/person/export')).status).toBe(409);
+    // The identity's line is given nowhere any more (0702: its key is never copied).
+    expect((await call(phone, '/api/person/export')).status).toBe(404);
 
     // The address changed on the laptop: the phone, knowing the old one, still reaches the account by the identity's id,
     // and learns the new address from the server's answer.

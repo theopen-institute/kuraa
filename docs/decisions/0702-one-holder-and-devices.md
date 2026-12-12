@@ -382,7 +382,12 @@ Each step a worktree and a merge of its own, the wiki's pages (*Working together
    is your device; the identity's line retired (M18 with it); seats, present keys, browser identities and held keys
    removed; then the break as above, a new rules version, with the release's telling (H1, H8, H9; M17). With it, as
    a convenience for 0073, each device's encryption key in its statement and each person's backup key in the
-   rotation.
+   rotation. *The line retired*: no route copies or takes it (`/api/person/export`, `/import`, the command line's
+   `person export`/`import`, the `x-kuraa-identity` header and its CORS allowance, which now allows the account's
+   grant instead), and a line typed where words or a recovery key are taken is refused, saying why; a device that
+   lost its key, or whose keys were deleted as its person signed out, signs in again by its recovery key or by words
+   typed on the holder. M18 goes with it: nothing pasted reaches a request. `exportPerson`/`importPerson` stay for
+   tests alone.
 4. **No witnesses**: written up first, then removed.
 5. **Membership**: H5, H6, H7, M12–M15.
 6. **The low findings**, each as its place is touched; M7 and M16 with them.

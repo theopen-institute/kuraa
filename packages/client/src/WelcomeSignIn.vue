@@ -1,8 +1,7 @@
 <script setup lang="ts">
 // Welcome to Kuraa, for someone who already uses it on another device (0386): signed in here from the start, in place
 // of being asked a name and made a new identity. This device shows three words (0454), typed on the device holding
-// your identity, which vouches for this one: your identity stays there. Or the identity's line pasted, which holds it
-// here (0038). The name is the identity's (0292), and the email and colour come with your settings (0205), taken
+// your identity, which vouches for this one: your identity stays there (0702: never a line pasted). The name is the identity's (0292), and the email and colour come with your settings (0205), taken
 // from the other device as it answers; this device's name is still asked (0332), suggested from the name. Your
 // workspaces on your other devices are offered too (0376, 0387), each copied here only if ticked. Or, by the welcome's
 // other link (0640), a server's account (0611, 0620), signed in to or made: the device vouched for by the server.
@@ -25,11 +24,7 @@ const props = defineProps<{ person: PersonShell; hub: HubApi; initial: Settings;
 const emit = defineEmits<{ save: [settings: Settings, deviceName?: string, workspaces?: YourWorkspace[]]; back: [] }>();
 
 const id = useId();
-const line = ref('');
-const importing = ref(false);
 const error = ref<string | null>(null);
-/** The line pasted instead of words (0454: your identity held here then). */
-const pasting = ref(false);
 /** Signed in: the identity's name, and the email and colour your settings brought, as they arrive. */
 const signedIn = shallowRef<{ name: string; email?: string; color?: string } | null>(null);
 /** Your settings still on their way from the other device. */
@@ -48,26 +43,7 @@ const deviceName = computed({
 let stopped = false;
 onBeforeUnmount(() => (stopped = true));
 
-/** Your identity's line, pasted: kept here, held on this device. */
-async function signIn() {
-  const typed = line.value.trim();
-  if (!typed || importing.value) return;
-  importing.value = true;
-  error.value = null;
-  try {
-    // Words are shown here now, not typed (0454).
-    if (!/^kuraa-/i.test(typed)) error.value = S.settings.signInAbout;
-    else {
-      const failed = await props.person.import(typed);
-      if (failed) error.value = failed;
-      else await arrivedHere();
-    }
-  } finally {
-    importing.value = false;
-  }
-}
-
-/** Your identity here, by words or a line: who you are, and your settings brought. */
+/** Your identity here, by words: who you are, and your settings brought. */
 async function arrivedHere() {
   const me = await props.person.get();
   if (!me.identity) {
@@ -118,24 +94,6 @@ function start() {
         <p class="welcome-question">{{ S.settings.signInQuestion }}</p>
         <!-- This device's words (0454), for the device holding your identity to type. -->
         <PairingCode :source="person.pairing" :about="S.settings.signInAbout" @paired="arrivedHere" />
-        <details :open="pasting" data-testid="welcome-paste" @toggle="pasting = ($event.target as HTMLDetailsElement).open">
-          <summary>{{ S.settings.signInPaste }}</summary>
-          <form v-if="pasting" class="person-row" @submit.prevent="signIn">
-            <input
-              v-model="line"
-              v-focus
-              :placeholder="S.person.linePlaceholder"
-              :aria-label="S.person.lineLabel"
-              :disabled="importing"
-              spellcheck="false"
-              autocapitalize="off"
-              autocorrect="off"
-              autocomplete="off"
-              data-testid="welcome-line"
-            >
-            <button type="submit" class="primary" :disabled="!line.trim() || importing" data-testid="welcome-sign-in-button">{{ importing ? S.settings.signingIn : S.person.import }}</button>
-          </form>
-        </details>
       </template>
       <template v-else-if="person.account">
         <p class="welcome-question">{{ S.settings.useServer }}</p>

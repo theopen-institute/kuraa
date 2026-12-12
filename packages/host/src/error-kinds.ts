@@ -73,7 +73,7 @@ export function errorKind(error: unknown): ErrorKind | null {
 /** An error's answer: its message, and its kind where it has one (`{ error, kind }`). */
 export function errorBody(error: unknown): { error: string; kind?: ErrorKind; needIdentity?: true; act?: unknown; foundedAgain?: string } {
   const kind = errorKind(error);
-  // An act needing the identity's key, not kept here (0454): the page asks for the identity line and tries again.
+  // An act needing the identity's key, not kept here (0454): where a server keeps it, the page asks its passkey and tries again.
   const needIdentity = (error as { needIdentity?: unknown } | null)?.needIdentity === true;
   // Where a server keeps the identity (0702): the act it is asked to sign, named for the page that approves it.
   const act = needIdentity ? (error as { act?: unknown }).act : undefined;

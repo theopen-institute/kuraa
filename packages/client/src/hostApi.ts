@@ -2,7 +2,7 @@
 import type { ChunkRef, RunRecord } from '@kuraa-writer/run-kit';
 import type { AccountAskFor, AccountGrant, AccountPasskeys, AccountServer, DeviceAsking, LostCredential, PersonInfo, ServerAccountInfo } from './shell.js';
 import { inFlightWhile } from './presentSigning.js';
-import { ACCOUNT_GRANT_HEADER, IDENTITY_LINE_HEADER, identityHeaders, identityLineFor } from './identityLine.js';
+import { ACCOUNT_GRANT_HEADER, identityHeaders, identityLineFor } from './identityLine.js';
 import { ASKED_BY, RouteError, failureOf, isBytes, pathWith, queryString, type FeatureSettings, type FeatureStatus, type Json, type RouteDef, type SlotChoices } from '@kuraa-writer/feature-kit';
 import type { NamedStyle, NamedTheme } from '@kuraa-writer/theme-kit';
 import type { LanguagePack } from '@kuraa-writer/language-kit';
@@ -61,12 +61,12 @@ export class HostApi {
       // An act needing your identity's key, kept nowhere here (0454): asked for the line, then asked again with it, once.
       const headers = (init.headers ?? {}) as Record<string, string>;
       // Where a server keeps your identity (0611), your passkey on its page instead (0643), for the server to sign the act (0702).
-      if (res.status === 428 && (body as { needIdentity?: unknown } | undefined)?.needIdentity === true && !headers[IDENTITY_LINE_HEADER] && !headers[ACCOUNT_GRANT_HEADER]) {
+      if (res.status === 428 && (body as { needIdentity?: unknown } | undefined)?.needIdentity === true && !headers[ACCOUNT_GRANT_HEADER]) {
         const account = await this.serverAccount().catch(() => null);
         // The act the server is to sign, as the host named it (0702): its page shows it as your passkey approves it.
         const act = (body as { act?: unknown }).act;
         const given = await identityLineFor(msg, this.baseUrl, account, (o) => this.accountAsk({ ...o, ...(act && typeof act === 'object' ? { act } : {}) }).catch((e: Error) => e.message));
-        if (given) return this.req(path, { ...init, headers: { ...headers, ...identityHeaders(given, account) } });
+        if (given) return this.req(path, { ...init, headers: { ...headers, ...identityHeaders(given) } });
       }
       if (res.status === 404 && (body as { noWorkspace?: unknown } | undefined)?.noWorkspace === true) this.onGone?.();
       throw new ApiError(res.status, msg, body);
@@ -317,8 +317,6 @@ export class HostApi {
   accountRemovePasskey(id: string, label: string) { return this.json<AccountPasskeys>('/api/person/account/passkeys/remove', { method: 'POST', body: JSON.stringify({ id, label }) }); }
   accountEmailPasskeys(on: boolean) { return this.json<AccountPasskeys>('/api/person/account/email-passkeys', { method: 'POST', body: JSON.stringify({ on }) }); }
   accountMoveOut(grant: AccountGrant) { return this.json<{ recoveryMade: boolean; leftOnServer?: string }>('/api/person/account/move-out', { method: 'POST', body: JSON.stringify({ grant }) }); }
-  importPerson(line: string) { return this.json('/api/person/import', { method: 'POST', body: JSON.stringify({ line }) }); }
-  exportPerson() { return this.json<{ line: string }>('/api/person/export').then((r) => r.line); }
   /** Your new name said by your identity (0578), asking that it is you. */
   sayName() { return this.json('/api/person/name', { method: 'POST' }); }
   recoveryLine() { return this.json<{ line: string }>('/api/person/recovery').then((r) => r.line); }

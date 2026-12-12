@@ -70,7 +70,7 @@ describe('hosts this browser knows (M4, 0613)', () => {
     expect(knownHost('https://evil.example', 'https://page.example')).toBe(false);
   });
 
-  it('asks for the identity line only for the page’s own host', () => {
+  it('asks for a server account’s passkey only for the page’s own host', () => {
     expect(mayAskIdentityLine('https://page.example/w/abc', 'https://page.example')).toBe(true);
     expect(mayAskIdentityLine('https://evil.example', 'https://page.example')).toBe(false);
     expect(mayAskIdentityLine('http://127.0.0.1:4322', 'http://127.0.0.1:4321')).toBe(false);

@@ -613,7 +613,7 @@ describe('this computer’s person’s key, through the host', () => {
       const asked = await call(shared, '/api/person');
       expect([asked.status, await asked.json()]).toEqual([200, { person: null }]);
       expect((await call(shared, '/api/person', { method: 'POST', body: JSON.stringify({ name: 'Mallory' }) })).status).toBe(404);
-      // One's own: this computer's signing key, and no identity yet; then one made, shown, and exported as one line.
+      // One's own: this computer's signing key, and no identity yet; then one made and shown, never exported (0702).
       const before = ((await (await call(own, '/api/person')).json()) as { person: { signing: string; identity: unknown } }).person;
       expect(before).toMatchObject({ identity: null, keys: [{ key: before.signing, thisComputer: true }] });
       expect((await call(own, '/api/person', { method: 'POST', body: JSON.stringify({ name: 'Ada Lovelace' }) })).status).toBe(201);
@@ -622,40 +622,38 @@ describe('this computer’s person’s key, through the host', () => {
       expect(person.signing).toBe(before.signing);
       // This computer's own key is not one to revoke here.
       expect((await call(own, '/api/person/revoke', { method: 'POST', body: JSON.stringify({ key: before.signing }) })).status).toBe(400);
-      expect(((await (await call(own, '/api/person/export')).json()) as { line: string }).line).toMatch(/^kuraa-id:/);
+      expect((await call(own, '/api/person/export')).status).toBe(404);
       // Not made twice: the first would be lost.
       expect((await call(own, '/api/person', { method: 'POST', body: JSON.stringify({ name: 'Ada again' }) })).status).toBe(400);
 
-      // Signing in again (0433): only on a device removed, only as the identity here.
+      // Signing in again (0433): only on a device removed, only as the identity here, with its recovery key (0702).
       const info = async () => ((await (await call(own, '/api/person')).json()) as { person: { signing: string; removed: boolean; identity: { key: string }; keys: { key: string; thisComputer: boolean; names: string[]; held: boolean; seen: number | null }[] } }).person;
       expect(await info()).toMatchObject({ removed: false, keys: [{ key: before.signing, thisComputer: true, names: [], held: false, seen: null }] });
       const again = (line: string) => call(own, '/api/person/again', { method: 'POST', body: JSON.stringify({ line }) });
-      const line = ((await (await call(own, '/api/person/export')).json()) as { line: string }).line;
-      expect((await again(line)).status).toBe(409);
+      const recovery = ((await (await call(own, '/api/person/recovery')).json()) as { line: string }).line;
+      expect((await again(recovery)).status).toBe(409);
       // Removed from another device: its key revoked by the identity, as revoked.json says once that is synced here.
-      const { ownRevocation, exportPerson, createPerson } = await import('../src/peers/person.js');
+      const { ownRevocation, exportPerson, createPerson, readPerson, recoveryLine } = await import('../src/peers/person.js');
       const { keepRevoked, revokedKeys } = await import('../src/peers/revoked.js');
       await keepRevoked((await ownRevocation())!);
       expect(await info()).toMatchObject({ removed: true, keys: [{ key: before.signing, thisComputer: true }] });
-      const bo = await createPerson('Bo', join(mkdtempSync(join(tmpdir(), 'kuraa-person-bo-')), 'person.json'));
-      const theirs = await again(exportPerson(bo));
+      // The identity's line is no longer taken (0702: its key is never copied).
+      const pasted = await again(exportPerson((await readPerson())!));
+      expect(pasted.status).toBe(400);
+      expect(((await pasted.json()) as { error: string }).error).toContain('no longer taken');
+      const boFile = join(mkdtempSync(join(tmpdir(), 'kuraa-person-bo-')), 'person.json');
+      await createPerson('Bo', boFile);
+      const theirs = await again((await recoveryLine(boFile))!);
       expect(theirs.status).toBe(400);
       expect(((await theirs.json()) as { error: string }).error).toContain('Bo’s keys, not Ada Lovelace’s');
-      const back = await again(line);
-      expect(back.status).toBe(200);
+      // With the recovery key: the identity recovered, its old key no longer its own; a new signing key.
       const signedIn = await info();
-      expect(signedIn.removed).toBe(false);
-      expect(signedIn.signing).not.toBe(before.signing);
-      expect((await revokedKeys()).map((r) => r.key)).toEqual([before.signing]);
-      // Again, with the recovery key: the identity recovered, its old key no longer its own; a new signing key again.
-      const recovery = ((await (await call(own, '/api/person/recovery')).json()) as { line: string }).line;
-      await keepRevoked((await ownRevocation())!);
-      expect((await info()).removed).toBe(true);
       expect((await again(recovery)).status).toBe(200);
       const recovered = await info();
       expect(recovered).toMatchObject({ removed: false });
       expect(recovered.identity.key).not.toBe(signedIn.identity.key);
-      expect(recovered.signing).not.toBe(signedIn.signing);
+      expect(recovered.signing).not.toBe(before.signing);
+      expect((await revokedKeys()).map((r) => r.key)).toContain(before.signing);
     } finally {
       await shared.close();
       await own.close();

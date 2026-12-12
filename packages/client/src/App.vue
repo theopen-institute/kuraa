@@ -1030,7 +1030,7 @@ function openDocumentSettings(next: string) {
 
 // The workspace's file list as the page has it: asked as it opens and as the host says its files changed (0204), the
 // answers that overlap told apart (0134), the tabs of files gone closed; a move shown at once (workspaceTree.ts).
-const { refreshTree, treeSoon, shownDrawn, movedAtOnce } = useWorkspaceTree({
+const { refreshTree, treeSoon, shownDrawn, movedAtOnce, removedAtOnce } = useWorkspaceTree({
   folderMarks,
   orders,
   openPaths: () => openPaths(),
@@ -1819,6 +1819,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       @tab="(p) => select(p, { in: 'tab' })"
       @peek="(p, how) => select(p, { in: how })"
       @created="created"
+      @removing="removedAtOnce"
       @draft="(p: string) => openDraftIn(p)"
       @permissions="openPermissions"
       @add-files="pickFiles"

@@ -78,6 +78,8 @@ const emit = defineEmits<{
   peek: [path: string, how: 'side-peek' | 'center-peek'];
   /** A new document was made by New file: it opens with the cursor in its text (0303). */
   created: [path: string];
+  /** A file or folder about to be deleted, asked and not yet done: shown gone at once (workspaceTree's removedAtOnce). */
+  removing: [path: string];
   /** A new document opened with no file yet (0097): made when there is first something in it. */
   draft: [path: string];
   /** This file's permissions: who can read it, and who can change it (0066, 0067). */
@@ -509,10 +511,13 @@ async function deleted(path: string, name: string, folder: boolean): Promise<voi
   const was = props.selected;
   const gone = isIn(path);
   let held: string | null | undefined;
+  // Gone from the list at once, while the host deletes it (a large folder takes a while); back where that fails.
+  emit('removing', path);
   try {
     held = (await props.api.deleteFile(path)).undo;
   } catch (e) {
     emit('error', e);
+    emit('changed');
     return;
   }
   changed(was, gone ? null : undefined);

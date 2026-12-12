@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { boxKeys, ensureSealKey, keyId, newSealKey, openSealedTo, readSealKey, seal, sealKeys, sealTo, unsealAny } from '../src/sealing.js';
-import { SettingsKeys, boxMessage } from '../src/settingsKeys.js';
+import { SettingsKeys, boxMessage, keyNowMessage, sealedForMessage } from '../src/settingsKeys.js';
 import { changeKeys, readKeys } from '../src/you.js';
 
 const before = process.env.KURAA_PERSON;
@@ -59,14 +59,25 @@ describe('the settings key among your computers', () => {
   /** Your settings' store, as far as the key goes: one file's text, as the store keeps it. */
   function store() {
     let text = '';
-    return { keys: async () => readKeys(text), changeKeys: async (c: Parameters<typeof changeKeys>[1]) => void (text = changeKeys(text, c, Date.now())), text: () => text };
+    return {
+      keys: async () => readKeys(text),
+      changeKeys: async (c: Parameters<typeof changeKeys>[1]) => void (text = changeKeys(text, c, Date.now())),
+      text: () => text,
+      /** An entry written as anyone with the store may write it (a seat, its server): any value, any date. */
+      write: (k: string, value: unknown, at: number) => {
+        const e = (text.trim() ? JSON.parse(text) : {}) as Record<string, unknown>;
+        e[k] = { value, at };
+        text = JSON.stringify(e);
+      },
+    };
   }
+  const hex = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
+  const sign = (m: Buffer, k: { secretKey: Buffer }) => crypto.sign(m, k.secretKey).toString('hex');
 
   it('reaches another computer of yours by its box key, not a key that is not yours, and is made anew without one removed', async () => {
     const s = store();
     const [a, b, c] = [temp(), temp(), temp()];
     const [sa, sb, sc] = [crypto.keyPair(), crypto.keyPair(), crypto.keyPair()];
-    const hex = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
     // Yours: A's and B's keys; C's is not (another's, or a server's), though it puts its box in your store.
     let yours = new Set([hex(sa), hex(sb)]);
     const changed: string[] = [];
@@ -107,5 +118,107 @@ describe('the settings key among your computers', () => {
     as(b);
     await kb.sync();
     expect((await readSealKey())!.equals(first)).toBe(true);
+  });
+
+  /** Computers of yours (A, B) and one that is not (C: a seat's key, which its server holds), sharing one store. */
+  async function yoursAndASeat() {
+    const s = store();
+    const [a, b, c] = [temp(), temp(), temp()];
+    const [sa, sb, sc] = [crypto.keyPair(), crypto.keyPair(), crypto.keyPair()];
+    const yours = new Set([hex(sa), hex(sb)]);
+    const keys = (signing: typeof sa) => new SettingsKeys({ store: () => s, signing: async () => signing, mine: async () => yours, changed: async () => undefined, log: () => undefined });
+    const [ka, kb] = [keys(sa), keys(sb)];
+    as(a);
+    const first = await ensureSealKey();
+    await ka.sync();
+    as(b);
+    await kb.sync();
+    as(a);
+    await ka.sync();
+    as(b);
+    await kb.sync();
+    expect((await readSealKey())!.equals(first)).toBe(true);
+    return { s, a, b, c, sa, sb, sc, yours, ka, kb, keys, first };
+  }
+
+  it('takes no key a seat says, signed by its own key, nor one it seals to your computers (0655)', async () => {
+    const { s, a, b, sb, sc, ka, kb, first } = await yoursAndASeat();
+    const theirs = crypto.randomBytes(32);
+    const id = keyId(theirs);
+    const at = Date.now() + 10 * 365 * 24 * 3600_000;
+    s.write('settings-key', { id, by: hex(sc), sig: sign(keyNowMessage(id, hex(sc), at), sc) }, at);
+    as(b);
+    const box = (await boxKeys()).publicKey.toString('hex');
+    const sealed = sealTo(Buffer.from(box, 'hex'), theirs);
+    s.write(`settings-key-for:${hex(sb)}`, { id, sealed, box, by: hex(sc), sig: sign(sealedForMessage(hex(sb), box, id, sealed), sc) }, at);
+    as(b);
+    await kb.sync();
+    expect((await readSealKey())!.equals(first)).toBe(true);
+    as(a);
+    await ka.sync();
+    expect((await readSealKey())!.equals(first)).toBe(true);
+    // Nor written over: it may be a computer of yours this one does not know yet. It waits.
+    expect(readKeys(s.text()).current?.by).toBe(hex(sc));
+  });
+
+  it('takes no key said or sealed unsigned, as before 0655, nor one a computer of yours did not seal (0655)', async () => {
+    const { s, b, sa, sb, kb, first } = await yoursAndASeat();
+    const theirs = crypto.randomBytes(32);
+    const id = keyId(theirs);
+    const at = Date.now() + 1000;
+    // Said to be A's, unsigned; sealed to B's box, unsigned, then said to be sealed by A but signed by no one of yours.
+    s.write('settings-key', { id, by: hex(sa) }, at);
+    as(b);
+    const box = (await boxKeys()).publicKey.toString('hex');
+    const sealed = sealTo(Buffer.from(box, 'hex'), theirs);
+    s.write(`settings-key-for:${hex(sb)}`, { id, sealed }, at);
+    await kb.sync();
+    expect((await readSealKey())!.equals(first)).toBe(true);
+    s.write('settings-key', { id, by: hex(sa), sig: sign(keyNowMessage(id, hex(sa), at + 1), crypto.keyPair()) }, at + 1);
+    s.write(`settings-key-for:${hex(sb)}`, { id, sealed, box, by: hex(sa), sig: sign(sealedForMessage(hex(sb), box, id, sealed), crypto.keyPair()) }, at + 1);
+    await kb.sync();
+    expect((await readSealKey())!.equals(first)).toBe(true);
+  });
+
+  it('signs again a key said unsigned before 0655 where it is its own', async () => {
+    const { s, a, sa, ka, first } = await yoursAndASeat();
+    s.write('settings-key', { id: keyId(first), by: hex(sa) }, readKeys(s.text()).currentAt + 1);
+    expect(readKeys(s.text()).current?.sig).toBeUndefined();
+    as(a);
+    await ka.sync();
+    const now = readKeys(s.text()).current!;
+    expect(now).toMatchObject({ id: keyId(first), by: hex(sa) });
+    expect(crypto.verify(keyNowMessage(now.id, now.by, now.at), Buffer.from(now.sig!, 'hex'), sa.publicKey)).toBe(true);
+  });
+
+  it('never takes again a key it replaced: a computer behind saying it is answered with the one after (0655)', async () => {
+    const { s, a, b, sb, ka, kb, first } = await yoursAndASeat();
+    // B goes offline; A makes a new key (a device of yours lost, still yours here), sealed to B too.
+    as(a);
+    const id = await ka.anew([]);
+    // The store's word taken away (by whoever can write to it); B, still behind, says its own: the key before.
+    s.write('settings-key', null, readKeys(s.text()).currentAt + 1);
+    as(b);
+    expect((await readSealKey())!.equals(first)).toBe(true);
+    await kb.sync();
+    expect(readKeys(s.text()).current).toMatchObject({ id: keyId(first), by: hex(sb) });
+    // A had replaced it: never again. It says its own after it, and B takes that.
+    as(a);
+    await ka.sync();
+    expect(readKeys(s.text()).current?.id).toBe(id);
+    expect(keyId((await readSealKey())!)).toBe(id);
+    as(b);
+    await kb.sync();
+    expect(keyId((await readSealKey())!)).toBe(id);
+  });
+
+  it('seals again to a computer whose box changed (0655)', async () => {
+    const { s, a, sa, sb, ka } = await yoursAndASeat();
+    const box = crypto.randomBytes(32).toString('hex');
+    await s.changeKeys({ boxes: { [hex(sb)]: { box, proof: sign(boxMessage(box), sb) } } });
+    as(a);
+    await ka.sync();
+    const entry = readKeys(s.text()).sealedFor[hex(sb)]!;
+    expect(entry).toMatchObject({ box, by: hex(sa) });
   });
 });

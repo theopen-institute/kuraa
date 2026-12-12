@@ -23,7 +23,7 @@ import { choicesIn, REFERENCE_LIBRARIES, REFERENCE_SOURCES, type LibraryChoices,
 import { CHOOSE, SOURCES, UPDATE } from './routes.js';
 
 /** Where the person switches their libraries, as what is said names it. */
-export const PLACE = 'Settings › Components › Reference libraries';
+export const PLACE = 'Settings › Components › Library';
 
 /** How long a copy is used before it is brought up to date again, on its own, as it is searched. */
 const STALE_MS = 5 * 60_000;

@@ -1,4 +1,4 @@
-# 0667 · A tablet's PDF opened from its document
+# 0668 · A tablet's PDF opened from its document
 
 **Status: asked for by the owner (2026-12-12), from a tester's report; built.** It adds to
 [0465](0465-a-tablets-folder-linked-whole.md)'s PDFs and EPUBs of a linked folder.

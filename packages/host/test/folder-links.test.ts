@@ -221,7 +221,7 @@ describe('a tablet’s folder linked whole (0465)', () => {
     type Link = { link: { label: string; about: string; both: boolean; state: string; shownAt?: unknown } | null };
     const banner = async (p: string) => ((await (await api(`/api/outside-links?path=${encodeURIComponent(p)}`)).json()) as Link).link;
     expect(await banner('My Tablet/monday.md')).toMatchObject({ label: 'Linked to your Tablet', about: expect.stringContaining('linked with the folder Notes (My Tablet/)'), both: false });
-    // The PDF's: a link to it, shown from the tablet on the Devices page (0667).
+    // The PDF's: a link to it, shown from the tablet on the Devices page (0668).
     expect(await banner('My Tablet/a-paper.md')).toMatchObject({
       label: 'Linked to your Tablet', about: expect.stringContaining('shown from there'), both: false, state: 'in-step',
       shownAt: { feature: 'devices', page: 'document', arg: expect.objectContaining({ device: 'tablet', label: 'Tablet', id: 'pdf-b' }), label: 'Open the PDF' },

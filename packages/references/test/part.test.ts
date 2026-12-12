@@ -108,11 +108,11 @@ describe('References, the broker of reference libraries (0427 §3)', () => {
     expect(await start().refs.whyNone()).toMatch(/No reference library can be reached here/);
     const t = source({ account: null });
     const { ctx, refs } = start({ contributions: { 'references.sources': from(t.s) } });
-    expect(await refs.whyNone()).toBe('Add your Refs key in Settings › Components › Reference libraries to cite from your library.');
+    expect(await refs.whyNone()).toBe('Add your Refs key in Settings › Components › Library to cite from your library.');
     t.change(ACCOUNT);
     await ctx.setSettings({ libraries: { refs: { 'lib/1': { on: false }, 'lib/2': { on: false } } } });
     expect(await refs.opened()).toEqual([]);
-    expect(await refs.whyNone()).toBe('Every library your key reaches is switched off, in Settings › Components › Reference libraries.');
+    expect(await refs.whyNone()).toBe('Every library your key reaches is switched off, in Settings › Components › Library.');
   });
 
   it('closes a source’s libraries as its credential changes, and as it goes, telling those listening', async () => {

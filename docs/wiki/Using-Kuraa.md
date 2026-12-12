@@ -91,8 +91,8 @@ Citations are typed as
 Pandoc writes them (`[@smith2020, p. 3]`, `@smith2020`); typing `@` offers the keys of the
 bibliography the header names, and citations show as "Smith 2020", a key the bibliography lacks
 marked. With your Zotero API key added on Zotero's page in Settings › Components, `@`
-offers your libraries too (*From Zotero*; switch off any you do not cite from in **Reference libraries**, beside it,
-[decision 0427](../decisions/0427-run-kits-kinds-become-brokers-points.md)): taking an item copies its entry into the
+offers your libraries too (*From Zotero*; switch off any you do not cite from on the **Library**'s page, under *Library sources*,
+[decisions 0427](../decisions/0427-run-kits-kinds-become-brokers-points.md) and [0667](../decisions/0667-library-sources-listed-with-the-library.md)): taking an item copies its entry into the
 workspace's own bibliography, `.kuraa/references.json`, which every document reads (Kuraa gives it to Pandoc before
 any the header names; to render by hand, add `--bibliography .kuraa/references.json`) and no header names
 ([decision 0195](../decisions/0195-the-workspaces-own-bibliography.md)), so everyone renders the document
@@ -124,7 +124,7 @@ ask which folder of the workspace it goes into; that is where a notebook is brou
 ([decision 0569](../decisions/0569-a-notebook-brought-in-from-devices-only.md)). **↔** beside the tablet's name links all of it to a folder of the
 workspace (*My reMarkable*), and **↔** on a folder's row links that folder: what is in it comes in, and is renamed,
 moved and taken away as it is on the tablet, notebooks as linked documents, PDFs and EPUBs as small documents naming
-them (**Open the PDF** in the bar above one shows it from the tablet, [decision 0667](../decisions/0667-a-tablets-pdf-opened-from-its-document.md)). With *Change it from Kuraa* on (below), what you change in that folder goes to the
+them (**Open the PDF** in the bar above one shows it from the tablet, [decision 0668](../decisions/0668-a-tablets-pdf-opened-from-its-document.md)). With *Change it from Kuraa* on (below), what you change in that folder goes to the
 tablet: a document or folder renamed or moved is renamed or moved there, one deleted goes to the tablet's trash, and a
 document you make there becomes a notebook with your typed text; if the tablet changed it too, the tablet's version
 is kept. With it off, what you change there is put back as the tablet has it. A document moved out of the folder is
@@ -535,7 +535,7 @@ ways. A project may be tied to one library, a Zotero group shared by everyone in
 Components › Kuraa Khaani (*Each project's library*; [0600](../decisions/0600-a-khaani-projects-zotero-group.md)),
 whose name beside *New reading response* opens it there: kept in the project's file, so it is the same for everyone,
 items are then found and linked from that library alone (none, and why, where your key does not reach it or it is
-switched off in Settings › Components › Reference libraries); **Every library of yours** unties it.
+switched off in Settings › Components › Library); **Every library of yours** unties it.
 Under them, the project in figures, a word over each number (its words, those written today and this week, days
 written in a row, and with Coding on its codes), then its three lines of work side by side, each its latest few with
 what is written from them under each: **Field**, a running list of observations under the days they were observed

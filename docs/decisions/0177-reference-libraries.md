@@ -2,6 +2,8 @@
 
 *Since [0207](0207-metadata-across-formats-and-kuraas-own-fields.md):* a linked document's header names its note as `kuraa-zotero-note`; `zotero-note`, as below, is still read.
 
+*Since [0667](0667-library-sources-listed-with-the-library.md):* the kind's broker is named *Library sources* in Settings, listed with the Library and switched with it: its panel is on the Library's page.
+
 **Status: built** (citing from Zotero, browsing it in the sidebar, and its notes: read, copied into the workspace, added from a document, linked to documents kept in step both ways, and edited in place, images and all: see *Step 1, as built*, *Step 2, as built* and *Step 3, as built*; not built: sending an image added in Kuraa to Zotero, and co-editing a note in place live).
 The owner, of the proposal: *"go ahead with step 1"*. A new kind of component, **reference libraries**: a
 place outside the workspace where a person keeps what they cite, reached with their own

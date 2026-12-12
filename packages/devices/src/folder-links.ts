@@ -104,7 +104,7 @@ export const declared = (l: { device: string; folder: string; name: string; left
 
 /**
  * The small document a PDF or an EPUB of a folder link is (0465): its header, and words saying where it is and how it
- * is opened (0667: by the link in the banner above it).
+ * is opened (0668: by the link in the banner above it).
  */
 const stubBody = (format: 'pdf' | 'epub', label: string) =>
   `*${format === 'pdf' ? 'A PDF' : 'An EPUB'} on your ${label}, kept there rather than copied here: ${format === 'pdf' ? 'Open the PDF' : 'Open the EPUB'}, in the bar above, shows it from there.*\n`;
@@ -720,7 +720,7 @@ export function folderLinks(ctx: WorkspaceContext, devices: () => DeviceConnecti
         const label = labelOf(d.device);
         const other = !!(l?.by && whose(me, l.by) === 'other');
         const s = l ? statuses.get(l.path) : undefined;
-        // The banner's link to it (0667): the document's page, shown from the device as Devices shows it, in this pane.
+        // The banner's link to it (0668): the document's page, shown from the device as Devices shows it, in this pane.
         const format = formats.get(d.id)?.format;
         const open = format === 'pdf' ? 'Open the PDF' : format === 'epub' ? 'Open the EPUB' : 'Open it';
         out.push({

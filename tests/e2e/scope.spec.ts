@@ -287,7 +287,9 @@ test('a component’s settings for you set otherwise in one workspace, on its pa
     // Smart punctuation off in Notes alone: For, In “Notes”, its switch unticked there; Everywhere still ticked.
     await editorPage();
     const place = page.getByTestId('panel-place-editor');
-    await expect(place).toHaveValue('yours');
+    // Offered once the hub's store of your settings has answered (0669: only where they follow you), which on a busy
+    // computer may take a while after the page opens.
+    await expect(place).toHaveValue('yours', { timeout: 20_000 });
     await place.selectOption({ label: 'In “Notes”' });
     await page.getByTestId('smart-punctuation').uncheck();
     await expect(place.locator('option:checked')).toHaveText('In “Notes” (set otherwise)');

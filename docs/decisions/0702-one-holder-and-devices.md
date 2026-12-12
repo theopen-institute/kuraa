@@ -329,7 +329,8 @@ Each step a worktree and a merge of its own, the wiki's pages (*Working together
 
 - Whether a workspace's owner still reads Only-you files (0687), which *individuals decide about their own data* asks
   about.
-- A device asking its holder to sign an act, confirmed on the holder.
+- A device asking its holder to sign an act, confirmed on the holder: held off by the owner (2026-12-13); it would need
+  its requests worded strictly, limited per device and compared on both screens (as M1 and M17 warn).
 - Whether someone may, by their own choice, let their server keep their recovery key unsealed, so that it can recover
   them by email, said plainly as giving the server the last word.
 - Encrypted spaces (0073), for servers that do not read.

@@ -565,7 +565,7 @@ describe('recovering an identity', () => {
     expect(existsSync(recovery)).toBe(true);
   });
 
-  it('on another computer: the same identity, its recovery key its key now, a new recovery key made; once only', async () => {
+  it('on another computer: the same identity, rotated by its recovery key and moved on to a key made there (0702, M3), a new recovery key made; once only', async () => {
     const first = file();
     const made = await createPerson('Ada', first);
     const line = (await recoveryLine(first))!;
@@ -580,8 +580,9 @@ describe('recovering an identity', () => {
     const p = await recoverPerson(line, [kept, revokedHere], second, [takenBack]);
     expect(p.id).toBe(made.id);
     expect(p.name).toBe('Ada');
-    expect(p.events).toHaveLength(2);
+    expect(p.events).toHaveLength(3);
     expect(p.events[1]).toMatchObject({ t: 'rot', keep: [kept, takenBack] });
+    expect(p.events[2]).toMatchObject({ t: 'mov', from: (p.events[1] as { key: string }).key, key: p.publicKey.toString('hex'), keep: [kept, takenBack] });
     expect((await readPerson(second))?.id).toBe(made.id);
     // The identity made for it, and its unsaved recovery key, are kept aside, not lost.
     const aside = readdirSync(dirname(second));
@@ -592,7 +593,7 @@ describe('recovering an identity', () => {
     expect(await recoveryState(second)).toBe('here');
     expect(readRecoveryLine((await recoveryLine(second))!).id).toBe(made.id);
     // The old recovery key was used: it recovers nothing again.
-    await expect(recoverPerson(line, [], second)).rejects.toThrow('not the recovery key');
+    await expect(recoverPerson(line, [], second)).rejects.toThrow('used before');
     // The first computer's copy, found again, is older: copying the new one there replaces it.
     const back = await importPerson(exportPerson(p), first);
     expect(back.publicKey.equals(p.publicKey)).toBe(true);

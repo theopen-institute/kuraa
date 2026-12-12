@@ -358,7 +358,10 @@ Each step a worktree and a merge of its own, the wiki's pages (*Working together
 1. **What cannot be undone, first**: H4 (an account deleted only on a continuing rotation; *built*); M6 (the holder tells, keeps
    its key and counters, its moves written down first; *built*: the counter is the person's, **Stop the move**, as
    the key store gives the key only for an act they start, 0578); principle 4 and the recovery procedure, a recovery without a
-   log kept until one is heard (H2, H3, M3, M4).
+   log kept until one is heard (H2, H3, M3, M4); *built*: the log gathered from every workspace and judged as one, a
+   recovery key a known rotation revealed refused, the keys offered with who vouched and when, a move to a key made
+   there; a rotation beside another at one place never put on record (`publishIdentity`), which is how a recovery made
+   where no log was heard is kept back. *Step 1 built.*
 2. **The server as holder**: the signing route and its page, settings membership, passkeys listed and removed, keys at
    rest, the recovery key given or sealed (principle 1), move-in and Move… back (M1, M2, M8–M11); lending removed.
 3. **The break, devices only**: servers made devices by their person's holder; browsers as sessions on a server that

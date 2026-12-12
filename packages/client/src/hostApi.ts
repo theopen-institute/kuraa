@@ -317,7 +317,7 @@ export class HostApi {
   sayName() { return this.json('/api/person/name', { method: 'POST' }); }
   recoveryLine() { return this.json<{ line: string }>('/api/person/recovery').then((r) => r.line); }
   recoverySaved() { return this.json('/api/person/recovery/saved', { method: 'POST' }); }
-  previewRecovery(line: string) { return this.json<{ id: string; name: string; keys: string[]; revoked?: { key: string; names: string[] }[] }>('/api/person/recover/preview', { method: 'POST', body: JSON.stringify({ line }) }); }
+  previewRecovery(line: string) { return this.json<{ id: string; name: string; keys: string[]; suggested?: string[]; vouched?: { key: string; by: string; at: number }[]; revoked?: { key: string; names: string[] }[] }>('/api/person/recover/preview', { method: 'POST', body: JSON.stringify({ line }) }); }
   recover(line: string, drop: string[], undo: string[] = []) { return this.json('/api/person/recover', { method: 'POST', body: JSON.stringify({ line, drop, undo }) }); }
   /** The credentials kept here, by component and account (0454): never the credential itself. */
   personCredentials() { return this.json<{ credentials: LostCredential[] }>('/api/person/credentials').then((r) => r.credentials); }

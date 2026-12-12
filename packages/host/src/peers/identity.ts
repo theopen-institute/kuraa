@@ -415,6 +415,19 @@ export class Identity {
 
   private identitiesMemo: { key: string; value: Map<string, IdentityState> } | null = null;
 
+  /** Every event of an identity's log on record here, changes beside each other too (0702, principle 4: a log gathered). */
+  async identityEvents(id: string): Promise<KeyEvent[]> {
+    return (await this.records()).filter((r) => r.kind === 'key-event' && r.subject === id).map((r) => r.event!);
+  }
+
+  /**
+   * The keys an identity's keys vouched for here, not those held by a server: each with the identity's key that vouched,
+   * and when (0702, H3: a recovery offers them with who vouched and when, not only those that count now).
+   */
+  async vouchesOf(id: string): Promise<{ key: string; by: string; at: number }[]> {
+    return (await this.records()).filter((r) => r.kind === 'vouch' && r.person === id && !r.held && typeof r.personKey === 'string').map((r) => ({ key: r.subject, by: r.personKey!, at: r.at }));
+  }
+
   /** An identity's log as this workspace knows it; null if it knows none. */
   async identityState(id: string): Promise<IdentityState | null> {
     return this.identities(await this.records()).get(id) ?? null;
@@ -580,7 +593,7 @@ export class Identity {
   baseWriter: ((list: MemberRecord[]) => Promise<BaseOrder | null>) | null = null;
 
   /** Put an identity's events on record in this workspace (those not yet), so every device can follow its keys (keyRecords.ts). */
-  publishIdentity(events: KeyEvent[]): Promise<void> {
+  publishIdentity(events: KeyEvent[]): Promise<boolean> {
     return this.keyRecords.publishIdentity(events);
   }
 

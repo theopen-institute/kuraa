@@ -522,7 +522,7 @@ async function importIdentity(asked = false) {
 
 const recoveryLine = ref('');
 /** The recovery key pasted, checked: whose, and which of their keys stay theirs (ticked). */
-const recovering = shallowRef<{ name: string; keys: string[]; revoked?: { key: string; names: string[] }[] } | null>(null);
+const recovering = shallowRef<{ name: string; keys: string[]; vouched?: { key: string; by: string; at: number }[]; revoked?: { key: string; names: string[] }[] } | null>(null);
 const keepKeys = ref<string[]>([]);
 /** Keys the identity's key revoked, kept as yours again by the recovery (0454): none ticked at first. */
 const undoKeys = ref<string[]>([]);
@@ -537,7 +537,8 @@ async function checkRecovery() {
   }
   message.value = null;
   recovering.value = r;
-  keepKeys.value = [...r.keys];
+  // Ticked at first only those the host suggests (0702, H3): whoever had the key may have vouched for their own.
+  keepKeys.value = [...(r.suggested ?? r.keys)];
   undoKeys.value = [];
 }
 async function recover() {
@@ -553,6 +554,11 @@ async function recover() {
 }
 /** A key among those to keep, by the device it is, where known. */
 const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[0] ?? null;
+/** When a key to keep was vouched for (0702, H3), as a date; null where not known. */
+const vouchedOn = (k: string) => {
+  const at = recovering.value?.vouched?.find((v) => v.key === k)?.at;
+  return at ? new Date(at).toLocaleDateString() : null;
+};
 </script>
 
 <template>
@@ -763,7 +769,7 @@ const keyName = (k: string) => me.value?.keys.find((x) => x.key === k)?.names?.[
               <p class="menu-facts">{{ recovering.keys.length ? S.person.recoverWhose(recovering.name) : S.person.recoverNoKeys }}</p>
               <ul v-if="recovering.keys.length" class="person-keys">
                 <li v-for="k in recovering.keys" :key="k">
-                  <label><input v-model="keepKeys" type="checkbox" :value="k"> {{ keyName(k) ?? '' }} <code :title="k">{{ short(k) }}</code></label>
+                  <label><input v-model="keepKeys" type="checkbox" :value="k"> {{ keyName(k) ?? '' }} <code :title="k">{{ short(k) }}</code><span v-if="vouchedOn(k)" class="menu-facts"> · {{ S.person.vouchedOn(vouchedOn(k)!) }}</span></label>
                 </li>
               </ul>
               <!-- Removed by the key this recovery replaces (0454): taken back where ticked. -->

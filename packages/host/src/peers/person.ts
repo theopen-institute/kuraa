@@ -18,7 +18,8 @@ import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { approveDeviceMessage, approveMessage, approveWhoDeviceMessage, approveWhoMessage, keyNameMessage, revokeKeyMessage, vouchMessage } from './records.js';
-import { incept, nextDigest, readEvent, resolve, rotate, type KeyEvent } from './kel.js';
+import { incept, move, nextDigest, readEvent, resolve, rotate, type IdentityState, type KeyEvent } from './kel.js';
+import { edSigner } from './keyKinds.js';
 import { readVouched } from './approvals.js';
 import { forgetRevoked, keepRevoked, revokedFile, revokedKeys, revokeKey, type Revoked } from './revoked.js';
 import { adoptLog, keepOnlyHere, keepVouched, movedAway, movedWithout, moveHere, moveOffer, requestKey, stopMove, takeFromServer, takeMove, type HeldGiven } from './holder.js';
@@ -742,11 +743,13 @@ export async function importPerson(code: string, file = personFile()): Promise<P
   if (log.current === key.publicKey.toString('hex')) remember(key);
   // The same identity, as this computer knows it already, or later: nothing older replaces it. Where only its public
   // half is here (a device vouched for, 0454), the line's key is held here, if it is the identity's key now.
-  if (now && now.id === log.id && now.events.length > log.events.length) {
+  // Judged with the log here as one (0702, M4), never by length: a longer line a recovery superseded replaces nothing.
+  const stands = now && now.id === log.id ? resolve([...now.events, ...log.events], log.id) : null;
+  if (now && stands && !sameLog(stands.events, log.events)) {
     if (holdsIdentity(now)) return now;
     throw new Error('This line is from before your identity moved or was recovered: copy it again from the device keeping it');
   }
-  if (now && now.id === log.id && now.events.length === log.events.length && holdsIdentity(now)) return now;
+  if (now && stands && sameLog(now.events, log.events) && holdsIdentity(now)) return now;
   // The same identity recovered elsewhere since: the recovery key here was the one used, and is its key now. Only that
   // (0473, M3): after a move the identity waits for the same recovery key, which may be here alone; and even a used one
   // is kept aside, never deleted.
@@ -755,6 +758,9 @@ export async function importPerson(code: string, file = personFile()): Promise<P
   await replace(file, p);
   return p;
 }
+
+/** Whether two logs are the same, event for event (0702, M4: logs compared as they are, never by length). */
+export const sameLog = (a: readonly KeyEvent[], b: readonly KeyEvent[]): boolean => a.length === b.length && a.every((e, i) => e.sig === b[i]!.sig);
 
 /** Whether the identity's recovery key is still on this computer ('here': to copy somewhere safe) or not ('saved'). */
 export async function recoveryState(file = personFile()): Promise<'here' | 'saved' | 'missing'> {
@@ -850,20 +856,35 @@ export function readRecoveryLine(line: string): { id: string; name: string } {
 }
 
 /**
- * Recover an identity with its recovery key (recoveryLine), on any computer:
- * the recovery key becomes the identity's key, a new recovery key is made here
- * (to save, as the first), and `keep` lists the signing keys that are still
- * the person's (their other computers'; this computer's is vouched for anew).
- * What the old key vouched for and is not kept stops counting, on every device
- * alike. Replaces any other identity on this computer, as importing does.
+ * A recovery key's identity and log, judged with every event of it `heard` (the workspaces', 0702 principle 4) and this
+ * device's: refused where a rotation known anywhere revealed it already (0702, H2), as it would rotate a second time at
+ * a place it rotated once, a dispute nothing settles. Its key, its identity's log as it is now, and whose it is.
  */
-export async function recoverPerson(line: string, keep: string[], file = personFile(), undo: readonly string[] = []): Promise<Person> {
+export async function recoveryJudged(line: string, heard: readonly KeyEvent[] = [], file = personFile()): Promise<{ id: string; name: string; key: KeyPair; state: IdentityState; now: Person | null }> {
   const { name, key, events } = decodeLine(line, 'kuraa-recovery', 'a recovery key');
   if (!Array.isArray(events)) throw new Error('This recovery key is damaged');
   const known = (events as unknown[]).map(readEvent).filter((e): e is KeyEvent => !!e);
+  const id = resolve(known)?.id;
+  if (!id) throw new Error('This recovery key is damaged');
   const now = await readPerson(file);
-  const state = resolve(now ? [...known, ...now.events] : known);
+  const all = [...known, ...heard, ...(now?.id === id ? now.events : [])];
+  const pub = key.publicKey.toString('hex');
+  if (all.some((e) => e.t === 'rot' && e.id === id && e.key === pub)) throw new Error('This recovery key was used before, and your identity was recovered with it then: use the recovery key you saved after that');
+  const state = resolve(all, id);
   if (!state) throw new Error('This recovery key is damaged');
+  return { id, name, key, state, now };
+}
+
+/**
+ * Recover an identity with its recovery key (recoveryLine), on any computer, as one procedure (0702): its log gathered
+ * first (`heard`, every event the workspaces have) and judged with the line's and this device's (recoveryJudged); the
+ * rotation made after it, `keep` listing the signing keys that are still the person's (their other computers'; this
+ * computer's is vouched for anew); then the identity moved to a key made here (M3), so the printed recovery key is
+ * never the identity's key, and a new recovery key made here, to save. What the old key vouched for and is not kept
+ * stops counting, on every device alike. Replaces any other identity on this computer, as importing does.
+ */
+export async function recoverPerson(line: string, keep: string[], file = personFile(), undo: readonly string[] = [], heard: readonly KeyEvent[] = []): Promise<Person> {
+  const { name, key, state, now } = await recoveryJudged(line, heard, file);
   // This computer's signing key, where it is this identity's: made anew below (0453, H1), as whoever had the key
   // replaced may have revoked it, and a revocation by that key stands for the keys it vouched for. Not kept as theirs.
   const signing = signingFile(file);
@@ -874,8 +895,12 @@ export async function recoverPerson(line: string, keep: string[], file = personF
   // Not a key this device revoked (0473, L5), which the workspaces may not have heard of yet, so still list as theirs;
   // but those the person takes back (`undo`: what the replaced key revoked).
   const revoked = new Set((await revokedKeys(revokedFile(file))).map((r) => r.key).filter((k) => !undo.includes(k)));
-  const log = [...state.events, rotate(state.events, key, nextRecovery, [...new Set([...keep, ...undo])].filter((k) => k !== oldKey && !revoked.has(k)), Date.now())];
-  const p: Person = { name, ...key, ...logOf(log, key), only: true };
+  const kept = [...new Set([...keep, ...undo])].filter((k) => k !== oldKey && !revoked.has(k));
+  const rotated = [...state.events, rotate(state.events, key, nextRecovery, kept, Date.now())];
+  // On to a key made here (0702, M3): the recovery key, printed or pasted, signs the rotation and nothing after.
+  const here = crypto.keyPair();
+  const log = [...rotated, await move(rotated, edSigner(key), edSigner(here), kept)];
+  const p: Person = { name, ...here, ...logOf(log, here), only: true };
   // The next recovery key kept before the identity that commits to it (0453, M4): stopped between the two, the identity
   // is as it was, or its next key is here (recoveryKeyHere takes it up).
   await writePair(nextRecoveryFile(file), nextRecovery, RECOVERY);
@@ -885,7 +910,7 @@ export async function recoverPerson(line: string, keep: string[], file = personF
   await takeNextRecovery(file);
   if (oldKey) {
     // The old key's revocation, by the identity's key now: kept, and said in each workspace as it syncs; then a new key.
-    await keepRevoked({ key: oldKey, proof: crypto.sign(revokeKeyMessage(oldKey), key.secretKey).toString('hex'), by: key.publicKey.toString('hex') }, revokedFile(file));
+    await keepRevoked({ key: oldKey, proof: crypto.sign(revokeKeyMessage(oldKey), here.secretKey).toString('hex'), by: here.publicKey.toString('hex') }, revokedFile(file));
     await forget(signing);
     await signingKey(signing);
     // The new signing key vouched for, as the old one was (write).
@@ -1183,7 +1208,8 @@ export function personAt(file: string) {
     recoveryState: () => recoveryState(file),
     recoveryLine: () => recoveryLine(file),
     recoverySaved: () => recoverySaved(file),
-    recoverPerson: (line: string, keep: string[], undo: readonly string[] = []) => recoverPerson(line, keep, file, undo),
+    recoverPerson: (line: string, keep: string[], undo: readonly string[] = [], heard: readonly KeyEvent[] = []) => recoverPerson(line, keep, file, undo, heard),
+    recoveryJudged: (line: string, heard: readonly KeyEvent[] = []) => recoveryJudged(line, heard, file),
     signInAgain: (line: string, known: string[]) => signInAgain(line, known, file),
     signingKey: () => signingKey(signingFile(file)),
     revokedKeys: () => revokedKeys(revokedFile(file)),

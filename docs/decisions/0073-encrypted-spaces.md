@@ -66,7 +66,7 @@ untouched.
   per past epoch. Keybase's per-team keys are chained the same way.
 - **Lockboxes.** Each epoch's key is sealed (libsodium's sealed box) once for the encryption key of every device of
   every reader, and for each reader's backup key. Each sealed copy is a lockbox record (`{space, epoch, for, sealed}`),
-  signed by the device that made it. Readers' devices pass lockboxes on among themselves. A keeper (below) needs none.
+  signed by the device that made it. Readers' devices pass lockboxes on among themselves. A carrier (below) needs none.
 - **A new epoch before the next sealing, not at the moment of a removal.** No device seals under an epoch whose
   lockboxes include a key that no longer reads: a reader taken out of the audience or the workspace, or one of a
   reader's devices revoked. Before sealing, it makes the next epoch and its lockboxes. What was sealed before stays
@@ -92,7 +92,7 @@ So the owner, and any admin:
 |---|---|
 | Add themselves to a space's audience | A proposal to its readers; no key without a reader's yes. |
 | Make a device or server one of a reader's devices, to be sealed for | Cannot: only the person's holder vouches for their devices (0702). This is why sealing rests on 0702. "Sealed for every device of every reader" is only as strong as "only the person decides their devices". |
-| Admit a server as the workspace's host | The server is sealed nothing: for sealed spaces it is a keeper. |
+| Admit a server as the workspace's host | The server is sealed nothing: for sealed spaces it is a carrier. |
 | Join a group that reads a space | Not settled (*Not decided*): either sealed for automatically, trusting the group's admins as 0110 already says, or a reader confirms each new member. |
 | Remove people, stop keeping the workspace, or order the policy unfairly | Still possible. These are availability, not reading. |
 
@@ -100,55 +100,59 @@ A reader's own choice of devices remains theirs. A reader who makes a server one
 they read sealed for it, and co-readers trust that choice as they trust the reader's laptop. 0702 already says so
 (*"Ana works through* server*"*), and says it where the space's readers are shown.
 
-## Keepers
+## Carriers
 
-A **keeper** is a device or server that keeps a space's sealed packs and passes them on without reading them. (The
-first version called it a *holder*. 0702 has since given that word to the device that holds an identity.) A keeper
-never merges a space and never judges its commits.
+A **carrier** is a device or server that keeps a space's sealed packs and carries them on without reading them. A
+carrier never merges a space and never judges its commits.
+
+The first version called it a *holder*, a word 0702 has since given to the device that holds an identity. *Keeper* was
+tried and set aside: on screen a server already *keeps your identity*, and a workspace is *"Kept on* server*, which can
+read everything in it"*, so a keeper that cannot read would sound like the server that reads (the owner: *"rename it to carrier"*). On screen
+the role takes no noun: *"Kept sealed on* server*: it knows who is in the workspace, never what is in it."*
 
 - **A pack** is a git bundle of a space's commits since its device's last pack. It is sealed with the space's key for
   its epoch, signed by the reader's device that made it, and named by its hash and the pack before it. Each reader
   device's packs for a space form one log, append-only and chained.
-- **Syncing with a keeper is by packs, not commits.** A keeper cannot see commits, so devices say which packs of each
-  log they have and are given the rest. Readers send packs as they commit, and take packs from a keeper when no reader
+- **Syncing with a carrier is by packs, not commits.** A carrier cannot see commits, so devices say which packs of each
+  log they have and are given the rest. Readers send packs as they commit, and take packs from a carrier when no reader
   is reachable. Each pack is opened, its bundle fetched into the space's history, and judged by the write gate, as
   anything that comes in is.
 - **Snapshots.** From time to time a reader writes a pack of the whole space at the current epoch, signed, after which
-  keepers may let go of the packs before it.
-- **A keeper's checks.** A keeper keeps a pack only if it is signed by a device of a current reader, which it can tell
+  carriers may let go of the packs before it.
+- **A carrier's checks.** A carrier keeps a pack only if it is signed by a device of a current reader, which it can tell
   from the policy (audiences are named there, *Not decided*). It counts what it keeps against each signer, so a flood
   costs only its maker (0702, principle 6).
-- **Freshness.** A keeper can withhold the latest packs but cannot forge or reorder them. Readers compare the heads of
-  each other's pack logs when they meet, so a keeper that held something back is found out.
+- **Freshness.** A carrier can withhold the latest packs but cannot forge or reorder them. Readers compare the heads of
+  each other's pack logs when they meet, so a carrier that held something back is found out.
 - **The carrier, to be confirmed by a spike.** A log of packs is what a Hypercore is: signed, append-only, replicated
   sparsely, its blocks encryptable (the policy's Autobase already uses an encryption key, `baseKeeper.ts`). Holepunch's
   blind peers keep cores they cannot read. That would put a reader device's packs for a space in a Hypercore of its
-  own, carried by keepers on the link members already have, on Bare (phones) as on Node. Hand-made frames over the link,
+  own, carried by carriers on the link members already have, on Bare (phones) as on Node. Hand-made frames over the link,
   as the first version had them, are the fallback.
 - **The online copy on a git server** keeps a space's packs as blobs on a ref of its own (`refs/kuraa/packs/<space>`),
   so a git server holds them as it holds anything, unable to read them.
 
-### Any device a keeper
+### Any device a carrier
 
-Nothing in a keeper needs it to be a server. A member's laptop can keep the spaces it does not read, so two readers who
+Nothing in a carrier needs it to be a server. A member's laptop can carry the spaces it does not read, so two readers who
 are never online at the same time sync through any member's device that meets them both. This replaces the owner's
 devices as carriers once the owner no longer reads, and keeps copies across the workspace without a server (0066:
 *none of this needs one*). It has three costs:
 
-- **What it shows.** A member who keeps a space learns that it exists, its size, when it changes and which devices write
+- **What it shows.** A member who carries a space learns that it exists, its size, when it changes and which devices write
   to it. That is what a server learns, now learned by colleagues, who may infer more from it.
-- **Disk and data**, on every device that keeps.
+- **Disk and data**, on every device that carries.
 - **More copies to open later.** Packs are sealed with a symmetric cipher, which holds up. Lockboxes are X25519, which
-  a future quantum computer could open. So lockboxes stay with readers' devices and are never given to keepers.
+  a future quantum computer could open. So lockboxes stay with readers' devices and are never given to carriers.
 
-So keeping is chosen, not owed:
+So carrying is chosen, not owed:
 
-- **Each device keeps within a budget.** Computers keep by default, up to a size; phones do not. With Hypercore, a
-  keeper can hold part of a log and fetch only recent packs.
-- **Each space's readers choose how widely it is kept**: by its readers alone (as today, nothing shown to members), by
-  the workspace's keepers, or by servers alone. The defaults are *Not decided*.
+- **Each device carries within a budget.** Computers carry by default, up to a size; phones do not. With Hypercore, a
+  carrier can hold part of a log and fetch only recent packs.
+- **Each space's readers choose how widely it is carried**: by its readers alone (as today, nothing shown to members), by
+  the workspace's carriers, or by servers alone. The defaults are *Not decided*.
 
-## Rooms through a keeper
+## Rooms through a carrier
 
 Readers in a live room ([0077](0077-one-leader-per-room.md)) exchange Yjs updates directly, as now. Where a room's
 updates pass through a device that does not read the space, each update is sealed with the space's key for its epoch
@@ -158,7 +162,7 @@ and passed on unread. The room's lead, which writes and commits the file, is alw
 
 The workspace's own branches can be sealed the same way. They become the space whose audience is everyone in the
 workspace: one key by epoch, lockboxes for every member's devices, a new epoch whenever a member or one of their
-devices leaves. A server holding it is then a keeper of everything, and holds only sealed packs.
+devices leaves. A server holding it is then a carrier of everything, and holds only sealed packs.
 
 Content reaches a server by more ways than git. Each would be sealed or kept from it:
 
@@ -166,26 +170,26 @@ Content reaches a server by more ways than git. Each would be sealed or kept fro
 |---|---|---|
 | `refs`: branches, spaces, `data` shelves | git content, and components' device data | sealed packs; shelves as spaces of their own |
 | `room` | live Yjs edits | each update sealed with the epoch key |
-| `work`, `worked` | work sent to a device to run (0368) | never sent to a keeper, which cannot run it |
+| `work`, `worked` | work sent to a device to run (0368) | never sent to a carrier, which cannot run it |
 | `yours` | a person's settings | already only to their own devices |
 | `records` | membership, vouches (with device names), key events, policy operations, the workspace's secret | the hard part (below) |
 
 **The policy and its records** say who is in the workspace, their names and devices, the groups and audiences, but no
-content. A keeper that settles the policy (an indexer, [0504](0504-the-policy-settled.md)) reads them. One that does
+content. A carrier that settles the policy (an indexer, [0504](0504-the-policy-settled.md)) reads them. One that does
 not read them cannot be an indexer: the indexers return to the owner's devices, with 0504's finding that two indexers
 with one lost stop settling. It would also need a key of its own to find the workspace and admit its devices, without
-the workspace's secret. Which of these a sealed workspace's keepers do is *Not decided*. The first is simpler, and
+the workspace's secret. Which of these a sealed workspace's carriers do is *Not decided*. The first is simpler, and
 says plainly: *"Kept sealed on* server*: it knows who is in the workspace, never what is in it."*
 
 **Joining while no member is online.** Today a server admits by an invite link and gives the newcomer everything at
-once. A keeper can still admit (a link is a signed record, which it can check), but only a member's device can seal the
+once. A carrier can still admit (a link is a signed record, which it can check), but only a member's device can seal the
 key for the newcomer. So the newcomer sees nothing until one comes online. One way round it: the link's maker puts the
 current epoch's key in the part of the link a server never receives (its fragment). Whoever holds the link can then
 read, which is what a link grants anyway, and the epoch is made anew once the link is used or expires.
 
-## What a keeper cannot do
+## What a carrier cannot do
 
-A keeper cannot publish a sealed space, run work for it (0368), search it, compile it, merge it, lead its rooms, or
+A carrier cannot publish a sealed space, run work for it (0368), search it, compile it, merge it, lead its rooms, or
 serve browser sessions for it. The exception is a server that a reader made one of their devices: for that reader it
 reads, and their browsers work through it as 0702 has it. In a sealed workspace, everything is done on members' own
 devices, and the server is storage and a relay that is always on.
@@ -197,9 +201,9 @@ owner's own machine, so a server that reads while the owner does not changes lit
 
 - **Co-readers, and the devices each of them chooses**, servers among them.
 - **A group's admins**, for spaces read by a group, unless readers confirm new members (*Not decided*).
-- **The owner and keepers, for availability only.** They may drop, withhold or remove, but they cannot read, forge or
+- **The owner and carriers, for availability only.** They may drop, withhold or remove, but they cannot read, forge or
   reorder.
-- **What is seen around the content.** Keepers see that spaces exist, their sizes, when they change, which devices
+- **What is seen around the content.** Carriers see that spaces exist, their sizes, when they change, which devices
   sync, and (if they read the policy) who is in the workspace. They see no path, file, commit message or name.
 - **Kuraa itself**: the app every device runs.
 
@@ -221,9 +225,9 @@ Each step is a worktree and a merge of its own.
    content key; the cost of lockboxes and new epochs in a workspace of a few dozen devices.
 2. **Space keys:** epochs chained, lockboxes, a new epoch before sealing, sealing only on a reader's word, the backup
    key opened on recovery.
-3. **Keepers:** pack logs, snapshots, a keeper's checks, a server admitted as keeper; packs in the online copy.
-4. **Any device a keeper:** budgets, and each space's readers choosing how widely it is kept.
-5. **Rooms through a keeper.**
+3. **Carriers:** pack logs, snapshots, a carrier's checks, a server admitted as carrier; packs in the online copy.
+4. **Any device a carrier:** budgets, and each space's readers choosing how widely it is carried.
+5. **Rooms through a carrier.**
 6. **The owner's reading made a workspace's choice** (0110 and 0687 amended), said where readers and servers are said.
 7. **The workspace's own history sealed**, and audiences sealed in the policy to themselves.
 
@@ -233,15 +237,15 @@ Each step is a worktree and a merge of its own.
   spaces always read by their readers alone, so that Only-you files mean only you?
 - **Groups.** Is a new member of a group that reads a space sealed for at once, trusting the group's admins? Or does a
   reader confirm each one?
-- **How a server is admitted.** As a host that reads (everything it can do today) or a keeper (sealed), chosen when it
+- **How a server is admitted.** As a host that reads (everything it can do today) or a carrier (sealed), chosen when it
   is admitted? Or for each space?
-- **A keeper and the policy.** Does a keeper read the policy and settle it? Or are indexers always members' devices,
-  the keeper carrying the policy sealed?
-- **How widely a space is kept by default:** for spaces read by a group, and for those read by named people or one
+- **A carrier and the policy.** Does a carrier read the policy and settle it? Or are indexers always members' devices,
+  the carrier carrying the policy sealed?
+- **How widely a space is carried by default:** for spaces read by a group, and for those read by named people or one
   person alone.
-- **Audiences sealed to themselves in the policy**, which hides who reads what but leaves keepers unable to check a
+- **Audiences sealed to themselves in the policy**, which hides who reads what but leaves carriers unable to check a
   pack's signer as a reader's (only as a member's).
 - **Lockboxes sealed against a quantum computer too** (X25519 with ML-KEM), for readers' devices, which keep them for
   good.
 - **Packs padded to sizes in steps**, so their sizes say less.
-- How long a keeper keeps packs every reader has: for good (a backup), or until a snapshot.
+- How long a carrier keeps packs every reader has: for good (a backup), or until a snapshot.

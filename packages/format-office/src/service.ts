@@ -8,6 +8,9 @@
 // every version is kept whole in git, so it is saved a few seconds after the last change, at most every two
 // minutes, when its last viewer leaves, and at once when asked. A file changed elsewhere since it was read (pulled,
 // or written by another program) is never overwritten: what was typed is saved beside it as a copy, and said.
+//
+// A viewer of a text document may read it aloud (0693): a view of reading's own for it (reading.ts), made when first
+// asked for and let go with the viewer, gives its text, where stretches of it are, and where a point is in it.
 import { createHash, randomBytes } from 'node:crypto';
 import type { FormatResponse, FormatRoute, FormatService, FormatServiceContext, FormatServiceSession } from '@kuraa-writer/format-kit/host';
 import { libreofficeDir, libreofficeDownload, fetchLibreoffice, fetchProgress } from './download.js';
@@ -15,6 +18,7 @@ import { HostOfficeEngine } from './engine/host-engine.js';
 import { KEY, LOK, TILE_PX, type OfficeDocumentInfo, type OfficeEvent, type OfficeInput } from './engine/protocol.js';
 import { encodePng } from './png.js';
 import { officeFormatOf } from './index.js';
+import { Reading } from './reading.js';
 
 /** How long after the last change a document is saved, and how often at most. */
 const SAVE_AFTER_MS = 4000;
@@ -47,6 +51,8 @@ interface Viewer {
   seen: number;
   /** The person looking may not change the file: only what changes nothing reaches LibreOffice (the mouse, moving about). */
   readOnly?: boolean;
+  /** Its view of reading's own (0693), once asked for. */
+  reading?: Reading;
 }
 
 interface OpenDocument {
@@ -101,6 +107,10 @@ class OfficeSession implements FormatServiceSession {
       { method: 'POST', path: 'input', handle: (r) => this.input(r.body, r.person) },
       { method: 'GET', path: 'events', handle: (r) => this.events(r.query, r.signal) },
       { method: 'GET', path: 'selection', handle: (r) => this.selection(r.query) },
+      // Reading a text document (0693): its text, where stretches of it are on the page, where a point is in it.
+      { method: 'GET', path: 'read-text', handle: (r) => this.readText(r.query) },
+      { method: 'POST', path: 'read-stretches', handle: (r) => this.readStretches(r.body) },
+      { method: 'POST', path: 'read-offset', handle: (r) => this.readOffset(r.body) },
       { method: 'POST', path: 'save', handle: (r) => this.saveNow(r.body, r.person) },
       { method: 'POST', path: 'close', handle: (r) => this.closeViewer(r.body) },
     ];
@@ -208,6 +218,35 @@ class OfficeSession implements FormatServiceSession {
     return { json: { text: await this.engine.selection(d.doc, v.view) } };
   }
 
+  /** A viewer's reading (0693), made when first asked for: only of a text document (a spreadsheet's or slides' is not read). */
+  private async readingOf(viewer: string | null): Promise<Reading> {
+    const { d, v } = this.viewerOf(viewer);
+    if (!v.reading) {
+      const info = await this.engine.info(d.doc, v.view);
+      if (info.kind !== 'text') throw Object.assign(new Error('Only a text document is read aloud.'), { status: 409 });
+      v.reading ??= new Reading(this.engine, d.doc, () => this.engine.info(d.doc, v.view));
+    }
+    return v.reading;
+  }
+
+  private async readText(q: URLSearchParams): Promise<FormatResponse> {
+    return { json: { text: await (await this.readingOf(q.get('viewer'))).text() } };
+  }
+
+  private async readStretches(body: unknown): Promise<FormatResponse> {
+    const b = body as { viewer?: unknown; ranges?: unknown } | undefined;
+    const ranges = Array.isArray(b?.ranges) ? b.ranges.filter((r): r is [number, number] => Array.isArray(r) && r.length === 2 && r.every((n) => Number.isInteger(n) && n >= 0)).slice(0, 64) : [];
+    const reading = await this.readingOf(typeof b?.viewer === 'string' ? b.viewer : null);
+    return { json: { stretches: await reading.stretches(ranges) } };
+  }
+
+  private async readOffset(body: unknown): Promise<FormatResponse> {
+    const b = body as { viewer?: unknown; x?: unknown; y?: unknown } | undefined;
+    if (typeof b?.x !== 'number' || typeof b?.y !== 'number' || !Number.isFinite(b.x) || !Number.isFinite(b.y)) return { status: 400, json: { error: 'A point is wanted: x and y, in twips.' } };
+    const reading = await this.readingOf(typeof b.viewer === 'string' ? b.viewer : null);
+    return { json: { offset: await reading.offsetAt(Math.round(b.x), Math.round(b.y)) } };
+  }
+
   private async saveNow(body: unknown, person: { name: string; email: string } | null): Promise<FormatResponse> {
     const { d } = this.viewerOf(typeof (body as { viewer?: unknown })?.viewer === 'string' ? (body as { viewer: string }).viewer : null);
     if (person) d.by = person;
@@ -269,7 +308,10 @@ class OfficeSession implements FormatServiceSession {
       if (now && !d.modified) this.changed(d);
       d.modified = now;
     }
-    for (const v of d.viewers.values()) if (v.view === view) this.say(v, type, payload);
+    for (const v of d.viewers.values()) {
+      if (v.view === view) this.say(v, type, payload);
+      else if (v.reading?.owns(view)) v.reading.told(type, payload);
+    }
   }
 
   private say(v: Viewer, type: number, payload: string): void {
@@ -332,6 +374,7 @@ class OfficeSession implements FormatServiceSession {
     d.viewers.delete(id);
     this.viewers.delete(id);
     for (const w of [...v.waiting]) w();
+    await v.reading?.close();
     if (d.viewers.size) {
       await this.engine.destroyView(d.doc, v.view).catch(() => undefined);
       return;

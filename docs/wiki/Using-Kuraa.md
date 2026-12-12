@@ -363,7 +363,10 @@ Aloud** beside the selection), less its running heads, page numbers, footnotes, 
 numeric citations ([0254](../decisions/0254-read-aloud-and-voices.md)). An EPUB is read the same way, from a
 passage you select, chapter after chapter, its pages turned as the reading goes on; its notes and the numbers calling
 them, page numbers, tables and figure captions are left out, as are the chapters a book keeps apart from its reading
-order ([0693](../decisions/0693-books-and-office-documents-read-aloud.md)).
+order ([0693](../decisions/0693-books-and-office-documents-read-aloud.md)). So is a Word or OpenDocument text
+document, as it stands while you edit it: select a passage and choose **Read Aloud**; its words are marked over its
+pages as they are said, and a click moves the reading (and your cursor) there. Spreadsheets and presentations are not
+read aloud.
 
 ## Word counts and targets
 

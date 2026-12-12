@@ -1,7 +1,7 @@
 # 0693 · Books and Office documents read aloud
 
-**Status: step 1 built** (EPUBs: their places, so read aloud, highlights, comments, coding and quoting on books);
-step 2 (Office documents read aloud, the words marked on the page) being built. Adds to
+**Status: built.** Step 1: EPUBs' places, so read aloud, highlights, comments, coding and quoting on books. Step 2:
+text documents of Word and OpenDocument read aloud, the words marked on the page; spreadsheets and presentations not. Adds to
 [0254](0254-read-aloud-and-voices.md) (read aloud, which read the editor's documents and PDFs),
 [0460](0460-epubs-a-format-shown-as-it-is.md) (EPUBs) and [0219](0219-office-documents.md) (Office documents).
 
@@ -67,4 +67,59 @@ LibreOffice draws an Office document in the host, as pictures (tiles): the page 
 word of it is. So the text and where its words are both come from LibreOffice, by a view of the document of reading's
 own (LibreOfficeKit's views each have their own cursor and selection), which nobody sees.
 
-*To be said as built.*
+**What LibreOffice was found to do** (a probe against its build, 26.8.3.1, before anything was built):
+
+- **Select All**, then the selection as plain text, gives the document's body, a paragraph a line; headers, footers
+  and frames are not in it.
+- **The cursor moved by a count of characters** (`.uno:GoRight` with `Count`, and `Select`), a paragraph's end one of
+  them, selects a stretch of that text by its offsets, from the start: its rectangles come in the view's
+  `TEXT_SELECTION`, in twips, exactly where the tiles draw it, a stretch across a paragraph's end too. About 20 ms each.
+- **A click** in the view puts its cursor there, and the text from the document's start to it
+  (`.uno:StartOfDocumentSel`) is its offset: about 20 ms. A click in a view made after the first went to the
+  document's end, wherever it was, until the view was readied for rendering as the first one is
+  (`initializeForRendering`): the engine now readies every view it makes, which mends the same for a second person, or
+  a second tab, on one document.
+- Nothing the reading view does reaches the person's view: their cursor and selection stay where they were.
+- LibreOffice does each of these after the call asking for it returns: what it did is known by its callback, waited
+  for.
+- **Searching** (`.uno:ExecuteSearch`) gives a passage's rectangles too, but goes round past the document's end without
+  saying so, and in a presentation found its words on the first slide alone; and **Select All on a slide** gives no
+  text. So counts, not searching; and text documents only.
+
+**As built**: the host's office service gives each viewer of a text document, when first asked, a view of reading's own
+(`reading.ts`), one request at a time, let go with the viewer:
+
+- `read-text`: the document's text;
+- `read-stretches`: where stretches of it are (each one's rectangles, and the text LibreOffice selected for it);
+- `read-offset`: where in the text a point of the page is.
+
+Spreadsheets and presentations are refused (409): they are not read.
+
+**The page's places** (`officePlaces.ts`), offered once the text is had:
+
+- **`live`**: the document is edited as it is shown, so its text is asked for again as it is read (`speech()`), where
+  a stretch is is asked for again after each edit (or each time LibreOffice paints again), and a mark's rectangles too.
+  What keeps a passage (an annotation: a highlight, a comment, a code) does not open on places that are live, since its
+  text moves under what it would keep; Word has its own comments. Read aloud reads it as it is.
+- **The passage selected** is the person's LibreOffice selection, once it settles: its start (the top line's leftmost
+  rectangle) a click in the reading view, its end that plus the length of the text selected.
+- **Marks** are drawn over the pages where LibreOffice says their stretch is, under the selection and the cursor; a
+  stretch LibreOffice selected with other text than the text says (a field or a table, where a count of cursor steps is
+  not a count of characters) is not marked, rather than marked in the wrong place.
+- **A click** that selected nothing is said as a place in the text only while something is marked (the document read
+  aloud), so an ordinary click asks the host nothing more. It moves the person's cursor there as well, as a click in
+  the editor does while it reads (0254).
+- **A place brought into view** scrolls the pages to its line.
+- What is said is the text whole: LibreOffice's text has no running heads, page numbers or notes in it.
+
+**The format contract's 4.8**: `FilePlaces.live`.
+
+**Tests**: in the browser, where LibreOffice is on the computer (as the other Office specs): a Word document read aloud
+from a passage selected with the keys, the sentence and the word marked over its page, a click on its third paragraph
+moving the reading there, the marks gone once it stops (`read-aloud.spec.ts`). The reading view's requests, and that
+nothing of them reaches the person's view, were tried against LibreOffice itself in the probe.
+
+**Not yet**: presentations (LibreOffice's search and Select All give too little of a slide's text; each slide's text
+boxes would have to be read another way); a stretch whose count of cursor steps is not its count of characters
+(fields, tables, footnote marks) is left unmarked rather than found another way; Kuraa's own view of an Office
+document in the page (0219's later engine) would answer the same requests.

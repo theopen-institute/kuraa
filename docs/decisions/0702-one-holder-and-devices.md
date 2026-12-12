@@ -357,6 +357,10 @@ Each step a worktree and a merge of its own, the wiki's pages (*Working together
    where no log was heard is kept back. *Step 1 built.*
 2. **The server as holder**: the signing route and its page, settings membership, passkeys listed and removed, keys at
    rest, the recovery key given or sealed (principle 1), move-in and Move… back (M1, M2, M8–M11); lending removed.
+   *Built so far*: the server signs only named acts (removing a device, adding one, a new name), each named on the
+   page that approves it, which says never to give its code to anyone; lending gone, and with it M10 (M1); Move…
+   back with no key leaving the server, the device making the key and the next recovery key, and saying the keys to
+   keep (M8).
 3. **The break, devices only**: servers made devices by their person's holder; browsers as sessions on a server that
    is your device; the identity's line retired (M18 with it); seats, present keys, browser identities and held keys
    removed; then the break as above, a new rules version, with the release's telling (H1, H8, H9; M17).

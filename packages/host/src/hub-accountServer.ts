@@ -10,6 +10,9 @@
 // - Only workspaces that sync and whose owner you are: a server joins only by its owner's link.
 // - And the workspaces it gives you (0698, given.ts there): each joined once by a link it binds to this device; those it
 //   gives you to keep remembered (`kept`), so your app does not take you out of them while it keeps your identity.
+// - Between runs, one question kept open to it (`watch`): it holds its answer until there is something new for you (a
+//   workspace given, links handed once none were left), then this runs at once; asked again as each answer comes. Not
+//   while this computer saves its battery or data (the hourly run is left for then); after a failure, again later.
 import { readAccount, serverInfo } from './serverAccount.js';
 import { isHexKey } from './peers/shapes.js';
 import type { YourServer, YourServers } from './yourServers.js';
@@ -33,8 +36,13 @@ export interface AccountServerPort {
   workspaces(me: string): Promise<WorkspaceHeld[]>;
   /** A workspace (its entry) handed to a server of yours, as Add a server… does. */
   give(serverKey: string, entry: string): Promise<void>;
-  /** The workspaces the server keeping your identity gives you (0698), as this device asks; null from one before. */
-  given(account: { server: string; email: string }, serverKey: string): Promise<GivenToYou[] | null>;
+  /**
+   * The workspaces the server keeping your identity gives you (0698), as this device asks, with the answer's digest;
+   * with `wait` and `since`, held until there is something new. Null from one before.
+   */
+  given(account: { server: string; email: string }, serverKey: string, o?: { wait?: number; since?: string; signal?: AbortSignal }): Promise<{ given: GivenToYou[]; digest: string } | null>;
+  /** This computer saves its battery or data now: no question kept open. */
+  saving?(): boolean;
   /** Whether this computer holds a workspace, by its own id. */
   held(workspace: string): Promise<boolean>;
   /** A workspace joined by an invite link, as the app joins one. */
@@ -64,11 +72,26 @@ export function keepsAt(accounts: unknown): string | null {
   return isHexKey(at) ? at : null;
 }
 
+/** How long a question is kept open (a server holds it at most twenty minutes), and the waits after failures. */
+export const WATCH_WAIT_MS = 15 * 60_000;
+const WATCH_RETRY_MS = [60_000, 5 * 60_000, 15 * 60_000, 60 * 60_000];
+
 export class AccountServer {
   private running: Promise<void> | null = null;
   private again = false;
+  /** What the server's last answer said, in a word: asked with, the next is held until it says otherwise. */
+  private since: string | null = null;
+  private watching: { key: string; stop: AbortController } | null = null;
+  private stopped = false;
 
   constructor(private readonly p: AccountServerPort) {}
+
+  /** No more questions kept open: the hub closing; or (`forNow`) until the next run, as this computer saves its battery or data. */
+  stop(forNow = false): void {
+    if (!forNow) this.stopped = true;
+    this.watching?.stop.abort();
+    this.watching = null;
+  }
 
   /** Kept and handed, one run at a time; asked for meanwhile, run once more after. Never throws: said in the log. */
   run(): Promise<void> {
@@ -109,7 +132,46 @@ export class AccountServer {
     const s = await servers.keepAccount({ name: info.name, key: info.key, at }, !!keeps);
     if (!s) return;
     if (keeps && s.newWorkspaces && !(await this.hand(servers, s))) return;
-    await this.take(servers, s, account);
+    if (await this.take(servers, s, account)) this.watch(s.key);
+  }
+
+  /**
+   * One question kept open to the server keeping your identity (0698): answered when there is something new for you,
+   * which is then taken at once (a run); asked again after each answer, until your identity is no longer kept there,
+   * this computer saves its battery or data, or the hub closes. After a failure, asked again later and later.
+   */
+  private watch(key: string): void {
+    if (this.stopped || this.watching?.key === key || this.p.saving?.()) return;
+    this.watching?.stop.abort();
+    const me = { key, stop: new AbortController() };
+    this.watching = me;
+    void (async () => {
+      let failed = 0;
+      while (this.watching === me && !me.stop.signal.aborted && !this.p.saving?.()) {
+        const account = await readAccount(this.p.personFile).catch(() => null);
+        if (!account || (await this.p.servers()?.accountServer())?.key !== key) break;
+        try {
+          const r = await this.p.given(account, key, { wait: WATCH_WAIT_MS, ...(this.since ? { since: this.since } : {}), signal: me.stop.signal });
+          if (!r) break;
+          failed = 0;
+          if (r.digest !== this.since) {
+            await this.run();
+            // A server answering at once each time (its answer changing as it is taken) is not asked in a loop.
+            await new Promise((resolve) => setTimeout(resolve, 3000).unref?.());
+          }
+        } catch (e) {
+          if (me.stop.signal.aborted) break;
+          const wait = WATCH_RETRY_MS[Math.min(failed++, WATCH_RETRY_MS.length - 1)]!;
+          this.p.log(`the server keeping your identity: not heard from (${(e as Error).message}); asked again in ${Math.round(wait / 60_000)} min`);
+          await new Promise<void>((resolve) => {
+            const t = setTimeout(resolve, wait);
+            t.unref?.();
+            me.stop.signal.addEventListener('abort', () => (clearTimeout(t), resolve()), { once: true });
+          });
+        }
+      }
+      if (this.watching === me) this.watching = null;
+    })();
   }
 
   /** Each workspace you own handed to it once (0697); false where it was not reached, the rest left for the next run. */
@@ -143,9 +205,11 @@ export class AccountServer {
    * and it is not here already; remembered as joined where you are in it, so one you leave is not joined again. Those it
    * gives you to keep, kept to say so as you would leave one. Not asked of a server before 0698 (it says nothing).
    */
-  private async take(servers: YourServers, s: YourServer, account: { server: string; email: string }): Promise<void> {
-    const given = await this.p.given(account, s.key);
-    if (!given) return;
+  private async take(servers: YourServers, s: YourServer, account: { server: string; email: string }): Promise<boolean> {
+    const answer = await this.p.given(account, s.key);
+    if (!answer) return false;
+    this.since = answer.digest;
+    const given = answer.given;
     await servers.setKept(s.key, given.filter((g) => g.kept).map((g) => g.workspace));
     const joined = new Set(s.joined ?? []);
     for (const g of given) {
@@ -168,5 +232,6 @@ export class AccountServer {
         this.p.log(`${g.name}, given you by ${s.name}, not joined: ${(e as Error).message}`);
       }
     }
+    return true;
   }
 }

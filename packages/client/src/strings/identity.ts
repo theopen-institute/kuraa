@@ -528,7 +528,7 @@ export const identityStrings = {
     giveKept: 'They may not leave it',
     giveKeptAbout: 'While this server keeps their identity, their Kuraa does not let them leave it. An admin of the workspace can still take them out.',
     giveSend: 'Give it',
-    givenSaid: (workspace: string) => `${workspace} is given. People already with accounts join it within the hour.`,
+    givenSaid: (workspace: string) => `${workspace} is given. People already with accounts are told by mail, and their Kuraa joins it once it is open.`,
     ungive: 'Stop giving…',
     ungiveAsk: (workspace: string, server: string) => `Have ${server} stop giving ${workspace}? Those already in stay in; nobody new is given it.`,
     ungivenSaid: (workspace: string) => `${workspace} is no longer given.`,

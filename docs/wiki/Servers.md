@@ -315,12 +315,15 @@ there hands it no more. The server takes only workspaces the person owns, by a l
 with accounts, the server's owner or an admin who is also an admin of a workspace on their computer chooses **Give a
 workspace…**: the workspace, the domains whose addresses are given it (`example.org`), addresses besides, and whether
 **They may not leave it**. Left without domains or addresses, it is given only to people invited with it: **Add a
-person…** then ticks the workspaces given that they are given. Within the hour of their account being made (or of the
-workspace being given), each person's Kuraa joins it as a member; one they leave, or an admin takes them out of, is not
-joined again. Kept, their Kuraa does not let them leave it while the server keeps their identity (an admin can still
+person…** then ticks the workspaces given that they are given. Each person's Kuraa joins it as a member as they first
+sign in to the server, and, once signed in, within seconds of its being given while Kuraa is open (it keeps a question
+open to the server, except while the computer saves its battery or data; otherwise hourly); one they leave, or an admin
+takes them out of, is not joined again. People with an account whom a workspace is newly given are told by mail. Kept, their Kuraa does not let them leave it while the server keeps their identity (an admin can still
 take them out). **Stop giving…** gives it to no one new; those in stay in.
 The server cannot let anyone into a workspace by itself: the admin's Kuraa hands it links for one person each, ten at a
-time, and more as they are used, hourly, from any computer of its owner's or an admin's that holds the workspace. Each
+time, and more as soon as they are used, from any computer of its owner's or an admin's that holds the workspace and is
+on. A proxy in front of the server needs no change for the questions Kuraa keeps open: the server says something every
+25 seconds, within nginx's 60-second `proxy_read_timeout`. Each
 person is handed one bound to their own computer, so it is no use to anyone else. Whoever runs the server can give those
 links to anyone whose address the rule takes, so give a workspace to a server you trust as you would a colleague handing
 out invitations.

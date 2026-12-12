@@ -585,7 +585,8 @@ export class Hub {
       workspaces: (me) => this.workspacesHeld(me),
       give: (serverKey, entry) => this.giveToServer(serverKey, entry),
       // The workspaces the server keeping your identity gives you (0698): asked as this device, joined as by a link.
-      given: async (account, serverKey) => (await givenFrom(account.server, serverKey, account.email, await this.keys.signingKey())) as GivenToYou[] | null,
+      given: async (account, serverKey, o) => (await givenFrom(account.server, serverKey, account.email, await this.keys.signingKey(), o)) as { given: GivenToYou[]; digest: string } | null,
+      saving: () => this.savingNow(),
       held: async (workspace) => !!(await this.heldWorkspace(workspace)),
       join: async (link) => void (await this.join(link)),
       log: (m) => this.log(m),
@@ -594,6 +595,8 @@ export class Hub {
     this.givenLinks = new GivenLinks({
       servers: () => (this.closing ? null : this.servers),
       makeLinks: (workspace, n) => this.givenLinksFor(workspace, n),
+      held: async (workspace) => !!(await this.heldWorkspace(workspace)),
+      saving: () => this.savingNow(),
       revoke: async (workspace, ids) => {
         const e = await this.heldWorkspace(workspace);
         const peers = e && this.hosts.get(e.id)?.host.peers;
@@ -622,6 +625,15 @@ export class Hub {
     this.budget.onBudget((b) => {
       const saving = [b.battery === 'save' ? 'battery' : null, b.data === 'save' ? 'data' : null].filter(Boolean).join(' and ');
       this.log(`this device saves ${saving || 'nothing'} now${b.online ? '' : ', and is offline'}`);
+      // The questions kept open to your servers (0698): let go of while saving; asked again once it no longer does.
+      if (this.o.server || this.closing) return;
+      if (saving) {
+        this.accountServer.stop(true);
+        this.givenLinks.stop(true);
+      } else if (b.online) {
+        void this.accountServer.run();
+        void this.givenLinks.topUp();
+      }
     });
   }
 
@@ -1551,6 +1563,12 @@ export class Hub {
     return this.givenLinks.ungive(serverKey, workspace);
   }
 
+  /** This device saves its battery or data now (0389): no questions kept open to servers (0698). */
+  private savingNow(): boolean {
+    const b = this.budget.budget();
+    return b.battery === 'save' || b.data === 'save';
+  }
+
   /** Links for one person each, as a member (0698), for a workspace held here by its own id; null where it is not, or you may not invite. */
   private async givenLinksFor(workspace: string, n: number): Promise<string[] | null> {
     const e = await this.heldWorkspace(workspace);
@@ -2463,6 +2481,8 @@ export class Hub {
     this.o.server?.stop();
     clearInterval(this.yoursTimer);
     clearInterval(this.accountTimer);
+    this.accountServer.stop();
+    this.givenLinks.stop();
     this.settingsKeys?.close();
     const closed =new Promise<void>((r) => (this.server ? this.server.close(() => r()) : r()));
     this.server?.closeAllConnections();

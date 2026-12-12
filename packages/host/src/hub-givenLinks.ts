@@ -1,7 +1,11 @@
 // The workspaces a server of yours gives its accounts' people (docs/decisions/0698), as an admin's app gives them: links
 // for one person each, made here (a server makes none: it is no admin), handed to the server with whom it gives the
-// workspace to; more handed as they are used, hourly, by whichever computer of an admin's holds the workspace; those
-// left taken back when it is no longer given.
+// workspace to; more handed as they are used, by whichever computer of an admin's holds the workspace; those left taken
+// back when it is no longer given.
+//
+// More are handed hourly, and at once as they are used: between runs, one question kept open to each server you run
+// (`watch`), which it holds until its workspaces given change (a link handed to someone), then answers. Not while this
+// computer saves its battery or data (the hourly run is left for then); after a failure, asked again later.
 import type { YourServers } from './yourServers.js';
 import type { ServerGivenShown } from './peers/serverAdd.js';
 import { decodeLink } from './peers/invite.js';
@@ -17,13 +21,33 @@ export interface GivenLinksPort {
   makeLinks(workspace: string, n: number): Promise<string[] | null>;
   /** Links taken back (their ids), in a workspace held here (its own id); nothing where it is not here. */
   revoke(workspace: string, ids: string[]): Promise<void>;
+  /** Whether this computer holds a workspace, by its own id. */
+  held(workspace: string): Promise<boolean>;
+  /** This computer saves its battery or data now: no question kept open. */
+  saving?(): boolean;
   log(m: string): void;
 }
 
+/** How long a question is kept open (a server holds it at most twenty minutes), and the waits after failures. */
+const WATCH_WAIT_MS = 15 * 60_000;
+const WATCH_RETRY_MS = [60_000, 5 * 60_000, 15 * 60_000, 60 * 60_000];
+
 export class GivenLinks {
   private running: Promise<void> | null = null;
+  /** What each server's last answer said, in a word (by its key). */
+  private readonly since = new Map<string, string>();
+  /** The questions kept open, by server key. */
+  private readonly watching = new Map<string, AbortController>();
+  private stopped = false;
 
   constructor(private readonly p: GivenLinksPort) {}
+
+  /** No more questions kept open: the hub closing; or (`forNow`) until the next run, as this computer saves its battery or data. */
+  stop(forNow = false): void {
+    if (!forNow) this.stopped = true;
+    for (const c of this.watching.values()) c.abort();
+    this.watching.clear();
+  }
 
   /** A workspace given (its entry's own id, its name) by a server of yours: whom to, and its first links. */
   async give(serverKey: string, workspace: { id: string; name: string }, whom: { domains: string[]; emails: string[]; kept: boolean }): Promise<ServerGivenShown[]> {
@@ -58,15 +82,63 @@ export class GivenLinks {
     const servers = this.p.servers();
     const mine = (await servers?.list()) ?? [];
     for (const s of mine.filter((x) => x.role)) {
-      const given = await servers!.given(s.key).catch(() => null);
-      for (const g of given ?? []) {
-        if (g.left >= GIVEN_LINKS / 2) continue;
-        const links = await this.p.makeLinks(g.workspace, GIVEN_LINKS - g.left);
-        if (!links?.length) continue;
-        await servers!.giveLinks(s.key, g.workspace, links);
-        this.p.log(`given workspaces: ${links.length} more links for ${g.name} handed to ${s.name}`);
+      const answer = await servers!.givenHeld(s.key).catch(() => null);
+      if (!answer) continue;
+      this.since.set(s.key, answer.digest);
+      await this.handMore(servers!, s, answer.given);
+      // Watched only where it gives a workspace held here, whose links this computer can make.
+      for (const g of answer.given) {
+        if (!(await this.p.held(g.workspace))) continue;
+        this.watch(s.key, s.name);
+        break;
       }
     }
+  }
+
+  /** More links handed for each workspace it gives that has fewer than half left, where it is held here. */
+  private async handMore(servers: YourServers, s: { key: string; name: string }, given: ServerGivenShown[]): Promise<void> {
+    for (const g of given) {
+      if (g.left >= GIVEN_LINKS / 2) continue;
+      const links = await this.p.makeLinks(g.workspace, GIVEN_LINKS - g.left);
+      if (!links?.length) continue;
+      await servers.giveLinks(s.key, g.workspace, links);
+      this.p.log(`given workspaces: ${links.length} more links for ${g.name} handed to ${s.name}`);
+    }
+  }
+
+  /** One question kept open to a server you run (0698): answered as its links are used, and more handed at once. */
+  private watch(key: string, name: string): void {
+    if (this.stopped || this.watching.has(key) || this.p.saving?.()) return;
+    const stop = new AbortController();
+    this.watching.set(key, stop);
+    void (async () => {
+      let failed = 0;
+      while (this.watching.get(key) === stop && !stop.signal.aborted && !this.p.saving?.()) {
+        const servers = this.p.servers();
+        if (!servers) break;
+        try {
+          const since = this.since.get(key);
+          const r = await servers.givenHeld(key, { wait: WATCH_WAIT_MS, ...(since ? { since } : {}) });
+          if (stop.signal.aborted) break;
+          failed = 0;
+          if (r.digest === since) continue;
+          this.since.set(key, r.digest);
+          await this.handMore(servers, { key, name }, r.given);
+          if (!r.given.length) break;
+        } catch (e) {
+          // Refused (you are no longer its owner or an admin, or it no longer keeps accounts): asked no more until a run.
+          if (stop.signal.aborted || (e as { status?: number }).status === 400) break;
+          const wait = WATCH_RETRY_MS[Math.min(failed++, WATCH_RETRY_MS.length - 1)]!;
+          this.p.log(`given workspaces: ${name} not heard from (${(e as Error).message}); asked again in ${Math.round(wait / 60_000)} min`);
+          await new Promise<void>((resolve) => {
+            const t = setTimeout(resolve, wait);
+            t.unref?.();
+            stop.signal.addEventListener('abort', () => (clearTimeout(t), resolve()), { once: true });
+          });
+        }
+      }
+      if (this.watching.get(key) === stop) this.watching.delete(key);
+    })();
   }
 
   private need(): YourServers {

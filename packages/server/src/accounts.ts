@@ -386,6 +386,23 @@ export class Accounts {
     }
   }
 
+  /**
+   * The people with an account here whose address a workspace newly given takes (0698), told by mail: their Kuraa joins
+   * it the next time it is open and signed in to this server. Not those `inAlready` (by their identity); each at most once
+   * a minute, as any mail.
+   */
+  async tellGiven(g: { name: string; by: string; kept: boolean; takes: (email: string) => boolean }, inAlready: (person: string) => Promise<boolean>): Promise<number> {
+    let told = 0;
+    for (const a of Object.values(await this.load())) {
+      if (!g.takes(a.email) || (await inAlready(a.person).catch(() => false)) || !this.mayMail(a.email)) continue;
+      await this.tell(a.email, `${g.name}, on ${this.o.name}`,
+        `${g.by} gave you ${g.name}, a workspace on ${this.o.name}.${g.kept ? ` You stay in it while ${this.o.name} keeps your identity.` : ''}\n\nOpen Kuraa: it joins ${g.name} for you as soon as it is signed in to ${this.o.name}. Not signed in yet? In Kuraa: Settings › You › Sign in with a server account…, with ${this.o.origin}.`);
+      told++;
+    }
+    if (told) this.o.log?.(`accounts: ${told} told of a workspace given them`);
+    return told;
+  }
+
   /** Mail that tells of something done: not sent is said in the log, and refuses nothing. */
   tell(to: string, subject: string, body: string): Promise<void> {
     return this.send(to, subject, body).catch(() => undefined);

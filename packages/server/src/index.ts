@@ -376,7 +376,13 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
         const at = (await serverAdds()).addKeyPair(signing.secretKey).publicKey.toString('hex');
         const keepsAt = a.keepWorkspaces ? at : undefined;
         accounts = new Accounts({ file: join(data, 'accounts.json'), mail: send, serverKey: key, name, origin, domains: a.domains, ...(a.byInvitation ? { byInvitation: true } : {}), ...(keepsAt ? { keepsAt } : {}), at, log: o.log });
-        given = new GivenWorkspaces({ file: join(data, 'given.json'), log: o.log });
+        const kept = accounts;
+        given = new GivenWorkspaces({
+          file: join(data, 'given.json'), log: o.log,
+          // Those with an account here a workspace is newly given, told by mail (0698), unless they are in it already.
+          told: (g) => void kept.tellGiven(g, async (person) => (await hub.hub.workspacesOf(person)).some((w) => w.workspace === g.workspace))
+            .catch((e: Error) => o.log?.(`accounts: not told of a workspace given: ${e.message}`)),
+        });
         o.log?.(`web: accounts are on${a.domains?.length ? `, for addresses at ${a.domains.join(', ')}` : ''}${a.byInvitation ? ', by invitation alone' : ''}${keepsAt ? ', their workspaces kept here too' : ''}: identities kept here, in its control`);
       }
       site = new Web({ accounts, given, push: relay, domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, seats, server: hub.hub, serverKey: key, secret: createHash('sha256').update('kuraa-web\0').update(signing.secretKey).digest(), name, release: o.version ?? null, log: o.log });

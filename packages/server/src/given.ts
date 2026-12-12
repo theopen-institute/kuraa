@@ -10,6 +10,10 @@
 // - The links are an admin's, made on their computer: a server makes none (it is no admin). Their app hands it more as
 //   they are used (hub-givenLinks.ts), and takes back those left when the workspace is no longer given.
 // - `kept`: the person may not leave it from their app while their identity is kept here (their app refuses).
+// - Asked with `wait`, the answer is held until it changes (or the wait ends): a person's app hears of a workspace given
+//   them, or of links handed for it once none were left, at once; an admin's, of links used, so it hands more at once.
+// - Given to addresses newly (a rule made, or widened), those with an account here are told by mail (`told`).
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { linkBoundTo, readInviteLink, writePrivate, type ServerGivenShown, type ServerPerson } from '@kuraa-writer/host';
 
@@ -54,10 +58,101 @@ export class GivenRefused extends Error {}
 
 const domainOf = (email: string) => email.slice(email.lastIndexOf('@') + 1);
 
+/** The links waiting, with those handed it added: not one given someone already, nor one twice; at most LINKS_MOST. */
+const fresh = (rule: GivenRule | undefined, links: string[]): string[] => {
+  const handed = new Set(Object.values(rule?.handed ?? {}));
+  return [...new Set([...(rule?.links ?? []), ...links])].filter((l) => !handed.has(l)).slice(-LINKS_MOST);
+};
+
+/** The longest an answer is held for a change (`wait`): the app asks again as it ends. */
+export const GIVEN_WAIT_MOST = 20 * 60_000;
+
+/** What an answer said, in a word: asked again with it (`since`), the answer is held until it would say otherwise. */
+export const givenDigest = (v: unknown): string => createHash('sha256').update(JSON.stringify(v)).digest('hex').slice(0, 32);
+
+/** Who is waiting for a change: the people given workspaces (a rule, its links); the admins handing links (their use). */
+type Waiting = 'people' | 'admins';
+
+/** A workspace given to addresses newly (0698): `takes`, whether an address is given it now and was not before. */
+export interface GivenNewly {
+  workspace: string;
+  name: string;
+  kept: boolean;
+  by: string;
+  takes(email: string): boolean;
+}
+
+export interface GivenOptions {
+  file: string;
+  now?: () => number;
+  log?: (m: string) => void;
+  /** A workspace given to addresses newly: those with an account here told by mail. */
+  told?: (g: GivenNewly) => void;
+}
+
 export class GivenWorkspaces {
   private kept: Promise<Record<string, GivenRule>> | null = null;
+  private readonly waiting: Record<Waiting, Set<() => void>> = { people: new Set(), admins: new Set() };
 
-  constructor(private readonly o: { file: string; now?: () => number; log?: (m: string) => void }) {}
+  constructor(private readonly o: GivenOptions) {}
+
+  /** Those waiting for a change of this kind told of one (each asks again what it now is). */
+  private wake(...who: Waiting[]): void {
+    for (const w of who) {
+      const now = [...this.waiting[w]];
+      this.waiting[w].clear();
+      for (const f of now) f();
+    }
+  }
+
+  /** Until a change of this kind, or `ms`, or `signal`; `stop` to wait no more. */
+  private changeFor(who: Waiting, ms: number, signal?: AbortSignal): { changed: Promise<void>; stop(): void } {
+    let stop = () => undefined as void;
+    const changed = new Promise<void>((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        this.waiting[who].delete(done);
+        signal?.removeEventListener('abort', done);
+        resolve();
+      };
+      const timer = setTimeout(done, ms);
+      timer.unref?.();
+      this.waiting[who].add(done);
+      signal?.addEventListener('abort', done);
+      stop = done;
+    });
+    return { changed, stop };
+  }
+
+  /**
+   * `answer` now; or, where it would say what `since` says, once it says otherwise (as a change of this kind is made), or
+   * when the wait ends, whichever comes first. With its digest, to be asked with next.
+   */
+  private async held<T>(who: Waiting, answer: () => Promise<T>, o: { since?: unknown; wait?: unknown; signal?: AbortSignal }): Promise<{ v: T; digest: string }> {
+    const wait = typeof o.wait === 'number' && o.wait > 0 ? Math.min(o.wait, GIVEN_WAIT_MOST) : 0;
+    const until = this.now() + wait;
+    for (;;) {
+      // Waiting from before it is asked: a change made while it is worked out is not missed.
+      const w = wait ? this.changeFor(who, Math.max(0, until - this.now()), o.signal) : null;
+      const v = await answer();
+      const digest = givenDigest(v);
+      if (!w || digest !== o.since || this.now() >= until || o.signal?.aborted) {
+        w?.stop();
+        return { v, digest };
+      }
+      await w.changed;
+    }
+  }
+
+  /** The workspaces given to a person (forPerson), held until they change where `since` says them already. */
+  forPersonHeld(person: string, email: string, signer: string, member: (workspace: string) => Promise<boolean>, o: { since?: unknown; wait?: unknown; signal?: AbortSignal } = {}): Promise<{ v: GivenToYou[]; digest: string }> {
+    return this.held('people', () => this.forPerson(person, email, signer, member), o);
+  }
+
+  /** The workspaces given (list), held until they change where `since` says them already: as links are used, for their admins. */
+  listHeld(o: { since?: unknown; wait?: unknown; signal?: AbortSignal } = {}): Promise<{ v: ServerGivenShown[]; digest: string }> {
+    return this.held('admins', () => this.list(), o);
+  }
 
   private now(): number {
     return this.o.now?.() ?? Date.now();
@@ -123,11 +218,15 @@ export class GivenWorkspaces {
     const name = typeof r.name === 'string' && r.name.trim() ? r.name.trim().slice(0, 200) : (before?.name ?? 'Workspace');
     all[workspace] = {
       workspace, name, ...whom, kept: r.kept === true, by: { id: by.id, name: by.name.slice(0, 200) }, made: before?.made ?? this.now(),
-      links: [...new Set([...(before?.links ?? []), ...links])].slice(-LINKS_MOST), handed: before?.handed ?? {},
+      links: fresh(before, links), handed: before?.handed ?? {},
     };
     await this.save();
     this.o.log?.(`given: ${name} given by ${by.name}${whom.domains.length ? ` to addresses at ${whom.domains.join(', ')}` : ''}${whom.emails.length ? `${whom.domains.length ? ' and' : ''} to ${whom.emails.length} address(es)` : ''}${r.kept === true ? ', kept' : ''}`);
-    return this.shown(all[workspace]!);
+    this.wake('people', 'admins');
+    const now = all[workspace]!;
+    const takes = (rule: GivenRule | undefined, email: string) => !!rule && (rule.emails.includes(email) || rule.domains.includes(domainOf(email)));
+    this.o.told?.({ workspace, name, kept: now.kept, by: now.by.name, takes: (email) => takes(now, email) && !takes(before, email) });
+    return this.shown(now);
   }
 
   /** More links for a workspace given, as its admin's app hands them; at most LINKS_MOST waiting. */
@@ -136,8 +235,9 @@ export class GivenWorkspaces {
     const rule = typeof workspace === 'string' ? all[workspace] : undefined;
     if (!rule) throw new GivenRefused('That workspace is not given here');
     const more = await this.checked(links, rule.workspace);
-    rule.links = [...new Set([...rule.links, ...more.links])].slice(-LINKS_MOST);
+    rule.links = fresh(rule, more.links);
     await this.save();
+    this.wake('people', 'admins');
     return this.shown(rule);
   }
 
@@ -148,6 +248,7 @@ export class GivenWorkspaces {
     if (!rule) return { links: [] };
     delete all[rule.workspace];
     await this.save();
+    this.wake('people', 'admins');
     this.o.log?.(`given: ${rule.name} no longer given`);
     const ids = await Promise.all([...rule.links, ...Object.values(rule.handed)].map((l) => readInviteLink(l).then((x) => x.id, () => null)));
     return { links: ids.filter((x): x is string => !!x) };
@@ -165,7 +266,9 @@ export class GivenWorkspaces {
       rule.emails.push(email);
       changed = true;
     }
-    if (changed) await this.save();
+    if (!changed) return;
+    await this.save();
+    this.wake('people', 'admins');
   }
 
   /** The links that have not ended. */
@@ -230,7 +333,11 @@ export class GivenWorkspaces {
       const bound = link ? await linkBoundTo(link, signer).catch(() => null) : null;
       out.push(bound ? { ...said, link: bound } : { ...said, waiting: true });
     }
-    if (changed) await this.save();
+    if (changed) {
+      await this.save();
+      // A link used, or one ended: its admins' apps hand more.
+      this.wake('admins');
+    }
     return out;
   }
 }

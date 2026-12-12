@@ -708,6 +708,17 @@ export class YourServers {
     return this.givenOf(o.s, await this.ask(o.s, o.person, { t: 'given' }));
   }
 
+  /**
+   * The same, with the answer's digest (0698); with `wait` and `since` (the digest last had), held by the server until
+   * it changes (as links are used), or the wait ends: for an admin's app to hand more links at once.
+   */
+  async givenHeld(serverKey: string, o: { wait?: number; since?: string } = {}): Promise<{ given: ServerGivenShown[]; digest: string }> {
+    const o_ = await this.one(serverKey);
+    const held = o.wait ? { wait: o.wait, ...(o.since ? { since: o.since } : {}) } : {};
+    const a = await this.ask(o_.s, o_.person, { t: 'given', ...held }, o.wait ? o.wait + 30_000 : undefined);
+    return { given: this.givenOf(o_.s, a), digest: a.t === 'given' ? (a.digest ?? '') : '' };
+  }
+
   /** A workspace given (0698), or given anew: whom to, and links for one person each its admin made here. */
   async giveToPeople(serverKey: string, r: { name: string; domains: string[]; emails: string[]; kept: boolean; links: string[] }): Promise<ServerGivenShown[]> {
     const o = await this.one(serverKey);

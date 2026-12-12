@@ -9,9 +9,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
-import { accountGivenMessage, joinWorkspace, personKeys, readInviteLink, startHost, type Person, type RunningHost } from '../../host/test/kuraa-host.js';
+import { accountGivenMessage, joinWorkspace, personKeys, readInviteLink, serverAdds, startHost, type Person, type RunningHost } from '../../host/test/kuraa-host.js';
 import { Accounts } from '../src/accounts.js';
-import { GivenRefused, GivenWorkspaces } from '../src/given.js';
+import { GivenRefused, GivenWorkspaces, type GivenNewly } from '../src/given.js';
 
 const git = (dir: string, ...args: string[]) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' }).trim();
 let testnet: Testnet;
@@ -140,4 +140,75 @@ describe('workspaces a server gives its accounts’ people (0698)', () => {
     await expect(a.deviceAsking({ email: 'bo@example.org', key: hex(laptop), at, sig: signed(other) })).rejects.toThrow(/Not signed by that device/);
     await expect(a.deviceAsking({ email: 'bo@example.org', key: hex(laptop), at: at - DAY, sig: signed(laptop, at - DAY) })).rejects.toThrow(/too long ago/);
   }, 120_000);
+
+  it('holds an answer until it changes: a person’s as a workspace is given them or links come; an admin’s as links are used', async () => {
+    const keys = await personKeys();
+    const ada = await keys.createPerson('Ada', join(tmp('ada-id'), 'person.json'));
+    const adas = await workspaceOf(ada);
+    const ws = adas.host.peers!.node.ws.id;
+    const newly: GivenNewly[] = [];
+    const given = new GivenWorkspaces({ file: join(tmp('server'), 'given.json'), told: (g) => newly.push(g) });
+    const bo = { person: 'b'.repeat(64), email: 'bo@example.org', key: hex(crypto.keyPair()) };
+    const out = () => false;
+    const forBo = (o: { since?: string; wait?: number }) => given.forPersonHeld(bo.person, bo.email, bo.key, async () => out(), o);
+
+    // Nothing for Bo yet: asked again with what it said, held.
+    const first = await forBo({});
+    expect(first.v).toEqual([]);
+    let answered = false;
+    const held = forBo({ since: first.digest, wait: 60_000 }).then((r) => ((answered = true), r));
+    await new Promise((r) => setTimeout(r, 200));
+    expect(answered).toBe(false);
+    // Given to his domain, with one link: answered at once, with it. Told as newly given, his address among them.
+    const one = await adas.host.peers!.inviteLink({ hours: 24 * 90, once: true });
+    await given.give({ name: 'Notes', domains: ['example.org'], emails: [], links: [one] }, { id: ada.id, name: 'Ada' });
+    const r = await held;
+    expect(r.v).toEqual([{ workspace: ws, name: 'Notes', kept: false, link: expect.any(String) }]);
+    expect(r.digest).not.toBe(first.digest);
+    expect(newly.map((g) => [g.name, g.by, g.takes('bo@example.org'), g.takes('cy@elsewhere.org')])).toEqual([['Notes', 'Ada', true, false]]);
+    // Given again to the same addresses and one more: only the one more is newly given it.
+    await given.give({ name: 'Notes', domains: ['example.org'], emails: ['cy@elsewhere.org'], links: [one] }, { id: ada.id, name: 'Ada' });
+    expect([newly[1]!.takes('bo@example.org'), newly[1]!.takes('cy@elsewhere.org')]).toEqual([false, true]);
+
+    // An admin's question, held: answered as Dee takes the last link, so their app hands more.
+    const list = await given.listHeld({});
+    expect(list.v).toMatchObject([{ left: 0, people: 1 }]);
+    const two = await adas.host.peers!.inviteLink({ hours: 24 * 90, once: true });
+    await given.addLinks(ws, [two]);
+    const before = await given.listHeld({});
+    const admins = given.listHeld({ since: before.digest, wait: 60_000 });
+    await given.forPerson('d'.repeat(64), 'dee@example.org', hex(crypto.keyPair()), async () => false);
+    expect((await admins).v).toMatchObject([{ left: 0, people: 2 }]);
+
+    // Nothing new: held to the end of its wait, then the same.
+    const quiet = await forBo({ since: (await forBo({})).digest, wait: 300 });
+    expect(quiet.v).toEqual(r.v);
+  }, 120_000);
+
+  it('a paired request held past the usual twenty seconds is answered, not cut off', async () => {
+    const { listenForAdds, askServer } = await serverAdds();
+    const ada = await (await personKeys()).createPerson('Ada', join(tmp('ada-id'), 'person.json'));
+    const keyPair = crypto.keyPair();
+    const listening = await listenForAdds({
+      bootstrap: testnet.bootstrap as never, keyPair,
+      answer: async (r) => {
+        if (r.t === 'given' && r.wait) await new Promise((done) => setTimeout(done, r.wait));
+        return { t: 'given', given: [], digest: 'later' };
+      },
+    });
+    running.push(listening);
+    const a = await askServer(hex(keyPair), { t: 'given', wait: 25_000, since: 'now' }, { bootstrap: testnet.bootstrap as never, as: ada, ms: 25_000 + 30_000 });
+    expect(a).toMatchObject({ t: 'given', digest: 'later' });
+  }, 120_000);
+
+  it('those with an account whose address it newly takes are told by mail, once, unless in already', async () => {
+    const accountsFile = join(tmp('accounts'), 'accounts.json');
+    const account = (name: string, email: string) => ({ email, person: name[0]!.repeat(64), name, events: [], key: null, recovery: null, devices: [], made: 1, changed: 1 });
+    writeFileSync(accountsFile, JSON.stringify({ accounts: { 'bo@example.org': account('bo', 'bo@example.org'), 'cy@example.org': account('cy', 'cy@example.org'), 'dee@elsewhere.org': account('dee', 'dee@elsewhere.org') } }));
+    const mailed: { to: string; subject: string; text: string }[] = [];
+    const a = new Accounts({ file: accountsFile, mail: async (m) => void mailed.push(m as never), serverKey: 'k'.repeat(64), name: 'Ours', origin: 'https://ours.example.org', at: 'a'.repeat(64) });
+    const takes = (e: string) => e.endsWith('@example.org');
+    expect(await a.tellGiven({ name: 'Notes', by: 'Ada', kept: true, takes }, async (person) => person === 'c'.repeat(64))).toBe(1);
+    expect(mailed).toEqual([{ to: 'bo@example.org', subject: 'Notes, on Ours', text: expect.stringMatching(/Ada gave you Notes.*stay in it while Ours keeps your identity.*Open Kuraa/s) }]);
+  });
 });

@@ -319,7 +319,10 @@ export class Paired {
       const g = this.o.given?.();
       if (!g) return { t: 'refused', message: this.o.given ? 'accounts are not on here as it runs: turn them on in its settings, and restart it' : NOT_HERE };
       try {
-        if (r.t === 'given') return { t: 'given', given: await g.list() };
+        if (r.t === 'given') {
+          const h = await g.listHeld({ since: r.since, wait: r.wait });
+          return { t: 'given', given: h.v, digest: h.digest };
+        }
         if (r.t === 'ungive') return { t: 'ungiven', ...(await g.ungive(r.workspace)) };
         if (r.t === 'give') await g.give(r, { id: me.id, name: me.name });
         else await g.addLinks(r.workspace, r.links);

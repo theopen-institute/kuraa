@@ -27,7 +27,8 @@ env:
 jobs:
   # A release commit on a candidate branch (pnpm release, 0272) changes versions alone (the app's, the kits'), on a commit these
   # tests passed on (scripts/version-only.mjs): there, lint, typecheck and the test that reads the version, the rest
-  # skipped (0341), as Tauri, Browsers and iOS skip it. Anything else, anywhere, is tested.
+  # skipped (0341), as Tauri, Browsers and iOS skip it. The same on main where it is released, main brought to it once it
+  # is published (0476, 0725). Anything else, anywhere, is tested.
   release-commit:
     runs-on: ubuntu-latest
     outputs:
@@ -38,11 +39,14 @@ jobs:
           fetch-depth: 2
       - id: what
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/candidate/* ]] && node scripts/version-only.mjs; then
-            echo "only=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "only=false" >> "$GITHUB_OUTPUT"
+          only=false
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            case "$GITHUB_REF" in
+              refs/heads/candidate/*) node scripts/version-only.mjs && only=true ;;
+              refs/heads/main) node scripts/version-only.mjs --released && only=true ;;
+            esac
           fi
+          echo "only=$only" >> "$GITHUB_OUTPUT"
 
   check:
     needs: release-commit

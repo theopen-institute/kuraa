@@ -52,7 +52,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 46 records, 4 replaced
 - [Components and the core](#components-and-the-core): 61 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 44 records
-- [How Kuraa is made](#how-kuraa-is-made): 46 records
+- [How Kuraa is made](#how-kuraa-is-made): 47 records
 - [Open](#open): 38 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
@@ -892,7 +892,7 @@ Checks and tests, CI, releases, the repository's ways of working, and the review
 | [0452](0452-a-release-made-on-green.md) | A release made by GitHub once its candidate passes | done |
 | [0470](0470-ci-between-releases-and-one-way-to-release.md) | CI between releases on ci/main, made files checked by lint, one way to release | done; changed by [0478](0478-ci-on-main-pushed-by-the-owner.md) |
 | [0472](0472-stale-specs-checked-by-lint.md) | Browser specs checked by lint for names the app no longer has | done |
-| [0476](0476-a-release-ends-on-main.md) | A release ends on main | done |
+| [0476](0476-a-release-ends-on-main.md) | A release ends on main | done; changed by [0725](0725-a-release-on-main-not-tested-again.md) |
 | [0478](0478-ci-on-main-pushed-by-the-owner.md) | CI on main, pushed by the owner | done |
 | [0497](0497-libraries-review-2026-12-08.md) | A library review of the core, 8 December 2026 | in progress; changed by [0512](0512-the-file-tree-on-reka-ui.md) |
 | [0575](0575-pnpm-dev-reads-the-keychain.md) | `pnpm dev` reads the Keychain | done |
@@ -904,6 +904,7 @@ Checks and tests, CI, releases, the repository's ways of working, and the review
 | [0703](0703-the-decisions-index-made-from-the-records.md) | The decisions index, made from the records | done; changed by [0704](0704-what-the-records-leave-open.md) |
 | [0704](0704-what-the-records-leave-open.md) | What the records leave open, in one list | done |
 | [0707](0707-kuraa-under-the-agpl.md) | Kuraa under the GNU AGPL, with a permission for app stores | done |
+| [0725](0725-a-release-on-main-not-tested-again.md) | A release on main not tested again | done |
 
 ## Open
 

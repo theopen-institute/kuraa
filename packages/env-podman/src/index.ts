@@ -399,6 +399,9 @@ export const podmanEnvironment: Environment = {
   label: 'in a Podman container',
   description: 'No network, the workspace read-only, and nothing else of this computer visible.',
   sandboxed: true,
+  // Its machine on a Mac (libkrun's virtiofs) keeps a name it looked up 5 s, with a little for the clocks between;
+  // on Windows (WSL) taken to be alike, not measured. On Linux containers see the disk itself.
+  namesKeptMs: process.platform === 'darwin' || process.platform === 'win32' ? 5_500 : 0,
 
   async check(options) {
     const podman = findPodman(options);

@@ -59,7 +59,9 @@ its container under any spelling of their names: each folder holding one is show
 of only what may be read, made again before each run, and read-only to code even where the workspace is
 written ([decision 0137](../decisions/0137-before-a-public-release.md)). Install Podman once: `brew install podman`,
 `podman machine init`, `podman machine start`. The first run builds an R image, which takes a few
-minutes. Package installs run in containers too. A workspace may name another base image only if the host allows it (`--r-image`); containers a host left behind (it crashed) are removed by the next host to start one on that computer.
+minutes. On a Mac (and on Windows), a run started within a few seconds of the last one, after a file was saved
+meanwhile, waits until about 5 seconds after that one ended: Podman's machine may not find the newly saved file
+before then. Package installs run in containers too. A workspace may name another base image only if the host allows it (`--r-image`); containers a host left behind (it crashed) are removed by the next host to start one on that computer.
 The images the app builds from are pinned by digest, their tags kept to be read
 (`docker.io/rocker/tidyverse:4.5@sha256:…`, and Ubuntu for TinyTeX's installer), and pak by version
 and SHA-256, so what is published under a name later is not taken unseen; updating them is a step of

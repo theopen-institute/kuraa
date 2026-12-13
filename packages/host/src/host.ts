@@ -95,6 +95,8 @@ const RUN_SYNC_MS = 20_000;
 const SERVED_RENDER_MS = 3600_000;
 /** How many of a document's runs asked of other devices are remembered as this host's (0368): the latest. */
 const ASKED_KEPT = 200;
+/** How long a file heard changing on the disk is remembered: longer than a run waits on one (namesKeptMs). */
+const HEARD_KEPT_MS = 30_000;
 
 export interface HostTimings {
   /** Serialize this long after the last update. */
@@ -798,6 +800,7 @@ export class Host {
       log: (m) => this.log(m),
       hidden: (path) => this.hiddenFrom(path),
       madeFrom: (path) => this.madeFrom(path),
+      changedSince: (since, except) => this.heardSince(since, except),
     });
     // What components fetch when first needed (0625), registered into the host's downloads service: renderers' that
     // need no environment (0135: pandoc, Typst), shown types' services' (0428 §6: LibreOffice), and the features loaded
@@ -1201,6 +1204,27 @@ export class Host {
 
   /** How many times files were said to have changed (filesChanged): a list of them kept by its count is as good as new while it stands. */
   filesChangedCount = 0;
+
+  /** When the watcher last heard each file change on the disk (Date.now()'s), the last few seconds' only. */
+  private readonly heardAt = new Map<string, number>();
+
+  /** A file heard changing on the disk, made, replaced or removed, by anyone (the watcher's). */
+  heardOnDisk(rel: string): void {
+    const now = Date.now();
+    this.heardAt.delete(rel);
+    this.heardAt.set(rel, now);
+    // Kept in the order heard: the oldest go first, once older than any run waits on.
+    for (const [r, t] of this.heardAt) {
+      if (now - t < HEARD_KEPT_MS) break;
+      this.heardAt.delete(r);
+    }
+  }
+
+  /** Whether a file other than `except` was heard changing on the disk since `since` (Date.now()'s). */
+  heardSince(since: number, except: string): boolean {
+    for (const [rel, t] of this.heardAt) if (t >= since && rel !== except) return true;
+    return false;
+  }
 
   /**
    * Files changed (their paths from the top, or null: any may have): every page of the workspace is told,

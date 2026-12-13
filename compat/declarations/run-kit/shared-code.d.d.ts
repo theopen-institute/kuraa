@@ -307,6 +307,13 @@ interface Environment {
      * host runs on. A host uses one that does not only with --allow-unsandboxed.
      */
     sandboxed: boolean;
+    /**
+     * How long, in ms, code in it may still look up a file it looked up before after the file was replaced on the
+     * host's disk (saved by writing a new file and renaming it over the old), and not find it: a virtual machine's view
+     * of the host's files keeping the names it looked up. The host waits this out before a run, after a file was saved
+     * just after the last. None (0) where processes see the disk itself.
+     */
+    namesKeptMs?: number;
     /** Whether it can run processes now, and what to tell people (why not, or what it is). */
     check(options: unknown): Promise<EnvironmentStatus>;
     /** Start a process. `options` are the operator's, for this environment. */

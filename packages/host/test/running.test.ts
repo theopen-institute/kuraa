@@ -40,6 +40,9 @@ function setup(o: {
    * each run by this (SandboxProcess.refresh), or not at all where it is null.
    */
   process?: { refresh: (() => Promise<boolean>) | null };
+  /** The environment's namesKeptMs. */
+  namesKeptMs?: number;
+  changedSince?: (since: number, except: string) => boolean;
 } = {}) {
   const opened: Opened[] = [];
   const engine: Engine = {
@@ -71,7 +74,7 @@ function setup(o: {
     stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(), view: null!, interrupt: () => undefined, kill: () => undefined,
     exited: new Promise(() => undefined), ...(o.process?.refresh ? { refresh: o.process.refresh } : {}),
   });
-  const environment: Environment = { id: 'here', label: 'here', sandboxed: true, check: async () => ({ available: true, message: '' }), start: async () => process() };
+  const environment: Environment = { id: 'here', label: 'here', sandboxed: true, ...(o.namesKeptMs ? { namesKeptMs: o.namesKeptMs } : {}), check: async () => ({ available: true, message: '' }), start: async () => process() };
   const root = mkdtempSync(join(tmpdir(), 'kuraa-running-'));
   roots.push(root);
   const messages: RunsMessage[] = [];
@@ -80,7 +83,7 @@ function setup(o: {
     providers: { engines: new Map([['fake', engine]]), environments: new Map([['here', environment]]), tools: new Map(), renderers: new Map(), featureOf: new Map() },
     options: { engines: ['fake'], ...o.options },
     broadcast: (_path, m) => messages.push(...runsSaid([m])), broadcastAll: () => undefined, commit: async () => undefined, log: () => undefined,
-    hidden: o.hidden, madeFrom: o.madeFrom, settleMs: o.settleMs, overrunGraceMs: o.overrunGraceMs,
+    hidden: o.hidden, madeFrom: o.madeFrom, settleMs: o.settleMs, overrunGraceMs: o.overrunGraceMs, changedSince: o.changedSince,
   });
   runners.push(runner);
   const by = { name: 'Ada', email: '', color: '#000' };
@@ -244,6 +247,47 @@ describe('a session', () => {
     expect(t.opened).toHaveLength(2);
     expect(t.opened[0]!.stopped).toBe(true);
     expect(after.outputs[0]).toEqual({ type: 'note', text: 'Started afresh for this run: a folder was added or taken away beside a file this document’s code may not read. Nothing run before it is defined now.' });
+  });
+});
+
+describe('a file saved just after a run', () => {
+  // Podman's machine on a Mac keeps a name its code looked up 5 s; a file replaced on the disk meanwhile is "not
+  // found" there until then (namesKeptMs).
+  const KEPT = 1500;
+
+  /** When each run reached its session, after the first had ended. */
+  async function twoRuns(o: { namesKeptMs?: number; changed: boolean; pause?: number }) {
+    const asked: [number, string][] = [];
+    const reached: number[] = [];
+    const t = setup({
+      ...(o.namesKeptMs ? { namesKeptMs: o.namesKeptMs } : {}),
+      changedSince: (since, except) => (asked.push([since, except]), o.changed),
+      running: () => void reached.push(Date.now()),
+    });
+    await t.finished(t.run('a'));
+    const ended = Date.now();
+    if (o.pause) await sleep(o.pause);
+    const b = await t.finished(t.run('b', { index: 1 }));
+    expect(b.state).toBe('done');
+    return { asked, ended, waited: reached[1]! - ended };
+  }
+
+  it('waits for the names its session keeps, where a file other than its document was heard after the last run', async () => {
+    const r = await twoRuns({ namesKeptMs: KEPT, changed: true });
+    expect(r.waited).toBeGreaterThanOrEqual(KEPT - 200);
+    // Asked of what was heard from a little after the run ended (not what its own code wrote), but its document.
+    expect(r.asked).toHaveLength(1);
+    expect(r.asked[0]![0]).toBeGreaterThan(r.ended - 100);
+    expect(r.asked[0]![1]).toBe('doc.Rmd');
+  });
+
+  it('does not wait where nothing was heard, past the names kept, or where its environment keeps none', async () => {
+    expect((await twoRuns({ namesKeptMs: KEPT, changed: false })).waited).toBeLessThan(KEPT - 500);
+    const later = await twoRuns({ namesKeptMs: 300, changed: true, pause: 400 });
+    expect(later.asked).toEqual([]);
+    const none = await twoRuns({ changed: true });
+    expect(none.asked).toEqual([]);
+    expect(none.waited).toBeLessThan(KEPT - 500);
   });
 });
 

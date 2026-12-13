@@ -318,7 +318,7 @@ describe('a record appended to the base by the host (BaseKeeper)', () => {
   });
 });
 
-// 0732: a device beginning settling again by itself, on and on (0731's loop, 900 bases an hour), would go on unseen;
+// 0733: a device beginning settling again by itself, on and on (0731's loop, 900 bases an hour), would go on unseen;
 // three in an hour, and it holds back, says so once, and leaves it to the owner.
 describe('settling stopped for good, begun again by the owner’s device (BaseKeeper)', () => {
   it('by itself at most three times an hour, then held back, said once', async () => {

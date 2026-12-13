@@ -144,7 +144,7 @@ const noContact = (i: Info) =>
     <p v-else-if="noContact(info)" class="menu-facts warn" data-testid="no-contact">{{ noContact(info) }}</p>
     <template v-if="unsettled(info)">
       <p class="menu-facts warn" role="status" data-testid="unsettled">{{ info.people?.assignsAdmins ? S.devices.unsettledOwner(unsettled(info)!) : S.devices.unsettled(unsettled(info)!) }}<HelpTip :text="S.devices.unsettledHelp" /></p>
-      <!-- Begun again by itself too often lately (0732): held back, the owner's to begin again. -->
+      <!-- Begun again by itself too often lately (0733): held back, the owner's to begin again. -->
       <p v-if="info.people?.assignsAdmins && info.settling?.heldBack" class="menu-facts warn" data-testid="settling-held-back">{{ S.devices.settlingHeldBack }}</p>
       <div v-if="info.people?.assignsAdmins" class="menu-actions"><button type="button" :disabled="busy" data-testid="settle-again" @click="settleAgain">{{ S.devices.settleAgain }}</button></div>
     </template>

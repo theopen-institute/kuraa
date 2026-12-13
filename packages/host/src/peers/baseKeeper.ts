@@ -21,7 +21,7 @@ import type { KeyPair } from '../keys.js';
 /** How long closing waits for the base before going on (ms). */
 const CLOSE_MS = 5000;
 /**
- * How many times in an hour (BEGUN_WITHIN_MS) this device begins settling again by itself, at most (0732): more is
+ * How many times in an hour (BEGUN_WITHIN_MS) this device begins settling again by itself, at most (0733): more is
  * something wrong (0731's loop began one every few seconds, for hours), so it holds off and says so; the owner may still
  * begin again from Settings.
  */
@@ -40,7 +40,7 @@ export interface Settling {
   unmovedSince: number | null;
   /** Stopped for good: most of those it counts on are out (the owner's device begins again by itself). */
   stopped: boolean;
-  /** Stopped for good, and not begun again by itself, having begun again too often lately (0732): the owner's to do. */
+  /** Stopped for good, and not begun again by itself, having begun again too often lately (0733): the owner's to do. */
   heldBack?: boolean;
 }
 
@@ -231,7 +231,7 @@ export class BaseKeeper {
 
   private beginning = false;
   private movedAt = Date.now();
-  /** Said once that it held back (0732), until it begins again. */
+  /** Said once that it held back (0733), until it begins again. */
   private heldBackSaid = false;
 
   /** How many bases this device began after another in the last hour (BEGUN_WITHIN_MS), by its records. */
@@ -337,7 +337,7 @@ export class BaseKeeper {
     const stopped = this.stoppedForGood(base, records, ws.id);
     this.state = { settled: order.settled, of: records.length, unmovedSince: order.settled < records.length ? this.movedAt : null, stopped };
     if (stopped && !this.beginning && (await this.ownersDevice())) {
-      // Not more than so often by itself (0732): counted from the bases it began, on record, so a restart counts them too.
+      // Not more than so often by itself (0733): counted from the bases it began, on record, so a restart counts them too.
       if ((await this.begunLately(ws.id)) < BEGUN_BY_ITSELF_MOST) {
         this.heldBackSaid = false;
         this.ctx.log('peers: settling stopped for good (most of the devices it counts on are out): begun again');

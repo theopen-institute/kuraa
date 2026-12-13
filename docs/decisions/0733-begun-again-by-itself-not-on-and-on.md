@@ -2,7 +2,7 @@
 status: done
 area: sync
 ---
-# 0732 · Begun again by itself, not on and on
+# 0733 · Begun again by itself, not on and on
 
 Interprets [0504](0504-the-policy-settled.md)'s step 4, settling begun again by the owner's device by itself where most
 of those it counts on are out; follows [0731](0731-a-device-on-another-log-is-not-out.md).

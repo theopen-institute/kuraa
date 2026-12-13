@@ -102,7 +102,11 @@ by it in as a member, or as an admin (`--admin`, or the checkbox in the app), an
 changes things or only reads (above); it is for one person
 (the first device it lets in uses it up) or for anyone who has it, and lasts a day, a week
 (`--hours`) or forever (`--forever`), unless revoked (`pnpm host revoke-invite <id>`; `pnpm host
-invites` lists them). Any running device of the workspace can let someone in. A link does not
+invites` lists them). A running device of someone who could have made the link lets its holder in: an admin of the
+workspace (of the group, for a group's link), the owner for a link that makes admins, or the workspace's server for a
+link for one person. Others' devices leave it to one of theirs, and the person joining waits for one to be online
+([0711](../decisions/0711-only-those-who-may-invite-let-people-in.md)): a link's expiry is the clock of the device
+letting someone in, so it is trusted only to those who could make a new link anyway. A link does not
 carry the workspace's secret: the device that lets its holder in gives it, and removing a device
 makes a new one, so the removed device can no longer find the others
 ([0050](../decisions/0050-networking-review.md)). Removing someone, or a computer, also revokes the

@@ -1197,6 +1197,11 @@ export class Identity {
   }
 
   /** Why a link's grant does not let its holder in under this workspace's policy, or null if it does (inviting.ts). */
+  /** Why this device may not let anyone in by a link under the workspace's rules (0711: inviting.ts), or null. */
+  refuseLetIn(l: InviteLink, signer: string): Promise<string | null> {
+    return this.inviting.refuseLetIn(l, signer);
+  }
+
   refuseGrant(l: InviteLink): Promise<string | null> {
     return this.inviting.refuseGrant(l);
   }

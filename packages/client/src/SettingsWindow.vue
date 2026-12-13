@@ -150,7 +150,7 @@ const emit = defineEmits<{
   /** Send a copy… (0701): the open workspace's files and settings, to save. */
   sendCopy: [];
   invite: [];
-  /** This workspace joined again by a new invite link (0728), where this device was removed from it. */
+  /** This workspace joined again by a new invite link (0730), where this device was removed from it. */
   rejoin: [];
   /** One of your workspaces on your other devices, to copy here (0376). */
   openYours: [w: YourWorkspace];

@@ -1832,7 +1832,7 @@ export class Hub {
    * id the app asks how it is going by (joinStatus) until it is done. It is
    * called what it calls itself (0061), known once it is copied; a workspace
    * that names itself nowhere (shared before 0061) is "Shared workspace" until
-   * someone renames it. `replaces` (0728): the listed workspace this join is to stand for, joined again from its own
+   * someone renames it. `replaces` (0730): the listed workspace this join is to stand for, joined again from its own
    * People: the link must be for it, and a copy of it out of the workspace (removed) is taken off the list once the new
    * one is in, its folder left as it is.
    */
@@ -1871,7 +1871,7 @@ export class Hub {
         if (this.o.server && link.grant?.role !== 'server') throw new HttpError(400, 'A server joins by an invite link for a server: ask the workspace’s owner for one (Workspace settings › People › Add a server…)');
         const workspace = link.workspace.id;
         if (this.joiningWorkspaces.has(workspace)) throw new HttpError(409, 'This workspace is being joined already: wait for that join to finish');
-        // Joined again from its own People (0728): by a link for it, and nothing else.
+        // Joined again from its own People (0730): by a link for it, and nothing else.
         let old: Entry | null = null;
         if (replaces !== undefined && !this.o.server) {
           const e = this.entries.find((x) => x.id === replaces);
@@ -1946,7 +1946,7 @@ export class Hub {
         return await this.serial(async () => {
           try {
             const added = await this.add({ id, name, dir, added: new Date().toISOString() }, joined.node);
-            // The copy it was joined again for, out of the workspace (0728): off the list, its folder as it is.
+            // The copy it was joined again for, out of the workspace (0730): off the list, its folder as it is.
             if (old && this.entries.includes(old)) {
               await this.removeNow(old.id).catch((e: Error) => this.log(`[${old.id}] joined again as ${id}, but stays on the list: ${e.message}`));
             }

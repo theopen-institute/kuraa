@@ -25,7 +25,7 @@ const props = defineProps<{
   /** A folder of the host's computer can be opened as a workspace (the desktop app, or a host's owner). */
   canOpenFolder?: boolean;
   /**
-   * A listed workspace to join again (0728: from its People, where this device was removed or waits for a link), by its
+   * A listed workspace to join again (0730: from its People, where this device was removed or waits for a link), by its
    * id on the hub and its name: only a link for it is taken, and the copy it joins replaces a removed one on the list.
    */
   rejoin?: { id: string; name: string } | null;

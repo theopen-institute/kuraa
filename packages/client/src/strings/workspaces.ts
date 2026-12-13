@@ -21,7 +21,7 @@ export const workspacesStrings = {
     folder: 'An existing folder',
     newAbout: 'A new folder, saved as you work, with every version kept.',
     joinAbout: 'Paste the invite link someone gave you, or type the four words they read out.',
-    /** Opened from a workspace's People to join it again (0728): only a link for it is taken. */
+    /** Opened from a workspace's People to join it again (0730): only a link for it is taken. */
     rejoinTitle: (name: string) => `Join ${name} again`,
     rejoinAbout: 'Paste the new invite link you were sent, or type the four words read out to you. If this device was removed, the copy you join takes this one’s place in your list, and this one’s folder stays where it is.',
     folderAbout: 'A folder already on this computer. Its files stay as they are, and every version is kept from now on.',

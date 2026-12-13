@@ -503,7 +503,7 @@ export class HubApi extends HostApi {
 
   /** A workspace joined from an invite link, called what it calls itself (0061); `progress`: an id to ask how it is going by (joinStatus) meanwhile. */
   /** `goOn` (0688): a link for a workspace held here, founded again, the copy here going on there (asked first: foundedAgainOf). */
-  /** `replaces` (0728): a listed workspace joined again from its People; the link must be for it, its removed copy replaced. */
+  /** `replaces` (0730): a listed workspace joined again from its People; the link must be for it, its removed copy replaced. */
   async join(invitation: string, progress?: string, goOn = false, replaces?: string): Promise<HubWorkspace> {
     return (await this.json<{ workspace: HubWorkspace }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'join', invitation, progress, ...(goOn ? { goOn } : {}), ...(replaces ? { replaces } : {}) }) })).workspace;
   }

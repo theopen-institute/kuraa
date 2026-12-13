@@ -2,7 +2,7 @@
 status: done
 area: people
 ---
-# 0728 · Join again from People
+# 0730 · Join again from People
 
 **Status: the owner's, 2026-12-13: a button beside the message, the copy joined replacing the removed one. Built.**
 

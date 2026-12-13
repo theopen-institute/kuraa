@@ -187,7 +187,7 @@ blocked from here, as it signs with the same key. A computer removed from its wo
 to begin it again, has **Join again…** beside the message in People: the new invite link it is sent goes there, a link
 for that workspace alone. It joins into a new folder, which takes the removed copy's place in the list, the old folder
 left where it is; a link for the workspace begun again goes on in the same folder
-([0728](../decisions/0728-join-again-from-people.md)). A computer removed from its workspace with no way
+([0730](../decisions/0730-join-again-from-people.md)). A computer removed from its workspace with no way
 back in (blocked, or no one left to invite it) may **Start afresh…**: its copy goes on as a workspace
 of its own, you its owner, its files, history, permissions and private folders as they were
 ([0138](../decisions/0138-a-blocked-computer-starts-afresh.md)). From the command line, `pnpm host

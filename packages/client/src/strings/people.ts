@@ -129,7 +129,7 @@ export const peopleStrings = {
     startAfreshButton: 'Start afresh',
     /** 0712: a workspace made by a Kuraa from before its fresh start, never started. */
     waiting: 'This workspace was made by an older Kuraa and waits for its owner to begin it again. Ask them for a new invite link, then choose Join again.',
-    /** Beside either (0728): Add a workspace… opened to join this one again by the link they are sent. */
+    /** Beside either (0730): Add a workspace… opened to join this one again by the link they are sent. */
     rejoin: 'Join again…',
     waitingOwner: 'This workspace was made by an older Kuraa and needs to begin again. Your files and history stay; who is in it and what they may do start from nothing, and you invite the others again.',
     beginAgain: 'Begin again…',

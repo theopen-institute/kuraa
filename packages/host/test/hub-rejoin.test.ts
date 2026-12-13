@@ -1,4 +1,4 @@
-// Joining a workspace again from its own People (docs/decisions/0728-join-again-from-people.md): a copy removed from
+// Joining a workspace again from its own People (docs/decisions/0730-join-again-from-people.md): a copy removed from
 // it, joined again by a new link with `replaces`, is taken off the list once the new copy is in; its folder stays.
 // Only a link for that workspace is taken.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -58,7 +58,7 @@ const join_ = (h: RunningHub, invitation: string, replaces?: string) =>
   call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'join', invitation, ...(replaces ? { replaces } : {}) }) });
 const listed = async (h: RunningHub) => ((await (await call(h, '/hub/api/workspaces')).json()) as { workspaces: Listed[] }).workspaces;
 
-describe('joining a workspace again from its People (0728)', () => {
+describe('joining a workspace again from its People (0730)', () => {
   it('replaces a removed copy on the list, its folder kept; a link for another workspace refused', async () => {
     const people = temp('kuraa-rejoin-people-');
     const ada = await createPerson('Ada', join(people, 'ada', 'person.json'));

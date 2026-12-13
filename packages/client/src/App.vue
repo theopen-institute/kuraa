@@ -323,7 +323,7 @@ const releaseNotes = ref<ReleaseNotes[] | null>(null);
 const updateWaiting = ref<UpdateWaiting | null>(null);
 /** Goes up when the host says a tool changed (downloaded, removed): Settings › Components and the preview ask again. */
 const toolsKey = ref(0);
-/** Add a workspace… open; or opened to join one again (0728: from its People, where this device was removed). */
+/** Add a workspace… open; or opened to join one again (0730: from its People, where this device was removed). */
 const addingWorkspace = ref<boolean | { id: string; name: string }>(false);
 /** Inviting people: whether the workspace already syncs with devices. */
 const inviting = shallowRef<{ syncing: boolean } | null>(null);

@@ -1468,9 +1468,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - The server's side (`Accounts`, `ServerDevices`): files of their own, named by hand.
 - http.ts' `personKeys`: spreads person.ts, holder.ts and the host's `PersonKeys` into one object; the routes could take the class and the modules apart.
 
-### [0728](0728-join-again-from-people.md) Join again from People
+### [0730](0730-join-again-from-people.md) Join again from People
 
-*Later* ([Later](0728-join-again-from-people.md#later)):
+*Later* ([Later](0730-join-again-from-people.md#later)):
 
 - Joining again in the same folder, with a new device key there, and what was written after the removal offered back.
 

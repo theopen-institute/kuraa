@@ -1,6 +1,7 @@
 {
   "name": "@kuraa-writer/history",
   "version": "0.1.0",
+  "license": "AGPL-3.0-or-later",
   "description": "A document's history: its versions listed, saves grouped into editing sessions, and versions saved by name (0317).",
   "private": true,
   "type": "module",

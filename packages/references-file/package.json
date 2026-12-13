@@ -1,6 +1,7 @@
 {
   "name": "@kuraa-writer/references-file",
   "version": "0.1.0",
+  "license": "AGPL-3.0-or-later",
   "description": "A reference library that is a CSL JSON file on this computer (an export from any reference manager): cited from as a library is (0196, step 10).",
   "private": true,
   "type": "module",

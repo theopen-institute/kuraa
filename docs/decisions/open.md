@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-241 not decided and 344 left for later, in 259 records.
+242 not decided and 346 left for later, in 260 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -21,7 +21,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 39
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 28
-- [How Kuraa is made](#how-kuraa-is-made): 27
+- [How Kuraa is made](#how-kuraa-is-made): 30
 
 ## Writing in the editor
 
@@ -1935,3 +1935,14 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Items that are known differences or limits, kept in Not done sections (0227's and 0253's libgit2 differences, some of 0701), are listed as later where they gave no reason; whether such a section should be called…
 - Compound items partly done (0051, 0140, 0194, 0287, 0460, 0686, 0697 and others) stay open whole: splitting them is for whoever takes them up.
+
+### [0707](0707-kuraa-under-the-agpl.md) Kuraa under the GNU AGPL, with a permission for app stores
+
+*Not decided* ([Not decided](0707-kuraa-under-the-agpl.md#not-decided)):
+
+- The wording, by a lawyer: The permission and the contributing terms are written as plainly as they can be, not checked by one; so is whether code written by Claude, under the owner's direction, is covered by…
+
+*Later* ([Later](0707-kuraa-under-the-agpl.md#later)):
+
+- Source offered from the app: Section 13 asks it of a changed Kuraa run for others; Kuraa's own servers need not, but a link to the source in Settings (beside the acknowledgments, 0267) and on a server's pages would…
+- Windows signing: by SignPath Foundation's free programme for open-source projects, which this licence makes Kuraa eligible for (0140's open item).

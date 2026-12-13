@@ -3,6 +3,7 @@ name = "kuraa"
 version = "0.0.0"
 description = "Kuraa's desktop app: the web client in the system's webview, the host in the Node it carries (decision 0127)"
 edition = "2021"
+license = "AGPL-3.0-or-later"
 publish = false
 
 # A library too (0399): the program (src/main.rs) runs it on a computer; the iOS app links it as a static library

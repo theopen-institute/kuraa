@@ -1,6 +1,7 @@
 {
   "name": "@kuraa-writer/host-bare",
   "version": "0.1.0",
+  "license": "AGPL-3.0-or-later",
   "private": true,
   "type": "module",
   "description": "The host under Bare, as a phone runs it (0221, 0265): its entry, what it fills of Node, its build, and the tests that run it.",

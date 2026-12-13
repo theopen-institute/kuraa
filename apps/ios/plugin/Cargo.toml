@@ -3,6 +3,7 @@ name = "tauri-plugin-kuraa-ios"
 version = "0.0.0"
 description = "The iOS app's Swift (apps/ios/plugin/ios), as a Tauri plugin of the kuraa crate's iOS entry (decision 0399)"
 edition = "2021"
+license = "AGPL-3.0-or-later"
 publish = false
 # How the plugin's permissions reach the app's build (tauri-plugin's build, tauri-build's).
 links = "tauri-plugin-kuraa-ios"

@@ -1,6 +1,7 @@
 {
   "name": "@kuraa-writer/blocks-dagitty",
   "version": "0.1.0",
+  "license": "AGPL-3.0-or-later",
   "description": "A ```dagitty block drawn as its causal diagram (a DAG), and changed from the diagram itself (0475). DAGitty's library is fetched at the person's asking, never shipped with Kuraa: it is GPL.",
   "private": true,
   "type": "module",

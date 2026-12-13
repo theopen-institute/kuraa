@@ -1,6 +1,7 @@
 {
   "name": "@kuraa-writer/text-type",
   "version": "1.0.0",
+  "license": "AGPL-3.0-or-later",
   "description": "A Kuraa document type of lines, whose round trip is exact: what the text format is built on, and what a component makes the type of its own files with.",
   "private": true,
   "type": "module",

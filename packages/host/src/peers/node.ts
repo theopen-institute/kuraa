@@ -357,7 +357,7 @@ export class PeerNode {
       saveHints: () => this.hintsStore.save(),
       logUnlessClosing: (e) => this.logUnlessClosing(e),
     }, o.wake?.() ?? null);
-    this.identity = new Identity(o.git, o.stateDir);
+    this.identity = new Identity(o.git, o.stateDir, o.personFile);
     // Whom this device is for and its signing key, and what they reach of this node (becomeMember replaces options).
     this.self = new Self({
       identity: this.identity,

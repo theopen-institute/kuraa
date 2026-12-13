@@ -5,6 +5,7 @@
 // signing out. Plain DOM: this page is small, and runs before the app.
 import './auth.css';
 import { browserSupportsWebAuthn, startAuthentication, startRegistration, type AuthenticationResponseJSON, type PublicKeyCredentialCreationOptionsJSON, type PublicKeyCredentialRequestOptionsJSON, type RegistrationResponseJSON } from '@simplewebauthn/browser';
+import type { AccountAct } from '@kuraa-writer/kernel/account';
 import { prfOf, prfOfMade, withPrf } from './prf.js';
 import { backupOf, newRecoveryKey, recoveryLine, type RecoveryKey } from './recoveryKey.js';
 import { forgetSignedOut, forgetUnscoped } from './signout.js';
@@ -161,8 +162,7 @@ interface AskShown {
   device: string;
   expires: number;
   /** For an act (0702): what the server signs, named here as your passkey approves it, and nothing else. */
-  act?: { kind: 'revoke'; key: string; name: string | null; lost: boolean } | { kind: 'vouch'; key: string; name: string } | { kind: 'name'; name: string; key: string }
-    | { kind: 'passkey-remove'; id: string; label: string } | { kind: 'email-passkeys'; on: boolean };
+  act?: AccountAct;
   /** When and from what address it was asked (0709), and whether from this page's network. */
   made?: number;
   from?: string;

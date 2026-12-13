@@ -29,7 +29,7 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
-import { accountAskMessage, accountGivenMessage, accountGoneMessage, accountYouMessage, incept, moveBody, moveText, readEvent, resolveIdentity, revokeKeyMessage, sealTo, statementMessage, statementNumber, verifyHex, vouchMessage, writePrivate, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
+import { accountAskMessage, accountGivenMessage, accountGoneMessage, accountYouMessage, incept, moveBody, moveText, readEvent, resolveIdentity, revokeKeyMessage, sealTo, statementMessage, statementNumber, verifyHex, vouchMessage, writePrivate, type AccountAct, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
 import { isSealed, openSecret, sealSecret } from './accountsKey.js';
 import { isVaulted, newVaultKey, NO_PRF, openFromVault, sealInVault, unwrapVault, wrapVault } from './vault.js';
 import type { Mailer } from './mail.js';
@@ -193,21 +193,14 @@ const ASK_FOR: readonly AskFor[] = ['sign-in', 'act', 'move-in', 'move-out', 'em
 /** What asks for an identity the app names: approved only by that identity's account. */
 const FOR_SOMEONE: readonly AskFor[] = ['act', 'move-out', 'email'];
 
-/**
- * An act the server signs with the identity it keeps, for the app (0702: the server as holder, wholly): named by the app
- * as it asks, shown on the page as the passkey approves it, and nothing else signed for that grant. The key itself is
- * never lent. Removing a device (its key, its name as the app knows it, whether it may be in someone else's hands);
- * adding one (its key and name); a new name (said with the device asking's vouch, signed anew under it).
- */
 /** A passkey of an account's, and whether a passcode mailed to its address added it (never sealed for, 0702). */
 export type AccountPasskey = Passkey & { byEmail?: true };
 
-export type AccountAct =
-  | { kind: 'revoke'; key: string; name: string | null; lost: boolean }
-  | { kind: 'vouch'; key: string; name: string; box?: string }
-  | { kind: 'name'; name: string; key: string; box?: string }
-  | { kind: 'passkey-remove'; id: string; label: string }
-  | { kind: 'email-passkeys'; on: boolean };
+/**
+ * An act the server signs with the identity it keeps, for the app (0702: the server as holder, wholly; the key never
+ * lent): the app's, the server's and its page's one type (kernel's account.ts, through the host: 0713).
+ */
+export type { AccountAct };
 
 /** An act as an app names it, checked; null where it is not one. */
 export function actOf(v: unknown): AccountAct | null {

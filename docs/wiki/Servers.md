@@ -289,8 +289,8 @@ asks to do as the account (sign in, an act it signs for the identity, move it, c
 with the passkey; the page names the act (removing a device, adding one, a new name: the only acts the server signs
 for the identity, and it never gives its key out), and sends a code back to the app that asked (or shows it to type),
 which only that app can use; nobody is to be given that code.
-Passkeys are listed in Settings › You (*Passkeys*, under the server keeping your identity), where one is removed
-(never the last), and another added by **Add a passkey…**, which opens the server's page with a link good once, for a
+Passkeys are listed in Settings › You (*Passkeys*, under the server keeping your identity), the same ones the server's
+page lists for your browsers there, where one is removed (never the last), and another added by **Add a passkey…**, which opens the server's page with a link good once, for a
 few minutes: a passkey is added only from a device of yours ([0702](../decisions/0702-one-holder-and-devices.md)). A
 passcode to the address adds one only where its person chose that there (*A code mailed to … can add a passkey*: on
 at first where the server keeps a recovery key, below, off at first where it does not), or
@@ -389,7 +389,14 @@ server's user: back it up with the server's keys, and keep it as safe.
 
 In a browser, the server's sign-in page offers **I have an account here**: the account's passkey (or one made by a
 passcode to its address), and the identity the server keeps vouches for that server device's key, as for a device of theirs;
-that passkey signs in there from then on (on a shared computer, for that visit alone).
+that passkey signs in there from then on (on a shared computer, for that visit alone). An account is the person's server
+device that also holds their identity, with one set of passkeys
+([0713](../decisions/0713-a-device-stated-once-and-bound-by-number-server-devices.md)): the passkeys listed in Settings ›
+You are the ones their browsers sign in with, and those listed on the server's page are the account's. One added on the
+server's page, in a browser signed in there, is the account's too (its address is mailed so), and approves for the identity
+where the server keeps a recovery key; elsewhere it only signs in until it is added from a device of theirs. One removed,
+on either, is gone from both, and signs out where it signed in. A session's cookie opens the person's server device and
+never their identity.
 
 A person can move their identity between the two ways at any time, from Settings › You: from the device holding it to
 an account (*Move your identity to a server account…*), their recovery key staying theirs; or back to a device of

@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: done
 area: people
 changes: [0170, 0550, 0611, 0643, 0702, 0709]
 ---
@@ -12,8 +12,8 @@ changes: [0170, 0550, 0611, 0643, 0702, 0709]
 > and [0709](0709-a-servers-keys-open-only-while-you-are-there.md), whose account keeps passkeys and a vault
 > of its own beside its person's server device.
 
-**Status: asked for by the owner (2026-12-13), items 4.3 and 4.4 of the identity review after 0708. Proposed; built in
-the steps below.**
+**Status: asked for by the owner (2026-12-13), items 4.3 and 4.4 of the identity review after 0708. Built, all five
+steps.**
 
 ## What is there
 
@@ -73,8 +73,29 @@ The owner chose (2026-12-13):
    what was made still opens: the vault's sealing labels (`kuraa-seat-vault`, `seat\0<id>\0…`) and its keys' names in
    the sealed store (`seat/<id>/…`); the browser's storage, named by the server device's id alone; and the browser's
    `browser-seats` list.
-4. **One store.** The account's passkeys and vault folded into its person's server device.
+4. **One store.** The account's passkeys and vault folded into its person's server device. *Built:* an account's
+   person's passkeys are kept once, in the account (`accounts.json`), and their server device signs in by them
+   (`PasskeyStore`): its own `passkeys.json` is only for a person with no account here. Each passkey is one record with
+   its wrap of the account's vault key (which seals the identity's key) and, once it has signed a browser in, its wrap of
+   the server device's vault key (which seals that device's keys). The two keys stay apart, the first opening the second
+   as before: a session's cookie opens the server device's keys, so a cookie that opened the identity's would let a
+   running server act as you whenever your page is open, where today it needs your passkey (or, where the server keeps a
+   recovery key, mail). So nothing opens more than it did, and no copy is kept in step: a passkey added on the server's
+   page is the account's (the address mailed so), approving for the identity by the server's copy where the server keeps
+   a recovery key, else signing in only until a device of theirs adds it; one removed, on the page or from the app, is
+   gone from both and signs out where it signed in. A passkey without a PRF is still only an account's, where the server
+   keeps a recovery key: the server device's page asks a PRF of each it adds, and one without signs a browser in only by
+   *I have an account here*, the account's key opening the server device. The server device is still made at the first
+   sign-in in a browser by the account, its identity's statement needing a passkey used with user verification; until
+   then the account is the person's one store. The server device's own `passkeys.json` is joined to the account's once,
+   as the server starts (merged by passkey, the wrap and the later use kept, then the file removed and logged), and as an
+   identity moves here; as an account goes, its passkeys are written to its server device's folder first, each with its
+   wrap of that device's vault key, then the account is deleted.
 5. **One of each.** `serverOrigin`, the `/info` fetchers, `AccountAct`, and the two ways a server device is made.
+   *Built:* one `serverOrigin` and one `serverInfo` (serverAccount.ts), which `serverAt` (serverDevice.ts) asks; one
+   `deviceAsked`, the two asks that make a server one of your devices, by its address or over its pairing (yourServers.ts);
+   `AccountAct` in the kernel (`@kuraa-writer/kernel/account`), for the host, the server (through the host) and the
+   server's page; `kuraa-account-ask` and `kuraa-server-info` with the other signed texts in the kernel's `signed.ts`.
 
 ## Later
 

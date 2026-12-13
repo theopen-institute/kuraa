@@ -11,7 +11,7 @@ import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { personKeys, readInviteLink, startHub, type Person, type RunningHub } from '../../host/test/kuraa-host.js';
 import { listServer, pairServer, peopleServer, startServer, type RunningServer } from '../src/index.js';
-import { SoftAuthenticator } from './softAuthenticator.js';
+import { sentWithPrf, SoftAuthenticator } from './softAuthenticator.js';
 
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;
 let testnet: Testnet;
@@ -104,7 +104,7 @@ function browserAt(origin: string) {
     const headers: Record<string, string> = { accept: 'application/json', 'x-forwarded-for': '10.0.9.9', origin };
     if (body !== undefined) headers['content-type'] = 'application/json';
     if (cookie) headers.cookie = cookie;
-    const r = await fetch(origin + path, { method: body === undefined ? 'GET' : 'POST', headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    const r = await fetch(origin + path, { method: body === undefined ? 'GET' : 'POST', headers, body: body === undefined ? undefined : JSON.stringify(sentWithPrf(body)) });
     const set = r.headers.get('set-cookie');
     if (set) cookie = set.split(';')[0]!;
     return { status: r.status, body: (await r.json()) as T };

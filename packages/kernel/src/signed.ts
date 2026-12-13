@@ -217,6 +217,16 @@ export const accountYouText = (server: string, email: string, digest: string, at
 export const accountGoneText = (server: string, person: string, key: string) => signedText('kuraa-account-gone', server, person, key);
 /** What a device of a person's signs to ask the server keeping their identity which workspaces it gives them (0698): the server, the account's address, when. */
 export const accountGivenText = (server: string, email: string, at: number) => signedText('kuraa-account-given', server, email, at);
+/**
+ * What a device of a person's signs to ask the server keeping their identity one thing of their account's (0702): `what`
+ * names it (`passkeys`, listed; `passkey-link`, a link to add one), so a signed ask is good for that alone.
+ */
+export const accountAskText = (server: string, email: string, what: string, at: number) => signedText('kuraa-account-ask', server, email, what, at);
+/**
+ * What a server signs of its sign-in page's word for it (0709, `/auth/api/info`): its origin, its key and where it
+ * listens, so that no page names a key it does not hold, or where another server listens, as its own.
+ */
+export const serverInfoText = (origin: string, key: string, at: string) => signedText('kuraa-server-info', origin, key, at);
 
 /**
  * What the device holding a room's session lead signs as it hands it on (0246, 0613 L15), so that a device it reaches

@@ -647,16 +647,15 @@ export class YourServers {
    */
   async makeDevice(serverKey: string): Promise<{ link: string; expires: number }> {
     const { s, person } = await this.one(serverKey);
-    const { vouchFor, holdsIdentity } = await import('./peers/person.js');
+    const { holdsIdentity } = await import('./peers/person.js');
     if (!holdsIdentity(person)) throw new HttpError(409, 'Your identity is kept on another device of yours: make the server one of your devices there');
     const you = (await this.o.youSource?.()) ?? null;
+    // The same two asks as a server made one by its address (serverDevice.ts), over its pairing.
+    const { deviceAsked } = await import('./serverDevice.js');
     return asYou(`make ${s.name} one of your devices`, async () => {
-      const k = await this.ask(s, person, { t: 'device-key' });
-      if (k.t !== 'device-key' || !isHexKey(k.key) || !isHexKey(k.box)) throw new HttpError(502, `“${s.name}” gave an answer this app does not read: update it`);
-      const a = await this.ask(s, person, { t: 'device', vouched: vouchFor(person, k.key, person.name, { box: k.box }), ...(you ? { you } : {}) });
-      if (a.t !== 'device' || typeof a.link !== 'string' || !/^https?:\/\//.test(a.link)) throw new HttpError(502, `“${s.name}” gave an answer this app does not read: update it`);
+      const made = await deviceAsked((request) => this.ask(s, person, request), s.name, person, you);
       this.o.log(`your servers: ${s.name} made one of your devices`);
-      return { link: a.link, expires: a.expires };
+      return made;
     });
   }
 

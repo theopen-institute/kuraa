@@ -5,6 +5,7 @@
 import { readFile, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
+import type { AccountAct } from '@kuraa-writer/kernel/account';
 import { boxKeys, openSealedTo } from './boxKey.js';
 import { HttpError } from './errors.js';
 import { writePrivate } from './keys.js';
@@ -41,7 +42,10 @@ export async function keptAddress(personFile: string, account: ServerAccount, sa
 }
 export const forgetAccount = (personFile: string) => rm(accountFile(personFile), { force: true });
 
-/** A server's address as typed (its domain, or https://…), as the origin its account calls are at; refused if it is not one. */
+/**
+ * A server's address as typed (its domain, or https://…), as the origin its page and account calls are at: https, or
+ * http on this computer alone (to try it out); refused if it is not one. The one way an address is read (0713).
+ */
 export function serverOrigin(address: unknown): string {
   try {
     if (typeof address !== 'string' || !address.trim()) throw new Error();
@@ -98,8 +102,12 @@ export async function givenFrom(
   }
 }
 
-/** What a server says of itself (`/auth/api/info`): its key, and whether it keeps accounts. */
-export async function serverInfo(origin: string, known?: string): Promise<{ key: string; name: string; accounts: unknown }> {
+/**
+ * What a server's sign-in page says of it (`/auth/api/info`), its key proven (0709) and, where one is known for it, that
+ * one: its key, its name, whether it keeps accounts, and where it listens on the DHT (0702; null from a server before). The
+ * one way it is asked (0713), for its accounts and to make it one of your devices (serverDevice.ts).
+ */
+export async function serverInfo(origin: string, known?: string): Promise<{ key: string; name: string; accounts: unknown; at: string | null }> {
   let r: Response;
   try {
     r = await fetch(`${origin}/auth/api/info`, { signal: AbortSignal.timeout(20_000) });
@@ -107,9 +115,10 @@ export async function serverInfo(origin: string, known?: string): Promise<{ key:
     throw new HttpError(502, `${origin} did not answer: ${(e as Error).message}`);
   }
   const v = (await r.json().catch(() => null)) as { key?: unknown; name?: unknown; accounts?: unknown; at?: unknown; proof?: unknown } | null;
-  if (!r.ok || !v || typeof v.key !== 'string') throw new HttpError(502, `${origin} is not a Kuraa server with a web side`);
+  if (!r.ok || !v || typeof v.key !== 'string') throw new HttpError(502, `${origin} is not a Kuraa server’s sign-in page`);
   const key = provenKey(origin, v, known);
-  return { key, name: typeof v.name === 'string' ? v.name : origin, accounts: v.accounts ?? null };
+  const name = typeof v.name === 'string' && v.name.trim() ? v.name.trim().slice(0, 200) : new URL(origin).hostname;
+  return { key, name, accounts: v.accounts ?? null, at: typeof v.at === 'string' && /^[0-9a-f]{64}$/.test(v.at) ? v.at : null };
 }
 
 /**
@@ -192,16 +201,11 @@ export function grantOf(given: unknown): { ask: string; code: string; secret: st
 }
 
 /**
- * An act the server keeping your identity signs (0702: the server as holder, wholly; its key never lent): removing a
- * device, adding one, a new name. Named as the request is answered (AccountActNeeded) for the page to show as your
- * passkey approves it, and named again with the grant, which signs that act and no other.
+ * An act the server keeping your identity signs (0702), the server's and its page's own (kernel's account.ts): named as
+ * the request is answered (AccountActNeeded) for the page to show as your passkey approves it, and named again with the
+ * grant, which signs that act and no other.
  */
-export type AccountAct =
-  | { kind: 'revoke'; key: string; name: string | null; lost: boolean }
-  | { kind: 'vouch'; key: string; name: string; box?: string }
-  | { kind: 'name'; name: string; key: string; box?: string }
-  | { kind: 'passkey-remove'; id: string; label: string }
-  | { kind: 'email-passkeys'; on: boolean };
+export type { AccountAct };
 
 /** Your account's passkeys, as the server keeping your identity lists them for a device of yours (0702). */
 export interface AccountPasskeys {

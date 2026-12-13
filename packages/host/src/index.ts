@@ -98,6 +98,8 @@ export { forServerDevice, youDir, type YouSource } from './youStore.js';
 export { lockForProcess, processAlive } from './processLock.js';
 export { endChildGroups } from './programs.js';
 // A server device's person's present key (0174, step 2): changes to the workspace signed in their browser.
+// What a server keeping an identity signs with it for a device of its person's (0702), one type for both (0713).
+export type { AccountAct } from '@kuraa-writer/kernel/account';
 export { accountAskMessage, serverInfoMessage, accountGivenMessage, accountGoneMessage, accountYouMessage, keyNameMessage, revokeKeyMessage, statementMessage, vouchMessage } from './peers/records.js';
 // An identity's log, made, read and followed (0611: a server keeping identities makes them, and takes them in by a move).
 export { incept, moveBody, moveText, readEvent, resolve as resolveIdentity, rotate, vouchCounts, type KeyEvent, type UnsignedMove } from './peers/kel.js';

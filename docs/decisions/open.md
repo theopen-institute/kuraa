@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-243 not decided and 363 left for later, in 274 records.
+244 not decided and 364 left for later, in 275 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 136
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 64
+- [Sync, history and backups](#sync-history-and-backups): 66
 - [Identity, keys and permissions](#identity-keys-and-permissions): 38
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 67
@@ -1338,6 +1338,16 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0733-begun-again-by-itself-not-on-and-on.md#later)):
 
 - Telling the owner on their other devices, not only on the one holding back.
+
+### [0735](0735-not-begun-again-where-the-base-counts-this-device-out.md) Not begun again where the base counts this device out
+
+*Not decided* ([Not decided](0735-not-begun-again-where-the-base-counts-this-device-out.md#not-decided)):
+
+- What to do with a device pinned to a fresh start its records do not follow (the two workspaces here): go back to the genesis and wait for its owner to found it again (0712, step 5), say so to the owner, or leave it.
+
+*Later* ([Later](0735-not-begun-again-where-the-base-counts-this-device-out.md#later)):
+
+- The bases begun by the loop stay on record (as 0731's).
 
 ## Identity, keys and permissions
 

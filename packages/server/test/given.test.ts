@@ -128,7 +128,7 @@ describe('workspaces a server gives its accounts’ people (0698)', () => {
     const laptop = crypto.keyPair();
     const accountsFile = join(tmp('accounts'), 'accounts.json');
     writeFileSync(accountsFile, JSON.stringify({ accounts: { 'bo@example.org': {
-      email: 'bo@example.org', person: 'b'.repeat(64), name: 'Bo', events: [], key: null, recovery: null, devices: [{ key: hex(laptop), name: 'Laptop', added: 1 }], made: 1, changed: 1,
+      email: 'bo@example.org', person: 'b'.repeat(64), name: 'Bo', events: [], key: '0'.repeat(128), recovery: null, devices: [{ key: hex(laptop), name: 'Laptop', added: 1 }], made: 1, changed: 1,
     } } }));
     const serverKey = 'k'.repeat(64);
     const a = new Accounts({ file: accountsFile, mail: async () => undefined, serverKey, name: 'Ours', origin: 'https://ours.example.org', at: 'a'.repeat(64) });
@@ -203,7 +203,7 @@ describe('workspaces a server gives its accounts’ people (0698)', () => {
 
   it('those with an account whose address it newly takes are told by mail, once, unless in already', async () => {
     const accountsFile = join(tmp('accounts'), 'accounts.json');
-    const account = (name: string, email: string) => ({ email, person: name[0]!.repeat(64), name, events: [], key: null, recovery: null, devices: [], made: 1, changed: 1 });
+    const account = (name: string, email: string) => ({ email, person: name[0]!.repeat(64), name, events: [], key: '0'.repeat(128), recovery: null, devices: [], made: 1, changed: 1 });
     writeFileSync(accountsFile, JSON.stringify({ accounts: { 'bo@example.org': account('bo', 'bo@example.org'), 'cy@example.org': account('cy', 'cy@example.org'), 'dee@elsewhere.org': account('dee', 'dee@elsewhere.org') } }));
     const mailed: { to: string; subject: string; text: string }[] = [];
     const a = new Accounts({ file: accountsFile, mail: async (m) => void mailed.push(m as never), serverKey: 'k'.repeat(64), name: 'Ours', origin: 'https://ours.example.org', at: 'a'.repeat(64) });

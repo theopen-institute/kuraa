@@ -5,7 +5,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createPerson, createPersonFor, readRecoveryLine, recoverPersonFor, recoveryLine as lineOnComputer } from '../../../packages/host/src/peers/person.js';
-import { newRecoveryKey, parseRecoveryLine, recoveryLine } from '../src/recoveryKey.js';
+import { backupOf, newRecoveryKey, parseRecoveryLine, recoveryLine } from '../src/recoveryKey.js';
+import { backupNamed, backupOf as backupOnComputer } from '../../../packages/host/src/peers/backupKey.js';
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -34,6 +35,25 @@ describe('a recovery key made in the browser (0170)', () => {
     await expect(recoverPersonFor(line, [], (await newRecoveryKey()).publicKey, file)).rejects.toThrow('not the one this identity is waiting for');
     const again = await recoverPersonFor(recoveryLine('Bo', next, after.events), [], (await newRecoveryKey()).publicKey, file);
     expect(again.publicKey.toString('hex')).toBe(next.publicKey);
+  });
+
+  it('gives the same backup key here as on a computer, named in the identity’s log by what commits to it (0702)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-recovery-'));
+    dirs.push(dir);
+    const file = join(dir, 'person.json');
+    const key = await newRecoveryKey();
+    const backup = backupOf(key);
+    expect(backup).toMatch(/^[0-9a-f]{64}$/);
+    expect(backup).toBe(backupOnComputer({ secretKey: Buffer.from(key.secretKey, 'hex') }));
+    const person = await createPersonFor('Bo', key.publicKey, file, backup);
+    expect(backupNamed(person.events)).toBe(backup);
+    // Recovered: the rotation names the next one's.
+    const next = await newRecoveryKey();
+    const after = await recoverPersonFor(recoveryLine('Bo', key, person.events), [], next.publicKey, file, backupOf(next));
+    expect(backupNamed(after.events)).toBe(backupOf(next));
+    // On a computer, every identity made or recovered names its own.
+    const made = await createPerson('Ada', join(dir, 'ada.json'));
+    expect(backupNamed(made.events)).toMatch(/^[0-9a-f]{64}$/);
   });
 
   it('is read back with a name not in ASCII, made here or on a computer', async () => {

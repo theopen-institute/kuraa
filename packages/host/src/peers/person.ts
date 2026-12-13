@@ -20,6 +20,7 @@ import crypto from 'hypercore-crypto';
 import { keyNameMessage, revokeKeyMessage, vouchMessage } from './records.js';
 import { incept, move, nextDigest, readEvent, resolve, rotate, type IdentityState, type KeyEvent } from './kel.js';
 import { edSigner } from './keyKinds.js';
+import { backupNamed, backupOf } from './backupKey.js';
 import { readVouched } from './approvals.js';
 import { boxKeys } from '../boxKey.js';
 import { forgetRevoked, keepRevoked, revokedFile, revokedKeys, revokeKey, type Revoked } from './revoked.js';
@@ -480,7 +481,7 @@ export async function readPerson(file = personFile()): Promise<Person | null> {
  */
 async function upgrade(file: string, name: string, k: KeyPair): Promise<Person> {
   const recovery = await storedPair(recoveryFile(file), RECOVERY, () => crypto.keyPair());
-  const events = [incept(k, recovery, 0)];
+  const events = [incept(k, recovery, 0, backupOf(recovery))];
   const p: Person = { name, ...k, ...logOf(events, k) };
   await write(file, p);
   return p;
@@ -567,7 +568,8 @@ export async function createPerson(name: string, file = personFile()): Promise<P
   if (await readPerson(file)) throw new Error(`There is a person's key already: ${file}`);
   const k = crypto.keyPair();
   const recovery = crypto.keyPair();
-  const events = [incept(k, recovery)];
+  // Naming the recovery key's backup key (0702, 0073).
+  const events = [incept(k, recovery, Date.now(), backupOf(recovery))];
   const p: Person = { name: name.trim(), ...k, ...logOf(events, k), only: true };
   // Made here, marked before the identity is kept (0473, M4): stopped before its recovery key is, You says the key is
   // missing, never saved. A mark for an identity another made at once in its place is for no identity here: harmless.
@@ -607,11 +609,11 @@ const publicKeyOf = (hex: string): { publicKey: Buffer } => {
  * browser of someone who only uses one), of which only the public half is given:
  * the identity commits to it, and nothing of it is kept here.
  */
-export async function createPersonFor(name: string, recoveryPublic: string, file: string): Promise<Person> {
+export async function createPersonFor(name: string, recoveryPublic: string, file: string, backup?: string): Promise<Person> {
   if (!name.trim()) throw new Error('A person needs a name');
   const recovery = publicKeyOf(recoveryPublic);
   const k = crypto.keyPair();
-  const events = [incept(k, recovery)];
+  const events = [incept(k, recovery, Date.now(), backup)];
   const p: Person = { name: name.trim(), ...k, ...logOf(events, k), only: true };
   if (!(await createOnlyPerson(file, p))) throw new Error(`There is a person's key already: ${file}`);
   return p;
@@ -853,7 +855,8 @@ export async function recoverPerson(line: string, keep: string[], file = personF
   // but those the person takes back (`undo`: what the replaced key revoked).
   const revoked = new Set((await revokedKeys(revokedFile(file))).map((r) => r.key).filter((k) => !undo.includes(k)));
   const kept = [...new Set([...keep, ...undo])].filter((k) => k !== oldKey && !revoked.has(k));
-  const rotated = [...state.events, rotate(state.events, key, nextRecovery, kept, Date.now())];
+  // Naming the next recovery key's backup key (0702, 0073).
+  const rotated = [...state.events, rotate(state.events, key, nextRecovery, kept, Date.now(), backupOf(nextRecovery))];
   // On to a key made here (0702, M3): the recovery key, printed or pasted, signs the rotation and nothing after.
   const here = crypto.keyPair();
   const log = [...rotated, await move(rotated, edSigner(key), edSigner(here), kept)];
@@ -883,13 +886,13 @@ export async function recoverPerson(line: string, keep: string[], file = personF
  * kept here as before; the next is theirs alone. Only the identity kept at
  * `file`: another's recovery key is refused, and nothing here changes.
  */
-export async function recoverPersonFor(line: string, keep: string[], nextRecoveryPublic: string, file: string): Promise<Person> {
+export async function recoverPersonFor(line: string, keep: string[], nextRecoveryPublic: string, file: string, backup?: string): Promise<Person> {
   const { name, key } = decodeLine(line, 'kuraa-recovery', 'a recovery key');
   const now = await readPerson(file);
   if (!now) throw new Error('No identity is kept here to recover');
   const state = resolve(now.events);
   if (!state || nextDigest(key.publicKey.toString('hex')) !== state.events[state.events.length - 1]!.next) throw new Error('This recovery key is not the one this identity is waiting for (another identity’s, or one used already)');
-  const log = [...state.events, rotate(state.events, key, publicKeyOf(nextRecoveryPublic), keep, Date.now())];
+  const log = [...state.events, rotate(state.events, key, publicKeyOf(nextRecoveryPublic), keep, Date.now(), backup)];
   const p: Person = { name: now.name || name, ...key, ...logOf(log, key), only: true };
   await write(file, p);
   return p;
@@ -1017,7 +1020,7 @@ export interface PersonInfo {
    * `movedWithout`: when a move of the identity from this device's key, which this device never made, was seen (0702,
    * M6): its key kept, until the person stops the move (holder.ts, stopMove) or recovers the identity.
    */
-  identity: { name: string; id: string; key: string; recovery: 'here' | 'saved' | 'missing'; keyHere: IdentityHome | null; only: boolean; nameToSay?: true; movedWithout?: number } | null;
+  identity: { name: string; id: string; key: string; recovery: 'here' | 'saved' | 'missing'; keyHere: IdentityHome | null; only: boolean; nameToSay?: true; movedWithout?: number; renew?: true } | null;
   /**
    * Your keys: this computer's, and those workspaces know to be yours, but those revoked. Each with the names of the
    * devices signing with it (0332's, as your workspaces know them), whether a server holds it (a seat, 0174), and when
@@ -1046,7 +1049,7 @@ export async function personInfo(known: string[] = [], about: KeysKnown = { keys
   const of = new Map(about.keys.map((k) => [k.key, k]));
   return {
     signing,
-    identity: p && { name: p.name, id: p.id, key: p.publicKey.toString('hex'), recovery: await recoveryState(file), keyHere: holdsIdentity(p) ? identityHome(file) : null, only: holdsIdentity(p) && p.only === true, ...((await nameToSay(p, file)) ? { nameToSay: true as const } : {}), ...(await movedWithoutSeen(p, file)) },
+    identity: p && { name: p.name, id: p.id, key: p.publicKey.toString('hex'), recovery: await recoveryState(file), keyHere: holdsIdentity(p) ? identityHome(file) : null, only: holdsIdentity(p) && p.only === true, ...((await nameToSay(p, file)) ? { nameToSay: true as const } : {}), ...(await movedWithoutSeen(p, file)), ...(holdsIdentity(p) && backupNamed(p.events) === null ? { renew: true as const } : {}) },
     keys: keys.map((key) => ({ key, thisComputer: key === signing, names: of.get(key)?.names ?? [], held: of.get(key)?.held ?? false, seen: of.get(key)?.seen ?? null, within: of.get(key)?.within ?? null })),
     removed,
   };

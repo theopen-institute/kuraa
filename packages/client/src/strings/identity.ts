@@ -52,6 +52,9 @@ export const identityStrings = {
     nameToSay: (name: string) => `Your workspaces still show your old name. Your identity says ${quote(name)} to them once you confirm it is you.`,
     sayName: 'Confirm…',
     nameSaid: 'Your workspaces show your new name as they sync.',
+    // 0702 (3d, third part): an identity from before its log named a backup key, renewed once by recovering it.
+    renew: 'This version of Kuraa renews your identity once: recover it with your recovery key, keeping the devices that are yours. Your identity then names a backup key, made from your recovery key, and a copy of its old key is worth nothing.',
+    renewStart: 'Renew…',
     // 0453, M4: not on this device, and never said to be saved (from before Kuraa asked, or lost as it was written).
     recoveryMissing: 'Your recovery key is not on this device. Without it, a lost device cannot be recovered from.',
     recoveryHaveIt: 'I have it saved',

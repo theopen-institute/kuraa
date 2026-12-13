@@ -147,10 +147,12 @@ describe('the notes host (0601)', () => {
     await expect(askToBeYours(notes, { file: boFile, name: 'notes', bootstrap: testnet.bootstrap as never, words: () => undefined })).rejects.toThrow(/Invite Kuraa/);
     const invitation = await notes.peers!.inviteLink({ hours: 24, once: true });
     const kuraaDir = join(temp('kuraa'), 'Notes');
-    const ada = await createPerson('Ada', join(temp('ada'), 'person.json'));
+    // Her file given, so that Kuraa states itself as her device, with the box key kept beside it (0702).
+    const adaFile = join(temp('ada'), 'person.json');
+    const ada = await createPerson('Ada', adaFile);
     const kuraaSigning = crypto.keyPair();
-    await joinWorkspace({ dir: kuraaDir, invitation, name: 'kuraa', person: ada, signing: kuraaSigning, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW });
-    kuraa = await startHost({ dir: kuraaDir, peers: { bootstrap: testnet.bootstrap as never, signing: kuraaSigning, person: ada }, log: log('kuraa') });
+    await joinWorkspace({ dir: kuraaDir, invitation, name: 'kuraa', person: ada, personFile: adaFile, signing: kuraaSigning, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW });
+    kuraa = await startHost({ dir: kuraaDir, peers: { bootstrap: testnet.bootstrap as never, signing: kuraaSigning, person: ada, personFile: adaFile }, log: log('kuraa') });
     await until(async () => (await notes!.peers!.node.identity.people()).some((p) => p.key === ada.id), 30_000, 'Ada in the app’s notes');
     // The app's words, typed in Kuraa (Settings › You › Add a device…), which vouches for the key they carry.
     const made = Promise.withResolvers<{ name: string }>();

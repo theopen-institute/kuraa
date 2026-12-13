@@ -28,7 +28,7 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
-import { accountAskMessage, accountGivenMessage, accountGoneMessage, accountYouMessage, incept, moveBody, moveText, rotate, readEvent, resolveIdentity, revokeKeyMessage, verifyHex, vouchMessage, writePrivate, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
+import { accountAskMessage, accountGivenMessage, backupOf, accountGoneMessage, accountYouMessage, incept, moveBody, moveText, rotate, readEvent, resolveIdentity, revokeKeyMessage, verifyHex, vouchMessage, writePrivate, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
 import { isSealed, openSecret, sealSecret } from './accountsKey.js';
 import type { Mailer } from './mail.js';
 import type { Passkey } from './seats.js';
@@ -682,18 +682,21 @@ export class Accounts {
   }
 
   /** An account made on the server's page, by an address proved, a name and a passkey: a new identity, made and kept here. */
-  async create(body: { proof?: unknown; name?: unknown; recovery?: unknown }, passkey: Passkey): Promise<Account> {
+  async create(body: { proof?: unknown; name?: unknown; recovery?: unknown; backup?: unknown }, passkey: Passkey): Promise<Account> {
     const name = nameOf(body.name);
     // The recovery key made in its person's browser (0702, principle 1): only its public half comes here, committed to
     // in the inception, so the server never had it. Made here only where none was given (an app from before 0702).
     const given = typeof body.recovery === 'string' && HEX64.test(body.recovery) ? body.recovery : null;
     if (body.recovery !== undefined && !given) throw new AccountRefused(400, 'Not a recovery key');
+    // Its backup key (0702, 0073), derived in the browser from the recovery key, its public half named in the inception.
+    const givenBackup = typeof body.backup === 'string' && HEX64.test(body.backup) ? body.backup : undefined;
+    if (body.backup !== undefined && !givenBackup) throw new AccountRefused(400, 'Not a backup key');
     const email = this.useProof(body.proof, 'make');
     const accounts = await this.load();
     if (accounts[email]) throw new AccountRefused(409, 'This address has an account here already: sign in');
     const key = crypto.keyPair();
     const recovery = given ? null : crypto.keyPair();
-    const events: KeyEvent[] = [incept(key, recovery ?? { publicKey: Buffer.from(given!, 'hex') })];
+    const events: KeyEvent[] = [incept(key, recovery ?? { publicKey: Buffer.from(given!, 'hex') }, Date.now(), recovery ? backupOf(recovery) : givenBackup)];
     const now = this.now();
     const account: Account = {
       email, person: resolveIdentity(events)!.id, name, events, key: key.secretKey.toString('hex'), recovery: recovery ? recovery.secretKey.toString('hex') : null,
@@ -1021,9 +1024,11 @@ export class Accounts {
    * on), and the keys to keep as theirs (M8: those the device knows to be theirs, not a list the server gives). The
    * server's half of the move to `to`, signed here, and the log it goes on from: the device signs it too.
    */
-  async moveOutStart(body: { grant?: unknown; to?: unknown; next?: unknown; keep?: unknown }): Promise<{ id: string; events: KeyEvent[]; move: UnsignedMove & { sig: string }; email: string }> {
+  async moveOutStart(body: { grant?: unknown; to?: unknown; next?: unknown; backup?: unknown; keep?: unknown }): Promise<{ id: string; events: KeyEvent[]; move: UnsignedMove & { sig: string }; email: string }> {
     const to = typeof body.to === 'string' && HEX64.test(body.to) ? body.to : null;
     const next = typeof body.next === 'string' && HEX64.test(body.next) ? body.next : null;
+    // The next recovery key's backup key (0702, 0073), derived on the device, named in the rotation.
+    const backup = typeof body.backup === 'string' && HEX64.test(body.backup) ? body.backup : undefined;
     const keep = Array.isArray(body.keep) ? [...new Set(body.keep.filter((k): k is string => typeof k === 'string' && HEX64.test(k)))].slice(0, 1000) : null;
     if (!to || !next || !keep) throw new AccountRefused(400, 'The keys the device made, and those to keep');
     const account = await this.granted(body.grant, 'move-out');
@@ -1032,7 +1037,7 @@ export class Accounts {
     let from = pair(account.key);
     if (account.recovery) {
       const recovery = pair(account.recovery);
-      events = [...events, rotate(events, recovery, { publicKey: Buffer.from(next, 'hex') }, keep)];
+      events = [...events, rotate(events, recovery, { publicKey: Buffer.from(next, 'hex') }, keep, Date.now(), backup)];
       from = recovery;
     }
     const unsigned = moveBody(events, from.publicKey.toString('hex'), to, keep);

@@ -17,6 +17,7 @@ import type { FilePlaces, SpeechPlayer, SpeechReadingEvent, SpokenPassage, Syste
 import { mapRuns, passages, sentences, speechText, toDoc, toSpeech, wordAt, type Span, type SpeechText, type SpokenType } from './text.js';
 import { browserSource, hostSpeech, hostVoices, mixedSource, renderedSource, systemSource, type Around, type HostRequest, type HostVoiceSource, type Saying, type Voice, type VoiceSource } from './voices.js';
 import { prefs, setPrefs } from './prefs.js';
+import { base, listedVoices, RULES, speaksAny, yourLanguages, type VoiceListing } from './listing.js';
 import { CONSENT, FETCH, SAY } from './routes.js';
 
 export type ReaderState = 'stopped' | 'starting' | 'playing' | 'paused';
@@ -37,6 +38,10 @@ export interface Shown {
   host: HostVoiceSource[];
   /** A voice the person chose that would send the text away: asked about before it is used. */
   asking: Voice | null;
+  /** Which voices are listed (0721): read aloud's setting for the person. */
+  listing: VoiceListing;
+  /** Every voice listed, for now (the player's More voices…, until it closes). */
+  everyVoice: boolean;
 }
 
 /** A stretch of what is read, in its own places (a document's positions, a file's text offsets). */
@@ -222,7 +227,7 @@ export class Reader {
   private sentenceAt: Range | null = null;
   /** When the person last clicked, touched or typed in the document read: the selection then moved is theirs (0692). */
   private actedAt = 0;
-  private shown: Shown = { state: 'stopped', voice: null, voices: [], speed: prefs().speed, following: true, away: false, host: [], asking: null };
+  private shown: Shown = { state: 'stopped', voice: null, voices: [], speed: prefs().speed, following: true, away: false, host: [], asking: null, listing: RULES, everyVoice: false };
   /** How the host's voices are asked for (the reader's host half), where there is a host. */
   private host: HostRequest | null = null;
   /** The app's own player (0695), where it has one. */
@@ -301,7 +306,7 @@ export class Reader {
       }
       this.voiceList = null;
       const voices = await this.voices();
-      const best = pickVoice(voices.filter((v) => v.id.startsWith(`host:${id}:`)), this.lang(), {});
+      const best = pickVoice(this.listed(voices).filter((v) => v.id.startsWith(`host:${id}:`)), this.lang(), {});
       this.set({ voices });
       if (best && best.language.toLowerCase().split('-')[0] === this.lang().toLowerCase().split('-')[0]) this.setVoice(best);
     } catch (e) {
@@ -446,7 +451,8 @@ export class Reader {
     if (!this.st.text.slice(from).trim()) from = 0;
     const voices = await this.voices();
     if (mine !== this.starts || this.shown.state === 'stopped') return;
-    const voice = this.shown.voice && voices.includes(this.shown.voice) ? this.shown.voice : pickVoice(voices, this.lang(), prefs().voices);
+    const current = this.shown.voice;
+    const voice = current && voices.includes(current) && !this.shown.listing.hidden.includes(current.id) ? current : pickVoice(this.pool(voices), this.lang(), prefs().voices);
     if (!voice) {
       this.onError(new Error('no voice'));
       this.stop();
@@ -486,8 +492,36 @@ export class Reader {
     if (was) this.surface?.mark(null, null);
     this.word = null;
     this.sentenceAt = null;
-    this.set({ state: 'stopped', away: false });
+    this.set({ state: 'stopped', away: false, everyVoice: false });
     if (was) this.onActive(false);
+  }
+
+  /** Which voices are listed (0721), as the person's setting says, as it changes. */
+  setListing(listing: VoiceListing): void {
+    this.set({ listing });
+  }
+
+  /** Every voice listed, for now, or only those the setting lists again. */
+  showEveryVoice(on: boolean): void {
+    this.set({ everyVoice: on });
+  }
+
+  /**
+   * The voices listed (0721), of those given: the rules' and the person's, the voice read with, and the language's
+   * voice chosen before, unless left out since.
+   */
+  listed(voices: Voice[]): Voice[] {
+    const chosen = prefs().voices;
+    const languages = yourLanguages({ browser: typeof navigator === 'undefined' ? [] : navigator.languages, chosen, document: this.lang() });
+    const mine = chosen[base(this.lang())];
+    return listedVoices(voices, this.shown.listing, languages, { always: this.shown.voice?.id ?? null, chosen: mine ? [mine] : [] });
+  }
+
+  /** What a voice is chosen from for the person: those listed, unless none of them speaks the language read. */
+  private pool(voices: Voice[]): Voice[] {
+    const listed = this.listed(voices);
+    const here = new Set([base(this.lang())]);
+    return listed.some((v) => speaksAny(v, here)) ? listed : voices;
   }
 
   setSpeed(speed: number): void {
@@ -572,10 +606,15 @@ export class Reader {
     if (r) this.surface?.follow(r.from, true);
   }
 
-  /** The voices there are, asked once. */
-  async voices(): Promise<Voice[]> {
+  /**
+   * The voices there are, asked once; or asked again (`fresh`: Settings, which lists them as they are now, a key
+   * added or Kokoro fetched since), the player's then told them too.
+   */
+  async voices(fresh = false): Promise<Voice[]> {
     if (!this.source) return [];
+    if (fresh) this.voiceList = null;
     this.voiceList ??= await this.source.voices().catch(() => []);
+    if (fresh) this.set({ voices: this.voiceList });
     return this.voiceList;
   }
 

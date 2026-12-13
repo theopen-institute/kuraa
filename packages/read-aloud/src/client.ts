@@ -3,15 +3,18 @@
 // selection: `shown.places`). The sentence and the word being said are marked as they are said, and the player sits at
 // the page's foot while it reads (`shell.surfaces`, the foot region). In a document the cursor and the reading are apart
 // (0692): a click puts the cursor, ⌥-click moves the reading, and so do Read from the cursor (the player) and Read from
-// here (beside a selection, while it reads); in a PDF a click on a word moves the reading.
+// here (beside a selection, while it reads); in a PDF a click on a word moves the reading. Which voices the player lists
+// is its setting for you (0721), on its page in Settings › Components.
 //
 // Sealed (0426): it imports only the page's kit, the editor's contract and ProseMirror, and its own files; its look is
 // its own (`styles`, from styles.css, every class it draws starting "read-aloud-").
 import { createApp } from 'vue';
-import { contribute, definePage, SHELL_MENUS_2, SHELL_SURFACES_2, type DocumentHeader } from '@kuraa-writer/page-kit';
+import { contribute, definePage, SHELL_MENUS_2, SHELL_SETTINGS, SHELL_SURFACES_2, type DocumentHeader } from '@kuraa-writer/page-kit';
 import { EDITOR_PLUGINS, SHOWN_PLACES } from '@kuraa-writer/editor/contract';
 import type { EditorView } from 'prosemirror-view';
 import Player from './Player.vue';
+import VoicesSettings from './VoicesSettings.vue';
+import { readListing } from './listing.js';
 import { FileSurface, reader } from './reader.js';
 import { S } from './strings.js';
 import STYLES from './styles.css?inline';
@@ -51,6 +54,9 @@ export const readAloudClient = definePage('read-aloud', (ctx) => {
     const why = e instanceof Error ? e.message : String(e);
     ctx.notify(why === 'no voice' ? S.noVoice : S.failed(why), 'warn');
   };
+  // Which voices the player lists (0721): read aloud's setting for you, as it is here (this device's, else yours).
+  reader.setListing(readListing(ctx.you.get()));
+  const unlisten = ctx.you.onChanged((settings) => reader.setListing(readListing(settings)));
   reader.onActive = (on) => {
     if (!inUse) return;
     if (on) ctx.window.open(PLAYER);
@@ -85,6 +91,17 @@ export const readAloudClient = definePage('read-aloud', (ctx) => {
           };
         },
       }),
+      // Which voices the player lists (0721): yours, and otherwise on this device, whose voices are its own.
+      contribute(SHELL_SETTINGS, {
+        place: 'you',
+        label: S.list.label,
+        varies: ['device'],
+        mount(element, frame) {
+          const app = createApp(VoicesSettings, { you: frame.you ?? ctx.you });
+          app.mount(element);
+          return () => app.unmount();
+        },
+      }),
       contribute(SHELL_SURFACES_2, {
         id: PLAYER,
         label: S.player,
@@ -106,6 +123,7 @@ export const readAloudClient = definePage('read-aloud', (ctx) => {
       }),
     ],
     close() {
+      unlisten();
       reader.stop();
       inUse = false;
     },

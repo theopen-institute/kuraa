@@ -8,7 +8,8 @@ Interprets [0227](0227-libgit2-in-the-host.md)'s packs between devices and
 [0281](0281-libgit2-carried-by-the-app-and-the-server.md)'s carried es-git: an addition to es-git.patch, and the host
 using it. Step 3 of [0073](0073-encrypted-spaces.md) asked for it.
 
-**Status: built**, its builds released as `es-git-326e273-kuraa.4` and pinned (2026-12-13).
+**Status: built**, its builds released as `es-git-326e273-kuraa.4` and pinned (2026-12-13). Mended the same day (*A change
+undone*, below): built, its builds (`kuraa.5`) to be released and pinned before it is merged.
 
 ## What was wrong
 
@@ -48,6 +49,22 @@ packs a median of 2,663 bytes a commit, git's thin packs 2,671 bytes (0.99 times
 
 `packs.test.ts`, between every pair of the two gits: a file of 6,000 words with two words changed is sent within 4,000
 bytes. Without thin packs it was 29.7 KB.
+
+## A change undone (mended 2026-12-13)
+
+Found by 0073's step 3a test. A file made and taken away again before the other device asked: the tree went back to
+one that device had, through a parent of its own. The walk sent that tree again, as a delta of the tree with the file,
+which it sent as a delta of the very tree the device had. libgit2's indexer takes an object in the pack before the
+device's own, so resolving either waited on the other, and its `commit` held a lock for good: the host's git thread
+stopped, and every git call behind it (a pack taken, a ref read) with it. Nothing failed and nothing was said.
+
+- **What the receiver has is not sent again.** `thinpack.rs` marks each version a parent of the receiver's has at a
+  place (a parent not in the pack: the walk gives parents first) and leaves those out. A delta on one takes it from
+  the receiver's objects. Every base left in the pack is then one before it, so no chain ends where it starts.
+- `packs.test.ts`, between every pair of the two gits: a file made and taken away again is fetched, and the tree is
+  whole. With `kuraa.4` it waits for good.
+- **A new release of the builds**, `es-git-326e273-kuraa.5`, as `kuraa.4` was. Until it is pinned, no install fetches a
+  libgit2 for this patch, so it is published and pinned before it is merged. No Kuraa release carried `kuraa.4`.
 
 ## What it costs
 

@@ -93,14 +93,20 @@ export const accountRoutes: Route<PersonHere>[] = [
     send(res, 201, { ...asked, server: origin });
   }),
   // Signed in, by a grant: this device vouched for by your identity on the server, and your settings' workspace taken from it.
+  // `again`: signing in again on a device of yours removed, or added before Kuraa 0.29 (0433, 0727), where the server keeps
+  // your identity: only as the identity kept here, which this device goes on as, with a new key stated by the server.
   route('POST', '/api/person/account/sign-in', async ({ host, req, res }) => {
-    await hostPerson(host);
-    const { server, grant } = await readChecked(req, body({ server: given('server'), grant: Grant }));
+    const before = await hostPerson(host);
+    const { server, grant, again } = await readChecked(req, body({ server: given('server'), grant: Grant, again: z.boolean().optional() }));
     const origin = serverOrigin(server);
     const keys = await notHeldHere(host);
+    if (again && (!before.identity || !before.removed)) throw new HttpError(409, 'This device was not removed: there is nothing to sign in again to');
     const asked = await keys.requestKey();
     const r = await callAccount<{ vouched: unknown; you?: unknown; email: string }>(origin, '/signin', { grant, device: { signing: asked.key.publicKey.toString('hex'), name: await deviceName(host), box: asked.box } });
     if (typeof r.email !== 'string') throw new HttpError(502, `${origin} did not say which account you signed in to`);
+    // Another identity's account, approved by mistake: nothing kept, the identity here as it was.
+    const whose = (r.vouched as { id?: unknown; name?: unknown } | null)?.id;
+    if (again && whose !== before.identity!.id) throw new HttpError(409, `That account is not ${before.identity!.name}’s: sign in again with theirs`);
     await keysDo(async () => void (await keys.keepVouched(r.vouched, asked)));
     await keepAccount(host.keys.file, { server: origin, email: r.email });
     if (asked.pending) await comeBack(host);

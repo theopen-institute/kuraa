@@ -47,8 +47,8 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [The window](#the-window): 163 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17 records, 2 replaced
 - [Running code](#running-code): 15 records
-- [Sync, history and backups](#sync-history-and-backups): 86 records, 1 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 90 records, 7 replaced
+- [Sync, history and backups](#sync-history-and-backups): 87 records, 1 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 91 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 47 records, 4 replaced
 - [Components and the core](#components-and-the-core): 61 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 44 records
@@ -555,6 +555,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0716](0716-a-history-found-where-the-home-moved.md) | A history found again where the Kuraa home moved | done |
 | [0724](0724-thin-packs.md) | Thin packs: a changed file sent as its change | done |
 | [0731](0731-a-device-on-another-log-is-not-out.md) | A device on another log is not out | done |
+| [0733](0733-begun-again-by-itself-not-on-and-on.md) | Begun again by itself, not on and on | done |
 
 ## Identity, keys and permissions
 
@@ -660,9 +661,10 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0715](0715-the-computers-login-is-the-boundary-between-people.md) | The computer's login is the boundary between people on it | done |
 | [0719](0719-a-person-made-with-their-file.md) | A person made with their file: one class for a person's keys, handed down | done |
 | [0723](0723-devices-confirmed-one-by-one-never-removed-by-default.md) | Devices confirmed one by one, never removed by default | done; changed by [0727](0727-devices-of-before-removed-and-added-again.md) |
-| [0727](0727-devices-of-before-removed-and-added-again.md) | Devices of before removed and added again | done |
+| [0727](0727-devices-of-before-removed-and-added-again.md) | Devices of before removed and added again | done; changed by [0732](0732-this-device-added-before-signs-in-again.md) |
 | [0729](0729-a-change-link-keeps-its-word.md) | A Read and change link keeps its word | done |
-| [0730](0730-join-again-from-people.md) | Join again from People | done |
+| [0730](0730-join-again-from-people.md) | Join again from People | done; changed by [0732](0732-this-device-added-before-signs-in-again.md) |
+| [0732](0732-this-device-added-before-signs-in-again.md) | This device, added before, signs in again | done |
 
 ## Hosts, hubs and servers
 

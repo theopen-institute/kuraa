@@ -4,6 +4,10 @@ area: people
 ---
 # 0730 · Join again from People
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0732](0732-this-device-added-before-signs-in-again.md).
+<!-- /made -->
+
 **Status: the owner's, 2026-12-13: a button beside the message, the copy joined replacing the removed one. Built.**
 
 ## Why

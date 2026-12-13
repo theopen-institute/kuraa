@@ -8,7 +8,9 @@
 // - move-in, the bridge from your control to the server's: where this device keeps your identity, it is moved to an
 //   account on the server, made for it on its page (your address proved, a passkey made);
 // - move-out, the bridge back: where a server keeps it, your passkey on its page, and this device keeps it from then on;
-// - email: where a server keeps it, the account's address changed (the new one proved by a passcode, then your passkey).
+// - email: where a server keeps it, the account's address changed (the new one proved by a passcode, then your passkey);
+// - sign-in, `again`: where a server keeps it and this device was removed or added before Kuraa 0.29 (0433, 0727), signed
+//   in again at that server, as the identity kept here only: a new key, stated by the server.
 //
 // What was done comes back (`done`) in words, for Settings › You (or the welcome) to say.
 import { computed, ref, shallowRef } from 'vue';
@@ -24,6 +26,8 @@ const props = defineProps<{
   kept?: ServerAccountInfo | null;
   /** A server to start at, as a link gave it: asked as if typed. */
   at?: string | null;
+  /** Signing in again on this device (sign-in), at the server keeping your identity (`at`). */
+  again?: boolean;
 }>();
 const emit = defineEmits<{ done: [said: string, recoveryMade?: boolean] }>();
 const T = S.serverAccount;
@@ -90,9 +94,9 @@ const granted = (grant: AccountGrant, at: string) => step(async () => {
   const a = props.account;
   const name = server.value?.name ?? keptName.value;
   if (props.mode === 'sign-in') {
-    const failed = await a.signIn({ server: at, grant });
+    const failed = await a.signIn({ server: at, grant, ...(props.again ? { again: true } : {}) });
     if (failed) return failed;
-    return void emit('done', T.signedIn(name));
+    return void emit('done', props.again ? S.account.againDone : T.signedIn(name));
   }
   if (props.mode === 'move-in') {
     const failed = await a.moveIn({ server: at, grant });
@@ -154,9 +158,12 @@ const granted = (grant: AccountGrant, at: string) => step(async () => {
     <!-- Then its page, for your passkey (or your account made there). -->
     <template v-else>
       <p class="menu-facts" data-testid="account-server-name"><strong>{{ server.name }}</strong></p>
-      <p v-if="server.accounts.domains?.length" class="menu-facts">{{ T.domains(server.accounts.domains) }}</p>
-      <p v-if="server.accounts.byInvitation" class="menu-facts">{{ T.byInvitation }}</p>
-      <p class="menu-facts" data-testid="account-trust">{{ T.byServerAbout }}</p>
+      <p v-if="again" class="menu-facts" data-testid="account-again">{{ T.againExplain(server.name) }}</p>
+      <template v-else>
+        <p v-if="server.accounts.domains?.length" class="menu-facts">{{ T.domains(server.accounts.domains) }}</p>
+        <p v-if="server.accounts.byInvitation" class="menu-facts">{{ T.byInvitation }}</p>
+        <p class="menu-facts" data-testid="account-trust">{{ T.byServerAbout }}</p>
+      </template>
       <AccountApprove :ask="account.ask" :for="mode" :server="server.server" :name="server.name" @granted="granted" />
     </template>
 

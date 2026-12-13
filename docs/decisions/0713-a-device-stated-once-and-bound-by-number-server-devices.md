@@ -1,0 +1,70 @@
+---
+status: proposed
+area: people
+changes: [0170, 0550, 0611, 0643, 0702, 0709]
+---
+# 0713 · A device stated once and bound by number; server devices, one store each
+
+> Changes [0702](0702-one-holder-and-devices.md) and [0550](0550-a-browser-named-in-its-vouch.md), whose statement and
+> key name are two words of the identity's, each chosen among others by its maker's clock; the `signs` record, whose
+> proof names only the device and is chosen by its maker's clock; [0170](0170-signing-in-to-a-server-from-a-browser.md),
+> whose server-made device is called a seat; and [0611](0611-server-held-identities.md), [0643](0643-passkeys-not-passwords.md)
+> and [0709](0709-a-servers-keys-open-only-while-you-are-there.md), whose account keeps passkeys and a vault
+> of its own beside its person's server device.
+
+**Status: asked for by the owner (2026-12-13), items 4.3 and 4.4 of the identity review after 0708. Proposed; built in
+the steps below.**
+
+## What is there
+
+A device's keys reach the others in three records: `signs` (this workspace's device key signs with this signing key,
+with the device's name and its log in the base), signed by the signing key over the device key alone, so its proof is
+reused with any name and log; `vouch` (the identity's word that a signing key is its person's, naming its box key, the
+statement of 0702); and the key's name and kind beside it (0550), a second text the identity signs. Of several, the
+latest by the time its maker wrote on it counts: a device whose clock ran ahead once has its later changes ignored
+until real time passes it, a record dated ahead waits and then wins, and anyone passing an older statement on with a
+later time brings back a box key its person replaced.
+
+On a server, your identity's account (0611) and the device it makes you there (0170's seat) keep two passkey stores
+and two vaults, joined by hand: a passkey added to one is added to the other, removed from both. And the code, the
+server's folders, its settings and its flags call that device a seat, a word left from the model 0702 removed.
+
+## What is decided
+
+The owner chose (2026-12-13):
+
+1. **Two records, each ordered by a number its signer signs, never by a clock** (4.3). A statement cannot carry what
+   changes without its holder (each workspace's device key, the base's log, the device's name), and the holder is
+   often away ([0578](0578-you-confirm-it-is-you-before-your-identity-signs.md)). So:
+   - **The statement**, once a computer, by the identity: its signing key, its box key, its person's name, and its own
+     name and kind (0550's key name joined in), numbered by the identity (`n`). Of an identity's statements for a
+     key, the one under its latest key wins, then the higher number; a statement from before carries none and counts
+     as 0. Passing an old one on brings nothing back.
+   - **The binding**, once a workspace, by the signing key: this workspace's device key, its log in the base, and the
+     device's name, numbered by the device (`n`, one more than the highest it holds of its own). The higher number
+     wins, then the signature. No proof is reused: a new log or name is a new binding, signed for.
+   Protocol 24, the oldest synced with too.
+2. **A seat is a server device, by every name** (4.4): in the code, the words, the records (`seat` in the statement
+   becomes its kind), the server's folder (`seats/`, moved once as the server starts), its settings and flags, the
+   page's answers and the browser's storage scope. The vault's sealing labels stay as they are, so the vaults made
+   open.
+3. **One passkey store and one vault for a person on a server** (4.4): the account is your server device that also
+   holds your identity. A passkey that signs your browser in approves your identity's acts too (with user
+   verification, as now), mail restores as in 0709; no second store to keep in step.
+4. **Account calls stay on HTTPS** (Later): the page, passkeys and the first sign-in need it anyway.
+
+## Steps
+
+1. **The statement.** `kuraa-device-2` (key, person, name, box, key name, kind, `n`), made by every path that states a
+   device (a holder in hand, words, Settings › You's confirm, a server device); read with 0702's `kuraa-device` as
+   `n` 0; ordered by the identity's log, then `n`. Protocol 24.
+2. **The binding.** `kuraa-signs-2` (device key, log, name, `n`), signed by the signing key; `latestBy` for `signs` by
+   `n`; the record store keeps the highest.
+3. **Server devices.** The rename, and the server's folder moved.
+4. **One store.** The account's passkeys and vault folded into its person's server device.
+5. **One of each.** `serverOrigin`, the `/info` fetchers, `AccountAct`, and the two ways a server device is made.
+
+## Later
+
+- Account calls over the DHT link the app has to that server (Not now, the owner, 2026-12-13): its handshake proves
+  the device, and the time-and-once guard would go; the page and passkeys stay on HTTPS.

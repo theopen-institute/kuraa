@@ -5,6 +5,10 @@ changes: [0454, 0533]
 ---
 # 0550 · A browser named in its vouch, for every device of yours
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md).
+<!-- /made -->
+
 > Asked by the owner (2026-12-08), of Settings › You on their iPhone listing *A device of yours (de8e7645…)* beside
 > *On kuraa.mateo.lol · browser on a server*, where their Mac listed nothing of the kind: *"Why is this 'a device of
 > yours' just showing up on my phone and not my other devices"*. Offered: the browser's name and the server it signs in

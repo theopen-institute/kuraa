@@ -32,7 +32,7 @@ export interface OutsidePort {
 
 /** Changes made outside the app, taken in. */
 export class OutsideChanges {
-  constructor(private readonly host: Pick<Host, 'log' | 'dir' | 'git' | 'features' | 'filesChanged' | 'checkGit' | 'checkPath' | 'seedOpenRooms' | 'serial' | 'resolvePath' | 'readGitState' | 'flushNow' | 'textAt' | 'refFor' | 'commitPaths' | 'commitSoon'>, private readonly port: OutsidePort) {}
+  constructor(private readonly host: Pick<Host, 'log' | 'dir' | 'git' | 'features' | 'filesChanged' | 'heardOnDisk' | 'checkGit' | 'checkPath' | 'seedOpenRooms' | 'serial' | 'resolvePath' | 'readGitState' | 'flushNow' | 'textAt' | 'refFor' | 'commitPaths' | 'commitSoon'>, private readonly port: OutsidePort) {}
 
   /** The folder's watcher, while it watches (watch.ts). */
   watcher: TreeWatcher | null = null;
@@ -50,6 +50,8 @@ export class OutsideChanges {
         // outside the app: follow it (and the poll does, if this is missed). Not git's locks, gone a moment after.
         const gitFile = /^\.git\/(HEAD|MERGE_HEAD|CHERRY_PICK_HEAD|REVERT_HEAD|BISECT_LOG|rebase-merge|rebase-apply|packed-refs|refs\/heads\/.+)$/.test(rel) && !rel.endsWith('.lock');
         if (!gitFile && (rel.startsWith('.git/') || rel === '.git' || rel.includes('.kuraa-tmp-'))) return;
+        // When, for a run to wait on (a file replaced just after the last run may not be found in its session yet).
+        if (!gitFile) this.host.heardOnDisk(rel);
         const prev = this.watchTimers.get(rel);
         if (prev) clearTimeout(prev);
         this.watchTimers.set(rel, setTimeout(() => {

@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-242 not decided and 349 left for later, in 263 records.
+242 not decided and 348 left for later, in 263 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -21,7 +21,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 28
-- [How Kuraa is made](#how-kuraa-is-made): 31
+- [How Kuraa is made](#how-kuraa-is-made): 30
 
 ## Writing in the editor
 
@@ -1879,7 +1879,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Not done](0137-before-a-public-release.md#not-done)):
 
-- A hidden file named in another spelling, read by code in a session: On a disk that takes both for one file (a Mac's, probably Windows'), `PAY.CSV` or another Unicode form reads a `pay.csv` hidden from the document's…
 - A server run against its people while they are signed in (0174): it serves the page that asks the browser to sign, so keys held in the browser do not stop it.
 
 ### [0188](0188-flaky-tests.md) Tests that fail once and pass the next time

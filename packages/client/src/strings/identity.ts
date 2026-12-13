@@ -55,6 +55,9 @@ export const identityStrings = {
     // 0702 (3d, third part): an identity from before its log named a backup key, renewed once by recovering it.
     renew: 'Your identity was made before this version of Kuraa. Renew it once with your recovery key: your devices stay signed in, you get a new recovery key to save, and any old copy of your identity’s key stops working.',
     renewStart: 'Renew…',
+    // 0736: no recovery key to renew with; asked no more. `alone`: workspaces you own with no one else in them.
+    renewNoKey: 'I don’t have it',
+    renewDeclined: (alone: string[]) => `Kuraa won’t ask again. Your identity works as before, but without your recovery key it can’t be taken back if this device is lost: your other devices would go on as you, and no new one could be added. A server keeping your identity would let you sign in with your passkey on any device.${alone.length ? ` No one else is in ${listOf(alone.map(quote))}, so no one could give your place there to a new identity.` : ''}`,
     // 0453, M4: not on this device, and never said to be saved (from before Kuraa asked, or lost as it was written).
     recoveryMissing: 'Your recovery key is not on this device. Without it, a lost device cannot be recovered from.',
     recoveryHaveIt: 'I have it saved',

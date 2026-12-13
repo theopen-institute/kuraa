@@ -96,6 +96,7 @@ export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
     copyRecovery: () => copied(() => api.recoveryLine()),
     recoveryLine: () => api.recoveryLine().catch(() => null),
     recoverySaved: () => attempt(() => api.recoverySaved()),
+    renewDeclined: () => attempt(() => api.renewDeclined()),
     previewRecovery: async (line) => {
       try {
         return await api.previewRecovery(line);

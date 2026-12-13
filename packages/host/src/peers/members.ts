@@ -541,7 +541,7 @@ export class Members {
         const seen = k.devices.map((d) => (this.node.links.get(d.key)?.accepted ? Date.now() : this.node.lastSeen(d.key))).filter((t): t is number => t !== null);
         // Named by the devices signing with it; or, where none does (a browser's), as its person's identity said (0550).
         const names = [...new Set(k.devices.map((d) => d.name).filter(Boolean))];
-        return { key: k.key, names: names.length ? names : k.said ? [k.said.name] : [], held: k.held, seen: seen.length ? Math.max(...seen) : null, within: k.said?.seat ?? null };
+        return { key: k.key, names: names.length ? names : k.said ? [k.said.name] : [], held: k.held, stated: k.stated, seen: seen.length ? Math.max(...seen) : null, within: k.said?.seat ?? null };
       }),
       cut,
     };

@@ -986,7 +986,8 @@ export function signingKey(file = signingFile()): Promise<KeyPair> {
  */
 export interface KeysKnown {
   /** `within`: the seat a browser's key signs in through (its key), as its person's identity said (0550); null: not said. */
-  keys: { key: string; names: string[]; held: boolean; seen: number | null; within?: string | null }[];
+  /** `stated`: as a device of its person's (0702), in any of the workspaces; absent: not said (as false). */
+  keys: { key: string; names: string[]; held: boolean; stated?: boolean; seen: number | null; within?: string | null }[];
   cut: string[];
   /** Keys revoked, by which of the identity's keys, with the names of the devices that signed with them (0454). */
   revoked?: { key: string; by: string; names: string[] }[];
@@ -994,11 +995,11 @@ export interface KeysKnown {
 
 /** What several workspaces know of a person's keys (KeysKnown), as one: names together, held if any says so, the latest seen. */
 export function keysTogether(all: KeysKnown[]): KeysKnown {
-  const keys = new Map<string, { key: string; names: string[]; held: boolean; seen: number | null; within?: string | null }>();
+  const keys = new Map<string, { key: string; names: string[]; held: boolean; stated?: boolean; seen: number | null; within?: string | null }>();
   for (const k of all.flatMap((a) => a.keys)) {
     const had = keys.get(k.key);
     keys.set(k.key, had
-      ? { key: k.key, names: [...new Set([...had.names, ...k.names])], held: had.held || k.held, seen: had.seen === null ? k.seen : k.seen === null ? had.seen : Math.max(had.seen, k.seen), within: had.within ?? k.within ?? null }
+      ? { key: k.key, names: [...new Set([...had.names, ...k.names])], held: had.held || k.held, stated: !!(had.stated || k.stated), seen: had.seen === null ? k.seen : k.seen === null ? had.seen : Math.max(had.seen, k.seen), within: had.within ?? k.within ?? null }
       : { ...k, names: [...new Set(k.names)] });
   }
   const revoked = new Map<string, { key: string; by: string; names: string[] }>();
@@ -1027,7 +1028,7 @@ export interface PersonInfo {
    * one of them was last seen (ms; null: not known) (0433). A browser's key, which no device signs with, by what your
    * identity said it is, and `within`: the seat it signs in through (its key; null: not said) (0550).
    */
-  keys: { key: string; thisComputer: boolean; names: string[]; held: boolean; seen: number | null; within: string | null }[];
+  keys: { key: string; thisComputer: boolean; names: string[]; held: boolean; stated: boolean; seen: number | null; within: string | null }[];
   /**
    * This computer's signing key was revoked by your identity (0433: removed from another of your devices), as revoked.json
    * here or any workspace's records say: signing in again (POST /api/person/again) gives it a new one.
@@ -1050,7 +1051,7 @@ export async function personInfo(known: string[] = [], about: KeysKnown = { keys
   return {
     signing,
     identity: p && { name: p.name, id: p.id, key: p.publicKey.toString('hex'), recovery: await recoveryState(file), keyHere: holdsIdentity(p) ? identityHome(file) : null, only: holdsIdentity(p) && p.only === true, ...((await nameToSay(p, file)) ? { nameToSay: true as const } : {}), ...(await movedWithoutSeen(p, file)), ...(holdsIdentity(p) && backupNamed(p.events) === null ? { renew: true as const } : {}) },
-    keys: keys.map((key) => ({ key, thisComputer: key === signing, names: of.get(key)?.names ?? [], held: of.get(key)?.held ?? false, seen: of.get(key)?.seen ?? null, within: of.get(key)?.within ?? null })),
+    keys: keys.map((key) => ({ key, thisComputer: key === signing, names: of.get(key)?.names ?? [], held: of.get(key)?.held ?? false, stated: of.get(key)?.stated ?? false, seen: of.get(key)?.seen ?? null, within: of.get(key)?.within ?? null })),
     removed,
   };
 }

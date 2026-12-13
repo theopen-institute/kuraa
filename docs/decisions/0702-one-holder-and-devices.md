@@ -436,6 +436,13 @@ Each step a worktree and a merge of its own, the wiki's pages (*Working together
    `yours/opened`, an entry given with a copy, `/api/credentials/copied`, the page's `openedYours.ts`), inert since no
    browser holds a key of yours, removed, a seat asking your computers as before; and the `heldByServer` option a seat
    ran with, as a seat is vouched for as a device: a held mark of before is still judged as it was up to rules 16.
+   *Devices confirmed* (d, fourth part): each device says its box key in your settings already (`box:<signing key>`,
+   signed by that key, 0454), so the holder needs nothing more from it. *Settings › You* lists, on the holder, your
+   devices not stated (a vouch of before, no box), each to tick: one ticked is given a statement (`statement:<signing
+   key>` in your settings, the identity's vouch naming the box key it said), which it takes as its vouch, as one given
+   by words, and says in each workspace; one left unticked is removed, as *Remove…* does; one whose box key your
+   settings lack yet (not opened since) waits, said back. Once every device in a workspace is stated, its owner's device
+   raises it to 17.
 4. **No witnesses**: written up first, then removed.
 5. **Membership**: H5, H6, H7, M12–M15.
 6. **The low findings**, each as its place is touched; M7 and M16 with them.

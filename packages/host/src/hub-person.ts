@@ -7,7 +7,9 @@ import { HttpError } from './errors.js';
 import { WORDS_SHOWN_HERE } from './http.js';
 import { credentialsIn, forgetCredentials } from './credentials.js';
 import { isPairCode } from './peers/words.js';
-import { keysTogether, LINE_RETIRED, readRecoveryLine, type KeysKnown, type PersonAt } from './peers/person.js';
+import { holdsIdentity, keysTogether, LINE_RETIRED, readRecoveryLine, type KeysKnown, type PersonAt } from './peers/person.js';
+import { readVouched } from './peers/approvals.js';
+import { boxKeys } from './boxKey.js';
 import { revokedFile, revokedKeys } from './peers/revoked.js';
 import { eventHash } from './peers/kel.js';
 import type { Left } from './deviceHub.js';
@@ -17,7 +19,7 @@ import type { KeptHost } from './index.js';
 import type { PeerOptions } from './peers/peers.js';
 import type { OpaqueRunner } from './peers/pairing.js';
 import type { PersonHere, PersonScope } from './person-scope.js';
-import type { SettingsKeys } from './settingsKeys.js';
+import { boxesSaid, type SettingsKeys } from './settingsKeys.js';
 import type { ComputersKnown } from './yourWorkspaces.js';
 import type { YourServers } from './yourServers.js';
 import type { YouKeeper } from './youStore.js';
@@ -103,6 +105,15 @@ export class HubPerson {
       if (keys) await keys.anew(except);
       else await this.p.you()?.askKeyAnew(except);
     },
+    boxesSaid: async () => {
+      const stored = await this.p.you()?.keys();
+      return stored ? boxesSaid(stored) : {};
+    },
+    state: async (statements) => {
+      const you = this.p.you();
+      if (!you?.host) throw new HttpError(409, 'Your settings are not kept on this device: your devices cannot be given their statements from here');
+      await you.changeStatements(statements);
+    },
     comeBack: () => this.comeBack(),
     identityLog: async (id) => {
       const all = (await Promise.all(this.allHosts().map(async (h) => (await h.peers?.node.identity.identityEvents(id).catch(() => [])) ?? []))).flat();
@@ -142,6 +153,35 @@ export class HubPerson {
       person: this.personScope,
       log: (m: string) => this.p.log(m),
     };
+  }
+
+  /** A statement being taken (takeStatement): one at a time. */
+  private taking: Promise<void> | null = null;
+
+  /**
+   * This device's statement as one of your devices (0702), where your identity's holder put one in your settings for
+   * it: kept as one given by words is (its vouch, naming this device's box key), for each workspace here to say it.
+   * Only one for this device's key and box, from its own identity, and not again where it is the vouch kept here.
+   */
+  takeStatement(): Promise<void> {
+    this.taking ??= (async () => {
+      const all = await this.p.you()?.statements();
+      const signing = await this.p.keys.signingKey();
+      const me = signing.publicKey.toString('hex');
+      if (!all?.[me]) return;
+      const p = await this.p.keys.readPerson();
+      if (!p || holdsIdentity(p)) return;
+      const box = (await boxKeys(this.p.personFile)).publicKey.toString('hex');
+      const v = readVouched(all[me], me, box);
+      if (!v || v.id !== p.id || v.box !== box) return;
+      if ((await this.p.keys.vouchedHere())?.proof === v.proof) return;
+      await this.p.keys.keepVouched(all[me], { key: signing, pending: false, box });
+      this.p.log('this device is stated as one of yours by your identity’s holder (0702): said in each workspace');
+      await this.personChanged();
+    })().catch((e: Error) => this.p.log(`your statement as one of your devices not taken: ${e.message}`)).finally(() => {
+      this.taking = null;
+    });
+    return this.taking;
   }
 
   /** The signing keys any of this hub's workspaces knows to be this identity's. */

@@ -504,15 +504,16 @@ export class Identity {
 
   /**
    * A person's signing keys as this workspace knows them (0433: your devices in Account): each key that is theirs now
-   * with the devices that sign with it and their names, and whether a server holds it (0174); and their keys revoked
-   * or left behind (cut), whose devices are out.
+   * with the devices that sign with it and their names, whether a server holds it (0174), and whether it is stated as
+   * a device of theirs (0702: counted under rules 17); and their keys revoked or left behind (cut), whose devices are out.
    */
-  async keysOf(person: string): Promise<{ keys: { key: string; devices: { key: string; name: string }[]; held: boolean; said: { name: string; seat: string | null } | null }[]; cut: string[]; revoked: { key: string; by: string; names: string[] }[] }> {
+  async keysOf(person: string): Promise<{ keys: { key: string; devices: { key: string; name: string }[]; held: boolean; stated: boolean; said: { name: string; seat: string | null } | null }[]; cut: string[]; revoked: { key: string; by: string; names: string[] }[] }> {
     const list = await this.records();
     const w = (await this.who(list));
-    const keys = new Map<string, { key: string; devices: { key: string; name: string }[]; held: boolean; said: { name: string; seat: string | null } | null }>();
+    const asDevices = this.whoUnder(list, DEVICE_RULES);
+    const keys = new Map<string, { key: string; devices: { key: string; name: string }[]; held: boolean; stated: boolean; said: { name: string; seat: string | null } | null }>();
     // `said`: what the identity said the key is (0550), where it did.
-    for (const [key, p] of w.personOf) if (p.key === person) keys.set(key, { key, devices: [], held: w.held.has(key), said: w.keyNames.get(key) ?? null });
+    for (const [key, p] of w.personOf) if (p.key === person) keys.set(key, { key, devices: [], held: w.held.has(key), stated: asDevices.personOf.get(key)?.key === person, said: w.keyNames.get(key) ?? null });
     for (const [device, key] of w.signsWith) keys.get(key)?.devices.push({ key: device, name: w.names.get(device) ?? '' });
     const cut = [...w.cut.keys()].filter((k) => w.formerly.get(k)?.key === person);
     // Revoked, by which of the identity's keys (0454: a recovery undoes what the key it replaces revoked, where asked).

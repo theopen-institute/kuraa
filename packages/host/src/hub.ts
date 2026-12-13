@@ -905,8 +905,6 @@ export class Hub {
           void this.syncAllMadeBefore().then(() => this.yours?.note());
           // Your settings key (0454): taken where another computer of yours made it anew, sealed to any of yours lacking it.
           void this.settingsKeys?.sync();
-          // This device's statement as one of yours (0702), where your identity's holder put one there for it.
-          void this.person.takeStatement();
           // What is in it from before 0661 and 0673 signed again by this computer, as it is; what it took kept (0673).
           void this.you.signAgain().catch((e: Error) => this.log(`your settings: what is sealed in them not signed again: ${e.message}`));
         },

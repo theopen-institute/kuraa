@@ -4,6 +4,10 @@ area: process
 ---
 # 0476 · A release ends on main
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0725](0725-a-release-on-main-not-tested-again.md).
+<!-- /made -->
+
 Adds to [0416](0416-a-release-starts-by-pushing-main.md) (main pushed as a release starts) and
 [0272](0272-every-release-from-its-candidate.md) (every release from its candidate).
 

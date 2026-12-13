@@ -94,10 +94,10 @@ writeFileSync(NOTES, '## New\n\n- Things.\n');
 const release = (dir: string, ...args: string[]) => run(dir, /^\d/.test(args[0] ?? '') ? [...args, '--notes', NOTES] : args);
 /** A release with no notes given: drafted, or taken from release-notes/ (0261). */
 const releaseDrafting = (dir: string, ...args: string[]) => run(dir, args);
-/** scripts/version-only.mjs's exit in dir: 0, HEAD is a release commit. */
-const versionOnly = (dir: string) => {
+/** scripts/version-only.mjs's exit in dir: 0, HEAD is a release commit (and, with --released, origin's tag is on it). */
+const versionOnly = (dir: string, ...args: string[]) => {
   try {
-    execFileSync(execPath, [VERSION_ONLY], { cwd: dir, env: ENV, stdio: 'ignore' });
+    execFileSync(execPath, [VERSION_ONLY, ...args], { cwd: dir, env: ENV, stdio: 'ignore' });
     return 0;
   } catch (e) {
     return (e as { status: number }).status;
@@ -482,6 +482,40 @@ describe('scripts/version-only.mjs', () => {
     git(dir, 'merge', '-q', '--no-edit', 'side');
     expect(git(dir, 'diff', '--name-only', 'HEAD^', 'HEAD')).toBe('apps/tauri/package.json');
     expect(versionOnly(dir)).toBe(1);
+  });
+
+  it('with --released, a release commit only where origin has its version tag on it (0725)', () => {
+    const { dir } = repository();
+    const app = join(dir, 'apps/tauri/package.json');
+    const set = (version: string) => {
+      writeFileSync(app, `${JSON.stringify({ name: 'app', version }, null, 2)}\n`);
+      git(dir, 'commit', '-q', '-am', `Release v${version}`);
+    };
+    set('0.2.0');
+    // No tag on origin: version alone, but not released (a version-only commit made on main by hand).
+    expect(versionOnly(dir)).toBe(0);
+    expect(versionOnly(dir, '--released')).toBe(1);
+    // The tag on another commit: not this one released.
+    git(dir, 'tag', '-a', '-m', 'Elsewhere', 'v0.2.0', 'HEAD^');
+    git(dir, 'push', '-q', 'origin', 'v0.2.0');
+    expect(versionOnly(dir, '--released')).toBe(1);
+    // An annotated tag on it, as pnpm release makes: released, known here only from origin (the local tag removed).
+    git(dir, 'push', '-q', 'origin', ':refs/tags/v0.2.0');
+    git(dir, 'tag', '-d', 'v0.2.0');
+    git(dir, 'tag', '-a', '-m', 'Kuraa 0.2.0', 'v0.2.0');
+    git(dir, 'push', '-q', 'origin', 'v0.2.0');
+    git(dir, 'tag', '-d', 'v0.2.0');
+    expect(versionOnly(dir, '--released')).toBe(0);
+    // A lightweight tag will do too.
+    set('0.3.0');
+    git(dir, 'push', '-q', 'origin', 'HEAD:refs/tags/v0.3.0');
+    expect(versionOnly(dir, '--released')).toBe(0);
+    // The release merged into a main that moved meanwhile: a merge, tested.
+    const released = git(dir, 'rev-parse', 'HEAD');
+    git(dir, 'checkout', '-q', 'HEAD~2');
+    commit(dir, 'Meanwhile');
+    git(dir, 'merge', '-q', '--no-edit', released);
+    expect(versionOnly(dir, '--released')).toBe(1);
   });
 });
 

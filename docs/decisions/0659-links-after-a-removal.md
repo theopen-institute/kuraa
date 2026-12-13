@@ -1,4 +1,13 @@
+---
+status: done
+area: people
+changes: [0050, 0072, 0121]
+---
 # 0659 · Links after a removal
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0670](0670-the-removals-gaps.md).
+<!-- /made -->
 
 > Amends [0050](0050-networking-review.md)'s link topics,
 > [0072](0072-ranks-devices-and-changes-not-kept.md)'s removals and [0121](0121-server-review.md)'s links of their own key;

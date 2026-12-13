@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0042 · Searching every file, open documents as they are being edited
 
 **⇧⌘F**, or **Search…** in the menu, opens a Search panel beside the document. It finds a phrase

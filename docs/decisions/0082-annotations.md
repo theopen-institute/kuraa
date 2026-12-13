@@ -1,4 +1,12 @@
+---
+status: in progress
+area: research
+---
 # 0082 · Annotations: coding and comments, kept beside the documents, as a feature (proposed)
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0299](0299-comments-and-coding-on-one-base.md).
+<!-- /made -->
 
 *Since [0091](0091-the-feature-runtime-commands-and-places.md): Comment, Code # and the panels' keys are commands, bound by the core; each feature keeps one context for the page; the example uses every hook again (commands, a view, a layout).*
 

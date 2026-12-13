@@ -1,4 +1,12 @@
+---
+status: done
+area: formats
+---
 # 0219 · Office documents, opened and edited by LibreOffice
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0428](0428-format-4-a-formats-meaning-the-editors-look.md).
+<!-- /made -->
 
 **Status: built** for text documents, spreadsheets and presentations (LibreOffice 26.8.3.1, published as
 `libreoffice-v26.8.3.1-kuraa`); the engine in the page still to come. A Word, Excel or PowerPoint file, or an

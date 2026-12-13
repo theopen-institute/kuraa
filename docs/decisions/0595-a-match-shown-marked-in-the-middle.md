@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0595 · A search's match shown marked, in the middle of the page
 
 Adds to how a result opens its file ([0042](0042-search.md), [0154](0154-search-by-words.md)), and to where the line

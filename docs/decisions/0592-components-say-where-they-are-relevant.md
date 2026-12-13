@@ -1,4 +1,13 @@
+---
+status: done
+area: components
+changes: [0417, 0585]
+---
 # 0592 · Components say where they are relevant, and to whom
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0614](0614-components-in-tabs-by-level.md) and [0657](0657-a-persons-feature-set-otherwise-on-its-page.md).
+<!-- /made -->
 
 Revises what a feature's `scope` means ([0417](0417-feature-5-shell-and-surfaces.md) §10) and which of Kuraa's own
 features is a workspace's, and so how Settings › Components is laid out

@@ -1,4 +1,13 @@
+---
+status: done
+area: sync
+changes: [0039]
+---
 # 0059 · The online copy is a component
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0076](0076-a-quieter-sidebar.md), [0115](0115-a-personal-backup.md) and [0422](0422-the-personal-backup-a-persons-feature.md).
+<!-- /made -->
 
 *Since [0115](0115-a-personal-backup.md): the online copy is a personal backup, one person's, called **Personal backup**.*
 

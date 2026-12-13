@@ -33,7 +33,7 @@ in a browser too they have **Settings…**, **Open a folder…** (any folder on 
 in the page), their identity and the personal backup. That is the default (`--host 127.0.0.1`). With
 `--host` naming a network address, those are off, and the app says why; invites and devices stay,
 for the workspace's admins ([0066](../decisions/0066-permissions-without-a-centre.md)). A server
-for many people will need a design of its own.
+for many people, signed in to from their browsers, is the same program in its server role: [Servers](Servers.md).
 
 Every setting below is in **Settings** (This computer’s host), in a browser and in the desktop app alike, so nobody
 needs a flag; a flag given at start wins over its setting for as long as the host runs, and

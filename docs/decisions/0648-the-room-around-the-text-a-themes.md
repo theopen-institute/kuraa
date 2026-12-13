@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0648 · The room around the text, a theme's
 
 > Adds to [0558](0558-a-page-for-writing.md)'s page (the room above and below a document's text) and to

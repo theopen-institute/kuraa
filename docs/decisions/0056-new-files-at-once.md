@@ -1,4 +1,12 @@
+---
+status: done
+area: editor
+---
 # 0056 · New file makes a document at once; Rename… chooses the kind
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0080](0080-tester-fixes.md), [0086](0086-plus-makes-files-and-folders.md) and [0303](0303-a-new-document-starts-in-its-text.md).
+<!-- /made -->
 
 *Since [0303](0303-a-new-document-starts-in-its-text.md):* a new document opens with the cursor at the start of its text, not in its title.
 

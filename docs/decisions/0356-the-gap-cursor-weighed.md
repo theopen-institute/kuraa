@@ -1,3 +1,7 @@
+---
+status: withdrawn
+area: editor
+---
 # 0356 · The gap cursor, weighed
 
 > Follows [0355](0355-widths-by-unicodes-table.md): the second review of the core (3 December 2026), §5's row on

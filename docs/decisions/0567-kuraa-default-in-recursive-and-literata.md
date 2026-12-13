@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0558]
+---
 # 0567 · Kuraa Default in Recursive and Literata
 
 > Revises [0558](0558-a-page-for-writing.md)'s default faces and adds to [0274](0274-typography-for-writing.md) step 8 and

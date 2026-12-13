@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0154 · Search by words, in any language
 
 *Since [0203](0203-search-by-properties.md):* a search is narrowed by properties typed beside its words (`words:>2000`, `tag:harbour`, `in:chapters`, `type:md`, `-label:red`), each file's header fields and words indexed with it.

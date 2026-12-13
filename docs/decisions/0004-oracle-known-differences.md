@@ -1,3 +1,7 @@
+---
+status: done
+area: process
+---
 # 0004 · Oracle: known differences
 
 Parsing uses `mdast-util-from-markdown` with micromark extensions for GFM tables, strikethrough,

@@ -1,4 +1,12 @@
+---
+status: done
+area: formats
+---
 # 0198 · PDFs: a format shown as it is
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0330](0330-a-pdfs-pictures-let-go-out-of-view.md) and [0357](0357-pdfs-shown-by-pdf-js-s-own-viewer.md).
+<!-- /made -->
 
 **Status: built.** A PDF in the workspace opens in Kuraa: clicked in the file list, it is shown in the main area,
 drawn by pdf.js, its text there to select and copy. It is never edited. **PDF** is a document format of its own

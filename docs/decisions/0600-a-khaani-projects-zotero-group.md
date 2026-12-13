@@ -1,3 +1,7 @@
+---
+status: done
+area: research
+---
 # 0600 · A Khaani project's Zotero group
 
 Extends [0570](0570-kuraa-khaani.md)'s Quick start (**New reading response**) and its step 3 (reading responses from

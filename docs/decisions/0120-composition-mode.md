@@ -1,3 +1,7 @@
+---
+status: done
+area: editor
+---
 # 0120 · Composition mode
 
 **Status: built.** **Composition mode** (⌥⌘P, or the document's ⋯ menu) shows the page alone, full

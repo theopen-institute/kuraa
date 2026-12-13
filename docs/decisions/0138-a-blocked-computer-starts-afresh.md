@@ -1,4 +1,12 @@
+---
+status: done
+area: people
+---
 # 0138 · A blocked computer starts afresh
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0433](0433-your-devices-and-a-device-removed-comes-back.md).
+<!-- /made -->
 
 > Follows [0072](0072-ranks-devices-and-changes-not-kept.md) (a computer's key dropped, for good),
 > [0111](0111-people-first.md) (**Lost or stolen…** beside each computer) and

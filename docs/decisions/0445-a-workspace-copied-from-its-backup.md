@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0445 · A workspace copied from its backup
 
 > Asked by the owner (2026-12-06), after [0440](0440-credentials-on-all-your-computers-by-default.md): *"investigate

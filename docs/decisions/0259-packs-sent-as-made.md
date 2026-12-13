@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0259 · Packs sent as they are made
 
 [0248](0248-libgit2-the-core-git-beside-it-on-servers.md)'s *What it takes*, item 3, and the last of

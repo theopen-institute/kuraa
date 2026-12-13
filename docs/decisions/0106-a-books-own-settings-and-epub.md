@@ -1,3 +1,7 @@
+---
+status: done
+area: formats
+---
 # 0106 · A book's own settings, and EPUB
 
 **Status: built.** Compile ([0093](0093-order-and-compile-over-folders.md)) makes EPUB as well as

@@ -1,3 +1,8 @@
+---
+status: done
+area: editor
+changes: [0080, 0182]
+---
 # 0250 · A link shown beside the cursor, with Open
 
 **Status: built.** Changes [0080](0080-tester-fixes.md) and [0182](0182-links-between-documents.md) in how a

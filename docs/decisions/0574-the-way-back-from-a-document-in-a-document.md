@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0574 · The way back from a document in a document
 
 Adds to [0167](0167-the-way-back-from-a-document-in-a-set.md) (the way back from a document in a set) and

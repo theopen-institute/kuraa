@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0685 · Sections: folders grouped under headings
 
 > Adds to [0417](0417-feature-5-shell-and-surfaces.md) §6 (file marks: facts about files, drawn by whatever shows them) a fact a folder

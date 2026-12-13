@@ -1,3 +1,7 @@
+---
+status: done
+area: people
+---
 # 0686 · A new identity takes the place of a lost one
 
 > Builds on [0066](0066-permissions-without-a-centre.md) (identities, the policy), [0070](0070-an-owner.md) (the owner

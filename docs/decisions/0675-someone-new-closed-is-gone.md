@@ -1,3 +1,8 @@
+---
+status: done
+area: people
+changes: [0479]
+---
 # 0675 · Someone new, their window closed, is gone
 
 **Status: asked for by the owner (2026-12-12); built.** It amends

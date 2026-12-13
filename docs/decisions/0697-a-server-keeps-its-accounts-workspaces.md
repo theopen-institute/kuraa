@@ -1,3 +1,8 @@
+---
+status: done
+area: servers
+changes: [0451, 0456, 0611]
+---
 # 0697 · A server keeps the workspaces of the people whose identities it keeps
 
 > Builds on [0611](0611-server-held-identities.md)'s accounts (server control), [0642](0642-people-added-by-a-servers-owner.md)'s

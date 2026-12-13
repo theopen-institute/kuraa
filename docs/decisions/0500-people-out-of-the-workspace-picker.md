@@ -1,4 +1,13 @@
+---
+status: done
+area: people
+changes: [0376, 0479, 0496]
+---
 # 0500 · The people signed in: not in the workspace picker, in Settings › You
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0690](0690-people-on-a-device-not-in-settings.md).
+<!-- /made -->
 
 > Asked by the owner (2026-12-08): *"Don't show user lists in the workspace picker. Access to that should be in the top
 > menu and settings only."*

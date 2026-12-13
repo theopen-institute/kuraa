@@ -1,4 +1,14 @@
+---
+status: in progress
+area: interface
+changes: [0064, 0083, 0084, 0169]
+replaces: [0095, 0104, 0105]
+---
 # 0201 · Settings: the host's, the workspace's and yours, overridden on a device
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0241](0241-set-differently-on-this-device.md), [0486](0486-component-choices-default-or-this-device.md) and [0585](0585-components-listed-by-what-they-are.md).
+<!-- /made -->
 
 **Status: going ahead; steps 1 and 1b built, and step 2 for the core's settings** (*"start on step 1"*;
 then, the components' review ([0196](0196-components-from-elsewhere.md)) paused, *"Check its status and

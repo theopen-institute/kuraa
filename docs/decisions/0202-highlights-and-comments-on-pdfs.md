@@ -1,3 +1,7 @@
+---
+status: done
+area: research
+---
 # 0202 · Highlights and comments on PDFs
 
 **Status: built.** A passage of a PDF in the workspace is highlighted or commented on as a document's is. Select

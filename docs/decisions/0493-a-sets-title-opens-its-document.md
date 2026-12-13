@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0142, 0372]
+---
 # 0493 · A set's title opens its document
 
 > Revises [0372](0372-in-and-out-of-a-set-by-dragging.md) (a click on a set's title typed in it) and

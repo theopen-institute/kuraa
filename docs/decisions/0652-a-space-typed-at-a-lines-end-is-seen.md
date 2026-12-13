@@ -1,3 +1,7 @@
+---
+status: done
+area: editor
+---
 # 0652 · A space typed at a line's end is seen
 
 > Interprets [0274](0274-typography-for-writing.md)'s hanging spaces (step 2) for the space just typed.

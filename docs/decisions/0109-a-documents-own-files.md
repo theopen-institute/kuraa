@@ -1,3 +1,8 @@
+---
+status: done
+area: formats
+changes: [0108]
+---
 # 0109 · A document's own files: `report.md.files/`, kept, moved and read with it; references that follow
 
 **Status: built** (the folder, its permissions and spaces, references written again on a rename or

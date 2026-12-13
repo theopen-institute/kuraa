@@ -1,4 +1,12 @@
+---
+status: done
+area: servers
+---
 # 0153 · A hold counts the workspaces that open
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Replaced by [0284](0284-a-server-takes-every-release.md).
+<!-- /made -->
 
 > Follows [0112](0112-server-hardening.md) and [0121](0121-server-review.md) (a release that changes
 > the protocol, held until devices of two of a server's workspaces run it) and

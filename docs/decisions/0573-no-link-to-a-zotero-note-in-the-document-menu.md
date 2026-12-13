@@ -1,3 +1,8 @@
+---
+status: done
+area: research
+changes: [0177, 0239]
+---
 # 0573 · No Link to a Zotero note… in a document's ⋯ menu
 
 Revises [0177](0177-reference-libraries.md), step 3 (**Link to a Zotero note…** in a Markdown document's ⋯ menu), and

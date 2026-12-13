@@ -1,3 +1,7 @@
+---
+status: done
+area: research
+---
 # 0133 · Inline comments: a discussion in the text, after its block
 
 The owner asked for a new kind of annotation, **inline comments**: a threaded conversation shown

@@ -1,3 +1,8 @@
+---
+status: done
+area: process
+changes: [0272]
+---
 # 0416 · A release starts by pushing main
 
 Changes [0272](0272-every-release-from-its-candidate.md)'s "pushing `main` is also the owner's to do".

@@ -1,3 +1,8 @@
+---
+status: done
+area: apps
+changes: [0051, 0127, 0145, 0262]
+---
 # 0296 · An update catches up, and shows every release's notes
 
 Changes [0051](0051-the-app-updates-itself.md), [0127](0127-a-tauri-shell.md) and [0145](0145-code-only-updates.md)

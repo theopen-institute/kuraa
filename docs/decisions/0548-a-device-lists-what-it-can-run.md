@@ -1,3 +1,8 @@
+---
+status: done
+area: run
+changes: [0369, 0417]
+---
 # 0548 · Settings › Host lists only what the device can run
 
 > Revises [0369](0369-what-the-platform-offers.md) (a feature needing a service the device lacks says why in its row)

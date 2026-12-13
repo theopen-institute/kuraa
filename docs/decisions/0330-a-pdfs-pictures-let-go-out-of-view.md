@@ -1,4 +1,13 @@
+---
+status: done
+area: formats
+changes: [0198]
+---
 # 0330 · A PDF's pictures let go out of view
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0357](0357-pdfs-shown-by-pdf-js-s-own-viewer.md).
+<!-- /made -->
 
 > Found by the second review of the core (3 December 2026, kept outside the repository), in its section 4's row on
 > feature-ui's PDF viewer. Changes how [0198](0198-pdfs-a-format-shown-as-it-is.md)'s viewer (`PdfView.vue`, shared by the

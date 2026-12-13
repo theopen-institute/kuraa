@@ -1,3 +1,8 @@
+---
+status: done
+area: people
+changes: [0072, 0659]
+---
 # 0670 · The removals' gaps
 
 > Amends [0659](0659-links-after-a-removal.md), whose "What this leaves" these are, and

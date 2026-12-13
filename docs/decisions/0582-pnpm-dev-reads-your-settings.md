@@ -1,3 +1,8 @@
+---
+status: done
+area: process
+changes: [0205]
+---
 # 0582 · `pnpm dev` reads your settings
 
 Changes [0205](0205-your-settings-kept-in-step.md)'s *Who keeps it* (one process a login; `pnpm dev` keeps none) and

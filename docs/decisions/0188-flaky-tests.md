@@ -1,3 +1,7 @@
+---
+status: done
+area: process
+---
 # 0188 · Tests that fail once and pass the next time
 
 **Status: built.** On CI a browser test that fails is run once more and, passing, reported flaky;

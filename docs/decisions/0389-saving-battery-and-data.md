@@ -1,3 +1,7 @@
+---
+status: done
+area: apps
+---
 # 0389 · Saving the device's battery and data
 
 > The sixth of the owner's threads on mobile (2026-12-04): *one network and battery budget signal from the shell,

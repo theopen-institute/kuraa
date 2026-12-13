@@ -1,3 +1,8 @@
+---
+status: done
+area: research
+changes: [0254]
+---
 # 0271 · ONNX Runtime fetched with Kokoro; tests not the shell
 
 Changes [0254](0254-read-aloud-and-voices.md) (where the desktop app's ONNX Runtime comes from) and interprets

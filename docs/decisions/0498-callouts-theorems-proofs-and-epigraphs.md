@@ -1,3 +1,7 @@
+---
+status: done
+area: editor
+---
 # 0498 · Callouts, theorems, proofs and epigraphs
 
 Adds to [0439](0439-text-colour-and-alignment-by-named-classes.md) (divs by their classes) and

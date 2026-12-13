@@ -1,3 +1,8 @@
+---
+status: done
+area: apps
+changes: [0107, 0113, 0127]
+---
 # 0135 · A smaller desktop download: pandoc and Typst when first needed, and a Node of our own
 
 > Changes [0107](0107-rendering-without-podman.md) and [0113](0113-typst-sealed-in-webassembly.md) (pandoc and

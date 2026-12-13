@@ -1,3 +1,8 @@
+---
+status: done
+area: servers
+changes: [0112, 0121]
+---
 # 0459 · A server never said to hold what it lacks
 
 > Reported to the owner (2026-12-07): *"This 'Holds your latest work' thing is lying to me. For example, it says

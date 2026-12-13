@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0590 · Settings beside the workspace's name
 
 Adds to [0429](0429-yours-beside-the-workspaces.md), which took the ⚙ from the sidebar's foot and left Settings at the

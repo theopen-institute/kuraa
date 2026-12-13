@@ -1,3 +1,8 @@
+---
+status: done
+area: people
+changes: [0479]
+---
 # 0554 · The Accounts menu, and its Sign Out signs out
 
 > Revises [0479](0479-several-people-signed-in-at-once.md)'s menu in the menu bar: named **Accounts**, not *People*;

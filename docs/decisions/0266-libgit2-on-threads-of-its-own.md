@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0266 · libgit2 on threads of its own
 
 [0260](0260-a-host-with-libgit2-alone.md) left this before libgit2 is the default: es-git's calls are synchronous, so

@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0540]
+---
 # 0650 · Changed rows take their places once you are done in the list
 
 > Changes [0540](0540-a-changed-row-stays-put.md) (a row changed in a sorted list held where it was until the list is

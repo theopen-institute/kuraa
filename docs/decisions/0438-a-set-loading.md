@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0438 · A set while it loads, and loading it sooner
 
 > Asked by the owner (2026-12-06): *"When you open a large document set, and the documents are loading, you need a

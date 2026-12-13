@@ -1,3 +1,7 @@
+---
+status: done
+area: editor
+---
 # 0336 · Highlighting languages loaded as they are wanted
 
 > Follows the second review of the core (3 December 2026, kept outside the repository): its section 5 row on the

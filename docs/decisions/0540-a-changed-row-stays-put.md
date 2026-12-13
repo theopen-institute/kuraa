@@ -1,4 +1,13 @@
+---
+status: done
+area: interface
+changes: [0096]
+---
 # 0540 · A changed row stays where it is; quick changes in one commit
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0650](0650-changed-rows-settle-once-you-are-done.md).
+<!-- /made -->
 
 > Extends [0388](0388-new-documents-at-a-sets-foot.md) (a document added here kept at the foot until the list is
 > sorted, filtered or arranged again) to rows changed here, and changes how a document's header fields set through the

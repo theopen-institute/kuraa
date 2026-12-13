@@ -1,4 +1,13 @@
+---
+status: done
+area: people
+changes: [0067]
+---
 # 0646 · A document's permissions in its settings
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0656](0656-a-documents-permissions-in-the-body-of-its-settings.md).
+<!-- /made -->
 
 > Changes [0067](0067-permissions-from-the-document.md) (a document's permissions, from its ⋯ menu): its
 > **Permissions…** moves from the ⋯ menu ([0074](0074-the-document-menu-is-a-menu.md)) to Settings › Document

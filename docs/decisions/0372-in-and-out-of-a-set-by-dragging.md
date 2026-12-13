@@ -1,4 +1,12 @@
+---
+status: done
+area: interface
+---
 # 0372 · In and out of a document set by dragging
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0493](0493-a-sets-title-opens-its-document.md).
+<!-- /made -->
 
 > Adds to [0149](0149-a-set-is-one-row.md) (a set is one row in the file tree) and
 > [0142](0142-document-sets.md) (document sets).

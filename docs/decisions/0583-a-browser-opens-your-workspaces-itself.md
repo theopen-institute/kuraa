@@ -1,4 +1,12 @@
+---
+status: done
+area: servers
+---
 # 0583 · A browser on a server opens your workspaces itself
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Replaced by [0702](0702-one-holder-and-devices.md). Changed by [0673](0673-every-setting-said-by-you.md).
+<!-- /made -->
 
 Adds to [0467](0467-a-seat-asks-your-computers-for-your-workspaces.md) (a seat asks your computers for your
 workspaces), using [0454](0454-one-place-holds-your-identity.md)'s settings key and [0174](0174-keys-a-server-holds-change-no-one.md)'s

@@ -1,3 +1,7 @@
+---
+status: in progress
+area: render
+---
 # 0268 · Pages published from a server, for anyone with the link
 
 **Status: step 1 built** (*Built: step 1*, at the end); the rest proposed. Adds to the policy ([0066](0066-permissions-without-a-centre.md),

@@ -1,3 +1,8 @@
+---
+status: done
+area: servers
+changes: [0099, 0442]
+---
 # 0507 · Add a server…: one dialog, your servers and a link
 
 > Asked by the owner (2026-12-08), of Workspace settings' People and Servers: *"Remove buttons like "add kuraa.mateo.lol", and

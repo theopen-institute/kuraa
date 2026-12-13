@@ -1,4 +1,12 @@
+---
+status: done
+area: apps
+---
 # 0391 · The platform for the host: notifications, Shortcuts, search, a key store
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0651](0651-sync-noticed-again-once-back-online.md) and [0666](0666-the-light-says-how-it-syncs.md).
+<!-- /made -->
 
 > *The rest of [0369](0369-what-the-platform-offers.md)'s list, "later, the host side": the system's search,
 > Shortcuts, notifications, the Files app, a key store for credentials.*

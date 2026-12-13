@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0103, 0136]
+---
 # 0531 · A tab asks before it closes while a workspace is opening
 
 > Asked by the owner (2026-12-08): *"If a workspace is "opening" it should display a warning before allowing the user

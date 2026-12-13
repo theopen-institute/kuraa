@@ -1,3 +1,7 @@
+---
+status: done
+area: process
+---
 # 0408 · No release, and no host built, without libgit2 pinned
 
 Interprets [0281](0281-libgit2-carried-by-the-app-and-the-server.md)'s carried builds, after

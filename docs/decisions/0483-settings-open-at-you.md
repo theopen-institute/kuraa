@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0064, 0304]
+---
 # 0483 · Settings opens at You, however it is opened
 
 **Status: asked for by the owner (2026-12-07); built.** It changes [0064](0064-four-kinds-of-settings.md)'s ⌘,

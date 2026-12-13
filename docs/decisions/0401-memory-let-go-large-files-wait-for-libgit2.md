@@ -1,3 +1,7 @@
+---
+status: done
+area: apps
+---
 # 0401 · Memory let go of when it runs short; large files fetched on demand wait for libgit2
 
 **Status: decided by the owner (2026-12-05). Memory: built. Large files on demand: held until libgit2 has partial

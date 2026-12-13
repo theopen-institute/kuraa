@@ -1,3 +1,8 @@
+---
+status: done
+area: research
+changes: [0570]
+---
 # 0597 · A document's Khaani kind in `khaani-type:`, so Khaani's fields can be `khaani-…`
 
 Revises the header field of [0570](0570-kuraa-khaani.md) step 1 (`khaani: field-memo`), as the shapes of

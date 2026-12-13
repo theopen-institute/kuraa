@@ -1,4 +1,13 @@
+---
+status: done
+area: components
+changes: [0146, 0196, 0326, 0369]
+---
 # 0403 · A component said by its manifest alone; everything it meets a point with a version
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0427](0427-run-kits-kinds-become-brokers-points.md) and [0434](0434-feature-kit-split-by-part-old-majors-served.md).
+<!-- /made -->
 
 **Status: decided by the owner (2026-12-05). Built (steps 1 to 7).** The first of the majors the
 component review of 4 December led to (its §3.0; "Kuraa component review — 4 December 2026" in the field notes),

@@ -1,3 +1,7 @@
+---
+status: done
+area: editor
+---
 # 0537 · An edit undone alone
 
 > Reported by the owner (2026-12-08): *"I clicked "add cover" and it automatically used the last image I created. I

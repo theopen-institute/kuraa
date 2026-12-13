@@ -1,3 +1,7 @@
+---
+status: done
+area: process
+---
 # 0189 · What a review of the components found, and what changed
 
 > Changes how two versions of `.kuraa/features.json` and `.kuraa/companions.json` are merged

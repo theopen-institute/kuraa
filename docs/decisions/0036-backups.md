@@ -1,4 +1,12 @@
+---
+status: done
+area: sync
+---
 # 0036 · Backups: git servers pushed to, and nothing more
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Replaced by [0039](0039-online-copy.md). Changed by [0544](0544-a-repository-kuraa-made-deleted-with-its-backup.md).
+<!-- /made -->
 
 *Superseded by [0039](0039-online-copy.md): a backup and the sync remote are one online copy, pushed to after each save and fetched from and merged on Sync, never forced.*
 

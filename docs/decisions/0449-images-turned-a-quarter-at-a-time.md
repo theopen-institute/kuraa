@@ -1,3 +1,7 @@
+---
+status: done
+area: formats
+---
 # 0449 · Images turned a quarter at a time
 
 > Asked by the owner (2026-12-06): *"add a rotate button to the image bar too"*, after 0448's crop.

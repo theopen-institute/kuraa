@@ -1,3 +1,7 @@
+---
+status: done
+area: process
+---
 # 0452 · A release made by GitHub once its candidate passes
 
 Adds to [0272](0272-every-release-from-its-candidate.md) (every release from its candidate) and

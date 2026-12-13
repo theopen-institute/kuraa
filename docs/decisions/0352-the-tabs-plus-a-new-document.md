@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0343]
+---
 # 0352 · The tabs' ＋ makes a new document
 
 *Since [0378](0378-a-new-document-where-you-are.md):* the new document goes where you are, the open file's folder too, as the sidebar's ＋ does.

@@ -1,3 +1,7 @@
+---
+status: in progress
+area: apps
+---
 # 0399 · The iOS app on Tauri
 
 > Settles what [0275](0275-kuraa-on-ios-a-first-app.md) left open (a Swift shell for now, or the Tauri crate's

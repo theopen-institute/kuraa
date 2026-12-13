@@ -1,4 +1,13 @@
+---
+status: done
+area: people
+changes: [0064]
+---
 # 0068 · People, with their computers; one's own removed by oneself
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0072](0072-ranks-devices-and-changes-not-kept.md) and [0111](0111-people-first.md).
+<!-- /made -->
 
 *Since [0078](0078-restrictive-wins.md):* there are no email checks, escrow or email invites: nothing of them is shown.
 

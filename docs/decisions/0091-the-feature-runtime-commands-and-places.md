@@ -1,3 +1,7 @@
+---
+status: done
+area: components
+---
 # 0091 · The features' runtime, commands, places and services
 
 > Revises how features are run in the client and what the contract gives them

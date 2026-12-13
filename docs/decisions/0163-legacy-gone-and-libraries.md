@@ -1,3 +1,8 @@
+---
+status: done
+area: people
+changes: [0078]
+---
 # 0163 · Workspaces from before 0078 no longer read; shapes by zod; small helpers from libraries
 
 > Supersedes in part [0078](0078-restrictive-wins.md) (workspaces from before 0066 founded again,

@@ -1,3 +1,8 @@
+---
+status: done
+area: editor
+changes: [0147]
+---
 # 0371 · Documents in documents off by default
 
 **Status: built.** Revises [0147](0147-documents-in-documents.md), which put `@kuraa/subdocuments` on

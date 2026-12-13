@@ -1,4 +1,12 @@
+---
+status: done
+area: formats
+---
 # 0194 · Importing from Notion
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0200](0200-notion-markdown-and-csv.md) and [0439](0439-text-colour-and-alignment-by-named-classes.md).
+<!-- /made -->
 
 *Since [0200](0200-notion-markdown-and-csv.md):* a Markdown & CSV export is imported too, no longer
 refused, each database column's kind guessed from its values.

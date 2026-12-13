@@ -1,4 +1,12 @@
+---
+status: done
+area: components
+---
 # 0089 · Preview, Search and the Outline are components
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0156](0156-the-sidebars-header.md).
+<!-- /made -->
 
 *Since [0156](0156-the-sidebars-header.md):* Search is no panel: a component offers the workspace's search (`ClientFeature.search`); the layout draws its field (the sidebar's, under the workspace's name) and shows what it finds in the file tree's place.
 

@@ -1,4 +1,13 @@
+---
+status: done
+area: apps
+changes: [0039, 0080]
+---
 # 0131 · Closing says so, and waits less
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0244](0244-kept-in-the-menu-bar.md).
+<!-- /made -->
 
 > Changes [0080](0080-tester-fixes.md) (the online copy gets the last saves as the host stops) and
 > [0039](0039-online-copy.md) (each save pushed half a minute after the last).

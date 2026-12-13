@@ -1,3 +1,7 @@
+---
+status: done
+area: components
+---
 # 0632 · The workspace's files, a port of their own
 
 > Answers [0613](0613-what-the-core-review-of-10-december-found.md) §4.6 ("A narrow `WorkspaceFiles` port; drawings,

@@ -1,3 +1,8 @@
+---
+status: in progress
+area: process
+changes: [0072]
+---
 # 0225 · What an audit of the core found, and what changed first
 
 > Changes who is let go of when taken out ([0072](0072-ranks-devices-and-changes-not-kept.md)), what a link

@@ -1,3 +1,8 @@
+---
+status: done
+area: sync
+changes: [0072]
+---
 # 0317 · History, a feature
 
 > Follows [0313](0313-find-and-replace-a-feature.md) and [0316](0316-the-link-bubble-the-links-components.md): the

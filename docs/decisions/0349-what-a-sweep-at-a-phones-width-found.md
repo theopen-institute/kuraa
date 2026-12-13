@@ -1,3 +1,7 @@
+---
+status: done
+area: apps
+---
 # 0349 · What a sweep at a phone's width found
 
 More of [0221](0221-a-host-on-phones.md)'s step 6, after [0348](0348-two-cards-a-row-on-a-narrow-pane.md): for every

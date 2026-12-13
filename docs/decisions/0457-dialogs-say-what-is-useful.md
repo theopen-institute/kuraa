@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0457 · Dialogs and settings say only what is useful
 
 > Asked by the owner (2026-12-07), showing the header-art picker's Upload tab, where *"A picture from your computer,

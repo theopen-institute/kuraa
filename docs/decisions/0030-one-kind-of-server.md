@@ -1,3 +1,7 @@
+---
+status: done
+area: servers
+---
 # 0030 · One kind of server: every server is a hub
 
 *Since [0063](0063-settings-keep-what-you-change.md): the workspace menu holds the workspaces, then **Add a workspace…** (where opening a folder now is); inviting and removing are in the menu.*

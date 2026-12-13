@@ -1,4 +1,12 @@
+---
+status: done
+area: formats
+---
 # 0209 · Images: a format shown as they are, added to a folder, opened from a document
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0297](0297-any-file-dropped-on-the-file-list.md).
+<!-- /made -->
 
 **Status: built; files of any kind dropped since [0297](0297-any-file-dropped-on-the-file-list.md)** (stage 1: images shown and added; revised: added by a folder's **Add images…**, and put in a
 document by a drop with ⌥, below). **Editing images: not decided** (below). Adds to

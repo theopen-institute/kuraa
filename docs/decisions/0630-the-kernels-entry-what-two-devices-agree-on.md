@@ -1,3 +1,7 @@
+---
+status: done
+area: components
+---
 # 0630 · The kernel's entry: what two devices must agree on
 
 > Answers [0613](0613-what-the-core-review-of-10-december-found.md) §4.7 ("The kernel's root export only what two

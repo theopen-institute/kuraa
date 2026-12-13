@@ -1,4 +1,12 @@
+---
+status: done
+area: interface
+---
 # 0463 · Workspaces in the order you give them, beside their keys
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0532](0532-workspace-keys-by-their-place.md).
+<!-- /made -->
 
 > Adds to [0394](0394-workspace-keys.md) (workspace keys) and to your settings
 > ([0205](0205-your-settings-kept-in-step.md), [0241](0241-set-differently-on-this-device.md)).

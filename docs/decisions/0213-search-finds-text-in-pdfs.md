@@ -1,3 +1,7 @@
+---
+status: done
+area: formats
+---
 # 0213 · Search finds text in PDFs
 
 **Status: built.** Search (0042, 0154, 0203) finds words in the workspace's PDFs, and a result opens the PDF with

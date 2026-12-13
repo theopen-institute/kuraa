@@ -1,4 +1,12 @@
+---
+status: done
+area: formats
+---
 # 0123 · What a document is, its type says
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0428](0428-format-4-a-formats-meaning-the-editors-look.md).
+<!-- /made -->
 
 The owner asked for a review of the core, to "suggest if anything there should be moved to a
 contract-based component", and then: "Yes, begin working through this." This is the first step.

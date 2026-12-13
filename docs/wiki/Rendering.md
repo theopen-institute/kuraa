@@ -87,5 +87,5 @@ and recorded in `.kuraa/tex-packages.json`, so other computers add them before t
 Without permission, the PDF is made with Typst and says why
 ([decision 0045](../decisions/0045-tools.md)). Rendering R Markdown runs where code runs (in Podman, with the workspace
 read-only and no network), so it needs `--engine r` and Podman, like running chunks; the panel says
-what is missing. A Markdown PDF whose header asks for LaTeX goes there too, where it can. Outputs are kept in `.git/kuraa/renders/`, never beside the document
+what is missing. A Markdown PDF whose header asks for LaTeX goes there too, where it can. Outputs are kept in the workspace's git folder (`kuraa/renders/`, beside the workspace since [0700](../decisions/0700-a-workspaces-history-beside-its-folder.md)), never beside the document
 ([decision 0041](../decisions/0041-rendering.md)).

@@ -34,6 +34,15 @@
   ([0504](../decisions/0504-the-policy-settled.md); [The policy](Policy.md)). A workspace whose owner's
   device has not opened it since it was updated has no base to settle in yet: there, as before, a change
   made on a device long offline can still undo one made long ago.
+- A workspace's owner, and the servers they or an admin give it to, read everything in it, files only you read
+  among them; a server one of its members made their device holds it too. And all that changes your identity rests
+  on the one device or server that keeps it: while a server keeps it, its admins can act as you (your recovery key
+  lets you leave, it does not prevent that), and *confirm it is you* asks nothing on Linux, on a Mac without a
+  password, or without Windows Hello ([0702](../decisions/0702-one-holder-and-devices.md)).
+- A computer removed while offline (stolen, say) that has not heard of its removal still lets in whoever opens a link
+  it made and meets no other device of the workspace, and takes what they write, until they meet one. Many identities
+  made at once to flood a workspace's policy can still fill it, as one member no longer can
+  ([0702](../decisions/0702-one-holder-and-devices.md)).
 - Whoever runs part of the public directory devices meet through (the DHT), or watches it, sees a workspace's devices
   under a name and keys made from its secret that change each week, and their internet addresses: an address seen
   week after week can still tie a device's keys together. A server is under the same key always, as people find it by

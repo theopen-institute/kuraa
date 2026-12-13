@@ -1,3 +1,8 @@
+---
+status: done
+area: sync
+changes: [0461]
+---
 # 0480 · In the workspaces' menu, offline said by an icon
 
 **Status: asked for by the owner (2026-12-07); built.** It changes the menu's part of

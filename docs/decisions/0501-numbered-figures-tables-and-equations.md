@@ -1,3 +1,7 @@
+---
+status: done
+area: editor
+---
 # 0501 · Numbered figures, tables and equations, and references to them
 
 Adds to [0040](0040-writing-in-the-editor.md) (citations), [0130](0130-images-sized-and-placed-and-columns.md)

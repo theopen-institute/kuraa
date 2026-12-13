@@ -1,4 +1,13 @@
+---
+status: done
+area: people
+changes: [0072]
+---
 # 0078 · Restrictive wins, clashes shown, workspaces from before founded again, and four features gone
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0163](0163-legacy-gone-and-libraries.md) and [0504](0504-the-policy-settled.md).
+<!-- /made -->
 
 > Changes how changes made at the same time are settled ([0072](0072-ranks-devices-and-changes-not-kept.md):
 > by rank; [0066](0066-permissions-without-a-centre.md) step 4), how a workspace from before 0066 is

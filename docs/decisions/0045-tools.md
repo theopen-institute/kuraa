@@ -1,3 +1,7 @@
+---
+status: done
+area: run
+---
 # 0045 · Tools: downloaded on demand, stored once per computer, used only where code runs
 
 Some documents need more than the R image has. The first case is a PDF made with LaTeX: a header

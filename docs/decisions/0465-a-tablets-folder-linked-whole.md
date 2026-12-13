@@ -1,3 +1,8 @@
+---
+status: in progress
+area: research
+changes: [0191]
+---
 # 0465 · A tablet's folder linked whole, or the whole tablet
 
 > Widens [0191](0191-outside-data-viewed-copied-or-linked.md) (a link is one document's) to a folder of documents,

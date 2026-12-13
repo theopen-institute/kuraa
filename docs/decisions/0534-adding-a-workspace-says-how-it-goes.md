@@ -1,4 +1,13 @@
+---
+status: done
+area: sync
+changes: [0376, 0466, 0467]
+---
 # 0534 · Adding a workspace says how it goes
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0562](0562-a-workspace-not-ready-greyed-with-a-sync-icon.md).
+<!-- /made -->
 
 > Asked by the owner (2026-12-08): *"I have been trying to add this workspace from my Mac to the browser, and it JUST
 > WONT ADD. The whole adding workspaces thing needs some more loading indicators, progress bars, speed"*; *"If you

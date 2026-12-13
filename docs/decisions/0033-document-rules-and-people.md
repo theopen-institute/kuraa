@@ -1,4 +1,12 @@
+---
+status: done
+area: people
+---
 # 0033 · Rules for documents, published, and people
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Replaced by [0038](0038-equal-peers.md).
+<!-- /made -->
 
 *Superseded by [0038](0038-equal-peers.md): there are no rules for folders or files, no published rules, and documents never open read-only. People (now 0035) remain, for attribution only.*
 

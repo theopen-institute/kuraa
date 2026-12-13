@@ -1,3 +1,8 @@
+---
+status: done
+area: editor
+changes: [0426, 0495]
+---
 # 0523 · KaTeX's stylesheet scoped as the page is built
 
 Changes how [0426](0426-every-component-sealed.md) §3 is kept for KaTeX's stylesheet in the editor

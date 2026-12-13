@@ -1,4 +1,13 @@
+---
+status: done
+area: formats
+changes: [0196]
+---
 # 0334 · The PDF viewer the PDF format's
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0357](0357-pdfs-shown-by-pdf-js-s-own-viewer.md).
+<!-- /made -->
 
 > Follows the second review of the core (3 December 2026, kept outside the repository): its section 4's row on the PDF
 > viewer in feature-ui, what components draw with. Changes [0196](0196-components-from-elsewhere.md) step 11's

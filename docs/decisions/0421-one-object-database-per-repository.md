@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0421 · One object database per repository opened
 
 Interprets [0281](0281-libgit2-carried-by-the-app-and-the-server.md)'s carried es-git; follows

@@ -1,3 +1,7 @@
+---
+status: done
+area: editor
+---
 # 0040 · Writing in the editor: citations, images, math, tables, find, the outline
 
 *Since [0156](0156-the-sidebars-header.md):* the next conflict is F8; ⌥⌘N is a new document.

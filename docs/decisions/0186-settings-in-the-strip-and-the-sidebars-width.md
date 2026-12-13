@@ -1,4 +1,13 @@
+---
+status: done
+area: interface
+changes: [0156, 0176]
+---
 # 0186 · Settings in the strip, and the sidebar's width
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0190](0190-the-sidebar-without-its-strip.md), [0304](0304-the-sidebars-settings-open-at-you.md) and [0429](0429-yours-beside-the-workspaces.md).
+<!-- /made -->
 
 *Since [0429](0429-yours-beside-the-workspaces.md):* Settings is the last item of the sidebar's header menu, no longer at its foot.
 

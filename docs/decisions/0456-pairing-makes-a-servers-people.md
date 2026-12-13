@@ -1,4 +1,13 @@
+---
+status: done
+area: servers
+changes: [0442, 0451]
+---
 # 0456 · Pairing with a server makes you one of its people: its owner where it has none, else an admin
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0697](0697-a-server-keeps-its-accounts-workspaces.md).
+<!-- /made -->
 
 > Asked by the owner (2026-12-07), building 0451 the same day, on seeing 0442's pairings beside it: *"Will this be
 > redundant to that?"* Told that an anonymous pairing and a role now gave nearly the same power, two ideas for one

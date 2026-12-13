@@ -1,4 +1,12 @@
+---
+status: done
+area: interface
+---
 # 0315 · A formatting bar on touch screens
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0396](0396-a-formatting-bar-over-the-text.md) and [0549](0549-no-indent-buttons.md).
+<!-- /made -->
 
 The next part of [0221](0221-a-host-on-phones.md)'s step 6, after [0314](0314-the-keyboard-and-the-notch.md), and what
 0221 left undecided: *a formatting bar on touch screens, against 0008*. [0008](0008-markdown-cues.md) has no toolbar:

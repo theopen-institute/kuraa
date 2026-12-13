@@ -1,7 +1,927 @@
+<!-- Made by `node scripts/decisions.mjs --write` from areas.md and each record's header: change those, not this. -->
+
 # Decisions
 
-One short note per deviation from, or interpretation of, the prototype build spec.
+One record for each departure from, or interpretation of, the prototype build spec, numbered in the order they were
+written. A record says what was decided and why, as it was then; later records change it, and say so. How the app
+works now is the [wiki](../wiki/Home.md)'s to say: each area below names its pages.
 
+This index is made from [areas.md](areas.md), its words, and each record's header
+([0703](0703-the-decisions-index-made-from-the-records.md)): change those, never README.md.
+
+## Writing a record
+
+- **Its name** is its number and a few words: `0704-what-it-decides.md`. Take the number after the highest on main.
+  If another branch reaches main with the same number first, merge-to-main gives yours the next free one as it merges,
+  and changes the lines your branch added to say it.
+- **Its header**, then its title:
+
+  ```yaml
+  ---
+  status: decided
+  area: sync
+  changes: [0028, 0035]
+  replaces: [0032]
+  ---
+  # 0704 · What it decides
+  ```
+
+  `status` is *proposed* (written, not decided), *decided* (nothing built yet), *in progress* (some of it built),
+  *done*, or *withdrawn* (decided against, or given up). `area` is one of those below. `changes` names the earlier
+  records whose decisions it changes in part; `replaces`, those it puts wholly out of force. Each of those then says
+  so under its title, and here.
+- **What it holds** is the decision, why, and its steps. As a step is built, say so in a word (*Step 2 built.*) and
+  change `status`; what was built, batch by batch, is for the commits. A review's findings are listed once, and struck
+  as each is done, not followed by a section for each batch.
+- **After changing a header**, `node scripts/decisions.mjs --write` makes this index and the records' lines again.
+  `pnpm lint` says when they are not as made.
+
+## Areas
+
+- [Writing in the editor](#writing-in-the-editor): 60 records, 1 replaced
+- [Formats and files](#formats-and-files): 38 records
+- [Reading and research](#reading-and-research): 53 records
+- [The window](#the-window): 158 records, 3 replaced
+- [Rendering, export and publishing](#rendering-export-and-publishing): 17 records, 2 replaced
+- [Running code](#running-code): 15 records
+- [Sync, history and backups](#sync-history-and-backups): 83 records, 1 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 78 records, 7 replaced
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 44 records, 4 replaced
+- [Components and the core](#components-and-the-core): 61 records, 4 replaced
+- [The desktop and phone apps](#the-desktop-and-phone-apps): 44 records
+- [How Kuraa is made](#how-kuraa-is-made): 44 records
+- [Open](#open): 38 records proposed, decided or in progress
+
+## Writing in the editor
+
+The page, typing and Markdown cues, tables, math, links, peeks, undo, and what a document is. What is true now:
+[Using Kuraa](../wiki/Using-Kuraa.md).
+
+| # | Decision | Where it stands |
+|---|---|---|
+| [0002](0002-declarative-node-views.md) | Declarative node views | done; changed by [0428](0428-format-4-a-formats-meaning-the-editors-look.md) |
+| [0008](0008-markdown-cues.md) | No toolbar or top bar; formatting comes from typing markdown | done; changed by [0396](0396-a-formatting-bar-over-the-text.md) |
+| [0015](0015-editable-source.md) | The Source view is editable | done |
+| [0022](0022-titles-and-filenames.md) | Documents are known by their title; filenames are made from it | done |
+| [0040](0040-writing-in-the-editor.md) | Writing in the editor: citations, images, math, tables, find, the outline | done |
+| [0055](0055-title-in-the-page.md) | A Pandoc document's title is shown, and typed, in the page | done |
+| [0056](0056-new-files-at-once.md) | New file makes a document at once; Rename… chooses the kind | done; changed by [0080](0080-tester-fixes.md), [0086](0086-plus-makes-files-and-folders.md), [0303](0303-a-new-document-starts-in-its-text.md) |
+| [0085](0085-a-tidier-shortcuts-sheet.md) | Markdown and shortcuts: one row for each thing | done |
+| [0094](0094-word-counts-and-document-details.md) | Word counts and document details | done; changed by [0192](0192-one-page-tabs-and-beside.md), [0210](0210-the-inspector.md) |
+| [0097](0097-starting-to-write.md) | Starting to write | done; changed by [0116](0116-importing.md), [0156](0156-the-sidebars-header.md), [0270](0270-an-untitled-document-called-by-when-it-was-made.md), [0303](0303-a-new-document-starts-in-its-text.md), [0378](0378-a-new-document-where-you-are.md) |
+| [0098](0098-task-lists.md) | Task lists | done |
+| [0102](0102-grid-tables.md) | Several lines in a table's cell: grid tables | done |
+| [0117](0117-motion.md) | Motion, where you caused a change | done |
+| [0118](0118-placeholders-are-not-text.md) | Placeholders are not text | done |
+| [0120](0120-composition-mode.md) | Composition mode | done |
+| [0125](0125-word-counts-read-the-history-themselves.md) | Word counts read the history themselves | done |
+| [0130](0130-images-sized-and-placed-and-columns.md) | Images sized and placed, and columns | done |
+| [0132](0132-deleting-several-rows-at-once.md) | Deleting several rows of a table at once | done |
+| [0139](0139-a-new-documents-title-waits-for-the-person.md) | A new document's title waits for the person | done |
+| [0147](0147-documents-in-documents.md) | Documents in documents | done; changed by [0192](0192-one-page-tabs-and-beside.md), [0371](0371-documents-in-documents-off-by-default.md) |
+| [0159](0159-tables-on-prosemirror-tables.md) | Tables on prosemirror-tables | done |
+| [0182](0182-links-between-documents.md) | Links between documents | done; changed by [0250](0250-a-link-shown-beside-the-cursor.md) |
+| [0250](0250-a-link-shown-beside-the-cursor.md) | A link shown beside the cursor, with Open | done |
+| [0270](0270-an-untitled-document-called-by-when-it-was-made.md) | An untitled document, called by when it was made | done; changed by [0273](0273-a-draft-said-as-people-say-when.md) |
+| [0273](0273-a-draft-said-as-people-say-when.md) | A draft said as people say when, and first in its folder | done; changed by [0306](0306-whats-new-in-an-arranged-folder-goes-at-the-top.md) |
+| [0303](0303-a-new-document-starts-in-its-text.md) | A new document starts in its text | done |
+| [0307](0307-keys-typed-while-a-document-opens-again.md) | Keys typed while a document opens again | done |
+| [0313](0313-find-and-replace-a-feature.md) | Find and replace, a feature | done |
+| [0316](0316-the-link-bubble-the-links-components.md) | The link bubble, the links component's | done |
+| [0329](0329-a-links-banner-in-its-features-words.md) | A link's banner in its feature's words | done |
+| [0336](0336-languages-loaded-as-wanted.md) | Highlighting languages loaded as they are wanted | done |
+| [0354](0354-one-copy-instead-of-several.md) | One copy instead of several | done |
+| [0355](0355-widths-by-unicodes-table.md) | Widths by Unicode's table | done |
+| [0356](0356-the-gap-cursor-weighed.md) | The gap cursor, weighed | withdrawn |
+| [0371](0371-documents-in-documents-off-by-default.md) | Documents in documents off by default | done |
+| [0420](0420-lines-broken-simply.md) | Lines broken simply | done; changed by [0450](0450-no-hyphenation-on-screen.md) |
+| [0436](0436-others-quietly-in-the-margin.md) | Others in a document, quietly: a monogram in the margin, a caret only while they type | done |
+| [0439](0439-text-colour-and-alignment-by-named-classes.md) | Text colour, background and alignment: named classes on Pandoc's spans and divs | done |
+| [0450](0450-no-hyphenation-on-screen.md) | No hyphenation on screen | done |
+| [0475](0475-a-dagitty-block-edited-from-its-drawing.md) | A DAGitty block, changed in its drawing | done |
+| [0490](0490-peeks-over-the-page.md) | Peeks over the page: a side peek and a centre peek | done; changed by [0596](0596-a-links-one-peek.md) |
+| [0495](0495-math-typeset-in-the-editor.md) | Math typeset in the editor | done; changed by [0523](0523-katex-scoped-as-the-page-is-built.md) |
+| [0498](0498-callouts-theorems-proofs-and-epigraphs.md) | Callouts, theorems, proofs and epigraphs | done |
+| [0499](0499-references-contents-and-glossary-where-written.md) | References, contents, lists and a glossary where they are written | done |
+| [0501](0501-numbered-figures-tables-and-equations.md) | Numbered figures, tables and equations, and references to them | done |
+| [0505](0505-the-cursor-between-blocks.md) | The cursor between blocks | done |
+| [0510](0510-a-blocks-kind-cued.md) | A block's kind cued | done |
+| [0522](0522-lettered-lists-as-pandoc-reads-them.md) | Lettered lists, as Pandoc reads them | done |
+| [0523](0523-katex-scoped-as-the-page-is-built.md) | KaTeX's stylesheet scoped as the page is built | done |
+| [0537](0537-an-edit-undone-alone.md) | An edit undone alone | done |
+| [0547](0547-a-document-opens-where-it-is-written-on.md) | A document opens where it is written on | replaced by [0641](0641-a-document-opens-at-the-start-of-its-text.md) |
+| [0553](0553-fields-under-the-title-in-the-documents-face.md) | Fields under the title in the document's face | done |
+| [0596](0596-a-links-one-peek.md) | A link's one Peek, shown as the last peek was | done |
+| [0641](0641-a-document-opens-at-the-start-of-its-text.md) | A document opens at the start of its text | done |
+| [0652](0652-a-space-typed-at-a-lines-end-is-seen.md) | A space typed at a line's end is seen | done |
+| [0653](0653-typed-in-as-it-opens.md) | Typed in as it opens | done |
+| [0654](0654-a-link-shown-from-the-device-that-holds-it.md) | A link shown from the device that holds it | done |
+| [0662](0662-formatting-as-you-type-set-otherwise-on-its-page.md) | Formatting as you type set otherwise on its format's page | done |
+| [0671](0671-no-cover-by-chance-from-the-workspace.md) | No cover by chance from the workspace's pictures | done |
+| [0682](0682-a-new-document-left-empty-leaves-nothing.md) | A new document left empty leaves nothing | done |
+
+## Formats and files
+
+The formats Kuraa opens and edits (Markdown, R Markdown, text files, PDFs, EPUBs, Office documents, images), their
+headers and fields, and importing. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md) and
+[Rendering](../wiki/Rendering.md).
+
+| # | Decision | Where it stands |
+|---|---|---|
+| [0003](0003-pandoc-extension-point.md) | The Pandoc extension point | done; changed by [0428](0428-format-4-a-formats-meaning-the-editors-look.md) |
+| [0010](0010-text-format.md) | Source files: the text format | done |
+| [0012](0012-format-editor-modules.md) | Each format brings its editor behaviour | done |
+| [0021](0021-document-header.md) | The document header is edited in its own dialog | done |
+| [0106](0106-a-books-own-settings-and-epub.md) | A book's own settings, and EPUB | done |
+| [0108](0108-images-in-git.md) | Images and other binary files: in git, cleaned on the way in, shown before they are kept | done; changed by [0109](0109-a-documents-own-files.md) |
+| [0109](0109-a-documents-own-files.md) | A document's own files: `report.md.files/`, kept, moved and read with it; references that follow | done |
+| [0116](0116-importing.md) | Importing Word documents and Scrivener projects | done; changed by [0571](0571-import-adds-any-file-and-create-in-plus.md) |
+| [0123](0123-what-a-document-is-its-type-says.md) | What a document is, its type says | done; changed by [0428](0428-format-4-a-formats-meaning-the-editors-look.md) |
+| [0185](0185-an-items-pdf-in-a-tab-of-its-own.md) | An item's PDF in a tab of its own, fetched only when asked for | done; changed by [0192](0192-one-page-tabs-and-beside.md) |
+| [0194](0194-importing-from-notion.md) | Importing from Notion | done; changed by [0200](0200-notion-markdown-and-csv.md), [0439](0439-text-colour-and-alignment-by-named-classes.md) |
+| [0197](0197-importing-from-obsidian.md) | Importing from Obsidian | done |
+| [0198](0198-pdfs-a-format-shown-as-it-is.md) | PDFs: a format shown as it is | done; changed by [0330](0330-a-pdfs-pictures-let-go-out-of-view.md), [0357](0357-pdfs-shown-by-pdf-js-s-own-viewer.md) |
+| [0199](0199-word-comments-imported.md) | A Word document's comments imported | done |
+| [0200](0200-notion-markdown-and-csv.md) | Notion's Markdown & CSV export imported | done |
+| [0207](0207-metadata-across-formats-and-kuraas-own-fields.md) | Metadata across formats, and Kuraa's own fields named `kuraa-` | in progress |
+| [0209](0209-images-a-format-shown-as-they-are.md) | Images: a format shown as they are, added to a folder, opened from a document | done; changed by [0297](0297-any-file-dropped-on-the-file-list.md) |
+| [0213](0213-search-finds-text-in-pdfs.md) | Search finds text in PDFs | done |
+| [0215](0215-quoting-a-pdf.md) | Quoting a PDF | done |
+| [0219](0219-office-documents.md) | Office documents, opened and edited by LibreOffice | done; changed by [0428](0428-format-4-a-formats-meaning-the-editors-look.md) |
+| [0330](0330-a-pdfs-pictures-let-go-out-of-view.md) | A PDF's pictures let go out of view | done; changed by [0357](0357-pdfs-shown-by-pdf-js-s-own-viewer.md) |
+| [0331](0331-format-3-the-drawing-checker-the-cores.md) | Format 3.0: the drawing checker the core's | done |
+| [0334](0334-the-pdf-viewer-the-pdf-formats.md) | The PDF viewer the PDF format's | done; changed by [0357](0357-pdfs-shown-by-pdf-js-s-own-viewer.md) |
+| [0357](0357-pdfs-shown-by-pdf-js-s-own-viewer.md) | PDFs shown by pdf.js's own viewer | done |
+| [0359](0359-found-in-a-pdf.md) | Found in a PDF | done |
+| [0362](0362-svgo-weighed.md) | svgo, weighed | withdrawn |
+| [0428](0428-format-4-a-formats-meaning-the-editors-look.md) | Format 4.0: a format's meaning, apart from the editor's look | done; changed by [0434](0434-feature-kit-split-by-part-old-majors-served.md) |
+| [0447](0447-images-dropped-beside-the-text.md) | Images dropped beside the text | done |
+| [0448](0448-images-cropped-the-picture-kept-whole.md) | Images cropped, the picture kept whole | done |
+| [0449](0449-images-turned-a-quarter-at-a-time.md) | Images turned a quarter at a time | done |
+| [0460](0460-epubs-a-format-shown-as-it-is.md) | EPUBs: a format shown as it is, read as a book | in progress |
+| [0513](0513-the-header-merged-by-its-fields.md) | The header merged by its fields | done |
+| [0519](0519-a-notebooks-document-read-by-a-markdown-reader.md) | A linked notebook's document read by a Markdown reader | done |
+| [0543](0543-an-image-copied.md) | An image copied | done |
+| [0571](0571-import-adds-any-file-and-create-in-plus.md) | Import adds any file; Create document set… and Create Kuraa Khaani… on ＋'s menu | done; changed by [0608](0608-a-folder-of-a-kind-offered-its-way-back.md) |
+| [0634](0634-the-host-without-kuraas-own-formats.md) | The host without Kuraa's own formats | done |
+| [0664](0664-the-pdf-viewer-loaded-when-a-pdf-is-shown.md) | The PDF viewer loaded when a PDF is shown | done |
+| [0683](0683-word-files-in-fixed-colours-and-drawn-as-typed.md) | Word files in fixed colours, drawn as typed, their layout tables read | done |
+
+## Reading and research
+
+Reference libraries and Zotero, tablets and reMarkable, comments, annotations and coding, read aloud, and Kuraa
+Khaani. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
+
+| # | Decision | Where it stands |
+|---|---|---|
+| [0082](0082-annotations.md) | Annotations: coding and comments, kept beside the documents, as a feature (proposed) | in progress; changed by [0299](0299-comments-and-coding-on-one-base.md) |
+| [0129](0129-a-comment-is-a-bubble-in-its-makers-colour.md) | A comment's mark is a bubble, in its maker's colour | done |
+| [0133](0133-inline-comments.md) | Inline comments: a discussion in the text, after its block | done |
+| [0177](0177-reference-libraries.md) | Reference libraries | done; changed by [0191](0191-outside-data-viewed-copied-or-linked.md), [0195](0195-the-workspaces-own-bibliography.md), [0239](0239-an-items-notes-as-rows.md), [0573](0573-no-link-to-a-zotero-note-in-the-document-menu.md) |
+| [0179](0179-an-item-whole-in-the-main-area.md) | An item of a reference library, whole, in the main area | done; changed by [0185](0185-an-items-pdf-in-a-tab-of-its-own.md) |
+| [0181](0181-devices.md) | Devices: what a person carries, reached with their own pairing; reMarkable the first | done; changed by [0191](0191-outside-data-viewed-copied-or-linked.md), [0233](0233-the-devices-view-is-for-browsing.md), [0245](0245-new-majors-of-the-contracts.md), [0252](0252-a-tablets-pages-written-from-kuraa.md), [0277](0277-rmapi-js-15-on-its-rust-core.md), [0390](0390-folders-and-trash-on-a-tablet.md), [0569](0569-a-notebook-brought-in-from-devices-only.md) |
+| [0191](0191-outside-data-viewed-copied-or-linked.md) | Outside data: viewed there, copied, or linked | done; changed by [0233](0233-the-devices-view-is-for-browsing.md), [0252](0252-a-tablets-pages-written-from-kuraa.md), [0465](0465-a-tablets-folder-linked-whole.md) |
+| [0195](0195-the-workspaces-own-bibliography.md) | The workspace's own bibliography | done |
+| [0202](0202-highlights-and-comments-on-pdfs.md) | Highlights and comments on PDFs | done |
+| [0214](0214-reading-pdfs.md) | Reading PDFs: where you were, and their comments in the panel | done |
+| [0216](0216-comments-exported-to-word.md) | Comments exported to Word | done |
+| [0233](0233-the-devices-view-is-for-browsing.md) | The Devices view is for browsing; copy or link from there; handwriting where it was written | done; changed by [0569](0569-a-notebook-brought-in-from-devices-only.md) |
+| [0234](0234-older-zotero-notes-edited.md) | Notes from an older editor of Zotero's, edited and linked | done |
+| [0236](0236-a-short-banner-over-a-linked-document.md) | A short banner over a linked document, its item a click away, and no Sync now | done |
+| [0239](0239-an-items-notes-as-rows.md) | An item's notes as rows, and a new note started from its page | done; changed by [0573](0573-no-link-to-a-zotero-note-in-the-document-menu.md) |
+| [0251](0251-a-tablets-marks-written-to-zotero.md) | A tablet's marks on a Zotero PDF, written to Zotero as its own annotations | done |
+| [0252](0252-a-tablets-pages-written-from-kuraa.md) | A reMarkable's pages written from Kuraa: ink, highlights and a notebook's text | done; changed by [0277](0277-rmapi-js-15-on-its-rust-core.md), [0390](0390-folders-and-trash-on-a-tablet.md), [0392](0392-typing-on-a-notebooks-page.md), [0519](0519-a-notebooks-document-read-by-a-markdown-reader.md) |
+| [0254](0254-read-aloud-and-voices.md) | Read aloud, and voices as a kind of component | in progress; changed by [0271](0271-onnx-runtime-fetched-with-kokoro.md) |
+| [0271](0271-onnx-runtime-fetched-with-kokoro.md) | ONNX Runtime fetched with Kokoro; tests not the shell | done |
+| [0277](0277-rmapi-js-15-on-its-rust-core.md) | rmapi-js 15: the reMarkable component on the library's new core | done |
+| [0287](0287-easing-off-when-remarkable-asks.md) | Easing off when reMarkable asks | done |
+| [0299](0299-comments-and-coding-on-one-base.md) | Comments and coding: two components on one annotations base | in progress |
+| [0390](0390-folders-and-trash-on-a-tablet.md) | Folders made and things moved to the trash on a tablet, from Kuraa | done |
+| [0392](0392-typing-on-a-notebooks-page.md) | Typing on a notebook's page in the Devices view | done |
+| [0429](0429-yours-beside-the-workspaces.md) | Yours beside the workspaces: the Library and Devices are the person's places | in progress; changed by [0605](0605-into-keeps-what-you-read.md) |
+| [0465](0465-a-tablets-folder-linked-whole.md) | A tablet's folder linked whole, or the whole tablet | in progress |
+| [0511](0511-coding-pdfs.md) | Coding PDFs | in progress |
+| [0530](0530-comment-and-code-above-the-title.md) | Comment and Code above the title | done |
+| [0569](0569-a-notebook-brought-in-from-devices-only.md) | A notebook brought in from Devices only, into a folder chosen | done |
+| [0570](0570-kuraa-khaani.md) | Kuraa Khaani: a research method's six kinds of writing, and its dashboard | in progress; changed by [0597](0597-khaani-type.md), [0599](0599-khaani-keeps-each-kind-in-its-folder.md), [0606](0606-khaani-dashboard-pared-back.md) |
+| [0572](0572-the-graph.md) | The graph: documents and their links, codes and their documents | done |
+| [0573](0573-no-link-to-a-zotero-note-in-the-document-menu.md) | No Link to a Zotero note… in a document's ⋯ menu | done |
+| [0581](0581-one-kuraa-keeps-a-device-in-step.md) | One Kuraa on a computer keeps a device in step, and the pause grows | done |
+| [0584](0584-tags-in-the-text-made-codes.md) | A tag in the text made a code, when clicked | done |
+| [0589](0589-links-to-concept-maps-made-codes.md) | A link to a concept map made a code, when its # is clicked | done |
+| [0597](0597-khaani-type.md) | A document's Khaani kind in `khaani-type:`, so Khaani's fields can be `khaani-…` | done |
+| [0598](0598-an-observations-date-and-location.md) | An observation's date and location | done |
+| [0599](0599-khaani-keeps-each-kind-in-its-folder.md) | Khaani keeps each kind in its folder | done |
+| [0600](0600-a-khaani-projects-zotero-group.md) | A Khaani project's Zotero group | done |
+| [0602](0602-an-observations-date-from-another-field.md) | An observation's date from another field | done |
+| [0603](0603-khaani-shown-at-once.md) | Khaani shown at once | done |
+| [0604](0604-observations-by-day-and-a-field-memo-copied.md) | Observations by day, and a field memo begun as a copy | done |
+| [0605](0605-into-keeps-what-you-read.md) | Into keeps what you read | done |
+| [0606](0606-khaani-dashboard-pared-back.md) | Khaani's dashboard pared back, a page of its own for each line | done |
+| [0607](0607-items-and-categories-in-place.md) | A shape's items and their categories, managed in place | done |
+| [0609](0609-a-khaani-projects-codes-managed.md) | A Khaani project's codes managed | done |
+| [0612](0612-a-link-said-once-for-a-list.md) | A link said once for a list, and a quieter mark | done |
+| [0667](0667-library-sources-listed-with-the-library.md) | Library sources listed with the Library | done |
+| [0668](0668-a-tablets-pdf-opened-from-its-document.md) | A tablet's PDF opened from its document | done |
+| [0680](0680-comments-not-there-unseen.md) | Comments not there unseen | done |
+| [0692](0692-the-cursor-and-the-reading-apart.md) | The cursor and the reading apart | done |
+| [0693](0693-books-and-office-documents-read-aloud.md) | Books and Office documents read aloud | done |
+| [0695](0695-reading-on-in-the-background.md) | Reading on in the background | done |
+
+## The window
+
+The sidebar, file tree and sets, panes and tabs, Settings, search, dialogs and menus, themes and typography, the
+welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
+
+| # | Decision | Where it stands |
+|---|---|---|
+| [0023](0023-file-icons.md) | File icons are defined by document types | done |
+| [0042](0042-search.md) | Searching every file, open documents as they are being edited | done |
+| [0044](0044-polish.md) | Polish: the app teaches itself, says what is happening in plain words, and works from the keyboard | done; changed by [0060](0060-one-settings-window.md), [0065](0065-no-menu.md), [0079](0079-host-not-server.md), [0085](0085-a-tidier-shortcuts-sheet.md), [0097](0097-starting-to-write.md), [0119](0119-quiet-file-rows.md), [0386](0386-welcome-signs-you-in-from-another-device.md) |
+| [0054](0054-document-settings.md) | Document settings: the open document's own panel of the menu; a file's right-click menu is about the file | done; changed by [0065](0065-no-menu.md), [0086](0086-plus-makes-files-and-folders.md) |
+| [0060](0060-one-settings-window.md) | One Settings window | done |
+| [0061](0061-one-name-for-a-workspace.md) | One name for a workspace | done |
+| [0063](0063-settings-keep-what-you-change.md) | Settings keep what you change; a shorter workspace menu; no Join in the app for now | done |
+| [0064](0064-four-kinds-of-settings.md) | Four kinds of settings, in one window | done; changed by [0068](0068-people-and-their-computers.md), [0076](0076-a-quieter-sidebar.md), [0079](0079-host-not-server.md), [0083](0083-host-components-by-kind.md), [0152](0152-settings-say-less.md), [0169](0169-settings-say-whose-and-where.md), [0201](0201-settings-the-hosts-the-workspaces-and-yours.md), [0240](0240-settings-parts-as-cards.md), [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0483](0483-settings-open-at-you.md) |
+| [0065](0065-no-menu.md) | No menu: ⚙ is Settings, ⋯ is the document's | done; changed by [0074](0074-the-document-menu-is-a-menu.md), [0076](0076-a-quieter-sidebar.md), [0192](0192-one-page-tabs-and-beside.md), [0230](0230-workspace-settings-tidied.md) |
+| [0074](0074-the-document-menu-is-a-menu.md) | The document's ⋯ menu is a menu | done |
+| [0076](0076-a-quieter-sidebar.md) | A quieter sidebar, and Settings in subpanels | done; changed by [0080](0080-tester-fixes.md), [0083](0083-host-components-by-kind.md), [0156](0156-the-sidebars-header.md) |
+| [0086](0086-plus-makes-files-and-folders.md) | ＋ makes a new file or a new folder | done; changed by [0097](0097-starting-to-write.md) |
+| [0096](0096-corkboard-and-outline.md) | The corkboard and the outline | done; changed by [0540](0540-a-changed-row-stays-put.md) |
+| [0119](0119-quiet-file-rows.md) | Quiet file rows | done |
+| [0124](0124-search-searches-for-itself.md) | Search searches for itself | done |
+| [0128](0128-folders-stay-as-they-were-left.md) | Folders stay open or closed as they were left | done; changed by [0379](0379-folds-follow-you.md) |
+| [0134](0134-a-late-answer-does-not-move-the-page.md) | A late answer does not move the page | done |
+| [0141](0141-the-app-icon.md) | The app icon | done |
+| [0142](0142-document-sets.md) | Document sets | done; changed by [0144](0144-a-sets-title-among-its-columns.md), [0149](0149-a-set-is-one-row.md), [0156](0156-the-sidebars-header.md), [0164](0164-a-set-only-in-its-list.md), [0278](0278-a-sets-new-document-under-its-filters.md), [0388](0388-new-documents-at-a-sets-foot.md), [0437](0437-a-sets-columns-as-a-short-list.md), [0493](0493-a-sets-title-opens-its-document.md), [0535](0535-a-sets-toolbar-drops-down.md), [0546](0546-a-set-that-does-not-fit-is-a-list.md), [0681](0681-a-sets-new-document-box-at-the-top.md) |
+| [0144](0144-a-sets-title-among-its-columns.md) | A set's title among its columns, in one grid | done; changed by [0437](0437-a-sets-columns-as-a-short-list.md), [0546](0546-a-set-that-does-not-fit-is-a-list.md) |
+| [0148](0148-a-folder-as-one-text.md) | A folder as one text | done |
+| [0149](0149-a-set-is-one-row.md) | A document set is one row in the file tree | done |
+| [0150](0150-files-chosen-together.md) | Files chosen together, as one text | done; changed by [0192](0192-one-page-tabs-and-beside.md) |
+| [0152](0152-settings-say-less.md) | Settings say less, with more behind a (?) | done; changed by [0160](0160-dialogs-menus-and-find-from-libraries.md), [0169](0169-settings-say-whose-and-where.md) |
+| [0154](0154-search-by-words.md) | Search by words, in any language | done |
+| [0156](0156-the-sidebars-header.md) | The sidebar's header, search in the sidebar, and a key for a new document | done; changed by [0176](0176-the-sidebars-strip-of-views.md), [0186](0186-settings-in-the-strip-and-the-sidebars-width.md), [0565](0565-the-workspace-at-the-top.md), [0568](0568-one-line-one-menu-one-button.md), [0571](0571-import-adds-any-file-and-create-in-plus.md) |
+| [0157](0157-quick-open.md) | Quick open: a file by a few letters of its title | done |
+| [0160](0160-dialogs-menus-and-find-from-libraries.md) | Dialogs, menus and find, from the platform and libraries | done |
+| [0161](0161-drag-and-drop-by-a-library.md) | Drag and drop by a library | done |
+| [0164](0164-a-set-only-in-its-list.md) | A document set is shown only as its list | done |
+| [0165](0165-finished-documents-in-a-set.md) | Finished documents in a set | done |
+| [0166](0166-a-sets-columns-from-history.md) | A set's columns from each document's history | done |
+| [0167](0167-the-way-back-from-a-document-in-a-set.md) | The way back from a document in a set | done |
+| [0168](0168-the-sidebar-put-away.md) | The sidebar put away | done; changed by [0180](0180-the-sidebar-put-away-to-its-strip.md), [0294](0294-the-page-at-a-phones-width.md) |
+| [0169](0169-settings-say-whose-and-where.md) | Settings say whose they are and where they are kept, plainly | done; changed by [0201](0201-settings-the-hosts-the-workspaces-and-yours.md), [0230](0230-workspace-settings-tidied.md) |
+| [0175](0175-sort-in-a-sets-toolbar.md) | Sort in a set's toolbar | done; changed by [0535](0535-a-sets-toolbar-drops-down.md) |
+| [0176](0176-the-sidebars-strip-of-views.md) | The sidebar's strip of views | replaced by [0190](0190-the-sidebar-without-its-strip.md) |
+| [0178](0178-panes-and-tabs.md) | Panes and tabs | done; changed by [0184](0184-tabs-only-when-there-are-several.md), [0192](0192-one-page-tabs-and-beside.md) |
+| [0180](0180-the-sidebar-put-away-to-its-strip.md) | The sidebar put away to its strip | replaced by [0190](0190-the-sidebar-without-its-strip.md) |
+| [0183](0183-settings-opened-at-a-place.md) | Settings opened at a place | done |
+| [0184](0184-tabs-only-when-there-are-several.md) | Tabs only when there are several | done; changed by [0192](0192-one-page-tabs-and-beside.md) |
+| [0186](0186-settings-in-the-strip-and-the-sidebars-width.md) | Settings in the strip, and the sidebar's width | done; changed by [0190](0190-the-sidebar-without-its-strip.md), [0304](0304-the-sidebars-settings-open-at-you.md), [0429](0429-yours-beside-the-workspaces.md) |
+| [0187](0187-the-workspaces-tile.md) | The workspace's tile, the sidebar put away | replaced by [0190](0190-the-sidebar-without-its-strip.md) |
+| [0190](0190-the-sidebar-without-its-strip.md) | The sidebar without its strip | done; changed by [0232](0232-the-views-under-the-files-name.md), [0276](0276-the-sidebars-views-as-peers.md), [0294](0294-the-page-at-a-phones-width.md), [0304](0304-the-sidebars-settings-open-at-you.md), [0429](0429-yours-beside-the-workspaces.md), [0565](0565-the-workspace-at-the-top.md) |
+| [0192](0192-one-page-tabs-and-beside.md) | One page, tabs by ⌘, two side by side, and each command where it belongs | done; changed by [0489](0489-panes-of-any-shape.md) |
+| [0201](0201-settings-the-hosts-the-workspaces-and-yours.md) | Settings: the host's, the workspace's and yours, overridden on a device | in progress; changed by [0241](0241-set-differently-on-this-device.md), [0486](0486-component-choices-default-or-this-device.md), [0585](0585-components-listed-by-what-they-are.md) |
+| [0203](0203-search-by-properties.md) | Search by properties | done |
+| [0205](0205-your-settings-kept-in-step.md) | Your settings kept in step: a workspace of your own | in progress; changed by [0379](0379-folds-follow-you.md), [0582](0582-pnpm-dev-reads-your-settings.md), [0673](0673-every-setting-said-by-you.md) |
+| [0210](0210-the-inspector.md) | The inspector | done |
+| [0212](0212-theming.md) | Theming: themes made in the app, and more of the page themed | done; changed by [0405](0405-a-theme-saved-as-it-changes.md), [0555](0555-the-theme-editor-in-three-sections.md), [0556](0556-a-font-chosen-for-nothing-kept.md), [0566](0566-a-theme-based-on-another.md) |
+| [0217](0217-search-suggests-properties.md) | Search suggests properties | done |
+| [0220](0220-saved-searches.md) | Saved searches | done |
+| [0230](0230-workspace-settings-tidied.md) | Workspace settings tidied: its first line, a divider, no Details, the owner's Leave | done |
+| [0232](0232-the-views-under-the-files-name.md) | The sidebar's views under the files' name | done; changed by [0276](0276-the-sidebars-views-as-peers.md), [0429](0429-yours-beside-the-workspaces.md), [0568](0568-one-line-one-menu-one-button.md) |
+| [0240](0240-settings-parts-as-cards.md) | Each part of a Settings section a card of its own | done |
+| [0241](0241-set-differently-on-this-device.md) | Set differently on this device: offered when asked for, not a checkbox beside every setting | done; changed by [0486](0486-component-choices-default-or-this-device.md) |
+| [0267](0267-acknowledgments-in-settings.md) | Acknowledgments in Settings | done |
+| [0274](0274-typography-for-writing.md) | Typography for writing | in progress; changed by [0302](0302-light-or-dark-chosen-fonts-the-themes.md), [0420](0420-lines-broken-simply.md), [0450](0450-no-hyphenation-on-screen.md), [0558](0558-a-page-for-writing.md) |
+| [0276](0276-the-sidebars-views-as-peers.md) | The sidebar's views as peers | done; changed by [0429](0429-yours-beside-the-workspaces.md) |
+| [0278](0278-a-sets-new-document-under-its-filters.md) | A set's new document under its filters; its columns and defaults | done; changed by [0388](0388-new-documents-at-a-sets-foot.md) |
+| [0297](0297-any-file-dropped-on-the-file-list.md) | Any file dropped on the file list is added as it is | done; changed by [0571](0571-import-adds-any-file-and-create-in-plus.md) |
+| [0301](0301-folders-dropped-large-files-asked-other-kinds-opened.md) | Folders dropped, large files asked about, other kinds opened in their own apps | done |
+| [0302](0302-light-or-dark-chosen-fonts-the-themes.md) | Light or dark chosen in Settings › You; a document's fonts are its theme's | done; changed by [0558](0558-a-page-for-writing.md) |
+| [0304](0304-the-sidebars-settings-open-at-you.md) | The sidebar's ⚙ opens Settings at You | done; changed by [0483](0483-settings-open-at-you.md) |
+| [0306](0306-whats-new-in-an-arranged-folder-goes-at-the-top.md) | What is new in an arranged folder goes at the top, and stays there | done |
+| [0309](0309-a-long-press-for-a-right-click.md) | A long press for a right-click | done |
+| [0310](0310-a-file-named-in-its-row.md) | A file named in its row | done |
+| [0312](0312-move-to.md) | Move to… | done |
+| [0314](0314-the-keyboard-and-the-notch.md) | The keyboard and the notch | done |
+| [0315](0315-a-formatting-bar-on-touch-screens.md) | A formatting bar on touch screens | done; changed by [0396](0396-a-formatting-bar-over-the-text.md), [0549](0549-no-indent-buttons.md) |
+| [0318](0318-a-fingers-targets.md) | A finger's targets | done |
+| [0342](0342-a-long-press-is-one-things.md) | A long press is one thing's, and the drawer swiped | done; changed by [0347](0347-held-then-moved-a-drag.md) |
+| [0343](0343-small-screens-and-touch.md) | Small screens and touch: menus, tabs, a page that never scrolls sideways | done; changed by [0352](0352-the-tabs-plus-a-new-document.md), [0406](0406-no-tabs-for-one-on-a-phone.md), [0443](0443-one-pane-where-one-is-seen.md) |
+| [0345](0345-sheets-pinches-and-what-hover-showed.md) | Sheets drawn down, a pinch of a view's own, and what hovering showed | done |
+| [0347](0347-held-then-moved-a-drag.md) | Held and then moved, a drag | done |
+| [0348](0348-two-cards-a-row-on-a-narrow-pane.md) | Two cards a row on a narrow pane | done |
+| [0351](0351-notes-in-passing-on-reka-uis-toast.md) | Notes in passing, on reka-ui's toast | done |
+| [0352](0352-the-tabs-plus-a-new-document.md) | The tabs' ＋ makes a new document | done |
+| [0353](0353-tabs-on-reka-ui.md) | Tabs on reka-ui | done |
+| [0363](0363-settings-reads-on-tanstack-query.md) | What Settings reads of a host, on TanStack Query | done |
+| [0372](0372-in-and-out-of-a-set-by-dragging.md) | In and out of a document set by dragging | done; changed by [0493](0493-a-sets-title-opens-its-document.md) |
+| [0374](0374-delete-from-the-documents-menu.md) | Delete… in the document's ⋯ menu | done; changed by [0397](0397-undo-for-files.md) |
+| [0375](0375-a-sets-fields-under-the-title.md) | A set's fields under each document's title | done; changed by [0553](0553-fields-under-the-title-in-the-documents-face.md) |
+| [0378](0378-a-new-document-where-you-are.md) | A new document where you are | done |
+| [0379](0379-folds-follow-you.md) | The folders you closed follow you | done |
+| [0388](0388-new-documents-at-a-sets-foot.md) | New documents stay at a set's foot | done; changed by [0681](0681-a-sets-new-document-box-at-the-top.md) |
+| [0393](0393-move-to-another-workspace.md) | Move to another workspace | done |
+| [0394](0394-workspace-keys.md) | Workspace keys: a number given in Settings, none by default | done; changed by [0532](0532-workspace-keys-by-their-place.md) |
+| [0395](0395-the-browsers-back-through-places-seen.md) | The browser's Back goes through the places seen | done |
+| [0396](0396-a-formatting-bar-over-the-text.md) | A formatting bar over the text | done; changed by [0525](0525-a-quiet-formatting-bar.md), [0549](0549-no-indent-buttons.md), [0653](0653-typed-in-as-it-opens.md) |
+| [0397](0397-undo-for-files.md) | Undo for files | done |
+| [0405](0405-a-theme-saved-as-it-changes.md) | A theme saved as it changes | done |
+| [0406](0406-no-tabs-for-one-on-a-phone.md) | No tabs for one on a phone, as on a computer | done; changed by [0443](0443-one-pane-where-one-is-seen.md) |
+| [0407](0407-fonts-added-as-they-say.md) | Fonts added several at once, from folders, as they say they are | done; changed by [0556](0556-a-font-chosen-for-nothing-kept.md) |
+| [0409](0409-a-theme-made-and-reverted-forgotten.md) | A theme made and reverted, forgotten | done |
+| [0411](0411-linked-documents-from-a-list-kept.md) | Linked documents found from a file list kept until files change | done |
+| [0413](0413-a-documents-icon.md) | A document's icon | done |
+| [0414](0414-header-art.md) | Header art | done |
+| [0419](0419-an-icon-and-a-cover-by-chance.md) | An icon and a cover by chance | done; changed by [0671](0671-no-cover-by-chance-from-the-workspace.md) |
+| [0437](0437-a-sets-columns-as-a-short-list.md) | A set's columns as a short list: a grip to drag, a column's settings behind it | done; changed by [0535](0535-a-sets-toolbar-drops-down.md) |
+| [0438](0438-a-set-loading.md) | A set while it loads, and loading it sooner | done |
+| [0443](0443-one-pane-where-one-is-seen.md) | One pane where one is seen at a time | done |
+| [0444](0444-cmd-w-closes-the-tab.md) | ⌘W closes the tab, not the window | done |
+| [0457](0457-dialogs-say-what-is-useful.md) | Dialogs and settings say only what is useful | done |
+| [0462](0462-no-focus-ring-after-a-click.md) | No focus ring after a click | done |
+| [0463](0463-workspaces-in-the-order-you-give-them.md) | Workspaces in the order you give them, beside their keys | done; changed by [0532](0532-workspace-keys-by-their-place.md) |
+| [0469](0469-files-dragged-out-to-other-apps.md) | Files dragged out of the sidebar into other apps | done |
+| [0481](0481-a-list-number-takes-its-items-look.md) | A list's number takes its item's look | done |
+| [0482](0482-files-and-folders-pasted.md) | Files and folders pasted | done |
+| [0483](0483-settings-open-at-you.md) | Settings opens at You, however it is opened | done |
+| [0485](0485-this-host.md) | Host: This device and Host one section | done; changed by [0503](0503-people-said-by-their-dots.md) |
+| [0487](0487-file-add-a-workspace.md) | File › Add a workspace…, in place of Your Workspaces and Open Folder… | done |
+| [0489](0489-panes-of-any-shape.md) | Panes of any shape, with little to see | done |
+| [0493](0493-a-sets-title-opens-its-document.md) | A set's title opens its document | done |
+| [0502](0502-links-to-settings-and-documents-by-id.md) | Links to Settings, and to documents by their id | done; changed by [0642](0642-people-added-by-a-servers-owner.md) |
+| [0512](0512-the-file-tree-on-reka-ui.md) | The file tree on reka-ui's Tree | done |
+| [0514](0514-the-windows-row.md) | The window's row | done; changed by [0564](0564-the-row-only-with-tabs.md), [0565](0565-the-workspace-at-the-top.md), [0568](0568-one-line-one-menu-one-button.md) |
+| [0516](0516-add-a-workspace-an-action.md) | Add a workspace… an action, not one more workspace | done |
+| [0521](0521-where-a-drop-lands.md) | Where a drop lands, marked | done |
+| [0525](0525-a-quiet-formatting-bar.md) | A quiet formatting bar | done |
+| [0526](0526-your-shortcuts.md) | Your shortcuts | done |
+| [0527](0527-open-in-another-app.md) | Open in another app | done |
+| [0531](0531-a-tab-asks-while-a-workspace-opens.md) | A tab asks before it closes while a workspace is opening | done |
+| [0532](0532-workspace-keys-by-their-place.md) | Workspace keys by their place: the first ⌘1, the second ⌘2 | done |
+| [0535](0535-a-sets-toolbar-drops-down.md) | A set's toolbar drops down | done |
+| [0538](0538-search-shows-properties-by-name.md) | Search shows a property by its name | done |
+| [0540](0540-a-changed-row-stays-put.md) | A changed row stays where it is; quick changes in one commit | done; changed by [0650](0650-changed-rows-settle-once-you-are-done.md) |
+| [0541](0541-a-set-opens-in-a-tab-or-pane.md) | A set opens its documents in a new tab or a new pane | done |
+| [0542](0542-several-moved-together.md) | Several moved together | done |
+| [0545](0545-a-workspace-deleted.md) | A workspace deleted, and a folder put in the Trash | done |
+| [0546](0546-a-set-that-does-not-fit-is-a-list.md) | A set whose columns do not fit is a list of its documents | done |
+| [0549](0549-no-indent-buttons.md) | No indent buttons on the formatting bar | done |
+| [0552](0552-another-workspace-from-settings.md) | Another workspace opened from Settings, Settings staying open | done |
+| [0555](0555-the-theme-editor-in-three-sections.md) | The theme editor in three sections | done |
+| [0556](0556-a-font-chosen-for-nothing-kept.md) | A font a theme brings, chosen for nothing, kept | done |
+| [0557](0557-done-says-a-theme-is-not-saved.md) | Done says a theme is not saved | done; changed by [0559](0559-a-theme-too-hard-to-read-kept-as-a-draft.md) |
+| [0558](0558-a-page-for-writing.md) | A page for writing: Literata, sizes from the text, the caret's line kept | done; changed by [0567](0567-kuraa-default-in-recursive-and-literata.md) |
+| [0559](0559-a-theme-too-hard-to-read-kept-as-a-draft.md) | A theme too hard to read kept as a draft | done |
+| [0560](0560-the-theme-editor-in-cards.md) | The theme editor in cards; Remove this theme asks | done |
+| [0561](0561-recursive-drafting-mono-and-a-faces-axes.md) | Recursive and Drafting Mono, and a face's axes set by a theme | done |
+| [0563](0563-the-theme-editor-opens-in-the-pages-scheme.md) | The theme editor opens in the page's scheme | done |
+| [0564](0564-the-row-only-with-tabs.md) | The window's row only with tabs | done; changed by [0565](0565-the-workspace-at-the-top.md) |
+| [0565](0565-the-workspace-at-the-top.md) | The workspace at the top, the sidebar's tools in its bar | done; changed by [0568](0568-one-line-one-menu-one-button.md) |
+| [0566](0566-a-theme-based-on-another.md) | A theme based on another | done |
+| [0567](0567-kuraa-default-in-recursive-and-literata.md) | Kuraa Default in Recursive and Literata | done |
+| [0568](0568-one-line-one-menu-one-button.md) | One line, one menu, one button | done |
+| [0574](0574-the-way-back-from-a-document-in-a-document.md) | The way back from a document in a document | done |
+| [0590](0590-settings-beside-the-workspace-name.md) | Settings beside the workspace's name | done |
+| [0593](0593-search-by-regular-expressions-kept-live.md) | Search by regular expressions, and what it finds kept live | done |
+| [0595](0595-a-match-shown-marked-in-the-middle.md) | A search's match shown marked, in the middle of the page | done |
+| [0608](0608-a-folder-of-a-kind-offered-its-way-back.md) | A folder of a kind is offered only its way back | done |
+| [0639](0639-read-only-a-quiet-mark.md) | Read only: a quiet mark at the document's top right, not a bar over it | done |
+| [0648](0648-the-room-around-the-text-a-themes.md) | The room around the text, a theme's | done |
+| [0650](0650-changed-rows-settle-once-you-are-done.md) | Changed rows take their places once you are done in the list | done |
+| [0673](0673-every-setting-said-by-you.md) | Every setting said by you | done |
+| [0678](0678-a-testers-small-frictions.md) | A tester's small frictions | done |
+| [0681](0681-a-sets-new-document-box-at-the-top.md) | A set's New document box at the top | done |
+| [0685](0685-sections.md) | Sections: folders grouped under headings | done |
+
+## Rendering, export and publishing
+
+HTML, Word, PDF and EPUB, Export and Compile, export styles, and pages published from a server. What is true now:
+[Rendering](../wiki/Rendering.md).
+
+| # | Decision | Where it stands |
+|---|---|---|
+| [0041](0041-rendering.md) | Rendering documents to HTML, Word and PDF, where code runs | done; changed by [0107](0107-rendering-without-podman.md) |
+| [0088](0088-a-manuscript-is-a-quarto-book.md) | A manuscript is a Quarto book (proposed) | replaced by [0093](0093-order-and-compile-over-folders.md) |
+| [0090](0090-manuscripts-apart-from-folders.md) | Manuscripts apart from folders | replaced by [0093](0093-order-and-compile-over-folders.md) |
+| [0093](0093-order-and-compile-over-folders.md) | Order and Compile over folders | done; changed by [0306](0306-whats-new-in-an-arranged-folder-goes-at-the-top.md) |
+| [0100](0100-export.md) | Export… | done; changed by [0114](0114-export-is-the-one-item.md) |
+| [0107](0107-rendering-without-podman.md) | Rendering Markdown without Podman | done; changed by [0113](0113-typst-sealed-in-webassembly.md), [0135](0135-a-smaller-desktop-download.md) |
+| [0113](0113-typst-sealed-in-webassembly.md) | Typst sealed in WebAssembly | done; changed by [0135](0135-a-smaller-desktop-download.md) |
+| [0114](0114-export-is-the-one-item.md) | Export… is the one item | done |
+| [0126](0126-compile-joins-its-own-books.md) | Compile joins its own books | done |
+| [0268](0268-pages-published-from-a-server.md) | Pages published from a server, for anyone with the link | in progress |
+| [0300](0300-renders-handed-to-where-webassembly-runs.md) | Renders handed to where WebAssembly runs | done |
+| [0328](0328-publish-a-feature.md) | Publish, a feature | done |
+| [0432](0432-published-pages-passwords-by-opaque-weighed.md) | Published pages' passwords by OPAQUE, weighed | proposed |
+| [0458](0458-your-name-in-files-you-export.md) | Your name in the files you export | done |
+| [0471](0471-export-styles.md) | Export styles: how a document looks to its readers, in every format | done |
+| [0484](0484-your-name-chosen-where-you-export.md) | Your name chosen where you export; Settings › You and Leave tidied | done |
+| [0529](0529-compile-is-export.md) | Compile is Export | done |
+
+## Running code
+
+Engines, environments and sandboxes, R sessions, chunks and their outputs, tools. What is true now:
+[Running R code](../wiki/Running-R-code.md).
+
+| # | Decision | Where it stands |
+|---|---|---|
+| [0011](0011-running-chunks.md) | Running R chunks | done |
+| [0013](0013-run-plugins-and-sandboxing.md) | Running code through plugins, sandboxed by default | done; changed by [0018](0018-untrusted-users.md), [0019](0019-engine-and-environment-components.md) |
+| [0014](0014-packages.md) | Packages: declared per workspace, stored once per host | done |
+| [0018](0018-untrusted-users.md) | People using the app are not trusted; code runs only in Podman | done; changed by [0019](0019-engine-and-environment-components.md), [0047](0047-browser-equals-desktop.md) |
+| [0019](0019-engine-and-environment-components.md) | Engines and environments are separate components | done |
+| [0024](0024-out-of-date-outputs.md) | Outputs know what they were computed from | done |
+| [0045](0045-tools.md) | Tools: downloaded on demand, stored once per computer, used only where code runs | done |
+| [0058](0058-shared-outputs.md) | Run outputs reach the other devices, on a git ref of each device's own | done |
+| [0062](0062-outputs-as-they-happen.md) | Run outputs reach the other devices as they happen | done |
+| [0081](0081-what-outputs-were-made-from.md) | What an output was made from | done |
+| [0092](0092-running-code-is-a-component.md) | Running code is a component | done |
+| [0320](0320-behind-the-code-components.md) | Whether a chunk is behind, the code component's | done; changed by [0322](0322-a-chunks-run-controls-the-code-components.md) |
+| [0322](0322-a-chunks-run-controls-the-code-components.md) | A chunk's run controls, the code component's | done |
+| [0326](0326-run-4-a-version-for-each-kind.md) | Run 4.0: a version for each kind, the Node-only helpers apart, the Lua filters engine-r's | done; changed by [0403](0403-one-manifest-versioned-points.md), [0427](0427-run-kits-kinds-become-brokers-points.md) |
+| [0548](0548-a-device-lists-what-it-can-run.md) | Settings › Host lists only what the device can run | done |
+
+## Sync, history and backups
+
+A shared workspace syncs from device to device, with no server in between. Devices find each other on the DHT under a
+key that changes each week, on the local network, or through each other and relays. Each workspace syncs by itself,
+with nothing to press, and a light says how it is going. Work done apart meets in git: Kuraa makes its own merges
+(version 9) through libgit2, the host's only git. A document open on several devices is one live session, with one
+device holding the lead. A workspace's git folder is kept beside its folder, in `~/.kuraa/repositories`. A personal
+backup is the person's own git remote, pushed to after each save, fetched from every few minutes, and never shared.
+What is true now: [Working together](../wiki/Working-together.md) and [A personal backup](../wiki/Personal-backup.md).
+Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246-the-lead-of-a-session.md),
+[0247](0247-merge-version-9.md), [0115](0115-a-personal-backup.md) and
+[0700](0700-a-workspaces-history-beside-its-folder.md).
+
+| # | Decision | Where it stands |
+|---|---|---|
+| [0007](0007-history-paths.md) | History entries carry the file's path at that commit | done |
+| [0025](0025-merging.md) | Merges read documents, and keep conflicts in them | done; changed by [0513](0513-the-header-merged-by-its-fields.md) |
+| [0026](0026-commit-messages-and-history.md) | Automatic commits say what changed; history groups them | done |
+| [0027](0027-room-seeds.md) | Rooms start from the file's git blob, the same way everywhere | done; changed by [0077](0077-one-leader-per-room.md) |
+| [0028](0028-peers.md) | Devices of one workspace sync with each other, without a server | done; changed by [0049](0049-joining-on-slow-networks.md), [0050](0050-networking-review.md), [0071](0071-network-review.md), [0077](0077-one-leader-per-room.md) |
+| [0036](0036-backups.md) | Backups: git servers pushed to, and nothing more | replaced by [0039](0039-online-copy.md) |
+| [0037](0037-host-safety.md) | The host keeps the files safe: links, git outside the app, encodings, failures | done; changed by [0136](0136-what-a-review-of-the-whole-application-found.md) |
+| [0039](0039-online-copy.md) | One online copy, pushed to and fetched from | done; changed by [0059](0059-online-copy-is-a-component.md), [0080](0080-tester-fixes.md), [0115](0115-a-personal-backup.md), [0131](0131-closing-says-so.md) |
+| [0043](0043-past-versions.md) | Past versions are restored as an edit, and compared with now | done |
+| [0048](0048-shared-workspaces-always-sync.md) | A shared workspace always syncs; syncing is not a setting | done |
+| [0049](0049-joining-on-slow-networks.md) | Joining keeps its connection, devices find each other again by events, and joining says how it is going | done; changed by [0050](0050-networking-review.md) |
+| [0050](0050-networking-review.md) | Devices connect through each other's relays, on the local network, and on one DHT node per computer; links carry no secret, which is made anew on a removal; membership is what the records say | done; changed by [0517](0517-the-secret-by-the-order.md), [0518](0518-a-join-copied-from-another.md), [0615](0615-frames-under-the-connections-limit-and-before-hello.md), [0659](0659-links-after-a-removal.md), [0677](0677-a-device-key-of-the-week.md) |
+| [0053](0053-reaching-each-other.md) | Devices reach each other through each other, over TCP to a server, and over one link per pair of computers; and say how they are connected | done |
+| [0057](0057-opening-files-quickly.md) | Opening a file does not wait behind the host's other work | done |
+| [0059](0059-online-copy-is-a-component.md) | The online copy is a component | done; changed by [0076](0076-a-quieter-sidebar.md), [0115](0115-a-personal-backup.md), [0422](0422-the-personal-backup-a-persons-feature.md) |
+| [0077](0077-one-leader-per-room.md) | A room is one session, with one leader | done; changed by [0246](0246-the-lead-of-a-session.md) |
+| [0080](0080-tester-fixes.md) | What a tester found: rooms of files gone, case renames, syncing on quit, and smaller things | done; changed by [0086](0086-plus-makes-files-and-folders.md), [0131](0131-closing-says-so.md), [0250](0250-a-link-shown-beside-the-cursor.md), [0378](0378-a-new-document-where-you-are.md) |
+| [0101](0101-syncing-any-workspace.md) | Syncing any workspace from the workspaces' menu | done; changed by [0279](0279-the-sync-icon-only-when-it-has-something-to-say.md), [0377](0377-sync-with-nothing-to-press.md) |
+| [0115](0115-a-personal-backup.md) | The online copy is a personal backup | done; changed by [0382](0382-a-seat-keeps-its-persons-backup.md), [0422](0422-the-personal-backup-a-persons-feature.md) |
+| [0151](0151-the-git-a-server-runs.md) | The git a server runs | done |
+| [0158](0158-merges-and-filenames-in-any-script.md) | Merges and filenames in any script | done |
+| [0208](0208-what-a-kuraa-must-know.md) | What a Kuraa must know to change a workspace | done |
+| [0222](0222-kuraa-makes-its-own-merges.md) | Kuraa makes its own merges (merge version 8) | done |
+| [0224](0224-git-through-an-interface.md) | Git through an interface of Kuraa's own | done |
+| [0227](0227-libgit2-in-the-host.md) | libgit2 in the host | done |
+| [0229](0229-the-merger-of-three.md) | Of three devices, work a merger holds is left to it | done |
+| [0246](0246-the-lead-of-a-session.md) | The lead of a session: held by one device, known to all of it, taken from one that writes nothing | done |
+| [0247](0247-merge-version-9.md) | Merge version 9: what both started from, blocks moved, prose rewrapped | done; changed by [0513](0513-the-header-merged-by-its-fields.md) |
+| [0248](0248-libgit2-the-core-git-beside-it-on-servers.md) | libgit2 the host's git everywhere; the git program beside it on servers | decided |
+| [0253](0253-libgit2-keeps-the-working-tree.md) | libgit2 keeps the working tree and index | done |
+| [0255](0255-libgit2-keeps-settings-and-remotes.md) | libgit2 keeps settings and remotes, and makes repositories | done |
+| [0256](0256-housekeeping-without-git.md) | Housekeeping without the git program | done |
+| [0257](0257-libgit2-fetches-and-pushes.md) | libgit2 fetches and pushes where there is no git program | done |
+| [0258](0258-libgit2-answers-history.md) | libgit2 answers history, renames, the zip and the size | done |
+| [0259](0259-packs-sent-as-made.md) | Packs sent as they are made | done |
+| [0260](0260-a-host-with-libgit2-alone.md) | A host with libgit2 alone, as a phone runs it | done |
+| [0263](0263-devices-sync-with-a-phone.md) | Devices sync with a host under Bare, as on a phone | done |
+| [0264](0264-a-protocol-change-that-still-syncs.md) | A protocol change that still syncs is taken at once | done; changed by [0284](0284-a-server-takes-every-release.md) |
+| [0266](0266-libgit2-on-threads-of-its-own.md) | libgit2 on threads of its own | done |
+| [0279](0279-the-sync-icon-only-when-it-has-something-to-say.md) | The sync icon only when it has something to say | done; changed by [0377](0377-sync-with-nothing-to-press.md) |
+| [0281](0281-libgit2-carried-by-the-app-and-the-server.md) | libgit2 carried by the desktop app and the server | done |
+| [0283](0283-libgit2-and-packs-the-default.md) | libgit2 and packs the default; devices from 0.20 on | done |
+| [0285](0285-a-host-without-the-git-program.md) | A host without the git program | done |
+| [0286](0286-kuraa-serving-clones.md) | Kuraa serving clones without the git program | proposed |
+| [0288](0288-the-desktop-app-brings-no-git-program.md) | The desktop app brings no git program | done |
+| [0289](0289-files-held-on-windows.md) | Files held on Windows | done |
+| [0290](0290-libgit2-compares-names-one-way.md) | libgit2 compares names one way, on Windows | done |
+| [0317](0317-history-a-feature.md) | History, a feature | done |
+| [0327](0327-a-phone-syncs-in-the-background.md) | A phone syncs in the background, and how fast its host is | done; changed by [0360](0360-every-transport-let-go-in-the-background.md) |
+| [0340](0340-addresses-read-by-ipaddr.md) | Addresses read by ipaddr.js | done |
+| [0346](0346-libgit2-the-hosts-only-git.md) | libgit2 the host's only git; the program for what it does better | done |
+| [0373](0373-files-changed-outside-committed.md) | Files changed outside the app are committed, and so synced | done |
+| [0376](0376-your-workspaces-on-all-your-computers.md) | Your workspaces on all your computers | done; changed by [0387](0387-welcome-offers-your-workspaces.md), [0442](0442-your-servers-take-your-new-workspaces.md), [0454](0454-one-place-holds-your-identity.md), [0464](0464-offered-from-devices-still-about.md), [0496](0496-yours-offered-by-name.md), [0500](0500-people-out-of-the-workspace-picker.md), [0534](0534-adding-a-workspace-says-how-it-goes.md) |
+| [0377](0377-sync-with-nothing-to-press.md) | Sync with nothing to press, and a warning when it cannot | done; changed by [0666](0666-the-light-says-how-it-syncs.md) |
+| [0383](0383-a-phone-keeps-a-personal-backup.md) | A phone keeps a personal backup | done; changed by [0422](0422-the-personal-backup-a-persons-feature.md) |
+| [0400](0400-waking-a-phone-to-sync.md) | Waking a phone to sync | done |
+| [0404](0404-status-lists-freed-at-once.md) | libgit2's status lists freed at once | done |
+| [0415](0415-documents-imported-from-another-workspace.md) | Documents imported from another workspace | in progress |
+| [0421](0421-one-object-database-per-repository.md) | One object database per repository opened | done |
+| [0422](0422-the-personal-backup-a-persons-feature.md) | The personal backup, a person's feature on the core's copying | done |
+| [0445](0445-a-workspace-copied-from-its-backup.md) | A workspace copied from its backup | done |
+| [0461](0461-your-workspaces-say-how-far-heard.md) | Your workspaces offered where one is added, saying how far this device has heard | done; changed by [0480](0480-offline-said-by-an-icon.md) |
+| [0464](0464-offered-from-devices-still-about.md) | Your workspaces offered from the devices still about, said as a copy from them | done; changed by [0496](0496-yours-offered-by-name.md) |
+| [0466](0466-a-backup-made-with-the-workspace.md) | A backup made with the workspace: a repository on GitHub for each new one | done; changed by [0534](0534-adding-a-workspace-says-how-it-goes.md), [0544](0544-a-repository-kuraa-made-deleted-with-its-backup.md) |
+| [0480](0480-offline-said-by-an-icon.md) | In the workspaces' menu, offline said by an icon | done |
+| [0496](0496-yours-offered-by-name.md) | Your workspaces elsewhere offered by name | done; changed by [0500](0500-people-out-of-the-workspace-picker.md) |
+| [0518](0518-a-join-copied-from-another.md) | A join copied from another device, and the words' handover said | done |
+| [0534](0534-adding-a-workspace-says-how-it-goes.md) | Adding a workspace says how it goes | done; changed by [0562](0562-a-workspace-not-ready-greyed-with-a-sync-icon.md) |
+| [0544](0544-a-repository-kuraa-made-deleted-with-its-backup.md) | A repository Kuraa made, deleted with its backup where you tick it | done |
+| [0551](0551-a-device-says-when-it-last-synced.md) | A device says when it last synced | done |
+| [0562](0562-a-workspace-not-ready-greyed-with-a-sync-icon.md) | A workspace not ready, greyed with a sync icon | done |
+| [0588](0588-workspaces-made-before-0376-sync-too.md) | Workspaces made before 0376 sync too | done |
+| [0615](0615-frames-under-the-connections-limit-and-before-hello.md) | Records in parts under the connection's limit; what a link takes before it is let in | done |
+| [0617](0617-a-lead-handed-on-signed-and-a-hub-closing-stops-its-joins.md) | A lead handed on, signed; a hub closing stops its joins and copies | done |
+| [0618](0618-one-process-to-a-folder-and-no-link-committed.md) | One process to a workspace's folder; no link committed | done |
+| [0621](0621-every-peer-message-checked-once.md) | Every peer message checked once, by its kind's schema | done |
+| [0622](0622-devices-backups-and-downloads-on-the-change-feed.md) | Devices, backups and downloads on the change feed | done |
+| [0623](0623-one-commit-builder.md) | One commit builder | done |
+| [0651](0651-sync-noticed-again-once-back-online.md) | Back online, sync is reached at once and its warnings taken away | done |
+| [0666](0666-the-light-says-how-it-syncs.md) | The light says how the workspace syncs | done |
+| [0696](0696-a-copied-folder-is-not-that-device.md) | A copied folder is not that device | in progress |
+| [0700](0700-a-workspaces-history-beside-its-folder.md) | A workspace's history beside its folder, not in it | done |
+| [0701](0701-send-a-copy.md) | Send a copy… | done |
+
+## Identity, keys and permissions
+
+A person is one identity. Every device of theirs carries it, and each device signs their work with a key of its own.
+The authority to change the identity sits in one place, its holder (a device of theirs or a server account), with the
+recovery key kept offline and outranking it. The identity's key is never copied: Move… makes a new key where the
+identity goes. A key signs as a person only through the holder's statement naming it as their device (rules 17). A
+browser is a session on a server the person made one of their devices. Each workspace has an owner, admins and
+members; who is in, and who may read and change what, is a signed policy, put in order by an Autobase and settled by
+the servers or the owner's devices. The owner and the servers read everything. What is true now:
+[The policy](../wiki/Policy.md) and [Working together](../wiki/Working-together.md). Start with
+[0066](0066-permissions-without-a-centre.md), [0070](0070-an-owner.md), [0504](0504-the-policy-settled.md),
+[0702](0702-one-holder-and-devices.md), [0643](0643-passkeys-not-passwords.md) and
+[0686](0686-a-new-identity-takes-a-lost-ones-place.md).
+
+| # | Decision | Where it stands |
+|---|---|---|
+| [0031](0031-signed-membership.md) | Membership as signed records, and signed commits | done; changed by [0066](0066-permissions-without-a-centre.md) |
+| [0032](0032-accepting-work.md) | Each device decides whose work it accepts | replaced by [0038](0038-equal-peers.md) |
+| [0033](0033-document-rules-and-people.md) | Rules for documents, published, and people | replaced by [0038](0038-equal-peers.md) |
+| [0034](0034-signatures-are-people.md) | Signatures are people; every host is one person | done |
+| [0035](0035-identities-and-signing-keys.md) | Identities vouch for signing keys, one per person per computer | done; changed by [0038](0038-equal-peers.md), [0066](0066-permissions-without-a-centre.md), [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0454](0454-one-place-holds-your-identity.md) |
+| [0038](0038-equal-peers.md) | Equal peers: every member has the same say | replaced by [0066](0066-permissions-without-a-centre.md) |
+| [0066](0066-permissions-without-a-centre.md) | Who may read and change what, without a centre | done; changed by [0069](0069-permissions-on-files-and-folders.md), [0072](0072-ranks-devices-and-changes-not-kept.md), [0075](0075-review-fixes.md), [0110](0110-the-owner-reads-everything.md) |
+| [0067](0067-permissions-from-the-document.md) | A document's permissions, from its ⋯ menu | done; changed by [0069](0069-permissions-on-files-and-folders.md), [0646](0646-a-documents-permissions-in-its-settings.md) |
+| [0068](0068-people-and-their-computers.md) | People, with their computers; one's own removed by oneself | done; changed by [0072](0072-ranks-devices-and-changes-not-kept.md), [0111](0111-people-first.md) |
+| [0069](0069-permissions-on-files-and-folders.md) | Permissions on files and folders, one model for reading and changing | done |
+| [0070](0070-an-owner.md) | An owner, above the admins | done |
+| [0072](0072-ranks-devices-and-changes-not-kept.md) | Ranks, devices that follow their people, folders that hold their space, removals confirmed, and changes not kept | done; changed by [0075](0075-review-fixes.md), [0078](0078-restrictive-wins.md), [0110](0110-the-owner-reads-everything.md), [0225](0225-what-an-audit-of-the-core-found.md), [0317](0317-history-a-feature.md), [0503](0503-people-said-by-their-dots.md), [0639](0639-read-only-a-quiet-mark.md), [0659](0659-links-after-a-removal.md), [0670](0670-the-removals-gaps.md) |
+| [0073](0073-encrypted-spaces.md) | Sealed spaces: kept and passed on by devices that cannot read them (proposed) | proposed |
+| [0078](0078-restrictive-wins.md) | Restrictive wins, clashes shown, workspaces from before founded again, and four features gone | done; changed by [0163](0163-legacy-gone-and-libraries.md), [0504](0504-the-policy-settled.md) |
+| [0110](0110-the-owner-reads-everything.md) | The owner, and the workspace's servers, read everything | done; changed by [0687](0687-new-private-file.md) |
+| [0111](0111-people-first.md) | People, each with a view of their own | done; changed by [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0503](0503-people-said-by-their-dots.md) |
+| [0138](0138-a-blocked-computer-starts-afresh.md) | A blocked computer starts afresh | done; changed by [0433](0433-your-devices-and-a-device-removed-comes-back.md) |
+| [0163](0163-legacy-gone-and-libraries.md) | Workspaces from before 0078 no longer read; shapes by zod; small helpers from libraries | done |
+| [0171](0171-pairing-words.md) | Pairing words: a line handed over by a short code | done; changed by [0454](0454-one-place-holds-your-identity.md), [0515](0515-invite-words-at-once.md) |
+| [0172](0172-sign-in-codes-as-words.md) | The sign-in code is words, as pairing words are | replaced by [0702](0702-one-holder-and-devices.md) |
+| [0174](0174-keys-a-server-holds-change-no-one.md) | Keys a server holds change nothing about the workspace | done; changed by [0384](0384-a-seat-keeps-your-settings.md), [0702](0702-one-holder-and-devices.md) |
+| [0206](0206-credentials-and-the-version-timing.md) | Credentials, and how soon a version is saved | done; changed by [0440](0440-credentials-on-all-your-computers-by-default.md), [0454](0454-one-place-holds-your-identity.md), [0655](0655-the-settings-key-said-by-your-computers.md), [0661](0661-what-a-seat-writes-said-by-your-computers.md) |
+| [0292](0292-your-name-is-your-identitys.md) | Your name is your identity's | done |
+| [0332](0332-a-device-named-by-its-person.md) | A device named by its person, as Kuraa first starts on it | done; changed by [0386](0386-welcome-signs-you-in-from-another-device.md), [0464](0464-offered-from-devices-still-about.md) |
+| [0339](0339-signed-texts-built-once.md) | What is signed, built once for the host and the browser | done |
+| [0361](0361-signed-texts-read-one-way.md) | Signed texts read one way only | done |
+| [0386](0386-welcome-signs-you-in-from-another-device.md) | Welcome to Kuraa signs you in from another device | done |
+| [0387](0387-welcome-offers-your-workspaces.md) | Welcome to Kuraa offers your workspaces | done |
+| [0402](0402-signing-out-of-a-device.md) | Signing out of a device, and several people on one | in progress; changed by [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0479](0479-several-people-signed-in-at-once.md), [0637](0637-someone-new-starts-afresh.md) |
+| [0410](0410-your-identity-on-a-hub-with-no-workspace.md) | Your identity on a hub with no workspace open | done |
+| [0430](0430-pairing-words-opaque-in-the-render-page.md) | Pairing words' OPAQUE run in the render page | done |
+| [0431](0431-your-identity-kept-on-a-server-under-a-password.md) | Your identity kept on a server, under a password | replaced by [0455](0455-your-identity-in-a-server-vault.md) |
+| [0433](0433-your-devices-and-a-device-removed-comes-back.md) | Your devices and keys made clear, and a device removed comes back | done; changed by [0435](0435-one-add-a-device.md), [0454](0454-one-place-holds-your-identity.md) |
+| [0435](0435-one-add-a-device.md) | One Add a device…, and a lost device said plainly | done; changed by [0454](0454-one-place-holds-your-identity.md) |
+| [0440](0440-credentials-on-all-your-computers-by-default.md) | Credentials on all your computers by default | done; changed by [0665](0665-the-keys-small-fixes.md) |
+| [0453](0453-identity-review-of-2026-12-07.md) | The identity review of 2026-12-07: what was found, and the fixes | done |
+| [0454](0454-one-place-holds-your-identity.md) | One place holds your identity; every other device is vouched for | done; changed by [0533](0533-a-server-and-its-browsers-one-row.md), [0550](0550-a-browser-named-in-its-vouch.md), [0655](0655-the-settings-key-said-by-your-computers.md), [0660](0660-the-settings-key-kept.md), [0702](0702-one-holder-and-devices.md) |
+| [0455](0455-your-identity-in-a-server-vault.md) | Your identity in a server's vault, which cannot open it | replaced by [0643](0643-passkeys-not-passwords.md) |
+| [0473](0473-the-second-identity-review.md) | The second identity review (2026-12-07): what 0454 left open, and the fixes | done |
+| [0479](0479-several-people-signed-in-at-once.md) | Several people signed in at once on one device | in progress; changed by [0500](0500-people-out-of-the-workspace-picker.md), [0554](0554-the-accounts-menu.md), [0637](0637-someone-new-starts-afresh.md), [0675](0675-someone-new-closed-is-gone.md), [0690](0690-people-on-a-device-not-in-settings.md) |
+| [0500](0500-people-out-of-the-workspace-picker.md) | The people signed in: not in the workspace picker, in Settings › You | done; changed by [0690](0690-people-on-a-device-not-in-settings.md) |
+| [0503](0503-people-said-by-their-dots.md) | People said by their dots; each removal its own view; This device | done |
+| [0504](0504-the-policy-settled.md) | The policy settled, on Autobase | done; changed by [0517](0517-the-secret-by-the-order.md), [0616](0616-one-evaluator-where-there-is-no-base.md) |
+| [0508](0508-people-who-only-read.md) | People who only read, from a group and the Default permission | done |
+| [0515](0515-invite-words-at-once.md) | An invite's words at once, each way said | done; changed by [0518](0518-a-join-copied-from-another.md) |
+| [0517](0517-the-secret-by-the-order.md) | The workspace's secret chosen by the base's order | done |
+| [0550](0550-a-browser-named-in-its-vouch.md) | A browser named in its vouch, for every device of yours | done |
+| [0554](0554-the-accounts-menu.md) | The Accounts menu, and its Sign Out signs out | done |
+| [0576](0576-this-devices-keys-in-the-key-store.md) | This device's keys in the key store | done; changed by [0660](0660-the-settings-key-kept.md) |
+| [0577](0577-the-recovery-key-in-the-key-store.md) | The recovery key in the key store, and said first until it is saved | done |
+| [0578](0578-you-confirm-it-is-you-before-your-identity-signs.md) | You confirm it is you before your identity signs | done |
+| [0579](0579-your-folder-opened-by-you-alone.md) | Your folder opened by you alone | done |
+| [0611](0611-server-held-identities.md) | Two ways to keep your identity: in your control, or in a server's | done; changed by [0643](0643-passkeys-not-passwords.md), [0694](0694-six-digit-codes.md), [0697](0697-a-server-keeps-its-accounts-workspaces.md), [0702](0702-one-holder-and-devices.md) |
+| [0616](0616-one-evaluator-where-there-is-no-base.md) | One evaluator: the policy in one order where there is no base too | done |
+| [0620](0620-a-vault-the-server-cannot-open.md) | A third way to keep your identity: in a vault the server cannot open | replaced by [0643](0643-passkeys-not-passwords.md) |
+| [0637](0637-someone-new-starts-afresh.md) | Someone new starts afresh: no folder given to another, no identity made from a name kept, one made as they say who they are | done |
+| [0640](0640-the-welcome-says-what-kuraa-is.md) | The welcome says what Kuraa is, why your email is asked, and a server's account as a way of its own | done; changed by [0672](0672-a-quieter-welcome.md) |
+| [0643](0643-passkeys-not-passwords.md) | Passkeys, not passwords: an account approved on its server's page; no vaults | done; changed by [0694](0694-six-digit-codes.md), [0702](0702-one-holder-and-devices.md) |
+| [0646](0646-a-documents-permissions-in-its-settings.md) | A document's permissions in its settings | done; changed by [0656](0656-a-documents-permissions-in-the-body-of-its-settings.md) |
+| [0655](0655-the-settings-key-said-by-your-computers.md) | The settings key said by your computers, not by the store | done; changed by [0661](0661-what-a-seat-writes-said-by-your-computers.md) |
+| [0656](0656-a-documents-permissions-in-the-body-of-its-settings.md) | A document's permissions in the body of its settings | done; changed by [0691](0691-a-documents-permissions-said-in-its-settings.md) |
+| [0659](0659-links-after-a-removal.md) | Links after a removal | done; changed by [0670](0670-the-removals-gaps.md) |
+| [0660](0660-the-settings-key-kept.md) | The settings key kept | done |
+| [0665](0665-the-keys-small-fixes.md) | The keys' small fixes | done |
+| [0670](0670-the-removals-gaps.md) | The removals' gaps | done |
+| [0672](0672-a-quieter-welcome.md) | A quieter welcome, with identities already here last | done |
+| [0674](0674-a-hello-names-its-workspace-only-to-its-own.md) | A hello names its workspace only to its own | done |
+| [0675](0675-someone-new-closed-is-gone.md) | Someone new, their window closed, is gone | done |
+| [0676](0676-every-open-link-closed-on-a-removal.md) | Every open link closed on a removal, where asked | done |
+| [0677](0677-a-device-key-of-the-week.md) | A device key of the week | done |
+| [0686](0686-a-new-identity-takes-a-lost-ones-place.md) | A new identity takes the place of a lost one | done |
+| [0687](0687-new-private-file.md) | New private file, and the owner's list by audience | done |
+| [0688](0688-a-workspace-founded-again.md) | A workspace founded again | done |
+| [0689](0689-continuity-carried-further.md) | Continuity carried further | done |
+| [0690](0690-people-on-a-device-not-in-settings.md) | The people on a device, not in Settings › You | done |
+| [0691](0691-a-documents-permissions-said-in-its-settings.md) | A document's permissions said in its settings | done |
+| [0694](0694-six-digit-codes.md) | Six-digit codes, wrong passcodes counted for each address | done |
+| [0702](0702-one-holder-and-devices.md) | One holder and devices: the identity audit of 2026-12-13, and the model it leads to | done |
+
+## Hosts, hubs and servers
+
+A server is `kuraa-host server`, the same program as a host, and it updates itself. It is an always-on member of the
+workspaces an owner or admin gives it. It reads everything in them and signs as no one. Paired once by words, it has
+an owner and admins, who see its settings from the app. Its owner changes them, and the command line wins. With
+`--web-domain` it serves browsers, but only to people who made it one of their devices, or who keep their identity
+there as an account (an email address and a passkey, never a password). Such a server keeps its people's workspaces,
+gives them workspaces and sets their components. What is true now: [Servers](../wiki/Servers.md),
+[Running a host](../wiki/Running-a-host.md) and [Many workspaces: a hub](../wiki/Workspaces-and-hubs.md). Start with
+[0099](0099-servers.md), [0456](0456-pairing-makes-a-servers-people.md),
+[0638](0638-a-servers-settings-from-the-app.md), [0643](0643-passkeys-not-passwords.md),
+[0697](0697-a-server-keeps-its-accounts-workspaces.md) and [0702](0702-one-holder-and-devices.md).
+
+| # | Decision | Where it stands |
+|---|---|---|
+| [0029](0029-hub.md) | A hub holds many workspaces, added from the app | done |
+| [0030](0030-one-kind-of-server.md) | One kind of server: every server is a hub | done |
+| [0046](0046-desktop-preferences.md) | The desktop app's Preferences set what a host's flags set; what stays a flag, and why | done; changed by [0047](0047-browser-equals-desktop.md), [0048](0048-shared-workspaces-always-sync.md) |
+| [0052](0052-the-server-updates-itself.md) | The server, released on its own, updates itself | done; changed by [0477](0477-a-server-restarts-to-an-update-at-once.md), [0492](0492-smaller-downloads.md) |
+| [0079](0079-host-not-server.md) | Host, not server | done |
+| [0099](0099-servers.md) | Servers: always-on devices with no person | in progress; changed by [0110](0110-the-owner-reads-everything.md), [0507](0507-add-a-server-one-dialog.md), [0518](0518-a-join-copied-from-another.md) |
+| [0103](0103-workspaces-out-of-cloud-folders.md) | Workspaces out of cloud storage folders, and a hub that answers at once | done; changed by [0509](0509-the-hubs-workspaces-in-its-own-process.md), [0531](0531-a-tab-asks-while-a-workspace-opens.md), [0562](0562-a-workspace-not-ready-greyed-with-a-sync-icon.md) |
+| [0112](0112-server-hardening.md) | Servers, hardened: what a review found, and how each is fixed | done; changed by [0264](0264-a-protocol-change-that-still-syncs.md), [0284](0284-a-server-takes-every-release.md), [0459](0459-a-server-never-said-to-hold-what-it-lacks.md) |
+| [0121](0121-server-review.md) | Servers, reviewed again: links bound to their holders, rules the owner moves to, and running one | done; changed by [0284](0284-a-server-takes-every-release.md), [0459](0459-a-server-never-said-to-hold-what-it-lacks.md), [0654](0654-a-link-shown-from-the-device-that-holds-it.md), [0659](0659-links-after-a-removal.md), [0665](0665-the-keys-small-fixes.md) |
+| [0153](0153-a-hold-counts-workspaces-that-open.md) | A hold counts the workspaces that open | replaced by [0284](0284-a-server-takes-every-release.md) |
+| [0170](0170-signing-in-to-a-server-from-a-browser.md) | Signing in to a server from a browser | in progress; changed by [0226](0226-what-the-audit-found-next.md), [0382](0382-a-seat-keeps-its-persons-backup.md), [0611](0611-server-held-identities.md), [0702](0702-one-holder-and-devices.md) |
+| [0173](0173-each-person-their-own-storage-in-a-browser.md) | Each person their own storage in a browser, and shared computers | done |
+| [0282](0282-a-server-follows-its-devices-to-a-newer-protocol.md) | A server follows its devices to a newer protocol, synced or not | replaced by [0284](0284-a-server-takes-every-release.md) |
+| [0284](0284-a-server-takes-every-release.md) | A server that updates itself takes every release | done; changed by [0477](0477-a-server-restarts-to-an-update-at-once.md) |
+| [0382](0382-a-seat-keeps-its-persons-backup.md) | A seat keeps its person's backup | done; changed by [0385](0385-a-seat-keeps-its-persons-devices.md), [0422](0422-the-personal-backup-a-persons-feature.md) |
+| [0384](0384-a-seat-keeps-your-settings.md) | A seat keeps your settings | done; changed by [0673](0673-every-setting-said-by-you.md) |
+| [0385](0385-a-seat-keeps-its-persons-devices.md) | A seat keeps its person's devices | done; changed by [0427](0427-run-kits-kinds-become-brokers-points.md) |
+| [0442](0442-your-servers-take-your-new-workspaces.md) | Your servers: paired once, they take your new workspaces with nothing typed on them | done; changed by [0454](0454-one-place-holds-your-identity.md), [0456](0456-pairing-makes-a-servers-people.md), [0507](0507-add-a-server-one-dialog.md), [0645](0645-a-servers-name-follows-the-server.md), [0647](0647-your-servers-as-people-are-listed.md), [0661](0661-what-a-seat-writes-said-by-your-computers.md) |
+| [0451](0451-a-servers-owner-and-admins.md) | A server's owner and admins: identities that configure it from the app | done; changed by [0456](0456-pairing-makes-a-servers-people.md), [0528](0528-server-people-shown-at-once.md), [0697](0697-a-server-keeps-its-accounts-workspaces.md) |
+| [0456](0456-pairing-makes-a-servers-people.md) | Pairing with a server makes you one of its people: its owner where it has none, else an admin | done; changed by [0697](0697-a-server-keeps-its-accounts-workspaces.md) |
+| [0459](0459-a-server-never-said-to-hold-what-it-lacks.md) | A server never said to hold what it lacks | done |
+| [0467](0467-a-seat-asks-your-computers-for-your-workspaces.md) | A browser on a server asks your computers for your workspaces | done; changed by [0534](0534-adding-a-workspace-says-how-it-goes.md), [0702](0702-one-holder-and-devices.md) |
+| [0477](0477-a-server-restarts-to-an-update-at-once.md) | A server restarts to an update at once | done |
+| [0491](0491-server-pair-reached-and-said.md) | Pairing with a server: its listener announced afresh, and *paired* said once the role is given | done |
+| [0506](0506-a-command-line-that-says-and-helps.md) | A command line that says what it does, and helps | done |
+| [0507](0507-add-a-server-one-dialog.md) | Add a server…: one dialog, your servers and a link | done |
+| [0509](0509-the-hubs-workspaces-in-its-own-process.md) | The hub's workspaces answered in its own process | done |
+| [0520](0520-your-servers-said-reached.md) | Your servers said reached, or not | done |
+| [0528](0528-server-people-shown-at-once.md) | A server's people shown at once | done |
+| [0533](0533-a-server-and-its-browsers-one-row.md) | A server and its browsers, one row among your devices | done; changed by [0550](0550-a-browser-named-in-its-vouch.md) |
+| [0536](0536-a-quiet-console.md) | A quiet console: a gone workspace let go, nothing found said as nothing | done |
+| [0539](0539-a-browser-on-a-server-says-what-is-sealed.md) | A browser on a server says what is sealed, and that it is not here | done |
+| [0583](0583-a-browser-opens-your-workspaces-itself.md) | A browser on a server opens your workspaces itself | replaced by [0702](0702-one-holder-and-devices.md) |
+| [0587](0587-a-credential-copied-to-a-seat-from-your-computers.md) | A credential copied to a seat from your computers | replaced by [0702](0702-one-holder-and-devices.md) |
+| [0633](0633-the-servers-own-code-out-of-the-hub.md) | The server's own code out of the hub, and the command line out of the host | done |
+| [0638](0638-a-servers-settings-from-the-app.md) | A server's settings from the app: shown to its owner and admins, changed by its owner, the command line winning | done |
+| [0642](0642-people-added-by-a-servers-owner.md) | People added by a server's owner, and mail whose links open Kuraa filled in | done; changed by [0643](0643-passkeys-not-passwords.md) |
+| [0645](0645-a-servers-name-follows-the-server.md) | A paired server's name follows the server | done |
+| [0647](0647-your-servers-as-people-are-listed.md) | Your servers listed as a workspace's people are, each opening a view of its own | done |
+| [0649](0649-a-seat-keeps-your-workspaces-listed.md) | A seat keeps your workspaces listed | done |
+| [0661](0661-what-a-seat-writes-said-by-your-computers.md) | What a seat writes, said by your computers | done; changed by [0673](0673-every-setting-said-by-you.md) |
+| [0697](0697-a-server-keeps-its-accounts-workspaces.md) | A server keeps the workspaces of the people whose identities it keeps | done |
+| [0698](0698-workspaces-a-server-gives.md) | Workspaces a server gives the people whose identities it keeps | done |
+| [0699](0699-what-a-server-sets-for-its-people.md) | What a server sets for the people whose identities it keeps | done |
+
+## Components and the core
+
+Everything past the core is a component. Each is sealed and reaches the app only through versioned points named in its
+manifest: contribution points it gives to, and service points it calls. There is one kit for each part of Kuraa. A
+point's old majors are still served through translations, and `pnpm compat` refuses a release that breaks one. A
+feature's scope (person, workspace or device) follows from who would notice it. Most features are a person's: their
+switch is their default, with exceptions for a workspace or a device. Settings › Components lists features in tabs by
+level, grouped by category. Shapes say what a kind of document must hold, and templates begin drafts of them. What is
+true now: [Making components](../wiki/Making-components.md). Start with
+[0418](0418-the-core-the-shell-and-surfaces.md), [0426](0426-every-component-sealed.md),
+[0468](0468-points-of-two-kinds-contributed-to-and-called.md),
+[0434](0434-feature-kit-split-by-part-old-majors-served.md), [0592](0592-components-say-where-they-are-relevant.md)
+and [0586](0586-shapes.md).
+
+| # | Decision | Where it stands |
+|---|---|---|
+| [0006](0006-client-shells.md) | How the shells load the client | done |
+| [0009](0009-shell-boundary.md) | The shell boundary, and `pnpm dev` | done |
+| [0016](0016-vue-client.md) | The client's components are Vue | done |
+| [0017](0017-components-panel.md) | The Components panel | replaced by [0064](0064-four-kinds-of-settings.md) |
+| [0020](0020-components.md) | Components | done |
+| [0083](0083-host-components-by-kind.md) | Settings › Host: its components by kind, its own settings apart | done; changed by [0084](0084-components-under-host.md), [0201](0201-settings-the-hosts-the-workspaces-and-yours.md) |
+| [0084](0084-components-under-host.md) | Components, a section of their own, under Host | done; changed by [0201](0201-settings-the-hosts-the-workspaces-and-yours.md) |
+| [0087](0087-navigation-is-made-of-components.md) | Navigation is made of components (proposed) | done; changed by [0176](0176-the-sidebars-strip-of-views.md), [0417](0417-feature-5-shell-and-surfaces.md), [0424](0424-the-sidebar-a-component-its-point-the-shells.md), [0516](0516-add-a-workspace-an-action.md) |
+| [0089](0089-preview-search-and-outline-are-components.md) | Preview, Search and the Outline are components | done; changed by [0156](0156-the-sidebars-header.md) |
+| [0091](0091-the-feature-runtime-commands-and-places.md) | The features' runtime, commands, places and services | done |
+| [0095](0095-components-in-one-table.md) | Components in one table: Host, Workspace, You | replaced by [0201](0201-settings-the-hosts-the-workspaces-and-yours.md) |
+| [0104](0104-components-a-tab-for-each-kind.md) | Components: a tab for each kind | replaced by [0201](0201-settings-the-hosts-the-workspaces-and-yours.md) |
+| [0105](0105-components-columns-by-role.md) | Components: the columns a kind is switched at, as you switch it | replaced by [0201](0201-settings-the-hosts-the-workspaces-and-yours.md) |
+| [0146](0146-components-own-extension-points.md) | Components' own extension points | in progress; changed by [0403](0403-one-manifest-versioned-points.md), [0417](0417-feature-5-shell-and-surfaces.md) |
+| [0162](0162-the-hosts-checks-and-small-parts-from-libraries.md) | The host's checks, and small parts, from libraries | done |
+| [0196](0196-components-from-elsewhere.md) | Components from elsewhere | in progress; changed by [0326](0326-run-4-a-version-for-each-kind.md), [0331](0331-format-3-the-drawing-checker-the-cores.md), [0334](0334-the-pdf-viewer-the-pdf-formats.md), [0403](0403-one-manifest-versioned-points.md), [0417](0417-feature-5-shell-and-surfaces.md), [0492](0492-smaller-downloads.md) |
+| [0204](0204-a-change-feed-for-every-page.md) | A change feed for every page | done |
+| [0211](0211-templates.md) | Templates | in progress |
+| [0218](0218-search-properties-from-other-components.md) | Search's properties from other components | done |
+| [0223](0223-the-shell-is-what-it-is-made-from.md) | The shell is what it is made from | done; changed by [0226](0226-what-the-audit-found-next.md) |
+| [0242](0242-what-leaves-the-core-for-components.md) | What leaves the core for components | done |
+| [0245](0245-new-majors-of-the-contracts.md) | New majors of the contracts: run 2.0, feature 3.0, format 2.0 | done |
+| [0269](0269-languages-as-components.md) | Languages as components | in progress |
+| [0298](0298-what-the-contracts-gain-so-features-leave-the-core.md) | What the contracts gain so that features leave the core | in progress; changed by [0427](0427-run-kits-kinds-become-brokers-points.md), [0428](0428-format-4-a-formats-meaning-the-editors-look.md) |
+| [0305](0305-a-components-word-to-every-page.md) | A component's word to every page | done |
+| [0311](0311-small-moves-out-of-the-core.md) | Small moves out of the core | done |
+| [0319](0319-device-data.md) | Device data: each device's own, shared, for any component | done |
+| [0325](0325-what-the-core-still-read-as-markdown-or-git.md) | What the core still read as Markdown, or as git's words | done |
+| [0333](0333-manifests-for-kuraas-own-components.md) | Manifests for Kuraa's own components | done |
+| [0338](0338-one-way-to-write-a-file-whole.md) | One way to write a file whole | done |
+| [0344](0344-published-json-schemas.md) | What a component's author writes, checked by zod and published as JSON Schema | done |
+| [0403](0403-one-manifest-versioned-points.md) | A component said by its manifest alone; everything it meets a point with a version | done; changed by [0427](0427-run-kits-kinds-become-brokers-points.md), [0434](0434-feature-kit-split-by-part-old-majors-served.md) |
+| [0417](0417-feature-5-shell-and-surfaces.md) | Feature 5.0: the feature contract on the shell and its surfaces | done; changed by [0424](0424-the-sidebar-a-component-its-point-the-shells.md), [0427](0427-run-kits-kinds-become-brokers-points.md), [0434](0434-feature-kit-split-by-part-old-majors-served.md), [0548](0548-a-device-lists-what-it-can-run.md), [0592](0592-components-say-where-they-are-relevant.md) |
+| [0418](0418-the-core-the-shell-and-surfaces.md) | How Kuraa is built: the core's fundamentals, its hooks, the shell and its surfaces | done |
+| [0423](0423-the-editor-a-component-its-contract-apart.md) | The editor a component of its own, its contract apart | done; changed by [0627](0627-the-session-engine-neutral.md) |
+| [0424](0424-the-sidebar-a-component-its-point-the-shells.md) | The sidebar a component like any other, its point the shell's | done |
+| [0426](0426-every-component-sealed.md) | Every component sealed, reaching the app only through hooks | done; changed by [0434](0434-feature-kit-split-by-part-old-majors-served.md), [0523](0523-katex-scoped-as-the-page-is-built.md) |
+| [0427](0427-run-kits-kinds-become-brokers-points.md) | Run-kit's kinds become their brokers' points | done; changed by [0428](0428-format-4-a-formats-meaning-the-editors-look.md), [0585](0585-components-listed-by-what-they-are.md) |
+| [0434](0434-feature-kit-split-by-part-old-majors-served.md) | feature-kit split by part; a point's majors side by side, and old majors served | done |
+| [0468](0468-points-of-two-kinds-contributed-to-and-called.md) | Points of two kinds: contribution points and service points | done |
+| [0474](0474-what-the-core-still-held-of-components.md) | What the core still held of components, after 0426 | done |
+| [0486](0486-component-choices-default-or-this-device.md) | Your component choices: Default or This device, beside each kind in Components | done; changed by [0657](0657-a-persons-feature-set-otherwise-on-its-page.md) |
+| [0524](0524-components-read-the-host-through-the-pages-cache.md) | Components read the host through the page's cache | done |
+| [0585](0585-components-listed-by-what-they-are.md) | Components listed by what they are, not by who decides | done; changed by [0592](0592-components-say-where-they-are-relevant.md) |
+| [0586](0586-shapes.md) | Shapes: what a kind of document must hold, said over what its parts mean | done; changed by [0594](0594-a-documents-kind-under-its-title.md) |
+| [0591](0591-templates-and-shapes-joined.md) | Templates and shapes joined: a draft begun from its shape, a shape chosen as a template is, templates set aside | done |
+| [0592](0592-components-say-where-they-are-relevant.md) | Components say where they are relevant, and to whom | done; changed by [0614](0614-components-in-tabs-by-level.md), [0657](0657-a-persons-feature-set-otherwise-on-its-page.md) |
+| [0594](0594-a-documents-kind-under-its-title.md) | A document's kind under its title, changed there; no count of what to put right | done |
+| [0610](0610-components-list-in-cards-and-groups.md) | Settings › Components in cards, every part grouped | done; changed by [0614](0614-components-in-tabs-by-level.md) |
+| [0614](0614-components-in-tabs-by-level.md) | Settings › Components in tabs by level, each group a card | done |
+| [0619](0619-the-apps-own-files-said-once.md) | The app's own files said once | done |
+| [0625](0625-downloads-a-service-of-their-own.md) | Downloads, a service of their own | done |
+| [0627](0627-the-session-engine-neutral.md) | The session engine-neutral: ProseMirror's binding its own, runs the run broker's words | done |
+| [0628](0628-notifications-no-longer-named-by-the-core.md) | Notifications no longer named by the core | done |
+| [0629](0629-the-persons-workspaces-a-service.md) | The person's workspaces, a service | done |
+| [0630](0630-the-kernels-entry-what-two-devices-agree-on.md) | The kernel's entry: what two devices must agree on | done |
+| [0631](0631-the-shells-leftovers-the-desktops-policy-and-its-bridge.md) | The shell's leftovers, the desktop's policy by its host, and its bridge | done |
+| [0632](0632-the-workspaces-files-a-port-of-their-own.md) | The workspace's files, a port of their own | done |
+| [0635](0635-the-windows-shared-state-shellstate.md) | The window's shared state, `ShellState`, taken by composables one at a time | in progress |
+| [0657](0657-a-persons-feature-set-otherwise-on-its-page.md) | A person's feature set otherwise on its page; Settings' explanations behind (?) | done |
+| [0669](0669-your-component-settings-set-otherwise.md) | A component's settings for you set otherwise in a workspace or on this device | done |
+
+## The desktop and phone apps
+
+The desktop app on Tauri, the iPhone app, Bare on phones, the menu bar, and updates. What is true now:
+[The desktop app](../wiki/Desktop-app.md).
+
+| # | Decision | Where it stands |
+|---|---|---|
+| [0047](0047-browser-equals-desktop.md) | The browser is the desktop app's equal | done |
+| [0051](0051-the-app-updates-itself.md) | The desktop app updates itself from signed releases; devices say which protocol they speak | done; changed by [0140](0140-the-tauri-app-is-the-desktop-app.md), [0261](0261-release-notes-written-before-releasing.md), [0296](0296-an-update-catches-up.md) |
+| [0127](0127-a-tauri-shell.md) | A Tauri shell | done; changed by [0135](0135-a-smaller-desktop-download.md), [0288](0288-the-desktop-app-brings-no-git-program.md), [0296](0296-an-update-catches-up.md) |
+| [0131](0131-closing-says-so.md) | Closing says so, and waits less | done; changed by [0244](0244-kept-in-the-menu-bar.md) |
+| [0135](0135-a-smaller-desktop-download.md) | A smaller desktop download: pandoc and Typst when first needed, and a Node of our own | done |
+| [0140](0140-the-tauri-app-is-the-desktop-app.md) | The Tauri app is the desktop app, and installed copies of the Electron app become it | done |
+| [0143](0143-an-updates-release-notes.md) | An update's release notes | done; changed by [0262](0262-release-notes-shown-in-the-app.md) |
+| [0145](0145-code-only-updates.md) | Code-only updates | done; changed by [0280](0280-a-smaller-code-update-and-a-steadier-shell.md), [0296](0296-an-update-catches-up.md), [0624](0624-the-device-apps-glue-said-once.md) |
+| [0155](0155-each-device-says-its-release.md) | Each device says its release | done |
+| [0221](0221-a-host-on-phones.md) | A host on phones | in progress |
+| [0244](0244-kept-in-the-menu-bar.md) | Kept in the menu bar | done |
+| [0262](0262-release-notes-shown-in-the-app.md) | Release notes shown in the app | done; changed by [0296](0296-an-update-catches-up.md) |
+| [0275](0275-kuraa-on-ios-a-first-app.md) | Kuraa on iOS, a first app | done |
+| [0280](0280-a-smaller-code-update-and-a-steadier-shell.md) | A smaller code update and a steadier shell | done |
+| [0291](0291-kuraa-on-an-iphone-and-in-testflight.md) | Kuraa on an iPhone, and in TestFlight | done; changed by [0360](0360-every-transport-let-go-in-the-background.md) |
+| [0293](0293-an-update-that-leaves-a-server-behind.md) | The app warns before an update that leaves a server behind | done |
+| [0294](0294-the-page-at-a-phones-width.md) | The page at a phone's width | done |
+| [0296](0296-an-update-catches-up.md) | An update catches up, and shows every release's notes | done |
+| [0321](0321-the-hosts-node-only-edges-named.md) | The host's Node-only edges, named | done |
+| [0323](0323-the-host-on-bare-measured.md) | The host on Bare, measured against Node | done |
+| [0324](0324-what-apple-grants-on-request.md) | What Apple grants on request: multicast and the device's name | done |
+| [0349](0349-what-a-sweep-at-a-phones-width-found.md) | What a sweep at a phone's width found | done |
+| [0358](0358-where-bares-time-goes.md) | Where Bare's time goes, and what the desktop's move would take | done |
+| [0360](0360-every-transport-let-go-in-the-background.md) | Every transport let go of in the background | done |
+| [0364](0364-a-host-half-loaded-under-bare.md) | A component's host half loaded under Bare | done |
+| [0365](0365-brotli-under-bare.md) | Brotli under Bare | done |
+| [0366](0366-programs-under-bare-on-a-computer.md) | Programs started under Bare on a computer | done |
+| [0367](0367-kokoro-under-bare.md) | Kokoro's voices under Bare | done |
+| [0368](0368-work-sent-to-a-device-that-can-do-it.md) | Work sent to a device that can do it | done |
+| [0369](0369-what-the-platform-offers.md) | What the platform offers, through one interface | done; changed by [0403](0403-one-manifest-versioned-points.md), [0417](0417-feature-5-shell-and-surfaces.md), [0444](0444-cmd-w-closes-the-tab.md), [0487](0487-file-add-a-workspace.md), [0488](0488-document-menu-always-there.md), [0548](0548-a-device-lists-what-it-can-run.md) |
+| [0370](0370-bare-made-quicker.md) | Bare made quicker where it was slower | done |
+| [0389](0389-saving-battery-and-data.md) | Saving the device's battery and data | done |
+| [0391](0391-the-platform-for-the-host.md) | The platform for the host: notifications, Shortcuts, search, a key store | done; changed by [0651](0651-sync-noticed-again-once-back-online.md), [0666](0666-the-light-says-how-it-syncs.md) |
+| [0398](0398-edit-undo-in-the-menu-bar.md) | Edit › Undo in the menu bar | done; changed by [0405](0405-a-theme-saved-as-it-changes.md) |
+| [0399](0399-the-ios-app-on-tauri.md) | The iOS app on Tauri | in progress |
+| [0401](0401-memory-let-go-large-files-wait-for-libgit2.md) | Memory let go of when it runs short; large files fetched on demand wait for libgit2 | done |
+| [0412](0412-closing-shows-it-is-at-work.md) | Closing shows it is at work | done |
+| [0446](0446-two-crashes-of-2026-12-06.md) | Two crashes of 2026-12-06: libgit2's repository opened again, and downloads asked after | done |
+| [0488](0488-document-menu-always-there.md) | The Document menu always in the menu bar | done |
+| [0492](0492-smaller-downloads.md) | Smaller downloads: a server for each platform, no source map, Mermaid fetched | done |
+| [0601](0601-a-notes-app-on-kuraas-sync.md) | A notes app on Kuraa's sync | in progress |
+| [0624](0624-the-device-apps-glue-said-once.md) | The device apps' glue said once | done |
+| [0644](0644-older-kuraa-says-the-data-is-newer.md) | An older Kuraa says the data is newer, and finds its update | done |
+| [0679](0679-a-phones-frictions.md) | A phone's frictions | done |
+
+## How Kuraa is made
+
+Checks and tests, CI, releases, the repository's ways of working, and the reviews of the code. What is true now:
+[Developing Kuraa](../wiki/Development.md) and [Releasing](../wiki/Releasing.md).
+
+| # | Decision | Where it stands |
+|---|---|---|
+| [0001](0001-node-only-typecheck.md) | One TypeScript config, source exports | done |
+| [0004](0004-oracle-known-differences.md) | Oracle: known differences | done |
+| [0005](0005-fuzz-normalisation.md) | What the fuzz test treats as equal | done |
+| [0071](0071-network-review.md) | What a review of the network found, and what changed | done; changed by [0072](0072-ranks-devices-and-changes-not-kept.md), [0615](0615-frames-under-the-connections-limit-and-before-hello.md) |
+| [0075](0075-review-fixes.md) | What a review of security, the network and the data found, and what changed | done; changed by [0136](0136-what-a-review-of-the-whole-application-found.md) |
+| [0122](0122-every-browser-engine.md) | The web client in every browser engine | done; changed by [0160](0160-dialogs-menus-and-find-from-libraries.md) |
+| [0136](0136-what-a-review-of-the-whole-application-found.md) | What a review of the whole application found, and what changed | in progress; changed by [0479](0479-several-people-signed-in-at-once.md), [0517](0517-the-secret-by-the-order.md), [0531](0531-a-tab-asks-while-a-workspace-opens.md), [0615](0615-frames-under-the-connections-limit-and-before-hello.md), [0653](0653-typed-in-as-it-opens.md), [0654](0654-a-link-shown-from-the-device-that-holds-it.md), [0674](0674-a-hello-names-its-workspace-only-to-its-own.md) |
+| [0137](0137-before-a-public-release.md) | Before a public release | in progress |
+| [0188](0188-flaky-tests.md) | Tests that fail once and pass the next time | done |
+| [0189](0189-what-a-review-of-the-components-found.md) | What a review of the components found, and what changed | done |
+| [0193](0193-tests-for-the-change.md) | Tests for the change, the whole suite on CI | done; changed by [0238](0238-tests-for-real-questions.md) |
+| [0225](0225-what-an-audit-of-the-core-found.md) | What an audit of the core found, and what changed first | in progress |
+| [0226](0226-what-the-audit-found-next.md) | What the audit of the core found next, and what changed | done |
+| [0228](0228-against-a-main-that-moves.md) | Merging and releasing against a main that moves | done; changed by [0261](0261-release-notes-written-before-releasing.md), [0272](0272-every-release-from-its-candidate.md), [0470](0470-ci-between-releases-and-one-way-to-release.md) |
+| [0231](0231-the-whole-suite-is-ci-s.md) | The whole suite is CI's, before a merge too | done; changed by [0238](0238-tests-for-real-questions.md) |
+| [0237](0237-a-candidate-fixed-out-of-line.md) | A release candidate fixed out of line | done; changed by [0272](0272-every-release-from-its-candidate.md) |
+| [0238](0238-tests-for-real-questions.md) | Cheap checks always, tests for real questions, CI the release's | done |
+| [0243](0243-the-audits-small-findings.md) | The audit's small findings, and what changed | done; changed by [0624](0624-the-device-apps-glue-said-once.md) |
+| [0249](0249-what-the-audit-leaves-open.md) | What the audit of the core leaves open | in progress |
+| [0261](0261-release-notes-written-before-releasing.md) | Release notes written before releasing | done; changed by [0262](0262-release-notes-shown-in-the-app.md) |
+| [0265](0265-the-host-under-bare-in-the-tests.md) | The host under Bare, in the tests | done |
+| [0272](0272-every-release-from-its-candidate.md) | Every release from its candidate branch | done; changed by [0341](0341-a-release-commit-checked-for-its-version.md), [0416](0416-a-release-starts-by-pushing-main.md) |
+| [0295](0295-ci-for-libgit2-before-its-pin.md) | CI for libgit2, before its pin and on every platform | done; changed by [0337](0337-libgit2-checks-by-the-pin-and-what-they-reach.md) |
+| [0308](0308-testflight-from-the-release.md) | TestFlight from the release | done |
+| [0335](0335-the-reviews-small-fixes.md) | The review's small fixes | done |
+| [0337](0337-libgit2-checks-by-the-pin-and-what-they-reach.md) | libgit2 in Check: the pinned build, and only where a push reaches its tests | done |
+| [0341](0341-a-release-commit-checked-for-its-version.md) | A release commit checked for its version; flaky tests said, and fixed by the release | done |
+| [0350](0350-the-reviews-library-rows-weighed.md) | The review's library rows, weighed | done |
+| [0408](0408-no-release-without-libgit2.md) | No release, and no host built, without libgit2 pinned | done |
+| [0416](0416-a-release-starts-by-pushing-main.md) | A release starts by pushing main | done |
+| [0425](0425-packages-named-kuraa-writer.md) | Kuraa's packages named @kuraa-writer | done |
+| [0452](0452-a-release-made-on-green.md) | A release made by GitHub once its candidate passes | done |
+| [0470](0470-ci-between-releases-and-one-way-to-release.md) | CI between releases on ci/main, made files checked by lint, one way to release | done; changed by [0478](0478-ci-on-main-pushed-by-the-owner.md) |
+| [0472](0472-stale-specs-checked-by-lint.md) | Browser specs checked by lint for names the app no longer has | done |
+| [0476](0476-a-release-ends-on-main.md) | A release ends on main | done |
+| [0478](0478-ci-on-main-pushed-by-the-owner.md) | CI on main, pushed by the owner | done |
+| [0497](0497-libraries-review-2026-12-08.md) | A library review of the core, 8 December 2026 | in progress; changed by [0512](0512-the-file-tree-on-reka-ui.md) |
+| [0575](0575-pnpm-dev-reads-the-keychain.md) | `pnpm dev` reads the Keychain | done |
+| [0580](0580-tests-leave-the-keychain-alone.md) | The tests leave your Keychain alone | done |
+| [0582](0582-pnpm-dev-reads-your-settings.md) | `pnpm dev` reads your settings | done |
+| [0613](0613-what-the-core-review-of-10-december-found.md) | What the core review of 10 December found | in progress |
+| [0636](0636-kuraa-notes-released-with-kuraa.md) | Kuraa Notes released with Kuraa, as a release of its own | done |
+| [0684](0684-ci-s-longest-jobs-in-parts.md) | CI's longest jobs in parts | done |
+| [0703](0703-the-decisions-index-made-from-the-records.md) | The decisions index, made from the records | done |
+
+## Open
+
+Records proposed, decided or in progress, and not replaced, in every area.
+
+| # | Decision | Where it stands |
+|---|---|---|
+| [0073](0073-encrypted-spaces.md) | Sealed spaces: kept and passed on by devices that cannot read them (proposed) | proposed |
+| [0082](0082-annotations.md) | Annotations: coding and comments, kept beside the documents, as a feature (proposed) | in progress; changed by [0299](0299-comments-and-coding-on-one-base.md) |
+| [0099](0099-servers.md) | Servers: always-on devices with no person | in progress; changed by [0110](0110-the-owner-reads-everything.md), [0507](0507-add-a-server-one-dialog.md), [0518](0518-a-join-copied-from-another.md) |
+| [0136](0136-what-a-review-of-the-whole-application-found.md) | What a review of the whole application found, and what changed | in progress; changed by [0479](0479-several-people-signed-in-at-once.md), [0517](0517-the-secret-by-the-order.md), [0531](0531-a-tab-asks-while-a-workspace-opens.md), [0615](0615-frames-under-the-connections-limit-and-before-hello.md), [0653](0653-typed-in-as-it-opens.md), [0654](0654-a-link-shown-from-the-device-that-holds-it.md), [0674](0674-a-hello-names-its-workspace-only-to-its-own.md) |
+| [0137](0137-before-a-public-release.md) | Before a public release | in progress |
+| [0146](0146-components-own-extension-points.md) | Components' own extension points | in progress; changed by [0403](0403-one-manifest-versioned-points.md), [0417](0417-feature-5-shell-and-surfaces.md) |
+| [0170](0170-signing-in-to-a-server-from-a-browser.md) | Signing in to a server from a browser | in progress; changed by [0226](0226-what-the-audit-found-next.md), [0382](0382-a-seat-keeps-its-persons-backup.md), [0611](0611-server-held-identities.md), [0702](0702-one-holder-and-devices.md) |
+| [0196](0196-components-from-elsewhere.md) | Components from elsewhere | in progress; changed by [0326](0326-run-4-a-version-for-each-kind.md), [0331](0331-format-3-the-drawing-checker-the-cores.md), [0334](0334-the-pdf-viewer-the-pdf-formats.md), [0403](0403-one-manifest-versioned-points.md), [0417](0417-feature-5-shell-and-surfaces.md), [0492](0492-smaller-downloads.md) |
+| [0201](0201-settings-the-hosts-the-workspaces-and-yours.md) | Settings: the host's, the workspace's and yours, overridden on a device | in progress; changed by [0241](0241-set-differently-on-this-device.md), [0486](0486-component-choices-default-or-this-device.md), [0585](0585-components-listed-by-what-they-are.md) |
+| [0205](0205-your-settings-kept-in-step.md) | Your settings kept in step: a workspace of your own | in progress; changed by [0379](0379-folds-follow-you.md), [0582](0582-pnpm-dev-reads-your-settings.md), [0673](0673-every-setting-said-by-you.md) |
+| [0207](0207-metadata-across-formats-and-kuraas-own-fields.md) | Metadata across formats, and Kuraa's own fields named `kuraa-` | in progress |
+| [0211](0211-templates.md) | Templates | in progress |
+| [0221](0221-a-host-on-phones.md) | A host on phones | in progress |
+| [0225](0225-what-an-audit-of-the-core-found.md) | What an audit of the core found, and what changed first | in progress |
+| [0248](0248-libgit2-the-core-git-beside-it-on-servers.md) | libgit2 the host's git everywhere; the git program beside it on servers | decided |
+| [0249](0249-what-the-audit-leaves-open.md) | What the audit of the core leaves open | in progress |
+| [0254](0254-read-aloud-and-voices.md) | Read aloud, and voices as a kind of component | in progress; changed by [0271](0271-onnx-runtime-fetched-with-kokoro.md) |
+| [0268](0268-pages-published-from-a-server.md) | Pages published from a server, for anyone with the link | in progress |
+| [0269](0269-languages-as-components.md) | Languages as components | in progress |
+| [0274](0274-typography-for-writing.md) | Typography for writing | in progress; changed by [0302](0302-light-or-dark-chosen-fonts-the-themes.md), [0420](0420-lines-broken-simply.md), [0450](0450-no-hyphenation-on-screen.md), [0558](0558-a-page-for-writing.md) |
+| [0286](0286-kuraa-serving-clones.md) | Kuraa serving clones without the git program | proposed |
+| [0298](0298-what-the-contracts-gain-so-features-leave-the-core.md) | What the contracts gain so that features leave the core | in progress; changed by [0427](0427-run-kits-kinds-become-brokers-points.md), [0428](0428-format-4-a-formats-meaning-the-editors-look.md) |
+| [0299](0299-comments-and-coding-on-one-base.md) | Comments and coding: two components on one annotations base | in progress |
+| [0399](0399-the-ios-app-on-tauri.md) | The iOS app on Tauri | in progress |
+| [0402](0402-signing-out-of-a-device.md) | Signing out of a device, and several people on one | in progress; changed by [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0479](0479-several-people-signed-in-at-once.md), [0637](0637-someone-new-starts-afresh.md) |
+| [0415](0415-documents-imported-from-another-workspace.md) | Documents imported from another workspace | in progress |
+| [0429](0429-yours-beside-the-workspaces.md) | Yours beside the workspaces: the Library and Devices are the person's places | in progress; changed by [0605](0605-into-keeps-what-you-read.md) |
+| [0432](0432-published-pages-passwords-by-opaque-weighed.md) | Published pages' passwords by OPAQUE, weighed | proposed |
+| [0460](0460-epubs-a-format-shown-as-it-is.md) | EPUBs: a format shown as it is, read as a book | in progress |
+| [0465](0465-a-tablets-folder-linked-whole.md) | A tablet's folder linked whole, or the whole tablet | in progress |
+| [0479](0479-several-people-signed-in-at-once.md) | Several people signed in at once on one device | in progress; changed by [0500](0500-people-out-of-the-workspace-picker.md), [0554](0554-the-accounts-menu.md), [0637](0637-someone-new-starts-afresh.md), [0675](0675-someone-new-closed-is-gone.md), [0690](0690-people-on-a-device-not-in-settings.md) |
+| [0497](0497-libraries-review-2026-12-08.md) | A library review of the core, 8 December 2026 | in progress; changed by [0512](0512-the-file-tree-on-reka-ui.md) |
+| [0511](0511-coding-pdfs.md) | Coding PDFs | in progress |
+| [0570](0570-kuraa-khaani.md) | Kuraa Khaani: a research method's six kinds of writing, and its dashboard | in progress; changed by [0597](0597-khaani-type.md), [0599](0599-khaani-keeps-each-kind-in-its-folder.md), [0606](0606-khaani-dashboard-pared-back.md) |
+| [0601](0601-a-notes-app-on-kuraas-sync.md) | A notes app on Kuraa's sync | in progress |
+| [0613](0613-what-the-core-review-of-10-december-found.md) | What the core review of 10 December found | in progress |
+| [0635](0635-the-windows-shared-state-shellstate.md) | The window's shared state, `ShellState`, taken by composables one at a time | in progress |
+| [0696](0696-a-copied-folder-is-not-that-device.md) | A copied folder is not that device | in progress |
 | # | Decision |
 |---|----------|
 | [0001](0001-node-only-typecheck.md) | One root TypeScript config; packages export their TypeScript source |

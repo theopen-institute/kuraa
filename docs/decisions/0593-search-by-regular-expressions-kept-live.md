@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0593 · Search by regular expressions, and what it finds kept live
 
 Adds to [0154](0154-search-by-words.md) and [0042](0042-search.md), each of which listed regular expressions under *Not

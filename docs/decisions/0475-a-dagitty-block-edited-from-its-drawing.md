@@ -1,3 +1,7 @@
+---
+status: done
+area: editor
+---
 # 0475 · A DAGitty block, changed in its drawing
 
 Adds a block renderer beside Mermaid's ([0196](0196-components-from-elsewhere.md) step 12), the first whose library

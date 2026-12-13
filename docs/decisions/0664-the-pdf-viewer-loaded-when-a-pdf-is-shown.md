@@ -1,3 +1,7 @@
+---
+status: done
+area: formats
+---
 # 0664 · The PDF viewer loaded when a PDF is shown
 
 > Interprets [0428](0428-format-4-a-formats-meaning-the-editors-look.md) §5 (a format's look, its `styles`) for the PDF

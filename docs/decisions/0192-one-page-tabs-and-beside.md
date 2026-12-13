@@ -1,4 +1,13 @@
+---
+status: done
+area: interface
+changes: [0065, 0094, 0147, 0150, 0178, 0184, 0185]
+---
 # 0192 · One page, tabs by ⌘, two side by side, and each command where it belongs
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0489](0489-panes-of-any-shape.md).
+<!-- /made -->
 
 **Status: built** (its two side by side and ⌘' opening or closing the pane beside revised by
 [0489](0489-panes-of-any-shape.md): panes of any shape, ⌘' and ⇧⌘' splits, a grip to move a pane). Revises [0178](0178-panes-and-tabs.md) and [0184](0184-tabs-only-when-there-are-several.md)

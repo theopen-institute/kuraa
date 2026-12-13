@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0312 · Move to…
 
 The next part of [0221](0221-a-host-on-phones.md)'s step 6, after [0309](0309-a-long-press-for-a-right-click.md): **Move

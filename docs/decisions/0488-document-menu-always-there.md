@@ -1,3 +1,8 @@
+---
+status: done
+area: apps
+changes: [0369]
+---
 # 0488 · The Document menu always in the menu bar
 
 **Status: asked for by the owner (2026-12-08); built.** It changes how the System menu bar component puts Kuraa's

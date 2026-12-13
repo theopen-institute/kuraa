@@ -1,3 +1,8 @@
+---
+status: done
+area: servers
+changes: [0451]
+---
 # 0528 · A server's people shown at once
 
 > Asked by the owner (2026-12-08): *"Clicking the "People" button under server management (in "You" settings) is

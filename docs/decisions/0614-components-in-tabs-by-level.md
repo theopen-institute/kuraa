@@ -1,3 +1,8 @@
+---
+status: done
+area: components
+changes: [0592, 0610]
+---
 # 0614 · Settings › Components in tabs by level, each group a card
 
 > Asked by the owner (2026-12-10): *"The components settings are still a mess. Let's go back to You, Workspace, and

@@ -1,4 +1,12 @@
+---
+status: done
+area: people
+---
 # 0576 · This device's keys in the key store
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0660](0660-the-settings-key-kept.md).
+<!-- /made -->
 
 Builds what [0454](0454-one-place-holds-your-identity.md) left in its step 4 (*"Not yet: signing and device keys in the
 store"*): *"Signing keys and device keys may stay in files where there is no key store… Where there is a key store, they

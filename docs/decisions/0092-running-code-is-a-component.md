@@ -1,3 +1,7 @@
+---
+status: done
+area: run
+---
 # 0092 · Running code is a component
 
 > Moves the open document's code session out of the client's core, as

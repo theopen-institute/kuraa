@@ -1,4 +1,14 @@
+---
+status: done
+area: people
+changes: [0611, 0642]
+replaces: [0455, 0620]
+---
 # 0643 · Passkeys, not passwords: an account approved on its server's page; no vaults
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0694](0694-six-digit-codes.md) and [0702](0702-one-holder-and-devices.md).
+<!-- /made -->
 
 > Changes [0611](0611-server-held-identities.md)'s accounts (no password: a passkey, used on the server's page) and
 > [0642](0642-people-added-by-a-servers-owner.md)'s mail (an invitation makes the account on the page; a passcode's

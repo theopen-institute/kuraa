@@ -1,3 +1,7 @@
+---
+status: done
+area: run
+---
 # 0081 · What an output was made from
 
 > Adds to [0041](0041-rendering.md) (renders), [0024](0024-out-of-date-outputs.md) and

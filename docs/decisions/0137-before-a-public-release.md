@@ -1,3 +1,7 @@
+---
+status: in progress
+area: process
+---
 # 0137 · Before a public release
 
 > Keeps a list. Nothing here changes how the app works yet.

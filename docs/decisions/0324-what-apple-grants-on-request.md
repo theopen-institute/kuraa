@@ -1,3 +1,7 @@
+---
+status: done
+area: apps
+---
 # 0324 · What Apple grants on request: multicast and the device's name
 
 [0221](0221-a-host-on-phones.md)'s step 8 left two things to Apple, each an entitlement it grants an app only once

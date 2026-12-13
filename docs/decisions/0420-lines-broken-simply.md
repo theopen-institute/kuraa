@@ -1,4 +1,13 @@
+---
+status: done
+area: editor
+changes: [0274]
+---
 # 0420 · Lines broken simply
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0450](0450-no-hyphenation-on-screen.md).
+<!-- /made -->
 
 > Changes [0274](0274-typography-for-writing.md) (typography for writing), step 3's *Lines evened*.
 

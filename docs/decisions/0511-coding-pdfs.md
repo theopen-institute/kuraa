@@ -1,3 +1,7 @@
+---
+status: in progress
+area: research
+---
 # 0511 · Coding PDFs
 
 > Asked by the owner (2026-12-08): *"what would it take to let the coding component do full-featured coding on pdfs

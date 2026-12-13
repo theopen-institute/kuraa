@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0552 · Another workspace opened from Settings, Settings staying open
 
 > Asked by the owner (2026-12-08): *"I want to be able to change the current workspace (maybe with the hotkey) while in

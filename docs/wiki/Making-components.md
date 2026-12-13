@@ -597,7 +597,10 @@ your copy of the workspace wrong or incomplete?*
   fields documents carry, links by id, annotations kept beside documents, a codebook). Everyone in the workspace has
   it or nobody does; whoever may change the workspace's settings switches it.
 - `"person"`, where nobody else would notice: a way of seeing or working with what is there (a view, a tool, a way of
-  writing). Each person switches it for themselves, in every workspace and with none open. Its host part may have a
+  writing). Each person switches it for themselves, in every workspace and with none open: that switch is their
+  default, and its page sets it otherwise for one workspace or on this device
+  ([0657](../decisions/0657-a-persons-feature-set-otherwise-on-its-page.md)); a server keeping someone's identity may
+  set it for them at first, or keep it on or off ([0699](../decisions/0699-what-a-server-sets-for-its-people.md)). Its host part may have a
   part for the open workspace (`workspace`: what it reads, its routes) and one for the person (`person`), but no
   `room` and no `companions`: what a workspace shares is the workspace's. It may have settings for a workspace too,
   where what it does keeps to something the workspace's (Running code's packages), though no workspace switches it.

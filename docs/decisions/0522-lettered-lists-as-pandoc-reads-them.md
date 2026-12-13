@@ -1,3 +1,7 @@
+---
+status: done
+area: editor
+---
 # 0522 · Lettered lists, as Pandoc reads them
 
 Adds to [0004](0004-oracle-known-differences.md) (what the parser reads that micromark does not) and

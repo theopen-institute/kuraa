@@ -1,4 +1,12 @@
+---
+status: done
+area: interface
+---
 # 0419 · An icon and a cover by chance
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0671](0671-no-cover-by-chance-from-the-workspace.md).
+<!-- /made -->
 
 > Extends [0413](0413-a-documents-icon.md) (a document's icon) and [0414](0414-header-art.md) (header art).
 

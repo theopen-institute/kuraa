@@ -1,3 +1,8 @@
+---
+status: done
+area: components
+changes: [0586]
+---
 # 0594 · A document's kind under its title, changed there; no count of what to put right
 
 Revises the line under a document's title of [0586](0586-shapes.md) §6, as Kuraa Khaani's documents

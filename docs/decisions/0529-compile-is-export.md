@@ -1,3 +1,7 @@
+---
+status: done
+area: render
+---
 # 0529 · Compile is Export
 
 > Asked by the owner (2026-12-08), of the workspace menu (▾ beside ＋): *"Is this really "compile"? Would "Export" be

@@ -1,4 +1,12 @@
+---
+status: done
+area: components
+---
 # 0586 · Shapes: what a kind of document must hold, said over what its parts mean
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0594](0594-a-documents-kind-under-its-title.md).
+<!-- /made -->
 
 Adds a layer between the formats and the components: **a shape**, data that says what a kind of document must
 hold (header fields of given types, parts in a given order, what each part may contain, fields in its body and parts

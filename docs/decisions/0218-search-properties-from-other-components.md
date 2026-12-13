@@ -1,3 +1,7 @@
+---
+status: done
+area: components
+---
 # 0218 · Search's properties from other components
 
 **Status: built.** Step 4 of [0203](0203-search-by-properties.md): Search offers an extension point,

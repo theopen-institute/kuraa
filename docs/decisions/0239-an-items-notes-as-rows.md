@@ -1,4 +1,13 @@
+---
+status: done
+area: research
+changes: [0177]
+---
 # 0239 · An item's notes as rows, and a new note started from its page
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0573](0573-no-link-to-a-zotero-note-in-the-document-menu.md).
+<!-- /made -->
 
 **Status: built.** On an item's page in the Library, and among a library's notes on their own in the
 sidebar, each note is a row like a file's: its title, then **Edit**, then **Link** and **Copy** (or,

@@ -1,4 +1,14 @@
+---
+status: done
+area: people
+changes: [0035]
+replaces: [0032, 0033]
+---
 # 0038 · Equal peers: every member has the same say
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Replaced by [0066](0066-permissions-without-a-centre.md). Changed by [0071](0071-network-review.md) and [0637](0637-someone-new-starts-afresh.md).
+<!-- /made -->
 
 Supersedes the trust model of 0032 (accepting work), 0033 (rules for documents) and the parts of
 0035 about rules. The trust model is to be redesigned from scratch; until then, it is as simple as

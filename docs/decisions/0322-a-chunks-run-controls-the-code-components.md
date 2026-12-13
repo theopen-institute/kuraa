@@ -1,3 +1,8 @@
+---
+status: done
+area: run
+changes: [0320]
+---
 # 0322 · A chunk's run controls, the code component's
 
 > Follows [0320](0320-behind-the-code-components.md), which it amends: the second review of the core (3 December 2026,

@@ -1,3 +1,8 @@
+---
+status: done
+area: apps
+changes: [0145, 0243]
+---
 # 0624 · The device apps' glue said once
 
 > Answers [0613](0613-what-the-core-review-of-10-december-found.md)'s 2G (the desktop's and the phone's entries, the

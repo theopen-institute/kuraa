@@ -1,4 +1,12 @@
+---
+status: done
+area: run
+---
 # 0320 · Whether a chunk is behind, the code component's
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0322](0322-a-chunks-run-controls-the-code-components.md).
+<!-- /made -->
 
 > Follows [0319](0319-device-data.md): the second review of the core (3 December 2026, kept outside the repository),
 > its section 2 ("code chunks' behind logic … to `@kuraa/code`"). Interprets [0092](0092-running-code-is-a-component.md)

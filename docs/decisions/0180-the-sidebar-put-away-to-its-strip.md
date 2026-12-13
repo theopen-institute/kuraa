@@ -1,4 +1,13 @@
+---
+status: done
+area: interface
+changes: [0168, 0176]
+---
 # 0180 · The sidebar put away to its strip
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Replaced by [0190](0190-the-sidebar-without-its-strip.md). Changed by [0187](0187-the-workspaces-tile.md).
+<!-- /made -->
 
 **Status: superseded by [0190](0190-the-sidebar-without-its-strip.md)** (no strip: put away, the sidebar is gone, and the core's quiet button at the window's lower left brings it back; `FeatureLayout.narrow` stays in the contract). **Before that, built; the light above the strip revised by
 [0187](0187-the-workspaces-tile.md) (the workspace's tile, a new document when clicked).** Put away, the sidebar is no longer gone: its strip of icons stays down the left

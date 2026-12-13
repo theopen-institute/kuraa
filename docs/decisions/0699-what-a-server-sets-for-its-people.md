@@ -1,3 +1,7 @@
+---
+status: done
+area: servers
+---
 # 0699 · What a server sets for the people whose identities it keeps
 
 > The third step of [0697](0697-a-server-keeps-its-accounts-workspaces.md)'s *Where this leads*. Builds on

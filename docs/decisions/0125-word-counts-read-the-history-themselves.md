@@ -1,3 +1,7 @@
+---
+status: done
+area: editor
+---
 # 0125 · Word counts read the history themselves
 
 The third step of the review of the core ([0123](0123-what-a-document-is-its-type-says.md),

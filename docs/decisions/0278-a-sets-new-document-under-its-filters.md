@@ -1,4 +1,13 @@
+---
+status: done
+area: interface
+changes: [0142]
+---
 # 0278 · A set's new document under its filters; its columns and defaults
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0388](0388-new-documents-at-a-sets-foot.md).
+<!-- /made -->
 
 **Status: built.** Four changes to a document set's list ([0142](0142-document-sets.md)): a document
 added while filters are on is given what they set, each property's column is as wide as it needs, the

@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0700 · A workspace's history beside its folder, not in it
 
 > Follows [0696](0696-a-copied-folder-is-not-that-device.md), whose step 2 (the device key in the key store) this sets

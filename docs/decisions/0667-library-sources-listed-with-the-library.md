@@ -1,3 +1,7 @@
+---
+status: done
+area: research
+---
 # 0667 · Library sources listed with the Library
 
 > Interprets [0585](0585-components-listed-by-what-they-are.md) step 1 (parts folded into what they serve) for a

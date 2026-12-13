@@ -1,4 +1,12 @@
+---
+status: done
+area: components
+---
 # 0423 · The editor a component of its own, its contract apart
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0627](0627-the-session-engine-neutral.md).
+<!-- /made -->
 
 **Status: decided (2026-12-06); built (the room the core's, the editor's other services, the shell's document tab and the open document, the code moved into `packages/text-editor`, and the editor sealed: below, "Step 1, as built" to "Step 5, as built").** The owner took every recommendation (the questions at the end), with
 one caveat on the third: *keep the possibility of other editors open*. So "the editor" is ProseMirror's text editor;

@@ -1,4 +1,13 @@
+---
+status: done
+area: sync
+changes: [0028, 0049]
+---
 # 0050 · Devices connect through each other's relays, on the local network, and on one DHT node per computer; links carry no secret, which is made anew on a removal; membership is what the records say
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0517](0517-the-secret-by-the-order.md), [0518](0518-a-join-copied-from-another.md), [0615](0615-frames-under-the-connections-limit-and-before-hello.md), [0659](0659-links-after-a-removal.md) and [0677](0677-a-device-key-of-the-week.md).
+<!-- /made -->
 
 > Changes [0028](0028-peers.md) (how devices find each other, what an invite link carries, how
 > membership travels) and [0049](0049-joining-on-slow-networks.md) (its **Not done**: a relay, one

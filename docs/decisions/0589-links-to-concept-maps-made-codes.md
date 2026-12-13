@@ -1,3 +1,7 @@
+---
+status: done
+area: research
+---
 # 0589 · A link to a concept map made a code, when its # is clicked
 
 > Asked by the owner (2026-12-10), of their Kuraa Khaani project (0570), after [0584](0584-tags-in-the-text-made-codes.md):

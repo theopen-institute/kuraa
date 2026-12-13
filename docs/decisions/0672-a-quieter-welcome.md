@@ -1,3 +1,8 @@
+---
+status: done
+area: people
+changes: [0640]
+---
 # 0672 · A quieter welcome, with identities already here last
 
 **Status: asked for by the owner (2026-12-12); built.** It changes [0640](0640-the-welcome-says-what-kuraa-is.md)'s

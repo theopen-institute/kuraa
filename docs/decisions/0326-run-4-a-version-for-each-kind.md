@@ -1,4 +1,13 @@
+---
+status: done
+area: run
+changes: [0196]
+---
 # 0326 · Run 4.0: a version for each kind, the Node-only helpers apart, the Lua filters engine-r's
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0403](0403-one-manifest-versioned-points.md) and [0427](0427-run-kits-kinds-become-brokers-points.md).
+<!-- /made -->
 
 > Follows the second review of the core (3 December 2026, kept outside the repository): the last row of its section 3
 > ([0325](0325-what-the-core-still-read-as-markdown-or-git.md)) and its section 4's run-kit rows, which it says to

@@ -1,3 +1,8 @@
+---
+status: done
+area: people
+changes: [0454, 0576]
+---
 # 0660 · The settings key kept
 
 > Amends [0454](0454-one-place-holds-your-identity.md)'s settings key (made where a computer has none; made anew when

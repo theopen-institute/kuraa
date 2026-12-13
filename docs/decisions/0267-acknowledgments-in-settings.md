@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0267 · Acknowledgments in Settings
 
 Adds to [0064](0064-four-kinds-of-settings.md) (the Settings window's sections), whose list was always the same five.

@@ -1,3 +1,8 @@
+---
+status: done
+area: render
+changes: [0100]
+---
 # 0114 · Export… is the one item
 
 **Status: built.** Revises [0100](0100-export.md). The open document's ⋯ menu has a single item for

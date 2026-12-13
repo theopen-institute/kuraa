@@ -1,4 +1,12 @@
+---
+status: done
+area: components
+---
 # 0095 · Components in one table: Host, Workspace, You
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Replaced by [0201](0201-settings-the-hosts-the-workspaces-and-yours.md). Changed by [0104](0104-components-a-tab-for-each-kind.md), [0105](0105-components-columns-by-role.md), [0152](0152-settings-say-less.md) and [0585](0585-components-listed-by-what-they-are.md).
+<!-- /made -->
 
 *Since [0201](0201-settings-the-hosts-the-workspaces-and-yours.md): no Host column for formats and features (built); divided first by Host, Workspace and You, a tab each, not one table (step 1b, built).*
 

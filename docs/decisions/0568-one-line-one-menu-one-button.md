@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0156, 0232, 0514, 0565]
+---
 # 0568 · One line, one menu, one button
 
 Revises [0565](0565-the-workspace-at-the-top.md) and [0514](0514-the-windows-row.md)'s placing of a Mac's window

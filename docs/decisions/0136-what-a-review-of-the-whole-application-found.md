@@ -1,4 +1,13 @@
+---
+status: in progress
+area: process
+changes: [0037, 0075]
+---
 # 0136 · What a review of the whole application found, and what changed
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0479](0479-several-people-signed-in-at-once.md), [0517](0517-the-secret-by-the-order.md), [0531](0531-a-tab-asks-while-a-workspace-opens.md), [0615](0615-frames-under-the-connections-limit-and-before-hello.md), [0653](0653-typed-in-as-it-opens.md), [0654](0654-a-link-shown-from-the-device-that-holds-it.md) and [0674](0674-a-hello-names-its-workspace-only-to-its-own.md).
+<!-- /made -->
 
 > Changes which requests the host takes and how it calls git ([0037](0037-host-safety.md),
 > [0075](0075-review-fixes.md)), how saves are committed ([0026](0026-commit-messages-and-history.md)),

@@ -1,3 +1,7 @@
+---
+status: done
+area: formats
+---
 # 0010 · Source files: the text format
 
 `packages/format-text` is the general format for plain-text and source files, as

@@ -1,3 +1,8 @@
+---
+status: done
+area: people
+changes: [0454, 0533]
+---
 # 0550 · A browser named in its vouch, for every device of yours
 
 > Asked by the owner (2026-12-08), of Settings › You on their iPhone listing *A device of yours (de8e7645…)* beside

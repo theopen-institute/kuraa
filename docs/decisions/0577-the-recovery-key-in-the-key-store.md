@@ -1,3 +1,7 @@
+---
+status: done
+area: people
+---
 # 0577 · The recovery key in the key store, and said first until it is saved
 
 Adds to [0576](0576-this-devices-keys-in-the-key-store.md) (this device's keys in the key store) and to 0453's M4 (the

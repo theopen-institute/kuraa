@@ -1,4 +1,12 @@
+---
+status: done
+area: editor
+---
 # 0495 · Math typeset in the editor
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0523](0523-katex-scoped-as-the-page-is-built.md).
+<!-- /made -->
 
 Adds to [0040](0040-writing-in-the-editor.md) (display math typed with `$$`) and the looks of
 [0428](0428-format-editors-and-their-looks.md) §1: math is typeset where it is written, as Quarto's visual editor

@@ -1,4 +1,13 @@
+---
+status: done
+area: people
+replaces: [0431]
+---
 # 0455 · Your identity in a server's vault, which cannot open it
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Replaced by [0643](0643-passkeys-not-passwords.md). Changed by [0611](0611-server-held-identities.md).
+<!-- /made -->
 
 Takes in [0431](0431-your-identity-kept-on-a-server-under-a-password.md) (proposed: the identity kept on a server under
 a password) and [0174](0174-keys-a-server-holds-change-no-one.md)'s browser vault, as the second kind of holder

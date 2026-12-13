@@ -1,4 +1,12 @@
+---
+status: done
+area: people
+---
 # 0332 · A device named by its person, as Kuraa first starts on it
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0386](0386-welcome-signs-you-in-from-another-device.md) and [0464](0464-offered-from-devices-still-about.md).
+<!-- /made -->
 
 [0324](0324-what-apple-grants-on-request.md) asked Apple for an iPhone app's way to the name its person gave the
 device ("Ada's iPhone", not "iPhone"). This takes its place: the person names the device in Kuraa, as Kuraa first

@@ -39,8 +39,11 @@ the user has asked for the merge:
    behaviour), run the tests that answer it, through the test gate; otherwise run it again straight
    away. `main` stays claimed for the branch, so it will not have moved again. If the two reach no
    test in common, it merges without stopping.
-4. **Exit 4: two decision records with one number.** Renumber the branch's (its file, its row in the
-   README, its mentions), commit, run it again.
+4. **Exit 4: the decision records.** When main took a record's number meanwhile, merge-to-main renumbers the
+   branch's itself and goes on ([0703](docs/decisions/0703-the-decisions-index-made-from-the-records.md)); it stops
+   only for lines the branch added that still say the old number and are not plainly about the record (listed): change
+   those that are, commit everything, run it again. It stops too for a record whose header is wrong: mend it, commit,
+   run it again.
 5. **Exit 5: the main checkout has uncommitted changes or a merge of its own.** Leave them: ask the user.
 6. **Exit 6: waited an hour for its turn.** `merge-to-main --status` shows who holds `main`; run it
    again.
@@ -113,7 +116,10 @@ which loosens [0193](docs/decisions/0193-tests-for-the-change.md) and
 ## Where things are said
 
 Each change that departs from or interprets the design is a decision record in
-[docs/decisions/](docs/decisions/), listed in its README. How the app is used, run and built (its
+[docs/decisions/](docs/decisions/), with a header (status, area, the records it changes or replaces) that its README,
+the index, is made from: how to write one is at the README's top, and `node scripts/decisions.mjs --write` makes the
+index again ([0703](docs/decisions/0703-the-decisions-index-made-from-the-records.md)). A record holds the decision and
+its steps, each marked built in a word as it is; the building itself is the commits'. How the app is used, run and built (its
 features, settings, options, servers, development and releases) is in the wiki's pages,
 [docs/wiki/](docs/wiki/Home.md): a change that alters what they say updates the page it belongs on.
 The README at the top is a short introduction for writers, not coders, with screenshots: leave details and technical terms (git, Markdown, servers) out

@@ -1,3 +1,7 @@
+---
+status: done
+area: apps
+---
 # 0155 · Each device says its release
 
 > Follows [0099](0099-servers.md) (a device's hello says the release it runs, so a server may update

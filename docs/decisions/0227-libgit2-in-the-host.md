@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0227 · libgit2 in the host
 
 Step 3 of [0221](0221-a-host-on-phones.md), begun: a second git, in the host's own process, behind the

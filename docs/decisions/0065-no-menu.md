@@ -1,4 +1,13 @@
+---
+status: done
+area: interface
+changes: [0044, 0054]
+---
 # 0065 · No menu: ⚙ is Settings, ⋯ is the document's
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0074](0074-the-document-menu-is-a-menu.md), [0076](0076-a-quieter-sidebar.md), [0192](0192-one-page-tabs-and-beside.md) and [0230](0230-workspace-settings-tidied.md).
+<!-- /made -->
 
 *Since [0076](0076-a-quieter-sidebar.md): no ⚙ at the foot of the sidebar: ⚙ and Sync are icons on the open workspace's row of the menu of its name, and the connection's light is beside the name.*
 

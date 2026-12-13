@@ -1,3 +1,7 @@
+---
+status: decided
+area: sync
+---
 # 0248 · libgit2 the host's git everywhere; the git program beside it on servers
 
 Decides where [0227](0227-libgit2-in-the-host.md) goes, and what [0221](0221-a-host-on-phones.md)'s step 3 ends in.

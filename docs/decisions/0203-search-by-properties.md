@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0203 · Search by properties
 
 **Status: built, all five steps** (conditions on header fields, words, title, tags, folder and type; a set's types and

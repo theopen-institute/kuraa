@@ -1,3 +1,7 @@
+---
+status: done
+area: apps
+---
 # 0293 · The app warns before an update that leaves a server behind
 
 Follows [0284](0284-a-server-takes-every-release.md) (a server that updates itself takes every release), from the

@@ -1,3 +1,7 @@
+---
+status: in progress
+area: components
+---
 # 0635 · The window's shared state, `ShellState`, taken by composables one at a time
 
 > Begins what [0613](0613-what-the-core-review-of-10-december-found.md) §5 left of `App.vue` ("the one `ShellState`

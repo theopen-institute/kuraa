@@ -1,4 +1,13 @@
+---
+status: done
+area: process
+changes: [0228, 0237]
+---
 # 0272 · Every release from its candidate branch
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0341](0341-a-release-commit-checked-for-its-version.md) and [0416](0416-a-release-starts-by-pushing-main.md).
+<!-- /made -->
 
 Changes [0228](0228-against-a-main-that-moves.md) (where a release commit is pushed, and how `main` gets
 it) and [0237](0237-a-candidate-fixed-out-of-line.md) (a candidate made only once a commit has failed).

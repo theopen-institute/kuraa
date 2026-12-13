@@ -1,4 +1,12 @@
+---
+status: done
+area: people
+---
 # 0032 · Each device decides whose work it accepts
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Replaced by [0038](0038-equal-peers.md).
+<!-- /made -->
 
 *Superseded by [0038](0038-equal-peers.md): every member's work comes in, and every member's changes to the members are taken; there are no rules, proposals or integrators. The sync remote is superseded by the online copy, [0039](0039-online-copy.md).*
 

@@ -1,3 +1,7 @@
+---
+status: in progress
+area: sync
+---
 # 0696 · A copied folder is not that device
 
 > Acts on what [0038](0038-equal-peers.md) left as a known limit (*Copies of a folder share a device key*), and

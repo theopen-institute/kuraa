@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0409 · A theme made and reverted, forgotten
 
 > Settles what [0405](0405-a-theme-saved-as-it-changes.md) left ("a theme made only to try things stays").

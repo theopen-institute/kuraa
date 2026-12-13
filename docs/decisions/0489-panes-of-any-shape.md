@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0192]
+---
 # 0489 · Panes of any shape, with little to see
 
 **Status: built.** Revises [0192](0192-one-page-tabs-and-beside.md)'s *two side by side*, and with it its ⌘' that opened

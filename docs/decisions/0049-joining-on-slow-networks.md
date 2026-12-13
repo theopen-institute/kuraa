@@ -1,4 +1,13 @@
+---
+status: done
+area: sync
+changes: [0028]
+---
 # 0049 · Joining keeps its connection, devices find each other again by events, and joining says how it is going
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0050](0050-networking-review.md).
+<!-- /made -->
 
 > Changes [0028](0028-peers.md): a device that joins in the app no longer closes the connection the
 > join made and connects anew; it goes on with it.

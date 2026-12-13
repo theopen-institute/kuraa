@@ -1,4 +1,12 @@
+---
+status: done
+area: process
+---
 # 0122 · The web client in every browser engine
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0160](0160-dialogs-menus-and-find-from-libraries.md).
+<!-- /made -->
 
 **Status: built.** The browser tests run in Chromium, WebKit and Firefox. Two bugs found that way,
 which people using Safari or Firefox would have met, are fixed: what is typed with a dialog open

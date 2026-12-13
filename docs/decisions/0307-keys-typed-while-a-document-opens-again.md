@@ -1,3 +1,7 @@
+---
+status: done
+area: editor
+---
 # 0307 · Keys typed while a document opens again
 
 Interprets [0136](0136-what-a-review-of-the-whole-application-found.md)'s "opened again under the person writing".

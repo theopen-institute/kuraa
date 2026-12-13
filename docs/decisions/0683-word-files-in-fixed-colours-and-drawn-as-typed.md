@@ -1,3 +1,7 @@
+---
+status: done
+area: formats
+---
 # 0683 · Word files in fixed colours, drawn as typed, their layout tables read
 
 > Adds to [0219](0219-office-documents.md) (office documents drawn and edited by LibreOffice), [0297](0297-any-file-dropped-on-the-file-list.md)

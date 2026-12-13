@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0007 · History entries carry the file's path at that commit
 
 `GET /api/history?path=` uses `git log --follow`, which crosses renames, and also treats a new

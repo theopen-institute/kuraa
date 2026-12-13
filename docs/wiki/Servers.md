@@ -197,9 +197,11 @@ service per computer: installing one as a server replaces a host's.
 
 ### Signing in from a browser
 
-With `--web-domain`, people in the server's workspaces sign in from a browser at that address, with a
-passkey, and use the app there as on a computer of their own
-([decision 0170](../decisions/0170-signing-in-to-a-server-from-a-browser.md)). Each has a **seat**
+With `--web-domain`, people who made the server one of their devices, or keep an account there, sign in from a
+browser at that address, with a passkey, and use the app there as on a computer of their own
+([decisions 0170](../decisions/0170-signing-in-to-a-server-from-a-browser.md),
+[0702](../decisions/0702-one-holder-and-devices.md)); a server that only holds your workspaces is no way in from a
+browser. Each has a **seat**
 on the server: a computer of theirs, with a key that signs as them and its own copy of each of their
 workspaces, holding only what they may read. There is no open sign-up and no password:
 
@@ -219,8 +221,8 @@ workspaces, holding only what they may read. There is no open sign-up and no pas
 - after that, their passkey; another browser, a passkey the platform syncs, or a new link from the app (or, with an
   account, a passkey made by a passcode to its address).
 
-The server keeps a key that signs as each person signed in to it, so whoever runs it could make
-changes in their name; anyone may block their seat under their computers, as a lost laptop is.
+The server keeps a key that signs as each person signed in to it, a device of theirs, so whoever runs it could make
+changes in their name; anyone may remove it from their devices in Settings › You, as a lost laptop is.
 
 What your computers keep sealed in your settings is never opened in a browser on a server, as the server could then
 read it too: your servers' pairings, the credentials your computers share, and which workspaces you are in

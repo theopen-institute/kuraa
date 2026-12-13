@@ -28,7 +28,7 @@ pnpm host --dir ~/notes --static apps/web/dist
 [0070](../decisions/0070-an-owner.md)). The owner, whoever made the workspace, is the one admin
 who makes and unmakes admins; they hand the role to someone else with **Make owner…**, staying an
 admin.
-everyone reads everything; only admins invite people, remove devices, make others admins or
+Unless a permission says otherwise, everyone reads everything; only admins invite people, remove devices, make others admins or
 members or take them out, and say who may change a file or folder (Workspace settings' **Permissions**, below its **Groups**; a
 file's or folder's **Permissions…**, or `pnpm host rule chapters/ Ada group:editors`; `rules` lists
 them, `group` manages groups). Where nothing is said, anyone may change it. A document you may not
@@ -83,7 +83,7 @@ by a hash, so members who cannot see it do not learn its path.
 history of its own in the repository (`refs/spaces/…`), which devices send only to the devices
 of the people who may read it, so no one else's device ever has it, nor its history. On your
 device its files lie in the folder with the rest, marked with a lock in the file list, and kept
-out of plain git's way (`.git/info/exclude`). A folder read by fewer holds a space of its own:
+out of plain git's way (the git folder's `info/exclude`). A folder read by fewer holds a space of its own:
 changing who reads it moves nothing, sends its history to whoever is added, and sends nothing new to
 whoever is taken out (0072). Code run for a document cannot see files fewer people read than the
 document, and nothing of a space goes to a personal backup.
@@ -110,6 +110,9 @@ link for anyone they joined by, as they hold it still: anyone else who had it is
 invite link still open too, in case they have one, tick the box in the Remove dialog; a computer lost or stolen closes
 them all. Anyone sent one who has not joined yet is then sent a new one
 ([0659](../decisions/0659-links-after-a-removal.md), [0676](../decisions/0676-every-open-link-closed-on-a-removal.md)).
+A link made by a computer since blocked lets no one in. Someone taken out by another comes back only by a link for
+them alone, or an admin's adding them, not by a link for anyone; and a group admin's link puts in the group only
+someone already in the workspace ([0702](../decisions/0702-one-holder-and-devices.md)).
 
 Joining in the app says how it is going: looking for a computer the workspace is on, being let in,
 copying, opening; and, on a network that makes direct connections take a few tries, that it may take
@@ -184,16 +187,20 @@ are git remotes (`kuraa://<device key>`): `git log laptop/main` shows what a dev
 
 Merges are the same on every device, so work done apart comes together into one history (of two
 devices, the one with the lower key makes the merges). A document open on several devices is one
-live session there, led by one of them (the one with the lowest key): it alone writes the file,
+live session there, led by one of them: it alone writes the file,
 commits it and brings changes from git into it; the others' copy of the file follows git, and an
 edit made outside the app on one of them is committed there and reaches the session through the
-leader ([0077](../decisions/0077-one-leader-per-room.md)). Commits are signed, for attribution only: each person has a signing key on each
+leader ([0077](../decisions/0077-one-leader-per-room.md)). The lead stays with one device until it hands it on,
+signed, and every device of the session knows which; a leader that writes nothing has it taken from it
+([0246](../decisions/0246-the-lead-of-a-session.md), [0617](../decisions/0617-a-lead-handed-on-signed-and-a-hub-closing-stops-its-joins.md)). Commits are signed: each person has a signing key on each
 computer, which their identity vouches for, so `git log --show-signature` and the app can say who
-wrote what ([0035](../decisions/0035-identities-and-signing-keys.md)). Your identity is made for
-you, from your name, the first time the app knows it; Settings › **You** says whom you are signed in
+wrote what ([0035](../decisions/0035-identities-and-signing-keys.md)), and every device judges each commit by its
+signer's permissions (above). Your identity is made as
+you say who you are, in the welcome, never from a name merely kept
+([0637](../decisions/0637-someone-new-starts-afresh.md)); Settings › **You** says whom you are signed in
 as, and on which device ([0433](../decisions/0433-your-devices-and-a-device-removed-comes-back.md)). It
 lists **your devices** by name, with when each was last seen; **Add a device…** asks where first
-([0435](../decisions/0435-one-add-a-device.md)): for another computer or phone, the new device shows three
+([0435](../decisions/0435-one-add-a-device.md)): for another computer or phone, the new device shows four
 words (Sign in from another device, in its welcome or Settings › You) and you type them here, on the device holding
 your identity, which says what the device asking is called and, once you say **It’s mine** and confirm it is you
 (Touch ID or your password, Face ID, Windows Hello: [0578](../decisions/0578-you-confirm-it-is-you-before-your-identity-signs.md)),

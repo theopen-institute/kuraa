@@ -1,3 +1,8 @@
+---
+status: done
+area: formats
+changes: [0198, 0330, 0334]
+---
 # 0357 · PDFs shown by pdf.js's own viewer
 
 > Follows the second review of the core (3 December 2026, kept outside the repository): its row on the PDF viewer,

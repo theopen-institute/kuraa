@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0462 · No focus ring after a click
 
 **Status: asked for by the owner (2026-12-07); built.** It interprets the page's focus ring (`:focus-visible`) for

@@ -1,3 +1,7 @@
+---
+status: done
+area: research
+---
 # 0603 · Khaani shown at once
 
 Interprets [0570](0570-kuraa-khaani.md) (a project's dashboard, its lines' and kinds' pages) for speed: nothing of what

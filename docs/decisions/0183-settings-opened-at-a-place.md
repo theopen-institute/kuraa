@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0183 · Settings opened at a place
 
 **Status: built.** A component can open Settings where something it speaks of is set: a section, or in

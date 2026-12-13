@@ -1,3 +1,7 @@
+---
+status: done
+area: people
+---
 # 0034 · Signatures are people; every host is one person
 
 *Since [0038](0038-equal-peers.md), work is never judged by its signer: signatures say who wrote what, nothing more.*

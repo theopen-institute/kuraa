@@ -1,3 +1,8 @@
+---
+status: done
+area: sync
+changes: [0036, 0466]
+---
 # 0544 · A repository Kuraa made, deleted with its backup where you tick it
 
 > Changes [0466](0466-a-backup-made-with-the-workspace.md)'s *removing a workspace or a backup never touches the

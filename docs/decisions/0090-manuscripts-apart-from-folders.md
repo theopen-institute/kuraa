@@ -1,4 +1,13 @@
+---
+status: done
+area: render
+changes: [0088]
+---
 # 0090 · Manuscripts apart from folders
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Replaced by [0093](0093-order-and-compile-over-folders.md).
+<!-- /made -->
 
 **Status: replaced** by [0093](0093-order-and-compile-over-folders.md): folders are arranged by hand and
 compiled into books, and nothing of what follows is built any more.

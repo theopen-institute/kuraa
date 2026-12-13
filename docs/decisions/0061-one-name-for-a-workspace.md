@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0061 · One name for a workspace
 
 Until now a workspace's name was each device's own: the hub's list of workspaces kept a label for

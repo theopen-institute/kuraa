@@ -1,4 +1,12 @@
+---
+status: done
+area: formats
+---
 # 0003 · The Pandoc extension point
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0428](0428-format-4-a-formats-meaning-the-editors-look.md).
+<!-- /made -->
 
 R Markdown must be added through the type registry alone, with no change to `kernel` or
 `format-pandoc` other than recorded, general extension points. `format-pandoc` exports

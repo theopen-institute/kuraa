@@ -1,3 +1,7 @@
+---
+status: done
+area: editor
+---
 # 0102 · Several lines in a table's cell: grid tables
 
 **Status: built.** A table's cell may hold several lines: Shift+Enter breaks a line in it, as it

@@ -1,3 +1,7 @@
+---
+status: done
+area: editor
+---
 # 0662 · Formatting as you type set otherwise on its format's page
 
 > Extends [0657](0657-a-persons-feature-set-otherwise-on-its-page.md) (a person's feature set otherwise on its page) to

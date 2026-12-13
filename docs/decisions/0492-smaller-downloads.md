@@ -1,3 +1,8 @@
+---
+status: done
+area: apps
+changes: [0052, 0196]
+---
 # 0492 · Smaller downloads: a server for each platform, no source map, Mermaid fetched
 
 **Status: built.** Changes [0052](0052-the-server-updates-itself.md)'s one server archive for every platform, and

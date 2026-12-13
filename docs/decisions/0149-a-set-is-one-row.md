@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0142]
+---
 # 0149 · A document set is one row in the file tree
 
 > Revises [0142](0142-document-sets.md) (document sets): a set's folder was a folder in the tree,

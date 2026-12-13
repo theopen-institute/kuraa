@@ -19,7 +19,9 @@ the operations in full are in [docs/policy.md](../policy.md), with the code in
   an admin.
 - **Groups**, named in rules (`group:editors`), each with its own admins and members.
 - **Servers** in the workspace ([0099](../decisions/0099-servers.md)): they read everything, change
-  nothing, and are in no group.
+  nothing, and are in no group. A server someone made one of their devices also signs as that person, with a
+  device key of theirs, as their laptop would; its own key still signs as no one
+  ([0702](../decisions/0702-one-holder-and-devices.md)).
 - **Who may change a file or folder** (a *rule*), and **who reads one** (a folder's readers, or a
   *space*'s audience: files fewer people read are kept in a history of their own, sent only to their
   readers).
@@ -29,7 +31,9 @@ the operations in full are in [docs/policy.md](../policy.md), with the code in
 
 Which **devices** are in follows from it, with no change of its own: a device is in where it signs with
 a key that a person in the workspace vouched for, and that key has been neither dropped nor revoked
-([0072](../decisions/0072-ranks-devices-and-changes-not-kept.md)).
+([0072](../decisions/0072-ranks-devices-and-changes-not-kept.md)). From rules 17, the vouch must be a
+*statement*: the identity naming the key as a device of its person's, with that device's box key
+([0702](../decisions/0702-one-holder-and-devices.md)).
 
 ## Changes to it: operations
 
@@ -46,7 +50,8 @@ commits. Its ID is the hash of what it says, its parents and its signer.
 | Taking someone out (`remove-person`), or leaving | `revoke`, with the commits the remover had (its *cutoff*) |
 | Block… a computer; a key lost or stolen | `drop` of its key, for good |
 | Make owner… (`owner`) | `owner` |
-| Lost identity › Give their place… on a new identity's page ([0686](../decisions/0686-a-new-identity-takes-a-lost-ones-place.md)) | `grant`s, `perm`s and `space`s naming the new identity where the old one was, then the old one's `revoke`; and a `continues` record, which only shows it |
+| Lost identity › Give their place… on a new identity's page ([0686](../decisions/0686-a-new-identity-takes-a-lost-ones-place.md)) | `grant`s, `perm`s and `space`s naming the new identity where the old one was, then the old one's `revoke`; and a `continues` record, which only shows it. Spaces the admin may not change are proposed to whoever may, and carried over only as they accept ([0702](../decisions/0702-one-holder-and-devices.md)) |
+| Found again…, and asking for a lost identity's place ([0689](../decisions/0689-continuity-carried-further.md)) | a `founded` record (taken only from someone who left by themselves) and a `claims` record: both only say things; places are given back by ordinary `grant`s, as accepted |
 | A file's or folder's Permissions… (`rule`) | `rule`, `perm`, `space` |
 | Publish, and taking a page down | `publish`, `unpublish` |
 | The owner's device moving the workspace to newer rules | `rules` (below) |
@@ -56,13 +61,15 @@ Who may make which is the table in [docs/policy.md](../policy.md#operations).
 ## How it travels between devices
 
 **Gossip delivers; the base orders.** Policy operations are **records**, alongside the other records a
-workspace keeps about itself: people's identities and their key changes (`key-event`, and `witness` where two
-changes to one identity compete, [0454](../decisions/0454-one-place-holds-your-identity.md)), which signing
-key is whose (`vouch`, `revoke-key`, `signs`), keys a server holds for someone (`held`), invite links (`link`,
-`revoke-link`), the workspace's secret (`secret`) and a mark that one was made (`rekey`), the workspace's base
-(`base`), and how much of the policy a device holds (`ack`). Each device keeps them in
-`.git/kuraa/records.json` and passes them on, so a record reaches every device through any other
-([records.ts](../../packages/host/src/peers/records.ts)).
+workspace keeps about itself: people's identities and their key changes (`key-event`,
+[0454](../decisions/0454-one-place-holds-your-identity.md)), which signing key is whose (`vouch`, `revoke-key`,
+`signs`), invite links (`link`, `revoke-link`), the workspace's secret (`secret`) and a mark that one was made
+(`rekey`), the workspace's base (`base`), and how much of the policy a device holds (`ack`). Records of kinds no
+longer made, keys a server held for someone (`held`) and devices' witnesses of changes to an identity (`witness`),
+are still read and kept as history, settling nothing ([0702](../decisions/0702-one-holder-and-devices.md)). Each
+device keeps them in its workspace's git folder (`kuraa/records.json`; the git folder is beside the workspace's
+folder since [0700](../decisions/0700-a-workspaces-history-beside-its-folder.md)) and passes them on, so a record
+reaches every device through any other ([records.ts](../../packages/host/src/peers/records.ts)).
 
 1. **A hello says what a device holds.** As two devices connect, each says in its hello a hash of
    all the records it holds. The same records give the same hash, in any order.
@@ -80,7 +87,7 @@ key is whose (`vouch`, `revoke-key`, `signs`), keys a server holds for someone (
    others what it holds that they lack, then stops syncing.
 
 **The base puts them in one order.** Each workspace has one **base**, an
-[Autobase](https://github.com/holepunchto/autobase) kept in `.git/kuraa/base/` beside the records
+[Autobase](https://github.com/holepunchto/autobase) kept in the git folder's `kuraa/base/` beside the records
 ([policyBase.ts](../../packages/host/src/peers/policyBase.ts),
 [baseKeeper.ts](../../packages/host/src/peers/baseKeeper.ts)). Each device that writes to it appends to a log
 of its own, and Autobase puts all the logs in one order, the same on every device. Into it go the policy's
@@ -156,6 +163,14 @@ is in the order. Going through it, every device does the same:
 Nothing in these steps reads a clock: devices whose clocks differ would reach different policies. An invite
 link's expiry is checked once, by the device letting its holder in, which says so in its `admit`.
 
+**Counted per person** ([0702](../decisions/0702-one-holder-and-devices.md)). A policy is worked out from at most
+20 000 operations. Of people neither the owner nor an admin, at most 10 000 count, and at most 1 000 from any one of
+them: past that, theirs are passed over, so a member flooding the policy freezes nothing an admin does, their own
+removal included. Links follow their makers too: a join by a link whose maker's key was dropped before it counts for
+nothing; someone taken out by another comes back only by a link for them alone or an admin's adding them, not by a
+link for anyone (someone who left by themselves, by any); and a group admin's link puts in its group only someone
+already in the workspace.
+
 **Where there is no base yet** (a workspace whose owner's device has not opened it since it was updated, or
 a device still joining), the device works the policy out the same way, over everything it holds placed as
 what has come after the base's order is: parents first, then by ID
@@ -179,9 +194,13 @@ made at the same time the one giving less counted). Once it holds the base's ord
 
 The rules change now and then. Which version a workspace is judged by is its owner's to say, by a `rules`
 operation ([0121](../decisions/0121-server-review.md)), which the owner's device makes once it runs a version
-that knows newer rules; where none says, version 12. The current one is 16: 13 chiefly limits who may override
+that knows newer rules; where none says, version 12. The current one is 17: 13 chiefly limits who may override
 changes about admins, 14 makes keys a server holds for someone change nothing about the workspace
-([0174](../decisions/0174-keys-a-server-holds-change-no-one.md)), 16 adds published pages.
+([0174](../decisions/0174-keys-a-server-holds-change-no-one.md)), 16 adds published pages, and 17 counts a key as a
+person's only by their statement for it as a device, none held
+([0702](../decisions/0702-one-holder-and-devices.md)): what keys counted before signed before it is judged as it was,
+and nothing they sign after it changes the workspace. The owner's device raises a workspace to 17 only once every
+device in it has its statement, so the raise takes no one's place; until then it stays at 16.
 
 A version applies **from where its `rules` operation falls** in the order, not to the whole history: with
 the order fixed by no one's choice, a maker can no longer dodge a rule by naming parents from before it.

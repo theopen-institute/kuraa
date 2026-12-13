@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0310 · A file named in its row
 
 **Status: built.** Adds to [0119](0119-quiet-file-rows.md) (a file is renamed from its right-click menu and F2, which

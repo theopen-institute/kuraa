@@ -1,3 +1,7 @@
+---
+status: done
+area: editor
+---
 # 0015 · The Source view is editable
 
 **Source** (status bar) shows the document as markdown in CodeMirror, and it can be edited: what

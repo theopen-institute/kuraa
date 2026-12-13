@@ -1,4 +1,13 @@
+---
+status: done
+area: sync
+changes: [0101, 0279]
+---
 # 0377 · Sync with nothing to press, and a warning when it cannot
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0666](0666-the-light-says-how-it-syncs.md).
+<!-- /made -->
 
 **Status: built.** *Its light and warning changed by [0666](0666-the-light-says-how-it-syncs.md): the light is how
 the workspace syncs, offline is grey and no warning.* No workspace has a sync icon any more. Each syncs by itself, and the open one is also synced with

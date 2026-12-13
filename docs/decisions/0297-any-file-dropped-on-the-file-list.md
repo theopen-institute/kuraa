@@ -1,4 +1,13 @@
+---
+status: done
+area: interface
+changes: [0209]
+---
 # 0297 · Any file dropped on the file list is added as it is
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0571](0571-import-adds-any-file-and-create-in-plus.md).
+<!-- /made -->
 
 **Status: built; its open questions settled by [0301](0301-folders-dropped-large-files-asked-other-kinds-opened.md).** Revises [0209](0209-images-a-format-shown-as-they-are.md) (images dropped on the file list, the only
 files it took) and follows [0116](0116-importing.md) (importing). No contract changes: the feature contract's

@@ -1,4 +1,12 @@
+---
+status: done
+area: servers
+---
 # 0052 · The server, released on its own, updates itself
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0477](0477-a-server-restarts-to-an-update-at-once.md) and [0492](0492-smaller-downloads.md).
+<!-- /made -->
 
 *Since [0099](0099-servers.md):* the release is one program in two roles, a host (as here) or, with `server`, a headless server; its entry is `packages/server/src/release.ts`. Its names (the archive, `kuraa-host.mjs`, `~/.kuraa/server`, the service) are as here.
 

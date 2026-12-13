@@ -1,3 +1,8 @@
+---
+status: done
+area: sync
+changes: [0059, 0115, 0382, 0383]
+---
 # 0422 · The personal backup, a person's feature on the core's copying
 
 **Status: built (2026-12-06).** Builds 0418's worked example (*Personal backup*) and the part of 0418 §9

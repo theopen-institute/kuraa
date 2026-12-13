@@ -1,3 +1,7 @@
+---
+status: done
+area: apps
+---
 # 0368 · Work sent to a device that can do it
 
 > The third of the mobile architecture threads (4 December 2026). Generalises [0300](0300-renders-handed-to-where-webassembly-runs.md)

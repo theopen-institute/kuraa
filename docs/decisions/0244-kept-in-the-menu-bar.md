@@ -1,3 +1,8 @@
+---
+status: done
+area: apps
+changes: [0131]
+---
 # 0244 · Kept in the menu bar
 
 > Changes [0131](0131-closing-says-so.md) (closing the window quits the app) where the person asks

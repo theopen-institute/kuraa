@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0561 · Recursive and Drafting Mono, and a face's axes set by a theme
 
 > Adds to [0274](0274-typography-for-writing.md) (the faces Kuraa bundles, step 8) and [0212](0212-theming.md) (what a

@@ -1,3 +1,7 @@
+---
+status: done
+area: components
+---
 # 0631 · The shell's leftovers, the desktop's policy by its host, and its bridge
 
 > Answers [0613](0613-what-the-core-review-of-10-december-found.md) §4.8, §4.9 and §4.10, by

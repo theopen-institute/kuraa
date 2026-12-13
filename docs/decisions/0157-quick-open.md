@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0157 · Quick open: a file by a few letters of its title
 
 **Status: built.** **⌘P** (Ctrl+P elsewhere) opens **Go to file**, a dialog over the page. A few

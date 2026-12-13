@@ -1,3 +1,8 @@
+---
+status: done
+area: apps
+changes: [0168, 0190]
+---
 # 0294 · The page at a phone's width
 
 A first pass at step 6 of [0221](0221-a-host-on-phones.md) (*a page for touch and small screens*), its layout

@@ -1,3 +1,8 @@
+---
+status: done
+area: formats
+changes: [0252]
+---
 # 0519 · A linked notebook's document read by a Markdown reader
 
 > Found by a read-only review of the libraries Kuraa uses (2026-12-08), fix approved by the owner. Changes how

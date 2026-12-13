@@ -1,3 +1,8 @@
+---
+status: done
+area: process
+changes: [0295]
+---
 # 0337 · libgit2 in Check: the pinned build, and only where a push reaches its tests
 
 Changes [0295](0295-ci-for-libgit2-before-its-pin.md) (Check builds es-git on every platform, on every push) and

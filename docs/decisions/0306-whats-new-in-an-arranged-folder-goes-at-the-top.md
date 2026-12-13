@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0093, 0273]
+---
 # 0306 · What is new in an arranged folder goes at the top, and stays there
 
 **Status: built.** Revises [0093](0093-order-and-compile-over-folders.md) (where what a folder's order does not name is

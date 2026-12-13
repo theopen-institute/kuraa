@@ -1,4 +1,13 @@
+---
+status: done
+area: people
+changes: [0206]
+---
 # 0440 · Credentials on all your computers by default
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0665](0665-the-keys-small-fixes.md).
+<!-- /made -->
 
 > Asked by the owner (2026-12-06): *"The setting for personal GitHub backup should also automatically sync when you
 > auto import a workspace from another device."* Then, of the way forward shown: *"Go ahead with 1–3, every travelling

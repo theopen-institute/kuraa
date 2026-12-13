@@ -1,3 +1,7 @@
+---
+status: done
+area: editor
+---
 # 0098 · Task lists
 
 **Status: built.** Markdown's checkboxes (`- [ ] To do`, `- [x] Done`, as Pandoc and GitHub write

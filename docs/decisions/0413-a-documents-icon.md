@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0413 · A document's icon
 
 > Extends [0023](0023-file-icons.md) (file icons), [0055](0055-title-in-the-page.md) (the title in the

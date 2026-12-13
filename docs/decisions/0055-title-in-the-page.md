@@ -1,3 +1,7 @@
+---
+status: done
+area: editor
+---
 # 0055 · A Pandoc document's title is shown, and typed, in the page
 
 The header stays out of the page ([0021](0021-document-header.md)), but its **title** is the page's

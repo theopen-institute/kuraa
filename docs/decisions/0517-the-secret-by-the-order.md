@@ -1,3 +1,8 @@
+---
+status: done
+area: people
+changes: [0050, 0136, 0504]
+---
 # 0517 · The workspace's secret chosen by the base's order
 
 Changes how the current secret is chosen ([0050](0050-networking-review.md)'s secret made anew when a

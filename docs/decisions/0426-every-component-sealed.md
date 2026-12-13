@@ -1,4 +1,12 @@
+---
+status: done
+area: components
+---
 # 0426 · Every component sealed, reaching the app only through hooks
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0434](0434-feature-kit-split-by-part-old-majors-served.md) and [0523](0523-katex-scoped-as-the-page-is-built.md).
+<!-- /made -->
 
 **Status: decided (2026-12-06); built: every component sealed, the end step done ("The end, as built", last of the notes below).** The owner took every recommendation (the questions at the end); for the eleventh, references-file stayed the host test's fixture until a CSL JSON file on the computer was wanted as a library, which it was on 7 December: a component since ("references-file, a component", at the end of the notes). Built in the order of §4, from step 0.
 

@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0481 · A list's number takes its item's look
 
 **Status: asked for by the owner (2026-12-07); built.**

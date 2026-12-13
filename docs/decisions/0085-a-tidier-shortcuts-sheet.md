@@ -1,3 +1,8 @@
+---
+status: done
+area: editor
+changes: [0044]
+---
 # 0085 · Markdown and shortcuts: one row for each thing
 
 > Changes how the Markdown and shortcuts sheet ([0044](0044-polish.md)) is laid out and how its

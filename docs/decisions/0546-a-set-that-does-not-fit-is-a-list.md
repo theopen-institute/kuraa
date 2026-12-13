@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0142, 0144]
+---
 # 0546 · A set whose columns do not fit is a list of its documents
 
 > Revises [0142](0142-document-sets.md)'s list (a row for each document, its columns in one grid, 0144) where the

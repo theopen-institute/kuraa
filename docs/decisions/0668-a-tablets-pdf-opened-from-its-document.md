@@ -1,3 +1,7 @@
+---
+status: done
+area: research
+---
 # 0668 · A tablet's PDF opened from its document
 
 **Status: asked for by the owner (2026-12-12), from a tester's report; built.** It adds to

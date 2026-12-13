@@ -1,3 +1,8 @@
+---
+status: done
+area: research
+changes: [0181, 0233]
+---
 # 0569 · A notebook brought in from Devices only, into a folder chosen
 
 Revises [0181](0181-devices.md) (step 5: Import… bringing in the Kuraa folder's notebooks) and

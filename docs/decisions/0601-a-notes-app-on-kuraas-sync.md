@@ -1,3 +1,7 @@
+---
+status: in progress
+area: apps
+---
 # 0601 · A notes app on Kuraa's sync
 
 A second app, apart from Kuraa: a very fast notes app written in Swift. Its notes live in a Kuraa workspace and sync

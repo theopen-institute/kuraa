@@ -1,4 +1,13 @@
+---
+status: done
+area: interface
+changes: [0201]
+---
 # 0241 · Set differently on this device: offered when asked for, not a checkbox beside every setting
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0486](0486-component-choices-default-or-this-device.md).
+<!-- /made -->
 
 > Changes how [0201](0201-settings-the-hosts-the-workspaces-and-yours.md)'s override of a setting of
 > yours on one device (its step 2) is shown, and which of your settings offer it. What an override is,

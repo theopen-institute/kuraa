@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0527 · Open in another app
 
 > Asked by the owner (2026-12-08): *"can we create "open in" dialogs for documents being viewed (on both desktop and

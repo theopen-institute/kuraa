@@ -1,3 +1,7 @@
+---
+status: done
+area: apps
+---
 # 0679 · A phone's frictions
 
 **Status: asked for by the owner (2026-12-12), from a tester's reports on an iPhone; built.** Five changes to things

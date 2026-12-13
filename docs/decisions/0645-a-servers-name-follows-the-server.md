@@ -1,3 +1,8 @@
+---
+status: done
+area: servers
+changes: [0442]
+---
 # 0645 · A paired server's name follows the server
 
 > Changes [0442](0442-your-servers-take-your-new-workspaces.md)'s entry for a server of yours: its name is the

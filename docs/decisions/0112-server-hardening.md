@@ -1,4 +1,12 @@
+---
+status: done
+area: servers
+---
 # 0112 · Servers, hardened: what a review found, and how each is fixed
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0264](0264-a-protocol-change-that-still-syncs.md), [0284](0284-a-server-takes-every-release.md) and [0459](0459-a-server-never-said-to-hold-what-it-lacks.md).
+<!-- /made -->
 
 *Changed by [0284](0284-a-server-takes-every-release.md): a server that updates itself takes every release, whatever
 protocol it speaks; nothing is held.*

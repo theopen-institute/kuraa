@@ -1,4 +1,13 @@
+---
+status: done
+area: render
+replaces: [0088, 0090]
+---
 # 0093 · Order and Compile over folders
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0306](0306-whats-new-in-an-arranged-folder-goes-at-the-top.md).
+<!-- /made -->
 
 *Since [0091](0091-the-feature-runtime-commands-and-places.md): the host's calls below are its render
 service's (`host.renders.bookContents`, `host.renders.render`, `host.renders.info`), given to Compile as

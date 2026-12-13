@@ -1,3 +1,8 @@
+---
+status: done
+area: research
+changes: [0429]
+---
 # 0605 · Into keeps what you read
 
 Narrows [0429](0429-yours-beside-the-workspaces.md) §4 (tabs stay with their workspace) for *Into ▾*, where 0429 §1

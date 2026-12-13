@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0224 · Git through an interface of Kuraa's own
 
 Step 2 of [0221](0221-a-host-on-phones.md), worth doing whether or not a phone ever runs Kuraa.

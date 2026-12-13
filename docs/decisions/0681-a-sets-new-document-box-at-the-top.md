@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0142, 0388]
+---
 # 0681 · A set's New document box at the top
 
 > Changes [0388](0388-new-documents-at-a-sets-foot.md) (new documents kept at the foot, above the field) and the place

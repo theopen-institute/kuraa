@@ -1,4 +1,13 @@
+---
+status: done
+area: servers
+changes: [0376]
+---
 # 0442 · Your servers: paired once, they take your new workspaces with nothing typed on them
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0454](0454-one-place-holds-your-identity.md), [0456](0456-pairing-makes-a-servers-people.md), [0507](0507-add-a-server-one-dialog.md), [0645](0645-a-servers-name-follows-the-server.md), [0647](0647-your-servers-as-people-are-listed.md) and [0661](0661-what-a-seat-writes-said-by-your-computers.md).
+<!-- /made -->
 
 > Asked by the owner (2026-12-06): *"I want to be able to create new workspaces quickly. I want to be able to have it
 > automatically connected to my server. I want it to be synced across all my devices and browsers. Is this realistic?

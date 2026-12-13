@@ -1,4 +1,13 @@
+---
+status: done
+area: sync
+changes: [0332, 0376]
+---
 # 0464 · Your workspaces offered from the devices still about, said as a copy from them
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0496](0496-yours-offered-by-name.md).
+<!-- /made -->
 
 **Status: asked for by the owner (2026-12-07); built.** It changes
 [0376](0376-your-workspaces-on-all-your-computers.md) (your workspaces offered on your other computers) and

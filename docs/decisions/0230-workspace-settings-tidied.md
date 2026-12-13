@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0065, 0169]
+---
 # 0230 · Workspace settings tidied: its first line, a divider, no Details, the owner's Leave
 
 > Revises the Workspace line of [0169](0169-settings-say-whose-and-where.md)'s table, the branch and

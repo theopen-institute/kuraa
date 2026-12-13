@@ -1,3 +1,7 @@
+---
+status: done
+area: people
+---
 # 0689 · Continuity carried further
 
 > Follows [0686](0686-a-new-identity-takes-a-lost-ones-place.md) (a new identity takes a lost one's place) and

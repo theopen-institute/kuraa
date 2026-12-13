@@ -1,4 +1,13 @@
+---
+status: done
+area: interface
+changes: [0514]
+---
 # 0564 · The window's row only with tabs
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0565](0565-the-workspace-at-the-top.md).
+<!-- /made -->
 
 Revises [0514](0514-the-windows-row.md); adds to [0396](0396-a-formatting-bar-over-the-text.md) and
 [0525](0525-a-quiet-formatting-bar.md).

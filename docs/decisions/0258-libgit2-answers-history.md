@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0258 · libgit2 answers history, renames, the zip and the size
 
 The last of what `LibgitRepository` handed to the git program for a host's own work

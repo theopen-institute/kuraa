@@ -1,4 +1,12 @@
+---
+status: done
+area: servers
+---
 # 0121 · Servers, reviewed again: links bound to their holders, rules the owner moves to, and running one
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0284](0284-a-server-takes-every-release.md), [0459](0459-a-server-never-said-to-hold-what-it-lacks.md), [0654](0654-a-link-shown-from-the-device-that-holds-it.md), [0659](0659-links-after-a-removal.md) and [0665](0665-the-keys-small-fixes.md).
+<!-- /made -->
 
 **Status: built.** `PROTOCOL` 13, and a version of the policy's rules (13) that each workspace's owner
 moves it to. Changes what an invite link is and how a device proves it holds one, who may override what

@@ -1,3 +1,7 @@
+---
+status: done
+area: editor
+---
 # 0132 · Deleting several rows of a table at once
 
 From feedback: a table's rows could be deleted only one at a time, a right-click each. A table's

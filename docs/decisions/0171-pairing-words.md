@@ -1,4 +1,12 @@
+---
+status: done
+area: people
+---
 # 0171 · Pairing words: a line handed over by a short code
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0454](0454-one-place-holds-your-identity.md) and [0515](0515-invite-words-at-once.md).
+<!-- /made -->
 
 > Adds a way to carry the lines of [0035](0035-identities-and-signing-keys.md) (`kuraa-id:`) and
 > [0121](0121-server-review.md) (`kuraa-invite:`) from one computer to another. Neither line,

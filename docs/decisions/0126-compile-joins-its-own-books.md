@@ -1,3 +1,7 @@
+---
+status: done
+area: render
+---
 # 0126 · Compile joins its own books
 
 The fourth step of the review of the core ([0123](0123-what-a-document-is-its-type-says.md) to

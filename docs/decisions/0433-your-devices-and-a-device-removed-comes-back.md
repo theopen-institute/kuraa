@@ -1,4 +1,13 @@
+---
+status: done
+area: people
+changes: [0035, 0064, 0111, 0138, 0402]
+---
 # 0433 · Your devices and keys made clear, and a device removed comes back
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0435](0435-one-add-a-device.md) and [0454](0454-one-place-holds-your-identity.md).
+<!-- /made -->
 
 > Asked by the owner (2026-12-06), after a user's feedback: *"I messed everything up by revoking my access from my
 > device. Now, I have to go through every workspace on my other device, and delete it and re-add it. I can't just

@@ -1,3 +1,7 @@
+---
+status: proposed
+area: render
+---
 # 0432 · Published pages' passwords by OPAQUE, weighed
 
 Weighs OPAQUE for [0268](0268-pages-published-from-a-server.md)'s step 2 (passwords on published pages) against the

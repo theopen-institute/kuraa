@@ -1,4 +1,12 @@
+---
+status: done
+area: components
+---
 # 0017 · The Components panel
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Replaced by [0064](0064-four-kinds-of-settings.md). Changed by [0018](0018-untrusted-users.md).
+<!-- /made -->
 
 *Since [0064](0064-four-kinds-of-settings.md): the Components dialog is gone. The server's engines, environments, formats and tools are in Settings › Server; your editing behaviour in Settings › You.*
 

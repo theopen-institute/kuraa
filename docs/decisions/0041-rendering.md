@@ -1,4 +1,12 @@
+---
+status: done
+area: render
+---
 # 0041 · Rendering documents to HTML, Word and PDF, where code runs
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0107](0107-rendering-without-podman.md).
+<!-- /made -->
 
 *Since [0107](0107-rendering-without-podman.md):* Markdown is rendered without Podman, by the app's own pandoc (WebAssembly) and Typst, given copies of what it reads; R Markdown, and LaTeX PDFs where possible, still here.
 

@@ -1,3 +1,7 @@
+---
+status: done
+area: research
+---
 # 0602 · An observation's date from another field
 
 Extends [0598](0598-an-observations-date-and-location.md) (an observation's `khaani-date:`) for observations made

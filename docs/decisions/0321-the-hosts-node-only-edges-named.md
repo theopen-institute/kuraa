@@ -1,3 +1,7 @@
+---
+status: done
+area: apps
+---
 # 0321 · The host's Node-only edges, named
 
 [0221](0221-a-host-on-phones.md)'s step 4: *only what step 0 finds Bare lacks, each behind a small interface with the

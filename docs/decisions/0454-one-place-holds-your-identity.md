@@ -1,4 +1,13 @@
+---
+status: done
+area: people
+changes: [0035, 0171, 0206, 0376, 0433, 0435, 0442]
+---
 # 0454 · One place holds your identity; every other device is vouched for
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0533](0533-a-server-and-its-browsers-one-row.md), [0550](0550-a-browser-named-in-its-vouch.md), [0655](0655-the-settings-key-said-by-your-computers.md), [0660](0660-the-settings-key-kept.md) and [0702](0702-one-holder-and-devices.md).
+<!-- /made -->
 
 Changes [0035](0035-identities-and-signing-keys.md) (the identity taken to another computer), [0171](0171-pairing-words.md)
 (which side shows the words), [0206](0206-credentials-and-the-version-timing.md) and

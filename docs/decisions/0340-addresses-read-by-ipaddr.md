@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0340 · Addresses read by ipaddr.js
 
 > Follows the second review of the core (3 December 2026, kept outside the repository): its section 5 row "parsing

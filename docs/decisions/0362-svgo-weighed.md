@@ -1,3 +1,7 @@
+---
+status: withdrawn
+area: formats
+---
 # 0362 · svgo, weighed
 
 > Follows the second review of the core (3 December 2026, kept outside the repository): its row on SVG cleaning, *"svgo

@@ -1,4 +1,12 @@
+---
+status: done
+area: sync
+---
 # 0037 · The host keeps the files safe: links, git outside the app, encodings, failures
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0136](0136-what-a-review-of-the-whole-application-found.md).
+<!-- /made -->
 
 A workspace is an ordinary git repository that other programs use too (git itself, RStudio, a text
 editor), and that people with the token can push to. The host now assumes as much.

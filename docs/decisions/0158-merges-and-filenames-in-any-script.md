@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0158 · Merges and filenames in any script
 
 > Follows [0025](0025-merging.md) (prose merged word by word), [0022](0022-titles-and-filenames.md)

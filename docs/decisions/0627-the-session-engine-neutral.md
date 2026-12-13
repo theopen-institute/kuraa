@@ -1,3 +1,8 @@
+---
+status: done
+area: components
+changes: [0423]
+---
 # 0627 · The session engine-neutral: ProseMirror's binding its own, runs the run broker's words
 
 > Answers [0613](0613-what-the-core-review-of-10-december-found.md) §4.2 ("The session layer engine-neutral: the

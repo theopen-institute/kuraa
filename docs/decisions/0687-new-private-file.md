@@ -1,3 +1,8 @@
+---
+status: done
+area: people
+changes: [0110]
+---
 # 0687 · New private file, and the owner's list by audience
 
 > Changes [0110](0110-the-owner-reads-everything.md)'s *No Only you*: a file may be read by its maker alone (and, as

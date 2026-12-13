@@ -1,4 +1,13 @@
+---
+status: done
+area: components
+changes: [0201, 0241]
+---
 # 0486 · Your component choices: Default or This device, beside each kind in Components
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0657](0657-a-persons-feature-set-otherwise-on-its-page.md).
+<!-- /made -->
 
 **Status: asked for by the owner (2026-12-07); built.** It changes how [0241](0241-set-differently-on-this-device.md)
 shows [0201](0201-settings-the-hosts-the-workspaces-and-yours.md)'s override (its step 2) in Settings › Components'

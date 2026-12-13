@@ -1,3 +1,7 @@
+---
+status: done
+area: process
+---
 # 0265 · The host under Bare, in the tests
 
 [0221](0221-a-host-on-phones.md)'s step 7 asks for the host's tests to run under Bare, so that the phone's host is

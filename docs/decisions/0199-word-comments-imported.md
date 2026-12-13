@@ -1,3 +1,7 @@
+---
+status: done
+area: formats
+---
 # 0199 · A Word document's comments imported
 
 **Status: built.** Importing a Word document ([0116](0116-importing.md)) now keeps its comments. Each

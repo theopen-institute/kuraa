@@ -1,3 +1,7 @@
+---
+status: done
+area: people
+---
 # 0508 · People who only read, from a group and the Default permission
 
 **Status: asked for by the owner (2026-12-08); built.** Interprets [0066](0066-permissions-without-a-centre.md)

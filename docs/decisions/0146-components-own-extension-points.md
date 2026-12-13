@@ -1,4 +1,12 @@
+---
+status: in progress
+area: components
+---
 # 0146 · Components' own extension points
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0403](0403-one-manifest-versioned-points.md) and [0417](0417-feature-5-shell-and-surfaces.md).
+<!-- /made -->
 
 *Since [0218](0218-search-properties-from-other-components.md): a host half's contribution may be made from its own
 context, for each workspace it is open for (`contributeOpened`, feature contract 2.12), where what it gives reads the

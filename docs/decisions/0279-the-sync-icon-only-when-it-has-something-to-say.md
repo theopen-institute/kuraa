@@ -1,4 +1,13 @@
+---
+status: done
+area: sync
+changes: [0101]
+---
 # 0279 · The sync icon only when it has something to say
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0377](0377-sync-with-nothing-to-press.md).
+<!-- /made -->
 
 *Superseded in part by [0377](0377-sync-with-nothing-to-press.md): no sync icon at all, a warning where something keeps a workspace from syncing, and the open workspace synced with its online copies also as the window comes to the front and as the workspaces' menu opens. Its sync as a workspace opens stays.*
 

@@ -1,3 +1,7 @@
+---
+status: done
+area: editor
+---
 # 0139 · A new document's title waits for the person
 
 > Follows [0097](0097-starting-to-write.md) (a new document opens with the cursor in its title) and

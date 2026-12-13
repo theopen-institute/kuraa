@@ -1,4 +1,12 @@
+---
+status: in progress
+area: interface
+---
 # 0205 · Your settings kept in step: a workspace of your own
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0379](0379-folds-follow-you.md), [0582](0582-pnpm-dev-reads-your-settings.md) and [0673](0673-every-setting-said-by-you.md).
+<!-- /made -->
 
 **Status: going ahead; parts 1, 2 and 4 built** (see *Parts 1 and 2, as built* and *Part 4, as built*;
 part 3 waits on a question). Step 3 of

@@ -74,16 +74,12 @@ then *Opening…*. Chosen, it opens once ready. The notice at the foot of the wi
 copy stops only once nothing has come for five minutes.
 
 In a browser signed in to a server ([0467](../decisions/0467-a-seat-asks-your-computers-for-your-workspaces.md)),
-the server cannot see that list: it is sealed with a key only your own devices hold. There,
-**Ask your other devices…** (under *Your workspaces* in Add a workspace, and on the page with no workspace;
-the menu's **Workspaces on your other devices…** leads there) asks your computers connected to it, once you
-confirm with your passkey, and lists what they answer, each with **Copy here…**; copying one is confirmed the
-same way. A computer of yours answers only an ask signed by the key your browser keeps with your passkey, so the
-server cannot ask in your name. Once one of your computers has been on since you signed in there, the browser opens
-the list itself, with your passkey, and none needs to be on
-([0583](../decisions/0583-a-browser-opens-your-workspaces-itself.md)): your computers seal the key the list is sealed
-with to your browser, as to each other, and the server, which passes it on, cannot open it. A workspace you join there
-by a link, or copy there, is then put in that list by your browser, so your computers offer it too. Once listed, the
+the server cannot see that list: it is sealed with a key only your computers and phones hold, never a server, even
+one that is a device of yours. There, **Ask your other devices…** (under *Your workspaces* in Add a workspace, and on
+the page with no workspace; the menu's **Workspaces on your other devices…** leads there) has the server ask your
+computers connected to it, as the device of yours it is, signing with its own key, and lists what they answer, each
+with **Copy here…**; copying one is asked of them the same way. A browser opens nothing of the list itself: it holds
+no key of yours ([0702](../decisions/0702-one-holder-and-devices.md), which ends 0583's way). Once listed, the
 server keeps the names it was given, so after it restarts the menu still shows them, greyed, without asking again;
 **Ask again…** in Add a workspace brings the list up to date. Until then, the menu's **Workspaces on your other
 devices…** is shown with ↓ in the accent colour, as an action, apart from the workspaces

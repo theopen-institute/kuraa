@@ -1,3 +1,7 @@
+---
+status: done
+area: apps
+---
 # 0323 · The host on Bare, measured against Node
 
 [0221](0221-a-host-on-phones.md)'s step 7: *the host's integration tests run under Bare too, on Linux, macOS and

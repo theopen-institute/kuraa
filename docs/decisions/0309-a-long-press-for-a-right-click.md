@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0309 · A long press for a right-click
 
 The first part of the rest of [0221](0221-a-host-on-phones.md)'s step 6, after

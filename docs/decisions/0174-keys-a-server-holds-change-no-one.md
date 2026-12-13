@@ -1,4 +1,12 @@
+---
+status: done
+area: people
+---
 # 0174 · Keys a server holds change nothing about the workspace
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0384](0384-a-seat-keeps-your-settings.md) and [0702](0702-one-holder-and-devices.md).
+<!-- /made -->
 
 > Answers [0137](0137-before-a-public-release.md)'s *A server keeps keys that sign as the people signed
 > in to it*, as [0170](0170-signing-in-to-a-server-from-a-browser.md) left room for. Changes what counts:

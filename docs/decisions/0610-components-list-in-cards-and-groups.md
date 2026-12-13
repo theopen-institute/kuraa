@@ -1,4 +1,12 @@
+---
+status: done
+area: components
+---
 # 0610 · Settings › Components in cards, every part grouped
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0614](0614-components-in-tabs-by-level.md).
+<!-- /made -->
 
 > Asked by the owner (2026-12-10): *"Break the components page into distinct sections, each representing specific
 > semantic concerns. It's now all just one big wall of text."* (Settings › Components, the list.)

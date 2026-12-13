@@ -1,3 +1,7 @@
+---
+status: done
+area: process
+---
 # 0472 · Browser specs checked by lint for names the app no longer has
 
 Adds to [0470](0470-ci-between-releases-and-one-way-to-release.md) (made files checked by lint), which left this

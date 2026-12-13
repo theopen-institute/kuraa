@@ -1,4 +1,12 @@
+---
+status: done
+area: interface
+---
 # 0150 · Files chosen together, as one text
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0192](0192-one-page-tabs-and-beside.md).
+<!-- /made -->
 
 **Status: built** (one at a time now by ⇧⌘-click, ⌘-click opening a tab: [0192](0192-one-page-tabs-and-beside.md)). Rows of the file tree are chosen together as file lists choose them, and two or more
 are shown together in the main area, in the **Text** view ([0148](0148-a-folder-as-one-text.md)): one

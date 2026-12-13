@@ -1,3 +1,7 @@
+---
+status: done
+area: components
+---
 # 0006 · How the shells load the client
 
 **Document types come from the shell.** `mountApp` takes the list of document types; `apps/web`

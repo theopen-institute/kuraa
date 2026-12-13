@@ -1,3 +1,7 @@
+---
+status: done
+area: process
+---
 # 0005 · What the fuzz test treats as equal
 
 The fuzz test applies random edits (insert text with markup characters, delete, toggle a mark on a

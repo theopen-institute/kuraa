@@ -1,3 +1,7 @@
+---
+status: done
+area: components
+---
 # 0591 · Templates and shapes joined: a draft begun from its shape, a shape chosen as a template is, templates set aside
 
 Joins [0211](0211-templates.md) (templates: the text a document starts from) and [0586](0586-shapes.md) (shapes: what a

@@ -1,3 +1,7 @@
+---
+status: done
+area: people
+---
 # 0676 · Every open link closed on a removal, where asked
 
 > Adds to [0659](0659-links-after-a-removal.md), which closes the link the person taken out joined by, and to

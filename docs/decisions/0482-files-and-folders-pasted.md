@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0482 · Files and folders pasted
 
 **Status: built.** Asked for by the owner (2026-12-07): *"You should be able to copy and paste whole documents or

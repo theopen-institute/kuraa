@@ -1,4 +1,13 @@
+---
+status: done
+area: components
+changes: [0095, 0104]
+---
 # 0105 · Components: the columns a kind is switched at, as you switch it
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Replaced by [0201](0201-settings-the-hosts-the-workspaces-and-yours.md).
+<!-- /made -->
 
 *Since [0201](0201-settings-the-hosts-the-workspaces-and-yours.md): the host's owner has You for features as anyone does, and formats and features have no Host column (built); columns give way to a tab for each tier, each kind's section in it with at most one column (step 1b, built).*
 

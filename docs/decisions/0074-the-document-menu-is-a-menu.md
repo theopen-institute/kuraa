@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0065]
+---
 # 0074 · The document's ⋯ menu is a menu
 
 > Changes how [0065](0065-no-menu.md)'s ⋯ shows what is in it. What is in it is as before.

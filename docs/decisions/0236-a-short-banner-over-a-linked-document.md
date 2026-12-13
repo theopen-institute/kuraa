@@ -1,3 +1,7 @@
+---
+status: done
+area: research
+---
 # 0236 · A short banner over a linked document, its item a click away, and no Sync now
 
 > Interprets [0191](0191-outside-data-viewed-copied-or-linked.md)'s banner above a linked document and when a link is

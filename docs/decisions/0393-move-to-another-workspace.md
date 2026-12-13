@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0393 · Move to another workspace
 
 Move to… ([0312](0312-move-to.md)) moved a file or folder only within its workspace. It now offers the host's other

@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0057 · Opening a file does not wait behind the host's other work
 
 *Since [0077](0077-one-leader-per-room.md): a room kept warm stays in its session (it hears everything), and is no longer kept after it closes; a new session starts from the file as read, its first state made afresh.*

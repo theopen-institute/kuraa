@@ -1,4 +1,12 @@
+---
+status: done
+area: interface
+---
 # 0514 · The window's row
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0564](0564-the-row-only-with-tabs.md), [0565](0565-the-workspace-at-the-top.md) and [0568](0568-one-line-one-menu-one-button.md).
+<!-- /made -->
 
 > Asked by the owner (2026-12-08), of the desktop app on a Mac: *"the top bar is currently unattractive. Most apps are
 > using that space for content, with just the three buttons in the corner."* Shown mockups of a row in place of the

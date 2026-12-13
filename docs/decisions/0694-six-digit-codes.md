@@ -1,3 +1,8 @@
+---
+status: done
+area: people
+changes: [0611, 0643]
+---
 # 0694 · Six-digit codes, wrong passcodes counted for each address
 
 > Changes [0611](0611-server-held-identities.md)'s passcode (eight digits, five tries) and

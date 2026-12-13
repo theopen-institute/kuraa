@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0521 · Where a drop lands, marked
 
 Adds to [0447](0447-images-dropped-beside-the-text.md) (a caret for files dragged beside or below the text) and

@@ -1,3 +1,7 @@
+---
+status: done
+area: editor
+---
 # 0022 · Documents are known by their title; filenames are made from it
 
 Every document (Pandoc markdown, R Markdown) has a title: the `title` field of its header. The

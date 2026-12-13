@@ -1,3 +1,7 @@
+---
+status: done
+area: people
+---
 # 0579 · Your folder opened by you alone
 
 Adds to [0454](0454-one-place-holds-your-identity.md) (where your keys are kept).

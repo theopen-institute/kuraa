@@ -1,3 +1,7 @@
+---
+status: done
+area: research
+---
 # 0607 · A shape's items and their categories, managed in place
 
 Extends [0586](0586-shapes.md) (shapes: §3's language, §7's editor) and [0570](0570-kuraa-khaani.md) (a concept map's

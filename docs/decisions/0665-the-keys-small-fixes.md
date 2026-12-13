@@ -1,3 +1,8 @@
+---
+status: done
+area: people
+changes: [0121, 0440]
+---
 # 0665 · The keys' small fixes
 
 > Amends [0121](0121-server-review.md)'s link signature (what an invite link's maker signs) and

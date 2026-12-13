@@ -1,3 +1,7 @@
+---
+status: done
+area: apps
+---
 # 0412 · Closing shows it is at work
 
 > Extends [0131](0131-closing-says-so.md) (the closing page) and [0244](0244-kept-in-the-menu-bar.md)

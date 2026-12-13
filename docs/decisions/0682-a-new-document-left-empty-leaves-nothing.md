@@ -1,3 +1,7 @@
+---
+status: done
+area: editor
+---
 # 0682 · A new document left empty leaves nothing
 
 > Holds to [0097](0097-starting-to-write.md) (a new document is a draft, its file made when there is first something in

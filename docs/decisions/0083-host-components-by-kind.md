@@ -1,4 +1,13 @@
+---
+status: done
+area: components
+changes: [0064, 0076]
+---
 # 0083 · Settings › Host: its components by kind, its own settings apart
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0084](0084-components-under-host.md) and [0201](0201-settings-the-hosts-the-workspaces-and-yours.md).
+<!-- /made -->
 
 *Since [0084](0084-components-under-host.md): the components are a section of their own, **Components**, listed under Host; Host keeps its own settings.*
 

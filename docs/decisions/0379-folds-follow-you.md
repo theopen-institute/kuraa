@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0128, 0205]
+---
 # 0379 · The folders you closed follow you
 
 > Changes [0128](0128-folders-stay-as-they-were-left.md) (folds kept on each device, *"not something to sync between

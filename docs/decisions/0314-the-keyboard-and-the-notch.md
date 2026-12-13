@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0314 · The keyboard and the notch
 
 The next part of [0221](0221-a-host-on-phones.md)'s step 6, after [0312](0312-move-to.md): the page on a phone's screen

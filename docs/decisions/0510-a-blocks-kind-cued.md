@@ -1,3 +1,7 @@
+---
+status: done
+area: editor
+---
 # 0510 · A block's kind cued
 
 > Asked by the owner (2026-12-08), after an R Markdown block written ```` ```r ```` showed no Run and took a while to

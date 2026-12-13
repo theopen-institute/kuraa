@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0343, 0406]
+---
 # 0443 · One pane where one is seen at a time
 
 Changes [0343](0343-small-screens-and-touch.md) and [0406](0406-no-tabs-for-one-on-a-phone.md)'s "where one pane is

@@ -1,4 +1,12 @@
+---
+status: done
+area: editor
+---
 # 0547 · A document opens where it is written on
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Replaced by [0641](0641-a-document-opens-at-the-start-of-its-text.md).
+<!-- /made -->
 
 > Adds to [0178](0178-panes-and-tabs.md) (a tab goes back to where you were in it) and [0303](0303-a-new-document-starts-in-its-text.md)
 > (a new document starts in its text), which both stay as they are.

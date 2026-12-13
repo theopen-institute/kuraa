@@ -1,3 +1,7 @@
+---
+status: done
+area: apps
+---
 # 0370 · Bare made quicker where it was slower
 
 [0358](0358-where-bares-time-goes.md) measured where the host under Bare is slower than under Node once the runtime's

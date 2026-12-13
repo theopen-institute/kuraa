@@ -1,4 +1,12 @@
+---
+status: done
+area: servers
+---
 # 0046 · The desktop app's Preferences set what a host's flags set; what stays a flag, and why
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0047](0047-browser-equals-desktop.md) and [0048](0048-shared-workspaces-always-sync.md).
+<!-- /made -->
 
 *Since [0063](0063-settings-keep-what-you-change.md): the launcher has no **Join**; `--join`/`--token` remain.*
 

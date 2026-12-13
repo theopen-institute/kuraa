@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0538 · Search shows a property by its name
 
 > Asked by the owner (2026-12-08): *"The "Importance to Mateo" (or any multi word parameter) should be displayed

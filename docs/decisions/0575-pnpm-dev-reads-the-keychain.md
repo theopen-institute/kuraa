@@ -1,3 +1,7 @@
+---
+status: done
+area: process
+---
 # 0575 · `pnpm dev` reads the Keychain
 
 Adds to [0391](0391-the-platform-for-the-host.md), step 4 (the system's key store, the desktop app's alone), for

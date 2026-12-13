@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0301 · Folders dropped, large files asked about, other kinds opened in their own apps
 
 **Status: built.** Settles what [0297](0297-any-file-dropped-on-the-file-list.md) left open. The feature contract is

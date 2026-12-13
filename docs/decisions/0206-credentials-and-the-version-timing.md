@@ -1,4 +1,12 @@
+---
+status: done
+area: people
+---
 # 0206 · Credentials, and how soon a version is saved
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0440](0440-credentials-on-all-your-computers-by-default.md), [0454](0454-one-place-holds-your-identity.md), [0655](0655-the-settings-key-said-by-your-computers.md) and [0661](0661-what-a-seat-writes-said-by-your-computers.md).
+<!-- /made -->
 
 **Status: decided; built** (see *Built*). Step 4 of [0201](0201-settings-the-hosts-the-workspaces-and-yours.md),
 which left two things to decide with the owner: *"Credentials and the version timing: where each goes."*

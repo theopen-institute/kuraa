@@ -1,4 +1,13 @@
+---
+status: done
+area: people
+changes: [0078]
+---
 # 0504 · The policy settled, on Autobase
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0517](0517-the-secret-by-the-order.md) and [0616](0616-one-evaluator-where-there-is-no-base.md).
+<!-- /made -->
 
 **Status: asked for by the owner (2026-12-08); the spike done (its findings below); built in four steps (below).** It interprets how changes made at the same
 time are settled ([0078](0078-restrictive-wins.md), [docs/policy.md](../policy.md) steps 3–4) by bounding how far back

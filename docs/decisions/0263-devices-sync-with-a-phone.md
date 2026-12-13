@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0263 · Devices sync with a host under Bare, as on a phone
 
 [0221](0221-a-host-on-phones.md)'s spike ran the host in the iOS Simulator, in a Bare worklet with libgit2 alone

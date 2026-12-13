@@ -1,3 +1,7 @@
+---
+status: done
+area: render
+---
 # 0484 · Your name chosen where you export; Settings › You and Leave tidied
 
 **Status: asked for by the owner (2026-12-07); built.** It moves [0458](0458-your-name-in-files-you-export.md)'s

@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0289 · Files held on Windows
 
 Interprets [0227](0227-libgit2-in-the-host.md)'s quarantine for packs (taken in, checked, then kept or taken away), and

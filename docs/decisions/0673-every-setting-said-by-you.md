@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0205, 0384, 0583, 0661]
+---
 # 0673 · Every setting said by you
 
 > Amends [0661](0661-what-a-seat-writes-said-by-your-computers.md) (what it leaves: a seat hiding an entry, the unsigned

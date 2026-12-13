@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0122, 0152]
+---
 # 0160 · Dialogs, menus and find, from the platform and libraries
 
 > Revises [0122](0122-every-browser-engine.md) (a dialog clears the selection behind it and gives

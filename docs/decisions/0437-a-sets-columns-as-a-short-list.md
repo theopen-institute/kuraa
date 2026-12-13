@@ -1,4 +1,13 @@
+---
+status: done
+area: interface
+changes: [0142, 0144]
+---
 # 0437 · A set's columns as a short list: a grip to drag, a column's settings behind it
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0535](0535-a-sets-toolbar-drops-down.md).
+<!-- /made -->
 
 > Asked by the owner (2026-12-06), showing Notion's properties panel: *"The document set columns config box is insanely
 > messy. How can we clean it up? At minimum, the arrows have to go. We need to use grab-bars on the left side to drag

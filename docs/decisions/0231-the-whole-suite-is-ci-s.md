@@ -1,4 +1,12 @@
+---
+status: done
+area: process
+---
 # 0231 · The whole suite is CI's, before a merge too
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0238](0238-tests-for-real-questions.md).
+<!-- /made -->
 
 Interprets [0193](0193-tests-for-the-change.md) (which tests run where); follows
 [0228](0228-against-a-main-that-moves.md).

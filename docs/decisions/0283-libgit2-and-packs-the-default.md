@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0283 · libgit2 and packs the default; devices from 0.20 on
 
 [0248](0248-libgit2-the-core-git-beside-it-on-servers.md)'s item 5: libgit2 the host's git, and packs of Kuraa's own

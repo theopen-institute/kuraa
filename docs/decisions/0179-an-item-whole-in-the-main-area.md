@@ -1,4 +1,12 @@
+---
+status: done
+area: research
+---
 # 0179 · An item of a reference library, whole, in the main area
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0185](0185-an-items-pdf-in-a-tab-of-its-own.md).
+<!-- /made -->
 
 **Status: built.** Clicking an item in the Library (the sidebar's view of your reference libraries,
 [0177](0177-reference-libraries.md)) shows it whole in the main area, in a document's place: its

@@ -1,3 +1,7 @@
+---
+status: done
+area: servers
+---
 # 0539 · A browser on a server says what is sealed, and that it is not here
 
 > Asked by the owner (2026-12-08): *"Why is there no 'your servers' on the website?"* Told why (what your computers

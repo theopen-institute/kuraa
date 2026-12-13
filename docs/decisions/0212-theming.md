@@ -1,4 +1,12 @@
+---
+status: done
+area: interface
+---
 # 0212 · Theming: themes made in the app, and more of the page themed
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0405](0405-a-theme-saved-as-it-changes.md), [0555](0555-the-theme-editor-in-three-sections.md), [0556](0556-a-font-chosen-for-nothing-kept.md) and [0566](0566-a-theme-based-on-another.md).
+<!-- /made -->
 
 **Status: built (steps 1 to 4).** A person changes how Kuraa looks without writing a file by
 hand. [0196](0196-components-from-elsewhere.md) (step 4) made a theme data: checked values for the

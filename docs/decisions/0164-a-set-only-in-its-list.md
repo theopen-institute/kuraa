@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0142]
+---
 # 0164 · A document set is shown only as its list
 
 > Revises [0142](0142-document-sets.md) (document sets): a set was shown as its list when clicked,

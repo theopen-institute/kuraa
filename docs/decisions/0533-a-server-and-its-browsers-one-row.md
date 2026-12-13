@@ -1,4 +1,13 @@
+---
+status: done
+area: servers
+changes: [0454]
+---
 # 0533 · A server and its browsers, one row among your devices
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0550](0550-a-browser-named-in-its-vouch.md).
+<!-- /made -->
 
 > Asked by the owner (2026-12-08), of Settings › You listing *On kuraa.mateo.lol · browser on a server · seen just now*
 > and, beneath it, *Safari on macOS, on kuraa.mateo.lol* with nothing beside it: *"I logged in once on safari. I think it

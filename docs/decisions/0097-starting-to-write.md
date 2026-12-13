@@ -1,4 +1,13 @@
+---
+status: done
+area: editor
+changes: [0044, 0086]
+---
 # 0097 · Starting to write
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0116](0116-importing.md), [0156](0156-the-sidebars-header.md), [0270](0270-an-untitled-document-called-by-when-it-was-made.md), [0303](0303-a-new-document-starts-in-its-text.md) and [0378](0378-a-new-document-where-you-are.md).
+<!-- /made -->
 
 *Since [0378](0378-a-new-document-where-you-are.md):* ＋ makes a new document in the folder shown, else in the open file's folder, else at the top; one asked for has its row in the file tree at once (the blank page still has none).
 

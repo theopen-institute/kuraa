@@ -1,3 +1,8 @@
+---
+status: done
+area: sync
+changes: [0050, 0099, 0515]
+---
 # 0518 · A join copied from another device, and the words' handover said
 
 > Asked by the owner (2026-12-08), of someone joining by three words whose join stalled while the dialog said *"Done:

@@ -1,3 +1,8 @@
+---
+status: done
+area: people
+changes: [0044, 0332]
+---
 # 0386 · Welcome to Kuraa signs you in from another device
 
 Someone who already uses Kuraa can sign in on a new device from its first screen, without first being made into a

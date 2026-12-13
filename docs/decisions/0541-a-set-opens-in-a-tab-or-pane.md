@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0541 · A set opens its documents in a new tab or a new pane
 
 > Extends [0490](0490-peeks-over-the-page.md)'s *Open in* (a set's choice of where a document clicked opens: Page, Side

@@ -1,3 +1,8 @@
+---
+status: done
+area: research
+changes: [0181, 0252]
+---
 # 0390 · Folders made and things moved to the trash on a tablet, from Kuraa
 
 > Revises [0181](0181-devices.md) (*no call that moves, renames, changes or deletes is reachable*) and widens

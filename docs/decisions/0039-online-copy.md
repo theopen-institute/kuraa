@@ -1,4 +1,13 @@
+---
+status: done
+area: sync
+replaces: [0036]
+---
 # 0039 · One online copy, pushed to and fetched from
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0059](0059-online-copy-is-a-component.md), [0080](0080-tester-fixes.md), [0115](0115-a-personal-backup.md) and [0131](0131-closing-says-so.md).
+<!-- /made -->
 
 > Changed by [0131](0131-closing-says-so.md): each save is pushed 5 s after the last, not half a minute.
 

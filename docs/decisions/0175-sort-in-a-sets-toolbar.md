@@ -1,4 +1,12 @@
+---
+status: done
+area: interface
+---
 # 0175 · Sort in a set's toolbar
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0535](0535-a-sets-toolbar-drops-down.md).
+<!-- /made -->
 
 > Interprets [0142](0142-document-sets.md) (document sets), whose sort was chosen only by a
 > column's heading: it is now chosen in the toolbar too, beside Filter and Columns. The sort itself,

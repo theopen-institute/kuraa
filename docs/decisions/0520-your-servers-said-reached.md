@@ -1,3 +1,7 @@
+---
+status: done
+area: servers
+---
 # 0520 · Your servers said reached, or not
 
 > Asked by the owner (2026-12-08): *"Can you add a status indicator for servers in the "You" settings tab?"*

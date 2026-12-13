@@ -1,3 +1,7 @@
+---
+status: done
+area: editor
+---
 # 0117 · Motion, where you caused a change
 
 **Status: built.** The design is meant to be clean and clear, with as little on screen as possible.

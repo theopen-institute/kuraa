@@ -1,4 +1,12 @@
+---
+status: done
+area: editor
+---
 # 0008 · No toolbar or top bar; formatting comes from typing markdown
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0396](0396-a-formatting-bar-over-the-text.md).
+<!-- /made -->
 
 The spec's client has a formatting toolbar and a header. The editor is meant to be as quiet as
 possible, so neither is shown. Formatting comes from typing markdown, which is converted as it is

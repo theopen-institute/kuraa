@@ -1,3 +1,8 @@
+---
+status: done
+area: servers
+changes: [0442]
+---
 # 0647 · Your servers listed as a workspace's people are, each opening a view of its own
 
 > Changes how [0442](0442-your-servers-take-your-new-workspaces.md)'s Your servers shows each server, with

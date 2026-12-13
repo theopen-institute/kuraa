@@ -1,4 +1,12 @@
+---
+status: done
+area: sync
+---
 # 0383 · A phone keeps a personal backup
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0422](0422-the-personal-backup-a-persons-feature.md).
+<!-- /made -->
 
 > Answers [0257](0257-libgit2-fetches-and-pushes.md)'s *Later: a phone's credentials*, which the owner had left for later on
 > 2026-12-04, and part of [0221](0221-a-host-on-phones.md)'s step 9. `PROTOCOL` is unchanged. The run and feature contracts

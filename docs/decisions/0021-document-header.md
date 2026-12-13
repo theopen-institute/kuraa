@@ -1,3 +1,7 @@
+---
+status: done
+area: formats
+---
 # 0021 · The document header is edited in its own dialog
 
 (The dialog is now part of Document settings, and the right-click menu changed: [0054](0054-document-settings.md). The page shows the title, and it is typed there: [0055](0055-title-in-the-page.md).)

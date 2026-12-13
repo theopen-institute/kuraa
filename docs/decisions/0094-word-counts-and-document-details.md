@@ -1,4 +1,12 @@
+---
+status: done
+area: editor
+---
 # 0094 · Word counts and document details
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0192](0192-one-page-tabs-and-beside.md) and [0210](0210-the-inspector.md).
+<!-- /made -->
 
 *Since [0210](0210-the-inspector.md):* a document's details are sections of the inspector, a column beside the document that stays open; **Details…** in the ⋯ menu is **Inspector**; keywords are coloured tags.
 

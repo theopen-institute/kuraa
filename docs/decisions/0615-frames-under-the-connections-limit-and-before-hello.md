@@ -1,3 +1,8 @@
+---
+status: done
+area: sync
+changes: [0050, 0071, 0136]
+---
 # 0615 · Records in parts under the connection's limit; what a link takes before it is let in
 
 > Answers [0613](0613-what-the-core-review-of-10-december-found.md)'s H3 and M9. Changes how a welcome and records

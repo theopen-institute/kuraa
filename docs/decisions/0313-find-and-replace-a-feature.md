@@ -1,3 +1,7 @@
+---
+status: done
+area: editor
+---
 # 0313 · Find and replace, a feature
 
 > Follows [0298](0298-what-the-contracts-gain-so-features-leave-the-core.md) and [0311](0311-small-moves-out-of-the-core.md):

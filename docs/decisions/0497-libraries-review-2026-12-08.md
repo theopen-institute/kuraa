@@ -1,4 +1,12 @@
+---
+status: in progress
+area: process
+---
 # 0497 · A library review of the core, 8 December 2026
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0512](0512-the-file-tree-on-reka-ui.md).
+<!-- /made -->
 
 > Applies the owner's rule, as [0160](0160-dialogs-menus-and-find-from-libraries.md),
 > [0162](0162-the-hosts-checks-and-small-parts-from-libraries.md), [0163](0163-legacy-gone-and-libraries.md) and

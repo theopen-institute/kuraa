@@ -1,3 +1,8 @@
+---
+status: done
+area: sync
+changes: [0377, 0391]
+---
 # 0666 · The light says how the workspace syncs
 
 **Status: asked for by the owner (2026-12-12); built.** It changes what the light beside the workspace's name shows

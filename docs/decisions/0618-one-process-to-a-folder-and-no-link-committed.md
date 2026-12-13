@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0618 · One process to a workspace's folder; no link committed
 
 > Answers [0613](0613-what-the-core-review-of-10-december-found.md)'s L8 and M3. Adds to

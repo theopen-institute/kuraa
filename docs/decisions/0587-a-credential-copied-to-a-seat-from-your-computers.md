@@ -1,4 +1,12 @@
+---
+status: done
+area: servers
+---
 # 0587 · A credential copied to a seat from your computers
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Replaced by [0702](0702-one-holder-and-devices.md).
+<!-- /made -->
 
 Adds to [0583](0583-a-browser-opens-your-workspaces-itself.md) (a browser on a server opens your settings' sealed part
 itself) and [0539](0539-a-browser-on-a-server-says-what-is-sealed.md) (a seat says what is sealed), for the credentials

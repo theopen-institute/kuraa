@@ -1,6 +1,6 @@
 // The window's row, out of App.vue (0514, WindowRow.vue): where it is drawn (along the window's top, short over the
 // panes' corner, or beside navigation over the centre column; 0564, 0565), what it shows (the window's buttons' room, the
-// button that brings navigation back (0706), the only pane's tabs and ⋯, whose window it is, what waits), what is at the window's lower right, and the panes along the
+// only pane's tabs and ⋯, whose window it is, what waits), what is at the window's lower right, and the panes along the
 // window's top that it leaves to drag the window by. App.vue draws it; this says where and what.
 // Browser specs: navigation.spec.ts, panes.spec.ts, touch.spec.ts
 import { computed, nextTick, onBeforeUnmount, ref, watch, watchEffect, type Ref, type ShallowRef } from 'vue';
@@ -76,11 +76,10 @@ export function useWindowRow(o: WindowRowOptions) {
   /** The row beside navigation, over the centre column (WindowRow's `beside`): only while the only pane has several tabs (0564). */
   const rowBeside = computed(() => rowShown.value && !rowTop.value && !!rowPane.value);
   /**
-   * Navigation put away, no tabs (0565; on every platform since 0706, a Mac's window alone before): the row short, over the
-   * panes' top left corner, the room for the window's buttons where they are over the page and the button that brings
-   * navigation back, the pane under it moving what is at its top clear of it.
+   * Navigation put away on a Mac's window, no tabs (0565): the row short, the room for the window's buttons alone, over the
+   * panes' top left corner, the pane under it moving what is at its top clear of it.
    */
-  const rowShort = computed(() => rowShown.value && !rowTop.value && !rowPane.value && navDrawable.value && navHidden.value);
+  const rowShort = computed(() => rowShown.value && !rowTop.value && !rowPane.value && rowButtons.value && navHidden.value);
   /**
    * Room at navigation's top line for the window's buttons (0565, 0568): window_buttons.rs puts them 16px in, three of them
    * 60px wide on macOS 27 (54px before), and 12px clear of what follows.
@@ -114,9 +113,6 @@ export function useWindowRow(o: WindowRowOptions) {
   const rowProps = computed(() => ({
     // Room for the window's buttons at its left: along the window's top, or beside navigation put away.
     buttons: rowButtons.value && (rowTop.value || navHidden.value || !navDrawable.value),
-    // The button that brings navigation back (0706), after that room, where navigation's own was on its top line: short
-    // or beside it, not along the window's top (a phone's width has the drawer's button, 0294).
-    show: navDrawable.value && navHidden.value && !rowTop.value,
     // Along the window's top alone (0514); else at the window's lower right (0564).
     waiting: rowTop.value ? rowWaiting.value : null,
     pane: rowPane.value,

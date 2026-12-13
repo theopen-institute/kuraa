@@ -5,6 +5,10 @@ changes: [0190, 0565]
 ---
 # 0706 · The sidebar's button beside the window's
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Replaced by [0728](0728-the-sidebars-button-back-at-its-foot.md).
+<!-- /made -->
+
 Changes [0565](0565-the-workspace-at-the-top.md)'s sidebar put away from its foot, and [0190](0190-the-sidebar-without-its-strip.md)'s
 button that brings it back at the window's lower left.
 

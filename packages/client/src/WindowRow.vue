@@ -4,8 +4,7 @@
 // after it where several people are signed in (0479); room for the window's buttons first where navigation is put away
 // on a Mac's window. Along the window's top, whole: at a phone's width with the window's buttons over the page (0294), or
 // a Mac's window with no navigation, room for the buttons and what waits for the person (an update). `short`: the room
-// for the window's buttons and the button that brings navigation back, over the panes' top left corner, navigation put
-// away, no tabs (0706: on every platform).
+// for the window's buttons alone, over the panes' top left corner, navigation put away on a Mac's window, no tabs.
 // Navigation's column otherwise runs to the window's top, its top line leaving room for the window's buttons (0565).
 // The window is dragged by what in the row is not a control, and double-clicked to zoom (Tauri's
 // `data-tauri-drag-region`, where the window has its title bar over the page; elsewhere the attribute does nothing).
@@ -20,10 +19,8 @@ defineProps<{
   buttons: boolean;
   /** Beside navigation, over the centre column alone. */
   beside?: boolean;
-  /** Over the panes' top left corner alone (0565): the room for the window's buttons, the button that shows navigation. */
+  /** The room for the window's buttons alone, over the panes' top left corner (0565). */
   short?: boolean;
-  /** The button that brings navigation back (0706), after the window's buttons' room: navigation put away. */
-  show: boolean;
   /** What waits for the person (0514: an update), in a word and a tooltip; pressed, said again. */
   waiting: { label: string; title: string } | null;
   /** The only pane, where its Back, Forward and tabs are the row's. */
@@ -34,26 +31,13 @@ defineProps<{
   person: { name: string; color: string } | null;
   app: PaneGroupApp;
 }>();
-const emit = defineEmits<{ waiting: []; menu: [e: MouseEvent]; person: []; show: [] }>();
-/** Its tooltip: what it does, and its keys (⌘\\). */
-const showTip = `${S.app.showNavigation} (${keyLabel(APP_KEYS.navigation)})`;
+const emit = defineEmits<{ waiting: []; menu: [e: MouseEvent]; person: [] }>();
 </script>
 
 <template>
   <div :class="['window-row', { 'window-row-short': short }]" data-tauri-drag-region="deep" data-testid="window-row">
     <div v-if="!beside" class="window-row-start" data-tauri-drag-region="deep">
       <span v-if="buttons" class="window-row-buttons" aria-hidden="true" />
-      <!-- Navigation put away (0706): the button that brings it back, where navigation's own was, at its top line's left. -->
-      <button
-        v-if="show"
-        type="button"
-        class="window-row-button window-row-show"
-        :title="showTip"
-        :aria-label="S.app.showNavigation"
-        :aria-keyshortcuts="keyLabel(APP_KEYS.navigation)"
-        data-testid="show-navigation"
-        @click="emit('show')"
-      ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M6 3v10" stroke="currentColor" stroke-width="1.3" /></svg></button>
       <button
         v-if="waiting"
         type="button"
@@ -68,17 +52,6 @@ const showTip = `${S.app.showNavigation} (${keyLabel(APP_KEYS.navigation)})`;
     </div>
     <div v-if="!short" class="window-row-main" data-tauri-drag-region="deep">
       <span v-if="beside && buttons" class="window-row-buttons" aria-hidden="true" />
-      <!-- Navigation put away (0706): the button that brings it back, where navigation's own was, at its top line's left. -->
-      <button
-        v-if="beside && show"
-        type="button"
-        class="window-row-button window-row-show"
-        :title="showTip"
-        :aria-label="S.app.showNavigation"
-        :aria-keyshortcuts="keyLabel(APP_KEYS.navigation)"
-        data-testid="show-navigation"
-        @click="emit('show')"
-      ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M6 3v10" stroke="currentColor" stroke-width="1.3" /></svg></button>
       <template v-if="pane">
         <!-- Back and forward in its tab (0192), always there, so its tabs keep their place: greyed where there is nowhere
              to go, and while a past version is shown. -->

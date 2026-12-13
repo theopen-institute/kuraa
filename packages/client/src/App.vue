@@ -916,7 +916,7 @@ provide(WORKSPACE_KEYS, workspaceKeys.state);
 // here, and kept in this browser too (for a page of a host that does not keep them); each change here sent there.
 const you = useYou({
   hub: () => hubApi.value,
-  // The hub's owner; or, signed in to a server, the person whose seat it is (0384), whose settings it keeps.
+  // The hub's owner; or, signed in to a server, the person whose server device it is (0384), whose settings it keeps.
   owner: () => canChangeSettings.value || !!props.shell.signedIn,
   local: () => ({ name: settings.value.name, email: settings.value.email, color: settings.value.color, editorsOff: editorsOff.value, editingIn: editingIn.value, featuresHidden: fh.hidden.value, personFeatures: fh.personChosen.value, personFeaturesIn: fh.personIn.value, formatBar: formatBar.value, nameInFiles: nameInFiles.on(), workspaceOrder: workspaceKeys.order.value, shortcuts: shortcuts.changes.value, ...(chosenTheme() ? { theme: chosenTheme()! } : {}) }),
   // The open workspace, as a component's settings set otherwise there name it (0669).

@@ -50,10 +50,22 @@ export function heldDrop(held: Held, r: MemberRecord): void {
   else lists?.delete(key);
 }
 
-/** The latest record of a kind a device made about itself (signs). */
+/**
+ * Whether `b` was said after `a`, of two records saying the same (0713): by the number their signer signed (`n`; none,
+ * made before: 0), then by when its maker says it was made only between two from before (where neither is numbered,
+ * nothing else orders them), then by signature. No one passing a numbered record on changes where it falls.
+ */
+export function saidLater(b: Pick<MemberRecord, 'n' | 'at' | 'sig'>, a: Pick<MemberRecord, 'n' | 'at' | 'sig'>): boolean {
+  const nb = b.n ?? 0, na = a.n ?? 0;
+  if (nb !== na) return nb > na;
+  if (b.n === undefined && a.n === undefined && b.at !== a.at) return b.at > a.at;
+  return b.sig > a.sig;
+}
+
+/** The latest record of a kind a device made about itself (signs, by its number: saidLater). */
 export function latestBy(kind: RecordKind, by: string, list: MemberRecord[]): MemberRecord | undefined {
   let best: MemberRecord | undefined;
-  for (const r of list) if (r.kind === kind && r.by === by && (!best || r.at > best.at || (r.at === best.at && r.sig > best.sig))) best = r;
+  for (const r of list) if (r.kind === kind && r.by === by && (!best || saidLater(r, best))) best = r;
   return best;
 }
 
@@ -63,7 +75,7 @@ export function latestEach(kind: RecordKind, list: MemberRecord[]): Map<string, 
   for (const r of list) {
     if (r.kind !== kind) continue;
     const now = best.get(r.by);
-    if (!now || r.at > now.at || (r.at === now.at && r.sig > now.sig)) best.set(r.by, r);
+    if (!now || saidLater(r, now)) best.set(r.by, r);
   }
   return best;
 }

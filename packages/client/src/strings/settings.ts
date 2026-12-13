@@ -509,7 +509,7 @@ export const settingsStrings = {
     add: 'Add',
     adding: 'Checking…',
     about: 'Kept on this computer only, never in a workspace. Others add their own.',
-    /** In a seat on a server (0382, 0385): kept there, where whoever runs the server can read it. */
+    /** In a server device (0382, 0385): kept there, where whoever runs the server can read it. */
     aboutOnServer: 'Kept on this server for you only, never in a workspace. Whoever runs the server can read it. Others add their own.',
     notHere: 'Added on the computer running this host, while it is not open to the network.',
     /** In a browser signed in to a server (0539): one kept on your computers alone. */

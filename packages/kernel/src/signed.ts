@@ -122,10 +122,30 @@ export const vouchText = (key: string, person: string, name: string, held = fals
   box !== undefined ? signedText('kuraa-device', key, person, name, box) : signedText(held ? 'kuraa-vouch-held' : 'kuraa-vouch', key, person, name);
 
 /**
- * What a person's identity signs to say what one of its keys is among their devices, where no device says so itself
- * (a browser's present key, 0174): what to call it, and the seat it signs in through (its key; '': none).
+ * A device's statement (0713): what a person's identity signs, once a computer, to say a signing key is one of its
+ * person's devices: its box key, its person's name, and what it is among their devices (its key name and the server
+ * device it signs in through, 0550's, '' where none), numbered by the identity (`n`, a positive integer: its time as it
+ * signs, past any it signed before for that key). Of an identity's statements for a key, the one under its latest key
+ * counts, then the higher number, never a clock: one passed on again brings nothing back. The key's own word beside it
+ * stays 0702's `kuraa-device` text (vouchText with a box), which no rename or number changes.
  */
-export const keyNameText = (key: string, person: string, name: string, seat = '') => signedText('kuraa-key-name', key, person, name, seat);
+export const statementText = (key: string, person: string, name: string, box: string, keyName: string | undefined, server: string | undefined, n: number) =>
+  signedText('kuraa-device-2', key, person, name, box, keyName ?? '', server ?? '', String(n));
+
+/**
+ * A device's binding in a workspace (0713): what a computer's signing key signs to say this workspace's device key
+ * signs with it, with the device's log in the base and its name ('' where none), numbered by the device (`n`, one more
+ * than the highest of its own it holds). The higher number counts, never a clock; no proof is reused for another log
+ * or name. Before, `kuraa-signs` named the device key alone.
+ */
+export const bindingText = (device: string, writer: string | undefined, name: string | undefined, n: number) =>
+  signedText('kuraa-signs-2', device, writer ?? '', name ?? '', String(n));
+
+/**
+ * What a person's identity signs to say what one of its keys is among their devices, where no device says so itself
+ * (a browser's present key, 0174): what to call it, and the server device it signs in through (its key; '': none).
+ */
+export const keyNameText = (key: string, person: string, name: string, server = '') => signedText('kuraa-key-name', key, person, name, server);
 
 /** What a person's identity signs to say a signing key is no longer theirs; and a key itself, as its browser signs out (0454). */
 export const revokeKeyText = (key: string) => signedText('kuraa-revoke-key', key);
@@ -157,7 +177,7 @@ export const settingsKeyAnewText = (except: readonly string[], by: string, at: n
 /**
  * What a computer's signing key signs for a sealed setting it writes (0661): the setting's name (`credential:<name>`,
  * `server:<key>`), whether it is there or taken out and what is sealed, the signing key, and the date it is kept at, so
- * that no seat writes one, puts an old one back, or takes one out.
+ * that no server device writes one, puts an old one back, or takes one out.
  */
 export const settingEntryText = (name: string, sealed: string | null, by: string, at: number) =>
   signedText('kuraa-setting-sealed', name, sealed === null ? 'gone' : 'there', sealed ?? '', by, at);
@@ -173,8 +193,8 @@ export const settingText = (name: string, json: string, at: number) => signedTex
 
 /**
  * What a key of yours signs for a change to your settings it makes (0673): the key, and the hash of each setting it
- * changed (`settingText`), so that no seat writes one, puts an old one back, or changes one it did not ask for. A
- * computer signs each setting alone; a browser, through its seat, all of one change at once, with its present key.
+ * changed (`settingText`), so that no server device writes one, puts an old one back, or changes one it did not ask for. A
+ * computer signs each setting alone; a browser, through its server device, all of one change at once, with its present key.
  */
 export const settingsSaidText = (by: string, hashes: readonly string[]) => signedText('kuraa-settings-said', by, signedList(hashes));
 
@@ -182,7 +202,7 @@ export const settingsSaidText = (by: string, hashes: readonly string[]) => signe
 export const settingsAllSignedText = (by: string, since: number) => signedText('kuraa-settings-all-signed', by, since);
 
 /**
- * What a present key signs for a seat's ask of its person's computers (0467, yoursAsk.ts): the asking device's key,
+ * What a present key signs for a server device's ask of its person's computers (0467, yoursAsk.ts): the asking device's key,
  * which binds it to that device alone, what is asked ('list' or 'entry'), of which workspace ('' none), when, a nonce.
  */
 export const yoursAskText = (device: string, op: string, workspace: string, at: number, nonce: string) => signedText('kuraa-yours-ask', device, op, workspace, at, nonce);
@@ -197,6 +217,16 @@ export const accountYouText = (server: string, email: string, digest: string, at
 export const accountGoneText = (server: string, person: string, key: string) => signedText('kuraa-account-gone', server, person, key);
 /** What a device of a person's signs to ask the server keeping their identity which workspaces it gives them (0698): the server, the account's address, when. */
 export const accountGivenText = (server: string, email: string, at: number) => signedText('kuraa-account-given', server, email, at);
+/**
+ * What a device of a person's signs to ask the server keeping their identity one thing of their account's (0702): `what`
+ * names it (`passkeys`, listed; `passkey-link`, a link to add one), so a signed ask is good for that alone.
+ */
+export const accountAskText = (server: string, email: string, what: string, at: number) => signedText('kuraa-account-ask', server, email, what, at);
+/**
+ * What a server signs of its sign-in page's word for it (0709, `/auth/api/info`): its origin, its key and where it
+ * listens, so that no page names a key it does not hold, or where another server listens, as its own.
+ */
+export const serverInfoText = (origin: string, key: string, at: string) => signedText('kuraa-server-info', origin, key, at);
 
 /**
  * What the device holding a room's session lead signs as it hands it on (0246, 0613 L15), so that a device it reaches

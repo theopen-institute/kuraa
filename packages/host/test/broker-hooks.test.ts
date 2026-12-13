@@ -1,7 +1,7 @@
 // The core's hooks for brokers (0427 §5, H8a), on a real host: a person part that contributes to a point and one that
 // offers a service, read and asked from person parts and workspace parts; a provider whose broker is missing, off; a
 // feature's download, listed with the tools and fetched by its part; a file a workspace part keeps beside the person's
-// keys; the core's `kuraa.rendered`; and a feature's credential kept in a seat where it says `seat: true`.
+// keys; the core's `kuraa.rendered`; and a feature's credential kept in a server device where it says `serverDevice: true`.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -171,12 +171,12 @@ describe('the core’s hooks for brokers (0427 §5)', () => {
   });
 });
 
-describe('a feature’s credential in a seat (0427 §5: `seat: true`)', () => {
+describe('a feature’s credential in a server device (0427 §5: `serverDevice: true`)', () => {
   const GIVEN = defineRoute({ method: 'GET', path: 'given', reply: z.object({ pairing: z.string().nullable(), key: z.string().nullable() }) });
   const keyed = defineHost({
     id: 'keyed',
     credentials: [
-      { name: 'pairing', label: 'One-time code', seat: true, check: async ({ secret }) => ({ credential: `paired-${secret}`, account: { name: 'ana' } }) },
+      { name: 'pairing', label: 'One-time code', serverDevice: true, check: async ({ secret }) => ({ credential: `paired-${secret}`, account: { name: 'ana' } }) },
       { name: 'key', label: 'API key', check: async ({ secret }) => ({ credential: secret, account: { name: 'ana' } }) },
     ],
     person: (ctx) => ({
@@ -184,40 +184,40 @@ describe('a feature’s credential in a seat (0427 §5: `seat: true`)', () => {
     }),
   });
   let dir: string;
-  let seat: string;
+  let serverDevice: string;
   let running: RunningHost;
   const api = (path: string, init: RequestInit = {}) => fetch(running.url + path, { ...init, headers: { authorization: `Bearer ${running.token}`, 'content-type': 'application/json' } });
 
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'kuraa-seat-credential-'));
-    seat = mkdtempSync(join(tmpdir(), 'kuraa-seat-'));
+    dir = mkdtempSync(join(tmpdir(), 'kuraa-server-device-credential-'));
+    serverDevice = mkdtempSync(join(tmpdir(), 'kuraa-server-device-'));
     execFileSync('git', ['init', '-q', '-b', 'main'], { cwd: dir });
   });
 
   afterEach(async () => {
     await running?.close().catch(() => undefined);
     rmSync(dir, { recursive: true, force: true });
-    rmSync(seat, { recursive: true, force: true });
+    rmSync(serverDevice, { recursive: true, force: true });
   });
 
-  it('is kept in the seat’s own folder, said to be on the server, and given to the feature’s parts there; one without, never', async () => {
-    running = await startHost({ dir, managePerson: false, seatCredentials: { folder: seat }, features: [keyed], manifests: [manifestOf('keyed', { onByDefault: true, requires: { 'kuraa.host.person': '1.0', 'kuraa.host.credentials': '1.0' } })], run: { engines: [], components: [] } });
+  it('is kept in the server device’s own folder, said to be on the server, and given to the feature’s parts there; one without, never', async () => {
+    running = await startHost({ dir, managePerson: false, deviceCredentials: { folder: serverDevice }, features: [keyed], manifests: [manifestOf('keyed', { onByDefault: true, requires: { 'kuraa.host.person': '1.0', 'kuraa.host.credentials': '1.0' } })], run: { engines: [], components: [] } });
     const listed = (await (await api('/api/credentials')).json()) as { onServer?: boolean; credentials: { name: string }[] };
     expect(listed.onServer).toBe(true);
     expect(listed.credentials.map((c) => c.name)).toEqual(['features.keyed/pairing']);
     expect((await api('/api/credentials', { method: 'POST', body: JSON.stringify({ name: 'features.keyed/pairing', secret: '42' }) })).status).toBe(200);
     expect((await api('/api/credentials', { method: 'POST', body: JSON.stringify({ name: 'features.keyed/key', secret: 'k' }) })).status).toBe(404);
-    expect(readFileSync(join(seat, 'features.keyed', 'pairing.json'), 'utf8')).toContain('paired-42');
+    expect(readFileSync(join(serverDevice, 'features.keyed', 'pairing.json'), 'utf8')).toContain('paired-42');
     expect(await (await api('/api/features/keyed/given')).json()).toEqual({ pairing: 'paired-42', key: null });
     expect((await api('/api/credentials?name=features.keyed%2Fpairing', { method: 'DELETE' })).status).toBe(200);
-    expect(existsSync(join(seat, 'features.keyed', 'pairing.json'))).toBe(false);
+    expect(existsSync(join(serverDevice, 'features.keyed', 'pairing.json'))).toBe(false);
   });
 
-  it('says, in a seat, whether your computers share each, and that one the seat cannot keep is not here (0539)', async () => {
-    running = await startHost({ dir, managePerson: false, seatCredentials: { folder: seat }, seatSees: async () => ({ credentials: ['features.keyed/key'] }), features: [keyed], manifests: [manifestOf('keyed', { onByDefault: true, requires: { 'kuraa.host.person': '1.0', 'kuraa.host.credentials': '1.0' } })], run: { engines: [], components: [] } });
-    const listed = (await (await api('/api/credentials')).json()) as { canConnect: boolean; onServer?: boolean; credentials: { name: string; account: unknown; seat?: unknown }[] };
+  it('says, in a server device, whether your computers share each, and that one the server device cannot keep is not here (0539)', async () => {
+    running = await startHost({ dir, managePerson: false, deviceCredentials: { folder: serverDevice }, serverDeviceSees: async () => ({ credentials: ['features.keyed/key'] }), features: [keyed], manifests: [manifestOf('keyed', { onByDefault: true, requires: { 'kuraa.host.person': '1.0', 'kuraa.host.credentials': '1.0' } })], run: { engines: [], components: [] } });
+    const listed = (await (await api('/api/credentials')).json()) as { canConnect: boolean; onServer?: boolean; credentials: { name: string; account: unknown; serverDevice?: unknown }[] };
     expect(listed).toMatchObject({ canConnect: true, onServer: true });
-    expect(listed.credentials.map((c) => [c.name, c.seat, c.account])).toEqual([
+    expect(listed.credentials.map((c) => [c.name, c.serverDevice, c.account])).toEqual([
       ['features.keyed/pairing', { here: true, onComputers: false }, null],
       ['features.keyed/key', { here: false, onComputers: true }, null],
     ]);
@@ -225,11 +225,11 @@ describe('a feature’s credential in a seat (0427 §5: `seat: true`)', () => {
     expect((await api('/api/credentials', { method: 'POST', body: JSON.stringify({ name: 'features.keyed/key', secret: 'k' }) })).status).toBe(404);
   });
 
-  it('says so in a seat that keeps none of them (0539)', async () => {
-    running = await startHost({ dir, managePerson: false, seatSees: async () => ({ credentials: [] }), features: [keyed], manifests: [manifestOf('keyed', { onByDefault: true, requires: { 'kuraa.host.person': '1.0', 'kuraa.host.credentials': '1.0' } })], run: { engines: [], components: [] } });
-    const listed = (await (await api('/api/credentials')).json()) as { canConnect: boolean; onServer?: boolean; credentials: { name: string; seat?: unknown }[] };
+  it('says so in a server device that keeps none of them (0539)', async () => {
+    running = await startHost({ dir, managePerson: false, serverDeviceSees: async () => ({ credentials: [] }), features: [keyed], manifests: [manifestOf('keyed', { onByDefault: true, requires: { 'kuraa.host.person': '1.0', 'kuraa.host.credentials': '1.0' } })], run: { engines: [], components: [] } });
+    const listed = (await (await api('/api/credentials')).json()) as { canConnect: boolean; onServer?: boolean; credentials: { name: string; serverDevice?: unknown }[] };
     expect(listed).toMatchObject({ canConnect: false, onServer: true });
-    expect(listed.credentials.map((c) => [c.name, c.seat])).toEqual([
+    expect(listed.credentials.map((c) => [c.name, c.serverDevice])).toEqual([
       ['features.keyed/pairing', { here: false, onComputers: false }],
       ['features.keyed/key', { here: false, onComputers: false }],
     ]);

@@ -65,7 +65,7 @@ export const identityStrings = {
     thisDevice: 'this device',
     unnamed: (key: string) => `A device of yours (${key})`,
     seen: (ago: string) => `seen ${ago}`,
-    seat: 'browser on a server',
+    serverDevice: 'browser on a server',
     remove: 'Remove…',
     removeTitle: (name: string) => `Stop ${name} syncing your workspaces`,
     add: 'Add a device…',
@@ -423,11 +423,11 @@ export const identityStrings = {
     /** In a browser signed in to a server (0539): the server it is on, beside its name. */
     thisServer: 'this server',
     /** How many other servers you paired (0539), their names sealed for your computers. */
-    seatOthers: (n: number, here: boolean) =>
+    serverDeviceOthers: (n: number, here: boolean) =>
       n === 0 ? (here ? 'No other servers paired with you.' : 'No servers paired with you.')
       : n === 1 ? `${here ? 'One more server' : 'One server'} paired with you: its name is in the Kuraa app on your computers.`
       : `${here ? `${n} more servers` : `${n} servers`} paired with you: their names are in the Kuraa app on your computers.`,
-    seatNotHere: 'Not available while signed in to a server: pairing, removing and handing servers your workspaces is done in the Kuraa app on one of your computers. Your servers are kept sealed in your settings, for your computers alone, so this server cannot read them.',
+    serverDeviceNotHere: 'Not available while signed in to a server: pairing, removing and handing servers your workspaces is done in the Kuraa app on one of your computers. Your servers are kept sealed in your settings, for your computers alone, so this server cannot read them.',
   }, 'yourServers'),
 
   /** A server's settings and how it stands (0638), in its own view under Your servers (0647). */
@@ -443,8 +443,8 @@ export const identityStrings = {
       accountsEmailPasskeys: 'passkeys by email',
       mailFrom: 'mail sender',
       smtp: 'mail server',
-      seatBackups: 'seat backups',
-      seatCredentials: 'seat credentials',
+      deviceBackups: 'server device backups',
+      deviceCredentials: 'server device credentials',
       keepRemovedDays: 'days kept',
       autoUpdate: 'updates',
     },
@@ -466,11 +466,11 @@ export const identityStrings = {
     fromRepository: 'It runs from the repository, not a release: update it with git pull.',
     fixed: 'Set on the server’s command line, so changed only there',
     fixedList: (which: string[]) => `Set on the server’s command line, so changed only there: ${which.join(', ')}.`,
-    seats: 'Seats',
-    seatBackups: 'Keep people’s personal backups',
-    seatBackupsAbout: 'A person signed in from a browser may have their seat keep a personal backup',
-    seatCredentials: 'Keep people’s credentials',
-    seatCredentialsAbout: 'A person signed in from a browser may have their seat keep their devices’ pairings and the keys features use',
+    serverDevices: 'Server devices',
+    deviceBackups: 'Keep people’s personal backups',
+    deviceBackupsAbout: 'A person signed in from a browser may have their server device keep a personal backup',
+    deviceCredentials: 'Keep people’s credentials',
+    deviceCredentialsAbout: 'A person signed in from a browser may have their server device keep their devices’ pairings and the keys features use',
     noWeb: 'This server has no web side (--web-domain), so no one signs in to it from a browser.',
     accounts: 'Accounts',
     accountsOn: 'People may keep their identity here, signing in by a passkey on its page',

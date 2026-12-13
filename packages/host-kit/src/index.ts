@@ -471,12 +471,12 @@ export interface FeatureCredential<A extends CredentialAccount = CredentialAccou
   /** Its name among the feature's (CREDENTIAL_NAME), as `credential(name)` asks for it. */
   name: string;
   /**
-   * Kept in a seat too (0385, 0427 §5: a tablet's pairing): where a server lets its seats keep their people's
-   * credentials (unless it runs with `--no-seat-credentials`), a person using Kuraa in a browser there enters it in
-   * their seat, which keeps it in the seat's own folder on the server and gives it to the feature's parts there; its
-   * row says that whoever runs the server can read it. Absent: never kept in a seat, only on the person's own computers.
+   * Kept in a server device too (0385, 0427 §5: a tablet's pairing): where a server lets its server devices keep their people's
+   * credentials (unless it runs with `--no-device-credentials`), a person using Kuraa in a browser there enters it in
+   * their server device, which keeps it in the server device's own folder on the server and gives it to the feature's parts there; its
+   * row says that whoever runs the server can read it. Absent: never kept in a server device, only on the person's own computers.
    */
-  seat?: boolean;
+  serverDevice?: boolean;
 }
 
 /**
@@ -574,7 +574,7 @@ export interface BaseContext {
   /**
    * One of its credentials (`HostFeature.credentials`) by its name, as the person entered it in Settings (or as it came
    * from their other computers): its secret and whose account it is; null where none is kept, or where this host keeps
-   * none of its person's (a server, a seat). Throws for a name it does not declare.
+   * none of its person's (a server, a server device). Throws for a name it does not declare.
    * @since kuraa.host.credentials 1.0
    */
   credential(name: string): Promise<GivenCredential | null>;
@@ -637,7 +637,7 @@ export interface WorkspaceContext<Settings = FeatureSettings> extends BaseContex
   /**
    * A file it keeps for this workspace beside the person's keys and pairings (0427 §5: the links it keeps in step,
    * what the person consented to for this workspace), apart from what its person part keeps (`kept(name)` there):
-   * readable by this computer's person alone, in a seat in the seat's own folder (0385), never synced, never committed.
+   * readable by this computer's person alone, in a server device in the server device's own folder (0385), never synced, never committed.
    * Null where this host keeps nobody's (a server's own, a host open to the network). The workspace is known by its
    * folder, so a copy of it elsewhere has its own. Throws for a name that is not one (KEPT_NAME).
    */
@@ -1394,7 +1394,7 @@ export interface DocumentTypesService {
 /**
  * `kuraa.workspaces` 1.x, a service point: the person's workspaces on this device (0629), the hub's, for a part that
  * works across them (the system's search). A person part's alone: a workspace part has none (null), and neither has a
- * host that is not its person's own (a server's, a seat's). Reading and writing go through the same checks as the
+ * host that is not its person's own (a server's, a server device's). Reading and writing go through the same checks as the
  * workspace's own host: its paths resolved within it, never through a link, what this device's person may change.
  */
 export const WORKSPACES_SERVICE = servicePoint<WorkspacesService>('kuraa.workspaces', 1);

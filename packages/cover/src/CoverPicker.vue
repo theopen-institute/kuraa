@@ -96,7 +96,7 @@ async function askKey() {
   try {
     hasKey.value = (await props.ctx.route(KEY)).has;
   } catch (e) {
-    // No person part here (a server's browser seat): no such route.
+    // No person part here (a server's browser server device): no such route.
     if ((e as RouteError).code === 'not-found') notHere.value = true;
     else problem.value = (e as Error).message;
   }

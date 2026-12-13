@@ -39,9 +39,9 @@ Beside them, records rather than keys: the keys you revoked (`revoked.json`), wh
 
 | Key | Where it is kept | What it does |
 |---|---|---|
-| **Signing key** (Ed25519) | `signing.json`, the secret in the key store | This device as yours: vouched for by your identity, it signs the device's commits and records, its changes to your settings (each signed, so a seat cannot put back what your computers took out: [0661](../decisions/0661-what-a-seat-writes-said-by-your-computers.md)), and what it asks of your servers |
+| **Signing key** (Ed25519) | `signing.json`, the secret in the key store | This device as yours: vouched for by your identity, it signs the device's commits and records, its changes to your settings (each signed, so a server device cannot put back what your computers took out: [0661](../decisions/0661-what-a-seat-writes-said-by-your-computers.md)), and what it asks of your servers |
 | **Box key** (X25519) | `box.json`, the secret in the key store | Sealing *to* this device: your settings key reaches it sealed to this key ([0454](../decisions/0454-one-place-holds-your-identity.md)); sealed spaces will use it too |
-| **Device statement** (a signature) | `vouched.json`, and said in each workspace | Your identity's word naming this device's signing key and its box key. A key counts as a person's only by such a statement (rules 17, [0702](../decisions/0702-one-holder-and-devices.md)) |
+| **Device statement** (a signature) | `vouched.json`, and said in each workspace | Your identity's word naming this device's signing key and its box key, and, for a browser, what it is and the server device it signs in through. A key counts as a person's only by such a statement (rules 17, [0702](../decisions/0702-one-holder-and-devices.md)). Numbered by your identity as it signs, and the higher number counts, so an older one passed on again brings nothing back ([0713](../decisions/0713-a-device-stated-once-and-bound-by-number-server-devices.md)) |
 | **Credentials** (a Zotero key, a reMarkable pairing, a backup site's token) | The key store, by name (`features.device-remarkable/pairing`); shared with your other computers through your settings, sealed by the settings key | Reaching the outside services they are for |
 | **The app's access code** | Kept with where the app's hub listens, from one start to the next ([0244](../decisions/0244-kept-in-the-menu-bar.md)) | The app's window talking to the host it runs on this computer, and nothing else |
 
@@ -72,7 +72,7 @@ In the server's data folder, unless said otherwise. See [Servers](Servers.md).
 | Key or code | Where it is kept | What it does |
 |---|---|---|
 | **Server key** (Ed25519) | `signing.json` | The server as a device in the workspaces it is given ([0099](../decisions/0099-servers.md)); the key it is reached by on the network is made from it |
-| **Seats' keys** | Each seat's folder | A seat is a computer of a person's on the server, its key vouched for by their holder: what their browser works through ([0170](../decisions/0170-signing-in-to-a-server-from-a-browser.md)) |
+| **Server devices' keys** | Each server device's folder | A server device is a computer of a person's on the server, its key vouched for by their holder: what their browser works through ([0170](../decisions/0170-signing-in-to-a-server-from-a-browser.md)) |
 | **Accounts' key** | Apart from the data folder: `~/.config/kuraa-server/accounts-….key`, or `--accounts-key-file` | Seals the identity keys of the identities the server keeps, in `accounts.json` ([0611](../decisions/0611-server-held-identities.md)), so a copy of the data folder acts as no one. Back it up apart from the data. A recovery key a server kept from before 0702 is dropped as it next reads its accounts |
 | **Passkeys** (WebAuthn) | On your devices; the server keeps their public halves | Signing in on the server's page ([0643](../decisions/0643-passkeys-not-passwords.md)). Removing one ends its sessions |
 | **Passcodes** (six digits) | Mailed to the address | Proving an address: good ten minutes and five tries, ten wrong in a day stopping it until the next ([0694](../decisions/0694-six-digit-codes.md)) |

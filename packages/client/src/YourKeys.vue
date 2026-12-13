@@ -15,8 +15,8 @@
 //   saved from here; then folded, recovering your identity (what it costs said first), signing in here as you from
 //   another device (only where this device has no identity yet), and the keys themselves.
 //
-// A browser seat on a server (0170) shows whom it is signed in as there, with its own sign-in and sign out. Kept by
-// the host where it listens only on this computer (0047); where it does not, only a seat's part is shown.
+// A browser signed in to a server (0170) shows whom it is signed in as there, with its own sign-in and sign out. Kept by
+// the host where it listens only on this computer (0047); where it does not, only a server device's part is shown.
 import { computed, nextTick, onMounted, ref, shallowRef, watch } from 'vue';
 import { browserStorage } from '@kuraa-writer/feature-kit/storage';
 import type { HostApi } from './api.js';
@@ -63,13 +63,14 @@ const signingOut = ref(false);
 const message = ref<{ ok: boolean; text: string } | null>(null);
 
 /**
- * Names for keys no device names (0454: a browser's present key), and which seat each browser signs in through (0533),
+ * Names for keys no device names (0454: a browser's present key), and which server device each browser signs in through (0533),
  * from your settings; where the host keeps none (0205: the page keeps your settings then), this page's own.
  */
 const keyNames = shallowRef<Record<string, string>>({});
-const browserSeats = shallowRef<Record<string, string>>({});
+const browserServers = shallowRef<Record<string, string>>({});
 const LOCAL_KEY_NAMES = 'key-names';
-const LOCAL_BROWSER_SEATS = 'browser-seats';
+// Named as before 0713 (a server device was a seat), so what this browser kept is still read.
+const LOCAL_BROWSER_SERVERS = 'browser-seats';
 const localMap = (name: string): Record<string, string> => {
   try {
     const v = JSON.parse(browserStorage().local.get(name) ?? '{}') as unknown;
@@ -88,7 +89,7 @@ const load = async () => {
   account.value = (await person.value?.account?.get()) ?? null;
   const you = await keptYou();
   keyNames.value = { ...localMap(LOCAL_KEY_NAMES), ...(you?.keyNames ?? {}) };
-  browserSeats.value = { ...localMap(LOCAL_BROWSER_SEATS), ...(you?.browserSeats ?? {}) };
+  browserServers.value = { ...localMap(LOCAL_BROWSER_SERVERS), ...(you?.browserServers ?? {}) };
   holder.value = you?.identityHolder ?? null;
   // Kept here alone (made, moved or recovered here): said in your settings, for your other devices to name it.
   const m = me.value;
@@ -108,15 +109,15 @@ async function nameKnownBrowsers() {
   // Not where the key store keeps it (0578): read only for something you do, never as this opens.
   if (!person.value || !m?.identity?.keyHere || m.identity.keyHere === 'store') return;
   const unnamed = new Set(m.keys.filter((k) => !k.thisComputer && !k.held && !k.names?.length && keyNames.value[k.key]).map((k) => k.key));
-  const asks: { key: string; name: string; seat: string | null }[] = [];
+  const asks: { key: string; name: string; serverDevice: string | null }[] = [];
   for (const d of devices.value) {
-    if (unnamed.has(d.key)) asks.push({ key: d.key, name: keyNames.value[d.key]!, seat: null });
-    for (const b of d.browsers) if (unnamed.has(b.key)) asks.push({ key: b.key, name: keyNames.value[b.key]!, seat: d.key });
+    if (unnamed.has(d.key)) asks.push({ key: d.key, name: keyNames.value[d.key]!, serverDevice: null });
+    for (const b of d.browsers) if (unnamed.has(b.key)) asks.push({ key: b.key, name: keyNames.value[b.key]!, serverDevice: d.key });
   }
   let said = 0;
   for (const a of asks.filter((x) => !naming.has(x.key))) {
     naming.add(a.key);
-    const n = await person.value.nameKey(a.key, a.name, a.seat);
+    const n = await person.value.nameKey(a.key, a.name, a.serverDevice);
     if (typeof n === 'number') said += n;
   }
   if (said) me.value = await person.value.get();
@@ -124,16 +125,16 @@ async function nameKnownBrowsers() {
 
 /**
  * A browser approved here (0454): its present key named among your devices, as it said what it is and where, and,
- * where it signs in through a seat (`seat`, its key), shown within that seat's row (0533). A device added: its name alone.
+ * where it signs in through a server device (`serverDevice`, its key), shown within that server device's row (0533). A device added: its name alone.
  */
-async function approvedBrowser(key: string, name: string, seat?: string) {
+async function approvedBrowser(key: string, name: string, serverDevice?: string) {
   const you = await keptYou();
-  const change = { keyNames: { ...(you?.keyNames ?? {}), [key]: name }, ...(seat ? { browserSeats: { ...(you?.browserSeats ?? {}), [key]: seat } } : {}) };
+  const change = { keyNames: { ...(you?.keyNames ?? {}), [key]: name }, ...(serverDevice ? { browserServers: { ...(you?.browserServers ?? {}), [key]: serverDevice } } : {}) };
   const stored = you && props.hub ? await props.hub.changeYou(change).then(() => true, () => false) : false;
   if (!stored) {
     try {
       browserStorage().local.set(LOCAL_KEY_NAMES, JSON.stringify({ ...localMap(LOCAL_KEY_NAMES), [key]: name }));
-      if (seat) browserStorage().local.set(LOCAL_BROWSER_SEATS, JSON.stringify({ ...localMap(LOCAL_BROWSER_SEATS), [key]: seat }));
+      if (serverDevice) browserStorage().local.set(LOCAL_BROWSER_SERVERS, JSON.stringify({ ...localMap(LOCAL_BROWSER_SERVERS), [key]: serverDevice }));
     } catch {
       // Not kept: the key is still listed, by its number, a row of its own.
     }
@@ -385,26 +386,26 @@ const keyRows = computed<KeyRow[]>(() => {
     names: k.names ?? [],
     name: (k.thisComputer ? props.deviceName : null) ?? k.names?.[0] ?? keyNames.value[k.key] ?? S.account.unnamed(short(k.key)),
     here: k.thisComputer,
-    seat: !!k.held,
+    serverDevice: !!k.held,
     seen: k.seen ?? null,
   }));
   return rows.sort(byHereAndSeen);
 });
 const byHereAndSeen = (a: KeyRow, b: KeyRow) => Number(b.here) - Number(a.here) || (b.seen ?? 0) - (a.seen ?? 0) || a.name.localeCompare(b.name);
 /** Your devices: each browser on a server within its server's row (0533), seen when it or a browser of it last was. */
-// The seat each browser signs in through: as your identity said with its vouch (0550), else as your settings say.
-const seatsOf = computed(() => ({ ...browserSeats.value, ...Object.fromEntries((me.value?.keys ?? []).filter((k) => k.within).map((k) => [k.key, k.within!])) }));
-const devices = computed<DeviceRow[]>(() => devicesWithBrowsers(keyRows.value, seatsOf.value).sort(byHereAndSeen));
-/** What a row says beside its name: a seat's one browser by name (several are listed beneath it), and when last seen. */
+// The server device each browser signs in through: as your identity said with its vouch (0550), else as your settings say.
+const serversOf = computed(() => ({ ...browserServers.value, ...Object.fromEntries((me.value?.keys ?? []).filter((k) => k.within).map((k) => [k.key, k.within!])) }));
+const devices = computed<DeviceRow[]>(() => devicesWithBrowsers(keyRows.value, serversOf.value).sort(byHereAndSeen));
+/** What a row says beside its name: a server device's one browser by name (several are listed beneath it), and when last seen. */
 const facts = (d: DeviceRow) =>
-  [d.seat ? S.account.seat : null, d.browsers.length === 1 ? d.browsers[0]!.label : null, d.seen ? S.account.seen(ago(d.seen)) : null].filter(Boolean).join(' · ');
+  [d.serverDevice ? S.account.serverDevice : null, d.browsers.length === 1 ? d.browsers[0]!.label : null, d.seen ? S.account.seen(ago(d.seen)) : null].filter(Boolean).join(' · ');
 
-/** The device being removed, in RemoveDeviceDialog: a row, its browsers with it; or one browser of a seat's several. */
+/** The device being removed, in RemoveDeviceDialog: a row, its browsers with it; or one browser of a server device's several. */
 const removing = shallowRef<DeviceRow | null>(null);
 async function removeIt(elsewhere: boolean): Promise<string | null> {
   const r = removing.value;
   if (!person.value || !r) return null;
-  // The seat first, so its browsers are signed out there, then each browser's own key (its passkey goes with it).
+  // The server device first, so its browsers are signed out there, then each browser's own key (its passkey goes with it).
   for (const key of [r.key, ...r.browsers.map((b) => b.key)]) {
     const why = await person.value.revoke(key, elsewhere);
     if (why) return why;
@@ -412,7 +413,7 @@ async function removeIt(elsewhere: boolean): Promise<string | null> {
   return null;
 }
 function removeBrowser(b: BrowserRow) {
-  removing.value = { key: b.key, name: b.name, names: [], here: false, seat: false, seen: b.seen, browsers: [] };
+  removing.value = { key: b.key, name: b.name, names: [], here: false, serverDevice: false, seen: b.seen, browsers: [] };
   message.value = null;
 }
 async function removed(elsewhere: boolean, recovered: boolean) {
@@ -428,7 +429,7 @@ const unstated = computed(() => {
   const m = me.value;
   if (!m?.identity?.keyHere) return [];
   const old = new Set(m.keys.filter((k) => k.stated === false).map((k) => k.key));
-  return keyRows.value.filter((r) => !r.here && !r.seat && old.has(r.key));
+  return keyRows.value.filter((r) => !r.here && !r.serverDevice && old.has(r.key));
 });
 const confirmed = ref<string[]>([]);
 const confirming = ref(false);

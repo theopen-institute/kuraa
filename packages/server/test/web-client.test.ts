@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { IncomingMessage } from 'node:http';
 import { Web, type WebOptions } from '../src/web.js';
 
-const web = (trustProxy?: string[]) => new Web({ seats: { onSessionsEnded: () => undefined }, ...(trustProxy ? { trustProxy } : {}) } as unknown as WebOptions);
+const web = (trustProxy?: string[]) => new Web({ serverDevices: { onSessionsEnded: () => undefined }, ...(trustProxy ? { trustProxy } : {}) } as unknown as WebOptions);
 const req = (remoteAddress: string, forwarded?: string) => ({ socket: { remoteAddress }, connection: { remoteAddress }, headers: forwarded ? { 'x-forwarded-for': forwarded } : {} }) as unknown as IncomingMessage;
 type Private = { clientOf(r: IncomingMessage): string; tooOften(r: IncomingMessage): boolean };
 const open = (w: Web) => w as unknown as Private;

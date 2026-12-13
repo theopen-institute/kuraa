@@ -7,7 +7,7 @@ replaces: [0455, 0620]
 # 0643 · Passkeys, not passwords: an account approved on its server's page; no vaults
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0694](0694-six-digit-codes.md), [0702](0702-one-holder-and-devices.md) and [0709](0709-a-servers-keys-open-only-while-you-are-there.md).
+> Changed by [0694](0694-six-digit-codes.md), [0702](0702-one-holder-and-devices.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md) and [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md).
 <!-- /made -->
 
 > Changes [0611](0611-server-held-identities.md)'s accounts (no password: a passkey, used on the server's page) and

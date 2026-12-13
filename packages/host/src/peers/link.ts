@@ -97,9 +97,9 @@ export const CONTROL = 'kuraa/control/1';
  * with either as unreadable, so it follows the identity no further than the move
  * and counts nothing its new key vouches for, and nothing counts that it would
  * not: it sees less, never more, and needs no later rules); 18: 0550 (a vouch
- * saying what its key is among its person's devices, `keyName` and `seat`, as
+ * saying what its key is among its person's devices, `keyName` and `serverDevice`, as
  * the identity signed them: an older device drops such a vouch as unreadable, so
- * it counts that browser as no one's, and the seat's changes made by it count
+ * it counts that browser as no one's, and the server device's changes made by it count
  * nothing there; it sees less, never more, and needs no later rules); 19: 0677
  * (a member on the DHT under its key of the week, each connection there saying
  * whose it is first: an older device dials members by keys they are no longer
@@ -113,9 +113,12 @@ export const CONTROL = 'kuraa/control/1';
  * could have made the link let its holder in: an older device would judge the
  * policy otherwise, so the two sync only while the workspace's rules are older);
  * 23: 0712's break (a fresh start of the policy, `start`, which an older device
- * would drop as unreadable, and judge on from the old genesis: MIN_PROTOCOL).
+ * would drop as unreadable, and judge on from the old genesis: MIN_PROTOCOL);
+ * 24: 0713 (a device's statement and its binding numbered by their signers, `n`,
+ * and ordered by it, not by a clock: an older device drops either as unreadable,
+ * and would keep an older one passed on again over them: MIN_PROTOCOL).
  */
-export const PROTOCOL = 23;
+export const PROTOCOL = 24;
 /**
  * The oldest protocol this kuraa still syncs in (0121): from now on, a release
  * that changes the protocol keeps syncing with devices on the one before where
@@ -131,9 +134,11 @@ export const PROTOCOL = 23;
  * 0702's break: nothing older is carried forward (no older version vouches the
  * old way for a key that new devices would count, nor drops their statements).
  * 23 since 0712's break: a device from before can't read a workspace's fresh
- * start, and would judge what follows it otherwise.
+ * start, and would judge what follows it otherwise. 24 since 0713: a device from
+ * before can't read a numbered statement or binding, and would count the device
+ * by an older one.
  */
-export const MIN_PROTOCOL = 23;
+export const MIN_PROTOCOL = 24;
 
 /**
  * How a device works out who leads a room's session, said in hello (0246): 1 (none said), the lowest key of those
@@ -447,7 +452,7 @@ export type ControlMessage =
   | { type: 'worked'; id: string; ok: boolean; why?: string; record?: unknown }
   /** Stop what runs for a document that this device asked for (0368). */
   | { type: 'work-stop'; path: string }
-  /** A seat asking a computer of its person's for their workspaces (0467, yoursAsk.ts): signed by a present key. */
+  /** A server device asking a computer of its person's for their workspaces (0467, yoursAsk.ts): signed by a present key. */
   | { type: 'yours'; id: string; ask: unknown }
   /** The answer (0467): what was asked, or why not. */
   | { type: 'yours-answer'; id: string; ok: boolean; why?: string; answer?: unknown }

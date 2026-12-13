@@ -30,10 +30,10 @@ export async function forgetSignedOut(scope?: string): Promise<void> {
 }
 
 /**
- * On a server's sign-in page: what 0.15.0 kept on a server's page before storage was each seat's (0173),
- * deleted. It cannot be told whose it was, and is never read again (a seat's keys and databases now begin
+ * On a server's sign-in page: what 0.15.0 kept on a server's page before storage was each server device's (0173),
+ * deleted. It cannot be told whose it was, and is never read again (a server device's keys and databases now begin
  * `kuraa@`), so deleting it loses nothing the app could reach, and leaves nothing for the next person.
- * Only a server serves this page, and its origin is its seats' alone.
+ * Only a server serves this page, and its origin is its server devices' alone.
  */
 export async function forgetUnscoped(): Promise<void> {
   const old = (k: string | null | undefined): k is string => !!k && k.startsWith('kuraa') && !k.startsWith('kuraa@') && k !== FORGET_KEY;

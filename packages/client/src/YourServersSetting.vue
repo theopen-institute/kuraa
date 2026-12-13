@@ -17,7 +17,7 @@
 // Its name is the server's (0645): as it says each time it answers, its line and its view take it. Two of one name are
 // told apart by the start of each one's key beside it, and the page's test ids go by key.
 //
-// In a browser signed in to a server (a seat, 0539), which never opens them: the server it is on, what it counts you as
+// In a browser signed in to a server (a server device, 0539), which never opens them: the server it is on, what it counts you as
 // and whether you paired it, how many others you did, and that the rest is done in the app on your computers.
 import { computed, onMounted, ref, shallowRef } from 'vue';
 import { askConfirm } from './ask.js';
@@ -26,7 +26,7 @@ import ErrorBanner from './ErrorBanner.vue';
 import { ApiError } from './hostApi.js';
 import HelpTip from './HelpTip.vue';
 import YourServerSettings from './YourServerSettings.vue';
-import type { HubApi, SeatServers, ServerPerson, YourServer, YourServerPeople, YourServerStatus } from './hubApi.js';
+import type { HubApi, DeviceServers, ServerPerson, YourServer, YourServerPeople, YourServerStatus } from './hubApi.js';
 import { serverKeyStart } from './labels.js';
 import { S } from './strings.js';
 
@@ -38,11 +38,11 @@ const emit = defineEmits<{ sub: [open: boolean] }>();
 /** Null until the hub answers, and where it keeps no settings of yours. */
 const servers = shallowRef<YourServer[] | null>(null);
 /** In a browser signed in to a server (0539): what it may know of them; null elsewhere. */
-const seat = shallowRef<SeatServers | null>(null);
+const serverDevice = shallowRef<DeviceServers | null>(null);
 onMounted(async () => {
   servers.value = await props.hub.yourServers().catch(() => null);
   for (const s of servers.value ?? []) void check(s.key);
-  if (!servers.value) seat.value = await props.hub.seatServers().catch(() => null);
+  if (!servers.value) serverDevice.value = await props.hub.deviceServers().catch(() => null);
 });
 
 /** Whether each is reached (0520), by key: absent or `checking` while asked. */
@@ -308,18 +308,18 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
 
 <template>
   <!-- A browser signed in to a server (0539): what it may know, and that the rest is not here. -->
-  <section v-if="!servers && seat" v-show="!hidden" class="settings-part">
-    <fieldset class="pref-group" data-testid="settings-your-servers-seat">
+  <section v-if="!servers && serverDevice" v-show="!hidden" class="settings-part">
+    <fieldset class="pref-group" data-testid="settings-your-servers-server-device">
       <legend>{{ S.yourServers.legend }}<HelpTip :text="S.yourServers.about" :about="S.yourServers.legend" /></legend>
-      <div v-if="seat.here" class="your-servers-seat">
+      <div v-if="serverDevice.here" class="your-servers-server-device">
         <span class="your-server-name" data-testid="your-servers-here">
-          {{ seat.here.name }}
+          {{ serverDevice.here.name }}
           <span class="device-tag">{{ S.yourServers.thisServer }}</span>
-          <span v-if="seat.here.role || seat.here.paired" class="device-tag" :title="seat.here.role ? undefined : S.yourServers.noRoleAbout" data-testid="your-servers-here-role">{{ S.yourServers.role(seat.here.role) }}</span>
+          <span v-if="serverDevice.here.role || serverDevice.here.paired" class="device-tag" :title="serverDevice.here.role ? undefined : S.yourServers.noRoleAbout" data-testid="your-servers-here-role">{{ S.yourServers.role(serverDevice.here.role) }}</span>
         </span>
       </div>
-      <p class="muted" data-testid="your-servers-others">{{ S.yourServers.seatOthers(seat.others, !!seat.here?.paired) }}</p>
-      <p class="muted components-note" data-testid="your-servers-not-here">{{ S.yourServers.seatNotHere }}</p>
+      <p class="muted" data-testid="your-servers-others">{{ S.yourServers.serverDeviceOthers(serverDevice.others, !!serverDevice.here?.paired) }}</p>
+      <p class="muted components-note" data-testid="your-servers-not-here">{{ S.yourServers.serverDeviceNotHere }}</p>
     </fieldset>
   </section>
   <template v-else-if="servers">
@@ -404,7 +404,7 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
         </div>
       </section>
     </div>
-    <!-- Its card drawn only with a list to show; a seat's is the one above. -->
+    <!-- Its card drawn only with a list to show; a server device's is the one above. -->
     <section v-else v-show="!hidden" class="settings-part">
       <fieldset class="pref-group" data-testid="settings-your-servers">
         <legend>{{ S.yourServers.legend }}<HelpTip :text="S.yourServers.about" :about="S.yourServers.legend" /></legend>
@@ -454,7 +454,7 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
 .your-server-label { color: var(--muted); }
 .your-server-dot { margin-left: 12px; }
 .your-server-state { color: var(--muted); }
-/* Its parts' headings, as its settings' own (Seats, Accounts…), with room above. */
+/* Its parts' headings, as its settings' own (Server devices, Accounts…), with room above. */
 .your-server-heading { margin: var(--sp-8) 0 0; font-size: var(--fs-14); }
 .your-server-new { display: flex; gap: var(--sp-6); align-items: baseline; font-size: var(--fs-13); }
 .your-server-remove { display: grid; gap: var(--sp-4); justify-items: start; padding-top: var(--sp-10); border-top: 1px solid var(--border); }

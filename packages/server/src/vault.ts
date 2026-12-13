@@ -1,8 +1,8 @@
 // Keys a server keeps for a person, opened only while they are there (docs/decisions/0709): an account's identity key
-// (0611) and a seat's own keys (0170, 0702: a server made one of their devices). Each is sealed by a vault key of its
+// (0611) and a server device's own keys (0170, 0702: a server made one of their devices). Each is sealed by a vault key of its
 // own, a random 32 bytes the server never writes down. The vault key is kept only wrapped: for each of the person's
 // passkeys, by what the passkey's PRF (WebAuthn's pseudo-random function, the `prf` extension) gives for this
-// server's salt, which only that passkey, used, can give again; and for a seat, for each of its sign-in sessions, by
+// server's salt, which only that passkey, used, can give again; and for a server device, for each of its sign-in sessions, by
 // the session's token, which only the browser's cookie holds. So a copy of the server's disk, or a backup, acts as no
 // one: what it holds opens only with a passkey or a cookie it does not have.
 //

@@ -20,7 +20,7 @@ import type { NetworkOptions, NetworkResult, Served, Signature } from './reposit
 const LOGIN_HELPER = '!f() { test "$1" = get && printf \'username=%s\\npassword=%s\\n\' "$KURAA_LOGIN_USER" "$KURAA_LOGIN_TOKEN"; }; f';
 
 /**
- * A seat's backup (0382): none of this computer's own git set-up. Its global and system config unread (an address its
+ * A server device's backup (0382): none of this computer's own git set-up. Its global and system config unread (an address its
  * owner rewrites, a header they send, their helpers), every credential helper forgotten before Kuraa's own, no
  * askpass program, https alone and no redirect to another site. Puts what it needs in `env`; returns git's settings.
  */

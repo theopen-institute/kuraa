@@ -227,7 +227,7 @@ export class GitTransfer {
     const link = await this.ctx.linkTo(remote);
     if (!link?.accepted) return null;
     // A device whose git fetches no other way asks for packs of any device it has let in, whatever its hello said:
-    // that hello may have gone before that device let this one in, and said nothing of packs then (joining, a seat's
+    // that hello may have gone before that device let this one in, and said nothing of packs then (joining, a server device's
     // copy, a link made again). One too old to serve them refuses, and that is said.
     if (!hasGitProgram(this.ctx.git())) return link;
     // And of one that serves no git (it has no git program: a phone), whatever this one fetches by (0263).

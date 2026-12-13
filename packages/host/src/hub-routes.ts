@@ -39,13 +39,13 @@ const joinIn = (missing: string) => body({
 /**
  * What a route is behind, beyond the access code every one asks:
  * - `token`: the access code alone;
- * - `owner`: the owner of this computer (0047: the hub listens on it alone, and is no seat), else 403;
- * - `yours`: your settings' and your workspaces' (0376), the owner's, or on a seat its person's page's (0384, 0467);
- * - `seat`: what only a seat answers, to its person's pages (0583): 404 anywhere else;
+ * - `owner`: the owner of this computer (0047: the hub listens on it alone, and is no server device), else 403;
+ * - `yours`: your settings' and your workspaces' (0376), the owner's, or on a server device its person's page's (0384, 0467);
+ * - `serverDevice`: what only a server device answers, to its person's pages (0583): 404 anywhere else;
  * - `add`: workspaces may be added and taken off (not a hub of one folder: 403; not while it closes: 503).
  * Several are checked in the order given.
  */
-export type Gate = 'token' | 'owner' | 'yours' | 'seat' | 'add';
+export type Gate = 'token' | 'owner' | 'yours' | 'serverDevice' | 'add';
 
 /** A route's gates: one, several, or those for the request (as its query asks more of it). */
 export type Gates = Gate | readonly Gate[] | ((url: URL) => Gate | readonly Gate[]);
@@ -54,7 +54,7 @@ export type Gates = Gate | readonly Gate[] | ((url: URL) => Gate | readonly Gate
 export interface HubOwn {
   mayOwn(): void;
   mayYours(): void;
-  maySeat(): void;
+  mayServerDevice(): void;
   mayAdd(): void;
   /** The workspaces on its list. */
   entries(): Entry[];
@@ -65,7 +65,7 @@ export interface HubOwn {
   keys(): PersonAt;
   readOwnIds(): Promise<void>;
   shown(w: HubWorkspace): ShownWorkspace;
-  seatServers(): Promise<unknown>;
+  deviceServers(): Promise<unknown>;
   keysHere(): Promise<unknown>;
   signInAgain(line: string): Promise<unknown>;
   log(m: string): void;
@@ -119,7 +119,7 @@ export function findHubRoute(method: string, path: string, routes: readonly HubR
 function check(gate: Gate, own: HubOwn): void {
   if (gate === 'owner') own.mayOwn();
   else if (gate === 'yours') own.mayYours();
-  else if (gate === 'seat') own.maySeat();
+  else if (gate === 'serverDevice') own.mayServerDevice();
   else if (gate === 'add') own.mayAdd();
 }
 
@@ -328,7 +328,7 @@ const ownerRoutes: HubRoute[] = [
 
 /**
  * Your settings (0205) and your workspaces on your other computers (0376): the owner's, where this hub keeps them; on a
- * seat (0384, 0467), its person's, whose pages alone reach it (through the server's sign-in). Elsewhere the page keeps
+ * server device (0384, 0467), its person's, whose pages alone reach it (through the server's sign-in). Elsewhere the page keeps
  * your settings, as before.
  */
 const yoursRoutes: HubRoute[] = [
@@ -343,8 +343,8 @@ const yoursRoutes: HubRoute[] = [
   route('PATCH', '/hub/api/you', 'yours', async ({ hub, own, req, res }) => {
     const b = await readChecked(req, z.object({ change: z.record(z.string(), z.unknown()), fill: z.boolean().optional() }, { error: 'The settings to change (change), and whether only to fill in those not set (fill)' }));
     const you = own.you();
-    // A seat of someone who only uses a browser: founded as their page first asks, once they confirm (0384).
-    if (you && hub.o.you?.seat && !(await you.read())) await you.found();
+    // A server device of someone who only uses a browser: founded as their page first asks, once they confirm (0384).
+    if (you && hub.o.you?.serverDevice && !(await you.read())) await you.found();
     if (!you || !(await you.read())) return send(res, 404, { error: NOT_KEPT });
     // Only read here (0582): nothing filled in (the keeper's store has what it has); a change refused (409).
     if (you.readOnly && b.fill === true) return send(res, 200, { settings: await you.read(), readOnly: true });
@@ -386,12 +386,12 @@ const yoursRoutes: HubRoute[] = [
     const now = await hub.yoursNow();
     return now ? send(res, 200, now) : send(res, 404, { error: NOT_KEPT });
   }),
-  // A seat asking your computers for them (0467), as you confirm with your passkey.
+  // A server device asking your computers for them (0467), as you confirm with your passkey.
   route('POST', '/hub/api/yours/ask', 'yours', async ({ hub, res }) => {
-    const now = await hub.seatAskYours();
+    const now = await hub.serverDeviceAskYours();
     return now ? send(res, 200, now) : send(res, 404, { error: NOT_KEPT });
   }),
-  // One of them copied here (0376); on a seat, by what your other devices answer (0467).
+  // One of them copied here (0376); on a server device, by what your other devices answer (0467).
   route('POST', /^\/hub\/api\/yours\/([0-9a-f]{16,128})$/, ['yours', 'add'], async ({ hub, own, res, params }) => {
     const { added, backup } = await hub.openYours(params[0]!);
     return send(res, 201, { workspace: own.shown(added), ...(backup ? { backup } : {}) });
@@ -400,11 +400,11 @@ const yoursRoutes: HubRoute[] = [
 
 /**
  * Your servers (0442): listed, paired by the words a server shows, changed, removed, and handed a workspace; the owner's.
- * A seat's page (0539) is told what it may know of them, and does nothing with them.
+ * A server device's page (0539) is told what it may know of them, and does nothing with them.
  */
 const serverRoutes: HubRoute[] = [
   route('GET', '/hub/api/servers', 'yours', async ({ hub, own, res }) => {
-    if (hub.o.you?.seat) return send(res, 200, { servers: null, seat: await own.seatServers() });
+    if (hub.o.you?.serverDevice) return send(res, 200, { servers: null, serverDevice: await own.deviceServers() });
     const servers = await hub.yourServers();
     return servers ? send(res, 200, { servers }) : send(res, 404, { error: NOT_KEPT });
   }),
@@ -706,8 +706,8 @@ export async function hubRequest(hub: Hub, own: HubOwn, req: IncomingMessage, re
     if (hub.renderPage && url.pathname.startsWith(RENDER_TOOLS_PATH) && req.method === 'GET') return await serveRenderTool(decodeURIComponent(url.pathname.slice(RENDER_TOOLS_PATH.length)), res, own.renderPages());
     // Components' client halves (0196, step 6), the same for every workspace.
     if (await serveComponentFile(hub.o.hosts?.clients, req, res)) return;
-    // Whose page it is, on a device several people use (0402): it keeps its storage by their folder, as a seat's
-    // page does by the seat (0173). The first person's says nothing, and keeps it as before (0705: their folder too).
+    // Whose page it is, on a device several people use (0402): it keeps its storage by their folder, as a server device's
+    // page does by the server device (0173). The first person's says nothing, and keeps it as before (0705: their folder too).
     const folder = hub.o.people?.first ? undefined : hub.o.people?.folder;
     serveStaticFrom(hub.o.staticDir, req, res, folder ? `<meta name="kuraa-person" content="${folder}" />` : undefined);
   } catch (err) {

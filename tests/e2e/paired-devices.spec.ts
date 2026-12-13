@@ -56,7 +56,7 @@ const tabletFeature = defineHost({
   id: 'test-tablet',
   credentials: [{
     name: 'pairing',
-    seat: true,
+    serverDevice: true,
     label: 'One-time code',
     placeholder: 'abcdefgh',
     help: 'Any code the test knows.',

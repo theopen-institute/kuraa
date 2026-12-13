@@ -4,7 +4,7 @@
 //
 // What is kept in step (a workspace's linked notebooks and folders, a PDF link's document on the tablet) is a scope,
 // held by one process at a time in a file of its own in Devices' folder of this computer's cache (`ctx.cacheDir()`:
-// the same for every Kuraa of this computer's person; a seat has its own). The holder renews it at each of its
+// the same for every Kuraa of this computer's person; a server device has its own). The holder renews it at each of its
 // rounds; another takes it over once the holder has stopped (its process gone), let it go (`release`, as it closes) or
 // not renewed it for a while (LEASE_MS). Only the clock's rounds ask: what the person asks for (Keep now, the Devices
 // view) is done by whichever Kuraa they ask, as before. Where the file cannot be read or written, each keeps on its own.

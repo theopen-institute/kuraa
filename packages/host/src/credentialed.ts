@@ -7,8 +7,8 @@
 // A feature's host part declares its credentials the same way (0417's credentials step: `HostFeature.credentials`),
 // each by a name of its own, kept in a folder for the feature (`features.cover/unsplash`) and given to its parts by
 // `credential(name)` (featureCredential); what checks one reaches the network only as the feature's parts may. One
-// that says `seat: true` (0427 §5: a tablet's pairing) is kept in a seat too, in the seat's own folder, where the
-// server lets its seats keep credentials (`--no-seat-credentials`, 0385).
+// that says `serverDevice: true` (0427 §5: a tablet's pairing) is kept in a server device too, in the server device's own folder, where the
+// server lets its server devices keep credentials (`--no-device-credentials`, 0385).
 import { dirname, join } from 'node:path';
 import type { CredentialDeclaration } from '@kuraa-writer/host-kit';
 import type { FeatureCredential } from '@kuraa-writer/host-kit';
@@ -54,33 +54,33 @@ export function plainAt(person: string, folder: string): CredentialKeeper {
   return k;
 }
 
-/** The keeper of a seat's credentials (0382, 0385): in the seat's own folder, apart from every other seat's. */
-const seatKeepers = new Map<string, CredentialKeeper>();
-export function seatKeeper(dir: string): CredentialKeeper {
-  let k = seatKeepers.get(dir);
-  if (!k) seatKeepers.set(dir, (k = plainKeeper(dir)));
+/** The keeper of a server device's credentials (0382, 0385): in the server device's own folder, apart from every other server device's. */
+const serverDeviceKeepers = new Map<string, CredentialKeeper>();
+export function serverDeviceKeeper(dir: string): CredentialKeeper {
+  let k = serverDeviceKeepers.get(dir);
+  if (!k) serverDeviceKeepers.set(dir, (k = plainKeeper(dir)));
   return k;
 }
 
 /**
  * Whether a credential is given and used here: where the host manages its person (the desktop app, the command line's
- * own host), every one; in a seat, its backups' tokens (0382) and the features' credentials that say `seat: true` (0385,
+ * own host), every one; in a server device, its backups' tokens (0382) and the features' credentials that say `serverDevice: true` (0385,
  * 0427 §5: a tablet's pairing), where it keeps them. Elsewhere none: nobody uses its owner's key.
  */
 export const keepsHere = (host: Host, a: Asker): boolean =>
-  !!host.options.managePerson || (!!host.options.seatBackups && a.kind === 'backups') || (!!host.options.seatCredentials && seatKept(a));
+  !!host.options.managePerson || (!!host.options.deviceBackups && a.kind === 'backups') || (!!host.options.deviceCredentials && serverDeviceKept(a));
 
-/** A feature's credential that a seat may keep (0427 §5: `seat: true`). */
-const seatKept = (a: Asker): boolean => a.kind === 'features' && (a.declared as FeatureCredential).seat === true;
+/** A feature's credential that a server device may keep (0427 §5: `serverDevice: true`). */
+const serverDeviceKept = (a: Asker): boolean => a.kind === 'features' && (a.declared as FeatureCredential).serverDevice === true;
 
 /** What the credentials asked for are read from: a workspace's host, or your identity's routes on a hub (PersonHere). */
 export interface AskerHost {
   readonly features?: HostFeatures;
-  readonly options: Pick<HostOptions, 'managePerson' | 'personFile' | 'seatBackups' | 'seatCredentials'>;
+  readonly options: Pick<HostOptions, 'managePerson' | 'personFile' | 'deviceBackups' | 'deviceCredentials'>;
 }
 
-/** Whether this host is a seat, keeping some of its person's credentials in its own folder on its server (0382, 0385). */
-export const inSeat = (host: AskerHost): boolean => !host.options.managePerson && !!(host.options.seatBackups || host.options.seatCredentials);
+/** Whether this host is a server device, keeping some of its person's credentials in its own folder on its server (0382, 0385). */
+export const inServerDevice = (host: AskerHost): boolean => !host.options.managePerson && !!(host.options.deviceBackups || host.options.deviceCredentials);
 
 /** The platform's own network, for what checks a backup's token (until its own record, 0418 §9). */
 const platformFetch = (input: string | URL, init?: RequestInit): Promise<Response> => globalThis.fetch(input, init);
@@ -90,18 +90,18 @@ export const featureFolder = (feature: string): string => `features.${feature}`;
 
 /**
  * A feature's credentials, as askers: one for each it declares, by its name, in the feature's folder beside the
- * person's key; in a seat (`seat`: its folder), only those that say `seat: true` (0427 §5), in the feature's folder there.
+ * person's key; in a server device (`serverDevice`: its folder), only those that say `serverDevice: true` (0427 §5), in the feature's folder there.
  */
-function featureAskers(host: AskerHost, seat?: string): Asker[] {
+function featureAskers(host: AskerHost, serverDevice?: string): Asker[] {
   const out: Asker[] = [];
   // A host made of parts (a test's), or the hub with no workspace open (PersonHere), may have no features at all.
   const features = host.features;
   if (!features) return out;
   for (const f of features.loaded.values()) {
     for (const c of f.credentials ?? []) {
-      if (seat !== undefined && c.seat !== true) continue;
+      if (serverDevice !== undefined && c.serverDevice !== true) continue;
       const folder = featureFolder(f.id);
-      const keeper = seat !== undefined ? seatKeeper(join(seat, folder)) : plainAt(personFileOf(host), folder);
+      const keeper = serverDevice !== undefined ? serverDeviceKeeper(join(serverDevice, folder)) : plainAt(personFileOf(host), folder);
       out.push({ kind: 'features', folder, id: c.name, feature: f.id, label: f.label, description: f.description ?? '', declared: c, keeper, fetch: checkedFetch(features.networkRule(f.id)) });
     }
   }
@@ -109,8 +109,8 @@ function featureAskers(host: AskerHost, seat?: string): Asker[] {
 }
 
 /**
- * Every component here that asks for a credential, in the order Settings lists them, the features' last. In a seat,
- * its backups' (0382) and the features' that say `seat: true` (0385, 0427 §5), where it keeps each: no other feature's.
+ * Every component here that asks for a credential, in the order Settings lists them, the features' last. In a server device,
+ * its backups' (0382) and the features' that say `serverDevice: true` (0385, 0427 §5), where it keeps each: no other feature's.
  */
 export function askers(host: AskerHost): Asker[] {
   // The kinds of personal backup the features here describe (0422), each by its key, their tokens one for each site
@@ -118,9 +118,9 @@ export function askers(host: AskerHost): Asker[] {
   const backups = (keeper: CredentialKeeper): Asker[] => (host.features?.backupKinds() ?? []).filter((k) => k.kind.credential).map((k) => ({
     kind: 'backups' as const, folder: BACKUP_TOKENS, id: k.key, feature: k.feature, label: k.kind.label, description: k.kind.description ?? '', declared: k.kind.credential!, keeper, fetch: platformFetch,
   }));
-  if (inSeat(host)) {
-    const { seatBackups: kept, seatCredentials: paired } = host.options;
-    return [...(kept ? backups(seatKeeper(join(kept.credentials, BACKUP_TOKENS))) : []), ...(paired ? featureAskers(host, paired.folder) : [])];
+  if (inServerDevice(host)) {
+    const { deviceBackups: kept, deviceCredentials: paired } = host.options;
+    return [...(kept ? backups(serverDeviceKeeper(join(kept.credentials, BACKUP_TOKENS))) : []), ...(paired ? featureAskers(host, paired.folder) : [])];
   }
   const out: Asker[] = [...backups(plainAt(personFileOf(host), BACKUP_TOKENS))];
   out.push(...featureAskers(host));
@@ -213,7 +213,7 @@ export function credentialChanged(name: string): void {
 
 /**
  * A feature's credential, as its part is given it (`credential(name)`): what is kept for it here, and whose account it
- * is; null where nothing is, or this host keeps none of its person's (a server, a seat), or the feature declares none of
+ * is; null where nothing is, or this host keeps none of its person's (a server, a server device), or the feature declares none of
  * that name (its part is refused that before: componentBase).
  */
 export async function featureCredential(host: Host, feature: string, name: string): Promise<{ secret: string; account: { name: string } } | null> {

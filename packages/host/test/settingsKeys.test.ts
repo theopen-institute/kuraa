@@ -90,7 +90,7 @@ describe('the settings key among your computers', () => {
       keys: async () => readKeys(text),
       changeKeys: async (c: Parameters<typeof changeKeys>[1]) => void (text = changeKeys(text, c, Date.now())),
       text: () => text,
-      /** An entry written as anyone with the store may write it (a seat, its server): any value, any date. */
+      /** An entry written as anyone with the store may write it (a server device, its server): any value, any date. */
       write: (k: string, value: unknown, at: number) => {
         const e = (text.trim() ? JSON.parse(text) : {}) as Record<string, unknown>;
         e[k] = { value, at };
@@ -177,8 +177,8 @@ describe('the settings key among your computers', () => {
     expect(Object.keys(readKeys(s.text()).sealedFor)).toEqual([hex(sa)]);
   });
 
-  /** Computers of yours (A, B) and one that is not (C: a seat's key, which its server holds), sharing one store. */
-  async function yoursAndASeat() {
+  /** Computers of yours (A, B) and one that is not (C: a server device's key, which its server holds), sharing one store. */
+  async function yoursAndAServerDevice() {
     const s = store();
     const [a, b, c] = [temp(), temp(), temp()];
     const [sa, sb, sc] = [crypto.keyPair(), crypto.keyPair(), crypto.keyPair()];
@@ -198,8 +198,8 @@ describe('the settings key among your computers', () => {
     return { s, a, b, c, sa, sb, sc, yours, ka, kb, keys, first };
   }
 
-  it('takes no key a seat says, signed by its own key, nor one it seals to your computers (0655)', async () => {
-    const { s, a, b, sb, sc, ka, kb, first } = await yoursAndASeat();
+  it('takes no key a server device says, signed by its own key, nor one it seals to your computers (0655)', async () => {
+    const { s, a, b, sb, sc, ka, kb, first } = await yoursAndAServerDevice();
     const theirs = crypto.randomBytes(32);
     const id = keyId(theirs);
     const at = Date.now() + 10 * 365 * 24 * 3600_000;
@@ -221,7 +221,7 @@ describe('the settings key among your computers', () => {
   // 0661: a key said by a key known to be no computer of yours (a server's, cut, revoked), or signed by none, would hold
   // every computer of yours to a key none has; written over. One unknown here is still waited on.
   it('writes over a key said by a server’s key, by no key, or unsigned since your computers sign (0661)', async () => {
-    const { s, b, sb, sc, yours, kb, first } = await yoursAndASeat();
+    const { s, b, sb, sc, yours, kb, first } = await yoursAndAServerDevice();
     const theirs = keyId(crypto.randomBytes(32));
     const far = Date.now() + 10 * 365 * 24 * 3600_000;
     let since: number | null = null;
@@ -251,7 +251,7 @@ describe('the settings key among your computers', () => {
   });
 
   it('takes no key said or sealed unsigned, as before 0655, nor one a computer of yours did not seal (0655)', async () => {
-    const { s, b, sa, sb, kb, first } = await yoursAndASeat();
+    const { s, b, sa, sb, kb, first } = await yoursAndAServerDevice();
     const theirs = crypto.randomBytes(32);
     const id = keyId(theirs);
     const at = Date.now() + 1000;
@@ -270,7 +270,7 @@ describe('the settings key among your computers', () => {
   });
 
   it('signs again a key said unsigned before 0655 where it is its own', async () => {
-    const { s, a, sa, ka, first } = await yoursAndASeat();
+    const { s, a, sa, ka, first } = await yoursAndAServerDevice();
     s.write('settings-key', { id: keyId(first), by: hex(sa) }, readKeys(s.text()).currentAt + 1);
     expect(readKeys(s.text()).current?.sig).toBeUndefined();
     as(a);
@@ -281,7 +281,7 @@ describe('the settings key among your computers', () => {
   });
 
   it('never takes again a key it replaced: a computer behind saying it is answered with the one after (0655)', async () => {
-    const { s, a, b, sb, ka, kb, first } = await yoursAndASeat();
+    const { s, a, b, sb, ka, kb, first } = await yoursAndAServerDevice();
     // B goes offline; A makes a new key (a device of yours lost, still yours here), sealed to B too.
     as(a);
     const id = await ka.anew([]);
@@ -333,9 +333,9 @@ describe('the settings key among your computers', () => {
   });
 
   // 0660: a new key asked for after a lost device is kept, here then in your store, and made until it is: across a
-  // restart, after a failure half way, and by any computer of yours; a seat's request only for a device yours no longer.
+  // restart, after a failure half way, and by any computer of yours; a server device's request only for a device yours no longer.
   it('makes a new key asked for, however soon it stops, and after a failure half way (0660)', async () => {
-    const { s, a, b, sa, sb, yours, kb, first } = await yoursAndASeat();
+    const { s, a, b, sa, sb, yours, kb, first } = await yoursAndAServerDevice();
     let failing = false;
     const flaky: KeyStore = {
       keys: s.keys,
@@ -392,12 +392,12 @@ describe('the settings key among your computers', () => {
     expect((await readSealKey())!.equals(first)).toBe(true);
   });
 
-  it('makes a new key a seat asks for only where each device it names is yours no longer (0660)', async () => {
-    const { s, a, sa, sb, yours, first } = await yoursAndASeat();
+  it('makes a new key a server device asks for only where each device it names is yours no longer (0660)', async () => {
+    const { s, a, sa, sb, yours, first } = await yoursAndAServerDevice();
     const lost = crypto.keyPair();
     let cut = new Set<string>();
     const ka = new SettingsKeys({ store: () => s, signing: async () => sa, mine: async () => yours, stated: statedIn(s), cut: async () => cut, changed: async () => undefined, log: () => undefined });
-    // A seat asks, unsigned, naming B, which is yours: nothing made.
+    // A server device asks, unsigned, naming B, which is yours: nothing made.
     s.write('settings-key-anew', { except: [hex(sb)] }, readKeys(s.text()).currentAt + 1);
     as(a);
     await ka.sync();
@@ -413,7 +413,7 @@ describe('the settings key among your computers', () => {
   });
 
   it('seals again to a computer whose box changed (0655)', async () => {
-    const { s, a, sa, sb, ka } = await yoursAndASeat();
+    const { s, a, sa, sb, ka } = await yoursAndAServerDevice();
     const box = crypto.randomBytes(32).toString('hex');
     await s.changeKeys({ boxes: { [hex(sb)]: { box, proof: sign(boxMessage(box), sb) } } });
     as(a);

@@ -7,7 +7,7 @@
 // linked. Since 0427 §4 it is the broker of devices: its person part (person-part.ts, broker.ts) reads the kinds of
 // device its providers contribute (`devices.kinds`: a reMarkable, device-remarkable's, with that provider's own pairing)
 // and offers them as its service (`devices.connections`), which this workspace part asks for (only on a host that is the
-// person's own, or their seat on a server: 0385). The PDF a document is sent as, and where it came from, are the core's
+// person's own, or their server device: 0385). The PDF a document is sent as, and where it came from, are the core's
 // (`kuraa.rendered`), as rendering is.
 //
 // Its routes, defined once in ./routes.ts (0417 §8) and asked by its page from the same definitions:
@@ -52,7 +52,7 @@ import { folderLinks } from './folder-links.js';
 import { computerKeepers } from './keepers.js';
 
 /** What is said where nobody's devices can be reached here. */
-const NOT_HERE = 'Devices are paired with your own account, on a computer of yours or in your seat on a server that allows it, not on a host open to the network.';
+const NOT_HERE = 'Devices are paired with your own account, on a computer of yours or in your device on a server that allows it, not on a host open to the network.';
 /** The folder beside a document where its annotations are (the annotations feature's, 0082). */
 const ANNOTATIONS = '.annotations';
 

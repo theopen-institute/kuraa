@@ -12,7 +12,7 @@
 //   whose credential is not entered.
 //
 // The system's voices are the page's (`platform.speech`): the player reads with them beside these, and with them alone
-// where this part runs with no provider (a phone, whose host runs no Kokoro; a seat).
+// where this part runs with no provider (a phone, whose host runs no Kokoro; a server device).
 import { createHash } from 'node:crypto';
 import { offer, type Json, type PersonContext, type PersonPart } from '@kuraa-writer/host-kit';
 import { passageOf, SPEECH, VOICES, type Speech, type VoiceInfo, type VoiceSource, type VoiceSourceState } from './contract.js';

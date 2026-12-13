@@ -62,15 +62,15 @@ export interface PeerOptions {
   personMade?: () => void;
   /**
    * A person whose identity is on another computer, which vouched for this
-   * computer's signing key (0170: a seat on a server, approved from their own
+   * computer's signing key (0170: a server device, approved from their own
    * computer): who this computer is for, without the identity's key. Not with `person`.
    */
   vouched?: Vouched;
-  /** How this computer answers a seat of its person's asking for their workspaces (0467): given only your settings' peers, on a computer that keeps your identity. */
+  /** How this computer answers a server device of its person's asking for their workspaces (0467): given only your settings' peers, on a computer that keeps your identity. */
   yoursAnswer?: YoursAnswerer;
   /** This computer's signing key (person.ts); default: the one this computer keeps, made on first use. Tests give their own. */
   signing?: KeyPair;
-  /** Where the keys this computer's person revoked are kept (person.ts, revokedFile): a seat's own, beside its identity. */
+  /** Where the keys this computer's person revoked are kept (person.ts, revokedFile): a server device's own, beside its identity. */
   revokedFile?: string;
   /** Whose device this is, by their identity's file (person.ts): each hub's person on a device several people use (0479). Default: personFile(). */
   personFile?: string;
@@ -322,7 +322,7 @@ export class Peers {
     yours: (link, m) => this.yours.received(link, m),
   };
 
-  /** A seat asking its person's computers for their workspaces, and answering such asking (0467, yoursAsk.ts). */
+  /** A server device asking its person's computers for their workspaces, and answering such asking (0467, yoursAsk.ts). */
   readonly yours: YoursAsking;
   /** Who may change and read what, by path, and pages published (pathRules.ts). */
   private readonly paths: PathRules;

@@ -595,7 +595,7 @@ export function noteLinks(ctx: WorkspaceContext, a: LibraryAccess): { routes: Pa
   // document is committed here (0236). The minute's rounds at their resting pace while the device saves its battery,
   // and none offline (0389); news of a change still starts one. The rounds are the host's (ctx.every, 0417 §4).
 
-  // Only on a host that keeps something of the person's (beside their key, or in their seat): on any other, their key is
+  // Only on a host that keeps something of the person's (beside their key, or in their server device): on any other, their key is
   // not reached, and nothing is kept in step. Not References' service, asked as each round goes: it is there only once
   // the person's parts have started, after this workspace part may have (0427).
   const here = ctx.kept('links', { yours: true }) !== null;

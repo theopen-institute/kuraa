@@ -28,9 +28,9 @@ export function serverTopics(run = 'kuraa-host server', base = 'server'): HelpTo
         'A server is in a workspace as itself, not as anyone’s computer: always on, it keeps everyone’s work and passes it on while people are apart. It reads everything in the workspaces it holds and changes nothing. A workspace’s owner adds one (People › Add a server…), or pairs it once to have it take their new workspaces.',
         `Run with no command, it starts and runs until stopped. It says what it is (its key, its folder, its ports), opens the workspaces it holds a few at a time, saying each, and from then on says each member device that connects and goes, the work it brings in, and once an hour how it stands. Ctrl+C (or the service stopping it) saves everything first.`,
         `Members reach it on 5872: TCP for their connections, UDP for its DHT node. Open both in its firewall. With --public-address, members are told where it is, so devices on networks that block UDP reach it too. Its own API (--port 4322) stays on this computer: the commands below use it, reading its address and access code from its folder.`,
-        `With --web-domain, people in its workspaces sign in from a browser, each to a seat of their own; HTTPS from Let’s Encrypt, certificates of your own, or a proxy in front. Without it, it is headless.`,
+        `With --web-domain, people in its workspaces sign in from a browser, each to a server device of their own; HTTPS from Let’s Encrypt, certificates of your own, or a proxy in front. Without it, it is headless.`,
         `Its commands ask the one running, or read its folder: join, list, status, remove, key, pair, people, owner, unadmin and new-key (${run} help <command> says how each works).`,
-        'Its owner, paired from the app, can set its name, accounts and their mail, what seats keep, how long a removed workspace is kept, and whether it updates itself (Settings › You › Your servers › Settings…), kept in settings.json in its folder. A flag given here wins over what is set there.',
+        'Its owner, paired from the app, can set its name, accounts and their mail, what server devices keep, how long a removed workspace is kept, and whether it updates itself (Settings › You › Your servers › Settings…), kept in settings.json in its folder. A flag given here wins over what is set there.',
       ],
       options: [
         {
@@ -68,8 +68,8 @@ export function serverTopics(run = 'kuraa-host server', base = 'server'): HelpTo
             ['--web-origin <https://…>', 'Where its pages are, if not https://<web-domain>.'],
             ['--name <name>', 'What it is called to people (default: the domain).'],
             ['--static <folder>', 'The web client (default: the one it came with).'],
-            ['--no-seat-backups', 'Seats keep no personal backups.'],
-            ['--no-seat-credentials', 'Seats keep none of their people’s credentials.'],
+            ['--no-device-backups', 'Server devices keep no personal backups.'],
+            ['--no-device-credentials', 'Server devices keep none of their people’s credentials.'],
             ['--push-key <file.p8>, --push-key-id <id>, --push-team <team>', 'The wake relay, for whoever holds the app’s push key: phones woken by the devices they sync with. All three together.'],
             ['--push-topic <topic>', 'The app’s push topic (default org.kuraa.ios).'],
             ['--accounts', 'Keep accounts: people may keep their identity here, in this server’s control, and sign in with a passkey made on its page (an email address proved by a passcode makes or replaces one). Takes --smtp and --mail-from.'],

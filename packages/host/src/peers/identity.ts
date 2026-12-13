@@ -38,7 +38,7 @@ import { SECRET_KINDS, WorkspaceSecret } from './workspaceSecret.js';
 import { Remotes } from './remotes.js';
 import { CHANGES_WHO, POLICY_KINDS, RecordIntake } from './intake.js';
 import { NO_POLICY, PolicyMaking } from './policyMaking.js';
-import { KeyRecords } from './keyRecords.js';
+import { KeyRecords, type KeyNaming } from './keyRecords.js';
 
 
 /** At most this many records prove a device to be in (Identity.proof). */
@@ -48,7 +48,7 @@ export const MAX_PROOF = 200;
 export const ANOTHER_COPY_HERE = 'That is another copy of this workspace on this computer: it signs with this computer’s key, so removing it would block this computer too. Take it off the list on this computer instead; if its folder is gone, it does no harm';
 
 /** What a record made here (Identity.decide) carries besides its kind and subject. */
-type Decided = { places?: [string, string, 'admin' | 'member'][]; held?: true; keyName?: string; seat?: string; keyNameProof?: string; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; op?: PolicyOp; parents?: string[]; signer?: string; heads?: string[]; policyHeads?: string[]; topic?: string; expires?: number; at?: number; lost?: true; writer?: string; encryptionKey?: string; previous?: string };
+type Decided = { places?: [string, string, 'admin' | 'member'][]; held?: true; keyName?: string; server?: string; keyNameProof?: string; n?: number; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; op?: PolicyOp; parents?: string[]; signer?: string; heads?: string[]; policyHeads?: string[]; topic?: string; expires?: number; at?: number; lost?: true; writer?: string; encryptionKey?: string; previous?: string };
 
 export class Identity {
   /** Changes to the members, one at a time (a device may be paired by two routes at once). */
@@ -504,11 +504,11 @@ export class Identity {
    * with the devices that sign with it and their names, whether a server holds it (0174), and whether it is stated as
    * a device of theirs (0702: counted under rules 17); and their keys revoked or left behind (cut), whose devices are out.
    */
-  async keysOf(person: string): Promise<{ keys: { key: string; devices: { key: string; name: string }[]; held: boolean; stated: boolean; said: { name: string; seat: string | null } | null; box: string | null }[]; cut: string[]; revoked: { key: string; by: string; names: string[] }[] }> {
+  async keysOf(person: string): Promise<{ keys: { key: string; devices: { key: string; name: string }[]; held: boolean; stated: boolean; said: { name: string; server: string | null } | null; box: string | null }[]; cut: string[]; revoked: { key: string; by: string; names: string[] }[] }> {
     const list = await this.records();
     const w = (await this.who(list));
     const asDevices = this.whoUnder(list, DEVICE_RULES);
-    const keys = new Map<string, { key: string; devices: { key: string; name: string }[]; held: boolean; stated: boolean; said: { name: string; seat: string | null } | null; box: string | null }>();
+    const keys = new Map<string, { key: string; devices: { key: string; name: string }[]; held: boolean; stated: boolean; said: { name: string; server: string | null } | null; box: string | null }>();
     // `said`: what the identity said the key is (0550), where it did. `box`: where to seal to it, as its statement as a
     // device names it (0708), never as the device says.
     // Those vouched for the old way too, not stated (rules 16's who): counting for nothing since a fresh start (0712) until
@@ -555,8 +555,8 @@ export class Identity {
   }
 
   /** Say this device's log in the workspace's base (0504: keyRecords.ts). */
-  nameWriter(writer: string): Promise<void> {
-    return this.keyRecords.nameWriter(writer);
+  nameWriter(writer: string, key: KeyPair): Promise<void> {
+    return this.keyRecords.nameWriter(writer, key);
   }
 
   /**
@@ -641,7 +641,7 @@ export class Identity {
   }
 
   /** A vouch for `key` by a person's identity's key `personKey`, as this workspace has it (0578: keyRecords.ts). */
-  vouchSaid(person: string, personKey: string, key: string, name: string, box?: string): Promise<{ name: string; proof: string; box?: string } | null> {
+  vouchSaid(person: string, personKey: string, key: string, name: string, box?: string): Promise<Pick<Vouched, 'name' | 'proof' | 'box' | 'n' | 'keyName' | 'server'> | null> {
     return this.keyRecords.vouchSaid(person, personKey, key, name, box);
   }
 
@@ -969,8 +969,8 @@ export class Identity {
   }
 
   /** Say what one of a person's keys is among their devices (0550: keyRecords.ts); whether it was said. */
-  nameKey(person: string, personKey: string, key: string, name: string, seat: string | null, proof: string): Promise<boolean> {
-    return this.keyRecords.nameKey(person, personKey, key, name, seat, proof);
+  nameKey(person: string, personKey: string, key: string, name: string, server: string | null, naming: KeyNaming): Promise<boolean> {
+    return this.keyRecords.nameKey(person, personKey, key, name, server, naming);
   }
 
   /** A change to the policy that only an admin may make: refused here first if this person may not, and checked after (policyMaking.ts). */

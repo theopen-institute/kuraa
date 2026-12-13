@@ -42,13 +42,13 @@ const notebookNow = () => ({ id: 'nb-1', version: NOTEBOOK.version, name: NOTEBO
 
 /**
  * A tablet of the tests' own, as a provider of Devices gives one (0427 §4): a person's feature contributing it as a kind
- * of device, opened with its own pairing (`features.test-tablet/pairing`, kept in a seat too).
+ * of device, opened with its own pairing (`features.test-tablet/pairing`, kept in a server device too).
  */
 const tabletFeature = defineHost({
   id: 'test-tablet',
   credentials: [{
     name: 'pairing',
-    seat: true,
+    serverDevice: true,
     label: 'One-time code',
     reach: 'Pairing lets Kuraa change everything on the tablet.',
     async check({ secret }, ctx) {
@@ -187,8 +187,8 @@ describe('devices on a host', () => {
     if (!moved(path)) return api(path, { method: 'POST', body: JSON.stringify(b) });
     return api(path, { method: 'POST', body: JSON.stringify(rest), headers: by ? { [ASKED_BY]: encodeURIComponent(JSON.stringify(by)) } : {} });
   };
-  const start = async (o: { managePerson?: boolean; seatCredentials?: { folder: string }; seatBackups?: { credentials: string } } = { managePerson: true }) => {
-    running = await startHost({ dir, timings: FAST, managePerson: o.managePerson, ...(o.seatCredentials ? { seatCredentials: o.seatCredentials } : {}), ...(o.seatBackups ? { seatBackups: o.seatBackups } : {}), ...withCode([codeFeature('test-renderer', { renderers: [testRenderer] })], { features: [devicesFeature, tabletFeature], manifests: [...standardManifests, tabletManifest] }), run: { engines: [] } });
+  const start = async (o: { managePerson?: boolean; deviceCredentials?: { folder: string }; deviceBackups?: { credentials: string } } = { managePerson: true }) => {
+    running = await startHost({ dir, timings: FAST, managePerson: o.managePerson, ...(o.deviceCredentials ? { deviceCredentials: o.deviceCredentials } : {}), ...(o.deviceBackups ? { deviceBackups: o.deviceBackups } : {}), ...withCode([codeFeature('test-renderer', { renderers: [testRenderer] })], { features: [devicesFeature, tabletFeature], manifests: [...standardManifests, tabletManifest] }), run: { engines: [] } });
   };
   type Listed = { devices: { id: string; account: { name: string; limits?: string } | null; send: { formats: string[] } | null }[] };
 
@@ -245,45 +245,45 @@ describe('devices on a host', () => {
     expect((await post('/api/devices/send', { device: 'tablet', path: 'paper.md' })).status).toBe(404);
   }, 30_000);
 
-  it('pairs in a seat that keeps its person’s devices, in the seat’s own folder, said to be on the server (0385)', async () => {
-    const seat = mkdtempSync(join(tmpdir(), 'kuraa-seat-'));
+  it('pairs in a server device that keeps its person’s devices, in the server device’s own folder, said to be on the server (0385)', async () => {
+    const serverDevice = mkdtempSync(join(tmpdir(), 'kuraa-server-device-'));
     try {
-      await start({ managePerson: false, seatCredentials: { folder: seat } });
+      await start({ managePerson: false, deviceCredentials: { folder: serverDevice } });
       const credentials = (await (await api('/api/credentials')).json()) as { canConnect: boolean; onServer?: boolean; credentials: { name: string }[] };
       expect(credentials).toMatchObject({ canConnect: true, onServer: true });
       expect(credentials.credentials.map((c) => c.name)).toEqual([PAIRING]);
       expect((await post('/api/credentials', { name: PAIRING, secret: CODE })).status).toBe(200);
-      // Kept in the seat's folder, its component's own beside it: never with the server's own person's.
-      const file = join(seat, 'features.test-tablet', 'pairing.json');
+      // Kept in the server device's folder, its component's own beside it: never with the server's own person's.
+      const file = join(serverDevice, 'features.test-tablet', 'pairing.json');
       expect(readFileSync(file, 'utf8')).toContain(TOKEN);
       expect(existsSync(join(dirname(personFile()), 'features.test-tablet', 'pairing.json'))).toBe(false);
-      expect(cacheSeen).toBe(join(seat, 'features.test-tablet', 'cache', 'pairing'));
+      expect(cacheSeen).toBe(join(serverDevice, 'features.test-tablet', 'cache', 'pairing'));
       // Listed by the Devices' part for the person, and its library browsed and read, as on a computer of theirs.
       const listed = await (await api('/api/devices')).json() as Listed;
       expect(listed.devices[0]!.account).toEqual({ name: 'ana@example.org', limits: 'Kept for a month.' });
       const library = await (await api('/api/devices/library?device=tablet')).json() as { entries: { id: string }[] };
       expect(library.entries.map((e) => e.id)).toContain('lib-pdf');
       expect((await api('/api/devices/document?device=tablet&id=lib-pdf')).headers.get('content-type')).toBe('application/pdf');
-      // Shared with no other computer of theirs: a seat keeps none of their settings.
+      // Shared with no other computer of theirs: a server device keeps none of their settings.
       expect((await post('/api/credentials/share', { name: PAIRING, on: true })).status).toBe(404);
       expect((await api(`/api/credentials?name=${PAIRING_Q}`, { method: 'DELETE' })).status).toBe(200);
       expect(existsSync(file)).toBe(false);
     } finally {
       await running?.close().catch(() => undefined);
-      rmSync(seat, { recursive: true, force: true });
+      rmSync(serverDevice, { recursive: true, force: true });
     }
   }, 30_000);
 
-  it('pairs nothing in a seat that keeps only its person’s backups', async () => {
-    const seat = mkdtempSync(join(tmpdir(), 'kuraa-seat-'));
+  it('pairs nothing in a server device that keeps only its person’s backups', async () => {
+    const serverDevice = mkdtempSync(join(tmpdir(), 'kuraa-server-device-'));
     try {
-      await start({ managePerson: false, seatBackups: { credentials: seat } });
+      await start({ managePerson: false, deviceBackups: { credentials: serverDevice } });
       expect((await api('/api/devices')).status).toBe(404);
       expect((await post('/api/credentials', { name: PAIRING, secret: CODE })).status).toBe(404);
-      expect(existsSync(join(seat, 'features.test-tablet'))).toBe(false);
+      expect(existsSync(join(serverDevice, 'features.test-tablet'))).toBe(false);
     } finally {
       await running?.close().catch(() => undefined);
-      rmSync(seat, { recursive: true, force: true });
+      rmSync(serverDevice, { recursive: true, force: true });
     }
   }, 30_000);
 

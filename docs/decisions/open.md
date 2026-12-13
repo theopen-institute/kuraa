@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 61
-- [Identity, keys and permissions](#identity-keys-and-permissions): 32
+- [Identity, keys and permissions](#identity-keys-and-permissions): 33
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 28
@@ -1430,6 +1430,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - An ask from a device of yours opening its seat (0073's item 7), with sealing.
 - Setting up accounts from the app asking for the server's recovery key, rather than saying it is missing.
+
+### [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md) A device stated once and bound by number; server devices, one store each
+
+*Later* ([Later](0713-a-device-stated-once-and-bound-by-number-server-devices.md#later)):
+
+- Account calls over the DHT link the app has to that server (Not now, the owner, 2026-12-13): its handshake proves the device, and the time-and-once guard would go; the page and passkeys stay on HTTPS.
 
 ## Hosts, hubs and servers
 

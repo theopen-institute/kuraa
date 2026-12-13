@@ -10,7 +10,7 @@
 // someone else, a rival genesis, and every kind of clash. Servers (0099): keys
 // no identity vouched for, joining by links for a server (the owner's or
 // anyone's), acting as if they could, granted, dropped, named in audiences.
-// A seat of Bo's on a server (0174): his key held by it, acting as any of his,
+// A server device of Bo's on a server (0174): his key held by it, acting as any of his,
 // marked held by its own word now and then, or by a vouch alone.
 // Whatever happens,
 // every device that holds the same operations must come to the same policy, and
@@ -42,10 +42,10 @@ const strangerKeys = new Set(strangers.map((k) => k.publicKey.toString('hex')));
 /** Servers (0099): keys no identity vouched for, that join by links for a server. */
 const servers = Array.from({ length: 2 }, () => crypto.keyPair());
 const serverIds = servers.map((k) => k.publicKey.toString('hex'));
-/** A seat of Bo's on a server (0174): a key of his, held by the server. */
-const boSeat = crypto.keyPair();
-const BO_SEAT = boSeat.publicKey.toString('hex');
-const byKey = new Map([...people.map((p) => [p.key.publicKey.toString('hex'), p.id] as const), [BO_SEAT, people[1]!.id] as const]);
+/** A server device of Bo's on a server (0174): a key of his, held by the server. */
+const boServerDevice = crypto.keyPair();
+const BO_SERVER_DEVICE = boServerDevice.publicKey.toString('hex');
+const byKey = new Map([...people.map((p) => [p.key.publicKey.toString('hex'), p.id] as const), [BO_SERVER_DEVICE, people[1]!.id] as const]);
 const personOf = (k: string) => byKey.get(k) ?? null;
 const ids = people.map((p) => p.id);
 const [ada, bo, cy, dee] = people as [typeof people[0], typeof people[0], typeof people[0], typeof people[0]];
@@ -64,8 +64,8 @@ type Step =
   | { k: 'rival'; device: number; by: number }
   | { k: 'server'; device: number; which: number; op: OpSpec; letIn: number | null }
   | { k: 'out-and-back'; device: number; which: number; back: boolean; link: number }
-  // Bo's seat (0174): an operation signed by its key, as by any of his; its own mark, with what a device holds; a vouch's mark.
-  | { k: 'seat'; device: number; op: OpSpec; back: number }
+  // Bo's server device (0174): an operation signed by its key, as by any of his; its own mark, with what a device holds; a vouch's mark.
+  | { k: 'serverDevice'; device: number; op: OpSpec; back: number }
   | { k: 'mark'; device: number }
   | { k: 'vouch-mark' };
 
@@ -131,7 +131,7 @@ const honestStep: fc.Arbitrary<Step> = fc.oneof(
   { weight: 1, arbitrary: fc.record({ k: fc.constant('sync' as const), from: device, to: device }) },
   { weight: 1, arbitrary: fc.record({ k: fc.constant('server' as const), device, which, op: serverSpec, letIn }) },
   { weight: 1, arbitrary: fc.record({ k: fc.constant('out-and-back' as const), device, which, back: fc.boolean(), link }) },
-  { weight: 1, arbitrary: fc.record({ k: fc.constant('seat' as const), device, op: opSpec, back: fc.constant(0) }) },
+  { weight: 1, arbitrary: fc.record({ k: fc.constant('serverDevice' as const), device, op: opSpec, back: fc.constant(0) }) },
   { weight: 1, arbitrary: fc.record({ k: fc.constant('mark' as const), device }) },
 );
 const adversarialStep: fc.Arbitrary<Step> = fc.oneof(
@@ -142,8 +142,8 @@ const adversarialStep: fc.Arbitrary<Step> = fc.oneof(
   { weight: 1, arbitrary: fc.record({ k: fc.constant('replay' as const), device, by: anyone, pick: fc.nat() }) },
   { weight: 1, arbitrary: fc.record({ k: fc.constant('rival' as const), device, by: anyone }) },
   { weight: 1, arbitrary: fc.record({ k: fc.constant('server' as const), device, which, op: serverSpec, letIn }) },
-  // A seat's key acting on an old view, as if before its mark; a mark by a vouch alone.
-  { weight: 1, arbitrary: fc.record({ k: fc.constant('seat' as const), device, op: opSpec, back }) },
+  // A server device's key acting on an old view, as if before its mark; a mark by a vouch alone.
+  { weight: 1, arbitrary: fc.record({ k: fc.constant('serverDevice' as const), device, op: opSpec, back }) },
   { weight: 1, arbitrary: fc.record({ k: fc.constant('vouch-mark' as const) }) },
 );
 
@@ -207,7 +207,7 @@ function toOp(spec: OpSpec, by: number, ctx: PolicyContext, server?: number): Po
 /** Play the steps: each device holds what it made and what it took (and what it held before, to make operations on an old view); returns every device's operations. */
 function play(steps: Step[]) {
   const { entries, ctx: start } = begin();
-  // Bo's seat's marks (0174): each its own word's policy heads; [[]] for a vouch's alone.
+  // Bo's server device's marks (0174): each its own word's policy heads; [[]] for a vouch's alone.
   const marks = new Map<string, string[][]>();
   const ctx: PolicyContext = { ...start, heldKey: (k) => marks.get(k) };
   const devices = Array.from({ length: DEVICES }, () => new Map(entries.map((e) => [e.id, e])));
@@ -226,11 +226,11 @@ function play(steps: Step[]) {
       continue;
     }
     if (s.k === 'mark') {
-      marks.set(BO_SEAT, [...(marks.get(BO_SEAT) ?? []).filter((m) => m.length), headsOf(devices[s.device]!)]);
+      marks.set(BO_SERVER_DEVICE, [...(marks.get(BO_SERVER_DEVICE) ?? []).filter((m) => m.length), headsOf(devices[s.device]!)]);
       continue;
     }
     if (s.k === 'vouch-mark') {
-      if (!marks.has(BO_SEAT)) marks.set(BO_SEAT, [[]]);
+      if (!marks.has(BO_SERVER_DEVICE)) marks.set(BO_SERVER_DEVICE, [[]]);
       continue;
     }
     const held = devices[s.device]!;
@@ -241,10 +241,10 @@ function play(steps: Step[]) {
       // No one in lets Eve in: her joins carry grants she signed herself, and no one admits her key.
       const spec = s.by === EVE && s.op.t === 'join' ? { ...s.op, granter: EVE } : s.op.t === 'admit' && s.op.who === EVE ? { ...s.op, who: s.by === EVE ? 0 : s.by } : s.op;
       put(s.device, makeOp(WS, toOp(spec, s.by, ctx), parents, people[s.by]!.key));
-    } else if (s.k === 'seat') {
+    } else if (s.k === 'serverDevice') {
       const view = views[s.device]!;
       const parents = s.back ? view[Math.max(0, view.length - 1 - s.back)]! : heads;
-      put(s.device, makeOp(WS, toOp(s.op, 1, ctx), parents, boSeat));
+      put(s.device, makeOp(WS, toOp(s.op, 1, ctx), parents, boServerDevice));
     } else if (s.k === 'stranger') {
       put(s.device, makeOp(WS, toOp(s.op, 0, ctx), heads, strangers[s.who]!));
     } else if (s.k === 'forged') {

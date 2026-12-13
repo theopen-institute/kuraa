@@ -20,7 +20,7 @@
 //   none: a new key here could not open theirs, nor they its. Taking your identity from that computer again (Copy
 //   identity) brings the key.
 //
-// Seats and servers never have the sealing key: what a copy of the store there holds, it cannot read.
+// Server devices and servers never have the sealing key: what a copy of the store there holds, it cannot read.
 import { HttpError } from './errors.js';
 import { personFileOf, type Host } from './host.js';
 import { BACKUP_TOKENS, credentialChanged, everyNamed, keptOf, keptSurely, labelOf, named, plainAt, siteOf, type Named } from './credentialed.js';

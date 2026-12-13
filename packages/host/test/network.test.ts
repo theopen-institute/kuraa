@@ -27,6 +27,8 @@ const tmp = (name: string) => {
   return d;
 };
 const hex = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
+/** A device's box key, which its person's statement names (0702): a statement, which alone makes a key a device. */
+const BOX = 'cd'.repeat(32);
 const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
 
 interface TestIdentity { id: string; key: ReturnType<typeof crypto.keyPair>; events: KeyEvent[] }
@@ -118,7 +120,7 @@ describe('invites and pairing, under a policy', () => {
     const ada = identity();
     const adaKey = crypto.keyPair();
     await id.signsWith(adaKey);
-    await id.vouch({ name: 'Ada', ...ada.key, id: ada.id, events: ada.events }, adaKey);
+    await id.vouch({ name: 'Ada', ...ada.key, id: ada.id, events: ada.events }, adaKey, { box: BOX });
     await id.ensureGenesis(ada.id, adaKey, true);
     return { id, ws, ada, adaKey };
   }
@@ -148,12 +150,12 @@ describe('invites and pairing, under a policy', () => {
     // Made never to expire, or by another device: the grant no longer holds.
     expect(await id.refuseGrant({ ...l, expires: 0 })).toBe('the link is not signed by the person it names');
     expect(await id.refuseGrant({ ...l, issuer: { key: 'cd'.repeat(32), name: 'x' } })).toBe('the link is not signed by the person it names');
-    // A grant from before 0071, which signed neither, is no longer read (0163); a link with none, made by an older kuraa: ask for a new one.
+    // A grant naming no key of the link's own (0121), from before, is no longer read (0712); nor a link with none: made by an older kuraa, ask for a new one.
     const g = l.grant!;
     const { linkKey: _key, ...before } = g;
     void _key;
     const old = ['kuraa-grant', l.workspace.id, g.genesis ?? '', l.id, g.group, g.role, l.once ? 'once' : 'anyone'].join('\0');
-    expect(await id.refuseGrant({ ...l, grant: { ...before, signature: crypto.sign(Buffer.from(old), adaKey.secretKey).toString('hex') } })).toBe('the link is not signed by the person it names');
+    expect(await id.refuseGrant({ ...l, grant: { ...before, signature: crypto.sign(Buffer.from(old), adaKey.secretKey).toString('hex') } })).toMatch(/older kuraa/);
     expect(await id.refuseGrant({ ...l, grant: undefined })).toMatch(/older kuraa/);
   });
 

@@ -24,6 +24,8 @@ const ada = crypto.keyPair();
 const bo = crypto.keyPair();
 const cy = crypto.keyPair();
 const hex = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
+/** A device's box key, which its person's statement names (0702): a statement, which alone makes a key a device. */
+const BOX = 'cd'.repeat(32);
 
 const standing = (over: Partial<Standing> = {}): Standing => ({
   workspace: WS, self: hex(ada), members: new Set([hex(bo), hex(cy)]), removed: new Set(), managers: null, ...over,
@@ -122,7 +124,7 @@ describe('records a device makes about itself', () => {
     const boIdentity = identity();
     const mallory = crypto.keyPair();
     const named = (signer: { secretKey: Buffer }, o: { keyName?: string; server?: string; keyNameProof?: string } = {}) => {
-      const v = vouchFor(ws.id, browser, boIdentity, 'Bo');
+      const v = vouchFor(ws.id, browser, boIdentity, 'Bo', undefined, null);
       const { sig: _sig, by: _by, v: _v, ...body } = v;
       return signRecord({ ...body, keyName: 'Safari, on example.org', server: hex(server), keyNameProof: sign(keyNameMessage(hex(browser), boIdentity.id, 'Safari, on example.org', hex(server)), signer), ...o }, bo);
     };
@@ -132,14 +134,13 @@ describe('records a device makes about itself', () => {
     expect(readRecord(named(boIdentity.key, { keyNameProof: undefined }))).toBeNull();
     expect(readRecord(named(boIdentity.key, { keyName: undefined, keyNameProof: undefined }))).toBeNull();
     // Said as approved before it was signed: named afterwards by the identity, from the vouch as it was.
-    await id.takeRecords([...eventRecords(ws.id, boIdentity), vouchFor(ws.id, browser, boIdentity, 'Bo')]);
+    await id.takeRecords([...eventRecords(ws.id, boIdentity), vouchFor(ws.id, browser, boIdentity, 'Bo', undefined, null)]);
     expect((await id.keysOf(boIdentity.id)).keys).toEqual([{ key: hex(browser), devices: [], stated: false, said: null, box: null }]);
     const proof = sign(keyNameMessage(hex(browser), boIdentity.id, 'Firefox, on example.org', hex(server)), boIdentity.key);
     // A vouch naming no box key: named by the key name's own proof, as before (0713: a statement only where it names one).
     const naming = { statement: () => { throw new Error('no statement for a vouch naming no box key'); }, keyNameProof: () => proof };
     expect(await id.nameKey(boIdentity.id, hex(boIdentity.key), hex(browser), 'Firefox, on example.org', hex(server), naming)).toBe(true);
     expect((await id.keysOf(boIdentity.id)).keys).toEqual([{ key: hex(browser), devices: [], stated: false, said: { name: 'Firefox, on example.org', server: hex(server) }, box: null }]);
-    expect((await id.personOf(hex(browser)))?.name).toBe('Bo');
     // Said once; and not for a key no vouch here is for.
     expect(await id.nameKey(boIdentity.id, hex(boIdentity.key), hex(browser), 'Firefox, on example.org', hex(server), naming)).toBe(false);
     expect(await id.nameKey(boIdentity.id, hex(boIdentity.key), hex(mallory), 'Firefox, on example.org', hex(server), naming)).toBe(false);
@@ -227,8 +228,8 @@ describe('records a device makes about itself', () => {
     await id.found();
     const key = crypto.keyPair();
     await id.signsWith(key);
-    await id.vouch(made, key);
-    await id.vouch(made, key);
+    await id.vouch(made, key, { box: BOX });
+    await id.vouch(made, key, { box: BOX });
     const me = hex(await id.deviceKey());
     expect(await id.personOf(me)).toEqual({ key: made.id, name: 'Ada Lovelace' });
     expect((await id.records()).filter((r) => r.kind === 'vouch')).toHaveLength(1);
@@ -241,8 +242,8 @@ describe('records a device makes about itself', () => {
     const { id } = repo();
     await id.found();
     const [laptop, desk] = [crypto.keyPair(), crypto.keyPair()];
-    await id.vouch(made, laptop);
-    await id.vouch(made, desk);
+    await id.vouch(made, laptop, { box: BOX });
+    await id.vouch(made, desk, { box: BOX });
     await expect(renamePerson('  ', file)).rejects.toThrow('needs a name');
     await new Promise((r) => setTimeout(r, 5));
     const renamed = (await renamePerson(' Peter Graif ', file))!;
@@ -253,7 +254,7 @@ describe('records a device makes about itself', () => {
     expect(statSync(file).mode & 0o777).toBe(0o600);
     expect(readdirSync(dirname(file)).filter((f) => f.includes('.kuraa-tmp-') || f.endsWith('.tmp'))).toEqual([]);
     // Said again by one computer alone: the other's key, last vouched for with the old name, goes by the new one too.
-    await id.vouch(renamed, laptop);
+    await id.vouch(renamed, laptop, { box: BOX });
     expect(await id.personOf(hex(laptop))).toEqual({ key: made.id, name: 'Peter Graif' });
     expect(await id.personOf(hex(desk))).toEqual({ key: made.id, name: 'Peter Graif' });
     expect((await id.people()).map((p) => p.name)).toEqual(['Peter Graif']);
@@ -267,7 +268,7 @@ describe('a workspace’s policy, on a device (0066)', () => {
     const [adaP, cyP] = [identity(), identity()];
     const adaKey = crypto.keyPair();
     await id.signsWith(adaKey);
-    await id.vouch({ name: 'Ada', ...adaP.key, id: adaP.id, events: adaP.events }, adaKey);
+    await id.vouch({ name: 'Ada', ...adaP.key, id: adaP.id, events: adaP.events }, adaKey, { box: BOX });
     // A legacy genesis an older device would pass on: not a record any more.
     const g = makeOp(ws.id, { t: 'genesis', admins: [adaP.id], legacy: true as false }, [], adaKey);
     expect(readRecord(JSON.parse(JSON.stringify(signRecord({ kind: 'policy', workspace: ws.id, subject: g.id, op: g.op, parents: [], signer: g.signer, proof: g.proof }, bo))))).toBeNull();
@@ -573,9 +574,10 @@ function identity(): TestIdentity {
 /** An identity's events on record, as Bo's device passes them on. */
 const eventRecords = (ws: string, p: TestIdentity) => p.events.map((e) => signRecord({ kind: 'key-event', workspace: ws, subject: p.id, event: e }, bo));
 
-function vouchFor(ws: string, key: { publicKey: Buffer; secretKey: Buffer }, p: Pick<TestIdentity, 'id' | 'key'>, name: string, at?: number) {
-  const m = vouchMessage(hex(key), p.id, name);
-  return signRecord({ kind: 'vouch', workspace: ws, subject: hex(key), person: p.id, personKey: hex(p.key), name, proof: sign(m, p.key), keyProof: sign(m, key), at }, bo);
+/** A person's statement for a key as a device (0702); `box` null: a vouch from before statements, naming no box key. */
+function vouchFor(ws: string, key: { publicKey: Buffer; secretKey: Buffer }, p: Pick<TestIdentity, 'id' | 'key'>, name: string, at?: number, box: string | null = BOX) {
+  const m = vouchMessage(hex(key), p.id, name, false, box ?? undefined);
+  return signRecord({ kind: 'vouch', workspace: ws, subject: hex(key), person: p.id, personKey: hex(p.key), name, proof: sign(m, p.key), keyProof: sign(m, key), ...(box ? { box } : {}), at }, bo);
 }
 
 /** Bo's device says it signs with this key. */
@@ -598,7 +600,7 @@ async function founded(id: Identity) {
   const me = identity();
   const myKey = crypto.keyPair();
   await id.signsWith(myKey);
-  await id.vouch({ name: 'Ada', ...me.key, id: me.id, events: me.events }, myKey);
+  await id.vouch({ name: 'Ada', ...me.key, id: me.id, events: me.events }, myKey, { box: BOX });
   await id.ensureGenesis(me.id, myKey, true);
   return { ws, me, myKey };
 }
@@ -607,14 +609,14 @@ async function founded(id: Identity) {
 function inRecords(ws: string, device: typeof bo, name: string) {
   const p = identity();
   const key = crypto.keyPair();
-  const m = vouchMessage(hex(key), p.id, name);
+  const m = vouchMessage(hex(key), p.id, name, false, BOX);
   return {
     person: p,
     key,
     records: [
       ...p.events.map((e) => signRecord({ kind: 'key-event', workspace: ws, subject: p.id, event: e }, device)),
       signRecord({ kind: 'signs', workspace: ws, subject: hex(key), proof: sign(signsMessage(hex(device)), key), name: name.toLowerCase() }, device),
-      signRecord({ kind: 'vouch', workspace: ws, subject: hex(key), person: p.id, personKey: hex(p.key), name, proof: sign(m, p.key), keyProof: sign(m, key) }, device),
+      signRecord({ kind: 'vouch', workspace: ws, subject: hex(key), person: p.id, personKey: hex(p.key), name, proof: sign(m, p.key), keyProof: sign(m, key), box: BOX }, device),
     ],
   };
 }
@@ -638,10 +640,10 @@ describe('a device and its records', () => {
     // Bo is still in the workspace: a computer of his that his identity vouches for is in.
     const desk = crypto.keyPair();
     const deskKey = crypto.keyPair();
-    const m = vouchMessage(hex(deskKey), b.person.id, 'Bo');
+    const m = vouchMessage(hex(deskKey), b.person.id, 'Bo', false, BOX);
     await id.takeRecords([
       signRecord({ kind: 'signs', workspace: ws.id, subject: hex(deskKey), proof: sign(signsMessage(hex(desk)), deskKey), name: 'desk' }, desk),
-      signRecord({ kind: 'vouch', workspace: ws.id, subject: hex(deskKey), person: b.person.id, personKey: hex(b.person.key), name: 'Bo', proof: sign(m, b.person.key), keyProof: sign(m, deskKey) }, desk),
+      signRecord({ kind: 'vouch', workspace: ws.id, subject: hex(deskKey), person: b.person.id, personKey: hex(b.person.key), name: 'Bo', proof: sign(m, b.person.key), keyProof: sign(m, deskKey), box: BOX }, desk),
     ]);
     expect((await id.members()).map((x) => x.name)).toEqual(['desk']);
   });

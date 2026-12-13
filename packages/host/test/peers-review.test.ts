@@ -41,6 +41,8 @@ function said(r: Rooms, link: PeerLink, m: Record<string, unknown>): void {
 }
 type Key = ReturnType<typeof crypto.keyPair>;
 const hex = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
+/** A device's box key, which its person's statement names (0702): a statement, which alone makes a key a device. */
+const BOX = 'cd'.repeat(32);
 // With libgit2 alone (CI's job, as a phone has it), no git program serves an upload-pack (0346).
 const SERVES_GIT = process.env.KURAA_GIT !== 'libgit2-alone';
 const dirs: string[] = [];
@@ -157,14 +159,14 @@ function identity(): TestIdentity {
 function deviceOf(ws: string, person: TestIdentity, name: string) {
   const device = crypto.keyPair();
   const signing = crypto.keyPair();
-  const m = vouchMessage(hex(signing), person.id, name);
+  const m = vouchMessage(hex(signing), person.id, name, false, BOX);
   return {
     device,
     signing,
     records: [
       ...person.events.map((e) => signRecord({ kind: 'key-event', workspace: ws, subject: person.id, event: e }, device)),
       signRecord({ kind: 'signs', workspace: ws, subject: hex(signing), proof: sign(signsMessage(hex(device)), signing) }, device),
-      signRecord({ kind: 'vouch', workspace: ws, subject: hex(signing), person: person.id, personKey: hex(person.key), name, proof: sign(m, person.key), keyProof: sign(m, signing) }, device),
+      signRecord({ kind: 'vouch', workspace: ws, subject: hex(signing), person: person.id, personKey: hex(person.key), name, proof: sign(m, person.key), keyProof: sign(m, signing), box: BOX }, device),
     ],
   };
 }
@@ -536,9 +538,10 @@ describe('the gate, on what a commit brings', () => {
   function ctx(...ops: PolicyOp[]): GateContext {
     const p = people();
     const ada = p.person();
-    const entries: PolicyEntry[] = [makeOp(WS, { t: 'genesis', admins: [ada.id], legacy: false }, [], ada.key)];
+    const genesis = makeOp(WS, { t: 'genesis', admins: [ada.id], legacy: false }, [], ada.key);
+    const entries: PolicyEntry[] = [genesis, startAfter(WS, genesis, ada.key)];
     for (const op of ops) entries.push(makeOp(WS, op, [entries.at(-1)!.id], ada.key));
-    return { policy: evaluate(entries, { workspace: WS, pin: entries[0]!.id, personOf: p.personOf }), known: new Set(entries.map((e) => e.id)), personOf: p.personOf, nameOf: () => null };
+    return { policy: evaluate(entries, { workspace: WS, pin: entries[1]!.id, personOf: p.personOf }), known: new Set(entries.map((e) => e.id)), personOf: p.personOf, nameOf: () => null };
   }
 
   it('refuses a link (a symlink) a commit brings, whatever the rules, keeping the rest', async () => {
@@ -641,13 +644,13 @@ describe('a device its own person removed comes back (0433)', () => {
   /** A device's word that it signs with a new key, and its person's vouch for it: what it shows once signed in again. */
   function newKey(ws: string, device: Key, person: TestIdentity, name: string) {
     const signing = crypto.keyPair();
-    const m = vouchMessage(hex(signing), person.id, name);
+    const m = vouchMessage(hex(signing), person.id, name, false, BOX);
     return {
       signing,
       records: [
         ...person.events.map((e) => signRecord({ kind: 'key-event', workspace: ws, subject: person.id, event: e }, device)),
         signRecord({ kind: 'signs', workspace: ws, subject: hex(signing), proof: sign(signsMessage(hex(device)), signing), name, at: Date.now() + 10 }, device),
-        signRecord({ kind: 'vouch', workspace: ws, subject: hex(signing), person: person.id, personKey: hex(person.key), name, proof: sign(m, person.key), keyProof: sign(m, signing) }, device),
+        signRecord({ kind: 'vouch', workspace: ws, subject: hex(signing), person: person.id, personKey: hex(person.key), name, proof: sign(m, person.key), keyProof: sign(m, signing), box: BOX }, device),
       ],
     };
   }
@@ -707,7 +710,7 @@ describe('a device its own person removed comes back (0433)', () => {
     // Signed in again: a new key, vouched for, and it is in.
     const fresh = crypto.keyPair();
     await id.signsWith(fresh);
-    await id.vouch({ name: 'Ada', ...ada.key, id: ada.id, events: ada.events }, fresh);
+    await id.vouch({ name: 'Ada', ...ada.key, id: ada.id, events: ada.events }, fresh, { box: BOX });
     expect(await id.removed()).not.toContain(hex(await id.deviceKey()));
     expect(await id.mayComeBackHere(ada.id)).toBe(false);
   });

@@ -40,6 +40,7 @@ import type { Person } from './person.js';
 import type { KeyPair } from '../keys.js';
 import { createPerson, personFile, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState, signingFile, signingKey } from './person.js';
 import { revokeKey } from './revoked.js';
+import { boxKeys } from '../boxKey.js';
 import { isHexKey } from './shapes.js';
 
 /** Commands, and other names they go by. */
@@ -59,16 +60,20 @@ async function storedHints(dir: string, id: Identity, relays: string[]): Promise
   return { relays: [...new Set([...relays, ...(h.relays ?? [])])].filter((k) => isHexKey(k)).slice(0, 4), tcp: tcp.slice(0, 4) };
 }
 
+/** This computer's box key (0454), beside its person's file: named in its statement as a device (0702). */
+const boxOf = async (file: string) => ({ box: (await boxKeys(file)).publicKey.toString('hex') });
+
 /**
  * You, in this workspace: your identity (made, as the app makes it, if this
- * computer has none) and this computer's signing key, said here; and the
- * workspace's policy written down if it has none (`fresh`: just made here).
+ * computer has none) and this computer's signing key, said here as a device
+ * of yours; and the workspace's policy written down if it has none (`fresh`:
+ * just made here).
  */
 async function asPerson(git: Repository, id: Identity, fresh: boolean): Promise<{ person: Person; key: KeyPair }> {
   const person = (await readPerson()) ?? (await createPerson((await git.setting('user.name')) || (await id.deviceName())));
   const key = await signingKey();
   await id.signsWith(key);
-  await id.vouch(person, key);
+  await id.vouch(person, key, await boxOf(personFile()));
   await id.ensureGenesis(person.id, key, fresh);
   return { person, key };
 }
@@ -341,7 +346,7 @@ export async function peerCommand(argv: string[]): Promise<void> {
         const p = await readPerson(file);
         const key = await signingKey();
         await id.signsWith(key);
-        if (p) await id.vouch(p, key);
+        if (p) await id.vouch(p, key, await boxOf(file));
         return say(p ? `This workspace now says that this device signs with your key, and that it is ${p.name}'s.` : 'This workspace now says which key this device signs with.');
       }
       if (arg === 'revoke') {

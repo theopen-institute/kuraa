@@ -7,6 +7,7 @@ import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
 import { WORKSPACE } from '../src/peers/policy.js';
 import { makeOp, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
 import { membersOf, movingOrder, policyOf } from '../src/peers/policyOrder.js';
+import { startAfter } from './policyOf.js';
 
 type Key = ReturnType<typeof crypto.keyPair>;
 interface Person { id: string; key: Key; events: KeyEvent[] }
@@ -29,9 +30,11 @@ const events = (p: Person, by: Key) => p.events.map((e) => signRecord({ kind: 'k
 const signs = (d: Device, writer: string | undefined = d.writer) =>
   signRecord({ kind: 'signs', workspace: WS, subject: hex(d.signing), proof: sign(signsMessage(hex(d.device)), d.signing), ...(writer ? { writer } : {}) }, d.device);
 function vouch(d: Device, p: Person, name: string) {
-  const m = vouchMessage(hex(d.signing), p.id, name);
-  return signRecord({ kind: 'vouch', workspace: WS, subject: hex(d.signing), person: p.id, personKey: hex(p.key), name, proof: sign(m, p.key), keyProof: sign(m, d.signing) }, d.device);
+  const m = vouchMessage(hex(d.signing), p.id, name, false, BOX);
+  return signRecord({ kind: 'vouch', workspace: WS, subject: hex(d.signing), person: p.id, personKey: hex(p.key), name, proof: sign(m, p.key), keyProof: sign(m, d.signing), box: BOX }, d.device);
 }
+/** A device's box key, which its person's statement names (0702): a statement, which alone makes a key a device. */
+const BOX = 'cd'.repeat(32);
 const record = (e: PolicyEntry, by: Key) => signRecord({ kind: 'policy', workspace: WS, subject: e.id, op: e.op, parents: e.parents, signer: e.signer, proof: e.proof }, by);
 /** A device of a person's, in the records: its person's log, the key it signs with, that key vouched for. */
 const of = (d: Device, p: Person, name: string, writer?: string) => [...events(p, d.device), signs(d, writer), vouch(d, p, name)];
@@ -43,12 +46,12 @@ const phone = device();
 const desk = device();
 const boLaptop = device();
 
-/** Ada's workspace: its genesis by her laptop, then each operation on the one before. */
+/** Ada's workspace: its genesis and its start (0712) by her laptop, then each operation on the one before: `ops[2]` the first. */
 function history(...made: [PolicyOp, Device][]) {
   const genesis = makeOp(WS, { t: 'genesis', admins: [ada.id], legacy: false }, [], laptop.signing);
-  const ops = [genesis];
+  const ops = [genesis, startAfter(WS, genesis, laptop.signing)];
   for (const [op, d] of made) ops.push(makeOp(WS, op, [ops[ops.length - 1]!.id], d.signing));
-  return { ops, records: ops.map((e, i) => record(e, (i === 0 ? laptop : made[i - 1]![1]).device)) };
+  return { ops, records: ops.map((e, i) => record(e, (i < 2 ? laptop : made[i - 2]![1]).device)) };
 }
 
 describe('who writes to the base and who settles (0504)', () => {
@@ -85,7 +88,7 @@ describe('a workspace from before, moved into its base (0504)', () => {
 
   it('keeps what a revoked key signed before its revoker had seen it, and nothing after', () => {
     const h = history([member(bo.id), phone], [member(carol.id), phone]);
-    const held = [...of(laptop, ada, 'Ada'), ...of(phone, ada, 'Ada'), ...h.records, revoke(phone, ada, [h.ops[1]!.id])];
+    const held = [...of(laptop, ada, 'Ada'), ...of(phone, ada, 'Ada'), ...h.records, revoke(phone, ada, [h.ops[2]!.id])];
     const p = policyOf(movingOrder(held, WS), WS);
     expect(p.groups.get(WORKSPACE)!.has(bo.id)).toBe(true);
     expect(p.groups.get(WORKSPACE)!.has(carol.id)).toBe(false);

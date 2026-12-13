@@ -329,8 +329,8 @@ describe('a server letting people in (0112)', () => {
     const anyone = 'ab'.repeat(8);
     h.join(cy, ada, { role: 'member', once: false, link: anyone, admitter: s });
     expect(h.now().role(cy.id)).toBeNull();
-    // Let in by a person, by the same link: in.
-    h.add({ t: 'admit', link: anyone, key: hexOf(cy) }, bo);
+    // Let in by a person who could have made it (0711), by the same link: in.
+    h.add({ t: 'admit', link: anyone, key: hexOf(cy) }, ada);
     h.join(cy, ada, { role: 'member', once: false, link: anyone, admitter: null });
     expect(h.now().role(cy.id)).toBe('member');
   });

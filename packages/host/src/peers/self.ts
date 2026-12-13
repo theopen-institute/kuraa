@@ -7,6 +7,7 @@ import { stat } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
 import type { KeyPair } from '../keys.js';
 import type { Repository } from '../repository.js';
+import { join } from 'node:path';
 import { boxKeys } from '../boxKey.js';
 import type { Identity } from './identity.js';
 import { adoptLog, movedWithout, newerLog } from './holder.js';
@@ -53,13 +54,13 @@ export class Self {
   }
 
   /**
-   * This device's box key (0454), its public half: named in its statement as a device (0702). Kept beside its person's
-   * file: none where its person is given in memory with no file of its own (a test, the command line), whose box key
-   * would be another's (this computer's own person's).
+   * This device's box key (0454), its public half: named in its statement as a device (0702), without which its key is
+   * no device of its person's. Kept beside its person's file; where its person is given in memory with no file of its
+   * own (a test), in the workspace's own folder in git, as this computer's own person's would be another's.
    */
-  private async box(): Promise<string | undefined> {
-    if (this.ctx.person() !== undefined && this.ctx.personFile() === undefined) return undefined;
-    return (await boxKeys(this.file())).publicKey.toString('hex');
+  private async box(): Promise<string> {
+    const file = this.ctx.person() !== undefined && this.ctx.personFile() === undefined ? join(await this.ctx.git().gitDir(), 'kuraa', 'person.json') : this.file();
+    return (await boxKeys(file)).publicKey.toString('hex');
   }
 
   /** This computer's person's key as last read (from its file, unless given). */
@@ -237,7 +238,7 @@ export class Self {
       const inHand = identityInHand(person);
       const given = inHand ? null : kept ?? (await this.ownVouchFound(person, key));
       if (given) await this.ctx.identity.vouchFrom(given, key);
-      else await this.ctx.identity.vouch(inHand ? { ...person, secretKey: inHand.secretKey } : person, key, await this.box().then((box) => (box ? { box } : {}))).catch((e: unknown) => {
+      else await this.ctx.identity.vouch(inHand ? { ...person, secretKey: inHand.secretKey } : person, key, { box: await this.box() }).catch((e: unknown) => {
         if (e instanceof RecoveryKeyUsed) return this.ctx.log(`peers: ${e.message} (0702)`);
         if (!(e instanceof IdentityKeyNeeded)) throw e;
         this.ctx.log('peers: this device’s key is not yet vouched for by your identity, whose key is not kept here');

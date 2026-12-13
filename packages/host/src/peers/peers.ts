@@ -410,16 +410,16 @@ export class Peers {
     return this.elsewhere.runElsewhere(run);
   }
 
-  runningFor(language?: string): Promise<OfferingDevice[]> {
-    return this.elsewhere.runningFor(language);
+  runningFor(language?: string, path?: string): Promise<OfferingDevice[]> {
+    return this.elsewhere.runningFor(language, path);
   }
 
-  renderingFor(extension: string, format: string): Promise<OfferingDevice[]> {
-    return this.elsewhere.renderingFor(extension, format);
+  renderingFor(extension: string, format: string, path?: string): Promise<OfferingDevice[]> {
+    return this.elsewhere.renderingFor(extension, format, path);
   }
 
-  renderFormatsFor(extension: string): Promise<string[]> {
-    return this.elsewhere.renderFormatsFor(extension);
+  renderFormatsFor(extension: string, path?: string): Promise<string[]> {
+    return this.elsewhere.renderFormatsFor(extension, path);
   }
 
   renderElsewhere(extension: string, ask: RenderAsk, progress: (m: string) => void, signal: AbortSignal): ReturnType<WorkElsewhere['renderElsewhere']> {

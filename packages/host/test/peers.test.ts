@@ -478,6 +478,23 @@ describe('run outputs between devices (0058)', () => {
     expect(shown.device).toBeTruthy();
   });
 
+  it('send a document’s run only to a device whose person reads it (0073, step 0)', async () => {
+    // Bo's device runs code for the members; Ada's runs none. Ada, the owner, keeps a file to herself.
+    const { a, b } = await pair({ features: SHARING }, { run: { engines: ['echo'], environment: 'fake', components: [ECHO, ENVS], runFor: 'members' }, features: SHARING });
+    const boKey = (await b.host.peers!.status()).device.key;
+    await until(async () => (await a.host.peers!.runningFor('echo')).some((d) => d.key === boKey && d.online), 15_000, 'Bo’s offer to run echo heard');
+    expect((await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'diary.Rmd', content: counts('crabs'), private: true }) })).status).toBe(201);
+    // Offered for what Bo reads; not for her own file, whose code, path and outputs would have gone to his device.
+    expect((await a.host.peers!.runningFor('echo', 'notes.md')).map((d) => d.key)).toContain(boKey);
+    expect((await a.host.peers!.runningFor('echo', 'diary.Rmd')).map((d) => d.key)).not.toContain(boKey);
+    await connect(a, ADA, 'diary.Rmd');
+    const res = await api(a, '/api/runs', { method: 'POST', body: JSON.stringify({ path: 'diary.Rmd', engine: 'echo', code: 'crabs', chunk: { label: 'count', index: 0, codeHash: hashText('crabs') }, by: ADA }) });
+    // Not sent to Bo's (whose device would have refused it, named in the answer), nor kept waiting for it.
+    expect(res.status).not.toBe(202);
+    const boName = (await a.host.peers!.status()).devices.find((d) => d.key === boKey)!.name;
+    expect(await res.text()).not.toContain(`${boName}:`);
+  });
+
   it('saving battery, send a run and a render first to a device that offers them, though this one could make them (0389)', async () => {
     const PAPER = join(import.meta.dirname, 'fixtures/render-engine');
     const both = (runFor: 'members' | 'nobody') => ({ run: { engines: ['echo', 'paper'], environment: 'fake', components: [ECHO, PAPER, ENVS], runFor }, features: SHARING });

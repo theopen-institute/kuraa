@@ -285,7 +285,7 @@ no identity line any more, and your recovery key is your backup.
 *Sign in here*, and as *Use a server account* in the welcome) takes the server's address and opens its page in your browser, where you approve
 with your account's passkey, or make the account (your address proved by a passcode mailed to it, then a passkey made);
 the page sends you back to Kuraa, or shows a code to type there. There is no password. The server vouches for each
-device you sign in on. Whoever runs that server could act as you: it is your choice. Where something needs your
+device you sign in on. Where something needs your
 identity's key (removing a device, adding one, a new name), Kuraa asks you to confirm with your passkey on the
 server's page, which names the act: the server signs that one act, and never gives the key out. Your passkeys are listed there too: **Add a passkey…** adds one from this device, and a passcode to your address adds one only if you chose that (whoever reads your mail could then act as you).
 **Change its address…**, beside the server's name, moves the account to another address of yours, proved by a

@@ -1020,7 +1020,7 @@ export class Accounts {
     await this.save();
     this.o.log?.('accounts: an account made, with an identity made here');
     await this.tell(email, `Your account on ${this.o.name}`,
-      `An account on ${this.o.name} was made with this address, and your Kuraa identity with it. ${this.o.name} keeps your identity: sign in with your passkey on any device (in Kuraa, Settings › You › Sign in with a server account…).\n\nWhoever runs ${this.o.name} could act as you. You can move your identity to a device of your own at any time (Settings › You).\n\nIf it was not you, tell whoever runs ${this.o.name}.`);
+      `An account on ${this.o.name} was made with this address, and your Kuraa identity with it. ${this.o.name} keeps your identity: sign in with your passkey on any device (in Kuraa, Settings › You › Sign in with a server account…).\n\nYou can move your identity to a device of your own at any time (Settings › You).\n\nIf it was not you, tell whoever runs ${this.o.name}.`);
     return account;
   }
 
@@ -1287,7 +1287,7 @@ export class Accounts {
     // Its person's server device here, made before as one of their devices: its passkeys the account's from now on (0713).
     await this.o.accountMade?.(state.id).catch((e: Error) => this.o.log?.(`accounts: its server device’s passkeys not joined to the account: ${e.message}`));
     await this.tell(m.email, `Your identity is kept on ${this.o.name}`,
-      `Your Kuraa identity was moved to ${this.o.name}, from ${device.name}. Sign in with your passkey on any device.\n\nWhoever runs ${this.o.name} could act as you; your recovery key, which stays yours, takes your identity back. You can move it back to a device of your own at any time (Settings › You).`);
+      `Your Kuraa identity was moved to ${this.o.name}, from ${device.name}. Sign in with your passkey on any device.\n\nYour recovery key, which stays yours, takes your identity back. You can move it back to a device of your own at any time (Settings › You).`);
     return { event };
   }
 

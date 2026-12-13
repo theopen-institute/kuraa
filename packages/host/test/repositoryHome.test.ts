@@ -222,7 +222,7 @@ describe('a workspace’s git folder beside its folder (0700)', () => {
     }
   }, 90_000);
 
-  it('finds a history again where the Kuraa home it was kept in moved, as an iPhone app’s container does at each update (0715)', async () => {
+  it('finds a history again where the Kuraa home it was kept in moved, as an iPhone app’s container does at each update (0716)', async () => {
     const base = temp();
     const was = process.env.KURAA_PERSON;
     const before = join(base, 'Old-container', 'Kuraa');

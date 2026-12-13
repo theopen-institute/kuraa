@@ -8,7 +8,7 @@ changes: [0700]
 > Amends [0700](0700-a-workspaces-history-beside-its-folder.md): a pointer that leads nowhere is looked for under this
 > Kuraa home, as it was on a renamed disk.
 
-**Status: found while trying [0715](0715-the-phones-bar-keyboard-and-page.md) in the iOS Simulator (2026-12-13);
+**Status: found while trying [0717](0717-the-phones-bar-keyboard-and-page.md) in the iOS Simulator (2026-12-13);
 built, tried in a test and the Simulator, not yet on a phone.**
 
 Since 0700 a workspace's folder holds a `.git` file pointing to its history, by its full path:

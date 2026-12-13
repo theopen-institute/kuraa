@@ -5,7 +5,7 @@ area: interface
 # 0314 · The keyboard and the notch
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0715](0715-the-phones-bar-keyboard-and-page.md).
+> Changed by [0717](0717-the-phones-bar-keyboard-and-page.md).
 <!-- /made -->
 
 The next part of [0221](0221-a-host-on-phones.md)'s step 6, after [0312](0312-move-to.md): the page on a phone's screen

@@ -3,7 +3,7 @@ status: done
 area: interface
 changes: [0653, 0314]
 ---
-# 0715 · The phone's bar, its keyboard, and its page on coming back
+# 0717 · The phone's bar, its keyboard, and its page on coming back
 
 > Amends [0653](0653-typed-in-as-it-opens.md) (its bar over the preview, a computer's alone until now) and
 > [0314](0314-the-keyboard-and-the-notch.md) (the page fitted to what the keyboard leaves seen, by the visual viewport).

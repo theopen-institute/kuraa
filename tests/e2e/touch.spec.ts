@@ -164,7 +164,7 @@ test('the on-screen keyboard (0314): the page fitted to what it leaves seen, its
   await expect.poll(async () => Math.round((await page.locator('#root').boundingBox())!.height)).toBe(height);
 });
 
-test('the keyboard where the app says it rests (0715): taken over a visual viewport WebKit left partway, the formatting bar on its top; hidden, the page whole', async ({ page }) => {
+test('the keyboard where the app says it rests (0717): taken over a visual viewport WebKit left partway, the formatting bar on its top; hidden, the page whole', async ({ page }) => {
   const id = Date.now().toString(36);
   const path = `keys-told-${id}.md`;
   expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: 'Harbour lights.\n' }) })).status).toBe(201);
@@ -294,7 +294,7 @@ async function small(page: Page): Promise<string[]> {
   });
 }
 
-test('the formatting bar over the preview (0653, 0715): touched while its room connects, the bar at the foot, typed in at once; the live editor keeps it, not after another touch', async ({ page }) => {
+test('the formatting bar over the preview (0653, 0717): touched while its room connects, the bar at the foot, typed in at once; the live editor keeps it, not after another touch', async ({ page }) => {
   const id = Date.now().toString(36);
   const path = `bar-preview-${id}.md`;
   expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: 'Shoreline ahead.\n' }) })).status).toBe(201);

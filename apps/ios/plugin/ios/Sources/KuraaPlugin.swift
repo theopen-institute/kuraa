@@ -93,7 +93,7 @@ class KuraaPlugin: Plugin {
       injectionTime: .atDocumentEnd, forMainFrameOnly: true))
     // The page's formatting bar on the keyboard's top (0315), not the system's (‹ › Done) between them.
     webview.withoutInputAccessory()
-    // Where the keyboard comes to rest, told to the page (0715): WebKit's visual viewport does not always say it, and the
+    // Where the keyboard comes to rest, told to the page (0717): WebKit's visual viewport does not always say it, and the
     // formatting bar was left partly under the keyboard.
     observers.append(contentsOf: KeyboardTeller.listen(view: webview))
     // Safari's Web Inspector, on a Mac the phone is connected to: in a build for trying it, not one for the store.
@@ -133,7 +133,7 @@ class KuraaPlugin: Plugin {
   }
 
   /**
-   * Back in front, the host answering (0715): the page looked at, and loaded again where it is gone. iOS ends a web
+   * Back in front, the host answering (0717): the page looked at, and loaded again where it is gone. iOS ends a web
    * view's process for memory while the app is away, and Tauri's reload of it, at once, came while the host was paused:
    * it found nothing, and the window stayed blank on coming back. Not while it is loading (what it loads is the page).
    */
@@ -420,7 +420,7 @@ enum Arrivals {
 }
 
 /**
- * The keyboard's place told to the page (0715): as it is about to move (where it will come to rest) and once it has (its
+ * The keyboard's place told to the page (0717): as it is about to move (where it will come to rest) and once it has (its
  * row of suggestions shown after it, another keyboard chosen), how much of the web view it covers, by the window event
  * the page's keyboard.ts hears (`kuraa-keyboard`). Hidden, nothing covered. A keyboard on a Mac's or an iPad's own (a
  * hardware keyboard) covers only its bar, if that: under what the page counts as a keyboard.

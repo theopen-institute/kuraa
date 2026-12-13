@@ -53,7 +53,7 @@ final class KuraaHost {
   private(set) var pagePorts: Set<Int> = []
   private var suspended = false
   /**
-   * Back from the background with the host still answering (0715): for the window to look at its page, which iOS may
+   * Back from the background with the host still answering (0717): for the window to look at its page, which iOS may
    * have ended meanwhile (a host started again loads its page anew, by `onSaid`).
    */
   var onBack: (() -> Void)?

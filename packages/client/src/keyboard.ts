@@ -18,7 +18,7 @@ const KEYBOARD_FROM = 80;
  * Told by an app that knows where the keyboard comes to rest (the iPhone app: the system's own frame, as it is about to
  * move and again once it has, its row of suggestions included): `covered`, the height of the page it covers. Taken in
  * place of what the visual viewport says, which WebKit's web views do not always bring up to date (the formatting bar
- * was left partly under the keyboard, 0715).
+ * was left partly under the keyboard, 0717).
  */
 export const KEYBOARD_TOLD = 'kuraa-keyboard';
 export interface KeyboardTold { covered: number }

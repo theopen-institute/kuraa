@@ -1013,9 +1013,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - From the same round, each for a change of its own: the phone's formatting bar with the preview (0653's bar is a computer's alone: the phone's waits for the live editor), the keyboard over the bar (the keyboard's…
 
-### [0715](0715-the-phones-bar-keyboard-and-page.md) The phone's bar, its keyboard, and its page on coming back
+### [0717](0717-the-phones-bar-keyboard-and-page.md) The phone's bar, its keyboard, and its page on coming back
 
-*Later* ([Later](0715-the-phones-bar-keyboard-and-page.md#later)):
+*Later* ([Later](0717-the-phones-bar-keyboard-and-page.md#later)):
 
 - Tried on a phone: the bar under the keyboard, and the blank page on coming back, as the tester saw them.
 

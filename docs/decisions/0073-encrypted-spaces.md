@@ -183,7 +183,7 @@ the role takes no noun: *"Kept sealed on* server*: it knows who is in the worksp
   costs only its maker (0702, principle 6).
 - **Freshness.** A carrier can withhold the latest packs but cannot forge or reorder them. Readers compare the heads of
   each other's pack logs when they meet, so a carrier that held something back is found out.
-- **The carrier, to be confirmed by a spike.** A log of packs is what a Hypercore is: signed, append-only, replicated
+- **The carrier, confirmed by the spike** (*The spike*). A log of packs is what a Hypercore is: signed, append-only, replicated
   sparsely, its blocks encryptable (the policy's Autobase already uses an encryption key, `baseKeeper.ts`). Holepunch's
   blind peers keep cores they cannot read. That would put a reader device's packs for a space in a Hypercore of its
   own, carried by carriers on the link members already have, on Bare (phones) as on Node. Hand-made frames over the link,
@@ -335,6 +335,34 @@ usually the owner's own machine: the two go together.
   admitting by your links. It waits until you are there again (a session, or an ask from a device of yours), and that
   waits for what came while it was shut; work you started runs on, up to a day.
 
+## The spike
+
+Made 2026-12-13 (`packages/host/spike/sealed`; its probe in `bare.test.ts`).
+
+- **Carrying, confirmed, on Node and under Bare alike.** A reader device's pack log for a space is a Hypercore sealed
+  by a provider of Kuraa's (`epochEncryption.ts`), in Hypercore's own place for one (its `encryption` option): each
+  block's epoch, a random nonce and XChaCha20-Poly1305's tag in the padding Hypercore leaves before it, 44 bytes a
+  block, the log's key and the block's index its associated data. So Hypercore's block encryption and Kuraa's own
+  sealing are not a choice: Kuraa's keys and epochs, in Hypercore's place for them. A carrier with no key checks the
+  device's signed word binding the log to it, keeps every block as sealed and reads none; a reader with only the
+  current key reads all through the carrier alone, the earlier epoch's key by the chain; one who stopped reading before
+  an epoch opens nothing of it; a newcomer fetches only the latest block. The packs' words are on no disk, not even on
+  the devices that wrote and read them (Hypercore keeps blocks as they were sealed); a control kept plain is found.
+  Under Bare on an iPhone it is still to be run there (the app's build carries the same addons).
+- **Packs are about 33 times what they need be** (150 commits to this repository's prose alone): Kuraa's packs
+  (libgit2's pack builder) a median 133 KB a commit, git's thin packs 2.7 KB, the change itself (as a patch) 9 KB.
+  Each changed file goes whole, and each tree on its path, where a thin pack carries only the change from what the
+  receiver has. The prose here is unkind to it (two indexes of 120 KB rewritten by most commits, in a folder of 714
+  files), but the cause is general, and it is so of devices' syncing today too: they fetch by these packs from any device
+  that serves them (`transfer.ts`, `packLink`), which is nearly every one. Sealed packs are kept by carriers and fetched
+  through them, so step 3 makes them thin; syncing as it is would gain from thin packs before that.
+- **Lockboxes cost nothing to speak of.** A new epoch for 40 devices: 3 ms, 40 records of about 330 bytes, 13 KB; in 50
+  spaces at once (a device revoked), 116 ms and 660 KB. A device opens its own in 30 µs.
+- **Returning to a server that is your device takes seconds** (*Decided*, 10, stands): this repository's whole history
+  as a workspace (5274 commits, 3606 files, a pack of 42 MB), opened from its sealed snapshot, taken in and its files
+  written, in 3.9 s; making the snapshot as you leave, 15 s, most of it the pack. A workspace heavy with pictures, which
+  deltas do not shrink, is not measured; at about 12 MB a second taken in, a gigabyte would be over a minute.
+
 ## Order of work
 
 Each step is a worktree and a merge of its own. Made specific on 2026-12-13, from what the code had then.
@@ -350,7 +378,8 @@ Each step is a worktree and a merge of its own. Made specific on 2026-12-13, fro
    - What else leans on servers reading everything changes with step 4: they make the merges, members skip fetching from
      each other where a server holds their work, they publish from their own copy, and they admit a newcomer by giving
      them everything at once.
-1. **A spike**, as the policy's base had under Bare (`policy-base-probe.ts`):
+1. **A spike**, as the policy's base had under Bare (`policy-base-probe.ts`). *Built* (2026-12-13), but on an iPhone
+   (*The spike*):
    - pack logs as Hypercores replicated on the link, a carrier on Node, a reader on Bare and on an iPhone;
    - Hypercore's own block encryption, or each block sealed by Kuraa;
    - the size of packs of ordinary commits;
@@ -363,7 +392,9 @@ Each step is a worktree and a merge of its own. Made specific on 2026-12-13, fro
    in `vendor.d.ts` widened). Nothing is sealed with them yet.
 3. **Packs between readers.** Bundles made from Kuraa's packfiles (`writePack`, behind a header of the refs and the
    commits they build on), in an envelope, sealed in blocks of about 1 MiB; a log per space per device; snapshots.
-   Readers exchange them first, so packs are proven before any carrier keeps one.
+   Readers exchange them first, so packs are proven before any carrier keeps one. **Thin** (*The spike*): a pack
+   carries each changed file as a change to what the commits it builds on hold, not whole, which libgit2's pack
+   builder cannot make; how is the step's to choose (git where there is one, or deltas Kuraa writes itself).
 4. **Servers as carriers, and a server that is your device sealed while you are away**, not merged without each other.
    - A server reads no space. It keeps pack logs, checks each pack's signer against the policy and counts it against
      them; admits a newcomer without giving them content; passes packs on, not commits; merges nothing it cannot read;

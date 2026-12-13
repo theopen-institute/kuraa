@@ -182,6 +182,30 @@ describe.skipIf(!libgit() || !existsSync(BARE))('the host under Bare (0265)', ()
     expect(underBare).toEqual(underNode);
   });
 
+  it('carries a space’s pack log sealed by epoch through a device with no key, as Node does (0073’s spike)', () => {
+    const probe = (cmd: string, file: string) => {
+      const dir = temp('kuraa-sealed-');
+      const out = execFileSync(cmd, [join(HERE, '../dist', file), ...(cmd === BARE ? [`KURAA_PROBE_DIR=${dir}`] : [])], { encoding: 'utf8', timeout: 60_000 * SLOW, env: { ...process.env, KURAA_PROBE_DIR: dir } });
+      return JSON.parse(/^PROBE (.*)$/m.exec(out)![1]!) as Record<string, unknown>;
+    };
+    const underNode = probe(process.execPath, 'sealed-carrier-probe.cjs');
+    const underBare = probe(BARE, 'sealed-carrier-probe.bundle');
+    const packs = [1, 2, 3, 4].map((n) => `PLAIN-MARKER-${n} pack bytes`);
+    expect(underNode).toEqual({
+      // The carrier checks whose the log is, keeps each block as sealed (25 bytes and 44 of epoch, nonce and tag), reads none.
+      carrierChecks: true, carrierBlockBytes: 69, carrierReadsPlain: false,
+      // A reader through the carrier alone, with only the current key: the earlier epoch's by the chain.
+      boReads: packs,
+      // One who stopped reading before epoch 2: what came after does not open.
+      cyReadsEpoch1: packs[0], cyReadsEpoch2: 'no key for epoch 2',
+      // A newcomer fetching only the latest.
+      diReadsLatest: packs[3], diHas: [false, false, false, true],
+      // Sealed at rest on every disk, those of the devices that wrote and read it too; a control kept plain is found.
+      controlFoundOnDisk: true, packWordsOnDisk: { ada: false, carrier: false, bo: false },
+    });
+    expect(underBare).toEqual(underNode);
+  });
+
   // Where Kokoro's model is on this computer (as kokoro.test.ts asks it); in French too where its other languages are.
   it.runIf(kokoroDir())('says a passage with Kokoro as Node does, ONNX Runtime loaded and espeak run under Bare (0367)', () => {
     const languages = languagesDir();

@@ -1,0 +1,18 @@
+Kuraa-Release: v0.29.1
+
+## Before you update
+
+**Run 0.29.0 on every device of yours first, and confirm them in Settings › You.** From this version on, a workspace's start can no longer be checked against its old history:
+
+- **A device that was never confirmed** can't take part in any workspace, your settings included. Remove it in Settings › You and pair it again.
+- **A workspace that never started** waits for its owner. The owner sees **Begin again…** in Workspace settings › Devices, which starts it again from nothing. Its files and history stay; its members, permissions, private spaces and groups don't, and the others come back by a new link. Files in a private space stay on the owner's copy, shown to no one else until its readers are set again.
+- **A device that missed the start** follows it by itself when its own copy shows the start came from the workspace's owner. Otherwise it comes back by a new link.
+
+## Changed
+
+- **One set of rules, from each workspace's start** (0712): the old ways of judging who may do what are gone. A new workspace now begins with its start straight away.
+- **Code is run, and documents rendered, only by a device whose person can read the document** (0073): a private document is never sent to another person's device to run or render.
+
+## Fixed
+
+- Copying your settings to a new computer could fail for good when both computers reached each other at the same moment.

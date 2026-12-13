@@ -19,7 +19,7 @@ import type { DeviceSource, Entry, HubOptions, HubWorkspace, JoinStatus } from '
 import type { KeptHost } from './index.js';
 import type { PeerNode } from './peers/node.js';
 import type { PeerOptions } from './peers/peers.js';
-import type { PersonAt } from './peers/person.js';
+import type { PersonKeys } from './peers/person.js';
 import type { YouKeeper } from './youStore.js';
 
 /** How long a copy of one of your workspaces waits for a computer of yours to answer, where a backup is there to fall back on (0445). */
@@ -34,7 +34,7 @@ export interface HubYoursPort {
   readonly o: HubOptions;
   /** Whose hub this is, and their keys (person.ts). */
   readonly personFile: string;
-  readonly keys: PersonAt;
+  readonly keys: PersonKeys;
   /** The workspaces' hosts open now, by id. */
   readonly hosts: ReadonlyMap<string, KeptHost>;
   /** The workspaces being joined or copied here, by their own ids: not offered again. */

@@ -10,6 +10,7 @@ import type { Repository } from '../repository.js';
 import type { Runner } from '../runner.js';
 import type { Spaces } from '../spaces.js';
 import type { GateResult } from './gate.js';
+import type { PersonKeys } from './person.js';
 import type { MemberRecord } from './records.js';
 import type { Asker, RenderAnswer, RenderAsk, WorkAnswer, WorkRun } from './work.js';
 
@@ -29,6 +30,8 @@ export interface SyncHost {
   /** One change of the repository at a time: bringing work in, moving a file between spaces. */
   serial<T>(fn: () => Promise<T>): Promise<T>;
   log(msg: string): void;
+  /** Whose device this is: their keys, beside their identity's file (PersonKeys, 0719), handed to the workspace's node. */
+  readonly keys: PersonKeys;
   readonly options: {
     /** Who acts for the person across their workspaces (0613 2G): what is done with a member whose keys are lost (0454), where a hub says; else the peer layer's own. */
     person?: { lostKey(r: MemberRecord): Promise<void> };

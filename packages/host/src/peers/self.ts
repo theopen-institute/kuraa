@@ -11,7 +11,7 @@ import { boxKeys } from '../boxKey.js';
 import type { Identity } from './identity.js';
 import { adoptLog, movedWithout, newerLog } from './holder.js';
 import { RecoveryKeyUsed } from './keyRecords.js';
-import { createPerson, IdentityKeyNeeded, identityInHand, keepOwnVouch, vouchedHere, personFile, readPerson, signingFile, signingKey, type Person, type Vouched } from './person.js';
+import { createPerson, IdentityKeyNeeded, identityInHand, keepOwnVouch, vouchedHere, readPerson, signingFile, signingKey, type Person, type PersonKeys, type Vouched } from './person.js';
 import { revokedFile, revokedKeys } from './revoked.js';
 import type { Policy } from './policy.js';
 import { revokeKeyMessage } from './records.js';
@@ -33,8 +33,8 @@ export interface SelfContext {
   vouched(): Vouched | undefined;
   signing(): KeyPair | undefined;
   revokedFile(): string | undefined;
-  /** Whose device this is, by their identity's file (NodeOptions.personFile); undefined: personFile(). */
-  personFile(): string | undefined;
+  /** Whose device this is: their keys, beside their identity's file (NodeOptions.keys). */
+  keys(): PersonKeys;
   /** The commits this device's branches and spaces are at (tips.ts). */
   branchTips(): Promise<string[]>;
 }
@@ -42,9 +42,9 @@ export interface SelfContext {
 export class Self {
   constructor(private readonly ctx: SelfContext) {}
 
-  /** This device's person's identity file: given (each hub's, 0479), else the one this computer keeps. */
+  /** This device's person's identity file (each hub's, 0479). */
   private file(): string {
-    return this.ctx.personFile() ?? personFile();
+    return this.ctx.keys().file;
   }
 
   /** Said again in the workspace at the next sync (welcomed: nothing could be said before it had the secret). */
@@ -52,13 +52,8 @@ export class Self {
     this.saidFor = '';
   }
 
-  /**
-   * This device's box key (0454), its public half: named in its statement as a device (0702). Kept beside its person's
-   * file: none where its person is given in memory with no file of its own (a test, the command line), whose box key
-   * would be another's (this computer's own person's).
-   */
-  private async box(): Promise<string | undefined> {
-    if (this.ctx.person() !== undefined && this.ctx.personFile() === undefined) return undefined;
+  /** This device's box key (0454), its public half: named in its statement as a device (0702). Kept beside its person's file. */
+  private async box(): Promise<string> {
     return (await boxKeys(this.file())).publicKey.toString('hex');
   }
 
@@ -237,7 +232,7 @@ export class Self {
       const inHand = identityInHand(person);
       const given = inHand ? null : kept ?? (await this.ownVouchFound(person, key));
       if (given) await this.ctx.identity.vouchFrom(given, key);
-      else await this.ctx.identity.vouch(inHand ? { ...person, secretKey: inHand.secretKey } : person, key, await this.box().then((box) => (box ? { box } : {}))).catch((e: unknown) => {
+      else await this.ctx.identity.vouch(inHand ? { ...person, secretKey: inHand.secretKey } : person, key, { box: await this.box() }).catch((e: unknown) => {
         if (e instanceof RecoveryKeyUsed) return this.ctx.log(`peers: ${e.message} (0702)`);
         if (!(e instanceof IdentityKeyNeeded)) throw e;
         this.ctx.log('peers: this device’s key is not yet vouched for by your identity, whose key is not kept here');

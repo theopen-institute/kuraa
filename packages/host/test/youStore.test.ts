@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { standardTypes } from '@kuraa-writer/formats';
-import { createPerson, exportPerson, readPerson, youOfLine, type Person } from '../src/peers/person.js';
+import { createPerson, exportPerson, PersonKeys, personFile, readPerson, youOfLine, type Person } from '../src/peers/person.js';
 import { YouKeeper } from '../src/youStore.js';
 import { startHub, type RunningHub } from './kuraa-host.js';
 import { Git } from '../src/git.js';
@@ -57,6 +57,7 @@ async function until(cond: () => boolean | Promise<boolean>, ms = 20_000, what =
 /** One of Ada's computers: its own signing key and store, her identity; `changed` told when her settings change there. */
 function computer(person: Person, name: string, changed?: () => void): YouKeeper {
   const k = new YouKeeper({
+    keys: new PersonKeys(personFile()),
     dir: join(temp(`kuraa-you-${name}-`), 'you'),
     peers: () => ({ bootstrap: testnet.bootstrap as never, signing: crypto.keyPair(), person, lan: false }),
     types: standardTypes, timings: FAST,
@@ -112,7 +113,7 @@ describe('your settings’ workspace (0205)', () => {
     const dir = (keeper as unknown as { o: { dir: string } }).o.dir;
     let told = 0;
     const reader = (readOnly: boolean) => {
-      const k = new YouKeeper({ dir, peers: () => ({ bootstrap: testnet.bootstrap as never, signing: crypto.keyPair(), person: ada, lan: false }), types: standardTypes, timings: FAST, log: () => undefined, changed: () => told++, ...(readOnly ? { readOnly } : {}) });
+      const k = new YouKeeper({ keys: new PersonKeys(personFile()), dir, peers: () => ({ bootstrap: testnet.bootstrap as never, signing: crypto.keyPair(), person: ada, lan: false }), types: standardTypes, timings: FAST, log: () => undefined, changed: () => told++, ...(readOnly ? { readOnly } : {}) });
       keepers.push(k);
       return k;
     };
@@ -349,6 +350,7 @@ describe('your settings’ workspace (0205)', () => {
     const ada = await createPerson('Ada', join(folder, 'person.json'));
     const [mine, serverDevice] = [crypto.keyPair(), crypto.keyPair()];
     const k = new YouKeeper({
+      keys: new PersonKeys(personFile()),
       dir: join(temp('kuraa-you-signed-'), 'you'),
       peers: () => ({ bootstrap: testnet.bootstrap as never, signing: mine, person: ada, lan: false }),
       types: standardTypes, timings: FAST, log: (m) => logged.push(m),

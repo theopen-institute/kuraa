@@ -90,7 +90,7 @@ import { programsHere } from './programs.js';
 import { forServerDevice, YouKeeper, type YouKeeperOptions } from './youStore.js';
 import { YourWorkspaces, type Offered, type YoursNow } from './yourWorkspaces.js';
 import { YourServers, type ServerShown } from './yourServers.js';
-import { identityUnderApp, kuraaHome, personAt, personFile, personHere, type PersonAt } from './peers/person.js';
+import { deviceFor, identityUnderApp, kuraaHome, PersonKeys, personFile, personHere, personOf } from './peers/person.js';
 import { backupSignIn, takeShared } from './shared-credentials.js';
 import { backupMakers, backupOffers, makeBackup, type BackupMade, type BackupOffer } from './backupMaking.js';
 import { SettingsKeys } from './settingsKeys.js';
@@ -180,7 +180,7 @@ export interface HubOptions {
    */
   renderPage?: boolean;
   /** For every workspace's host: formats, running code, timings, identity, logging. */
-  hosts?: Omit<HostOptions, 'dir' | 'token' | 'personFile' | 'host' | 'port' | 'staticDir' | 'label' | 'peers' | 'init' | 'invites' | 'managePerson' | 'manageOnline' | 'person' | 'run' | 'requests'> & {
+  hosts?: Omit<HostOptions, 'dir' | 'token' | 'keys' | 'host' | 'port' | 'staticDir' | 'label' | 'peers' | 'init' | 'invites' | 'managePerson' | 'manageOnline' | 'person' | 'run' | 'requests'> & {
     /** Running code. With settings, only what flags set: engines here (--engine) win over the setting. */
     run?: Partial<RunOptions>;
   };
@@ -559,7 +559,7 @@ export class Hub {
   private readonly personDir: string | null;
   /** Whose hub this is (HubOptions.personFile), and their keys (person.ts), never a default's (0479). */
   readonly personFile: string;
-  private readonly keys: PersonAt;
+  private readonly keys: PersonKeys;
   /** Adding and removing, one at a time. */
   private readonly serial = serialQueue();
   /** Joins under way, by the id the app gave to ask how each is going. */
@@ -585,7 +585,7 @@ export class Hub {
     this.registry = o.registry ?? join(this.rootDir, '.kuraa-workspaces.json');
     this.personFile = o.personFile ?? personFile();
     this.repositories = o.repositories ?? defaultRepositories(this.personFile);
-    this.keys = personAt(this.personFile);
+    this.keys = new PersonKeys(this.personFile);
     // One of the device's own people (0402, 0479): their identity's key and credentials named by their folder in the key store.
     if (o.people) personHere(this.personFile, keyStorePrefix(o.people.folder), (m) => this.log(m));
     this.personDir = o.people ? dirname(this.personFile) : null;
@@ -862,7 +862,7 @@ export class Hub {
       // as you confirm in your browser (0467).
       this.you = new YouKeeper({
         // What a page changes in them signed by this server device's own key, a device of yours (0702).
-        dir: this.o.you.dir, peers: () => this.peerOptions(), types: this.o.hosts?.types ?? [], serverDevice: { ...serverDeviceYou, signing: async () => this.peerOptions().signing ?? (await this.keys.signingKey()) },
+        dir: this.o.you.dir, keys: this.keys, peers: () => this.peerOptions(), types: this.o.hosts?.types ?? [], serverDevice: { ...serverDeviceYou, signing: async () => this.peerOptions().signing ?? (await this.keys.signingKey()) },
         ...(this.o.hosts?.timings ? { timings: this.o.hosts.timings } : {}), log: (m) => this.log(m),
         changed: () => {
           for (const h of this.hosts.values()) {
@@ -879,7 +879,7 @@ export class Hub {
     } else if (this.o.you && this.owner && !this.o.server) {
       this.you = new YouKeeper({
         // A server device of yours asking for your workspaces (0467): answered by this computer, which can open their list.
-        dir: this.o.you.dir, peers: () => ({ ...this.peerOptions(), yoursAnswer: (asker, ask) => this.yourWorkspaces.answerServerDevice(asker, ask) }), types: this.o.hosts?.types ?? [],
+        dir: this.o.you.dir, keys: this.keys, peers: () => ({ ...this.peerOptions(), yoursAnswer: (asker, ask) => this.yourWorkspaces.answerServerDevice(asker, ask) }), types: this.o.hosts?.types ?? [],
         ...(this.o.hosts?.timings ? { timings: this.o.hosts.timings } : {}), log: (m) => this.log(m),
         // pnpm dev's (0582): only read, as the desktop app keeps it.
         ...(this.o.you.readOnly ? { readOnly: true } : {}),
@@ -931,11 +931,8 @@ export class Hub {
       this.yours = new YourWorkspaces({
         // Read where another process keeps your settings (0582): offered here, but noted by that one alone.
         store: () => (you.readable ? you : null),
-        person: async () => {
-          const p = this.peerOptions().person;
-          return p === null ? null : (p ?? (await this.keys.readPerson()));
-        },
-        personFile: this.personFile,
+        person: () => personOf(this.peerOptions(), this.keys),
+        keys: this.keys,
         // Sealed with the key your store says, never one of this computer's own while it waits for it (0660).
         sealKey: async () => (await this.settingsKeys?.sealKeyNow()) ?? null,
         held: () => this.yourWorkspaces.heldHere(),
@@ -951,11 +948,8 @@ export class Hub {
       });
       this.servers = new YourServers({
         store: () => (you.host ? you : null),
-        person: async () => {
-          const p = this.peerOptions().person;
-          return p === null ? null : (p ?? (await this.keys.readPerson()));
-        },
-        personFile: this.personFile,
+        person: () => personOf(this.peerOptions(), this.keys),
+        keys: this.keys,
         sealKey: async () => (await this.settingsKeys?.sealKeyNow()) ?? null,
         // Where your identity is kept on another device, this one asks as itself, vouched for (0473 W1).
         device: async () => {
@@ -1149,7 +1143,7 @@ export class Hub {
     const server = this.o.server ? { person: null } : {};
     // Where this device can be woken (0400): read by each workspace's peers as they start, whenever that is. And an
     // identity one of them made, there being none (0066): told here as one made from a page is, for your settings (0205).
-    const fromHub = { personFile: this.personFile, wake: () => this.services.wakeAt, personMade: () => void this.person.personChanged().catch((e: Error) => this.log(`your identity: ${e.message}`)) };
+    const fromHub = { wake: () => this.services.wakeAt, personMade: () => void this.person.personChanged().catch((e: Error) => this.log(`your identity: ${e.message}`)) };
     if (!this.o.settings) return { ...this.o.peers, ...server, ...fromHub };
     const s = fromSettings(this.o.settings.current).peers;
     // This device's name, as its person gave it (0332): every workspace takes it as it opens.
@@ -1216,7 +1210,7 @@ export class Hub {
   private hostOptions(): Omit<HostOptions, 'dir' | 'token'> {
     // The git program beside libgit2 or not, as this hub's person set it (0283), for each repository it opens (0479).
     const program = this.o.settings ? { gitProgram: this.o.settings.current.gitProgram } : {};
-    const base = { ...this.o.hosts, personFile: this.personFile, ...program, budget: this.budget, memory: this.memory, deviceFeatureOn: (id: string) => this.deviceFeatureOn(id), ...(this.renderPage ? { webAssembly: this.renderPage } : {}), ...(this.opaque ? { opaque: this.opaque } : {}) };
+    const base = { ...this.o.hosts, keys: this.keys, ...program, budget: this.budget, memory: this.memory, deviceFeatureOn: (id: string) => this.deviceFeatureOn(id), ...(this.renderPage ? { webAssembly: this.renderPage } : {}), ...(this.opaque ? { opaque: this.opaque } : {}) };
     if (!this.o.settings) return { ...base, run: base.run ? { engines: [], ...base.run } : undefined };
     const s = fromSettings(this.o.settings.current, { run: base.run, timings: base.timings, engines: this.components.loaded?.engines, environments: this.components.loaded?.environments });
     return { ...base, run: s.run, timings: s.timings };
@@ -1925,11 +1919,11 @@ export class Hub {
         let joined;
         try {
           // With the server's ways in (0053): the node joining goes on as the workspace's, and opens the process's TCP listener and DHT node.
-          const { peerPort, publicAddress, dhtPort, serveDht, webOrigin, person, vouched, computer, revokedFile, personFile, lan, personMade } = this.peerOptions();
+          const given = this.peerOptions();
+          const { peerPort, publicAddress, dhtPort, serveDht, webOrigin, lan } = given;
           const deviceKey = this.o.deviceKeyFor ? await this.o.deviceKeyFor(workspace) : undefined;
-          // A server device's (0170): its own person, or their word for its key, never this computer's; and which computer it is.
-          const serverDevice = { ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), ...(personFile ? { personFile } : {}), ...(lan !== undefined ? { lan } : {}), ...(personMade ? { personMade } : {}) };
-          joined = await joinWorkspace({ signal: this.stopping.signal, dir, invitation, ...(this.joinName() ? { name: this.joinName() } : {}), bootstrap: this.peerOptions().bootstrap, relays: this.peerOptions().relays, peerPort, publicAddress, dhtPort, serveDht, webOrigin, keep: true, progress: tell, log: (m) => this.log(`[${id}] ${m}`), ...serverDevice, ...(this.o.server ? { person: null } : {}), ...(this.o.peers?.signing ? { signing: this.o.peers.signing } : {}), ...(deviceKey ? { deviceKey } : {}), ...(this.o.peers?.maxFetchBytes ? { maxFetchBytes: this.o.peers.maxFetchBytes } : {}), apart: this.apartFor() });
+          // Whom it is for (a server device's, 0170: its own person, or their word for its key, never this computer's; and which computer it is).
+          joined = await joinWorkspace({ signal: this.stopping.signal, dir, invitation, ...(this.joinName() ? { name: this.joinName() } : {}), bootstrap: given.bootstrap, relays: given.relays, peerPort, publicAddress, dhtPort, serveDht, webOrigin, keep: true, progress: tell, log: (m) => this.log(`[${id}] ${m}`), ...deviceFor(given, this.keys), ...(lan !== undefined ? { lan } : {}), ...(deviceKey ? { deviceKey } : {}), ...(this.o.peers?.maxFetchBytes ? { maxFetchBytes: this.o.peers.maxFetchBytes } : {}), apart: this.apartFor() });
         } catch (err) {
           // Leave nothing half-made behind.
           // (On Windows a process that has just ended may hold a file in it for a moment.)
@@ -2156,12 +2150,12 @@ export class Hub {
 
   /** A copy from a device of it (copyFromDevice), its node kept for the host; `reachMs`: how long to wait for one to answer. */
   private async copyFromDevices(dir: string, id: string, src: DeviceSource, also: { key: string; name: string }[], reachMs?: number, tell?: (p: JoinStatus) => void): Promise<PeerNode | undefined> {
-    const { bootstrap, relays, person, vouched, computer, revokedFile, personFile, signing, lan } = this.peerOptions();
+    const given = this.peerOptions();
+    const { bootstrap, relays, lan } = given;
     const deviceKey = this.o.deviceKeyFor ? await this.o.deviceKeyFor(src.workspace.id) : undefined;
     const copied = await copyFromDevice({
       signal: this.stopping.signal, dir, workspace: src.workspace, from: src.from, ...(also.length ? { also } : {}), bootstrap, relays, lan, keep: true, log: (m) => this.log(`[${id}] ${m}`), ...(this.joinName() ? { name: this.joinName() } : {}), ...(tell ? { progress: tell } : {}),
-      ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(signing ? { signing } : {}),
-      ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), ...(personFile ? { personFile } : {}), ...(deviceKey ? { deviceKey } : {}), ...(reachMs ? { timeoutMs: reachMs } : {}),
+      ...deviceFor(given, this.keys), ...(deviceKey ? { deviceKey } : {}), ...(reachMs ? { timeoutMs: reachMs } : {}),
       apart: this.apartFor(),
     });
     return copied.node;

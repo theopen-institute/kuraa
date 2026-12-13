@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { writeAllowedSigners } from '../signing.js';
 import type { Capability } from './policy.js';
 import { SPACES } from '../spaces.js';
-import type { Person, Vouched } from './person.js';
+import type { DeviceFor, Person } from './person.js';
 import type { KeyPair } from '../keys.js';
 import type { Duplex } from 'node:stream';
 import Hyperswarm, { type Discovery, type SwarmConnection } from 'hyperswarm';
@@ -56,7 +56,7 @@ import { Inbox } from './inbox.js';
 import { whose } from './whose.js';
 import { stepTimer, type StepTimer } from '../slowSteps.js';
 
-export interface NodeOptions {
+export interface NodeOptions extends DeviceFor {
   /** The repository's working tree. */
   dir: string;
   git: Repository;
@@ -99,24 +99,6 @@ export interface NodeOptions {
   rooms?: boolean;
   /** Whether it keeps components' device data (Peers given data): false, it reads and announces none (0601). Not said: it does. */
   data?: boolean;
-  /** This computer's person's identity (person.ts); undefined: the one this computer keeps, if any. Tests give theirs. */
-  person?: Person | null;
-  /**
-   * Told once this node made this computer an identity, there being none (Self.ensurePerson, 0066): for the hub to
-   * open what waits on one (your settings, 0205), as it does when the identity is made from a page.
-   */
-  personMade?: () => void;
-  /** A person whose identity is on another computer, which vouched for this one's signing key (person.ts, 0170): not with `person`. */
-  vouched?: Vouched;
-  /** This computer's signing key for its person; undefined: the one this computer keeps (made on first use). Tests give theirs. */
-  signing?: KeyPair;
-  /** Where the keys this computer's person revoked are kept; undefined: beside this computer's identity (person.ts). */
-  revokedFile?: string;
-  /**
-   * Whose device this is, by their identity's file (person.ts): what is read of them where nothing else is given (their
-   * identity, signing key, vouch, revoked keys). Undefined: personFile(), the one person this computer keeps (0479).
-   */
-  personFile?: string;
   /** How long a device is dialled for, when there is reason to (dial), in ms. Default a minute. */
   dialMs?: number;
   /** When to look the workspace up again while a member is missing, in ms after it went (lookAgain). */
@@ -146,14 +128,12 @@ export interface NodeOptions {
   webOrigin?: string;
   /** Tests: whether this device can reach a device directly (DHT, local network, TCP); default: every one. Tunnels are not direct. */
   direct?: (key: string) => boolean;
-  /** Tests: which computer this device is on (devices of one computer reach each other's workspaces over one link). Default: this one. */
-  computer?: string;
   /** How long a device another one reaches is dialled before going through that one instead (tunnels). Default 20 s. */
   tunnelAfterMs?: number;
 }
 
 /** What a node joining a workspace (join.ts) takes on when it goes on as the workspace's device for its host. */
-export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'rooms' | 'data' | 'person' | 'vouched' | 'signing' | 'revokedFile' | 'personFile'>;
+export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'rooms' | 'data'> & DeviceFor;
 
 /** How long a device that connected may take to be let in (its hello, an invite link) before its link is closed (0071). */
 const HELLO_MS = 60_000;
@@ -357,7 +337,7 @@ export class PeerNode {
       saveHints: () => this.hintsStore.save(),
       logUnlessClosing: (e) => this.logUnlessClosing(e),
     }, o.wake?.() ?? null);
-    this.identity = new Identity(o.git, o.stateDir, o.personFile);
+    this.identity = new Identity(o.git, o.stateDir, o.keys.file);
     // Whom this device is for and its signing key, and what they reach of this node (becomeMember replaces options).
     this.self = new Self({
       identity: this.identity,
@@ -369,7 +349,7 @@ export class PeerNode {
       vouched: () => this.o.vouched,
       signing: () => this.o.signing,
       revokedFile: () => this.o.revokedFile,
-      personFile: () => this.o.personFile,
+      keys: () => this.o.keys,
       branchTips: () => this.branchTips(),
     });
     // Letting a device in, and what it reaches of this node.

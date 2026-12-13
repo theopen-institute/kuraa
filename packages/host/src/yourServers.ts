@@ -18,7 +18,7 @@
 //   so one whose owner took it out is not handed again.
 import { hkdf } from './crypto.js';
 import { HttpError } from './errors.js';
-import type { Person, Vouched } from './peers/person.js';
+import type { Person, PersonKeys, Vouched } from './peers/person.js';
 import type { AddAnswer, AddRequest, ComponentSet, IdentitySigner, ServerAbout, ServerForPeopleShown, ServerAccountsShown, ServerGivenShown, ServerInvitationShown, ServerPerson, ServerPeopleRole, ServerSettingsChange, ServerSettingsShown } from './peers/serverAdd.js';
 import { checkLine, checkName, readServerLine, type ServerLine } from './peers/serverLine.js';
 import { readSealKey, seal, sealKeys, unsealAny } from './sealing.js';
@@ -153,8 +153,8 @@ export interface YourServersOptions {
   sealKey?: () => Promise<Buffer | null>;
   /** Your identity, as this computer keeps it. */
   person: () => Promise<Person | null>;
-  /** Whose these are, by their identity's file (person.ts; 0479: each hub's own): their settings keys beside it. Default: personFile(). */
-  personFile?: string;
+  /** Whose these are: their keys (PersonKeys, 0719; 0479: each hub's own), their settings keys beside them. */
+  keys: PersonKeys;
   /**
    * This device's signing key and your identity's vouch for it, where it is vouched for (0473 W1): what asks your servers
    * where the identity's secret is not here.
@@ -239,8 +239,8 @@ export class YourServers {
     // The key to seal with now (0660: the one your store says, null while this computer waits for it), the others this
     // computer has, and the key made from your identity's before 0454: what opens only with one but the first is
     // sealed again with it, where there is one to seal with.
-    const key = this.o.sealKey ? await this.o.sealKey() : await readSealKey(this.o.personFile);
-    const keys = [...(key ? [key] : []), ...(await sealKeys(this.o.personFile)).filter((k) => !key || !k.equals(key)), ...(person.secretKey ? [serversKey({ secretKey: person.secretKey })] : [])];
+    const key = this.o.sealKey ? await this.o.sealKey() : await readSealKey(this.o.keys.file);
+    const keys = [...(key ? [key] : []), ...(await sealKeys(this.o.keys.file)).filter((k) => !key || !k.equals(key)), ...(person.secretKey ? [serversKey({ secretKey: person.secretKey })] : [])];
     const opened = Object.entries(stored).map(([k, v]) => openServer(keys, k, v)).filter((s): s is YourServer & { stale?: true } => !!s);
     const stale = opened.filter((s) => s.stale);
     const servers: YourServer[] = opened.map(({ stale: _, ...s }) => s);

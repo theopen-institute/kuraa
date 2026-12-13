@@ -15,7 +15,7 @@ import { type FormatType } from '@kuraa-writer/kernel';
 import { searchFeature } from '@kuraa-writer/search';
 import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session-prosemirror/testing';
 import { sign, signRecord, signsMessage, vouchMessage } from '../src/peers/records.js';
-import { createPerson, identityKeyOf, type Person } from '../src/peers/person.js';
+import { createPerson, identityKeyOf, PersonKeys, type Person } from '../src/peers/person.js';
 import { joinWorkspace as joinWorkspaceAs, startHost, type RunningHost } from './kuraa-host.js';
 import { type PeerOptions } from '../src/peers/peers.js';
 import type { RunOptions } from '../src/runner.js';
@@ -106,6 +106,8 @@ export function deviceFileFor(dir: string): string {
   }
   return join(home, 'person.json');
 }
+/** A device's keys (PersonKeys, 0719): beside its file (deviceFileFor). */
+export const deviceKeysFor = (dir: string) => new PersonKeys(deviceFileFor(dir));
 
 export async function personFor(dir: string, name?: string): Promise<Person> {
   let p = people.get(dir);
@@ -143,16 +145,16 @@ export async function deviceOfSomeone(owner: RunningHost, name: string, o: { abo
 }
 
 /** Join as the device's person, with its signing key (each made on first use). */
-export async function joinWorkspace(o: Parameters<typeof joinWorkspaceAs>[0]) {
+export async function joinWorkspace(o: Omit<Parameters<typeof joinWorkspaceAs>[0], 'keys'> & { keys?: PersonKeys }) {
   const person = o.person ?? (await personFor(o.dir, NAMES.get(o.name ?? '') ?? o.name));
-  return joinWorkspaceAs({ ...o, person, signing: o.signing ?? signingKeyFor(o.dir), personFile: o.personFile ?? deviceFileFor(o.dir) });
+  return joinWorkspaceAs({ ...o, person, signing: o.signing ?? signingKeyFor(o.dir), keys: o.keys ?? deviceKeysFor(o.dir) });
 }
 
 type Net = Pick<PeerOptions, 'direct' | 'computer' | 'tunnelAfterMs' | 'lan' | 'peerPort' | 'publicAddress' | 'dhtPort'>;
 
 export async function start(dir: string, extra: { types?: FormatType[]; person?: Person; invites?: object; run?: RunOptions; node?: PeerNode; dialMs?: number; lookupsMs?: number[]; bootstrap?: unknown[]; net?: Net; timings?: Partial<HostTimings>; features?: HostFeature[]; manifests?: readonly unknown[] } = {}): Promise<RunningHost> {
   const { person, node, dialMs, lookupsMs, bootstrap, net, timings, ...rest } = extra;
-  const h = await startHost({ manifests: standardManifests, features: [searchFeature], ...rest, dir, timings: { ...FAST, ...timings }, peers: { bootstrap: (bootstrap ?? testnet.bootstrap) as never, signing: signingKeyFor(dir), person: person ?? (await personFor(dir)), personFile: deviceFileFor(dir), node, dialMs, lookupsMs, ...net }, log: process.env.PEER_LOG ? (m) => console.log(`[${dir.slice(-6)}] ${m}`) : undefined });
+  const h = await startHost({ manifests: standardManifests, features: [searchFeature], ...rest, dir, keys: deviceKeysFor(dir), timings: { ...FAST, ...timings }, peers: { bootstrap: (bootstrap ?? testnet.bootstrap) as never, signing: signingKeyFor(dir), person: person ?? (await personFor(dir)), node, dialMs, lookupsMs, ...net }, log: process.env.PEER_LOG ? (m) => console.log(`[${dir.slice(-6)}] ${m}`) : undefined });
   hosts.push(h);
   return h;
 }

@@ -22,7 +22,7 @@
 //
 // Server devices and servers never have the sealing key: what a copy of the store there holds, it cannot read.
 import { HttpError } from './errors.js';
-import { personFileOf, type Host } from './host.js';
+import type { Host } from './host.js';
 import { BACKUP_TOKENS, credentialChanged, everyNamed, keptOf, keptSurely, labelOf, named, plainAt, siteOf, type Named } from './credentialed.js';
 import { readSealKey, seal, sealedBefore, sealKeys, unsealAny } from './sealing.js';
 
@@ -76,7 +76,7 @@ const onAllOf = (n: Named, held: Held): boolean => {
  */
 async function sealKeyFor(host: Host): Promise<Buffer | null> {
   const now = host.options.youSealKey;
-  return now ? now() : readSealKey(personFileOf(host));
+  return now ? now() : readSealKey(host.keys.file);
 }
 
 /** A credential by its name, refused where no component here asks for it. */
@@ -163,7 +163,7 @@ export async function takeShared(host: Host): Promise<void> {
   // Your settings key, and those it replaced (0454): one opened by a key before it is sealed again with it, where this
   // computer has the key your store says (0660); while it waits, what it opens it takes, and seals nothing.
   const now = await sealKeyFor(host);
-  const keys = [...(now ? [now] : []), ...(await sealKeys(personFileOf(host))).filter((k) => !now || !k.equals(now))];
+  const keys = [...(now ? [now] : []), ...(await sealKeys(host.keys.file)).filter((k) => !now || !k.equals(now))];
   const key = now;
   for (const n of await everyNamed(host, Object.keys(store.sealed))) {
     const label = labelOf(n);

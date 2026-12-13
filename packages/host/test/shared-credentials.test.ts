@@ -12,7 +12,7 @@ import { changeSealed, readSealed, readYou } from '../src/you.js';
 import { ensureSealKey, keepSealKey, readSealKey, seal, unseal } from '../src/sealing.js';
 import { credentialNamed, keptChanged, setAllowed, setShared, sharingOf, takeShared, type CredentialStore } from '../src/shared-credentials.js';
 import { keptOf } from '../src/credentialed.js';
-import { youOfLine, exportPerson } from '../src/peers/person.js';
+import { youOfLine, exportPerson, PersonKeys, personFile } from '../src/peers/person.js';
 
 const ACCOUNT = { name: 'ana' };
 /** A key that travels: a feature's credential (a cloud voice's, as Cloud voices declares one since 0427). */
@@ -71,6 +71,10 @@ describe('credentials on all your computers (0206)', () => {
     features: { loaded: new Map([[voices.id, voices], [tablet.id, tablet]]), backupKinds: () => [], networkRule: () => ({ may: true, hosts: [] }) },
     syncs: new Map(),
     log: () => undefined,
+    // Whose: the computer's KURAA_PERSON says, as it is asked (as a host on its own, 0719).
+    get keys() {
+      return new PersonKeys(personFile());
+    },
   }) as unknown as Host;
   /** A credential by its name (0298), as the routes find it. */
   const named = (name: string) => credentialNamed(host(), name);

@@ -2,7 +2,7 @@
 // its holder, and keeping its answer; the identity moved to another device of yours (Move…), each half; taken from the
 // server that kept it; a log your devices say goes on from the one kept here, taken in, and whatever this device had
 // of the key let go of; kept here and nowhere else. person.ts keeps the identity itself (personOwn: its writing, the
-// recovery key's next file), the vouch kept here (vouchedFile, vouchedHere), and personAt's acts, which call these.
+// recovery key's next file), the vouch kept here (vouchedFile, vouchedHere), and PersonKeys' acts, which call these.
 // Split out of person.ts (0613).
 import { copyFile, readFile, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';

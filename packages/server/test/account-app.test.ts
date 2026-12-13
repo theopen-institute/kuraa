@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { nextDigest } from '../../host/src/peers/kel.js';
+import { PersonKeys } from '../../host/src/peers/person.js';
 import { startHost, type RunningHost } from '../../host/test/kuraa-host.js';
 import { Accounts, type AskFor } from '../src/accounts.js';
 import type { Mail } from '../src/mail.js';
@@ -100,7 +101,7 @@ function page(s: S) {
 
 /** A device of the person's: a host managing its own person file, with no identity yet. */
 async function device() {
-  const h = await startHost({ dir: tmp('kuraa-account-app-ws-'), init: true, managePerson: true, personFile: join(tmp('kuraa-account-app-person-'), 'person.json') });
+  const h = await startHost({ dir: tmp('kuraa-account-app-ws-'), init: true, managePerson: true, keys: new PersonKeys(join(tmp('kuraa-account-app-person-'), 'person.json')) });
   closing.push(h);
   return h;
 }

@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
-import { personKeys, startHost, startHub, type RunningHost, type RunningHub } from '../../host/test/kuraa-host.js';
+import { newBoxKeys, personKeys, startHost, startHub, type RunningHost, type RunningHub } from '../../host/test/kuraa-host.js';
 import { joinServer, startServer, type RunningServer } from '../src/index.js';
 
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;
@@ -50,7 +50,10 @@ const timings = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000 };
 
 async function desktop(name: string, o: { dir?: string; invitation?: string } = {}): Promise<{ h: RunningHost; person: Awaited<ReturnType<Awaited<ReturnType<typeof personKeys>>['createPerson']>> }> {
   const keys = await personKeys();
-  const person = await keys.createPerson(name, join(tmp('person'), 'person.json'));
+  const file = join(tmp('person'), 'person.json');
+  const person = await keys.createPerson(name, file);
+  // Its keys beside its person's file, its box key among them (its statement as a device, 0702, 0712).
+  const own = new keys.PersonKeys(file);
   const signing = crypto.keyPair();
   let dir = o.dir;
   if (!dir) {
@@ -63,9 +66,9 @@ async function desktop(name: string, o: { dir?: string; invitation?: string } = 
   if (o.invitation) {
     const { joinWorkspace } = await import('@kuraa-writer/host');
     dir = join(tmp(name.toLowerCase()), 'w');
-    await joinWorkspace({ dir, invitation: o.invitation, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, person, signing });
+    await joinWorkspace({ dir, invitation: o.invitation, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, person, signing, keys: own });
   }
-  const h = await startHost({ dir, invites: {}, timings, peers: { bootstrap: testnet.bootstrap as never, signing, person } });
+  const h = await startHost({ dir, keys: own, invites: {}, timings, peers: { bootstrap: testnet.bootstrap as never, signing, person } });
   running.push(h);
   await h.host.peersForInvites();
   return { h, person };
@@ -121,7 +124,8 @@ describe('a server device (0170)', () => {
     // Cy's server device: its key vouched for by her identity on her own computer, which never leaves it; copied from the
     // server's copy, on this computer. It is sent the plan, as her laptop is.
     const cySigning = crypto.keyPair();
-    const vouched = (await personKeys()).vouchFor(cy, cySigning.publicKey.toString('hex'));
+    // Stated as a device, with its box key, as a server device is (0702): counted after the fresh start (0712).
+    const vouched = (await personKeys()).vouchFor(cy, cySigning.publicKey.toString('hex'), cy.name, { box: newBoxKeys().publicKey.toString('hex') });
     const cyServerDevice = await serverDevice('cy', { vouched, signing: cySigning });
     expect(await s.hub.hub.workspacesOf(cy.id)).toMatchObject([{ id: w.id, name: w.name }]);
     const src = await s.hub.hub.source((await s.hub.hub.workspacesOf(cy.id))[0]!.workspace);
@@ -158,7 +162,7 @@ describe('a server device (0170)', () => {
     // Ada's server device, its device key kept (as serverDevices.ts keeps it): a device the server knows, once copied, so its hello
     // to it names the DHT node from the first (to a device it does not yet know, only later).
     const signing = crypto.keyPair();
-    const vouched = (await personKeys()).vouchFor(ada, signing.publicKey.toString('hex'));
+    const vouched = (await personKeys()).vouchFor(ada, signing.publicKey.toString('hex'), ada.name, { box: newBoxKeys().publicKey.toString('hex') });
     const adaServerDevice = await serverDevice('ada', { vouched, signing }, { deviceKey: crypto.keyPair() });
     const src = await s.hub.hub.source((await s.hub.hub.workspacesOf(ada.id))[0]!.workspace);
     const first = await adaServerDevice.hub.copyFrom(src!);

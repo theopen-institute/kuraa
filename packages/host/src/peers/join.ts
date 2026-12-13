@@ -18,6 +18,7 @@ import type { Repository } from '../repository.js';
 import { repositoryAt } from '../repositoryAt.js';
 import { decodeLink, linkSigned } from './invite.js';
 import { PeerNode } from './node.js';
+import { deviceFor, type DeviceFor } from './person.js';
 import type { PeerOptions } from './peers.js';
 import { createOnly, keyJson, type KeyPair } from '../keys.js';
 import { gate } from './gate.js';
@@ -27,7 +28,8 @@ import { syncGitOf } from '../syncGit.js';
 import { LinkRefused } from '../errors.js';
 import type { Login } from '../repository.js';
 
-export interface JoinOptions {
+/** Whom the device joining is for (DeviceFor): their keys, and what is given in place of reading them (a test's, a server device's). */
+export interface JoinOptions extends Partial<Omit<DeviceFor, 'keys'>>, Pick<DeviceFor, 'keys'> {
   /** Where the workspace goes: a folder that is empty or does not exist. */
   dir: string;
   /** An invite link (kuraa-invite:…). */
@@ -64,16 +66,6 @@ export interface JoinOptions {
    * join tried again is the same device; else one made for the new folder.
    */
   deviceKey?: KeyPair;
-  /** Who joins, and this computer's signing key for them: the ones this computer keeps, unless given (tests). */
-  person?: PeerOptions['person'];
-  personMade?: PeerOptions['personMade'];
-  signing?: PeerOptions['signing'];
-  /** A server device's (0170): its person's word for its key, from their own computer; which computer it is to others in this process; its revoked keys. */
-  vouched?: PeerOptions['vouched'];
-  computer?: string;
-  revokedFile?: string;
-  /** Whose device this is, by their identity's file (PeerOptions.personFile, 0479). */
-  personFile?: string;
   /** Given up on once this says so (its hub closing, 0613 M7): its node closed, and the join refused (STOPPED). */
   signal?: AbortSignal;
   /**
@@ -164,7 +156,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
   // Ways in besides the DHT the link names (0053): servers that take TCP, and relays.
   const joinAs = l.topic ? { id: l.workspace.id, forkedFrom: l.workspace.forkedFrom, topic: l.topic, dial: [l.issuer.key, ...l.through], tcp: l.hints?.tcp ?? [] } : undefined;
   const relays = [...new Set([...(o.relays ?? []), ...(l.hints?.relays ?? [])])];
-  const node = new PeerNode({ dir, git, stateDir, bootstrap: o.bootstrap, relays, lan: o.lan, branch: async () => 'main', log, joining: true, ticket: link, joinAs, person: o.person, ...(o.personMade ? { personMade: o.personMade } : {}), vouched: o.vouched, signing: o.signing, revokedFile: o.revokedFile, personFile: o.personFile, computer: o.computer, peerPort: o.peerPort, publicAddress: o.publicAddress, dhtPort: o.dhtPort, serveDht: o.serveDht, webOrigin: o.webOrigin, ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}) });
+  const node = new PeerNode({ dir, git, stateDir, bootstrap: o.bootstrap, relays, lan: o.lan, branch: async () => 'main', log, joining: true, ticket: link, joinAs, ...deviceFor(o, o.keys), peerPort: o.peerPort, publicAddress: o.publicAddress, dhtPort: o.dhtPort, serveDht: o.serveDht, webOrigin: o.webOrigin, ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}) });
   let said = '';
   const tell = (p: JoinProgress) => {
     const now = JSON.stringify(p);
@@ -407,7 +399,8 @@ async function firstCopyRefused(git: Repository, node: PeerNode, tip: string, de
   return null;
 }
 
-export interface CopyOptions {
+/** Whom the copy is for (DeviceFor), as a join's (JoinOptions). */
+export interface CopyOptions extends Partial<Omit<DeviceFor, 'keys'>>, Pick<DeviceFor, 'keys'> {
   /** Where the workspace goes: a folder that is empty or does not exist. */
   dir: string;
   /**
@@ -428,8 +421,6 @@ export interface CopyOptions {
   bootstrap?: PeerOptions['bootstrap'];
   relays?: string[];
   lan?: boolean;
-  /** Which computer this device is on, to the others in this process (node.ts): a server device is not the server's computer. */
-  computer?: string;
   maxFetchBytes?: number;
   /**
    * How long to wait for the device copied from to let this one in. Default 2 minutes. Only the wait: once let in,
@@ -442,12 +433,6 @@ export interface CopyOptions {
   progress?: (p: JoinProgress) => void;
   keep?: boolean;
   deviceKey?: KeyPair;
-  person?: PeerOptions['person'];
-  vouched?: PeerOptions['vouched'];
-  signing?: PeerOptions['signing'];
-  revokedFile?: string;
-  /** Whose device this is, by their identity's file (PeerOptions.personFile, 0479). */
-  personFile?: string;
   /** Given up on once this says so (its hub closing, 0613 M7), as a join is (JoinOptions.signal). */
   signal?: AbortSignal;
   /**
@@ -484,7 +469,7 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
   if (o.deviceKey) await createOnly(join(stateDir, 'device.json'), keyJson(o.deviceKey));
   const node = new PeerNode({
     dir, git, stateDir, bootstrap: o.bootstrap, relays: o.relays, lan: o.lan, branch: async () => o.workspace.branch, log, copying: true,
-    person: o.person, vouched: o.vouched, signing: o.signing, revokedFile: o.revokedFile, personFile: o.personFile, computer: o.computer,
+    ...deviceFor(o, o.keys),
     ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}),
   });
   const { id, secret, forkedFrom, genesis, branch, records } = o.workspace;

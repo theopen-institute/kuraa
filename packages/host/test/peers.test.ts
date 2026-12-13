@@ -23,7 +23,7 @@ import { marksFeature, readMarks } from '@kuraa-writer/feature-example';
 import { withBackups } from './backupStore.js';
 import { GitProgram } from '../src/gitProgram.js';
 import { manifestOf } from './manifest-of.js';
-import { ADA, BO, NOTES, SLOW, api, connect, counts, dirs, file, git, head, hosts, insertAt, inviteFrom, pair, personFor, deviceFileFor, repo, signingKeyFor, signingKeys, start, testnet, together, until } from './peers-setup.js';
+import { ADA, BO, NOTES, SLOW, api, connect, counts, dirs, file, git, head, hosts, insertAt, inviteFrom, pair, personFor, deviceKeysFor, repo, signingKeyFor, signingKeys, start, testnet, together, until } from './peers-setup.js';
 
 describe('devices of one workspace', () => {
   it('say which release each runs, shown beside it, and this one’s own (0155)', async () => {
@@ -163,7 +163,7 @@ describe('devices of one workspace', () => {
       const dirB = join(parent, 'notes');
       process.env.KURAA_GIT = 'libgit2-alone';
       // Its own person and key from the start, as an app's (the host started with the same: start).
-      await joinWorkspaceAs({ dir: dirB, invitation, name: 'phone', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW, person: await personFor(dirB), personFile: deviceFileFor(dirB), signing: signingKeyFor(dirB), log: process.env.PEER_LOG ? (m) => console.log(`[join] ${m}`) : undefined });
+      await joinWorkspaceAs({ dir: dirB, invitation, name: 'phone', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW, person: await personFor(dirB), keys: deviceKeysFor(dirB), signing: signingKeyFor(dirB), log: process.env.PEER_LOG ? (m) => console.log(`[join] ${m}`) : undefined });
       git(dirB, 'config', 'user.name', 'Bo');
       git(dirB, 'config', 'user.email', 'bo@example.org');
       const b = await start(dirB);

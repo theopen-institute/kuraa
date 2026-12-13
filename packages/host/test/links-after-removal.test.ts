@@ -16,6 +16,7 @@ import { signRecord, type MemberRecord } from '../src/peers/records.js';
 import { Members } from '../src/peers/members.js';
 import type { PolicyEntry } from '../src/peers/policyOps.js';
 import type { ControlMessage, PeerLink } from '../src/peers/link.js';
+import { PersonKeys, personFile } from '../src/peers/person.js';
 
 const hex = (b: Buffer) => b.toString('hex');
 const WS = 'ab'.repeat(16);
@@ -100,7 +101,7 @@ describe('a link for one person raced at two devices (0659)', () => {
       signingKeyNow: async () => me,
       newSecret, log: () => undefined, membersChanged: async () => undefined,
     };
-    return { members: new Members(n as never, {}, '/nonexistent'), newSecret };
+    return { members: new Members(n as never, { keys: new PersonKeys(personFile()) }, '/nonexistent'), newSecret };
   }
 
   it('makes the secret anew where this device let in the device whose join lost, once', async () => {
@@ -189,7 +190,7 @@ describe('someone who took themselves out (0670)', () => {
       },
       newSecret, log: () => undefined, membersChanged: async () => undefined,
     };
-    return { members: new Members(n as never, {}, '/nonexistent'), newSecret, revokeLink };
+    return { members: new Members(n as never, { keys: new PersonKeys(personFile()) }, '/nonexistent'), newSecret, revokeLink };
   }
 
   it('has the secret made anew by a device still in, once, and closes no link: one leaving keeps theirs (0676)', async () => {

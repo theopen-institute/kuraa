@@ -12,7 +12,7 @@ import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { initWorkspace, joinWorkspace, startHost, type RunningHost } from './kuraa-host.js';
 import { askToBeYours, startNotesHost, type NotesHost } from '../src/notes-host.js';
 import { redeemPairing } from '../src/peers/pairing.js';
-import { createPerson, readPerson, signingFile, signingKey, vouchFor } from '../src/peers/person.js';
+import { createPerson, PersonKeys, readPerson, signingFile, signingKey, vouchFor } from '../src/peers/person.js';
 import { readDeviceRequest } from '../src/peers/holder.js';
 
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1);
@@ -142,7 +142,7 @@ describe('the notes host (0601)', () => {
     const boFile = join(temp('bo'), 'person.json');
     const bo = await createPerson('Bo', boFile);
     const signing = await signingKey(signingFile(boFile));
-    notes = await startNotesHost({ dir: notesDir, types: [pandocMarkdown], peers: { bootstrap: testnet.bootstrap as never, signing, person: bo, personFile: boFile }, commitMs: 200, log: log('notes') });
+    notes = await startNotesHost({ dir: notesDir, types: [pandocMarkdown], peers: { bootstrap: testnet.bootstrap as never, signing, person: bo }, keys: new PersonKeys(boFile), commitMs: 200, log: log('notes') });
     // Asked before Kuraa is in the notes: refused, nothing changed.
     await expect(askToBeYours(notes, { file: boFile, name: 'notes', bootstrap: testnet.bootstrap as never, words: () => undefined })).rejects.toThrow(/Invite Kuraa/);
     const invitation = await notes.peers!.inviteLink({ hours: 24, once: true });
@@ -151,8 +151,8 @@ describe('the notes host (0601)', () => {
     const adaFile = join(temp('ada'), 'person.json');
     const ada = await createPerson('Ada', adaFile);
     const kuraaSigning = crypto.keyPair();
-    await joinWorkspace({ dir: kuraaDir, invitation, name: 'kuraa', person: ada, personFile: adaFile, signing: kuraaSigning, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW });
-    kuraa = await startHost({ dir: kuraaDir, peers: { bootstrap: testnet.bootstrap as never, signing: kuraaSigning, person: ada, personFile: adaFile }, log: log('kuraa') });
+    await joinWorkspace({ dir: kuraaDir, invitation, name: 'kuraa', person: ada, keys: new PersonKeys(adaFile), signing: kuraaSigning, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW });
+    kuraa = await startHost({ dir: kuraaDir, keys: new PersonKeys(adaFile), peers: { bootstrap: testnet.bootstrap as never, signing: kuraaSigning, person: ada }, log: log('kuraa') });
     await until(async () => (await notes!.peers!.node.identity.people()).some((p) => p.key === ada.id), 30_000, 'Ada in the app’s notes');
     // The app's words, typed in Kuraa (Settings › You › Add a device…), which vouches for the key they carry.
     const made = Promise.withResolvers<{ name: string }>();
@@ -177,7 +177,7 @@ describe('the notes host (0601)', () => {
     await notes.close();
     const again = await signingKey(signingFile(boFile));
     expect(again.publicKey.equals(signing.publicKey)).toBe(false);
-    notes = await startNotesHost({ dir: notesDir, types: [pandocMarkdown], peers: { bootstrap: testnet.bootstrap as never, signing: again, person: now, personFile: boFile }, commitMs: 200, log: log('notes') });
+    notes = await startNotesHost({ dir: notesDir, types: [pandocMarkdown], peers: { bootstrap: testnet.bootstrap as never, signing: again, person: now }, keys: new PersonKeys(boFile), commitMs: 200, log: log('notes') });
     writeFileSync(join(notesDir, 'gulls.md'), '# Gulls\n\nThree on the jetty.\n');
     await until(() => text(kuraaDir, 'gulls.md') === '# Gulls\n\nThree on the jetty.\n', 30_000, 'the app’s note in Kuraa');
     expect((await kuraa.host.peers!.node.identity.people()).find((p) => p.key === ada.id)?.keys).toContain(again.publicKey.toString('hex'));

@@ -438,6 +438,18 @@ Each step is a worktree and a merge of its own. Made specific on 2026-12-13, fro
        the same commits as plain git brings, and the log's store holds no commit id or ref name in the clear.
      - Its test found a pack libgit2 could not take: mended in [0724](0724-thin-packs.md) (*A change undone*).
    - **3b, spaces brought in from sealed packs** as from a device's fetched spaces, plain git between readers kept.
+     *Built* (`peers/bringing.ts`, `bringSealed`):
+     - A pack taken in on a device's sealed refs brings each of its branches into the space at once, as a fetched
+       space's branch is brought (fast-forwarded, or merged by the one device that merges for the two, with the
+       policy's word on who may change what), whether or not that device is linked now. The device is found by the
+       log's signer (`devicesSigningWith`); one that may not read the space here, or this device not, is not brought.
+     - The merger's tips weigh its sealed refs as well as its fetched ones, so either way one merge is made.
+     - Sealed refs left from before are brought in as the peers start. A space not brought yet (a word of the policy
+       not yet here) is tried again later, backing off, and at once on `retryNow`.
+     - Plain git still fetches spaces as well. A test option, `spacesSealedOnly`, fetches branches alone, so spaces
+       come by sealed packs or not at all.
+     - `sealed-packs.test.ts`: by sealed packs alone, a space reaches its other reader, each change goes both ways,
+       and edits made on both at once end in one merge both hold.
    - **3c, snapshots**: from time to time a pack of the whole space, at the current epoch, after which a log may start
      again from it.
 4. **Servers as carriers, and a server that is your device sealed while you are away**, not merged without each other.

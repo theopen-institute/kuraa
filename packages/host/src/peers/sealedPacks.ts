@@ -150,6 +150,8 @@ export interface SealedPacksContext {
   signingKeyNow(): Promise<KeyPair>;
   closing(): boolean;
   log(m: string): void;
+  /** A pack taken in moved a device's refs of a space (`by`: the signing key its log is bound to): brought in (0073 step 3b). */
+  taken(by: string, space: string): void;
 }
 
 type LogsMessage = Extract<ControlMessage, { type: 'pack-logs' }>;
@@ -442,7 +444,10 @@ export class SealedPacks {
     const now = await git.refs(prefix);
     const updates = Object.entries(envelope.refs).filter(([b, oid]) => !now.some((r) => r.name === prefix + b && r.oid === oid)).map(([b, oid]) => ({ name: prefix + b, oid: oid as string | null }));
     for (const r of now) if (!(r.name.slice(prefix.length) in envelope.refs)) updates.push({ name: r.name, oid: null });
-    if (updates.length) await git.setRefs(updates);
+    if (updates.length) {
+      await git.setRefs(updates);
+      this.ctx.taken(binding.by, binding.space);
+    }
   }
 
   async close(): Promise<void> {

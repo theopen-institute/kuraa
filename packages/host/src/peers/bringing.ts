@@ -11,6 +11,7 @@ import { gate, policyWaits, type GateResult } from './gate.js';
 import { digestOf } from './gossip.js';
 import { mergeTrailerValue } from '../merging.js';
 import { PEER_SPACES } from './transfer.js';
+import { SEALED_SPACES } from './sealedPacks.js';
 import { spaceRef } from '../spaces.js';
 import type { PeerLink } from './link.js';
 import type { PeerNode } from './node.js';
@@ -63,6 +64,16 @@ export interface BringingPort {
   data(): PeerData | null;
   /** Since when each device connected has not held this device's latest work (0112, 0551), by its device key. */
   behind: ReadonlyMap<string, number>;
+}
+
+/**
+ * A device whose work is brought in: its key, what the log calls it, and its link where it is connected here (a space
+ * from its sealed packs may come by another device, 0073).
+ */
+interface From {
+  key: string;
+  name: string;
+  link: PeerLink | null;
 }
 
 /** Other devices' work fetched, brought in and judged (0071). */
@@ -217,6 +228,12 @@ export class Bringing {
       this.retries.delete(remote);
       const link = this.linkTo.get(remote);
       if (link && link.accepted && !link.closed) void this.syncFrom(link);
+    }
+    for (const [k, timer] of [...this.sealedRetries]) {
+      clearTimeout(timer);
+      this.sealedRetries.delete(k);
+      const [by, space] = k.split('/') as [string, string];
+      void this.bringSealed(by, space);
     }
   }
 
@@ -419,7 +436,8 @@ export class Bringing {
    */
   private async bringIn(link: PeerLink): Promise<boolean> {
     const remote = link.remote!;
-    const forwardOnly = this.takesMergesOf(link);
+    const forwardOnly = this.takesMergesOf(link.key);
+    const from: From = { key: link.key, name: remote, link };
     let retry = false;
     // Each on its own (0071): one that fails (a file in the way, the policy not here yet) holds up none of the others.
     for (const { branch, oid } of await this.branchesOf(remote)) {
@@ -446,18 +464,23 @@ export class Bringing {
       }
       if (mineAccess === 'no' || theirsAccess === 'no') continue;
       try {
-        if (await this.bringSpace(id, branch, oid, link, forwardOnly, key)) retry = true;
+        if (await this.bringSpace(id, branch, oid, from, forwardOnly, key)) retry = true;
       } catch (e) {
-        if (e instanceof NotBrought) {
-          if (this.notBrought.get(key) !== oid) this.host.log(`peers: ${remote}'s history of a space ${e.message}`);
-          this.notBrought.set(key, oid);
-          continue;
-        }
-        this.host.log(`peers: bringing in a space's ${branch} from ${remote} failed: ${(e as Error).message}`);
-        retry = true;
+        if (!this.spaceFailed(e as Error, from, branch, key, oid)) retry = true;
       }
     }
     return retry;
+  }
+
+  /** A space not brought in: said once where its history is refused (NotBrought, not tried again), else each time. */
+  private spaceFailed(e: Error, from: From, branch: string, key: string, oid: string): boolean {
+    if (e instanceof NotBrought) {
+      if (this.notBrought.get(key) !== oid) this.host.log(`peers: ${from.name}'s history of a space ${e.message}`);
+      this.notBrought.set(key, oid);
+      return true;
+    }
+    this.host.log(`peers: bringing in a space's ${branch} from ${from.name} failed: ${e.message}`);
+    return false;
   }
 
   /**
@@ -466,10 +489,10 @@ export class Bringing {
    * between two others, people or servers, the lower key, as ever. Still one merger for each pair. Between two servers
    * (0112), as between two people: the lower key, else both would merge each other's merges for ever.
    */
-  private takesMergesOf(link: PeerLink): boolean {
+  private takesMergesOf(device: string): boolean {
     const meServer = this.node.can(this.node.myKey, 'merge');
-    const themServer = this.node.can(link.key, 'merge');
-    return meServer === themServer ? link.key < this.node.myKey : themServer;
+    const themServer = this.node.can(device, 'merge');
+    return meServer === themServer ? device < this.node.myKey : themServer;
   }
 
   /**
@@ -479,9 +502,9 @@ export class Bringing {
    * devices, the middle one merged the lowest's merges as they came to it from the highest, which took them as they
    * were, and the lowest merged the middle one's merges; each made a merge the other lacked, and went on so for ever.
    */
-  private async mergerHolds(link: PeerLink, oid: string, tips: (l: PeerLink, remote: string) => Promise<(string | null | undefined)[]>): Promise<boolean> {
+  private async mergerHolds(device: string, oid: string, tips: (l: PeerLink, remote: string) => Promise<(string | null | undefined)[]>): Promise<boolean> {
     for (const l of this.node.links.values()) {
-      if (l.key === link.key || !l.accepted || l.closed || !l.remote || l.hello?.workspace !== this.node.ws.id || !this.takesMergesOf(l)) continue;
+      if (l.key === device || !l.accepted || l.closed || !l.remote || l.hello?.workspace !== this.node.ws.id || !this.takesMergesOf(l.key)) continue;
       for (const tip of new Set(await tips(l, l.remote))) {
         // A commit said and not fetched yet is not here: not its ancestor, as far as git can tell.
         if (tip && (tip === oid || (await this.host.git.isAncestor(oid, tip)))) return true;
@@ -496,7 +519,7 @@ export class Bringing {
   }
 
   /** Bring a device's history of a space in (Host.bringSpace), as a branch is (bringBranch). Whether it waits for the policy. */
-  private async bringSpace(id: string, branch: string, oid: string, link: PeerLink, forwardOnly: boolean, key: string): Promise<boolean> {
+  private async bringSpace(id: string, branch: string, oid: string, from: From, forwardOnly: boolean, key: string): Promise<boolean> {
     const own = spaceRef(id, branch);
     const mineNow = async () => (await this.host.git.commitAt(own)) ?? '';
     if (await this.holds(await mineNow(), oid)) return false;
@@ -506,33 +529,128 @@ export class Bringing {
       const mine = await mineNow();
       if (await this.holds(mine, oid)) return false;
       // Merging differently (0071): as for branches, only the other makes the merges.
-      const merger = (l: PeerLink, remote: string) => this.host.git.commitAt(`${PEER_SPACES}${remote}/${id}/heads/${branch}`).then((fetched) => [l.spaces?.[`${id}/${branch}`], fetched]);
-      if (mine && !(await this.host.git.isAncestor(mine, oid)) && (forwardOnly || (await this.mergerHolds(link, oid, merger)))) {
-        if (forwardOnly && !this.waiting.has(key) && this.node.mergesDiffer(link.key)) this.host.log(`peers: ${link.remote} merges differently from this device (another version of kuraa?); its work in a space comes in once it has merged this device's`);
+      // What it said, fetched, or sealed (0073): its sealed packs' refs, by the key it signs with.
+      const merger = async (l: PeerLink, remote: string) => {
+        const signs = await this.node.identity.signingKeyOf(l.key);
+        const sealed = signs ? await this.host.git.commitAt(`${SEALED_SPACES}${signs}/${id}/heads/${branch}`) : null;
+        return [l.spaces?.[`${id}/${branch}`], await this.host.git.commitAt(`${PEER_SPACES}${remote}/${id}/heads/${branch}`), sealed];
+      };
+      if (mine && !(await this.host.git.isAncestor(mine, oid)) && (forwardOnly || (await this.mergerHolds(from.key, oid, merger)))) {
+        if (forwardOnly && !this.waiting.has(key) && this.node.mergesDiffer(from.key)) this.host.log(`peers: ${from.name} merges differently from this device (another version of kuraa?); its work in a space comes in once it has merged this device's`);
         this.waiting.add(key);
         return false;
       }
       this.waiting.delete(key);
-      const waits = await this.policyWaits(mine || null, oid, link.key);
+      const waits = await this.policyWaits(mine || null, oid, from.key);
       try {
         if (waits.length) throw new WaitingForPolicy(waits);
-        this.bringing = link.key;
+        this.bringing = from.key;
         const outcome = await this.host.bringSpace(id, branch, oid).finally(() => void (this.bringing = null));
         this.waitingForPolicy.delete(key);
         this.notBrought.delete(key);
         if (outcome.kind !== 'same') {
           this.lastBrought = Date.now();
-          this.host.log(`peers: brought in a space's ${branch} from ${link.remote}${describeOutcome(outcome)}`);
+          this.host.log(`peers: brought in a space's ${branch} from ${from.name}${describeOutcome(outcome)}`);
         }
         return false;
       } catch (e) {
         if (!(e instanceof WaitingForPolicy)) throw e;
-        this.askFor(link, e.heads);
-        if (!this.waitingForPolicy.has(key)) this.host.log(`peers: ${link.remote}'s work in a space is ${e.message}`);
+        // Asked of its device where it is connected; else the policy comes with the records, from whichever device has it.
+        if (from.link) this.askFor(from.link, e.heads);
+        if (!this.waitingForPolicy.has(key)) this.host.log(`peers: ${from.name}'s work in a space is ${e.message}`);
         this.waitingForPolicy.add(key);
         return true;
       }
     });
+  }
+
+  /** Spaces from devices' sealed pack logs being brought in (0073 step 3b), by `<signing key>/<space>`; asked again meanwhile. */
+  private readonly sealing = new Map<string, Promise<void>>();
+  private readonly sealedAgain = new Set<string>();
+  /** Those tried again later (the policy their work names not here yet, or who signs with the log's key), backing off. */
+  private readonly sealedRetries = new Map<string, NodeJS.Timeout>();
+  private readonly sealedRetryMs = new Map<string, number>();
+
+  /**
+   * Bring in a space as a device's sealed packs left it (`refs/kuraa/sealed-spaces/<its signing key>/<space>/…`, 0073
+   * step 3b): as its fetched spaces are (bringSpace), judged by the same rules, merged by the same one of the two, whether
+   * or not the device is connected here. Taken only if this device's person and the device's both read the space by the
+   * policy here, as a fetched space is; the pack logs pass among readers alone already. One device and space at a time.
+   */
+  bringSealed(by: string, space: string): Promise<void> {
+    if (this.port.closed()) return Promise.resolve();
+    const k = `${by}/${space}`;
+    const running = this.sealing.get(k);
+    if (running) {
+      this.sealedAgain.add(k);
+      return running;
+    }
+    const run = (async () => {
+      do {
+        this.sealedAgain.delete(k);
+        if (await this.bringSealedNow(by, space)) this.retrySealedLater(by, space);
+        else this.sealedRetryMs.delete(k);
+      } while (this.sealedAgain.has(k) && !this.port.closed());
+    })()
+      .catch((e: Error) => {
+        this.host.log(`peers: bringing in a space from sealed packs failed: ${e.message}`);
+        this.retrySealedLater(by, space);
+      })
+      .finally(() => this.sealing.delete(k));
+    this.sealing.set(k, run);
+    return run;
+  }
+
+  /** Every space sealed packs have left here, brought in: at the start, for packs taken in before. */
+  async bringAllSealed(): Promise<void> {
+    const seen = new Set<string>();
+    for (const { name } of await this.host.git.refs(SEALED_SPACES)) {
+      const m = /^([0-9a-f]{64})\/([0-9a-f]{32})\/heads\//.exec(name.slice(SEALED_SPACES.length));
+      if (!m || seen.has(`${m[1]}/${m[2]}`)) continue;
+      seen.add(`${m[1]}/${m[2]}`);
+      void this.bringSealed(m[1]!, m[2]!);
+    }
+  }
+
+  /** Whether to try again: the device or the policy not known here yet, or bringing a branch failed. */
+  private async bringSealedNow(by: string, space: string): Promise<boolean> {
+    // The log's device: the one of this workspace that signs with the key its binding names.
+    const devices = await this.node.identity.devicesSigningWith(by);
+    if (!devices.length) return true;
+    const access = devices.map((d) => ({ d, a: this.node.spaceAccess(d, space) }));
+    const device = (access.find((x) => x.a === 'read') ?? access.find((x) => x.a === 'unknown') ?? access[0]!).d;
+    const mine = this.node.spaceAccess(this.node.myKey, space);
+    const theirs = this.node.spaceAccess(device, space);
+    if (mine === 'unknown' || theirs === 'unknown') return true;
+    if (mine === 'no' || theirs === 'no') return false;
+    const link = [...this.node.links.values()].find((l) => l.key === device && l.accepted && !l.closed && l.hello?.workspace === this.node.ws.id) ?? null;
+    const from: From = { key: device, name: `${link?.remote ?? `${device.slice(0, 8)}…`}’s sealed packs`, link };
+    const forwardOnly = this.takesMergesOf(device);
+    let retry = false;
+    const prefix = `${SEALED_SPACES}${by}/${space}/heads/`;
+    for (const { name, oid } of await this.host.git.refs(prefix)) {
+      const branch = name.slice(prefix.length);
+      try {
+        if (await this.bringSpace(space, branch, oid, from, forwardOnly, `sealed/${name}`)) retry = true;
+      } catch (e) {
+        if (!this.spaceFailed(e as Error, from, branch, `sealed/${name}`, oid)) retry = true;
+      }
+    }
+    return retry;
+  }
+
+  /** Try a device's sealed space again later, backing off as a sync is (retryLater). */
+  private retrySealedLater(by: string, space: string): void {
+    const k = `${by}/${space}`;
+    if (this.port.closed() || this.sealedRetries.has(k)) return;
+    const ms = Math.min((this.sealedRetryMs.get(k) ?? 1000) * 2, 60_000);
+    this.sealedRetryMs.set(k, ms);
+    const timer = setTimeout(() => {
+      this.sealedRetries.delete(k);
+      void this.bringSealed(by, space);
+    }, ms);
+    timer.unref();
+    this.sealedRetries.set(k, timer);
   }
 
   /**
@@ -553,7 +671,7 @@ export class Bringing {
       const from = link.remote ?? branch;
       // Or held by a device that merges this one's work (mergerHolds): its merge taken, once made.
       const merger = (l: PeerLink, remote: string) => this.host.git.commitAt(`refs/remotes/${remote}/${branch}`).then((fetched) => [l.heads?.[branch], fetched]);
-      if (mine && !(await this.host.git.isAncestor(mine, oid)) && (forwardOnly || (await this.mergerHolds(link, oid, merger)))) {
+      if (mine && !(await this.host.git.isAncestor(mine, oid)) && (forwardOnly || (await this.mergerHolds(link.key, oid, merger)))) {
         if (forwardOnly && !this.waiting.has(`${from}/${branch}`) && this.node.mergesDiffer(link.key)) this.host.log(`peers: ${from} merges differently from this device (another version of kuraa?); its work on ${branch} comes in once it has merged this device's`);
         this.waiting.add(`${from}/${branch}`);
         return false;
@@ -610,10 +728,12 @@ export class Bringing {
     for (const t of this.catchingUp.values()) clearTimeout(t);
     for (const t of this.retries.values()) clearTimeout(t);
     this.retries.clear();
+    for (const t of this.sealedRetries.values()) clearTimeout(t);
+    this.sealedRetries.clear();
   }
 
   /** The fetches under way, of branches and of device data. */
   underWay(): Promise<void>[] {
-    return [...this.fetching.values(), ...this.fetchingData.values()];
+    return [...this.fetching.values(), ...this.fetchingData.values(), ...this.sealing.values()];
   }
 }

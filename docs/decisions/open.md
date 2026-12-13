@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-242 not decided and 348 left for later, in 262 records.
+242 not decided and 349 left for later, in 263 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -18,7 +18,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 61
 - [Identity, keys and permissions](#identity-keys-and-permissions): 32
-- [Hosts, hubs and servers](#hosts-hubs-and-servers): 39
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 28
 - [How Kuraa is made](#how-kuraa-is-made): 31
@@ -1422,7 +1422,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Later](0709-a-servers-keys-open-only-while-you-are-there.md#later)):
 
-- An ask from a device of yours opening its seat, and work run to its end (0073's item 7).
+- An ask from a device of yours opening its seat (0073's item 7), with sealing.
 - Setting up accounts from the app asking for the server's recovery key, rather than saying it is missing.
 
 ## Hosts, hubs and servers
@@ -1573,6 +1573,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - Servers paired for them: and a help link in Kuraa: 0697's fourth item.
 - A component a server sets that their Kuraa does not have: said nowhere; it could be offered for them to add.
 - Limits per person, not the same for all; and a limit on what is given (0698), not only what they hand it.
+
+### [0710](0710-work-on-your-server-runs-to-its-end.md) Work on your server runs to its end
+
+*Later* ([Later](0710-work-on-your-server-runs-to-its-end.md#later)):
+
+- An ask from a device of yours opening the seat (0073's item 7, its other half), with sealing.
 
 ## Components and the core
 

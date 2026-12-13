@@ -956,6 +956,11 @@ export class Runner {
     return this.sessionsOf(path)[0]?.info ?? NO_SESSION(path);
   }
 
+  /** Whether any run, of any document, is under way or waiting its turn here (0710: a seat runs on for it). */
+  busy(): boolean {
+    return this.active.size > 0 || [...this.queues.values()].some((q) => q.length > 0);
+  }
+
   /** Runs for a document that have not finished, in order. */
   pending(path: string): RunRecord[] {
     const active = this.active.get(path);

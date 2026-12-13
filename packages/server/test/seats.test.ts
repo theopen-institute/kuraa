@@ -141,11 +141,43 @@ describe('a seat no longer its person’s', () => {
   });
 });
 
+describe('work its person started', () => {
+  it('keeps a seat running after its last page closed, until it is done or a day has gone (0710)', async () => {
+    const { seats: s } = await seats();
+    const running = (s as unknown as { running: Map<string, unknown> }).running;
+    let working = true;
+    let closed = 0;
+    const start = () => running.set(ID, { hub: { hub: { workUnderWay: () => working }, close: async () => void closed++ }, seen: Date.now(), sockets: 0, looked: Date.now() });
+    start();
+
+    // An hour after its last request, a run still going: it runs on.
+    later(3600_000);
+    await s.sweepNow();
+    expect(running.has(ID)).toBe(true);
+    expect(closed).toBe(0);
+
+    // The run done: stopped at the next look, as one unused.
+    working = false;
+    await s.sweepNow();
+    expect(running.has(ID)).toBe(false);
+    expect(closed).toBe(1);
+
+    // Work that goes on past a day: stopped all the same.
+    vi.useRealTimers();
+    working = true;
+    start();
+    later(25 * 3600_000);
+    await s.sweepNow();
+    expect(running.has(ID)).toBe(false);
+    expect(closed).toBe(2);
+  });
+});
+
 describe('a session run out by time', () => {
   it('has the rooms it opened closed at the next look over the seats, as one signed out does (0613 M8)', async () => {
     const { seats: s } = await seats();
     // Its hub running, with a room open (no hub started: only what the sweep asks of it).
-    (s as unknown as { running: Map<string, unknown> }).running.set(ID, { hub: { close: async () => undefined }, seen: Date.now(), sockets: 0, looked: Date.now() });
+    (s as unknown as { running: Map<string, unknown> }).running.set(ID, { hub: { hub: { workUnderWay: () => false }, close: async () => undefined }, seen: Date.now(), sockets: 0, looked: Date.now() });
     s.touch(ID, 1);
     const ended: string[] = [];
     s.onSessionsEnded(async (id) => void ended.push(id));

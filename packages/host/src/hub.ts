@@ -835,7 +835,8 @@ export class Hub {
       // here to name, and the workspaces you are in are listed by your computers (0376), not by a seat: it asks them,
       // as you confirm in your browser (0467).
       this.you = new YouKeeper({
-        dir: this.o.you.dir, peers: () => this.peerOptions(), types: this.o.hosts?.types ?? [], seat: seatYou,
+        // What a page changes in them signed by this seat's own key, a device of yours (0702).
+        dir: this.o.you.dir, peers: () => this.peerOptions(), types: this.o.hosts?.types ?? [], seat: { ...seatYou, signing: async () => this.peerOptions().signing ?? (await this.keys.signingKey()) },
         ...(this.o.hosts?.timings ? { timings: this.o.hosts.timings } : {}), log: (m) => this.log(m),
         changed: () => {
           for (const h of this.hosts.values()) {

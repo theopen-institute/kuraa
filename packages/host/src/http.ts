@@ -926,6 +926,23 @@ const personRoutes: Route<PersonHere>[] = [
     host.log('signed in again on this device, with a new signing key (0433)');
     send(res, 200, { person: await hostPerson(host) });
   }),
+  // Signing in again where your identity is kept on this device and this device was added before Kuraa 0.29 (0727):
+  // nothing revoked its key; your identity states it as a device of yours now (vouchOwn), asking for your presence, and
+  // every copy starts again with it. Where a server keeps your identity, its sign-in does this (account-routes.ts).
+  route('POST', '/api/person/again/here', async ({ host, res }) => {
+    const before = await hostPerson(host);
+    if (!before.removed || !before.addedBefore) throw new HttpError(409, 'This device was not added before Kuraa 0.29: there is nothing to state again');
+    const keys = await personKeys(host);
+    const p = await keys.readPerson();
+    if (!p || !keys.holdsIdentity(p)) throw new HttpError(409, 'Your identity is not kept on this device: sign in again from the device or server keeping it');
+    await keys.identityAct('sign in again on this device', async () => {
+      await keysDo(() => keys.sayName());
+      await host.person.comeBack();
+      await personChanged(host);
+    });
+    host.log('signed in again on this device, stated as a device of yours (0727)');
+    send(res, 200, { person: await hostPerson(host) });
+  }),
   // The recovery key (0066): shown until the person says it is saved elsewhere, then removed from this computer.
   route('GET', '/api/person/recovery', async ({ host, res }) => {
     await hostPerson(host);

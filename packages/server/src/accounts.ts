@@ -3,8 +3,9 @@
 // person signs in with a passkey made on this server's page (0643: no passwords), or a passcode mailed to the address:
 //
 // - Made on the server's page (apps/web auth.ts): the address proved by a passcode mailed to it (six digits, ten
-//   minutes, five tries, ten wrong a day for an address: 0694) or by an invitation (0642), then a name and a passkey; the identity is made here, its key and
-//   its recovery key kept here.
+//   minutes, five tries, ten wrong a day for an address: 0694) or by an invitation (0642), then a name and a passkey; the identity is made here, its key
+//   kept here; its recovery key made in its person's browser and shown to save, never here (0702: always the person's).
+//   An account made before 0702 keeps the one made here until Move… back gives its person one of their own.
 // - A device of theirs signing in (the app): it asks the server (an *ask*), opens the server's page in a browser, where
 //   its person uses their passkey (or proves the address and makes one), and the page hands back a one-time code
 //   (`kuraa://account?…`, or typed); the app gives that code with the secret only it holds (a *grant*), and the server
@@ -28,7 +29,7 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
-import { accountAskMessage, accountGivenMessage, backupOf, accountGoneMessage, accountYouMessage, incept, moveBody, moveText, rotate, readEvent, resolveIdentity, revokeKeyMessage, verifyHex, vouchMessage, writePrivate, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
+import { accountAskMessage, accountGivenMessage, accountGoneMessage, accountYouMessage, incept, moveBody, moveText, rotate, readEvent, resolveIdentity, revokeKeyMessage, verifyHex, vouchMessage, writePrivate, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
 import { isSealed, openSecret, sealSecret } from './accountsKey.js';
 import type { Mailer } from './mail.js';
 import type { Passkey } from './seats.js';
@@ -88,7 +89,10 @@ export interface Account {
   name: string;
   events: KeyEvent[];
   key: string;
-  /** Its recovery key's secret half, where the identity was made here; none where it came from its person's device. */
+  /**
+   * Its recovery key's secret half, where an account made before 0702 had it made here; none since (made in its person's
+   * browser), nor where the identity came from its person's device. Move… back rotates it to a key of their own.
+   */
   recovery: string | null;
   /** The passkeys its person signs in with (0643), made on this server's page; none until they make one. */
   passkeys?: AccountPasskey[];
@@ -701,9 +705,10 @@ export class Accounts {
   async create(body: { proof?: unknown; name?: unknown; recovery?: unknown; backup?: unknown }, passkey: Passkey): Promise<Account> {
     const name = nameOf(body.name);
     // The recovery key made in its person's browser (0702, principle 1): only its public half comes here, committed to
-    // in the inception, so the server never had it. Made here only where none was given (an app from before 0702).
+    // in the inception, so the server never had it. Never made here: always its person's, kept outside Kuraa (the owner).
     const given = typeof body.recovery === 'string' && HEX64.test(body.recovery) ? body.recovery : null;
-    if (body.recovery !== undefined && !given) throw new AccountRefused(400, 'Not a recovery key');
+    if (body.recovery === undefined) throw new AccountRefused(400, 'Your recovery key is made on this page, in your browser, and this page made none: reload it (or update Kuraa) and start again');
+    if (!given) throw new AccountRefused(400, 'Not a recovery key');
     // Its backup key (0702, 0073), derived in the browser from the recovery key, its public half named in the inception.
     const givenBackup = typeof body.backup === 'string' && HEX64.test(body.backup) ? body.backup : undefined;
     if (body.backup !== undefined && !givenBackup) throw new AccountRefused(400, 'Not a backup key');
@@ -711,11 +716,10 @@ export class Accounts {
     const accounts = await this.load();
     if (accounts[email]) throw new AccountRefused(409, 'This address has an account here already: sign in');
     const key = crypto.keyPair();
-    const recovery = given ? null : crypto.keyPair();
-    const events: KeyEvent[] = [incept(key, recovery ?? { publicKey: Buffer.from(given!, 'hex') }, Date.now(), recovery ? backupOf(recovery) : givenBackup)];
+    const events: KeyEvent[] = [incept(key, { publicKey: Buffer.from(given, 'hex') }, Date.now(), givenBackup)];
     const now = this.now();
     const account: Account = {
-      email, person: resolveIdentity(events)!.id, name, events, key: key.secretKey.toString('hex'), recovery: recovery ? recovery.secretKey.toString('hex') : null,
+      email, person: resolveIdentity(events)!.id, name, events, key: key.secretKey.toString('hex'), recovery: null,
       passkeys: [passkey], devices: [], made: now, changed: now,
     };
     accounts[email] = account;

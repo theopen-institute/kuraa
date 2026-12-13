@@ -284,7 +284,9 @@ the server's admins chose it for every account (*A code mailed to an account's a
 or `--accounts-email-passkeys`): whoever reads that mail can then act as them. Passcodes and the page's codes are six digits; a passcode
 works for ten minutes and five tries, and after ten wrong passcodes in a day an address gets none until the next day
 (its passkey still signs in). A server mails at most ten passcodes an hour to those asking from one network address,
-and a thousand an hour in all. The identity and recovery keys the server keeps for its accounts are sealed in
+and a thousand an hour in all. A recovery key is never made by the server: a page that makes none cannot make an
+account. The identity keys the server keeps for its accounts (and the recovery keys of accounts made before 0702,
+until Move… back gives their people their own) are sealed in
 `accounts.json` by a key kept apart from the data folder (`~/.config/kuraa-server/accounts-….key`, made with the first
 account, or where `--accounts-key-file` says), so a copy of the data folder alone acts as no one; back that key up
 apart from the data, as without it the accounts open nowhere. Nothing changes for a server without `--accounts`.

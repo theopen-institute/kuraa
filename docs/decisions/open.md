@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-239 not decided and 344 left for later, in 258 records.
+241 not decided and 344 left for later, in 259 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 62
-- [Identity, keys and permissions](#identity-keys-and-permissions): 28
+- [Identity, keys and permissions](#identity-keys-and-permissions): 30
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 39
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 28
@@ -1411,6 +1411,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0694-six-digit-codes.md#not-decided)):
 
 - Counting wrong passcodes across addresses (someone trying many), which the server's own limits on requests answer for now.
+
+### [0705](0705-every-person-in-a-folder-of-their-own.md) Every person in a folder of their own, their history with them
+
+*Not decided* ([Not decided](0705-every-person-in-a-folder-of-their-own.md#not-decided)):
+
+- Folders on a phone named by the app (the log, the bench, a signed-out person's workspaces out of the Files app's sight) stay where they are: they are the app's, not a person's.
+- An older Kuraa, started after the move, finds the people where this one put them (0402's list), and the first person listed with an empty folder beside them, which it does not let go of.
 
 ## Hosts, hubs and servers
 

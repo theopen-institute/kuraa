@@ -142,7 +142,7 @@ export interface HubOptions {
    * folder's disk, in this account's `.kuraa` folder, the folder holding a pointer. Default: yes.
    */
   historyApart?: boolean;
-  /** Where the git folders of its person's workspaces on the computer's own disk are kept (0700, 0704). Default: defaultRepositories, `repositories` in their folder. */
+  /** Where the git folders of its person's workspaces on the computer's own disk are kept (0700, 0705). Default: defaultRepositories, `repositories` in their folder. */
   repositories?: string;
   /**
    * The owner's settings (settings.ts), with the flags given at start winning.
@@ -218,7 +218,7 @@ export interface HubOptions {
    */
   seatCredentials?: { folder: string };
   /**
-   * On a device that several people use (0402): whose hub this is (their folder, the first person's too: 0704), the
+   * On a device that several people use (0402): whose hub this is (their folder, the first person's too: 0705), the
    * people kept there, and the switch to another, which the app's host makes by starting their hub in place of this
    * one. Their credentials are named by their folder in the system's key store, the page keeps its storage by it, and
    * their devices are let go of as the hub stops.
@@ -1264,7 +1264,7 @@ export class Hub {
    * A workspace made before 0700, its git folder still in its folder, moved beside it as it opens (step 4), where this
    * hub keeps them so and nothing else on the computer shares its folders (KURAA_SHARE_FOLDERS, `pnpm try`). Said in
    * the log only: nothing changes for the person. Left where it is, saying why, where the move fails. One kept where
-   * everyone's were before 0704, moved into its person's folder the same way.
+   * everyone's were before 0705, moved into its person's folder the same way.
    */
   private async repositoryMovedOut(e: Entry): Promise<void> {
     if (!this.apartFor() || process.env.KURAA_SHARE_FOLDERS === '1') return;

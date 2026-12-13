@@ -1,15 +1,15 @@
 // The people on a device (docs/decisions/0402-signing-out-of-a-device.md): a computer or a phone that several people
 // use, one of them signed in at a time, each with a folder of their own for their identity, its keys, their settings'
 // store, their credentials and their workspaces' histories (everything kept beside their identity's file, their hub's
-// personFile: 0479, 0704).
+// personFile: 0479, 0705).
 //
 //   <root>/people.json          the people kept here, who is signed in in the window, and who beside them (0479)
 //   <root>/people/<folder>/     each person, by a folder name of its own (16 hex digits), never their identity's id,
-//                               which signing in from another device replaces (0386); the first one's too (0704)
+//                               which signing in from another device replaces (0386); the first one's too (0705)
 //   <root>/…                    the device's own (~/.kuraa on a computer, the app's own folder on a phone): what the
 //                               DHT and relays keep, the format of what is here (0644), a server's install
 //
-// Before 0704 the first person's files were the device's folder itself (`FIRST`, ''): `settle` moves them into a folder
+// Before 0705 the first person's files were the device's folder itself (`FIRST`, ''): `settle` moves them into a folder
 // of their own as the app starts, once. An app keeps each person's own data in its data folder the same way (`dataOf`):
 // `people/<folder>/` there.
 //
@@ -35,21 +35,21 @@ import { readPerson } from './peers/person.js';
 import { keepRevoked, revokedFile, type Revoked } from './peers/revoked.js';
 
 /**
- * The first person's folder before 0704, where the one person of a device always was: the device's folder itself. Still
+ * The first person's folder before 0705, where the one person of a device always was: the device's folder itself. Still
  * the folder of the one person of a process that keeps one alone (KURAA_PERSON: the tests, `pnpm try`), and what the
  * device's first person is known by where their folder's name is not (their page's storage, the system's search).
  */
 export const FIRST = '';
 
 /**
- * What in the device's folder is the device's own, never a person's (0704), each with what is written beside it on the
+ * What in the device's folder is the device's own, never a person's (0705), each with what is written beside it on the
  * way (`name.…`, `.name.…`): the list of people and their folders, the format of what is here (0644), what the DHT and
- * relays keep, a server's install and its data, the histories everyone's workspaces kept before 0704 (moved into each
+ * relays keep, a server's install and its data, the histories everyone's workspaces kept before 0705 (moved into each
  * person's as each workspace opens).
  */
 const DEVICE_OWN = ['people', 'format.json', 'dht-nodes.json', 'relay.json', 'server', 'server-data', 'repositories', '.DS_Store'];
 
-/** What of a person's is in an app's data folder (0704): moved into theirs; and what is copied, the app's own too. */
+/** What of a person's is in an app's data folder (0705): moved into theirs; and what is copied, the app's own too. */
 const DATA_MOVED = ['workspaces.json', '.kuraa-system-search.json', 'Deleted workspaces'];
 const DATA_COPIED = ['preferences.json'];
 
@@ -81,8 +81,8 @@ interface PeopleRecord {
   also?: string[];
   /**
    * Each person kept here, by their folder, in the order they were added; `away` where their keys were deleted. `first`:
-   * the device's first person (0704), known as FIRST where their folder's name is not; `moving`, while their files are
-   * being moved into it from where they were before 0704 (`settle`, gone on with at the next start where it was cut short).
+   * the device's first person (0705), known as FIRST where their folder's name is not; `moving`, while their files are
+   * being moved into it from where they were before 0705 (`settle`, gone on with at the next start where it was cut short).
    */
   people: { folder: string; added: number; away?: Away; first?: true; moving?: true }[];
 }
@@ -128,7 +128,7 @@ function recordOf(text: string | null): PeopleRecord {
   for (const p of r.people) {
     if (!p || !isPersonFolder(p.folder) || out.people.some((q) => q.folder === p.folder)) continue;
     const away = awayOf(p.away);
-    // A record written before 0704 names the first person FIRST: the first person all the same.
+    // A record written before 0705 names the first person FIRST: the first person all the same.
     const first = p.folder === FIRST || p.first === true;
     out.people.push({ folder: p.folder, added: typeof p.added === 'number' ? p.added : 0, ...(away ? { away } : {}), ...(first ? { first: true as const } : {}), ...(p.moving === true ? { moving: true as const } : {}) });
   }
@@ -157,13 +157,13 @@ export class DevicePeople {
     this.root = dirname(file);
   }
 
-  /** A person's own data in an app's data folder, `people/<folder>/` there; FIRST's, the app's data folder itself (one person alone, or before 0704). */
+  /** A person's own data in an app's data folder, `people/<folder>/` there; FIRST's, the app's data folder itself (one person alone, or before 0705). */
   static dataOf(base: string, folder: string): string {
     return folder === FIRST ? base : join(base, 'people', folder);
   }
 
   /**
-   * The device's first person given a folder of their own (0704), as the app starts, before any hub: where they are still
+   * The device's first person given a folder of their own (0705), as the app starts, before any hub: where they are still
    * in the device's folder (FIRST), everything of theirs moved into it (all but the device's own, DEVICE_OWN), and their
    * data in each of the app's data folders (their list of workspaces and what was put away moved, their preferences
    * copied: the app's stay its own). A device with no one yet has its first person's folder made, as anyone's. The list
@@ -222,7 +222,7 @@ export class DevicePeople {
     return p.folder;
   }
 
-  /** Whether a person is the device's first (0704), known as FIRST where their folder's name is not. */
+  /** Whether a person is the device's first (0705), known as FIRST where their folder's name is not. */
   isFirst(folder: string): boolean {
     return folder === FIRST || !!this.read().people.find((p) => p.folder === folder)?.first;
   }
@@ -369,7 +369,7 @@ export class DevicePeople {
 
   /**
    * Forget someone whose keys were deleted: off the list, their folder (their settings' store, their histories) and their
-   * own data let go of (their workspaces are the app's to remove first). The first person's too (0704): their folder is
+   * own data let go of (their workspaces are the app's to remove first). The first person's too (0705): their folder is
    * theirs alone now, and FIRST, what their page's storage is known by, is never given to anyone else (0637).
    */
   async forget(folder: string): Promise<void> {

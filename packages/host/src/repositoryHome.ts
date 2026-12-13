@@ -1,6 +1,6 @@
 // A workspace's git folder beside its folder, not in it (docs/decisions/0700-a-workspaces-history-beside-its-folder.md):
 // the git folder (its history, settings, and what this computer keeps for the workspace) kept on the folder's disk,
-// outside it, in a `.kuraa` folder of this account's, in its person's folder there (0704: `~/.kuraa/people/<folder>/repositories`
+// outside it, in a `.kuraa` folder of this account's, in its person's folder there (0705: `~/.kuraa/people/<folder>/repositories`
 // on the computer's own disk, `<disk>/.kuraa/<account>/people/<folder>/repositories` on another), the folder holding only a pointer to it (`.git`, a file: `gitdir:
 // <path>`, git's own way), and the git folder recording the folder it belongs to (`kuraa.folder`), so that an open tells
 // a folder moved by hand from a duplicate, and a copy from elsewhere (its pointer leading nowhere) from both.
@@ -20,7 +20,7 @@ export const REPOSITORIES = 'repositories';
 
 /**
  * Where the git folders of a person's workspaces on the computer's own disk are kept: `repositories` in the folder
- * their identity is kept in (0704: `~/.kuraa/people/<folder>/repositories`), or where KURAA_REPOSITORIES says (`pnpm
+ * their identity is kept in (0705: `~/.kuraa/people/<folder>/repositories`), or where KURAA_REPOSITORIES says (`pnpm
  * dev`, beside its workspaces). Tests, whose KURAA_PERSON is a folder of their own, keep theirs there.
  */
 export function defaultRepositories(personFile = homePersonFile()): string {
@@ -29,7 +29,7 @@ export function defaultRepositories(personFile = homePersonFile()): string {
 
 /**
  * Where `home` (a person's repositories on the computer's own disk) is under `~/.kuraa`, for the same place under
- * `<disk>/.kuraa/<account>` on another (0704: `people/<folder>/repositories`); `repositories` where it is not there.
+ * `<disk>/.kuraa/<account>` on another (0705: `people/<folder>/repositories`); `repositories` where it is not there.
  */
 function placeInKuraa(home: string): string {
   const rel = relative(kuraaHome(), home);
@@ -102,7 +102,7 @@ function account(): string {
 /**
  * Where a git folder goes beside `folder`, and whether that is on its disk: on the disk `home` is on (its person's
  * `~/.kuraa/people/<folder>/repositories`), `home`; on another disk, the same place under `.kuraa/<account>` at its top
- * (0704: `<disk>/.kuraa/<account>` is to that disk what `~/.kuraa` is to the computer's own), for this account alone;
+ * (0705: `<disk>/.kuraa/<account>` is to that disk what `~/.kuraa` is to the computer's own), for this account alone;
  * where that cannot be written (a network share, a locked disk), `home` after all, on another disk.
  */
 export async function repositoriesFor(folder: string, home: string): Promise<{ dir: string; sameDisk: boolean }> {
@@ -207,7 +207,7 @@ export async function moveOutIfFree(folder: string, home: string): Promise<strin
 }
 
 /**
- * Whether a git folder is in a folder of repositories every person's went in before 0704: `~/.kuraa/repositories`, or
+ * Whether a git folder is in a folder of repositories every person's went in before 0705: `~/.kuraa/repositories`, or
  * `<disk>/.kuraa/<account>/repositories`; never a person's own (`…/people/<folder>/repositories`), nor one development
  * names (KURAA_REPOSITORIES).
  */
@@ -219,7 +219,7 @@ function inSharedPlace(gitDir: string): boolean {
 }
 
 /**
- * A git folder kept where everyone's were before 0704, moved into its person's (`home`, or its place on the folder's
+ * A git folder kept where everyone's were before 0705, moved into its person's (`home`, or its place on the folder's
  * disk) as its workspace opens: renamed on the same disk, and pointed to, only while no other Kuraa on this computer has
  * it open (its host's lock, held through the move). Where it went, or null where it stays (anywhere else, its person's
  * place on another disk, one by that name there already).

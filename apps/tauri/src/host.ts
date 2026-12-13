@@ -131,12 +131,12 @@ function testTimings(): Partial<HostTimings> {
 const ADDRESS = join(DATA, 'hub-address.json');
 
 /**
- * The people kept on this computer (0402), each in a folder of their own in ~/.kuraa (0704), listed in
+ * The people kept on this computer (0402), each in a folder of their own in ~/.kuraa (0705), listed in
  * ~/.kuraa/people.json; none where the person is given (KURAA_PERSON: the tests, `pnpm try`), who is then the only one.
  */
 const PEOPLE = process.env.KURAA_PERSON ? undefined : new DevicePeople(join(kuraaHome(), 'people.json'), [DATA]);
 
-/** A person's window as the shell is told it: the device's first person's by the tag they always had (0704). */
+/** A person's window as the shell is told it: the device's first person's by the tag they always had (0705). */
 const windowOf = (folder: string) => personWindow(folder, PEOPLE ? PEOPLE.isFirst(folder) : folder === FIRST);
 
 /**
@@ -174,7 +174,7 @@ function holdData(): Promise<void> {
  */
 async function hubFor(person: PersonStart): Promise<DeviceHubFor> {
   await holdData();
-  // Each person's preferences and list in their own folder of the app's data (0704; the app's own preferences.json, the
+  // Each person's preferences and list in their own folder of the app's data (0705; the app's own preferences.json, the
   // device's), but where one person is given (KURAA_PERSON); their workspaces in a folder by their name beside the first
   // person's (0402).
   const first = person.first === true;

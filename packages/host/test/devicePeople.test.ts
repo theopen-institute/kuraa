@@ -1,4 +1,4 @@
-// The people on a device (0402, step 1): kept by folder, the first one too once the app starts (0704); signed out as on a
+// The people on a device (0402, step 1): kept by folder, the first one too once the app starts (0705); signed out as on a
 // first run; one hub at a time, the signed-in person's, switched in place on the same address.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -180,13 +180,13 @@ describe('the people on a device', () => {
     mkdirSync(root, { recursive: true });
     writeFileSync(join(root, 'people.json'), JSON.stringify({ v: 1, signedIn: '../x', people: [{ folder: '../x' }, { folder: '0123456789abcdef', added: 5 }, { folder: '0123456789abcdef' }] }));
     const people = new DevicePeople(join(root, 'people.json'));
-    // Since 0704 a record need not list the first person in the device's folder: whoever it lists that is sound.
+    // Since 0705 a record need not list the first person in the device's folder: whoever it lists that is sound.
     expect(people.read()).toEqual({ v: 1, signedIn: '0123456789abcdef', people: [{ folder: '0123456789abcdef', added: 5 }] });
     writeFileSync(join(root, 'people.json'), 'not json');
     expect(people.signedIn()).toBe(FIRST);
   });
 
-  it('moves the first person into a folder of their own as the app starts, once, the device’s own left where it is (0704)', async () => {
+  it('moves the first person into a folder of their own as the app starts, once, the device’s own left where it is (0705)', async () => {
     const base = temp();
     const root = join(base, 'kuraa');
     const data = join(base, 'data');
@@ -262,7 +262,7 @@ describe('the people on a device', () => {
     expect(readdirSync(join(base, 'kuraa', 'people'))).toEqual([]);
   });
 
-  it('finds “the” person, where a process keeps one, by who is signed in (0704)', () => {
+  it('finds “the” person, where a process keeps one, by who is signed in (0705)', () => {
     const home = temp();
     const before = process.env.HOME;
     process.env.HOME = home;
@@ -279,7 +279,7 @@ describe('the people on a device', () => {
       expect(homePersonFile()).toBe(join(kuraa, 'person.json'));
       writeFileSync(join(kuraa, 'people', '0123456789abcdef', 'person.json'), '{}');
       expect(homePersonFile()).toBe(join(kuraa, 'people', '0123456789abcdef', 'person.json'));
-      // A list from before 0704, the first person signed in: the device's folder.
+      // A list from before 0705, the first person signed in: the device's folder.
       writeFileSync(join(kuraa, 'people.json'), JSON.stringify({ v: 1, signedIn: '', people: [{ folder: '', added: 0 }] }));
       expect(homePersonFile()).toBe(join(kuraa, 'person.json'));
     } finally {
@@ -318,7 +318,7 @@ describe('one hub on a device', () => {
     });
     try {
       const first = await device.ensure();
-      // The first person given a folder of their own as the device started (0704): theirs alone, nothing of theirs left in the device's.
+      // The first person given a folder of their own as the device started (0705): theirs alone, nothing of theirs left in the device's.
       const adaF = people.signedIn();
       expect(adaF).toMatch(/^[0-9a-f]{16}$/);
       expect(existsSync(join(root, 'person.json'))).toBe(false);
@@ -394,7 +394,7 @@ describe('one hub on a device', () => {
       // Its history beside it (0700), to go with it.
       const history = (await pointerOf(made.workspace.path))!;
       expect(existsSync(history)).toBe(true);
-      // In her own folder (0704), not among everyone's.
+      // In her own folder (0705), not among everyone's.
       expect(history.startsWith(join(root, 'people', adaF, 'repositories'))).toBe(true);
       expect(((await (await api('/hub/api/people')).json()) as { outOfSight: boolean }).outOfSight).toBe(false);
 
@@ -880,7 +880,7 @@ describe('the device’s services by person (0479, step 3)', () => {
         const r = await api(url, `/hub/api/people/whose?${q}`);
         return r.status === 404 ? null : ((await r.json()) as unknown);
       };
-      // By whose it says it is: this window's person's, as the system was told (`first`: 0704, the device's first person's word kept), or Grace's.
+      // By whose it says it is: this window's person's, as the system was told (`first`: 0705, the device's first person's word kept), or Grace's.
       expect(await whose(ada.url, 'person=first&workspace=diary')).toEqual({ mine: true });
       expect(await whose(ada.url, `person=${grace}`)).toEqual({ folder: grace, name: 'Grace' });
       expect(await whose(g.url, `person=${grace}`)).toEqual({ mine: true });

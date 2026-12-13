@@ -34,7 +34,7 @@ test('signs out of the device, and back in by choosing yourself', async ({ page 
   });
   try {
     const hub = await device.ensure();
-    // Ada given a folder of her own as the device started (0704).
+    // Ada given a folder of her own as the device started (0705).
     const adaF = people.signedIn();
     await page.goto(`${hub.url}/?token=tok&name=Ada`);
     await expect(page.getByTestId('no-workspace')).toBeVisible();
@@ -97,7 +97,7 @@ test('deletes your keys as you sign out, warned, and signs you back in only as y
   });
   try {
     const hub = await device.ensure();
-    // Ada given a folder of her own as the device started (0704).
+    // Ada given a folder of her own as the device started (0705).
     const adaF = people.signedIn();
     await page.goto(`${hub.url}/?token=tok&name=Ada`);
     await expect(page.getByTestId('no-workspace')).toBeVisible();

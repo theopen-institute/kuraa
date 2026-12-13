@@ -93,7 +93,7 @@ Anyone using the computer's login can open everyone's windows and folders: a pas
 left for later. Each person's identity, keys, settings, list of workspaces and their workspaces' histories are kept in a
 folder of their own (`~/.kuraa/people/<folder>/`, and the same in the app's data), the first person's too, so that
 signing out with their workspaces removed, or forgetting someone, takes everything of theirs with them
-([0704](../decisions/0704-every-person-in-a-folder-of-their-own.md)). Notifications, search results and links open in their person's window. On a phone, which has no Accounts
+([0705](../decisions/0705-every-person-in-a-folder-of-their-own.md)). Notifications, search results and links open in their person's window. On a phone, which has no Accounts
 menu, nothing offers to switch between people signed in at once or to sign in someone beside you (0690): signing out
 in Settings › You, and choosing someone at the welcome, is the way to another person.
 

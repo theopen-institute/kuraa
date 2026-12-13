@@ -27,7 +27,7 @@ export interface PeopleOnHub {
   /** Whose hub it is: their folder. */
   folder: string;
   /**
-   * The device's first person (0704): known as FIRST where their folder's name is not (their page's storage, 0173; what
+   * The device's first person (0705): known as FIRST where their folder's name is not (their page's storage, 0173; what
    * the system's search is given, 0629), as before they had a folder of their own.
    */
   first?: boolean;
@@ -100,7 +100,7 @@ export interface PersonStart {
   file: string;
   /** Their own data in the app's data folder (`DevicePeople.dataOf`). */
   data: string;
-  /** The device's first person (0704; PeopleOnHub.first): their workspaces' folder named as it always was, with no name in it. */
+  /** The device's first person (0705; PeopleOnHub.first): their workspaces' folder named as it always was, with no name in it. */
   first?: boolean;
   /**
    * What their folders are called by, as it is now: their name, where their folder has an identity; else its folder's
@@ -487,7 +487,7 @@ export class DeviceHub {
       this.running = await this.o.start({ folder: FIRST, file: personFile(), data: this.o.data, first: true, label: () => '' });
       return this.running;
     }
-    // The first person given a folder of their own where they were still the device's folder (0704), before anything of
+    // The first person given a folder of their own where they were still the device's folder (0705), before anything of
     // theirs is read; a move cut short gone on with. Not moved, they are started where they are.
     const settled = await people.settle().catch((e: Error) => (this.o.log(`could not give the first person a folder of their own: ${e.message}`), null));
     if (settled) this.o.log(`the first person's files are in a folder of their own: people/${settled}`);
@@ -533,7 +533,7 @@ export class DeviceHub {
   /** Whose a link, result or notification is, asked by the hub of `asking` (PeopleOnHub.whose). */
   private async whose(asking: string, o: { workspace?: string; person?: string }): Promise<'mine' | { folder: string; name: string | null } | null> {
     const people = this.o.people!;
-    // The device's first person's word is theirs from before they had a folder of their own (0704).
+    // The device's first person's word is theirs from before they had a folder of their own (0705).
     const tag = (f: string) => personTag(people.isFirst(f) ? FIRST : f);
     if (o.person !== undefined && o.person === tag(asking)) return 'mine';
     const window = people.signedIn();

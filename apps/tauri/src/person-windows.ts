@@ -9,7 +9,7 @@ export const PERSON_WINDOW = 'person-';
 
 /**
  * Someone kept on this computer as the shell is told them: their folder, tag and window; `first`, the device's first
- * person, by the tag they had before they had a folder of their own (0704: `first`), which their hub's notifications say.
+ * person, by the tag they had before they had a folder of their own (0705: `first`), which their hub's notifications say.
  */
 export function personWindow(folder: string, first = false): { folder: string; tag: string; window: string } {
   const tag = personTag(first ? '' : folder);

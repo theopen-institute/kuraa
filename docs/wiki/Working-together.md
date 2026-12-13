@@ -292,7 +292,7 @@ device ([0702](../decisions/0702-one-holder-and-devices.md)), and each computer 
 from before this is not taken by the others. On a computer several people use, each person's identity, keys, settings and
 workspaces' histories are in a folder of their own, `~/.kuraa/people/<folder>/`, the first person's too (moved there once
 as the app starts), and `~/.kuraa` itself holds only the computer's own: who is kept on it, and what the network keeps
-([0704](../decisions/0704-every-person-in-a-folder-of-their-own.md)). `~/.kuraa` is opened by you alone: a host makes it so as it starts, on a Mac and Linux
+([0705](../decisions/0705-every-person-in-a-folder-of-their-own.md)). `~/.kuraa` is opened by you alone: a host makes it so as it starts, on a Mac and Linux
 ([0579](../decisions/0579-your-folder-opened-by-you-alone.md)). Adding a device of yours takes them to it. The desktop app and `pnpm
 host` keep it, one process at a time; another started meanwhile reads it as that one keeps it, changing nothing, until it
 can take it ([0582](../decisions/0582-pnpm-dev-reads-your-settings.md)). `pnpm dev` only ever reads it, so your

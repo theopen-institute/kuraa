@@ -33,7 +33,7 @@ test('someone new is asked who they are, never taking a name their window’s br
   });
   try {
     await device.ensure();
-    // Ada given a folder of her own as the device started (0704).
+    // Ada given a folder of her own as the device started (0705).
     const adaF = people.signedIn();
     // Accounts › New Window As › Someone New: a folder of their own, their hub started for its welcome.
     const { folder, hub } = await device.signInNew();

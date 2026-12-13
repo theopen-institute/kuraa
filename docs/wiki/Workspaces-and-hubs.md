@@ -27,7 +27,7 @@ on the same disk, in its person's folder: in `~/.kuraa/people/<folder>/repositor
 `~/.kuraa` is to the computer's own, as a disk is shared by every account that mounts it), the folder holding a small
 `.git` file that points to it. Workspaces made before then are moved over as they open, and so are histories kept
 where everyone's were before each person had their own (`~/.kuraa/repositories`), unless another Kuraa on the computer
-has them open ([0704](../decisions/0704-every-person-in-a-folder-of-their-own.md)); a repository someone keeps themselves (one whose
+has them open ([0705](../decisions/0705-every-person-in-a-folder-of-their-own.md)); a repository someone keeps themselves (one whose
 first commit is not Kuraa's) is left as it is. A folder zipped or sent carries its files, not its history, keys or who
 is in it. A folder moved by hand is followed when it is next opened (on a Mac, a bookmark finds it after a move or a
 rename on its disk); one that cannot be found asks *Where did it go?*, with **Find it…** or **Take it off the list**

@@ -5,7 +5,7 @@ area: people
 # 0402 · Signing out of a device, and several people on one
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0479](0479-several-people-signed-in-at-once.md), [0637](0637-someone-new-starts-afresh.md) and [0704](0704-every-person-in-a-folder-of-their-own.md).
+> Changed by [0433](0433-your-devices-and-a-device-removed-comes-back.md), [0479](0479-several-people-signed-in-at-once.md), [0637](0637-someone-new-starts-afresh.md) and [0705](0705-every-person-in-a-folder-of-their-own.md).
 <!-- /made -->
 
 > Asked by the owner (2026-12-05): a way to sign out of Kuraa on a computer or a phone, so that several people can

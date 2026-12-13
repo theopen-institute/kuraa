@@ -182,7 +182,7 @@ describe('a workspace’s git folder beside its folder (0700)', () => {
     expect(lstatSync(join(code, '.git')).isDirectory()).toBe(true);
   }, 90_000);
 
-  it('moves a history kept where everyone’s were into its person’s folder as its workspace opens (0704)', async () => {
+  it('moves a history kept where everyone’s were into its person’s folder as its workspace opens (0705)', async () => {
     const base = temp();
     const was = process.env.KURAA_PERSON;
     // This device's ~/.kuraa, for where everyone's were.
@@ -196,7 +196,7 @@ describe('a workspace’s git folder beside its folder (0700)', () => {
         running.push(h);
         return h;
       };
-      // Made before 0704: its history among everyone's.
+      // Made before 0705: its history among everyone's.
       let h = await start(shared);
       const made = (await (await call(h, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Shared' }) })).json()) as { workspace: { id: string; path: string } };
       const { id, path: dir } = made.workspace;

@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0402, 0479, 0700]
 ---
-# 0704 · Every person in a folder of their own, their history with them
+# 0705 · Every person in a folder of their own, their history with them
 
 > Changes [0402](0402-signing-out-of-a-device.md) and [0479](0479-several-people-signed-in-at-once.md), where the
 > first person's files were the device's folder itself, and [0700](0700-a-workspaces-history-beside-its-folder.md),

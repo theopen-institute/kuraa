@@ -146,7 +146,7 @@ export class DeviceServices {
 
   /**
    * Whose the documents given to the system's search are: this hub's person's folder (0402, 0479); FIRST for the
-   * device's first person, as before they had a folder of their own (0704).
+   * device's first person, as before they had a folder of their own (0705).
    */
   private get searchOwner(): string {
     const people = this.p.o.people;

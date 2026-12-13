@@ -95,7 +95,7 @@ async function main(): Promise<void> {
   mkdirSync(app, { recursive: true });
   // Your identity and its keys, and what the DHT and relays keep, in the app's folder (person.ts, dht.ts and relay.ts
   // read these): a phone's own, as a computer's are in ~/.kuraa, never among the workspaces the Files app shows.
-  // The people kept on the phone (0402), each in a folder of their own beneath it, the first one's too (0704: moved there
+  // The people kept on the phone (0402), each in a folder of their own beneath it, the first one's too (0705: moved there
   // from the app's folder as the app starts), their own data with them. One given (KURAA_PERSON: the tests) is the only
   // one. What else is in the app's folder is the app's: its log, the workspaces of those signed out, where it measured.
   const root = env.KURAA_WORKSPACES_DIR ?? join(app, 'Workspaces');
@@ -138,7 +138,7 @@ async function main(): Promise<void> {
   const token = env.KURAA_HOST_TOKEN || newHubToken();
   // The workspaces of everyone signed out out of the Files app's sight, and this person's back where they were (0402);
   // everyone's signed in, the window's and those beside it, left in sight (0479).
-  // The device's first person's where they always were (0704: their folder's name new).
+  // The device's first person's where they always were (0705: their folder's name new).
   const awayOf = (folder: string) => join(app, 'away', people?.isFirst(folder) || !folder ? 'first' : folder);
   const inSight = (person: PersonStart) => {
     if (!people) return;

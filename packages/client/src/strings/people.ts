@@ -145,6 +145,7 @@ export const peopleStrings = {
     unsettled: (since: string) => `Changes to who is in this workspace and what they may do have not been settled since ${since}. They still count, but a late change from a device that was offline could still come before them.`,
     unsettledOwner: (since: string) => `Changes to who is in this workspace and what they may do have not been settled since ${since}. If the devices that settle them are gone for good, begin settling again from here.`,
     unsettledHelp: 'Changes to who is in a workspace and what they may do are put in one order that every device agrees on, and settled once most of the devices that settle them have it (servers, or else the owner’s devices). Once settled, a late change from a device that was offline can no longer come before them. Beginning again makes your devices the ones that settle, and carries everything over.',
+    settlingHeldBack: 'Kuraa began settling again by itself three times in the last hour, so it holds off now in case something is wrong. If the devices that settled changes are gone for good, begin again from here.',
     settleAgain: 'Begin settling again…',
     settleAgainAsk: 'Begin settling again? Every change so far is carried over, and from now on your devices and the workspace’s servers settle them.',
     settleAgainButton: 'Begin again',

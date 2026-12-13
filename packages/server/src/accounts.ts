@@ -1103,12 +1103,15 @@ export class Accounts {
    * identity held here vouches for the seat's key, as the app does when it approves a browser's code, and for the
    * browser's own key for changes (`present`, 0174) where it made one. `seatFor` says the seat's key for the person.
    */
-  async vouchSeat(account: Account, unlocked: Unlocked, seatFor: (person: string) => Promise<{ key: string; box: string }>, present?: string): Promise<{ vouched: Vouched; you?: unknown; presentProof?: string }> {
+  async vouchSeat(account: Account, unlocked: Unlocked, seatFor: (person: string) => Promise<{ key: string; box: string }>, present?: string, kept?: Vouched | null): Promise<{ vouched: Vouched; you?: unknown; presentProof?: string }> {
     const { key: seat, box } = await seatFor(account.person);
     const secret = unlocked.secret;
-    // As a device, naming the seat's box key (0702), numbered (0713).
-    const n = statementNumber();
-    const vouched: Vouched = { id: account.person, name: account.name, personKey: secret.subarray(32).toString('hex'), events: account.events, proof: crypto.sign(statementMessage(seat, account.person, account.name, box, undefined, undefined, n), secret).toString('hex'), box, n };
+    const personKey = secret.subarray(32).toString('hex');
+    // As a device, naming the seat's box key (0702), numbered (0713): the one it has kept where nothing in it changed, so
+    // signing in again says nothing new in its workspaces.
+    const same = kept?.n !== undefined && kept.id === account.person && kept.name === account.name && kept.personKey === personKey && kept.box === box;
+    const n = same ? kept.n! : statementNumber(kept?.n);
+    const vouched: Vouched = same ? { ...kept, events: account.events } : { id: account.person, name: account.name, personKey, events: account.events, proof: crypto.sign(statementMessage(seat, account.person, account.name, box, undefined, undefined, n), secret).toString('hex'), box, n };
     const presentProof = present && HEX64.test(present) ? crypto.sign(vouchMessage(present, account.person, account.name), secret).toString('hex') : undefined;
     await this.tell(account.email, `A browser signed in to your account on ${this.o.name}`,
       `A browser signed in to ${this.o.name} with your account, to your workspaces there.\n\nIf it was not you, remove the browser from your devices (Settings › You), and tell whoever runs ${this.o.name}.`);

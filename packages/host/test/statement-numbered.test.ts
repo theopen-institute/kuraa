@@ -197,19 +197,23 @@ describe('the binding, numbered by the device (0713)', () => {
     expect((await id.records()).filter((r) => r.kind === 'signs').map((r) => r.n)).toEqual([2]);
   });
 
-  it('is made numbered here, one past its own; a new log is a new binding, signed for (signsWith, nameWriter)', async () => {
+  it('is made numbered here, past its own and no less than now; a new log is a new binding, signed for (signsWith, nameWriter)', async () => {
     const id = repo();
     await id.found();
     const signing = crypto.keyPair();
+    const before = Date.now();
     await id.signsWith(signing);
     const first = (await id.records()).filter((r) => r.kind === 'signs');
-    expect(first.map((r) => r.n)).toEqual([1]);
+    expect(first).toHaveLength(1);
+    expect(first[0]!.n).toBeGreaterThanOrEqual(before);
+    // Nothing changed: no new binding.
     await id.signsWith(signing);
-    expect((await id.records()).filter((r) => r.kind === 'signs').map((r) => r.n)).toEqual([1]);
+    expect((await id.records()).filter((r) => r.kind === 'signs').map((r) => r.n)).toEqual([first[0]!.n]);
     const writer = 'cd'.repeat(32);
     await id.nameWriter(writer, signing);
     const [r] = (await id.records()).filter((x) => x.kind === 'signs');
-    expect(r).toMatchObject({ n: 2, writer, subject: hex(signing) });
+    expect(r).toMatchObject({ writer, subject: hex(signing) });
+    expect(r!.n).toBeGreaterThan(first[0]!.n!);
     expect(r!.proof).not.toBe(first[0]!.proof);
     expect(readRecord(r)).not.toBeNull();
   });

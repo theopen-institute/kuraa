@@ -866,7 +866,8 @@ export class Web {
       const key = await this.o.seats.deviceKey(person);
       const box = await this.o.seats.deviceBox(person);
       const unlocked = await accounts.unlock(account, passkey.id, prf);
-      const got = await accounts.vouchSeat(account, unlocked, async () => ({ key, box }));
+      const had = this.o.seats.byPerson(person);
+      const got = await accounts.vouchSeat(account, unlocked, async () => ({ key, box }), undefined, had ? await this.o.seats.vouched(had.id) : null);
       const seat = await this.o.seats.approve(got.vouched, forSeat(got.you));
       // The seat's keys (0709), opened as the account's are: by the passkey's PRF, or the account's vault key, both of
       // which then wrap the seat's vault key too.

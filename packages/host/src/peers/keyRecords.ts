@@ -94,10 +94,11 @@ export class KeyRecords {
 
   /**
    * This device bound to `key` (0713): with its name and its log (`writer`; else the one it said), numbered one past the
-   * highest of its own held here (`latest`, the highest), signed by the key for this binding alone.
+   * highest of its own held here (`latest`, the highest), and no less than the time now, so a device that lost its records
+   * is not outnumbered by its own older bindings; signed by the key for this binding alone.
    */
   private async bind(self: string, key: KeyPair, name: string | undefined, latest: MemberRecord | undefined, writer = latest?.writer): Promise<void> {
-    const n = (latest?.n ?? 0) + 1;
+    const n = Math.max((latest?.n ?? 0) + 1, Date.now());
     await this.ctx.decide('signs', key.publicKey.toString('hex'), { proof: sign(bindingMessage(self, writer, name, n), key), n, ...(name !== undefined ? { name } : {}), ...(writer ? { writer } : {}) });
   }
 

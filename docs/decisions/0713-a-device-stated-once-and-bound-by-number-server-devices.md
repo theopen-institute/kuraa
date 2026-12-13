@@ -41,7 +41,7 @@ The owner chose (2026-12-13):
      key, the one under its latest key wins, then the higher number; a statement from before carries none and counts
      as 0. Passing an old one on brings nothing back.
    - **The binding**, once a workspace, by the signing key: this workspace's device key, its log in the base, and the
-     device's name, numbered by the device (`n`, one more than the highest it holds of its own). The higher number
+     device's name, numbered by the device (`n`, past the highest it holds of its own, and no less than its time then). The higher number
      wins, then the signature. No proof is reused: a new log or name is a new binding, signed for.
    Protocol 24, the oldest synced with too.
 2. **A seat is a server device, by every name** (4.4): in the code, the words, the records (`seat` in the statement

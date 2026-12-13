@@ -1,11 +1,11 @@
 // The records of people's keys made here (0066, 0072, 0170, 0174, 0454, 0504, 0550, 0578): the key this device's
 // commits are signed with (with its name, and its log in the base), a key held by a server marked, an identity's events
-// put on record and each change in them witnessed, a person's vouch for a key (made here, from another computer, or by
+// put on record, a person's vouch for a key (made here, from another computer, or by
 // a seat's person's present key), what a key is among their devices, and a key's revocation passed on. What each
 // record says, and who takes it, is records.ts's; who is who from them, who.ts's. Part of Identity (identity.ts), which
 // it reaches through KeyRecordsContext.
 import { latestBy } from './recordIndex.js';
-import { sign, heldMessage, signsMessage, vouchMessage, witnessMessage, type MemberRecord, type RecordKind } from './records.js';
+import { sign, heldMessage, signsMessage, vouchMessage, type MemberRecord, type RecordKind } from './records.js';
 import type { Policy } from './policy.js';
 import { eventHash, type KeyEvent } from './kel.js';
 import { identityKeyOf, type Person, type Vouched } from './person.js';
@@ -97,23 +97,6 @@ export class KeyRecords {
       await this.ctx.decide('key-event', e.t === 'icp' ? person0(events) : e.id, { event: e });
     }
     return false;
-  }
-
-  /**
-   * Witness, with this device's signing key, each change in a person's log as this device has it (0454; 0453, H2): what
-   * it made itself, or took first. Where two changes meet at one place, the one more of the person's devices witnessed
-   * is theirs (who.ts, witnessSettle); none said twice.
-   */
-  async witness(person: string, events: KeyEvent[], key: KeyPair): Promise<void> {
-    if (!(await this.ctx.workspace())) return;
-    const signer = key.publicKey.toString('hex');
-    const said = new Set((await this.ctx.records()).filter((r) => r.kind === 'witness' && r.signer === signer).map((r) => r.subject));
-    for (const e of events) {
-      if (e.t === 'icp') continue;
-      const hash = eventHash(e);
-      if (said.has(hash)) continue;
-      await this.ctx.decide('witness', hash, { person, signer, proof: sign(witnessMessage(person, hash), key) });
-    }
   }
 
   /**

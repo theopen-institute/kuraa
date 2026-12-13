@@ -36,7 +36,7 @@ export class PeopleTooMany extends Error {
 }
 
 /** The kinds of record that may change which devices are in the workspace, or out, and who its admins are. */
-export const CHANGES_WHO = new Set<RecordKind>(['policy', 'vouch', 'key-event', 'signs', 'revoke-key', 'remove', 'held', 'witness']);
+export const CHANGES_WHO = new Set<RecordKind>(['policy', 'vouch', 'key-event', 'signs', 'revoke-key', 'remove', 'held']);
 
 
 /** What taking records reaches of the Identity it is part of (identity.ts builds it): each read when asked. */

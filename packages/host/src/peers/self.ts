@@ -210,7 +210,6 @@ export class Self {
     // Approved from another computer (0170): its person's word, as that computer signed it, with this key's own.
     if (vouched) {
       await this.ctx.identity.vouchFrom(vouched, key);
-      await this.ctx.identity.witness(vouched.id, vouched.events, key);
       // A browser signed out (0454): its present key revoked by its own word, kept by the seat, said here.
       const own = (await revokedKeys(revoked)).filter((r) => r.by === r.key);
       if (own.length) {
@@ -243,8 +242,6 @@ export class Self {
         if (!(e instanceof IdentityKeyNeeded)) throw e;
         this.ctx.log('peers: this device’s key is not yet vouched for by your identity, whose key is not kept here');
       });
-      // Its person's log as this device has it, witnessed (0453, H2): what it made or took first, against another at one place.
-      await this.ctx.identity.witness(person.id, person.events, key);
       // Each with the commits this device has: what the key signed among them still counts (its cutoff, 0066).
       const heads = await this.ctx.branchTips();
       // Revocations kept before identities had logs were signed by the identity's first key.

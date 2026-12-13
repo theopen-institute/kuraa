@@ -445,7 +445,18 @@ Each step a worktree and a merge of its own, the wiki's pages (*Working together
    raises it to 17. *A seat signs* (d, fourth part): what a page changes in your settings through a seat is signed by
    the seat's own key, a device of yours, as a computer of yours signs its own, so your computers take it; the seat
    still opens nothing sealed in them, which waits for 0073.
-4. **No witnesses**: written up first, then removed.
+4. **No witnesses**: written up first, then removed. *What they were* (0453 H2, 0454 step 6, 0473 H1, H2, M1, M2): each
+   device of a person's signed a `witness` record for each change in their identity's log it made or took first; where
+   two rotations or two moves met at one place, the one witnessed by more of the keys that were the person's before it
+   (vouched for along the log, not revoked, kept by every change, no server's) was theirs, a key witnessing both counted
+   for neither, and even or none was a dispute. *Why they went*: each review found a way round them (a thief's keys
+   vouched for by a key moved from, a device the thief's recovery kept, a seat's key, a witness counted twice), and with
+   one holder and no copies a fork needs a stolen holder, which a count of the person's own devices cannot tell from
+   the person. *What stands instead*: a recovery outweighs any move (a rotation below one of two moves is the recovery
+   key's word for it); two rotations, or two moves with none below, are a dispute, so the identity is frozen, never
+   taken, until its person recovers; and the holder stops a move it never made. *Removed*: making them (each device's
+   `Self`, `Identity.witness`) and judging by them (`witnessSettle`, the `settle` of `resolve`); a record of before is
+   still read, and kept in a workspace's base as its history is, settling nothing.
 5. **Membership**: H5, H6, H7, M12–M15.
 6. **The low findings**, each as its place is touched; M7 and M16 with them.
 

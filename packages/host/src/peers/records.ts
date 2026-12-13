@@ -273,6 +273,7 @@ const memberRecord = z.discriminatedUnion('kind', [
   anyRecord.extend({ kind: z.literal('revoke-key'), person: hexKey, personKey: identityKey, proof: signature, heads: z.array(commit).max(1000).optional(), policyHeads: policyHeads.optional(), lost: z.literal(true).optional() }),
   anyRecord.extend({ kind: z.literal('key-event'), event: keyEvent }).refine((r) => eventIdentity(r.event) === r.subject),
   // A device's signing key witnessing one change in a person's log (0454; 0453, H2): the event's hash, the identity.
+  // Made by no Kuraa since 0702 and settling nothing: read as what a workspace's history holds, as its base orders it.
   anyRecord.extend({ kind: z.literal('witness'), person: hexKey, signer: hexKey, proof: signature }),
   // Someone's place taken by a new identity of theirs (0686): the removal that took them out, the new identity, and the
   // signing key of whoever recognised it. An older device reads it as no known kind, and only shows no mark.

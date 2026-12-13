@@ -244,10 +244,10 @@ next syncs), and one left unticked is removed. One that has not opened your sett
 once it has been on. Your identity itself is renewed once too: You asks, with **Renew…**, to recover it with your
 recovery key, which gives it a new key and names its backup key ([0702](../decisions/0702-one-holder-and-devices.md)). A device removed as lost or stolen is said so in its revocation, so every
 device of every workspace it was in gives that workspace a new secret, not only the computer it was removed from. If
-the recovery key was used twice (a copy of it stolen), your devices settle which recovery is yours: each says which it
-saw, and the one more of them saw counts, each device only for a recovery that keeps it and no server's seat at all; if
-your identity was moved twice from one place (its key in two hands), the move your recovery key was used after counts,
-and a recovery ends such a dispute ([0473](../decisions/0473-the-second-identity-review.md)). One device keeps your identity
+the recovery key was used twice (a copy of it stolen), neither recovery counts: your identity is frozen, never taken,
+and you go on as a new identity, given your old one's place in each workspace ([0686](../decisions/0686-a-new-identity-takes-a-lost-ones-place.md)); if your identity was moved twice from one place (its key in two hands), the move
+your recovery key was used after counts, and otherwise neither does, until you recover it
+([0702](../decisions/0702-one-holder-and-devices.md)). One device keeps your identity
 ([0454](../decisions/0454-one-place-holds-your-identity.md)): its row among your devices says *keeps your identity*,
 and the others say where it is. **Move your identity…** there takes the three words that **Keep your identity on this
 device…** shows on another of yours, says what that device is called, and once you say so moves it to a key made

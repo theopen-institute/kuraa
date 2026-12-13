@@ -7,7 +7,7 @@ import { policyEntry, type MemberRecord, type RecordKind } from './records.js';
 import { DEVICE_RULES, type Policy } from './policy.js';
 import type { PolicyEntry } from './policyOps.js';
 import { evaluateInOrder, type PolicyContext } from './judging.js';
-import { eventHash, identityId, resolve, resolveAll, revocationCounts, vouchCounts, type IdentityState, type KeyEvent, type Settle } from './kel.js';
+import { resolve, resolveAll, revocationCounts, vouchCounts, type IdentityState, type KeyEvent } from './kel.js';
 import { add, latestBy, latestEach } from './recordIndex.js';
 
 /** A short key for a list of records, for a memo (0099: the signatures joined, kept for each, ran to megabytes). */
@@ -39,50 +39,12 @@ export interface Who {
   keyNames: Map<string, { name: string; seat: string | null }>;
 }
 
-/**
- * Two changes at one place of a person's log, settled by their devices as witnesses (0454; 0453, H2): the one witnessed
- * by more of the signing keys that were theirs before it, a key of the log up to there having vouched for each and
- * none of those keys having revoked it, every one of the changes keeping it, and no server holding it (0473). A key
- * that witnessed both counts for neither; even, or none: a dispute. A thief with the recovery key alone, or one device,
- * cannot outweigh the person's other devices; nor one with a key moved from, whose keys the person's move does not keep,
- * and whose move the person's recovery after their own outweighs (kel.ts, rotatedBelow).
- */
-export function witnessSettle(list: MemberRecord[]): Settle {
-  const witnesses = new Map<string, string[]>();
-  for (const r of list) if (r.kind === 'witness') add(witnesses, r.subject, r.signer!);
-  if (!witnesses.size) return () => null;
-  const vouches = list.filter((r) => r.kind === 'vouch');
-  const revocations = list.filter((r) => r.kind === 'revoke-key');
-  // Keys a server holds (0174: a vouch marked so, or the key's own word) change no one, so settle nothing (0473, M1).
-  const held = new Set([...vouches.filter((v) => v.held).map((v) => v.subject), ...list.filter((r) => r.kind === 'held').map((r) => r.subject)]);
-  return (candidates, chain) => {
-    const icp = chain[0]!;
-    if (icp.t !== 'icp') return null;
-    const id = identityId(icp);
-    const keys = new Set(chain.map((e) => e.key));
-    const theirs = (k: string) => !held.has(k)
-      && vouches.some((v) => v.person === id && v.subject === k && keys.has(v.personKey!))
-      && !revocations.some((x) => x.person === id && x.subject === k && keys.has(x.personKey!));
-    // Each witness only for a change that keeps its key (0473): the change says the key is still the person's. Between
-    // moves, a key every one of them keeps (H1): a key moved from, which a thief may hold too, vouches for keys of their
-    // own as if before the place, and those are in the thief's move's `keep`, never in the person's. Between
-    // rotations, the one it witnessed: a rotation's key is new, so it vouched for nothing before the place.
-    const moves = candidates[0]!.t === 'mov';
-    const kept = (c: (typeof candidates)[number], k: string) => (moves ? candidates.every((x) => x.keep.includes(k)) : c.keep.includes(k));
-    const each = candidates.map((c) => new Set((witnesses.get(eventHash(c)) ?? []).filter((k) => theirs(k) && kept(c, k))));
-    const both = new Set([...each.flatMap((s) => [...s])].filter((k) => each.filter((s) => s.has(k)).length > 1));
-    const counts = each.map((s) => [...s].filter((k) => !both.has(k)).length);
-    const most = Math.max(...counts);
-    return most > 0 && counts.filter((n) => n === most).length === 1 ? candidates[counts.indexOf(most)]! : null;
-  };
-}
-
 /** Each identity's log, as the events on record show it (kel.ts), by ID. */
 export function identitiesOf(list: MemberRecord[]): Map<string, IdentityState> {
   const events = list.filter((r) => r.kind === 'key-event').map((r) => r.event!);
   // Every log at once, each event hashed once (kel.ts, resolveAll); in the order the records name them. Two changes at
-  // one place settled by the person's devices as witnesses (0453, H2).
-  const all = resolveAll(events, witnessSettle(list));
+  // one place are a dispute, but where a recovery follows one of two moves (0702: no witnesses).
+  const all = resolveAll(events);
   const out = new Map<string, IdentityState>();
   for (const id of new Set(list.filter((r) => r.kind === 'key-event').map((r) => r.subject))) {
     const state = all.get(id);
@@ -254,7 +216,7 @@ export function recordsAbout(device: string, list: MemberRecord[]): MemberRecord
 }
 
 /** The records who is who is worked out from, for the policy (with a server's join: its key no person's, 0112). */
-const WHO_KINDS = new Set<RecordKind>(['key-event', 'vouch', 'revoke-key', 'held', 'witness']);
+const WHO_KINDS = new Set<RecordKind>(['key-event', 'vouch', 'revoke-key', 'held']);
 
 /** Who is who for the policy, as `list` (the records before an operation in the order) says; `devices`: from rules 17 on (whoOf). */
 function contextOf(list: MemberRecord[], workspace: string, pin: string, devices: boolean): PolicyContext {

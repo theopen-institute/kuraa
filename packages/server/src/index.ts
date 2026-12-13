@@ -371,7 +371,11 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
         // This server, as each server device's person's Your servers shows it (0539): as its pairing words name it, and their role.
         here: (person) => ({ name: pairedName, key: signing.publicKey.toString('hex'), role: paired.people.roleOf(person) }),
         // An account's person's passkeys are their account's (0713: one store), made below where accounts are on.
-        passkeysOf: async (person) => (accounts ? accounts.passkeyStore(person) : null),
+        // Accounts that cannot be read (their key missing: Accounts says why) stop no one else signing in.
+        passkeysOf: async (person) => (accounts ? accounts.passkeyStore(person).catch((e: Error) => {
+          o.log?.(`server devices: the accounts could not be read for a person's passkeys: ${e.message}`);
+          return null;
+        }) : null),
         log: o.log });
       await serverDevices.start();
       if (!w.behindProxy) {
@@ -417,7 +421,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
         });
         const kept = accounts;
         // Passkeys an account's person's server device kept in its own folder before 0713, joined to the account's, once.
-        await serverDevices.joinPasskeys();
+        await serverDevices.joinPasskeys().catch((e: Error) => o.log?.(`server devices: passkeys not joined to their accounts' (tried again at the next start): ${e.message}`));
         given = new GivenWorkspaces({
           file: join(data, 'given.json'), log: o.log,
           // Those with an account here a workspace is newly given, told by mail (0698), unless they are in it already.

@@ -85,8 +85,9 @@ Every workspace is sealed; no workspace chooses to be kept readable by its serve
 What a workspace does choose is **who reads**, not whether it is sealed: *the owner reads everything* is a rule of the
 workspace's (*Decided*), an audience rule, with nothing different in how anything is sealed or carried.
 
-There is an option of a kind while it comes in: each workspace moves to the rules version that seals when its owner says
-(`rules`), as with every rules version. That is a way of moving, not a mode kept.
+There is an option of a kind while it comes in: each workspace is sealed from when its owner's device marks it so (the
+sealed marker, *Decided*, 15). That is a way of moving, not a mode kept: the code of the way before goes once the owner's
+own workspaces carry the marker.
 
 ## Keys
 
@@ -385,8 +386,8 @@ Each step is a worktree and a merge of its own. Made specific on 2026-12-13, fro
 
 **After 0712.** Steps 2's sealing on a reader's word, 4 and 5 change what every device judges. 0712 keeps one set of
 rules, with no version to move to, and its step 5 takes the old judging away straight after the release that carries
-it: these come after that, so that no rule is written for the old judging too. How they come in is *Not decided*.
-Steps 0 and 1, and the keys and packs of steps 2 and 3, can go before.
+it: these come after that, so that no rule is written for the old judging too (*built*: step 5 is merged). They come
+in by the sealed marker (*Decided*, 15). Steps 0 and 1, and the keys and packs of steps 2 and 3, can go before.
 
 ## Decided
 
@@ -448,6 +449,15 @@ recommendations"*:
 14. **Audiences not sealed from members.** Every device judges the policy, each space's rules among it, and servers read
     it: hiding audiences would mean sealing the policy by space and judging what cannot be seen. Colleagues see who reads
     a space, as now.
+15. **Sealing's rules come in by a marker the owner signs** (the owner, 2026-12-13: *"yes, record the sealed marker"*).
+    0712 keeps one set of rules, with no version to move to, but devices of 0.29 are about, and judge without sealing's
+    rules. So the owner's device marks a workspace sealed by one policy operation (`sealed`), once the build that seals
+    is out; from it on, every device judges that workspace by sealing's rules: an audience widened only on a reader's
+    word, servers carriers, the owner a reader only where an audience names them. A device that does not know the
+    marker is not synced with in a sealed workspace (a protocol of its own, as 0712's start had), so none goes on
+    sending plain git to a carrier. The way before stays only to judge a workspace not yet marked; its code goes once the
+    owner's own workspaces carry the marker, as 0712's step 5 did for the old judging. The other way, a protocol every
+    device must speak at once, would stop every workspace together, and leave its owner no moment to choose.
 
 ## Elsewhere
 
@@ -469,8 +479,4 @@ A plain `git clone` of a carrier gets sealed blobs. A remote helper that opens p
 
 ## Not decided
 
-- **How sealing's rules come in after 0712**, which keeps one set of rules with no version to move to (*Order of work*,
-  *After 0712*). Recommended: the owner's device marks the workspace sealed by a policy operation, from which every
-  device judges by them, the old way's code going once the owner's own workspaces carry it, as 0712's step 5 does; the
-  other way, a protocol every device must speak, would stop every workspace at once.
 - **The keys' own process:** how it is asked, and what it shows before signing (step 4, a record of its own).

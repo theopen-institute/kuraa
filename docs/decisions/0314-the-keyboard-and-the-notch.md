@@ -4,6 +4,10 @@ area: interface
 ---
 # 0314 · The keyboard and the notch
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0715](0715-the-phones-bar-keyboard-and-page.md).
+<!-- /made -->
+
 The next part of [0221](0221-a-host-on-phones.md)'s step 6, after [0312](0312-move-to.md): the page on a phone's screen
 around what covers it. The on-screen keyboard, the notch or Dynamic Island, the rounded corners, and the home
 indicator. [0294](0294-the-page-at-a-phones-width.md) left both open: the page did not ask to be drawn to the screen's

@@ -44,7 +44,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Writing in the editor](#writing-in-the-editor): 60 records, 1 replaced
 - [Formats and files](#formats-and-files): 38 records
 - [Reading and research](#reading-and-research): 53 records
-- [The window](#the-window): 160 records, 3 replaced
+- [The window](#the-window): 161 records, 3 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17 records, 2 replaced
 - [Running code](#running-code): 15 records
 - [Sync, history and backups](#sync-history-and-backups): 83 records, 1 replaced
@@ -119,7 +119,7 @@ The page, typing and Markdown cues, tables, math, links, peeks, undo, and what a
 | [0596](0596-a-links-one-peek.md) | A link's one Peek, shown as the last peek was | done |
 | [0641](0641-a-document-opens-at-the-start-of-its-text.md) | A document opens at the start of its text | done |
 | [0652](0652-a-space-typed-at-a-lines-end-is-seen.md) | A space typed at a line's end is seen | done |
-| [0653](0653-typed-in-as-it-opens.md) | Typed in as it opens | done |
+| [0653](0653-typed-in-as-it-opens.md) | Typed in as it opens | done; changed by [0715](0715-the-phones-bar-keyboard-and-page.md) |
 | [0654](0654-a-link-shown-from-the-device-that-holds-it.md) | A link shown from the device that holds it | done |
 | [0662](0662-formatting-as-you-type-set-otherwise-on-its-page.md) | Formatting as you type set otherwise on its format's page | done |
 | [0671](0671-no-cover-by-chance-from-the-workspace.md) | No cover by chance from the workspace's pictures | done |
@@ -308,7 +308,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0309](0309-a-long-press-for-a-right-click.md) | A long press for a right-click | done |
 | [0310](0310-a-file-named-in-its-row.md) | A file named in its row | done |
 | [0312](0312-move-to.md) | Move to… | done |
-| [0314](0314-the-keyboard-and-the-notch.md) | The keyboard and the notch | done |
+| [0314](0314-the-keyboard-and-the-notch.md) | The keyboard and the notch | done; changed by [0715](0715-the-phones-bar-keyboard-and-page.md) |
 | [0315](0315-a-formatting-bar-on-touch-screens.md) | A formatting bar on touch screens | done; changed by [0396](0396-a-formatting-bar-over-the-text.md), [0549](0549-no-indent-buttons.md) |
 | [0318](0318-a-fingers-targets.md) | A finger's targets | done |
 | [0342](0342-a-long-press-is-one-things.md) | A long press is one thing's, and the drawer swiped | done; changed by [0347](0347-held-then-moved-a-drag.md) |
@@ -400,6 +400,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0685](0685-sections.md) | Sections: folders grouped under headings | done |
 | [0706](0706-the-sidebars-button-beside-the-windows.md) | The sidebar's button beside the window's | done |
 | [0714](0714-a-testers-second-round.md) | A tester's second round | done |
+| [0715](0715-the-phones-bar-keyboard-and-page.md) | The phone's bar, its keyboard, and its page on coming back | done |
 
 ## Rendering, export and publishing
 

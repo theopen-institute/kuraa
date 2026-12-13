@@ -164,6 +164,38 @@ test('the on-screen keyboard (0314): the page fitted to what it leaves seen, its
   await expect.poll(async () => Math.round((await page.locator('#root').boundingBox())!.height)).toBe(height);
 });
 
+test('the keyboard where the app says it rests (0715): taken over a visual viewport WebKit left partway, the formatting bar on its top; hidden, the page whole', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const path = `keys-told-${id}.md`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: 'Harbour lights.\n' }) })).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
+  await page.getByTestId('show-navigation').tap();
+  await page.getByTestId(`file:${path}`).tap();
+  const editor = page.getByTestId('editor');
+  await editor.locator('p', { hasText: 'Harbour' }).tap();
+  const bar = page.getByTestId('format-bar');
+  await expect(bar).toBeVisible();
+  const height = await page.evaluate(() => innerHeight);
+  const barFoot = async () => Math.round(((b) => b.y + b.height)((await bar.boundingBox())!));
+
+  // The visual viewport left as the keyboard was on its way (200 covered), its row of suggestions shown after it: the
+  // app says where it came to rest (336 covered), and the bar is on its top, not under it.
+  await page.evaluate(() => {
+    const view = window.visualViewport!;
+    Object.defineProperty(view, 'height', { configurable: true, get: () => innerHeight - 200 });
+    view.dispatchEvent(new Event('resize'));
+  });
+  await expect.poll(barFoot).toBe(height - 200);
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('kuraa-keyboard', { detail: { covered: 336 } })));
+  await expect.poll(barFoot).toBe(height - 336);
+  await expect.poll(async () => Math.round((await page.locator('#root').boundingBox())!.height)).toBe(height - 336);
+
+  // Hidden, as the app says: the page whole again, whatever the visual viewport was left saying.
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('kuraa-keyboard', { detail: { covered: 0 } })));
+  await expect(page.locator('html')).not.toHaveClass(/\bkeyboard\b/);
+  await expect.poll(async () => Math.round((await page.locator('#root').boundingBox())!.height)).toBe(height);
+});
+
 test('the formatting bar (0315): on a touch screen while the text is edited, what the keys do a tap away; the keyboard put away, gone, and the drawer\'s button back', async ({ page }) => {
   const id = Date.now().toString(36);
   const path = `bar-${id}.md`;
@@ -261,6 +293,46 @@ async function small(page: Page): Promise<string[]> {
     return [...out];
   });
 }
+
+test('the formatting bar over the preview (0653, 0715): touched while its room connects, the bar at the foot, typed in at once; the live editor keeps it, not after another touch', async ({ page }) => {
+  const id = Date.now().toString(36);
+  const path = `bar-preview-${id}.md`;
+  expect((await api('/api/files', { method: 'POST', body: JSON.stringify({ path, content: 'Shoreline ahead.\n' }) })).status).toBe(201);
+  await page.goto(`/?token=${E2E.token}&name=Toucher&email=t%40example.org`);
+  // The host slow to give the room: held back here until released.
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  await page.route('**/api/rooms?**', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.getByTestId('show-navigation').tap();
+  await page.getByTestId(`file:${path}`).tap();
+  const previewed = page.getByTestId('editor-preview');
+  const bar = page.getByTestId('format-bar');
+  await expect(previewed).toContainText('Shoreline ahead.');
+  // Not touched yet: no bar.
+  await expect(bar).toHaveCount(0);
+
+  // Touched: the bar at the foot, undo greyed (the room's, not there yet); what is typed goes in the preview.
+  await page.getByTestId('editor-preview-text').getByText('Shoreline').tap();
+  await expect(bar).toBeVisible();
+  await expect(bar.getByTestId('format-bar:undo')).toBeDisabled();
+  await page.keyboard.type('Early ');
+  await expect(previewed).toContainText('Early');
+
+  // The room there: the live editor takes the typing over, its bar there without another touch.
+  release();
+  const editor = page.getByTestId('editor');
+  await expect(editor).toBeVisible();
+  await expect(previewed).toHaveCount(0);
+  await expect(editor).toBeFocused();
+  await expect(bar).toBeVisible();
+  await expect(bar.getByTestId('format-bar:undo')).toBeEnabled();
+  await page.keyboard.type('Late ');
+  await expect(editor).toContainText('Early');
+  await expect(editor).toContainText('Late');
+});
 
 test('a finger\'s targets (0318): in the drawer, the document\'s menu, the views and search, and Settings, all 44px either way', async ({ page }) => {
   const id = Date.now().toString(36);

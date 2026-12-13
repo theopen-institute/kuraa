@@ -121,6 +121,19 @@ const previewBar = shallowRef<{ view: EditorView; items: FormatBarItem[] } | nul
  * as the preview goes, never gone between.
  */
 const barView = shallowRef<EditorView | null>(null);
+/**
+ * The preview touched since it last had the focus, and whether it has it (0653 on a touch screen): its bar at the foot,
+ * above the keyboard, as the live editor's is; and, as the live editor takes over typing, its bar there at once.
+ */
+const previewTouched = ref(false);
+const previewFocused = ref(false);
+function previewTouch(e: PointerEvent | TouchEvent) {
+  if (!('pointerType' in e) || e.pointerType !== 'mouse') previewTouched.value = true;
+}
+function previewFocus(on: boolean) {
+  previewFocused.value = on;
+  if (!on) previewTouched.value = false;
+}
 /** Goes up with every transaction in the preview: what is on in the bar, asked again. */
 const previewTick = ref(0);
 /** How typing goes for this person in the preview, as in the live editor (smart punctuation). */
@@ -771,8 +784,12 @@ function open(place: Place | null = null, held: (() => HeldKey[]) | null = null)
     if (typingAt) {
       if (scroller.value) scroller.value.scrollTop = typedScroll;
       placeCursor(pmView, typingAt);
+      // Typed in on a touch screen, the keyboard is up: the live editor's bar there at once, not after another touch.
+      touchedText.value = previewTouched.value;
       pmView.focus();
     }
+    previewTouched.value = false;
+    previewFocused.value = false;
     if (held) typeHeld(pmView, held());
     // Open: told to the shell, which gives it what it held for it (a match, its first conflict, the start of its text).
     revealAsked = false;
@@ -1126,6 +1143,17 @@ const barShown = computed(() => {
   if (props.embedded && !paneFoot.value) return false;
   return coarse.value && touchedText.value && !!bar.value && !!v && !v.isDestroyed && !readOnly.value && !showSource.value && v.hasFocus();
 });
+/**
+ * The bar at the foot over the preview (0653, on a touch screen): while the room connects and the preview, touched, is
+ * typed in, its format's buttons working on what is typed there, undo and redo greyed (the room's, not there yet).
+ */
+const previewFootBar = computed(() => {
+  void focusTick.value;
+  const p = previewBar.value;
+  if (props.embedded && !paneFoot.value) return null;
+  const on = coarse.value && previewTouched.value && previewFocused.value && loading.value && preview.value !== null && previewEditable.value && !readOnly.value;
+  return on && p && p.items.length > 0 && !p.view.isDestroyed ? p : null;
+});
 
 // The formatting bar over the text, on a computer (0396): while the person has it shown, where the document may be
 // changed, in the rich view, for a format that gives buttons (a source file gives none). In the pane's top band, over
@@ -1350,7 +1378,7 @@ watch([() => showSource.value, view], ([showSource, v], _prev, onCleanup) => {
   <div :class="['editor-pane', { 'editor-embedded': embedded }]">
     <ErrorBanner v-if="error" :explained="ctx.explain(error)" :lead="S.editor.couldNotOpen(name)" :details-label="S.common.details" />
     <div v-if="loading && !error && preview === null && slow" class="editor-loading">{{ S.editor.opening(name) }}</div>
-    <div v-if="loading && !error && preview !== null" ref="previewScroller" :class="['editor-scroll', 'editor-preview', { 'editor-preview-typed': previewEditable, 'editor-under-bar': topBarShown }]" aria-busy="true" data-testid="editor-preview">
+    <div v-if="loading && !error && preview !== null" ref="previewScroller" :class="['editor-scroll', 'editor-preview', { 'editor-preview-typed': previewEditable, 'editor-under-bar': topBarShown }]" aria-busy="true" data-testid="editor-preview" @touchstart.passive="previewTouch" @pointerdown="previewTouch" @focusin="previewFocus(true)" @focusout="previewFocus(false)">
       <ReadOnlyDoc ref="previewDoc" :text="preview" :type="frame.type" :path="frame.path" :format-editor="formatEditor" :blocks="ctx.service(KURAA_BLOCKS)" :questions="questions" :editable="previewEditable" :typing="previewTyping" @drawn="previewDrawn" @changed="previewTick++" />
     </div>
     <!-- Features' parts of the line under the title (0375), in the element the format's editor puts there. -->
@@ -1405,6 +1433,9 @@ watch([() => showSource.value, view], ([showSource, v], _prev, onCleanup) => {
     <div v-if="showSource && view" ref="sourceMount" class="editor-source" />
     <Teleport v-if="topBarShown && barNow && barPlace" :to="barPlace">
       <FormatBar :view="barNow.view" :items="barNow.items" :undo="barNow.undo" :redo="barNow.redo" :tick="tick + previewTick" :key-label="ctx.keyLabel" :fades="barFades" place="top" />
+    </Teleport>
+    <Teleport v-if="!view && previewFootBar" :to="paneFoot ?? 'body'" :disabled="!embedded">
+      <FormatBar :view="previewFootBar.view" :items="previewFootBar.items" :undo="nothingToDo" :redo="nothingToDo" :tick="previewTick" :key-label="ctx.keyLabel" />
     </Teleport>
     <Teleport v-if="barShown && view && bar" :to="paneFoot ?? 'body'" :disabled="!embedded">
       <FormatBar :view="view" :items="bar.items" :undo="bar.undo" :redo="bar.redo" :tick="tick" :key-label="ctx.keyLabel" :actions="selectionBar?.items ?? []" />

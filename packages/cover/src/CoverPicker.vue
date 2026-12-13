@@ -29,8 +29,10 @@ function setCover(fields: Record<string, unknown>) {
   props.surface.close();
 }
 
-// Upload: through the dialog for images, then kept beside the document.
+// Upload: through the dialog for images, then kept beside the document. Its button opens the system's picker, the
+// field itself not shown (the system's own control, its "no file selected", looked out of place on a phone).
 const fileInput = ref<HTMLInputElement | null>(null);
+const fileButton = ref<HTMLButtonElement | null>(null);
 async function uploaded(e: Event) {
   const input = e.target as HTMLInputElement;
   const file = input.files?.[0];
@@ -141,7 +143,7 @@ async function choosePhoto(p: Photo) {
   setCover({ [COVER]: p.image, [COVER_BY]: p.by, [COVER_BY_LINK]: p.byLink });
 }
 
-onMounted(() => fileInput.value?.focus());
+onMounted(() => fileButton.value?.focus());
 </script>
 
 <template>
@@ -156,10 +158,10 @@ onMounted(() => fileInput.value?.focus());
     </div>
 
     <div v-if="tab === 'upload'" class="cover-picker-body">
-      <label class="cover-picker-file">
-        <span>{{ S.picker.chooseFile }}</span>
-        <input ref="fileInput" type="file" accept="image/png,image/jpeg,image/gif,image/webp,image/avif" data-testid="cover-file" @change="uploaded">
-      </label>
+      <div class="cover-picker-file">
+        <button ref="fileButton" type="button" class="primary" data-testid="cover-file-choose" @click="fileInput?.click()">{{ S.picker.chooseFile }}</button>
+        <input ref="fileInput" type="file" hidden accept="image/png,image/jpeg,image/gif,image/webp,image/avif" data-testid="cover-file" @change="uploaded">
+      </div>
     </div>
 
     <div v-else-if="tab === 'workspace'" class="cover-picker-body">

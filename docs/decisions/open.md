@@ -8,12 +8,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-242 not decided and 349 left for later, in 264 records.
+242 not decided and 350 left for later, in 265 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
 - [Reading and research](#reading-and-research): 89
-- [The window](#the-window): 134
+- [The window](#the-window): 135
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 61
@@ -1006,6 +1006,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A section's colour or icon, starting folded for everyone: the file has room for them when they are asked for.
 - Other surfaces drawing headings: a folder's view (corkboard, outline) draws a section as the folder it is, until one of them has a reason to draw headings.
+
+### [0714](0714-a-testers-second-round.md) A tester's second round
+
+*Later* ([Not done here](0714-a-testers-second-round.md#not-done-here)):
+
+- From the same round, each for a change of its own: the phone's formatting bar with the preview (0653's bar is a computer's alone: the phone's waits for the live editor), the keyboard over the bar (the keyboard's…
 
 ## Rendering, export and publishing
 

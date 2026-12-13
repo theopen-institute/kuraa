@@ -44,7 +44,7 @@ const props = defineProps<{
   setSlot: (slot: SlotOffer['slot'], chosen: string | null) => Promise<void>;
 }>();
 /** `you`: Settings › You, where a device removed from another of yours signs in again (0433). */
-const emit = defineEmits<{ remove: []; delete: []; invite: []; permissions: [path: string]; open: [path: string]; you: []; sendCopy: [] }>();
+const emit = defineEmits<{ remove: []; delete: []; invite: []; rejoin: []; permissions: [path: string]; open: [path: string]; you: []; sendCopy: [] }>();
 /** A person's or server's own view, open in the section's place (0111); the rest stays, hidden. */
 const member = ref<Who | null>(null);
 /** A recent removal's own view (0072), by its policy entry, open in the section's place the same way. */
@@ -130,7 +130,7 @@ async function foundAgain() {
       <MemberView v-if="member" :key="`${member.kind}:${member.id}`" :api="api" :who="member" @back="member = null" />
       <RemovalView v-else-if="removal" :key="removal" :api="api" :op="removal" @back="removal = null" @invite="emit('invite')" />
       <div v-show="!member && !removal" class="workspace-main">
-      <DevicesSection :api="api" :hub="hub" :hub-workspace="hubWorkspace ?? null" @invite="emit('invite')" @open="(w) => (member = w)" @removal="(op) => (removal = op)" @you="emit('you')" />
+      <DevicesSection :api="api" :hub="hub" :hub-workspace="hubWorkspace ?? null" @invite="emit('invite')" @rejoin="emit('rejoin')" @open="(w) => (member = w)" @removal="(op) => (removal = op)" @you="emit('you')" />
       <RulesSection :api="api" @permissions="(p) => emit('permissions', p)" @open="(p) => emit('open', p)" />
       <SlotChoices scope="workspace" :offers="slotOffers" :may-choose="mayChooseSlots" :set-slot="setSlot" />
       <!-- A copy to send to someone outside it (0701): its files and settings, never its history. -->

@@ -38,7 +38,8 @@ export interface WorkspaceActionsContext {
   /** The open workspace's file closed and its files forgotten, before another is opened. */
   /** `carry`: the source shown from one of yours taken into the next workspace's panes (0605). */
   leaveWorkspace: (o?: { carry?: boolean }) => void;
-  addingWorkspace: Ref<boolean>;
+  /** Add a workspace… open; or, joining one again from its People (0730), which, by its id on the hub and its name. */
+  addingWorkspace: Ref<boolean | { id: string; name: string }>;
   inviting: Ref<{ syncing: boolean } | null>;
   refreshTree: () => Promise<void>;
   historyKey: Ref<number>;

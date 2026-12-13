@@ -119,7 +119,7 @@ export const peopleStrings = {
       unreachable: 'This computer cannot reach others over the internet now. Devices on the same network, and servers, still sync.',
     },
     tooLarge: 'This workspace’s permission history has grown too large to work out, so this device no longer takes changes to who is in it and what they may do. Everything here can still be edited.',
-    removed: 'This device was removed from the workspace, so it no longer syncs. Everything up to then is still here. To rejoin, ask someone there for a new invite link.',
+    removed: 'This device was removed from the workspace, so it no longer syncs. Everything up to then is still here. To rejoin, ask someone there for a new invite link, then choose Join again.',
     /** Removed from another device of yours (0433): it comes back by signing in again. */
     removedComeBack: 'This device was removed from your workspaces on another of your devices. Everything here is still here. Sign in again to sync.',
     comeBack: 'Sign in again…',
@@ -128,7 +128,9 @@ export const peopleStrings = {
     startAfreshAsk: 'Start afresh with this copy as your own workspace? Everything here stays, and you become its owner. It never syncs with the old workspace again.',
     startAfreshButton: 'Start afresh',
     /** 0712: a workspace made by a Kuraa from before its fresh start, never started. */
-    waiting: 'This workspace was made by an older Kuraa and waits for its owner to begin it again. Ask them for a new invite link.',
+    waiting: 'This workspace was made by an older Kuraa and waits for its owner to begin it again. Ask them for a new invite link, then choose Join again.',
+    /** Beside either (0730): Add a workspace… opened to join this one again by the link they are sent. */
+    rejoin: 'Join again…',
     waitingOwner: 'This workspace was made by an older Kuraa and needs to begin again. Your files and history stay; who is in it and what they may do start from nothing, and you invite the others again.',
     beginAgain: 'Begin again…',
     beginAgainAsk: 'Begin this workspace again? Your files and history stay, and you are its owner. No one else is in it until you invite them again.',

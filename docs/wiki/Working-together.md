@@ -183,7 +183,11 @@ settings, **Leave this workspace…** takes you out (everyone is told, and the f
 [0484](../decisions/0484-your-name-chosen-where-you-export.md)),
 and **Remove this device from this workspace…** stops this computer syncing it (its folder stays, and no
 one is told). Another copy of the workspace on this computer is shown *on this computer*, and never
-blocked from here, as it signs with the same key. A computer removed from its workspace with no way
+blocked from here, as it signs with the same key. A computer removed from its workspace, or one waiting for its owner
+to begin it again, has **Join again…** beside the message in People: the new invite link it is sent goes there, a link
+for that workspace alone. It joins into a new folder, which takes the removed copy's place in the list, the old folder
+left where it is; a link for the workspace begun again goes on in the same folder
+([0730](../decisions/0730-join-again-from-people.md)). A computer removed from its workspace with no way
 back in (blocked, or no one left to invite it) may **Start afresh…**: its copy goes on as a workspace
 of its own, you its owner, its files, history, permissions and private folders as they were
 ([0138](../decisions/0138-a-blocked-computer-starts-afresh.md)). From the command line, `pnpm host

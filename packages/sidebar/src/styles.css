@@ -44,15 +44,13 @@
 .sidebar-bar .sidebar-bar-button { display: grid; place-items: center; flex: none; width: 26px; height: 26px; padding: 0; border: 0; border-radius: var(--r-6); background: none; color: var(--muted); }
 .sidebar-bar .sidebar-bar-button:hover:not(:disabled) { background: var(--selected); color: var(--text); }
 .sidebar-bar .file-icon { width: 15px; height: 15px; margin: 0; color: inherit; }
-/* The button that puts it away (0706; at its foot before, 0565), first on the top line: its icon on the header's 12px
-   line, or on a Mac 88px in, 12px clear of the window's buttons; the core's button that brings it back is drawn in the
-   very same place (WindowRow.vue's, 6px in, or 82px). */
-.sidebar-header .sidebar-hide { display: grid; place-items: center; flex: none; width: 28px; height: 28px; margin-left: -6px; padding: 0; border: 0; border-radius: var(--r-6); background: none; color: var(--muted); }
-@media (hover: hover) { .sidebar-header .sidebar-hide:hover { background: var(--selected); color: var(--text); } }
-.sidebar-header .sidebar-hide:active { background: var(--selected); color: var(--text); }
-.sidebar-header .sidebar-hide .file-icon { width: 16px; height: 16px; margin: 0; color: inherit; }
-/* The name after it, its shade, pressed, clear of the button's. */
-.sidebar-hide + .sidebar-workspace-switcher { margin-left: 0; }
+/* Its foot (0565): the sidebar put away at its right; the core's button that brings it back is at the window's lower
+   left (bottom 6px, left 8px). Settings is in the header's menu (0429), and a gear at its right (0590). */
+.sidebar-foot { flex: none; display: flex; align-items: center; justify-content: flex-end; padding: var(--sp-6) var(--sp-8); }
+.sidebar-foot .sidebar-foot-button { display: grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--r-6); background: none; color: var(--muted); }
+@media (hover: hover) { .sidebar-foot .sidebar-foot-button:hover { background: var(--selected); color: var(--text); } }
+.sidebar-foot .sidebar-foot-button:active { background: var(--selected); color: var(--text); }
+.sidebar-foot .file-icon { width: 16px; height: 16px; margin: 0; color: inherit; }
 /* The top line (0565; the header, 0156): the workspace's name alone, the sidebar's heading, as tall as the window's row
    (44px), its text on the line of the window's buttons and of the page's top band. ＋ and its ▾ are in the bar. */
 .sidebar-header { flex: none; display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-10); box-sizing: border-box; min-height: 45px; padding: var(--sp-8) var(--sp-12); font-size: var(--fs-13); color: var(--text); background: var(--panel); border-bottom: 1px solid var(--border); }
@@ -104,9 +102,9 @@
 .sidebar-files, .sidebar-search-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .sidebar-search-view { padding-top: var(--sp-4); }
 .sidebar-view { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-/* A touch screen (0318): the header's and bar's controls a finger's size, 44px, the search field as tall. */
+/* A touch screen (0318): the header's and foot's controls a finger's size, 44px, the search field as tall. */
 @media (pointer: coarse) {
-  .sidebar-bar .sidebar-bar-button, .sidebar-header .sidebar-hide { width: 44px; height: 44px; }
+  .sidebar-bar .sidebar-bar-button, .sidebar-foot .sidebar-foot-button { width: 44px; height: 44px; }
   .sidebar-bar .sidebar-bar-views { height: 44px; }
   .sidebar-bar .sidebar-new-main, .sidebar-header .sidebar-settings { width: 44px; height: 44px; }
   .sidebar-search { height: 44px; }

@@ -62,7 +62,7 @@ function computer(person: Person, name: string): YouKeeper {
 function serverDevice(person: Person, o: { source?: YouSource | null }) {
   const signing = crypto.keyPair();
   const peers = () => ({
-    bootstrap: testnet.bootstrap as never, signing, person: null, vouched: vouchFor(person, hex(signing), person.name), lan: false, computer: 'server-device:test',
+    bootstrap: testnet.bootstrap as never, signing, person: null, vouched: vouchFor(person, hex(signing), person.name, { box: 'cd'.repeat(32) }), lan: false, computer: 'server-device:test',
   });
   const dir = join(temp('kuraa-you-server-device-'), 'you');
   const keeper = new YouKeeper({

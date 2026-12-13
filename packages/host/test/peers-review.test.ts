@@ -772,8 +772,8 @@ describe('a computer blocked in its own workspace (0138)', () => {
     expect(p.out.keys.size).toBe(0);
     expect(p.spaces.get(space)?.audience).toEqual([ada.id]);
     expect([...p.perms.values()]).toEqual([{ read: [ada.id], write: [ada.id], space }]);
-    // The old policy let go of: every policy record left counts under the new genesis.
-    const policies = (await id.records()).filter((r) => r.kind === 'policy');
+    // The old policy let go of: every policy record left is its genesis, or counts from its start (0712).
+    const policies = (await id.records()).filter((r) => r.kind === 'policy' && r.op?.t !== 'genesis');
     expect(policies.every((r) => p.applied.includes(r.subject))).toBe(true);
   });
 

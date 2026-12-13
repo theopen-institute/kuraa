@@ -38,9 +38,9 @@ export interface Who {
   held: Map<string, string[][]>;
   /**
    * What a person's key is among their devices, where their identity said so in a vouch for it (a browser's present
-   * key: no device signing with it says its name), and the seat it signs in through (its key; null: none said).
+   * key: no device signing with it says its name), and the server device it signs in through (its key; null: none said).
    */
-  keyNames: Map<string, { name: string; seat: string | null }>;
+  keyNames: Map<string, { name: string; server: string | null }>;
   /** The box key a person's identity named for each of their keys (0702: its statement as a device), the latest; where it named one (0708). */
   boxes: Map<string, string>;
 }
@@ -141,7 +141,7 @@ export function whoOf(list: MemberRecord[], ids: Map<string, IdentityState>, dev
     return (all ? latestOf(all) : v).name ?? '';
   };
   const personOf = new Map<string, { key: string; name: string }>();
-  const keyNames = new Map<string, { name: string; seat: string | null }>();
+  const keyNames = new Map<string, { name: string; server: string | null }>();
   const boxes = new Map<string, string>();
   for (const [key, vs] of vouches) {
     if (new Set(vs.map((v) => v.person)).size !== 1) continue;
@@ -156,7 +156,7 @@ export function whoOf(list: MemberRecord[], ids: Map<string, IdentityState>, dev
     const named = v.n !== undefined ? (v.keyName ? [v] : []) : vs.filter((x) => x.keyName);
     if (named.length) {
       const n = latestOf(named);
-      keyNames.set(key, { name: n.keyName!, seat: n.seat ?? null });
+      keyNames.set(key, { name: n.keyName!, server: n.server ?? null });
     }
   }
   const formerly = new Map<string, { key: string; name: string }>();

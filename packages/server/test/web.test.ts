@@ -1,4 +1,4 @@
-// A server's web side (0170): signing in from a browser, to a seat of one's own. Passkeys from a software
+// A server's web side (0170): signing in from a browser, to a server device of one's own. Passkeys from a software
 // authenticator (softAuthenticator.ts), as a browser would answer; the server's own page's origin on every request
 // that changes something, as a browser sends it.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -104,7 +104,7 @@ async function server(data = tmp('data'), more: { accounts?: { mailer: (m: Mail)
   const s = await startServer({
     data, port: 0, peerPort: 0, dhtPort: 0, bootstrap: testnet.bootstrap as never, log,
     // The accounts' key kept beside the data in a test, never in the user's config (0702).
-    web: { domain: 'localhost', behindProxy: true, port, staticDir: webClient(), name: 'Test server', seatTimings: timings, ...more, ...(more.accounts ? { accounts: { ...more.accounts, keyFile: join(data, '..', 'accounts.key') } } : {}) },
+    web: { domain: 'localhost', behindProxy: true, port, staticDir: webClient(), name: 'Test server', serverDeviceTimings: timings, ...more, ...(more.accounts ? { accounts: { ...more.accounts, keyFile: join(data, '..', 'accounts.key') } } : {}) },
   });
   running.push(s);
   return Object.assign(s, { origin: s.web!.origin });
@@ -140,9 +140,9 @@ class Browser {
   }
 }
 
-/** A seat's sessions, changed on the disk by the test: read from it again (they are read once and kept, 0613 2H). */
-function forgetKept(seats: object): void {
-  (seats as { lists: Map<string, unknown> }).lists.clear();
+/** A server device's sessions, changed on the disk by the test: read from it again (they are read once and kept, 0613 2H). */
+function forgetKept(serverDevices: object): void {
+  (serverDevices as { lists: Map<string, unknown> }).lists.clear();
 }
 
 /**
@@ -193,7 +193,7 @@ describe('a server’s web side (0170)', () => {
     expect(await shared.text()).toContain('export const shared');
   });
 
-  it('signs in someone with the Kuraa app, who made the server one of their devices (0702), to a seat holding what they read', async () => {
+  it('signs in someone with the Kuraa app, who made the server one of their devices (0702), to a server device holding what they read', async () => {
     const { h: a, person: ada } = await desktop('Ada');
     const s = await server();
     const w = await joinServer(await a.host.peers!.inviteLink({ hours: 24, once: true, role: 'server' }), s.data);
@@ -212,7 +212,7 @@ describe('a server’s web side (0170)', () => {
     expect(page.headers.get('location')).toBe('/auth/');
     expect((await browser.call('/auth/api/info')).body).toMatchObject({ name: 'Test server', domain: 'localhost', key: s.key, signedIn: false });
 
-    // Cy's app (her host, with her identity here) makes the server one of her devices by its address (0702): its seat's
+    // Cy's app (her host, with her identity here) makes the server one of her devices by its address (0702): its server device's
     // key vouched for as hers, and a link, good once, that makes a passkey in the browser it is opened in.
     process.env.KURAA_PERSON = cyFile;
     const device = await api(c, '/api/person/server/device', { address: s.origin });
@@ -228,9 +228,9 @@ describe('a server’s web side (0170)', () => {
     expect(made.headers.get('set-cookie')).toMatch(/^__Host-kuraa=[0-9a-f]{16}\.[A-Za-z0-9_-]{43}; Path=\/; HttpOnly; Secure; SameSite=Strict/);
     // A link is good once.
     expect((await new Browser(s.origin).call('/auth/api/device', { token })).status).toBe(404);
-    // Her seat's key is hers as a device is (0702): unmarked, not a key a server holds.
-    const seatKey = await s.web!.seats.signingKey(s.web!.seats.byPerson(cy.id)!.id);
-    expect((await s.web!.seats.vouched(s.web!.seats.byPerson(cy.id)!.id))?.held).toBeUndefined();
+    // Her server device's key is hers as a device is (0702): unmarked, not a key a server holds.
+    const serverDeviceKey = await s.web!.serverDevices.signingKey(s.web!.serverDevices.byPerson(cy.id)!.id);
+    expect((await s.web!.serverDevices.vouched(s.web!.serverDevices.byPerson(cy.id)!.id))?.held).toBeUndefined();
 
     // A device of Cy's without her identity's key makes no server hers: the device keeping it does.
     const personKeysNow = await personKeys();
@@ -246,47 +246,47 @@ describe('a server’s web side (0170)', () => {
     expect((await fetch(`${s.origin}/auth/api/approve/maple-guitar-sunset-ocean`)).status).not.toBe(200);
     process.env.KURAA_PERSON = cyFile;
 
-    // Signed in: the app, its page saying who; her seat holds the workspace, copied from the server's, with the plan.
+    // Signed in: the app, its page saying who; her server device holds the workspace, copied from the server's, with the plan.
     const app = await browser.call<string>('/');
     expect(app.status).toBe(200);
-    // With the seat's id (0173): whose storage in the browser the page uses.
-    const seat = /^__Host-kuraa=([0-9a-f]{16})\./.exec(browser.cookie)![1]!;
-    expect(app.body).toContain(`<meta name="kuraa-signed-in" content="{&quot;name&quot;:&quot;Cy&quot;,&quot;server&quot;:&quot;Test server&quot;,&quot;seat&quot;:&quot;${seat}&quot;}" />`);
+    // With the server device's id (0173): whose storage in the browser the page uses.
+    const serverDevice = /^__Host-kuraa=([0-9a-f]{16})\./.exec(browser.cookie)![1]!;
+    expect(app.body).toContain(`<meta name="kuraa-signed-in" content="{&quot;name&quot;:&quot;Cy&quot;,&quot;server&quot;:&quot;Test server&quot;,&quot;serverDevice&quot;:&quot;${serverDevice}&quot;}" />`);
     const list = await until(async () => {
       const r = await browser.call<{ workspaces: { id: string; opening?: boolean }[] }>('/hub/api/workspaces');
       return r.body.workspaces?.length && !r.body.workspaces[0]!.opening ? r.body.workspaces : null;
-    }, 30_000, 'the workspace in Cy’s seat');
+    }, 30_000, 'the workspace in Cy’s server device');
     const tree = await until(async () => {
       const r = await browser.call<{ files: { path: string }[] }>(`/w/${list[0]!.id}/api/tree`);
       return r.body.files?.some((f) => f.path === 'plan.md') ? r.body.files : null;
-    }, 30_000, 'the plan in Cy’s seat');
+    }, 30_000, 'the plan in Cy’s server device');
     expect(tree.map((f) => f.path)).toContain('notes.md');
     // Its keys sealed by her passkey (0709): each file keeps only its public half; the secrets in keys.json, sealed.
-    const seatDir = join(s.data, 'seats', seat);
-    const keyFile = (f: string) => JSON.parse(readFileSync(join(seatDir, f), 'utf8')) as { secretKey?: string; keyStore?: string };
-    expect(keyFile('signing.json')).toMatchObject({ publicKey: seatKey, keyStore: `seat/${seat}/signing/${seatKey}` });
+    const serverDeviceDir = join(s.data, 'server-devices', serverDevice);
+    const keyFile = (f: string) => JSON.parse(readFileSync(join(serverDeviceDir, f), 'utf8')) as { secretKey?: string; keyStore?: string };
+    expect(keyFile('signing.json')).toMatchObject({ publicKey: serverDeviceKey, keyStore: `seat/${serverDevice}/signing/${serverDeviceKey}` });
     expect(keyFile('signing.json').secretKey).toBeUndefined();
     expect(keyFile('box.json').secretKey).toBeUndefined();
-    const devices = readdirSync(join(seatDir, 'devices'));
+    const devices = readdirSync(join(serverDeviceDir, 'devices'));
     expect(devices.length).toBeGreaterThan(0);
     for (const f of devices) expect(keyFile(join('devices', f)).secretKey).toBeUndefined();
-    const sealedKeys = Object.values(JSON.parse(readFileSync(join(seatDir, 'keys.json'), 'utf8')) as Record<string, string>);
+    const sealedKeys = Object.values(JSON.parse(readFileSync(join(serverDeviceDir, 'keys.json'), 'utf8')) as Record<string, string>);
     expect(sealedKeys.length).toBeGreaterThanOrEqual(2 + devices.length);
     expect(sealedKeys.every((v) => v.startsWith('vault1:'))).toBe(true);
     // Stopped, nothing opens it but her: not the server by itself; her session's cookie, which wraps its vault key, does.
-    await s.web!.seats.stop(seat);
-    await expect(s.web!.seats.open(seat)).rejects.toThrow(/sealed/);
+    await s.web!.serverDevices.stop(serverDevice);
+    await expect(s.web!.serverDevices.open(serverDevice)).rejects.toThrow(/sealed/);
     expect((await browser.call('/hub/api/workspaces')).status).toBe(200);
-    // Her seat is one of her computers, to Ada.
-    await until(async () => (await a.host.peers!.status()).devices.some((d) => d.person === 'Cy' && d.name === 'On Test server'), 20_000, 'Cy’s seat, on Ada’s computer');
-    // Her seat's vouch is in the workspace's records, for Ada (or anyone in it) to read.
+    // Her server device is one of her computers, to Ada.
+    await until(async () => (await a.host.peers!.status()).devices.some((d) => d.person === 'Cy' && d.name === 'On Test server'), 20_000, 'Cy’s server device, on Ada’s computer');
+    // Her server device's vouch is in the workspace's records, for Ada (or anyone in it) to read.
     const records = await a.host.peers!.node.identity.records();
-    expect(records.find((r) => r.kind === 'vouch' && r.person === cy.id && r.subject === seatKey)).toBeTruthy();
-    // No owner's features in a seat; no workspace made there.
+    expect(records.find((r) => r.kind === 'vouch' && r.person === cy.id && r.subject === serverDeviceKey)).toBeTruthy();
+    // No owner's features in a server device; no workspace made there.
     expect((await browser.call('/hub/api/settings')).status).toBe(403);
     expect((await browser.call('/hub/api/workspaces', { kind: 'new', name: 'Mine' })).status).toBe(403);
 
-    // Her seat is a device of hers (0702), not a key the server holds (0174): it changes who reads what, as her phone would.
+    // Her server device is a device of hers (0702), not a key the server holds (0174): it changes who reads what, as her phone would.
     const wid = list[0]!.id;
     const audience = [ada.id, cy.id].sort();
     const changed = await browser.call(`/w/${wid}/api/audience`, { path: 'notes.md', audience });
@@ -304,7 +304,7 @@ describe('a server’s web side (0170)', () => {
     other.passkeys.credentials.push(...browser.passkeys.credentials);
     const q = await other.call<{ ask: string; options: never }>('/auth/api/signin', {});
     expect((await other.call('/auth/api/signin/finish', { ask: q.body.ask, response: other.passkeys.get(q.body.options, s.origin) })).status).toBe(200);
-    expect((await other.call<{ name: string; sessions: number }>('/auth/api/me')).body).toMatchObject({ name: 'Cy', sessions: 2, seat, shared: false });
+    expect((await other.call<{ name: string; sessions: number }>('/auth/api/me')).body).toMatchObject({ name: 'Cy', sessions: 2, serverDevice, shared: false });
 
     // A shared computer (0173): its cookie the browser's to let go of as it closes, its page saying nothing is kept.
     const kiosk = new Browser(s.origin);
@@ -313,8 +313,8 @@ describe('a server’s web side (0170)', () => {
     const kin = await kiosk.call('/auth/api/signin/finish', { ask: k.body.ask, response: kiosk.passkeys.get(k.body.options, s.origin), shared: true });
     expect(kin.status).toBe(200);
     expect(kin.headers.get('set-cookie')).toMatch(/SameSite=Strict$/);
-    expect((await kiosk.call<string>('/')).body).toContain(`&quot;seat&quot;:&quot;${seat}&quot;,&quot;shared&quot;:true}`);
-    expect((await kiosk.call('/auth/api/me')).body).toMatchObject({ seat, shared: true });
+    expect((await kiosk.call<string>('/')).body).toContain(`&quot;serverDevice&quot;:&quot;${serverDevice}&quot;,&quot;shared&quot;:true}`);
+    expect((await kiosk.call('/auth/api/me')).body).toMatchObject({ serverDevice, shared: true });
     // Nothing that would outlast a shared computer's visit, or change her keys, from it: whoever comes to it next while
     // it is signed in cannot add a passkey, nor remove hers.
     const cyPasskey = browser.passkeys.credentials[0]!.id.toString('base64url');
@@ -324,7 +324,7 @@ describe('a server’s web side (0170)', () => {
       await kiosk.call<{ error: string }>('/auth/api/passkeys/finish', { ask: 'x', response: {} }),
       await kiosk.call<{ error: string }>(`/auth/api/passkeys/${cyPasskey}`, undefined, { method: 'DELETE' }),
     ]) expect([r.status, r.body.error]).toEqual([403, expect.stringContaining('shared computer')]);
-    expect(await s.web!.seats.passkeys(seat)).toHaveLength(1);
+    expect(await s.web!.serverDevices.passkeys(serverDevice)).toHaveLength(1);
     // Signing out everywhere else: the first browser is out, and the WebSockets its page had open closed (a cookie
     // taken, with a document open, edited on); this browser's own stay open.
     const browserFeed = await feed(browser, wid);
@@ -337,10 +337,10 @@ describe('a server’s web side (0170)', () => {
 
     // Some minutes after she last used her passkey, a passkey is neither added nor removed, nor a browser approved, until
     // she uses it again: a page left open, or its cookie taken, is not her.
-    const sessionsFile = join(s.data, 'seats', seat, 'sessions.json');
+    const sessionsFile = join(s.data, 'server-devices', serverDevice, 'sessions.json');
     const sessions = JSON.parse(readFileSync(sessionsFile, 'utf8')) as { verified?: number }[];
     writeFileSync(sessionsFile, JSON.stringify(sessions.map((x) => ({ ...x, verified: Date.now() - 6 * 60_000 }))));
-    forgetKept(s.web!.seats);
+    forgetKept(s.web!.serverDevices);
     expect((await other.call('/auth/api/me')).body).toMatchObject({ confirmed: false });
     for (const r of [
       await other.call<{ error: string; confirm: boolean }>('/auth/api/passkeys', {}),
@@ -368,16 +368,16 @@ describe('a server’s web side (0170)', () => {
     expect(otherFeed.open()).toBe(true);
     expect((await other.call<{ passkeys: unknown[] }>('/auth/api/me')).body.passkeys).toHaveLength(1);
 
-    // Removed by Cy, from her app (Remove… beside it in Settings › You, 0433): its key revoked, the seat is removed and
+    // Removed by Cy, from her app (Remove… beside it in Settings › You, 0433): its key revoked, the server device is removed and
     // signed out, as one blocked is (0453, M1), not left signed in with its copies.
     process.env.KURAA_PERSON = cyFile;
-    expect((await api(c, '/api/person/revoke', { key: seatKey })).status).toBe(200);
+    expect((await api(c, '/api/person/revoke', { key: serverDeviceKey })).status).toBe(200);
     await until(async () => {
-      await s.web!.seats.sweepNow();
-      return !s.web!.seats.list().length;
-    }, 30_000, 'the removed seat ended');
+      await s.web!.serverDevices.sweepNow();
+      return !s.web!.serverDevices.list().length;
+    }, 30_000, 'the removed server device ended');
     expect((await other.call('/hub/api/workspaces')).status).toBe(401);
-    await until(() => !otherFeed.open(), 20_000, 'the removed seat’s WebSocket closed');
+    await until(() => !otherFeed.open(), 20_000, 'the removed server device’s WebSocket closed');
   }, 240_000);
 
   it('counts against an address only what guesses or costs at signing in: a page asking what the server is, as often as it likes', async () => {
@@ -393,24 +393,24 @@ describe('a server’s web side (0170)', () => {
     expect(asked.at(-1)).toBe(429);
   }, 60_000);
 
-  it('starts a seat again only once it has stopped: never a hub closing handed out, nor two on its folder (0174)', async () => {
+  it('starts a server device again only once it has stopped: never a hub closing handed out, nor two on its folder (0174)', async () => {
     const data = tmp('data');
-    const seatId = 'cd34ef56ab78cd90';
-    const dir = join(data, 'seats', seatId);
+    const serverDeviceId = 'cd34ef56ab78cd90';
+    const dir = join(data, 'server-devices', serverDeviceId);
     mkdirSync(dir, { recursive: true });
     const keys = await personKeys();
     const eve = await keys.createPersonFor('Eve', crypto.keyPair().publicKey.toString('hex'), join(tmp('eve'), 'person.json'));
-    const seatKey = crypto.keyPair();
-    writeFileSync(join(dir, 'signing.json'), JSON.stringify({ publicKey: seatKey.publicKey.toString('hex'), secretKey: seatKey.secretKey.toString('hex') }));
+    const serverDeviceKey = crypto.keyPair();
+    writeFileSync(join(dir, 'signing.json'), JSON.stringify({ publicKey: serverDeviceKey.publicKey.toString('hex'), secretKey: serverDeviceKey.secretKey.toString('hex') }));
     // A server made one of Eve's devices (0702): her identity's word for its key.
-    writeFileSync(join(dir, 'vouch.json'), JSON.stringify(keys.vouchFor(eve, seatKey.publicKey.toString('hex'))));
-    writeFileSync(join(data, 'seats', 'index.json'), JSON.stringify([{ id: seatId, person: eve.id, name: 'Eve', kind: 'vouched', created: Date.now() }]));
-    const seats = (await server(data)).web!.seats;
-    const first = await seats.open(seatId);
+    writeFileSync(join(dir, 'vouch.json'), JSON.stringify(keys.vouchFor(eve, serverDeviceKey.publicKey.toString('hex'))));
+    writeFileSync(join(data, 'server-devices', 'index.json'), JSON.stringify([{ id: serverDeviceId, person: eve.id, name: 'Eve', kind: 'vouched', created: Date.now() }]));
+    const serverDevices = (await server(data)).web!.serverDevices;
+    const first = await serverDevices.open(serverDeviceId);
     // Stopped (a key given to it, as a browser signs in: the request answered without waiting), and asked for at once.
     let stopped = false;
-    void seats.stop(seatId).then(() => (stopped = true));
-    const next = await seats.open(seatId);
+    void serverDevices.stop(serverDeviceId).then(() => (stopped = true));
+    const next = await serverDevices.open(serverDeviceId);
     expect(stopped).toBe(true);
     expect(next).not.toBe(first);
     expect((await fetch(`${next.url}/hub/api/workspaces`, { headers: { authorization: `Bearer ${next.token}` } })).status).toBe(200);
@@ -456,7 +456,7 @@ describe('a server keeping accounts (0611, 0643)', () => {
     expect(signedIn.body).toMatchObject({ state: 'account', name: 'Cy', credential: browser.passkeys.credentials[0]!.id.toString('base64url') });
     expect(mails.at(-1)!.subject).toBe('A browser signed in to your account on Test server');
     expect((await browser.call('/')).status).toBe(200);
-    // Signed out, the same passkey signs in to her place as any seat's passkey.
+    // Signed out, the same passkey signs in to her place as any server device's passkey.
     browser.cookie = '';
     const again = await browser.call<{ ask: string; options: never }>('/auth/api/signin', {});
     expect((await browser.call('/auth/api/signin/finish', { ask: again.body.ask, response: browser.passkeys.get(again.body.options, s.origin) })).status).toBe(200);

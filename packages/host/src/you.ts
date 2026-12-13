@@ -50,10 +50,10 @@ export interface YouSettings {
    */
   keyNames?: Record<string, string>;
   /**
-   * Which of your servers each browser signs in through (0533): a browser's present key (0174), by key, and its seat's
+   * Which of your servers each browser signs in through (0533): a browser's present key (0174), by key, and its server device's
    * key there, as the app that approved it saw them; that browser shown within its server's row among your devices.
    */
-  browserSeats?: Record<string, string>;
+  browserServers?: Record<string, string>;
   /**
    * The device keeping your identity (0454), by its signing key: said where your devices are listed, *this device* or
    * *Ada's MacBook*. Written by the app as the identity is made, moved or kept only on one; a word, not a proof.
@@ -127,7 +127,7 @@ function featuresInOf(e: Record<string, Kept>): Record<string, Record<string, Re
 /**
  * A setting as kept: its value, and when it was set (ms since 1970, by the computer that set it); and, since 0673, the
  * key of yours that set it and its signature (`settingsSaidText`), with, where one signature says a whole change (a
- * browser's, through its seat), the hashes of every setting it changed (`batch`).
+ * browser's, through its server device), the hashes of every setting it changed (`batch`).
  */
 export interface Kept {
   value: unknown;
@@ -193,9 +193,9 @@ const COLOR = /^#[0-9a-f]{6}$/i;
 const keyNames = (v: unknown): Record<string, string> | undefined =>
   isObject(v) ? Object.fromEntries(Object.entries(v).filter(([k, n]) => isHexKey(k) && typeof n === 'string' && !!n.trim() && n.length <= 200)) as Record<string, string> : undefined;
 
-/** Browsers and their seats (0533): each a key and a key; the rest passed over. */
-const browserSeats = (v: unknown): Record<string, string> | undefined =>
-  isObject(v) ? Object.fromEntries(Object.entries(v).filter(([k, seat]) => isHexKey(k) && isHexKey(seat))) as Record<string, string> : undefined;
+/** Browsers and their server devices (0533): each a key and a key; the rest passed over. */
+const browserServers = (v: unknown): Record<string, string> | undefined =>
+  isObject(v) ? Object.fromEntries(Object.entries(v).filter(([k, serverDevice]) => isHexKey(k) && isHexKey(serverDevice))) as Record<string, string> : undefined;
 
 /** The workspaces' order (0463): ids, each once, at most 500; the rest passed over. */
 const workspaceOrder = (v: unknown): string[] | undefined =>
@@ -248,7 +248,7 @@ const CHECKS: { [K in Exclude<keyof YouSettings, 'features' | 'featuresIn'>]-?: 
   personFeatures: switched,
   personFeaturesIn: switchedIn,
   keyNames,
-  browserSeats,
+  browserServers,
   identityHolder: (v) => (isHexKey(v) ? v : undefined),
   workspaceOrder,
   formatBar: (v) => (typeof v === 'boolean' ? v : undefined),
@@ -619,7 +619,7 @@ export function changeServers(textOf: string, change: Record<string, string | nu
 /**
  * `settings-signed`: since when your computers sign the sealed settings they write (credentials, servers), said and
  * signed by the computer that said it (`settingsSignedText`). An entry unsigned and dated from then on is no computer of
- * yours' (a seat's, or a Kuraa from before), and is not taken. Since when is in the value, not the entry's date, so that
+ * yours' (a server device's, or a Kuraa from before), and is not taken. Since when is in the value, not the entry's date, so that
  * an entry dated far ahead moves nothing.
  */
 const SETTINGS_SIGNED = 'settings-signed';
@@ -639,7 +639,7 @@ export function changeSettingsSigned(textOf: string, said: { since: number; by: 
 
 /**
  * `settings-all-signed` (0673): since when your computers sign every setting they write, as `settings-signed` says it
- * for what they seal (`settingsAllSignedText`). An entry of any other kind unsigned and dated from then on is a seat's,
+ * for what they seal (`settingsAllSignedText`). An entry of any other kind unsigned and dated from then on is a server device's,
  * or a Kuraa's from before, and is not taken.
  */
 export const ALL_SIGNED = 'settings-all-signed';
@@ -694,7 +694,7 @@ export interface StoredKeys {
   boxes: Record<string, { box: string; proof: string }>;
   /**
    * A new key asked for (0660): the keys of the devices removed, when, and where a computer of yours asked it, its
-   * signing key and signature (settingsKeyAnewText); a seat asks unsigned. Done once the key now is said after it.
+   * signing key and signature (settingsKeyAnewText); a server device asks unsigned. Done once the key now is said after it.
    */
   anew: AnewEntry | null;
   /** When `settings-key-anew` is dated, whatever it holds (0 where there is none): a request written again is dated after it. */
@@ -755,7 +755,7 @@ export interface KeysChange {
   current?: { id: string; by: string; at: number; sig: string };
   sealedFor?: Record<string, Required<SealedFor> | null>;
   boxes?: Record<string, { box: string; proof: string } | null>;
-  /** A new key asked for (0660), dated by `at` as it is signed (or, from a seat, unsigned): kept only where that is after what the file has. */
+  /** A new key asked for (0660), dated by `at` as it is signed (or, from a server device, unsigned): kept only where that is after what the file has. */
   anew?: AnewEntry;
 }
 
@@ -822,7 +822,7 @@ export function changeStatements(textOf: string, change: Record<string, unknown>
  * Each personal backup of a workspace is a setting of its own, `backup:<workspace id>/<name>`: its kind (the feature
  * that describes it and its kind there, `sync-git.git`) and its address, or null once it was removed. By the
  * workspace's own id (`kuraa.workspace`), the same on each of your computers, so that each keeps the same backups;
- * apart, so that two computers adding one at once both keep theirs. Not sealed: a seat reads them (0382, 0384). An
+ * apart, so that two computers adding one at once both keep theirs. Not sealed: a server device reads them (0382, 0384). An
  * address never carries a password: its site's token is a credential.
  */
 const BACKUP_PREFIX = 'backup:';
@@ -912,10 +912,10 @@ export function changeBackups(textOf: string, change: readonly BackupChange[], a
 /**
  * A setting's kind, as your computers judge who wrote it (settingsTaken.ts):
  * - `proof`: the settings key's entries and the times your computers sign from, each carrying its own proof, checked
- *   where it is read (settingsKeys.ts, settingsSigned.ts); a seat asks for a new key (0660); a device's statement
+ *   where it is read (settingsKeys.ts, settingsSigned.ts); a server device asks for a new key (0660); a device's statement
  *   (0702), signed by your identity;
  * - `sealed`: a credential or a server, signed in its value by the computer that sealed it (0661);
- * - `held`: a workspace of yours and who holds it (0376), which a seat says of the workspaces it holds (0583);
+ * - `held`: a workspace of yours and who holds it (0376), which a server device says of the workspaces it holds (0583);
  * - `said`: every other, your settings themselves and any kind a newer Kuraa adds: taken only as a key of yours signed it.
  */
 export type SettingKind = 'proof' | 'sealed' | 'held' | 'said';

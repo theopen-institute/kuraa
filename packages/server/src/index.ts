@@ -11,7 +11,7 @@
 // - no code run;
 // - headless: its own port answers only what `kuraa-server join` and `list` ask
 //   (the hub's serverApi); with a web side (0170: web.ts), people in its
-//   workspaces sign in from a browser, each to a seat of their own (seats.ts),
+//   workspaces sign in from a browser, each to a server device of their own (serverDevices.ts),
 //   a computer of theirs on the server;
 // - where it is reached (`server.json`: its address and access code, readable by
 //   whoever runs it alone), for those commands to ask it.
@@ -30,13 +30,13 @@ import { standardFormatManifests, standardFormatServices } from '@kuraa-writer/f
 import { standardLanguages } from '@kuraa-writer/language-en';
 import { nodeFeatures, nodeManifests } from '@kuraa-writer/run-components';
 import { isLoopback, keptKey, lockForProcess, processAlive, serverAdds, startHub, writePrivate, type KeyPair, type PeerOptions, type RunningHub } from '@kuraa-writer/host';
-import { Seats } from './seats.js';
+import { ServerDevices } from './serverDevices.js';
 import { Paired } from './paired.js';
 import { GivenWorkspaces } from './given.js';
 import { ForPeople } from './forPeople.js';
 import type { PeopleShown } from './people.js';
 export type { PeopleShown } from './people.js';
-export { Seats, type SeatEntry, type Passkey, type Session } from './seats.js';
+export { ServerDevices, type ServerDeviceEntry, type Passkey, type Session } from './serverDevices.js';
 export { Web } from './web.js';
 import { fromAcme, fromFiles, type Certificates } from './tls.js';
 import { Web } from './web.js';
@@ -134,13 +134,13 @@ export interface WebSideOptions {
   staging?: boolean;
   /** What the server is called to people (default: the domain). */
   name?: string;
-  /** false: seats keep no personal backups (`--no-seat-backups`; 0382: by default each person's seat may). */
-  seatBackups?: boolean;
+  /** false: server devices keep no personal backups (`--no-device-backups`; 0382: by default each person's server device may). */
+  deviceBackups?: boolean;
   /**
-   * false: seats keep none of their people's credentials (`--no-seat-credentials`; 0385, 0427 §5: by default each
-   * person's seat may keep their devices' pairings, and each feature's credential that says `seat: true`).
+   * false: server devices keep none of their people's credentials (`--no-device-credentials`; 0385, 0427 §5: by default each
+   * person's server device may keep their devices' pairings, and each feature's credential that says `serverDevice: true`).
    */
-  seatCredentials?: boolean;
+  deviceCredentials?: boolean;
   /** The wake relay (0400): the app's push key, where this server is the one that holds it (`--push-key` …). */
   push?: PushOptions;
   /**
@@ -151,9 +151,9 @@ export interface WebSideOptions {
   accounts?: { smtp?: string; mailFrom?: string; domains?: string[]; mailer?: Mailer; /** Only those its owner invites (0642). */ byInvitation?: boolean; /** Their workspaces kept here too (0697). */ keepWorkspaces?: boolean; /** A passcode adds a passkey, for every account (0702). */ emailPasskeys?: boolean; /** Where the key the accounts' keys are sealed with is kept (0702): apart from the data folder. */ keyFile?: string; /** The server's recovery key for them (0709), outside the data folder. */ recoveryKeyFile?: string };
   /** Tests: how pushes are sent, in place of Apple's service. */
   pushSender?: PushSender;
-  /** Tests: how soon a seat stops unused, and its hosts' timings. */
-  seatIdleMs?: number;
-  seatTimings?: Record<string, number>;
+  /** Tests: how soon a server device stops unused, and its hosts' timings. */
+  serverDeviceIdleMs?: number;
+  serverDeviceTimings?: Record<string, number>;
 }
 
 /** Where a web side's pages are, as a browser sees them (0170). */
@@ -165,8 +165,8 @@ export function webOrigin(w: WebSideOptions, port: number): string {
 
 export interface RunningServer {
   hub: RunningHub;
-  /** Its web side, if it has one (0170): where people sign in, and their seats. */
-  web?: { origin: string; url: string; seats: Seats; web: Web };
+  /** Its web side, if it has one (0170): where people sign in, and their server devices. */
+  web?: { origin: string; url: string; serverDevices: ServerDevices; web: Web };
   /** Its signing key, hex: what workspaces know it by. */
   key: string;
   /** Its folder. */
@@ -257,8 +257,8 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     token: o.token,
     // Formats and features to read with; code run for the members' devices only where its operator turned it on (0368).
     // No backup either: backups are a person's, kept in their settings with their credentials (0059, 0115, 0422); a
-    // server has no person, so the hub keeps none here (manageOnline). (A seat is a person's, and keeps theirs: 0382,
-    // seats.ts.)
+    // server has no person, so the hub keeps none here (manageOnline). (A server device is a person's, and keeps theirs: 0382,
+    // serverDevices.ts.)
     hosts: {
       // Kuraa's formats (0634: the host has none of its own), their services and manifests.
       types: standardTypes,
@@ -335,21 +335,21 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     dht: { port: o.dhtPort ?? PEER_PORT, ...(o.serveDht === false ? { ephemeral: true } : {}) },
     join: (link) => hub.hub.join(link),
     keyRevoked: (key) => hub.hub.keyRevoked(key),
-    // Made one of its people's devices (0702): their seat, with a one-time link for a passkey on its web side.
-    devices: () => seats && site ? {
+    // Made one of its people's devices (0702): their server device, with a one-time link for a passkey on its web side.
+    devices: () => serverDevices && site ? {
       may: async (person) => (await hub.hub.workspacesOf(person)).length > 0,
-      keyFor: async (person) => ({ key: await seats!.deviceKey(person), box: await seats!.deviceBox(person) }),
-      make: async (person, vouched, you) => site!.deviceLink(await seats!.makeDevice(person.id, vouched, you)),
+      keyFor: async (person) => ({ key: await serverDevices!.deviceKey(person), box: await serverDevices!.deviceBox(person) }),
+      make: async (person, vouched, you) => site!.deviceLink(await serverDevices!.makeDevice(person.id, vouched, you)),
     } : null,
     release: o.version ?? null,
     log: o.log,
   });
   part.use((req, res, url) => paired.api(req, res, url));
   await paired.start().catch((e: Error) => o.log?.(`pairings: not listening for workspaces handed over (${e.message}); tried again at the next server pair, and server join still works`));
-  // The web side (0170): seats, certificates, then the listener. Not started: the server stops, saying why.
+  // The web side (0170): server devices, certificates, then the listener. Not started: the server stops, saying why.
   let web: RunningServer['web'];
   let certs: Certificates | null = null;
-  let seats: Seats | null = null;
+  let serverDevices: ServerDevices | null = null;
   let site: Web | null = null;
   let relay: PushRelay | null = null;
   let apns: { close(): Promise<void> } | null = null;
@@ -367,11 +367,11 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
       if (w.behindProxy && !isLoopback(host) && !w.trustProxy?.length) throw new Error('Behind a proxy on another computer, name it with --trust-proxy');
       const origin = webOrigin(w, port);
       const name = w.name ?? w.domain;
-      seats = new Seats({ data, server: hub.hub, staticDir: w.staticDir, name, peers: { bootstrap: o.bootstrap, relays: o.relays }, idleMs: w.seatIdleMs, timings: w.seatTimings, backups: w.seatBackups !== false, credentials: w.seatCredentials !== false,
-        // This server, as each seat's person's Your servers shows it (0539): as its pairing words name it, and their role.
+      serverDevices = new ServerDevices({ data, server: hub.hub, staticDir: w.staticDir, name, peers: { bootstrap: o.bootstrap, relays: o.relays }, idleMs: w.serverDeviceIdleMs, timings: w.serverDeviceTimings, backups: w.deviceBackups !== false, credentials: w.deviceCredentials !== false,
+        // This server, as each server device's person's Your servers shows it (0539): as its pairing words name it, and their role.
         here: (person) => ({ name: pairedName, key: signing.publicKey.toString('hex'), role: paired.people.roleOf(person) }),
         log: o.log });
-      await seats.start();
+      await serverDevices.start();
       if (!w.behindProxy) {
         certs = w.tlsCert ? await fromFiles(w.tlsCert, w.tlsKey!, o.log) : await fromAcme({ data, domain: w.domain, httpHost: host, httpPort: w.httpPort ?? 80, origin, email: w.email, staging: w.staging, log: o.log });
       }
@@ -402,16 +402,16 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
         // Its recovery key (0709), outside the data folder: with it, a passcode mailed restores an account; without, it signs in only.
         const recovery = await accountsRecoveryKey(data, a.recoveryKeyFile);
         if (!recovery) o.log?.(`web: accounts have no recovery key here: a passkey added by a passcode mailed signs in only, and every passkey needs a PRF; to let mail restore an account, give --accounts-recovery-key-file (the command “accounts new-recovery-key <file>” makes one), kept outside the data folder and its backups`);
-        const seatsHere = seats;
+        const serverDevicesHere = serverDevices;
         accounts = new Accounts({
           sealKey, sealKeyFile, recoveryKey: recovery?.key ?? null,
-          // A passkey removed from an account, from its person's seat too (0709).
+          // A passkey removed from an account, from its person's server device too (0709).
           passkeyRemoved: async (person, id) => {
-            const seat = seatsHere?.byPerson(person);
-            if (seat && (await seatsHere!.passkeys(seat.id)).some((p) => p.id === id)) await seatsHere!.removePasskey(seat.id, id, { taken: true });
+            const serverDevice = serverDevicesHere?.byPerson(person);
+            if (serverDevice && (await serverDevicesHere!.passkeys(serverDevice.id)).some((p) => p.id === id)) await serverDevicesHere!.removePasskey(serverDevice.id, id, { taken: true });
           },
-          // An account deleted, its seat opened by it no more (0709).
-          accountGone: async (person) => seatsHere?.accountGone(person),
+          // An account deleted, its server device opened by it no more (0709).
+          accountGone: async (person) => serverDevicesHere?.accountGone(person),
           file: join(data, 'accounts.json'), mail: send, serverKey: key, name, origin, domains: a.domains, ...(a.byInvitation ? { byInvitation: true } : {}), ...(a.emailPasskeys ? { emailPasskeys: true } : {}), ...(keepsAt ? { keepsAt } : {}), at, log: o.log,
         });
         const kept = accounts;
@@ -425,17 +425,17 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
         forPeople = new ForPeople({ file: join(data, 'for-people.json'), log: o.log, changed: () => told.changed() });
         o.log?.(`web: accounts are on${a.domains?.length ? `, for addresses at ${a.domains.join(', ')}` : ''}${a.byInvitation ? ', by invitation alone' : ''}${keepsAt ? ', their workspaces kept here too' : ''}: identities kept here, in its control`);
       }
-      site = new Web({ accounts, given, forPeople, push: relay, domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, seats, server: hub.hub, serverKey: key, sign: (m) => crypto.sign(m, signing.secretKey).toString('hex'), listenAt: (await serverAdds()).addKeyPair(signing.secretKey).publicKey.toString('hex'), name, log: o.log });
+      site = new Web({ accounts, given, forPeople, push: relay, domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, serverDevices, server: hub.hub, serverKey: key, sign: (m) => crypto.sign(m, signing.secretKey).toString('hex'), listenAt: (await serverAdds()).addKeyPair(signing.secretKey).publicKey.toString('hex'), name, log: o.log });
       const at = await site.start();
       certs?.onChange((tls) => site!.setTls(tls));
-      web = { origin, url: `${certs ? 'https' : 'http'}://${isLoopback(host) || host === '::' || host === '0.0.0.0' ? 'localhost' : host}:${at.port}`, seats, web: site };
+      web = { origin, url: `${certs ? 'https' : 'http'}://${isLoopback(host) || host === '::' || host === '0.0.0.0' ? 'localhost' : host}:${at.port}`, serverDevices, web: site };
     } catch (e) {
       await site?.close().catch(() => undefined);
       relay?.close();
       await apns?.close().catch(() => undefined);
       mail?.close();
       await certs?.close().catch(() => undefined);
-      await seats?.close().catch(() => undefined);
+      await serverDevices?.close().catch(() => undefined);
       await paired.close().catch(() => undefined);
       await hub.close().catch(() => undefined);
       await unlock();
@@ -457,13 +457,13 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     summary: () => part.summary(),
     close: async () => {
       try {
-        // The web side first: no one signed in, every seat stopped (each its edits written and committed), then the server.
+        // The web side first: no one signed in, every server device stopped (each its edits written and committed), then the server.
         await site?.close().catch(() => undefined);
         relay?.close();
         await apns?.close().catch(() => undefined);
         mail?.close();
         await certs?.close().catch(() => undefined);
-        await seats?.close().catch(() => undefined);
+        await serverDevices?.close().catch(() => undefined);
         await paired.close().catch(() => undefined);
         await hub.close();
       } finally {
@@ -667,7 +667,7 @@ export async function retireServerKey(data = defaultServerData()): Promise<{ id:
 /**
  * Its second step, the server stopped (0112): the old key put aside
  * (keys-retired/), and every workspace's copy and device key deleted, with its
- * seats (0453, L5), so the next start makes a new key and holds nothing; each workspace's owner then
+ * server devices (0453, L5), so the next start makes a new key and holds nothing; each workspace's owner then
  * invites it again. `force`: though its key was not given up first (the old
  * key is then blocked only where an owner blocks it). Returns the workspaces it
  * held, by name.
@@ -691,9 +691,11 @@ export async function startAfresh(data = defaultServerData(), o: { force?: boole
     // The copies first, the key last (0121): stopped halfway, the next start is still the old server, which holds less.
     await rm(join(dir, 'workspaces'), { recursive: true, force: true });
     await rm(join(dir, 'devices'), { recursive: true, force: true });
-    // Its seats too, their keys, sessions and passkeys with them (0453, L5): a server given a new key because its
+    // Its server devices too, their keys, sessions and passkeys with them (0453, L5): a server given a new key because its
     // computer may be in other hands starts with no one signed in. Its owner and admins (people.json, 0456) stay: their
     // identities are no secret, and the first to pair again must not take it.
+    await rm(join(dir, 'server-devices'), { recursive: true, force: true });
+    // And their folder as named before 0713 (a seat's), where the server has not started since to move it.
     await rm(join(dir, 'seats'), { recursive: true, force: true });
     if (key) {
       const aside = join(dir, 'keys-retired');

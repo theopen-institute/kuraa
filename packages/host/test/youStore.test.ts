@@ -343,11 +343,11 @@ describe('your settings’ workspace (0205)', () => {
     expect(r.status).toBe(404);
   });
 
-  // 0661: what is sealed in it, signed by the computer that wrote it; what a seat writes there not taken.
-  it('signs what it seals, signs again what was sealed before, and takes nothing a seat writes after (0661)', async () => {
+  // 0661: what is sealed in it, signed by the computer that wrote it; what a server device writes there not taken.
+  it('signs what it seals, signs again what was sealed before, and takes nothing a server device writes after (0661)', async () => {
     const folder = temp('kuraa-you-person-');
     const ada = await createPerson('Ada', join(folder, 'person.json'));
-    const [mine, seat] = [crypto.keyPair(), crypto.keyPair()];
+    const [mine, serverDevice] = [crypto.keyPair(), crypto.keyPair()];
     const k = new YouKeeper({
       dir: join(temp('kuraa-you-signed-'), 'you'),
       peers: () => ({ bootstrap: testnet.bootstrap as never, signing: mine, person: ada, lan: false }),
@@ -384,20 +384,20 @@ describe('your settings’ workspace (0205)', () => {
     // What it took, kept beside its keys (0673), as your settings are read.
     await k.signAgain();
     expect(existsSync(join(folder, 'settings-taken.json'))).toBe(true);
-    // A seat writes: unsigned, an old value put back, one taken out, one signed by its own key; your name and colour,
-    // as PATCH /hub/api/you on a seat writes them for its page. None taken: what this computer took is (0673: a seat
+    // A server device writes: unsigned, an old value put back, one taken out, one signed by its own key; your name and colour,
+    // as PATCH /hub/api/you on a server device writes them for its page. None taken: what this computer took is (0673: a server device
     // writing over an entry with a later date no longer hides it).
     const later = Date.now() + 60_000;
     write('credential:online/old', 'sealed-before-that', later);
     write('credential:online/now', null, later);
     write(`server:${'ab'.repeat(32)}`, null, later);
-    write('credential:online/theirs', { sealed: 'x', by: seat.publicKey.toString('hex'), sig: crypto.sign(Buffer.from('anything'), seat.secretKey).toString('hex') }, later);
+    write('credential:online/theirs', { sealed: 'x', by: serverDevice.publicKey.toString('hex'), sig: crypto.sign(Buffer.from('anything'), serverDevice.secretKey).toString('hex') }, later);
     write('name', 'Mallory', later);
     write('color', null, later);
     expect(await k.sealed()).toMatchObject({ sealed: { 'online/old': 'sealed-old', 'online/now': 'sealed-now' }, out: [] });
     expect(await k.servers()).toEqual({ ['ab'.repeat(32)]: 'sealed-server' });
     expect(await k.read()).toEqual({ email: 'ada@example.org', name: 'Ada', color: '#30a46c' });
-    // A seat's new entries, unsigned, dated before the time, under names not yet used (0673): neither taken, nor signed
+    // A server device's new entries, unsigned, dated before the time, under names not yet used (0673): neither taken, nor signed
     // again as this computer's.
     write('credential:online/backdated', 'sealed-by-no-one', 1);
     write('nameInFiles', false, 1);

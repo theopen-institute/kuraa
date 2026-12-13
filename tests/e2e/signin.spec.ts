@@ -60,7 +60,7 @@ async function fieldServer() {
   const port = await freePort();
   const server = await startServer({
     data: mkdtempSync(join(tmpdir(), 'kuraa-e2e-server-')), port: 0, peerPort: 0, dhtPort: 0, ...peers,
-    web: { domain: 'localhost', behindProxy: true, port, staticDir: STATIC, name: 'Field server', seatTimings: TIMINGS },
+    web: { domain: 'localhost', behindProxy: true, port, staticDir: STATIC, name: 'Field server', serverDeviceTimings: TIMINGS },
   });
   const origin = server.web!.origin;
   await joinServer(await a.host.peers!.inviteLink({ hours: 1, once: true, role: 'server' }), server.data);
@@ -137,13 +137,13 @@ test('someone with the app makes the server one of her devices, and signs in the
     // No host address or access code to change: the server keeps them.
     await expect(web.getByTestId('settings-connection')).toHaveCount(0);
     await web.keyboard.press('Escape');
-    // What the app keeps in her browser is her seat's (0173): every key and the plan's room, by its id.
-    const seat = JSON.parse((await web.locator('meta[name="kuraa-signed-in"]').getAttribute('content'))!).seat as string;
-    expect(seat).toMatch(/^[0-9a-f]{16}$/);
+    // What the app keeps in her browser is her server device's (0173): every key and the plan's room, by its id.
+    const serverDevice = JSON.parse((await web.locator('meta[name="kuraa-signed-in"]').getAttribute('content'))!).serverDevice as string;
+    expect(serverDevice).toMatch(/^[0-9a-f]{16}$/);
     const hers = await kept(web);
-    expect(hers.keys).toContain(`kuraa@${seat}/kuraa:databases`);
-    expect(hers.keys.filter((k) => k.startsWith('kuraa') && !k.startsWith(`kuraa@${seat}/`))).toEqual([]);
-    expect(hers.databases.some((d) => d.startsWith(`kuraa@${seat}/`))).toBe(true);
+    expect(hers.keys).toContain(`kuraa@${serverDevice}/kuraa:databases`);
+    expect(hers.keys.filter((k) => k.startsWith('kuraa') && !k.startsWith(`kuraa@${serverDevice}/`))).toEqual([]);
+    expect(hers.databases.some((d) => d.startsWith(`kuraa@${serverDevice}/`))).toBe(true);
     // As on any device of hers: a change to the workspace from her browser, signed by the server's key of hers, no
     // passkey asked. Only she may change the plan from now on.
     await web.getByTestId('document-menu-button').click();

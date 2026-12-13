@@ -29,11 +29,11 @@ import { ForPeopleRefused, type ForPeople } from './forPeople.js';
 
 /**
  * The server made one of its people's devices (0702): by their holder, as their identity, from Your servers. Its key
- * as theirs (their seat's, or one kept for them a while), then their identity's word for it taken, with a one-time
+ * as theirs (their server device's, or one kept for them a while), then their identity's word for it taken, with a one-time
  * link to make a passkey here, so their browsers sign in to it.
  */
-export interface ServerDevices {
-  /** Whether this person may make it their device without a role here: in a workspace it holds (as a seat was). */
+export interface ServerDeviceMaking {
+  /** Whether this person may make it their device without a role here: in a workspace it holds (as a server device was). */
   may(person: string): Promise<boolean>;
   /** The key it would sign with as theirs, and its box key (0702: named in their statement for it as a device). */
   keyFor(person: string): Promise<{ key: string; box: string }>;
@@ -71,7 +71,7 @@ export interface PairedOptions {
   /** The workspaces it gives its accounts' people (0698), where it keeps accounts as it runs. */
   given?: () => GivenWorkspaces | null;
   /** Made one of its people's devices (0702), where its web side runs. */
-  devices?: () => ServerDevices | null;
+  devices?: () => ServerDeviceMaking | null;
   /** What it sets for its accounts' people (0699), where it keeps accounts as it runs. */
   forPeople?: () => ForPeople | null;
   /** Of the workspaces named (their own ids), how many it holds and the room they take: for 0699's limits. */

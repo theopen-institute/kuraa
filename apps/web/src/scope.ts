@@ -2,7 +2,7 @@
 // that what a module reads as it loads (a component's settings) is already the person's. Imported
 // first by main.ts.
 //
-// Signed in to a server (0170), the server says in the page which seat this is, and whether it was
+// Signed in to a server (0170), the server says in the page which server device this is, and whether it was
 // signed in to as a shared computer; anywhere else the storage is this computer's own person's, by
 // their folder where the device keeps several people (0402).
 import { useBrowserStorage } from '@kuraa-writer/feature-kit/storage';
@@ -11,8 +11,11 @@ import { useBrowserStorage } from '@kuraa-writer/feature-kit/storage';
 export interface SignedIn {
   name?: string;
   server?: string;
-  /** The seat's id: whose storage this is. */
-  seat?: string;
+  /**
+   * The server device's id: whose storage this is, its keys named by the id alone (`kuraa@<id>/…`), so what a browser
+   * kept while the field was `seat` (before 0713) is still its person's.
+   */
+  serverDevice?: string;
   /** Signed in as a shared or public computer: nothing kept past the page. */
   shared?: boolean;
 }
@@ -39,6 +42,6 @@ export function personHere(): string {
 }
 
 const who = signedInHere();
-const seat = typeof who?.seat === 'string' && /^[0-9a-f]{16}$/.test(who.seat) ? who.seat : '';
-// Signed in but with no seat said (a server from before): nothing kept, as no one's storage can be told apart.
-useBrowserStorage(who ? { scope: seat || 'unknown', shared: who.shared === true || !seat } : { scope: personHere(), shared: false });
+const serverDevice = typeof who?.serverDevice === 'string' && /^[0-9a-f]{16}$/.test(who.serverDevice) ? who.serverDevice : '';
+// Signed in but with no server device said (a server from before): nothing kept, as no one's storage can be told apart.
+useBrowserStorage(who ? { scope: serverDevice || 'unknown', shared: who.shared === true || !serverDevice } : { scope: personHere(), shared: false });

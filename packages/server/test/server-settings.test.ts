@@ -46,7 +46,7 @@ describe('server settings (0638)', () => {
     const data = tmp('change');
     const logged: string[] = [];
     const s = new ServerSettingsFile({ data, fixed: ['keepRemovedDays'], applied: { keepRemovedDays: 30 }, web: true, released: true, log: (m) => logged.push(m) });
-    expect(s.shown()).toMatchObject({ name: null, accounts: false, keepRemovedDays: 30, seatBackups: true, autoUpdate: false, fixed: ['keepRemovedDays'], pending: [], canRestart: false, changes: [] });
+    expect(s.shown()).toMatchObject({ name: null, accounts: false, keepRemovedDays: 30, deviceBackups: true, autoUpdate: false, fixed: ['keepRemovedDays'], pending: [], canRestart: false, changes: [] });
 
     // A setting its command line gave, and anything unknown: refused, nothing kept.
     await expect(s.change({ keepRemovedDays: 3 }, ada)).rejects.toThrow(/command line/);
@@ -89,6 +89,17 @@ describe('server settings (0638)', () => {
     // A file not readable: as if none.
     writeFileSync(join(data, 'settings.json'), '{ not json');
     expect(readServerSettings(data)).toEqual({ v: 1, settings: {}, changes: [] });
+  });
+
+  it('read under their names of now where kept under those before 0713 (seatBackups, seatCredentials), and so written next', async () => {
+    const data = tmp('renamed');
+    writeFileSync(join(data, 'settings.json'), JSON.stringify({ v: 1, settings: { seatBackups: false, seatCredentials: false }, changes: [{ at: 1, by: ada, what: ['seatBackups'] }] }));
+    expect(readServerSettings(data)).toEqual({ v: 1, settings: { deviceBackups: false, deviceCredentials: false }, changes: [{ at: 1, by: ada, what: ['deviceBackups'] }] });
+    const s = new ServerSettingsFile({ data, fixed: [], applied: readServerSettings(data).settings, web: true, released: true });
+    expect(s.shown()).toMatchObject({ deviceBackups: false, deviceCredentials: false });
+    await s.change({ deviceCredentials: true }, ada);
+    const kept = JSON.parse(readFileSync(join(data, 'settings.json'), 'utf8')) as { settings: Record<string, unknown> };
+    expect(kept.settings).toEqual({ deviceBackups: false, deviceCredentials: true });
   });
 
   it('a test mail: refused without a mail server, or to no address; said why where the mail server is not reached', async () => {

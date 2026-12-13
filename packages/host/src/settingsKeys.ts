@@ -1,6 +1,6 @@
 // The settings key, from one computer of yours to another (decision 0454; 0453, M2 and M3). What is sealed in your
 // settings' store (credentials, your workspaces, your servers) is sealed with one key, the settings key (sealing.ts),
-// which no seat, server or backup has. Each computer of yours says in the store where to seal it to it: its box key
+// which no server device, server or backup has. Each computer of yours says in the store where to seal it to it: its box key
 // (X25519), signed by its signing key; any computer that has the key seals it to every box of a signing key your
 // identity vouched for, held by no server, so the key reaches each without the identity's key.
 //
@@ -12,7 +12,7 @@
 // - A computer whose box the store has none of yet, or that no computer has sealed the key to yet (its signing key not
 //   yet known to any workspace here as yours), waits: each computer seals as your settings change.
 //
-// Who says so (0655). A seat writes to your settings' store too, and its server could write anything there; so what is
+// Who says so (0655). A server device writes to your settings' store too, and its server could write anything there; so what is
 // taken from the store is a computer of yours' word, checked here against your keys now (`mine`), never the store's:
 // - The key sealed with now is signed by the computer that said so, with the time it is dated by: taken only where
 //   that computer is this one or yours. One said by another is not taken. It is written over with this computer's
@@ -31,9 +31,9 @@
 //   until the key is sealed to this computer (a key of its own would be one the others cannot open).
 // - A new key asked for (a device of yours removed as lost or stolen, a recovery) is kept: in a file here until your
 //   store is open (`settings-key-anew.json`), then in the store (`settings-key-anew`), signed by the computer asking, or
-//   unsigned where a seat asks (a browser's removal there). It is made in turn with the store's other changes, by any
+//   unsigned where a server device asks (a browser's removal there). It is made in turn with the store's other changes, by any
 //   computer of yours that has the store open, and asked again until it is made: done once the key said now is said
-//   after it. A seat's is taken only where each device it names is known here to be yours no longer, so a seat can ask
+//   after it. A server device's is taken only where each device it names is known here to be yours no longer, so a server device can ask
 //   for nothing a removal did not.
 import crypto from 'hypercore-crypto';
 import { boxText, sealedForText, settingsKeyAnewText, settingsKeyNowText } from '@kuraa-writer/kernel/signed';
@@ -80,7 +80,7 @@ export function sealedBy(entry: SealedFor | undefined, to: string, box: string |
 
 /**
  * Whether a request for a new key (0660) is still to be made, and may be: not yet done (the key said now is said after
- * it, by a computer of yours), and asked by this computer or one of yours, or, unsigned (a seat's), naming only devices
+ * it, by a computer of yours), and asked by this computer or one of yours, or, unsigned (a server device's), naming only devices
  * known here to be yours no longer (`cut`).
  */
 export function anewToMake(stored: StoredKeys, me: string, mine: Set<string> | null, cut: ReadonlySet<string>): AnewEntry | null {
@@ -106,7 +106,7 @@ export interface SettingsKeysOptions {
   /** Whose keys these are, by their identity's file (person.ts; 0479: each hub's own). Default: personFile(). */
   person?: string;
   /**
-   * The signing keys that are yours now: vouched for by your identity, not revoked nor cut, held by no server (a seat's
+   * The signing keys that are yours now: vouched for by your identity, not revoked nor cut, held by no server (a server device's
    * key is the server's to use). Null where your identity is not here.
    */
   mine: () => Promise<Set<string> | null>;
@@ -118,7 +118,7 @@ export interface SettingsKeysOptions {
   stated: () => Promise<ReadonlyMap<string, ReadonlySet<string>> | null>;
   /**
    * The signing keys known here to have been yours and to be yours no longer, or never yours to seal to: held by a
-   * server (a seat's), cut, revoked (0660: a seat's request for a new key is taken only for these). None: an empty set.
+   * server (a server device's), cut, revoked (0660: a server device's request for a new key is taken only for these). None: an empty set.
    */
   cut?: () => Promise<Set<string>>;
   /**
@@ -253,7 +253,7 @@ export class SettingsKeys {
       sayOurs();
     } else if (!current.sig) {
       // Said before 0655, unsigned: this computer's own signed again; another waited on, never taken on the store's word;
-      // written over where it is dated after your computers sign what they write (0661): a seat's, not a computer's.
+      // written over where it is dated after your computers sign what they write (0661): a server device's, not a computer's.
       const since = (await this.o.since?.()) ?? null;
       if (key && keyId(key) === current.id) sayOurs();
       else if (key && since !== null && current.at >= since) {

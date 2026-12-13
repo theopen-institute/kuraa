@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { SEAT_OWNER_OFF, SettingsStore, startHub, type RunningHub } from './kuraa-host.js';
+import { SERVER_DEVICE_OWNER_OFF, SettingsStore, startHub, type RunningHub } from './kuraa-host.js';
 import { findHubRoute, gatesOf, HUB_ROUTES, SERVER_ROUTES, type Gate, type HubRoute } from '../src/hub-routes.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
@@ -149,15 +149,15 @@ describe('the hub’s routes', () => {
     }
   });
 
-  it('refuse without the access code, someone not the owner on every owner’s route, adding on a hub of one folder, and a seat’s own anywhere else', async () => {
-    const seat = await started({ root: temp('kuraa-routes-seat-'), owner: false, settings: new SettingsStore(join(temp('kuraa-routes-settings-'), 'settings.json')) });
-    for (const [method, path] of HUB) expect((await ask(seat, method, path, 'not-the-code')).status, `${method} ${path}`).toBe(401);
-    // Not the owner (and not a seat, whose person's pages reach theirs: 'yours'): refused, saying why.
+  it('refuse without the access code, someone not the owner on every owner’s route, adding on a hub of one folder, and a server device’s own anywhere else', async () => {
+    const serverDevice = await started({ root: temp('kuraa-routes-server-device-'), owner: false, settings: new SettingsStore(join(temp('kuraa-routes-settings-'), 'settings.json')) });
+    for (const [method, path] of HUB) expect((await ask(serverDevice, method, path, 'not-the-code')).status, `${method} ${path}`).toBe(401);
+    // Not the owner (and not a server device, whose person's pages reach theirs: 'yours'): refused, saying why.
     for (const [method, path] of HUB.filter(([, , g]) => has(g, 'owner') || has(g, 'yours'))) {
-      expect(await ask(seat, method, path), `${method} ${path}`).toEqual({ status: 403, error: SEAT_OWNER_OFF });
+      expect(await ask(serverDevice, method, path), `${method} ${path}`).toEqual({ status: 403, error: SERVER_DEVICE_OWNER_OFF });
     }
-    // What a seat alone answers: no such thing here.
-    for (const [method, path] of HUB.filter(([, , g]) => has(g, 'seat'))) expect((await ask(seat, method, path)).status, `${method} ${path}`).toBe(404);
+    // What a server device alone answers: no such thing here.
+    for (const [method, path] of HUB.filter(([, , g]) => has(g, 'serverDevice'))) expect((await ask(serverDevice, method, path)).status, `${method} ${path}`).toBe(404);
 
     // A hub of one folder (the owner's: listening on this computer alone) adds and takes off nothing.
     const dir = temp('kuraa-routes-folder-');

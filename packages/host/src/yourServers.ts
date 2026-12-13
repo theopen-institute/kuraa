@@ -1,6 +1,6 @@
 // Your servers (decisions 0442, 0451, 0456): each server paired with you, kept in your settings' store (0205) so every
 // computer of yours knows it, sealed with your settings key (0454, sealing.ts: each computer of yours holds it, and no
-// seat, server or backup does; a recovery leaves it as it was, so your servers stay: 0453, M3). Each holds the server's line (its name,
+// server device, server or backup does; a recovery leaves it as it was, so your servers stay: 0453, M3). Each holds the server's line (its name,
 // where to reach it), your role there, and whether new workspaces go to it.
 //
 // - Paired by the words `kuraa-host server pair` (or its owner's Add an admin…) shows, typed here: the claim they carry
@@ -162,7 +162,7 @@ export interface YourServersOptions {
   device?: () => Promise<{ secretKey: Buffer; vouched: Vouched } | null>;
   /** The line a server's pairing words carry, fetched (http.ts's redeemed, for kind server). */
   redeem: (typed: string) => Promise<string>;
-  /** Your settings' store as a server made your device takes it (0384, youStore.ts's forSeat); null where none is kept. */
+  /** Your settings' store as a server made your device takes it (0384, youStore.ts's forServerDevice); null where none is kept. */
   youSource?: () => Promise<unknown>;
   /** DHT bootstrap servers, as this computer's devices use (none: the public network). */
   bootstrap: () => unknown[] | undefined;

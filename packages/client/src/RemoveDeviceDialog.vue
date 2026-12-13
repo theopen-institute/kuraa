@@ -83,7 +83,7 @@ const short = (k: string) => `${k.slice(0, 8)}…`;
 const others = computed(() =>
   (me.value?.keys ?? [])
     .filter((k) => !k.thisComputer && k.key !== props.deviceKey)
-    .map((k) => ({ key: k.key, name: k.names?.[0] ?? S.account.unnamed(short(k.key)), seat: !!k.held })),
+    .map((k) => ({ key: k.key, name: k.names?.[0] ?? S.account.unnamed(short(k.key)), serverDevice: !!k.held })),
 );
 const dropped = ref<string[]>([]);
 const keep = (key: string, kept: boolean) => {
@@ -220,7 +220,7 @@ function cancel() {
           <p class="menu-facts">{{ S.account.keepAsk }}</p>
           <label v-for="d in others" :key="d.key" class="check" :data-testid="`remove-device-keep:${d.name}`">
             <input type="checkbox" :checked="!dropped.includes(d.key)" :disabled="busy || blocked" @change="keep(d.key, ($event.target as HTMLInputElement).checked)">
-            <span>{{ d.name }}<span v-if="d.seat" class="menu-facts"> · {{ S.account.seat }}</span></span>
+            <span>{{ d.name }}<span v-if="d.serverDevice" class="menu-facts"> · {{ S.account.serverDevice }}</span></span>
           </label>
           <p v-if="unticked.length" class="menu-facts" role="status" data-testid="remove-device-unticked">{{ S.account.notSuggested(unticked) }}</p>
         </template>

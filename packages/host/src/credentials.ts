@@ -44,7 +44,7 @@ export function useKeyStore(store: KeyStoreService | null, log?: (m: string) => 
  * person's hub's log); null where there is none.
  */
 export const systemKeyStore = (path?: string): { store: KeyStoreService; log: (m: string) => void } | null => {
-  // A folder given a store of its own (0709: a seat on a server, its keys sealed by its person's passkeys): that one.
+  // A folder given a store of its own (0709: a server device, its keys sealed by its person's passkeys): that one.
   const folder = path ? folderStoreOf(path) : null;
   if (folder) return { store: folder.store, log: folder.log };
   return keyStore ? { store: keyStore, log: path ? logFor(path) : storeLog } : null;
@@ -56,7 +56,7 @@ const storeFor = (file: string): KeyStoreService | null => folderStoreOf(file)?.
 /**
  * A credential's name in the key store: its file's path from the person's folder, without `.json`, `/` between parts;
  * on a device several people use, after their folder's (`people/<folder>/`), so that no one's is another's. A file of
- * no person's here (a seat's) by its whole path.
+ * no person's here (a server device's) by its whole path.
  */
 export function keyStoreName(file: string): string {
   const base = file.replace(/\.json$/, '');
@@ -269,7 +269,7 @@ export async function forgetCredentials(list: CredentialHere[]): Promise<void> {
 
 /**
  * Each credential kept whole in its file under `dir` (`<folder>/<id>.json`, at any depth but caches) moved to the store
- * its folder is given (0709: a seat's, as its person's passkeys first seal it), as reading it would move it.
+ * its folder is given (0709: a server device's, as its person's passkeys first seal it), as reading it would move it.
  */
 export async function moveCredentialsToStore(dir: string): Promise<void> {
   if (!storeFor(join(dir, 'x'))) return;

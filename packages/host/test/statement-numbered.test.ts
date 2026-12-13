@@ -29,11 +29,11 @@ function identity(): TestIdentity {
 const eventRecords = (ws: string, p: TestIdentity) => p.events.map((e) => signRecord({ kind: 'key-event', workspace: ws, subject: p.id, event: e }, bo));
 
 /** The identity's statement for `key` (0713), numbered `n`, passed on by `by` with its own time `at`. */
-function statement(ws: string, key: Pair, p: TestIdentity, o: { box: string; n: number; name?: string; keyName?: string; seat?: string; at?: number; by?: Pair }) {
+function statement(ws: string, key: Pair, p: TestIdentity, o: { box: string; n: number; name?: string; keyName?: string; server?: string; at?: number; by?: Pair }) {
   const name = o.name ?? 'Bo';
-  const proof = sign(statementMessage(hex(key), p.id, name, o.box, o.keyName, o.seat, o.n), p.key);
+  const proof = sign(statementMessage(hex(key), p.id, name, o.box, o.keyName, o.server, o.n), p.key);
   const keyProof = sign(vouchMessage(hex(key), p.id, name, false, o.box), key);
-  return signRecord({ kind: 'vouch', workspace: ws, subject: hex(key), person: p.id, personKey: hex(p.key), name, proof, keyProof, box: o.box, n: o.n, ...(o.keyName !== undefined ? { keyName: o.keyName } : {}), ...(o.seat !== undefined ? { seat: o.seat } : {}), at: o.at }, o.by ?? bo);
+  return signRecord({ kind: 'vouch', workspace: ws, subject: hex(key), person: p.id, personKey: hex(p.key), name, proof, keyProof, box: o.box, n: o.n, ...(o.keyName !== undefined ? { keyName: o.keyName } : {}), ...(o.server !== undefined ? { server: o.server } : {}), at: o.at }, o.by ?? bo);
 }
 
 /** 0702's statement, unnumbered, as a device from before made it. */
@@ -57,28 +57,31 @@ function repo(): Identity {
 const boxOf = (list: MemberRecord[], key: Pair) => whoOf(list, identitiesOf(list), true).boxes.get(hex(key));
 
 describe('the statement, numbered by the identity (0713)', () => {
-  it('is read with its key name and seat inside, and refused where any was changed', () => {
+  it('is read with its key name and server device inside, and refused where any was changed', () => {
     const ws = 'ab'.repeat(16);
     const p = identity();
     const key = crypto.keyPair();
     const box = 'b1'.repeat(32);
-    const seat = hex(crypto.keyPair());
-    const r = statement(ws, key, p, { box, n: 5, keyName: 'Safari, on example.org', seat });
+    const server = hex(crypto.keyPair());
+    const r = statement(ws, key, p, { box, n: 5, keyName: 'Safari, on example.org', server });
     expect(readRecord(JSON.parse(JSON.stringify(r)))).toEqual(r);
+    // Its server device named as before 0713 (`seat`), which no signature names: read as `server`.
+    const { server: _server, ...unnamed } = r;
+    expect(readRecord(JSON.parse(JSON.stringify({ ...unnamed, seat: server })))).toEqual(r);
     const resigned = (o: Partial<MemberRecord>) => {
       const { sig: _sig, by: _by, v: _v, ...body } = r;
       return signRecord({ ...body, ...o }, bo);
     };
-    // Whoever passes it on changes nothing the identity said: not its key name, seat, number or box.
+    // Whoever passes it on changes nothing the identity said: not its key name, server device, number or box.
     expect(readRecord(resigned({ keyName: 'Firefox, on example.org' }))).toBeNull();
-    expect(readRecord(resigned({ seat: hex(crypto.keyPair()) }))).toBeNull();
+    expect(readRecord(resigned({ server: hex(crypto.keyPair()) }))).toBeNull();
     expect(readRecord(resigned({ n: 6 }))).toBeNull();
     expect(readRecord(resigned({ box: 'b2'.repeat(32) }))).toBeNull();
     // A numbered vouch is a statement: it names a box key, and the key name has no proof of its own.
     expect(readRecord(resigned({ box: undefined }))).toBeNull();
     expect(readRecord(resigned({ keyNameProof: r.proof }))).toBeNull();
     // Signed by someone else than the identity: refused.
-    expect(readRecord(resigned({ proof: sign(statementMessage(hex(key), p.id, 'Bo', box, 'Safari, on example.org', seat, 5), crypto.keyPair()) }))).toBeNull();
+    expect(readRecord(resigned({ proof: sign(statementMessage(hex(key), p.id, 'Bo', box, 'Safari, on example.org', server, 5), crypto.keyPair()) }))).toBeNull();
   });
 
   it('passed on again with a later time does not displace a newer one; one from before still reads, as 0', async () => {
@@ -120,23 +123,23 @@ describe('the statement, numbered by the identity (0713)', () => {
     const p = identity();
     const key = crypto.keyPair();
     const box = 'b1'.repeat(32);
-    const seat = hex(crypto.keyPair());
+    const server = hex(crypto.keyPair());
     await id.takeRecords([...eventRecords(ws, p), oldStatement(ws, key, p, box)]);
     const naming = {
       statement: (name: string, b: string, after: number) => {
         const n = Math.max(Date.now(), after + 1);
-        return { proof: sign(statementMessage(hex(key), p.id, name, b, 'Phone', seat, n), p.key), n };
+        return { proof: sign(statementMessage(hex(key), p.id, name, b, 'Phone', server, n), p.key), n };
       },
       keyNameProof: () => { throw new Error('a statement names its box key: no key name proof'); },
     };
-    expect(await id.nameKey(p.id, hex(p.key), hex(key), 'Phone', seat, naming)).toBe(true);
+    expect(await id.nameKey(p.id, hex(p.key), hex(key), 'Phone', server, naming)).toBe(true);
     const [v] = (await id.records()).filter((r) => r.kind === 'vouch');
-    expect(v).toMatchObject({ box, keyName: 'Phone', seat });
+    expect(v).toMatchObject({ box, keyName: 'Phone', server });
     expect(v!.n).toBeGreaterThan(0);
     expect(v!.keyNameProof).toBeUndefined();
     expect(readRecord(v)).not.toBeNull();
-    expect((await id.keysOf(p.id)).keys.find((k) => k.key === hex(key))?.said).toEqual({ name: 'Phone', seat });
-    expect(await id.nameKey(p.id, hex(p.key), hex(key), 'Phone', seat, naming)).toBe(false);
+    expect((await id.keysOf(p.id)).keys.find((k) => k.key === hex(key))?.said).toEqual({ name: 'Phone', server });
+    expect(await id.nameKey(p.id, hex(p.key), hex(key), 'Phone', server, naming)).toBe(false);
   });
 
   it('as an approval: read with its number and key name, refused where either was changed (checkVouched)', () => {

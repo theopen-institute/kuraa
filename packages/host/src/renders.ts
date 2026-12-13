@@ -426,7 +426,7 @@ export class Renders {
     }
   }
 
-  /** Whether any render is under way or waiting its turn here (0710: a seat runs on for it). */
+  /** Whether any render is under way or waiting its turn here (0710: a server device runs on for it). */
   busy(): boolean {
     return this.current.size > 0;
   }

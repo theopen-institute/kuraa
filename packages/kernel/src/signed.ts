@@ -129,8 +129,8 @@ export const vouchText = (key: string, person: string, name: string, held = fals
  * counts, then the higher number, never a clock: one passed on again brings nothing back. The key's own word beside it
  * stays 0702's `kuraa-device` text (vouchText with a box), which no rename or number changes.
  */
-export const statementText = (key: string, person: string, name: string, box: string, keyName: string | undefined, seat: string | undefined, n: number) =>
-  signedText('kuraa-device-2', key, person, name, box, keyName ?? '', seat ?? '', String(n));
+export const statementText = (key: string, person: string, name: string, box: string, keyName: string | undefined, server: string | undefined, n: number) =>
+  signedText('kuraa-device-2', key, person, name, box, keyName ?? '', server ?? '', String(n));
 
 /**
  * A device's binding in a workspace (0713): what a computer's signing key signs to say this workspace's device key
@@ -143,9 +143,9 @@ export const bindingText = (device: string, writer: string | undefined, name: st
 
 /**
  * What a person's identity signs to say what one of its keys is among their devices, where no device says so itself
- * (a browser's present key, 0174): what to call it, and the seat it signs in through (its key; '': none).
+ * (a browser's present key, 0174): what to call it, and the server device it signs in through (its key; '': none).
  */
-export const keyNameText = (key: string, person: string, name: string, seat = '') => signedText('kuraa-key-name', key, person, name, seat);
+export const keyNameText = (key: string, person: string, name: string, server = '') => signedText('kuraa-key-name', key, person, name, server);
 
 /** What a person's identity signs to say a signing key is no longer theirs; and a key itself, as its browser signs out (0454). */
 export const revokeKeyText = (key: string) => signedText('kuraa-revoke-key', key);
@@ -177,7 +177,7 @@ export const settingsKeyAnewText = (except: readonly string[], by: string, at: n
 /**
  * What a computer's signing key signs for a sealed setting it writes (0661): the setting's name (`credential:<name>`,
  * `server:<key>`), whether it is there or taken out and what is sealed, the signing key, and the date it is kept at, so
- * that no seat writes one, puts an old one back, or takes one out.
+ * that no server device writes one, puts an old one back, or takes one out.
  */
 export const settingEntryText = (name: string, sealed: string | null, by: string, at: number) =>
   signedText('kuraa-setting-sealed', name, sealed === null ? 'gone' : 'there', sealed ?? '', by, at);
@@ -193,8 +193,8 @@ export const settingText = (name: string, json: string, at: number) => signedTex
 
 /**
  * What a key of yours signs for a change to your settings it makes (0673): the key, and the hash of each setting it
- * changed (`settingText`), so that no seat writes one, puts an old one back, or changes one it did not ask for. A
- * computer signs each setting alone; a browser, through its seat, all of one change at once, with its present key.
+ * changed (`settingText`), so that no server device writes one, puts an old one back, or changes one it did not ask for. A
+ * computer signs each setting alone; a browser, through its server device, all of one change at once, with its present key.
  */
 export const settingsSaidText = (by: string, hashes: readonly string[]) => signedText('kuraa-settings-said', by, signedList(hashes));
 
@@ -202,7 +202,7 @@ export const settingsSaidText = (by: string, hashes: readonly string[]) => signe
 export const settingsAllSignedText = (by: string, since: number) => signedText('kuraa-settings-all-signed', by, since);
 
 /**
- * What a present key signs for a seat's ask of its person's computers (0467, yoursAsk.ts): the asking device's key,
+ * What a present key signs for a server device's ask of its person's computers (0467, yoursAsk.ts): the asking device's key,
  * which binds it to that device alone, what is asked ('list' or 'entry'), of which workspace ('' none), when, a nonce.
  */
 export const yoursAskText = (device: string, op: string, workspace: string, at: number, nonce: string) => signedText('kuraa-yours-ask', device, op, workspace, at, nonce);

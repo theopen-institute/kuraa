@@ -2,7 +2,7 @@
 // as it starts. A flag on its command line wins over what is kept here, and the app shows such a setting as fixed there;
 // `autoUpdate` alone is the other way about, as the service it was installed as gives --auto-update to every start.
 //
-// What may be set here is what cannot cut the app off from the server: its name, accounts and their mail, what seats
+// What may be set here is what cannot cut the app off from the server: its name, accounts and their mail, what server devices
 // keep, how long a removed workspace's copy is kept, and whether it updates itself. Its ports, addresses, certificates
 // and folder stay on its command line.
 //
@@ -31,9 +31,9 @@ export interface ServerSettings {
   mailFrom?: string;
   /** An smtp:// or smtps:// address, its user and password in it. Never said back to the app, only where it goes. */
   smtp?: string;
-  /** What seats may keep (0382, 0385): their people's personal backups, their credentials. */
-  seatBackups?: boolean;
-  seatCredentials?: boolean;
+  /** What server devices may keep (0382, 0385): their people's personal backups, their credentials. */
+  deviceBackups?: boolean;
+  deviceCredentials?: boolean;
   /** How long a workspace's copy is kept once its owner takes the server out (0112). */
   keepRemovedDays?: number;
   /** Whether a release updates itself (0052, 0284). */
@@ -42,7 +42,7 @@ export interface ServerSettings {
 
 export type SettingKey = ServerSettingKey;
 export type { ServerSettingsChange, ServerSettingsShown };
-export const SETTING_KEYS: readonly SettingKey[] = ['name', 'accounts', 'accountDomains', 'accountsByInvitation', 'accountsKeepWorkspaces', 'accountsEmailPasskeys', 'mailFrom', 'smtp', 'seatBackups', 'seatCredentials', 'keepRemovedDays', 'autoUpdate'];
+export const SETTING_KEYS: readonly SettingKey[] = ['name', 'accounts', 'accountDomains', 'accountsByInvitation', 'accountsKeepWorkspaces', 'accountsEmailPasskeys', 'mailFrom', 'smtp', 'deviceBackups', 'deviceCredentials', 'keepRemovedDays', 'autoUpdate'];
 /** Accounts' own: given on the command line (--accounts), all of them are the command line's. */
 export const ACCOUNT_KEYS: readonly SettingKey[] = ['accounts', 'accountDomains', 'accountsByInvitation', 'accountsKeepWorkspaces', 'accountsEmailPasskeys', 'mailFrom', 'smtp'];
 
@@ -77,8 +77,8 @@ export const settingsChange = z.object({
     password: z.string().max(1000).optional(),
     secure: z.boolean().optional(),
   }).nullable().optional(),
-  seatBackups: z.boolean().optional(),
-  seatCredentials: z.boolean().optional(),
+  deviceBackups: z.boolean().optional(),
+  deviceCredentials: z.boolean().optional(),
   keepRemovedDays: z.number().int().min(0).max(3650).optional(),
   autoUpdate: z.boolean().optional(),
 }).strict();
@@ -117,13 +117,24 @@ const keptShape = z.object({
   accountsEmailPasskeys: z.boolean().optional().catch(undefined),
   mailFrom: z.string().optional().catch(undefined),
   smtp: z.string().optional().catch(undefined),
-  seatBackups: z.boolean().optional().catch(undefined),
-  seatCredentials: z.boolean().optional().catch(undefined),
+  deviceBackups: z.boolean().optional().catch(undefined),
+  deviceCredentials: z.boolean().optional().catch(undefined),
   keepRemovedDays: z.number().int().min(0).optional().catch(undefined),
   autoUpdate: z.boolean().optional().catch(undefined),
 });
 
 const fileOf = (data: string) => join(data, 'settings.json');
+
+/** Settings named before 0713, when a server device was a seat: read under their names now, and so written at the next change. */
+const RENAMED: Record<string, SettingKey> = { seatBackups: 'deviceBackups', seatCredentials: 'deviceCredentials' };
+function renamed(settings: object): object {
+  const out: Record<string, unknown> = { ...settings };
+  for (const [old, now] of Object.entries(RENAMED)) {
+    if (old in out && !(now in out)) out[now] = out[old];
+    delete out[old];
+  }
+  return out;
+}
 
 /** What is kept in a server's folder: its settings, and the changes made to them. Nothing where there is no file. */
 export function readServerSettings(data: string): Kept {
@@ -131,8 +142,9 @@ export function readServerSettings(data: string): Kept {
   if (!existsSync(file)) return { v: 1, settings: {}, changes: [] };
   try {
     const v = JSON.parse(readFileSync(file, 'utf8')) as Partial<Kept>;
-    const settings = Object.fromEntries(Object.entries(keptShape.parse(v.settings ?? {})).filter(([, x]) => x !== undefined)) as ServerSettings;
-    const changes = (Array.isArray(v.changes) ? v.changes : []).filter((c): c is SettingsChanged => !!c && typeof c.at === 'number' && !!c.by && typeof c.by.id === 'string' && typeof c.by.name === 'string' && Array.isArray(c.what)).slice(0, CHANGES_KEPT);
+    const settings = Object.fromEntries(Object.entries(keptShape.parse(renamed(v.settings ?? {}))).filter(([, x]) => x !== undefined)) as ServerSettings;
+    const changes = (Array.isArray(v.changes) ? v.changes : []).filter((c): c is SettingsChanged => !!c && typeof c.at === 'number' && !!c.by && typeof c.by.id === 'string' && typeof c.by.name === 'string' && Array.isArray(c.what))
+      .map((c) => ({ ...c, what: c.what.map((k) => RENAMED[k as string] ?? k) as SettingKey[] })).slice(0, CHANGES_KEPT);
     return { v: 1, settings, changes };
   } catch {
     // Not readable: as if none, said by whoever starts it (startingSettings).
@@ -216,8 +228,8 @@ export class ServerSettingsFile {
       accountsRecovery: !!this.o.accountsRecovery,
       mailFrom: s.mailFrom ?? null,
       smtp: smtp ? { host: smtp.host, port: smtp.port, user: smtp.user, secure: smtp.secure, password: smtp.password } : null,
-      seatBackups: s.seatBackups !== false,
-      seatCredentials: s.seatCredentials !== false,
+      deviceBackups: s.deviceBackups !== false,
+      deviceCredentials: s.deviceCredentials !== false,
       keepRemovedDays: s.keepRemovedDays ?? DEFAULT_KEEP_REMOVED_DAYS,
       autoUpdate: s.autoUpdate ?? !!this.o.applied.autoUpdate,
       fixed: [...this.o.fixed],
@@ -262,8 +274,8 @@ export class ServerSettingsFile {
       const password = c.smtp.password ?? (same ? before.passwordText : '');
       next.smtp = smtpAddress({ ...c.smtp, host: c.smtp.host.toLowerCase(), password });
     }
-    set('seatBackups', c.seatBackups);
-    set('seatCredentials', c.seatCredentials);
+    set('deviceBackups', c.deviceBackups);
+    set('deviceCredentials', c.deviceCredentials);
     set('keepRemovedDays', c.keepRemovedDays);
     set('autoUpdate', c.autoUpdate);
     if (next.accounts) {

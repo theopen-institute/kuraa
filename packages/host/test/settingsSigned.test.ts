@@ -1,4 +1,4 @@
-// What a seat writes, said by your computers (0661): each sealed setting (a credential, a server) and each taken out
+// What a server device writes, said by your computers (0661): each sealed setting (a credential, a server) and each taken out
 // signed by the computer that wrote it, over its name, what is sealed and its date; taken only where a computer of
 // yours signed it, or, unsigned, where it is dated before your computers sign.
 import { afterEach, describe, expect, it } from 'vitest';
@@ -17,7 +17,7 @@ afterEach(() => {
 const hex = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
 const SERVER = 'cd'.repeat(32);
 
-/** An entry written as anyone with the store may write it (a seat, its server): any value, any date. */
+/** An entry written as anyone with the store may write it (a server device, its server): any value, any date. */
 function write(text: string, k: string, value: unknown, at: number): string {
   const e = (text.trim() ? JSON.parse(text) : {}) as Record<string, unknown>;
   e[k] = { value, at };
@@ -26,7 +26,7 @@ function write(text: string, k: string, value: unknown, at: number): string {
 const entryOf = (text: string, k: string) => (JSON.parse(text) as Record<string, { value: unknown; at: number }>)[k]!;
 
 describe('what is sealed in your settings, said by your computers (0661)', () => {
-  const [sa, sb, seat] = [crypto.keyPair(), crypto.keyPair(), crypto.keyPair()];
+  const [sa, sb, serverDevice] = [crypto.keyPair(), crypto.keyPair(), crypto.keyPair()];
   const said: Said = { me: hex(sa), mine: new Set([hex(sa), hex(sb)]) };
 
   it('takes what a computer of yours signs, set and taken out, and not what another key signs', () => {
@@ -45,12 +45,12 @@ describe('what is sealed in your settings, said by your computers (0661)', () =>
     expect(serversSaid(t, onlyA, since)).toEqual({});
     // Your keys not known here: this computer's own only.
     expect(sealedSaid(t, { me: hex(sa), mine: null }, since).sealed).toEqual({ 'online/a': 'sealed-a' });
-    // Signed by a seat's key: not taken.
-    const theirs = changeSealed(t, { sealed: { 'online/c': 'sealed-c' } }, 3000, signer(seat));
+    // Signed by a server device's key: not taken.
+    const theirs = changeSealed(t, { sealed: { 'online/c': 'sealed-c' } }, 3000, signer(serverDevice));
     expect(sealedSaid(theirs, said, since).sealed).toEqual({ 'online/a': 'sealed-a' });
   });
 
-  it('takes no old value put back, nor an entry taken out, by a seat', () => {
+  it('takes no old value put back, nor an entry taken out, by a server device', () => {
     const t = changeSealed('', { sealed: { 'online/a': 'first' } }, 1000, signer(sa));
     const old = entryOf(t, 'credential:online/a');
     const now = changeSealed(t, { sealed: { 'online/a': 'second' } }, 2000, signer(sa));
@@ -74,7 +74,7 @@ describe('what is sealed in your settings, said by your computers (0661)', () =>
     t = write(t, `server:${SERVER}`, 'legacy-server', 150);
     // No time known yet: taken, as before.
     expect(sealedSaid(t, said, null)).toMatchObject({ sealed: { 'online/a': 'legacy-a' }, out: ['online/b'] });
-    // A time known: none unsigned taken, whatever its date (0673: a seat's, dated before it, under a name not yet used).
+    // A time known: none unsigned taken, whatever its date (0673: a server device's, dated before it, under a name not yet used).
     expect(sealedSaid(t, said, 200)).toMatchObject({ sealed: {}, out: [] });
     expect(serversSaid(t, said, 200)).toEqual({});
     // Signed again, as it is, as the time is first said: every unsigned one.
@@ -92,9 +92,9 @@ describe('what is sealed in your settings, said by your computers (0661)', () =>
     const person = join(d, 'person.json');
     const mark = (since: number, by: typeof sa, key = by) => changeSettingsSigned('', { since, by: hex(by), sig: crypto.sign(signedSinceMessage(hex(by), since), key.secretKey).toString('hex') }, 5000);
     expect(sinceOf(mark(200, sb), said, null)).toBe(200);
-    // Said by a seat's key, or signed by another than the key it names: none.
-    expect(sinceOf(mark(9_999_999, seat), said, null)).toBeNull();
-    expect(sinceOf(mark(9_999_999, sa, seat), said, null)).toBeNull();
+    // Said by a server device's key, or signed by another than the key it names: none.
+    expect(sinceOf(mark(9_999_999, serverDevice), said, null)).toBeNull();
+    expect(sinceOf(mark(9_999_999, sa, serverDevice), said, null)).toBeNull();
     // The earlier of the store's and this computer's.
     expect(sinceOf(mark(200, sb), said, 150)).toBe(150);
     expect(sinceOf(mark(100, sb), said, 150)).toBe(100);

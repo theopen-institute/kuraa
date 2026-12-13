@@ -9,12 +9,12 @@ import { personFileOf, type Host } from './host.js';
 
 /**
  * The folder a host keeps its person's things in (their pairings, what features keep for them): beside their key where
- * it manages its person; a seat's own where the seat keeps its person's credentials (0385, 0427), apart from the server's own
- * person's and every other seat's; null where it keeps nobody's.
+ * it manages its person; a server device's own where the server device keeps its person's credentials (0385, 0427), apart from the server's own
+ * person's and every other server device's; null where it keeps nobody's.
  */
 export function personFolderOf(host: Host): string | null {
   if (host.options.managePerson) return dirname(personFileOf(host));
-  return host.options.seatCredentials?.folder ?? null;
+  return host.options.deviceCredentials?.folder ?? null;
 }
 
 /** A file kept: its text, or null where there is none. */

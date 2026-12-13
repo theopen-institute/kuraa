@@ -139,31 +139,31 @@ describe('records a device makes about itself', () => {
     const { id } = repo();
     const ws = await id.found();
     const browser = crypto.keyPair();
-    const seat = crypto.keyPair();
+    const server = crypto.keyPair();
     const boIdentity = identity();
     const mallory = crypto.keyPair();
-    const named = (signer: { secretKey: Buffer }, o: { keyName?: string; seat?: string; keyNameProof?: string } = {}) => {
+    const named = (signer: { secretKey: Buffer }, o: { keyName?: string; server?: string; keyNameProof?: string } = {}) => {
       const v = vouchFor(ws.id, browser, boIdentity, 'Bo');
       const { sig: _sig, by: _by, v: _v, ...body } = v;
-      return signRecord({ ...body, keyName: 'Safari, on example.org', seat: hex(seat), keyNameProof: sign(keyNameMessage(hex(browser), boIdentity.id, 'Safari, on example.org', hex(seat)), signer), ...o }, bo);
+      return signRecord({ ...body, keyName: 'Safari, on example.org', server: hex(server), keyNameProof: sign(keyNameMessage(hex(browser), boIdentity.id, 'Safari, on example.org', hex(server)), signer), ...o }, bo);
     };
     expect(readRecord(named(boIdentity.key))).not.toBeNull();
-    // Only the identity says what its key is; a name needs its proof, and a seat its name.
+    // Only the identity says what its key is; a name needs its proof, and a server device its name.
     expect(readRecord(named(mallory))).toBeNull();
     expect(readRecord(named(boIdentity.key, { keyNameProof: undefined }))).toBeNull();
     expect(readRecord(named(boIdentity.key, { keyName: undefined, keyNameProof: undefined }))).toBeNull();
     // Said as approved before it was signed: named afterwards by the identity, from the vouch as it was.
     await id.takeRecords([...eventRecords(ws.id, boIdentity), vouchFor(ws.id, browser, boIdentity, 'Bo')]);
     expect((await id.keysOf(boIdentity.id)).keys).toEqual([{ key: hex(browser), devices: [], held: false, stated: false, said: null, box: null }]);
-    const proof = sign(keyNameMessage(hex(browser), boIdentity.id, 'Firefox, on example.org', hex(seat)), boIdentity.key);
+    const proof = sign(keyNameMessage(hex(browser), boIdentity.id, 'Firefox, on example.org', hex(server)), boIdentity.key);
     // A vouch naming no box key: named by the key name's own proof, as before (0713: a statement only where it names one).
     const naming = { statement: () => { throw new Error('no statement for a vouch naming no box key'); }, keyNameProof: () => proof };
-    expect(await id.nameKey(boIdentity.id, hex(boIdentity.key), hex(browser), 'Firefox, on example.org', hex(seat), naming)).toBe(true);
-    expect((await id.keysOf(boIdentity.id)).keys).toEqual([{ key: hex(browser), devices: [], held: false, stated: false, said: { name: 'Firefox, on example.org', seat: hex(seat) }, box: null }]);
+    expect(await id.nameKey(boIdentity.id, hex(boIdentity.key), hex(browser), 'Firefox, on example.org', hex(server), naming)).toBe(true);
+    expect((await id.keysOf(boIdentity.id)).keys).toEqual([{ key: hex(browser), devices: [], held: false, stated: false, said: { name: 'Firefox, on example.org', server: hex(server) }, box: null }]);
     expect((await id.personOf(hex(browser)))?.name).toBe('Bo');
     // Said once; and not for a key no vouch here is for.
-    expect(await id.nameKey(boIdentity.id, hex(boIdentity.key), hex(browser), 'Firefox, on example.org', hex(seat), naming)).toBe(false);
-    expect(await id.nameKey(boIdentity.id, hex(boIdentity.key), hex(mallory), 'Firefox, on example.org', hex(seat), naming)).toBe(false);
+    expect(await id.nameKey(boIdentity.id, hex(boIdentity.key), hex(browser), 'Firefox, on example.org', hex(server), naming)).toBe(false);
+    expect(await id.nameKey(boIdentity.id, hex(boIdentity.key), hex(mallory), 'Firefox, on example.org', hex(server), naming)).toBe(false);
   });
 
   it('a key whose holder vouched for it in two names is no one’s', async () => {
@@ -402,11 +402,11 @@ describe('cutoffs for keys no longer a person’s (0066, step 4)', () => {
     const ws = await id.found();
     await id.addRemote(hex(bo), 'bo');
     const ada = identity();
-    // Bo's device is her seat here (it signs with a key her identity vouched for), passing on what her browser said.
-    const seat = crypto.keyPair();
+    // Bo's device is her server device here (it signs with a key her identity vouched for), passing on what her browser said.
+    const server = crypto.keyPair();
     const present = crypto.keyPair();
     const other = crypto.keyPair();
-    await id.takeRecords([...eventRecords(ws.id, ada), signsWith(ws.id, seat), vouchFor(ws.id, seat, ada, 'Ada'), vouchFor(ws.id, present, ada, 'Ada'), vouchFor(ws.id, other, ada, 'Ada')]);
+    await id.takeRecords([...eventRecords(ws.id, ada), signsWith(ws.id, server), vouchFor(ws.id, server, ada, 'Ada'), vouchFor(ws.id, present, ada, 'Ada'), vouchFor(ws.id, other, ada, 'Ada')]);
     const heads = ['cd'.repeat(20)];
     // Its word about another key: the proof is not that key's, so not a record.
     expect(readRecord(signRecord({ kind: 'revoke-key', workspace: ws.id, subject: hex(other), person: ada.id, personKey: hex(other), proof: sign(revokeKeyMessage(hex(other)), present), heads }, bo))).toBeNull();
@@ -739,40 +739,40 @@ describe('a device and its records', () => {
         return now.id;
       } };
     };
-    // A seat from before (its key vouched for unmarked) let someone in, under rules 13.
-    const oldSeat = crypto.keyPair();
-    await id.vouch(ada, oldSeat);
+    // A server device from before (its key vouched for unmarked) let someone in, under rules 13.
+    const oldServerDevice = crypto.keyPair();
+    await id.vouch(ada, oldServerDevice);
     const before = identity();
-    await id.makePolicy({ t: 'grant', group: 'workspace', who: before.id, role: 'member' }, oldSeat);
+    await id.makePolicy({ t: 'grant', group: 'workspace', who: before.id, role: 'member' }, oldServerDevice);
     expect(await id.adoptRules(myKey)).toBe(true);
     // Up to 16 only: its devices were vouched for the old way, and 17 counts only statements as devices (0702).
     expect((await id.policy()).rulesVersion).toBe(DEVICE_RULES - 1);
-    // It marks itself (0174, as a seat does when it next runs): what it did before still counts, nothing after.
-    await id.markHeld(oldSeat);
+    // It marks itself (0174, as a server device does when it next runs): what it did before still counts, nothing after.
+    await id.markHeld(oldServerDevice);
     const held = async (k: { publicKey: Buffer }) => (await id.keysOf(me.id)).keys.find((x) => x.key === hex(k))?.held;
-    expect(await held(oldSeat)).toBe(true);
+    expect(await held(oldServerDevice)).toBe(true);
     expect((await id.policy()).role(before.id)).toBe('member');
     const after = identity();
     // Made (no longer refused here, 0709), and made with the policy's heads: on record, counting for nothing.
-    expect((await id.policy()).applied).not.toContain(await id.makePolicy({ t: 'grant', group: 'workspace', who: after.id, role: 'member' }, oldSeat));
-    const forced = await policyRecord(oldSeat, after.id).at();
+    expect((await id.policy()).applied).not.toContain(await id.makePolicy({ t: 'grant', group: 'workspace', who: after.id, role: 'member' }, oldServerDevice));
+    const forced = await policyRecord(oldServerDevice, after.id).at();
     expect((await id.policy()).applied).not.toContain(forced);
     expect((await id.policy()).role(after.id)).toBeNull();
-    // A new seat, approved from the app: marked in the vouch itself, changes nothing at all, and the mark cannot be taken off.
-    const seat = crypto.keyPair();
-    await id.vouch(ada, seat, { held: true });
-    expect(await held(seat)).toBe(true);
-    const marked = (await id.records()).find((r) => r.kind === 'vouch' && r.subject === hex(seat))!;
+    // A new server device, approved from the app: marked in the vouch itself, changes nothing at all, and the mark cannot be taken off.
+    const server = crypto.keyPair();
+    await id.vouch(ada, server, { held: true });
+    expect(await held(server)).toBe(true);
+    const marked = (await id.records()).find((r) => r.kind === 'vouch' && r.subject === hex(server))!;
     expect(marked.held).toBe(true);
     const { held: _held, sig: _sig, ...unmarked } = marked;
     expect(readRecord(signRecord(unmarked, bo))).toBeNull();
-    // Only the identity's own signature (which the server does not have, for a seat approved from the app) vouches unmarked.
-    const m = vouchMessage(hex(seat), me.id, 'Ada');
-    expect(readRecord(signRecord({ ...unmarked, proof: sign(m, me.key), keyProof: sign(m, seat) }, bo))).not.toBeNull();
-    expect((await id.policy()).applied).not.toContain(await id.makePolicy({ t: 'grant', group: 'workspace', who: after.id, role: 'member' }, seat));
-    expect((await id.policy()).applied).not.toContain(await policyRecord(seat, after.id).at());
+    // Only the identity's own signature (which the server does not have, for a server device approved from the app) vouches unmarked.
+    const m = vouchMessage(hex(server), me.id, 'Ada');
+    expect(readRecord(signRecord({ ...unmarked, proof: sign(m, me.key), keyProof: sign(m, server) }, bo))).not.toBeNull();
+    expect((await id.policy()).applied).not.toContain(await id.makePolicy({ t: 'grant', group: 'workspace', who: after.id, role: 'member' }, server));
+    expect((await id.policy()).applied).not.toContain(await policyRecord(server, after.id).at());
     // A key's own mark is only its own: another key's signature over it is not one.
-    expect(readRecord(signRecord({ kind: 'held', workspace: ws.id, subject: hex(myKey), keyProof: sign(heldMessage(hex(myKey)), seat), policyHeads: [] }, bo))).toBeNull();
+    expect(readRecord(signRecord({ kind: 'held', workspace: ws.id, subject: hex(myKey), keyProof: sign(heldMessage(hex(myKey)), server), policyHeads: [] }, bo))).toBeNull();
     // The owner's own computer still changes the workspace.
     await id.makePolicy({ t: 'grant', group: 'workspace', who: after.id, role: 'member' }, myKey);
     expect((await id.policy()).role(after.id)).toBe('member');

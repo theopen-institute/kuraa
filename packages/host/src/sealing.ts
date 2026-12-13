@@ -3,7 +3,7 @@
 // kept on each computer of yours with the keys it replaced (settingsRing.ts), so that what was sealed before still
 // opens until it is sealed again. It reaches another computer of yours sealed to that computer's own box key (X25519,
 // boxKey.ts; settingsKeys.ts), or in the `kuraa-id:` line while computers take your identity whole. Never given to a
-// seat or a server: a copy of your store anywhere else holds what is sealed and cannot read it. Made anew when a device
+// server device or a server: a copy of your store anywhere else holds what is sealed and cannot read it. Made anew when a device
 // of yours is removed as lost or stolen, and in a recovery (0454; 0453, M2). Which key is sealed with now is
 // SettingsKeys' to say (0660: sealKeyNow).
 //

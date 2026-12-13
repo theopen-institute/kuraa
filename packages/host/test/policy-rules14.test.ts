@@ -1,4 +1,4 @@
-// The rules of 0174 (`rules` 14): a key a server holds (a seat's) changes nothing about the workspace, but what its
+// The rules of 0174 (`rules` 14): a key a server holds (a server device's) changes nothing about the workspace, but what its
 // own marks had in their past; marked only by a vouch, nothing at all. Its edits, and an admit, are not of it.
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
@@ -28,46 +28,46 @@ function history(rules: 13 | 14) {
     people.push(p);
     return p;
   };
-  /** A second key of someone's: a seat of theirs on a server. */
-  const seatOf = (p: { id: string }) => {
+  /** A second key of someone's: a server device of theirs on a server. */
+  const serverDeviceOf = (p: { id: string }) => {
     const s = { key: crypto.keyPair(), id: p.id };
     people.push(s);
     return s;
   };
-  /** The seat's own mark, with the policy operations it has now (or those given). */
+  /** The server device's own mark, with the policy operations it has now (or those given). */
   const mark = (k: Key, heads = now().heads) => held.set(hex(k), [...(held.get(hex(k)) ?? []), heads]);
   const O = person();
   const genesis = add({ t: 'genesis', admins: [O.id], legacy: false }, O.key);
   add({ t: 'rules', v: rules }, O.key);
-  return { entries, now, add, person, seatOf, mark, held, O, genesis };
+  return { entries, now, add, person, serverDeviceOf, mark, held, O, genesis };
 }
 
 describe('keys a server holds (0174, rules 14)', () => {
   it('under rules 13, count as before', () => {
     const h = history(13);
-    const seat = h.seatOf(h.O);
-    h.held.set(hex(seat.key), [[]]);
+    const serverDevice = h.serverDeviceOf(h.O);
+    h.held.set(hex(serverDevice.key), [[]]);
     const M = h.person();
-    h.add({ t: 'grant', group: 'workspace', who: M.id, role: 'member' }, seat.key);
+    h.add({ t: 'grant', group: 'workspace', who: M.id, role: 'member' }, serverDevice.key);
     expect(h.now().role(M.id)).toBe('member');
   });
 
   it('marked only by a vouch, change nothing about the workspace: not who is in, roles, readers, links, owner, keys', () => {
     const h = history(14);
-    const seat = h.seatOf(h.O);
-    h.held.set(hex(seat.key), [[]]);
+    const serverDevice = h.serverDeviceOf(h.O);
+    h.held.set(hex(serverDevice.key), [[]]);
     const M = h.person();
     const B = h.person();
     h.add({ t: 'grant', group: 'workspace', who: B.id, role: 'member' }, h.O.key);
-    h.add({ t: 'grant', group: 'workspace', who: M.id, role: 'member' }, seat.key);
+    h.add({ t: 'grant', group: 'workspace', who: M.id, role: 'member' }, serverDevice.key);
     expect(h.now().role(M.id)).toBeNull();
-    h.add({ t: 'revoke', group: 'workspace', who: B.id }, seat.key);
+    h.add({ t: 'revoke', group: 'workspace', who: B.id }, serverDevice.key);
     expect(h.now().role(B.id)).toBe('member');
-    h.add({ t: 'owner', who: B.id }, seat.key);
+    h.add({ t: 'owner', who: B.id }, serverDevice.key);
     expect(h.now().owner).toBe(h.O.id);
-    h.add({ t: 'rule', path: 'plan.md', by: [h.O.id] }, seat.key);
+    h.add({ t: 'rule', path: 'plan.md', by: [h.O.id] }, serverDevice.key);
     expect(h.now().rules.size).toBe(0);
-    h.add({ t: 'drop', key: hex(B.key) }, seat.key);
+    h.add({ t: 'drop', key: hex(B.key) }, serverDevice.key);
     expect(h.now().dropped.has(hex(B.key))).toBe(false);
     // The same, from the owner's own computer: counts.
     h.add({ t: 'grant', group: 'workspace', who: M.id, role: 'member' }, h.O.key);
@@ -76,40 +76,40 @@ describe('keys a server holds (0174, rules 14)', () => {
 
   it('marked by their own word, keep what they did before it, and nothing after, whatever parents are named', () => {
     const h = history(14);
-    const seat = h.seatOf(h.O);
+    const serverDevice = h.serverDeviceOf(h.O);
     const M = h.person();
     const N = h.person();
-    const before = h.add({ t: 'grant', group: 'workspace', who: M.id, role: 'member' }, seat.key);
-    h.mark(seat.key);
+    const before = h.add({ t: 'grant', group: 'workspace', who: M.id, role: 'member' }, serverDevice.key);
+    h.mark(serverDevice.key);
     expect(h.now().role(M.id)).toBe('member');
-    h.add({ t: 'grant', group: 'workspace', who: N.id, role: 'member' }, seat.key);
+    h.add({ t: 'grant', group: 'workspace', who: N.id, role: 'member' }, serverDevice.key);
     expect(h.now().role(N.id)).toBeNull();
     // Made after the mark, as if before it (its parents from then): still in no mark's past.
-    h.add({ t: 'grant', group: 'workspace', who: N.id, role: 'admin' }, seat.key, [before.id]);
+    h.add({ t: 'grant', group: 'workspace', who: N.id, role: 'admin' }, serverDevice.key, [before.id]);
     expect(h.now().role(N.id)).toBeNull();
   });
 
   it('cannot widen what an earlier mark allowed by marking again', () => {
     const h = history(14);
-    const seat = h.seatOf(h.O);
+    const serverDevice = h.serverDeviceOf(h.O);
     const M = h.person();
-    h.mark(seat.key);
-    h.add({ t: 'grant', group: 'workspace', who: M.id, role: 'member' }, seat.key);
+    h.mark(serverDevice.key);
+    h.add({ t: 'grant', group: 'workspace', who: M.id, role: 'member' }, serverDevice.key);
     // A later mark naming that grant: the first mark did not have it, so it still does not count.
-    h.mark(seat.key);
+    h.mark(serverDevice.key);
     expect(h.now().role(M.id)).toBeNull();
   });
 
   it('let no one in by a link they granted, after their mark', () => {
     const h = history(14);
-    const seat = h.seatOf(h.O);
+    const serverDevice = h.serverDeviceOf(h.O);
     const M = h.person();
     h.add({ t: 'grant', group: 'workspace', who: M.id, role: 'member' }, h.O.key);
-    h.mark(seat.key);
+    h.mark(serverDevice.key);
     const P = h.person();
     const link = '3333333333333333';
     h.add({ t: 'admit', link, key: hex(P.key) }, M.key);
-    h.add({ t: 'join', group: 'workspace', role: 'member', link, once: true, granter: hex(seat.key), grant: sig(admittedGrantMessage(WS, h.genesis.id, link, 'workspace', 'member', true, 0, hex(seat.key)), seat.key), expires: 0, issuer: hex(seat.key) }, P.key);
+    h.add({ t: 'join', group: 'workspace', role: 'member', link, once: true, granter: hex(serverDevice.key), grant: sig(admittedGrantMessage(WS, h.genesis.id, link, 'workspace', 'member', true, 0, hex(serverDevice.key)), serverDevice.key), expires: 0, issuer: hex(serverDevice.key) }, P.key);
     expect(h.now().role(P.id)).toBeNull();
     // The owner's link, from her own computer: lets them in.
     const Q = h.person();
@@ -123,11 +123,11 @@ describe('keys a server holds (0174, rules 14)', () => {
     const h = history(14);
     const A = h.person();
     h.add({ t: 'grant', group: 'workspace', who: A.id, role: 'member' }, h.O.key);
-    const seat = h.seatOf(A);
-    h.held.set(hex(seat.key), [[]]);
+    const serverDevice = h.serverDeviceOf(A);
+    h.held.set(hex(serverDevice.key), [[]]);
     const P = h.person();
     const link = '5555555555555555';
-    h.add({ t: 'admit', link, key: hex(P.key) }, seat.key);
+    h.add({ t: 'admit', link, key: hex(P.key) }, serverDevice.key);
     h.add({ t: 'join', group: 'workspace', role: 'member', link, once: true, granter: hex(h.O.key), grant: sig(admittedGrantMessage(WS, h.genesis.id, link, 'workspace', 'member', true, 0, hex(h.O.key)), h.O.key), expires: 0, issuer: hex(h.O.key) }, P.key);
     expect(h.now().role(P.id)).toBe('member');
   });

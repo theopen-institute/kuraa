@@ -448,7 +448,7 @@ describe('a hub', () => {
     running.splice(running.indexOf(h), 1);
     h = await hub(root, h.token);
     const port = new URL(h.url).port;
-    // A page asking for a room as the hub starts (a server's seat, started again as a browser signs in: 0174), the
+    // A page asking for a room as the hub starts (a server device, started again as a browser signs in: 0174), the
     // workspace still opening; and the hub closed meanwhile.
     let socket: import('node:net').Socket | null = null;
     request({ host: '127.0.0.1', port, path: '/w/diary/collab', headers: { host: `127.0.0.1:${port}`, origin: `http://127.0.0.1:${port}`, connection: 'Upgrade', upgrade: 'websocket', 'sec-websocket-version': '13', 'sec-websocket-key': 'dGhlIHNhbXBsZSBub25jZQ==' } })
@@ -459,7 +459,7 @@ describe('a hub', () => {
     expect(list.find((w) => w.id === 'diary')?.opening).toBe(true);
     const closing = h.close().then(() => 'closed');
     running.splice(running.indexOf(h), 1);
-    // It closes, whatever the page does: it held the hub's closing (and a seat's, and the request that stopped it) until
+    // It closes, whatever the page does: it held the hub's closing (and a server device's, and the request that stopped it) until
     // the page let go.
     const closed = await Promise.race([closing, new Promise((r) => setTimeout(() => r('waiting'), 5000))]);
     const passed = socket !== null;
@@ -814,8 +814,8 @@ describe('the hub opening its workspaces again', () => {
 
 describe('the owner’s routes', () => {
   it('refuse someone not the owner before reading what they send, and a component’s id that is not one', async () => {
-    const root = temp('kuraa-hub-seat-');
-    const h = await startHub({ root, owner: false, settings: new SettingsStore(join(temp('kuraa-hub-seat-settings-'), 'settings.json')), hosts: { timings: FAST } });
+    const root = temp('kuraa-hub-server-device-');
+    const h = await startHub({ root, owner: false, settings: new SettingsStore(join(temp('kuraa-hub-server-device-settings-'), 'settings.json')), hosts: { timings: FAST } });
     running.push(h);
     // A body said to be large, never sent whole: refused at once, not read first.
     for (const [method, path] of [['PUT', '/hub/api/settings'], ['POST', '/hub/api/components'], ['POST', '/hub/api/workspaces/open']] as const) {
@@ -846,12 +846,12 @@ describe('the owner’s routes', () => {
 
 describe('this computer’s folders', () => {
   it('are told the owner alone: a workspace listed or made for someone else names no folder', async () => {
-    const seat = await startHub({ root: temp('kuraa-hub-seat-'), owner: false, settings: new SettingsStore(join(temp('kuraa-hub-seat-settings-'), 'settings.json')), hosts: { timings: FAST } });
-    running.push(seat);
-    const made = (await (await call(seat, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Notes' }) })).json()) as { workspace: { name: string; path?: string } };
+    const serverDevice = await startHub({ root: temp('kuraa-hub-server-device-'), owner: false, settings: new SettingsStore(join(temp('kuraa-hub-server-device-settings-'), 'settings.json')), hosts: { timings: FAST } });
+    running.push(serverDevice);
+    const made = (await (await call(serverDevice, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Notes' }) })).json()) as { workspace: { name: string; path?: string } };
     expect(made.workspace.name).toBe('Notes');
     expect(made.workspace.path).toBeUndefined();
-    const listed = (await (await call(seat, '/hub/api/workspaces')).json()) as { workspaces: { path?: string }[] };
+    const listed = (await (await call(serverDevice, '/hub/api/workspaces')).json()) as { workspaces: { path?: string }[] };
     expect(listed.workspaces).toHaveLength(1);
     expect(listed.workspaces[0]!.path).toBeUndefined();
     const own = await hub();

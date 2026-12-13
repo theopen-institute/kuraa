@@ -82,7 +82,7 @@ const freePort = () => new Promise<number>((done) => {
   });
 });
 
-/** A server with its web side (0170): seats, and the sign-in page's routes, behind a proxy as a test is. */
+/** A server with its web side (0170): server devices, and the sign-in page's routes, behind a proxy as a test is. */
 async function serverWithWeb(): Promise<RunningServer & { origin: string }> {
   const staticDir = tmp('static');
   mkdirSync(join(staticDir, 'assets'));
@@ -90,7 +90,7 @@ async function serverWithWeb(): Promise<RunningServer & { origin: string }> {
   writeFileSync(join(staticDir, 'auth.html'), '<!doctype html><title>Sign in</title>');
   const s = await startServer({
     data: tmp('data'), port: 0, peerPort: 0, dhtPort: 0, bootstrap: testnet.bootstrap as never, settings: { fixed: [], applied: {}, released: false },
-    web: { domain: 'localhost', behindProxy: true, port: await freePort(), staticDir, name: 'Field server', seatTimings: { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000 } },
+    web: { domain: 'localhost', behindProxy: true, port: await freePort(), staticDir, name: 'Field server', serverDeviceTimings: { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000 } },
   });
   running.push(s);
   return Object.assign(s, { origin: s.web!.origin });
@@ -179,15 +179,15 @@ describe('your servers (0442)', () => {
     expect([made.status, (made.body as { error?: string }).error]).toEqual([201, undefined]);
     expect(made.body.link.startsWith(`${s.origin}/auth/device#`)).toBe(true);
     const token = made.body.link.split('#')[1]!;
-    // Its seat's key vouched for as a device of hers, unmarked: not a key a server holds (0174), but hers as her phone's is.
-    const seats = s.web!.seats;
-    const seat = seats.byPerson(ada.id)!;
-    expect(seat).toMatchObject({ kind: 'vouched', name: 'Ada' });
-    const vouched = await seats.vouched(seat.id);
+    // Its server device's key vouched for as a device of hers, unmarked: not a key a server holds (0174), but hers as her phone's is.
+    const serverDevices = s.web!.serverDevices;
+    const serverDevice = serverDevices.byPerson(ada.id)!;
+    expect(serverDevice).toMatchObject({ kind: 'vouched', name: 'Ada' });
+    const vouched = await serverDevices.vouched(serverDevice.id);
     expect(vouched).toMatchObject({ id: ada.id, name: 'Ada' });
     expect(vouched!.held).toBeUndefined();
 
-    // The link, opened in a browser: a passkey made there, which signs it in to her seat.
+    // The link, opened in a browser: a passkey made there, which signs it in to her server device.
     const b = browserAt(s.origin);
     const asked = await b.call<{ ask: string; options: never; name: string }>('/auth/api/device', { token });
     expect(asked.status).toBe(200);
@@ -197,11 +197,11 @@ describe('your servers (0442)', () => {
     expect((await b.call<{ name: string; kind: string }>('/auth/api/me')).body).toMatchObject({ name: 'Ada', kind: 'vouched' });
     // Once: the link is spent.
     expect((await browserAt(s.origin).call('/auth/api/device', { token })).status).toBe(404);
-    // Made again (another browser): the same seat, its word given anew, another link.
+    // Made again (another browser): the same server device, its word given anew, another link.
     const again = await laptop.call<{ link: string }>(`/hub/api/servers/${s.key}/device`, { method: 'POST' });
     expect(again.status).toBe(201);
     expect(again.body.link).not.toBe(made.body.link);
-    expect(seats.list().filter((e) => e.person === ada.id)).toHaveLength(1);
+    expect(serverDevices.list().filter((e) => e.person === ada.id)).toHaveLength(1);
   }, 120_000);
 
   it('its owner and admins (0451): the owner by `server pair`, an admin by the owner’s words; the admin’s new workspace held; the role handed on; an admin leaving', async () => {

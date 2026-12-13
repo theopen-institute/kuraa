@@ -10,7 +10,7 @@
 // What is said, as JSON text:
 //   page → host  { token }                     first, the workspace's token (no page can set a WebSocket's
 //                                              headers); not needed where the upgrade had it as a bearer
-//                                              token (0170: a server's web side puts the seat's there)
+//                                              token (0170: a server's web side puts the server device's there)
 //   host → page  { type: 'ready', says }       let in: what changes from now on is said; `says`, what the feed
 //                                              says the changes of besides files and your settings (0622:
 //                                              peers, backups, downloads), for a page to read those only as it is

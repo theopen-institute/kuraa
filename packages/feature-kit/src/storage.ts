@@ -1,9 +1,9 @@
 // What a page keeps in the browser, for the person using it (0173).
 //
 // One browser may be used by several people signed in to one server, one after
-// another (0170: each a seat there). What the app and its components keep in the
+// another (0170: each a server device there). What the app and its components keep in the
 // browser (settings, choices, the rooms' cache) is kept apart for each, by the
-// seat's id (its scope), and forgotten as they sign out. On a shared or public
+// server device's id (its scope), and forgotten as they sign out. On a shared or public
 // computer nothing is kept past the page: choices in memory, no rooms' cache.
 //
 // The core and every component keep things through this, never through
@@ -22,7 +22,7 @@ export interface BrowserStore {
 
 /** Whose this page's storage is. */
 export interface StorageScope {
-  /** A seat's id on the server this page is from (0170); '' for this computer's own person. */
+  /** A server device's id on the server this page is from (0170); '' for this computer's own person. */
   scope: string;
   /** A shared or public computer: nothing kept past the page. */
   shared: boolean;

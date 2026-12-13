@@ -30,7 +30,7 @@ export const fileOf = (name: string) => `${name.replace(/^@/, '').replace(/[/.]/
  * The import map: each shared module's file, relative to the page (built with `base: './'`), with `?v=` and its content's
  * hash once built (`versions`). Their names are fixed, which components' builds rely on, so a copy a cache kept of an
  * older release's would be taken with a newer page and its modules, and the page stay empty (a name one of them imports
- * not found, as a seat behind a proxy showed after an update): by the hash, a changed file is asked for anew.
+ * not found, as a server device behind a proxy showed after an update): by the hash, a changed file is asked for anew.
  */
 export const importMap = (versions: Record<string, string> = {}) =>
   JSON.stringify({ imports: Object.fromEntries(SHARED.map((s) => [s.name, `./shared/${fileOf(s.name)}${versions[s.name] ? `?v=${versions[s.name]}` : ''}`])) });

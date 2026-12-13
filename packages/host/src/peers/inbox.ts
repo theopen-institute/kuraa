@@ -78,7 +78,7 @@ export class Inbox {
       if (link.accepted && link.hello?.workspace === this.ctx.ws().id) this.ctx.events().work?.(link, m);
     }
     else if (m.type === 'yours' || m.type === 'yours-answer') {
-      // A seat asking a computer of its person's for their workspaces, or answered (0467): only between devices of this workspace (your settings'), let in.
+      // A server device asking a computer of its person's for their workspaces, or answered (0467): only between devices of this workspace (your settings'), let in.
       if (link.hello?.workspace === this.ctx.ws().id) this.ctx.events().yours?.(link, m);
     }
     else if (m.type === 'data') {

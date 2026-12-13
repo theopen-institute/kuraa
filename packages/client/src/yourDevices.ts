@@ -1,26 +1,26 @@
 // Your devices as Settings › You lists them (0433), each browser on a server within its server's row (decision 0533).
 //
-// Signing in from a browser on a server makes two keys of yours: the seat's, which the server holds and signs your
+// Signing in from a browser on a server makes two keys of yours: the server device's, which the server holds and signs your
 // edits with (0170, 0174), and the browser's own present key, kept in the browser and unlocked by its passkey (0174,
 // 0454). Listed apart, one sign-in looked like two devices, the browser's never seen (it signs only changes to the
-// workspace itself). So each browser goes within its seat's row: by your settings' word of which seat it signs in
-// through (`browserSeats`, written as the app approves it), or, for one approved before, by its name ("Safari on macOS,
-// on field-server") and the seat's ("On field-server"). A browser whose seat is not among your keys stays a row of
+// workspace itself). So each browser goes within its server device's row: by your settings' word of which server device it signs in
+// through (`browserServers`, written as the app approves it), or, for one approved before, by its name ("Safari on macOS,
+// on field-server") and the server device's ("On field-server"). A browser whose server device is not among your keys stays a row of
 // its own.
 
-/** One of your keys as the list has it: a device's, a seat's or a browser's. */
+/** One of your keys as the list has it: a device's, a server device's or a browser's. */
 export interface KeyRow {
   key: string;
   name: string;
   /** The names of the devices signing with it, as your workspaces know them. */
   names: string[];
   here: boolean;
-  /** Held by a server: a seat (0174). */
-  seat: boolean;
+  /** Held by a server: a server device (0174). */
+  serverDevice: boolean;
   seen: number | null;
 }
 
-/** A browser signing in through a seat: its key, its whole name, and its name within the seat's row (without the server). */
+/** A browser signing in through a server device: its key, its whole name, and its name within the server device's row (without the server). */
 export interface BrowserRow {
   key: string;
   name: string;
@@ -28,33 +28,33 @@ export interface BrowserRow {
   seen: number | null;
 }
 
-/** A row of your devices: a device, or a seat with the browsers signing in through it. */
+/** A row of your devices: a device, or a server device with the browsers signing in through it. */
 export interface DeviceRow extends KeyRow {
   browsers: BrowserRow[];
 }
 
-/** The server a seat is on, from its name ("On field-server"), or null. */
-const serverOf = (seat: KeyRow): string | null => {
-  for (const n of [seat.name, ...seat.names]) if (n.startsWith('On ') && n.length > 3) return n.slice(3);
+/** The server a server device is on, from its name ("On field-server"), or null. */
+const serverOf = (serverDevice: KeyRow): string | null => {
+  for (const n of [serverDevice.name, ...serverDevice.names]) if (n.startsWith('On ') && n.length > 3) return n.slice(3);
   return null;
 };
 
 /**
- * Your keys as rows (in the order given), each browser within the row of the seat it signs in through: `seats`, your
- * settings' word, first; else its name ending ", on <server>" and exactly one seat on that server.
+ * Your keys as rows (in the order given), each browser within the row of the server device it signs in through: `server devices`, your
+ * settings' word, first; else its name ending ", on <server>" and exactly one server device on that server.
  */
-export function devicesWithBrowsers(keys: KeyRow[], seats: Record<string, string> = {}): DeviceRow[] {
-  const seatRows = new Map(keys.filter((k) => k.seat).map((k) => [k.key, k]));
+export function devicesWithBrowsers(keys: KeyRow[], serverDevices: Record<string, string> = {}): DeviceRow[] {
+  const serverDeviceRows = new Map(keys.filter((k) => k.serverDevice).map((k) => [k.key, k]));
   const within = new Map<string, KeyRow>();
   for (const k of keys) {
-    if (k.seat || k.here) continue;
-    const said = seatRows.get(seats[k.key] ?? '');
-    const byName = said ? null : [...seatRows.values()].filter((s) => {
+    if (k.serverDevice || k.here) continue;
+    const said = serverDeviceRows.get(serverDevices[k.key] ?? '');
+    const byName = said ? null : [...serverDeviceRows.values()].filter((s) => {
       const server = serverOf(s);
       return !!server && k.name.endsWith(`, on ${server}`);
     });
-    const seat = said ?? (byName?.length === 1 ? byName[0] : null);
-    if (seat) within.set(k.key, seat);
+    const serverDevice = said ?? (byName?.length === 1 ? byName[0] : null);
+    if (serverDevice) within.set(k.key, serverDevice);
   }
   const rows: DeviceRow[] = [];
   for (const k of keys) {

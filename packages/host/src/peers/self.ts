@@ -210,7 +210,7 @@ export class Self {
     // Approved from another computer (0170): its person's word, as that computer signed it, with this key's own.
     if (vouched) {
       await this.ctx.identity.vouchFrom(vouched, key);
-      // A browser signed out (0454): its present key revoked by its own word, kept by the seat, said here.
+      // A browser signed out (0454): its present key revoked by its own word, kept by the server device, said here.
       const own = (await revokedKeys(revoked)).filter((r) => r.by === r.key);
       if (own.length) {
         const heads = await this.ctx.branchTips();

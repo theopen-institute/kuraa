@@ -18,7 +18,7 @@
 import type { BackupKind } from '@kuraa-writer/host-kit';
 import { BACKUP_NAME, shownUrl, type BackupChange, type MadeRepository, type StoredBackup } from './you.js';
 import { deletableOn, deleteMade } from './backupMaking.js';
-import { seatAddressRefused, type SyncGit } from './syncGit.js';
+import { serverDeviceAddressRefused, type SyncGit } from './syncGit.js';
 import { errorKind, type ErrorKind } from './error-kinds.js';
 
 /** Your settings, as far as backups go (the hub's YouKeeper). */
@@ -70,8 +70,8 @@ export interface BackupsOptions {
   store: () => BackupStore | null;
   /** The kinds offered here: each feature on for the person that contributes one. */
   kinds(): Promise<OfferedKind[]>;
-  /** A seat's (0382): https addresses on the internet alone. */
-  seat: boolean;
+  /** A server device's (0382): https addresses on the internet alone. */
+  serverDevice: boolean;
   /** Environment for git talking to other computers: never a prompt for a password or a host key. */
   nonInteractive: Record<string, string>;
   /** Push this long after the last commit. */
@@ -181,8 +181,8 @@ export class Backups {
     for (const b of kept) {
       const kind = kinds.get(b.kind);
       if (!kind) continue;
-      // A seat's (0382): only those at an https address on the internet; one at SSH or a folder is the person's computers' alone.
-      if (this.o.seat && seatAddressRefused(b.url)) continue;
+      // A server device's (0382): only those at an https address on the internet; one at SSH or a folder is the person's computers' alone.
+      if (this.o.serverDevice && serverDeviceAddressRefused(b.url)) continue;
       let remote = [...remotes].find(([, url]) => shownUrl(url) === b.url)?.[0];
       if (!remote) {
         remote = b.name;
@@ -286,9 +286,9 @@ export class Backups {
     const url = remotes.get(t) ?? t;
     if (url.startsWith('kuraa://')) throw new Error(device);
     if (shownUrl(url) !== url.trim() && !remotes.has(t)) throw new Error('Leave the password out of the address: it is kept in your settings, which are not secret. Give the site’s token in Settings › Components instead.');
-    // A seat's (0382): an https address on the internet alone, as given: never a remote's name, a folder or the server's network.
-    if (this.o.seat) {
-      const refused = seatAddressRefused(t);
+    // A server device's (0382): an https address on the internet alone, as given: never a remote's name, a folder or the server's network.
+    if (this.o.serverDevice) {
+      const refused = serverDeviceAddressRefused(t);
       if (refused) throw new Error(refused);
     }
     const id = await this.idToKeepBy();

@@ -1,4 +1,4 @@
-// Seats (0170): a person's computer on a server, as a hub of its own, in the server's process. One
+// Server devices (0170): a person's computer on a server, as a hub of its own, in the server's process. One
 // joins by an invite link, as any new computer does; one is copied from the server's own copy, its
 // key vouched for from its person's own computer. Each holds what its person reads, and no more:
 // the server's device sends it what it would send any device of theirs.
@@ -30,7 +30,7 @@ afterEach(async () => {
 });
 
 const tmp = (name: string) => {
-  const d = mkdtempSync(join(tmpdir(), `kuraa-seat-${name}-`));
+  const d = mkdtempSync(join(tmpdir(), `kuraa-server-device-${name}-`));
   dirs.push(d);
   return d;
 };
@@ -77,16 +77,16 @@ async function server(): Promise<RunningServer> {
   return s;
 }
 
-/** A seat: a hub of its own, for one person, no owner's features, making no workspace (0170). */
-async function seat(name: string, peers: Record<string, unknown>, o: { deviceKey?: ReturnType<typeof crypto.keyPair> } = {}): Promise<RunningHub> {
-  const h = await startHub({ root: tmp(`seat-${name}`), owner: false, create: false, deviceName: `${name}'s seat`, hosts: { timings }, ...(o.deviceKey ? { deviceKeyFor: async () => o.deviceKey! } : {}), ...(process.env.PEER_LOG ? { log: (m: string) => console.log(`[seat-${name}] ${m}`) } : {}), peers: { bootstrap: testnet.bootstrap as never, lan: false, computer: `seat-${name}`, ...peers } as never });
+/** A server device: a hub of its own, for one person, no owner's features, making no workspace (0170). */
+async function serverDevice(name: string, peers: Record<string, unknown>, o: { deviceKey?: ReturnType<typeof crypto.keyPair> } = {}): Promise<RunningHub> {
+  const h = await startHub({ root: tmp(`server-device-${name}`), owner: false, create: false, deviceName: `${name}'s server device`, hosts: { timings }, ...(o.deviceKey ? { deviceKeyFor: async () => o.deviceKey! } : {}), ...(process.env.PEER_LOG ? { log: (m: string) => console.log(`[server-device-${name}] ${m}`) } : {}), peers: { bootstrap: testnet.bootstrap as never, lan: false, computer: `server-device-${name}`, ...peers } as never });
   running.push(h);
   return h;
 }
 
 const spacesIn = (dir: string) => git(dir, 'for-each-ref', '--format=%(refname)', 'refs/spaces/', 'refs/kuraa/peer-spaces/');
 
-describe('a seat on a server (0170)', () => {
+describe('a server device (0170)', () => {
   it('holds what its person reads: joined by a link, or copied from the server with its key vouched for from their computer', async () => {
     const { h: a, person: ada } = await desktop('Ada');
     const s = await server();
@@ -107,10 +107,10 @@ describe('a seat on a server (0170)', () => {
     await until(() => existsSync(join(w.path, 'plan.md')), 30_000, 'the plan on the server');
     await until(() => existsSync(join(c.host.dir, 'plan.md')), 30_000, 'the plan on Cy’s computer');
 
-    // Bo, who only uses a browser: his seat keeps his identity, and joins by Ada's link, as a new computer does.
+    // Bo, who only uses a browser: his server device keeps his identity, and joins by Ada's link, as a new computer does.
     const bo = await (await personKeys()).createPerson('Bo', join(tmp('person'), 'person.json'));
-    const boSeat = await seat('bo', { person: bo, signing: crypto.keyPair(), revokedFile: join(tmp('bo-keys'), 'revoked.json') });
-    const boW = await boSeat.hub.join(await a.host.peers!.inviteLink({ hours: 24, once: true }));
+    const boServerDevice = await serverDevice('bo', { person: bo, signing: crypto.keyPair(), revokedFile: join(tmp('bo-keys'), 'revoked.json') });
+    const boW = await boServerDevice.hub.join(await a.host.peers!.inviteLink({ hours: 24, once: true }));
     await until(async () => (await a.host.peers!.people()).people.some((p) => p.id === bo.id), 20_000, 'Bo in');
     expect(readFileSync(join(boW.path, 'notes.md'), 'utf8')).toBe('# Notes\n');
     await new Promise((r) => setTimeout(r, 2000 * SLOW));
@@ -118,34 +118,34 @@ describe('a seat on a server (0170)', () => {
     expect(() => git(boW.path, 'cat-file', '-e', planBlob)).toThrow();
     expect(existsSync(join(boW.path, 'plan.md'))).toBe(false);
 
-    // Cy's seat: its key vouched for by her identity on her own computer, which never leaves it; copied from the
+    // Cy's server device: its key vouched for by her identity on her own computer, which never leaves it; copied from the
     // server's copy, on this computer. It is sent the plan, as her laptop is.
     const cySigning = crypto.keyPair();
     const vouched = (await personKeys()).vouchFor(cy, cySigning.publicKey.toString('hex'));
-    const cySeat = await seat('cy', { vouched, signing: cySigning });
+    const cyServerDevice = await serverDevice('cy', { vouched, signing: cySigning });
     expect(await s.hub.hub.workspacesOf(cy.id)).toMatchObject([{ id: w.id, name: w.name }]);
     const src = await s.hub.hub.source((await s.hub.hub.workspacesOf(cy.id))[0]!.workspace);
     expect(src).not.toBeNull();
-    const cyW = await cySeat.hub.copyFrom(src!);
+    const cyW = await cyServerDevice.hub.copyFrom(src!);
     expect(readFileSync(join(cyW.path, 'notes.md'), 'utf8')).toBe('# Notes\n');
-    await until(() => existsSync(join(cyW.path, 'plan.md')), 30_000, 'the plan on Cy’s seat');
+    await until(() => existsSync(join(cyW.path, 'plan.md')), 30_000, 'the plan on Cy’s server device');
     expect(readFileSync(join(cyW.path, 'plan.md'), 'utf8')).toContain('Friday');
 
-    // What Cy changes on her seat is hers, everywhere: it reaches Ada, in the space.
+    // What Cy changes on her server device is hers, everywhere: it reaches Ada, in the space.
     writeFileSync(join(cyW.path, 'plan.md'), '# Plan\n\nThe surprise party is on Friday. Cy brings cake.\n');
-    const seatHost = (cySeat.hub as unknown as { hosts: Map<string, RunningHost> }).hosts.get(cyW.id)!;
-    await seatHost.host.serial(() => seatHost.host.commitPaths(['plan.md'], 'Cake'));
-    await until(() => readFileSync(join(a.host.dir, 'plan.md'), 'utf8').includes('cake'), 30_000, 'Cy’s change from her seat on Ada’s computer');
-    // Her seat is one of her computers, to Ada.
-    await until(async () => (await a.host.peers!.status()).devices.some((d) => d.person === 'Cy' && d.key !== c.host.peers!.node.myKey), 20_000, 'Cy’s seat, as Cy’s');
-    // And Bo's seat still has nothing of it.
+    const serverDeviceHost = (cyServerDevice.hub as unknown as { hosts: Map<string, RunningHost> }).hosts.get(cyW.id)!;
+    await serverDeviceHost.host.serial(() => serverDeviceHost.host.commitPaths(['plan.md'], 'Cake'));
+    await until(() => readFileSync(join(a.host.dir, 'plan.md'), 'utf8').includes('cake'), 30_000, 'Cy’s change from her server device on Ada’s computer');
+    // Her server device is one of her computers, to Ada.
+    await until(async () => (await a.host.peers!.status()).devices.some((d) => d.person === 'Cy' && d.key !== c.host.peers!.node.myKey), 20_000, 'Cy’s server device, as Cy’s');
+    // And Bo's server device still has nothing of it.
     expect(spacesIn(boW.path)).toBe('');
   }, 180_000);
 
   it('is copied from a server whose public address is a name: its DHT node, named so, looked up, not thrown on', async () => {
     // A name, as a server's --public-address is; with a DHT node of its own on a fixed port, which members are told of
     // by that name. The DHT takes an IPv4 address alone: taken as it was, the name stopped each member's first hello
-    // with the server (`value must be between 0 and 255`), so the seat never heard from it and could not copy.
+    // with the server (`value must be between 0 and 255`), so the server device never heard from it and could not copy.
     const dhtPort = 40_000 + Math.floor(Math.random() * 20_000);
     const { h: a, person: ada } = await desktop('Ada');
     const s = await startServer({ data: tmp('data'), port: 0, peerPort: 0, dhtPort, publicAddress: 'localhost', bootstrap: testnet.bootstrap as never, ...(process.env.PEER_LOG ? { log: (m: string) => console.log(`[server] ${m}`) } : {}) });
@@ -155,18 +155,18 @@ describe('a seat on a server (0170)', () => {
     await a.host.serial(() => a.host.commitPaths(['later.md'], 'Later'));
     await until(() => existsSync(join(w.path, 'later.md')), 30_000, 'Ada’s later file on the server');
 
-    // Ada's seat, its device key kept (as seats.ts keeps it): a device the server knows, once copied, so its hello
+    // Ada's server device, its device key kept (as serverDevices.ts keeps it): a device the server knows, once copied, so its hello
     // to it names the DHT node from the first (to a device it does not yet know, only later).
     const signing = crypto.keyPair();
     const vouched = (await personKeys()).vouchFor(ada, signing.publicKey.toString('hex'));
-    const adaSeat = await seat('ada', { vouched, signing }, { deviceKey: crypto.keyPair() });
+    const adaServerDevice = await serverDevice('ada', { vouched, signing }, { deviceKey: crypto.keyPair() });
     const src = await s.hub.hub.source((await s.hub.hub.workspacesOf(ada.id))[0]!.workspace);
-    const first = await adaSeat.hub.copyFrom(src!);
+    const first = await adaServerDevice.hub.copyFrom(src!);
     expect(readFileSync(join(first.path, 'later.md'), 'utf8')).toBe('# Later\n');
     // Its copy gone (a copy that failed, say), and copied again: as the same device.
-    await adaSeat.hub.remove(first.id);
+    await adaServerDevice.hub.remove(first.id);
     rmSync(first.path, { recursive: true, force: true });
-    const again = await adaSeat.hub.copyFrom(src!);
+    const again = await adaServerDevice.hub.copyFrom(src!);
     expect(readFileSync(join(again.path, 'later.md'), 'utf8')).toBe('# Later\n');
   }, 120_000);
 });

@@ -101,7 +101,7 @@ export class HubPerson {
     nameKey: (...a) => this.nameKey(...a),
     recovered: () => this.recoveredHere(),
     lostKey: (r) => this.lostKey(r),
-    // Kept until made (0660); on a seat, which has no key, asked of your computers in your settings.
+    // Kept until made (0660); on a server device, which has no key, asked of your computers in your settings.
     settingsKeyAnew: async (except) => {
       const keys = this.p.settingsKeys();
       if (keys) await keys.anew(except);
@@ -223,7 +223,7 @@ export class HubPerson {
 
   /**
    * Your signing keys now (0454: whom your settings key is sealed to): this computer's, and those your workspaces know
-   * your identity vouched for, a seat's too (0709), but those revoked or cut. Null without your identity.
+   * your identity vouched for, a server device's too (0709), but those revoked or cut. Null without your identity.
    */
   async yourKeysNow(): Promise<Set<string> | null> {
     const given = this.p.peerOptions().person;
@@ -280,8 +280,8 @@ export class HubPerson {
   }
 
   /** What one of a person's keys is (0550), said in each workspace and your settings' store that has its vouch: how many. */
-  private async nameKey(person: string, personKey: string, key: string, name: string, seat: string | null, naming: KeyNaming): Promise<number> {
-    const said = await Promise.all(this.allHosts().map((h) => h.peers?.node.identity.nameKey(person, personKey, key, name, seat, naming).catch((e: Error) => (this.p.log(`a key's name: ${e.message}`), false)) ?? false));
+  private async nameKey(person: string, personKey: string, key: string, name: string, server: string | null, naming: KeyNaming): Promise<number> {
+    const said = await Promise.all(this.allHosts().map((h) => h.peers?.node.identity.nameKey(person, personKey, key, name, server, naming).catch((e: Error) => (this.p.log(`a key's name: ${e.message}`), false)) ?? false));
     return said.filter(Boolean).length;
   }
 
@@ -331,7 +331,7 @@ export class HubPerson {
 
   /**
    * What deleting the keys here would cost (0402, step 3): whether the recovery key is still here only (it goes with
-   * them), how many other devices or seats are known to hold the identity's keys, and the credentials kept here that do
+   * them), how many other devices or server devices are known to hold the identity's keys, and the credentials kept here that do
    * not come back from the person's other devices (not taken from their settings' store).
    */
   async keysHere(): Promise<{ identity: boolean; recovery: 'here' | 'saved' | 'missing' | null; others: number; credentials: { name: string; account: string | null }[] }> {

@@ -34,7 +34,7 @@ export interface PersonScope {
    */
   secretsAnew(key: string, except?: unknown): Promise<void>;
   /** What one of a person's keys is among their devices (0550: Identity.nameKey), signed by `naming` (0713), said in each workspace: how many said it. */
-  nameKey(person: string, personKey: string, key: string, name: string, seat: string | null, naming: KeyNaming): Promise<number>;
+  nameKey(person: string, personKey: string, key: string, name: string, server: string | null, naming: KeyNaming): Promise<number>;
   /** Your identity recovered here (0454): each server of yours told its log now (YourServers.tellAll). */
   recovered(): Promise<void>;
   /** A key revoked as lost or stolen, as a workspace's record says (0454): said in each workspace (Peers.lostHere). */
@@ -72,7 +72,7 @@ interface OneHost {
       signingKey(): Promise<unknown>;
       readonly identity: {
         people(): Promise<{ key: string; keys: string[] }[]>;
-        nameKey(person: string, personKey: string, key: string, name: string, seat: string | null, naming: KeyNaming): Promise<boolean>;
+        nameKey(person: string, personKey: string, key: string, name: string, server: string | null, naming: KeyNaming): Promise<boolean>;
         identityEvents(id: string): Promise<KeyEvent[]>;
         vouchesOf(id: string): Promise<{ key: string; by: string; at: number }[]>;
       };
@@ -112,7 +112,7 @@ export function hostScope(host: OneHost): PersonScope {
  * components here (for the credentials they declare), and the log.
  */
 export interface PersonHere {
-  readonly options: Pick<HostOptions, 'managePerson' | 'personFile' | 'peers' | 'invites' | 'opaque' | 'seatBackups' | 'seatCredentials'>;
+  readonly options: Pick<HostOptions, 'managePerson' | 'personFile' | 'peers' | 'invites' | 'opaque' | 'deviceBackups' | 'deviceCredentials'>;
   readonly person: PersonScope;
   /** The components loaded here; none on the hub with no workspace open. */
   readonly features?: HostFeatures;

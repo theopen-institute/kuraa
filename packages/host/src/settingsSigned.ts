@@ -1,4 +1,4 @@
-// What a seat writes, said by your computers (decision 0661). A seat on a server keeps a copy of your settings' store
+// What a server device writes, said by your computers (decision 0661). A server device keeps a copy of your settings' store
 // and can write to it, though it has no settings key: it cannot seal anything new, but it could put back what was
 // sealed before (a credential since changed, a server you left) or take an entry out. So each sealed setting your
 // computers write (a credential shared, `credential:<name>`; a server paired, `server:<key>`), and each taken out, is
@@ -8,10 +8,10 @@
 //
 // - Entries from before are taken until the time your computers sign from (`settings-signed` in the store, said and
 //   signed by the first computer of yours to sign; kept here too, the earliest seen, so that the store cannot move it).
-//   An unsigned entry dated from then on is a seat's, or a Kuraa's from before 0661: not taken. Where no time is known
+//   An unsigned entry dated from then on is a server device's, or a Kuraa's from before 0661: not taken. Where no time is known
 //   yet (the store not yet read since this computer updated), the unsigned are taken, as before.
 // - Each computer of yours signs again the unsigned entries from before as it reads your settings (`signAgain`): what is
-//   sealed as it is, never opened, dated after them, so that none a seat writes dated before the time wins over them.
+//   sealed as it is, never opened, dated after them, so that none a server device writes dated before the time wins over them.
 // - An entry not taken is neither there nor gone: left as each computer has it (a credential kept here stays, and the
 //   computer it was given to seals it again), never taken as taken out.
 import crypto from 'hypercore-crypto';
@@ -47,7 +47,7 @@ export const signer = (signing: KeyPair): SignEntry => {
 /**
  * Whether an entry is to be taken: signed over what it holds and its date by a computer of yours; or, unsigned, only
  * while no time your computers sign from is known (`since` null). Once one is, none unsigned, whatever its date (0673):
- * a seat could date one of its own before the time, under a name none of yours used.
+ * a server device could date one of its own before the time, under a name none of yours used.
  */
 export function entrySaid(name: string, e: SealedEntry, s: Said, since: number | null): boolean {
   if (e.by && e.sig) return ours(e.by, s) && verify(entryMessage(name, e.sealed, e.by, e.at), e.sig, e.by);

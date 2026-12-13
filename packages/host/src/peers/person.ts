@@ -125,7 +125,7 @@ const peopleHere = new Map<string, { prefix: string; log?: (m: string) => void }
 
 /**
  * The person kept at `file` is one of this device's own (DeviceHub), whose names in the key store begin with `prefix`
- * (`people/<folder>/`, nothing for the first person): their identity's key goes in the store, not a seat's file.
+ * (`people/<folder>/`, nothing for the first person): their identity's key goes in the store, not a server device's file.
  */
 export function personHere(file: string, prefix: string, log?: (m: string) => void): void {
   peopleHere.set(dirname(file), { prefix, ...(log ? { log } : {}) });
@@ -133,11 +133,11 @@ export function personHere(file: string, prefix: string, log?: (m: string) => vo
 
 /**
  * What a name in the key store begins with for something kept at `path` (a person's file, a credential beside it): its
- * person's prefix, and its path from their folder; null where it is no person's of this device's (a seat's, a file
+ * person's prefix, and its path from their folder; null where it is no person's of this device's (a server device's, a file
  * elsewhere).
  */
 export function keyStorePlace(path: string): { prefix: string; rel: string; log?: (m: string) => void } | null {
-  // A folder given a store of its own (0709: a seat on a server): named after it.
+  // A folder given a store of its own (0709: a server device): named after it.
   const folder = folderStoreOf(path);
   if (folder) return { prefix: folder.prefix, rel: folder.rel, log: folder.log };
   // The nearest person's folder: the first person's holds everyone else's (`people/<folder>/` beside their keys).
@@ -252,7 +252,7 @@ export function identityUnderApp(app: boolean, dev = !!process.env.KURAA_PERSON)
   development = dev;
 }
 
-/** Where the identity kept at `file` keeps its secret half. Another file than this computer's (a seat's) keeps it there. */
+/** Where the identity kept at `file` keeps its secret half. Another file than this computer's (a server device's) keeps it there. */
 export function identityHome(file = personFile()): IdentityHome {
   const ours = peopleHere.has(dirname(file)) || (!several && file === homePersonFile());
   if (!underApp || development || !ours) return 'file';
@@ -919,7 +919,7 @@ export async function recoverPerson(line: string, keep: string[], file = personF
 }
 
 /**
- * Recover an identity kept here with its recovery key (0170: a seat's, for
+ * Recover an identity kept here with its recovery key (0170: a server device's, for
  * someone who only uses a browser), the next recovery key made somewhere else,
  * of which only the public half is given: the key used becomes the identity's,
  * kept here as before; the next is theirs alone. Only the identity kept at
@@ -941,7 +941,7 @@ export async function recoverPersonFor(line: string, keep: string[], nextRecover
 //
 // A computer whose person's identity is on another computer, which vouched for
 // its signing key without the identity being copied to it (0035: "approving a
-// new computer from one that has it, without copying"): a seat on a server, its
+// new computer from one that has it, without copying"): a server device, its
 // person signing in from their own computer. It knows who it is for, and their
 // signature saying its key is theirs, which it says in each workspace; it cannot
 // vouch for keys or revoke them itself.
@@ -956,17 +956,17 @@ export interface Vouched {
   events: KeyEvent[];
   /** The identity's signature over vouchProofMessage: its statement where numbered (0713), else vouchMessage(key, id, name, held, box), hex. */
   proof: string;
-  /** The key is held by a server (0174: a seat): marked in what the identity signed, so it changes nothing about the workspace. */
+  /** The key is held by a server (0174: a server device): marked in what the identity signed, so it changes nothing about the workspace. */
   held?: true;
   /** The device's box key (0454), named in what the identity signed (0702): its statement as a device, which alone counts from rules 17 on. */
   box?: string;
   /**
    * The statement's number (0713), with a box key only: what the identity signed, with what the key is among its
-   * person's devices and the server device it signs in through where said (0550's key name and seat, joined in).
+   * person's devices and the server device it signs in through where said (0550's key name and server device, joined in).
    */
   n?: number;
   keyName?: string;
-  seat?: string;
+  server?: string;
 }
 
 /**
@@ -981,8 +981,8 @@ export const statementNumber = (after = 0) => Math.max(Date.now(), Math.floor(af
  * the key is among its person's devices and the server device it signs in through, where said: the only vouch that
  * counts from rules 17 on. Without, the vouch of before (held, or a browser's present key).
  */
-export function vouchFor(p: Person, key: string, name = p.name, o: { held?: boolean; box?: string; keyName?: string; seat?: string; after?: number } = {}): Vouched {
-  if (!isHexKey(key) || (o.box !== undefined && !isHexKey(o.box)) || (o.seat !== undefined && !isHexKey(o.seat))) throw new Error('Not a key');
+export function vouchFor(p: Person, key: string, name = p.name, o: { held?: boolean; box?: string; keyName?: string; server?: string; after?: number } = {}): Vouched {
+  if (!isHexKey(key) || (o.box !== undefined && !isHexKey(o.box)) || (o.server !== undefined && !isHexKey(o.server))) throw new Error('Not a key');
   if (o.keyName !== undefined && (!o.keyName.trim() || o.keyName.includes('\0') || o.keyName.length > 200)) throw new Error('Not a name');
   const held = o.held === true && o.box === undefined;
   const pk = p.publicKey.toString('hex');
@@ -991,19 +991,19 @@ export function vouchFor(p: Person, key: string, name = p.name, o: { held?: bool
     return { id: p.id, name, personKey: pk, events: p.events, proof, ...(held ? { held: true as const } : {}) };
   }
   const n = statementNumber(o.after);
-  const keyName = o.keyName, seat = keyName !== undefined ? o.seat : undefined;
-  const proof = crypto.sign(statementMessage(key, p.id, name, o.box, keyName, seat, n), identityKeyOf(p).secretKey).toString('hex');
-  return { id: p.id, name, personKey: pk, events: p.events, proof, box: o.box, n, ...(keyName !== undefined ? { keyName } : {}), ...(seat !== undefined ? { seat } : {}) };
+  const keyName = o.keyName, server = keyName !== undefined ? o.server : undefined;
+  const proof = crypto.sign(statementMessage(key, p.id, name, o.box, keyName, server, n), identityKeyOf(p).secretKey).toString('hex');
+  return { id: p.id, name, personKey: pk, events: p.events, proof, box: o.box, n, ...(keyName !== undefined ? { keyName } : {}), ...(server !== undefined ? { server } : {}) };
 }
 
 /**
  * Say, as this identity, what one of its keys is among its devices where no device says so itself (0550: a browser's
- * present key): what to call it, and the seat it signs in through (its key), signed (keyNameMessage), hex.
+ * present key): what to call it, and the server device it signs in through (its key), signed (keyNameMessage), hex.
  */
-export function keyNameFor(p: Person, key: string, name: string, seat: string | null = null): string {
-  if (!isHexKey(key) || (seat !== null && !isHexKey(seat))) throw new Error('Not a key');
+export function keyNameFor(p: Person, key: string, name: string, server: string | null = null): string {
+  if (!isHexKey(key) || (server !== null && !isHexKey(server))) throw new Error('Not a key');
   if (!name.trim() || name.includes('\0') || name.length > 200) throw new Error('Not a name');
-  return crypto.sign(keyNameMessage(key, p.id, name, seat ?? ''), identityKeyOf(p).secretKey).toString('hex');
+  return crypto.sign(keyNameMessage(key, p.id, name, server ?? ''), identityKeyOf(p).secretKey).toString('hex');
 }
 
 /** Where a device vouched for keeps its vouch, beside its person's file. */
@@ -1047,7 +1047,7 @@ export function signingKey(file = signingFile()): Promise<KeyPair> {
  * null: not known); and their keys revoked, or left behind when their identity was recovered (cut).
  */
 export interface KeysKnown {
-  /** `within`: the seat a browser's key signs in through (its key), as its person's identity said (0550); null: not said. */
+  /** `within`: the server device a browser's key signs in through (its key), as its person's identity said (0550); null: not said. */
   /** `stated`: as a device of its person's (0702), in any of the workspaces; absent: not said (as false). */
   /** `boxes`: the box keys its statements as a device name (0708: where to seal to it), in any of the workspaces. */
   keys: { key: string; names: string[]; held: boolean; stated?: boolean; seen: number | null; within?: string | null; boxes?: string[] }[];
@@ -1087,9 +1087,9 @@ export interface PersonInfo {
   identity: { name: string; id: string; key: string; recovery: 'here' | 'saved' | 'missing'; keyHere: IdentityHome | null; only: boolean; nameToSay?: true; movedWithout?: number; renew?: true } | null;
   /**
    * Your keys: this computer's, and those workspaces know to be yours, but those revoked. Each with the names of the
-   * devices signing with it (0332's, as your workspaces know them), whether a server holds it (a seat, 0174), and when
+   * devices signing with it (0332's, as your workspaces know them), whether a server holds it (a server device, 0174), and when
    * one of them was last seen (ms; null: not known) (0433). A browser's key, which no device signs with, by what your
-   * identity said it is, and `within`: the seat it signs in through (its key; null: not said) (0550).
+   * identity said it is, and `within`: the server device it signs in through (its key; null: not said) (0550).
    */
   keys: { key: string; thisComputer: boolean; names: string[]; held: boolean; stated: boolean; seen: number | null; within: string | null }[];
   /**

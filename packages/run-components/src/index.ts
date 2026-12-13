@@ -5,7 +5,7 @@
 //
 // What runs code, a device's features (0427 §6), each contributing to one of the core's points for running code, the
 // core their broker. What may run code is the operator's: the program starting a host passes those it has (a server's
-// seats, those without engines), and turns running on.
+// server devices, those without engines), and turns running on.
 //
 //   @kuraa-writer/engine-r      the R language                                      kuraa.run.engines
 //   @kuraa-writer/env-podman    locked-down Podman containers                        kuraa.run.environments
@@ -25,7 +25,7 @@
 //   @kuraa-writer/voice-cloud  cloud voices (ElevenLabs, Speechify) with the person's own
 //                       key, the text sent only once they say yes: a provider of read aloud (0254, 0427)
 //   @kuraa-writer/device-remarkable  a reMarkable people send documents to, paired with their
-//                       own account (0181): a provider of Devices (0427 §4), and a seat's too (0385)
+//                       own account (0181): a provider of Devices (0427 §4), and a server device's too (0385)
 //   @kuraa-writer/blocks-dagitty  DAGitty's library, downloaded on request (GPL, never shipped), which
 //                       its block renderer, the page's, draws causal diagrams with (0475)
 //   @kuraa-writer/blocks-mermaid  Mermaid, downloaded on request (but by the iPhone app, which carries it),
@@ -62,7 +62,7 @@ export const codeFeatures = [rFeature, podmanFeature, pandocFeature, tinytexFeat
 /** Their manifests (0403), passed beside @kuraa-writer/features' (`manifests`). */
 export const codeManifests: readonly { readonly id: string }[] = [rPackage.kuraa, podmanPackage.kuraa, pandocPackage.kuraa, tinytexPackage.kuraa];
 
-/** The kinds of device Devices offers (0427 §4), each a provider's: the person's, and a seat's where it keeps their credentials (0385). */
+/** The kinds of device Devices offers (0427 §4), each a provider's: the person's, and a server device's where it keeps their credentials (0385). */
 export const deviceKinds = [remarkableFeature];
 
 /** Their manifests (0403). */

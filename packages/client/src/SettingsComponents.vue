@@ -765,7 +765,7 @@ watch(shownPage, (p) => {
                           <!-- Where its code would run, not available (0427 §6): what to see to is on its page. -->
                           <span v-for="e in environmentsOf(x.id).filter((e) => e.on && !e.available)" :key="`environment:${e.id}`" class="component-about component-unavailable" :data-testid="`feature-unavailable-${x.id}`">{{ S.components.unavailable(e.message) }}</span>
                           <!-- How its credentials stand (0417's credentials step), yours: added on its page. -->
-                          <span v-for="c in featureKeys(x.id)" :key="c.name" class="component-about" :data-testid="`feature-key-${c.name}`">{{ c.seat && !c.seat.here ? S.credentials.notOnServerShort : c.account ? S.components.credentialYours(c.account.name) : S.components.credentialNone }}</span>
+                          <span v-for="c in featureKeys(x.id)" :key="c.name" class="component-about" :data-testid="`feature-key-${c.name}`">{{ c.serverDevice && !c.serverDevice.here ? S.credentials.notOnServerShort : c.account ? S.components.credentialYours(c.account.name) : S.components.credentialNone }}</span>
                         </td>
                         <td class="component-cell">
                           <!-- For everyone in the open workspace (by whoever may change its settings). -->

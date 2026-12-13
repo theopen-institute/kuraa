@@ -26,7 +26,7 @@ export { PROTOCOL } from './peers/link.js';
 /** A key pair kept in a file, made the first time (keys.ts): a server's own signing key (@kuraa-writer/server, 0099). */
 export { keptKey, writePrivate, type KeyPair } from './keys.js';
 export { boxKeys, keepBoxKeys, newBoxKeys, openSealedTo, sealTo, type BoxKeys } from './boxKey.js';
-/** A folder's own key store (0709): a server's seat, its keys sealed by its person's passkeys. */
+/** A folder's own key store (0709): a server device, its keys sealed by its person's passkeys. */
 export { useFolderKeyStore } from './folderStores.js';
 export { moveCredentialsToStore } from './credentials.js';
 export { forgetHeld, signingPair, SIGNING, storedPair } from './storedKeys.js';
@@ -35,7 +35,7 @@ export { SIGN_IN_WORDS, formatWords, parseWords, randomWords } from './peers/wor
 export { serveStaticFrom } from './http.js';
 export { PUBLISHED_CSP, type PublishedPage } from './publications.js';
 export type { JoinOptions, JoinProgress, Joined } from './peers/join.js';
-export { Hub, startHub, shared as sharedWorkspace, slugOf, defaultWorkspacesFolder, isLoopback, EMPTY_TOKEN, OWNER_OFF, SEAT_OWNER_OFF, type HubOptions, type SeatServer, type SeatServers, type DeviceSource, type HubWorkspace, type HubList, type FolderListing, type RunningHub, type ServerHub, type ServerRole, type Entry as HubEntry } from './hub.js';
+export { Hub, startHub, shared as sharedWorkspace, slugOf, defaultWorkspacesFolder, isLoopback, EMPTY_TOKEN, OWNER_OFF, SERVER_DEVICE_OWNER_OFF, type HubOptions, type DeviceServer, type DeviceServers, type DeviceSource, type HubWorkspace, type HubList, type FolderListing, type RunningHub, type ServerHub, type ServerRole, type Entry as HubEntry } from './hub.js';
 export { DeviceBudget, SAVING_BATTERY } from './budget.js';
 export { DeviceMemory } from './memory.js';
 export { appPlatform, hostReport, type AppCall, type AppPlatform } from './appPlatform.js';
@@ -94,10 +94,10 @@ export { DevicePeople, FIRST, isPersonFolder, type PersonHere } from './devicePe
 export { DeviceHub, folderLabel, type DeviceHubOptions, type PeopleOnHub, type PersonStart } from './deviceHub.js';
 export { personTag } from './person-word.js';
 export { deviceEntry, hubAddress, keepConsole, keepPort, newHubToken, portFree, startDeviceHub, type DeviceEntry, type DeviceEntryOptions, type DeviceHubFor, type DeviceShared, type HubAddress } from './deviceEntry.js';
-export { forSeat, youDir, type YouSource } from './youStore.js';
+export { forServerDevice, youDir, type YouSource } from './youStore.js';
 export { lockForProcess, processAlive } from './processLock.js';
 export { endChildGroups } from './programs.js';
-// A seat's person's present key (0174, step 2): changes to the workspace signed in their browser.
+// A server device's person's present key (0174, step 2): changes to the workspace signed in their browser.
 export { accountAskMessage, serverInfoMessage, accountGivenMessage, accountGoneMessage, accountYouMessage, keyNameMessage, revokeKeyMessage, statementMessage, vouchMessage } from './peers/records.js';
 // An identity's log, made, read and followed (0611: a server keeping identities makes them, and takes them in by a move).
 export { incept, moveBody, moveText, readEvent, resolve as resolveIdentity, rotate, vouchCounts, type KeyEvent, type UnsignedMove } from './peers/kel.js';
@@ -108,7 +108,7 @@ export async function joinWorkspace(o: import('./peers/join.js').JoinOptions) {
   return (await import('./peers/join.js')).joinWorkspace(o);
 }
 
-/** Copy a workspace for another computer of a person in it, from a device of it on this computer (0170: a seat). */
+/** Copy a workspace for another computer of a person in it, from a device of it on this computer (0170: a server device). */
 export async function copyFromDevice(o: import('./peers/join.js').CopyOptions) {
   return (await import('./peers/join.js')).copyFromDevice(o);
 }

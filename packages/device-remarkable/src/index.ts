@@ -1,7 +1,7 @@
 // reMarkable (decision 0181): a person's tablet, reached through reMarkable's cloud with a pairing they make once from
 // a one-time code, by rmapi-js (reMarkable publishes no API; the protocol is worked out by others). A provider of
 // Devices (0427 §4): a person's feature whose person part contributes the tablet as a kind of device (`devices.kinds`),
-// with its own credential (`pairing`, entered on its page in Settings › Components, kept in a seat too: `seat:
+// with its own credential (`pairing`, entered on its page in Settings › Components, kept in a server device too: `serverDevice:
 // true`), which Devices never holds. Its requests go through the part's `fetch`, at the hosts its pairing declares, paced
 // as one (pace.ts, 0287: the pause shared with every Kuraa on this computer in its own cache folder).
 //
@@ -204,8 +204,8 @@ export function remarkableDevice(o: DeviceOptions = {}): RemarkableDevice {
     description: 'Send documents to your reMarkable tablet to read and mark up, through reMarkable’s cloud.',
     credential: {
       name: 'pairing',
-      // A tablet paired in a browser seat is kept in the seat's own folder on its server (0385).
-      seat: true,
+      // A tablet paired in a browser server device is kept in the server device's own folder on its server (0385).
+      serverDevice: true,
       hosts: REMARKABLE_HOSTS,
       label: 'One-time code',
       placeholder: 'abcdefgh',

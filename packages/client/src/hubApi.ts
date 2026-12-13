@@ -51,7 +51,7 @@ export interface YourServer {
  * Your servers as a browser signed in to a server is told them (0539): the server it is on (as it names itself, and
  * what it counts you as) and whether you paired it, and how many others you did; the rest is sealed for your computers.
  */
-export interface SeatServers {
+export interface DeviceServers {
   here: { key: string; name: string; role: 'owner' | 'admin' | null; paired: boolean } | null;
   others: number;
 }
@@ -102,7 +102,7 @@ export interface YourServerStatus {
 }
 
 /** What a server's owner may set from the app (0638). */
-export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'accountsByInvitation' | 'accountsKeepWorkspaces' | 'accountsEmailPasskeys' | 'mailFrom' | 'smtp' | 'seatBackups' | 'seatCredentials' | 'keepRemovedDays' | 'autoUpdate';
+export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'accountsByInvitation' | 'accountsKeepWorkspaces' | 'accountsEmailPasskeys' | 'mailFrom' | 'smtp' | 'deviceBackups' | 'deviceCredentials' | 'keepRemovedDays' | 'autoUpdate';
 
 /** A server's settings as its owner and admins are shown them (0638): its SMTP password never, only whether it has one. */
 export interface YourServerSettings {
@@ -118,13 +118,13 @@ export interface YourServerSettings {
   accountsRecovery?: boolean;
   mailFrom: string | null;
   smtp: { host: string; port: number; user: string; secure: boolean; password: boolean } | null;
-  seatBackups: boolean;
-  seatCredentials: boolean;
+  deviceBackups: boolean;
+  deviceCredentials: boolean;
   keepRemovedDays: number;
   autoUpdate: boolean;
   /** Given on its command line, which wins: not changed from the app. */
   fixed: ServerSettingKey[];
-  /** It has a web side, where accounts and seats are of use. */
+  /** It has a web side, where accounts and server devices are of use. */
   web: boolean;
   /** It runs a release, which may update itself. */
   released: boolean;
@@ -147,8 +147,8 @@ export interface YourServerSettingsChange {
   accountsEmailPasskeys?: boolean;
   mailFrom?: string | null;
   smtp?: { host: string; port: number; user: string; password?: string; secure?: boolean } | null;
-  seatBackups?: boolean;
-  seatCredentials?: boolean;
+  deviceBackups?: boolean;
+  deviceCredentials?: boolean;
   keepRemovedDays?: number;
   autoUpdate?: boolean;
 }
@@ -416,7 +416,7 @@ export interface KeysHere {
   identity: boolean;
   /** Your recovery key: still here only ('here', deleted with the rest), saved elsewhere, or none here to tell. */
   recovery: 'here' | 'saved' | 'missing' | null;
-  /** Other devices or seats known to hold your keys. */
+  /** Other devices or server devices known to hold your keys. */
   others: number;
   /** Credentials kept on this device alone (not from your other devices), lost with your keys. */
   credentials: { name: string; account: string | null }[];
@@ -576,9 +576,9 @@ export class HubApi extends HostApi {
 
   /** The servers paired with you (0442); null where this host keeps no settings of yours. */
   /** In a browser signed in to a server (0539): what it may know of your servers; null anywhere else. */
-  async seatServers(): Promise<SeatServers | null> {
+  async deviceServers(): Promise<DeviceServers | null> {
     try {
-      return (await this.json<{ seat?: SeatServers }>('/hub/api/servers')).seat ?? null;
+      return (await this.json<{ serverDevice?: DeviceServers }>('/hub/api/servers')).serverDevice ?? null;
     } catch (e) {
       if (e instanceof ApiError && (e.status === 404 || e.status === 403)) return null;
       throw e;

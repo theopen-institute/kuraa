@@ -6,7 +6,7 @@ interface BrowserStore {
 }
 /** Whose this page's storage is. */
 interface StorageScope {
-    /** A seat's id on the server this page is from (0170); '' for this computer's own person. */
+    /** A server device's id on the server this page is from (0170); '' for this computer's own person. */
     scope: string;
     /** A shared or public computer: nothing kept past the page. */
     shared: boolean;

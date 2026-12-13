@@ -7,7 +7,7 @@
 // - Written by each computer for what it holds: as a workspace opens here, as the store opens or changes, and every
 //   few minutes (a new secret, a new name, you taken out). Removed from this computer: this one taken off the entry,
 //   which stays. You out of a workspace (left, or taken out): its entry marked out.
-// - Sealed with your settings key (0454, sealing.ts), which each computer of yours holds and no seat or server does: a
+// - Sealed with your settings key (0454, sealing.ts), which each computer of yours holds and no server device or server does: a
 //   copy of the store anywhere else (your personal backup, a server holding it) cannot read which workspaces you are
 //   in, nor find their devices. The key made anew: what opens only with a key before it (or, from before 0454, the key
 //   made from your identity's) is sealed again with it by each computer that holds the workspace.
@@ -18,8 +18,8 @@
 //   of yours removed (its key revoked) is not offered and is taken off; one not heard from in a fortnight, as an app
 //   deleted and installed again leaves its old self, is not offered while another holder of it has been; and one
 //   that was this computer, before the workspace was taken off it some other way, is not offered here.
-// - A seat of yours on a server (0467) cannot open them: asked from your browser, signed by your present key there,
-//   a computer of yours answers it with the names (forSeat), or one workspace's entry (entryForSeat), and nothing else.
+// - A server device of yours on a server (0467) cannot open them: asked from your browser, signed by your present key there,
+//   a computer of yours answers it with the names (forServerDevice), or one workspace's entry (entryForServerDevice), and nothing else.
 import { hkdf } from './crypto.js';
 import type { DeviceSource } from './hub.js';
 import type { Person } from './peers/person.js';
@@ -73,17 +73,17 @@ export interface YoursNow {
   /** Your other computers, as your settings' syncing knows them: connected now, else when last (ms since 1970; null: never here). */
   computers: { name: string; online: boolean; lastSeen: number | null }[];
   /**
-   * On a seat (0467), which cannot read your list: `ask`, your computers are to be asked, as you confirm with your
+   * On a server device (0467), which cannot read your list: `ask`, your computers are to be asked, as you confirm with your
    * passkey (none listed yet); `asked`, the list is as they answered; `no-key`, this browser cannot confirm, so cannot ask.
    */
   ask?: 'ask' | 'asked' | 'no-key';
 }
 
-/** A workspace offered to a seat of yours that asked (0467): by name, and the computers of yours that hold it. */
-export type SeatOffered = Pick<Offered, 'id' | 'name' | 'on'>;
+/** A workspace offered to a server device of yours that asked (0467): by name, and the computers of yours that hold it. */
+export type ServerDeviceOffered = Pick<Offered, 'id' | 'name' | 'on'>;
 
-/** What a seat of yours that asked for a workspace copies it by (0467): as a computer of yours would (copySource). */
-export interface SeatEntry {
+/** What a server device of yours that asked for a workspace copies it by (0467): as a computer of yours would (copySource). */
+export interface ServerDeviceEntry {
   src: DeviceSource;
   also: { key: string; name: string }[];
 }
@@ -91,10 +91,10 @@ export interface SeatEntry {
 const isDevice = (v: unknown): v is { key: string; name: string } =>
   !!v && typeof v === 'object' && isHexKey(String((v as { key?: unknown }).key)) && typeof (v as { name?: unknown }).name === 'string';
 
-/** A list answered to a seat (0467), as the seat reads it: bounded, of the right shape; null where it is not. */
-export function readSeatOffered(v: unknown): SeatOffered[] | null {
+/** A list answered to a server device (0467), as the server device reads it: bounded, of the right shape; null where it is not. */
+export function readServerDeviceOffered(v: unknown): ServerDeviceOffered[] | null {
   if (!Array.isArray(v) || v.length > 2000) return null;
-  const out: SeatOffered[] = [];
+  const out: ServerDeviceOffered[] = [];
   for (const o of v as Record<string, unknown>[]) {
     if (!o || typeof o.id !== 'string' || !/^[0-9a-f]{16,128}$/.test(o.id) || typeof o.name !== 'string' || o.name.length > 500) return null;
     if (!Array.isArray(o.on) || o.on.length > 100 || !o.on.every((n) => typeof n === 'string' && n.length <= 500)) return null;
@@ -103,8 +103,8 @@ export function readSeatOffered(v: unknown): SeatOffered[] | null {
   return out;
 }
 
-/** An entry answered to a seat (0467), as the seat reads it, for the workspace it asked for; null where it is not one. */
-export function readSeatEntry(v: unknown, id: string): SeatEntry | null {
+/** An entry answered to a server device (0467), as the server device reads it, for the workspace it asked for; null where it is not one. */
+export function readServerDeviceEntry(v: unknown, id: string): ServerDeviceEntry | null {
   if (!v || typeof v !== 'object') return null;
   const { src, also } = v as { src?: { workspace?: unknown; from?: unknown; name?: unknown }; also?: unknown };
   if (!src || !isYourWorkspace({ workspace: src.workspace, name: src.name }) || (src.workspace as { id: string }).id !== id) return null;
@@ -455,29 +455,29 @@ export class YourWorkspaces {
   }
 
   /**
-   * For a seat of yours that asked (0467): the workspaces your list names that a computer of yours holds and the seat
+   * For a server device of yours that asked (0467): the workspaces your list names that a computer of yours holds and the server device
    * does not (`held`, by their own ids), by name and where; never the backups' addresses, nor anything sealed.
    */
-  async forSeat(held: string[]): Promise<SeatOffered[]> {
+  async forServerDevice(held: string[]): Promise<ServerDeviceOffered[]> {
     const { key, stored } = await this.openedHere();
-    return offered(key, stored, new Set(held), new Map(), await this.knownForSeat()).filter((o) => o.on.length).map(({ id, name, on }) => ({ id, name, on }));
+    return offered(key, stored, new Set(held), new Map(), await this.knownForServerDevice()).filter((o) => o.on.length).map(({ id, name, on }) => ({ id, name, on }));
   }
 
   /**
-   * Your computers as `known` has them (0464), for a seat's ask (0467): this computer among them, heard from now, as
-   * the seat copies from it too (offered here leaves it out, as here it holds what it holds).
+   * Your computers as `known` has them (0464), for a server device's ask (0467): this computer among them, heard from now, as
+   * the server device copies from it too (offered here leaves it out, as here it holds what it holds).
    */
-  private async knownForSeat(): Promise<ComputersKnown | undefined> {
+  private async knownForServerDevice(): Promise<ComputersKnown | undefined> {
     const k = await this.known();
     if (!k?.self) return k;
     return { ...k, self: undefined, seen: new Map(k.seen).set(k.self, k.now) };
   }
 
-  /** For a seat of yours that asked for one (0467): what it is copied by, from the computers of yours that hold it. */
-  async entryForSeat(id: string, held: string[]): Promise<SeatEntry> {
+  /** For a server device of yours that asked for one (0467): what it is copied by, from the computers of yours that hold it. */
+  async entryForServerDevice(id: string, held: string[]): Promise<ServerDeviceEntry> {
     if (held.includes(id)) throw new Error('that workspace is there already');
     const { key, stored } = await this.openedHere();
-    const found = copySource(key, stored, id, await this.knownForSeat());
+    const found = copySource(key, stored, id, await this.knownForServerDevice());
     if (!found) throw new Error('that workspace is on no computer of yours');
     return found;
   }

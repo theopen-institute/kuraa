@@ -33,7 +33,7 @@ import { accountAskMessage, accountGivenMessage, accountGoneMessage, accountYouM
 import { isSealed, openSecret, sealSecret } from './accountsKey.js';
 import { isVaulted, newVaultKey, NO_PRF, openFromVault, sealInVault, unwrapVault, wrapVault } from './vault.js';
 import type { Mailer } from './mail.js';
-import type { Passkey } from './seats.js';
+import type { Passkey } from './serverDevices.js';
 
 /** How long a passcode works, and how many tries it takes; how long the proof it gives may be used. */
 export const PASSCODE_MS = 10 * 60_000;
@@ -308,9 +308,9 @@ export interface AccountsOptions {
    * a passkey added by mail signs in only, and every passkey needs a PRF.
    */
   recoveryKey?: Buffer | null;
-  /** Told when a passkey is removed from an account (0709): the same passkey taken from its person's seat, which signs in with it too. */
+  /** Told when a passkey is removed from an account (0709): the same passkey taken from its person's server device, which signs in with it too. */
   passkeyRemoved?: (person: string, id: string) => Promise<void>;
-  /** Told when an account is deleted (0709: moved off, or recovered from): its seat here opened by its account no more. */
+  /** Told when an account is deleted (0709: moved off, or recovered from): its server device here opened by its account no more. */
   accountGone?: (person: string) => Promise<void>;
   log?: (m: string) => void;
   now?: () => number;
@@ -558,7 +558,7 @@ export class Accounts {
 
   /** The account of an identity, where this server keeps it. */
   /**
-   * A passkey removed from the account of `person` (0709), where it is one of its: as it is removed from their seat here,
+   * A passkey removed from the account of `person` (0709), where it is one of its: as it is removed from their server device here,
    * which it signs in to as well. Refused where it is the account's last. Whether it was one.
    */
   async removePasskeyOf(person: string, id: string): Promise<boolean> {
@@ -570,7 +570,7 @@ export class Accounts {
     this.vaultOnlyFor(account);
     account.changed = this.now();
     await this.save();
-    this.o.log?.('accounts: a passkey removed from an account, as from its seat');
+    this.o.log?.('accounts: a passkey removed from an account, as from its server device');
     return true;
   }
 
@@ -1099,19 +1099,19 @@ export class Accounts {
   }
 
   /**
-   * A browser signing in to this server with the account (0611; 0170's seat), its passkey checked by the web side: the
-   * identity held here vouches for the seat's key, as the app does when it approves a browser's code, and for the
-   * browser's own key for changes (`present`, 0174) where it made one. `seatFor` says the seat's key for the person.
+   * A browser signing in to this server with the account (0611; 0170's server device), its passkey checked by the web side: the
+   * identity held here vouches for the server device's key, as the app does when it approves a browser's code, and for the
+   * browser's own key for changes (`present`, 0174) where it made one. `serverDeviceFor` says the server device's key for the person.
    */
-  async vouchSeat(account: Account, unlocked: Unlocked, seatFor: (person: string) => Promise<{ key: string; box: string }>, present?: string, kept?: Vouched | null): Promise<{ vouched: Vouched; you?: unknown; presentProof?: string }> {
-    const { key: seat, box } = await seatFor(account.person);
+  async vouchServerDevice(account: Account, unlocked: Unlocked, serverDeviceFor: (person: string) => Promise<{ key: string; box: string }>, present?: string, kept?: Vouched | null): Promise<{ vouched: Vouched; you?: unknown; presentProof?: string }> {
+    const { key: serverDevice, box } = await serverDeviceFor(account.person);
     const secret = unlocked.secret;
     const personKey = secret.subarray(32).toString('hex');
-    // As a device, naming the seat's box key (0702), numbered (0713): the one it has kept where nothing in it changed, so
+    // As a device, naming the server device's box key (0702), numbered (0713): the one it has kept where nothing in it changed, so
     // signing in again says nothing new in its workspaces.
     const same = kept?.n !== undefined && kept.id === account.person && kept.name === account.name && kept.personKey === personKey && kept.box === box;
     const n = same ? kept.n! : statementNumber(kept?.n);
-    const vouched: Vouched = same ? { ...kept, events: account.events } : { id: account.person, name: account.name, personKey, events: account.events, proof: crypto.sign(statementMessage(seat, account.person, account.name, box, undefined, undefined, n), secret).toString('hex'), box, n };
+    const vouched: Vouched = same ? { ...kept, events: account.events } : { id: account.person, name: account.name, personKey, events: account.events, proof: crypto.sign(statementMessage(serverDevice, account.person, account.name, box, undefined, undefined, n), secret).toString('hex'), box, n };
     const presentProof = present && HEX64.test(present) ? crypto.sign(vouchMessage(present, account.person, account.name), secret).toString('hex') : undefined;
     await this.tell(account.email, `A browser signed in to your account on ${this.o.name}`,
       `A browser signed in to ${this.o.name} with your account, to your workspaces there.\n\nIf it was not you, remove the browser from your devices (Settings › You), and tell whoever runs ${this.o.name}.`);
@@ -1278,8 +1278,8 @@ export class Accounts {
       if (!left.length) throw new AccountRefused(409, 'Your only passkey: add another before you remove this one');
       account.passkeys = left;
       this.vaultOnlyFor(account);
-      // And from the seat it signs in to as well (0709): one passkey, one removal.
-      await this.o.passkeyRemoved?.(account.person, act.id).catch((e: Error) => this.o.log?.(`accounts: a passkey removed, but not from its seat: ${e.message}`));
+      // And from the server device it signs in to as well (0709): one passkey, one removal.
+      await this.o.passkeyRemoved?.(account.person, act.id).catch((e: Error) => this.o.log?.(`accounts: a passkey removed, but not from its server device: ${e.message}`));
       out = {};
     } else {
       account.emailPasskeys = act.on;
@@ -1371,7 +1371,7 @@ export class Accounts {
    * An account deleted whole (0709: its identity moved off, or recovered from): its record gone from accounts.json with
    * all it kept (the identity's key in its vault, the passkeys' wraps, its devices' copies, the server's copy), and what
    * this process holds of it let go of: its asks and their approvals (an identity's key opened, waiting on a grant, wiped),
-   * its proofs and moves. The seat it vouched for here is told, so that only its person's passkeys open that from now on.
+   * its proofs and moves. The server device it vouched for here is told, so that only its person's passkeys open that from now on.
    */
   private async forgetAccount(account: Account): Promise<void> {
     const accounts = await this.load();
@@ -1390,7 +1390,7 @@ export class Accounts {
       this.proofs.delete(k);
     }
     for (const [k, m] of this.movesOut) if (m.email === account.email) this.movesOut.delete(k);
-    await this.o.accountGone?.(account.person).catch((e: Error) => this.o.log?.(`accounts: an account deleted, but its seat not told: ${e.message}`));
+    await this.o.accountGone?.(account.person).catch((e: Error) => this.o.log?.(`accounts: an account deleted, but its server device not told: ${e.message}`));
   }
 
   // --- Invitations (0642) ----------------------------------------------------

@@ -1,7 +1,7 @@
 // Your workspaces as a hub holds and offers them (hub.ts): those it holds, as your other computers are told of them
 // (0376), those a computer of yours holds and this one does not, with how far it has heard from them (0461), and one of
-// them copied here from your computers or its personal backup (0445). On a seat (0467), your computers asked for them as
-// you confirm in your browser, and on your computers, such an ask answered only where it is truly yours. A seat keeps
+// them copied here from your computers or its personal backup (0445). On a server device (0467), your computers asked for them as
+// you confirm in your browser, and on your computers, such an ask answered only where it is truly yours. A server device keeps
 // the list it was last given across its restarts (0649), so its page offers them by name at once.
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, rm } from 'node:fs/promises';
@@ -14,7 +14,7 @@ import { repositoryAt } from './repositoryAt.js';
 import { copyFromBackup, Unreached } from './peers/join.js';
 import { NOT_A_COMPUTER, yoursAskMessage, yoursNonce, type YoursAsk } from './peers/yoursAsk.js';
 import { backupSignIn } from './shared-credentials.js';
-import { readSeatEntry, readSeatOffered, shownBackup, type HeldHere, type Offered, type SeatEntry, type SeatOffered, type YourWorkspaces, type YoursNow } from './yourWorkspaces.js';
+import { readServerDeviceEntry, readServerDeviceOffered, shownBackup, type HeldHere, type Offered, type ServerDeviceEntry, type ServerDeviceOffered, type YourWorkspaces, type YoursNow } from './yourWorkspaces.js';
 import type { DeviceSource, Entry, HubOptions, HubWorkspace, JoinStatus } from './hub.js';
 import type { KeptHost } from './index.js';
 import type { PeerNode } from './peers/node.js';
@@ -24,10 +24,10 @@ import type { YouKeeper } from './youStore.js';
 
 /** How long a copy of one of your workspaces waits for a computer of yours to answer, where a backup is there to fall back on (0445). */
 const YOURS_REACH_MS = 15_000;
-/** How old a seat's ask for your workspaces may be when a computer of yours answers it (0467): its passkey waited for too. */
-const SEAT_ASK_MS = 5 * 60_000;
-/** A seat no computer of its person's is connected to now (0467). */
-const SEAT_NONE_CONNECTED = 'None of your computers is connected now. Open Kuraa on one, then ask again.';
+/** How old a server device's ask for your workspaces may be when a computer of yours answers it (0467): its passkey waited for too. */
+const SERVER_DEVICE_ASK_MS = 5 * 60_000;
+/** A server device no computer of its person's is connected to now (0467). */
+const SERVER_DEVICE_NONE_CONNECTED = 'None of your computers is connected now. Open Kuraa on one, then ask again.';
 
 /** What your workspaces here are given of the hub. */
 export interface HubYoursPort {
@@ -108,16 +108,16 @@ export class HubYours {
    */
   async yoursNow(): Promise<YoursNow | null> {
     const arriving = !!this.p.you()?.arriving;
-    const workspaces = this.p.o.you?.seat ? await this.seatOffers() : await this.offered();
+    const workspaces = this.p.o.you?.serverDevice ? await this.serverDeviceOffers() : await this.offered();
     if (!workspaces) return arriving ? { workspaces: [], arriving, computers: [] } : null;
     const status = await this.p.you()?.peers()?.status().catch(() => null);
     const computers = (status?.devices ?? [])
       .filter((d) => !d.thisComputer && !d.server)
       .map((d) => ({ name: d.name, online: d.online, lastSeen: d.lastSeen }));
-    if (!this.p.o.you?.seat) return { workspaces, arriving, computers };
-    // A seat (0467): the list comes only by asking your computers, as the device of yours it is (0702); once given,
+    if (!this.p.o.you?.serverDevice) return { workspaces, arriving, computers };
+    // A server device (0467): the list comes only by asking your computers, as the device of yours it is (0702); once given,
     // kept (0649).
-    return { workspaces, arriving, computers, ask: (await this.seatListed()) ? 'asked' : 'ask' };
+    return { workspaces, arriving, computers, ask: (await this.serverDeviceListed()) ? 'asked' : 'ask' };
   }
 
   /** The workspaces this hub holds, by their own ids (shared or not). */
@@ -127,19 +127,19 @@ export class HubYours {
   }
 
   /**
-   * On a seat (0467): your workspaces as your computers last answered it, or your browser opened them (0583); null: never
+   * On a server device (0467): your workspaces as your computers last answered it, or your browser opened them (0583); null: never
    * given. Read once from where it is kept (0649); undefined until then.
    */
-  private listed: SeatOffered[] | null | undefined;
+  private listed: ServerDeviceOffered[] | null | undefined;
 
-  /** On a seat: the list last given it (0649: kept across its restarts), read where it is kept the first time; null: never given. */
-  private async seatListed(): Promise<SeatOffered[] | null> {
+  /** On a server device: the list last given it (0649: kept across its restarts), read where it is kept the first time; null: never given. */
+  private async serverDeviceListed(): Promise<ServerDeviceOffered[] | null> {
     if (this.listed !== undefined) return this.listed;
-    const file = this.p.o.seatListed;
-    let kept: SeatOffered[] | null = null;
+    const file = this.p.o.serverDeviceListed;
+    let kept: ServerDeviceOffered[] | null = null;
     if (file) {
       try {
-        kept = readSeatOffered((JSON.parse(await readFile(file, 'utf8')) as { workspaces?: unknown }).workspaces);
+        kept = readServerDeviceOffered((JSON.parse(await readFile(file, 'utf8')) as { workspaces?: unknown }).workspaces);
         if (!kept) this.p.log('your workspaces as last listed here could not be read: asked again');
       } catch (e) {
         if ((e as NodeJS.ErrnoException).code !== 'ENOENT') this.p.log(`your workspaces as last listed here could not be read: ${(e as Error).message}`);
@@ -150,49 +150,49 @@ export class HubYours {
     return this.listed;
   }
 
-  /** On a seat: the list as now given it (0467, 0583), by name; kept (0649), so it is had after the seat starts again. */
-  async seatListedNow(list: SeatOffered[]): Promise<void> {
+  /** On a server device: the list as now given it (0467, 0583), by name; kept (0649), so it is had after the server device starts again. */
+  async serverDeviceListedNow(list: ServerDeviceOffered[]): Promise<void> {
     const sorted = [...list].sort((a, b) => a.name.localeCompare(b.name) || (a.id < b.id ? -1 : 1));
     this.listed = sorted;
-    const file = this.p.o.seatListed;
+    const file = this.p.o.serverDeviceListed;
     if (!file) return;
     try {
       await mkdir(dirname(file), { recursive: true });
       await writeAtomic(file, JSON.stringify({ workspaces: sorted }));
     } catch (e) {
-      // Still listed until the seat stops; asked again after.
+      // Still listed until the server device stops; asked again after.
       this.p.log(`your workspaces as listed here could not be kept: ${(e as Error).message}`);
     }
   }
 
-  /** On a seat (0467): those your computers answered with that it does not hold now, nor is copying; none before it asks. */
-  private async seatOffers(): Promise<Offered[]> {
+  /** On a server device (0467): those your computers answered with that it does not hold now, nor is copying; none before it asks. */
+  private async serverDeviceOffers(): Promise<Offered[]> {
     await this.p.opened();
     const held = await this.heldWorkspaceIds();
-    return ((await this.seatListed()) ?? []).filter((w) => !held.has(w.id) && !this.p.joiningWorkspaces.has(w.id));
+    return ((await this.serverDeviceListed()) ?? []).filter((w) => !held.has(w.id) && !this.p.joiningWorkspaces.has(w.id));
   }
 
   /**
-   * On a seat (0467): your computers connected to it through your settings asked for your workspaces, each that answers
+   * On a server device (0467): your computers connected to it through your settings asked for your workspaces, each that answers
    * adding those it knows of; confirmed in your browser first, with your passkey (what is asked, said in `what`).
    */
-  async seatAskYours(): Promise<YoursNow | null> {
-    if (!this.p.o.you?.seat) throw new HttpError(404, 'Only a browser signed in to a server asks your other devices for your workspaces: here they are listed already');
+  async serverDeviceAskYours(): Promise<YoursNow | null> {
+    if (!this.p.o.you?.serverDevice) throw new HttpError(404, 'Only a browser signed in to a server asks your other devices for your workspaces: here they are listed already');
     await this.p.opened();
     const answers = await this.askYourComputers('list', null);
-    const all = new Map<string, SeatOffered>();
+    const all = new Map<string, ServerDeviceOffered>();
     for (const a of answers) {
-      for (const w of readSeatOffered(a) ?? []) {
+      for (const w of readServerDeviceOffered(a) ?? []) {
         const had = all.get(w.id);
         all.set(w.id, had ? { ...had, on: [...new Set([...had.on, ...w.on])] } : w);
       }
     }
-    await this.seatListedNow([...all.values()]);
+    await this.serverDeviceListedNow([...all.values()]);
     return this.yoursNow();
   }
 
   /**
-   * Ask your computers connected to this seat through your settings (0467), signed by this seat's own key, a device of
+   * Ask your computers connected to this server device through your settings (0467), signed by this server device's own key, a device of
    * yours (0702: a key a server holds for you is answered by none): what each that answered said. None answering: why,
    * as an HttpError.
    */
@@ -200,7 +200,7 @@ export class HubYours {
     const peers = this.p.you()?.peers();
     if (!peers) throw new HttpError(409, 'Your settings have not reached this server yet, so your other devices cannot be asked. Open Kuraa on one of them, then try again.');
     const links = [...peers.node.links.values()].filter((l) => l.accepted);
-    if (!links.length) throw new HttpError(409, SEAT_NONE_CONNECTED);
+    if (!links.length) throw new HttpError(409, SERVER_DEVICE_NONE_CONNECTED);
     const held = [...(await this.heldWorkspaceIds())];
     const at = Date.now();
     const nonce = yoursNonce();
@@ -212,37 +212,37 @@ export class HubYours {
     const answered = settled.flatMap((s) => (s.status === 'fulfilled' ? [s.value] : []));
     if (answered.length) return answered;
     const why = [...new Set(settled.map((s) => (s.status === 'rejected' ? (s.reason as Error).message : '')).filter((w) => w && w !== NOT_A_COMPUTER))];
-    throw new HttpError(409, why.length ? `None of your other devices could answer: ${why.join('; ')}` : SEAT_NONE_CONNECTED);
+    throw new HttpError(409, why.length ? `None of your other devices could answer: ${why.join('; ')}` : SERVER_DEVICE_NONE_CONNECTED);
   }
 
   /**
-   * On a seat (0467): one of the workspaces your computers answered with, copied here from those that hold it, as any
+   * On a server device (0467): one of the workspaces your computers answered with, copied here from those that hold it, as any
    * device of yours copies one (0376); what it is copied by asked of them, confirmed in your browser first.
    */
-  private async seatOpenYours(workspace: string): Promise<{ added: HubWorkspace; backup: string | null }> {
+  private async serverDeviceOpenYours(workspace: string): Promise<{ added: HubWorkspace; backup: string | null }> {
     this.p.mayAdd();
     await this.p.opened();
-    const offer = (await this.seatOffers()).find((w) => w.id === workspace);
+    const offer = (await this.serverDeviceOffers()).find((w) => w.id === workspace);
     if (!offer) throw new HttpError(404, 'That workspace is not among those your other devices answered with, or is here already: ask them again');
     // Your computers asked for it, as you confirm.
     const answers = await this.askYourComputers('entry', workspace);
-    const entry = answers.map((a) => readSeatEntry(a, workspace)).find((e): e is SeatEntry => !!e);
+    const entry = answers.map((a) => readServerDeviceEntry(a, workspace)).find((e): e is ServerDeviceEntry => !!e);
     if (!entry) throw new HttpError(409, 'None of your other devices said how to copy that workspace: ask them again');
     return this.p.copyHere(entry.src.workspace, entry.src.name, async (dir, id, tell) => ({ node: await this.p.copyFromDevices(dir, id, entry.src, entry.also, undefined, tell) }));
   }
 
-  /** Asks of seats answered here lately (0467), by nonce, with when: each answered once. */
-  private readonly seatAsks = new Map<string, number>();
+  /** Asks of server devices answered here lately (0467), by nonce, with when: each answered once. */
+  private readonly serverDeviceAsks = new Map<string, number>();
   /** When this hub started: an ask dated before may have been answered before it started again (0473, L7). */
   private readonly askedAfter = Date.now();
 
   /**
-   * A seat of yours asking this computer for your workspaces (0467). Answered only where the asking device is yours, the
-   * ask is signed for that device, lately, by a key your identity vouched for (a seat that is your device, 0702), and
-   * not answered before. A key a server keeps for a seat of yours is yours here like any other (0709). Its answer: the
+   * A server device of yours asking this computer for your workspaces (0467). Answered only where the asking device is yours, the
+   * ask is signed for that device, lately, by a key your identity vouched for (a server device that is your device, 0702), and
+   * not answered before. A key a server keeps for a server device of yours is yours here like any other (0709). Its answer: the
    * names (list), or one workspace's entry; why not, thrown.
    */
-  async answerSeat(asker: string, ask: YoursAsk): Promise<unknown> {
+  async answerServerDevice(asker: string, ask: YoursAsk): Promise<unknown> {
     const identity = this.p.you()?.peers()?.node.identity;
     const p = this.p.peerOptions().person;
     const me = p === null ? null : (p ?? (await this.p.keys.readPerson()));
@@ -251,15 +251,15 @@ export class HubYours {
     if ((await identity.personOf(asker))?.key !== me.id) throw new Error('the asking device is not one of yours');
     if ((await identity.personOf(ask.key))?.key !== me.id) throw new Error('it was not confirmed with a key of yours');
     const now = Date.now();
-    if (Math.abs(now - ask.at) > SEAT_ASK_MS) throw new Error('it was asked too long ago: ask again');
+    if (Math.abs(now - ask.at) > SERVER_DEVICE_ASK_MS) throw new Error('it was asked too long ago: ask again');
     if (!hcrypto.verify(yoursAskMessage(asker, ask), Buffer.from(ask.signature, 'hex'), Buffer.from(ask.key, 'hex'))) throw new Error('its signature is not that key’s');
-    for (const [n, at] of this.seatAsks) if (at < now - 2 * SEAT_ASK_MS) this.seatAsks.delete(n);
-    if (this.seatAsks.has(ask.nonce)) throw new Error('it was answered already');
+    for (const [n, at] of this.serverDeviceAsks) if (at < now - 2 * SERVER_DEVICE_ASK_MS) this.serverDeviceAsks.delete(n);
+    if (this.serverDeviceAsks.has(ask.nonce)) throw new Error('it was answered already');
     // Those answered are kept in memory alone: one dated before this start may be one answered then, replayed.
     if (ask.at < this.askedAfter) throw new Error('it was asked before this computer started again: ask again');
-    this.seatAsks.set(ask.nonce, now);
+    this.serverDeviceAsks.set(ask.nonce, now);
     this.p.log(`your workspaces: ${ask.op === 'list' ? 'listed' : 'an entry given'} to a browser of yours on a server`);
-    return ask.op === 'list' ? yours.forSeat(ask.held) : yours.entryForSeat(ask.workspace!, ask.held);
+    return ask.op === 'list' ? yours.forServerDevice(ask.held) : yours.entryForServerDevice(ask.workspace!, ask.held);
   }
 
   /**
@@ -268,7 +268,7 @@ export class HubYours {
    * address, or null (a computer of yours).
    */
   async openYours(workspace: string): Promise<{ added: HubWorkspace; backup: string | null }> {
-    if (this.p.o.you?.seat) return this.seatOpenYours(workspace);
+    if (this.p.o.you?.serverDevice) return this.serverDeviceOpenYours(workspace);
     this.p.mayAdd();
     await this.p.opened();
     const found = await this.p.yours()?.source(workspace);

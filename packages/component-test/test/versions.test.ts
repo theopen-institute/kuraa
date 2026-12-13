@@ -61,7 +61,7 @@ describe('the versions its sources use', () => {
   it('reads a broker on the core’s hooks for it (0427 §5): kuraa.host 6.0’s, its person part, credential and download their points’, and kuraa.rendered a service of the core’s', () => {
     const dir = join(import.meta.dirname, 'fixtures/acme-broker');
     const m = (JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as { kuraa: { requires: { [p: string]: string }; uses: { [p: string]: string } } }).kuraa;
-    // A person part's services and contributions, a seat's credential, a download, a file kept beside the person's
+    // A person part's services and contributions, a server device's credential, a download, a file kept beside the person's
     // keys: kuraa.host 6.0's and the three points that left it (0434 §5), nothing more to say.
     expect(checkSources(dir, m)).toEqual([]);
     // Without them, each said by its point.

@@ -460,7 +460,12 @@ export type ControlMessage =
   /** Rooms: what this device has open, and changes to them (see rooms.ts). */
   | { type: 'room'; [k: string]: unknown }
   /** A component's device data as it happens (deviceData.ts): only on its own channel. */
-  | { type: 'data'; shelf: string; frame: DataFrame };
+  | { type: 'data'; shelf: string; frame: DataFrame }
+  /**
+   * Space keys (0073, spaceKeyring.ts), only to a device whose person reads the space: what this one holds of each (a
+   * hash, `have`; `reply`: answering the other's, not answered again), or the records where the other's differ.
+   */
+  | { type: 'space-keys'; have?: Record<string, string>; records?: unknown[]; reply?: boolean };
 
 /** A ref's name as git allows one: no control characters, spaces or what git refuses. */
 const refName = z.string().refine((name) => !!name && name.length <= 1000 && !name.includes('..') && !name.startsWith('-') && !name.startsWith('/') && !name.endsWith('/')

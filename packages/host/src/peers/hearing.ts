@@ -64,6 +64,8 @@ export interface HearingContext {
   /** The removed devices read again (node.ts, refresh). */
   refresh(): Promise<void>;
   membersChanged(except?: PeerLink): Promise<void>;
+  /** Say what this device holds of the space keys its person reads (0073, spaceKeyring.ts). */
+  sayKeys(link: PeerLink): void;
   signingKeyNow(): Promise<KeyPair>;
   /** A link let in: the listener counts it no longer (connections.ts, settle). */
   settle(conn: PeerLink['conn']): void;
@@ -305,5 +307,6 @@ export class Hearing {
     // Its hello said where this device's branches were before they moved, and their moving was said only to devices let
     // in: said now, or it would think itself up to date with this one until they moved again.
     this.ctx.refsMissed(link);
+    if (same) this.ctx.sayKeys(link);
   }
 }

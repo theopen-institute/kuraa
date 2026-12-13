@@ -98,6 +98,13 @@ declare module 'sodium-universal' {
     crypto_box_seal_open(out: Buffer, sealed: Buffer, publicKey: Buffer, secretKey: Buffer): boolean;
     /** A box key's public half from its secret half (0576: checked as it is read from the key store). */
     crypto_scalarmult_base(publicKey: Buffer, secretKey: Buffer): void;
+    /** XChaCha20-Poly1305, as a space's keys seal each other (0073, spaceKeys.ts); decrypt throws where it does not open. */
+    crypto_aead_xchacha20poly1305_ietf_KEYBYTES: number;
+    crypto_aead_xchacha20poly1305_ietf_NPUBBYTES: number;
+    crypto_aead_xchacha20poly1305_ietf_ABYTES: number;
+    crypto_aead_xchacha20poly1305_ietf_encrypt(out: Buffer, message: Buffer, ad: Buffer | null, nsec: null, nonce: Buffer, key: Buffer): number;
+    crypto_aead_xchacha20poly1305_ietf_decrypt(out: Buffer, nsec: null, sealed: Buffer, ad: Buffer | null, nonce: Buffer, key: Buffer): number;
+    randombytes_buf(out: Buffer): void;
   };
   export default sodium;
 }

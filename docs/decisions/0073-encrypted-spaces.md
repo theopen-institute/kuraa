@@ -387,10 +387,26 @@ Each step is a worktree and a merge of its own. Made specific on 2026-12-13, fro
    - the cost of a new epoch and its lockboxes in a workspace of about 40 devices;
    - how long a server that is your device takes to open its snapshot as you return, for a large workspace (*Decided*,
      10).
-2. **Space keys.** Epochs chained; lockboxes as signed records passed only among readers' devices, each saying how it is
-   sealed; a new epoch before sealing; sealing only on a reader's word, an audience widened by anyone else a proposal to
-   its readers; the backup key opening lockboxes on recovery. XChaCha20-Poly1305 by sodium, already there (its typings
-   in `vendor.d.ts` widened). Nothing is sealed with them yet.
+2. **Space keys.** Nothing is sealed with them yet.
+   - *Built* (2026-12-13; `spaceKeys.ts`, `spaceKeyring.ts`):
+     - Epochs chained: each named by a hash of its key, its workspace and its space, so a key opened is checked to be
+       its epoch's; each later one seals the keys of those it follows (XChaCha20-Poly1305, sodium's, its typings in
+       `vendor.d.ts` widened). Two made at once are both heads, and the next follows both.
+     - Lockboxes as signed records, each saying how it is sealed, for every device of every reader (the box keys
+       their persons' statements name) and each reader's backup key. Readers are the space's audience alone
+       (`Policy.audienceReaders`: no server, the owner where named), as *Decided* 1 has it, not today's reading.
+     - Passed only among readers' devices: a hash of what a device holds of each space said to each device whose person
+       reads it, the records sent where they differ (a message of its own, `space-keys`, which a device of before
+       ignores), and taken only from such a device. Kept in `space-keys.json` beside the workspace's records; the keys
+       opened are never written down.
+     - A new epoch before sealing (`prepare`, step 3's to call): where every head is sealed for a box key that reads
+       no more, or several heads open; an epoch made by a key that is no reader's now is no head to seal under, so a
+       revoked device cannot put a key of its own before readers, but a new epoch still follows the latest, whoever
+       made them, so that the history stays one chain.
+     - The backup key opening a space after a recovery (`recover`), the new device then sealed for.
+   - *Not yet:* sealing only on a reader's word, an audience widened by anyone else a proposal to its readers: what
+     every device judges, so it comes in with the sealed marker (*Decided*, 15). Until then readers' devices seal for
+     whomever the audience names. And `recover` asked by the app's recovery itself, once step 3 seals.
 3. **Packs between readers.** Bundles made from Kuraa's packfiles (`writePack`, behind a header of the refs and the
    commits they build on), in an envelope, sealed in blocks of about 1 MiB; a log per space per device; snapshots.
    Readers exchange them first, so packs are proven before any carrier keeps one. **Thin** (*The spike*): a pack

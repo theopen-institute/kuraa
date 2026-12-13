@@ -44,7 +44,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Writing in the editor](#writing-in-the-editor): 60 records, 1 replaced
 - [Formats and files](#formats-and-files): 38 records
 - [Reading and research](#reading-and-research): 53 records
-- [The window](#the-window): 159 records, 3 replaced
+- [The window](#the-window): 160 records, 3 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17 records, 2 replaced
 - [Running code](#running-code): 15 records
 - [Sync, history and backups](#sync-history-and-backups): 83 records, 1 replaced
@@ -399,6 +399,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0681](0681-a-sets-new-document-box-at-the-top.md) | A set's New document box at the top | done |
 | [0685](0685-sections.md) | Sections: folders grouped under headings | done |
 | [0706](0706-the-sidebars-button-beside-the-windows.md) | The sidebar's button beside the window's | done |
+| [0714](0714-a-testers-second-round.md) | A tester's second round | done |
 
 ## Rendering, export and publishing
 

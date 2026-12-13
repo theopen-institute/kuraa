@@ -5,6 +5,10 @@ changes: [0181, 0252]
 ---
 # 0390 · Folders made and things moved to the trash on a tablet, from Kuraa
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0720](0720-files-dropped-on-a-tablets-folder.md).
+<!-- /made -->
+
 > Revises [0181](0181-devices.md) (*no call that moves, renames, changes or deletes is reachable*) and widens
 > [0252](0252-a-tablets-pages-written-from-kuraa.md)'s switch from a device's pages to its library. Uses
 > [0233](0233-the-devices-view-is-for-browsing.md)'s view of a device's library as the place to do it. The run

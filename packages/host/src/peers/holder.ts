@@ -1,8 +1,9 @@
 // Who holds your identity's key among your devices (docs/decisions/0454, 0611): a device asking to be vouched for by
 // its holder, and keeping its answer; the identity moved to another device of yours (Move…), each half; taken from the
 // server that kept it; a log your devices say goes on from the one kept here, taken in, and whatever this device had
-// of the key let go of; a move this device never made, stopped. The holder keeps it alone (0702). person.ts keeps the identity itself (personOwn: its writing, the
-// recovery key's next file), the vouch kept here (vouchedFile, vouchedHere), and PersonKeys' acts, which call these.
+// of the key let go of; a move this device never made, stopped. The holder keeps it alone (0702). person.ts keeps the
+// identity itself (personOwn: its writing, the recovery key's next file), the vouch kept here (vouchedFile,
+// vouchedHere), and PersonKeys' acts, which call these.
 // Split out of person.ts (0613).
 import { copyFile, readFile, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';

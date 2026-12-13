@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-246 not decided and 365 left for later, in 277 records.
+246 not decided and 366 left for later, in 278 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 136
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 67
+- [Sync, history and backups](#sync-history-and-backups): 68
 - [Identity, keys and permissions](#identity-keys-and-permissions): 40
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 67
@@ -1354,6 +1354,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0739-libgit2-on-a-few-workers.md#later)):
 
 - What remains of a workspace's opening is mostly starting to sync (1.0–1.6 s), little of it git.
+
+### [0740](0740-the-workspace-shown-opened-first.md) The workspace shown opened first, and read from disk as it opens
+
+*Later* ([Later](0740-the-workspace-shown-opened-first.md#later)):
+
+- The half second before the page is drawn: the app's start and the host's (not yet measured), the page's own code.
 
 ## Identity, keys and permissions
 

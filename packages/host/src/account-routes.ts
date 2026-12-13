@@ -16,6 +16,7 @@ import type { PersonHere } from './person-scope.js';
 import type { MoveInPending } from './peers/holder.js';
 import { accountAct, accountPasskeys, callAccount, forgetAccount, keepAccount, keptAddress, offerYou, passkeyLink, readAccount, serverInfo, serverOrigin } from './serverAccount.js';
 import { isHexKey } from './peers/shapes.js';
+import { boxKeys } from './boxKey.js';
 
 const route = (method: Route['method'], path: string, handle: (c: Context<PersonHere>) => Promise<void>): Route<PersonHere> => ({ method, path, handle });
 
@@ -98,7 +99,7 @@ export const accountRoutes: Route<PersonHere>[] = [
     const origin = serverOrigin(server);
     const keys = await notHeldHere(host);
     const asked = await keys.requestKey();
-    const r = await callAccount<{ vouched: unknown; you?: unknown; email: string }>(origin, '/signin', { grant, device: { signing: asked.key.publicKey.toString('hex'), name: await deviceName(host) } });
+    const r = await callAccount<{ vouched: unknown; you?: unknown; email: string }>(origin, '/signin', { grant, device: { signing: asked.key.publicKey.toString('hex'), name: await deviceName(host), box: asked.box } });
     if (typeof r.email !== 'string') throw new HttpError(502, `${origin} did not say which account you signed in to`);
     await keysDo(async () => void (await keys.keepVouched(r.vouched, asked)));
     await keepAccount(personFileOf(host), { server: origin, email: r.email });
@@ -171,7 +172,7 @@ export const accountRoutes: Route<PersonHere>[] = [
     const signing = (await keys.signingKey()).publicKey.toString('hex');
     const finish = async (m: MoveInPending): Promise<void> => {
       const you = withoutSeal(await youSource(host));
-      const done = await callAccount<{ event: unknown }>(m.server, '/move-in/finish', { id: m.id, offer: m.offer, name: p.name, device: { signing, name: await deviceName(host) }, ...(you ? { you } : {}) });
+      const done = await callAccount<{ event: unknown }>(m.server, '/move-in/finish', { id: m.id, offer: m.offer, name: p.name, device: { signing, name: await deviceName(host), box: (await boxKeys(personFileOf(host))).publicKey.toString('hex') }, ...(you ? { you } : {}) });
       await keysDo(async () => void (await keys.movedAway(done.event, m.key)));
       await keys.keepMoveInPending(null);
       await keepAccount(personFileOf(host), { server: m.server, email: m.email });

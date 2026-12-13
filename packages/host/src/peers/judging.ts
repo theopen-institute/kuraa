@@ -39,7 +39,7 @@ export interface PolicyContext {
  * parents (Autobase's does); one whose parents are not all before it is left out. `at`: who is who for each operation,
  * as the records before it in the order say (who.ts, policyInOrder); else `ctx` for all.
  */
-export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext, at?: (e: PolicyEntry) => PolicyContext): Policy {
+export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext, at?: (e: PolicyEntry, rules: number) => PolicyContext): Policy {
   const genesis = ctx.pin ? order.find((e) => e.id === ctx.pin && e.op.t === 'genesis') : undefined;
   if (!genesis) return new Policy({ groups: new Map([[WORKSPACE, new Map()]]), geneses: [], applied: [], heads: [], workspace: ctx.workspace });
   // Each one's past: what a revoked key's revoker, or a held key's marks, had seen is asked of it.
@@ -72,7 +72,7 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext, at?: (
   const clashes: Clash[] = [];
   for (const e of ops) {
     const op = e.op;
-    const c = (env.ctx = at?.(e) ?? ctx);
+    const c = (env.ctx = at?.(e, env.rules) ?? ctx);
     const who = c.personOf(e.signer) ?? ((op.t === 'join' && op.role === 'server') || op.t === 'admit' || (op.t === 'drop' && op.key === e.signer) ? e.signer : null);
     if (!who) continue;
     const cut = c.cutKey?.(e.signer);

@@ -76,6 +76,11 @@
 //   unpublished ID is gone for good, whatever is said of it after. A publication outlives its
 //   publisher's place: it was judged when it was made. Under rules 16 only.
 //
+// - devices counted afresh (0702, the break; rules 17): from the `rules` operation that raises it, a signing key is a
+//   person's only by their identity's statement for it as a device (a vouch naming its box key), and no key is held by
+//   a server (0174's marks go with it). What keys counted before signed before it is judged as it was; nothing they
+//   sign after it counts. The owner's device raises it once every device in the workspace has its statement.
+//
 // An operation not allowed where it falls in the order is refused, on record
 // (a clash, 0078); two made at the same time are ordered, by no merit (0504, 0616).
 //
@@ -147,7 +152,10 @@ const sha256 = (s: string) => hashing('sha256').update(s).digest('hex');
 export type Capability = 'change' | 'readAll' | 'merge' | 'relay' | 'exposed';
 
 /** The rules this build judges by (0121): `rules` operations up to this version. */
-export const KNOWN_RULES = 16;
+export const KNOWN_RULES = 17;
+
+/** The rules from which a key is a person's only by their statement for it as a device (0702, the break: who.ts, whoOf). */
+export const DEVICE_RULES = 17;
 
 /** The rules a workspace is judged by for its pages to be published (0268): devices that know none of it are kept out (PROTOCOL 16). */
 export const PUBLISHING_RULES = 16;

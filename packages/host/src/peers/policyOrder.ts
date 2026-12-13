@@ -2,7 +2,7 @@
 // order says, and the order a workspace from before moves into it in. Pure: the same order gives every device the same
 // answer, as Autobase's `apply` needs (policyBase.ts).
 import { identitiesOf, policyInOrder, whoOf, devicesFrom } from './who.js';
-import type { Policy } from './policy.js';
+import { DEVICE_RULES, type Policy } from './policy.js';
 import { linearOrder } from './judging.js';
 import { latestEach } from './recordIndex.js';
 import { policyEntry, readRecord, rekeyOf, type MemberRecord, type RecordKind } from './records.js';
@@ -45,7 +45,7 @@ export const policyOf = (records: MemberRecord[], workspace: string): Policy => 
  */
 export function membersOf(records: MemberRecord[], workspace: string): BaseMembers {
   const policy = policyOf(records, workspace);
-  const w = whoOf(records, identitiesOf(records));
+  const w = whoOf(records, identitiesOf(records), policy.rulesVersion >= DEVICE_RULES);
   const inside = devicesFrom(w, policy, new Set()).in;
   const logs = new Map<string, string>();
   for (const [device, r] of latestEach('signs', records)) if (r.writer) logs.set(device, r.writer);

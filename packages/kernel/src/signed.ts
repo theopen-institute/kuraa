@@ -105,9 +105,12 @@ export const identityIdText = (icp: Inception) => `kuraa-identity-id\0${eventBod
 
 /**
  * What a person's identity (its key, for its ID) and a signing key both sign to say the key is theirs (in every
- * workspace); `held`: by a server (0174), another message, so the mark is in what the identity signs.
+ * workspace); `held`: by a server (0174), another message, so the mark is in what the identity signs. With `box`, the
+ * device's box key (X25519, hex; 0454), its statement since the break (0702): the key is one of its person's devices,
+ * and that is where to seal to it (0073); only such a statement counts from rules 17 on. Never both.
  */
-export const vouchText = (key: string, person: string, name: string, held = false) => signedText(held ? 'kuraa-vouch-held' : 'kuraa-vouch', key, person, name);
+export const vouchText = (key: string, person: string, name: string, held = false, box?: string) =>
+  box !== undefined ? signedText('kuraa-device', key, person, name, box) : signedText(held ? 'kuraa-vouch-held' : 'kuraa-vouch', key, person, name);
 
 /**
  * What a person's identity signs to say what one of its keys is among their devices, where no device says so itself

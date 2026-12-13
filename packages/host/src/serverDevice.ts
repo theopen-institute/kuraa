@@ -51,8 +51,8 @@ export async function makeServerDevice(line: ServerLine, person: Person, you: un
     }
   };
   const k = await ask({ t: 'device-key' });
-  if (k.t !== 'device-key' || !isHexKey(k.key)) throw new HttpError(502, `“${line.name}” gave an answer this app does not read: update it`);
-  const a = await ask({ t: 'device', vouched: vouchFor(person, k.key, person.name), ...(you ? { you } : {}) });
+  if (k.t !== 'device-key' || !isHexKey(k.key) || !isHexKey(k.box)) throw new HttpError(502, `“${line.name}” gave an answer this app does not read: update it`);
+  const a = await ask({ t: 'device', vouched: vouchFor(person, k.key, person.name, { box: k.box }), ...(you ? { you } : {}) });
   if (a.t !== 'device' || typeof a.link !== 'string' || !/^https?:\/\//.test(a.link)) throw new HttpError(502, `“${line.name}” gave an answer this app does not read: update it`);
   return { link: a.link, expires: a.expires };
 }

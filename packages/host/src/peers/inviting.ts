@@ -41,7 +41,7 @@ export interface InvitingContext {
   pin(): Promise<string | null>;
   policy(list?: MemberRecord[]): Promise<Policy>;
   records(): Promise<MemberRecord[]>;
-  who(list: MemberRecord[]): Who;
+  who(list: MemberRecord[]): Promise<Who>;
   devices(): Promise<{ in: Map<string, { person: string; name: string }>; out: Set<string> }>;
   revokedLinks(): Promise<string[]>;
   /** Keys revoked as lost or dropped (Identity.cutKeys): what they signed after their cutoff counts for nothing. */
@@ -108,7 +108,7 @@ export class Inviting {
       if (!isGroupName(group)) throw new Error('Not a group');
       // A link a key a server holds granted (0174) would let no one in: not made.
       if (policy.rulesVersion >= 14 && (await this.ctx.isHeld(grant.key.publicKey.toString('hex')))) throw new Error(this.ctx.heldHere);
-      const who = this.ctx.who(await this.ctx.records()).personOf.get(grant.key.publicKey.toString('hex'))?.key ?? null;
+      const who = (await this.ctx.who(await this.ctx.records())).personOf.get(grant.key.publicKey.toString('hex'))?.key ?? null;
       if (!policy.isAdmin(who, group)) throw new Error(group === WORKSPACE ? 'Only an admin of this workspace can invite people to it' : `Only an admin of ${group} can invite people to it`);
       if (group === WORKSPACE && role === 'admin' && !policy.mayAssignAdmins(who)) throw new Error('Only the workspace’s owner invites people as admins');
       // An admin by a link for one person only (0112): a link for anyone that makes admins is one any holder, or anyone
@@ -160,7 +160,7 @@ export class Inviting {
       : admittedGrantMessage(l.workspace.id, g.genesis, l.id, g.group, g.role, l.once, l.expires, l.issuer.key))) return 'the link is not signed by the person it names';
     // Unlinked in the policy (revoked by an admin, wherever): it lets no one in.
     if (policy.unlinked.has(l.id)) return l.once ? 'the link was used, or revoked' : 'the link was revoked';
-    const who = this.ctx.who(await this.ctx.records()).personOf.get(g.granter)?.key ?? null;
+    const who = (await this.ctx.who(await this.ctx.records())).personOf.get(g.granter)?.key ?? null;
     if (!policy.isAdmin(who, g.group)) return 'the person who made the link may no longer invite people';
     // A link for a server (0099): the owner's, for one.
     if (g.role === 'server' && (!policy.isOwner(who) || !l.once || g.group !== WORKSPACE)) return 'the person who made the link for a server is no longer the owner';
@@ -228,7 +228,7 @@ export class Inviting {
     const signer = key.publicKey.toString('hex');
     // This computer blocked here (0072): its unlink would count for nothing, and be made again at each turn (0138).
     if (policy.dropped.has(signer)) return;
-    const me = this.ctx.who(records).personOf.get(signer)?.key ?? null;
+    const me = (await this.ctx.who(records)).personOf.get(signer)?.key ?? null;
     // Its group: as this device made it, or as the joins by it say; else the workspace.
     const mine = (await this.links()).find((l) => l.id === id);
     const joined = records.find((r) => r.kind === 'policy' && r.op?.t === 'join' && r.op.link === id)?.op;

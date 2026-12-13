@@ -25,6 +25,7 @@ export { compareVersions, isVersion } from './peers/versions.js';
 export { PROTOCOL } from './peers/link.js';
 /** A key pair kept in a file, made the first time (keys.ts): a server's own signing key (@kuraa-writer/server, 0099). */
 export { keptKey, writePrivate, type KeyPair } from './keys.js';
+export { boxKeys, keepBoxKeys, newBoxKeys, type BoxKeys } from './boxKey.js';
 export { SIGN_IN_WORDS, formatWords, parseWords, randomWords } from './peers/words.js';
 /** The built web client, served from a folder (0170: a server's sign-in page and its assets). */
 export { serveStaticFrom } from './http.js';

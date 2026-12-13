@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
 import { heldMessage, revokeKeyMessage, sign, signRecord, vouchMessage, type MemberRecord } from '../src/peers/records.js';
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
-import { KNOWN_RULES, WORKSPACE } from '../src/peers/policy.js';
+import { DEVICE_RULES, KNOWN_RULES, WORKSPACE } from '../src/peers/policy.js';
 import { makeOp, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
 import { policyInOrder } from '../src/peers/who.js';
 
@@ -23,10 +23,12 @@ function person(): Person {
 }
 
 const events = (p: Person) => p.events.map((e) => signRecord({ kind: 'key-event', workspace: WS, subject: p.id, event: e }, relay));
-function vouch(key: Key, p: Person, name: string, held = false) {
-  const m = vouchMessage(hex(key), p.id, name, held);
-  return signRecord({ kind: 'vouch', workspace: WS, subject: hex(key), person: p.id, personKey: hex(p.key), name, proof: sign(m, p.key), keyProof: sign(m, key), ...(held ? { held } : {}) }, relay);
+function vouch(key: Key, p: Person, name: string, held = false, box?: string) {
+  const m = vouchMessage(hex(key), p.id, name, held, box);
+  return signRecord({ kind: 'vouch', workspace: WS, subject: hex(key), person: p.id, personKey: hex(p.key), name, proof: sign(m, p.key), keyProof: sign(m, key), ...(held ? { held } : {}), ...(box ? { box } : {}) }, relay);
 }
+/** A person's statement for a key as a device (0702): a vouch naming its box key. */
+const device = (key: Key, p: Person, name: string) => vouch(key, p, name, false, 'cd'.repeat(32));
 const revoke = (key: Key, p: Person) =>
   signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(key), person: p.id, personKey: hex(p.key), proof: sign(revokeKeyMessage(hex(key)), p.key) }, relay);
 const held = (key: Key) => signRecord({ kind: 'held', workspace: WS, subject: hex(key), keyProof: sign(heldMessage(hex(key)), key), policyHeads: [] }, relay);
@@ -76,12 +78,32 @@ describe('the policy in one order, who is who as far as it has come (0504)', () 
     expect(policyInOrder([...known, ...h.records], WS, h.pin).groups.get(WORKSPACE)!.has(cy.id)).toBe(false);
   });
 
-  it('lets a key marked held change the workspace before the mark, not after it (rules 14 on)', () => {
-    const h = history([{ t: 'rules', v: KNOWN_RULES }, laptop], [member(bo), phone], [member(cy), phone]);
+  it('lets a key marked held change the workspace before the mark, not after it (rules 14 to 16)', () => {
+    const h = history([{ t: 'rules', v: DEVICE_RULES - 1 }, laptop], [member(bo), phone], [member(cy), phone]);
     const [genesis, rules, first, second] = h.records as MemberRecord[];
     const p = policyInOrder([...known, genesis!, rules!, first!, held(phone), second!], WS, h.pin);
     expect(p.groups.get(WORKSPACE)!.has(bo.id)).toBe(true);
     expect(p.groups.get(WORKSPACE)!.has(cy.id)).toBe(false);
+  });
+
+  it('counts a key only by a statement for it as a device from rules 17 on, what it signed before as it was (0702)', () => {
+    const h = history([member(bo), phone], [{ t: 'rules', v: DEVICE_RULES }, laptop], [member(cy), phone], [{ t: 'grant', group: WORKSPACE, who: cy.id, role: 'admin' }, laptop]);
+    const [genesis, toBo, rules, toCy, admin] = h.records as MemberRecord[];
+    // Ada's laptop stated as a device, her phone only vouched for the old way: its grant before the break counts, after it not.
+    const p = policyInOrder([...known, device(laptop, ada, 'Ada'), genesis!, toBo!, rules!, toCy!], WS, h.pin);
+    expect(p.rulesVersion).toBe(DEVICE_RULES);
+    expect(p.groups.get(WORKSPACE)!.has(bo.id)).toBe(true);
+    expect(p.groups.get(WORKSPACE)!.has(cy.id)).toBe(false);
+    // Stated as a device too, before it signed: it counts after the break as before.
+    const q = policyInOrder([...known, device(laptop, ada, 'Ada'), device(phone, ada, 'Ada'), genesis!, toBo!, rules!, toCy!], WS, h.pin);
+    expect(q.groups.get(WORKSPACE)!.get(cy.id)).toBe('member');
+    // The stated laptop's word after the break counts: Cy made an admin by it.
+    expect(policyInOrder([...known, device(laptop, ada, 'Ada'), genesis!, toBo!, rules!, toCy!, admin!], WS, h.pin).groups.get(WORKSPACE)!.get(cy.id)).toBe('admin');
+    // No statement for the laptop: the rules raised by it, and nothing it signs after counts, the admin given to no one.
+    const r = policyInOrder([...known, genesis!, toBo!, rules!, toCy!, admin!], WS, h.pin);
+    expect(r.rulesVersion).toBe(DEVICE_RULES);
+    expect(r.groups.get(WORKSPACE)!.has(cy.id)).toBe(false);
+    expect(KNOWN_RULES).toBeGreaterThanOrEqual(DEVICE_RULES);
   });
 
   it('never changes how one before was judged, identity records falling anywhere (settled stays settled)', () => {

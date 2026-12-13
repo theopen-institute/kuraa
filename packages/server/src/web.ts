@@ -764,7 +764,8 @@ export class Web {
       const person = account.person;
       if (!(await this.o.server.workspacesOf(person)).length) throw new AccountRefused(403, `None of the workspaces on ${this.o.name} has you in yet: once one does, sign in here; in the Kuraa app, you can sign in now`);
       const key = await this.o.seats.deviceKeyPair(person);
-      const got = await accounts.vouchSeat(account, async () => key.publicKey.toString('hex'));
+      const box = await this.o.seats.deviceBox(person);
+      const got = await accounts.vouchSeat(account, async () => ({ key: key.publicKey.toString('hex'), box }));
       const seat = await this.o.seats.approve(got.vouched, key, forSeat(got.you));
       const elsewhere = await this.o.seats.findPasskey(passkey.id);
       if (elsewhere && elsewhere.seat.id !== seat.id) return send(res, 409, { error: 'This passkey signs in to another place here' });

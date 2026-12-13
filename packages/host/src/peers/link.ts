@@ -103,9 +103,12 @@ export const CONTROL = 'kuraa/control/1';
  * nothing there; it sees less, never more, and needs no later rules); 19: 0677
  * (a member on the DHT under its key of the week, each connection there saying
  * whose it is first: an older device dials members by keys they are no longer
- * under, and cannot tell who calls it, so the two cannot sync: MIN_PROTOCOL).
+ * under, and cannot tell who calls it, so the two cannot sync: MIN_PROTOCOL); 20:
+ * 0702's break (a device's statement, a vouch naming its box key, which an older
+ * device refuses as unreadable; rules 17, from which only such statements count:
+ * MIN_PROTOCOL).
  */
-export const PROTOCOL = 19;
+export const PROTOCOL = 20;
 /**
  * The oldest protocol this kuraa still syncs in (0121): from now on, a release
  * that changes the protocol keeps syncing with devices on the one before where
@@ -117,9 +120,11 @@ export const PROTOCOL = 19;
  * (a phone) fetches by, and packs are every device's way; an older device fetches
  * only by git's protocol, and serves only that. 19 since 0677: a device from
  * before finds no member under its device key, and would take a member that
- * calls it under its key of the week for a stranger; a hello says why.
+ * calls it under its key of the week for a stranger; a hello says why. 20 since
+ * 0702's break: nothing older is carried forward (no older version vouches the
+ * old way for a key that new devices would count, nor drops their statements).
  */
-export const MIN_PROTOCOL = 19;
+export const MIN_PROTOCOL = 20;
 
 /**
  * How a device works out who leads a room's session, said in hello (0246): 1 (none said), the lowest key of those

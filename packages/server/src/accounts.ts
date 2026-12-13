@@ -76,6 +76,8 @@ export interface AccountDevice {
   key: string;
   name: string;
   added: number;
+  /** Its box key (0454), as it said it: named in the identity's statement for it as a device (0702). */
+  box?: string;
 }
 
 /** An account, as kept: readable only by whoever runs the server, as its own keys are. */
@@ -133,6 +135,8 @@ export const INVITATION_MS = 14 * 24 * 60 * 60_000;
 export interface DeviceSaid {
   signing: string;
   name: string;
+  /** Its box key (0454): named in the identity's statement for it as a device (0702). */
+  box?: string;
 }
 
 /** What a device signing in is given: the identity's vouch for its key, and the settings' workspace, where there is one. */
@@ -161,8 +165,8 @@ export type AccountPasskey = Passkey & { byEmail?: true };
 
 export type AccountAct =
   | { kind: 'revoke'; key: string; name: string | null; lost: boolean }
-  | { kind: 'vouch'; key: string; name: string }
-  | { kind: 'name'; name: string; key: string }
+  | { kind: 'vouch'; key: string; name: string; box?: string }
+  | { kind: 'name'; name: string; key: string; box?: string }
   | { kind: 'passkey-remove'; id: string; label: string }
   | { kind: 'email-passkeys'; on: boolean };
 
@@ -172,8 +176,10 @@ export function actOf(v: unknown): AccountAct | null {
   const key = typeof o.key === 'string' && HEX64.test(o.key) ? o.key : null;
   const name = typeof o.name === 'string' && o.name.trim() ? o.name.trim().slice(0, 200) : null;
   if (o.kind === 'revoke' && key) return { kind: 'revoke', key, name, lost: o.lost === true };
-  if (o.kind === 'vouch' && key && name) return { kind: 'vouch', key, name };
-  if (o.kind === 'name' && key && name) return { kind: 'name', name, key };
+  // A device's box key, where it names one (0702): its statement as a device.
+  const box = typeof o.box === 'string' && HEX64.test(o.box) ? { box: o.box } : {};
+  if (o.kind === 'vouch' && key && name) return { kind: 'vouch', key, name, ...box };
+  if (o.kind === 'name' && key && name) return { kind: 'name', name, key, ...box };
   if (o.kind === 'passkey-remove' && typeof o.id === 'string' && /^[A-Za-z0-9_-]{1,512}$/.test(o.id)) return { kind: 'passkey-remove', id: o.id, label: typeof o.label === 'string' ? o.label.slice(0, 200) : 'A passkey' };
   if (o.kind === 'email-passkeys' && typeof o.on === 'boolean') return { kind: 'email-passkeys', on: o.on };
   return null;
@@ -301,7 +307,7 @@ const domainOf = (email: string) => email.slice(email.lastIndexOf('@') + 1);
 export function deviceSaid(v: unknown): DeviceSaid {
   const d = v as Partial<DeviceSaid> | null;
   if (!d || typeof d.signing !== 'string' || !HEX64.test(d.signing)) throw new AccountRefused(400, 'Not a device’s key');
-  return { signing: d.signing, name: typeof d.name === 'string' && d.name.trim() ? d.name.trim().slice(0, 200) : 'A device' };
+  return { signing: d.signing, name: typeof d.name === 'string' && d.name.trim() ? d.name.trim().slice(0, 200) : 'A device', ...(typeof d.box === 'string' && HEX64.test(d.box) ? { box: d.box } : {}) };
 }
 
 /** An identity's log as given, read: null where it is not one. */
@@ -805,9 +811,13 @@ export class Accounts {
   /** The identity's vouch for a device's key, as the holder gives it (0454), and the device kept among the account's. */
   private vouch(account: Account, device: DeviceSaid): Vouched {
     const secret = Buffer.from(account.key, 'hex');
-    const proof = crypto.sign(vouchMessage(device.signing, account.person, account.name), secret).toString('hex');
-    if (!account.devices.some((d) => d.key === device.signing)) account.devices.push({ key: device.signing, name: device.name, added: this.now() });
-    return { id: account.person, name: account.name, personKey: secret.subarray(32).toString('hex'), events: account.events, proof };
+    // As a device, naming its box key (0702), where it said one, or said it before.
+    const kept = account.devices.find((d) => d.key === device.signing);
+    const box = device.box ?? kept?.box;
+    const proof = crypto.sign(vouchMessage(device.signing, account.person, account.name, false, box), secret).toString('hex');
+    if (!kept) account.devices.push({ key: device.signing, name: device.name, added: this.now(), ...(box ? { box } : {}) });
+    else if (box) kept.box = box;
+    return { id: account.person, name: account.name, personKey: secret.subarray(32).toString('hex'), events: account.events, proof, ...(box ? { box } : {}) };
   }
 
   /** A device signed in, by a grant: its key vouched for by the identity held here, and the person's settings' workspace given. */
@@ -830,10 +840,11 @@ export class Accounts {
    * identity held here vouches for the seat's key, as the app does when it approves a browser's code, and for the
    * browser's own key for changes (`present`, 0174) where it made one. `seatFor` says the seat's key for the person.
    */
-  async vouchSeat(account: Account, seatFor: (person: string) => Promise<string>, present?: string): Promise<{ vouched: Vouched; you?: unknown; presentProof?: string }> {
-    const seat = await seatFor(account.person);
+  async vouchSeat(account: Account, seatFor: (person: string) => Promise<{ key: string; box: string }>, present?: string): Promise<{ vouched: Vouched; you?: unknown; presentProof?: string }> {
+    const { key: seat, box } = await seatFor(account.person);
     const secret = Buffer.from(account.key, 'hex');
-    const vouched: Vouched = { id: account.person, name: account.name, personKey: secret.subarray(32).toString('hex'), events: account.events, proof: crypto.sign(vouchMessage(seat, account.person, account.name), secret).toString('hex') };
+    // As a device, naming the seat's box key (0702).
+    const vouched: Vouched = { id: account.person, name: account.name, personKey: secret.subarray(32).toString('hex'), events: account.events, proof: crypto.sign(vouchMessage(seat, account.person, account.name, false, box), secret).toString('hex'), box };
     const presentProof = present && HEX64.test(present) ? crypto.sign(vouchMessage(present, account.person, account.name), secret).toString('hex') : undefined;
     await this.tell(account.email, `A browser signed in to your account on ${this.o.name}`,
       `A browser signed in to ${this.o.name} with your account, to your workspaces there.\n\nIf it was not you, remove the browser from your devices (Settings › You), and tell whoever runs ${this.o.name}.`);
@@ -930,7 +941,7 @@ export class Accounts {
     accounts[m.email] = {
       email: m.email, person: state.id, name, events: after.events, key: m.key.secretKey.toString('hex'), recovery: null,
       ...(m.passkey ? { passkeys: [m.passkey] } : {}),
-      devices: [...new Set([...keep, device.signing])].map((key) => ({ key, name: key === device.signing ? device.name : 'A device', added: now })),
+      devices: [...new Set([...keep, device.signing])].map((key) => ({ key, name: key === device.signing ? device.name : 'A device', added: now, ...(key === device.signing && device.box ? { box: device.box } : {}) })),
       ...(you ? { you } : {}), made: now, changed: now,
     };
     await this.save();
@@ -982,11 +993,11 @@ export class Accounts {
       account.devices = account.devices.filter((d) => d.key !== act.key);
       out = { revoked: { key: act.key, proof: crypto.sign(revokeKeyMessage(act.key), secret).toString('hex'), by, ...(act.lost ? { lost: true as const } : {}) } };
     } else if (act.kind === 'vouch') {
-      out = { vouched: this.vouch(account, { signing: act.key, name: act.name }) };
+      out = { vouched: this.vouch(account, { signing: act.key, name: act.name, ...(act.box ? { box: act.box } : {}) }) };
     } else if (act.kind === 'name') {
       account.name = act.name;
       const device = account.devices.find((d) => d.key === act.key);
-      out = { vouched: this.vouch(account, { signing: act.key, name: device?.name ?? 'A device' }) };
+      out = { vouched: this.vouch(account, { signing: act.key, name: device?.name ?? 'A device', ...(act.box ? { box: act.box } : {}) }) };
     } else if (act.kind === 'passkey-remove') {
       const left = (account.passkeys ?? []).filter((p) => p.id !== act.id);
       if (left.length === account.passkeys?.length) throw new AccountRefused(404, 'That passkey is not one of your account’s');

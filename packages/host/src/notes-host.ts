@@ -411,11 +411,11 @@ export async function askToBeYours(h: NotesHost, o: { file: string; name: string
   const { offerPairing } = await import('./peers/pairing.js');
   return new Promise((resolve, reject) => {
     let made: { name: string } | null = null;
-    const offer = offerPairing('device', deviceRequest(key, o.name), {
+    const offer = offerPairing('device', deviceRequest(key, o.name, asked.box), {
       bootstrap: o.bootstrap,
       answer: async (reply) => {
         const r = JSON.parse(reply) as { vouched?: unknown };
-        const vouched = readVouched(r.vouched, key);
+        const vouched = readVouched(r.vouched, key, asked.box);
         if (!vouched) throw new Error('That answer does not vouch for this device’s key');
         if (!(await others()).some((p) => p.key === vouched.id)) throw new Error(`${vouched.name} is not in these notes: invite Kuraa to them first`);
         // What the notes app's own identity owns, handed to theirs while its key is here.

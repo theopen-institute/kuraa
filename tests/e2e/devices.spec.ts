@@ -95,10 +95,12 @@ test('people on two devices edit one document; a member made owner renames their
     const phoneKey = await keptKey(join(keys, 'phone', 'signing.json'));
     const phone = phoneDevice.publicKey.toString('hex');
     const hexOf = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
-    const vouch = vouchMessage(hexOf(phoneKey), boPerson.id, 'Bo');
+    // As a device (0702: its box key named).
+    const box = 'cd'.repeat(32);
+    const vouch = vouchMessage(hexOf(phoneKey), boPerson.id, 'Bo', false, box);
     await a.host.peers!.node.identity.takeRecords([
       signRecord({ kind: 'signs', workspace: git(dirA, 'config', 'kuraa.workspace'), subject: hexOf(phoneKey), proof: sign(signsMessage(phone), phoneKey), name: 'phone' }, phoneDevice),
-      signRecord({ kind: 'vouch', workspace: git(dirA, 'config', 'kuraa.workspace'), subject: hexOf(phoneKey), person: boPerson.id, personKey: hexOf(boPerson), name: 'Bo', proof: sign(vouch, identityKeyOf(boPerson)), keyProof: sign(vouch, phoneKey) }, phoneDevice),
+      signRecord({ kind: 'vouch', workspace: git(dirA, 'config', 'kuraa.workspace'), subject: hexOf(phoneKey), person: boPerson.id, personKey: hexOf(boPerson), name: 'Bo', proof: sign(vouch, identityKeyOf(boPerson)), keyProof: sign(vouch, phoneKey), box }, phoneDevice),
     ]);
     b.host.peers!.node.links.get(a.host.peers!.node.myKey)!.send({ type: 'present', keys: [phone] });
     // Bo's own view: his computers, each with how it is connected.

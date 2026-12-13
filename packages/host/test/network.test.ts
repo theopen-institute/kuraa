@@ -127,14 +127,16 @@ describe('invites and pairing, under a policy', () => {
   function deviceOf(ws: string, person: TestIdentity, name: string) {
     const device = crypto.keyPair();
     const signing = crypto.keyPair();
-    const m = vouchMessage(hex(signing), person.id, name);
+    // As a device (0702: its box key named).
+    const box = 'cd'.repeat(32);
+    const m = vouchMessage(hex(signing), person.id, name, false, box);
     return {
       device,
       signing,
       records: [
         ...person.events.map((e) => signRecord({ kind: 'key-event', workspace: ws, subject: person.id, event: e }, device)),
         signRecord({ kind: 'signs', workspace: ws, subject: hex(signing), proof: sign(signsMessage(hex(device)), signing) }, device),
-        signRecord({ kind: 'vouch', workspace: ws, subject: hex(signing), person: person.id, personKey: hex(person.key), name, proof: sign(m, person.key), keyProof: sign(m, signing) }, device),
+        signRecord({ kind: 'vouch', workspace: ws, subject: hex(signing), person: person.id, personKey: hex(person.key), name, proof: sign(m, person.key), keyProof: sign(m, signing), box }, device),
       ],
     };
   }

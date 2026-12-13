@@ -35,7 +35,8 @@ import { ForPeopleRefused, type ForPeople } from './forPeople.js';
 export interface ServerDevices {
   /** Whether this person may make it their device without a role here: in a workspace it holds (as a seat was). */
   may(person: string): Promise<boolean>;
-  keyFor(person: string): Promise<string>;
+  /** The key it would sign with as theirs, and its box key (0702: named in their statement for it as a device). */
+  keyFor(person: string): Promise<{ key: string; box: string }>;
   make(person: CheckedIdentity, vouched: unknown, you: unknown): Promise<{ link: string; expires: number }>;
 }
 
@@ -328,7 +329,7 @@ export class Paired {
     if (!d) return { t: 'refused', message: 'this server serves no browsers: it cannot be one of your devices' };
     if (!role && !(await d.may(me.id))) return { t: 'refused', message: 'you have no role here and are in none of the workspaces it holds' };
     try {
-      if (r.t === 'device-key') return { t: 'device-key', key: await d.keyFor(me.id) };
+      if (r.t === 'device-key') return { t: 'device-key', ...(await d.keyFor(me.id)) };
       const made = await d.make(me, r.vouched, r.you);
       this.o.log?.(`people: ${me.name} made this server one of their devices`);
       return { t: 'device', ...made };

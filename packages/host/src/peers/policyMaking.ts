@@ -5,7 +5,7 @@
 // PolicyMakingContext.
 import { randomBytes } from '../crypto.js';
 import type { MemberRecord, RecordKind } from './records.js';
-import { KNOWN_RULES, WORKSPACE, type Policy, type Role } from './policy.js';
+import { DEVICE_RULES, KNOWN_RULES, WORKSPACE, type Policy, type Role } from './policy.js';
 import { CHANGES_WORKSPACE, spaceIdFor, makeOp, type PolicyOp } from './policyOps.js';
 import type { KeyPair } from '../keys.js';
 import type { WorkspaceIdentity } from './config.js';
@@ -26,7 +26,9 @@ export interface PolicyMakingContext {
   setPin(genesis: string): Promise<void>;
   records(): Promise<MemberRecord[]>;
   policy(list?: MemberRecord[]): Promise<Policy>;
-  who(list: MemberRecord[]): Who;
+  who(list: MemberRecord[]): Promise<Who>;
+  /** Whether every device in has its person's statement for it as a device (0702: Identity.devicesStated). */
+  devicesStated(signer: string, list: MemberRecord[]): Promise<boolean>;
   isHeld(key: string): Promise<boolean>;
   decide(kind: RecordKind, subject: string, extra?: { op?: PolicyOp; parents?: string[]; signer?: string; proof?: string }): Promise<MemberRecord>;
 }
@@ -55,7 +57,7 @@ export class PolicyMaking {
    */
   async adminOp(op: Extract<PolicyOp, { t: 'grant' | 'revoke' | 'rule' | 'perm' | 'owner' }>, key: KeyPair): Promise<void> {
     const policy = await this.ctx.policy();
-    const me = this.ctx.who(await this.ctx.records()).personOf.get(key.publicKey.toString('hex'))?.key ?? null;
+    const me = (await this.ctx.who(await this.ctx.records())).personOf.get(key.publicKey.toString('hex'))?.key ?? null;
     if (!policy.founded) throw new Error(NO_POLICY);
     // The owner's (0070): giving the role; making, unmaking or taking out admins; the owner is never made a member or taken out.
     if (op.t === 'owner' && !policy.isOwner(me)) throw new Error('Only the owner gives the owner’s role');
@@ -90,7 +92,7 @@ export class PolicyMaking {
     const r = records.find((x) => x.kind === 'policy' && x.subject === op);
     const was = r?.op;
     if (!r || !was) throw new Error('No such change');
-    const by = this.ctx.who(records).personOf.get(r.signer!)?.key ?? null;
+    const by = (await this.ctx.who(records)).personOf.get(r.signer!)?.key ?? null;
     const cutoff = [...new Set(tips)].sort();
     // A server's join is its own to make (0099): no one makes it again for it.
     if (was.t === 'join' && was.role === 'server') throw new Error('A server’s joining is the server’s own: invite it again');
@@ -111,7 +113,7 @@ export class PolicyMaking {
   async newSpace(audience: string[], key: KeyPair): Promise<string> {
     const ws = await this.ctx.workspace();
     if (!ws) throw new Error('This repository is not a workspace shared between devices');
-    const me = this.ctx.who(await this.ctx.records()).personOf.get(key.publicKey.toString('hex'))?.key;
+    const me = (await this.ctx.who(await this.ctx.records())).personOf.get(key.publicKey.toString('hex'))?.key;
     if (!me) throw new Error('Only a person makes a space');
     const nonce = randomBytes(16).toString('hex');
     const id = spaceIdFor(ws.id, me, nonce);
@@ -161,9 +163,12 @@ export class PolicyMaking {
     const records = await this.ctx.records();
     const policy = await this.ctx.policy(records);
     const signer = key.publicKey.toString('hex');
-    const me = this.ctx.who(records).personOf.get(signer)?.key ?? null;
+    const me = (await this.ctx.who(records)).personOf.get(signer)?.key ?? null;
     if (!policy.founded || !policy.isOwner(me) || policy.dropped.has(signer) || policy.rulesVersion >= KNOWN_RULES) return false;
-    await this.makePolicy({ t: 'rules', v: KNOWN_RULES }, key);
-    return (await this.ctx.policy()).rulesVersion >= KNOWN_RULES;
+    // Rules 17 (0702, the break) only once every device in has its person's statement as a device: none loses its place.
+    const to = policy.rulesVersion < DEVICE_RULES && KNOWN_RULES >= DEVICE_RULES && !(await this.ctx.devicesStated(signer, records)) ? DEVICE_RULES - 1 : KNOWN_RULES;
+    if (policy.rulesVersion >= to) return false;
+    await this.makePolicy({ t: 'rules', v: to }, key);
+    return (await this.ctx.policy()).rulesVersion >= to;
   }
 }

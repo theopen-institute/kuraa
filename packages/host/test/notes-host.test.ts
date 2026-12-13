@@ -160,7 +160,11 @@ describe('the notes host (0601)', () => {
     await redeemPairing(await shown, {
       bootstrap: testnet.bootstrap as never,
       ms: 20_000,
-      respond: async (_kind, line) => JSON.stringify({ vouched: vouchFor(ada, readDeviceRequest(line).signing) }),
+      respond: async (_kind, line) => {
+        // As a device, naming the box key its words carry (0702).
+        const r = readDeviceRequest(line);
+        return JSON.stringify({ vouched: vouchFor(ada, r.signing, ada.name, { box: r.box }) });
+      },
     });
     expect(await made.promise).toEqual({ name: 'Ada' });
     // Ada owns the notes now; the app keeps her identity's public half, Bo's put aside.

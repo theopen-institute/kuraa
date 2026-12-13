@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-242 not decided and 361 left for later, in 271 records.
+242 not decided and 362 left for later, in 272 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 136
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 62
+- [Sync, history and backups](#sync-history-and-backups): 63
 - [Identity, keys and permissions](#identity-keys-and-permissions): 37
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 67
@@ -1326,6 +1326,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0724-thin-packs.md#later)):
 
 - Deltas against the same path in the first parent only.
+
+### [0731](0731-a-device-on-another-log-is-not-out.md) A device on another log is not out
+
+*Later* ([Later](0731-a-device-on-another-log-is-not-out.md#later)):
+
+- The `base` records the loop left (900 and more in each of the two workspaces) stay: each names the one before, and the chain says which base is the workspace's now on every device.
 
 ## Identity, keys and permissions
 

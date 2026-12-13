@@ -1879,7 +1879,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Not done](0137-before-a-public-release.md#not-done)):
 
-- A hidden file named in another spelling, read by code in a session: On a disk that takes both for one file (a Mac's, probably Windows'), `PAY.CSV` or another Unicode form reads a `pay.csv` hidden from the document's…
+- A file saved just after code read it is not found for a moment (Podman on a Mac, above): a run started within some two seconds of the last that read a file since saved fails on it.
 - A server run against its people while they are signed in (0174): it serves the page that asks the browser to sign, so keys held in the browser do not stop it.
 
 ### [0188](0188-flaky-tests.md) Tests that fail once and pass the next time

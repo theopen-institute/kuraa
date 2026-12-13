@@ -54,7 +54,10 @@ Code runs through two kinds of component, which meet only through the contract i
 ([decision 0019](../decisions/0019-engine-and-environment-components.md)): **engines** are
 languages (R), and **environments** are where their processes run. The host itself knows neither;
 the ones that ship are R and **Podman**: a container with no network, the workspace read-only and
-`.git` hidden, nothing else of the computer visible. Install Podman once: `brew install podman`,
+`.git` hidden, nothing else of the computer visible. Files a document's readers may not read are not in
+its container under any spelling of their names: each folder holding one is shown as a folder of its own,
+of only what may be read, made again before each run, and read-only to code even where the workspace is
+written ([decision 0137](../decisions/0137-before-a-public-release.md)). Install Podman once: `brew install podman`,
 `podman machine init`, `podman machine start`. The first run builds an R image, which takes a few
 minutes. Package installs run in containers too. A workspace may name another base image only if the host allows it (`--r-image`); containers a host left behind (it crashed) are removed by the next host to start one on that computer.
 The images the app builds from are pinned by digest, their tags kept to be read

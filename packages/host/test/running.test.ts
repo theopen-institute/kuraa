@@ -7,7 +7,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { MadeFrom, RunRecord } from '@kuraa-writer/run-kit';
 import { runsSaid, type RunsMessage, type RunSessionInfo } from '../src/run-messages.js';
-import type { Engine, EngineContext, EngineSession, Environment } from '@kuraa-writer/run-kit';
+import type { Engine, EngineContext, EngineSession, Environment, SandboxProcess } from '@kuraa-writer/run-kit';
+import { PassThrough } from 'node:stream';
 import { hiddenOnDisk, Runner, type RunOptions } from '../src/runner.js';
 
 interface Opened { ctx: EngineContext; stopped: boolean; ran: string[] }
@@ -34,6 +35,11 @@ function setup(o: {
   madeFrom?: (path: string) => Promise<MadeFrom>;
   settleMs?: number;
   overrunGraceMs?: number;
+  /**
+   * Each session starts a process through the environment (one that never ends), shown the workspace afresh before
+   * each run by this (SandboxProcess.refresh), or not at all where it is null.
+   */
+  process?: { refresh: (() => Promise<boolean>) | null };
 } = {}) {
   const opened: Opened[] = [];
   const engine: Engine = {
@@ -43,7 +49,8 @@ function setup(o: {
       opened.push(s);
       let end!: (why: string) => void;
       const ended = new Promise<string>((r) => (end = r));
-      const ready = o.ready ? o.ready() : Promise.resolve('fake 1');
+      const started = o.process ? ctx.environment.start({ name: 'fake', workspace: ctx.workspace, scratch: ctx.workspace, files: ctx.files, policy: ctx.policy, command: () => ({ argv: ['fake'], cwd: '/' }), log: () => undefined, status: () => undefined }, undefined) : null;
+      const ready = (o.ready ? o.ready() : Promise.resolve('fake 1')).then(async (v) => (await started, v));
       ready.catch((e: Error) => end(e.message));
       const session: EngineSession = {
         ready,
@@ -60,7 +67,11 @@ function setup(o: {
       return session;
     },
   };
-  const environment: Environment = { id: 'here', label: 'here', sandboxed: true, check: async () => ({ available: true, message: '' }), start: async () => { throw new Error('unused'); } };
+  const process = (): SandboxProcess => ({
+    stdin: new PassThrough(), stdout: new PassThrough(), stderr: new PassThrough(), view: null!, interrupt: () => undefined, kill: () => undefined,
+    exited: new Promise(() => undefined), ...(o.process?.refresh ? { refresh: o.process.refresh } : {}),
+  });
+  const environment: Environment = { id: 'here', label: 'here', sandboxed: true, check: async () => ({ available: true, message: '' }), start: async () => process() };
   const root = mkdtempSync(join(tmpdir(), 'kuraa-running-'));
   roots.push(root);
   const messages: RunsMessage[] = [];
@@ -191,6 +202,48 @@ describe('a session', () => {
     await t.finished(t.run('e', { index: 4 }));
     expect(t.opened).toHaveLength(3);
     expect(hide(2)).toEqual(['.git', 'later.csv', 'private', 'review.csv']);
+  });
+
+  /** A hidden file saved as the app saves: a new file renamed over it. */
+  const save = (root: string, name: string) => {
+    writeFileSync(join(root, `${name}.tmp`), '2');
+    renameSync(join(root, `${name}.tmp`), join(root, name));
+  };
+
+  it('is started afresh when a file it may not see is saved, where nothing shows it the workspace afresh (0137)', async () => {
+    const t = setup({ hidden: async () => ['pay.csv'], process: { refresh: null } });
+    writeFileSync(join(t.root, 'pay.csv'), '1');
+    writeFileSync(join(t.root, 'open.csv'), '1');
+    await t.finished(t.run('a'));
+    await t.finished(t.run('b', { index: 1 }));
+    expect(t.opened).toHaveLength(1);
+    save(t.root, 'pay.csv');
+    const after = await t.finished(t.run('c', { index: 2 }));
+    expect(t.opened).toHaveLength(2);
+    expect(after.outputs[0]).toEqual({ type: 'note', text: 'Started afresh for this run: a file this document’s code may not read was saved. Nothing run before it is defined now.' });
+  });
+
+  it('is shown the workspace afresh before each run where its environment can, and started afresh where it cannot (0137)', async () => {
+    let refreshes = 0;
+    let can = true;
+    const t = setup({ hidden: async () => ['pay.csv'], process: { refresh: async () => (refreshes++, can) } });
+    writeFileSync(join(t.root, 'pay.csv'), '1');
+    writeFileSync(join(t.root, 'open.csv'), '1');
+    await t.finished(t.run('a'));
+    await t.finished(t.run('b', { index: 1 }));
+    expect(refreshes).toBe(1);
+    // A hidden file saved: not in what the session is shown, then or now, so the same session.
+    save(t.root, 'pay.csv');
+    const kept = await t.finished(t.run('c', { index: 2 }));
+    expect(t.opened).toHaveLength(1);
+    expect(kept.outputs).toEqual([{ type: 'text', text: 'c' }]);
+    expect(refreshes).toBe(2);
+    // A folder added beside it: only a new process can show it.
+    can = false;
+    const after = await t.finished(t.run('d', { index: 3 }));
+    expect(t.opened).toHaveLength(2);
+    expect(t.opened[0]!.stopped).toBe(true);
+    expect(after.outputs[0]).toEqual({ type: 'note', text: 'Started afresh for this run: a folder was added or taken away beside a file this document’s code may not read. Nothing run before it is defined now.' });
   });
 });
 

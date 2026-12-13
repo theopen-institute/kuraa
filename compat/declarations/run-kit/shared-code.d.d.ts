@@ -179,8 +179,13 @@ interface Policy {
      */
     disk: string;
     /**
-     * Workspace paths it must not see at all. `.git` by default: code that could
-     * write a git hook there would escape the sandbox the next time git runs.
+     * Workspace paths it must not see at all, under any spelling of their names
+     * (a disk that takes `PAY.CSV` for `pay.csv`, or another Unicode form, takes
+     * both for one file). `.git` by default: code that could write a git hook there
+     * would escape the sandbox the next time git runs. A folder holding a hidden
+     * file may be shown read-only, whatever `workspace` says (0137): an environment
+     * shows it as a folder of its own, of only what may be seen, so its code writes
+     * nothing there.
      */
     hide: string[];
 }
@@ -263,6 +268,12 @@ interface SandboxProcess {
     interrupt(): void;
     /** End the process. */
     kill(): void;
+    /**
+     * For an environment that shows the process some of the workspace as it was when it started (a folder holding a
+     * hidden file shown as a folder of its own, 0137): show it as it is now. Asked before each run of a long-lived
+     * process. False where only a new process can (a folder added or taken away there): its session is started afresh.
+     */
+    refresh?(): Promise<boolean>;
     /**
      * Resolves once the process has ended and what it wrote to stdout and stderr
      * has been read. Never rejects. `reason` says, for people, why the environment

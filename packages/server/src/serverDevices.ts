@@ -419,16 +419,53 @@ export class ServerDevices {
     const e = this.byPerson(person);
     if (!e) return;
     await this.inTurn(e.id, async () => {
-      const theirs = passkeys.map(({ byEmail: _, ...p }: Passkey & { byEmail?: unknown }) => p);
-      if (theirs.length) {
-        const own = await this.readList<Passkey>(e.id, 'passkeys.json');
-        await this.writeList(e.id, 'passkeys.json', [...own.filter((p) => !theirs.some((t) => t.id === p.id)), ...theirs]);
-      }
+      await this.toFolder(e.id, passkeys, true);
       const file = await readServerDeviceVault(this.dir(e.id)).catch(() => null);
       if (!file?.account) return;
       const { account: _, ...rest } = file;
       await writeServerDeviceVault(this.dir(e.id), rest);
     });
+  }
+
+  /**
+   * Passkeys written to a server device's own folder, nothing of an account's with them (`byEmail`): in place of those of
+   * their ids (`replace`), or only those it has not (kept as it changed them). How many were new to it. In its turn.
+   */
+  private async toFolder(id: string, passkeys: readonly Passkey[], replace: boolean): Promise<number> {
+    const theirs = passkeys.map(({ byEmail: _, ...p }: Passkey & { byEmail?: unknown }) => p);
+    const own = await this.readList<Passkey>(id, 'passkeys.json');
+    const added = theirs.filter((t) => !own.some((p) => p.id === t.id));
+    if (!(replace ? theirs.length : added.length)) return 0;
+    await this.writeList(id, 'passkeys.json', replace ? [...own.filter((p) => !theirs.some((t) => t.id === p.id)), ...theirs] : [...own, ...added]);
+    return added.length;
+  }
+
+  /**
+   * The server started with its accounts off (0713): each account's person's passkeys that open their server device (those
+   * with its wrap) given back to its folder, read from the accounts kept (`file`), whose passkeys are written as they are
+   * (only an identity's key is sealed there), so its person still signs in; once each, those already there kept as they
+   * are. Joined to the account's again when accounts are on again (`joinPasskeys`). How many server devices were given any.
+   */
+  async giveBackPasskeys(file: string): Promise<number> {
+    let text: string;
+    try {
+      text = await readFile(file, 'utf8');
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return 0;
+      throw e;
+    }
+    const accounts = (JSON.parse(text) as { accounts?: Record<string, { person?: unknown; passkeys?: unknown }> }).accounts ?? {};
+    let given = 0;
+    for (const a of Object.values(accounts)) {
+      const e = typeof a?.person === 'string' ? this.byPerson(a.person) : null;
+      const passkeys = (Array.isArray(a?.passkeys) ? a.passkeys : []).filter((p): p is Passkey => !!p && typeof p.id === 'string' && typeof p.publicKey === 'string' && typeof p.vault === 'string');
+      if (!e || !passkeys.length) continue;
+      const added = await this.inTurn(e.id, () => this.toFolder(e.id, passkeys, false));
+      if (!added) continue;
+      given++;
+      this.log(`${e.name}'s server device: ${added} passkey${added === 1 ? '' : 's'} of their account given back to it, as accounts are off here (0713)`);
+    }
+    return given;
   }
 
   /**

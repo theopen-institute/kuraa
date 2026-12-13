@@ -7,6 +7,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { ServerDevices, type Passkey } from '../src/serverDevices.js';
 import { Accounts } from '../src/accounts.js';
+import { newServerDeviceVault, passkeyWrap, wrapServerDevice, writeServerDeviceVault } from '../src/serverDeviceVault.js';
+import { randomBytes } from 'node:crypto';
 import type { Mail } from '../src/mail.js';
 
 const ID = '0123456789abcdef';
@@ -284,5 +286,50 @@ describe('an account’s person’s passkeys (0713: one store)', () => {
     expect((await s.passkeys(ID)).map((p) => p.id).sort()).toEqual(['app', 'both', 'new']);
     expect(readFileSync(join(dir, 'passkeys.json'), 'utf8')).not.toContain('byEmail');
     expect((await s.passkeys(ID)).find((p) => p.id === 'both')!.vault).toBe('wrap1:device');
+  });
+
+  it('are given back to the server device as the server starts with accounts off, and joined again as they are on', async () => {
+    const data = mkdtempSync(join(tmpdir(), 'kuraa-server-devices-'));
+    dirs.push(data);
+    const person = 'bb'.repeat(32);
+    const dir = join(data, 'server-devices', ID);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(data, 'server-devices', 'index.json'), JSON.stringify([{ id: ID, person, name: 'Cy', kind: 'vouched', created: Date.now() }]));
+    // A server device sealed by its passkey's PRF (0709), the passkey in its own folder, as before 0713.
+    const made = newServerDeviceVault(ID);
+    await writeServerDeviceVault(dir, made.file);
+    const prf = randomBytes(32);
+    writeFileSync(join(dir, 'passkeys.json'), JSON.stringify([{ ...passkey('mine'), vault: wrapServerDevice(ID, made.vault, prf, passkeyWrap('mine')) }]));
+    const file = join(data, 'accounts.json');
+    writeFileSync(file, JSON.stringify({ accounts: { 'cy@example.org': { email: 'cy@example.org', person, name: 'Cy', events: [], key: '00', passkeys: [{ ...passkey('unused'), byEmail: true }], devices: [], made: 1, changed: 1 } } }));
+    const start = async (on: boolean) => {
+      const accounts = on ? new Accounts({ file, mail: async () => undefined, serverKey: 'ee'.repeat(32), name: 'Test server', origin: 'https://test.example.org' }) : null;
+      const s = new ServerDevices({ data, server: {} as never, name: 'Test server', peers: {}, passkeysOf: async (p) => (accounts ? accounts.passkeyStore(p) : null) });
+      await s.start();
+      open.push(s);
+      if (on) await s.joinPasskeys();
+      else await s.giveBackPasskeys(file);
+      return s;
+    };
+    const signsIn = async (s: ServerDevices) => (await s.unlock(ID, { passkey: (await s.findPasskey('mine'))!.passkey.id, prf }))?.equals(made.vault);
+
+    // Accounts on: the passkey joined to the account's, and signs in from there.
+    const on = await start(true);
+    expect(existsSync(join(dir, 'passkeys.json'))).toBe(false);
+    expect(await signsIn(on)).toBe(true);
+    await on.close();
+
+    // Started with accounts off: given back to the server device (only the one that opens it), and it signs in. Once.
+    const off = await start(false);
+    expect((await off.passkeys(ID)).map((p) => p.id)).toEqual(['mine']);
+    expect(await signsIn(off)).toBe(true);
+    expect(await off.giveBackPasskeys(file)).toBe(0);
+    await off.close();
+
+    // Accounts on again: joined again, the account's one store.
+    const again = await start(true);
+    expect(existsSync(join(dir, 'passkeys.json'))).toBe(false);
+    expect((await again.passkeys(ID)).map((p) => p.id).sort()).toEqual(['mine', 'unused']);
+    expect(await signsIn(again)).toBe(true);
   });
 });

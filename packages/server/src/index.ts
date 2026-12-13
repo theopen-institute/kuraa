@@ -378,6 +378,8 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
         }) : null),
         log: o.log });
       await serverDevices.start();
+      // Accounts off, where they were on: their people's passkeys given back to their server devices, to sign in by (0713).
+      if (!w.accounts) await serverDevices.giveBackPasskeys(join(data, 'accounts.json')).catch((e: Error) => o.log?.(`server devices: accounts' passkeys not given back to their server devices: ${e.message}`));
       if (!w.behindProxy) {
         certs = w.tlsCert ? await fromFiles(w.tlsCert, w.tlsKey!, o.log) : await fromAcme({ data, domain: w.domain, httpHost: host, httpPort: w.httpPort ?? 80, origin, email: w.email, staging: w.staging, log: o.log });
       }

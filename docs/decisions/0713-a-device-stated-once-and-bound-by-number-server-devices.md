@@ -90,7 +90,11 @@ The owner chose (2026-12-13):
    then the account is the person's one store. The server device's own `passkeys.json` is joined to the account's once,
    as the server starts (merged by passkey, the wrap and the later use kept, then the file removed and logged), and as an
    identity moves here; as an account goes, its passkeys are written to its server device's folder first, each with its
-   wrap of that device's vault key, then the account is deleted.
+   wrap of that device's vault key, then the account is deleted. A server started with its accounts off gives each
+   account's person's passkeys that open their server device back to its folder (read from `accounts.json`, where
+   passkeys are written as they are), so they still sign in; turned on again, they are joined to the account again.
+   **The vault stays two keys, chained:** the account's opens the server device's, never the reverse, as a session's
+   cookie opens the server device's and must never open the identity's.
 5. **One of each.** `serverOrigin`, the `/info` fetchers, `AccountAct`, and the two ways a server device is made.
    *Built:* one `serverOrigin` and one `serverInfo` (serverAccount.ts), which `serverAt` (serverDevice.ts) asks; one
    `deviceAsked`, the two asks that make a server one of your devices, by its address or over its pairing (yourServers.ts);

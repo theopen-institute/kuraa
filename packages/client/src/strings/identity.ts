@@ -23,7 +23,8 @@ export const identityStrings = {
     recoveryHere: 'Your recovery key is on this device only. If this device is lost, your recovery key is lost with it, and with it the way to get your identity back.',
     /** Under Your identity, where the line above says the rest. */
     recoveryHereShort: 'Your recovery key is on this device only.',
-    recoverySaved: 'Your recovery key is saved elsewhere.',
+    /** Once you said you saved it (0066, 0577): Kuraa has removed its copy, so it is wherever you put it. */
+    recoverySaved: 'Your recovery key was given to you when you made your identity, for you to keep somewhere safe. Kuraa no longer has it.',
     /** Where this device keeps your identity's key (0454). */
     identityKeyMemory: 'This device has no key store, so your identity’s key is kept only until Kuraa closes, and this device’s other keys are kept in files, readable by your account. Keep your recovery key safe: it brings your identity back.',
     /** A device with no key store that does not hold your identity: its own keys in files (0576). */

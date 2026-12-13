@@ -72,7 +72,7 @@
       "account.recoveryHere": "Your recovery key is on this device only. If this device is lost, your recovery key is lost with it, and with it the way to get your identity back.",
       "account.recoveryHereShort": "Your recovery key is on this device only.",
       "account.recoveryMissing": "Your recovery key is not on this device. Without it, a lost device cannot be recovered from.",
-      "account.recoverySaved": "Your recovery key is saved elsewhere.",
+      "account.recoverySaved": "Your recovery key was given to you when you made your identity, for you to keep somewhere safe. Kuraa no longer has it.",
       "account.remove": "Remove…",
       "account.removeWhat": "It stops syncing your workspaces and no longer counts as you. It keeps the copies it has, and can come back by signing in again.",
       "account.removedHere": "This device was removed from your workspaces on another of your devices. Sign in again to use them here.",

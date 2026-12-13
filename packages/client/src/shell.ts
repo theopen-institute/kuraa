@@ -153,9 +153,10 @@ export interface PersonInfo {
    * Your signing keys the workspaces know of (this computer's among them), each a device of yours (0433): the names
    * your workspaces give the devices signing with it, whether it is a server seat's (held, 0174), and when one was last
    * seen (ms since 1970). A browser's, which no device signs with, named as your identity said, and `within`: the
-   * seat it signs in through (its key), where said (0550).
+   * seat it signs in through (its key), where said (0550). `stated`: stated as a device of yours (0702); one that is not
+   * was vouched for before statements, and is confirmed as yours, or removed.
    */
-  keys: { key: string; thisComputer: boolean; names?: string[]; held?: boolean; seen?: number | null; within?: string | null }[];
+  keys: { key: string; thisComputer: boolean; names?: string[]; held?: boolean; stated?: boolean; seen?: number | null; within?: string | null }[];
   /** This device's key was revoked by your identity, from another device of yours (0433): it signs in again to come back. */
   removed?: boolean;
 }
@@ -292,6 +293,11 @@ export interface PersonShell {
    * each workspace it is in gets a new secret. An error message, or null.
    */
   revoke(key: string, elsewhere?: boolean): Promise<string | null>;
+  /**
+   * Your devices vouched for before statements (0702), confirmed: those in `keep` stated as yours, those in `remove`
+   * removed. Those of `keep` whose box key your settings lack yet (not opened there since), `waiting`; or an error message.
+   */
+  confirmDevices(keep: string[], remove: string[]): Promise<{ waiting: string[] } | string>;
   /** Sign in again on this device, removed from another (0433): the words, your identity's line or your recovery key. An error message, or null. */
   again(line: string): Promise<string | null>;
   /** Put your recovery key on the clipboard, to keep somewhere safe. */

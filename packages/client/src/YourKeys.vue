@@ -421,6 +421,33 @@ async function removed(elsewhere: boolean, recovered: boolean) {
   await done(null, recovered ? S.account.removedRecovered(name) : elsewhere ? S.account.removedElsewhere(name) : S.account.removed(name));
 }
 
+// Your devices stated afresh (0702) ----------------------------------------------
+
+/** Your devices vouched for before statements: confirmed as yours on the device holding your identity, or removed. */
+const unstated = computed(() => {
+  const m = me.value;
+  if (!m?.identity?.keyHere) return [];
+  const old = new Set(m.keys.filter((k) => k.stated === false).map((k) => k.key));
+  return keyRows.value.filter((r) => !r.here && !r.seat && old.has(r.key));
+});
+const confirmed = ref<string[]>([]);
+const confirming = ref(false);
+const unticked = computed(() => unstated.value.filter((r) => !confirmed.value.includes(r.key)).length);
+async function confirmDevices() {
+  if (!person.value || confirming.value) return;
+  const keep = unstated.value.map((r) => r.key).filter((k) => confirmed.value.includes(k));
+  const remove = unstated.value.map((r) => r.key).filter((k) => !keep.includes(k));
+  confirming.value = true;
+  try {
+    const r = await person.value.confirmDevices(keep, remove);
+    if (typeof r === 'string') return void (await done(r, ''));
+    confirmed.value = [];
+    await done(null, r.waiting.length ? S.account.devicesWaiting(r.waiting.length) : S.account.devicesConfirmed);
+  } finally {
+    confirming.value = false;
+  }
+}
+
 // Add a device: the words it shows, typed here (0454) ---------------------------
 
 const addWords = ref('');
@@ -669,6 +696,16 @@ const vouchedOn = (k: string) => {
               </ul>
             </li>
           </ul>
+          <!-- Vouched for before statements (0702): confirmed as yours here, on the device holding your identity, or removed. -->
+          <div v-if="unstated.length" class="account-warning" data-testid="confirm-devices">
+            <p class="menu-facts">{{ S.account.confirmDevices }}</p>
+            <ul class="person-keys">
+              <li v-for="r in unstated" :key="r.key">
+                <label><input v-model="confirmed" type="checkbox" :value="r.key" :data-testid="`confirm-device:${r.name}`"> {{ r.name }}<span v-if="r.seen" class="menu-facts"> · {{ S.account.seen(ago(r.seen)) }}</span></label>
+              </li>
+            </ul>
+            <div class="menu-actions"><button type="button" :class="{ danger: unticked > 0 }" :disabled="confirming" data-testid="confirm-devices-go" @click="confirmDevices">{{ S.account.confirmDevicesGo(unticked) }}</button></div>
+          </div>
           <SubpanelLink :title="S.account.add" testid="open-add-device" @open="sub = 'add'" />
           <SubpanelLink v-if="me.identity.keyHere !== 'memory' && !account" :title="me.identity.keyHere ? S.account.move : S.account.keepHereInstead" testid="open-move" @open="sub = 'move'" />
           <!-- The bridge between your control and a server's (0611): either way, as Move… is between your devices. -->

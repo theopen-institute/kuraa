@@ -56,6 +56,11 @@ export const sealedForMessage = (to: string, box: string, id: string, sealed: st
 
 const verify = (message: Buffer, sig: string, key: string) => crypto.verify(message, Buffer.from(sig, 'hex'), Buffer.from(key, 'hex'));
 
+/** Each box key your store says, by the signing key that signed it, where its signature holds (0702: a device's statement names it). */
+export function boxesSaid(stored: StoredKeys): Record<string, string> {
+  return Object.fromEntries(Object.entries(stored.boxes).filter(([sig, b]) => verify(boxMessage(b.box), b.proof, sig)).map(([sig, b]) => [sig, b.box]));
+}
+
 /** A signing key that is this computer's, or yours now (`mine`; null: not known here, so none but this computer's). */
 const ours = (key: string, me: string, mine: Set<string> | null) => key === me || !!mine?.has(key);
 

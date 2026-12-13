@@ -75,6 +75,13 @@ export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
     keepHere: () => attempt(() => api.keepIdentityHere()),
     stopMove: () => attempt(() => api.stopMove()),
     revoke: (key, elsewhere) => attempt(() => api.revokeKey(key, elsewhere)),
+    confirmDevices: async (keep, remove) => {
+      try {
+        return { waiting: (await api.confirmDevices(keep, remove)).waiting };
+      } catch (e) {
+        return said(e);
+      }
+    },
     again: (line) => attempt(() => api.personAgain(line)),
     account: {
       get: () => api.serverAccount().catch(() => null),

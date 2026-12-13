@@ -887,6 +887,35 @@ const personRoutes: Route<PersonHere>[] = [
     }
     send(res, 200, { person: await hostPerson(host) });
   }),
+  // Your devices stated afresh (0702): each vouched for before statements and confirmed as yours (`keep`) given a
+  // statement naming the box key it said in your settings, put there for it to take and say in each workspace, as one
+  // given by words; the others (`remove`) removed, as Remove… does. One whose box key your settings lack yet (it has not
+  // opened them since) waits, said back: it is given its statement once confirmed again.
+  route('POST', '/api/person/devices/confirm', async ({ host, req, res }) => {
+    await hostPerson(host);
+    const signingKeys = z.array(z.string().regex(/^[0-9a-f]{64}$/, { error: 'A device’s signing key' })).max(256);
+    const { keep, remove } = await readChecked(req, body({ keep: signingKeys, remove: signingKeys }));
+    const keys = await personKeys(host);
+    const p = await keys.readPerson();
+    if (!p) throw new HttpError(404, 'Your identity is not on this device');
+    if (!keys.holdsIdentity(p)) throw new HttpError(409, 'Your devices are confirmed on the device that holds your identity');
+    const mine = (await keys.signingKey()).publicKey.toString('hex');
+    const boxes = await host.person.boxesSaid();
+    const stating = keep.filter((k) => k !== mine && boxes[k]);
+    const removing = remove.filter((k) => k !== mine && !keep.includes(k));
+    await keys.identityAct('confirm which devices are yours', async () => {
+      if (stating.length) {
+        const unlocked = await keys.unlocked(p);
+        await host.person.state(Object.fromEntries(stating.map((k) => [k, keys.vouchFor(unlocked, k, p.name, { box: boxes[k] })])));
+      }
+      if (removing.length) await keysDo(async () => {
+        for (const k of removing) await keys.revokeKey(k, { lost: false });
+      });
+    });
+    await personChanged(host);
+    host.log(`your devices: ${stating.length} stated as yours, ${removing.length} removed (0702)`);
+    send(res, 200, { person: await hostPerson(host), waiting: keep.filter((k) => k !== mine && !boxes[k]) });
+  }),
   // What one of your keys is among your devices (0550): a browser approved before its name was signed with its vouch,
   // named now by your identity here, in each workspace with that vouch, for every device of yours to read.
   route('POST', '/api/person/keys/name', async ({ host, req, res }) => {

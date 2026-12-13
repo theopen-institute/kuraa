@@ -40,6 +40,10 @@ export interface PersonScope {
   lostKey(r: MemberRecord): Promise<void>;
   /** Your settings key made anew (0454), sealed to each computer of yours but `except` (their signing keys). */
   settingsKeyAnew(except: string[]): Promise<void>;
+  /** The box key each device of yours said in your settings (0454), by its signing key, its signature checked; none where they are not kept here. */
+  boxesSaid(): Promise<Record<string, string>>;
+  /** Your devices' statements (0702), by the signing key each names, put in your settings for each to take. */
+  state(statements: Record<string, unknown>): Promise<void>;
   /** Every workspace's syncing started again, as this device now signs (0433: signed in again, Host.comeBack). */
   comeBack(): Promise<void>;
   /** Your settings' workspace as a device of it here knows it (0205), for a device signing in to be given; null where none is kept. */
@@ -92,6 +96,8 @@ export function hostScope(host: OneHost): PersonScope {
     recovered: async () => undefined,
     lostKey: async (r) => void (await host.peers?.lostHere(r)),
     settingsKeyAnew: async () => undefined,
+    boxesSaid: async () => ({}),
+    state: async () => undefined,
     comeBack: () => host.comeBack(),
     youSource: async () => null,
     youJoin: async () => undefined,

@@ -200,8 +200,11 @@ export class Self {
       const st = await stat(revoked);
       revokedStamp = `${st.mtimeMs}:${st.size}`;
     } catch { /* none */ }
+    // The vouch kept beside its person's file, where this device has not their key: given again (0702: its statement,
+    // as their identity's holder made it from your settings), it is said again.
+    const kept = person && !identityInHand(person) ? await vouchedHere(this.file()) : null;
     // Its name too (0332): renamed, it is said again, so the others call it by the new one.
-    const said = `${await this.ctx.identity.deviceName()}\0${key.publicKey.toString('hex')}:${person ? `${person.publicKey.toString('hex')}:${person.name}` : vouched ? `${vouched.personKey}:${vouched.name}:${vouched.proof}` : ''}:${revokedStamp}`;
+    const said = `${await this.ctx.identity.deviceName()}\0${key.publicKey.toString('hex')}:${person ? `${person.publicKey.toString('hex')}:${person.name}:${kept?.proof ?? ''}` : vouched ? `${vouched.personKey}:${vouched.name}:${vouched.proof}` : ''}:${revokedStamp}`;
     if (said === this.saidFor) return false;
     await this.ctx.identity.signsWith(key);
     // Approved from another computer (0170): its person's word, as that computer signed it, with this key's own.
@@ -233,7 +236,7 @@ export class Self {
       // as the identity last signed, or found in this workspace as it signed before. A device your identity's holder
       // vouched for (0454): its word, as the holder signed it.
       const inHand = identityInHand(person);
-      const given = inHand ? null : (await vouchedHere(this.file())) ?? (await this.ownVouchFound(person, key));
+      const given = inHand ? null : kept ?? (await this.ownVouchFound(person, key));
       if (given) await this.ctx.identity.vouchFrom(given, key);
       else await this.ctx.identity.vouch(inHand ? { ...person, secretKey: inHand.secretKey } : person, key, await this.box().then((box) => (box ? { box } : {}))).catch((e: unknown) => {
         if (e instanceof RecoveryKeyUsed) return this.ctx.log(`peers: ${e.message} (0702)`);

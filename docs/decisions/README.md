@@ -52,10 +52,8 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 46 records, 4 replaced
 - [Components and the core](#components-and-the-core): 61 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 44 records
-- [How Kuraa is made](#how-kuraa-is-made): 46 records
-- [Open](#open): 37 records proposed, decided or in progress
 - [How Kuraa is made](#how-kuraa-is-made): 47 records
-- [Open](#open): 38 records proposed, decided or in progress
+- [Open](#open): 37 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
 

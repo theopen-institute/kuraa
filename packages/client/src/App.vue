@@ -323,7 +323,8 @@ const releaseNotes = ref<ReleaseNotes[] | null>(null);
 const updateWaiting = ref<UpdateWaiting | null>(null);
 /** Goes up when the host says a tool changed (downloaded, removed): Settings › Components and the preview ask again. */
 const toolsKey = ref(0);
-const addingWorkspace = ref(false);
+/** Add a workspace… open; or opened to join one again (0728: from its People, where this device was removed). */
+const addingWorkspace = ref<boolean | { id: string; name: string }>(false);
 /** Inviting people: whether the workspace already syncs with devices. */
 const inviting = shallowRef<{ syncing: boolean } | null>(null);
 
@@ -1991,6 +1992,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       v-if="addingWorkspace"
       :hub="hubApi"
       :can-open-folder="canOpenFolder"
+      :rejoin="typeof addingWorkspace === 'object' ? addingWorkspace : null"
       @added="workspaceAdded"
       @cancel="addingWorkspace = false"
       @open-folder="addingWorkspace = false; openFolder()"
@@ -2050,6 +2052,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
       @send-copy="sendCopy"
       @switch-workspace="(id: string) => void switchWorkspace(id)"
       @invite="invite"
+      @rejoin="chosen && (addingWorkspace = { id: chosen, name: workspace?.name ?? S.app.thisWorkspace })"
       @open-yours="(w) => void openYours(w)"
       @permissions="openPermissions"
       @open-file="(p: string) => (fileByPath.has(p) ? select(p) : void refreshTree().then(() => select(p)))"

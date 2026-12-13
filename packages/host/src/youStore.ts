@@ -21,7 +21,7 @@ import type { HostTimings } from './host.js';
 import { startHost, type KeptHost } from './index.js';
 import { copyFromDevice } from './peers/join.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
-import { deviceFor, type PersonKeys } from './peers/person.js';
+import { deviceFor, personOf, type PersonKeys } from './peers/person.js';
 import { readSealKey } from './sealing.js';
 import crypto from 'hypercore-crypto';
 import { changeBackups, changeKeys, changeSealed, changeServers, changeStatements, changeSettingsAllSigned, changeSettingsSigned, changeWorkspaces, changeYou, entriesText, mergeYouFile, readBackups, readEntries, readKeys, readSealed, readServers, readSettingsAllSigned, readStatements, readWorkspaces, readYou, YOU_FILE, type BackupChange, type KeysChange, type SignEntry, type StoredBackup, type StoredKeys, type YouSettings } from './you.js';
@@ -241,9 +241,7 @@ export class YouKeeper {
     const peers = this.o.peers();
     // A server device approved from its person's computer, or their browser (0170, 0174): theirs, by their identity's word.
     if (peers.vouched) return { id: peers.vouched.id };
-    const p = peers.person;
-    if (p === null) return null;
-    return p ?? (await this.o.keys.readPerson());
+    return personOf(peers, this.o.keys);
   }
 
   /** Whether the store is here (made, or taken from another computer of yours). */

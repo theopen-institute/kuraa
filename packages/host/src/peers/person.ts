@@ -1264,6 +1264,10 @@ export interface DeviceFor {
   computer?: string;
 }
 
+/** The person a device is for: as given (none on a server, given null), else read from their file (DeviceFor). */
+export const personOf = async (given: Pick<DeviceFor, 'person'>, keys: PersonKeys): Promise<Person | null> =>
+  given.person === null ? null : (given.person ?? (await keys.readPerson()));
+
 /** Of options that say whom a device is for, those (DeviceFor), with whose keys they are. */
 export const deviceFor = (o: Partial<Omit<DeviceFor, 'keys'>>, keys: PersonKeys): DeviceFor => ({
   keys, person: o.person, personMade: o.personMade, vouched: o.vouched, signing: o.signing, revokedFile: o.revokedFile, computer: o.computer,

@@ -90,7 +90,7 @@ import { programsHere } from './programs.js';
 import { forServerDevice, YouKeeper, type YouKeeperOptions } from './youStore.js';
 import { YourWorkspaces, type Offered, type YoursNow } from './yourWorkspaces.js';
 import { YourServers, type ServerShown } from './yourServers.js';
-import { deviceFor, identityUnderApp, kuraaHome, PersonKeys, personFile, personHere } from './peers/person.js';
+import { deviceFor, identityUnderApp, kuraaHome, PersonKeys, personFile, personHere, personOf } from './peers/person.js';
 import { backupSignIn, takeShared } from './shared-credentials.js';
 import { backupMakers, backupOffers, makeBackup, type BackupMade, type BackupOffer } from './backupMaking.js';
 import { SettingsKeys } from './settingsKeys.js';
@@ -914,11 +914,8 @@ export class Hub {
       this.yours = new YourWorkspaces({
         // Read where another process keeps your settings (0582): offered here, but noted by that one alone.
         store: () => (you.readable ? you : null),
-        person: async () => {
-          const p = this.peerOptions().person;
-          return p === null ? null : (p ?? (await this.keys.readPerson()));
-        },
-        personFile: this.personFile,
+        person: () => personOf(this.peerOptions(), this.keys),
+        keys: this.keys,
         // Sealed with the key your store says, never one of this computer's own while it waits for it (0660).
         sealKey: async () => (await this.settingsKeys?.sealKeyNow()) ?? null,
         held: () => this.yourWorkspaces.heldHere(),
@@ -934,11 +931,8 @@ export class Hub {
       });
       this.servers = new YourServers({
         store: () => (you.host ? you : null),
-        person: async () => {
-          const p = this.peerOptions().person;
-          return p === null ? null : (p ?? (await this.keys.readPerson()));
-        },
-        personFile: this.personFile,
+        person: () => personOf(this.peerOptions(), this.keys),
+        keys: this.keys,
         sealKey: async () => (await this.settingsKeys?.sealKeyNow()) ?? null,
         // Where your identity is kept on another device, this one asks as itself, vouched for (0473 W1).
         device: async () => {

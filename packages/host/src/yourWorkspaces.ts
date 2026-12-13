@@ -22,7 +22,7 @@
 //   a computer of yours answers it with the names (forServerDevice), or one workspace's entry (entryForServerDevice), and nothing else.
 import { hkdf } from './crypto.js';
 import type { DeviceSource } from './hub.js';
-import type { Person } from './peers/person.js';
+import type { Person, PersonKeys } from './peers/person.js';
 import { readSealKey, seal, sealKeys, unsealAny } from './sealing.js';
 import { holderSetting, workspaceSetting, type StoredBackup, type StoredWorkspace } from './you.js';
 import { isHexKey } from './peers/shapes.js';
@@ -309,8 +309,8 @@ export interface YourWorkspacesOptions {
   store: () => WorkspaceStore | null;
   /** Your identity, as this computer keeps it. */
   person: () => Promise<Person | null>;
-  /** Whose these are, by their identity's file (person.ts; 0479: each hub's own): their settings keys beside it. Default: personFile(). */
-  personFile?: string;
+  /** Whose these are: their keys (PersonKeys, 0716; 0479: each hub's own), their settings keys beside them. */
+  keys: PersonKeys;
   /**
    * The key to seal with now (0660: SettingsKeys.sealKeyNow): null while this computer waits for the one your store
    * says, when nothing is sealed here. Not given: the key this computer has, none made.
@@ -360,8 +360,8 @@ export class YourWorkspaces {
   private async keys(): Promise<{ keys: Buffer[]; now: Buffer | null } | null> {
     const person = await this.o.person();
     if (!person) return null;
-    const now = this.o.store()?.readOnly ? null : this.o.sealKey ? await this.o.sealKey() : await readSealKey(this.o.personFile);
-    const kept = (await sealKeys(this.o.personFile)).filter((k) => !now || !k.equals(now));
+    const now = this.o.store()?.readOnly ? null : this.o.sealKey ? await this.o.sealKey() : await readSealKey(this.o.keys.file);
+    const kept = (await sealKeys(this.o.keys.file)).filter((k) => !now || !k.equals(now));
     return { keys: [...(now ? [now] : []), ...kept, ...(person.secretKey ? [workspacesKey({ secretKey: person.secretKey })] : [])], now };
   }
 

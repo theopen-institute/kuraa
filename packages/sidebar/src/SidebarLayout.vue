@@ -12,8 +12,8 @@
 // them); or Search, with ‹ in the bar back to the view it was opened over. Your
 // view is remembered for you in this browser, the workspace's by workspace.
 // Search's view is its field, and what the search finds for what is typed there.
-// First on its top line, the button that puts the sidebar away (0706), where the core's button that brings it back is
-// drawn, unless the core has it in the window's row above (0514). No foot. A file dragged onto the header goes to the top level. Sealed (0424): the app reached
+// At its foot, the button that puts the sidebar away (at its left, where the
+// core's button that brings it back is drawn), unless the core has it in the window's row above (0514). A file dragged onto the header goes to the top level. Sealed (0424): the app reached
 // only through its frame (`nav`) and its context (`ctx`); its look its own (styles.css, every class it draws starting "sidebar-").
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue';
 import { browserStorage, type FileIcon as FileIconType, type NavigationRegion, type PageContext, type SearchField, type WindowMenuItem } from '@kuraa-writer/page-kit';
@@ -351,19 +351,6 @@ onBeforeUnmount(() => watching.forEach((w) => w.disconnect()));
       data-tauri-drag-region="deep"
     >
       <div class="sidebar-title">
-        <!-- The sidebar put away (0706; at its foot before, 0565), first on the line, after the window's buttons on a Mac: the
-             core's button that brings it back is drawn in the same place. None where the core has it in a row above (a
-             core of 0514 to 0564). -->
-        <button
-          v-if="!rowButton"
-          type="button"
-          class="sidebar-hide"
-          :title="hideTip"
-          :aria-label="S.hide"
-          :aria-keyshortcuts="ctx.keyLabel(nav.navigationKeys())"
-          data-testid="sidebar-hide"
-          @click="nav.hideNavigation()"
-        ><FileIcon :icon="SIDEBAR_ICON" /></button>
         <button type="button" class="sidebar-workspace-switcher" :title="placeName" aria-haspopup="menu" data-testid="workspace-switcher" @click="openPlaces">
           <span class="sidebar-workspace-name" data-testid="workspace-name">{{ placeName }}</span><span class="sidebar-caret" aria-hidden="true">▾</span>
         </button>
@@ -472,6 +459,19 @@ onBeforeUnmount(() => watching.forEach((w) => w.disconnect()));
         <ViewMount v-if="shown" :key="shown.key" class="sidebar-view" :mount="shown.mount" />
         <div v-else class="sidebar-view" />
       </div>
+    </div>
+    <!-- Its foot (0565, 0190): at its right, the sidebar put away; the core's button that brings it back at the window's
+         lower left. None where the core has it in the window's row (a core of 0514 to 0564). -->
+    <div v-if="!rowButton" class="sidebar-foot">
+      <button
+        type="button"
+        class="sidebar-foot-button"
+        :title="hideTip"
+        :aria-label="S.hide"
+        :aria-keyshortcuts="ctx.keyLabel(nav.navigationKeys())"
+        data-testid="sidebar-hide"
+        @click="nav.hideNavigation()"
+      ><FileIcon :icon="SIDEBAR_ICON" /></button>
     </div>
   </div>
 </template>

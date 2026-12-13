@@ -44,7 +44,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Writing in the editor](#writing-in-the-editor): 60 records, 1 replaced
 - [Formats and files](#formats-and-files): 38 records
 - [Reading and research](#reading-and-research): 55 records
-- [The window](#the-window): 162 records, 3 replaced
+- [The window](#the-window): 163 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17 records, 2 replaced
 - [Running code](#running-code): 15 records
 - [Sync, history and backups](#sync-history-and-backups): 85 records, 1 replaced
@@ -400,10 +400,11 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0678](0678-a-testers-small-frictions.md) | A tester's small frictions | done |
 | [0681](0681-a-sets-new-document-box-at-the-top.md) | A set's New document box at the top | done |
 | [0685](0685-sections.md) | Sections: folders grouped under headings | done |
-| [0706](0706-the-sidebars-button-beside-the-windows.md) | The sidebar's button beside the window's | done |
+| [0706](0706-the-sidebars-button-beside-the-windows.md) | The sidebar's button beside the window's | replaced by [0728](0728-the-sidebars-button-back-at-its-foot.md) |
 | [0714](0714-a-testers-second-round.md) | A tester's second round | done |
 | [0717](0717-the-phones-bar-keyboard-and-page.md) | The phone's bar, its keyboard, and its page on coming back | done |
 | [0722](0722-settings-in-parts-under-headings.md) | Settings in parts, each under a heading | done |
+| [0728](0728-the-sidebars-button-back-at-its-foot.md) | The sidebar's button back at its foot | done |
 
 ## Rendering, export and publishing
 

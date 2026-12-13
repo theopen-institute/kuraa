@@ -7,7 +7,7 @@
 // that shape reads the same, and one in any other shape ('set') is shown as the
 // rule it is. The group is kept while everyone may change the workspace too, and
 // a link for someone who may change it puts them in it whichever way it is
-// (0728), so choosing later takes nothing from a link made before. What changes it is here too, for the app (Peers) and the command
+// (0729), so choosing later takes nothing from a link made before. What changes it is here too, for the app (Peers) and the command
 // line (`invite --read-only`) alike: each gives the policy as it stands and how
 // it makes an admin's operation.
 import { NotAllowed } from '../errors.js';
@@ -19,7 +19,7 @@ export const CHANGERS = 'can-change';
 
 /**
  * `everyone`: no rule for the whole workspace (anyone in it may change it), with the group the people who may change
- * it are in where it has anyone yet (0728: by their links, or since the people were last chosen); `chosen`: its rule
+ * it are in where it has anyone yet (0729: by their links, or since the people were last chosen); `chosen`: its rule
  * names one group and the admins (the group's people may, and the admins); `set`: its rule says something else, set
  * under Permissions.
  */
@@ -53,7 +53,7 @@ function named(policy: Policy, group: string): boolean {
 /**
  * The group's name, for the people who may change the workspace: `can-change`, else `can-change-2`, `-3`…, the first
  * no group of the workspace has, or has with no one in it, or has with no rule naming it: ours while everyone may
- * change the workspace (0728), as a group an admin made would be named by a rule of theirs.
+ * change the workspace (0729), as a group an admin made would be named by a rule of theirs.
  */
 export function changersName(policy: Policy): string {
   for (let n = 1; ; n++) {
@@ -97,7 +97,7 @@ async function everyoneIn(w: ChangersWork, policy: Policy): Promise<string> {
  * Who can change the workspace as a whole: everyone in it, or the people chosen. Choosing changes no one's say at
  * once: everyone in it now is put among the chosen, and only then does the whole workspace's permission name that
  * group and the admins; whoever joins after by a link letting them change it is put among them by it, whenever the
- * link was made (0728), and anyone else reads only until an admin ticks them. Everyone again: the permission goes; the
+ * link was made (0729), and anyone else reads only until an admin ticks them. Everyone again: the permission goes; the
  * group stays, as the links made meanwhile put people in it too.
  */
 export async function setChangers(w: ChangersWork, to: 'everyone' | 'chosen'): Promise<void> {
@@ -144,7 +144,7 @@ export async function changersFor(w: ChangersWork, admin: boolean, may: boolean)
   }
   if (!may && admin) throw new NotAllowed('An admin can always change everything: invite them as a member to let them only read');
   const c = changersOf(policy);
-  // One who may change it, among those who may, whichever way it is now (0728): so a link made while everyone may
+  // One who may change it, among those who may, whichever way it is now (0729): so a link made while everyone may
   // still lets its holder change it once the people are chosen. The group made first where there is none yet, as a
   // link's group must be there when it is joined.
   if (may) return admin || c.state === 'set' ? undefined : c.state === 'chosen' ? c.group : await everyoneIn(w, policy);

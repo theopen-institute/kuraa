@@ -53,7 +53,7 @@ describe('kuraa-host invite (0508)', () => {
       return new Identity(repo, join(await repo.gitDir(), 'kuraa')).policy();
     };
 
-    // Everyone may change it: a link among those who may all the same (0728), everyone in it put there first.
+    // Everyone may change it: a link among those who may all the same (0729), everyone in it put there first.
     expect(changersOf(await policy())).toEqual({ state: 'everyone' });
     const first = await invite(dir);
     expect(decodeLink(first[0]!).grant?.group).toBe('can-change');

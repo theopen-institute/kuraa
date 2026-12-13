@@ -25,7 +25,7 @@ const isAdmin = (p: PeopleInfo['people'][number]) => p.role === 'admin' || p.rol
 
 async function choose(to: 'everyone' | 'chosen') {
   if (to === state.value || busy.value) return;
-  // Choosing takes no one's say, nor that of whoever joins by a link letting them change things (0728): not asked.
+  // Choosing takes no one's say, nor that of whoever joins by a link letting them change things (0729): not asked.
   // Everyone again lets those reading change: asked.
   if (to === 'everyone' && !(await askConfirm(S.rules.toEveryoneAsk, S.rules.toEveryone))) return;
   void act(() => props.api.setChangers(to));

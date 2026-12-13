@@ -55,7 +55,7 @@ link says **Read and change** or **Only read** for whoever joins by it. Someone 
 everything and comments, as theirs, but whatever they change reaches no one else; each document is marked
 **Read only** at its top right, its tooltip saying which admin to ask ([0639](../decisions/0639-read-only-a-quiet-mark.md)). Admins can always change things. A **Read and change** link keeps its word whenever it was made:
 whoever joins by one made while everyone could change things can still change them once people are
-chosen ([0728](../decisions/0728-a-change-link-keeps-its-word.md)), so neither the choice nor a first
+chosen ([0729](../decisions/0729-a-change-link-keeps-its-word.md)), so neither the choice nor a first
 **Only read** link asks first. Behind it is an ordinary group (`can-change`) and the
 whole workspace's Default permission naming it and the admins, which the app shows as people ticked;
 where the Default permission names anyone else, it says so and leaves it to that permission. Wherever you

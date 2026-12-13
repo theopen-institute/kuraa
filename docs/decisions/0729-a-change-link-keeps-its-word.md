@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0508]
 ---
-# 0728 · A Read and change link keeps its word
+# 0729 · A Read and change link keeps its word
 
 **Status: asked for by the owner (2026-12-13); built.** Changes [0508](0508-people-who-only-read.md): what a link
 made while everyone could change the workspace lets its holder do, once the people are chosen. The policy's rules are

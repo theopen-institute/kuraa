@@ -284,7 +284,7 @@ export interface PeopleInfo {
   changers?: 'everyone' | 'chosen' | 'set';
   /**
    * The group of the people who may change it, where they are chosen, or where everyone may and links have put people
-   * in it already (0728): named in words (S.rules.changersWords), never by its name, and not listed among the groups.
+   * in it already (0729): named in words (S.rules.changersWords), never by its name, and not listed among the groups.
    */
   changersGroup?: string;
   /** The servers in the workspace (0099): each by its key, what its devices call themselves, its devices, and whether this is one. */

@@ -27,8 +27,8 @@ const people = shallowRef<PeopleInfo | null>(null);
 /** The group of the people chosen to change the workspace (0508): its own tile above, named in words, never by its name. */
 const changersGroup = computed(() => (people.value?.changers === 'chosen' ? people.value.changersGroup ?? null : null));
 /**
- * The groups to show: not the people who may change the workspace (above), chosen or waiting while everyone may (0728),
- * nor one with no one in it (one emptied when everyone could change it again, before 0728).
+ * The groups to show: not the people who may change the workspace (above), chosen or waiting while everyone may (0729),
+ * nor one with no one in it (one emptied when everyone could change it again, before 0729).
  */
 const shownGroups = computed(() => (rules.value?.groups ?? []).filter((g) => g.name !== people.value?.changersGroup && g.entries.length));
 // Busy while something is done, what went wrong said, the rules read again after (actions.ts).

@@ -197,7 +197,7 @@ describe('equal members, and forks', () => {
     expect(await b.host.peers!.node.fetch(remote)).toBe(false);
   }, 60_000);
 
-  it('let someone only read, by their invite or an admin’s tick, through an ordinary group and rule (0508); a link made before still lets its holder change things (0728)', async () => {
+  it('let someone only read, by their invite or an admin’s tick, through an ordinary group and rule (0508); a link made before still lets its holder change things (0729)', async () => {
     const people = mkdtempSync(join(tmpdir(), 'kuraa-people-'));
     dirs.push(people);
     const ada = await createPerson('Ada', join(people, 'ada', 'person.json'));
@@ -205,7 +205,7 @@ describe('equal members, and forks', () => {
     const dirA = repo();
     const a = await start(dirA, { person: ada });
     expect((await a.host.peers!.people()).changers).toBe('everyone');
-    // A link for someone who may change it, while everyone may: among those who may all the same (0728).
+    // A link for someone who may change it, while everyone may: among those who may all the same (0729).
     const changing = await a.host.peers!.inviteLink({ hours: 24, once: true });
     expect(decodeLink(changing).grant?.group).toBe('can-change');
     expect(await a.host.peers!.people()).toMatchObject({ changers: 'everyone', changersGroup: 'can-change' });
@@ -227,7 +227,7 @@ describe('equal members, and forks', () => {
     await joinWorkspace({ dir: dirB, invitation: changing, name: 'bee', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW, person: bo, signing: signingKeys.get(dirB) });
     const b = await start(dirB, { person: bo });
     await until(async () => (await a.host.peers!.people()).people.some((p) => p.id === bo.id), 15_000, 'Bo in the workspace');
-    // By the link made before the people were chosen: he may change it (0728).
+    // By the link made before the people were chosen: he may change it (0729).
     expect((await a.host.peers!.people()).people.find((p) => p.id === bo.id)?.changes).toBe(true);
     await until(async () => (await b.host.peers!.access('notes.md')).canWrite, 15_000, 'Bo may change it by his link');
     // Unticked: read only.
@@ -248,7 +248,7 @@ describe('equal members, and forks', () => {
     await a.host.peers!.setChanges(bo.id, true);
     await until(async () => (await b.host.peers!.access('notes.md')).canWrite, 15_000, 'Bo may change it');
     expect(await b.host.peers!.mayMake('')).toBe(true);
-    // Everyone again: the rule gone, the group kept for the links made meanwhile (0728), named so it is not listed.
+    // Everyone again: the rule gone, the group kept for the links made meanwhile (0729), named so it is not listed.
     await a.host.peers!.setChangers('everyone');
     expect(await a.host.peers!.people()).toMatchObject({ changers: 'everyone', changersGroup: 'can-change' });
     // Chosen again: the same group, everyone in it at once, so no one's say changed.

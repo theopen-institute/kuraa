@@ -59,7 +59,7 @@ export interface PeopleInfo {
    */
   changers: Changers['state'];
   /**
-   * The group of the people who may change it, where they are chosen, or where everyone may and it has anyone yet (0728:
+   * The group of the people who may change it, where they are chosen, or where everyone may and it has anyone yet (0729:
    * links put them in it): named in words, CHANGERS_WORDS, rather than by its name, and not listed among the groups.
    */
   changersGroup?: string;

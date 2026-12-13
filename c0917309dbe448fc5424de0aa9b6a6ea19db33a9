@@ -1,0 +1,37 @@
+Kuraa-Release: v0.29.2
+
+## Before you update
+
+**Devices on 0.29 still sync with this version.** What they would miss is the groundwork for sealed workspaces, which nothing in the app turns on yet. Update every device when you can.
+
+**A device added before Kuraa 0.29** is now marked that way in its row in Settings › You, and can't be confirmed any more: remove it and add it again. If it's this device, it offers **Sign in again**, by your server's passkey, by presence where your identity is kept here, or by your words.
+
+## New
+
+- **Found again…: a lost identity succeeded by a new one** (0738, 0740). If you've lost your identity and its recovery key, make a new one and open a copy of a workspace you owned: Kuraa offers **Found again…**, and the others follow. An admin can **Invite back in their place…** someone who lost theirs, and their page says while that link waits. Start afresh and Begin again are now Found again.
+- **Join again…** in People, beside a removed or waiting copy of a workspace (0730). The copy joined replaces the removed one on the list, and its folder is kept.
+- **I don't have it**, beside Renew… in Settings › You (0736): say once that the recovery key is gone, and Kuraa names the workspaces you own with no one else in them.
+- **PDFs and EPUBs dropped on a tablet's folder** in the Devices view are added there (0720).
+- **The voices in the list** (0721): the player lists your languages and the better voices first, ticks the ones you chose on Read aloud's page, and has **More voices…**.
+- **Settings in parts**, each card under a heading, a server's own view too (0722).
+- **The Go menu is always in the menu bar**, with Back and Forward greyed when there's nowhere to go (0734).
+
+## Changed
+
+- **Faster to open, above all on a phone** (0739, 0741): the workspace on screen opens first, its file list and document read from disk while it starts to sync. On an iPhone the file list shows at 0.6 s and the document at 0.9 s, down from 2.3 and 2.8.
+- **Much smaller syncs** (0724): a changed file is sent as its change, so a commit is about 2.7 KB, down from 133 KB.
+- **A Read and change link keeps its word** (0729): whoever holds one may change the workspace however its people are chosen later. Making the first Only read link, or choosing Only people you choose, no longer asks first.
+- **Devices of before are confirmed one by one**, never removed because they were left unticked (0723).
+- **The sidebar's button is back at its foot** (0728).
+
+## Fixed
+
+- **A device beginning again over and over**: the owner's two devices no longer take turns starting a new base (up to 900 an hour), and a device begins again by itself at most three times an hour, then says so in Settings › This workspace (0731, 0733, 0735, 0737).
+- **Your settings writing a thousand commits a minute** on a computer that had left a workspace.
+- **Joining again by four words**, and joining a workspace founded again; the founder's copy no longer shuts itself after Found again… in a hub.
+- **A phone held up while starting** by Kuraa looking at git every second.
+- **A copied folder shown under the name you chose** (/var/… on a Mac, not /private/var/…).
+- **A branch switched outside Kuraa** never taken into the old branch's document while git writes.
+- Settings › You: the server that keeps your identity no longer said to "act as you"; the recovery key's notice says plainly that Kuraa no longer has it.
+
+**Full Changelog**: https://github.com/theopen-institute/kuraa/compare/v0.29.1...v0.29.2

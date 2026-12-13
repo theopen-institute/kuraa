@@ -32,6 +32,7 @@ import { Spaces } from './spaces.js';
 import { watchTree, type TreeWatcher } from './watch.js';
 import { WorkspacePaths } from './workspace-paths.js';
 import { coreKnows, isNotesWorkspace } from './workspaceFormat.js';
+import { PersonKeys, personFile } from './peers/person.js';
 
 export interface NotesHostOptions {
   /** The notes' folder: a git working tree, a notes workspace. */
@@ -40,6 +41,8 @@ export interface NotesHostOptions {
   types: DocumentType[];
   /** Syncing: the device's person and signing key, the DHT to start from (Peers). */
   peers: PeerOptions;
+  /** Whose device this is: their keys (PersonKeys, 0714). Default: those of the one person this app keeps (personFile). */
+  keys?: PersonKeys;
   /** Who its commits are by (git's author): its person. */
   identity?: { name: string; email: string };
   /** How long a change on the disk rests before it is committed, in ms (Kuraa's `outsideCommitMs`). */
@@ -63,6 +66,7 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
   readonly mergeSignature: string;
   readonly serial = serialQueue();
   readonly options = {};
+  readonly keys: PersonKeys;
   readonly spaces: Spaces;
   readonly features = { emit: async () => undefined };
   readonly budget = { budget: () => SPENDING, onBudget: () => () => undefined };
@@ -80,6 +84,7 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
   private closed = false;
 
   constructor(private readonly o: NotesHostOptions) {
+    this.keys = o.keys ?? new PersonKeys(personFile());
     this.dir = resolve(o.dir);
     this.git = repositoryAt(this.dir);
     if (o.identity) this.git.setAuthor(o.identity);
@@ -441,4 +446,4 @@ export async function askToBeYours(h: NotesHost, o: { file: string; name: string
 export { initWorkspace } from './workspace.js';
 export { joinWorkspace } from './peers/join.js';
 /** The device's person and signing key, kept in the app's own folder (KURAA_PERSON). */
-export { createPerson, personFile, readPerson, signingFile, signingKey, vouchedHere, type Person } from './peers/person.js';
+export { createPerson, PersonKeys, personFile, readPerson, signingFile, signingKey, vouchedHere, type Person } from './peers/person.js';

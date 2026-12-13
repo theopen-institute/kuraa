@@ -72,8 +72,6 @@ export interface PeerOptions {
   signing?: KeyPair;
   /** Where the keys this computer's person revoked are kept (person.ts, revokedFile): a server device's own, beside its identity. */
   revokedFile?: string;
-  /** Whose device this is, by their identity's file (person.ts): each hub's person on a device several people use (0479). Default: personFile(). */
-  personFile?: string;
   /** How long a device is dialled for, and when the workspace is looked up again while one is missing, in ms (PeerNode; tests). */
   dialMs?: number;
   lookupsMs?: number[];
@@ -370,7 +368,7 @@ export class Peers {
       tunnelAfterMs: opts.tunnelAfterMs,
       ...this.memberOptions(),
     }, this.events);
-    this.members = new Members(this.node, opts, stateDir);
+    this.members = new Members(this.node, { person: opts.person, keys: host.keys }, stateDir);
     this.paths = new PathRules(host, this.node, { adminOp: (op) => this.members.adminOp(op) });
     this.rooms = given.rooms?.(this.node) ?? null;
     // A device opening a document: each component told, to send it what it should have of it now (0062: runs under way).
@@ -465,7 +463,7 @@ export class Peers {
       vouched: this.opts.vouched,
       signing: this.opts.signing,
       revokedFile: this.opts.revokedFile,
-      personFile: this.opts.personFile,
+      keys: this.host.keys,
     };
   }
 

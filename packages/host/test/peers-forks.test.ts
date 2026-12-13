@@ -17,7 +17,7 @@ import { ANOTHER_COPY_HERE } from '../src/peers/peers.js';
 import { decodeLink } from '../src/peers/invite.js';
 import { peerCommand } from '../src/peers/cli.js';
 import { standardManifests } from '@kuraa-writer/features';
-import { ADA, BO, FAST, NOTES, PIXEL, SLOW, api, connect, deviceFileFor, deviceOfSomeone, dirs, file, follow, git, head, hosts, insertAt, inviteFrom, joinWorkspace, pair, people, personFor, repo, signingKeyFor, signingKeys, start, swarmOf, testnet, together, until } from './peers-setup.js';
+import { ADA, BO, FAST, NOTES, PIXEL, SLOW, api, connect, deviceKeysFor, deviceOfSomeone, dirs, file, follow, git, head, hosts, insertAt, inviteFrom, joinWorkspace, pair, people, personFor, repo, signingKeyFor, signingKeys, start, swarmOf, testnet, together, until } from './peers-setup.js';
 
 describe('someone who lost their identity (0686)', () => {
   it('an admin gives a new identity of theirs their place: groups, roles, permissions and spaces; the old one out; shown as continuing it', async () => {
@@ -682,7 +682,7 @@ describe('equal members, and forks', () => {
     expect(git(dirB, 'remote').split('\n')).not.toContain('joe');
     // Joe and Bo meet: Bo's device, which has not heard of Joe, lets him in by the link he holds, as Ada's did.
     const said: string[] = [];
-    const again = await startHost({ manifests: standardManifests, features: [searchFeature], dir: dirB, timings: FAST, peers: { bootstrap: testnet.bootstrap as never, signing: signingKeyFor(dirB), person: await personFor(dirB), personFile: deviceFileFor(dirB) }, log: (m) => said.push(m) });
+    const again = await startHost({ manifests: standardManifests, features: [searchFeature], dir: dirB, keys: deviceKeysFor(dirB), timings: FAST, peers: { bootstrap: testnet.bootstrap as never, signing: signingKeyFor(dirB), person: await personFor(dirB) }, log: (m) => said.push(m) });
     hosts.push(again);
     const c = await start(dirC);
     const joeKey = (await c.host.peers!.status()).device.key;

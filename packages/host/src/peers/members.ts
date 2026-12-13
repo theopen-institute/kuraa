@@ -6,7 +6,7 @@
 import type { PeerNode } from './node.js';
 import { NamesSeen } from './namesSeen.js';
 import { changersFor, changersOf, changes, setChangers, setChanges, type Changers, type ChangersWork } from './changers.js';
-import type { KeysKnown, Person } from './person.js';
+import type { KeysKnown, Person, PersonKeys } from './person.js';
 import { REVOCATION_RULES, WORKSPACE, type Role } from './policy.js';
 import { isGroupName, type JoinRole, type PolicyOp } from './policyOps.js';
 import { HttpError, NotAllowed } from '../errors.js';
@@ -93,8 +93,8 @@ export interface LinkInfo {
 export class Members {
   constructor(
     private readonly node: PeerNode,
-    /** This computer's person, where given (PeerOptions.person), and their identity's file (PeerOptions.personFile). */
-    private readonly opts: { person?: Person | null; personFile?: string },
+    /** This computer's person, where given (PeerOptions.person), and their keys (SyncHost.keys). */
+    private readonly opts: { person?: Person | null; keys: PersonKeys },
     private readonly stateDir: string,
   ) {}
 
@@ -221,14 +221,13 @@ export class Members {
     const me = (await this.node.person())?.id;
     const key = await id.signingKeyOf(device);
     if (!me || !key || (await id.personIdOf(device)) !== me || this.opts.person !== undefined) return false;
-    const { identityAct, IdentityNotConfirmed, personFile, readPerson } = await import('./person.js');
-    const { revokeKey } = await import('./revoked.js');
-    const file = this.opts.personFile ?? personFile();
-    const p = await readPerson(file);
+    const { identityAct, IdentityNotConfirmed } = await import('./person.js');
+    const keys = this.opts.keys;
+    const p = await keys.readPerson();
     if (!p || p.id !== me) return false;
     try {
       // Removed by its person, here: their presence asked where the key store keeps the identity (0578).
-      await identityAct('remove a device from yours', () => revokeKey(key, file));
+      await identityAct('remove a device from yours', () => keys.revokeKey(key));
     } catch (e) {
       // Declined: nothing is done, rather than the device dropped from this workspace alone.
       if (e instanceof IdentityNotConfirmed) throw e;

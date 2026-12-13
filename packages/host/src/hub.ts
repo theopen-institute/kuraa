@@ -1132,7 +1132,7 @@ export class Hub {
     const server = this.o.server ? { person: null } : {};
     // Where this device can be woken (0400): read by each workspace's peers as they start, whenever that is. And an
     // identity one of them made, there being none (0066): told here as one made from a page is, for your settings (0205).
-    const fromHub = { personFile: this.personFile, wake: () => this.services.wakeAt, personMade: () => void this.person.personChanged().catch((e: Error) => this.log(`your identity: ${e.message}`)) };
+    const fromHub = { wake: () => this.services.wakeAt, personMade: () => void this.person.personChanged().catch((e: Error) => this.log(`your identity: ${e.message}`)) };
     if (!this.o.settings) return { ...this.o.peers, ...server, ...fromHub };
     const s = fromSettings(this.o.settings.current).peers;
     // This device's name, as its person gave it (0332): every workspace takes it as it opens.
@@ -1883,10 +1883,10 @@ export class Hub {
         let joined;
         try {
           // With the server's ways in (0053): the node joining goes on as the workspace's, and opens the process's TCP listener and DHT node.
-          const { peerPort, publicAddress, dhtPort, serveDht, webOrigin, person, vouched, computer, revokedFile, personFile, lan, personMade } = this.peerOptions();
+          const { peerPort, publicAddress, dhtPort, serveDht, webOrigin, person, vouched, computer, revokedFile, lan, personMade } = this.peerOptions();
           const deviceKey = this.o.deviceKeyFor ? await this.o.deviceKeyFor(workspace) : undefined;
           // A server device's (0170): its own person, or their word for its key, never this computer's; and which computer it is.
-          const serverDevice = { ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), ...(personFile ? { personFile } : {}), ...(lan !== undefined ? { lan } : {}), ...(personMade ? { personMade } : {}) };
+          const serverDevice = { ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), keys: this.keys, ...(lan !== undefined ? { lan } : {}), ...(personMade ? { personMade } : {}) };
           joined = await joinWorkspace({ signal: this.stopping.signal, dir, invitation, ...(this.joinName() ? { name: this.joinName() } : {}), bootstrap: this.peerOptions().bootstrap, relays: this.peerOptions().relays, peerPort, publicAddress, dhtPort, serveDht, webOrigin, keep: true, progress: tell, log: (m) => this.log(`[${id}] ${m}`), ...serverDevice, ...(this.o.server ? { person: null } : {}), ...(this.o.peers?.signing ? { signing: this.o.peers.signing } : {}), ...(deviceKey ? { deviceKey } : {}), ...(this.o.peers?.maxFetchBytes ? { maxFetchBytes: this.o.peers.maxFetchBytes } : {}), apart: this.apartFor() });
         } catch (err) {
           // Leave nothing half-made behind.
@@ -2114,12 +2114,12 @@ export class Hub {
 
   /** A copy from a device of it (copyFromDevice), its node kept for the host; `reachMs`: how long to wait for one to answer. */
   private async copyFromDevices(dir: string, id: string, src: DeviceSource, also: { key: string; name: string }[], reachMs?: number, tell?: (p: JoinStatus) => void): Promise<PeerNode | undefined> {
-    const { bootstrap, relays, person, vouched, computer, revokedFile, personFile, signing, lan } = this.peerOptions();
+    const { bootstrap, relays, person, vouched, computer, revokedFile, signing, lan } = this.peerOptions();
     const deviceKey = this.o.deviceKeyFor ? await this.o.deviceKeyFor(src.workspace.id) : undefined;
     const copied = await copyFromDevice({
       signal: this.stopping.signal, dir, workspace: src.workspace, from: src.from, ...(also.length ? { also } : {}), bootstrap, relays, lan, keep: true, log: (m) => this.log(`[${id}] ${m}`), ...(this.joinName() ? { name: this.joinName() } : {}), ...(tell ? { progress: tell } : {}),
       ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}), ...(signing ? { signing } : {}),
-      ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), ...(personFile ? { personFile } : {}), ...(deviceKey ? { deviceKey } : {}), ...(reachMs ? { timeoutMs: reachMs } : {}),
+      ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), keys: this.keys, ...(deviceKey ? { deviceKey } : {}), ...(reachMs ? { timeoutMs: reachMs } : {}),
       apart: this.apartFor(),
     });
     return copied.node;

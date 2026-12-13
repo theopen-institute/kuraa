@@ -15,7 +15,7 @@ import type { Node as PMNode } from 'prosemirror-model';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { pandocMarkdown } from '@kuraa-writer/format-pandoc';
 import { connectHeadless, type HeadlessClient } from '@kuraa-writer/session-prosemirror/testing';
-import { createPerson, type Person } from '../src/peers/person.js';
+import { createPerson, PersonKeys, type Person } from '../src/peers/person.js';
 import { joinWorkspace as joinWorkspaceAs, startHost, type RunningHost } from './kuraa-host.js';
 import type { HostTimings } from '../src/host.js';
 import { first } from '../src/peers/leadership.js';
@@ -154,7 +154,7 @@ const device = (h: RunningHost, dir: string): Device => ({ host: h, dir, key: h.
 
 async function start(net: Net, dir: string, timings: Partial<HostTimings> = {}): Promise<Device> {
   let me = '';
-  const h = await startHost({ dir, timings: { ...FAST, ...timings }, peers: { bootstrap: testnet.bootstrap as never, signing: signingFor(dir), person: await personFor(dir), personFile: deviceFile(dir), lookupsMs: [300, 600, 1000], direct: net.reaches(() => me), tunnelAfterMs: 600_000 }, log: log(dir) });
+  const h = await startHost({ dir, keys: new PersonKeys(deviceFile(dir)), timings: { ...FAST, ...timings }, peers: { bootstrap: testnet.bootstrap as never, signing: signingFor(dir), person: await personFor(dir), lookupsMs: [300, 600, 1000], direct: net.reaches(() => me), tunnelAfterMs: 600_000 }, log: log(dir) });
   hosts.push(h);
   me = h.host.peers!.node.myKey;
   const d = device(h, dir);
@@ -182,7 +182,7 @@ async function workspace(n: number, timings: Partial<HostTimings> = {}, made?: n
     dirs.push(parent);
     const dir = join(parent, 'notes');
     const invitation = await first.host.host.peers!.inviteLink({ hours: 1, once: true });
-    await joinWorkspaceAs({ dir, invitation, name: names[i - 1], bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW, person: await personFor(dir, names[i - 1]), personFile: deviceFile(dir), signing: signingFor(dir), ...(i === made ? { deviceKey: madeKey() } : {}) });
+    await joinWorkspaceAs({ dir, invitation, name: names[i - 1], bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW, person: await personFor(dir, names[i - 1]), keys: new PersonKeys(deviceFile(dir)), signing: signingFor(dir), ...(i === made ? { deviceKey: madeKey() } : {}) });
     git(dir, 'config', 'user.name', names[i - 1]!);
     git(dir, 'config', 'user.email', `${names[i - 1]}@example.org`);
     await start(net, dir, timings);

@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { writeAllowedSigners } from '../signing.js';
 import type { Capability } from './policy.js';
 import { SPACES } from '../spaces.js';
-import type { Person, Vouched } from './person.js';
+import type { Person, PersonKeys, Vouched } from './person.js';
 import type { KeyPair } from '../keys.js';
 import type { Duplex } from 'node:stream';
 import Hyperswarm, { type Discovery, type SwarmConnection } from 'hyperswarm';
@@ -113,10 +113,10 @@ export interface NodeOptions {
   /** Where the keys this computer's person revoked are kept; undefined: beside this computer's identity (person.ts). */
   revokedFile?: string;
   /**
-   * Whose device this is, by their identity's file (person.ts): what is read of them where nothing else is given (their
-   * identity, signing key, vouch, revoked keys). Undefined: personFile(), the one person this computer keeps (0479).
+   * Whose device this is: their keys, beside their identity's file (PersonKeys, 0714), what is read of them where nothing
+   * else is given (their identity, signing and box keys, vouch, revoked keys). Always given: never a default (0479).
    */
-  personFile?: string;
+  keys: PersonKeys;
   /** How long a device is dialled for, when there is reason to (dial), in ms. Default a minute. */
   dialMs?: number;
   /** When to look the workspace up again while a member is missing, in ms after it went (lookAgain). */
@@ -153,7 +153,7 @@ export interface NodeOptions {
 }
 
 /** What a node joining a workspace (join.ts) takes on when it goes on as the workspace's device for its host. */
-export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'rooms' | 'data' | 'person' | 'vouched' | 'signing' | 'revokedFile' | 'personFile'>;
+export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'rooms' | 'data' | 'person' | 'vouched' | 'signing' | 'revokedFile' | 'keys'>;
 
 /** How long a device that connected may take to be let in (its hello, an invite link) before its link is closed (0071). */
 const HELLO_MS = 60_000;
@@ -357,7 +357,7 @@ export class PeerNode {
       saveHints: () => this.hintsStore.save(),
       logUnlessClosing: (e) => this.logUnlessClosing(e),
     }, o.wake?.() ?? null);
-    this.identity = new Identity(o.git, o.stateDir, o.personFile);
+    this.identity = new Identity(o.git, o.stateDir, o.keys.file);
     // Whom this device is for and its signing key, and what they reach of this node (becomeMember replaces options).
     this.self = new Self({
       identity: this.identity,
@@ -369,7 +369,7 @@ export class PeerNode {
       vouched: () => this.o.vouched,
       signing: () => this.o.signing,
       revokedFile: () => this.o.revokedFile,
-      personFile: () => this.o.personFile,
+      keys: () => this.o.keys,
       branchTips: () => this.branchTips(),
     });
     // Letting a device in, and what it reaches of this node.

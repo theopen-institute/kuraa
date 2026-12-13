@@ -105,14 +105,21 @@ export { accountAskMessage, serverInfoMessage, accountGivenMessage, accountGoneM
 export { incept, moveBody, moveText, readEvent, resolve as resolveIdentity, rotate, vouchCounts, type KeyEvent, type UnsignedMove } from './peers/kel.js';
 export { backupKeyOf, backupNamed, backupOf, type BackupKeys } from './peers/backupKey.js';
 
+/** Whose device joins, where a caller names no one: the keys of the one person this process keeps (PersonKeys, 0714). */
+type KeysOrOne<T extends { keys: import('./peers/person.js').PersonKeys }> = Omit<T, 'keys'> & { keys?: T['keys'] };
+const keysOrOne = async <T extends { keys?: import('./peers/person.js').PersonKeys }>(o: T) => {
+  const { PersonKeys, personFile } = await import('./peers/person.js');
+  return { ...o, keys: o.keys ?? new PersonKeys(personFile()) };
+};
+
 /** Join a workspace from an invite link (loads the peer layer, and Hyperswarm with it, only when called). */
-export async function joinWorkspace(o: import('./peers/join.js').JoinOptions) {
-  return (await import('./peers/join.js')).joinWorkspace(o);
+export async function joinWorkspace(o: KeysOrOne<import('./peers/join.js').JoinOptions>) {
+  return (await import('./peers/join.js')).joinWorkspace(await keysOrOne(o));
 }
 
 /** Copy a workspace for another computer of a person in it, from a device of it on this computer (0170: a server device). */
-export async function copyFromDevice(o: import('./peers/join.js').CopyOptions) {
-  return (await import('./peers/join.js')).copyFromDevice(o);
+export async function copyFromDevice(o: KeysOrOne<import('./peers/join.js').CopyOptions>) {
+  return (await import('./peers/join.js')).copyFromDevice(await keysOrOne(o));
 }
 
 /** An invite link bound to one signing key (0698): its key's secret half out, its word for that key in; null where it cannot be. */

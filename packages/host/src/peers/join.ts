@@ -22,6 +22,7 @@ import type { PeerOptions } from './peers.js';
 import { createOnly, keyJson, type KeyPair } from '../keys.js';
 import { gate } from './gate.js';
 import { Identity } from './identity.js';
+import type { PersonKeys } from './person.js';
 import { NOT_MINE_TO_LET_IN } from './inviting.js';
 import { syncGitOf } from '../syncGit.js';
 import { LinkRefused } from '../errors.js';
@@ -72,8 +73,8 @@ export interface JoinOptions {
   vouched?: PeerOptions['vouched'];
   computer?: string;
   revokedFile?: string;
-  /** Whose device this is, by their identity's file (PeerOptions.personFile, 0479). */
-  personFile?: string;
+  /** Whose device this is: their keys, beside their identity's file (PersonKeys, 0479, 0714). */
+  keys: PersonKeys;
   /** Given up on once this says so (its hub closing, 0613 M7): its node closed, and the join refused (STOPPED). */
   signal?: AbortSignal;
   /**
@@ -164,7 +165,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
   // Ways in besides the DHT the link names (0053): servers that take TCP, and relays.
   const joinAs = l.topic ? { id: l.workspace.id, forkedFrom: l.workspace.forkedFrom, topic: l.topic, dial: [l.issuer.key, ...l.through], tcp: l.hints?.tcp ?? [] } : undefined;
   const relays = [...new Set([...(o.relays ?? []), ...(l.hints?.relays ?? [])])];
-  const node = new PeerNode({ dir, git, stateDir, bootstrap: o.bootstrap, relays, lan: o.lan, branch: async () => 'main', log, joining: true, ticket: link, joinAs, person: o.person, ...(o.personMade ? { personMade: o.personMade } : {}), vouched: o.vouched, signing: o.signing, revokedFile: o.revokedFile, personFile: o.personFile, computer: o.computer, peerPort: o.peerPort, publicAddress: o.publicAddress, dhtPort: o.dhtPort, serveDht: o.serveDht, webOrigin: o.webOrigin, ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}) });
+  const node = new PeerNode({ dir, git, stateDir, bootstrap: o.bootstrap, relays, lan: o.lan, branch: async () => 'main', log, joining: true, ticket: link, joinAs, person: o.person, ...(o.personMade ? { personMade: o.personMade } : {}), vouched: o.vouched, signing: o.signing, revokedFile: o.revokedFile, keys: o.keys, computer: o.computer, peerPort: o.peerPort, publicAddress: o.publicAddress, dhtPort: o.dhtPort, serveDht: o.serveDht, webOrigin: o.webOrigin, ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}) });
   let said = '';
   const tell = (p: JoinProgress) => {
     const now = JSON.stringify(p);
@@ -446,8 +447,8 @@ export interface CopyOptions {
   vouched?: PeerOptions['vouched'];
   signing?: PeerOptions['signing'];
   revokedFile?: string;
-  /** Whose device this is, by their identity's file (PeerOptions.personFile, 0479). */
-  personFile?: string;
+  /** Whose device this is: their keys (JoinOptions.keys). */
+  keys: PersonKeys;
   /** Given up on once this says so (its hub closing, 0613 M7), as a join is (JoinOptions.signal). */
   signal?: AbortSignal;
   /**
@@ -484,7 +485,7 @@ export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
   if (o.deviceKey) await createOnly(join(stateDir, 'device.json'), keyJson(o.deviceKey));
   const node = new PeerNode({
     dir, git, stateDir, bootstrap: o.bootstrap, relays: o.relays, lan: o.lan, branch: async () => o.workspace.branch, log, copying: true,
-    person: o.person, vouched: o.vouched, signing: o.signing, revokedFile: o.revokedFile, personFile: o.personFile, computer: o.computer,
+    person: o.person, vouched: o.vouched, signing: o.signing, revokedFile: o.revokedFile, keys: o.keys, computer: o.computer,
     ...(o.maxFetchBytes ? { maxFetchBytes: o.maxFetchBytes } : {}),
   });
   const { id, secret, forkedFrom, genesis, branch, records } = o.workspace;

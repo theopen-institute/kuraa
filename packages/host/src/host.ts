@@ -1571,7 +1571,7 @@ export class Host {
         ...(o.bootstrap ? { bootstrap: o.bootstrap } : {}), ...(o.relays ? { relays: o.relays } : {}), ...(o.lan !== undefined ? { lan: o.lan } : {}),
         ...(o.person !== undefined ? { person: o.person } : {}), ...(o.personMade ? { personMade: o.personMade } : {}), ...(o.signing ? { signing: o.signing } : {}),
         ...(o.vouched ? { vouched: o.vouched } : {}),
-        ...(o.computer ? { computer: o.computer } : {}), ...(o.revokedFile ? { revokedFile: o.revokedFile } : {}), ...(o.personFile ? { personFile: o.personFile } : {}),
+        ...(o.computer ? { computer: o.computer } : {}), ...(o.revokedFile ? { revokedFile: o.revokedFile } : {}), keys: this.keys,
       });
     } finally {
       await this.startPeers(this.peerOptions);

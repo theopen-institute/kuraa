@@ -730,13 +730,13 @@ export class YouKeeper {
     }
     await this.shut();
     const aside = existsSync(this.o.dir) ? await this.putAside() : null;
-    const { bootstrap, relays, lan, person, vouched, signing, computer, revokedFile, personFile } = this.o.peers();
+    const { bootstrap, relays, lan, person, vouched, signing, computer, revokedFile } = this.o.peers();
     let copied;
     try {
       copied = await copyFromDevice({
         signal: this.stopping.signal, dir: this.o.dir, workspace: src.workspace, from: src.from, bootstrap, relays, lan, keep: true, log: (m) => this.o.log(`[your settings] ${m}`),
         ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}),
-        ...(signing ? { signing } : {}), ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), ...(personFile ? { personFile } : {}),
+        ...(signing ? { signing } : {}), ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), keys: this.o.keys,
       });
     } catch (e) {
       // Not reached: the store here as it was, to try again with your identity copied again.

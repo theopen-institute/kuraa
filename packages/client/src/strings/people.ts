@@ -122,6 +122,8 @@ export const peopleStrings = {
     removed: 'This device was removed from the workspace, so it no longer syncs. Everything up to then is still here. To rejoin, ask someone there for a new invite link, then choose Join again.',
     /** Removed from another device of yours (0433): it comes back by signing in again. */
     removedComeBack: 'This device was removed from your workspaces on another of your devices. Everything here is still here. Sign in again to sync.',
+    /** Out only as a device added before Kuraa 0.29 (0727): no one removed it. */
+    addedBeforeComeBack: 'This device was added before Kuraa 0.29, so your workspaces no longer count it as yours. Everything here is still here. Sign in again to sync.',
     comeBack: 'Sign in again…',
     startAfresh: 'Start afresh…',
     startAfreshAbout: 'Or carry on with this copy as your own workspace, history and all.',
@@ -129,6 +131,10 @@ export const peopleStrings = {
     startAfreshButton: 'Start afresh',
     /** 0712: a workspace made by a Kuraa from before its fresh start, never started. */
     waiting: 'This workspace was made by an older Kuraa and waits for its owner to begin it again. Ask them for a new invite link, then choose Join again.',
+    /** Waiting, with no Join again here (no hub, or this device signs in again first): the link alone. */
+    waitingLink: 'This workspace was made by an older Kuraa and waits for its owner to begin it again. Ask them for a new invite link.',
+    /** Waiting for you, its owner, on a device that signs in again first (0727). */
+    waitingSignIn: 'This workspace was made by an older Kuraa and needs to begin again. Sign in again first: then you, its owner, can begin it again here.',
     /** Beside either (0730): Add a workspace… opened to join this one again by the link they are sent. */
     rejoin: 'Join again…',
     waitingOwner: 'This workspace was made by an older Kuraa and needs to begin again. Your files and history stay; who is in it and what they may do start from nothing, and you invite the others again.',
@@ -139,6 +145,7 @@ export const peopleStrings = {
     unsettled: (since: string) => `Changes to who is in this workspace and what they may do have not been settled since ${since}. They still count, but a late change from a device that was offline could still come before them.`,
     unsettledOwner: (since: string) => `Changes to who is in this workspace and what they may do have not been settled since ${since}. If the devices that settle them are gone for good, begin settling again from here.`,
     unsettledHelp: 'Changes to who is in a workspace and what they may do are put in one order that every device agrees on, and settled once most of the devices that settle them have it (servers, or else the owner’s devices). Once settled, a late change from a device that was offline can no longer come before them. Beginning again makes your devices the ones that settle, and carries everything over.',
+    settlingHeldBack: 'Kuraa began settling again by itself three times in the last hour, so it holds off now in case something is wrong. If the devices that settled changes are gone for good, begin again from here.',
     settleAgain: 'Begin settling again…',
     settleAgainAsk: 'Begin settling again? Every change so far is carried over, and from now on your devices and the workspace’s servers settle them.',
     settleAgainButton: 'Begin again',

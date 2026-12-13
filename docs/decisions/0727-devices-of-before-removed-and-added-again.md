@@ -5,6 +5,10 @@ changes: [0723, 0702]
 ---
 # 0727 · Devices of before removed and added again
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0732](0732-this-device-added-before-signs-in-again.md).
+<!-- /made -->
+
 > Changes [0723](0723-devices-confirmed-one-by-one-never-removed-by-default.md) and
 > [0702](0702-one-holder-and-devices.md) (step 3d, *Devices confirmed*): a device vouched for before statements is no
 > longer confirmed in *Settings › You*; it is removed and added again.

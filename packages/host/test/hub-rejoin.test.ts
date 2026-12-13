@@ -92,4 +92,37 @@ describe('joining a workspace again from its People (0730)', () => {
     await until(async () => (await b.hub.hostOf(second.id)!.host.peers?.status())?.removed === false, 20_000, 'Bo’s new copy in');
     expect((await a.hub.hostOf('field')!.host.peers!.people()).people.some((p) => p.id === bo.id)).toBe(true);
   }, 180_000);
+
+  it('a removed copy joined again by a link for it founded again: into a new folder, not going on in place under its refused key', async () => {
+    const people = temp('kuraa-rejoin-people-');
+    const ada = await createPerson('Ada', join(people, 'ada', 'person.json'));
+    const bo = await createPerson('Bo', join(people, 'bo', 'person.json'));
+    const cy = await createPerson('Cy', join(people, 'cy', 'person.json'));
+    const a = await hub(ada);
+    const b = await hub(bo);
+    const c = await hub(cy);
+    expect((await call(a, '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Field' }) })).status).toBe(201);
+    const bJoined = await join_(b, await link(a, 'field'));
+    expect(bJoined.status).toBe(201);
+    const bos = ((await bJoined.json()) as { workspace: Listed }).workspace;
+    const cJoined = await join_(c, await link(a, 'field'));
+    expect(cJoined.status).toBe(201);
+    const first = ((await cJoined.json()) as { workspace: Listed }).workspace;
+
+    // Cy taken out by Ada, as Bo's copy sees too; then Bo founds it again (0688).
+    await a.hub.hostOf('field')!.host.peers!.removePerson(cy.id);
+    await until(async () => !!(await c.hub.hostOf(first.id)!.host.peers?.status())?.removed, 20_000, 'Cy’s copy removed');
+    await until(async () => (await b.hub.hostOf(bos.id)!.host.peers!.node.policy()).policy.role(cy.id) === null, 20_000, 'Bo sees Cy out');
+    await b.hub.hostOf(bos.id)!.host.foundAgain();
+
+    // Bo's link for it founded again, from Cy's People: not asked to go on in place (its device key refused there), but
+    // joined into a new folder, which takes the removed copy's place on the list.
+    const again = await join_(c, await link(b, bos.id), first.id);
+    expect(again.status, await again.clone().text()).toBe(201);
+    const second = ((await again.json()) as { workspace: Listed }).workspace;
+    expect(second.id).not.toBe(first.id);
+    expect((await listed(c)).map((w) => w.id)).toEqual([second.id]);
+    expect(existsSync(first.path)).toBe(true);
+    await until(async () => (await c.hub.hostOf(second.id)!.host.peers?.status())?.removed === false, 20_000, 'Cy’s new copy in');
+  }, 180_000);
 });

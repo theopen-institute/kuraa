@@ -290,6 +290,7 @@ export class HostApi {
   person() { return this.json<{ person: PersonInfo | null }>('/api/person').then((r) => r.person); }
   revokeKey(key: string, elsewhere = false) { return this.json('/api/person/revoke', { method: 'POST', body: JSON.stringify({ key, elsewhere }) }); }
   personAgain(line: string) { return this.json('/api/person/again', { method: 'POST', body: JSON.stringify({ line }) }); }
+  personAgainHere() { return this.json('/api/person/again/here', { method: 'POST', body: '{}' }); }
   createPerson(name: string) { return this.json('/api/person', { method: 'POST', body: JSON.stringify({ name }) }); }
   /** The device showing these words, asking to be yours (0454): what it is called and its key, for you to answer (0473 W4). */
   addDevice(words: string) { return this.json<DeviceAsking>('/api/person/devices/add', { method: 'POST', body: JSON.stringify({ line: words }) }); }
@@ -307,7 +308,7 @@ export class HostApi {
   accountAsk(o: { server?: string; for: AccountAskFor; hash: string; act?: object }) { return this.json<{ id: string; url: string; server: string }>('/api/person/account/ask', { method: 'POST', body: JSON.stringify(o) }); }
   accountPasscode(email: string) { return this.json<{ id: string }>('/api/person/account/passcode', { method: 'POST', body: JSON.stringify({ email }) }); }
   accountConfirm(id: string, code: string) { return this.json<{ proof: string }>('/api/person/account/confirm', { method: 'POST', body: JSON.stringify({ id, code }) }); }
-  accountSignIn(o: { server: string; grant: AccountGrant }) { return this.json('/api/person/account/sign-in', { method: 'POST', body: JSON.stringify(o) }); }
+  accountSignIn(o: { server: string; grant: AccountGrant; again?: boolean }) { return this.json('/api/person/account/sign-in', { method: 'POST', body: JSON.stringify(o) }); }
   accountMoveIn(o: { server: string; grant: AccountGrant }) { return this.json('/api/person/account/move-in', { method: 'POST', body: JSON.stringify(o) }); }
   accountChangeEmail(o: { proof: string; grant: AccountGrant }) { return this.json<{ account: ServerAccountInfo | null }>('/api/person/account/email', { method: 'POST', body: JSON.stringify(o) }); }
   accountPasskeys() { return this.json<AccountPasskeys>('/api/person/account/passkeys'); }

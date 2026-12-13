@@ -86,6 +86,8 @@ async function acceptProposals(p: { spaces: number; places: number }) {
  * Whether this copy is joined again by a new invite link (0730): removed, with no other way back (signing in again,
  * 0433) nor any at all (0138: start afresh), or waiting for an owner who is not this person (0712).
  */
+/** Waiting for its owner (0712), who is you, but not on this device until it signs in again (0433, 0727). */
+const waitingSignIn = (i: Info) => !!i.waiting && !i.waiting.mayBegin && !!i.removed && !!i.mayComeBack && !!i.people?.people.some((p) => p.you && p.role === 'owner');
 const rejoins = (i: Info) => !!props.hub && !!props.hubWorkspace && !i.mayComeBack && !i.mayStartAfresh && (i.removed || (!!i.waiting && !i.waiting.mayBegin));
 
 /** Where there is no policy yet, this computer is renamed from the list of computers (else from your own view). */
@@ -122,7 +124,7 @@ const noContact = (i: Info) =>
   <section v-if="info?.enabled" class="menu-section" data-testid="devices">
     <h3>{{ S.people.title }}</h3>
     <template v-if="info.removed && info.mayComeBack">
-      <p class="menu-facts warn" role="status" data-testid="device-removed">{{ S.devices.removedComeBack }}</p>
+      <p class="menu-facts warn" role="status" data-testid="device-removed">{{ info.addedBefore ? S.devices.addedBeforeComeBack : S.devices.removedComeBack }}</p>
       <div class="menu-actions"><button type="button" class="primary" data-testid="come-back" @click="emit('you')">{{ S.devices.comeBack }}</button></div>
     </template>
     <p v-else-if="info.removed" class="menu-facts warn" role="status" data-testid="device-removed">{{ S.devices.removed }}</p>
@@ -134,13 +136,16 @@ const noContact = (i: Info) =>
       <p class="menu-facts warn" role="status" data-testid="waiting">{{ S.devices.waitingOwner }}</p>
       <div class="menu-actions"><button type="button" class="primary" :disabled="busy" data-testid="begin-again" @click="beginAgain">{{ S.devices.beginAgain }}</button></div>
     </template>
-    <p v-else-if="info.waiting" class="menu-facts warn" role="status" data-testid="waiting">{{ S.devices.waiting }}</p>
+    <!-- Yours, from before 0712 (0730): begun again once this device signs in again; else by a new link, Join again where offered. -->
+    <p v-else-if="info.waiting" class="menu-facts warn" role="status" data-testid="waiting">{{ waitingSignIn(info) ? S.devices.waitingSignIn : rejoins(info) ? S.devices.waiting : S.devices.waitingLink }}</p>
     <!-- Out, or waiting for its owner (0730): joined again here by the new link they are sent, not from Add a workspace…. -->
     <div v-if="rejoins(info)" class="menu-actions"><button type="button" class="primary" data-testid="rejoin" @click="emit('rejoin')">{{ S.devices.rejoin }}</button></div>
     <p v-if="info.tooLarge" class="menu-facts warn" role="status" data-testid="policy-too-large">{{ S.devices.tooLarge }}</p>
     <p v-else-if="noContact(info)" class="menu-facts warn" data-testid="no-contact">{{ noContact(info) }}</p>
     <template v-if="unsettled(info)">
       <p class="menu-facts warn" role="status" data-testid="unsettled">{{ info.people?.assignsAdmins ? S.devices.unsettledOwner(unsettled(info)!) : S.devices.unsettled(unsettled(info)!) }}<HelpTip :text="S.devices.unsettledHelp" /></p>
+      <!-- Begun again by itself too often lately (0733): held back, the owner's to begin again. -->
+      <p v-if="info.people?.assignsAdmins && info.settling?.heldBack" class="menu-facts warn" data-testid="settling-held-back">{{ S.devices.settlingHeldBack }}</p>
       <div v-if="info.people?.assignsAdmins" class="menu-actions"><button type="button" :disabled="busy" data-testid="settle-again" @click="settleAgain">{{ S.devices.settleAgain }}</button></div>
     </template>
     <p v-if="!info.removed && info.network && S.devices.network[info.network.kind]" class="menu-facts warn" data-testid="this-network">{{ S.devices.network[info.network.kind] }}</p>

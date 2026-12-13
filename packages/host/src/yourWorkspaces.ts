@@ -218,8 +218,13 @@ export function noting(keys: Keys, stored: Record<string, StoredWorkspace>, held
   const workspaces: Record<string, string | null> = {};
   const holders: NonNullable<WorkspacesChange['holders']> = [];
   if (o.cut?.size) {
+    // This computer's own holders never by `cut`, but by whether it is in each workspace it holds (below): a workspace
+    // here you are out of may count this computer's key cut, and the two took it off and put it back by turns, a write
+    // each, each write noting again (a thousand commits a minute).
+    const own = new Set(held.map((h) => `${h.workspace.id}\0${h.key}`));
     for (const [id, s] of Object.entries(stored)) {
       for (const h of s.holders) {
+        if (own.has(`${id}\0${h.key}`)) continue;
         const says = holderBy(keys, id, h);
         if (says?.signer && o.cut.has(says.signer)) holders.push({ id, key: h.key, sealed: null });
       }

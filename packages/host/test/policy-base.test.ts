@@ -317,3 +317,41 @@ describe('a record appended to the base by the host (BaseKeeper)', () => {
     expect(calls).toBe(2);
   });
 });
+
+// 0732: a device beginning settling again by itself, on and on (0731's loop, 900 bases an hour), would go on unseen;
+// three in an hour, and it holds back, says so once, and leaves it to the owner.
+describe('settling stopped for good, begun again by the owner’s device (BaseKeeper)', () => {
+  it('by itself at most three times an hour, then held back, said once', async () => {
+    const self = 'ab'.repeat(32);
+    const bases: { kind: string; workspace: string; previous?: string; by: string; at: number }[] = [];
+    const logs: string[] = [];
+    const keeper = new BaseKeeper({
+      self: () => self,
+      log: (m: string) => logs.push(m),
+      changed: async () => {},
+      identity: {
+        workspace: async () => ({ id: 'w1' }),
+        members: async () => [],
+        records: async () => bases,
+        takeFromBase: async () => ({ order: { base: 'b', settled: 0, records: [] }, kept: [] }),
+      },
+    } as never);
+    let begun = 0;
+    const k = keeper as unknown as Record<string, unknown> & { readNow(): Promise<void>; state: { heldBack?: boolean } };
+    k.base = { isIndexer: false };
+    k.stoppedForGood = () => true;
+    k.ownersDevice = async () => true;
+    k.relay = async () => {};
+    k.beginAgainNow = async () => {
+      begun++;
+      bases.push({ kind: 'base', workspace: 'w1', previous: 'p', by: self, at: Date.now() });
+    };
+    // One begun long ago, and the workspace's first: neither counts.
+    bases.push({ kind: 'base', workspace: 'w1', previous: 'p', by: self, at: Date.now() - 2 * 60 * 60_000 });
+    bases.push({ kind: 'base', workspace: 'w1', by: self, at: Date.now() });
+    for (let i = 0; i < 6; i++) await k.readNow();
+    expect(begun).toBe(3);
+    expect(k.state.heldBack).toBe(true);
+    expect(logs.filter((m) => m.includes('not again by itself'))).toHaveLength(1);
+  });
+});

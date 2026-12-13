@@ -209,7 +209,7 @@ export type PeersInfo =
        * How far changes to who is in it and what they may do have settled here (0504): how many of how many, since when
        * (ms since 1970) nothing more has (null: all have), and whether it has stopped for good. Null with none yet.
        */
-      settling?: { settled: number; of: number; unmovedSince: number | null; stopped: boolean } | null;
+      settling?: { settled: number; of: number; unmovedSince: number | null; stopped: boolean; heldBack?: boolean } | null;
     };
 
 /** Who may change a file (0066): whether you may, and the rule that says so. */

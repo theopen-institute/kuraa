@@ -506,8 +506,10 @@ Each step a worktree and a merge of its own, the wiki's pages (*Working together
    identity kept under another address (refused since M9); the sign-in code in a URL (no code since 3c); seats made
    by a link (one seat a person, by their account). *The recovery key never the server's* (the owner, 2026-12-13: kept
    by its person outside Kuraa, theirs to lose): an account is made only with the recovery key its page made in the
-   browser, none made on the server for a page or app that gives none; one made before keeps the server's until Move…
-   back rotates it to its person's own.
+   browser, none made on the server for a page or app that gives none; one a server kept for an account made before
+   is dropped, unread, as the server next reads its accounts (the owner: *"drop the old keys"*), so Move… back is a
+   move alone. Such an identity's recovery key is then no one's: nothing can rotate it, and its person, losing their
+   passkeys, goes on as a new identity (0686).
 
 ## Decided after the steps
 

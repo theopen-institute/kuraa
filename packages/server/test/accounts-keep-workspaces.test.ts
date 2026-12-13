@@ -60,7 +60,7 @@ async function serverKeeping(people: Person[], o: { keeps: boolean; devices?: st
   const data = tmp('server');
   const file = join(data, 'accounts.json');
   const accounts = Object.fromEntries(people.map((p) => [`${p.name.toLowerCase()}@example.org`, {
-    email: `${p.name.toLowerCase()}@example.org`, person: p.id, name: p.name, events: p.events, key: p.secretKey!.toString('hex'), recovery: null, devices: (o.devices ?? []).map((key) => ({ key, name: 'Laptop', added: 1 })), made: 1, changed: 1,
+    email: `${p.name.toLowerCase()}@example.org`, person: p.id, name: p.name, events: p.events, key: p.secretKey!.toString('hex'), devices: (o.devices ?? []).map((key) => ({ key, name: 'Laptop', added: 1 })), made: 1, changed: 1,
   }]));
   writeFileSync(file, JSON.stringify({ accounts }));
   const at = crypto.keyPair().publicKey.toString('hex');

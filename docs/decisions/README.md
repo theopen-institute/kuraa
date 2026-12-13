@@ -48,8 +48,6 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17 records, 2 replaced
 - [Running code](#running-code): 15 records
 - [Sync, history and backups](#sync-history-and-backups): 90 records, 1 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 94 records, 7 replaced
-- [Sync, history and backups](#sync-history-and-backups): 89 records, 1 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 95 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 47 records, 4 replaced
 - [Components and the core](#components-and-the-core): 61 records, 4 replaced
@@ -560,7 +558,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0733](0733-begun-again-by-itself-not-on-and-on.md) | Begun again by itself, not on and on | done |
 | [0735](0735-not-begun-again-where-the-base-counts-this-device-out.md) | Not begun again where the base counts this device out | done |
 | [0739](0739-libgit2-on-a-few-workers.md) | libgit2 on a few workers, each folder on one | done |
-| [0740](0740-the-workspace-shown-opened-first.md) | The workspace shown opened first, and read from disk as it opens | done |
+| [0741](0741-the-workspace-shown-opened-first.md) | The workspace shown opened first, and read from disk as it opens | done |
 
 ## Identity, keys and permissions
 
@@ -696,7 +694,7 @@ gives them workspaces and sets their components. What is true now: [Servers](../
 | [0052](0052-the-server-updates-itself.md) | The server, released on its own, updates itself | done; changed by [0477](0477-a-server-restarts-to-an-update-at-once.md), [0492](0492-smaller-downloads.md) |
 | [0079](0079-host-not-server.md) | Host, not server | done |
 | [0099](0099-servers.md) | Servers: always-on devices with no person | in progress; changed by [0110](0110-the-owner-reads-everything.md), [0507](0507-add-a-server-one-dialog.md), [0518](0518-a-join-copied-from-another.md) |
-| [0103](0103-workspaces-out-of-cloud-folders.md) | Workspaces out of cloud storage folders, and a hub that answers at once | done; changed by [0509](0509-the-hubs-workspaces-in-its-own-process.md), [0531](0531-a-tab-asks-while-a-workspace-opens.md), [0562](0562-a-workspace-not-ready-greyed-with-a-sync-icon.md), [0740](0740-the-workspace-shown-opened-first.md) |
+| [0103](0103-workspaces-out-of-cloud-folders.md) | Workspaces out of cloud storage folders, and a hub that answers at once | done; changed by [0509](0509-the-hubs-workspaces-in-its-own-process.md), [0531](0531-a-tab-asks-while-a-workspace-opens.md), [0562](0562-a-workspace-not-ready-greyed-with-a-sync-icon.md), [0741](0741-the-workspace-shown-opened-first.md) |
 | [0112](0112-server-hardening.md) | Servers, hardened: what a review found, and how each is fixed | done; changed by [0264](0264-a-protocol-change-that-still-syncs.md), [0284](0284-a-server-takes-every-release.md), [0459](0459-a-server-never-said-to-hold-what-it-lacks.md), [0711](0711-only-those-who-may-invite-let-people-in.md) |
 | [0121](0121-server-review.md) | Servers, reviewed again: links bound to their holders, rules the owner moves to, and running one | done; changed by [0284](0284-a-server-takes-every-release.md), [0459](0459-a-server-never-said-to-hold-what-it-lacks.md), [0654](0654-a-link-shown-from-the-device-that-holds-it.md), [0659](0659-links-after-a-removal.md), [0665](0665-the-keys-small-fixes.md), [0711](0711-only-those-who-may-invite-let-people-in.md), [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md) |
 | [0153](0153-a-hold-counts-workspaces-that-open.md) | A hold counts the workspaces that open | replaced by [0284](0284-a-server-takes-every-release.md) |

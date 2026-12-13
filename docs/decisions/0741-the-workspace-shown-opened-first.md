@@ -3,7 +3,7 @@ status: done
 area: sync
 changes: [0103]
 ---
-# 0740 · The workspace shown opened first, and read from disk as it opens
+# 0741 · The workspace shown opened first, and read from disk as it opens
 
 > Changes [0103](0103-workspaces-out-of-cloud-folders.md), whose hub opened every workspace at once and handed on
 > nothing of one until it had opened.

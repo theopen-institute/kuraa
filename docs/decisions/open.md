@@ -1355,9 +1355,9 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - What remains of a workspace's opening is mostly starting to sync (1.0–1.6 s), little of it git.
 
-### [0740](0740-the-workspace-shown-opened-first.md) The workspace shown opened first, and read from disk as it opens
+### [0741](0741-the-workspace-shown-opened-first.md) The workspace shown opened first, and read from disk as it opens
 
-*Later* ([Later](0740-the-workspace-shown-opened-first.md#later)):
+*Later* ([Later](0741-the-workspace-shown-opened-first.md#later)):
 
 - The half second before the page is drawn: the app's start and the host's (not yet measured), the page's own code.
 

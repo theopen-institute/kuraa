@@ -40,7 +40,7 @@ describe('your devices, each browser within its server’s row (0533)', () => {
   });
 });
 
-describe('a device added before statements (0726)', () => {
+describe('a device added before statements (0727)', () => {
   it('is one of your other devices not stated, never this one or a server device, and keeps the mark in its row', () => {
     expect(addedBefore({ thisComputer: false, stated: false })).toBe(true);
     expect(addedBefore({ thisComputer: false, stated: true })).toBe(false);

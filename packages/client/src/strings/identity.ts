@@ -143,7 +143,7 @@ export const identityStrings = {
     removeButton: (name: string) => `Remove ${name}`,
     removing: 'Removing…',
     removed: (name: string) => `${name} is removed. It can come back by signing in again on it.`,
-    // 0726: a device vouched for before statements (0702), in none of your workspaces since 0712: removed and added again.
+    // 0727: a device vouched for before statements (0702), in none of your workspaces since 0712: removed and added again.
     addedBefore: 'Added before Kuraa 0.29: remove it, then add it again.',
     removedElsewhere: (name: string) => `${name} is removed, and your workspaces have new secrets. Recover your identity next to block it for good.`,
     /** How long ago: just now, minutes, hours, days, else the date. */

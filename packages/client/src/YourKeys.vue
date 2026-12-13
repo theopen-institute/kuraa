@@ -651,7 +651,7 @@ const vouchedOn = (k: string) => {
                 <span v-else-if="facts(d)" class="menu-facts">{{ facts(d) }}</span>
                 <button v-if="!d.here" type="button" class="account-device-remove" :title="S.account.removeTitle(d.name)" :data-testid="`remove-device:${d.name}`" @click="removing = d; message = null">{{ S.account.remove }}</button>
               </div>
-              <!-- Vouched for before statements (0702), in none of your workspaces since 0712: removed and added again (0726). -->
+              <!-- Vouched for before statements (0702), in none of your workspaces since 0712: removed and added again (0727). -->
               <p v-if="d.before" class="menu-facts account-device-before" :data-testid="`device-before:${d.name}`">{{ S.account.addedBefore }}</p>
               <!-- Several browsers signing in through one server (0533): each beneath it, removed alone. -->
               <ul v-if="d.browsers.length > 1" class="account-browsers">

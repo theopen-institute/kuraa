@@ -149,7 +149,7 @@ export interface PersonInfo {
    * your workspaces give the devices signing with it, whether it is a server device's (held, 0174), and when one was last
    * seen (ms since 1970). A browser's, which no device signs with, named as your identity said, and `within`: the
    * server device it signs in through (its key), where said (0550). `stated`: stated as a device of yours (0702); one that is not
-   * was vouched for before statements, and is in none of your workspaces since 0712: removed, and added again (0726).
+   * was vouched for before statements, and is in none of your workspaces since 0712: removed, and added again (0727).
    */
   keys: { key: string; thisComputer: boolean; names?: string[]; held?: boolean; stated?: boolean; seen?: number | null; within?: string | null }[];
   /** This device's key was revoked by your identity, from another device of yours (0433): it signs in again to come back. */

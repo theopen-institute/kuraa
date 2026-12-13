@@ -781,12 +781,12 @@ export function changeKeys(textOf: string, change: KeysChange, at: number): stri
 }
 
 // ---------------------------------------------------------------------------
-// Your devices stated afresh (0702), no longer (0726)
+// Your devices stated afresh (0702), no longer (0727)
 
 /**
  * `statement:<signing key>`: a device's statement as one of your devices (0702), which your identity's holder wrote for
  * a device vouched for before statements once you confirmed it. Since 0712 step 5 such a device is in none of your
- * workspaces, your settings among them, so it could never take one: confirming is gone (0726), and nothing writes or
+ * workspaces, your settings among them, so it could never take one: confirming is gone (0727), and nothing writes or
  * reads these. One written before is kept as it is, judged as the proof it carries (settingKind), not signed again.
  */
 const STATEMENT_PREFIX = 'statement:';
@@ -889,7 +889,7 @@ export function changeBackups(textOf: string, change: readonly BackupChange[], a
  * A setting's kind, as your computers judge who wrote it (settingsTaken.ts):
  * - `proof`: the settings key's entries and the times your computers sign from, each carrying its own proof, checked
  *   where it is read (settingsKeys.ts, settingsSigned.ts); a server device asks for a new key (0660); a device's statement
- *   (0702, written no longer: 0726), signed by your identity;
+ *   (0702, written no longer: 0727), signed by your identity;
  * - `sealed`: a credential or a server, signed in its value by the computer that sealed it (0661);
  * - `held`: a workspace of yours and who holds it (0376), which a server device says of the workspaces it holds (0583);
  * - `said`: every other, your settings themselves and any kind a newer Kuraa adds: taken only as a key of yours signed it.

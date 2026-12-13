@@ -18,13 +18,13 @@ export interface KeyRow {
   /** Held by a server: a server device (0174). */
   serverDevice: boolean;
   seen: number | null;
-  /** Added before Kuraa 0.29 (addedBefore): in none of your workspaces, so removed and added again (0726). */
+  /** Added before Kuraa 0.29 (addedBefore): in none of your workspaces, so removed and added again (0727). */
   before?: boolean;
 }
 
 /**
  * A key of yours vouched for before statements (0702: its vouch names no box key), as your workspaces say: since 0712
- * step 5 a member of none of them, your settings among them, so it can only be removed and added again by words (0726).
+ * step 5 a member of none of them, your settings among them, so it can only be removed and added again by words (0727).
  * Never this device, nor a server device, as the list of 0723 had it.
  */
 export const addedBefore = (k: { thisComputer: boolean; held?: boolean; stated?: boolean }): boolean => !k.thisComputer && !k.held && k.stated === false;

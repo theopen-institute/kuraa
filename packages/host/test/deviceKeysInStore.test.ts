@@ -10,7 +10,7 @@ import sodium from 'sodium-universal';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { KeyStoreService } from '@kuraa-writer/platform-kit';
 import { useKeyStore } from '../src/credentials.js';
-import { createPerson, deleteKeys, identityAct, identityUnderApp, personHere, recoverPerson, recoveryLine, signInAgain, signingFile, signingKey, vouchFor } from '../src/peers/person.js';
+import { createPerson, deleteKeys, identityAct, identityUnderApp, personHere, personInfo, recoverPerson, recoveryLine, signInAgain, signingFile, signingKey, vouchFor } from '../src/peers/person.js';
 import { keepVouched, requestKey } from '../src/peers/holder.js';
 import { boxFile, boxKeys, ensureSealKey, newSealKey, readSealKey, sealKeyFile, sealKeys } from '../src/sealing.js';
 import { deviceKeyFile, deviceKeyPair, forgetDeviceKey, keptDeviceKey, KeyNotHere, KeyStoreUnavailable } from '../src/storedKeys.js';
@@ -330,5 +330,15 @@ describe('this device’s own keys in the key store (0576)', () => {
     const theirs = await deviceKeyPair(other, null);
     expect(onFile(deviceKeyFile(other)).secretKey).toBe(hex(theirs.secretKey));
     expect(kept.size).toBe(0);
+  });
+
+  it('says a device under the app with no key store keeps its keys in files, and one with a store does not', async () => {
+    underApp();
+    expect((await personInfo([], { keys: [], cut: [] }, file)).keysInFiles).toBeUndefined();
+    useKeyStore(null);
+    personHere(file, '');
+    expect((await personInfo([], { keys: [], cut: [] }, file)).keysInFiles).toBe(true);
+    identityUnderApp(false);
+    expect((await personInfo([], { keys: [], cut: [] }, file)).keysInFiles).toBeUndefined();
   });
 });

@@ -16,6 +16,7 @@ Running it
 - [Many workspaces: a hub](Workspaces-and-hubs.md)
 - [Servers](Servers.md)
 - [The policy](Policy.md)
+- [Keys and codes](Keys-and-codes.md)
 
 Building it
 

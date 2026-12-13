@@ -33,6 +33,7 @@ design doc are recorded in the [decision records](../decisions/).
   [Running a server](../running-a-server.md)
 - [The policy](Policy.md): who is in and who may do what, how every device works it out, and how it
   travels between them
+- [Keys and codes](Keys-and-codes.md): every key and code Kuraa makes or uses, where each is kept, and what it does
 
 ## Building it
 

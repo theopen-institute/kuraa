@@ -25,7 +25,9 @@ export const identityStrings = {
     recoveryHereShort: 'Your recovery key is on this device only.',
     recoverySaved: 'Your recovery key is saved elsewhere.',
     /** Where this device keeps your identity's key (0454). */
-    identityKeyMemory: 'This device has no key store, so your identity’s key is kept only until Kuraa closes. Keep your recovery key safe: it brings your identity back.',
+    identityKeyMemory: 'This device has no key store, so your identity’s key is kept only until Kuraa closes, and this device’s other keys are kept in files, readable by your account. Keep your recovery key safe: it brings your identity back.',
+    /** A device with no key store that does not hold your identity: its own keys in files (0576). */
+    keysInFiles: 'This device has no key store, so its keys are kept in files, readable by your account.',
     identityKeyElsewhere: (holder: string | null) => `Your identity is kept on ${holder ?? 'another device of yours'}. Adding or removing a device is done there.`,
     /** The device keeping your identity, in its row (0454). */
     keeps: 'keeps your identity',

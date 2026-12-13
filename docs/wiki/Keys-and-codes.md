@@ -1,0 +1,99 @@
+# Keys and codes
+
+Every key Kuraa makes or uses, and every code people pass between them: what each is, where it is kept, and what it
+does. Who may do what with them is [The policy](Policy.md)'s and [Working together](Working-together.md)'s to say;
+this page is the inventory.
+
+## Where things are kept
+
+- **Your person's folder**: `~/.kuraa/`. On a computer several people use, each after the first has
+  `~/.kuraa/people/<folder>/`, with the same files.
+- **The key store** is the operating system's own: the Keychain on a Mac and an iPhone, Credential Manager on Windows
+  (kept on that machine, never roaming), the Secret Service (GNOME Keyring, KWallet) on Linux. Items are under the
+  service `Kuraa`, named after the person's folder on a computer several people use (`people/<folder>/…`). Where a key
+  is in the store, its file beside your identity keeps only the public half and the item's name
+  ([0576](../decisions/0576-this-devices-keys-in-the-key-store.md)).
+- **No key store** where there is no app: a server, the command line, `pnpm dev` (which reads the Mac's Keychain items
+  the app made, but keeps what it makes in files), and Linux with no Secret Service running. There the files keep the
+  whole key, readable only by the account that runs Kuraa, and Settings › You says so; your identity's own key is then
+  kept only until Kuraa closes, never in a file.
+- **A workspace's own state** is in its git folder, `.git/kuraa/`, which since
+  [0700](../decisions/0700-a-workspaces-history-beside-its-folder.md) is beside the folder, in
+  `~/.kuraa/repositories/<name>.git/`, not in it: a copied, zipped or shared workspace folder carries no key. A coder's
+  repository opened as a workspace keeps its `.git` where it is.
+
+## Your identity
+
+| Key | What it is | Where it is kept | What it does |
+|---|---|---|---|
+| **Identity key** (Ed25519) | You, as a person | On your identity's **holder** alone: a device of yours (the key store; `person.json` keeps your name and the identity's log) or a server account (its `accounts.json`, sealed) | Signs what only you may do: vouch for a device, remove one, change your name, move the identity. Never copied: *Move…* makes a new key where the identity goes ([0702](../decisions/0702-one-holder-and-devices.md)) |
+| **Recovery key** (Ed25519, saved as a `kuraa-recovery:` line) | The key over the identity key | **Yours alone, outside Kuraa.** Made on your device or in your browser and shown to save; the device keeps it in the key store (`recovery.json`) only until you say it is saved. No server keeps it, sealed or not | Takes the identity back from any holder, by a rotation to new keys. The log names the next recovery key by its digest. Lost with every device, the identity is gone, and you go on as a new one ([0686](../decisions/0686-a-new-identity-takes-a-lost-ones-place.md)) |
+| **Backup key** (X25519) | Made from the recovery key (HKDF), never kept | Its public half named in the identity's log; its secret made again from the recovery key when that is in hand | Nothing yet. With sealed spaces ([0073](../decisions/0073-encrypted-spaces.md)), what is sealed for your devices is sealed for it too, so the recovery key alone gets your spaces back |
+| **Settings key** (32 random bytes) | Seals what is private in your settings | `settings-key.json`: the key now and those it replaced (a ring), the secret in the key store ([0660](../decisions/0660-the-settings-key-kept.md)) | Seals, with AES-256-GCM, the credentials and paired servers your settings carry to your other computers ([0206](../decisions/0206-credentials-and-the-version-timing.md)). Made anew when a device is removed as lost, and in a recovery. Never given to a server |
+
+Beside them, records rather than keys: the keys you revoked (`revoked.json`), what a holder moved and stopped
+(`moves-made.json`, `moved-without.json`, `move-in.json`), and, where a server keeps your identity, which one
+(`account.json`).
+
+## Each of your computers and phones
+
+| Key | Where it is kept | What it does |
+|---|---|---|
+| **Signing key** (Ed25519) | `signing.json`, the secret in the key store | This device as yours: vouched for by your identity, it signs the device's commits and records, its changes to your settings (each signed, so a seat cannot put back what your computers took out: [0661](../decisions/0661-what-a-seat-writes-said-by-your-computers.md)), and what it asks of your servers |
+| **Box key** (X25519) | `box.json`, the secret in the key store | Sealing *to* this device: your settings key reaches it sealed to this key ([0454](../decisions/0454-one-place-holds-your-identity.md)); sealed spaces will use it too |
+| **Device statement** (a signature) | `vouched.json`, and said in each workspace | Your identity's word naming this device's signing key and its box key. A key counts as a person's only by such a statement (rules 17, [0702](../decisions/0702-one-holder-and-devices.md)) |
+| **Credentials** (a Zotero key, a reMarkable pairing, a backup site's token) | The key store, by name (`features.device-remarkable/pairing`); shared with your other computers through your settings, sealed by the settings key | Reaching the outside services they are for |
+| **The app's access code** | Kept with where the app's hub listens, from one start to the next ([0244](../decisions/0244-kept-in-the-menu-bar.md)) | The app's window talking to the host it runs on this computer, and nothing else |
+
+## Each workspace
+
+In `.git/kuraa/` (see above).
+
+| Key | Where it is kept | What it does |
+|---|---|---|
+| **Device key** (Ed25519, one for each workspace) | `device.json`, the secret in the key store ([0696](../decisions/0696-a-copied-folder-is-not-that-device.md)) | This device in this workspace: what the others know it by and let in. A `device.json` whose item this computer's store has not is another computer's: Open a folder… takes it as a copy, and a workspace on the list whose key is not here does not open |
+| **Workspace secret** | git config, `kuraa.secret` | Finding the workspace's devices on the network, and the base's encryption. Handed to someone joining with their welcome, never in a link ([0050](../decisions/0050-networking-review.md)); made anew after someone is removed |
+| **The base's key** | Made from the workspace secret (HKDF), never kept | Encrypts the base ([0504](../decisions/0504-the-policy-settled.md)): the ordered record of who is in and what each may do |
+| **The base's own keys** (its store's primary key, and this device's log key) | In the base's database, `base/` | Writing this device's entries in the base. They stay in its database, which Hypercore and Corestore write them into: a [known limit](../decisions/0696-a-copied-folder-is-not-that-device.md#known-limit-kept-the-bases-own-keys-stay-in-base), as only someone with a copy of `~/.kuraa` who is also let in could use them, and nothing they wrote would count |
+| **Invite links** (`kuraa-invite:`) | Given to people; the device that made them keeps only their ids (`links.json`) | Letting someone in: a link carries a key of its own and a grant signed by the device that made it, and whoever joins by it proves they hold its key. A link may be for one person, or bound to one device's key |
+
+## Codes between devices and people
+
+| Code | What it does |
+|---|---|
+| **Pairing words** | A new device of yours made yours, or your identity moved: four words find the other device, two more are the secret, never sent ([0171](../decisions/0171-pairing-words.md), [0430](../decisions/0430-pairing-words-opaque-in-the-render-page.md)) |
+| **A server's pairing words** (`kuraa-host server pair`, `admin-words`) | Becoming a server's owner, or an admin of it ([0442](../decisions/0442-your-servers-take-your-new-workspaces.md), [0456](../decisions/0456-pairing-makes-a-servers-people.md)) |
+| **A relay's key** | Made anew each time a device starts its relay, kept nowhere; a relay run on its own keeps `~/.kuraa/relay.json`, so the key people named goes on working |
+
+## Servers
+
+In the server's data folder, unless said otherwise. See [Servers](Servers.md).
+
+| Key or code | Where it is kept | What it does |
+|---|---|---|
+| **Server key** (Ed25519) | `signing.json` | The server as a device in the workspaces it is given ([0099](../decisions/0099-servers.md)); the key it is reached by on the network is made from it |
+| **Seats' keys** | Each seat's folder | A seat is a computer of a person's on the server, its key vouched for by their holder: what their browser works through ([0170](../decisions/0170-signing-in-to-a-server-from-a-browser.md)) |
+| **Accounts' key** | Apart from the data folder: `~/.config/kuraa-server/accounts-….key`, or `--accounts-key-file` | Seals the identity keys of the identities the server keeps, in `accounts.json` ([0611](../decisions/0611-server-held-identities.md)), so a copy of the data folder acts as no one. Back it up apart from the data. A recovery key a server kept from before 0702 is dropped as it next reads its accounts |
+| **Passkeys** (WebAuthn) | On your devices; the server keeps their public halves | Signing in on the server's page ([0643](../decisions/0643-passkeys-not-passwords.md)). Removing one ends its sessions |
+| **Passcodes** (six digits) | Mailed to the address | Proving an address: good ten minutes and five tries, ten wrong in a day stopping it until the next ([0694](../decisions/0694-six-digit-codes.md)) |
+| **An app's code** (six digits) | Shown on the server's page | Approving what the app asks of the account; the approved ask gives the app a **grant**, a secret it alone keeps |
+| **Session cookie** | Your browser; the server keeps its hash | A session on the server's page: HTTPS only, never readable by script |
+| **Given links** | `given.json` | Links an admin left with the server, each bound to one person's device key when it is given, for those the server gives a workspace ([0698](../decisions/0698-workspaces-a-server-gives.md)) |
+| **Wake tokens** | The push relay | A random token naming a phone's registration with Apple, so the devices it syncs with can wake it ([0400](../decisions/0400-waking-a-phone-to-sync.md)); the server holds Apple's push key for it |
+| **Certificates** | Let's Encrypt's, renewed in the folder; or your own files (`--tls-cert`, `--tls-key`) | HTTPS for the server's page |
+
+The data folder holds the workspaces a server keeps, and the policy, in plain: encrypt the server's disk
+([Running a server](../running-a-server.md)).
+
+## Releasing Kuraa
+
+Not in the app: the **updater key** (`~/.tauri`), which signs each release the desktop app updates to; the **Apple
+signing** certificates in the Keychain of whoever builds; and the store profiles kept as CI secrets. See
+[Releasing](Releasing.md) and [The desktop app](Desktop-app.md).
+
+## Coming with sealed spaces
+
+[0073](../decisions/0073-encrypted-spaces.md), proposed, not built: a **key for each space**, made anew whenever
+someone stops reading it, each sealing the one before; **lockboxes** holding it for every reader's devices (their box
+keys) and backup keys; and, on a server that is your device, **your key there** sealed by your passkey and for your
+devices, opened while you are there.

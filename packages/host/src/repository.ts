@@ -370,8 +370,10 @@ export interface Repository {
   push(remote: string, refspecs: string[], o?: NetworkOptions): Promise<NetworkResult>;
   /**
    * A pack of what the commits `want` hold that the commits `have` do not (packs.ts, 0227): objects stored as deltas
-   * against each other where smaller, never against one not in it. Each `have` must be here. Written to `file` as it
-   * is made, never whole in memory (a server sends a first copy of a large workspace so); how many bytes it has.
+   * where smaller, thin where there are haves (a file changed a delta of the version the receiver has, which its
+   * `takePack` writes into the pack as it takes it: 0073's spike). Each `have` must be here, and wholly there. Written
+   * to `file` as it is made, never whole in memory (a server sends a first copy of a large workspace so); how many
+   * bytes it has.
    */
   writePack(want: string[], have: string[], file: string): Promise<number>;
   /** A pack taken in as it comes: its objects stored and indexed, not checked (the caller checks what it reaches). */

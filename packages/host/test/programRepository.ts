@@ -742,9 +742,9 @@ export class ProgramRepository implements Repository {
   }
 
   async writePack(want: string[], have: string[], file: string): Promise<number> {
-    // --revs: what the wants reach, less what the haves do; no thin pack (a delta's base always in it). Into the file
-    // as git writes it.
-    const child = this.git.start(['pack-objects', '--revs', '--stdout', '--delta-base-offset', '-q']);
+    // --revs: what the wants reach, less what the haves do; thin where there are haves (a file changed sent as a delta
+    // of the version they have), as libgit2's writes one (0073's spike). Into the file as git writes it.
+    const child = this.git.start(['pack-objects', '--revs', '--stdout', '--delta-base-offset', ...(have.length ? ['--thin'] : []), '-q']);
     let said = '';
     child.stderr.on('data', (d: Buffer) => (said += d.toString()));
     const out = createWriteStream(file);
@@ -760,7 +760,9 @@ export class ProgramRepository implements Repository {
   }
 
   async takePack(chunks: AsyncIterable<Uint8Array>): Promise<void> {
-    const child = this.git.start(['index-pack', '--stdin']);
+    // A thin pack's bases taken from this repository's objects (a quarantine's, through its alternates) and written
+    // into the pack, as libgit2's indexer does: the pack then holds all it needs.
+    const child = this.git.start(['index-pack', '--stdin', '--fix-thin']);
     let said = '';
     child.stderr.on('data', (d: Buffer) => (said += d.toString()));
     child.stdout.resume();
@@ -791,7 +793,7 @@ export class ProgramRepository implements Repository {
   }
 
   async unpack(packFile: string): Promise<void> {
-    // Its delta bases all in it (no thin packs): unpack-objects needs nothing else.
+    // Its delta bases all in it (a thin one's written into it as it was taken): unpack-objects needs nothing else.
     await this.git.run(['unpack-objects', '-q'], { input: await readFile(packFile) });
   }
 

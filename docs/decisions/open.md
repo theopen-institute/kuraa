@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-238 not decided and 358 left for later, in 267 records.
+238 not decided and 359 left for later, in 268 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 136
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 61
+- [Sync, history and backups](#sync-history-and-backups): 62
 - [Identity, keys and permissions](#identity-keys-and-permissions): 36
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
 - [Components and the core](#components-and-the-core): 67
@@ -1309,6 +1309,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - A copy with its history (a git bundle of the branch, no spaces): for someone who is to continue it elsewhere with its past.
 - A copy of part of it (a folder, a document with what it links to): a render's made from (0081) does the latter for a document's output.
 - Leaving anything of the workspace's own out (its settings, what it imported): the copy is what everyone in it has, said before it is saved.
+
+### [0724](0724-thin-packs.md) Thin packs: a changed file sent as its change
+
+*Later* ([Later](0724-thin-packs.md#later)):
+
+- Deltas against the same path in the first parent only.
 
 ## Identity, keys and permissions
 

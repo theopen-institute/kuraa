@@ -5758,6 +5758,25 @@ export declare class Repository {
    */
   createLightweightTag(name: string, target: GitObject, options?: CreateLightweightTagOptions | undefined | null): string
   /**
+   * Write a thin pack: the commits `want` reaches and `have` does not, with each file and tree they change made a
+   * delta of the version the receiver has (or one before it in the pack), where that is smaller. What a receiver
+   * that has every commit of `have` needs, and no more: its indexer takes the bases from its own objects.
+   *
+   * @category Repository/Methods
+   * @signature
+   * ```ts
+   * class Repository {
+   *   writeThinPack(want: string[], have: string[], path: string): number;
+   * }
+   * ```
+   *
+   * @param {string[]} want - Commits to send.
+   * @param {string[]} have - Commits the receiver has, with everything they reach.
+   * @param {string} path - Where to write the pack.
+   * @returns How many bytes the pack has.
+   */
+  writeThinPack(want: Array<string>, have: Array<string>, path: string): number
+  /**
    * Start a transaction to change several references at once.
    *
    * @category Repository/Methods

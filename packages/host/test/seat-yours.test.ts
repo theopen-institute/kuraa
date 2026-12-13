@@ -192,7 +192,7 @@ describe('a seat asks your computers for your workspaces (0467)', () => {
       });
 
       // Signed by a key no one vouched for.
-      await expect(peers.yours.ask(link, signedBy(crypto.keyPair()))).rejects.toThrow(/not confirmed with a key only you hold/);
+      await expect(peers.yours.ask(link, signedBy(crypto.keyPair()))).rejects.toThrow(/not confirmed with a key of yours/);
       // Signed by the seat's key, but for another device: not this one's to ask.
       const other = { ...signedBy(s.signing) };
       other.signature = crypto.sign(yoursAskMessage('ab'.repeat(32), { ...base, nonce: other.nonce }), s.signing.secretKey).toString('hex');

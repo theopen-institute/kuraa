@@ -15,7 +15,7 @@
 //   while this computer saves its battery or data (the hourly run is left for then); after a failure, again later.
 // - A link the workspace refused (used or revoked: LinkRefused), said to the server as it is next asked, which drops it
 //   and hands another (a few times at most); that link not tried again (0702, low).
-import { readAccount, serverInfo } from './serverAccount.js';
+import { accountServerInfo, readAccount } from './serverAccount.js';
 import { isHexKey } from './peers/shapes.js';
 import { LinkRefused } from './errors.js';
 import type { YourServer, YourServers } from './yourServers.js';
@@ -132,7 +132,7 @@ export class AccountServer {
       }
       return;
     }
-    const info = await serverInfo(account.server);
+    const info = await accountServerInfo(this.p.personFile, account);
     if (kept && kept.key !== info.key) await servers.notAccount(kept.key);
     // Where it listens for your app (0698: any server keeping accounts says it; 0697's, only one keeping their workspaces).
     const keeps = keepsAt(info.accounts);

@@ -162,6 +162,8 @@ export interface SettingsOptions {
   /** What it started with, flags and kept settings together: the fixed ones shown as they are. */
   applied: ServerSettings;
   web: boolean;
+  /** Its accounts have a recovery key (0709), given as it started: a passcode mailed restores an account. */
+  accountsRecovery?: boolean;
   released: boolean;
   /** Where a service starts it again: how it stops to be started again (saving everything first). */
   restart?: () => void;
@@ -211,6 +213,7 @@ export class ServerSettingsFile {
       accountsByInvitation: !!s.accountsByInvitation,
       accountsKeepWorkspaces: !!s.accountsKeepWorkspaces,
       accountsEmailPasskeys: !!s.accountsEmailPasskeys,
+      accountsRecovery: !!this.o.accountsRecovery,
       mailFrom: s.mailFrom ?? null,
       smtp: smtp ? { host: smtp.host, port: smtp.port, user: smtp.user, secure: smtp.secure, password: smtp.password } : null,
       seatBackups: s.seatBackups !== false,

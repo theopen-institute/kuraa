@@ -222,7 +222,7 @@ export class HubPerson {
 
   /**
    * Your signing keys now (0454: whom your settings key is sealed to): this computer's, and those your workspaces know
-   * your identity vouched for, but those revoked or cut, and those a server holds (a seat's). Null without your identity.
+   * your identity vouched for, a seat's too (0709), but those revoked or cut. Null without your identity.
    */
   async yourKeysNow(): Promise<Set<string> | null> {
     const given = this.p.peerOptions().person;
@@ -230,7 +230,6 @@ export class HubPerson {
     if (!p) return null;
     const seen = await this.keysSeen(p.id);
     const out = new Set([...(await this.knownKeys(p.id)), (await this.p.keys.signingKey()).publicKey.toString('hex')]);
-    for (const k of seen.keys) if (k.held) out.delete(k.key);
     for (const k of seen.cut) out.delete(k);
     for (const r of await this.p.keys.revokedKeys()) out.delete(r.key);
     return out;
@@ -253,8 +252,8 @@ export class HubPerson {
   }
 
   /**
-   * The signing keys known here to have been your identity's and to be yours no longer, or never yours to seal to
-   * (0660): held by a server (a seat's), cut, revoked. Empty where your identity is not here.
+   * The signing keys known here to have been your identity's and to be yours no longer (0660): cut, revoked. Empty where
+   * your identity is not here.
    */
   async yourKeysCut(): Promise<Set<string>> {
     const given = this.p.peerOptions().person;
@@ -262,7 +261,6 @@ export class HubPerson {
     if (!p) return new Set();
     const seen = await this.keysSeen(p.id);
     const out = new Set<string>(seen.cut);
-    for (const k of seen.keys) if (k.held) out.add(k.key);
     for (const r of await this.p.keys.revokedKeys()) out.add(r.key);
     return out;
   }

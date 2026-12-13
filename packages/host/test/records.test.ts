@@ -7,7 +7,6 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { Identity } from '../src/peers/identity.js';
-import { HELD_HERE } from '../src/peers/policyMaking.js';
 import { decodeLink } from '../src/peers/invite.js';
 import { heldMessage, judge, keyNameMessage, readRecord, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, witnessMessage, type Standing } from '../src/peers/records.js';
 import { createPerson, exportPerson, importPerson, readPerson, readRecoveryLine, recoverPerson, recoveryLine, recoverySaved, recoveryState, renamePerson } from '../src/peers/person.js';
@@ -748,18 +747,19 @@ describe('a device and its records', () => {
     expect((await id.policy()).rulesVersion).toBe(DEVICE_RULES - 1);
     // It marks itself (0174, as a seat does when it next runs): what it did before still counts, nothing after.
     await id.markHeld(oldSeat);
-    expect(await id.isHeld(hex(oldSeat))).toBe(true);
+    const held = async (k: { publicKey: Buffer }) => (await id.keysOf(me.id)).keys.find((x) => x.key === hex(k))?.held;
+    expect(await held(oldSeat)).toBe(true);
     expect((await id.policy()).role(before.id)).toBe('member');
     const after = identity();
-    await expect(id.makePolicy({ t: 'grant', group: 'workspace', who: after.id, role: 'member' }, oldSeat)).rejects.toThrow(HELD_HERE);
-    // Made anyway (a server's software changed), with the policy's heads: on record, counting for nothing.
+    // Made (no longer refused here, 0709), and made with the policy's heads: on record, counting for nothing.
+    expect((await id.policy()).applied).not.toContain(await id.makePolicy({ t: 'grant', group: 'workspace', who: after.id, role: 'member' }, oldSeat));
     const forced = await policyRecord(oldSeat, after.id).at();
     expect((await id.policy()).applied).not.toContain(forced);
     expect((await id.policy()).role(after.id)).toBeNull();
     // A new seat, approved from the app: marked in the vouch itself, changes nothing at all, and the mark cannot be taken off.
     const seat = crypto.keyPair();
     await id.vouch(ada, seat, { held: true });
-    expect(await id.isHeld(hex(seat))).toBe(true);
+    expect(await held(seat)).toBe(true);
     const marked = (await id.records()).find((r) => r.kind === 'vouch' && r.subject === hex(seat))!;
     expect(marked.held).toBe(true);
     const { held: _held, sig: _sig, ...unmarked } = marked;
@@ -767,7 +767,7 @@ describe('a device and its records', () => {
     // Only the identity's own signature (which the server does not have, for a seat approved from the app) vouches unmarked.
     const m = vouchMessage(hex(seat), me.id, 'Ada');
     expect(readRecord(signRecord({ ...unmarked, proof: sign(m, me.key), keyProof: sign(m, seat) }, bo))).not.toBeNull();
-    await expect(id.makePolicy({ t: 'grant', group: 'workspace', who: after.id, role: 'member' }, seat)).rejects.toThrow(HELD_HERE);
+    expect((await id.policy()).applied).not.toContain(await id.makePolicy({ t: 'grant', group: 'workspace', who: after.id, role: 'member' }, seat));
     expect((await id.policy()).applied).not.toContain(await policyRecord(seat, after.id).at());
     // A key's own mark is only its own: another key's signature over it is not one.
     expect(readRecord(signRecord({ kind: 'held', workspace: ws.id, subject: hex(myKey), keyProof: sign(heldMessage(hex(myKey)), seat), policyHeads: [] }, bo))).toBeNull();

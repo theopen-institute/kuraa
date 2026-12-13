@@ -25,7 +25,11 @@ export { compareVersions, isVersion } from './peers/versions.js';
 export { PROTOCOL } from './peers/link.js';
 /** A key pair kept in a file, made the first time (keys.ts): a server's own signing key (@kuraa-writer/server, 0099). */
 export { keptKey, writePrivate, type KeyPair } from './keys.js';
-export { boxKeys, keepBoxKeys, newBoxKeys, type BoxKeys } from './boxKey.js';
+export { boxKeys, keepBoxKeys, newBoxKeys, openSealedTo, sealTo, type BoxKeys } from './boxKey.js';
+/** A folder's own key store (0709): a server's seat, its keys sealed by its person's passkeys. */
+export { useFolderKeyStore } from './folderStores.js';
+export { moveCredentialsToStore } from './credentials.js';
+export { forgetHeld, signingPair, SIGNING, storedPair } from './storedKeys.js';
 export { SIGN_IN_WORDS, formatWords, parseWords, randomWords } from './peers/words.js';
 /** The built web client, served from a folder (0170: a server's sign-in page and its assets). */
 export { serveStaticFrom } from './http.js';
@@ -94,7 +98,7 @@ export { forSeat, youDir, type YouSource } from './youStore.js';
 export { lockForProcess, processAlive } from './processLock.js';
 export { endChildGroups } from './programs.js';
 // A seat's person's present key (0174, step 2): changes to the workspace signed in their browser.
-export { accountAskMessage, accountGivenMessage, accountGoneMessage, accountYouMessage, keyNameMessage, revokeKeyMessage, vouchMessage } from './peers/records.js';
+export { accountAskMessage, serverInfoMessage, accountGivenMessage, accountGoneMessage, accountYouMessage, keyNameMessage, revokeKeyMessage, vouchMessage } from './peers/records.js';
 // An identity's log, made, read and followed (0611: a server keeping identities makes them, and takes them in by a move).
 export { incept, moveBody, moveText, readEvent, resolve as resolveIdentity, rotate, vouchCounts, type KeyEvent, type UnsignedMove } from './peers/kel.js';
 export { backupKeyOf, backupNamed, backupOf, type BackupKeys } from './peers/backupKey.js';

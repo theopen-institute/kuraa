@@ -1,4 +1,4 @@
-// The invite links this device makes and the workspace's links' life (0050, 0066, 0099, 0112, 0121, 0174): making
+// The invite links this device makes and the workspace's links' life (0050, 0066, 0099, 0112, 0121): making
 // one (signed, with its grant and its own key), checking a link's grant, joining by one, revoking and unlinking (and
 // unlinking those that no longer let anyone in), saying who was let in by one, a link for one person used up, and the
 // topics of the links that still let people in. What a link carries, and its checks, are invite.ts's. Part of
@@ -46,12 +46,10 @@ export interface InvitingContext {
   revokedLinks(): Promise<string[]>;
   /** Keys revoked as lost or dropped (Identity.cutKeys): what they signed after their cutoff counts for nothing. */
   cutKeys(): Promise<Map<string, unknown>>;
-  isHeld(key: string): Promise<boolean>;
   makePolicy(op: PolicyOp, key: KeyPair): Promise<string>;
   decide(kind: RecordKind, subject: string, extra?: { name?: string; topic?: string; expires?: number }): Promise<MemberRecord>;
-  /** Said where a workspace with no genesis pinned is asked to change its policy; where a key a server holds is (identity.ts). */
+  /** Said where a workspace with no genesis pinned is asked to change its policy (identity.ts). */
   readonly noPolicy: string;
-  readonly heldHere: string;
 }
 
 export class Inviting {
@@ -106,8 +104,6 @@ export class Inviting {
       const group = grant.group ?? WORKSPACE;
       const role = grant.role ?? 'member';
       if (!isGroupName(group)) throw new Error('Not a group');
-      // A link a key a server holds granted (0174) would let no one in: not made.
-      if (policy.rulesVersion >= 14 && (await this.ctx.isHeld(grant.key.publicKey.toString('hex')))) throw new Error(this.ctx.heldHere);
       const who = (await this.ctx.who(await this.ctx.records())).personOf.get(grant.key.publicKey.toString('hex'))?.key ?? null;
       if (!policy.isAdmin(who, group)) throw new Error(group === WORKSPACE ? 'Only an admin of this workspace can invite people to it' : `Only an admin of ${group} can invite people to it`);
       if (group === WORKSPACE && role === 'admin' && !policy.mayAssignAdmins(who)) throw new Error('Only the workspace’s owner invites people as admins');
@@ -252,8 +248,6 @@ export class Inviting {
    */
   async unlinkStale(key: KeyPair, now = Date.now()): Promise<void> {
     if (!(await this.ctx.workspace()) || !(await this.ctx.pin()) || !(await this.ctx.policy()).founded) return;
-    // Not by a key a server holds (0174): it would ask its person to confirm what they never asked for.
-    if ((await this.ctx.policy()).rulesVersion >= 14 && (await this.ctx.isHeld(key.publicKey.toString('hex')))) return;
     const records = await this.ctx.records();
     const self = (await this.ctx.deviceKey()).publicKey.toString('hex');
     const used = new Set(records.filter((r) => r.kind === 'revoke-link' && r.name === 'used').map((r) => r.subject));

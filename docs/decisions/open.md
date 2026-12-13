@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-242 not decided and 346 left for later, in 261 records.
+242 not decided and 348 left for later, in 262 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 61
-- [Identity, keys and permissions](#identity-keys-and-permissions): 30
+- [Identity, keys and permissions](#identity-keys-and-permissions): 32
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 39
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 28
@@ -1417,6 +1417,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Folders on a phone named by the app (the log, the bench, a signed-out person's workspaces out of the Files app's sight) stay where they are: they are the app's, not a person's.
 - An older Kuraa, started after the move, finds the people where this one put them (0402's list), and the first person listed with an empty folder beside them, which it does not let go of.
+
+### [0709](0709-a-servers-keys-open-only-while-you-are-there.md) A server's keys open only while you are there
+
+*Later* ([Later](0709-a-servers-keys-open-only-while-you-are-there.md#later)):
+
+- An ask from a device of yours opening its seat, and work run to its end (0073's item 7).
+- Setting up accounts from the app asking for the server's recovery key, rather than saying it is missing.
 
 ## Hosts, hubs and servers
 

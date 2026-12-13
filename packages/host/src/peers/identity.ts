@@ -36,7 +36,7 @@ import type { InviteLink, IssuedLink, LinkHints } from './invite.js';
 import { SECRET_KINDS, WorkspaceSecret } from './workspaceSecret.js';
 import { Remotes } from './remotes.js';
 import { CHANGES_WHO, POLICY_KINDS, RecordIntake } from './intake.js';
-import { HELD_HERE, NO_POLICY, PolicyMaking } from './policyMaking.js';
+import { NO_POLICY, PolicyMaking } from './policyMaking.js';
 import { KeyRecords } from './keyRecords.js';
 
 
@@ -87,11 +87,9 @@ export class Identity {
       devices: () => this.devices(),
       revokedLinks: () => this.revokedLinks(),
       cutKeys: () => this.cutKeys(),
-      isHeld: (key) => this.isHeld(key),
       makePolicy: (op, key) => this.makePolicy(op, key),
       decide: (kind, subject, extra) => this.decide(kind, subject, extra),
       noPolicy: NO_POLICY,
-      heldHere: HELD_HERE,
     });
     this.secret = new WorkspaceSecret({
       serial: this.serial,
@@ -148,7 +146,6 @@ export class Identity {
       policy: (list) => this.policy(list),
       who: (list) => this.who(list),
       devicesStated: (signer, list) => this.devicesStated(signer, list),
-      isHeld: (key) => this.isHeld(key),
       decide: (kind, subject, extra) => this.decide(kind, subject, extra),
     });
     this.keyRecords = new KeyRecords({
@@ -472,11 +469,6 @@ export class Identity {
   }
 
   private whoMemo: { key: string; value: Who } | null = null;
-
-  /** Whether a signing key is held by a server (0174), as the records say: it changes nothing about the workspace. */
-  async isHeld(key: string): Promise<boolean> {
-    return (await this.who(await this.records())).held.has(key);
-  }
 
   /** Say, in this workspace, that this device's signing key is held by a server (0174: keyRecords.ts). */
   markHeld(key: KeyPair): Promise<void> {

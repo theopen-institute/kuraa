@@ -185,8 +185,8 @@ export const claimsMessage = (workspace: string, lost: string, person: string) =
 export const foundedMessage = (workspace: string, genesis: string, owner: string, places: [string, string, string][]) => Buffer.from(signedText('kuraa-founded', workspace, genesis, owner, JSON.stringify(places)));
 /** What a signing key signs to say it is held by a server (0174): it changes nothing about the workspace from then on. */
 export const heldMessage = (key: string) => Buffer.from(signedText('kuraa-held', key));
-/** What a device signs to hand the server keeping its person's identity their settings' workspace (0611); `you` as JSON. */
-export const accountYouMessage = (server: string, email: string, you: string) => Buffer.from(accountYouText(server, email, hashing('sha256').update(you).digest('hex')));
+/** What a device signs to hand the server keeping its person's identity their settings' workspace (0611); `you` as JSON, `at` when (0709). */
+export const accountYouMessage = (server: string, email: string, you: string, at: number) => Buffer.from(accountYouText(server, email, hashing('sha256').update(you).digest('hex'), at));
 /** What the identity signs to tell the server keeping it that a device of theirs was removed (0611). */
 export const accountGoneMessage = (server: string, person: string, key: string) => Buffer.from(accountGoneText(server, person, key));
 /**
@@ -194,6 +194,11 @@ export const accountGoneMessage = (server: string, person: string, key: string) 
  * names it (`passkeys`, listed; `passkey-link`, a link to add one), so a signed ask is good for that alone.
  */
 export const accountAskMessage = (server: string, email: string, what: string, at: number) => Buffer.from(signedText('kuraa-account-ask', server, email, what, at));
+/**
+ * What a server signs of its sign-in page's word for it (0709, `/auth/api/info`): its origin, its key and where it
+ * listens, so that no page names a key it does not hold, or where another server listens, as its own.
+ */
+export const serverInfoMessage = (origin: string, key: string, at: string) => Buffer.from(signedText('kuraa-server-info', origin, key, at));
 /** What a device of a person's signs to ask the server keeping their identity which workspaces it gives them (0698). */
 export const accountGivenMessage = (server: string, email: string, at: number) => Buffer.from(accountGivenText(server, email, at));
 /** What a person's identity signs to say a signing key is no longer theirs. */

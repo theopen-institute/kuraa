@@ -418,6 +418,7 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
             <input v-model="form.accountsKeepWorkspaces" type="checkbox" :disabled="locked('accountsKeepWorkspaces')" data-testid="your-server-setting-keep-workspaces">
             {{ T.keepWorkspaces }}
           </label>
+          <p v-if="form.accounts && settings.accountsRecovery === false" class="muted components-note" data-testid="your-server-no-recovery">{{ T.noRecoveryKey }}</p>
           <label v-if="settings.accountsEmailPasskeys !== undefined" class="check" :title="T.emailPasskeysAbout">
             <input v-model="form.accountsEmailPasskeys" type="checkbox" :disabled="locked('accountsEmailPasskeys')" data-testid="your-server-setting-email-passkeys">
             {{ T.emailPasskeys }}

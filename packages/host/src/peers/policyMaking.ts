@@ -1,20 +1,18 @@
-// The policy's operations made here (0066, 0070, 0072, 0078, 0099, 0121, 0138, 0174): an operation signed with this
-// person's key after all this device knows of (none where a server holds that key, 0174), an admin's change refused here first if this person may not make it, a clash's loser made again, spaces
-// made and given their audience, a new workspace's genesis, a computer's key dropped, and the rules this build knows
-// adopted. How the policy judges each is policy.ts's. Part of Identity (identity.ts), which it reaches through
-// PolicyMakingContext.
+// The policy's operations made here (0066, 0070, 0072, 0078, 0099, 0121, 0138): an operation signed with this person's
+// key after all this device knows of, an admin's change refused here first if this person may not make it, a clash's
+// loser made again, spaces made and given their audience, a new workspace's genesis, a computer's key dropped, and the
+// rules this build knows adopted. How the policy judges each is policy.ts's. Part of Identity (identity.ts), which it
+// reaches through PolicyMakingContext.
 import { randomBytes } from '../crypto.js';
 import type { MemberRecord, RecordKind } from './records.js';
 import { DEVICE_RULES, KNOWN_RULES, WORKSPACE, type Policy, type Role } from './policy.js';
-import { CHANGES_WORKSPACE, spaceIdFor, makeOp, type PolicyOp } from './policyOps.js';
+import { spaceIdFor, makeOp, type PolicyOp } from './policyOps.js';
 import type { KeyPair } from '../keys.js';
 import type { WorkspaceIdentity } from './config.js';
 import type { Who } from './who.js';
 
 /** This computer's key dropped here (0072): nothing it signs counts in this workspace (0138). */
 export const BLOCKED_HERE = 'This computer is blocked in this workspace (its key was removed for good), so nothing it does counts here';
-/** Said where a key a server holds (0174) is asked to change the workspace itself. */
-export const HELD_HERE = 'A server keeps the key that signs for you here, so it cannot change who is in the workspace, their roles, who reads what, or its owner. Do this in the Kuraa app.';
 
 /** Said where a workspace with no genesis pinned is asked to change its policy. */
 export const NO_POLICY = 'This workspace has no policy yet';
@@ -29,7 +27,6 @@ export interface PolicyMakingContext {
   who(list: MemberRecord[]): Promise<Who>;
   /** Whether every device in has its person's statement for it as a device (0702: Identity.devicesStated). */
   devicesStated(signer: string, list: MemberRecord[]): Promise<boolean>;
-  isHeld(key: string): Promise<boolean>;
   decide(kind: RecordKind, subject: string, extra?: { op?: PolicyOp; parents?: string[]; signer?: string; proof?: string }): Promise<MemberRecord>;
 }
 
@@ -44,8 +41,6 @@ export class PolicyMaking {
     // Signed by a key dropped here (this computer blocked, 0072), an operation counts for nothing: not made (0138).
     if (policy?.dropped.has(key.publicKey.toString('hex'))) throw new Error(BLOCKED_HERE);
     const parents = policy?.heads ?? [];
-    // Signed by a key a server holds (0174), a change to the workspace itself would count for nothing: not made.
-    if (policy && policy.rulesVersion >= 14 && CHANGES_WORKSPACE.has(op.t) && (await this.ctx.isHeld(key.publicKey.toString('hex')))) throw new Error(HELD_HERE);
     const e = makeOp(ws.id, op, parents, key);
     await this.ctx.decide('policy', e.id, { op: e.op, parents: e.parents, signer: e.signer, proof: e.proof });
     return e.id;

@@ -20,7 +20,7 @@ export function serverOrigin(address: string): string {
 }
 
 /** What a server's sign-in page says of it (`/auth/api/info`): its name, its key, and where it listens. */
-export async function serverAt(address: string): Promise<ServerLine> {
+export async function serverAt(address: string, known?: string): Promise<ServerLine> {
   const origin = serverOrigin(address);
   let r: Response;
   try {
@@ -28,9 +28,12 @@ export async function serverAt(address: string): Promise<ServerLine> {
   } catch (e) {
     throw new HttpError(502, `${origin} did not answer: ${(e as Error).message}`);
   }
-  const info = (await r.json().catch(() => ({}))) as { name?: unknown; key?: unknown; at?: unknown };
+  const info = (await r.json().catch(() => ({}))) as { name?: unknown; key?: unknown; at?: unknown; proof?: unknown };
   if (!r.ok || !isHexKey(info.key)) throw new HttpError(502, `${origin} is not a Kuraa server’s sign-in page`);
   if (!isHexKey(info.at)) throw new HttpError(409, `${origin} is older than this app and cannot be made one of your devices: update it`);
+  // Its key and where it listens proven by it (0709), and the one known for it where it keeps your identity.
+  const { provenKey } = await import('./serverAccount.js');
+  provenKey(origin, info, known);
   const name = typeof info.name === 'string' && info.name.trim() ? info.name.trim().slice(0, 200) : new URL(origin).hostname;
   return { name, key: info.key, at: info.at };
 }

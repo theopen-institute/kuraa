@@ -238,9 +238,9 @@ export class HubYours {
 
   /**
    * A seat of yours asking this computer for your workspaces (0467). Answered only where the asking device is yours, the
-   * ask is signed for that device, lately, by a key your identity vouched for and no server holds (a seat that is your
-   * device, 0702), and not answered before: so a server cannot ask in your name. Its answer: the names
-   * (list), or one workspace's entry; why not, thrown.
+   * ask is signed for that device, lately, by a key your identity vouched for (a seat that is your device, 0702), and
+   * not answered before. A key a server keeps for a seat of yours is yours here like any other (0709). Its answer: the
+   * names (list), or one workspace's entry; why not, thrown.
    */
   async answerSeat(asker: string, ask: YoursAsk): Promise<unknown> {
     const identity = this.p.you()?.peers()?.node.identity;
@@ -249,7 +249,7 @@ export class HubYours {
     const yours = this.p.yours();
     if (!identity || !me || !yours) throw new Error('this computer does not keep your list of workspaces');
     if ((await identity.personOf(asker))?.key !== me.id) throw new Error('the asking device is not one of yours');
-    if ((await identity.personOf(ask.key))?.key !== me.id || (await identity.isHeld(ask.key))) throw new Error('it was not confirmed with a key only you hold');
+    if ((await identity.personOf(ask.key))?.key !== me.id) throw new Error('it was not confirmed with a key of yours');
     const now = Date.now();
     if (Math.abs(now - ask.at) > SEAT_ASK_MS) throw new Error('it was asked too long ago: ask again');
     if (!hcrypto.verify(yoursAskMessage(asker, ask), Buffer.from(ask.signature, 'hex'), Buffer.from(ask.key, 'hex'))) throw new Error('its signature is not that key’s');

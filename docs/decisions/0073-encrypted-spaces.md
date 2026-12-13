@@ -4,6 +4,10 @@ area: people
 ---
 # 0073 · Sealed spaces: kept and passed on by devices that cannot read them (proposed)
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0709](0709-a-servers-keys-open-only-while-you-are-there.md).
+<!-- /made -->
+
 **Status: proposed; amended 2026-12-13 after [0702](0702-one-holder-and-devices.md), its questions decided by the
 owner the same day (*Decided*): sealing universal, not a workspace's option. Nothing here is built.** It adds to
 [0066](0066-permissions-without-a-centre.md) (spaces) and [0072](0072-ranks-devices-and-changes-not-kept.md). Once

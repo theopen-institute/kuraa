@@ -222,7 +222,14 @@ workspaces, holding only what they may read. There is no open sign-up and no pas
   account, a passkey made by a passcode to its address).
 
 The server keeps a key that signs as each person signed in to it, a device of theirs, so whoever runs it could make
-changes in their name; anyone may remove it from their devices in Settings › You, as a lost laptop is.
+changes in their name **while they are signed in there**; anyone may remove it from their devices in Settings › You, as
+a lost laptop is. While they are away it cannot ([0709](../decisions/0709-a-servers-keys-open-only-while-you-are-there.md)):
+the seat's keys and credentials are sealed by their passkeys, each passkey's PRF (a secret only it gives) unlocking
+them, and the cookie of each session signed in by one; the seat starts only as they use it, and stopped, nothing of it
+is open on the server. So a passkey must be one that gives a PRF: one kept by a recent Safari, Chrome, Edge or
+Firefox, by a phone, or by a password manager that supports it; another is refused, and a seat from before is sealed
+by the first such passkey that signs in or is added (its other sessions are signed out). There is no way back in by
+mail: someone who has lost every passkey makes the server one of their devices again, from a device of theirs.
 
 What your computers keep sealed in your settings is never opened in a browser on a server, as the server could then
 read it too: your servers' pairings, the credentials your computers share, and which workspaces you are in
@@ -281,18 +288,37 @@ which only that app can use; nobody is to be given that code.
 Passkeys are listed in Settings › You (*Passkeys*, under the server keeping your identity), where one is removed
 (never the last), and another added by **Add a passkey…**, which opens the server's page with a link good once, for a
 few minutes: a passkey is added only from a device of yours ([0702](../decisions/0702-one-holder-and-devices.md)). A
-passcode to the address adds one only where its person chose that there (*A code mailed to … can add a passkey*), or
+passcode to the address adds one only where its person chose that there (*A code mailed to … can add a passkey*: on
+at first where the server keeps a recovery key, below, off at first where it does not), or
 the server's admins chose it for every account (*A code mailed to an account's address adds a passkey* in Accounts,
 or `--accounts-email-passkeys`): whoever reads that mail can then act as them. Passcodes and the page's codes are six digits; a passcode
 works for ten minutes and five tries, and after ten wrong passcodes in a day an address gets none until the next day
-(its passkey still signs in). A server mails at most ten passcodes an hour to those asking from one network address,
+(its passkey still signs in). An app's ask approved on the page says when and from what network address it came, and warns where that is not the
+network the page is on: an ask someone else sent you, for you to approve as yours, comes from theirs. A server mails at most ten passcodes an hour to those asking from one network address,
 and a thousand an hour in all. A recovery key is never made by the server: a page that makes none cannot make an
 account, and one a server kept for an account made before 0702 is dropped as the server next reads its accounts (it
 says so in its log once): the recovery key is its person's alone. The identity keys the server keeps for its accounts
-are sealed in
-`accounts.json` by a key kept apart from the data folder (`~/.config/kuraa-server/accounts-….key`, made with the first
-account, or where `--accounts-key-file` says), so a copy of the data folder alone acts as no one; back that key up
-apart from the data, as without it the accounts open nowhere. Nothing changes for a server without `--accounts`.
+are sealed by their passkeys ([0709](../decisions/0709-a-servers-keys-open-only-while-you-are-there.md)): each account's
+key is in a vault of its own, opened by a passkey's PRF as it approves something, or by a device of the person's that
+asks for a passkey link, and by **the server's recovery key** where it has one. An account kept from before is sealed
+by the next passkey it is used with; until then its key is sealed in `accounts.json` by a key kept apart from the data
+folder (`~/.config/kuraa-server/accounts-….key`, or where `--accounts-key-file` says). Nothing changes for a server
+without `--accounts`.
+
+**The server's recovery key: email restores everything.** With one, a passcode mailed to an account's address that
+adds a passkey opens the account's vault by the server's copy, so someone who lost every passkey is back with their
+address alone, and a passkey that gives no PRF is accepted too (it opens by that copy). Without one, a passkey added by
+mail only signs in (the page says so: it opens the identity once a passkey they had, or a device of theirs, adds it
+again), every passkey must give a PRF, and the server says so in its log and in the app's server settings. It is not
+the identity's recovery key, which never goes on a server. **The cost:** the server, whoever runs it, and whoever reads
+the account's mail can open an account's key; a copy of the disk or a backup alone cannot, as long as the recovery key
+is kept outside both. Whoever runs the server sets up:
+
+- **where the key lives:** `KURAA_ACCOUNTS_RECOVERY_KEY` (64 hex digits) from a secret store, or a file outside the data
+  folder given by `--accounts-recovery-key-file` (or `KURAA_ACCOUNTS_RECOVERY_KEY_FILE`): the server refuses one inside
+  it. `kuraa-host server accounts new-recovery-key <file>` makes one;
+- **that backups leave it out:** a backup holding both the data folder and the key opens every account. Keep a copy of
+  the key apart; lost, accounts open by their passkeys alone.
 
 ```sh
 KURAA_SMTP='smtp://kuraa%40example.org:app-password@mail.example.org:587' \
@@ -351,8 +377,9 @@ limits are the server's own: **Workspaces kept for each person** and **Room for 
 workspaces each person hands it as theirs (Keep the workspaces of people with accounts, above); past either, it takes no
 more of theirs, and keeps syncing those it has. Admins see these; only the owner changes them.
 
-**Whoever runs the server can act as the people whose identities it keeps**, and so can anyone who breaks into it or
-reads their mail: each person is told so as they choose an account. Accounts are kept in `accounts.json` in the
+**Whoever runs the server can act as the people whose identities it keeps**, while they use it, and with a recovery key
+at any time, as can anyone who breaks into it or, with a recovery key, reads their mail: each person is told so as they
+choose an account. Accounts are kept in `accounts.json` in the
 server's folder, with the identities' keys and the accounts' passkeys (their public halves), readable only by the
 server's user: back it up with the server's keys, and keep it as safe.
 
@@ -364,8 +391,17 @@ A person can move their identity between the two ways at any time, from Settings
 an account (*Move your identity to a server account…*), their recovery key staying theirs; or back to a device of
 theirs (*Keep your identity on this device instead…*): the device makes the key to keep it, and the server signs its
 half of the move to it, so no key ever leaves it and nothing it kept is any use after; the account is deleted then. The keys kept as theirs are those
-the device knows to be theirs, never a list the server gives ([0702](../decisions/0702-one-holder-and-devices.md)). Someone who would rather not trust a server with their identity keeps it
-on a device of their own: there are no vaults ([0643](../decisions/0643-passkeys-not-passwords.md) undid 0620's).
+the device knows to be theirs, never a list the server gives ([0702](../decisions/0702-one-holder-and-devices.md)).
+Moving your identity off the server ends the server's hold on it from then on: the server deletes what it kept (the
+locked identity key, every passkey's and device's copy, the copy by its recovery key, and anything it held open for an
+approval), and the key it held no longer signs for you
+([0709](../decisions/0709-a-servers-keys-open-only-while-you-are-there.md)). Backups made before the move still hold the
+old, locked copies; they open only with the server's recovery key, so keep that key out of backups, and let old backups
+expire. The server made your device stays yours if the move keeps it among your devices; if not, the server removes it within a
+minute. Someone who would rather not trust a server with their identity keeps it
+on a device of their own: there are no password vaults ([0643](../decisions/0643-passkeys-not-passwords.md) undid
+0620's); the passkeys' vaults of [0709](../decisions/0709-a-servers-keys-open-only-while-you-are-there.md) keep the key
+closed while they are away.
 
 ### Pages published
 

@@ -39,7 +39,7 @@ function setChanges(p: PeopleInfo['people'][number], may: boolean) {
     <h3>{{ S.rules.changers }}<HelpTip :text="S.rules.changersAbout" :about="S.rules.changers" /></h3>
     <p v-if="state === 'set'" class="menu-facts" data-testid="changers-set">{{ S.rules.changersSet }}</p>
     <template v-else>
-      <div v-if="people.admin && !people.held" class="segmented" role="group" :aria-label="S.rules.changers">
+      <div v-if="people.admin" class="segmented" role="group" :aria-label="S.rules.changers">
         <button type="button" :class="{ active: state === 'everyone' }" :aria-pressed="state === 'everyone'" :disabled="busy" data-testid="changers-everyone" @click="choose('everyone')">{{ S.rules.everyone }}</button>
         <button type="button" :class="{ active: state === 'chosen' }" :aria-pressed="state === 'chosen'" :disabled="busy" data-testid="changers-chosen" @click="choose('chosen')">{{ S.rules.chosen }}</button>
       </div>
@@ -52,7 +52,7 @@ function setChanges(p: PeopleInfo['people'][number], may: boolean) {
               <input
                 type="checkbox"
                 :checked="!!p.changes"
-                :disabled="busy || !people.admin || !!people.held || isAdmin(p)"
+                :disabled="busy || !people.admin || isAdmin(p)"
                 :data-testid="`changes:${p.name ?? p.id}`"
                 @change="setChanges(p, ($event.target as HTMLInputElement).checked)"
               >

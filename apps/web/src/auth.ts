@@ -4,7 +4,8 @@
 // is proved, and approving what the Kuraa app asks to do as them. And, signed in (/auth/account), their passkeys, and
 // signing out. Plain DOM: this page is small, and runs before the app.
 import './auth.css';
-import { browserSupportsWebAuthn, startAuthentication, startRegistration, type PublicKeyCredentialCreationOptionsJSON, type PublicKeyCredentialRequestOptionsJSON, type RegistrationResponseJSON } from '@simplewebauthn/browser';
+import { browserSupportsWebAuthn, startAuthentication, startRegistration, type AuthenticationResponseJSON, type PublicKeyCredentialCreationOptionsJSON, type PublicKeyCredentialRequestOptionsJSON, type RegistrationResponseJSON } from '@simplewebauthn/browser';
+import { prfOf, prfOfMade, withPrf } from './prf.js';
 import { backupOf, newRecoveryKey, recoveryLine, type RecoveryKey } from './recoveryKey.js';
 import { forgetSignedOut, forgetUnscoped } from './signout.js';
 
@@ -57,10 +58,25 @@ function passkeyProblem(e: unknown): string {
   return browser ? `${said}. The browser said: ${browser}` : said;
 }
 
-/** Make a passkey, by the server's options. */
-function createPasskey(options: PublicKeyCredentialCreationOptionsJSON): Promise<RegistrationResponseJSON> {
-  return startRegistration({ optionsJSON: options });
+/** Make a passkey, by the server's options: with its PRF (0709), where the server asks for it and the passkey gives one. */
+async function createPasskey(options: PublicKeyCredentialCreationOptionsJSON): Promise<RegistrationResponseJSON & { prf?: string }> {
+  const response = await startRegistration({ optionsJSON: withPrf(options) });
+  const prf = await prfOfMade(options, response);
+  return Object.assign(response, prf ? { prf } : {});
 }
+
+/** Use a passkey, by the server's options: with its PRF (0709), where the server asks for it. */
+async function usePasskey(options: PublicKeyCredentialRequestOptionsJSON): Promise<{ response: AuthenticationResponseJSON; prf?: string }> {
+  const response = await startAuthentication({ optionsJSON: withPrf(options) });
+  const prf = prfOf(response);
+  return { response, ...(prf ? { prf } : {}) };
+}
+
+/** A passkey made, as sent: the browser's answer, and its PRF apart. */
+const made = (r: RegistrationResponseJSON & { prf?: string }) => {
+  const { prf, ...response } = r;
+  return { response, ...(prf ? { prf } : {}) };
+};
 
 /**
  * A passkey just made, given to the server by `finish`: where the server refuses it, the authenticator is told the
@@ -103,8 +119,10 @@ function start(): void {
   const signIn = button('Sign in with a passkey', () => undefined, { primary: true, testid: 'auth-passkey' });
   signIn.onclick = busy(signIn, err, async () => {
     const { ask, options } = await call<{ ask: string; options: PublicKeyCredentialRequestOptionsJSON }>('/signin', {});
-    const response = await startAuthentication({ optionsJSON: options });
-    await call('/signin/finish', { ask, response, shared });
+    const used = await usePasskey(options);
+    const r = await call<{ unsealed?: boolean }>('/signin/finish', { ask, ...used, shared });
+    // A place here from before 0709, its keys not yet sealed by a passkey (this one gives no PRF): asked to add one.
+    if (r.unsealed && !shared) return account('Your keys on this server are not protected by a passkey yet: add a passkey (kept by a recent browser, your phone or a password manager) to protect them.');
     intoApp();
   });
   const sharedBox = el('input', { type: 'checkbox', id: 'shared', checked: shared, dataset: { testid: 'auth-shared' } });
@@ -145,6 +163,10 @@ interface AskShown {
   /** For an act (0702): what the server signs, named here as your passkey approves it, and nothing else. */
   act?: { kind: 'revoke'; key: string; name: string | null; lost: boolean } | { kind: 'vouch'; key: string; name: string } | { kind: 'name'; name: string; key: string }
     | { kind: 'passkey-remove'; id: string; label: string } | { kind: 'email-passkeys'; on: boolean };
+  /** When and from what address it was asked (0709), and whether from this page's network. */
+  made?: number;
+  from?: string;
+  sameNetwork?: boolean;
 }
 
 /** An app's ask approved: its code, and the identity asking where it named one (so the link opens that person's window). */
@@ -159,15 +181,15 @@ const shownCode = (code: string) => `${code.slice(0, 3)} ${code.slice(3)}`;
 /** An account's passkey used: `app`, an app's ask approved by it; `pair`, this browser signed in by it. */
 async function accountPasskeyUsed<T>(extra: { app?: string; browser?: true; shared?: boolean }): Promise<T> {
   const { challenge, options } = await accountCall<{ challenge: string; options: PublicKeyCredentialRequestOptionsJSON }>('/passkey/use', extra.app ? { ask: extra.app } : {});
-  const response = await startAuthentication({ optionsJSON: options });
-  return accountCall<T>('/passkey/used', { challenge, response, ...extra });
+  const used = await usePasskey(options);
+  return accountCall<T>('/passkey/used', { challenge, ...used, ...extra });
 }
 
 /** An account's passkey made by an address proved: a new account (with its name), a passkey lost, or a move here. */
 async function accountPasskeyMade<T>(proof: string, name: string | null, extra: { app?: string; browser?: true; recovery?: string; backup?: string }): Promise<T> {
   const { challenge, options } = await accountCall<{ challenge: string; options: PublicKeyCredentialCreationOptionsJSON }>('/passkey/new', { proof });
   const response = await createPasskey(options);
-  return keptOrForgotten(options, response, () => accountCall<T>('/passkey/made', { challenge, response, proof, ...(name ? { name } : {}), ...extra }));
+  return keptOrForgotten(options, response, () => accountCall<T>('/passkey/made', { challenge, ...made(response), proof, ...(name ? { name } : {}), ...extra }));
 }
 
 /**
@@ -263,10 +285,12 @@ function passkeyByLink(proof: string): void {
   const err = errorLine();
   const make = button('Make a passkey on this device', () => undefined, { primary: true, testid: 'auth-link-passkey' });
   make.onclick = busy(make, err, async () => {
-    const r = await accountPasskeyMade<{ name: string; email: string }>(proof, null, {});
+    const r = await accountPasskeyMade<{ name: string; email: string; locked?: boolean }>(proof, null, {});
     show(
       el('h1', { textContent: 'Passkey added' }),
       el('p', { className: 'muted', textContent: `It signs in to your account on ${server.name} (${r.email}) from now on. You can close this page.` }),
+      // Added by mail on a server that keeps no copy to open your identity by (0709): it signs in, and opens nothing.
+      r.locked ? el('p', { className: 'muted', textContent: 'It cannot unlock your identity here, as it was added by mail: to approve what Kuraa does as you, use a passkey you had, or add one from a device of yours.' }) : null,
     );
   });
   show(
@@ -289,7 +313,7 @@ function deviceLink(): void {
   make.onclick = busy(make, err, async () => {
     const { ask, options } = await call<{ ask: string; options: PublicKeyCredentialCreationOptionsJSON; name: string }>('/device', { token });
     const response = await createPasskey(options);
-    await keptOrForgotten(options, response, () => call('/device/finish', { ask, response }));
+    await keptOrForgotten(options, response, () => call('/device/finish', { ask, ...made(response) }));
     intoApp();
   });
   show(
@@ -320,6 +344,9 @@ async function approveApp(): Promise<void> {
   const head = [
     el('h1', { textContent: 'Approve Kuraa' }),
     el('p', {}, 'Kuraa on ', el('strong', { textContent: asked.device || 'a device' }), ` asks to ${asked.act ? actSaid(asked.act) : ASKED_FOR[asked.for]} on ${server.name}.`),
+    // Where and when (0709): an ask someone else sent you, for you to approve as if it were yours, comes from their network.
+    asked.from ? el('p', { className: 'muted', dataset: { testid: 'auth-app-from' }, textContent: `Asked ${asked.made ? `at ${new Date(asked.made).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} ` : ''}from ${asked.from}${asked.sameNetwork ? ', the network this browser is on.' : '.'}` }) : null,
+    asked.from && !asked.sameNetwork ? el('p', { className: 'error', role: 'alert', dataset: { testid: 'auth-app-elsewhere' }, textContent: 'This was asked from another network than the one this browser is on. If you did not just ask for it yourself, in Kuraa, on a device you have with you, do not approve it: someone may be trying to act as you.' }) : null,
     el('p', { className: 'muted', textContent: 'Approve it only if you asked for this just now, in Kuraa on this device. Never give the code it shows to anyone: whoever asks you for it is not Kuraa.' }),
   ];
   // A move here is approved by the address the account will have: proved by a passcode, then its passkey made.
@@ -519,7 +546,7 @@ function saveRecoveryKey(name: string, key: RecoveryKey, events: unknown[], head
 
 // --- Signed in: your sign-in here ------------------------------------------
 
-interface Me { name: string; passkeys: { id: string; label: string; created: number; lastUsed: number | null }[]; sessions: number; server: string; seat: string; shared: boolean; confirmed: boolean }
+interface Me { name: string; passkeys: { id: string; label: string; created: number; lastUsed: number | null; opens?: boolean }[]; sessions: number; server: string; seat: string; shared: boolean; confirmed: boolean }
 
 async function account(note = ''): Promise<void> {
   const me = await call<Me>('/me');
@@ -537,8 +564,8 @@ async function account(note = ''): Promise<void> {
   const confirm = button('Confirm it’s you', () => undefined, { testid: 'auth-confirm' });
   confirm.onclick = busy(confirm, err, async () => {
     const { ask, options } = await call<{ ask: string; options: PublicKeyCredentialRequestOptionsJSON }>('/confirm', {});
-    const response = await startAuthentication({ optionsJSON: options });
-    await call('/confirm/finish', { ask, response });
+    const used = await usePasskey(options);
+    await call('/confirm/finish', { ask, ...used });
     await account();
   });
   const add = button('Add a passkey', () => undefined, { testid: 'auth-add-passkey' });
@@ -546,7 +573,7 @@ async function account(note = ''): Promise<void> {
     const asked = await call<{ ask: string; options: PublicKeyCredentialCreationOptionsJSON }>('/passkeys', {}).catch(unconfirmed);
     if (!asked) return;
     const response = await createPasskey(asked.options);
-    await keptOrForgotten(asked.options, response, () => call('/passkeys/finish', { ask: asked.ask, response }));
+    await keptOrForgotten(asked.options, response, () => call('/passkeys/finish', { ask: asked.ask, ...made(response) }));
     await account();
   });
   // What was kept in this browser for them goes too (0173).
@@ -558,7 +585,7 @@ async function account(note = ''): Promise<void> {
     el('p', { className: 'muted', textContent: `Signed in to ${me.server}${me.sessions > 1 ? `, in ${me.sessions} places` : ''}.` }),
     el('h2', { textContent: 'Passkeys' }),
     el('ul', { className: 'list' }, ...me.passkeys.map((p) => el('li', {},
-      el('span', {}, p.label, el('br'), el('span', { className: 'muted', textContent: `Made ${day(p.created)}, last used ${day(p.lastUsed)}` })),
+      el('span', {}, p.label, el('br'), el('span', { className: 'muted', textContent: `Made ${day(p.created)}, last used ${day(p.lastUsed)}${p.opens === false ? '. It cannot open your keys here: sign in with another' : ''}` })),
       open && me.passkeys.length > 1 ? button('Remove', () => void call(`/passkeys/${encodeURIComponent(p.id)}`, undefined, 'DELETE').then(() => account(), unconfirmed).catch((e: Error) => { err.textContent = e.message; })) : null,
     ))),
     // Not on a shared computer, where the next person at it could add theirs: the server refuses it there too.

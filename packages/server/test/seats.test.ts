@@ -113,6 +113,34 @@ describe('a seat’s passkeys and sessions, kept (0613 2H)', () => {
   });
 });
 
+describe('a seat no longer its person’s', () => {
+  it('is removed, its sessions with it, once their identity no longer keeps its key (0709: a move that left it out)', async () => {
+    const data = mkdtempSync(join(tmpdir(), 'kuraa-seats-'));
+    dirs.push(data);
+    mkdirSync(join(data, 'seats', ID), { recursive: true });
+    writeFileSync(join(data, 'seats', 'index.json'), JSON.stringify([{ id: ID, person: 'p', name: 'Cy', kind: 'vouched', created: Date.now() }]));
+    const key = 'ab'.repeat(32);
+    writeFileSync(join(data, 'seats', ID, 'signing.json'), JSON.stringify({ publicKey: key }));
+    const leftOut = new Set<string>();
+    const server = { keyDropped: async () => false, keyRevoked: async () => false, keyLeftOut: async (person: string, k: string) => leftOut.has(`${person} ${k}`) };
+    const s = new Seats({ data, server: server as never, name: 'Test server', peers: {} });
+    await s.start();
+    open.push(s);
+    const token = await s.newSession(ID, 'A browser');
+
+    // Kept by their identity: it stays.
+    await s.sweepNow();
+    expect(s.get(ID)).not.toBeNull();
+    expect(await s.sessionOf(token)).not.toBeNull();
+
+    // Their move left its key out: it goes, and no cookie of it opens anything.
+    leftOut.add(`p ${key}`);
+    await s.sweepNow();
+    expect(s.get(ID)).toBeNull();
+    expect(await s.sessionOf(token)).toBeNull();
+  });
+});
+
 describe('a session run out by time', () => {
   it('has the rooms it opened closed at the next look over the seats, as one signed out does (0613 M8)', async () => {
     const { seats: s } = await seats();

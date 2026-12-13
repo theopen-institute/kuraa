@@ -16,6 +16,7 @@
 // - where it is reached (`server.json`: its address and access code, readable by
 //   whoever runs it alone), for those commands to ask it.
 import { randomBytes } from 'node:crypto';
+import crypto from 'hypercore-crypto';
 import { ServerPart } from './hub-server.js';
 import { existsSync } from 'node:fs';
 import { chmod, mkdir, readFile, rename, rm, statfs, writeFile } from 'node:fs/promises';
@@ -41,7 +42,7 @@ import { fromAcme, fromFiles, type Certificates } from './tls.js';
 import { Web } from './web.js';
 import { apnsSender, PushRelay, type PushOptions, type PushSender } from './push.js';
 import { Accounts } from './accounts.js';
-import { accountsKey, accountsKeyFile } from './accountsKey.js';
+import { accountsKey, accountsKeyFile, accountsRecoveryKey } from './accountsKey.js';
 import { SETTING_KEYS, ServerSettingsFile, type ServerSettings, type SettingKey } from './settings.js';
 import { smtpMailer, type Mailer } from './mail.js';
 export { Accounts, emailOf, type AccountShown } from './accounts.js';
@@ -147,7 +148,7 @@ export interface WebSideOptions {
    * passkey made on its page (0643). Mail by SMTP (`--smtp`, `--mail-from`), or a test's mailer; addresses only at `domains`
    * (`--account-domains`), or any.
    */
-  accounts?: { smtp?: string; mailFrom?: string; domains?: string[]; mailer?: Mailer; /** Only those its owner invites (0642). */ byInvitation?: boolean; /** Their workspaces kept here too (0697). */ keepWorkspaces?: boolean; /** A passcode adds a passkey, for every account (0702). */ emailPasskeys?: boolean; /** Where the key the accounts' keys are sealed with is kept (0702): apart from the data folder. */ keyFile?: string };
+  accounts?: { smtp?: string; mailFrom?: string; domains?: string[]; mailer?: Mailer; /** Only those its owner invites (0642). */ byInvitation?: boolean; /** Their workspaces kept here too (0697). */ keepWorkspaces?: boolean; /** A passcode adds a passkey, for every account (0702). */ emailPasskeys?: boolean; /** Where the key the accounts' keys are sealed with is kept (0702): apart from the data folder. */ keyFile?: string; /** The server's recovery key for them (0709), outside the data folder. */ recoveryKeyFile?: string };
   /** Tests: how pushes are sent, in place of Apple's service. */
   pushSender?: PushSender;
   /** Tests: how soon a seat stops unused, and its hosts' timings. */
@@ -295,6 +296,8 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
     fixed: o.settings?.fixed ?? [...SETTING_KEYS],
     applied: o.settings?.applied ?? {},
     web: !!o.web,
+    // Whether its accounts have a recovery key (0709): given at its start, outside the data folder; said beside them in the app.
+    accountsRecovery: !!(o.web?.accounts?.recoveryKeyFile || process.env.KURAA_ACCOUNTS_RECOVERY_KEY || process.env.KURAA_ACCOUNTS_RECOVERY_KEY_FILE),
     released: o.settings?.released ?? false,
     ...(o.settings?.restart ? { restart: o.settings.restart } : {}),
     log: o.log,
@@ -396,7 +399,21 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
         // the first account; where accounts are kept already and it is missing, they are not opened (Accounts says so).
         const sealKeyFile = accountsKeyFile(data, a.keyFile);
         const sealKey = await accountsKey(sealKeyFile, !existsSync(join(data, 'accounts.json')) || !(await readFile(join(data, 'accounts.json'), 'utf8')).includes('"sealed:'));
-        accounts = new Accounts({ sealKey, sealKeyFile, file: join(data, 'accounts.json'), mail: send, serverKey: key, name, origin, domains: a.domains, ...(a.byInvitation ? { byInvitation: true } : {}), ...(a.emailPasskeys ? { emailPasskeys: true } : {}), ...(keepsAt ? { keepsAt } : {}), at, log: o.log });
+        // Its recovery key (0709), outside the data folder: with it, a passcode mailed restores an account; without, it signs in only.
+        const recovery = await accountsRecoveryKey(data, a.recoveryKeyFile);
+        if (!recovery) o.log?.(`web: accounts have no recovery key here: a passkey added by a passcode mailed signs in only, and every passkey needs a PRF; to let mail restore an account, give --accounts-recovery-key-file (the command “accounts new-recovery-key <file>” makes one), kept outside the data folder and its backups`);
+        const seatsHere = seats;
+        accounts = new Accounts({
+          sealKey, sealKeyFile, recoveryKey: recovery?.key ?? null,
+          // A passkey removed from an account, from its person's seat too (0709).
+          passkeyRemoved: async (person, id) => {
+            const seat = seatsHere?.byPerson(person);
+            if (seat && (await seatsHere!.passkeys(seat.id)).some((p) => p.id === id)) await seatsHere!.removePasskey(seat.id, id, { taken: true });
+          },
+          // An account deleted, its seat opened by it no more (0709).
+          accountGone: async (person) => seatsHere?.accountGone(person),
+          file: join(data, 'accounts.json'), mail: send, serverKey: key, name, origin, domains: a.domains, ...(a.byInvitation ? { byInvitation: true } : {}), ...(a.emailPasskeys ? { emailPasskeys: true } : {}), ...(keepsAt ? { keepsAt } : {}), at, log: o.log,
+        });
         const kept = accounts;
         given = new GivenWorkspaces({
           file: join(data, 'given.json'), log: o.log,
@@ -408,7 +425,7 @@ export async function startServer(o: ServerOptions = {}): Promise<RunningServer>
         forPeople = new ForPeople({ file: join(data, 'for-people.json'), log: o.log, changed: () => told.changed() });
         o.log?.(`web: accounts are on${a.domains?.length ? `, for addresses at ${a.domains.join(', ')}` : ''}${a.byInvitation ? ', by invitation alone' : ''}${keepsAt ? ', their workspaces kept here too' : ''}: identities kept here, in its control`);
       }
-      site = new Web({ accounts, given, forPeople, push: relay, domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, seats, server: hub.hub, serverKey: key, listenAt: (await serverAdds()).addKeyPair(signing.secretKey).publicKey.toString('hex'), name, log: o.log });
+      site = new Web({ accounts, given, forPeople, push: relay, domain: w.domain, origin, host, port, tls: certs?.current ?? null, trustProxy: w.trustProxy, staticDir: w.staticDir, seats, server: hub.hub, serverKey: key, sign: (m) => crypto.sign(m, signing.secretKey).toString('hex'), listenAt: (await serverAdds()).addKeyPair(signing.secretKey).publicKey.toString('hex'), name, log: o.log });
       const at = await site.start();
       certs?.onChange((tls) => site!.setTls(tls));
       web = { origin, url: `${certs ? 'https' : 'http'}://${isLoopback(host) || host === '::' || host === '0.0.0.0' ? 'localhost' : host}:${at.port}`, seats, web: site };

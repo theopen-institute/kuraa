@@ -114,6 +114,8 @@ export interface YourServerSettings {
   accountsKeepWorkspaces?: boolean;
   /** Not said by a server before 0702. */
   accountsEmailPasskeys?: boolean;
+  /** Its accounts have a recovery key, outside its data folder (0709): a passcode mailed restores an account. None from a server before it. */
+  accountsRecovery?: boolean;
   mailFrom: string | null;
   smtp: { host: string; port: number; user: string; secure: boolean; password: boolean } | null;
   seatBackups: boolean;

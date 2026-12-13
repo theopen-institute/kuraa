@@ -1255,7 +1255,7 @@ export class Identity {
     if (!ws || !pin) return false;
     const records = (await this.records()).filter((r) => r.workspace === ws.id);
     const entries = records.filter((r) => r.kind === 'policy').map(policyEntry);
-    // Pinned to a fresh start the records do not follow (0736: made by 0712's first steps, under rules since made
+    // Pinned to a fresh start the records do not follow (0737: made by 0712's first steps, under rules since made
     // stricter): back to its genesis, as every other device and the base have it, the workspace waiting for its owner
     // or founded again (0688). Else this device and its base disagree on who is in, and nothing settles.
     const pinned = entries.find((e) => e.id === pin);

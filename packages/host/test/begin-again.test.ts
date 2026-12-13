@@ -132,7 +132,7 @@ describe('a workspace never started (0712, step 5)', () => {
     expect(await id.pin()).toBe(start.id);
   });
 
-  // 0736: 0712's first steps made a start by whoever owned the workspace then, and pinned it; today's rules follow
+  // 0737: 0712's first steps made a start by whoever owned the workspace then, and pinned it; today's rules follow
   // only its genesis's owner's. The device pinned to it, and its base not, disagreed on who was in (0735).
   it('a start pinned here that is not one to follow: back to its genesis, waiting, to be founded again', async () => {
     const { id, bo, boKey, genesis, ws } = await notStarted('bo');

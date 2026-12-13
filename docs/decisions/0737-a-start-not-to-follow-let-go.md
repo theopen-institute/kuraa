@@ -2,7 +2,7 @@
 status: done
 area: people
 ---
-# 0736 · A fresh start not to follow, let go of
+# 0737 · A fresh start not to follow, let go of
 
 Interprets [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md)'s fresh start; settles what
 [0735](0735-not-begun-again-where-the-base-counts-this-device-out.md) left open.

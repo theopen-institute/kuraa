@@ -48,7 +48,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17 records, 2 replaced
 - [Running code](#running-code): 15 records
 - [Sync, history and backups](#sync-history-and-backups): 88 records, 1 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 92 records, 7 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 93 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 47 records, 4 replaced
 - [Components and the core](#components-and-the-core): 61 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 45 records
@@ -666,8 +666,8 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0729](0729-a-change-link-keeps-its-word.md) | A Read and change link keeps its word | done |
 | [0730](0730-join-again-from-people.md) | Join again from People | done; changed by [0732](0732-this-device-added-before-signs-in-again.md) |
 | [0732](0732-this-device-added-before-signs-in-again.md) | This device, added before, signs in again | done |
-| [0736](0736-a-start-not-to-follow-let-go.md) | A fresh start not to follow, let go of | done |
 | [0736](0736-renewing-without-the-recovery-key.md) | Not renewing an identity without its recovery key | done |
+| [0737](0737-a-start-not-to-follow-let-go.md) | A fresh start not to follow, let go of | done |
 
 ## Hosts, hubs and servers
 

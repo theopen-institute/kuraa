@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-243 not decided and 348 left for later, in 261 records.
+242 not decided and 348 left for later, in 261 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 62
-- [Identity, keys and permissions](#identity-keys-and-permissions): 33
+- [Identity, keys and permissions](#identity-keys-and-permissions): 32
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 39
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 28
@@ -1420,10 +1420,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - An older Kuraa, started after the move, finds the people where this one put them (0402's list), and the first person listed with an empty folder beside them, which it does not let go of.
 
 ### [0709](0709-a-servers-keys-open-only-while-you-are-there.md) A server's keys open only while you are there
-
-*Not decided* ([Not decided](0709-a-servers-keys-open-only-while-you-are-there.md#not-decided)):
-
-- A seat once its person holds their own identity: As things are, it follows the move: a seat whose key the move keeps among the person's (its `keep`, as the device says) runs on as a device of theirs, opened by their…
 
 *Later* ([Later](0709-a-servers-keys-open-only-while-you-are-there.md#later)):
 

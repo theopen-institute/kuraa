@@ -2037,6 +2037,20 @@ export class Hub {
   }
 
   /**
+   * Whether a person's identity no longer keeps a signing key it vouched for, in a workspace here: left out when they
+   * moved their identity off a server or recovered it (a rotation or move that does not list it, kel.ts: vouchCounts),
+   * before any device of theirs has revoked it. Never while their identity is in dispute (droppedKeys). A seat so left
+   * out is ended (0709).
+   */
+  async keyLeftOut(person: string, key: string): Promise<boolean> {
+    for (const e of this.entries) {
+      const node = this.hosts.get(e.id)?.host.peers?.node;
+      if (node && (await node.identity.droppedKeys(person).catch(() => [] as string[])).includes(key)) return true;
+    }
+    return false;
+  }
+
+  /**
    * A workspace this hub holds, by its own id, as its device here knows it (0170):
    * for a seat on this computer to copy (copyFrom). Null if not held, or not open.
    */

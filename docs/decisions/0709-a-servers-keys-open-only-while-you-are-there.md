@@ -86,6 +86,13 @@ for nothing it vouches for after.
 Backups made before the move still hold the old, locked copies. They open only with the server's recovery key (or a
 passkey of yours that wrapped them): so keep that key out of backups, and let old backups expire.
 
+A seat on the server, a server made your device, follows the move: one whose key the move keeps among yours (its `keep`,
+as the device says) runs on as a device of yours, opened by your passkeys alone. **One the move leaves out ends:** at the
+server's next look over its seats (once a minute) it sees your identity no longer keeps its key, and removes it, its
+passkeys and sessions with it, as one blocked or removed is, without waiting for a device of yours to revoke the key
+(`keyLeftOut`, beside `keyDropped` and `keyRevoked`). Never while your identity is in dispute: there no vouch counts, and
+a seat is not ended over what you settle by recovering. Built.
+
 ## The server's recovery key is not your recovery key
 
 The identity's recovery key (0702) never goes on a server; nothing here changes that. The server's recovery key is the
@@ -117,13 +124,6 @@ while you are away.
 - **A key pinned on first proof:** the app trusts the first key a server's page proves; one later that differs is
   refused, but the first contact still rests on TLS.
 - **`/you` and `/devices/forget` asks carry no time,** and are not taken once only: sent again, they do the same again.
-
-## Not decided
-
-- **A seat once its person holds their own identity.** As things are, it follows the move: a seat whose key the move
-  keeps among the person's (its `keep`, as the device says) runs on as a device of theirs, opened by their passkeys alone;
-  one not kept no longer signs for them, but stays until they remove it or its sessions run out. Whether such a seat
-  should end at once, or whether every seat should end with the account that vouched for it, is the owner's to say.
 
 ## Later
 

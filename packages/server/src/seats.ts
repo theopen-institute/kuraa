@@ -890,14 +890,16 @@ export class Seats {
 
   /**
    * Why this seat's key no longer signs for its person, if it does not: blocked in a workspace (a drop, 0072), or
-   * removed by its person (Remove…, 0433) or left out of their identity's recovery (0453, M1). Either way its sessions
-   * and passkeys must not outlast it.
+   * removed by its person (Remove…, 0433) or left out of their identity's recovery (0453, M1), or left out when they
+   * moved their identity off this server or recovered it, before a device of theirs revoked it (0709: once its person
+   * holds their identity, a seat their move did not keep ends). Either way its sessions and passkeys must not outlast it.
    */
   async endedWhy(e: SeatEntry): Promise<string | null> {
     if (!existsSync(join(this.dir(e.id), 'signing.json'))) return null;
     const key = await this.signingKey(e.id);
     if (await this.o.server.keyDropped(key)) return 'blocked in a workspace';
     if (await this.o.server.keyRevoked(key)) return 'removed by its person';
+    if (await this.o.server.keyLeftOut(e.person, key)) return 'left out when its person moved their identity';
     return null;
   }
 }

@@ -396,7 +396,8 @@ locked identity key, every passkey's and device's copy, the copy by its recovery
 approval), and the key it held no longer signs for you
 ([0709](../decisions/0709-a-servers-keys-open-only-while-you-are-there.md)). Backups made before the move still hold the
 old, locked copies; they open only with the server's recovery key, so keep that key out of backups, and let old backups
-expire. Someone who would rather not trust a server with their identity keeps it
+expire. The server made your device stays yours if the move keeps it among your devices; if not, the server removes it within a
+minute. Someone who would rather not trust a server with their identity keeps it
 on a device of their own: there are no password vaults ([0643](../decisions/0643-passkeys-not-passwords.md) undid
 0620's); the passkeys' vaults of [0709](../decisions/0709-a-servers-keys-open-only-while-you-are-there.md) keep the key
 closed while they are away.

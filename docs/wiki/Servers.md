@@ -287,8 +287,9 @@ or `--accounts-email-passkeys`): whoever reads that mail can then act as them. P
 works for ten minutes and five tries, and after ten wrong passcodes in a day an address gets none until the next day
 (its passkey still signs in). A server mails at most ten passcodes an hour to those asking from one network address,
 and a thousand an hour in all. A recovery key is never made by the server: a page that makes none cannot make an
-account. The identity keys the server keeps for its accounts (and the recovery keys of accounts made before 0702,
-until Move… back gives their people their own) are sealed in
+account, and one a server kept for an account made before 0702 is dropped as the server next reads its accounts (it
+says so in its log once): the recovery key is its person's alone. The identity keys the server keeps for its accounts
+are sealed in
 `accounts.json` by a key kept apart from the data folder (`~/.config/kuraa-server/accounts-….key`, made with the first
 account, or where `--accounts-key-file` says), so a copy of the data folder alone acts as no one; back that key up
 apart from the data, as without it the accounts open nowhere. Nothing changes for a server without `--accounts`.
@@ -361,9 +362,8 @@ that passkey signs in there from then on (on a shared computer, for that visit a
 
 A person can move their identity between the two ways at any time, from Settings › You: from the device holding it to
 an account (*Move your identity to a server account…*), their recovery key staying theirs; or back to a device of
-theirs (*Keep your identity on this device instead…*): the device makes the key to keep it, and a new recovery key
-where the server kept that one too; the server rotates to that recovery key and signs its half of the move, so no key
-ever leaves it and nothing it kept is any use after; the account is deleted then. The keys kept as theirs are those
+theirs (*Keep your identity on this device instead…*): the device makes the key to keep it, and the server signs its
+half of the move to it, so no key ever leaves it and nothing it kept is any use after; the account is deleted then. The keys kept as theirs are those
 the device knows to be theirs, never a list the server gives ([0702](../decisions/0702-one-holder-and-devices.md)). Someone who would rather not trust a server with their identity keeps it
 on a device of their own: there are no vaults ([0643](../decisions/0643-passkeys-not-passwords.md) undid 0620's).
 

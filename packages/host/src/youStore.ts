@@ -21,7 +21,7 @@ import type { HostTimings } from './host.js';
 import { startHost, type KeptHost } from './index.js';
 import { copyFromDevice } from './peers/join.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
-import { readPerson } from './peers/person.js';
+import type { PersonKeys } from './peers/person.js';
 import { readSealKey } from './sealing.js';
 import crypto from 'hypercore-crypto';
 import { changeBackups, changeKeys, changeSealed, changeServers, changeStatements, changeSettingsAllSigned, changeSettingsSigned, changeWorkspaces, changeYou, entriesText, mergeYouFile, readBackups, readEntries, readKeys, readSealed, readServers, readSettingsAllSigned, readStatements, readWorkspaces, readYou, YOU_FILE, type BackupChange, type KeysChange, type SignEntry, type StoredBackup, type StoredKeys, type YouSettings } from './you.js';
@@ -85,6 +85,8 @@ const OWNER_KEY = 'kuraa.youperson';
 export interface YouKeeperOptions {
   /** The store's folder (~/.kuraa/you). */
   dir: string;
+  /** Whose settings these are: their keys (PersonKeys, 0714), the hub's. */
+  keys: PersonKeys;
   /** The peer options of the hub, as for any of its workspaces (its person, signing key, network). */
   peers: () => PeerOptions;
   /** The formats the hub's workspaces have: the store's host has them too, and youType. */
@@ -241,7 +243,7 @@ export class YouKeeper {
     if (peers.vouched) return { id: peers.vouched.id };
     const p = peers.person;
     if (p === null) return null;
-    return p ?? (await readPerson(peers.personFile));
+    return p ?? (await this.o.keys.readPerson());
   }
 
   /** Whether the store is here (made, or taken from another computer of yours). */
@@ -267,7 +269,7 @@ export class YouKeeper {
     const peers = this.o.peers();
     await mkdir(this.o.dir, { recursive: true });
     this.running = await startHost({
-      dir: this.o.dir, init: true, label: 'Your settings', types: [...this.o.types, youType],
+      dir: this.o.dir, init: true, label: 'Your settings', types: [...this.o.types, youType], keys: this.o.keys,
       // Nothing reaches it but this process: no access code given anyone, and no port (0497).
       token: randomBytes(24).toString('hex'), listens: false,
       peers: joined ? { ...peers, node: joined } : peers,
@@ -681,7 +683,7 @@ export class YouKeeper {
     const node = h?.peers?.node;
     const ws = node && (await node.identity.workspace());
     if (!h || !node || !ws?.secret) return null;
-    const seal = await readSealKey(this.o.peers().personFile);
+    const seal = await readSealKey(this.o.keys.file);
     return {
       workspace: { id: ws.id, secret: ws.secret, forkedFrom: ws.forkedFrom, genesis: await node.identity.pin(), branch: (await h.branchName()) ?? 'HEAD', records: await node.identity.records() },
       from: { key: node.myKey, name: node.name, ...(node.tcpPort ? { tcp: `127.0.0.1:${node.tcpPort}` } : {}) },

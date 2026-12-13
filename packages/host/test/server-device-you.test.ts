@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { standardTypes } from '@kuraa-writer/formats';
-import { createPerson, vouchFor, type Person } from '../src/peers/person.js';
+import { createPerson, PersonKeys, personFile, vouchFor, type Person } from '../src/peers/person.js';
 import { forServerDevice, YouKeeper, type YouSource } from '../src/youStore.js';
 import { readEntries, YOU_FILE } from '../src/you.js';
 
@@ -50,6 +50,7 @@ const log = (name: string) => (process.env.PEER_LOG ? (m: string) => console.log
 /** One of Ada's own computers, keeping her identity. */
 function computer(person: Person, name: string): YouKeeper {
   const k = new YouKeeper({
+    keys: new PersonKeys(personFile()),
     dir: join(temp(`kuraa-you-${name}-`), 'you'),
     peers: () => ({ bootstrap: testnet.bootstrap as never, signing: crypto.keyPair(), person, lan: false }),
     types: standardTypes, timings: FAST, log: log(name),
@@ -66,6 +67,7 @@ function serverDevice(person: Person, o: { source?: YouSource | null }) {
   });
   const dir = join(temp('kuraa-you-server-device-'), 'you');
   const keeper = new YouKeeper({
+    keys: new PersonKeys(personFile()),
     dir,
     peers,
     types: standardTypes, timings: FAST, log: log('serverDevice'),

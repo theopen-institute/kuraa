@@ -40,7 +40,7 @@ import { rendersTo, runs } from './peers/offers.js';
 import { Drawings } from './drawings.js';
 import { keptFile, personFolderOf } from './kept-files.js';
 import type { WorkspacesHere } from './workspaces-here.js';
-import { personFile } from './peers/person.js';
+import { PersonKeys, personFile } from './peers/person.js';
 import { renderedService } from './rendered-service.js';
 import { formatsService } from './formats-service.js';
 import { forgetLinkedDocuments, linkedDocumentsService } from './linked-documents.js';
@@ -302,10 +302,11 @@ export interface HostOptions {
    */
   managePerson?: boolean;
   /**
-   * Whose this host is, by their identity's file (person.ts): its hub's person (0479), on a device several people use
-   * each one's. Default: the one this computer keeps (personFile), a host of one person.
+   * Whose this host is: their keys, kept beside their identity's file (PersonKeys, 0714), its hub's person's (0479), on a
+   * device several people use each one's. Default: those of the one person this computer keeps (personFile), a host of
+   * one person.
    */
-  personFile?: string;
+  keys?: PersonKeys;
   /**
    * Whether the git program is beside libgit2 for this host's repository, as its person set it (0283's `gitProgram`):
    * each hub's own (0479). Default: useGitProgram's, the process's.
@@ -372,8 +373,6 @@ export interface HostOptions {
   log?: (msg: string) => void;
 }
 
-/** Whose a host is (HostOptions.personFile): its person's identity file. */
-export const personFileOf = (host: { options: Pick<HostOptions, 'personFile'> }): string => host.options.personFile ?? personFile();
 
 export const DEFAULT_TIMINGS: HostTimings = { flushMs: 2000, outsideCommitMs: 2000, idleCommitMs: 30_000, maxCommitMs: 300_000, dropMs: 15 * 60_000, rejoinMs: 5000, onlineMs: 5_000, onlineSyncMs: 5 * 60_000, gitPollMs: 1000 };
 
@@ -592,8 +591,11 @@ export class Host {
   yourSettingsChanged: (() => void) | undefined;
   /** Who acts for this host's person across their workspaces (0613 2G): its hub's, else this host alone. */
   readonly person: PersonScope;
+  /** Whose this host is (HostOptions.keys): their keys, beside their identity's file (0714). */
+  readonly keys: PersonKeys;
 
   constructor(readonly options: HostOptions) {
+    this.keys = options.keys ?? new PersonKeys(personFile());
     this.person = options.person ?? hostScope(this);
     this.dir = resolve(options.dir);
     this.paths = new WorkspacePaths(this.dir);
@@ -2028,7 +2030,7 @@ export class Host {
 
   /** This host's person: their identity's ID, read now; null where there is none. */
   async personId(): Promise<string | null> {
-    return this.peers ? (await this.peers.node.policy()).me : (await (await import('./peers/person.js')).readPerson(personFileOf(this)))?.id ?? null;
+    return this.peers ? (await this.peers.node.policy()).me : (await this.keys.readPerson())?.id ?? null;
   }
 
   /** Close a file's room and forget its cache (before a rename or delete): saved first, its people told where it went (room-closing.ts). */

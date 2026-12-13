@@ -5,7 +5,7 @@
 // are given one, on a workspace's host or on the hub with none open (PersonHere), never a host made up for them.
 import type { HostOptions } from './host.js';
 import type { HostFeatures } from './features.js';
-import type { KeysKnown } from './peers/person.js';
+import type { KeysKnown, PersonKeys } from './peers/person.js';
 import type { MemberRecord } from './peers/records.js';
 import type { KeyEvent } from './peers/kel.js';
 import type { KeyNaming } from './peers/keyRecords.js';
@@ -112,7 +112,9 @@ export function hostScope(host: OneHost): PersonScope {
  * components here (for the credentials they declare), and the log.
  */
 export interface PersonHere {
-  readonly options: Pick<HostOptions, 'managePerson' | 'personFile' | 'peers' | 'invites' | 'opaque' | 'deviceBackups' | 'deviceCredentials'>;
+  readonly options: Pick<HostOptions, 'managePerson' | 'peers' | 'invites' | 'opaque' | 'deviceBackups' | 'deviceCredentials'>;
+  /** Whose identity it is: their keys (PersonKeys, 0714). */
+  readonly keys: PersonKeys;
   readonly person: PersonScope;
   /** The components loaded here; none on the hub with no workspace open. */
   readonly features?: HostFeatures;

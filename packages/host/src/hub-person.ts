@@ -144,9 +144,9 @@ export class HubPerson {
   personHere(): PersonHere {
     const opaque = this.p.opaque();
     return {
+      keys: this.p.keys,
       options: {
         managePerson: true,
-        personFile: this.p.personFile,
         peers: this.p.peerOptions(),
         // Pairing words' OPAQUE steps in the render page where this host has no WebAssembly (an iPhone's, 0430), as each
         // workspace's host is given them: otherwise the words a phone with no workspace yet shows were never offered.

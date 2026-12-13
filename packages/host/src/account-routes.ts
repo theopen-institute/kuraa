@@ -11,7 +11,6 @@ import type { Context, Route } from './http.js';
 import { hostPerson, keysDo, keysKept, personChanged, personKeys, readChecked, send, youSource } from './http.js';
 import { body, given } from './input.js';
 import { HttpError } from './errors.js';
-import { personFileOf } from './host.js';
 import type { PersonHere } from './person-scope.js';
 import type { MoveInPending } from './peers/holder.js';
 import { accountAct, accountPasskeys, callAccount, forgetAccount, keepAccount, keptAddress, offerYou, passkeyLink, readAccount, serverInfo, serverOrigin } from './serverAccount.js';
@@ -53,7 +52,7 @@ async function notHeldHere(host: PersonHere) {
 
 /** The server keeping your identity, as this device knows it; refused where none does. */
 async function yourAccount(host: PersonHere) {
-  const account = await readAccount(personFileOf(host));
+  const account = await readAccount(host.keys.file);
   if (!account) throw new HttpError(404, 'No server keeps your identity');
   return account;
 }
@@ -62,7 +61,7 @@ export const accountRoutes: Route<PersonHere>[] = [
   // Which server keeps your identity, and by which address; none where it is in your own control.
   route('GET', '/api/person/account', async ({ host, res }) => {
     await hostPerson(host);
-    send(res, 200, { account: await readAccount(personFileOf(host)) });
+    send(res, 200, { account: await readAccount(host.keys.file) });
   }),
   // What a server says of its accounts: whether it keeps them, and for which addresses.
   route('POST', '/api/person/account/server', async ({ host, req, res }) => {
@@ -103,7 +102,7 @@ export const accountRoutes: Route<PersonHere>[] = [
     const r = await callAccount<{ vouched: unknown; you?: unknown; email: string }>(origin, '/signin', { grant, device: { signing: asked.key.publicKey.toString('hex'), name: await deviceName(host), box: asked.box } });
     if (typeof r.email !== 'string') throw new HttpError(502, `${origin} did not say which account you signed in to`);
     await keysDo(async () => void (await keys.keepVouched(r.vouched, asked)));
-    await keepAccount(personFileOf(host), { server: origin, email: r.email });
+    await keepAccount(host.keys.file, { server: origin, email: r.email });
     if (asked.pending) await comeBack(host);
     const you = keys.youOf(r.you);
     if (you) void host.person.youJoin(you).catch((e: Error) => host.log(`your settings: ${e.message}`));
@@ -129,7 +128,7 @@ export const accountRoutes: Route<PersonHere>[] = [
   route('POST', '/api/person/account/email', async ({ host, req, res }) => {
     await hostPerson(host);
     const { proof, grant } = await readChecked(req, body({ proof: given('proof'), grant: Grant }));
-    const file = personFileOf(host);
+    const file = host.keys.file;
     const account = await yourAccount(host);
     const r = await callAccount<{ email: string }>(account.server, '/email', { grant, proof });
     await keptAddress(file, account, r.email);
@@ -143,23 +142,23 @@ export const accountRoutes: Route<PersonHere>[] = [
   // acts the server signs, approved by a passkey on its page, as every act for your identity there.
   route('GET', '/api/person/account/passkeys', async ({ host, res }) => {
     const keys = await personKeys(host);
-    send(res, 200, await accountPasskeys(personFileOf(host), await keys.signingKey()));
+    send(res, 200, await accountPasskeys(host.keys.file, await keys.signingKey()));
   }),
   route('POST', '/api/person/account/passkeys/link', async ({ host, res }) => {
     const keys = await personKeys(host);
-    send(res, 200, await passkeyLink(personFileOf(host), await keys.signingKey()));
+    send(res, 200, await passkeyLink(host.keys.file, await keys.signingKey()));
   }),
   route('POST', '/api/person/account/passkeys/remove', async ({ host, req, res }) => {
     const { id, label } = await readChecked(req, body({ id: z.string().regex(/^[A-Za-z0-9_-]{1,512}$/), label: z.string().max(200) }));
-    await accountAct(req.headers, personFileOf(host), { kind: 'passkey-remove', id, label });
+    await accountAct(req.headers, host.keys.file, { kind: 'passkey-remove', id, label });
     const keys = await personKeys(host);
-    send(res, 200, await accountPasskeys(personFileOf(host), await keys.signingKey()));
+    send(res, 200, await accountPasskeys(host.keys.file, await keys.signingKey()));
   }),
   route('POST', '/api/person/account/email-passkeys', async ({ host, req, res }) => {
     const { on } = await readChecked(req, body({ on: z.boolean() }));
-    await accountAct(req.headers, personFileOf(host), { kind: 'email-passkeys', on });
+    await accountAct(req.headers, host.keys.file, { kind: 'email-passkeys', on });
     const keys = await personKeys(host);
-    send(res, 200, await accountPasskeys(personFileOf(host), await keys.signingKey()));
+    send(res, 200, await accountPasskeys(host.keys.file, await keys.signingKey()));
   }),
   // server's page; this device goes on as one vouched for. Your recovery key stays yours.
   route('POST', '/api/person/account/move-in', async ({ host, req, res }) => {
@@ -173,10 +172,10 @@ export const accountRoutes: Route<PersonHere>[] = [
     const signing = (await keys.signingKey()).publicKey.toString('hex');
     const finish = async (m: MoveInPending): Promise<void> => {
       const you = withoutSeal(await youSource(host));
-      const done = await callAccount<{ event: unknown }>(m.server, '/move-in/finish', { id: m.id, offer: m.offer, name: p.name, device: { signing, name: await deviceName(host), box: (await boxKeys(personFileOf(host))).publicKey.toString('hex') }, ...(you ? { you } : {}) });
+      const done = await callAccount<{ event: unknown }>(m.server, '/move-in/finish', { id: m.id, offer: m.offer, name: p.name, device: { signing, name: await deviceName(host), box: (await boxKeys(host.keys.file)).publicKey.toString('hex') }, ...(you ? { you } : {}) });
       await keysDo(async () => void (await keys.movedAway(done.event, m.key)));
       await keys.keepMoveInPending(null);
-      await keepAccount(personFileOf(host), { server: m.server, email: m.email });
+      await keepAccount(host.keys.file, { server: m.server, email: m.email });
       await personChanged(host);
       host.person.accountServer?.();
       host.log(`your identity was moved to an account on ${m.server} (0611)`);
@@ -219,7 +218,7 @@ export const accountRoutes: Route<PersonHere>[] = [
   route('POST', '/api/person/account/move-out', async ({ host, req, res }) => {
     await hostPerson(host);
     const { grant } = await readChecked(req, body({ grant: Grant }));
-    const file = personFileOf(host);
+    const file = host.keys.file;
     const account = await readAccount(file);
     if (!account) throw new HttpError(404, 'No server keeps your identity: it is in your own control already');
     const keys = await personKeys(host);

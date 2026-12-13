@@ -1,6 +1,7 @@
 {
   "name": "@kuraa-writer/component-fakes",
   "version": "0.1.0",
+  "license": "AGPL-3.0-or-later",
   "description": "Fakes of each context a Kuraa component is given, for its own tests (0417 §12); published inside @kuraa-writer/component-test as its /fakes entry.",
   "private": true,
   "type": "module",

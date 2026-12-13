@@ -1,6 +1,7 @@
 {
   "name": "@kuraa-writer/language-kit",
   "version": "1.0.0",
+  "license": "AGPL-3.0-or-later",
   "description": "The kit a Kuraa language pack is written against: a pack's file of messages (kuraa.language) and their checks. Depends on no other kit.",
   "private": true,
   "type": "module",

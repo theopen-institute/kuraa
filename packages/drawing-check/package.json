@@ -1,6 +1,7 @@
 {
   "name": "@kuraa-writer/drawing-check",
   "version": "0.1.0",
+  "license": "AGPL-3.0-or-later",
   "description": "What a block renderer draws, checked before the page shows it or the host keeps it (0196 §8; the core's since format 3.0, 0331).",
   "private": true,
   "type": "module",

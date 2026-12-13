@@ -1326,6 +1326,7 @@
       "yourServerSettings.namePlaceholder": "Its domain or computer name",
       "yourServerSettings.noAccounts": "No accounts yet.",
       "yourServerSettings.noLimit": "No limit",
+      "yourServerSettings.noRecoveryKey": "This server has no recovery key for its accounts, so a passkey added by a code mailed only signs in, and every passkey must be one that can protect keys. To let a mailed code restore an account, start the server with a recovery key kept outside its data folder and its backups (see Servers in the wiki)",
       "yourServerSettings.noWeb": "This server has no web side (--web-domain), so no one signs in to it from a browser.",
       "yourServerSettings.noWorkspaces": "It holds no workspaces.",
       "yourServerSettings.people": "People with accounts",

@@ -3,7 +3,7 @@
 // that changes something, as a browser sends it.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash, randomBytes } from 'node:crypto';
 import { request } from 'node:http';
 import { createServer, type Socket } from 'node:net';
@@ -14,7 +14,7 @@ import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { joinWorkspace, personKeys, startHost, type Person, type RunningHost } from '../../host/test/kuraa-host.js';
 import { keepVouched } from '../../host/src/peers/holder.js';
 import { joinServer, startServer, type RunningServer } from '../src/index.js';
-import { SoftAuthenticator } from './softAuthenticator.js';
+import { sentWithPrf, SoftAuthenticator } from './softAuthenticator.js';
 import type { Mail } from '../src/mail.js';
 
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;
@@ -128,7 +128,7 @@ class Browser {
     if (body !== undefined) headers['content-type'] = 'application/json';
     if (this.cookie) headers.cookie = this.cookie;
     if (method !== 'GET' && o.origin !== null) headers.origin = o.origin ?? this.origin;
-    const r = await fetch(this.origin + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), redirect: 'manual' });
+    const r = await fetch(this.origin + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(sentWithPrf(body)), redirect: 'manual' });
     const set = r.headers.get('set-cookie');
     if (set) this.cookie = /Max-Age=0/.test(set) ? '' : set.split(';')[0]!;
     const text = await r.text();
@@ -225,11 +225,11 @@ describe('a server’s web side (0170)', () => {
     expect(asked.body.name).toBe('Cy');
     const made = await browser.call('/auth/api/device/finish', { ask: asked.body.ask, response: browser.passkeys.create(asked.body.options, s.origin) });
     expect(made.status).toBe(200);
-    expect(made.headers.get('set-cookie')).toMatch(/^__Host-kuraa=[0-9a-f]{16}\.[A-Za-z0-9_-]{43}; Path=\/; HttpOnly; Secure; SameSite=Lax/);
+    expect(made.headers.get('set-cookie')).toMatch(/^__Host-kuraa=[0-9a-f]{16}\.[A-Za-z0-9_-]{43}; Path=\/; HttpOnly; Secure; SameSite=Strict/);
     // A link is good once.
     expect((await new Browser(s.origin).call('/auth/api/device', { token })).status).toBe(404);
     // Her seat's key is hers as a device is (0702): unmarked, not a key a server holds.
-    const seatKey = (await s.web!.seats.key(s.web!.seats.byPerson(cy.id)!.id)).publicKey.toString('hex');
+    const seatKey = await s.web!.seats.signingKey(s.web!.seats.byPerson(cy.id)!.id);
     expect((await s.web!.seats.vouched(s.web!.seats.byPerson(cy.id)!.id))?.held).toBeUndefined();
 
     // A device of Cy's without her identity's key makes no server hers: the device keeping it does.
@@ -261,6 +261,22 @@ describe('a server’s web side (0170)', () => {
       return r.body.files?.some((f) => f.path === 'plan.md') ? r.body.files : null;
     }, 30_000, 'the plan in Cy’s seat');
     expect(tree.map((f) => f.path)).toContain('notes.md');
+    // Its keys sealed by her passkey (0709): each file keeps only its public half; the secrets in keys.json, sealed.
+    const seatDir = join(s.data, 'seats', seat);
+    const keyFile = (f: string) => JSON.parse(readFileSync(join(seatDir, f), 'utf8')) as { secretKey?: string; keyStore?: string };
+    expect(keyFile('signing.json')).toMatchObject({ publicKey: seatKey, keyStore: `seat/${seat}/signing/${seatKey}` });
+    expect(keyFile('signing.json').secretKey).toBeUndefined();
+    expect(keyFile('box.json').secretKey).toBeUndefined();
+    const devices = readdirSync(join(seatDir, 'devices'));
+    expect(devices.length).toBeGreaterThan(0);
+    for (const f of devices) expect(keyFile(join('devices', f)).secretKey).toBeUndefined();
+    const sealedKeys = Object.values(JSON.parse(readFileSync(join(seatDir, 'keys.json'), 'utf8')) as Record<string, string>);
+    expect(sealedKeys.length).toBeGreaterThanOrEqual(2 + devices.length);
+    expect(sealedKeys.every((v) => v.startsWith('vault1:'))).toBe(true);
+    // Stopped, nothing opens it but her: not the server by itself; her session's cookie, which wraps its vault key, does.
+    await s.web!.seats.stop(seat);
+    await expect(s.web!.seats.open(seat)).rejects.toThrow(/sealed/);
+    expect((await browser.call('/hub/api/workspaces')).status).toBe(200);
     // Her seat is one of her computers, to Ada.
     await until(async () => (await a.host.peers!.status()).devices.some((d) => d.person === 'Cy' && d.name === 'On Test server'), 20_000, 'Cy’s seat, on Ada’s computer');
     // Her seat's vouch is in the workspace's records, for Ada (or anyone in it) to read.
@@ -296,7 +312,7 @@ describe('a server’s web side (0170)', () => {
     const k = await kiosk.call<{ ask: string; options: never }>('/auth/api/signin', {});
     const kin = await kiosk.call('/auth/api/signin/finish', { ask: k.body.ask, response: kiosk.passkeys.get(k.body.options, s.origin), shared: true });
     expect(kin.status).toBe(200);
-    expect(kin.headers.get('set-cookie')).toMatch(/SameSite=Lax$/);
+    expect(kin.headers.get('set-cookie')).toMatch(/SameSite=Strict$/);
     expect((await kiosk.call<string>('/')).body).toContain(`&quot;seat&quot;:&quot;${seat}&quot;,&quot;shared&quot;:true}`);
     expect((await kiosk.call('/auth/api/me')).body).toMatchObject({ seat, shared: true });
     // Nothing that would outlast a shared computer's visit, or change her keys, from it: whoever comes to it next while

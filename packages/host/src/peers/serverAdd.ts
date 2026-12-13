@@ -125,6 +125,8 @@ export interface ServerSettingsShown {
   /** The workspaces of the people with accounts here kept here too (0697); none from a server before it. */
   accountsKeepWorkspaces?: boolean;
   accountsEmailPasskeys?: boolean;
+  /** Its accounts have a recovery key, outside its data folder (0709): a passcode mailed restores an account. None from a server before it. */
+  accountsRecovery?: boolean;
   mailFrom: string | null;
   smtp: ServerSmtpShown | null;
   seatBackups: boolean;

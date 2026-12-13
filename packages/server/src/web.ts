@@ -21,7 +21,7 @@ import { createServer as createHttps } from 'node:https';
 import { isIP, type AddressInfo, type Socket } from 'node:net';
 import type { SecureContextOptions } from 'node:tls';
 import { generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse, type AuthenticationResponseJSON, type RegistrationResponseJSON } from '@simplewebauthn/server';
-import { PUBLISHED_CSP, forSeat, serveStaticFrom, type Hub } from '@kuraa-writer/host';
+import { PUBLISHED_CSP, forSeat, serveStaticFrom, serverInfoMessage, type Hub } from '@kuraa-writer/host';
 import { createProxyServer } from 'http-proxy-3';
 import ipaddr from 'ipaddr.js';
 import proxyaddr from 'proxy-addr';
@@ -31,6 +31,8 @@ import { AccountRefused, keepCounting, type Account, type Accounts } from './acc
 import type { GivenWorkspaces } from './given.js';
 import type { ForPeople } from './forPeople.js';
 import { SESSION_MOST_MS } from './seats.js';
+import { NO_PRF, prfAsked, prfOf } from './vault.js';
+import { SeatLocked } from './seatVault.js';
 
 export interface WebOptions {
   /** The domain people reach it at: what passkeys are made for (their relying party). Never taken from a request. */
@@ -53,6 +55,8 @@ export interface WebOptions {
   /** The server's hub, its key and what it is called. */
   server: Hub;
   serverKey: string;
+  /** Signs with the server's key (0709): its sign-in page's word for it, `/info`. */
+  sign?: (message: Buffer) => string;
   /** The DHT key it listens on for its people's requests (serverAdd.ts): said by `/info`, to be made a device by its address (0702). */
   listenAt?: string;
   name: string;
@@ -259,15 +263,19 @@ export class Web {
           return send(res, 200, await accounts.acceptInvitation(body));
         // An app's ask (0643), and what the page shows of it.
         case '/ask':
-          return send(res, 201, accounts.ask(body));
-        case '/ask/show':
-          return send(res, 200, accounts.askShown(body.ask));
+          return send(res, 201, accounts.ask(body, this.clientOf(req)));
+        // With where and when it was asked (0709), and whether from this page's network: an ask someone else sent you,
+        // to approve as if it were yours, comes from theirs.
+        case '/ask/show': {
+          const shown = accounts.askShown(body.ask);
+          return send(res, 200, { ...shown, sameNetwork: !!shown.from && Web.countedAs(shown.from) === Web.countedAs(this.clientOf(req)) });
+        }
         // The page: an account's passkey asked for (to approve an app's ask, or sign a browser in), and checked.
         case '/passkey/use':
           return send(res, 200, await this.accountAuthentication());
         case '/passkey/used': {
           const { account, passkey } = await this.accountPasskey(accounts, body.challenge, body.response);
-          return await this.withAccount(req, res, accounts, account, passkey, body);
+          return await this.withAccount(req, res, accounts, account, passkey, prfOf(body.prf), body);
         }
         // The page: a passkey made for an account, by an address proved: a new account, a passkey lost, or a move here.
         case '/passkey/new':
@@ -275,14 +283,20 @@ export class Web {
         case '/passkey/made': {
           const said = accounts.proofSays(body.proof);
           if (!said || said.purpose === 'address') throw new AccountRefused(401, 'Confirm your address again: ask for a new passcode');
+          // Its PRF, which seals the identity for it (0709): without it, refused before anything is made with it, but where
+          // the server keeps a copy by its recovery key, which opens the identity for that passkey then.
+          const prf = prfOf(body.prf);
+          if (!prf && !accounts.recovers) throw new AccountRefused(400, NO_PRF, { prf: false });
           const { passkey } = await this.registered(typeof body.challenge === 'string' ? body.challenge : '', body.response, req);
           // Moving an identity here (0643): approved by its new address, the passkey kept with the account once moved.
           if (said.purpose === 'make' && typeof body.app === 'string' && accounts.askShown(body.app).for === 'move-in') {
-            return send(res, 200, await accounts.approveMoveIn(body.app, body.proof, passkey));
+            return send(res, 200, await accounts.approveMoveIn(body.app, body.proof, passkey, prf));
           }
-          const account = said.purpose === 'make' ? await accounts.create(body, passkey) : await accounts.addPasskey(body.proof, passkey);
+          const account = said.purpose === 'make' ? await accounts.create(body, passkey, prf) : await accounts.addPasskey(body.proof, passkey, prf);
+          // One added by mail to an identity its passkeys seal (0709) unlocks nothing: said, and nothing done with it.
+          if ('locked' in account && account.locked) return send(res, 200, { name: account.name, email: account.email, locked: true });
           // A new account's log, for the page to put in the recovery key it made, which it shows its person to save (0702).
-          return await this.withAccount(req, res, accounts, account, passkey, body, said.purpose === 'make' ? { events: account.events } : {});
+          return await this.withAccount(req, res, accounts, account, passkey, prf, body, said.purpose === 'make' ? { events: account.events } : {});
         }
         // An app's, each with its grant.
         case '/signin':
@@ -350,7 +364,8 @@ export class Web {
    * approves. User verification asked for: it lends the identity's key.
    */
   private async accountAuthentication(): Promise<{ challenge: string; options: unknown }> {
-    const options = await generateAuthenticationOptions({ rpID: this.o.domain, userVerification: 'required' });
+    // Its PRF asked for (0709): what opens the identity's key, kept here sealed for it.
+    const options = await generateAuthenticationOptions({ rpID: this.o.domain, userVerification: 'required', extensions: prfAsked() as never });
     const challenge = randomBytes(16).toString('base64url');
     keepAtMost(this.asked, challenge, { challenge: options.challenge, created: Date.now(), account: true });
     return { challenge, options };
@@ -385,6 +400,8 @@ export class Web {
       userID: new Uint8Array(createHash('sha256').update(`kuraa-account:${said.email}`).digest()),
       attestationType: 'none',
       authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+      // Its PRF asked for as it is made (0709), where the authenticator gives it then; the page asks again where not.
+      extensions: prfAsked() as never,
     });
     const challenge = randomBytes(16).toString('base64url');
     keepAtMost(this.asked, challenge, { challenge: options.challenge, created: Date.now() });
@@ -395,9 +412,9 @@ export class Web {
    * What an account's passkey, used or made on the page, was for: an app's ask approved (its code, to give back), or
    * this browser signed in by it (`browser`, 0702: no code); else just whose it is.
    */
-  private async withAccount(req: IncomingMessage, res: ServerResponse, accounts: Accounts, account: Account, passkey: Passkey, body: Record<string, unknown>, more: Record<string, unknown> = {}): Promise<void> {
-    if (typeof body.app === 'string') return send(res, 200, { ...(await accounts.approve(body.app, account)), ...more });
-    if (body.browser === true) return this.browserByAccount(req, res, accounts, account, passkey, body.shared === true);
+  private async withAccount(req: IncomingMessage, res: ServerResponse, accounts: Accounts, account: Account, passkey: Passkey, prf: Buffer | null, body: Record<string, unknown>, more: Record<string, unknown> = {}): Promise<void> {
+    if (typeof body.app === 'string') return send(res, 200, { ...(await accounts.approve(body.app, account, passkey.id, prf)), ...more });
+    if (body.browser === true) return this.browserByAccount(req, res, accounts, account, passkey, prf, body.shared === true);
     return send(res, 200, { name: account.name, email: account.email, ...more });
   }
 
@@ -501,6 +518,10 @@ export class Web {
 
     // Anything that changes something, from this server's own pages alone.
     if (changes && !this.sameOrigin(req)) return send(res, 403, { error: 'Not from this server’s page' });
+    // And by the browser's own word for where a request comes from (0709, Fetch Metadata): from another site, or a
+    // sibling of this one (a page published on its own origin), nothing but its person's own navigation to it.
+    const site = req.headers['sec-fetch-site'];
+    if ((site === 'cross-site' || site === 'same-site') && (changes || req.headers['sec-fetch-mode'] !== 'navigate')) return send(res, 403, { error: 'Not from this server’s page' });
 
     if (path.startsWith('/auth/api/')) {
       const api = path.slice('/auth/api'.length);
@@ -599,6 +620,8 @@ export class Web {
       authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' },
       // On a shared computer (0173), a passkey kept on a phone or a security key, not on the computer.
       ...(shared ? { preferredAuthenticatorType: 'remoteDevice' as const } : {}),
+      // Its PRF, which seals the seat's keys (0709).
+      extensions: prfAsked() as never,
     });
     const id = randomBytes(16).toString('base64url');
     keepAtMost(this.asked, id, { challenge: options.challenge, created: Date.now(), ...(seat ? { seat: seat.id } : {}), ...(shared ? { shared } : {}) });
@@ -629,16 +652,18 @@ export class Web {
    * Signed in: a session, as a cookie (on a shared computer, one the browser lets go of as it closes: 0173); with the
    * passkey it was signed in by.
    */
-  private async signIn(res: ServerResponse, seat: SeatEntry, req: IncomingMessage, shared = false, o: { credential?: string; made?: boolean; unverified?: boolean } = {}): Promise<void> {
+  private async signIn(res: ServerResponse, seat: SeatEntry, req: IncomingMessage, shared = false, o: { credential?: string; made?: boolean; unverified?: boolean; vault?: Buffer | null } = {}): Promise<void> {
     const token = await this.o.seats.newSession(seat.id, labelOf(req), { shared, ...o });
     const age = shared ? '' : `; Max-Age=${Math.floor(SESSION_MOST_MS / 1000)}`;
-    res.setHeader('set-cookie', `${COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax${age}`);
+    res.setHeader('set-cookie', `${COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Strict${age}`);
   }
 
   private async api(req: IncomingMessage, res: ServerResponse, path: string, method: string, url: URL): Promise<void> {
     try {
       if (path === '/info' && method === 'GET') {
-        return send(res, 200, { name: this.o.name, domain: this.o.domain, key: this.o.serverKey, ...(this.o.listenAt ? { at: this.o.listenAt } : {}), signedIn: !!(await this.o.seats.session(cookieOf(req))), accounts: this.o.accounts?.offered ?? null });
+        // Signed by its key (0709): its origin, its key and where it listens, which no page of another's can say as its own.
+        const proof = this.o.sign?.(serverInfoMessage(this.o.origin, this.o.serverKey, this.o.listenAt ?? ''));
+        return send(res, 200, { name: this.o.name, domain: this.o.domain, key: this.o.serverKey, ...(this.o.listenAt ? { at: this.o.listenAt } : {}), ...(proof ? { proof } : {}), signedIn: !!(await this.o.seats.session(cookieOf(req))), accounts: this.o.accounts?.offered ?? null });
       }
       // A passkey made by the link the holder gave, making this server one of their devices (0702): asked, then made.
       if (path === '/device' && method === 'POST') {
@@ -650,27 +675,32 @@ export class Web {
         return send(res, 200, { ask: r.id, options: r.options, name: seat.name });
       }
       if (path === '/device/finish' && method === 'POST') {
-        const { ask, response } = await readJson(req);
+        const { ask, response, prf: given } = await readJson(req);
         if (typeof ask !== 'string') return send(res, 400, { error: 'Start again' });
+        // Its PRF, which seals this device's keys here (0709): without it, refused before anything is made with it.
+        const prf = prfOf(given);
+        if (!prf) return send(res, 400, { error: NO_PRF, prf: false });
         const { asked, passkey } = await this.registered(ask, response, req);
         const seat = this.deviceLinkOf(asked.device);
         if (!seat || seat.id !== asked.seat) return send(res, 404, { error: 'This link was used already, or is too old: make this server one of your devices again, from the Kuraa app' });
+        // The new seat's vault key (or a seat from before 0709 sealed now), wrapped by the passkey's PRF.
+        const vault = await this.o.seats.unlock(seat.id, { prf });
         this.deviceLinks.delete(asked.device!);
-        await this.o.seats.addPasskey(seat.id, passkey);
-        await this.signIn(res, seat, req, false, { credential: passkey.id, made: true });
+        await this.o.seats.addPasskey(seat.id, passkey, { vault, prf });
+        await this.signIn(res, seat, req, false, { credential: passkey.id, made: true, vault });
         this.log(`${seat.name} signed in, with a passkey made by the link their device gave`);
         return send(res, 200, { name: seat.name, credential: passkey.id });
       }
 
       // Their passkey.
       if (path === '/signin' && method === 'POST') {
-        const options = await generateAuthenticationOptions({ rpID: this.o.domain, userVerification: 'preferred' });
+        const options = { ...(await generateAuthenticationOptions({ rpID: this.o.domain, userVerification: 'preferred' })), extensions: prfAsked() };
         const id = randomBytes(16).toString('base64url');
         keepAtMost(this.asked, id, { challenge: options.challenge, created: Date.now() });
         return send(res, 200, { ask: id, options });
       }
       if (path === '/signin/finish' && method === 'POST') {
-        const { ask, response, shared } = await readJson(req);
+        const { ask, response, shared, prf: given } = await readJson(req);
         const asked = typeof ask === 'string' ? this.asked.get(ask) : undefined;
         if (typeof ask === 'string') this.asked.delete(ask);
         const r = response as AuthenticationResponseJSON | undefined;
@@ -684,11 +714,25 @@ export class Web {
           credential: { id: found.passkey.id, publicKey: new Uint8Array(Buffer.from(found.passkey.publicKey, 'base64url')), counter: found.passkey.counter, ...(found.passkey.transports ? { transports: found.passkey.transports } : {}) },
         }).catch(() => ({ verified: false as const, authenticationInfo: null }));
         if (!v.verified || !v.authenticationInfo) return send(res, 403, { error: 'The passkey was not accepted' });
+        // The seat's keys opened by the passkey's PRF (0709); a seat from before sealed by it now. One that cannot open them
+        // signs in to nothing.
+        const prf = prfOf(given);
+        let vault: Buffer | null;
+        try {
+          vault = await this.o.seats.unlock(found.seat.id, { passkey: found.passkey.id, prf });
+        } catch (e) {
+          if (!(e instanceof SeatLocked)) throw e;
+          // An account's passkey (one with no PRF, 0709): by “I have an account here”, where the account's key opens the seat.
+          if (await this.o.accounts?.byCredential(r.id)) return send(res, 409, { error: 'Sign in with this passkey under “I have an account here”', account: true });
+          return send(res, 403, { error: e.message, locked: true });
+        }
         await this.o.seats.usedPasskey(found.seat.id, found.passkey.id, v.authenticationInfo.newCounter);
+        if (vault && prf && !found.passkey.vault) await this.o.seats.keepWays(found.seat.id, vault, { passkey: found.passkey.id, prf });
         // Confirmed lately only where the passkey verified its user (0453, L4), as `/confirm` asks: else what changes how
         // the seat is signed in to asks for the passkey again first.
-        await this.signIn(res, found.seat, req, shared === true, { credential: found.passkey.id, unverified: !v.authenticationInfo.userVerified });
-        return send(res, 200, { name: found.seat.name });
+        await this.signIn(res, found.seat, req, shared === true, { credential: found.passkey.id, unverified: !v.authenticationInfo.userVerified, vault });
+        // `unsealed`: a seat from before 0709, its keys as they are until a passkey with a PRF signs in or is added.
+        return send(res, 200, { name: found.seat.name, ...(vault ? {} : { unsealed: true }) });
       }
 
       // Signed in: who, their passkeys, another passkey, signing out.
@@ -697,22 +741,24 @@ export class Web {
       if (!signedIn) return send(res, 401, { error: 'Sign in first' });
       const { seat, session } = signedIn;
       if (path === '/me' && method === 'GET') {
-        const passkeys = (await this.o.seats.passkeys(seat.id)).map((p) => ({ id: p.id, label: p.label, created: p.created, lastUsed: p.lastUsed }));
+        // Which open the seat's keys (0709): one that does not signs in to nothing once the seat stops.
+        const sealedBy = await this.o.seats.sealedBy(seat.id);
+        const passkeys = (await this.o.seats.passkeys(seat.id)).map((p) => ({ id: p.id, label: p.label, created: p.created, lastUsed: p.lastUsed, opens: !sealedBy.sealed || sealedBy.passkeys.has(p.id) }));
         // Its id: whose storage in this browser to forget on signing out (0173). `confirmed`: whether what changes how
         // they sign in is open to them now, or asks for their passkey first (`mayChange`).
-        return send(res, 200, { name: seat.name, kind: seat.kind, passkeys, sessions: (await this.o.seats.sessions(seat.id)).length, server: this.o.name, seat: seat.id, shared: session.shared === true, confirmed: !session.shared && fresh(session) });
+        return send(res, 200, { name: seat.name, kind: seat.kind, passkeys, sealed: sealedBy.sealed, sessions: (await this.o.seats.sessions(seat.id)).length, server: this.o.name, seat: seat.id, shared: session.shared === true, confirmed: !session.shared && fresh(session) });
       }
       // Their passkey again, for what changes how they sign in (`mayChange`): one of this seat's own, with user
       // verification (their fingerprint, face or PIN), as having the page, or its cookie, is not being them.
       if (path === '/confirm' && method === 'POST') {
         const allowCredentials = (await this.o.seats.passkeys(seat.id)).map((p) => ({ id: p.id, ...(p.transports ? { transports: p.transports } : {}) }));
-        const options = await generateAuthenticationOptions({ rpID: this.o.domain, userVerification: 'required', allowCredentials });
+        const options = { ...(await generateAuthenticationOptions({ rpID: this.o.domain, userVerification: 'required', allowCredentials })), extensions: prfAsked() };
         const id = randomBytes(16).toString('base64url');
         keepAtMost(this.asked, id, { challenge: options.challenge, created: Date.now(), seat: seat.id, confirm: true });
         return send(res, 200, { ask: id, options });
       }
       if (path === '/confirm/finish' && method === 'POST') {
-        const { ask, response } = await readJson(req);
+        const { ask, response, prf } = await readJson(req);
         const asked = typeof ask === 'string' ? this.asked.get(ask) : undefined;
         if (typeof ask === 'string') this.asked.delete(ask);
         const r = response as AuthenticationResponseJSON | undefined;
@@ -726,6 +772,7 @@ export class Web {
         if (!v.verified || !v.authenticationInfo) return send(res, 403, { error: 'The passkey was not accepted' });
         await this.o.seats.usedPasskey(seat.id, passkey.id, v.authenticationInfo.newCounter);
         await this.o.seats.verified(cookie!);
+        await this.passkeyOpens(seat, passkey, prfOf(prf), cookie);
         return send(res, 200, { ok: true });
       }
       if (path === '/passkeys' && method === 'POST') {
@@ -734,20 +781,33 @@ export class Web {
         return send(res, 200, { ask: r.id, options: r.options });
       }
       if (path === '/passkeys/finish' && method === 'POST') {
-        const { ask, response } = await readJson(req);
+        const { ask, response, prf: given } = await readJson(req);
         if (typeof ask !== 'string') return send(res, 400, { error: 'Start again' });
         // Asked for by a session that may (`/passkeys`); never finished on a shared computer.
         if (session.shared) this.mayChange(session);
+        // Its PRF, which seals the seat's keys (0709): one without signs in to nothing, so is not added.
+        const prf = prfOf(given);
+        if (!prf) return send(res, 400, { error: NO_PRF, prf: false });
         const { asked, passkey } = await this.registered(ask, response, req);
         if (asked.seat !== seat.id) return send(res, 400, { error: 'Start again' });
-        await this.o.seats.addPasskey(seat.id, passkey);
+        // The seat's vault key as this session opens it; a seat from before 0709 sealed by this passkey now.
+        let vault: Buffer | null;
+        try {
+          vault = (await this.o.seats.sessionVault(cookie)) ?? (await this.o.seats.unlock(seat.id, { prf, keep: cookie }));
+        } catch (e) {
+          if (e instanceof SeatLocked) return send(res, 403, { error: e.message, locked: true });
+          throw e;
+        }
+        await this.o.seats.addPasskey(seat.id, passkey, { vault, prf });
         return send(res, 200, { ok: true, credential: passkey.id });
       }
       const passkey = /^\/passkeys\/([A-Za-z0-9_-]{1,512})$/.exec(path);
       if (passkey && method === 'DELETE') {
         this.mayChange(session);
         try {
-          await this.o.seats.removePasskey(seat.id, passkey[1]!, { keep: cookie });
+          // One of their account's too (0709): removed there first (refused where it is the account's last), then here.
+          const taken = (await this.o.accounts?.removePasskeyOf(seat.person, passkey[1]!)) === true;
+          await this.o.seats.removePasskey(seat.id, passkey[1]!, { keep: cookie, taken });
         } catch (e) {
           return send(res, 409, { error: (e as Error).message });
         }
@@ -755,7 +815,7 @@ export class Web {
       }
       if (path === '/signout' && method === 'POST') {
         await this.o.seats.endSessions(seat.id, { only: cookie });
-        res.setHeader('set-cookie', `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`);
+        res.setHeader('set-cookie', `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0`);
         return send(res, 200, { ok: true });
       }
       if (path === '/signout-others' && method === 'POST') {
@@ -782,23 +842,38 @@ export class Web {
   }
 
   /**
+   * A passkey of the seat's used again with its PRF (0709), one that did not open the seat's keys: made one that does, by
+   * the vault key the session opens, or by sealing a seat from before 0709 with it.
+   */
+  private async passkeyOpens(seat: SeatEntry, passkey: Passkey, prf: Buffer | null, cookie: string | undefined): Promise<void> {
+    if (!prf || passkey.vault) return;
+    const vault = (await this.o.seats.sessionVault(cookie)) ?? (await this.o.seats.unlock(seat.id, { prf, keep: cookie }).catch(() => null));
+    if (vault) await this.o.seats.keepWays(seat.id, vault, { passkey: passkey.id, prf });
+  }
+
+  /**
    * This browser signed in by an account here (0611), its passkey used or made on the page (0643), with no code (0702):
    * the identity this server keeps vouches for the key of its person's seat, as for any device of theirs, and the
    * browser is signed in with that passkey, which signs in to the seat from then on too (one passkey for a person here).
    */
-  private async browserByAccount(req: IncomingMessage, res: ServerResponse, accounts: Accounts, account: Account, passkey: Passkey, shared: boolean): Promise<void> {
+  private async browserByAccount(req: IncomingMessage, res: ServerResponse, accounts: Accounts, account: Account, passkey: Passkey, prf: Buffer | null, shared: boolean): Promise<void> {
     try {
       const person = account.person;
       if (!(await this.o.server.workspacesOf(person)).length) throw new AccountRefused(403, `None of the workspaces on ${this.o.name} has you in yet: once one does, sign in here; in the Kuraa app, you can sign in now`);
       // A passkey of another seat's refused before anything is vouched or approved (0702, low): nothing left half done.
       const elsewhere = await this.o.seats.findPasskey(passkey.id);
       if (elsewhere && elsewhere.seat.id !== this.o.seats.byPerson(person)?.id) return send(res, 409, { error: 'This passkey signs in to another place here' });
-      const key = await this.o.seats.deviceKeyPair(person);
+      const key = await this.o.seats.deviceKey(person);
       const box = await this.o.seats.deviceBox(person);
-      const got = await accounts.vouchSeat(account, async () => ({ key: key.publicKey.toString('hex'), box }));
-      const seat = await this.o.seats.approve(got.vouched, key, forSeat(got.you));
-      if (!elsewhere) await this.o.seats.addPasskey(seat.id, passkey);
-      await this.signIn(res, seat, req, shared, { credential: passkey.id, ...(shared ? {} : { made: true }) });
+      const unlocked = await accounts.unlock(account, passkey.id, prf);
+      const got = await accounts.vouchSeat(account, unlocked, async () => ({ key, box }));
+      const seat = await this.o.seats.approve(got.vouched, forSeat(got.you));
+      // The seat's keys (0709), opened as the account's are: by the passkey's PRF, or the account's vault key, both of
+      // which then wrap the seat's vault key too.
+      const vault = await this.o.seats.unlock(seat.id, { passkey: passkey.id, prf, account: unlocked.vault });
+      if (!elsewhere) await this.o.seats.addPasskey(seat.id, passkey, { vault, prf });
+      if (vault) await this.o.seats.keepWays(seat.id, vault, { passkey: passkey.id, prf, account: unlocked.vault });
+      await this.signIn(res, seat, req, shared, { credential: passkey.id, ...(shared ? {} : { made: true }), vault });
       this.log(`${seat.name} signed in to a browser with their account`);
       return send(res, 200, { state: shared ? 'signed-in' : 'account', name: seat.name, credential: passkey.id });
     } catch (e) {
@@ -853,7 +928,21 @@ export class Web {
 
   /** A request to the seat's hub, with its access code, as from this computer; the app's page told whose it is. */
   private async pass(req: IncomingMessage, res: ServerResponse, seat: SeatEntry, url: URL, shared: boolean): Promise<void> {
-    const hub = await this.o.seats.open(seat.id);
+    // Started, where it is not running, by the vault key its session's cookie opens (0709).
+    const cookie = cookieOf(req);
+    let hub: Awaited<ReturnType<Seats['open']>>;
+    try {
+      hub = await this.o.seats.open(seat.id, () => this.o.seats.sessionVault(cookie));
+    } catch (e) {
+      if (!(e instanceof SeatLocked)) throw e;
+      // A session that cannot open the seat's keys signs in again, with a passkey that can.
+      await this.o.seats.endSessions(seat.id, { only: cookie });
+      if (req.method === 'GET' && (req.headers.accept ?? '').includes('text/html')) {
+        res.writeHead(303, { location: '/auth/', 'set-cookie': `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0` });
+        return void res.end();
+      }
+      return send(res, 401, { error: e.message });
+    }
     this.o.seats.touch(seat.id);
     const target = new URL(hub.url);
     Web.forSeat(req, target);
@@ -890,7 +979,8 @@ export class Web {
     };
     socket.on('error', done);
     socket.on('close', done);
-    const hub = await this.o.seats.open(seat.id).catch((e: unknown) => {
+    const cookie = cookieOf(req);
+    const hub = await this.o.seats.open(seat.id, () => this.o.seats.sessionVault(cookie)).catch((e: unknown) => {
       done();
       throw e;
     });

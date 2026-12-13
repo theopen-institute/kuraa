@@ -7,12 +7,16 @@ import { createServer, type Server } from 'node:http';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import crypto from 'hypercore-crypto';
+import { serverInfoMessage } from '../src/peers/records.js';
 import { AccountServer, atOf, keepsAt, type GivenToYou, type WorkspaceHeld } from '../src/hub-accountServer.js';
 import { HttpError } from '../src/errors.js';
 import type { YourServer, YourServers } from '../src/yourServers.js';
 import type { ServerLine } from '../src/peers/serverLine.js';
 
-const SERVER = 'a'.repeat(64);
+/** The server's key: what its page says of itself signed by it (0709). */
+const serverPair = crypto.keyPair();
+const SERVER = serverPair.publicKey.toString('hex');
 const AT = 'b'.repeat(64);
 const ME = 'c'.repeat(64);
 const dirs: string[] = [];
@@ -26,15 +30,21 @@ afterEach(async () => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
-/** A server's web side saying what it keeps, at a port on this computer. */
+/** A server's web side saying what it keeps, at a port on this computer: signed by its key, as a server signs it (0709). */
 async function web(info: () => Record<string, unknown>): Promise<string> {
+  let origin = '';
+  const signed = () => {
+    const v = info();
+    return { ...v, proof: crypto.sign(serverInfoMessage(origin, String(v.key), typeof v.at === 'string' ? v.at : ''), serverPair.secretKey).toString('hex') };
+  };
   const s = createServer((req, res) => {
     res.writeHead(req.url === '/auth/api/info' ? 200 : 404, { 'content-type': 'application/json' });
-    res.end(JSON.stringify(req.url === '/auth/api/info' ? info() : {}));
+    res.end(JSON.stringify(req.url === '/auth/api/info' ? signed() : {}));
   });
   servers.push(s);
   await new Promise<void>((r) => s.listen(0, '127.0.0.1', r));
-  return `http://localhost:${(s.address() as { port: number }).port}`;
+  origin = `http://localhost:${(s.address() as { port: number }).port}`;
+  return origin;
 }
 
 /** Your servers, as kept: the entries alone, changed as YourServers changes them. */

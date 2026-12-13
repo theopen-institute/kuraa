@@ -29,6 +29,7 @@ import { adoptLog, keepMoveInPending, keepOnlyHere, keepVouched, movedAway, move
 import { createOnly, keyFromSecret, keyJson, writePrivate, type KeyPair } from '../keys.js';
 import { renameOver, writeAtomic } from '../files.js';
 import { systemKeyStore } from '../credentials.js';
+import { folderStoreOf } from '../folderStores.js';
 import { createPairOnly, forgetKeyFile, outOfStore, readPair, signingPair, storedPair, writePair, type StoredPair } from '../storedKeys.js';
 import { HttpError } from '../errors.js';
 import { KEY_FORMAT, NewerData, writtenByNewer } from '../newerData.js';
@@ -136,6 +137,9 @@ export function personHere(file: string, prefix: string, log?: (m: string) => vo
  * elsewhere).
  */
 export function keyStorePlace(path: string): { prefix: string; rel: string; log?: (m: string) => void } | null {
+  // A folder given a store of its own (0709: a seat on a server): named after it.
+  const folder = folderStoreOf(path);
+  if (folder) return { prefix: folder.prefix, rel: folder.rel, log: folder.log };
   // The nearest person's folder: the first person's holds everyone else's (`people/<folder>/` beside their keys).
   let found: { prefix: string; rel: string; log?: (m: string) => void } | null = null;
   for (const [dir, { prefix, log }] of peopleHere) {
@@ -260,6 +264,8 @@ export function identityHome(file = personFile()): IdentityHome {
  * keep their secret halves in the key store: where the identity's would (identityHome), never in memory alone.
  */
 export function deviceKeysInStore(dir: string): boolean {
+  // A folder given a store of its own (0709): its keys go in it, wherever it is.
+  if (folderStoreOf(dir)) return true;
   const ours = peopleHere.has(dir) || (!several && dir === dirname(homePersonFile()));
   return underApp && !development && ours && !!systemKeyStore();
 }

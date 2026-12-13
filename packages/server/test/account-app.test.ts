@@ -6,6 +6,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createHash, randomBytes } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { createServer as createNetServer, type AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -14,10 +15,22 @@ import { startHost, type RunningHost } from '../../host/test/kuraa-host.js';
 import { Accounts, type AskFor } from '../src/accounts.js';
 import type { Mail } from '../src/mail.js';
 import { Web } from '../src/web.js';
-import { SoftAuthenticator } from './softAuthenticator.js';
+import { sentWithPrf, SoftAuthenticator } from './softAuthenticator.js';
 
-const SERVER = 'ee'.repeat(32);
-const ORIGIN = 'http://localhost';
+/** The server's key (0709: its sign-in page's word for it signed by it), and its origin: where the test's server is. */
+const serverPair = crypto.keyPair();
+const SERVER = serverPair.publicKey.toString('hex');
+let ORIGIN = '';
+
+/** A port free now, for the server's origin to be known before it starts. */
+const freePort = () => new Promise<number>((done, fail) => {
+  const probe = createNetServer();
+  probe.once('error', fail);
+  probe.listen(0, '127.0.0.1', () => {
+    const { port } = probe.address() as AddressInfo;
+    probe.close(() => done(port));
+  });
+});
 const dirs: string[] = [];
 const closing: { close(): Promise<unknown> }[] = [];
 afterEach(async () => {
@@ -37,13 +50,15 @@ type Identity = { id: string; name: string; keyHere: string | null } | null;
 const identityOf = async (h: RunningHost) => (await json<{ person: { identity: Identity } }>(await call(h, '/api/person'))).person.identity;
 const codeIn = (m: Mail) => /\b(\d{3} \d{3})\b/.exec(m.text)![1]!.replace(' ', '');
 
-async function serverWithAccounts() {
+async function serverWithAccounts(more: { recoveryKey?: Buffer } = {}) {
   const mails: Mail[] = [];
   const clock = { now: Date.now() };
   const file = join(tmp('kuraa-account-app-server-'), 'accounts.json');
-  const accounts = new Accounts({ file, mail: async (m) => void mails.push(m), serverKey: SERVER, name: 'Field server', origin: ORIGIN, now: () => clock.now });
+  const free = await freePort();
+  ORIGIN = `http://127.0.0.1:${free}`;
+  const accounts = new Accounts({ file, mail: async (m) => void mails.push(m), serverKey: SERVER, name: 'Field server', origin: ORIGIN, now: () => clock.now, ...more });
   const seats = { onSessionsEnded: () => undefined, session: async () => null, sessionOf: async () => null, findPasskey: async () => null };
-  const site = new Web({ accounts, domain: 'localhost', origin: ORIGIN, host: '127.0.0.1', port: 0, staticDir: '/nonexistent', seats: seats as never, server: {} as never, serverKey: SERVER, name: 'Field server' });
+  const site = new Web({ accounts, domain: 'localhost', origin: ORIGIN, host: '127.0.0.1', port: free, staticDir: '/nonexistent', seats: seats as never, server: {} as never, serverKey: SERVER, sign: (m) => crypto.sign(m, serverPair.secretKey).toString('hex'), name: 'Field server' });
   const { port } = await site.start();
   closing.push(site);
   return { accounts, file, mails, clock, server: `http://127.0.0.1:${port}` };
@@ -54,7 +69,7 @@ type S = Awaited<ReturnType<typeof serverWithAccounts>>;
 function page(s: S) {
   const auth = new SoftAuthenticator();
   const post = async <T = Record<string, unknown>>(path: string, body: unknown): Promise<T> => {
-    const r = await fetch(`${s.server}/auth/api/account${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const r = await fetch(`${s.server}/auth/api/account${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(sentWithPrf(body)) });
     const answer = await json<T & { error?: string }>(r);
     if (!r.ok) throw Object.assign(new Error(answer.error), { status: r.status, answer });
     return answer;
@@ -247,11 +262,12 @@ describe('accounts in the app', { timeout: 60_000 }, () => {
   });
 
   it('gives an account kept without a passkey one, by its address, and approves with it', async () => {
-    const s = await serverWithAccounts();
+    // Its key opened by the server's copy (0709), its recovery key kept outside the data folder: mail restores it.
+    const s = await serverWithAccounts({ recoveryKey: randomBytes(32) });
     const browser = page(s);
     // An account from before passkeys: none kept with it.
     const { proof } = await browser.prove('dee@example.org');
-    await s.accounts.create({ proof, name: 'Dee', recovery: crypto.keyPair().publicKey.toString('hex') }, { id: 'old', publicKey: 'AA', counter: 0, created: 1, lastUsed: null, label: 'old' });
+    await s.accounts.create({ proof, name: 'Dee', recovery: crypto.keyPair().publicKey.toString('hex') }, { id: 'old', publicKey: 'AA', counter: 0, created: 1, lastUsed: null, label: 'old' }, createHash('sha256').update('old').digest());
     const kept = (await (s.accounts as unknown as { load(): Promise<Record<string, { person: string; passkeys?: unknown[] }>> }).load())['dee@example.org']!;
     delete kept.passkeys;
     const laptop = await device();

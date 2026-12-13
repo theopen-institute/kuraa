@@ -186,6 +186,14 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
       for (const a of admins) console.log(`${a.id}  ${a.name}  admin`);
       process.exit(0);
     }
+    if (command === 'accounts' && rest[0] === 'new-recovery-key') {
+      // A recovery key for the accounts (0709), written where its owner says, outside the data folder.
+      if (!rest[1]) fail(`${name} accounts new-recovery-key <file>: where to keep it, outside the data folder and what backs it up`);
+      const { newAccountsRecoveryKey } = await import('./accountsKey.js');
+      const at = await newAccountsRecoveryKey(data, rest[1]!);
+      say(`a recovery key for the accounts written to ${at}: start the server with --accounts-recovery-key-file ${at}, keep a copy apart from its backups, and leave the file out of them`);
+      process.exit(0);
+    }
     if (command === 'accounts') {
       // The accounts kept here (0611), for whoever runs the server: never their keys or passkeys.
       const { Accounts } = await import('./accounts.js');
@@ -286,7 +294,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   const port = whole('port', values.port, 0) ?? SERVER_PORT;
   // Its web side (0170), where asked for: the web client it came with (from the repository, the one built in apps/web).
   const staticDir = values.static ?? (o.released ? join(o.released.here, 'web') : resolve(dirname(fileURLToPath(import.meta.url)), '../../../apps/web/dist'));
-  const webFlags = ['tls-cert', 'tls-key', 'behind-proxy', 'web-port', 'web-host', 'http-port', 'web-origin', 'trust-proxy', 'acme-email', 'acme-staging', 'name', 'static', 'no-seat-backups', 'no-seat-credentials', 'no-seat-devices', 'push-key', 'push-key-id', 'push-team', 'push-topic', 'accounts', 'account-domains', 'accounts-by-invitation', 'accounts-keep-workspaces', 'accounts-email-passkeys', 'accounts-key-file', 'smtp', 'mail-from'] as const;
+  const webFlags = ['tls-cert', 'tls-key', 'behind-proxy', 'web-port', 'web-host', 'http-port', 'web-origin', 'trust-proxy', 'acme-email', 'acme-staging', 'name', 'static', 'no-seat-backups', 'no-seat-credentials', 'no-seat-devices', 'push-key', 'push-key-id', 'push-team', 'push-topic', 'accounts', 'account-domains', 'accounts-by-invitation', 'accounts-keep-workspaces', 'accounts-email-passkeys', 'accounts-key-file', 'accounts-recovery-key-file', 'smtp', 'mail-from'] as const;
   const pushFlags = ['push-key', 'push-key-id', 'push-team'] as const;
   if (pushFlags.some((f) => values[f] !== undefined) && !pushFlags.every((f) => values[f] !== undefined)) fail('The wake relay takes --push-key, --push-key-id and --push-team together', 2);
   if (!values['web-domain'] && webFlags.some((f) => values[f] !== undefined)) fail(`--${webFlags.find((f) => values[f] !== undefined)} is for the web side: give --web-domain too`, 2);
@@ -294,7 +302,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   // where it is not given (a flag's is seen by anyone listing this computer's processes).
   const smtp = values.smtp ?? process.env.KURAA_SMTP;
   if (values.accounts && (!smtp || !values['mail-from'])) fail('Accounts send mail: --accounts takes --smtp (or KURAA_SMTP) and --mail-from', 2);
-  const forAccounts = (['account-domains', 'accounts-by-invitation', 'accounts-keep-workspaces', 'accounts-email-passkeys', 'accounts-key-file', 'smtp', 'mail-from'] as const).find((f) => values[f] !== undefined);
+  const forAccounts = (['account-domains', 'accounts-by-invitation', 'accounts-keep-workspaces', 'accounts-email-passkeys', 'accounts-key-file', 'accounts-recovery-key-file', 'smtp', 'mail-from'] as const).find((f) => values[f] !== undefined);
   if (!values.accounts && forAccounts) fail(`--${forAccounts} is for accounts: give --accounts too`, 2);
   // What its owner set from the app (0638), kept in its folder: a flag given here wins, and the app shows that setting
   // as fixed. Accounts given here (--accounts) bring their mail with them, so all four are the command line's.
@@ -317,6 +325,8 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
     : kept.accounts ? { smtp: kept.smtp, mailFrom: kept.mailFrom, domains: kept.accountDomains ?? [], byInvitation: !!kept.accountsByInvitation, keepWorkspaces: !!kept.accountsKeepWorkspaces, emailPasskeys: !!kept.accountsEmailPasskeys } : null;
   // Where the key the accounts' keys are sealed with is kept (0702): a start's choice, never a setting.
   if (accounts && values['accounts-key-file']) Object.assign(accounts, { keyFile: values['accounts-key-file'] });
+  // And the server's recovery key for them (0709), outside the data folder: a start's choice too.
+  if (accounts && values['accounts-recovery-key-file']) Object.assign(accounts, { recoveryKeyFile: values['accounts-recovery-key-file'] });
   const seatBackups = values['no-seat-backups'] ? false : kept.seatBackups;
   const seatCredentials = values['no-seat-credentials'] || values['no-seat-devices'] ? false : kept.seatCredentials;
   const keepRemovedDays = values['keep-removed-days'] !== undefined ? whole('keep-removed-days', values['keep-removed-days'], 0) ?? DEFAULT_KEEP_REMOVED_DAYS : kept.keepRemovedDays;
@@ -480,6 +490,7 @@ function parse(argv: string[], name: string, topics: HelpTopic[]) {
       'accounts-keep-workspaces': { type: 'boolean' },
       'accounts-email-passkeys': { type: 'boolean' },
       'accounts-key-file': { type: 'string' },
+      'accounts-recovery-key-file': { type: 'string' },
       accounts: { type: 'boolean' },
       'account-domains': { type: 'string', multiple: true },
       smtp: { type: 'string' },

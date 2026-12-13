@@ -6,7 +6,7 @@ changes: [0170, 0455]
 # 0611 · Two ways to keep your identity: in your control, or in a server's
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0643](0643-passkeys-not-passwords.md), [0694](0694-six-digit-codes.md), [0697](0697-a-server-keeps-its-accounts-workspaces.md) and [0702](0702-one-holder-and-devices.md).
+> Changed by [0643](0643-passkeys-not-passwords.md), [0694](0694-six-digit-codes.md), [0697](0697-a-server-keeps-its-accounts-workspaces.md), [0702](0702-one-holder-and-devices.md) and [0709](0709-a-servers-keys-open-only-while-you-are-there.md).
 <!-- /made -->
 
 Adds a second kind of holder to [0454](0454-one-place-holds-your-identity.md) (one place holds your identity; every

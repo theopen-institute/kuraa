@@ -29,8 +29,9 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
-import { accountAskMessage, accountGivenMessage, accountGoneMessage, accountYouMessage, incept, moveBody, moveText, readEvent, resolveIdentity, revokeKeyMessage, verifyHex, vouchMessage, writePrivate, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
+import { accountAskMessage, accountGivenMessage, accountGoneMessage, accountYouMessage, incept, moveBody, moveText, readEvent, resolveIdentity, revokeKeyMessage, sealTo, verifyHex, vouchMessage, writePrivate, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
 import { isSealed, openSecret, sealSecret } from './accountsKey.js';
+import { isVaulted, newVaultKey, NO_PRF, openFromVault, sealInVault, unwrapVault, wrapVault } from './vault.js';
 import type { Mailer } from './mail.js';
 import type { Passkey } from './seats.js';
 
@@ -62,8 +63,28 @@ export const HEX64 = /^[0-9a-f]{64}$/;
 /** How near now a device's signed ask must be (0698). */
 const ASKED_WITHIN_MS = 5 * 60_000;
 
-/** An account's identity's key, its public half (hex): what its secret half, kept here, signs with. */
-const identityKeyOf = (a: Account): string => Buffer.from(a.key, 'hex').subarray(32).toString('hex');
+/** An account's identity's key, its public half (hex), as its log has it: what its secret half, kept here sealed, signs with. */
+const identityKeyOf = (a: Account): string => resolveIdentity(a.events)?.current ?? '';
+
+/** What a vault key is wrapped for, for an account's passkey (0709): bound to the identity and the passkey. */
+const passkeyAbout = (person: string, passkey: string) => `account\0${person}\0passkey\0${passkey}`;
+/** What an account's identity key is sealed as, in its vault (0709). */
+const keyAbout = (person: string) => `${person}\0key`;
+/** What an account's vault key is wrapped as by the server's recovery key (0709: its server copy). */
+const serverAbout = (person: string) => `account\0${person}\0server-recovery`;
+
+/** An account's identity key, opened by a passkey of its person's used now (0709), and the vault key it opened it with. */
+export interface Unlocked {
+  secret: Buffer;
+  /** Null where the account's key is not sealed by its passkeys yet (kept before 0709, and no passkey with a PRF used since). */
+  vault: Buffer | null;
+}
+
+/**
+ * Said where a passkey of an account's cannot open its identity here (0709): one added by mail, which nothing sealed for,
+ * on a server with no recovery key of its own (else the server's copy opens it).
+ */
+export const PASSKEY_LOCKED = 'This passkey cannot unlock your identity on this server: it was added by a passcode mailed to you, or made before another of your passkeys sealed your identity here, and this server keeps no copy to open it by mail. Use that passkey, or add this one again from a device of yours (in Kuraa, Settings › You › Add a passkey…). Lost them all? Your recovery key takes your identity back';
 
 /** Why a request was refused: an HTTP status, and what to say. */
 export class AccountRefused extends Error {
@@ -79,18 +100,34 @@ export interface AccountDevice {
   added: number;
   /** Its box key (0454), as it said it: named in the identity's statement for it as a device (0702). */
   box?: string;
+  /**
+   * The account's vault key sealed to its box key (0709), for it to give back when it asks to add a passkey (a link,
+   * 0702): so a passkey added from a device of theirs unlocks the identity too.
+   */
+  vault?: string;
 }
 
 /** An account, as kept: readable only by whoever runs the server, as its own keys are. */
 export interface Account {
   email: string;
-  /** The identity: its ID, its name, its log, and its key's secret half (hex). */
+  /**
+   * The identity: its ID, its name, its log, and its key's secret half: sealed in its vault (0709, `vault1:`), or, kept
+   * before that and not yet opened by a passkey with a PRF, hex (sealed at rest by the server's accounts key, 0702 M2).
+   */
   person: string;
   name: string;
   events: KeyEvent[];
   key: string;
   /** The passkeys its person signs in with (0643), made on this server's page; none until they make one. */
   passkeys?: AccountPasskey[];
+  /** Its vault key wrapped for each passkey that opens it (0709), by the passkey's id: none for a passkey added by mail. */
+  vault?: Record<string, string>;
+  /**
+   * Its vault key wrapped by the server's recovery key (0709), kept outside the data folder (`AccountsOptions.recoveryKey`):
+   * what opens the identity for a passcode mailed to its address, or a passkey that gives no PRF. None on a server with no
+   * recovery key, where such a passkey only signs in.
+   */
+  serverCopy?: string;
   /**
    * Whether a passcode mailed to its address may add a passkey (0702: their choice, off unless they or the server's
    * admins chose it): whoever reads that mail can act as them then.
@@ -197,9 +234,15 @@ interface AppAsk {
   /** The SHA-256 of the secret the app keeps (hex): the code alone, seen by someone else, is no use. */
   hash: string;
   made: number;
+  /** The address it was asked from (0709): said on the page, so that an ask someone else sent its person is told apart. */
+  from: string;
   tries: number;
-  /** Approved on the page: for which account (by its address and identity), the code's hash, and (moving in) the passkey made there. */
-  approved?: { email: string; person: string | null; code: Buffer; passkey?: Passkey; act?: AccountAct };
+  /**
+   * Approved on the page: for which account (by its address and identity), the code's hash, and (moving in) the passkey
+   * made there and its PRF. `unlocked`: the identity's key, opened by the passkey that approved it (0709), held in memory
+   * only until the grant is used or runs out.
+   */
+  approved?: { email: string; person: string | null; code: Buffer; passkey?: Passkey; prf?: Buffer; act?: AccountAct; unlocked?: Unlocked };
 }
 
 /** What the page shows of an ask: what it is for, the device asking, and whose account it must be. */
@@ -215,6 +258,9 @@ export interface AskShown {
   act?: AccountAct;
   device: string;
   expires: number;
+  /** When it was asked, and from what address (0709). */
+  made: number;
+  from: string;
 }
 
 /** A grant as the app gives it (0643): the ask, the code the page showed, and the secret only the app has. */
@@ -255,6 +301,17 @@ export interface AccountsOptions {
    */
   sealKey?: Buffer | null;
   sealKeyFile?: string;
+  /**
+   * The server's recovery key (0709: `--accounts-recovery-key-file`, KURAA_ACCOUNTS_RECOVERY_KEY), kept outside the data
+   * folder and what backs it up: each account's vault key is wrapped by it too, so that a passcode mailed to its address
+   * restores everything, and a passkey with no PRF opens it. Not the identity's recovery key, which never comes here. None:
+   * a passkey added by mail signs in only, and every passkey needs a PRF.
+   */
+  recoveryKey?: Buffer | null;
+  /** Told when a passkey is removed from an account (0709): the same passkey taken from its person's seat, which signs in with it too. */
+  passkeyRemoved?: (person: string, id: string) => Promise<void>;
+  /** Told when an account is deleted (0709: moved off, or recovered from): its seat here opened by its account no more. */
+  accountGone?: (person: string) => Promise<void>;
   log?: (m: string) => void;
   now?: () => number;
 }
@@ -351,9 +408,10 @@ export class Accounts {
   private kept: Promise<{ accounts: Record<string, Account>; invitations: Record<string, Invitation> }> | null = null;
   private readonly passcodes = new Map<string, Passcode>();
   /** Proofs and moves by their token's hash (hex): what the server keeps of them is no use to whoever reads it. */
-  private readonly proofs = new Map<string, { email: string; made: number; purpose: Purpose }>();
+  /** Proofs, by their hash: for a passkey link a device asked for (0709), the vault key it gave, to wrap for the passkey. */
+  private readonly proofs = new Map<string, { email: string; made: number; purpose: Purpose; vault?: Buffer }>();
   private readonly asks = new Map<string, AppAsk>();
-  private readonly movesIn = new Map<string, { email: string; passkey: Passkey | null; key: { publicKey: Buffer; secretKey: Buffer }; made: number }>();
+  private readonly movesIn = new Map<string, { email: string; passkey: Passkey | null; prf: Buffer | null; key: { publicKey: Buffer; secretKey: Buffer }; made: number }>();
   private readonly movesOut = new Map<string, { email: string; made: number }>();
   /** When each address was last mailed, this hour. */
   private readonly mailed = new Map<string, number[]>();
@@ -409,10 +467,11 @@ export class Accounts {
 
   private async save(): Promise<void> {
     const { accounts: open, invitations } = await this.both();
-    // Sealed as written (0702, M2), where the server has its key: a copy of the data folder alone acts as no one.
+    // Sealed as written (0702, M2), where the server has its key: a copy of the data folder alone acts as no one. One sealed
+    // in its vault (0709) is written as it is: only its person's passkeys open it.
     const k = this.o.sealKey;
     const accounts = k
-      ? Object.fromEntries(Object.entries(open).map(([e, a]) => [e, { ...a, key: sealSecret(k, a.key, `${a.person}\0key`) }]))
+      ? Object.fromEntries(Object.entries(open).map(([e, a]) => [e, isVaulted(a.key) ? a : { ...a, key: sealSecret(k, a.key, keyAbout(a.person)) }]))
       : open;
     await writePrivate(this.o.file, JSON.stringify(Object.keys(invitations).length ? { accounts, invitations } : { accounts }));
   }
@@ -430,9 +489,14 @@ export class Accounts {
   }
 
   /** What the server tells the app and its page of its accounts (in `/auth/api/info`). */
-  get offered(): { domains: string[] | null; byInvitation: boolean; passkeys: true; at?: string; keeps?: { at: string } } {
+  get offered(): { domains: string[] | null; byInvitation: boolean; passkeys: true; recovers: boolean; at?: string; keeps?: { at: string } } {
     const at = this.o.at ?? this.o.keepsAt;
-    return { domains: this.domains, byInvitation: !!this.o.byInvitation, passkeys: true, ...(at ? { at } : {}), ...(this.o.keepsAt ? { keeps: { at: this.o.keepsAt } } : {}) };
+    return { domains: this.domains, byInvitation: !!this.o.byInvitation, passkeys: true, recovers: this.recovers, ...(at ? { at } : {}), ...(this.o.keepsAt ? { keeps: { at: this.o.keepsAt } } : {}) };
+  }
+
+  /** Whether this server keeps a copy of each account's vault key by its recovery key (0709): mail restores, a passkey needs no PRF. */
+  get recovers(): boolean {
+    return !!this.o.recoveryKey;
   }
 
   /**
@@ -447,8 +511,20 @@ export class Accounts {
     if (!(Math.abs(this.now() - at) < ASKED_WITHIN_MS)) throw new AccountRefused(403, 'Asked too long ago: see that this computer’s clock is right');
     const message = what ? accountAskMessage(this.o.serverKey, account.email, what, at) : accountGivenMessage(this.o.serverKey, account.email, at);
     if (typeof body.sig !== 'string' || !verifyHex(body.key, message, body.sig)) throw new AccountRefused(403, 'Not signed by that device');
+    // Each signed ask taken once (0709): one seen on its way (a proxy's log, a copy of the request) is not asked again.
+    const now = this.now();
+    for (const [sig, when] of this.seenAsks) {
+      if (now - when <= 2 * ASKED_WITHIN_MS) break;
+      this.seenAsks.delete(sig);
+    }
+    if (this.seenAsks.has(body.sig)) throw new AccountRefused(403, 'This ask was made already: ask again');
+    if (this.seenAsks.size >= 100_000) this.seenAsks.delete(this.seenAsks.keys().next().value!);
+    this.seenAsks.set(body.sig, now);
     return account;
   }
+
+  /** Devices' signed asks taken lately, by signature, oldest first: none taken twice while it would still be good. */
+  private readonly seenAsks = new Map<string, number>();
 
   /** Whether the server keeps an account for an identity. */
   async holds(person: string): Promise<boolean> {
@@ -477,6 +553,23 @@ export class Accounts {
   }
 
   /** The account of an identity, where this server keeps it. */
+  /**
+   * A passkey removed from the account of `person` (0709), where it is one of its: as it is removed from their seat here,
+   * which it signs in to as well. Refused where it is the account's last. Whether it was one.
+   */
+  async removePasskeyOf(person: string, id: string): Promise<boolean> {
+    const account = await this.ofPerson(person);
+    if (!account?.passkeys?.some((p) => p.id === id)) return false;
+    const left = account.passkeys.filter((p) => p.id !== id);
+    if (!left.length) throw new AccountRefused(409, 'This is your account’s only passkey: add another before you remove this one');
+    account.passkeys = left;
+    this.vaultOnlyFor(account);
+    account.changed = this.now();
+    await this.save();
+    this.o.log?.('accounts: a passkey removed from an account, as from its seat');
+    return true;
+  }
+
   private async ofPerson(person: unknown): Promise<Account | undefined> {
     return typeof person === 'string' && HEX64.test(person) ? Object.values(await this.load()).find((a) => a.person === person) : undefined;
   }
@@ -654,32 +747,136 @@ export class Accounts {
     await this.save();
   }
 
-  /** A passkey kept for an account, the one used longest ago let go of past the most kept. */
+  /** A passkey kept for an account, the one used longest ago let go of past the most kept (and its wrap of the vault). */
   private keepPasskey(account: Account, passkey: AccountPasskey): void {
     const kept = (account.passkeys ?? []).filter((p) => p.id !== passkey.id);
     kept.push(passkey);
     kept.sort((a, b) => (b.lastUsed ?? b.created) - (a.lastUsed ?? a.created));
     account.passkeys = kept.slice(0, PASSKEYS_MOST);
+    this.vaultOnlyFor(account);
+  }
+
+  /** The vault's wraps for the account's passkeys alone: one removed, or let go of, opens nothing here. */
+  private vaultOnlyFor(account: Account): void {
+    if (!account.vault) return;
+    const ids = new Set((account.passkeys ?? []).map((p) => p.id));
+    account.vault = Object.fromEntries(Object.entries(account.vault).filter(([id]) => ids.has(id)));
+  }
+
+  // --- The identity's key, opened by a passkey (0709) ------------------------
+
+  /**
+   * An account's identity key, opened by one of its passkeys used now (`prf`: what that passkey's PRF gave), by the
+   * vault key wrapped for it. One kept before 0709, in no vault yet, is put in one now by the first passkey with a PRF
+   * used, sealed for that passkey; without a PRF, opened as before (by the server's own key), and said so (`vault:
+   * null`). Where the account has a vault: refused for a passkey that gave no PRF, or has no wrap (added by mail).
+   */
+  async unlock(account: Account, passkey: string, prf: Buffer | null): Promise<Unlocked> {
+    if (!isVaulted(account.key)) {
+      const secret = Buffer.from(account.key, 'hex');
+      if (!prf && !this.o.recoveryKey) return { secret, vault: null };
+      const vault = this.vaultNew(account, passkey, prf);
+      await this.save();
+      this.o.log?.('accounts: an account’s identity key sealed by its passkeys (0709)');
+      return { secret, vault };
+    }
+    // By the passkey's PRF; else by the server's copy, where it keeps one (a passkey with no PRF, or added by mail), the
+    // passkey then given its own wrap where it has a PRF.
+    let vault = prf ? unwrapVault(account.vault?.[passkey], prf, passkeyAbout(account.person, passkey)) : null;
+    let changed = false;
+    if (!vault) {
+      vault = this.byServer(account);
+      if (!vault) throw new AccountRefused(403, prf ? PASSKEY_LOCKED : NO_PRF);
+      if (prf) {
+        this.wrapFor(account, vault, passkey, prf);
+        changed = true;
+      }
+    }
+    const opened = openFromVault(vault, account.key, keyAbout(account.person));
+    if (!opened) throw new AccountRefused(500, 'Your identity’s key here does not open with your passkey: tell whoever runs this server');
+    if (this.withServerCopy(account, vault)) changed = true;
+    if (this.sealForDevices(account, vault)) changed = true;
+    if (changed) await this.save();
+    return { secret: Buffer.from(opened, 'hex'), vault };
+  }
+
+  /** The account's vault key, by the server's copy (0709), where the server has a recovery key and it opens that copy. */
+  private byServer(account: Account): Buffer | null {
+    const k = this.o.recoveryKey;
+    if (!k || !account.serverCopy) return null;
+    const vault = unwrapVault(account.serverCopy, k, serverAbout(account.person));
+    return vault && openFromVault(vault, account.key, keyAbout(account.person)) !== null ? vault : null;
+  }
+
+  /** The server's copy of the vault key made, where it has a recovery key and the account no copy it opens (0709). Whether it was. */
+  private withServerCopy(account: Account, vault: Buffer): boolean {
+    const k = this.o.recoveryKey;
+    if (!k || (account.serverCopy && unwrapVault(account.serverCopy, k, serverAbout(account.person)))) return false;
+    account.serverCopy = wrapVault(vault, k, serverAbout(account.person));
+    return true;
+  }
+
+  /** A passkey given the vault (0709): the vault key wrapped by the passkey's PRF. */
+  private wrapFor(account: Account, vault: Buffer, passkey: string, prf: Buffer): void {
+    account.vault = { ...(account.vault ?? {}), [passkey]: wrapVault(vault, prf, passkeyAbout(account.person, passkey)) };
+  }
+
+  /** The vault key sealed to each device of the account's that names a box key and has it not yet (0709). Whether any was. */
+  private sealForDevices(account: Account, vault: Buffer): boolean {
+    let any = false;
+    for (const d of account.devices) {
+      if (!d.box || d.vault) continue;
+      d.vault = sealTo(Buffer.from(d.box, 'hex'), vault);
+      any = true;
+    }
+    return any;
+  }
+
+  /**
+   * An identity's key put in a new vault (0709: made here, moved here, or kept from before), wrapped for its passkey where
+   * it gave a PRF, and by the server's recovery key where it has one. Never without either: nothing would open it.
+   */
+  private vaultNew(account: Account, passkey: string, prf: Buffer | null): Buffer {
+    if (!prf && !this.o.recoveryKey) throw new AccountRefused(400, NO_PRF, { prf: false });
+    const vault = newVaultKey();
+    account.key = sealInVault(vault, account.key, keyAbout(account.person));
+    account.vault = {};
+    delete account.serverCopy;
+    if (prf) this.wrapFor(account, vault, passkey, prf);
+    this.withServerCopy(account, vault);
+    this.sealForDevices(account, vault);
+    return vault;
   }
 
   /**
    * A passkey made for an account by its address proved (a passkey lost, a browser new to it, or an account kept before
    * passkeys): kept, and the address mailed so.
    */
-  async addPasskey(proof: unknown, passkey: Passkey): Promise<Account> {
+  async addPasskey(proof: unknown, passkey: Passkey, prf: Buffer | null): Promise<Account & { locked?: true }> {
     const byDevice = this.proofSays(proof)?.purpose === 'passkey';
+    const given = this.proofs.get(typeof proof === 'string' ? sha256(proof).toString('hex') : '')?.vault;
     const email = this.useProof(proof, byDevice ? 'passkey' : 'sign-in');
     const account = (await this.load())[email];
     if (!account) throw new AccountRefused(404, 'There is no account at this address: make one');
     if (!byDevice && !this.byMail(account)) throw new AccountRefused(403, 'Your account adds passkeys only from a device of yours: in Kuraa, Settings › You › Add a passkey…');
     this.keepPasskey(account, byDevice ? passkey : { ...passkey, byEmail: true });
+    // Given the vault (0709): by the vault key the device that asked for the link gave, or by mail, the server's copy (where
+    // it has a recovery key); an identity in no vault yet put in one for it. One added by mail on a server with no recovery
+    // key opens nothing: it signs in, and unlocks nothing. One with no PRF has no wrap of its own: the server's copy opens it.
+    let locked = false;
+    if (!isVaulted(account.key)) this.vaultNew(account, passkey.id, prf);
+    else {
+      const vault = given ?? this.byServer(account);
+      if (!vault) locked = true;
+      else if (prf) this.wrapFor(account, vault, passkey.id, prf);
+    }
     account.changed = this.now();
     await this.save();
-    this.o.log?.(`accounts: a passkey made for an account, ${byDevice ? 'from a device of its person’s' : 'by a passcode'}`);
+    this.o.log?.(`accounts: a passkey made for an account, ${byDevice ? 'from a device of its person’s' : 'by a passcode'}${locked ? ', unlocking nothing' : ''}`);
     await this.tell(email, `A passkey was made for your account on ${this.o.name}`, byDevice
       ? `A passkey was made for your account on ${this.o.name} (${passkey.label}), from a device of yours. It signs in to your account from now on.\n\nIf it was not you, remove it (Settings › You), and the device that asked for it.`
       : `A passkey was made for your account on ${this.o.name} (${passkey.label}), by a passcode sent to this address. It signs in to your account from now on.\n\nIf it was not you, someone can read your mail: change your email password, and tell whoever runs ${this.o.name}.`);
-    return account;
+    return locked ? { ...account, locked: true } : account;
   }
 
   /**
@@ -691,11 +888,15 @@ export class Accounts {
   }
 
   /** An account's passkeys, and how passkeys may be added, for a device of its person's (0702), signed for that. */
-  async passkeysFor(body: Record<string, unknown>): Promise<{ passkeys: { id: string; label: string; created: number; lastUsed: number | null; byEmail: boolean }[]; emailPasskeys: { mine: boolean; server: boolean } }> {
+  async passkeysFor(body: Record<string, unknown>): Promise<{ passkeys: { id: string; label: string; created: number; lastUsed: number | null; byEmail: boolean; unlocks: boolean }[]; emailPasskeys: { mine: boolean; server: boolean }; vault?: string }> {
     const account = await this.deviceAsking(body, 'passkeys');
+    // The vault key sealed to the asking device's box key (0709), for it to give back with a link it asks for.
+    const sealed = account.devices.find((d) => d.key === body.key)?.vault;
+    const vaulted = isVaulted(account.key);
     return {
-      passkeys: (account.passkeys ?? []).map((p) => ({ id: p.id, label: p.label, created: p.created, lastUsed: p.lastUsed, byEmail: p.byEmail === true })),
+      passkeys: (account.passkeys ?? []).map((p) => ({ id: p.id, label: p.label, created: p.created, lastUsed: p.lastUsed, byEmail: p.byEmail === true, unlocks: !vaulted || !!account.vault?.[p.id] || !!this.byServer(account) })),
       emailPasskeys: { mine: account.emailPasskeys === true, server: !!this.o.emailPasskeys },
+      ...(sealed ? { vault: sealed } : {}),
     };
   }
 
@@ -705,14 +906,18 @@ export class Accounts {
    */
   async passkeyLink(body: Record<string, unknown>): Promise<{ url: string; expires: number }> {
     const account = await this.deviceAsking(body, 'passkey-link');
+    // The vault key, as the device opened it from what was sealed to it (`passkeysFor`, 0709): kept with the link, for the
+    // passkey it makes to unlock the identity too; refused where it does not open it.
+    const given = typeof body.vault === 'string' && HEX64.test(body.vault) ? Buffer.from(body.vault, 'hex') : null;
+    if (given && isVaulted(account.key) && !openFromVault(given, account.key, keyAbout(account.person))) throw new AccountRefused(403, 'That does not unlock your identity here');
     const proof = token();
     const made = this.now();
-    keepAtMost(this.proofs, sha256(proof).toString('hex'), { email: account.email, made, purpose: 'passkey' });
+    keepAtMost(this.proofs, sha256(proof).toString('hex'), { email: account.email, made, purpose: 'passkey', ...(given && isVaulted(account.key) ? { vault: given } : {}) });
     return { url: `${this.o.origin}/auth/app#passkey=${proof}`, expires: made + PROOF_MS };
   }
 
   /** An account made on the server's page, by an address proved, a name and a passkey: a new identity, made and kept here. */
-  async create(body: { proof?: unknown; name?: unknown; recovery?: unknown; backup?: unknown }, passkey: Passkey): Promise<Account> {
+  async create(body: { proof?: unknown; name?: unknown; recovery?: unknown; backup?: unknown }, passkey: Passkey, prf: Buffer | null): Promise<Account> {
     const name = nameOf(body.name);
     // The recovery key made in its person's browser (0702, principle 1): only its public half comes here, committed to
     // in the inception, so the server never had it. Never made here: always its person's, kept outside Kuraa (the owner).
@@ -732,6 +937,8 @@ export class Accounts {
       email, person: resolveIdentity(events)!.id, name, events, key: key.secretKey.toString('hex'),
       passkeys: [passkey], devices: [], made: now, changed: now,
     };
+    // Sealed by its first passkey (0709), and by the server's recovery key where it has one.
+    this.vaultNew(account, passkey.id, prf);
     accounts[email] = account;
     await this.save();
     this.o.log?.('accounts: an account made, with an identity made here');
@@ -746,7 +953,7 @@ export class Accounts {
    * An app asks for something its person approves on this server's page: what for, the device (as it names itself),
    * the identity (where it knows it), and the hash of a secret it keeps. The page's address to open, with the ask's id.
    */
-  ask(body: { for?: unknown; device?: unknown; person?: unknown; hash?: unknown; act?: unknown }): { id: string; url: string; expires: number } {
+  ask(body: { for?: unknown; device?: unknown; person?: unknown; hash?: unknown; act?: unknown }, from = ''): { id: string; url: string; expires: number } {
     const kind = ASK_FOR.find((f) => f === body.for);
     if (!kind) throw new AccountRefused(400, 'Not something to ask for');
     const act = kind === 'act' ? actOf(body.act) : null;
@@ -757,7 +964,7 @@ export class Accounts {
     const device = typeof body.device === 'string' && body.device.trim() ? body.device.trim().slice(0, 200) : 'A device';
     const id = token();
     const made = this.now();
-    keepAtMost(this.asks, id, { for: kind, device, person, hash: body.hash, made, tries: 0, ...(act ? { act } : {}) });
+    keepAtMost(this.asks, id, { for: kind, device, person, hash: body.hash, made, from, tries: 0, ...(act ? { act } : {}) });
     return { id, url: `${this.o.origin.replace(/\/$/, '')}/auth/app#ask=${id}`, expires: made + ASK_MS };
   }
 
@@ -775,32 +982,36 @@ export class Accounts {
   askShown(id: unknown): AskShown {
     const a = this.waiting(id);
     if (a.approved) throw new AccountRefused(409, 'Approved already: go back to Kuraa');
-    return { for: a.for, device: a.device, expires: a.made + ASK_MS, ...(a.act ? { act: a.act } : {}) };
+    return { for: a.for, device: a.device, expires: a.made + ASK_MS, made: a.made, from: a.from, ...(a.act ? { act: a.act } : {}) };
   }
 
-  /** An ask approved by an account's passkey, used on the page: the code to give back to the app (six digits). */
-  async approve(id: unknown, account: Account): Promise<Approved> {
+  /**
+   * An ask approved by an account's passkey, used on the page: the code to give back to the app (six digits). The
+   * identity's key opened by that passkey (`unlock`, 0709), held with the approval until its grant is used.
+   */
+  async approve(id: unknown, account: Account, passkey: string, prf: Buffer | null): Promise<Approved> {
     const a = this.waiting(id);
     if (a.approved) throw new AccountRefused(409, 'Approved already: go back to Kuraa');
     if (a.for === 'move-in') throw new AccountRefused(400, 'Moving an identity here is approved by its new address');
     if (a.person && a.person !== account.person) throw new AccountRefused(403, 'This passkey signs in to another account than the one Kuraa asks for');
-    return this.approved(a, { email: account.email, person: account.person });
+    const unlocked = await this.unlock(account, passkey, prf);
+    return this.approved(a, { email: account.email, person: account.person, unlocked });
   }
 
   /**
    * An identity's move here approved on the page (0643): its new address proved, as to make an account, and the passkey
    * made there for it, kept with the account once the move is made.
    */
-  async approveMoveIn(id: unknown, proof: unknown, passkey: Passkey): Promise<Approved> {
+  async approveMoveIn(id: unknown, proof: unknown, passkey: Passkey, prf: Buffer | null): Promise<Approved> {
     const a = this.waiting(id);
     if (a.approved) throw new AccountRefused(409, 'Approved already: go back to Kuraa');
     if (a.for !== 'move-in') throw new AccountRefused(400, 'Not a move here');
     const email = this.useProof(proof, 'make');
     if (await this.taken(email)) throw new AccountRefused(409, 'This address has an account here already');
-    return this.approved(a, { email, person: null, passkey });
+    return this.approved(a, { email, person: null, passkey, ...(prf ? { prf } : {}) });
   }
 
-  private approved(a: AppAsk, by: { email: string; person: string | null; passkey?: Passkey }): Approved {
+  private approved(a: AppAsk, by: { email: string; person: string | null; passkey?: Passkey; prf?: Buffer; unlocked?: Unlocked }): Approved {
     const code = sixDigits();
     a.approved = { ...by, code: sha256(code), ...(a.act ? { act: a.act } : {}) };
     this.o.log?.(`accounts: ${a.for} approved on the page for a device`);
@@ -811,7 +1022,7 @@ export class Accounts {
    * A grant, as the app gives it: its ask approved, for this, the code the page showed and the secret only that app
    * has; used up. Five wrong codes and the ask is let go of.
    */
-  private grant(raw: unknown, want: AskFor): { email: string; person: string | null; passkey?: Passkey; act?: AccountAct } {
+  private grant(raw: unknown, want: AskFor): { email: string; person: string | null; passkey?: Passkey; prf?: Buffer; act?: AccountAct; unlocked?: Unlocked } {
     const g = (raw && typeof raw === 'object' ? raw : {}) as Grant;
     const id = typeof g.ask === 'string' ? g.ask : '';
     const a = this.asks.get(id);
@@ -826,35 +1037,43 @@ export class Accounts {
     return a.approved;
   }
 
-  /** The account a grant was approved by: found by its identity where an address changed since. */
-  private async granted(raw: unknown, want: AskFor): Promise<Account> {
+  /**
+   * The account a grant was approved by, found by its identity where an address changed since; and its identity's key,
+   * as the passkey that approved it opened it (0709).
+   */
+  private async granted(raw: unknown, want: AskFor): Promise<{ account: Account; unlocked: Unlocked }> {
     const g = this.grant(raw, want);
     const accounts = await this.load();
     const account = (g.person ? await this.ofPerson(g.person) : undefined) ?? accounts[g.email];
-    if (!account) throw new AccountRefused(404, 'There is no account here for this now');
-    return account;
+    if (!account || !g.unlocked) throw new AccountRefused(404, 'There is no account here for this now');
+    return { account, unlocked: g.unlocked };
   }
 
   // --- What a grant lets a device do -----------------------------------------
 
   /** The identity's vouch for a device's key, as the holder gives it (0454), and the device kept among the account's. */
-  private vouch(account: Account, device: DeviceSaid): Vouched {
-    const secret = Buffer.from(account.key, 'hex');
+  private vouch(account: Account, unlocked: Unlocked, device: DeviceSaid): Vouched {
+    const secret = unlocked.secret;
     // As a device, naming its box key (0702), where it said one, or said it before.
     const kept = account.devices.find((d) => d.key === device.signing);
     const box = device.box ?? kept?.box;
     const proof = crypto.sign(vouchMessage(device.signing, account.person, account.name, false, box), secret).toString('hex');
     if (!kept) account.devices.push({ key: device.signing, name: device.name, added: this.now(), ...(box ? { box } : {}) });
-    else if (box) kept.box = box;
+    else if (box && kept.box !== box) {
+      kept.box = box;
+      delete kept.vault;
+    }
+    // The vault key sealed to it (0709), for it to give back when it asks to add a passkey.
+    if (unlocked.vault) this.sealForDevices(account, unlocked.vault);
     return { id: account.person, name: account.name, personKey: secret.subarray(32).toString('hex'), events: account.events, proof, ...(box ? { box } : {}) };
   }
 
   /** A device signed in, by a grant: its key vouched for by the identity held here, and the person's settings' workspace given. */
   async signIn(body: { grant?: unknown; device?: unknown }): Promise<SignedIn & { email: string }> {
     const device = deviceSaid(body.device);
-    const account = await this.granted(body.grant, 'sign-in');
+    const { account, unlocked } = await this.granted(body.grant, 'sign-in');
     const added = !account.devices.some((d) => d.key === device.signing);
-    const vouched = this.vouch(account, device);
+    const vouched = this.vouch(account, unlocked, device);
     account.changed = this.now();
     await this.save();
     if (added) {
@@ -869,9 +1088,9 @@ export class Accounts {
    * identity held here vouches for the seat's key, as the app does when it approves a browser's code, and for the
    * browser's own key for changes (`present`, 0174) where it made one. `seatFor` says the seat's key for the person.
    */
-  async vouchSeat(account: Account, seatFor: (person: string) => Promise<{ key: string; box: string }>, present?: string): Promise<{ vouched: Vouched; you?: unknown; presentProof?: string }> {
+  async vouchSeat(account: Account, unlocked: Unlocked, seatFor: (person: string) => Promise<{ key: string; box: string }>, present?: string): Promise<{ vouched: Vouched; you?: unknown; presentProof?: string }> {
     const { key: seat, box } = await seatFor(account.person);
-    const secret = Buffer.from(account.key, 'hex');
+    const secret = unlocked.secret;
     // As a device, naming the seat's box key (0702).
     const vouched: Vouched = { id: account.person, name: account.name, personKey: secret.subarray(32).toString('hex'), events: account.events, proof: crypto.sign(vouchMessage(seat, account.person, account.name, false, box), secret).toString('hex'), box };
     const presentProof = present && HEX64.test(present) ? crypto.sign(vouchMessage(present, account.person, account.name), secret).toString('hex') : undefined;
@@ -886,7 +1105,7 @@ export class Accounts {
    * new address from the server's answer.
    */
   async changeEmail(body: { grant?: unknown; proof?: unknown }): Promise<{ email: string }> {
-    const account = await this.granted(body.grant, 'email');
+    const { account } = await this.granted(body.grant, 'email');
     const email = this.useProof(body.proof, 'address');
     const accounts = await this.load();
     if (await this.taken(email)) throw new AccountRefused(409, 'That address has an account here already');
@@ -930,7 +1149,7 @@ export class Accounts {
     if (await this.taken(g.email)) throw new AccountRefused(409, 'This address has an account here already');
     const id = token();
     const key = crypto.keyPair();
-    keepAtMost(this.movesIn, id, { email: g.email, passkey: g.passkey ?? null, key, made: this.now() });
+    keepAtMost(this.movesIn, id, { email: g.email, passkey: g.passkey ?? null, prf: g.prf ?? null, key, made: this.now() });
     return { id, key: key.publicKey.toString('hex'), email: g.email };
   }
 
@@ -973,6 +1192,8 @@ export class Accounts {
       devices: [...new Set([...keep, device.signing])].map((key) => ({ key, name: key === device.signing ? device.name : 'A device', added: now, ...(key === device.signing && device.box ? { box: device.box } : {}) })),
       ...(you ? { you } : {}), made: now, changed: now,
     };
+    // Sealed by the passkey made for it (0709), and by the server's recovery key where it has one.
+    if (m.passkey && (m.prf || this.o.recoveryKey)) this.vaultNew(accounts[m.email]!, m.passkey.id, m.prf);
     await this.save();
     this.movesIn.delete(body.id as string);
     this.o.log?.('accounts: an account made, with an identity moved here');
@@ -991,7 +1212,7 @@ export class Accounts {
     // By its address, or by its identity's id where the address changed since (the signature is the identity's either way).
     const account = (email ? accounts[email] : undefined) ?? Object.values(accounts).find((a) => a.person === body.person);
     if (!account || typeof body.key !== 'string' || !HEX64.test(body.key) || typeof body.sig !== 'string') throw new AccountRefused(403, 'Not signed by this account’s identity');
-    const personKey = Buffer.from(account.key, 'hex').subarray(32).toString('hex');
+    const personKey = identityKeyOf(account);
     if (!verifyHex(personKey, accountGoneMessage(this.o.serverKey, account.person, body.key), body.sig)) throw new AccountRefused(403, 'Not signed by this account’s identity');
     const before = account.devices.length;
     account.devices = account.devices.filter((d) => d.key !== body.key);
@@ -1013,8 +1234,9 @@ export class Accounts {
     if (!g.act || !asked || !sameAct(g.act, asked)) throw new AccountRefused(403, 'Not the act approved on the page');
     const accounts = await this.load();
     const account = (g.person ? await this.ofPerson(g.person) : undefined) ?? accounts[g.email];
-    if (!account) throw new AccountRefused(404, 'There is no account here for this now');
-    const secret = Buffer.from(account.key, 'hex');
+    if (!account || !g.unlocked) throw new AccountRefused(404, 'There is no account here for this now');
+    const unlocked = g.unlocked;
+    const secret = unlocked.secret;
     const by = secret.subarray(32).toString('hex');
     const act = g.act;
     let out: Awaited<ReturnType<Accounts['act']>>;
@@ -1022,16 +1244,19 @@ export class Accounts {
       account.devices = account.devices.filter((d) => d.key !== act.key);
       out = { revoked: { key: act.key, proof: crypto.sign(revokeKeyMessage(act.key), secret).toString('hex'), by, ...(act.lost ? { lost: true as const } : {}) } };
     } else if (act.kind === 'vouch') {
-      out = { vouched: this.vouch(account, { signing: act.key, name: act.name, ...(act.box ? { box: act.box } : {}) }) };
+      out = { vouched: this.vouch(account, unlocked, { signing: act.key, name: act.name, ...(act.box ? { box: act.box } : {}) }) };
     } else if (act.kind === 'name') {
       account.name = act.name;
       const device = account.devices.find((d) => d.key === act.key);
-      out = { vouched: this.vouch(account, { signing: act.key, name: device?.name ?? 'A device', ...(act.box ? { box: act.box } : {}) }) };
+      out = { vouched: this.vouch(account, unlocked, { signing: act.key, name: device?.name ?? 'A device', ...(act.box ? { box: act.box } : {}) }) };
     } else if (act.kind === 'passkey-remove') {
       const left = (account.passkeys ?? []).filter((p) => p.id !== act.id);
       if (left.length === account.passkeys?.length) throw new AccountRefused(404, 'That passkey is not one of your account’s');
       if (!left.length) throw new AccountRefused(409, 'Your only passkey: add another before you remove this one');
       account.passkeys = left;
+      this.vaultOnlyFor(account);
+      // And from the seat it signs in to as well (0709): one passkey, one removal.
+      await this.o.passkeyRemoved?.(account.person, act.id).catch((e: Error) => this.o.log?.(`accounts: a passkey removed, but not from its seat: ${e.message}`));
       out = {};
     } else {
       account.emailPasskeys = act.on;
@@ -1056,12 +1281,11 @@ export class Accounts {
     const backup = typeof body.backup === 'string' && HEX64.test(body.backup) ? body.backup : undefined;
     const keep = Array.isArray(body.keep) ? [...new Set(body.keep.filter((k): k is string => typeof k === 'string' && HEX64.test(k)))].slice(0, 1000) : null;
     if (!to || !next || !keep) throw new AccountRefused(400, 'The keys the device made, and those to keep');
-    const account = await this.granted(body.grant, 'move-out');
-    const pair = (hex: string) => ({ secretKey: Buffer.from(hex, 'hex'), publicKey: Buffer.from(hex, 'hex').subarray(32) });
+    const { account, unlocked } = await this.granted(body.grant, 'move-out');
     // No rotation: the recovery key is its person's, never kept here (0702), so a move from the identity's key is all.
     void backup;
     const events = account.events;
-    const from = pair(account.key);
+    const from = { secretKey: unlocked.secret, publicKey: unlocked.secret.subarray(32) };
     const unsigned = moveBody(events, from.publicKey.toString('hex'), to, keep);
     const id = token();
     keepAtMost(this.movesOut, sha256(id).toString('hex'), { email: account.email, made: this.now() });
@@ -1080,14 +1304,13 @@ export class Accounts {
     if (!m || !account || this.now() - m.made > MOVE_MS) throw new AccountRefused(404, 'This move took too long: start again');
     const given = logOf(body.events);
     const after = given && resolveIdentity([...account.events, ...given], account.person);
-    const held = [Buffer.from(account.key, 'hex').subarray(32).toString('hex')];
+    const held = [identityKeyOf(account)];
     // Judged as one log with the account's, never by its length (0702, M4): it goes on from it, to a key not kept here.
     const kept = new Set(account.events.map((e) => e.sig));
     const goesOn = !!after && account.events.every((e) => after.events.some((f) => f.sig === e.sig)) && after.events.some((e) => !kept.has(e.sig));
     if (!after || after.disputed || !goesOn || held.includes(after.current)) throw new AccountRefused(400, 'That does not move your identity from the keys kept here');
     this.movesOut.delete(key);
-    delete accounts[account.email];
-    await this.save();
+    await this.forgetAccount(account);
     this.o.log?.('accounts: an identity moved to its person’s device, its account deleted');
     await this.tell(account.email, `Your identity left ${this.o.name}`,
       `Your Kuraa identity was moved from ${this.o.name} to a device of yours, and your account there deleted. Nothing ${this.o.name} kept can act as you now.`);
@@ -1111,15 +1334,40 @@ export class Accounts {
     const after = given && resolveIdentity([...account.events, ...given], account.person);
     const kept = new Set(account.events.map((e) => e.sig));
     const rotated = after?.events.some((e) => e.t === 'rot' && !kept.has(e.sig));
-    const held = [Buffer.from(account.key, 'hex').subarray(32).toString('hex')];
+    const held = [identityKeyOf(account)];
     // Not recovered from it: answered as where no account is kept, so this says nothing of which are (0702, low).
     if (!after || after.disputed || !rotated || held.includes(after.current)) return { removed: false };
-    delete accounts[account.email];
-    await this.save();
+    await this.forgetAccount(account);
     this.o.log?.('accounts: an account deleted, its identity recovered from it');
     await this.tell(account.email, `Your account on ${this.o.name} was deleted`,
       `Your Kuraa identity was recovered on a device of yours, with your recovery key, so nothing ${this.o.name} kept can act as you now. Your account there was deleted.\n\nIf it was not you, someone has your recovery key: recover your identity again with it, and keep it safer.`);
     return { removed: true };
+  }
+
+  /**
+   * An account deleted whole (0709: its identity moved off, or recovered from): its record gone from accounts.json with
+   * all it kept (the identity's key in its vault, the passkeys' wraps, its devices' copies, the server's copy), and what
+   * this process holds of it let go of: its asks and their approvals (an identity's key opened, waiting on a grant, wiped),
+   * its proofs and moves. The seat it vouched for here is told, so that only its person's passkeys open that from now on.
+   */
+  private async forgetAccount(account: Account): Promise<void> {
+    const accounts = await this.load();
+    delete accounts[account.email];
+    await this.save();
+    for (const [id, a] of this.asks) {
+      const theirs = a.person === account.person || a.approved?.person === account.person || a.approved?.email === account.email;
+      if (!theirs) continue;
+      a.approved?.unlocked?.secret.fill(0);
+      a.approved?.unlocked?.vault?.fill(0);
+      this.asks.delete(id);
+    }
+    for (const [k, p] of this.proofs) {
+      if (p.email !== account.email) continue;
+      p.vault?.fill(0);
+      this.proofs.delete(k);
+    }
+    for (const [k, m] of this.movesOut) if (m.email === account.email) this.movesOut.delete(k);
+    await this.o.accountGone?.(account.person).catch((e: Error) => this.o.log?.(`accounts: an account deleted, but its seat not told: ${e.message}`));
   }
 
   // --- Invitations (0642) ----------------------------------------------------

@@ -18,17 +18,22 @@
 //   seats/<id>/workspaces/        its hub's folder; devices/ its device keys, by workspace
 //   seats/<id>/you/               its person's settings' store (0384), taken from their devices
 //   seats/<id>/you-source.json    where to take it from: their identity's word, with the vouch (nothing sealed)
+//   seats/<id>/vault.json         what tells its vault key, and an account's wrap of it (0709, seatVault.ts)
+//   seats/<id>/keys.json          its secret keys and credentials, each sealed by that key: the files above keep only
+//                                 their public halves, and the hub runs only once its person opens the vault key
 import { createHash, randomBytes } from 'node:crypto';
 import crypto from 'hypercore-crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, rename, rm } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import { standardFeatures, standardManifests } from '@kuraa-writer/features';
 import { standardTypes } from '@kuraa-writer/formats';
 import { standardFormatManifests, standardFormatServices } from '@kuraa-writer/formats/host';
 import { standardLanguages } from '@kuraa-writer/language-en';
 import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds } from '@kuraa-writer/run-components';
-import { boxKeys, checkVouched, forSeat, keepBoxKeys, keptKey, newBoxKeys, logGoesOn, readVouched, startHub, writePrivate, type BoxKeys, type Hub, type KeyPair, type PeerOptions, type RunningHub, type SeatServer, type Vouched, type YouSource } from '@kuraa-writer/host';
+import { boxKeys, checkVouched, forgetHeld, forSeat, keepBoxKeys, logGoesOn, moveCredentialsToStore, newBoxKeys, readVouched, SIGNING, startHub, storedPair, useFolderKeyStore, writePrivate, type BoxKeys, type Hub, type KeyPair, type PeerOptions, type RunningHub, type SeatServer, type Vouched, type YouSource } from '@kuraa-writer/host';
+import { ACCOUNT_WRAP, isSeatVault, newSeatVault, passkeyWrap, readSeatVault, SeatKeyStore, SeatLocked, sessionWrap, unwrapSeat, wrapSeat, writeSeatVault } from './seatVault.js';
+import { NO_PRF } from './vault.js';
 
 export interface SeatEntry {
   id: string;
@@ -50,6 +55,8 @@ export interface Passkey {
   lastUsed: number | null;
   /** What made it, as its browser said (the user agent, short). */
   label: string;
+  /** The seat's vault key wrapped by this passkey's PRF (0709): signing in with it opens the seat's keys. */
+  vault?: string;
 }
 
 /** A session: the hash of its token (the cookie holds the token), when it began, was last used, and from what browser. */
@@ -69,6 +76,8 @@ export interface Session {
   credential?: string;
   /** That passkey made as it signed in (by a device's link, or an account's page). */
   made?: true;
+  /** The seat's vault key wrapped by the session's token (0709): the cookie starts the seat's hub, with no passkey each time. */
+  vault?: string;
 }
 
 /** How long a session lasts unused, and at most (0170). */
@@ -119,6 +128,11 @@ const LIST = 'list';
 const LIST_FILES = ['passkeys.json', 'sessions.json'] as const;
 type ListFile = (typeof LIST_FILES)[number];
 const SEAT_ID = /^[0-9a-f]{16}$/;
+/** A session's cookie: its seat's id, and its token. */
+const COOKIE = /^([0-9a-f]{16})\.([A-Za-z0-9_-]{43})$/;
+/** A seat's signing keys (its own, each workspace's device key): never made anew where its sealed store has lost one. */
+const SEAT_SIGNING = { ...SIGNING, lost: 'refuse' as const };
+const seatKey = (file: string): Promise<KeyPair> => storedPair(file, SEAT_SIGNING, () => crypto.keyPair());
 
 /** How long a key for a seat not yet made is kept for its person's word (0702). */
 const DEVICE_KEY_MS = 10 * 60_000;
@@ -145,6 +159,8 @@ export class Seats {
   private readonly lists = new Map<string, Promise<readonly unknown[]>>();
   /** Keys for seats not yet made, by person (0702: asked for before their identity's word for it comes), with their box keys. */
   private readonly pendingDevices = new Map<string, { key: KeyPair; box: BoxKeys; at: number }>();
+  /** New seats' vault keys (0709), kept a while for the first passkey their person makes, which wraps it. */
+  private readonly fresh = new Map<string, { vault: Buffer; at: number }>();
 
   constructor(private readonly o: SeatsOptions) {
     this.root = join(o.data, 'seats');
@@ -212,20 +228,171 @@ export class Seats {
     return join(this.root, id);
   }
 
-  /** A seat's signing key (made the first time, in its folder). */
-  key(id: string): Promise<KeyPair> {
-    return keptKey(join(this.dir(id), 'signing.json'));
+  /** The public half a key file names (hex), read without its secret, which is sealed (0709). */
+  private async publicIn(file: string): Promise<string> {
+    const v = JSON.parse(await readFile(file, 'utf8')) as { publicKey?: unknown };
+    if (typeof v?.publicKey !== 'string' || !/^[0-9a-f]{64}$/.test(v.publicKey)) throw new Error(`${file} names no key`);
+    return v.publicKey;
   }
 
-  /** A seat's box key (0454), beside its signing key: named in its person's statement for it as a device (0702). */
-  box(id: string): Promise<BoxKeys> {
-    return boxKeys(join(this.dir(id), 'person.json'));
+  /** A seat's signing key, its public half (hex). */
+  signingKey(id: string): Promise<string> {
+    return this.publicIn(join(this.dir(id), 'signing.json'));
   }
 
-  /** The key a person's seat signs with, or a new one for a seat not yet made (kept in `pending` until it is). */
-  async keyFor(person: string, pending: KeyPair): Promise<string> {
+  /** A seat's box key (0454), beside its signing key, its public half (hex): named in its person's statement for it as a device (0702). */
+  boxKey(id: string): Promise<string> {
+    return this.publicIn(join(this.dir(id), 'box.json'));
+  }
+
+  // Its vault (0709) -----------------------------------------------------------
+
+  private prefix(id: string): string {
+    return `seat/${id}/`;
+  }
+
+  /** The seat's folder given its sealed store, opened by `vault`. */
+  private useStore(id: string, vault: Buffer): void {
+    useFolderKeyStore(this.dir(id), new SeatKeyStore(this.dir(id), id, vault), { prefix: this.prefix(id), log: (m) => this.log(m) });
+  }
+
+  /** Its store taken back, with every secret of it this process held. */
+  private dropStore(id: string): void {
+    useFolderKeyStore(this.dir(id), null, { prefix: this.prefix(id) });
+    forgetHeld(this.prefix(id));
+  }
+
+  /** A new seat's vault key, while its first passkey may still wrap it. */
+  private freshVault(id: string): Buffer | null {
+    const f = this.fresh.get(id);
+    if (f && Date.now() - f.at <= DEVICE_KEY_MS) return f.vault;
+    this.fresh.delete(id);
+    return null;
+  }
+
+  /** The seat's secrets still in their files moved into its sealed store: as it is made, or as a seat from before 0709 is sealed. */
+  private async sealKeys(id: string, vault: Buffer): Promise<void> {
+    const dir = this.dir(id);
+    const running = this.running.has(id) || this.starting.has(id);
+    this.useStore(id, vault);
+    try {
+      await seatKey(join(dir, 'signing.json'));
+      await boxKeys(join(dir, 'person.json'));
+      for (const n of (await readdir(join(dir, 'devices')).catch(() => [] as string[])).filter((x) => x.endsWith('.json'))) await seatKey(join(dir, 'devices', n));
+      await moveCredentialsToStore(join(dir, 'credentials'));
+    } finally {
+      if (!running) this.dropStore(id);
+    }
+  }
+
+  /**
+   * The seat's vault key, as its person opens it: by a new seat's own (`fresh`: its first passkey not yet made), by the
+   * PRF of `passkey` where that passkey wraps it, or by the vouching account's vault key. A seat from before 0709 is
+   * sealed now, where they bring a way to open it again (a PRF, an account's key), its sessions that could not open it
+   * ended but `keep`'s (the asking one's cookie), wrapped by it. null: a seat from before, with no such way brought (left
+   * as it is, its person asked to add a passkey that can). Thrown (SeatLocked) where nothing given opens it.
+   */
+  async unlock(id: string, o: { passkey?: string; prf?: Buffer | null; account?: Buffer | null; keep?: string } = {}): Promise<Buffer | null> {
+    const file = await readSeatVault(this.dir(id));
+    if (!file) return o.prf || o.account ? this.sealNow(id, o.keep) : null;
+    const fresh = this.freshVault(id);
+    if (isSeatVault(id, file, fresh)) return fresh;
+    if (o.passkey) {
+      const p = (await this.kept<Passkey>(id, 'passkeys.json')).find((x) => x.id === o.passkey);
+      const v = unwrapSeat(id, file, p?.vault, o.prf ?? null, passkeyWrap(o.passkey));
+      if (v) return v;
+    }
+    const v = unwrapSeat(id, file, file.account, o.account ?? null, ACCOUNT_WRAP);
+    if (v) return v;
+    throw new SeatLocked(o.passkey && !o.prf && !o.account ? NO_PRF : undefined);
+  }
+
+  /** A seat from before 0709 sealed now (`unlock`), by a vault key of its own. */
+  private async sealNow(id: string, keep?: string): Promise<Buffer> {
+    const token = keep ? COOKIE.exec(keep)?.[2] : undefined;
+    const { vault, ended } = await this.inTurn(id, async () => {
+      const dir = this.dir(id);
+      if (await readSeatVault(dir)) throw new SeatLocked('Your keys on this server were sealed just now, by another sign-in: sign in again');
+      const made = newSeatVault(id);
+      // Its file first: a key moved into the store is never in a store nothing tells the key of.
+      await writeSeatVault(dir, made.file);
+      await this.sealKeys(id, made.vault);
+      const list = await this.readList<Session>(id, 'sessions.json');
+      const left = token ? list.filter((s) => s.hash === hashOf(token)).map((s) => ({ ...s, vault: wrapSeat(id, made.vault, Buffer.from(token, 'base64url'), sessionWrap(s.hash)) })) : [];
+      await this.writeList(id, 'sessions.json', left);
+      return { vault: made.vault, ended: left.length < list.length };
+    });
+    this.log(`${this.get(id)?.name ?? id}'s seat: its keys sealed by their passkeys`);
+    if (ended) await this.sessionsEnded(id);
+    return vault;
+  }
+
+  /** Ways to open the seat's vault key again kept: `passkey`'s, by its PRF; the vouching account's, by its vault key. */
+  async keepWays(id: string, vault: Buffer, o: { passkey?: string; prf?: Buffer | null; account?: Buffer | null }): Promise<void> {
+    await this.inTurn(id, async () => {
+      const dir = this.dir(id);
+      const file = await readSeatVault(dir);
+      if (!file || !isSeatVault(id, file, vault)) return;
+      if (o.passkey && o.prf) {
+        const list = await this.readList<Passkey>(id, 'passkeys.json');
+        const p = list.find((x) => x.id === o.passkey);
+        if (p) {
+          p.vault = wrapSeat(id, vault, o.prf, passkeyWrap(p.id));
+          await this.writeList(id, 'passkeys.json', list);
+          this.fresh.delete(id);
+        }
+      }
+      if (o.account) {
+        await writeSeatVault(dir, { ...file, account: wrapSeat(id, vault, o.account, ACCOUNT_WRAP) });
+        this.fresh.delete(id);
+      }
+    });
+  }
+
+  /**
+   * The account that vouched for `person`'s seat deleted (0709: their identity moved off, or recovered from): its wrap of
+   * the seat's vault key taken out, so that only their passkeys and sessions open the seat from now on.
+   */
+  async accountGone(person: string): Promise<void> {
     const e = this.byPerson(person);
-    return (e ? await this.key(e.id) : pending).publicKey.toString('hex');
+    if (!e) return;
+    await this.inTurn(e.id, async () => {
+      const file = await readSeatVault(this.dir(e.id)).catch(() => null);
+      if (!file?.account) return;
+      const { account: _, ...rest } = file;
+      await writeSeatVault(this.dir(e.id), rest);
+    });
+  }
+
+  /** Whether the seat's keys are sealed (0709), and which of its passkeys open them. */
+  async sealedBy(id: string): Promise<{ sealed: boolean; passkeys: Set<string> }> {
+    const sealed = !!(await readSeatVault(this.dir(id)).catch(() => null));
+    return { sealed, passkeys: new Set((await this.kept<Passkey>(id, 'passkeys.json')).filter((p) => typeof p.vault === 'string').map((p) => p.id)) };
+  }
+
+  /** The vault key a session's token opens: what starts its seat's hub. null where none (a seat, or a session, from before 0709). */
+  async sessionVault(cookie: string | undefined): Promise<Buffer | null> {
+    const m = cookie ? COOKIE.exec(cookie) : null;
+    if (!m || !this.get(m[1]!)) return null;
+    const file = await readSeatVault(this.dir(m[1]!)).catch(() => null);
+    if (!file) return null;
+    const hash = hashOf(m[2]!);
+    const s = (await this.kept<Session>(m[1]!, 'sessions.json')).find((x) => x.hash === hash);
+    return unwrapSeat(m[1]!, file, s?.vault, Buffer.from(m[2]!, 'base64url'), sessionWrap(hash));
+  }
+
+  /**
+   * A person's seat, while it can still be opened: one whose keys nothing opens any more (sealed, and no passkey, account
+   * nor new seat's key wraps its vault key: its first passkey never made) removed first, for a new one in its place.
+   */
+  private async seatOf(person: string): Promise<SeatEntry | null> {
+    const e = this.byPerson(person);
+    if (!e) return null;
+    const file = await readSeatVault(this.dir(e.id)).catch(() => null);
+    if (!file || file.account || this.freshVault(e.id) || (await this.kept<Passkey>(e.id, 'passkeys.json')).some((p) => typeof p.vault === 'string')) return e;
+    this.log(`${e.name}'s seat could not be opened any more (no passkey of theirs seals its keys): removed, for a new one`);
+    await this.remove(e.id);
+    return null;
   }
 
   /**
@@ -235,14 +402,15 @@ export class Seats {
    * started again, to say so in each workspace. `you`: their settings' store, as their computer gave it (0384), for the
    * seat to take from it; kept until approved again with another.
    */
-  async approve(v: Vouched, pending: KeyPair, you: YouSource | null = null): Promise<SeatEntry> {
+  async approve(v: Vouched, you: YouSource | null = null): Promise<SeatEntry> {
     const e = await this.inTurn(LIST, async () => {
       let e = this.byPerson(v.id);
-      const key = e ? await this.key(e.id) : pending;
-      // Its box key: the seat's, or the one named with `pending` (deviceBox), or one made now.
-      const asked = this.pendingDevices.get(v.id);
-      const box = e ? await this.box(e.id) : asked && asked.key.publicKey.equals(pending.publicKey) ? asked.box : newBoxKeys();
-      const checked = checkVouched(v, key.publicKey.toString('hex'), box.publicKey.toString('hex'));
+      // Its keys: the seat's, or those kept for it a while (deviceKey, deviceBox), which its person's word names.
+      const asked = e ? null : this.pendingDevices.get(v.id);
+      if (!e && (!asked || Date.now() - asked.at > DEVICE_KEY_MS)) throw new Error('This was asked too long ago: start again');
+      const key = e ? await this.signingKey(e.id) : asked!.key.publicKey.toString('hex');
+      const box = e ? await this.boxKey(e.id) : asked!.box.publicKey.toString('hex');
+      const checked = checkVouched(v, key, box);
       if ('why' in checked) throw new Error(checked.why);
       // Never an older word than the seat has (0453, C1): its log goes on from the one kept.
       const kept = e ? await readFile(join(this.dir(e.id), 'vouch.json'), 'utf8').then((t) => (JSON.parse(t) as Vouched).events, () => null) : null;
@@ -250,8 +418,14 @@ export class Seats {
       if (!e) {
         e = { id: randomBytes(8).toString('hex'), person: v.id, name: v.name, kind: 'vouched', created: Date.now() };
         await mkdir(this.dir(e.id), { recursive: true, mode: 0o700 });
-        await writePrivate(join(this.dir(e.id), 'signing.json'), JSON.stringify({ publicKey: key.publicKey.toString('hex'), secretKey: key.secretKey.toString('hex') }));
-        await keepBoxKeys(join(this.dir(e.id), 'person.json'), box);
+        // Sealed as it is made (0709), by a vault key of its own, kept a while for the first passkey its person makes.
+        const made = newSeatVault(e.id);
+        await writeSeatVault(this.dir(e.id), made.file);
+        await writePrivate(join(this.dir(e.id), 'signing.json'), JSON.stringify({ publicKey: key, secretKey: asked!.key.secretKey.toString('hex') }));
+        await keepBoxKeys(join(this.dir(e.id), 'person.json'), asked!.box);
+        await this.sealKeys(e.id, made.vault);
+        this.fresh.set(e.id, { vault: made.vault, at: Date.now() });
+        this.pendingDevices.delete(v.id);
         this.entries.push(e);
       }
       e.name = v.name;
@@ -271,19 +445,14 @@ export class Seats {
    * (10 minutes), for their identity's word to name.
    */
   async deviceKey(person: string): Promise<string> {
-    return (await this.deviceKeyPair(person)).publicKey.toString('hex');
-  }
-
-  /** The key pair `deviceKey` names: the seat's own, else the one kept for its person a while. */
-  async deviceKeyPair(person: string): Promise<KeyPair> {
-    const e = this.byPerson(person);
-    return e ? this.key(e.id) : this.pendingFor(person).key;
+    const e = await this.seatOf(person);
+    return e ? this.signingKey(e.id) : this.pendingFor(person).key.publicKey.toString('hex');
   }
 
   /** The box key (its public half, hex) of the seat `deviceKey` names (0702: named in their statement for it as a device). */
   async deviceBox(person: string): Promise<string> {
-    const e = this.byPerson(person);
-    return (e ? await this.box(e.id) : this.pendingFor(person).box).publicKey.toString('hex');
+    const e = await this.seatOf(person);
+    return e ? this.boxKey(e.id) : this.pendingFor(person).box.publicKey.toString('hex');
   }
 
   /** The keys kept a while for a person's seat not yet made. */
@@ -308,22 +477,20 @@ export class Seats {
     const e = this.byPerson(person);
     const pending = e ? null : this.pendingDevices.get(person);
     if (!e && (!pending || Date.now() - pending.at > DEVICE_KEY_MS)) throw new Error('This was asked too long ago: start again');
-    const key = e ? await this.key(e.id) : pending!.key;
-    const box = (e ? await this.box(e.id) : pending!.box).publicKey.toString('hex');
-    const checked = checkVouched(given, key.publicKey.toString('hex'), box);
+    const key = e ? await this.signingKey(e.id) : pending!.key.publicKey.toString('hex');
+    const box = e ? await this.boxKey(e.id) : pending!.box.publicKey.toString('hex');
+    const checked = checkVouched(given, key, box);
     if ('why' in checked) throw new Error(checked.why);
     // As a device, naming its box key (0702), never held.
     if (checked.vouched.held || checked.vouched.box !== box || checked.vouched.id !== person) throw new Error('Your identity’s word for this server cannot be read: update Kuraa on the device that holds your identity, and start again');
-    const seat = await this.approve(checked.vouched, key, forSeat(you));
-    this.pendingDevices.delete(person);
-    return seat;
+    return this.approve(checked.vouched, forSeat(you));
   }
 
   /** Their identity's word for the seat's key. */
   async vouched(id: string): Promise<Vouched | null> {
     if (!this.get(id)) return null;
     try {
-      return readVouched(JSON.parse(await readFile(join(this.dir(id), 'vouch.json'), 'utf8')), (await this.key(id)).publicKey.toString('hex'));
+      return readVouched(JSON.parse(await readFile(join(this.dir(id), 'vouch.json'), 'utf8')), await this.signingKey(id));
     } catch {
       return null;
     }
@@ -332,6 +499,7 @@ export class Seats {
   /** A seat, its folder and all it holds, gone (blocked; or made for a sign-up that did not finish). */
   async remove(id: string): Promise<void> {
     await this.stop(id);
+    this.fresh.delete(id);
     await this.inTurn(LIST, async () => {
       this.entries = this.entries.filter((e) => e.id !== id);
       await this.save();
@@ -395,19 +563,30 @@ export class Seats {
     return this.readList<Passkey>(id, 'passkeys.json');
   }
 
-  addPasskey(id: string, p: Passkey): Promise<void> {
+  /** A passkey added; `vault`, `prf`: the seat's vault key wrapped by its PRF (0709), so that it opens the seat's keys. */
+  addPasskey(id: string, p: Passkey, o: { vault?: Buffer | null; prf?: Buffer | null } = {}): Promise<void> {
     return this.inTurn(id, async () => {
       const list = (await this.passkeys(id)).filter((x) => x.id !== p.id);
-      list.push(p);
+      const { vault: _, ...rest } = p;
+      list.push(o.vault && o.prf ? { ...rest, vault: wrapSeat(id, o.vault, o.prf, passkeyWrap(p.id)) } : rest);
       await this.writeList(id, 'passkeys.json', list);
+      if (o.vault && o.prf) this.fresh.delete(id);
     });
   }
 
-  /** A passkey removed (never the last), with the sessions it signed in, but `keep`'s (the asking one). */
-  async removePasskey(id: string, credential: string, o: { keep?: string } = {}): Promise<void> {
+  /**
+   * A passkey removed (never the last), with the sessions it signed in, but `keep`'s (the asking one). `taken`: removed
+   * from the account it is also of (0709), so from here whatever is left.
+   */
+  async removePasskey(id: string, credential: string, o: { keep?: string; taken?: boolean } = {}): Promise<void> {
     const ended = await this.inTurn(id, async () => {
       const list = await this.passkeys(id);
-      if (list.length <= 1 && list.some((p) => p.id === credential)) throw new Error('This is your only passkey here: add another first');
+      if (!o.taken && list.length <= 1 && list.some((p) => p.id === credential)) throw new Error('This is your only passkey here: add another first');
+      // Nor the last that opens the seat's keys (0709), where no account's key does: nothing would start it again.
+      const file = await readSeatVault(this.dir(id)).catch(() => null);
+      if (!o.taken && file && !file.account && list.some((p) => p.id === credential && p.vault) && !list.some((p) => p.id !== credential && p.vault)) {
+        throw new Error('This is your only passkey that opens your keys here: add another first');
+      }
       await this.writeList(id, 'passkeys.json', list.filter((p) => p.id !== credential));
       // And wherever it signed in, but where it is being removed from: whoever had it is signed out.
       const keep = o.keep ? hashOf(o.keep.replace(/^[0-9a-f]{16}\./, '')) : null;
@@ -445,7 +624,7 @@ export class Seats {
    * A new session for a seat: its token, for the cookie (only its hash kept). Its person has just shown it is them;
    * `credential`, the passkey they did it with (`made` there and then).
    */
-  async newSession(id: string, label: string, o: { shared?: boolean; credential?: string; made?: boolean; unverified?: boolean } = {}): Promise<string> {
+  async newSession(id: string, label: string, o: { shared?: boolean; credential?: string; made?: boolean; unverified?: boolean; vault?: Buffer | null } = {}): Promise<string> {
     const token = randomBytes(32).toString('base64url');
     await this.inTurn(id, async () => {
       const now = Date.now();
@@ -453,6 +632,8 @@ export class Seats {
       list.push({
         hash: hashOf(token), created: now, seen: now, label: label.slice(0, 120), ...(o.unverified ? {} : { verified: now }),
         ...(o.shared ? { shared: true as const } : {}), ...(o.credential ? { credential: o.credential, ...(o.made ? { made: true as const } : {}) } : {}),
+        // Its cookie opens the seat's keys (0709) while it lasts.
+        ...(o.vault ? { vault: wrapSeat(id, o.vault, Buffer.from(token, 'base64url'), sessionWrap(hashOf(token))) } : {}),
       });
       await this.writeList(id, 'sessions.json', list);
     });
@@ -522,12 +703,15 @@ export class Seats {
 
   // The seat's hub -----------------------------------------------------------
 
-  /** A seat's hub, started if it is not running: its person signed in, using it. Once a stop under way is done. */
-  async open(id: string): Promise<RunningHub> {
+  /**
+   * A seat's hub, started if it is not running: its person signed in, using it. Once a stop under way is done. `vault`:
+   * what opens its keys (0709: a session's cookie, `sessionVault`), asked for only where it is to start.
+   */
+  async open(id: string, vault: () => Promise<Buffer | null> = async () => null): Promise<RunningHub> {
     const stopping = this.stopping.get(id);
     if (stopping) {
       await stopping;
-      return this.open(id);
+      return this.open(id, vault);
     }
     const r = this.running.get(id);
     if (r) {
@@ -537,7 +721,7 @@ export class Seats {
     }
     const starting = this.starting.get(id);
     if (starting) return starting;
-    const p = this.startHub(id).finally(() => this.starting.delete(id));
+    const p = vault().then((v) => this.startHub(id, v)).finally(() => this.starting.delete(id));
     this.starting.set(id, p);
     return p;
   }
@@ -559,11 +743,26 @@ export class Seats {
     }
   }
 
-  private async startHub(id: string): Promise<RunningHub> {
+  private async startHub(id: string, vault: Buffer | null): Promise<RunningHub> {
     const e = this.get(id);
     if (!e) throw new Error('No such seat');
     const dir = this.dir(id);
-    const signing = await this.key(id);
+    // Its keys sealed (0709): opened by what its person brought, for as long as it runs.
+    const sealed = await readSeatVault(dir);
+    if (sealed) {
+      if (!isSeatVault(id, sealed, vault)) throw new SeatLocked('Your keys on this server are sealed by your passkeys: sign in again with one');
+      this.useStore(id, vault);
+    }
+    try {
+      return await this.startHubOpen(id, e, dir);
+    } catch (err) {
+      if (sealed) this.dropStore(id);
+      throw err;
+    }
+  }
+
+  private async startHubOpen(id: string, e: SeatEntry, dir: string): Promise<RunningHub> {
+    const signing = await seatKey(join(dir, 'signing.json'));
     const vouched = readVouched(JSON.parse(await readFile(join(dir, 'vouch.json'), 'utf8')), signing.publicKey.toString('hex'));
     if (!vouched) throw new Error('This seat’s word from its person cannot be read: make this server one of your devices again');
     // Its key held by the server (0174), where its person's word says so (before 0702); a server made one of their
@@ -583,7 +782,7 @@ export class Seats {
       ...(this.o.staticDir ? { staticDir: this.o.staticDir } : {}),
       deviceKeyFor: (workspace) => {
         if (!/^[0-9a-f]{16,64}$/.test(workspace)) throw new Error('Not a workspace id');
-        return keptKey(join(dir, 'devices', `${workspace}.json`));
+        return seatKey(join(dir, 'devices', `${workspace}.json`));
       },
       // Formats and features to read with, and what renders (0427 §6: the features that run code, with no engine on: no
       // code run on a server, 0099, so none for its seats either). The kinds of device where seats keep their people's
@@ -654,6 +853,8 @@ export class Seats {
       if (!r) return;
       this.running.delete(id);
       await r.hub.close().catch((e: Error) => this.log(`could not stop a seat: ${e.message}`));
+      // Its keys closed again (0709): nothing of them open in this process once it stops.
+      this.dropStore(id);
     })().finally(() => {
       if (this.stopping.get(id) === stopping) this.stopping.delete(id);
     });
@@ -694,7 +895,7 @@ export class Seats {
    */
   async endedWhy(e: SeatEntry): Promise<string | null> {
     if (!existsSync(join(this.dir(e.id), 'signing.json'))) return null;
-    const key = (await this.key(e.id)).publicKey.toString('hex');
+    const key = await this.signingKey(e.id);
     if (await this.o.server.keyDropped(key)) return 'blocked in a workspace';
     if (await this.o.server.keyRevoked(key)) return 'removed by its person';
     return null;

@@ -17,6 +17,7 @@ import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import type { KeyStoreService } from '@kuraa-writer/platform-kit';
 import { writePrivate } from './keys.js';
 import { keyStorePlace } from './peers/person.js';
+import { folderStoreOf } from './folderStores.js';
 
 /** The system's key store, where this device's app offers it (0391): set once by the hub that keeps the person. */
 let keyStore: KeyStoreService | null = null;
@@ -42,7 +43,15 @@ export function useKeyStore(store: KeyStoreService | null, log?: (m: string) => 
  * The system's key store as useKeyStore was given it, and where it fails, said (for something kept at `path`: its
  * person's hub's log); null where there is none.
  */
-export const systemKeyStore = (path?: string): { store: KeyStoreService; log: (m: string) => void } | null => (keyStore ? { store: keyStore, log: path ? logFor(path) : storeLog } : null);
+export const systemKeyStore = (path?: string): { store: KeyStoreService; log: (m: string) => void } | null => {
+  // A folder given a store of its own (0709: a seat on a server, its keys sealed by its person's passkeys): that one.
+  const folder = path ? folderStoreOf(path) : null;
+  if (folder) return { store: folder.store, log: folder.log };
+  return keyStore ? { store: keyStore, log: path ? logFor(path) : storeLog } : null;
+};
+
+/** The store a credential kept at `file` goes in: its folder's own (0709), else the device's. */
+const storeFor = (file: string): KeyStoreService | null => folderStoreOf(file)?.store ?? keyStore;
 
 /**
  * A credential's name in the key store: its file's path from the person's folder, without `.json`, `/` between parts;
@@ -141,7 +150,7 @@ export class PersonCredentials<T extends { credential: string }> implements Pick
     const file = this.file(id);
     const v = JSON.parse(await readFile(file, 'utf8')) as T & { inKeyStore?: boolean };
     if (!v || typeof v !== 'object') return null;
-    const store = keyStore;
+    const store = storeFor(file);
     if (v.inKeyStore === true) {
       // Its credential in the store: none here where there is none (no app, or another device's file); not for readSure.
       if (!store) {
@@ -167,7 +176,7 @@ export class PersonCredentials<T extends { credential: string }> implements Pick
   private async write(id: string, value: T): Promise<void> {
     const file = this.file(id);
     await mkdir(this.dir, { recursive: true });
-    const store = keyStore;
+    const store = storeFor(file);
     if (store) {
       const stored = await store.set(keyStoreName(file), value.credential).then(() => true, (e: Error) => (logFor(file)(`the key store did not take ${keyStoreName(file)}, kept in its file: ${e.message}`), false));
       if (stored) {
@@ -194,7 +203,7 @@ export class PersonCredentials<T extends { credential: string }> implements Pick
   /** Removed from this computer, with the component's folder (and from the key store). */
   async remove(id: string): Promise<void> {
     await rm(this.file(id), { force: true });
-    await keyStore?.remove(keyStoreName(this.file(id))).catch((e: Error) => logFor(this.file(id))(`the key store did not let go of ${keyStoreName(this.file(id))}: ${e.message}`));
+    await storeFor(this.file(id))?.remove(keyStoreName(this.file(id))).catch((e: Error) => logFor(this.file(id))(`the key store did not let go of ${keyStoreName(this.file(id))}: ${e.message}`));
     await rm(join(this.dir, 'cache', id), { recursive: true, force: true });
     this.kept.set(id, Promise.resolve(null));
   }
@@ -252,8 +261,27 @@ export async function credentialsIn(dir: string): Promise<CredentialHere[]> {
  */
 export async function forgetCredentials(list: CredentialHere[]): Promise<void> {
   for (const c of list) {
-    if (c.inKeyStore) await keyStore?.remove(keyStoreName(c.file)).catch((e: Error) => logFor(c.file)(`the key store did not let go of ${keyStoreName(c.file)}: ${e.message}`));
+    if (c.inKeyStore) await storeFor(c.file)?.remove(keyStoreName(c.file)).catch((e: Error) => logFor(c.file)(`the key store did not let go of ${keyStoreName(c.file)}: ${e.message}`));
     await rm(c.file, { force: true });
     await rm(join(dirname(c.file), 'cache', c.name.slice(c.name.indexOf('/') + 1)), { recursive: true, force: true });
+  }
+}
+
+/**
+ * Each credential kept whole in its file under `dir` (`<folder>/<id>.json`, at any depth but caches) moved to the store
+ * its folder is given (0709: a seat's, as its person's passkeys first seal it), as reading it would move it.
+ */
+export async function moveCredentialsToStore(dir: string): Promise<void> {
+  if (!storeFor(join(dir, 'x'))) return;
+  for (const e of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
+    const at = join(dir, e.name);
+    if (e.isDirectory()) {
+      if (e.name !== 'cache' && !e.name.startsWith('.')) await moveCredentialsToStore(at);
+      continue;
+    }
+    if (!e.name.endsWith('.json')) continue;
+    const v = (await readFile(at, 'utf8').then((t) => JSON.parse(t) as unknown, () => null)) as { credential?: unknown; inKeyStore?: unknown } | null;
+    if (!v || typeof v !== 'object' || v.inKeyStore === true || typeof v.credential !== 'string') continue;
+    await new PersonCredentials(dir, () => true).read(e.name.slice(0, -'.json'.length));
   }
 }

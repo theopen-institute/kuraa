@@ -3,9 +3,9 @@
 // that folder (a backup, a disk taken, a misplaced archive) acts as no one. The key is made once, where the server's
 // command line or KURAA_ACCOUNTS_KEY_FILE says, else in the user's config folder, named for the data folder it serves.
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
-import { mkdir, readFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { writePrivate } from '@kuraa-writer/host';
 
 const SEALED = 'sealed:';
@@ -53,4 +53,39 @@ export function openSecret(key: Buffer, sealed: string, about: string): string {
   d.setAAD(Buffer.from(`kuraa-account-secret\0${about}`));
   d.setAuthTag(raw.subarray(12, 28));
   return Buffer.concat([d.update(raw.subarray(28)), d.final()]).toString('utf8');
+}
+
+/**
+ * The server's recovery key for its accounts (0709): wraps each account's vault key, so that a passcode mailed to its
+ * address restores it. Given, never made here: KURAA_ACCOUNTS_RECOVERY_KEY (hex), or a file
+ * (`--accounts-recovery-key-file`, KURAA_ACCOUNTS_RECOVERY_KEY_FILE) outside the data folder, which backups of that
+ * folder leave out. None: null (accounts' passkeys added by mail sign in only).
+ */
+export async function accountsRecoveryKey(data: string, given?: string): Promise<{ key: Buffer; where: string } | null> {
+  const text = process.env.KURAA_ACCOUNTS_RECOVERY_KEY;
+  if (text) {
+    const key = Buffer.from(text.trim(), 'hex');
+    if (key.length !== 32) throw new Error('KURAA_ACCOUNTS_RECOVERY_KEY is not a key (64 hex digits)');
+    return { key, where: 'KURAA_ACCOUNTS_RECOVERY_KEY' };
+  }
+  const file = given ?? process.env.KURAA_ACCOUNTS_RECOVERY_KEY_FILE;
+  if (!file) return null;
+  const at = resolve(file);
+  const rel = relative(resolve(data), at);
+  if (!rel.startsWith('..') && !isAbsolute(rel)) throw new Error(`The accounts' recovery key (${at}) is in the data folder: keep it outside it, and outside what backs it up`);
+  const key = Buffer.from((await readFile(at, 'utf8')).trim(), 'hex');
+  if (key.length !== 32) throw new Error(`${at} is not a recovery key (64 hex digits)`);
+  return { key, where: at };
+}
+
+/** A new recovery key for a server's accounts written to `file` (outside `data`), for `--accounts-recovery-key-file`. */
+export async function newAccountsRecoveryKey(data: string, file: string): Promise<string> {
+  const at = resolve(file);
+  const rel = relative(resolve(data), at);
+  if (!rel.startsWith('..') && !isAbsolute(rel)) throw new Error('Keep the recovery key outside the data folder, and outside what backs it up');
+  await mkdir(dirname(at), { recursive: true, mode: 0o700 });
+  await writeFile(at, randomBytes(32).toString('hex'), { flag: 'wx', mode: 0o600 }).catch((e: NodeJS.ErrnoException) => {
+    throw e.code === 'EEXIST' ? new Error(`${at} is there already: it is not written over`) : e;
+  });
+  return at;
 }

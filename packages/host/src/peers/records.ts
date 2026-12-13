@@ -194,6 +194,11 @@ export const accountGoneMessage = (server: string, person: string, key: string) 
  * names it (`passkeys`, listed; `passkey-link`, a link to add one), so a signed ask is good for that alone.
  */
 export const accountAskMessage = (server: string, email: string, what: string, at: number) => Buffer.from(signedText('kuraa-account-ask', server, email, what, at));
+/**
+ * What a server signs of its sign-in page's word for it (0709, `/auth/api/info`): its origin, its key and where it
+ * listens, so that no page names a key it does not hold, or where another server listens, as its own.
+ */
+export const serverInfoMessage = (origin: string, key: string, at: string) => Buffer.from(signedText('kuraa-server-info', origin, key, at));
 /** What a device of a person's signs to ask the server keeping their identity which workspaces it gives them (0698). */
 export const accountGivenMessage = (server: string, email: string, at: number) => Buffer.from(accountGivenText(server, email, at));
 /** What a person's identity signs to say a signing key is no longer theirs. */

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createHash } from 'node:crypto';
 import crypto from 'hypercore-crypto';
 import type { Passkey } from '../src/seats.js';
 import { Accounts, INVITATION_MS, type AccountRefused, type AccountsOptions } from '../src/accounts.js';
@@ -64,7 +65,7 @@ describe('invitations (0642)', { timeout: 60_000 }, () => {
     const first = await x.a.acceptInvitation({ email: 'Bea@example.org', invite });
     expect(first).toEqual({ proof: expect.any(String), expires: expect.any(Number), name: 'Bea Lane' });
     const { proof } = await x.a.acceptInvitation({ email: 'bea@example.org', invite });
-    await x.a.create({ proof, name: 'Bea', recovery: crypto.keyPair().publicKey.toString('hex') }, passkey);
+    await x.a.create({ proof, name: 'Bea', recovery: crypto.keyPair().publicKey.toString('hex') }, passkey, createHash('sha256').update(passkey.id).digest());
     expect((await x.a.list()).map((a) => a.email)).toEqual(['bea@example.org']);
     // Made: the invitation no longer works, nor is listed.
     await expect(x.a.acceptInvitation({ email: 'bea@example.org', invite })).rejects.toEqual(refusal(409));

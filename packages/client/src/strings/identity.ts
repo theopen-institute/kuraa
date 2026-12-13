@@ -474,6 +474,7 @@ export const identityStrings = {
     keepWorkspaces: 'Keep the workspaces of people with accounts',
     emailPasskeys: 'A code mailed to an account’s address adds a passkey',
     emailPasskeysAbout: 'On: for every account here, whoever reads its mail can add a passkey, and so act as its person. Off: only where the person chose it',
+    noRecoveryKey: 'This server has no recovery key for its accounts, so a passkey added by a code mailed only signs in, and every passkey must be one that can protect keys. To let a mailed code restore an account, start the server with a recovery key kept outside its data folder and its backups (see Servers in the wiki)',
     keepWorkspacesAbout: 'On: each person with an account here has every workspace they own kept here too, as yours are. Off: only those its owner and admins hand it',
     accountDomains: 'Only addresses at',
     accountDomainsPlaceholder: 'Any (or example.org, example.com)',

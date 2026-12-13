@@ -5,15 +5,18 @@
 import { readFile, rm } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import crypto from 'hypercore-crypto';
+import { boxKeys, openSealedTo } from './boxKey.js';
 import { HttpError } from './errors.js';
 import { writePrivate } from './keys.js';
-import { accountAskMessage, accountGivenMessage, accountGoneMessage, accountYouMessage } from './peers/records.js';
+import { accountAskMessage, accountGivenMessage, accountGoneMessage, accountYouMessage, serverInfoMessage } from './peers/records.js';
 import { setsOf, type SetForYou } from './serverSets.js';
 
 /** The server keeping this device's person's identity, and the address its account is by. */
 export interface ServerAccount {
   server: string;
   email: string;
+  /** The server's key, as it first proved it (0709): another said by its page later is refused. */
+  key?: string;
 }
 
 /** Where a device keeps which server keeps its person's identity: beside the person's file. */
@@ -24,7 +27,7 @@ export async function readAccount(personFile: string): Promise<ServerAccount | n
   try {
     const v = JSON.parse(await readFile(accountFile(personFile), 'utf8')) as Partial<ServerAccount>;
     if (typeof v.server !== 'string' || typeof v.email !== 'string') return null;
-    return { server: v.server, email: v.email };
+    return { server: v.server, email: v.email, ...(typeof v.key === 'string' && /^[0-9a-f]{64}$/.test(v.key) ? { key: v.key } : {}) };
   } catch {
     return null;
   }
@@ -96,16 +99,39 @@ export async function givenFrom(
 }
 
 /** What a server says of itself (`/auth/api/info`): its key, and whether it keeps accounts. */
-export async function serverInfo(origin: string): Promise<{ key: string; name: string; accounts: unknown }> {
+export async function serverInfo(origin: string, known?: string): Promise<{ key: string; name: string; accounts: unknown }> {
   let r: Response;
   try {
     r = await fetch(`${origin}/auth/api/info`, { signal: AbortSignal.timeout(20_000) });
   } catch (e) {
     throw new HttpError(502, `${origin} did not answer: ${(e as Error).message}`);
   }
-  const v = (await r.json().catch(() => null)) as { key?: unknown; name?: unknown; accounts?: unknown } | null;
+  const v = (await r.json().catch(() => null)) as { key?: unknown; name?: unknown; accounts?: unknown; at?: unknown; proof?: unknown } | null;
   if (!r.ok || !v || typeof v.key !== 'string') throw new HttpError(502, `${origin} is not a Kuraa server with a web side`);
-  return { key: v.key, name: typeof v.name === 'string' ? v.name : origin, accounts: v.accounts ?? null };
+  const key = provenKey(origin, v, known);
+  return { key, name: typeof v.name === 'string' ? v.name : origin, accounts: v.accounts ?? null };
+}
+
+/**
+ * The key a server's sign-in page names (`/auth/api/info`), where it proves it (0709: signed by it, with the page's origin
+ * and where it listens) and is the one known for it, if one is. Refused otherwise: a page naming a key it does not hold,
+ * or another than the server's it was first, may not be that server.
+ */
+export function provenKey(origin: string, v: { key?: unknown; at?: unknown; proof?: unknown }, known?: string): string {
+  const key = typeof v.key === 'string' && /^[0-9a-f]{64}$/.test(v.key) ? v.key : null;
+  const at = typeof v.at === 'string' ? v.at : '';
+  if (!key) throw new HttpError(502, `${origin} is not a Kuraa server’s sign-in page`);
+  if (typeof v.proof !== 'string' || !/^[0-9a-f]{128}$/.test(v.proof)) throw new HttpError(409, `${origin} does not prove it holds the key it names: it is older than this app (update it), or not a Kuraa server`);
+  if (!crypto.verify(serverInfoMessage(origin, key, at), Buffer.from(v.proof, 'hex'), Buffer.from(key, 'hex'))) throw new HttpError(502, `${origin} names a key it does not hold: it is not the server it says`);
+  if (known && known !== key) throw new HttpError(409, `${origin} answers with another key than the server you know there: it may not be that server. If its owner replaced it, sign in to it again`);
+  return key;
+}
+
+/** What the server keeping your identity says of itself (`serverInfo`), its key pinned as it first proved it (0709). */
+export async function accountServerInfo(personFile: string, account: ServerAccount): Promise<{ key: string; name: string; accounts: unknown }> {
+  const info = await serverInfo(account.server, account.key);
+  if (!account.key) await keepAccount(personFile, { ...account, key: info.key });
+  return info;
 }
 
 /**
@@ -181,23 +207,34 @@ export interface AccountPasskeys {
   passkeys: { id: string; label: string; created: number; lastUsed: number | null; byEmail: boolean }[];
   /** Whether a passcode mailed to your address adds a passkey: by your choice, or the server's admins' for everyone. */
   emailPasskeys: { mine: boolean; server: boolean };
+  /** The account's vault key sealed to this device's box key (0709), for it to give with a link it asks for. */
+  vault?: string;
 }
 
 /**
  * One thing of your account's asked of the server keeping your identity by this device (0702), signed with its key for
  * that alone: its passkeys listed, or a link to add one with (opened in your browser).
  */
-async function askAccount<T>(personFile: string, signing: { publicKey: Buffer; secretKey: Buffer }, what: 'passkeys' | 'passkey-link'): Promise<T> {
+async function askAccount<T>(personFile: string, signing: { publicKey: Buffer; secretKey: Buffer }, what: 'passkeys' | 'passkey-link', more: Record<string, unknown> = {}): Promise<T> {
   const account = await readAccount(personFile);
   if (!account) throw new HttpError(404, 'No server keeps your identity');
-  const { key: server } = await serverInfo(account.server);
+  const { key: server } = await accountServerInfo(personFile, account);
   const at = Date.now();
   const sig = crypto.sign(accountAskMessage(server, account.email, what, at), signing.secretKey).toString('hex');
-  return callAccount<T>(account.server, what === 'passkeys' ? '/passkeys/list' : '/passkeys/link', { email: account.email, key: signing.publicKey.toString('hex'), at, sig });
+  return callAccount<T>(account.server, what === 'passkeys' ? '/passkeys/list' : '/passkeys/link', { email: account.email, key: signing.publicKey.toString('hex'), at, sig, ...more });
 }
 
 export const accountPasskeys = (personFile: string, signing: { publicKey: Buffer; secretKey: Buffer }) => askAccount<AccountPasskeys>(personFile, signing, 'passkeys');
-export const passkeyLink = (personFile: string, signing: { publicKey: Buffer; secretKey: Buffer }) => askAccount<{ url: string; expires: number }>(personFile, signing, 'passkey-link');
+/**
+ * A link to add a passkey to your account with, given the account's vault key as this device opens it (0709: sealed to
+ * its box key), so that the passkey made by it unlocks your identity there too. Where it has none to give, the link
+ * still adds one, which then signs in only (or opens by the server's copy, where it keeps one).
+ */
+export async function passkeyLink(personFile: string, signing: { publicKey: Buffer; secretKey: Buffer }): Promise<{ url: string; expires: number }> {
+  const listed = await askAccount<AccountPasskeys>(personFile, signing, 'passkeys');
+  const vault = listed.vault ? openSealedTo(await boxKeys(personFile), listed.vault) : null;
+  return askAccount<{ url: string; expires: number }>(personFile, signing, 'passkey-link', vault ? { vault: vault.toString('hex') } : {});
+}
 
 /** An act needing the server's signature, with no grant yet: 428, `needIdentity`, and the act for the page to show. */
 export class AccountActNeeded extends HttpError {
@@ -230,7 +267,7 @@ export async function tellDeviceGone(personFile: string, person: string, key: st
   const account = await readAccount(personFile);
   if (!account) return;
   try {
-    const { key: server } = await serverInfo(account.server);
+    const { key: server } = await accountServerInfo(personFile, account);
     const sig = crypto.sign(accountGoneMessage(server, person, key), identity.secretKey).toString('hex');
     await callAccount(account.server, '/devices/forget', { email: account.email, person, key, sig });
   } catch (e) {

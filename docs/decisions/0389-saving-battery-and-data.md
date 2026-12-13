@@ -147,14 +147,14 @@ each merged on its own:
 ## Questions for the owner
 
 1. **The shape**: the facts from the platform, one budget of two halves (battery, data) made by the core, which is
-   what everything paced reads (C)? Or one level (B), or the facts alone (A)?
+   what everything paced reads (C)? Or one level (B), or the facts alone (A)? *Settled by [0389](0389-saving-battery-and-data.md).*
 2. **What saving does**: the lists above, as the defaults? In particular: online copies every 30 min when saving
    battery, and no timer at all when saving data; an update not downloaded on a costly network; and **being on battery
-   alone not counting** (only Low Power Mode or battery saver).
+   alone not counting** (only Low Power Mode or battery saver). *Settled by [0389](0389-saving-battery-and-data.md).*
 3. **The person's say**: Save battery and Save data in Settings › This device, *When the system asks*, *Always*,
-   *Never*?
+   *Never*? *Settled by [0389](0389-saving-battery-and-data.md).*
 4. **Where**: the host side now, through each app's channel to its own host, as the first of 0369's host-side
-   services (recommended), in the steps above?
+   services (recommended), in the steps above? *Settled by [0389](0389-saving-battery-and-data.md).*
 
 ## Decided
 

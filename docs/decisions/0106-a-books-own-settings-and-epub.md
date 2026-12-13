@@ -75,5 +75,5 @@ them, and drops them when it next writes the file.
   chapters. A document whose heading is marked `{-}` comes nearest.
 - A top level as real parts in a LaTeX PDF (`--top-level-division=part`).
 - Numbers written as words (*Chapter One*), or a chapter's number and title on separate lines.
-- A PDF template, or LaTeX and Typst settings (margins, fonts) chosen in the panel.
-- Kindle's own formats. Amazon takes EPUB.
+- A PDF template, or LaTeX and Typst settings (margins, fonts) chosen in the panel. *Settled by [0471](0471-export-styles.md).*
+- Kindle's own formats. Amazon takes EPUB. *Decided against: Amazon takes EPUB.*

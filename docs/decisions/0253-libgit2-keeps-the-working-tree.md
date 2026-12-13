@@ -73,12 +73,12 @@ file matched where there is none, and the process falls over. The whole workspac
 
 ## Not yet
 
-- **Settings and remotes** (0248's item 1): since done, [0255](0255-libgit2-keeps-settings-and-remotes.md).
+- **Settings and remotes** (0248's item 1): since done, [0255](0255-libgit2-keeps-settings-and-remotes.md). *Done in [0255](0255-libgit2-keeps-settings-and-remotes.md).*
 - **Hooks.** The program's `git commit` runs the repository's hooks for the first commit; libgit2 runs none.
-  Kuraa sets none, and a workspace's first commit is Kuraa's own.
+  Kuraa sets none, and a workspace's first commit is Kuraa's own. *Decided against: Kuraa sets none, and a workspace's first commit is Kuraa's own.*
 - **Files checked out, one of them not in the commit.** The program refuses the whole command; libgit2 checks
-  out the others. The host asks for one file at a time, one it has seen in the commit.
+  out the others. The host asks for one file at a time, one it has seen in the commit. *Decided against: the host asks for one file at a time, one it has seen in the commit.*
 - **An ignored path named to be staged.** The program refuses it (`add` names it and fails); libgit2 leaves it
-  out, as it leaves out what is ignored under a folder. Nothing in the host names one.
+  out, as it leaves out what is ignored under a folder. Nothing in the host names one. *Decided against: nothing in the host names one.*
 - **The default.** As 0248 says: once libgit2 answers all of the core, and packs have run beside git's
-  fetch a while.
+  fetch a while. *Done in [0283](0283-libgit2-and-packs-the-default.md).*

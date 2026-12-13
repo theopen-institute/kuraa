@@ -63,4 +63,4 @@ page's plain words for errors (0325), rather than *Choose a workspace* over noth
 - Files in a workspace's own `.kuraa` and the app's data folder are not covered by the guard: the first has 0208's, the
   second holds nothing a release has changed the form of yet.
 - Whether a release should also say in `format.json` which version wrote it, for the log. Left out: an edge build's
-  version says too little.
+  version says too little. *Decided against: an edge build's version says too little.*

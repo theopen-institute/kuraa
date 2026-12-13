@@ -48,4 +48,4 @@ removed.
 The review found, beside this one, that removing a person or a device does not unlink the links for anyone they hold,
 by which a person removed may join again; that a device removed may still be the one to welcome a device joining (the
 secret it gives is checked only where a server gives it); and that a link for one person shown at two members at once
-lets two devices in before the link's use reaches the other. Each a step of its own.
+lets two devices in before the link's use reaches the other. Each a step of its own. *Settled by [0659](0659-links-after-a-removal.md).*

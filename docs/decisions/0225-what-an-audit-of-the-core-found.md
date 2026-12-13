@@ -117,20 +117,20 @@ The audit's report has the rest, ranked, with where each is. Among them, next:
 
 - Signing out (everywhere else too) leaves the session's open WebSockets connected (server); a code-only update
   that fails after starting is never rolled back (desktop app); recovering in a browser garbles a name not in ASCII;
-  a certificate near its end stops the server starting when Let's Encrypt cannot be reached.
+  a certificate near its end stops the server starting when Let's Encrypt cannot be reached. *Done in [0226](0226-what-the-audit-found-next.md).*
 - The peers: no backpressure on a link's messages; run outputs bounded per item, not in total; room leadership from
-  each device's own connections (two leaders under partial connectivity).
+  each device's own connections (two leaders under partial connectivity). *Done: backpressure and outputs bounded in total in 0226, the lead of a session in 0246.*
 - The host: `bringSpace` writes over a space file edited outside the app; a clean room on a deleted branch stops
   every sync; rooms keyed by the path as typed (two rooms on one file where case is ignored); a merge's message
-  past Linux's limit for one argument; the merge signature leaving out types without `merge`.
+  past Linux's limit for one argument; the merge signature leaving out types without `merge`. *Done in [0226](0226-what-the-audit-found-next.md).*
 - Running and rendering: a session that fails to open retried for every queued chunk, each one's output replaced by
-  the error; no host-wide limit on renders; a comment able to put raw Word XML in an export.
+  the error; no host-wide limit on renders; a comment able to put raw Word XML in an export. *Done in [0226](0226-what-the-audit-found-next.md).*
 - The client: changing the host address reverts name, email and colour; Document settings lost when the editor
-  reopens; a renamed document losing its place; a read-only document still sending header edits.
+  reopens; a renamed document losing its place; a read-only document still sending header edits. *Done in [0226](0226-what-the-audit-found-next.md).*
 - Refactors: one commit builder for the six places that build commits by hand; `host.ts`, `node.ts`, `identity.ts`
   and `App.vue` split; one checked shape and bound for every message a link takes; a store for the JSON files read,
-  changed and written with nothing keeping them in turn.
+  changed and written with nothing keeping them in turn. *Done: the files split (0226), one commit builder (0623), messages checked once (0621), JsonStore (0338).*
 - Components: the Word comments of a render to `render-pandoc`, a device's PDF annotations to its component, one
   reader of a PDF's text (format-pdf's), and the host leaving `pdfjs-dist` and `pdf-lib`; the Pandoc helpers the host
   imports through the type (0207); Mermaid passed in by the shells; the sync contract narrowed and given a
-  credential before 0196 publishes it.
+  credential before 0196 publishes it. *Done: 0242 steps 1 to 5; the sync contract narrowed by 0245 and given a credential by 0422.*

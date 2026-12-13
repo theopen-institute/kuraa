@@ -60,5 +60,5 @@ serving no git (peers.test.ts).
 
 - **Bare in the tests.** These were found by running the host under Bare by hand; the host's tests run under Node
   alone, so nothing would find the next such difference (0221, step 7). Two other streams made from options, both
-  downloads (office, voices), are not on a phone's path yet.
+  downloads (office, voices), are not on a phone's path yet. *Done in [0265](0265-the-host-under-bare-in-the-tests.md).*
 - **Joining when the inviting device is a server**, and seats, under Bare: not tried.

@@ -65,7 +65,7 @@ colours `[words]{.orange}`. A title or name, once said in words, is taken out of
 ## 4. Not done
 
 - **Not pandoc's or Quarto's own Lua filters.** As in 0501: Kuraa renders with pandoc.wasm and no Lua, and a pass on
-  the tree in TypeScript is what its renders already do for columns, looks and numbers.
+  the tree in TypeScript is what its renders already do for columns, looks and numbers. *Decided against: renders use pandoc.wasm and no Lua, as 0501 says.*
 - **No collapsing callouts**, no `appearance="minimal"`: the file keeps them for Quarto.
 - **No remark, solution or exercise-answer blocks**, Quarto's other proof-like kinds; `::: {.remark}` and the like stay
   plain divs. Added when asked.

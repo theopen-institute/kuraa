@@ -62,6 +62,6 @@ name, for someone else. Now it is made once the hub is known, a workspace open o
 ## Not done
 
 - What a page kept for a folder let go of stays in the browser's (the app's WebKit's) storage, under a scope no page
-  will use again. The host cannot reach a page's storage, and a page for that folder is never opened again to forget it.
+  will use again. The host cannot reach a page's storage, and a page for that folder is never opened again to forget it. *Decided against: the host cannot reach a page's storage.*
 - The first person's page storage (scope `''`) is not forgotten as they are, for the same reason; their folder is not
-  given to anyone else instead.
+  given to anyone else instead. *Decided against: the host cannot reach a page's storage.*

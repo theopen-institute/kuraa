@@ -62,5 +62,5 @@ the program beside libgit2 and without it.
 
 - **Git's fetch between devices taken out**: now kept only for `KURAA_PEER_PACKS=0` and the command line; the helper
   (`git-remote-kuraa`) and serving `upload-pack` to devices could go, with the code for protocols before 15.
-- **A pinned libgit2** (0281): until then no build carries it, and every shipped host asks the git program alone.
+- **A pinned libgit2** (0281): until then no build carries it, and every shipped host asks the git program alone. *Done in [0288](0288-the-desktop-app-brings-no-git-program.md).*
 - 0248's remaining gaps without a git program: credentials for online copies, GPG signing, serving `/git`, pruning.

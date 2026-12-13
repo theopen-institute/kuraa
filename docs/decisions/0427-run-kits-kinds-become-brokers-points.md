@@ -677,36 +677,36 @@ device-remarkable and references-zotero in step 3) stays a sealed run component 
 
 1. **The brokers**: voices read aloud's, devices Devices', reference libraries a References feature's; code and format
    services the core's, in run-kit; syncs the core's (0422). *Recommended: it is 0418 §9's list, with each reason in
-   §1.*
+   §1.* *Settled by [0427](0427-run-kits-kinds-become-brokers-points.md).*
 2. **References apart from the Library**: a person's feature with no view, owning `references.sources` and offering
    `references.libraries`, with the Library and Devices its consumers. The other way: the Library itself the broker
    (`library.sources`), one package fewer, but a workspace's feature holding the person's libraries, with Devices
    needing the Library on. *Recommended: apart. It is 0418's own example, and a second view could then use the
-   libraries without Kuraa's.*
+   libraries without Kuraa's.* *Settled by [0427](0427-run-kits-kinds-become-brokers-points.md).*
 3. **Whose credential**: the provider's own, declared on its `defineHost`, read by its part, never seen by the broker.
    The other way: declared in the contribution and kept by the core under the broker's point (as 0422's backup kinds
    are), handed to the broker to pass on. *Recommended: the provider's. A third party's provider then trusts no broker
-   with its key, and one provider serves two brokers with one key.*
+   with its key, and one provider serves two brokers with one key.* *Settled by [0427](0427-run-kits-kinds-become-brokers-points.md).*
 4. **The choices beside a key** (libraries on, notes edited, marks written, a tablet's pages written) moved into the
    broker's settings for the person, following them to every computer. Or kept on each computer, as now.
-   *Recommended: your settings. They are choices, not secrets, and 0422 moved backups' the same way.*
+   *Recommended: your settings. They are choices, not secrets, and 0422 moved backups' the same way.* *Settled by [0427](0427-run-kits-kinds-become-brokers-points.md).*
 5. **Moved once, or entered again**: the four credentials and the kept files moved as each computer updates, or
    entered again (merit over compatibility). *Recommended: moved. A reMarkable otherwise needs a new one-time code, and
-   a note not yet sent would be lost. Library copies are caches and are fetched again.*
+   a note not yet sent would be lost. Library copies are caches and are fetched again.* *Settled by [0427](0427-run-kits-kinds-become-brokers-points.md).*
 6. **Providers as person features** that require their broker's point, so they are off with it. *Recommended: yes. It
-   is what sync-git is.*
+   is what sync-git is.* *Settled by [0427](0427-run-kits-kinds-become-brokers-points.md).*
 7. **The code providers as features too**, contributing to run-kit's points, with `defineRunComponent`, `RunComponent`
    and the manifest's kinds gone, in one merge after step 3. Or kept in their shape, with only the word changed.
    *Recommended: features. Then one shape for every component with a host half, `brings` lists no sorts, and their
-   network is checked.*
+   network is checked.* *Settled by [0427](0427-run-kits-kinds-become-brokers-points.md).*
 8. **run-kit afterwards**: named `run-kit`, at 5.0.0, the kit for running programs, its points split into the four code
    points and `kuraa.run.formats`. No services' kit. Or renamed `code-kit`. *Recommended: keep the name. All that is
-   left runs a program.*
+   left runs a program.* *Settled by [0427](0427-run-kits-kinds-become-brokers-points.md).*
 9. **Format services** left as `kuraa.run.formats` until Format 4.0 decides whether they join `kuraa.format`. *Format 4.0 decided it ([0428](0428-format-4-a-formats-meaning-the-editors-look.md)): each format's own host member of `kuraa.format` 4.0; `kuraa.run.formats` leaves run-kit.*
-   *Recommended: yes. Moving them twice costs more than waiting.*
+   *Recommended: yes. Moving them twice costs more than waiting.* *Settled by [0427](0427-run-kits-kinds-become-brokers-points.md).*
 10. **The order**: H8a in step 1; References first, as its own merge after references-zotero's seal; read aloud and
     Devices in their step 5 merges; the end of run components after step 3. Each provider moves in its broker's merge,
-    with no adapter. *Recommended: no outside component brings a kind, so an adapter would serve nobody.*
+    with no adapter. *Recommended: no outside component brings a kind, so an adapter would serve nobody.* *Settled by [0427](0427-run-kits-kinds-become-brokers-points.md).*
 11. **Downloads declared on `defineHost`** (the core's, listed with the tools), or a point of the core's that providers
     contribute their downloads to. *Recommended: on `defineHost`, as credentials are. A download is a component's need
-    of the core, not a job with interchangeable doers.*
+    of the core, not a job with interchangeable doers.* *Settled by [0427](0427-run-kits-kinds-become-brokers-points.md).*

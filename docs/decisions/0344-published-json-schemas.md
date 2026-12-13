@@ -48,13 +48,13 @@ pass too, as they should.
   on (the review's section 4): zod in feature-kit would be in every format and feature. And the checks say more than
   a schema: a theme's text, warnings and accent legible on each background, the fonts it brings named by its fonts and
   never the interface's, no family named as the app's own; a pack's locale in its canonical form. So a file a
-  schema passes may still be refused; one it refuses always is.
+  schema passes may still be refused; one it refuses always is. *Decided against: zod in feature-kit would be in every component, and the hand checks say more.*
 - **The server's request bodies stay as they are.** Its 15 routes that read a body (packages/server/src/web.ts) check
   each field where it is used, and the order is part of the behaviour: a sign-in forgets the challenge it was asked
   before it looks at the answer, and an answer that does not parse is "This took too long: start again", not a 400 of
   its shape. Passkey answers are typed and checked by SimpleWebAuthn's verifier. A schema in front would change those
-  answers and add little: nothing of them is published, and the casts it would remove are each followed by a check.
+  answers and add little: nothing of them is published, and the casts it would remove are each followed by a check. *Decided against: a schema in front would change the answers and add little.*
 - **Run components' checks** (components.ts) check JavaScript objects, functions among them, not data: a JSON Schema
-  of them would say nothing an author's types do not.
+  of them would say nothing an author's types do not. *Decided against: a JSON Schema would say nothing the types do not.*
 - **Peer messages and a run's record** (outputs.ts `readRun`), which the review's row also names, are not what an
-  author writes; they are left to [0249](0249-what-the-audit-leaves-open.md)'s list.
+  author writes; they are left to [0249](0249-what-the-audit-leaves-open.md)'s list. *Decided against: not what an author writes; left to 0249's list.*

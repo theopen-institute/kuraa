@@ -67,7 +67,7 @@ and a request to the hub on this computer is cheap. The menu asks as it opens, a
 
 - **Why a workspace is late at its source.** A workspace opened from a folder and never shared does not
   sync, so it is never listed (0376's *Not decided*). Turning syncing on for it where your settings are
-  kept, as `Hub.create` does for a new one, would end that case.
+  kept, as `Hub.create` does for a new one, would end that case. *Settled by [0588](0588-workspaces-made-before-0376-sync-too.md).*
 - **Noting sooner.** The computer holding a workspace notes it as it opens, as your settings change and
   every five minutes. A note on your settings syncing with another of your computers would shorten the
   wait.

@@ -70,7 +70,7 @@ workspace, where they are asked; once asked, it offers them as on a computer.
 
 - **A browser with no key of its own but the seat with others' keys** (0174 step 3: approved from another browser
   without its keys opened): the ask waits two minutes for a confirmation this page cannot give, then says *Not
-  confirmed with your passkey*. Rare; the page could say so at once if it told the hub it holds no key.
+  confirmed with your passkey*. Rare; the page could say so at once if it told the hub it holds no key. *Dropped: present keys and browsers approved without keys are gone since 0702.*
 - **Copying from a backup** (0445) on a seat: only from your computers. A seat that copied from your backup would
   need its address and credentials, which stay sealed.
 - ~~**The list kept across the seat's restarts**: asked again after it stops (a seat stops when unused).~~ Kept, by

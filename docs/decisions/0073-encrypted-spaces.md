@@ -185,15 +185,26 @@ snapshot, a backup) reads it. *Servers read nothing* would hold in name only.
   yours on it is sealed at rest: your workspaces and spaces, your settings workspace, your credentials.
 - **While you are away, it is a carrier for you.** It keeps and passes on your sealed packs, reads the policy, and
   opens nothing of yours. It says it is shut for you, so your other devices send it sealed packs, never plain git.
-- **When you sign in**, your passkey opens your key; the server takes in what came while it was shut, and reads,
-  publishes, runs work and serves your browsers as a device of yours. When your last session ends, it forgets the key,
-  and what it opened goes back to being sealed: nothing of yours stays plain on its disk. How it holds what it opened
-  while you are there (in memory, or a volume of its own sealed by the same key) is the step's to find, with the spike.
+- **You are there by a browser, or by an ask from a device of yours** (*Decided*, 7). Signed in on its page, your
+  passkey opens your key. Or one of your own devices (the app on your computer or phone, holding its own keys) asks it
+  to do something for you, a run, a publish, an export: the server keeps your key sealed for your devices' encryption
+  keys too (each named in its statement, 0702), and the device asking opens it and hands it over the link, for that
+  ask. A device merely connected, syncing, is not an ask: the server stays shut for you meanwhile. So someone who
+  keeps their own identity and works in the app runs work on their server without a browser.
+- **While you are there**, the server takes in what came while it was shut, and reads, publishes, runs work and serves
+  your browsers as a device of yours.
+- **Work you started runs to its end**, at most a day (*Decided*, 7): a run, or a publish, asked for while you were
+  there keeps your key while it goes on, after you leave; then the key is forgotten, the work stopped where it is if it
+  is not done, and said so. Meanwhile the server reads all you read, not only what the work needs: a key opens what it
+  opens. The day is the step's to tune.
+- **Then it forgets the key**: once your last session has ended, no ask of yours is under way and no work of yours
+  runs, and what it opened goes back to being sealed: nothing of yours stays plain on its disk. How it holds what it
+  opened meanwhile (in memory, or a volume of its own sealed by the same key) is the step's to find, with the spike.
 - **A passkey that cannot do PRF** makes no server a device that reads for you: it stays a carrier for you, and you
   work in the app. Nothing falls back to keeping your key where the server could open it alone.
-- **What it does not stop.** Whoever controls the server while you are signed in can take the key from memory then. It
-  narrows trusting a server that is your device from *always* to *while you are there*; your own computers and phones
-  remain the devices that need no server at all.
+- **What it does not stop.** Whoever controls the server while you are there, or while work of yours runs, can take
+  the key from memory then. It narrows trusting a server that is your device from *always* to *while you are there,
+  and your work's day*; your own computers and phones remain the devices that need no server at all.
 - **The disk itself** is still worth encrypting by the operating system (LUKS on Linux), for the policy and the
   server's own keys: said in the wiki's *Running a host*.
 
@@ -289,7 +300,8 @@ usually the owner's own machine: the two go together.
   but where the workspace's rule keeps it, said to everyone.
 - More key work on every change of readers: a new epoch and its lockboxes, sealed for every reader's devices.
 - What a server that is your device did for you while you were away: publishing on its own, work run by itself, merging,
-  admitting by your links. It waits until you sign in, and signing in waits for what came while it was shut.
+  admitting by your links. It waits until you are there again (a session, or an ask from a device of yours), and that
+  waits for what came while it was shut; work you started runs on, up to a day.
 
 ## Order of work
 
@@ -304,7 +316,8 @@ Each step is a worktree and a merge of its own.
 2. **Space keys:** epochs chained, lockboxes, a new epoch before sealing, sealing only on a reader's word, the backup
    key opened on recovery.
 3. **Carriers:** pack logs, snapshots, a carrier's checks, servers as carriers of sealed spaces; packs in the online
-   copy; and with them, a server that is your device reading only while you are there (your key sealed by your passkey,
+   copy; and with them, a server that is your device reading only while you are there (your key sealed by your passkey
+   and for your devices, opened by a session or an ask from a device of yours, kept by work you started up to a day;
    shut and carrying while you are away). Not merged without it.
 4. **Any device a carrier:** budgets, and each space's readers choosing how widely it is carried.
 5. **Rooms through a carrier.**
@@ -335,6 +348,10 @@ Of the four questions the amended record left open, the owner, 2026-12-13:
 6. **A server that is your device reads only while you are there**, built with carriers (*"Add level 2 as part of
    carriers when that update comes. We need to do this, or encryption ceases to be meaningful"*): your key on it sealed
    by your passkey, everything of yours sealed at rest, a carrier for you while you are away.
+7. **"There" by an ask from a device of yours, and work run to its end** (the owner, on someone who keeps their own
+   identity asking the server to run an R script: *"yes, add both to 0073 and merge"*): an ask from one of your own
+   devices opens your key on the server for it, as a browser session does, and work you started there keeps it until
+   it ends, at most a day. Answers when a server that is your device shuts.
 
 ## Elsewhere
 
@@ -364,5 +381,3 @@ A plain `git clone` of a carrier gets sealed blobs. A remote helper that opens p
   good.
 - **Packs padded to sizes in steps**, so their sizes say less.
 - How long a carrier keeps packs every reader has: for good (a backup), or until a snapshot.
-- **When a server that is your device shuts:** at the end of your last session, or after a time without one, and
-  whether a session kept open for days keeps it open.

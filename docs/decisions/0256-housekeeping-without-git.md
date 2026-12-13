@@ -46,7 +46,7 @@ in git.
 
 - **The pack is made whole in memory**, as packs served to devices are (0227); streamed with them.
 - **It runs in the host's process and holds it** while it packs: a phone's first gathering of thousands of
-  objects takes a second or two. In a worker, once that is measured to matter.
+  objects takes a second or two. In a worker, once that is measured to matter. *Done in [0266](0266-libgit2-on-threads-of-its-own.md).*
 - **What nothing reaches** stays, packed with the rest (a merge's trees made on the way, a fetch's objects
   refused). How much that is on a phone in use is not measured yet; that measure decides whether a prune of its
-  own is worth its risk.
+  own is worth its risk. *Decided against: measured in 0285, too little builds up to be worth the risk.*

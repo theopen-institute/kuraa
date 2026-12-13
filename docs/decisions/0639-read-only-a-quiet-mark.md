@@ -26,4 +26,4 @@ that your changes were not kept (0072). Both ask something of the reader that a 
 ## Not decided
 
 - Whether the mark should fade in a page alone (focus), as the ⋯ and the crumbs do. It stays shown: it is the only
-  sign there that typing will do nothing.
+  sign there that typing will do nothing. *Decided against: it stays shown, the only sign there that typing will do nothing.*

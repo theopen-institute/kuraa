@@ -81,5 +81,5 @@ syncing makes that worse: devices running different versions may not understand 
   users.
 - **A setting to stop looking for updates** (each look asks GitHub, or the host named, which sees
   the computer's address).
-- **Devices of different protocols working together** where they can, instead of not syncing at all.
+- **Devices of different protocols working together** where they can, instead of not syncing at all. *Done in [0121](0121-server-review.md).*
 - Updating only the app's code, and updates passed between devices (above).

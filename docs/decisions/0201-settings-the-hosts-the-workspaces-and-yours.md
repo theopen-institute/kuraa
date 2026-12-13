@@ -221,14 +221,14 @@ device of yours* once step 3 is built, and each overridden setting says *Only on
   person's, kept in step among their own hosts by the code that syncs workspaces, which servers already
   relay for and the personal backup (0115) already reaches; joining a second computer could be one step
   with bringing over one's identity. Kept by a server alone would leave people without one out; kept
-  with the identity cannot work, as it lives on one computer (0035).
+  with the identity cannot work, as it lives on one computer (0035). *Settled by [0205](0205-your-settings-kept-in-step.md).*
 - **On a server's page in a browser**, where You comes from until that store reaches it: likely the
-  server keeps a copy for the seat.
+  server keeps a copy for the seat. *Settled by [0384](0384-a-seat-keeps-your-settings.md).*
 - **Layout by screen size or by device.** Two browsers signed in to one seat share its settings; a
   layout chosen for narrow and wide screens, kept in You, may serve the phone-and-laptop case better
   than an override on each device. To be tried when layout settings are added.
 - **How soon a version is saved** shapes the history everyone in a workspace sees, and may belong to
-  the workspace rather than the host. How soon edits are written stays the host's.
+  the workspace rather than the host. How soon edits are written stays the host's. *Settled by [0206](0206-credentials-and-the-version-timing.md).*
 
 ## Steps
 

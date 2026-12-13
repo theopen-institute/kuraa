@@ -15,9 +15,11 @@
 // From these it makes, as --write writes them and --check wants them:
 //   - docs/decisions/README.md, the index: areas.md's words, each area followed by its records (number, title, and
 //     how each stands: its status, or *replaced by* and *changed by* the records that did so), and what is open;
-//   - under each record's title, a line saying which later records replaced or changed it, between two comments.
-// Neither is edited by hand. README.md merges as a union (.gitattributes), so two branches' records never conflict
-// there; --tidy makes it again once main is merged in.
+//   - under each record's title, a line saying which later records replaced or changed it, between two comments;
+//   - docs/decisions/open.md, what the records leave undecided or put off, item by item, until marked settled (0704;
+//     below, "What the records leave open").
+// None is edited by hand. README.md and open.md merge as a union (.gitattributes), so two branches' records never
+// conflict there; --tidy makes it again once main is merged in.
 //
 // --tidy <main>, in a branch's worktree with main merged in: a record numbered as one of main's that main lacks (two
 // chats took the same next number) is given the next free number, and the lines this branch added are changed to say
@@ -34,6 +36,7 @@ const ROOT = process.env.KURAA_DECISIONS_ROOT ?? resolve(import.meta.dirname, '.
 const DIR = 'docs/decisions';
 const AREAS = `${DIR}/areas.md`;
 const INDEX = `${DIR}/README.md`;
+const OPEN_INDEX = `${DIR}/open.md`;
 const STATUSES = ['proposed', 'decided', 'in progress', 'done', 'withdrawn'];
 const OPEN = new Set(['proposed', 'decided', 'in progress']);
 const NAME = /^(\d{4})-[a-z0-9][a-z0-9-]*\.md$/;
@@ -210,7 +213,7 @@ function indexText({ records, areas }) {
     out.push(`- [${a.heading}](#${anchor(a.heading)}): ${rs.length} records${replaced ? `, ${replaced} replaced` : ''}`);
   }
   out.push(`- [Open](#open): ${records.filter((r) => OPEN.has(r.status) && !r.replacedBy.length).length} records proposed, decided or in progress`);
-  out.push('');
+  out.push('', 'What the records leave undecided, or put off for later, item by item: [open.md](open.md).', '');
   const table = (rs) => ['| # | Decision | Where it stands |', '|---|---|---|', ...rs.map((r) => `| ${link(r)} | ${cell(r.title)} | ${standing(r)} |`)];
   for (const a of areas.areas) {
     out.push(`## ${a.heading}`, '');
@@ -222,9 +225,127 @@ function indexText({ records, areas }) {
   return out.join('\n');
 }
 
+// ── What the records leave open ──────────────────────────────────────────────────────────────────────────────────────
+//
+// A record's sections headed *Not decided* (or an older name: *Questions for the owner*, *Left open*, *Open
+// questions*) hold what is undecided; *Later* (or *Not yet*, *Not done*, *Not now*, *What is left*) what is put off.
+// Each item there (a list item, or a paragraph where the section has no list) is open until its record marks it, at the
+// item's end, in italics: *Settled by [NNNN](…)*, *Done in [NNNN](…)*, *Decided against: why*, *Dropped: why*; or
+// strikes it through. A replaced record's items are not listed: what still matters of them, the record that replaced
+// it says.
+
+const UNDECIDED = /not decided|undecided|questions? for the owner|open questions?|left open|^the question$|^open$/i;
+const LATER = /not yet|\blater\b|deferred|to come|not now|what is left|what remains|remains? of|not done|^left$/i;
+const NOT_OPEN_HEADING = /settled|^decided|built\)|as built|considered|cannot do|still held/i;
+const SETTLED = /~~|\*(?:Settled|Done|Decided against|Decided by|Dropped|Answered)\b[^*\n]*\*/;
+
+// GitHub's anchors for a record's headings, in order (a repeated one numbered).
+function headingAnchors(lines) {
+  const seen = new Map();
+  return lines.map((l) => {
+    const h = /^#{1,6} (.+)$/.exec(l);
+    if (!h) return null;
+    const base = anchor(h[1].replace(/`/g, ''));
+    const n = seen.get(base) ?? 0;
+    seen.set(base, n + 1);
+    return n ? `${base}-${n}` : base;
+  });
+}
+
+function openItems(r) {
+  const lines = `# ${r.n} · ${r.title}\n${r.body}`.split('\n');
+  const anchors = headingAnchors(lines);
+  const sections = [];
+  let current = null;
+  let inFence = false;
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (/^\s*```/.test(l)) inFence = !inFence;
+    if (inFence) continue;
+    const h = /^(#{2,6}) (.+)$/.exec(l);
+    if (h) {
+      const words = h[2].replace(/\b\d{4}\b/g, '').replace(/[`*]/g, '').trim();
+      const kind = NOT_OPEN_HEADING.test(words) ? null : UNDECIDED.test(words) ? 'undecided' : LATER.test(words) ? 'later' : null;
+      current = kind ? { kind, heading: h[2].replace(/[`*]/g, ''), anchor: anchors[i], level: h[1].length, items: [], paragraphs: [] } : null;
+      if (current) sections.push(current);
+      continue;
+    }
+    if (!current) continue;
+    if (/^(- |\* |\d+\. )/.test(l)) current.items.push([l]);
+    else if (l.trim() && current.items.length && (/^\s/.test(l) || lines[i - 1].trim())) current.items.at(-1).push(l);
+    else if (l.trim() && !current.items.length) {
+      if (lines[i - 1].trim() && current.paragraphs.length) current.paragraphs.at(-1).push(l);
+      else current.paragraphs.push([l]);
+    }
+  }
+  return sections
+    .map((s) => ({
+      ...s,
+      items: (s.items.length ? s.items : s.paragraphs)
+        .map((ls) => ls.join(' '))
+        .filter((t) => !SETTLED.test(t) && !/^(- |\* )?(nothing|none)\b[^.]{0,30}\.?$/i.test(t.trim())),
+    }))
+    .filter((s) => s.items.length);
+}
+
+// An item's first words: its bold lead, or its first sentence, as plain text.
+function lead(text) {
+  const plain = text
+    .replace(/^(- |\* |\d+\. )/, '')
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const bold = /^\*\*(.+?)\*\*([.:]?)\s*/.exec(plain);
+  const rest = bold ? plain.slice(bold[0].length) : '';
+  const joined = !bold ? plain : bold[2] || !/^[,;(]/.test(rest) ? `${bold[1].replace(/[.:]$/, '')}: ${rest}` : `${bold[1]}${rest.startsWith('(') ? ' ' : ''}${rest}`;
+  const said = joined.replace(/\*/g, '').replace(/:\s*$/, '');
+  const sentence = /^(.+?[.?!])(\s|$)/.exec(said)?.[1] ?? said;
+  return sentence.length > 220 ? `${sentence.slice(0, 217).replace(/\s+\S*$/, '')}…` : sentence;
+}
+
+function openText({ records, areas }) {
+  const listed = records.filter((r) => !r.replacedBy.length).map((r) => ({ r, sections: openItems(r) })).filter((x) => x.sections.length);
+  const count = (kind) => listed.reduce((a, x) => a + x.sections.filter((s) => s.kind === kind).reduce((b, s) => b + s.items.length, 0), 0);
+  const out = [
+    '<!-- Made by `node scripts/decisions.mjs --write` from the records\' own sections: change those, not this. -->',
+    '',
+    '# Not decided, and left for later',
+    '',
+    'What the decision records leave open: questions not yet decided, and work put off, gathered from each record\'s',
+    'sections for them (*Not decided* and *Later*, or an older name: *Questions for the owner*, *Not yet*, *Not done*,',
+    '*What is left*…). An item leaves this list when its record marks it, at the item\'s end: *Settled by [NNNN](…)*,',
+    '*Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record\'s items are not listed. See the',
+    '[index](README.md) for the records themselves.',
+    '',
+    `${count('undecided')} not decided and ${count('later')} left for later, in ${listed.length} records.`,
+    '',
+  ];
+  const inArea = (id) => listed.filter((x) => x.r.area === id);
+  for (const a of areas.areas) {
+    const xs = inArea(a.id);
+    if (xs.length) out.push(`- [${a.heading}](#${anchor(a.heading)}): ${xs.reduce((n, x) => n + x.sections.reduce((m, s) => m + s.items.length, 0), 0)}`);
+  }
+  out.push('');
+  for (const a of areas.areas) {
+    const xs = inArea(a.id);
+    if (!xs.length) continue;
+    out.push(`## ${a.heading}`, '');
+    for (const { r, sections } of xs) {
+      out.push(`### ${link(r)} ${r.title}`, '');
+      for (const s of sections) {
+        out.push(`*${s.kind === 'undecided' ? 'Not decided' : 'Later'}* ([${s.heading}](${r.file}#${s.anchor})):`, '');
+        for (const t of s.items) out.push(`- ${lead(t)}`);
+        out.push('');
+      }
+    }
+  }
+  return out.join('\n');
+}
+
 function made(state) {
   const files = new Map();
   files.set(INDEX, indexText(state));
+  files.set(OPEN_INDEX, openText(state));
   for (const r of state.records) files.set(`${DIR}/${r.file}`, recordText(r));
   return files;
 }

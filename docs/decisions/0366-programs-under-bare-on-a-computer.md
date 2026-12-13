@@ -51,6 +51,6 @@ process asked whether it is there. And programs.test.ts: none under Bare on a ph
 ## Not done here
 
 - **espeak** (voice-kokoro) starts `process.execPath` on a script written for Node; under Bare that is Bare, or the app.
-  Its runner made a bundle Bare runs is left with the voices under Bare (0358's gap 4), as they are tried together.
+  Its runner made a bundle Bare runs is left with the voices under Bare (0358's gap 4), as they are tried together. *Done in [0367](0367-kokoro-under-bare.md).*
 - **Podman under Bare** end to end: env-podman's calls are each in the probe, but Podman itself has not run on this Mac
   since it went down; tried when a desktop runs Bare (0358's gap 5).

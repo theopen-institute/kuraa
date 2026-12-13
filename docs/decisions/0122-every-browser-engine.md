@@ -77,10 +77,10 @@ opens to the tests, so that part of it runs in Chromium alone.
 
 ## Not yet
 
-- The browser tests do not yet hold up a release.
+- The browser tests do not yet hold up a release. *Done in [0228](0228-against-a-main-that-moves.md).*
 - Spell-checking's own dictionary (*Add to dictionary*) is Chromium's (the desktop app's). The owner:
   *"Spell check should use native tools wherever possible, always. I don't want electron's anyway."*
-  A webview has the system's; the Tauri shell is to use it.
+  A webview has the system's; the Tauri shell is to use it. *Done in [0127](0127-a-tauri-shell.md).*
 - *Nothing open is a blank document* (`newfile.spec.ts`) failed now and then (Chromium, then Firefox
   on CI): after a reload, nothing had focus, with the title there and no dialog open. It was not
   "start in the title" (`focusTitle`) giving up: the title there was that of the document written
@@ -91,4 +91,4 @@ opens to the tests, so that part of it runs in Chromium alone.
   page, and failed whenever the answer came first. Fixed: the panes kept in the browser have a rename
   or move not yet answered as made (`renaming`, `keepLayout` in `App.vue`; one refused put back, one
   cut off unanswered settled by the next file list), so the reloaded page opens the document under its
-  new name either way, as the test now expects; it holds the host's answer until the page has gone.
+  new name either way, as the test now expects; it holds the host's answer until the page has gone. *Done: fixed, as the item says (`renaming`, `keepLayout` in `App.vue`).*

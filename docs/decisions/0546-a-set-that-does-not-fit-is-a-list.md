@@ -72,4 +72,4 @@ before telling the feature it closed).
 - A setting for a set's narrow form (which columns show there, or a choice of the table and its scroll): none was
   needed for any set tried.
 - The values in the list edited in place, each on its own (a choice's pill a menu): the sheet is one way for every
-  kind, and on a phone a field in a line of values is too small to press.
+  kind, and on a phone a field in a line of values is too small to press. *Decided against: the sheet is one way for every kind, and a field in a line is too small on a phone.*

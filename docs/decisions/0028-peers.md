@@ -155,4 +155,4 @@ started from (0027). Devices tell each other which rooms they have open.
   signed record, so who made it is known and any device can pass it on.
 - A subscription link has no limit on how many times it is used: the devices that check it do not
   count uses together. Expiry and revocation are what limit it.
-- Every device that joins is a full device: there are no read-only roles yet.
+- Every device that joins is a full device: there are no read-only roles yet. *Done in [0508](0508-people-who-only-read.md).*

@@ -48,7 +48,7 @@ were in. A server keeping the identity (0611) is one answer; another is for thos
 
 - **Owned workspaces.** Founding again from the old workspace's content, with its policy's groups, roles, spaces and
   permissions carried over (the old owner replaced by the new identity), and each member's app offering to continue
-  there, each deciding for themselves.
+  there, each deciding for themselves. *Done in [0688](0688-a-workspace-founded-again.md).*
 - **The mark elsewhere.** History, comments and authorship still show the old identity's name alone. Comments and
   annotations since [0689](0689-continuity-carried-further.md); history not.
-- **A request from the new identity**, rather than an admin choosing from the list: 0689.
+- **A request from the new identity**, rather than an admin choosing from the list: 0689. *Done in [0689](0689-continuity-carried-further.md).*

@@ -41,4 +41,4 @@ line, a missing section as a faint line in the text, a block out of place marked
 
 - Giving a kind to a document of a Khaani project that has none, from under its title (its dashboard lists those, with
   a choice of kind): Shapes does not know projects, so it would be Khaani's own line.
-- Whether changing the kind should move the document into the new kind's folder (*Field memos*, …): it stays where it is.
+- Whether changing the kind should move the document into the new kind's folder (*Field memos*, …): it stays where it is. *Settled by [0599](0599-khaani-keeps-each-kind-in-its-folder.md).*

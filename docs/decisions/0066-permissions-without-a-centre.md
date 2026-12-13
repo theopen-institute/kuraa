@@ -337,12 +337,12 @@ differ by person, and how usable plain git is with only the public layer.
 ## Open
 
 - Cutoffs for spaces the remover cannot read (above).
-- How audiences are named and shown, and whether "Only you" files are a space per person.
+- How audiences are named and shown, and whether "Only you" files are a space per person. *Settled by [0687](0687-new-private-file.md).*
 - Whether people working outside the app accept seeing only the public layer, or Kuraa should offer
   a command that shows all a person's spaces to plain git.
-- Where attestations are visible, and whether hashes suffice for invites by email.
+- Where attestations are visible, and whether hashes suffice for invites by email. *Dropped: attestations and email invites were removed in 0078.*
 - Several people on one server, each with their own keys there (0035 left it open), as the home
-  of server-held identities.
+  of server-held identities. *Done in [0611](0611-server-held-identities.md).*
 
 ## Built so far
 

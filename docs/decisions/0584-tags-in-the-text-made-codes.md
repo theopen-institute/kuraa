@@ -55,7 +55,7 @@ the graph and the dashboard's Concepts.
 ## Not done
 
 - **No action for all of a document's tags at once,** nor a list of them over the text (built first, then taken out,
-  as asked): each tag is its own decision, the code it becomes and where.
+  as asked): each tag is its own decision, the code it becomes and where. *Decided against: built, then taken out as the owner asked; each tag is its own decision.*
 - **Tags inside a paragraph's text** (`… as she said #longing`) are not recognised: there a tag's end cannot be told
-  from the sentence's, and the passage it codes is not the line it is on.
-- **No other passage than the paragraph above.** Coding any other passage is a selection and #, as before.
+  from the sentence's, and the passage it codes is not the line it is on. *Decided against: there a tag's end cannot be told from the sentence's.*
+- **No other passage than the paragraph above.** Coding any other passage is a selection and #, as before. *Decided against: any other passage is coded by a selection and #.*

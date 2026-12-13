@@ -125,10 +125,10 @@ wanted.
 ## Not done, and why
 
 - **Showing it only to those who can read the other workspace.** The owner's choice: whoever imports it shares it;
-  an admin can narrow who reads it here.
-- **Keeping it in step on its own.** The owner's choice: an import is pinned, and updated by hand.
+  an admin can narrow who reads it here. *Decided against: the owner's choice: whoever imports it shares it.*
+- **Keeping it in step on its own.** The owner's choice: an import is pinned, and updated by hand. *Decided against: the owner's choice: an import is pinned.*
 - **Links between workspaces that point there** (`doc:<workspace>/<id>`): they would lead nowhere for everyone who
-  cannot read the other workspace, and would not compile.
+  cannot read the other workspace, and would not compile. *Decided against: they would lead nowhere for those who cannot read the other workspace.*
 
 ## As built (step 1)
 

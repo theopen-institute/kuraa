@@ -56,5 +56,5 @@ ours was a few hundred lines of the same thing, less well.
 
 ## Left
 
-- **Find in a PDF** (pdf.js's `PDFFindController`, with a bar of the view's): built next, [0359](0359-found-in-a-pdf.md).
+- **Find in a PDF** (pdf.js's `PDFFindController`, with a bar of the view's): built next, [0359](0359-found-in-a-pdf.md). *Done in [0359](0359-found-in-a-pdf.md).*
 - **The outline** (a PDF's bookmarks) and **thumbnails**: pdf.js has both; not asked for.

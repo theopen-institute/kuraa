@@ -31,8 +31,11 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - **What it holds** is the decision, why, and its steps. As a step is built, say so in a word (*Step 2 built.*) and
   change `status`; what was built, batch by batch, is for the commits. A review's findings are listed once, and struck
   as each is done, not followed by a section for each batch.
-- **After changing a header**, `node scripts/decisions.mjs --write` makes this index and the records' lines again.
-  `pnpm lint` says when they are not as made.
+- **What it leaves open** goes under `## Not decided` (questions) and `## Later` (work put off), one list item each,
+  and is gathered into [open.md](open.md). When a later record settles or builds one, mark the item in the record that
+  left it open, at its end: *Settled by [NNNN](…)*, *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*.
+- **After changing a header or an open item**, `node scripts/decisions.mjs --write` makes this index, open.md and the
+  records' lines again. `pnpm lint` says when they are not as made.
 
 ## Writing in the editor
 <!-- area: editor -->

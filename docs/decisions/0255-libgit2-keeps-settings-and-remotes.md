@@ -49,4 +49,4 @@ One: `repo.deleteRemote(name)`, libgit2's `git_remote_delete`, with its spec, in
 
 What libgit2 still hands to the program, where there is one (0227, 0248): a log of some paths or by message, a
 file's history through renames, renames found by likeness, a zip, the network (fetching from and pushing to
-remotes that are not Kuraa devices), and serving `/git`; housekeeping; then the defaults.
+remotes that are not Kuraa devices), and serving `/git`; housekeeping; then the defaults. *Settled by [0346](0346-libgit2-the-hosts-only-git.md).*

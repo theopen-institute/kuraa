@@ -413,4 +413,4 @@ check fails (§5, §7).
 - **Fields in a table's cells** (a grid of questions, a rating scale): a table is a part (§3), its cells not yet;
   left until a shape needs them.
 - **Formats other than Pandoc's.** Text, PDFs and images have no semantics to check; a shape applying to one is
-  said not to fit it.
+  said not to fit it. *Decided against: text, PDFs and images have no semantics to check.*

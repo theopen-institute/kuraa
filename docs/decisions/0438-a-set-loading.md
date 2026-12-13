@@ -49,4 +49,4 @@ history's second, once the page has been up for a moment. No contract, route or 
 - **Drawing only the rows in view** (a virtual list): drawing the 222 rows shown of the 552 took about 140 ms of the
   page's time, so it would save little at this size, and the list's columns are as wide as their widest value, which a
   list drawing only some rows cannot know.
-- **The history read only for the set's own documents**: libgit2 reads what each commit changed whole; asked once, kept.
+- **The history read only for the set's own documents**: libgit2 reads what each commit changed whole; asked once, kept. *Decided against: libgit2 reads each commit's changes whole, so it is asked once and kept.*

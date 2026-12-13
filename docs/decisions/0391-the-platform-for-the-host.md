@@ -139,13 +139,13 @@ The Files app: nothing now (the large-files record's, held).
 
 ## Questions for the owner
 
-1. **Which, and in this order?** Notifications, Shortcuts, search, the key store; the Files app left to the large-files record.
+1. **Which, and in this order?** Notifications, Shortcuts, search, the key store; the Files app left to the large-files record. *Settled by [0391](0391-the-platform-for-the-host.md).*
 2. **Notifications**: the four kinds (comments and replies on yours, a long render or run done, sync trouble that
-   lasts, an update ready), from a System notifications component on by default, each kind the person's to turn off?
+   lasts, an update ready), from a System notifications component on by default, each kind the person's to turn off? *Settled by [0391](0391-the-platform-for-the-host.md).*
 3. **Shortcuts**: a `kuraa:` link scheme on every app first (open, new, add text, run a command), App Intents on the
-   iPhone after?
+   iPhone after? *Settled by [0391](0391-the-platform-for-the-host.md).*
 4. **The key store**: worth doing (another program on a computer cannot read credentials), through the app's
-   channel, with servers keeping files?
+   channel, with servers keeping files? *Settled by [0391](0391-the-platform-for-the-host.md).*
 
 ## Decided
 

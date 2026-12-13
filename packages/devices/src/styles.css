@@ -35,12 +35,14 @@
 .devices-filter { margin: var(--sp-4) var(--sp-12) var(--sp-6); width: calc(100% - 24px); font-size: var(--fs-12); }
 .devices-tree-row { display: flex; align-items: baseline; gap: var(--sp-4); width: 100%; text-align: left; border: 0; background: none; padding: var(--sp-2) var(--sp-6); border-radius: var(--r-5); font-size: var(--fs-12); min-width: 0; }
 .devices-tree-row:hover:not(:disabled), .devices-tree-row:focus-visible { background: var(--selected); }
-.devices-tree-row:disabled { color: inherit; cursor: default; }
+.devices-tree-row:disabled { color: inherit; cursor: default; pointer-events: none; } /* its row takes a drop (0720) */
 .devices-doc { display: grid; gap: 0; }
 .devices-path { font-size: var(--fs-11); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .devices-own { margin-left: auto; font-size: var(--fs-11); white-space: nowrap; }
 .devices-tree-item { position: relative; display: flex; align-items: center; min-width: 0; }
 .devices-tree-item > .devices-tree-row { flex: 1; }
+/* Where files dragged over would go (0720): a folder, or the device's top. */
+.devices-tree-item.devices-drop, .devices-head.devices-drop { background: var(--accent-soft); outline: 1px solid var(--accent); outline-offset: -1px; border-radius: var(--r-5); }
 /* Shown on hover or focus where there is a pointer that hovers; always on a touch screen. */
 .devices-row-actions { display: none; gap: var(--sp-2); position: absolute; right: var(--sp-2); top: 50%; transform: translateY(-50%); background: var(--selected); border-radius: var(--r-5); }
 .devices-tree-item:hover .devices-row-actions, .devices-tree-item:focus-within .devices-row-actions { display: flex; }

@@ -365,6 +365,30 @@ describe('host safety', () => {
     expect(git(dir, 'show', 'main:notes.md')).toContain('Late on main: The tide');
   });
 
+  it('a branch switched slowly outside the app: its file, written before HEAD moves, never taken into the old branch’s room', async () => {
+    git(dir, 'checkout', '-q', '-b', 'feature');
+    writeFileSync(join(dir, 'notes.md'), NOTES.replace('Day two', 'Day two on feature'));
+    git(dir, 'commit', '-q', '-am', 'Feature');
+    git(dir, 'checkout', '-q', 'main');
+    await start({ ...FAST, flushMs: 600_000, idleCommitMs: 600_000 });
+    const a = await connect('notes.md');
+    a.write(insertAt(a.read(), 'Light rain', 'On main: '));
+    await until(() => a.read().textContent.includes('On main: '));
+    // A checkout as git makes it, on a busy computer: the index locked, the files written, the index, then HEAD; here
+    // with time between, long past the watcher's wait, as the v0.29.1 candidate's CI met it (the test above).
+    writeFileSync(join(dir, '.git', 'index.lock'), '');
+    writeFileSync(join(dir, 'notes.md'), NOTES.replace('Day two', 'Day two on feature'));
+    await sleep(400);
+    rmSync(join(dir, '.git', 'index.lock'));
+    await gitAsync(dir, 'read-tree', 'feature');
+    await gitAsync(dir, 'symbolic-ref', 'HEAD', 'refs/heads/feature');
+    await until(() => a.messages.some((m) => m.type === 'reseeded'), 15_000, 'the room moves');
+    // Main has its room's edit, not feature's text; feature's file is feature's, without main's edit.
+    expect(git(dir, 'show', 'main:notes.md')).toContain('On main: Light rain');
+    expect(git(dir, 'show', 'main:notes.md')).not.toContain('Day two on feature');
+    expect(file()).toBe(NOTES.replace('Day two', 'Day two on feature'));
+  });
+
   it('a room left on a branch deleted outside the app holds up no sync; what it held that is not on it is kept beside the file', async () => {
     git(dir, 'checkout', '-q', '-b', 'feature');
     writeFileSync(join(dir, 'draft.md'), '# Draft\n\nOn feature.\n');

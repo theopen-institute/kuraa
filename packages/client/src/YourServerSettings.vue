@@ -65,7 +65,11 @@ const limitGb = ref('');
 const modeOf = (c: ComponentSet | undefined): SetMode => (!c ? '' : c.fixed ? (c.on ? 'always-on' : 'always-off') : c.on ? 'on' : 'off');
 function fillForPeople(f: YourServerForPeople) {
   forPeople.value = f;
-  setModes.value = Object.fromEntries(Object.entries(f.components).map(([id, c]) => [id, modeOf(c)]));
+  // Each of this app's components too, set or not: one it does not set is as they choose, not a blank select.
+  setModes.value = {
+    ...Object.fromEntries(personComponents.value.map((c) => [c.id, '' as SetMode])),
+    ...Object.fromEntries(Object.entries(f.components).map(([id, c]) => [id, modeOf(c)])),
+  };
   limitWorkspaces.value = f.limits.workspaces === null ? '' : String(f.limits.workspaces);
   limitGb.value = f.limits.bytes === null ? '' : String(Math.round((f.limits.bytes / 1e9) * 100) / 100);
 }
@@ -90,14 +94,16 @@ function saveForPeople() {
   void act(async () => {
     fillForPeople(await props.hub.setYourServerForPeople(props.server.key, c));
     return T.forPeopleSaved;
-  });
+  }, 'forPeople');
 }
 const error = shallowRef<unknown>(null);
 /** Not reached as its settings were asked: shown once it is (the view asks again). */
 const unreached = ref(false);
 const busy = ref(false);
-/** What was just done, said under the form. */
+/** What was just done, said in the card it was done in (0722). */
 const said = ref('');
+type Part = 'settings' | 'people' | 'given' | 'forPeople' | 'standing';
+const saidIn = ref<Part>('settings');
 const owner = computed(() => props.server.role === 'owner');
 
 /** The form, as typed: set from what the server says. */
@@ -208,9 +214,10 @@ const change = computed<YourServerSettingsChange>(() => {
 });
 const dirty = computed(() => Object.keys(change.value).length > 0);
 
-async function act(fn: () => Promise<string | void>) {
+async function act(fn: () => Promise<string | void>, part: Part = 'settings') {
   error.value = null;
   said.value = '';
+  saidIn.value = part;
   busy.value = true;
   try {
     said.value = (await fn()) ?? '';
@@ -266,6 +273,7 @@ async function restart() {
   const startedBefore = about.value?.started;
   error.value = null;
   said.value = '';
+  saidIn.value = 'settings';
   restartSaid.value = '';
   busy.value = true;
   restarting.value = true;
@@ -301,7 +309,7 @@ async function leave(w: YourServerAbout['workspaces'][number]) {
     await props.hub.yourServerLeave(props.server.key, w.id);
     about.value = await props.hub.yourServerAbout(props.server.key).catch(() => about.value);
     return T.left(w.name);
-  });
+  }, 'standing');
 }
 
 /** Someone invited (0642): mailed a link that opens Kuraa with their address and name filled in. */
@@ -317,7 +325,7 @@ function invite() {
     newBrings.value = [];
     adding.value = false;
     return T.invited(i.email);
-  });
+  }, 'people');
 }
 
 function invitation(i: YourServerInvitation, act_: 'resend' | 'cancel') {
@@ -325,7 +333,7 @@ function invitation(i: YourServerInvitation, act_: 'resend' | 'cancel') {
     await props.hub.yourServerInvitation(props.server.key, i.email, act_);
     accounts.value = await props.hub.yourServerAccounts(props.server.key).catch(() => accounts.value);
     return act_ === 'resend' ? T.invited(i.email) : T.inviteCancelled(i.email);
-  });
+  }, 'people');
 }
 
 /** Addresses or domains typed, by commas, spaces or lines. */
@@ -352,7 +360,7 @@ function give() {
     given.value = await props.hub.giveFromYourServer(props.server.key, w.id, { domains, emails, kept: giveKept.value });
     giving.value = false;
     return T.givenSaid(w.name);
-  });
+  }, 'given');
 }
 
 async function ungive(g: YourServerGiven) {
@@ -360,7 +368,7 @@ async function ungive(g: YourServerGiven) {
   void act(async () => {
     given.value = await props.hub.ungiveFromYourServer(props.server.key, g.workspace);
     return T.ungivenSaid(g.name);
-  });
+  }, 'given');
 }
 
 /** Whom a workspace is given to, said in a line. */
@@ -379,223 +387,269 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
 </script>
 
 <template>
-  <section class="your-server-settings" :data-testid="`your-server-settings-panel:${server.key}`">
-    <p class="muted">{{ owner ? T.aboutOwner : T.aboutAdmin }}</p>
-    <p v-if="!settings && busy" class="muted">{{ S.yourServers.peopleLoading }}</p>
-    <p v-else-if="!settings && unreached" class="muted" data-testid="your-server-settings-unreached">{{ S.yourServers.shownOnceReached }}</p>
-    <template v-if="settings">
-      <p v-if="shownFixed.length" class="muted components-note" data-testid="your-server-settings-fixed">{{ T.fixedList(shownFixed.map(keyName)) }}</p>
-      <form class="your-server-settings-form" @submit.prevent="save">
-        <label class="field" :title="whyFixed('name') ?? T.nameAbout">
-          <span>{{ T.name }}</span>
-          <input v-model="form.name" maxlength="80" :placeholder="T.namePlaceholder" :disabled="locked('name')" data-testid="your-server-setting-name">
-        </label>
-        <label class="field" :title="whyFixed('keepRemovedDays') ?? undefined">
-          <span>{{ T.keepRemovedDays }}</span>
-          <input v-model.number="form.keepRemovedDays" type="number" min="0" max="3650" step="1" :disabled="locked('keepRemovedDays')" data-testid="your-server-setting-keep">
-        </label>
-        <label class="check" :title="whyFixed('autoUpdate') ?? T.autoUpdateAbout">
-          <input v-model="form.autoUpdate" type="checkbox" :disabled="locked('autoUpdate')" data-testid="your-server-setting-update">
-          {{ T.autoUpdate }}
-        </label>
-        <p v-if="whyFixed('autoUpdate')" class="muted components-note">{{ whyFixed('autoUpdate') }}</p>
-
-        <h4>{{ T.serverDevices }}</h4>
-        <p v-if="!settings.web" class="muted components-note">{{ T.noWeb }}</p>
-        <template v-else>
-          <label class="check" :title="whyFixed('deviceBackups') ?? T.deviceBackupsAbout">
-            <input v-model="form.deviceBackups" type="checkbox" :disabled="locked('deviceBackups')" data-testid="your-server-setting-device-backups">
-            {{ T.deviceBackups }}
-          </label>
-          <label class="check" :title="whyFixed('deviceCredentials') ?? T.deviceCredentialsAbout">
-            <input v-model="form.deviceCredentials" type="checkbox" :disabled="locked('deviceCredentials')" data-testid="your-server-setting-device-credentials">
-            {{ T.deviceCredentials }}
-          </label>
-        </template>
-
-        <h4>{{ T.accounts }}</h4>
-        <p v-if="!settings.web" class="muted components-note">{{ T.noWeb }}</p>
-        <template v-else>
-          <p v-if="fixed('accounts')" class="muted components-note">{{ T.accountsFixed }}</p>
-          <label class="check" :title="T.accountsAbout">
-            <input v-model="form.accounts" type="checkbox" :disabled="locked('accounts')" data-testid="your-server-setting-accounts">
-            {{ T.accountsOn }}
-          </label>
-          <label class="check" :title="T.byInvitationAbout">
-            <input v-model="form.accountsByInvitation" type="checkbox" :disabled="locked('accountsByInvitation')" data-testid="your-server-setting-by-invitation">
-            {{ T.byInvitation }}
-          </label>
-          <label v-if="settings.accountsKeepWorkspaces !== undefined" class="check" :title="T.keepWorkspacesAbout">
-            <input v-model="form.accountsKeepWorkspaces" type="checkbox" :disabled="locked('accountsKeepWorkspaces')" data-testid="your-server-setting-keep-workspaces">
-            {{ T.keepWorkspaces }}
-          </label>
-          <p v-if="form.accounts && settings.accountsRecovery === false" class="muted components-note" data-testid="your-server-no-recovery">{{ T.noRecoveryKey }}</p>
-          <label v-if="settings.accountsEmailPasskeys !== undefined" class="check" :title="T.emailPasskeysAbout">
-            <input v-model="form.accountsEmailPasskeys" type="checkbox" :disabled="locked('accountsEmailPasskeys')" data-testid="your-server-setting-email-passkeys">
-            {{ T.emailPasskeys }}
-          </label>
-          <label class="field">
-            <span>{{ T.accountDomains }}</span>
-            <input v-model="form.accountDomains" :placeholder="T.accountDomainsPlaceholder" :disabled="locked('accountDomains')" autocapitalize="off" spellcheck="false" data-testid="your-server-setting-domains">
-          </label>
-          <label class="field">
-            <span>{{ T.mailFrom }}</span>
-            <input v-model="form.mailFrom" :placeholder="T.mailFromPlaceholder" :disabled="locked('mailFrom')" autocapitalize="off" spellcheck="false" data-testid="your-server-setting-mail-from">
-          </label>
-          <div class="your-server-smtp">
-            <label class="field">
-              <span>{{ T.smtpHost }}</span>
-              <input v-model="form.smtpHost" :placeholder="T.smtpHostPlaceholder" :disabled="locked('smtp')" autocapitalize="off" spellcheck="false" data-testid="your-server-setting-smtp-host">
+  <!-- Its settings, its people and how it stands (0638, 0642, 0698, 0699), each part a card under a heading (0722). -->
+  <div class="your-server-settings" :data-testid="`your-server-settings-panel:${server.key}`">
+    <!-- One form over the settings' cards, saved together: its Save beneath them, kept in view while there are changes. -->
+    <form class="your-server-settings-cards" @submit.prevent="save">
+      <section class="settings-part">
+        <fieldset class="pref-group">
+          <legend>{{ S.yourServers.settingsHeading }}</legend>
+          <p class="muted">{{ owner ? T.aboutOwner : T.aboutAdmin }}</p>
+          <p v-if="!settings && busy" class="muted">{{ S.yourServers.peopleLoading }}</p>
+          <p v-else-if="!settings && unreached" class="muted" data-testid="your-server-settings-unreached">{{ S.yourServers.shownOnceReached }}</p>
+          <ErrorBanner v-else-if="!settings && error" :error="error" inline />
+          <template v-if="settings">
+            <p v-if="shownFixed.length" class="muted components-note" data-testid="your-server-settings-fixed">{{ T.fixedList(shownFixed.map(keyName)) }}</p>
+            <label class="field" :title="whyFixed('name') ?? T.nameAbout">
+              <span>{{ T.name }}</span>
+              <input v-model="form.name" maxlength="80" :placeholder="T.namePlaceholder" :disabled="locked('name')" data-testid="your-server-setting-name">
             </label>
-            <label class="field">
-              <span>{{ T.smtpPort }}</span>
-              <input v-model.number="form.smtpPort" type="number" min="1" max="65535" :disabled="locked('smtp')" data-testid="your-server-setting-smtp-port">
+            <label class="field" :title="whyFixed('keepRemovedDays') ?? undefined">
+              <span>{{ T.keepRemovedDays }}</span>
+              <input v-model.number="form.keepRemovedDays" type="number" min="0" max="3650" step="1" :disabled="locked('keepRemovedDays')" data-testid="your-server-setting-keep">
             </label>
-            <label class="field">
-              <span>{{ T.smtpUser }}</span>
-              <input v-model="form.smtpUser" autocomplete="off" autocapitalize="off" spellcheck="false" :disabled="locked('smtp')" data-testid="your-server-setting-smtp-user">
+            <label class="check" :title="whyFixed('autoUpdate') ?? T.autoUpdateAbout">
+              <input v-model="form.autoUpdate" type="checkbox" :disabled="locked('autoUpdate')" data-testid="your-server-setting-update">
+              {{ T.autoUpdate }}
             </label>
-            <label class="field">
-              <span>{{ T.smtpPassword }}</span>
-              <input v-model="form.smtpPassword" type="password" autocomplete="new-password" :placeholder="settings.smtp?.password ? T.smtpPasswordKept : ''" :title="settings.smtp?.password ? T.smtpPasswordAbout : undefined" :disabled="locked('smtp')" data-testid="your-server-setting-smtp-password">
-            </label>
-          </div>
-          <label class="check" :title="T.smtpSecureAbout">
-            <input v-model="form.smtpSecure" type="checkbox" :disabled="locked('smtp')" data-testid="your-server-setting-smtp-secure">
-            {{ T.smtpSecure }}
-          </label>
-          <div v-if="owner && settings.smtp && settings.mailFrom" class="your-server-test-mail">
-            <label class="field">
-              <span>{{ T.testTo }}</span>
-              <input v-model="testTo" type="email" :placeholder="T.testToPlaceholder" :disabled="busy" data-testid="your-server-test-to">
-            </label>
-            <button type="button" :disabled="busy || dirty || !testTo.trim()" :title="dirty ? T.saveFirst : undefined" data-testid="your-server-test-mail" @click="testMail">{{ T.testMail }}</button>
-          </div>
-        </template>
-
-        <div v-if="owner" class="menu-actions your-server-actions">
-          <button type="button" :disabled="busy || !dirty" @click="revert">{{ T.revert }}</button>
-          <button type="submit" class="primary" :disabled="busy || !dirty" data-testid="your-server-settings-save">{{ T.save }}</button>
-          <template v-if="restarting">
-            <button type="button" disabled data-testid="your-server-restart">{{ T.restartingButton }}</button>
-            <span class="signing-out-bar" aria-hidden="true" />
-            <span class="muted" role="status" data-testid="your-server-restarting">{{ T.restarting }}</span>
+            <p v-if="whyFixed('autoUpdate')" class="muted components-note">{{ whyFixed('autoUpdate') }}</p>
+            <details v-if="settings.changes.length" class="your-server-changes">
+              <summary>{{ T.changes }}</summary>
+              <ul>
+                <li v-for="(c, i) in settings.changes" :key="i">{{ T.changed(c.by.name, time(new Date(c.at).toISOString()), c.what.map(keyName)) }}</li>
+              </ul>
+            </details>
           </template>
-          <template v-else-if="settings.pending.length">
-            <button v-if="settings.canRestart" type="button" :disabled="busy" data-testid="your-server-restart" @click="restart">{{ T.restart }}</button>
-            <span class="muted" data-testid="your-server-settings-pending">
-              {{ T.pending(settings.pending.map(keyName)) }}<template v-if="!settings.canRestart"> {{ T.restartByHand }}</template>
-            </span>
+        </fieldset>
+      </section>
+
+      <template v-if="settings">
+        <section class="settings-part">
+          <fieldset class="pref-group">
+            <legend>{{ T.serverDevices }}</legend>
+            <p v-if="!settings.web" class="muted components-note">{{ T.noWeb }}</p>
+            <template v-else>
+              <label class="check" :title="whyFixed('deviceBackups') ?? T.deviceBackupsAbout">
+                <input v-model="form.deviceBackups" type="checkbox" :disabled="locked('deviceBackups')" data-testid="your-server-setting-device-backups">
+                {{ T.deviceBackups }}
+              </label>
+              <label class="check" :title="whyFixed('deviceCredentials') ?? T.deviceCredentialsAbout">
+                <input v-model="form.deviceCredentials" type="checkbox" :disabled="locked('deviceCredentials')" data-testid="your-server-setting-device-credentials">
+                {{ T.deviceCredentials }}
+              </label>
+            </template>
+          </fieldset>
+        </section>
+
+        <section class="settings-part">
+          <fieldset class="pref-group">
+            <legend>{{ T.accounts }}</legend>
+            <p v-if="!settings.web" class="muted components-note">{{ T.noWeb }}</p>
+            <template v-else>
+              <p v-if="fixed('accounts')" class="muted components-note">{{ T.accountsFixed }}</p>
+              <label class="check" :title="T.accountsAbout">
+                <input v-model="form.accounts" type="checkbox" :disabled="locked('accounts')" data-testid="your-server-setting-accounts">
+                {{ T.accountsOn }}
+              </label>
+              <label class="check" :title="T.byInvitationAbout">
+                <input v-model="form.accountsByInvitation" type="checkbox" :disabled="locked('accountsByInvitation')" data-testid="your-server-setting-by-invitation">
+                {{ T.byInvitation }}
+              </label>
+              <label v-if="settings.accountsKeepWorkspaces !== undefined" class="check" :title="T.keepWorkspacesAbout">
+                <input v-model="form.accountsKeepWorkspaces" type="checkbox" :disabled="locked('accountsKeepWorkspaces')" data-testid="your-server-setting-keep-workspaces">
+                {{ T.keepWorkspaces }}
+              </label>
+              <p v-if="form.accounts && settings.accountsRecovery === false" class="muted components-note" data-testid="your-server-no-recovery">{{ T.noRecoveryKey }}</p>
+              <label v-if="settings.accountsEmailPasskeys !== undefined" class="check" :title="T.emailPasskeysAbout">
+                <input v-model="form.accountsEmailPasskeys" type="checkbox" :disabled="locked('accountsEmailPasskeys')" data-testid="your-server-setting-email-passkeys">
+                {{ T.emailPasskeys }}
+              </label>
+              <label class="field">
+                <span>{{ T.accountDomains }}</span>
+                <input v-model="form.accountDomains" :placeholder="T.accountDomainsPlaceholder" :disabled="locked('accountDomains')" autocapitalize="off" spellcheck="false" data-testid="your-server-setting-domains">
+              </label>
+            </template>
+          </fieldset>
+        </section>
+
+        <!-- The mail accounts are sent by: only where people sign in from a browser. -->
+        <section v-if="settings.web" class="settings-part">
+          <fieldset class="pref-group">
+            <legend>{{ T.mail }}</legend>
+            <label class="field">
+              <span>{{ T.mailFrom }}</span>
+              <input v-model="form.mailFrom" :placeholder="T.mailFromPlaceholder" :disabled="locked('mailFrom')" autocapitalize="off" spellcheck="false" data-testid="your-server-setting-mail-from">
+            </label>
+            <div class="your-server-smtp">
+              <label class="field">
+                <span>{{ T.smtpHost }}</span>
+                <input v-model="form.smtpHost" :placeholder="T.smtpHostPlaceholder" :disabled="locked('smtp')" autocapitalize="off" spellcheck="false" data-testid="your-server-setting-smtp-host">
+              </label>
+              <label class="field">
+                <span>{{ T.smtpPort }}</span>
+                <input v-model.number="form.smtpPort" type="number" min="1" max="65535" :disabled="locked('smtp')" data-testid="your-server-setting-smtp-port">
+              </label>
+              <label class="field">
+                <span>{{ T.smtpUser }}</span>
+                <input v-model="form.smtpUser" autocomplete="off" autocapitalize="off" spellcheck="false" :disabled="locked('smtp')" data-testid="your-server-setting-smtp-user">
+              </label>
+              <label class="field">
+                <span>{{ T.smtpPassword }}</span>
+                <input v-model="form.smtpPassword" type="password" autocomplete="new-password" :placeholder="settings.smtp?.password ? T.smtpPasswordKept : ''" :title="settings.smtp?.password ? T.smtpPasswordAbout : undefined" :disabled="locked('smtp')" data-testid="your-server-setting-smtp-password">
+              </label>
+            </div>
+            <label class="check" :title="T.smtpSecureAbout">
+              <input v-model="form.smtpSecure" type="checkbox" :disabled="locked('smtp')" data-testid="your-server-setting-smtp-secure">
+              {{ T.smtpSecure }}
+            </label>
+            <div v-if="owner && settings.smtp && settings.mailFrom" class="your-server-test-mail">
+              <label class="field">
+                <span>{{ T.testTo }}</span>
+                <input v-model="testTo" type="email" :placeholder="T.testToPlaceholder" :disabled="busy" data-testid="your-server-test-to">
+              </label>
+              <button type="button" :disabled="busy || dirty || !testTo.trim()" :title="dirty ? T.saveFirst : undefined" data-testid="your-server-test-mail" @click="testMail">{{ T.testMail }}</button>
+            </div>
+          </fieldset>
+        </section>
+
+        <!-- Save beneath the settings' cards; with changes, kept at the window's foot while they are in view. -->
+        <div v-if="owner || settings.pending.length || (saidIn === 'settings' && (said || error))" :class="['your-server-save', { floating: dirty || restarting }]">
+          <div v-if="owner" class="menu-actions your-server-actions">
+            <button type="button" :disabled="busy || !dirty" @click="revert">{{ T.revert }}</button>
+            <button type="submit" class="primary" :disabled="busy || !dirty" data-testid="your-server-settings-save">{{ T.save }}</button>
+            <template v-if="restarting">
+              <button type="button" disabled data-testid="your-server-restart">{{ T.restartingButton }}</button>
+              <span class="signing-out-bar" aria-hidden="true" />
+              <span class="muted" role="status" data-testid="your-server-restarting">{{ T.restarting }}</span>
+            </template>
+            <template v-else-if="settings.pending.length">
+              <button v-if="settings.canRestart" type="button" :disabled="busy" data-testid="your-server-restart" @click="restart">{{ T.restart }}</button>
+              <span class="muted" data-testid="your-server-settings-pending">
+                {{ T.pending(settings.pending.map(keyName)) }}<template v-if="!settings.canRestart"> {{ T.restartByHand }}</template>
+              </span>
+            </template>
+            <span v-else-if="restartSaid" class="muted" role="status" data-testid="your-server-restarted">{{ restartSaid }}</span>
+          </div>
+          <p v-else-if="settings.pending.length" class="muted components-note" data-testid="your-server-settings-pending">{{ T.pending(settings.pending.map(keyName)) }}</p>
+          <template v-if="saidIn === 'settings'">
+            <p v-if="said" class="muted" role="status" data-testid="your-server-settings-said">{{ said }}</p>
+            <ErrorBanner v-if="error" :error="error" inline />
           </template>
-          <span v-else-if="restartSaid" class="muted" role="status" data-testid="your-server-restarted">{{ restartSaid }}</span>
         </div>
-        <p v-else-if="settings.pending.length" class="muted components-note" data-testid="your-server-settings-pending">{{ T.pending(settings.pending.map(keyName)) }}</p>
-      </form>
-      <p v-if="said" class="muted" role="status" data-testid="your-server-settings-said">{{ said }}</p>
-      <ErrorBanner v-if="error" :error="error" inline />
-
-      <details v-if="settings.changes.length" class="your-server-changes">
-        <summary>{{ T.changes }}</summary>
-        <ul>
-          <li v-for="(c, i) in settings.changes" :key="i">{{ T.changed(c.by.name, time(new Date(c.at).toISOString()), c.what.map(keyName)) }}</li>
-        </ul>
-      </details>
-    </template>
-    <ErrorBanner v-else-if="error" :error="error" inline />
+      </template>
+    </form>
 
     <!-- Its accounts and invitations (0642). -->
-    <template v-if="accounts">
-      <h4>{{ T.people }}</h4>
-      <p v-if="!accounts.on" class="muted components-note">{{ T.accountsOff }}</p>
-      <template v-else>
-        <p v-if="!accounts.accounts.length && !accounts.invitations.length" class="muted">{{ T.noAccounts }}</p>
-        <ul class="your-server-workspaces" data-testid="your-server-accounts">
-          <li v-for="a in accounts.accounts" :key="a.email" :data-testid="`your-server-account:${a.email}`">
-            <span>{{ a.name }} <span class="muted">{{ a.email }}</span></span>
-            <span class="muted">{{ T.accountLine(a.devices, a.passkeys, ago(a.made)) }}</span>
-          </li>
-          <li v-for="i in accounts.invitations" :key="i.email" :data-testid="`your-server-invitation:${i.email}`">
-            <span>{{ i.name || i.email }} <span v-if="i.name" class="muted">{{ i.email }}</span></span>
-            <span class="muted">{{ i.expires > Date.now() ? T.invitedLine(i.by.name, ago(i.made)) : T.invitationOver }}</span>
-            <template v-if="owner">
-              <button type="button" :disabled="busy" :data-testid="`your-server-invite-again:${i.email}`" @click="invitation(i, 'resend')">{{ T.inviteAgain }}</button>
-              <button type="button" class="danger" :disabled="busy" :data-testid="`your-server-invite-cancel:${i.email}`" @click="invitation(i, 'cancel')">{{ T.inviteCancel }}</button>
-            </template>
-          </li>
-        </ul>
-        <form v-if="owner && adding" class="your-server-settings-form" data-testid="your-server-invite-form" @submit.prevent="invite">
-          <p class="muted components-note">{{ T.addAbout }}</p>
-          <label class="field">
-            <span>{{ T.addEmail }}</span>
-            <input v-model="newEmail" type="email" autocapitalize="off" spellcheck="false" :disabled="busy" data-testid="your-server-invite-email">
-          </label>
-          <label class="field">
-            <span>{{ T.addName }}</span>
-            <input v-model="newName" maxlength="200" :disabled="busy" data-testid="your-server-invite-name">
-          </label>
-          <fieldset v-if="given?.length" class="field">
-            <legend>{{ T.addBrings }}</legend>
-            <label v-for="g in given" :key="g.workspace" class="check">
-              <input v-model="newBrings" type="checkbox" :value="g.workspace" :disabled="busy" :data-testid="`your-server-invite-brings:${g.name}`">
-              {{ g.name }}
-            </label>
-          </fieldset>
-          <div class="menu-actions">
-            <button type="button" :disabled="busy" @click="adding = false">{{ S.common.cancel }}</button>
-            <button type="submit" class="primary" :disabled="busy || !newEmail.trim()" data-testid="your-server-invite-send">{{ T.addSend }}</button>
-          </div>
-        </form>
-        <div v-else-if="owner" class="menu-actions">
-          <button type="button" :disabled="busy" data-testid="your-server-add-person" @click="adding = true">{{ T.addPerson }}</button>
-        </div>
-
-        <!-- The workspaces it gives its accounts' people (0698). -->
-        <template v-if="given">
-          <h4>{{ T.given }}</h4>
-          <p class="muted components-note">{{ T.givenAbout }}</p>
-          <ul v-if="given.length" class="your-server-workspaces" data-testid="your-server-given">
-            <li v-for="g in given" :key="g.workspace" :data-testid="`your-server-given:${g.name}`">
-              <span>{{ g.name }} <span class="muted">{{ whomOf(g) }}</span></span>
-              <span class="muted">{{ T.givenLine(g.kept, g.left, g.people, g.by.name) }}</span>
-              <button type="button" class="danger" :disabled="busy" :data-testid="`your-server-ungive:${g.name}`" @click="ungive(g)">{{ T.ungive }}</button>
+    <section v-if="accounts" class="settings-part">
+      <fieldset class="pref-group">
+        <legend>{{ T.people }}</legend>
+        <p v-if="!accounts.on" class="muted components-note">{{ T.accountsOff }}</p>
+        <template v-else>
+          <p v-if="!accounts.accounts.length && !accounts.invitations.length" class="muted">{{ T.noAccounts }}</p>
+          <ul class="your-server-workspaces" data-testid="your-server-accounts">
+            <li v-for="a in accounts.accounts" :key="a.email" :data-testid="`your-server-account:${a.email}`">
+              <span>{{ a.name }} <span class="muted">{{ a.email }}</span></span>
+              <span class="muted">{{ T.accountLine(a.devices, a.passkeys, ago(a.made)) }}</span>
+            </li>
+            <li v-for="i in accounts.invitations" :key="i.email" :data-testid="`your-server-invitation:${i.email}`">
+              <span>{{ i.name || i.email }} <span v-if="i.name" class="muted">{{ i.email }}</span></span>
+              <span class="muted">{{ i.expires > Date.now() ? T.invitedLine(i.by.name, ago(i.made)) : T.invitationOver }}</span>
+              <template v-if="owner">
+                <button type="button" :disabled="busy" :data-testid="`your-server-invite-again:${i.email}`" @click="invitation(i, 'resend')">{{ T.inviteAgain }}</button>
+                <button type="button" class="danger" :disabled="busy" :data-testid="`your-server-invite-cancel:${i.email}`" @click="invitation(i, 'cancel')">{{ T.inviteCancel }}</button>
+              </template>
             </li>
           </ul>
-          <form v-if="giving" class="your-server-settings-form" data-testid="your-server-give-form" @submit.prevent="give">
+          <form v-if="owner && adding" class="your-server-settings-form" data-testid="your-server-invite-form" @submit.prevent="invite">
+            <p class="muted components-note">{{ T.addAbout }}</p>
             <label class="field">
-              <span>{{ T.giveWhat }}</span>
-              <select v-model="giveWhat" :disabled="busy" data-testid="your-server-give-workspace">
-                <option value="" disabled>{{ T.giveChoose }}</option>
-                <option v-for="w in here" :key="w.id" :value="w.id">{{ w.name }}</option>
-              </select>
+              <span>{{ T.addEmail }}</span>
+              <input v-model="newEmail" type="email" autocapitalize="off" spellcheck="false" :disabled="busy" data-testid="your-server-invite-email">
             </label>
             <label class="field">
-              <span>{{ T.giveDomains }}</span>
-              <input v-model="giveDomains" autocapitalize="off" spellcheck="false" :placeholder="T.giveDomainsExample" :disabled="busy" data-testid="your-server-give-domains">
+              <span>{{ T.addName }}</span>
+              <input v-model="newName" maxlength="200" :disabled="busy" data-testid="your-server-invite-name">
             </label>
-            <label class="field">
-              <span>{{ T.giveEmails }}</span>
-              <input v-model="giveEmails" autocapitalize="off" spellcheck="false" :disabled="busy" data-testid="your-server-give-emails">
-            </label>
-            <p class="muted components-note">{{ T.giveWhomAbout }}</p>
-            <label class="check" :title="T.giveKeptAbout">
-              <input v-model="giveKept" type="checkbox" :disabled="busy" data-testid="your-server-give-kept">
-              {{ T.giveKept }}
-            </label>
+            <fieldset v-if="given?.length" class="field">
+              <legend>{{ T.addBrings }}</legend>
+              <label v-for="g in given" :key="g.workspace" class="check">
+                <input v-model="newBrings" type="checkbox" :value="g.workspace" :disabled="busy" :data-testid="`your-server-invite-brings:${g.name}`">
+                {{ g.name }}
+              </label>
+            </fieldset>
             <div class="menu-actions">
-              <button type="button" :disabled="busy" @click="giving = false">{{ S.common.cancel }}</button>
-              <button type="submit" class="primary" :disabled="busy || !giveWhat" data-testid="your-server-give-send">{{ T.giveSend }}</button>
+              <button type="button" :disabled="busy" @click="adding = false">{{ S.common.cancel }}</button>
+              <button type="submit" class="primary" :disabled="busy || !newEmail.trim()" data-testid="your-server-invite-send">{{ T.addSend }}</button>
             </div>
           </form>
-          <div v-else class="menu-actions">
-            <button type="button" :disabled="busy" data-testid="your-server-give" @click="openGive">{{ T.give }}</button>
+          <div v-else-if="owner" class="menu-actions">
+            <button type="button" :disabled="busy" data-testid="your-server-add-person" @click="adding = true">{{ T.addPerson }}</button>
           </div>
         </template>
+        <template v-if="saidIn === 'people'">
+          <p v-if="said" class="muted" role="status" data-testid="your-server-settings-said">{{ said }}</p>
+          <ErrorBanner v-if="error" :error="error" inline />
+        </template>
+      </fieldset>
+    </section>
 
-        <!-- What it sets for its people (0699). -->
-        <template v-if="forPeople">
-          <h4>{{ T.forPeople }}</h4>
-          <p class="muted components-note">{{ owner ? T.forPeopleAbout : T.aboutAdmin }}</p>
-          <form class="your-server-settings-form" data-testid="your-server-for-people" @submit.prevent="saveForPeople">
+    <!-- The workspaces it gives its accounts' people (0698). -->
+    <section v-if="accounts?.on && given" class="settings-part">
+      <fieldset class="pref-group">
+        <legend>{{ T.given }}</legend>
+        <p class="muted components-note">{{ T.givenAbout }}</p>
+        <ul v-if="given.length" class="your-server-workspaces" data-testid="your-server-given">
+          <li v-for="g in given" :key="g.workspace" :data-testid="`your-server-given:${g.name}`">
+            <span>{{ g.name }} <span class="muted">{{ whomOf(g) }}</span></span>
+            <span class="muted">{{ T.givenLine(g.kept, g.left, g.people, g.by.name) }}</span>
+            <button type="button" class="danger" :disabled="busy" :data-testid="`your-server-ungive:${g.name}`" @click="ungive(g)">{{ T.ungive }}</button>
+          </li>
+        </ul>
+        <form v-if="giving" class="your-server-settings-form" data-testid="your-server-give-form" @submit.prevent="give">
+          <label class="field">
+            <span>{{ T.giveWhat }}</span>
+            <select v-model="giveWhat" :disabled="busy" data-testid="your-server-give-workspace">
+              <option value="" disabled>{{ T.giveChoose }}</option>
+              <option v-for="w in here" :key="w.id" :value="w.id">{{ w.name }}</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>{{ T.giveDomains }}</span>
+            <input v-model="giveDomains" autocapitalize="off" spellcheck="false" :placeholder="T.giveDomainsExample" :disabled="busy" data-testid="your-server-give-domains">
+          </label>
+          <label class="field">
+            <span>{{ T.giveEmails }}</span>
+            <input v-model="giveEmails" autocapitalize="off" spellcheck="false" :disabled="busy" data-testid="your-server-give-emails">
+          </label>
+          <p class="muted components-note">{{ T.giveWhomAbout }}</p>
+          <label class="check" :title="T.giveKeptAbout">
+            <input v-model="giveKept" type="checkbox" :disabled="busy" data-testid="your-server-give-kept">
+            {{ T.giveKept }}
+          </label>
+          <div class="menu-actions">
+            <button type="button" :disabled="busy" @click="giving = false">{{ S.common.cancel }}</button>
+            <button type="submit" class="primary" :disabled="busy || !giveWhat" data-testid="your-server-give-send">{{ T.giveSend }}</button>
+          </div>
+        </form>
+        <div v-else class="menu-actions">
+          <button type="button" :disabled="busy" data-testid="your-server-give" @click="openGive">{{ T.give }}</button>
+        </div>
+        <template v-if="saidIn === 'given'">
+          <p v-if="said" class="muted" role="status" data-testid="your-server-settings-said">{{ said }}</p>
+          <ErrorBanner v-if="error" :error="error" inline />
+        </template>
+      </fieldset>
+    </section>
+
+    <!-- What it sets for its people (0699). -->
+    <section v-if="accounts?.on && forPeople" class="settings-part">
+      <fieldset class="pref-group">
+        <legend>{{ T.forPeople }}</legend>
+        <p class="muted components-note">{{ owner ? T.forPeopleAbout : T.aboutAdmin }}</p>
+        <form class="your-server-settings-form" data-testid="your-server-for-people" @submit.prevent="saveForPeople">
+          <!-- A row for each component is many windows high: folded, its line saying how many are set (0722). -->
+          <details class="your-server-for-people-list">
+            <summary data-testid="your-server-for-people-summary">{{ T.componentsSet(personComponents.filter((c) => setModes[c.id]).length, personComponents.length) }}</summary>
             <table class="your-server-for-people">
               <tbody>
                 <tr v-for="c in personComponents" :key="c.id" :data-testid="`your-server-for-people:${c.id}`">
@@ -612,39 +666,49 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
                 </tr>
               </tbody>
             </table>
-            <label class="field">
-              <span>{{ T.limitWorkspaces }}</span>
-              <input v-model="limitWorkspaces" inputmode="numeric" :placeholder="T.noLimit" :disabled="busy || !owner" data-testid="your-server-limit-workspaces">
-            </label>
-            <label class="field">
-              <span>{{ T.limitRoom }}</span>
-              <input v-model="limitGb" inputmode="decimal" :placeholder="T.noLimit" :disabled="busy || !owner" data-testid="your-server-limit-room">
-            </label>
-            <p class="muted components-note">{{ T.limitsAbout }}</p>
-            <p v-if="typeof forPeopleChange === 'string'" class="muted" role="alert">{{ forPeopleChange }}</p>
-            <p v-if="forPeople.by && forPeople.changed" class="muted">{{ T.forPeopleChanged(forPeople.by.name, ago(forPeople.changed)) }}</p>
-            <div v-if="owner" class="menu-actions">
-              <button type="submit" class="primary" :disabled="busy || !forPeopleDirty" data-testid="your-server-for-people-save">{{ S.common.save }}</button>
-            </div>
-          </form>
+          </details>
+          <label class="field">
+            <span>{{ T.limitWorkspaces }}</span>
+            <input v-model="limitWorkspaces" inputmode="numeric" :placeholder="T.noLimit" :disabled="busy || !owner" data-testid="your-server-limit-workspaces">
+          </label>
+          <label class="field">
+            <span>{{ T.limitRoom }}</span>
+            <input v-model="limitGb" inputmode="decimal" :placeholder="T.noLimit" :disabled="busy || !owner" data-testid="your-server-limit-room">
+          </label>
+          <p class="muted components-note">{{ T.limitsAbout }}</p>
+          <p v-if="typeof forPeopleChange === 'string'" class="muted" role="alert">{{ forPeopleChange }}</p>
+          <p v-if="forPeople.by && forPeople.changed" class="muted">{{ T.forPeopleChanged(forPeople.by.name, ago(forPeople.changed)) }}</p>
+          <div v-if="owner" class="menu-actions">
+            <button type="submit" class="primary" :disabled="busy || !forPeopleDirty" data-testid="your-server-for-people-save">{{ S.common.save }}</button>
+          </div>
+        </form>
+        <template v-if="saidIn === 'forPeople'">
+          <p v-if="said" class="muted" role="status" data-testid="your-server-settings-said">{{ said }}</p>
+          <ErrorBanner v-if="error" :error="error" inline />
         </template>
-      </template>
-    </template>
+      </fieldset>
+    </section>
 
-    <template v-if="about">
-      <h4>{{ T.standing }}</h4>
-      <p class="menu-facts" data-testid="your-server-about">
-        {{ T.running(about.release, ago(about.started), about.service) }}
-        <template v-if="about.disk"> · {{ T.disk(S.images.bytes(about.disk.free), S.images.bytes(about.disk.total)) }}</template>
-      </p>
-      <p v-if="!about.workspaces.length" class="muted">{{ T.noWorkspaces }}</p>
-      <ul v-else class="your-server-workspaces">
-        <li v-for="w in about.workspaces" :key="w.id" :data-testid="`your-server-workspace:${w.name}`">
-          <span>{{ w.name }}</span>
-          <span class="muted">{{ w.in ? T.workspaceLine(w.online, w.devices, w.lastBrought ? ago(w.lastBrought) : null, w.bytes !== null ? S.images.bytes(w.bytes) : null) : T.takenOut(w.out ?? null) }}</span>
-          <button v-if="owner && !w.out" type="button" class="danger" :disabled="busy" :data-testid="`your-server-leave:${w.name}`" @click="leave(w)">{{ T.leave }}</button>
-        </li>
-      </ul>
-    </template>
-  </section>
+    <section v-if="about" class="settings-part">
+      <fieldset class="pref-group">
+        <legend>{{ T.standing }}</legend>
+        <p class="menu-facts" data-testid="your-server-about">
+          {{ T.running(about.release, ago(about.started), about.service) }}
+          <template v-if="about.disk"> · {{ T.disk(S.images.bytes(about.disk.free), S.images.bytes(about.disk.total)) }}</template>
+        </p>
+        <p v-if="!about.workspaces.length" class="muted">{{ T.noWorkspaces }}</p>
+        <ul v-else class="your-server-workspaces">
+          <li v-for="w in about.workspaces" :key="w.id" :data-testid="`your-server-workspace:${w.name}`">
+            <span>{{ w.name }}</span>
+            <span class="muted">{{ w.in ? T.workspaceLine(w.online, w.devices, w.lastBrought ? ago(w.lastBrought) : null, w.bytes !== null ? S.images.bytes(w.bytes) : null) : T.takenOut(w.out ?? null) }}</span>
+            <button v-if="owner && !w.out" type="button" class="danger" :disabled="busy" :data-testid="`your-server-leave:${w.name}`" @click="leave(w)">{{ T.leave }}</button>
+          </li>
+        </ul>
+        <template v-if="saidIn === 'standing'">
+          <p v-if="said" class="muted" role="status" data-testid="your-server-settings-said">{{ said }}</p>
+          <ErrorBanner v-if="error" :error="error" inline />
+        </template>
+      </fieldset>
+    </section>
+  </div>
 </template>

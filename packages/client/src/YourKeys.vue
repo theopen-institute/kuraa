@@ -431,18 +431,14 @@ const unstated = computed(() => {
   const old = new Set(m.keys.filter((k) => k.stated === false).map((k) => k.key));
   return keyRows.value.filter((r) => !r.here && !r.serverDevice && old.has(r.key));
 });
-const confirmed = ref<string[]>([]);
 const confirming = ref(false);
-const unticked = computed(() => unstated.value.filter((r) => !confirmed.value.includes(r.key)).length);
-async function confirmDevices() {
-  if (!person.value || confirming.value) return;
-  const keep = unstated.value.map((r) => r.key).filter((k) => confirmed.value.includes(k));
-  const remove = unstated.value.map((r) => r.key).filter((k) => !keep.includes(k));
+/** Confirmed as yours, one device or all of them: never removes any (a device not yours is removed by Remove…, which asks). */
+async function confirmDevices(keep: string[]) {
+  if (!person.value || confirming.value || !keep.length) return;
   confirming.value = true;
   try {
-    const r = await person.value.confirmDevices(keep, remove);
+    const r = await person.value.confirmDevices(keep, []);
     if (typeof r === 'string') return void (await done(r, ''));
-    confirmed.value = [];
     await done(null, r.waiting.length ? S.account.devicesWaiting(r.waiting.length) : S.account.devicesConfirmed);
   } finally {
     confirming.value = false;
@@ -698,15 +694,24 @@ const vouchedOn = (k: string) => {
               </ul>
             </li>
           </ul>
-          <!-- Vouched for before statements (0702): confirmed as yours here, on the device holding your identity, or removed. -->
+          <!-- Vouched for before statements (0702): each confirmed as yours here, on the device holding your identity, by
+               its own button; one not yours removed by Remove…, which asks, as in the list above (0723). Nothing removed
+               by leaving it be. -->
           <div v-if="unstated.length" class="account-warning" data-testid="confirm-devices">
             <p class="menu-facts">{{ S.account.confirmDevices }}</p>
-            <ul class="person-keys">
-              <li v-for="r in unstated" :key="r.key">
-                <label><input v-model="confirmed" type="checkbox" :value="r.key" :data-testid="`confirm-device:${r.name}`"> {{ r.name }}<span v-if="r.seen" class="menu-facts"> · {{ S.account.seen(ago(r.seen)) }}</span></label>
+            <ul class="account-devices">
+              <li v-for="r in unstated" :key="r.key" :data-testid="`confirm-row:${r.name}`">
+                <div class="account-device-line">
+                  <span class="account-device-name">{{ r.name }}</span>
+                  <span v-if="r.seen" class="menu-facts">{{ S.account.seen(ago(r.seen)) }}</span>
+                  <span class="account-confirm-actions">
+                    <button type="button" class="primary" :disabled="confirming" :title="S.account.confirmDeviceTitle(r.name)" :data-testid="`confirm-device:${r.name}`" @click="confirmDevices([r.key])">{{ S.account.confirmDevice }}</button>
+                    <button type="button" :title="S.account.removeTitle(r.name)" :data-testid="`confirm-remove:${r.name}`" @click="removing = { ...r, browsers: [] }; message = null">{{ S.account.remove }}</button>
+                  </span>
+                </div>
               </li>
             </ul>
-            <div class="menu-actions"><button type="button" :class="{ danger: unticked > 0 }" :disabled="confirming" data-testid="confirm-devices-go" @click="confirmDevices">{{ S.account.confirmDevicesGo(unticked) }}</button></div>
+            <div v-if="unstated.length > 1" class="menu-actions"><button type="button" :disabled="confirming" data-testid="confirm-devices-all" @click="confirmDevices(unstated.map((r) => r.key))">{{ S.account.confirmAllDevices }}</button></div>
           </div>
           <SubpanelLink :title="S.account.add" testid="open-add-device" @open="sub = 'add'" />
           <SubpanelLink v-if="me.identity.keyHere !== 'memory' && !account" :title="me.identity.keyHere ? S.account.move : S.account.keepHereInstead" testid="open-move" @open="sub = 'move'" />
@@ -851,6 +856,7 @@ const vouchedOn = (k: string) => {
 .account-device-line { display: flex; align-items: baseline; gap: var(--sp-8); flex-wrap: wrap; }
 .account-device-name { font-weight: 600; }
 .account-device-remove { margin-left: auto; }
+.account-confirm-actions { margin-left: auto; display: flex; gap: var(--sp-6); }
 /* What is known of a device (a server's browser, when it was seen) takes the room left on its line and wraps within it,
    its Remove… beside it: as a box its own width, long facts went to a line of their own and took the button with them. */
 .account-device-line > .menu-facts { flex: 1 1 12ch; min-width: 0; }

@@ -23,7 +23,8 @@ export const identityStrings = {
     recoveryHere: 'Your recovery key is on this device only. If this device is lost, your recovery key is lost with it, and with it the way to get your identity back.',
     /** Under Your identity, where the line above says the rest. */
     recoveryHereShort: 'Your recovery key is on this device only.',
-    recoverySaved: 'Your recovery key is saved elsewhere.',
+    /** Once you said you saved it (0066, 0577): Kuraa has removed its copy, so it is wherever you put it. */
+    recoverySaved: 'Your recovery key was given to you when you made your identity, for you to keep somewhere safe. Kuraa no longer has it.',
     /** Where this device keeps your identity's key (0454). */
     identityKeyMemory: 'This device has no key store, so your identity’s key is kept only until Kuraa closes, and this device’s other keys are kept in files, readable by your account. Keep your recovery key safe: it brings your identity back.',
     /** A device with no key store that does not hold your identity: its own keys in files (0576). */
@@ -145,9 +146,12 @@ export const identityStrings = {
     removeButton: (name: string) => `Remove ${name}`,
     removing: 'Removing…',
     removed: (name: string) => `${name} is removed. It can come back by signing in again on it.`,
-    // 0702: devices vouched for before statements, confirmed on the device holding your identity, or removed.
-    confirmDevices: 'These devices were added before this version of Kuraa. Tick each one that is yours to confirm it. Any left unticked is removed.',
-    confirmDevicesGo: (removing: number) => (removing ? `Confirm, and remove ${removing}` : 'Confirm'),
+    // 0702, 0723: devices vouched for before statements, each confirmed on the device holding your identity; one not
+    // yours removed by Remove…, which asks. Nothing is removed by being left.
+    confirmDevices: 'These devices were added before this version of Kuraa. Confirm each one that is yours. A device that isn’t yours can be removed.',
+    confirmDevice: 'Confirm',
+    confirmDeviceTitle: (name: string) => `Confirm ${name} as your device`,
+    confirmAllDevices: 'Confirm all as mine',
     devicesConfirmed: 'Your devices are confirmed. Each one says so in your workspaces as it next syncs.',
     devicesWaiting: (n: number) => `${n === 1 ? 'One device has' : `${n} devices have`} not opened your settings since this version: confirm again once ${n === 1 ? 'it has' : 'they have'} been on.`,
     removedElsewhere: (name: string) => `${name} is removed, and your workspaces have new secrets. Recover your identity next to block it for good.`,
@@ -393,6 +397,10 @@ export const identityStrings = {
     recovered: 'look at its people',
     recoveredAbout: 'Your identity was recovered: whoever had its key before may have changed who runs this server. Under Owner and admins, take off anyone you do not know.',
     recoveredNoRole: 'Your identity was recovered, and this server no longer counts you: whoever had its key before may have taken you off. Whoever runs it can make you its owner again from its command line (kuraa-host server people, then server owner).',
+    /** Its own view (0647), its parts each a card under a heading (0722): your role there and whether it is reached… */
+    statusHeading: 'Status',
+    /** …and, last, taking it off your list. */
+    removeHeading: 'Remove from your servers',
     /** Its own view (0647): who runs it, asked of it as the view opens. */
     ownerAndAdmins: 'Owner and admins',
     /** And its settings and how it stands (0638), beneath. */
@@ -498,6 +506,8 @@ export const identityStrings = {
     noRecoveryKey: 'This server has no recovery key for its accounts, so a passkey added by a code mailed only signs in, and every passkey must be one that can protect keys. To let a mailed code restore an account, start the server with a recovery key kept outside its data folder and its backups (see Servers in the wiki)',
     keepWorkspacesAbout: 'On: each person with an account here has every workspace they own kept here too, as yours are. Off: only those its owner and admins hand it',
     accountDomains: 'Only addresses at',
+    /** The mail its accounts are sent by, a card of its own beneath Accounts (0722). */
+    mail: 'Mail',
     accountDomainsPlaceholder: 'Any (or example.org, example.com)',
     mailFrom: 'Send mail from',
     mailFromPlaceholder: 'Kuraa <kuraa@example.org>',
@@ -568,6 +578,8 @@ export const identityStrings = {
     /** What it sets for its people (0699). */
     forPeople: 'For people with accounts',
     forPeopleAbout: 'Components for the people whose identity this server keeps, as their Kuraa starts them, or always (they cannot change it while it keeps their identity), and how much of theirs it keeps.',
+    /** The line the components' list is folded under (0722). */
+    componentsSet: (set: number, all: number) => `Components: ${set === 0 ? 'none set' : `${set} set`}, ${all - set} as they choose`,
     setModeFor: (component: string) => `${component}, for people with accounts`,
     setModes: {
       chosen: (onByDefault: boolean) => `As they choose (${onByDefault ? 'on' : 'off'} at first)`,

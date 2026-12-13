@@ -55,7 +55,9 @@ export class SpaceReads {
     const entries = this.host.spaces?.entries() ?? [];
     if (!entries.length || !this.host.peers) return [];
     const holds = await this.wideEnough(path);
-    return entries.filter(([, space]) => !holds(space)).map(([p]) => p);
+    // In the order of their paths: the index's own is the order they came in (a file added to a space here goes last,
+    // until the spaces are next read whole: Spaces.took, refresh), which would make the same files a different list.
+    return entries.filter(([, space]) => !holds(space)).map(([p]) => p).sort();
   }
 
   /** Whether code run for a document may read a space: everyone who reads the document reads it (0066). */

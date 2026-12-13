@@ -275,7 +275,7 @@ export interface DeviceService {
    * there and things moved to its trash from here now (0390: the device can, and the person allows it); `linked`, its
    * notebooks linked to documents of this workspace (0191). (Its PDFs linked to a library's are `PdfLinkService.list`'s.)
    */
-  library(device: string): Promise<{ entries: DeviceLibraryEntry[]; own: string | null; changes: boolean; linked: string[]; /** Its folders linked whole here (0465), and where. @since devices.devices 1.1 */ folders?: { id: string; path: string }[] }>;
+  library(device: string): Promise<{ entries: DeviceLibraryEntry[]; own: string | null; changes: boolean; linked: string[]; /** Its folders linked whole here (0465), and where. @since devices.devices 1.1 */ folders?: { id: string; path: string }[]; /** Whether files may be added to it from here now (0720: dropped on a folder). @since devices.devices 1.2 */ adds?: boolean }>;
   /** The folders linked whole in this workspace (0465), as they stand. @since devices.devices 1.1 */
   folderLinks(): Promise<FolderLinkView[]>;
   /**
@@ -292,6 +292,13 @@ export interface DeviceService {
    * out again on the device. How many were moved. Rejects, saying why (changing it from Kuraa is off).
    */
   trash(device: string, ids: string[]): Promise<{ trashed: number }>;
+  /**
+   * A file of the computer added to a device, in its folder `parent` ('' at the top), as the person drops it there in
+   * the Devices view (0720): a PDF or an EPUB, named by its file's name without its extension. Never replaces anything
+   * there. It, as listed. Rejects, saying why (changing it from Kuraa is off, not a PDF or an EPUB, too large).
+   * @since devices.devices 1.2
+   */
+  addFile(device: string, parent: string, name: string, file: Blob | Uint8Array): Promise<DeviceLibraryEntry>;
   /**
    * One document of a device's library, read now to show (never into the workspace): a PDF or an EPUB as it is
    * there, or a notebook's pages. Stopped by `signal`.

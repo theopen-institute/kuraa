@@ -150,6 +150,9 @@ const busy = ref(false);
 const error = shallowRef<unknown>(null);
 /** What was just done, said under the list, or in the open server's view. */
 const said = ref('');
+/** In the open server's view, the card that action was done in, where what it said is shown (0722). */
+type Part = 'workspaces' | 'people' | 'device' | 'remove';
+const saidIn = ref<Part>('workspaces');
 
 /** The server whose own view is open, by key; the line shown is the list's, so it follows what the hub says. */
 const openKey = ref<string | null>(null);
@@ -157,9 +160,10 @@ const shown = computed<YourServer | null>(() => servers.value?.find((s) => s.key
 /** Its owner and admins (0451), once it has answered. */
 const people = shallowRef<YourServerPeople | null>(null);
 
-async function act(fn: () => Promise<string | void>) {
+async function act(fn: () => Promise<string | void>, part: Part = 'workspaces') {
   error.value = null;
   said.value = '';
+  saidIn.value = part;
   busy.value = true;
   try {
     said.value = (await fn()) ?? '';
@@ -215,7 +219,7 @@ const roleTitle = (s: YourServer) => (s.role ? S.yourServers.roleAbout(s.role) :
 /** Removed: back to the list, where what was done is said. */
 async function remove(s: YourServer) {
   if (!(await askConfirm(S.yourServers.removeAsk(s.name, s.role), S.yourServers.remove.replace(/…$/, ''), true))) return;
-  await act(async () => S.yourServers.removed(s.name, await props.hub.removeYourServer(s.key)));
+  await act(async () => S.yourServers.removed(s.name, await props.hub.removeYourServer(s.key)), 'remove');
   if (error.value) return;
   const now = said.value;
   back();
@@ -232,7 +236,7 @@ async function loadPeople(s: YourServer) {
     } catch (e) {
       if (!unreachedBy(s.key, e)) throw e;
     }
-  });
+  }, 'people');
   if (earlier) void refreshPeople(s);
 }
 
@@ -245,7 +249,10 @@ async function refreshPeople(s: YourServer) {
     const p = await props.hub.yourServerPeople(s.key, true);
     if (openKey.value === s.key && !busy.value) people.value = p;
   } catch (e) {
-    if (openKey.value === s.key && !busy.value && !unreachedBy(s.key, e)) error.value = e;
+    if (openKey.value === s.key && !busy.value && !unreachedBy(s.key, e)) {
+      saidIn.value = 'people';
+      error.value = e;
+    }
   }
   // Its role there, and its name, as it now says (none: its owner and admins, and its settings, not shown; pair it again).
   servers.value = await props.hub.yourServers().catch(() => servers.value);
@@ -263,7 +270,7 @@ async function makeDevice(s: YourServer) {
   await act(async () => {
     const { link } = await props.hub.yourServerDevice(s.key);
     deviceLink.value = { key: s.key, link };
-  });
+  }, 'device');
 }
 
 /** Opened in the browser, as other addresses are (never in this window). */
@@ -281,7 +288,7 @@ async function copyDeviceLink() {
 }
 
 function addAdmin(s: YourServer) {
-  void act(async () => S.yourServers.adminWords((await props.hub.yourServerAdminWords(s.key)).code));
+  void act(async () => S.yourServers.adminWords((await props.hub.yourServerAdminWords(s.key)).code), 'people');
 }
 
 async function makeOwner(s: YourServer, p: ServerPerson) {
@@ -289,7 +296,7 @@ async function makeOwner(s: YourServer, p: ServerPerson) {
   await act(async () => {
     await props.hub.yourServerOwner(s.key, p.id);
     return S.yourServers.madeOwner(p.name);
-  });
+  }, 'people');
   const now = said.value;
   await loadPeople(s);
   said.value ||= now;
@@ -300,7 +307,7 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
   await act(async () => {
     await props.hub.yourServerRemoveAdmin(s.key, p.id);
     return S.yourServers.removedAdmin(p.name);
-  });
+  }, 'people');
   const now = said.value;
   await loadPeople(s);
   said.value ||= now;
@@ -332,30 +339,45 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
         <span v-if="keyStart(shown)" class="device-tag" :title="S.yourServers.keyStartTitle(keyStart(shown)!)">{{ keyStart(shown) }}</span>
         <span v-if="release(shown.key)" class="device-tag" :title="S.yourServers.releaseTitle(release(shown.key)!)" :data-testid="`your-server-release:${shown.key}`">{{ release(shown.key) }}</span>
       </div>
-      <section class="settings-part your-server-part">
-        <div class="your-server-facts">
-          <span class="your-server-label">{{ S.people.role }}</span>
-          <span class="device-tag" :title="roleTitle(shown)" :data-testid="`your-server-role:${shown.key}`">{{ roleTag(shown) }}</span>
-          <span :class="['device-dot', 'your-server-dot', dot(shown.key).class]" aria-hidden="true" :data-testid="`your-server-status:${shown.key}`" :data-status="dot(shown.key).class" />
-          <span class="your-server-state" data-testid="your-server-state">{{ dot(shown.key).label }}</span>
-          <button v-if="rechecking[shown.key]" type="button" disabled aria-busy="true" :data-testid="`your-server-check:${shown.key}`">{{ S.yourServers.checkingAgain }}</button>
-          <button v-else-if="unreached(shown.key)" type="button" :disabled="busy" :data-testid="`your-server-check:${shown.key}`" @click="checkAgain(shown.key)">{{ S.yourServers.checkAgain }}</button>
-        </div>
-        <p v-if="!shown.role && !shown.account" class="menu-facts warn" data-testid="your-server-no-role">{{ S.yourServers.noRoleAbout }}</p>
-        <p v-if="!shown.role && shown.account" class="menu-facts" :data-testid="`your-server-account:${shown.key}`">{{ S.yourServers.accountAbout }}</p>
-        <p v-if="shown.recovered" class="menu-facts warn" :data-testid="`your-server-recovered:${shown.key}`">{{ shown.role ? S.yourServers.recoveredAbout : S.yourServers.recoveredNoRole }}</p>
-        <label class="check your-server-new">
-          <input type="checkbox" :checked="shown.newWorkspaces" :disabled="busy" :data-testid="`your-server-new:${shown.key}`" @change="setNew(shown, ($event.target as HTMLInputElement).checked)">
-          <span>{{ S.yourServers.newWorkspaces }} <span class="muted">{{ shown.account ? S.yourServers.newWorkspacesAccount : S.yourServers.newWorkspacesAbout(shown.name) }}</span></span>
-        </label>
+      <!-- Its parts each a card of its own, under a heading (0722), what is said of an action in the card it was done in. -->
+      <section class="settings-part">
+        <fieldset class="pref-group">
+          <legend>{{ S.yourServers.statusHeading }}</legend>
+          <div class="your-server-facts">
+            <span class="your-server-label">{{ S.people.role }}</span>
+            <span class="device-tag" :title="roleTitle(shown)" :data-testid="`your-server-role:${shown.key}`">{{ roleTag(shown) }}</span>
+            <span :class="['device-dot', 'your-server-dot', dot(shown.key).class]" aria-hidden="true" :data-testid="`your-server-status:${shown.key}`" :data-status="dot(shown.key).class" />
+            <span class="your-server-state" data-testid="your-server-state">{{ dot(shown.key).label }}</span>
+            <button v-if="rechecking[shown.key]" type="button" disabled aria-busy="true" :data-testid="`your-server-check:${shown.key}`">{{ S.yourServers.checkingAgain }}</button>
+            <button v-else-if="unreached(shown.key)" type="button" :disabled="busy" :data-testid="`your-server-check:${shown.key}`" @click="checkAgain(shown.key)">{{ S.yourServers.checkAgain }}</button>
+          </div>
+          <p v-if="!shown.role && !shown.account" class="menu-facts warn" data-testid="your-server-no-role">{{ S.yourServers.noRoleAbout }}</p>
+          <p v-if="!shown.role && shown.account" class="menu-facts" :data-testid="`your-server-account:${shown.key}`">{{ S.yourServers.accountAbout }}</p>
+          <p v-if="shown.recovered" class="menu-facts warn" :data-testid="`your-server-recovered:${shown.key}`">{{ shown.role ? S.yourServers.recoveredAbout : S.yourServers.recoveredNoRole }}</p>
+        </fieldset>
+      </section>
 
-        <!-- Its owner and admins (0451), asked of it as the view opened. -->
-        <template v-if="shown.role">
+      <section class="settings-part">
+        <fieldset class="pref-group">
+          <legend>{{ S.yourServers.workspacesHeading }}</legend>
+          <label class="check your-server-new">
+            <input type="checkbox" :checked="shown.newWorkspaces" :disabled="busy" :data-testid="`your-server-new:${shown.key}`" @change="setNew(shown, ($event.target as HTMLInputElement).checked)">
+            <span>{{ S.yourServers.newWorkspaces }} <span class="muted">{{ shown.account ? S.yourServers.newWorkspacesAccount : S.yourServers.newWorkspacesAbout(shown.name) }}</span></span>
+          </label>
           <!-- This device's workspaces, ticked to add it to several at once (0718). -->
-          <h4 class="your-server-heading">{{ S.yourServers.workspacesHeading }}</h4>
-          <ServerWorkspaces :key="shown.key" :hub="hub" :server="shown" />
-          <h4 class="your-server-heading">{{ S.yourServers.ownerAndAdmins }}</h4>
-          <section class="your-server-people" :data-testid="`your-server-people-list:${shown.key}`">
+          <ServerWorkspaces v-if="shown.role" :key="shown.key" :hub="hub" :server="shown" />
+          <template v-if="saidIn === 'workspaces'">
+            <p v-if="said" class="muted" role="status" data-testid="your-servers-said">{{ said }}</p>
+            <ErrorBanner v-if="error" :error="error" inline />
+          </template>
+        </fieldset>
+      </section>
+
+      <template v-if="shown.role">
+        <!-- Its owner and admins (0451), asked of it as the view opened. -->
+        <section class="settings-part">
+          <fieldset class="pref-group your-server-people" :data-testid="`your-server-people-list:${shown.key}`">
+            <legend>{{ S.yourServers.ownerAndAdmins }}</legend>
             <p v-if="!people && busy" class="muted">{{ S.yourServers.peopleLoading }}</p>
             <p v-else-if="!people && unreached(shown.key)" class="muted" data-testid="your-server-people-unreached">{{ S.yourServers.shownOnceReached }}</p>
             <ul v-if="people">
@@ -377,10 +399,17 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
             <div v-if="people?.you === 'owner'" class="menu-actions">
               <button type="button" :disabled="busy" data-testid="your-server-add-admin" @click="addAdmin(shown)">{{ S.yourServers.addAdmin }}</button>
             </div>
-          </section>
-          <!-- Made one of your devices (0702), for your browsers: a one-time link for a passkey there. -->
-          <h4 class="your-server-heading">{{ S.yourServers.deviceHeading }}</h4>
-          <section :data-testid="`your-server-device:${shown.key}`">
+            <template v-if="saidIn === 'people'">
+              <p v-if="said" class="muted" role="status" data-testid="your-servers-said">{{ said }}</p>
+              <ErrorBanner v-if="error" :error="error" inline />
+            </template>
+          </fieldset>
+        </section>
+
+        <!-- Made one of your devices (0702), for your browsers: a one-time link for a passkey there. -->
+        <section class="settings-part">
+          <fieldset class="pref-group" :data-testid="`your-server-device:${shown.key}`">
+            <legend>{{ S.yourServers.deviceHeading }}</legend>
             <p class="muted">{{ S.yourServers.deviceAbout(shown.name) }}</p>
             <template v-if="deviceLink?.key === shown.key">
               <p class="menu-facts">{{ S.yourServers.deviceLinkAbout }}</p>
@@ -393,19 +422,32 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
             <div v-else class="menu-actions">
               <button type="button" :disabled="busy" data-testid="your-server-make-device" @click="makeDevice(shown)">{{ S.yourServers.makeDevice }}</button>
             </div>
-          </section>
-          <!-- Its settings and how it stands (0638). -->
-          <h4 class="your-server-heading">{{ S.yourServers.settingsHeading }}</h4>
-          <YourServerSettings :key="`${shown.key}:${settingsAsked}`" :hub="hub" :server="shown" @restarted="(name) => restarted(shown!.key, name)" @unreached="(why) => markUnreached(shown!.key, why)" />
-        </template>
+            <template v-if="saidIn === 'device'">
+              <p v-if="said" class="muted" role="status" data-testid="your-servers-said">{{ said }}</p>
+              <ErrorBanner v-if="error" :error="error" inline />
+            </template>
+          </fieldset>
+        </section>
 
-        <p v-if="said" class="muted" role="status" data-testid="your-servers-said">{{ said }}</p>
-        <ErrorBanner v-if="error" :error="error" inline />
-        <div class="your-server-remove">
-          <span v-if="shown.account && !shown.role" class="menu-facts" :data-testid="`your-server-account-stays:${shown.key}`">{{ S.yourServers.accountRemoveAbout }}</span>
-          <button v-else type="button" class="danger" :disabled="busy" :data-testid="`your-server-remove:${shown.key}`" @click="remove(shown)">{{ S.yourServers.remove }}</button>
-          <span v-if="!shown.account || shown.role" class="menu-facts">{{ S.yourServers.removeAbout }}</span>
-        </div>
+        <!-- Its settings and how it stands (0638), in cards of their own. -->
+        <YourServerSettings :key="`${shown.key}:${settingsAsked}`" :hub="hub" :server="shown" @restarted="(name) => restarted(shown!.key, name)" @unreached="(why) => markUnreached(shown!.key, why)" />
+      </template>
+
+      <section class="settings-part">
+        <fieldset class="pref-group your-server-remove">
+          <legend>{{ S.yourServers.removeHeading }}</legend>
+          <p v-if="shown.account && !shown.role" class="menu-facts" :data-testid="`your-server-account-stays:${shown.key}`">{{ S.yourServers.accountRemoveAbout }}</p>
+          <template v-else>
+            <p class="muted">{{ S.yourServers.removeAbout }}</p>
+            <div class="menu-actions">
+              <button type="button" class="danger" :disabled="busy" :data-testid="`your-server-remove:${shown.key}`" @click="remove(shown)">{{ S.yourServers.remove }}</button>
+            </div>
+          </template>
+          <template v-if="saidIn === 'remove'">
+            <p v-if="said" class="muted" role="status" data-testid="your-servers-said">{{ said }}</p>
+            <ErrorBanner v-if="error" :error="error" inline />
+          </template>
+        </fieldset>
       </section>
     </div>
     <!-- Its card drawn only with a list to show; a server device's is the one above. -->
@@ -453,14 +495,10 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
 .your-servers-list { list-style: none; margin: 0; padding: 0; display: grid; font-size: var(--fs-13); }
 /* The dot, with room around it to point at for its tooltip, as People's has. */
 .your-server-row-dot { display: inline-flex; padding: var(--sp-4); margin: calc(-1 * var(--sp-4)); }
-.your-server-part { gap: var(--sp-10); }
 .your-server-facts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-8); font-size: var(--fs-13); }
 .your-server-label { color: var(--muted); }
 .your-server-dot { margin-left: 12px; }
 .your-server-state { color: var(--muted); }
-/* Its parts' headings, as its settings' own (Server devices, Accounts…), with room above. */
-.your-server-heading { margin: var(--sp-8) 0 0; font-size: var(--fs-14); }
 .your-server-new { display: flex; gap: var(--sp-6); align-items: baseline; font-size: var(--fs-13); }
-.your-server-remove { display: grid; gap: var(--sp-4); justify-items: start; padding-top: var(--sp-10); border-top: 1px solid var(--border); }
 .your-server-remove button.danger { color: var(--warn); }
 </style>

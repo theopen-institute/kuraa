@@ -79,11 +79,18 @@ async function desktop(name: string, invitation?: string): Promise<{ h: RunningH
     git(dir, 'add', '-A');
     git(dir, '-c', `user.name=${name}`, '-c', 'user.email=x@example.org', 'commit', '-q', '-m', 'Initial');
   }
-  // managePerson: its owner's identity, as the desktop app's host has it (read from KURAA_PERSON, set where used).
-  const h = await startHost({ dir, keys, invites: {}, managePerson: true, timings, peers: { bootstrap: testnet.bootstrap as never, signing, person } });
-  running.push(h);
-  await h.host.peersForInvites();
-  return { h, person, file };
+  // managePerson: its owner's identity, as the desktop app's host has it (read from KURAA_PERSON, set where used); its
+  // peers started with its own keys, its file KURAA_PERSON while they start (0716).
+  const was = process.env.KURAA_PERSON;
+  process.env.KURAA_PERSON = file;
+  try {
+    const h = await startHost({ dir, invites: {}, managePerson: true, timings, peers: { bootstrap: testnet.bootstrap as never, signing, person } });
+    running.push(h);
+    await h.host.peersForInvites();
+    return { h, person, file };
+  } finally {
+    process.env.KURAA_PERSON = was;
+  }
 }
 
 /** The hash of the sign-in page's import map, as its own policy names it. */

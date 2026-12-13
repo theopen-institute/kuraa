@@ -23,7 +23,7 @@ import type { Settling } from './baseKeeper.js';
 import { kuraaVersion } from './versions.js';
 import type { Via } from './connections.js';
 import type { DataChannel, PeerData } from './data.js';
-import type { KeysKnown, Person, Vouched } from './person.js';
+import { deviceFor, type KeysKnown, type Person, type Vouched } from './person.js';
 import type { Role } from './policy.js';
 import type { JoinRole } from './policyOps.js';
 import type { KeyPair } from '../keys.js';
@@ -351,7 +351,6 @@ export class Peers {
       maxPeers: opts.maxPeers,
       deviceName: opts.deviceName,
       ...(opts.wake ? { wake: opts.wake } : {}),
-      ...(opts.personMade ? { personMade: opts.personMade } : {}),
       dialMs: opts.dialMs,
       lookupsMs: opts.lookupsMs,
       savingBattery: () => host.budget.budget().battery === 'save',
@@ -364,7 +363,6 @@ export class Peers {
       serveDht: opts.serveDht,
       webOrigin: opts.webOrigin,
       direct: opts.direct,
-      computer: opts.computer,
       tunnelAfterMs: opts.tunnelAfterMs,
       ...this.memberOptions(),
     }, this.events);
@@ -458,12 +456,7 @@ export class Peers {
       // What it was given of live editing and of components' data: none, none said or read (0601).
       rooms: this.roomsGiven,
       data: this.makeData !== null,
-      person: this.opts.person,
-      personMade: this.opts.personMade,
-      vouched: this.opts.vouched,
-      signing: this.opts.signing,
-      revokedFile: this.opts.revokedFile,
-      keys: this.host.keys,
+      ...deviceFor(this.opts, this.host.keys),
     };
   }
 

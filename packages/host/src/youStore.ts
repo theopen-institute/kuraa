@@ -21,7 +21,7 @@ import type { HostTimings } from './host.js';
 import { startHost, type KeptHost } from './index.js';
 import { copyFromDevice } from './peers/join.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
-import type { PersonKeys } from './peers/person.js';
+import { deviceFor, type PersonKeys } from './peers/person.js';
 import { readSealKey } from './sealing.js';
 import crypto from 'hypercore-crypto';
 import { changeBackups, changeKeys, changeSealed, changeServers, changeStatements, changeSettingsAllSigned, changeSettingsSigned, changeWorkspaces, changeYou, entriesText, mergeYouFile, readBackups, readEntries, readKeys, readSealed, readServers, readSettingsAllSigned, readStatements, readWorkspaces, readYou, YOU_FILE, type BackupChange, type KeysChange, type SignEntry, type StoredBackup, type StoredKeys, type YouSettings } from './you.js';
@@ -730,13 +730,13 @@ export class YouKeeper {
     }
     await this.shut();
     const aside = existsSync(this.o.dir) ? await this.putAside() : null;
-    const { bootstrap, relays, lan, person, vouched, signing, computer, revokedFile } = this.o.peers();
+    const given = this.o.peers();
+    const { bootstrap, relays, lan } = given;
     let copied;
     try {
       copied = await copyFromDevice({
         signal: this.stopping.signal, dir: this.o.dir, workspace: src.workspace, from: src.from, bootstrap, relays, lan, keep: true, log: (m) => this.o.log(`[your settings] ${m}`),
-        ...(person !== undefined ? { person } : {}), ...(vouched ? { vouched } : {}),
-        ...(signing ? { signing } : {}), ...(computer ? { computer } : {}), ...(revokedFile ? { revokedFile } : {}), keys: this.o.keys,
+        ...deviceFor(given, this.o.keys),
       });
     } catch (e) {
       // Not reached: the store here as it was, to try again with your identity copied again.

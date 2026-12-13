@@ -1236,6 +1236,40 @@ export class PersonKeys {
 }
 
 /**
+ * Whom a device is for, and how it signs (0035, 0170, 0479): their keys (PersonKeys), what is given in place of reading
+ * them (a person in memory, or none on a server; a server device's vouch, signing key and revoked keys), and which
+ * computer it is on to the others in this process. Every way a workspace's node is made (a host's peers, a join, a
+ * copy) carries them alike (deviceFor).
+ */
+export interface DeviceFor {
+  /** This computer's person's identity (person.ts); undefined: the one this computer keeps, if any. Tests give theirs. */
+  person?: Person | null;
+  /**
+   * Told once this node made this computer an identity, there being none (Self.ensurePerson, 0066): for the hub to
+   * open what waits on one (your settings, 0205), as it does when the identity is made from a page.
+   */
+  personMade?: () => void;
+  /** A person whose identity is on another computer, which vouched for this one's signing key (person.ts, 0170): not with `person`. */
+  vouched?: Vouched;
+  /** This computer's signing key for its person; undefined: the one this computer keeps (made on first use). Tests give theirs. */
+  signing?: KeyPair;
+  /** Where the keys this computer's person revoked are kept; undefined: beside this computer's identity (person.ts). */
+  revokedFile?: string;
+  /**
+   * Whose device this is: their keys, beside their identity's file (PersonKeys, 0714), what is read of them where nothing
+   * else is given (their identity, signing and box keys, vouch, revoked keys). Always given: never a default (0479).
+   */
+  keys: PersonKeys;
+  /** Tests: which computer this device is on (devices of one computer reach each other's workspaces over one link). Default: this one. */
+  computer?: string;
+}
+
+/** Of options that say whom a device is for, those (DeviceFor), with whose keys they are. */
+export const deviceFor = (o: Partial<Omit<DeviceFor, 'keys'>>, keys: PersonKeys): DeviceFor => ({
+  keys, person: o.person, personMade: o.personMade, vouched: o.vouched, signing: o.signing, revokedFile: o.revokedFile, computer: o.computer,
+});
+
+/**
  * This module's own, for holder.ts alone (who holds your identity among your devices, 0454, split out of this one,
  * 0613): the identity written and what is kept of it read, a file put aside, the keys held in memory until the host
  * stops, and the recovery key's next file, its mark and its taking recovery.json's place. Not for anyone else.

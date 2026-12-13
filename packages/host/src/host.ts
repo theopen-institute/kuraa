@@ -40,7 +40,7 @@ import { rendersTo, runs } from './peers/offers.js';
 import { Drawings } from './drawings.js';
 import { keptFile, personFolderOf } from './kept-files.js';
 import type { WorkspacesHere } from './workspaces-here.js';
-import { PersonKeys, personFile } from './peers/person.js';
+import { deviceFor, PersonKeys, personFile } from './peers/person.js';
 import { renderedService } from './rendered-service.js';
 import { formatsService } from './formats-service.js';
 import { forgetLinkedDocuments, linkedDocumentsService } from './linked-documents.js';
@@ -1569,9 +1569,7 @@ export class Host {
       await joinWorkspace({
         dir: this.dir, invitation, inPlace: true, log: (m) => this.log(m),
         ...(o.bootstrap ? { bootstrap: o.bootstrap } : {}), ...(o.relays ? { relays: o.relays } : {}), ...(o.lan !== undefined ? { lan: o.lan } : {}),
-        ...(o.person !== undefined ? { person: o.person } : {}), ...(o.personMade ? { personMade: o.personMade } : {}), ...(o.signing ? { signing: o.signing } : {}),
-        ...(o.vouched ? { vouched: o.vouched } : {}),
-        ...(o.computer ? { computer: o.computer } : {}), ...(o.revokedFile ? { revokedFile: o.revokedFile } : {}), keys: this.keys,
+        ...deviceFor(o, this.keys),
       });
     } finally {
       await this.startPeers(this.peerOptions);

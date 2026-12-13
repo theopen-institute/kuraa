@@ -5,6 +5,10 @@ changes: [0702]
 ---
 # 0736 · Not renewing an identity without its recovery key
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0738](0738-a-lost-identity-succeeded.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-13); built.** It adds a way out of 0702's ask to renew an identity once
 (*The break*, d, third part).
 

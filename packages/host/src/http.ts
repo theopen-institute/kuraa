@@ -19,6 +19,7 @@ import type { PersonHere } from './person-scope.js';
 import type { RunDescription } from './runner.js';
 import { isoTime } from './repository.js';
 import { z } from 'zod';
+import { hexKey } from './peers/shapes.js';
 import { body, checked, given, opaque, passOver, personOf, query } from './input.js';
 import { MERGE_AUTHOR } from './merging.js';
 import { oneLine } from './messages.js';
@@ -670,7 +671,7 @@ export const hostPerson = async (host: PersonHere) => {
   const keys = await personKeys(host);
   const p = await keys.readPerson();
   const info = await keys.personInfo(p ? await knownKeys(host, p.id) : [], p ? await keysSeen(host, p.id) : undefined);
-  // Said with the ask to renew (0736): where a lost identity's place could not be given back.
+  // Said with the ask to renew (0736): where a lost identity is succeeded only by founding again (0738).
   if (p && info.identity?.renew) {
     const alone = (await host.person.ownedAlone?.(p.id)) ?? [];
     if (alone.length) info.identity.ownedAlone = alone;
@@ -1292,12 +1293,14 @@ const peerRoutes: Route[] = [
       role: z.enum(['admin', 'server', 'member']).catch('member'),
       // Whether whoever joins may change the workspace, or only read it (0508); may, unless it says not.
       changes: z.boolean().catch(true),
+      // Invited back in the place of someone here who lost their identity (0738): their identity's id.
+      place: hexKey.optional(),
     }));
     const { hours, role } = b;
     const peers = await host.peersForInvites();
     // Named before it is shared: whoever joins gets the name (0061).
     await host.ensureName();
-    const link = await allowed(() => peers.inviteLink({ hours, once: b.once, role, changes: b.changes }));
+    const link = await allowed(() => peers.inviteLink({ hours, once: b.once, role, changes: b.changes, ...(b.place ? { place: b.place } : {}) }));
     send(res, 201, { link, ...(await peers.links()).at(-1)! });
   }),
 

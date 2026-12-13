@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-244 not decided and 364 left for later, in 275 records.
+246 not decided and 364 left for later, in 276 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 66
-- [Identity, keys and permissions](#identity-keys-and-permissions): 38
+- [Identity, keys and permissions](#identity-keys-and-permissions): 40
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 28
@@ -1501,6 +1501,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Not decided* ([Not decided](0732-this-device-added-before-signs-in-again.md#not-decided)):
 
 - Whether the server-held sign-in again should ask the server by the identity (an ask naming the person), so that the wrong account is never offered on its page, rather than refused after.
+
+### [0738](0738-a-lost-identity-succeeded.md) A lost identity succeeded by a new one
+
+*Not decided* ([Not decided](0738-a-lost-identity-succeeded.md#not-decided)):
+
+- Your own things: your settings, workspace list, credentials and servers are your identity's, and a new identity starts without them.
+- A copy for an owner who has none: an owner who lost every device and has no backup cannot found again; a member who founds it in their place may give them the owner's place once they are in (the `owner` operation).
 
 ## Hosts, hubs and servers
 

@@ -372,6 +372,11 @@ export const peopleStrings = {
     takesPlaceButton: 'Give their place…',
     takesPlaceAsk: (next: string, lost: string) =>
       `Give ${next} the place of ${lost}? Do this only once you are sure ${next} is ${lost} — ask them something only they would know, or check with them in person. ${lost}’s old identity is taken out of the workspace with every computer of theirs, and what they made here stays theirs.`,
+    /** Someone here who lost their identity, invited back in their place by a link (0738), on their page. */
+    inviteBack: 'Lost their identity?',
+    inviteBackAbout: (name: string) => `If ${name} lost their identity and made a new one, invite it back in their place: whoever joins by this link takes ${name}’s groups, roles, and what they could read and change, and ${name}’s old identity is taken out.`,
+    inviteBackButton: 'Invite back in their place…',
+    inviteBackAsk: (name: string) => `Make a link that gives ${name}’s place to whoever joins by it? Send it only to ${name}, once you are sure it is them: ask them something only they would know, or check with them in person. It lets one person in, within a week.`,
     /** A new identity saying whom it was (0689): beside its name, on its page, and on your own. */
     claimsTag: (name: string) => `says they were ${name}`,
     claimsTitle: 'They say they lost their identity and made this one. An admin who is sure of it gives them the old one’s place, on their page.',

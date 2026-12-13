@@ -99,7 +99,8 @@ export const workspacesStrings = {
       `${quote(name)} was copied from ${device ? quote(device) : 'another computer of yours'}. Open it as this computer’s own copy? It syncs with your other computers as a new one of them; the one it came from goes on as it was.`,
     asYours: 'Open as this computer’s',
     copyTheirs: (name: string, whose: string | null) =>
-      `${quote(name)} is a copy of ${whose ? `${whose}’s workspace` : 'a workspace'}, which you are not in. Open it as a workspace of your own? Its files and history stay, but it won’t sync with ${whose ?? 'theirs'}. To work in theirs, ask for an invite link.`,
+      `${quote(name)} is a copy of ${whose ? `${whose}’s workspace` : 'a workspace'}, which you are not in. If its owner lost their identity, perhaps you under the one you had, found it again with you its owner: everyone else in it chooses whether to continue with you. Or open it as a workspace of your own, which syncs with no one. To work in theirs, ask for an invite link instead.`,
+    asFound: 'Found it again',
     copyListed: (name: string, listedAs: string) =>
       `${quote(name)} is a copy of ${quote(listedAs)}, already in your list. Open it as a separate workspace of your own? Its files and history stay, but it won’t sync; ${quote(listedAs)} goes on as it was.`,
     copyDuplicate: (name: string, of: string) =>

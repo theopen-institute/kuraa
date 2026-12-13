@@ -19,8 +19,11 @@ export type CopiedFolder =
   /** A copy of a workspace this person is not in (someone else's): opened as a workspace of their own. */
   | { kind: 'theirs'; name: string; whose: string | null };
 
-/** How a copied folder is opened: as a device of this person's anew, or as a workspace of their own. */
-export type CopiedAs = 'device' | 'own';
+/**
+ * How a copied folder is opened: as a device of this person's anew, as a workspace of their own, or (0738: someone else's,
+ * the owner's who lost their identity) as this device's copy of it, founded again at once with this person its owner.
+ */
+export type CopiedAs = 'device' | 'own' | 'found';
 
 /** Who this computer is: its person's identity ID (null where it has none), and the key it signs with. */
 export interface ThisComputer {
@@ -84,7 +87,7 @@ const WORKSPACE_SETTINGS = ['kuraa.workspace', 'kuraa.secret', 'kuraa.forkedfrom
  * copy from a backup is made, 0445). `own`: a workspace of their own that syncs with no one (its workspace's id,
  * secret, records and devices let go of too); its files and history stay.
  */
-export async function makeCopyOurs(dir: string, as: CopiedAs): Promise<void> {
+export async function makeCopyOurs(dir: string, as: Exclude<CopiedAs, 'found'>): Promise<void> {
   // The device key's file only, never an item it names in this computer's key store (0696 step 2): that is the folder's
   // it was copied from, where this is a duplicate made here.
   const git = repositoryAt(dir);

@@ -808,6 +808,8 @@ const vouchedOn = (k: string) => {
               <div class="menu-actions"><button type="button" class="danger" data-testid="recover" @click="recover">{{ S.person.recover }}</button></div>
             </div>
           </form>
+          <!-- No recovery key either (0738): a new identity, which founds again what you owned and is invited back elsewhere. -->
+          <p class="menu-facts" data-testid="account-lost-start-again">{{ S.account.noRecoveryKey }}</p>
         </details>
         <!-- Being you from another device: the usual way is the welcome's (0386); here only where this device has no
              identity yet (0484): one that has is Add a device…'s other end, and moves its identity by Move your identity…. -->

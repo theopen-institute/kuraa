@@ -523,7 +523,7 @@ export class HubApi extends HostApi {
    * repository is made one only with `init`; without, the answer is what to ask first. A copy of another device's
    * workspace (0696) is opened only `as` the person chose; without, the answer says what it is.
    */
-  async openFolder(path: string, init = false, as?: 'device' | 'own'): Promise<{ workspace: HubWorkspace } | { notRepository: NotRepository } | { copied: CopiedFolder }> {
+  async openFolder(path: string, init = false, as?: 'device' | 'own' | 'found'): Promise<{ workspace: HubWorkspace } | { notRepository: NotRepository } | { copied: CopiedFolder }> {
     try {
       return await this.json<{ workspace: HubWorkspace }>('/hub/api/workspaces/open', { method: 'POST', body: JSON.stringify({ path, init, ...(as ? { as } : {}) }) });
     } catch (e) {

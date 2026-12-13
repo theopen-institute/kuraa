@@ -140,7 +140,7 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
       if ('copied' in answer) {
         // A copy of another device's workspace (0696): never opened as that device; as this computer's, once asked.
         const c: CopiedFolder = answer.copied;
-        const as = c.kind === 'yours' ? 'device' : 'own';
+        let as: 'device' | 'own' | 'found' = c.kind === 'yours' ? 'device' : 'own';
         const ask = c.kind === 'yours'
           ? S.openFolder.copyYours(c.name, c.device)
           : c.kind === 'theirs'
@@ -148,7 +148,12 @@ export function useWorkspaceActions(ctx: WorkspaceActionsContext) {
             : c.kind === 'duplicate'
               ? S.openFolder.copyDuplicate(c.name, c.of)
               : S.openFolder.copyListed(c.name, c.listedAs);
-        if (!(await askConfirm(ask, as === 'device' ? S.openFolder.asYours : S.openFolder.asOwn))) return;
+        if (c.kind === 'theirs') {
+          // Someone else's (0738): founded again with you its owner (its owner's new identity, say), or your own.
+          const chose = await askChoice(ask, S.openFolder.asFound, S.openFolder.asOwn);
+          if (!chose) return;
+          as = chose === 'ok' ? 'found' : 'own';
+        } else if (!(await askConfirm(ask, as === 'device' ? S.openFolder.asYours : S.openFolder.asOwn))) return;
         answer = await hubApi.value.openFolder(c.path, false, as);
         if (!('workspace' in answer)) return;
       }

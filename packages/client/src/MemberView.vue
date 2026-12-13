@@ -169,6 +169,36 @@ async function takePlace() {
   if (!error.value && left) note.value = S.people.takesPlaceLeft(left);
 }
 
+/**
+ * Invited back in their place (0738): a link for one person, made by you, an admin who may give this place (never the
+ * owner's: founded again instead), whose holder takes it as their join counts. Shown once made, to copy.
+ */
+const mayInviteBack = computed(() => {
+  const x = i.value;
+  if (!x || m.value?.kind !== 'person' || m.value.p.you || !isAdmin(x) || !x.canInvite || x.removed) return false;
+  const p = m.value.p;
+  return p.role !== 'owner' && (p.role === 'member' || !!x.people?.assignsAdmins);
+});
+const backLink = ref<string | null>(null);
+async function inviteBack() {
+  if (m.value?.kind !== 'person') return;
+  const p = m.value.p;
+  if (!(await askConfirm(S.people.inviteBackAsk(nameOf(p)), S.people.inviteBackButton.replace(/…$/, '')))) return;
+  note.value = null;
+  await act(async () => {
+    backLink.value = (await props.api.createLink({ hours: 24 * 7, once: true, place: p.id })).link;
+  });
+}
+async function copyBack() {
+  try {
+    await navigator.clipboard.writeText(backLink.value ?? '');
+    note.value = S.common.copied;
+  } catch {
+    // No clipboard here: select the text, to copy by hand.
+    (document.querySelector('[data-testid=member-invite-back-link]') as HTMLTextAreaElement | null)?.select();
+  }
+}
+
 async function rename(current: string) {
   const name = (await askText(S.devices.renameAsk, current, S.common.rename))?.trim();
   if (name && name !== current) await act(() => props.api.renameDevice(name));
@@ -256,6 +286,17 @@ async function rename(current: string) {
         </div>
       </div>
 
+      <!-- Someone here who lost their identity (0738): invited back in their place, by a link whose holder takes it. -->
+      <details v-if="m.kind === 'person' && mayInviteBack" class="member-place" data-testid="member-invite-back" :open="!!backLink">
+        <summary class="menu-subhead">{{ S.people.inviteBack }}</summary>
+        <p class="menu-facts">{{ S.people.inviteBackAbout(nameOf(m.p)) }}</p>
+        <template v-if="backLink">
+          <textarea class="member-place-link" readonly rows="3" spellcheck="false" :value="backLink" data-testid="member-invite-back-link" @focus="($event.target as HTMLTextAreaElement).select()" />
+          <div class="menu-actions"><button type="button" data-testid="member-invite-back-copy" @click="copyBack">{{ S.common.copy }}</button></div>
+        </template>
+        <div v-else class="menu-actions"><button type="button" :disabled="busy" data-testid="member-invite-back-make" @click="inviteBack">{{ S.people.inviteBackButton }}</button></div>
+      </details>
+
       <!-- Your own new identity, if you lost one (0689): say whom you were, for an admin to give you that place. -->
       <details v-if="claimsOf.length" class="member-place" data-testid="member-claim" :open="m.kind === 'person' && !!m.p.claims">
         <summary class="menu-subhead">{{ S.people.claimSummary }}</summary>
@@ -297,6 +338,7 @@ async function rename(current: string) {
 .member-view .menu-devices button.lost { color: var(--warn); }
 .member-place { display: grid; gap: var(--sp-4); justify-items: start; padding-top: var(--sp-10); border-top: 1px solid var(--border); }
 .member-place-row { display: flex; gap: var(--sp-8); align-items: center; }
+.member-place-link { width: 100%; font: inherit; font-size: var(--fs-12); resize: none; word-break: break-all; }
 .member-remove { display: grid; gap: var(--sp-4); justify-items: start; padding-top: var(--sp-10); border-top: 1px solid var(--border); }
 .member-remove button.danger { color: var(--warn); }
 .member-remove .member-block { margin-top: 8px; }

@@ -13,7 +13,7 @@ import { HttpError, NotAllowed } from '../errors.js';
 import { ANOTHER_COPY_HERE } from './identity.js';
 import { foundedMessage, sign, type MemberRecord } from './records.js';
 import type { KeyPair } from '../keys.js';
-import { carryOverSpaces, claim, claimed, continuing, recognise, spacesToCarry, type ContinuityWork, type Recognised } from './continuity.js';
+import { carryOverSpaces, claim, claimed, continuing, mayGivePlace, recognise, spacesToCarry, type ContinuityWork, type Recognised } from './continuity.js';
 import { foundedRecords, founding, genesisOf, mayFoundAgain, placesToGive, type Founding } from './foundAgain.js';
 
 /** How long after someone changed their name People says what it was (0292): a month. */
@@ -112,14 +112,20 @@ export class Members {
    * first device it lets in uses it up) or anyone with it, until it expires
    * (`hours`; null: never) or is revoked.
    */
-  async inviteLink(o: { hours: number | null; once: boolean; role?: JoinRole; group?: string; changes?: boolean }): Promise<string> {
+  async inviteLink(o: { hours: number | null; once: boolean; role?: JoinRole; group?: string; changes?: boolean; place?: string }): Promise<string> {
     // With the ways in besides the DHT this device knows: relays named, servers that take TCP (0053).
     // Putting its holder in a group, signed by this person (0066): the workspace, as a member, unless it says otherwise.
     const person = await this.node.me();
+    // Invited back in the place of someone who lost their identity (0738): yours to give, now; given as their join counts.
+    if (o.place) {
+      const { policy, me } = await this.node.policy();
+      const why = mayGivePlace(policy, await this.node.identity.policyEntries(), me, o.place);
+      if (why) throw new NotAllowed(why);
+    }
     const group = o.group ?? (person && o.role !== 'server' ? await this.changersFor(o.role === 'admin', o.changes ?? true) : undefined);
-    const grant = person ? { key: await this.node.signingKeyNow(), group, role: o.role } : undefined;
-    // A link for a server (0099) lets one in.
-    const link = await this.node.identity.createLink(o.hours, o.role === 'server' || o.once, await this.node.linkHints(), grant);
+    const grant = person ? { key: await this.node.signingKeyNow(), group, role: o.role, ...(o.place ? { place: o.place } : {}) } : undefined;
+    // A link for a server (0099), or to invite someone back in a place (0738), lets one in.
+    const link = await this.node.identity.createLink(o.hours, o.role === 'server' || o.once || !!o.place, await this.node.linkHints(), grant);
     // On record, so every member announces its topic while it lets people in (0050).
     await this.node.membersChanged();
     return link;
@@ -456,6 +462,34 @@ export class Members {
     } catch (e) {
       throw e instanceof NotAllowed ? e : new NotAllowed((e as Error).message);
     }
+  }
+
+  /** Giving places by links (givePlacesByLinks), one run at a time. */
+  private givingByLinks: Promise<void> | null = null;
+
+  /**
+   * The places this device's links invited people back in (0738) given, as their joins count: whoever joined by one takes
+   * the place of the one it names (recognise, 0686). Each once; a place no longer this person's to give let go of.
+   */
+  givePlacesByLinks(): Promise<void> {
+    return (this.givingByLinks ??= (async () => {
+      try {
+        const id = this.node.identity;
+        for (const l of (await id.links()).filter((x) => x.place)) {
+          const { policy, me } = await this.node.policy();
+          const next = policy.usedBy.get(l.id);
+          if (mayGivePlace(policy, await id.policyEntries(), me, l.place!)) {
+            await id.placeDone(l.id);
+            continue;
+          }
+          if (!next) continue;
+          await this.recognise(l.place!, next).catch((e: Error) => this.node.log(`peers: could not give a place by its link: ${e.message}`));
+          await id.placeDone(l.id);
+        }
+      } finally {
+        this.givingByLinks = null;
+      }
+    })());
   }
 
   /** Say this person is someone here who lost their identity (0689): an admin sees it, and gives them that place. */

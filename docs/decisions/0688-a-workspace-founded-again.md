@@ -4,6 +4,10 @@ area: people
 ---
 # 0688 · A workspace founded again
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0738](0738-a-lost-identity-succeeded.md).
+<!-- /made -->
+
 > Follows [0686](0686-a-new-identity-takes-a-lost-ones-place.md) (a new identity takes a lost one's place, for people
 > other than the owner). Builds on [0138](0138-a-blocked-computer-starts-afresh.md) (a copy starts afresh) and
 > [0070](0070-an-owner.md) (the owner).

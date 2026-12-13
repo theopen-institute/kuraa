@@ -2296,7 +2296,7 @@ export class Hub {
     this.mayOwn();
     this.mayAdd();
     if (typeof path !== 'string' || !isAbsolute(path)) throw new HttpError(400, 'Choose a folder on this computer');
-    if (as !== undefined && as !== 'device' && as !== 'own') throw new HttpError(400, 'Open a copy as a device of yours (device) or as a workspace of your own (own)');
+    if (as !== undefined && as !== 'device' && as !== 'own' && as !== 'found') throw new HttpError(400, 'Open a copy as a device of yours (device), as a workspace of your own (own), or founded again (found)');
     let isDir = false;
     try {
       isDir = (await lstat(path)).isDirectory();
@@ -2312,7 +2312,15 @@ export class Hub {
       if (followed) return followed;
       await this.copyMadeOurs(info.repoRoot, as);
     }
-    return this.addFolder(info.repoRoot ?? info.dir, !info.repoRoot);
+    const added = await this.addFolder(info.repoRoot ?? info.dir, !info.repoRoot);
+    // Founded again at once (0738): the owner's new identity, from a copy of a workspace it is not in.
+    if (as === 'found') {
+      const host = this.hosts.get(added.id)?.host;
+      if (!host) throw new HttpError(409, 'The copy opened, but could not be founded again: use Found again… in its settings');
+      await host.foundAgain();
+      return this.list().find((w) => w.id === added.id)!;
+    }
+    return added;
   }
 
   /**
@@ -2382,8 +2390,10 @@ export class Hub {
     if (!copied) return;
     if (!as) throw Object.assign(new HttpError(409, `${dir} is a copy of another device’s workspace`), { copied: { ...copied, path: dir } });
     if (as === 'device' && copied.kind !== 'yours') throw new HttpError(409, 'Only a copy of a workspace you are in, and not on your list already, opens as a device of yours');
-    await makeCopyOurs(dir, as);
-    this.log(`${dir}: a copy of another device's workspace, opened as ${as === 'device' ? 'a device of yours anew' : 'a workspace of your own'}`);
+    if (as === 'found' && copied.kind !== 'theirs') throw new HttpError(409, 'Only a copy of a workspace you are not in, and not on your list already, is founded again as it opens');
+    // Founded again (0738): this device's copy of it first, as a device anew; its workspace kept, to be founded again.
+    await makeCopyOurs(dir, as === 'found' ? 'device' : as);
+    this.log(`${dir}: a copy of another device's workspace, opened as ${as === 'device' ? 'a device of yours anew' : as === 'found' ? 'this device’s copy, to be founded again' : 'a workspace of your own'}`);
   }
 
   /**

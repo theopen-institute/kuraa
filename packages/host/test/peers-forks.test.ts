@@ -1,7 +1,7 @@
 // Equal members, and forks (0038), and someone who lost their identity (0686; peers-setup.ts, 0684).
 import { describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -11,6 +11,7 @@ import { type HeadlessClient } from '@kuraa-writer/session-prosemirror/testing';
 import { commitSigner } from '../src/signing.js';
 import { revokeKeyMessage } from '../src/peers/records.js';
 import { placesToGive } from '../src/peers/foundAgain.js';
+import { makeCopyOurs } from '../src/copiedFolder.js';
 import { createPerson, identityKeyOf, type Person } from '../src/peers/person.js';
 import { startHost, type RunningHost } from './kuraa-host.js';
 import { ANOTHER_COPY_HERE } from '../src/peers/peers.js';
@@ -99,6 +100,59 @@ describe('a workspace founded again (0688, 0689)', () => {
     const entries = await c.host.peers!.node.identity.policyEntries();
     const ops = placesToGive(now, entries, cy, { owner: ada, roles: [['workspace', cy, 'admin'], ['workspace', bo, 'admin'], ['newgroup', bo, 'member']] });
     expect(ops).toEqual([{ t: 'grant', group: 'newgroup', who: bo, role: 'member' }]);
+  }, 120_000);
+
+  it('the owner’s new identity, not in it, founds it again from a copy; a member goes on there by its link, their place given back (0738)', async () => {
+    const { a, b, dirA } = await pair();
+    const bo = (await b.host.peers!.node.me())!.id;
+    await a.host.peers!.setRole(bo, 'admin');
+    await until(async () => (await b.host.peers!.node.policy()).policy.role(bo) === 'admin', 15_000, 'Bo an admin');
+    // Ada lost her identity: her copy, opened where her new one signs in, as Open a folder… makes it this device's.
+    await a.close();
+    const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-n-'));
+    dirs.push(parent);
+    const dirN = join(parent, 'notes');
+    cpSync(dirA, dirN, { recursive: true });
+    await makeCopyOurs(dirN, 'device');
+    const n = await start(dirN, { person: await personFor(dirN, 'Ada') });
+    const adaNew = (await n.host.peers!.node.me())!.id;
+    await n.host.foundAgain();
+    const founded = (await n.host.peers!.node.policy()).policy;
+    expect(founded.owner).toBe(adaNew);
+    expect(founded.role(bo)).toBeNull();
+    // Bo chooses to go on there, by its link: Bo's place given back.
+    await b.host.goOnIn(await n.host.peers!.inviteLink({ hours: 24, once: false }));
+    await until(async () => {
+      const p = (await b.host.peers!.node.policy()).policy;
+      return p.owner === adaNew && p.role(bo) === 'admin';
+    }, 30_000, 'Bo’s place given back under the new owner');
+    expect(git(b.host.dir, 'config', 'kuraa.genesis')).toBe(git(dirN, 'config', 'kuraa.genesis'));
+  }, 120_000);
+
+  it('an admin invites someone who lost their identity back in their place: whoever joins by the link takes it, the old one out (0738)', async () => {
+    const { a, b } = await pair();
+    const ada = (await a.host.peers!.node.me())!.id;
+    const bo = (await b.host.peers!.node.me())!.id;
+    await a.host.peers!.setGroupRole('field', bo, 'member');
+    await until(async () => (await b.host.peers!.node.policy()).policy.role(bo, 'field') === 'member', 15_000, 'Bo in field');
+    // Never the owner's place (founded again instead), nor anyone's not in it.
+    await expect(a.host.peers!.inviteLink({ hours: 24, once: false, place: ada })).rejects.toThrow('owner');
+    const link = await a.host.peers!.inviteLink({ hours: 24, once: false, place: bo });
+    expect(decodeLink(link).once).toBe(true);
+    // Bo's new identity joins by it, on a computer of theirs.
+    const parent = mkdtempSync(join(tmpdir(), 'kuraa-peer-c-'));
+    dirs.push(parent);
+    const dirC = join(parent, 'notes');
+    await joinWorkspace({ dir: dirC, invitation: link, name: 'bee-again', bootstrap: testnet.bootstrap as never, timeoutMs: 20_000 * SLOW });
+    const c = await start(dirC);
+    const boNew = (await c.host.peers!.node.me())!.id;
+    await until(async () => {
+      const p = (await a.host.peers!.node.policy()).policy;
+      return p.role(boNew) === 'member' && p.role(boNew, 'field') === 'member' && p.role(bo) === null;
+    }, 30_000, 'Bo’s new identity in Bo’s place, the old one out');
+    // Given once: the link's place let go of.
+    await until(async () => !(await a.host.peers!.node.identity.links()).some((l) => l.place), 15_000, 'the link’s place let go of');
+    await until(async () => (await a.host.peers!.people()).people.find((p) => p.id === boNew)?.continues?.id === bo, 15_000, 'shown as continuing Bo');
   }, 120_000);
 });
 

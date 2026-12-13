@@ -143,7 +143,7 @@ export interface PersonInfo {
     movedWithout?: number;
     /** From before its log named a backup key (0702, 3d): renewed once, by recovering it with the recovery key; not once declined (0736). */
     renew?: boolean;
-    /** With `renew`: the workspaces you own with no one else in them, by name (0736), where a lost identity's place could not be given back. */
+    /** With `renew`: the workspaces you own with no one else in them, by name (0736), which a lost identity's successor founds again (0738). */
     ownedAlone?: string[];
   } | null;
   /**

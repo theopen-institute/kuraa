@@ -55,10 +55,16 @@ export function everAdmin(policy: Policy, entries: Map<string, PolicyEntry>, per
 
 /** Why `me` may not recognise `next` as `lost`; null where they may. */
 export function mayRecognise(policy: Policy, entries: Map<string, PolicyEntry>, me: string | null, lost: string, next: string): string | null {
-  if (!policy.founded) return 'This workspace has no policy yet';
-  if (!me || !policy.isAdmin(me)) return 'Only an admin of this workspace can recognise someone';
+  if (!policy.founded || !me || !policy.isAdmin(me)) return mayGivePlace(policy, entries, me, lost);
   if (lost === next) return 'Choose someone else: they cannot take their own place';
   if (!policy.role(next)) return 'Whoever takes the place must be in the workspace: invite them first';
+  return mayGivePlace(policy, entries, me, lost);
+}
+
+/** Why `me` may not give `lost`'s place to someone (0686), whoever they are (0738: a link to invite them back by); null where they may. */
+export function mayGivePlace(policy: Policy, entries: Map<string, PolicyEntry>, me: string | null, lost: string): string | null {
+  if (!policy.founded) return 'This workspace has no policy yet';
+  if (!me || !policy.isAdmin(me)) return 'Only an admin of this workspace can recognise someone';
   if (!policy.role(lost)) return 'Whoever lost their identity is no longer in the workspace';
   if (policy.isOwner(lost)) return 'The owner’s place is not given this way: a new identity founds the workspace again';
   if (lost === me) return 'You cannot give your own place to someone else here';

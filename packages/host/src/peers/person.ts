@@ -1032,7 +1032,7 @@ export interface PersonInfo {
    * `movedWithout`: when a move of the identity from this device's key, which this device never made, was seen (0702,
    * M6): its key kept, until the person stops the move (holder.ts, stopMove) or recovers the identity.
    * `renew`: from before its log named a backup key (0702, 3d), and not declined (0736); `ownedAlone`, with it, the
-   * workspaces it owns with no one else in them, where a lost identity's place could not be given back (0686, 0688).
+   * workspaces it owns with no one else in them, which a lost identity's successor founds again (0738).
    */
   identity: { name: string; id: string; key: string; recovery: 'here' | 'saved' | 'missing'; keyHere: IdentityHome | null; nameToSay?: true; movedWithout?: number; renew?: true; ownedAlone?: string[] } | null;
   /**

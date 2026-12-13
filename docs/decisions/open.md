@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-240 not decided and 360 left for later, in 269 records.
+242 not decided and 360 left for later, in 270 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -18,7 +18,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 62
 - [Identity, keys and permissions](#identity-keys-and-permissions): 36
-- [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
+- [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 28
 - [How Kuraa is made](#how-kuraa-is-made): 30
@@ -1622,6 +1622,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0710-work-on-your-server-runs-to-its-end.md#later)):
 
 - An ask from a device of yours opening the seat (0073's item 7, its other half), with sealing.
+
+### [0726](0726-workspaces-opened-in-turn.md) Workspaces opened in turn, the one asked for first
+
+*Not decided* ([Not decided](0726-workspaces-opened-in-turn.md#not-decided)):
+
+- Whether a workspace is served before it starts syncing with its devices (the 1.1 s), which a document opened meanwhile would then join live editing without: to measure on the phone with the steps' times first.
+- Two workspaces on the owner's iPhone began settling in a new base and stopped for good, again and again every second or two (`peers: settling begun again … stopped for good`), work that never ends while the app runs:…
 
 ## Components and the core
 

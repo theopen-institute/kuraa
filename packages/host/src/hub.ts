@@ -102,6 +102,7 @@ import { isNewerData, markDataFormat, NewerData, unknownDataFormat } from './new
 import { heardNewerData } from './peers/versions.js';
 import { hubRequest, type HubOwn } from './hub-routes.js';
 import { startLibgitThread } from './repositoryThreaded.js';
+import { openInTurn, type Turns } from './openInTurn.js';
 
 /** Where new workspaces go unless the settings or --workspaces say: in the home folder, which no cloud service keeps (0103). */
 export const defaultWorkspacesFolder = (): string => join(homedir(), 'Kuraa Workspaces');
@@ -541,6 +542,8 @@ export class Hub {
   private youNewer = false;
   /** Workspaces opening, by id: what is asked of one waits for it (0103). */
   private readonly opening = new Map<string, Promise<void>>();
+  /** Those opened as it started, each waiting for its turn (0726): one asked for is given it at once. */
+  private turns: Turns | null = null;
   /** The cloud storage service keeping each workspace's folder, by id, where one does (0103). */
   private readonly clouds = new Map<string, string>();
   private server: Server | null = null;
@@ -607,7 +610,8 @@ export class Hub {
     });
     this.passing = new HubPass({
       o, token: this.token, gate: this.gate, renderPage: this.renderPage, hosts: this.hosts, errors: this.errors,
-      entries: () => this.entries, openingWait: (id) => this.openingWait(id), closing: () => this.closing,
+      // A request for one still waiting for its turn to open gives it its turn (0726).
+      entries: () => this.entries, openingWait: (id) => (this.turns?.now(id), this.openingWait(id)), closing: () => this.closing,
     });
     this.person = new HubPerson({
       o, personFile: this.personFile, keys: this.keys, hosts: this.hosts, you: () => this.you, settingsKeys: () => this.settingsKeys, servers: () => this.servers,
@@ -846,11 +850,12 @@ export class Hub {
     } else {
       await mkdir(this.root, { recursive: true });
       this.entries = await this.readRegistry();
-      // Each workspace opens on its own (a host, git, perhaps the peer network): all at once, and the hub
-      // answers meanwhile (0103), so one slow to open keeps no one from the others. A server's part opens its own
-      // (0099: a few at a time, after putting right what a stop left), and the hub answers meanwhile too.
+      // Each workspace opens on its own (a host, git, perhaps the peer network), and the hub answers meanwhile (0103).
+      // In turn (0726): each once the one before has opened, or half a second after it began, and one the page asks for
+      // at once, so the one on screen does not wait for all the others, nor a slow one hold the others up. A server's part
+      // opens its own (0099: a few at a time, after putting right what a stop left), and the hub answers meanwhile too.
       if (this.o.server) await this.o.server.start();
-      else this.entries.map((e) => this.open(e));
+      else this.turns = openInTurn(this.entries, (e, turn) => this.open(e, false, undefined, turn));
     }
     if (!this.o.server) void this.services.forgetOldSearch().catch((e: Error) => this.log(`the system's search, as the hub kept it: ${e.message}`));
     this.services.startWake();
@@ -1229,9 +1234,10 @@ export class Hub {
    * Start a workspace's host. A workspace that cannot open is listed with why.
    * `joined`: the node that just joined it, still connected, for its host to go on with.
    */
-  private open(e: Entry, init = false, joined?: PeerNode): Promise<void> {
+  private open(e: Entry, init = false, joined?: PeerNode, turn?: Promise<void>): Promise<void> {
     const opening: Promise<void> = Promise.all([
-      this.openNow(e, init, joined),
+      // As the hub starts, once its turn comes (0726).
+      turn ? turn.then(() => this.openNow(e, init, joined)) : this.openNow(e, init, joined),
       // Whether a cloud service keeps its folder: known by the time it has opened.
       cloudService(e.dir).then((s) => void (s ? this.clouds.set(e.id, s) : this.clouds.delete(e.id))),
     ]).then(() => undefined).finally(() => {
@@ -2820,7 +2826,9 @@ export class Hub {
     // host from now on (openNow), so none is left open once the others are closed.
     await Promise.allSettled([...this.underWay]);
     await this.serial(async () => undefined);
-    // A workspace still opening is let finish, and closed with the others; your identity being named, too.
+    // A workspace still opening is let finish, and closed with the others (those waiting for their turn given it: 0726,
+    // where openNow stops each at once); your identity being named, too.
+    this.turns?.all();
     await this.opened();
     await this.person.naming;
     const saves: Promise<void>[] = [];

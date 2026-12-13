@@ -54,6 +54,7 @@ import { Welcomes } from './welcomes.js';
 import { Hearing } from './hearing.js';
 import { Inbox } from './inbox.js';
 import { SpaceKeyring } from './spaceKeyring.js';
+import { SealedPacks } from './sealedPacks.js';
 import { boxKeys } from '../boxKey.js';
 import { whose } from './whose.js';
 import { stepTimer, type StepTimer } from '../slowSteps.js';
@@ -264,6 +265,8 @@ export class PeerNode {
   private readonly inbox: Inbox;
   /** Space keys (0073, step 2): made before sealing, passed among readers' devices (spaceKeyring.ts). */
   readonly spaceKeys: SpaceKeyring;
+  /** Sealed pack logs between readers (0073, step 3a): sealedPacks.ts. */
+  readonly sealedPacks: SealedPacks;
   /** Devices met that speak another protocol (PROTOCOL), and which: they do not sync until updated (hearing.ts). */
   get versions(): Map<string, number> {
     return this.hearing.versions;
@@ -411,6 +414,10 @@ export class PeerNode {
       letGo: (link) => this.letGo(link),
       secretChanged: () => this.secretChanged(),
       lost: (r) => this.events.lost?.(r),
+      readersChanged: () => {
+        this.spaceKeys.sayAll();
+        this.sealedPacks.sayAll();
+      },
       keyEvents: async () => {
         if (await this.self.followLog()) void this.membersChanged().catch(() => undefined);
       },
@@ -628,7 +635,10 @@ export class PeerNode {
       tellPresence: () => this.reaching.tellPresence(),
       sayAlso: (link) => this.sayAlso(link),
       refsMissed: (link) => void this.refsMissed(link).catch((e: Error) => this.logUnlessClosing(e)),
-      sayKeys: (link) => void this.spaceKeys.say(link).catch((e: Error) => this.logUnlessClosing(e)),
+      sayKeys: (link) => {
+        void this.spaceKeys.say(link).catch((e: Error) => this.logUnlessClosing(e));
+        void this.sealedPacks.say(link).catch((e: Error) => this.logUnlessClosing(e));
+      },
       log: (m) => this.o.log(m),
       logUnlessClosing: (e) => this.logUnlessClosing(e),
     });
@@ -640,11 +650,25 @@ export class PeerNode {
       links: () => this.links.values(),
       signingKeyNow: () => this.signingKeyNow(),
       box: () => boxKeys(this.o.keys.file),
+      changed: () => this.sealedPacks.retry(),
+      log: (m) => this.o.log(m),
+    });
+    this.sealedPacks = new SealedPacks({
+      stateDir: () => this.o.stateDir,
+      workspace: () => this.ws.id,
+      git: () => this.o.git,
+      identity: this.identity,
+      keyring: this.spaceKeys,
+      personOfDevice: (device) => this.access.personOfDevice(device),
+      links: () => [...this.links.values()].filter((l) => l.accepted && !l.closed),
+      signingKeyNow: () => this.signingKeyNow(),
+      closing: () => this.closing,
       log: (m) => this.o.log(m),
     });
     // Each message another device says, handed to what takes it, and what it reaches of this node.
     this.inbox = new Inbox({
       spaceKeys: this.spaceKeys,
+      sealedPacks: this.sealedPacks,
       identity: this.identity,
       hearing: this.hearing,
       welcomes: this.welcomes,
@@ -1459,6 +1483,7 @@ export class PeerNode {
     this.keepBase();
     // Who reads a space may have changed: what this device holds of each said again to those who read it now.
     this.spaceKeys.sayAll();
+    this.sealedPacks.sayAll();
     return this.gossiping.membersChanged(except);
   }
 
@@ -1507,6 +1532,8 @@ export class PeerNode {
   async broadcastRefs(heads: Record<string, string>, data: Record<string, string>): Promise<void> {
     // The spaces read once, and each device told those its person may read (0071: not once for each device).
     const listed = await this.o.git.refs(SPACES);
+    // Each space's moves sealed in this device's pack log of it, where its person reads it (0073, step 3a).
+    void this.sealedPacks.spacesMoved().catch((e: Error) => this.logUnlessClosing(e));
     for (const link of this.links.values()) {
       if (this.removedKeys.has(link.key)) continue;
       // Held back (0670): told once another device shows it in still (confirmHeld).
@@ -1575,6 +1602,7 @@ export class PeerNode {
     this.transfer.close();
     this.connections.close();
     await this.keeping.close().catch((e: Error) => this.o.log(`peers: the workspace's base: ${e.message}`));
+    await this.sealedPacks.close().catch((e: Error) => this.o.log(`peers: pack logs: ${e.message}`));
     if (this.key) this.tunnels.unregister();
     await this.local?.close();
     await this.hintsStore.flush();

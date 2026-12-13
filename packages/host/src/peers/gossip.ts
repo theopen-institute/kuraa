@@ -124,6 +124,8 @@ export interface GossipContext {
   keyEvents(): Promise<void>;
   /** A key revoked as lost or stolen (0454), as the record says: the secret made anew where a device signs with it. */
   lost(r: MemberRecord): void;
+  /** Records taken: who reads a space may have changed (0073: space keys and sealed pack logs said again). */
+  readersChanged(): void;
   refresh(): Promise<void>;
   retopic(): Promise<void>;
   heads(): Promise<Record<string, string>>;
@@ -311,6 +313,7 @@ export class Gossip {
     if (taken.some((r) => r.kind === 'secret' || r.kind === 'rekey')) await this.ctx.secretChanged();
     for (const r of taken) if (r.kind === 'revoke-key' && r.lost) this.ctx.lost(r);
     if (taken.some((r) => r.kind === 'key-event')) await this.ctx.keyEvents().catch((e: Error) => this.ctx.log(`peers: your identity’s log: ${e.message}`));
+    this.ctx.readersChanged();
     await this.membersChanged(link);
   }
 

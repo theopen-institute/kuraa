@@ -37,6 +37,8 @@ export interface KeyringContext {
   signingKeyNow(): Promise<KeyPair>;
   /** This device's box key (boxKey.ts). */
   box(): Promise<BoxPair>;
+  /** Records came or were made here: what waited for a key may open now (sealedPacks.ts). */
+  changed?(): void;
   log(m: string): void;
 }
 
@@ -83,6 +85,7 @@ export class SpaceKeyring {
     if (!added.length) return [];
     for (const r of added) held.set(spaceKeyRecordKey(r), r);
     await writePrivate(this.file, JSON.stringify({ records: [...held.values()] }));
+    this.ctx.changed?.();
     return added;
   }
 
@@ -200,12 +203,18 @@ export class SpaceKeyring {
     });
   }
 
-  /** The spaces a device's person reads, of those this device holds keys of. */
+  /**
+   * The spaces a device's person reads that this device holds keys of, or that this device's person reads too (holding
+   * none yet: so that a device that has just learned of a space asks for what the other holds of it).
+   */
   private async sharedWith(device: string, r: Readers): Promise<Set<string>> {
     const person = this.ctx.personOfDevice(device);
     const out = new Set<string>();
     if (!person) return out;
-    for (const x of await this.records()) if (!out.has(x.space) && r.policy.audienceReaders(x.space).has(person)) out.add(x.space);
+    const me = r.personOfKey.get((await this.ctx.signingKeyNow()).publicKey.toString('hex'));
+    const both = (space: string) => r.policy.audienceReaders(space).has(person);
+    for (const x of await this.records()) if (!out.has(x.space) && both(x.space)) out.add(x.space);
+    if (me) for (const space of r.policy.spaces.keys()) if (!out.has(space) && both(space) && r.policy.audienceReaders(space).has(me)) out.add(space);
     return out;
   }
 

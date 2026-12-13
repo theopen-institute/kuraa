@@ -196,6 +196,8 @@ export interface NodeEvents {
   shown?(link: PeerLink): void;
   /** A pack from a device's sealed pack log was taken in, moving its refs of a space (0073 step 3b). */
   sealed?(by: string, space: string): void;
+  /** This device is a server of a sealed workspace: it reads no space, and lets go of those it held (0073, step 4). */
+  carrying?(): void;
 }
 
 export class PeerNode {
@@ -676,6 +678,10 @@ export class PeerNode {
       closing: () => this.closing,
       log: (m) => this.o.log(m),
       taken: (by, space) => this.events.sealed?.(by, space),
+      // A server of a sealed workspace carries its readers' logs (0073, step 4).
+      carrier: () => !!this.access.policy?.sealed && this.access.isServerDevice(this.myKey),
+      isCarrier: (device) => !!this.access.policy?.sealed && this.access.isServerDevice(device),
+      signingKeyOf: (device) => this.identity.signingKeyOf(device),
     });
     // Each message another device says, handed to what takes it, and what it reaches of this node.
     this.inbox = new Inbox({
@@ -1336,6 +1342,8 @@ export class PeerNode {
     await this.access.update().catch((e: Error) => this.o.log(`peers: could not read the workspace's policy: ${e.message}`));
     // Sealed since (0073, *Decided* 15): a device linked that does not know the marker let go.
     this.hearing.turnAwayOlder(this.links.values());
+    // A server of a sealed workspace (0073, step 4): a carrier, which lets go of every space it held.
+    if (this.access.policy?.sealed && this.access.isServerDevice(this.myKey)) this.events.carrying?.();
     // The members' keys of the week, as the members now are (0677).
     steps?.begin('reading the workspace’s policy: the keys of the week');
     if (this.ws) await this.weeklyKeys();

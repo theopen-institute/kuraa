@@ -178,6 +178,10 @@ declare module 'corestore' {
     update(opts?: { wait?: boolean }): Promise<boolean>;
     /** Whether the block (or each of `start`..`end`) is held here. */
     has(start: number, end?: number): Promise<boolean>;
+    /** The bytes of all its blocks, held here or not. */
+    readonly byteLength: number;
+    /** Its blocks `start`..`end` fetched from peers as they come (`end` -1: on as it grows), until destroyed. */
+    download(range: { start: number; end: number }): { destroy(): void };
     /** Blocks `start`..`end` (not including it) dropped from this store; the log's length and others' copies stay. */
     clear(start: number, end?: number): Promise<unknown>;
     on(event: 'append', listener: () => void): this;

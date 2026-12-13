@@ -4,7 +4,7 @@
 // changes nothing (what it signs is kept out everywhere); and is taken out by the owner.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -221,6 +221,56 @@ describe('a server in a workspace (0099)', () => {
     await start(dirC, cy, cyKey);
     await until(() => !!read(dirC, 'plan.md')?.includes('cake'), 30_000, 'Bo’s change on Cy’s device, from the server');
   });
+
+  it('in a sealed workspace, reads no space: lets go of those it held, and carries their readers’ sealed packs between readers never online at once (0073, step 4)', async () => {
+    const { a, dirS, s } = await withServer();
+    const bo = await person('Bo');
+    const boKey = crypto.keyPair();
+    const cy = await person('Cy');
+    const cyKey = crypto.keyPair();
+    const dirB = await join_(await a.host.peers!.inviteLink({ hours: 24, once: true }), bo, boKey, 'bee');
+    const dirC = await join_(await a.host.peers!.inviteLink({ hours: 24, once: true }), cy, cyKey, 'cee');
+    const b = await start(dirB, bo, boKey);
+    const c = await start(dirC, cy, cyKey);
+    await until(async () => (await b.host.peers!.people()).people.length === 3, 20_000, 'all three in, on Bo’s device');
+    // Bo's plan, for himself and Cy: before the workspace is sealed, the server holds it, as every space (0110).
+    expect((await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'plan.md', content: '# Plan\n\nOn Friday.\n' }) })).status).toBe(201);
+    expect((await api(b, '/api/audience', { method: 'POST', body: JSON.stringify({ path: 'plan.md', audience: [bo.id, cy.id] }) })).status).toBe(200);
+    await until(() => !!read(dirC, 'plan.md')?.includes('Friday'), 20_000, 'the plan on Cy’s device');
+    await until(() => !!read(dirS, 'plan.md')?.includes('Friday') && spacesIn(dirS) !== '', 20_000, 'the plan, in its space, on the server');
+    const space = /^refs\/spaces\/([0-9a-f]{32})\//.exec(spacesIn(dirS))![1]!;
+
+    // The owner seals the workspace: the server lets go of the space, its refs and its file.
+    expect((await api(a, '/api/workspace/seal', { method: 'POST' })).status).toBe(200);
+    await until(() => spacesIn(dirS) === '' && read(dirS, 'plan.md') === null, 30_000, 'the space let go of on the server');
+    expect(git(dirS, 'for-each-ref', 'refs/kuraa/peer-spaces/')).toBe('');
+
+    // Cy and the owner go away; Bo changes it: his sealed pack log of the space, kept whole on the server, unread.
+    await stop(c);
+    await stop(a);
+    writeFileSync(join(dirB, 'plan.md'), '# Plan\n\nOn Friday. Bo brings cake.\n');
+    await b.host.serial(() => b.host.commitPaths(['plan.md'], 'Cake'));
+    /** Bo's own log of the space, as his pack-logs.json says it. */
+    const bosLog = () => (JSON.parse(readFileSync(join(git(dirB, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs.json'), 'utf8')) as { mine: Record<string, { binding: { core: string }; refs: Record<string, string> }> }).mine[space]!;
+    const core = bosLog().binding.core;
+    await until(() => bosLog().refs.main === git(dirB, 'rev-parse', `refs/spaces/${space}/heads/main`), 20_000, 'Bo’s change in his pack log');
+    await until(async () => {
+      const mine = await b.host.peers!.node.sealedPacks.held(core);
+      const carried = await s.host.peers!.node.sealedPacks.carriedHeld(core);
+      return !!mine && !!carried && carried.length === mine.length && carried.held.length === mine.held.length;
+    }, 30_000, 'Bo’s pack log carried whole by the server');
+    expect(spacesIn(dirS)).toBe('');
+    expect(read(dirS, 'plan.md')).toBeNull();
+    // Nothing of it in the clear where the server keeps it.
+    const holds = (dir: string, needle: string): boolean => readdirSync(dir).some((n) => (statSync(join(dir, n)).isDirectory() ? holds(join(dir, n), needle) : readFileSync(join(dir, n)).includes(needle)));
+    expect(holds(join(git(dirS, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs'), 'Bo brings cake')).toBe(false);
+
+    // Bo goes away; Cy comes back, and has it from the server alone, which still holds no space.
+    await stop(b);
+    await start(dirC, cy, cyKey);
+    await until(() => !!read(dirC, 'plan.md')?.includes('cake'), 45_000, 'Bo’s change on Cy’s device, from the server’s sealed packs');
+    expect(spacesIn(dirS)).toBe('');
+  }, 150_000);
 
   it('with two servers, makes one history: between them only the lower key merges, so they never merge each other’s merges for ever (0112)', async () => {
     const { a, dirA, dirS } = await withServer();

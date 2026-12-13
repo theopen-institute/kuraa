@@ -18,6 +18,7 @@ import type { SyncHost } from './sync-host.js';
 import { onlyHere } from './onlyHere.js';
 import { PROTOCOL, type DataFrame, type PeerLink, type ServerHealth } from './link.js';
 import { PeerNode, type NodeEvents } from './node.js';
+import { PEER_SPACES } from './transfer.js';
 import { saidByPeer } from './said.js';
 import type { Settling } from './baseKeeper.js';
 import { kuraaVersion } from './versions.js';
@@ -301,6 +302,8 @@ export class Peers {
     },
     // A space as a device's sealed packs left it (0073 step 3b): brought in, as its fetched spaces are.
     sealed: (by, space) => void this.sync.bringSealed(by, space),
+    // A server of a sealed workspace (0073, step 4): every space it held let go of.
+    carrying: () => void this.dropSpaces(),
     // Records came (the policy work waits for may be among them): what waits is tried again now.
     members: () => {
       this.sync.retryNow();
@@ -686,6 +689,16 @@ export class Peers {
   }
 
   /** Seal the workspace (0073, *Decided* 15): the owner's word. */
+  /** Let go of every space held, as a carrier (0073, step 4): their refs, what was fetched of them, and their files. */
+  private async dropSpaces(): Promise<void> {
+    try {
+      const n = await this.host.serial(() => this.host.dropSpaces([PEER_SPACES]));
+      if (n) this.host.log(`peers: the workspace is sealed, so this server let go of the ${n === 1 ? 'space' : `${n} spaces`} it held: it carries their sealed packs now`);
+    } catch (e) {
+      this.host.log(`peers: could not let go of the spaces held here: ${(e as Error).message}`);
+    }
+  }
+
   async seal(): Promise<void> {
     await this.node.identity.seal(await this.node.signingKeyNow());
     await this.node.membersChanged();

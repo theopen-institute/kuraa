@@ -766,11 +766,12 @@ export class PeerNode {
     else if (ws && !this.o.joining) await this.self.ensureGenesis(false);
     // Links this device revoked, or made and expired, unlinked in the policy, where their grants could still let someone in.
     if (ws && !this.o.joining) await this.identity.unlinkStale(await this.signingKeyNow()).catch((e: Error) => this.o.log(`peers: could not unlink old invite links: ${e.message}`));
-    steps.begin('reading the workspace’s policy');
     // What the records say, applied, in case a record was kept and this device stopped before applying it.
+    steps.begin('reading the workspace’s policy: applying its records');
     await this.identity.reconcile();
+    steps.begin('reading the workspace’s policy: its records');
     this.gossiping.told(await this.identity.records());
-    await this.refresh();
+    await this.refresh(steps);
     // Out of the workspace already (removed, or its person taken out): it no longer syncs, so it looks for no one,
     // as when it takes the record of it (takeRecords). Every device would turn it away, for as long as it ran (0138).
     if (!joinAs && !this.o.joining && (await this.identity.removed()).includes(this.myKey)) {
@@ -1311,7 +1312,9 @@ export class PeerNode {
   }
 
   /** Read the removed devices again (after a change), and tell git which keys sign for which devices. */
-  async refresh(): Promise<void> {
+  async refresh(steps?: StepTimer): Promise<void> {
+    // Its parts timed where it is a part of starting (0726: a phone's start, 0.4–0.95 s in this, said by part).
+    steps?.begin('reading the workspace’s policy: who is out');
     this.removedKeys = new Set(await this.identity.removed());
     // Out only by their own person's revocation (0433): Hyperswarm may connect to them again, which it banned while
     // its firewall refused them, so a device that signs with a new key now can show it.
@@ -1328,9 +1331,12 @@ export class PeerNode {
       delete this.hints.servers[k];
     }
     if (pruned) this.hintsStore.save();
+    steps?.begin('reading the workspace’s policy: what each may do');
     await this.access.update().catch((e: Error) => this.o.log(`peers: could not read the workspace's policy: ${e.message}`));
     // The members' keys of the week, as the members now are (0677).
+    steps?.begin('reading the workspace’s policy: the keys of the week');
     if (this.ws) await this.weeklyKeys();
+    steps?.begin('reading the workspace’s policy: who signs commits');
     // The keys commits here are signed with, named by their person (or device), as git checks them.
     const signers: { name: string; key: string }[] = [];
     for (const d of [{ key: this.myKey, name: this.name }, ...(await this.identity.members())]) {

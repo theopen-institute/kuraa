@@ -142,6 +142,16 @@ describe('the devices offered from (0464)', () => {
     expect(offered(key, readWorkspaces(apply(text, change, 30 * DAY + 1)), new Set())[0]!.on).toEqual(['Mateo’s Mac']);
   });
 
+  it('never takes this computer’s own holder off for a key some workspace here counts cut: it stays, written once', () => {
+    const text = store(30 * DAY, 30 * DAY);
+    const mine = [held({ device: 'Mateo’s Mac', signer: MAC_SIGNS })];
+    // The Mac's own key counted cut (by a workspace it is out of): its holder neither taken off nor written again, so
+    // nothing is written at all, where before it was taken off and put back by turns, without end.
+    expect(noting(key, readWorkspaces(text), mine, { now: 30 * DAY, cut: new Set([MAC_SIGNS]) })).toBeNull();
+    // Another computer's holder under a key cut is still taken off.
+    expect(noting(key, readWorkspaces(text), mine, { now: 30 * DAY, cut: new Set([MAC_SIGNS, OLD_PHONE_SIGNS]) })!.holders).toEqual([{ id: ID, key: PHONE, sealed: null }]);
+  });
+
   it('leaves out this computer’s own leftover holder, and one from an earlier release is offered as before', () => {
     const text = mergeYouFile('', store(30 * DAY, 30 * DAY),
       apply('', noting(key, readWorkspaces(''), [held({ key: OLD, device: 'This one', signer: THIS_SIGNS })], { now: 30 * DAY }), 30 * DAY)).text;

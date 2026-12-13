@@ -50,7 +50,7 @@ import { entrySigned, policyOp, type PolicyEntry, type PolicyOp } from './policy
 import { absent, commit, hexKey, parsed, signature } from './shapes.js';
 import { identityKey, verifyHex } from './keyKinds.js';
 
-export type RecordKind = 'revoke-link' | 'signs' | 'vouch' | 'revoke-key' | 'link' | 'secret' | 'key-event' | 'policy' | 'ack' | 'base' | 'rekey' | 'continues' | 'founded' | 'claims';
+export type RecordKind = 'revoke-link' | 'signs' | 'vouch' | 'revoke-key' | 'link' | 'secret' | 'key-event' | 'policy' | 'ack' | 'base' | 'rekey' | 'continues' | 'founded';
 
 export interface MemberRecord {
   v: 1;
@@ -120,10 +120,6 @@ export interface MemberRecord {
    * continues (0686): `subject`, a removal from the workspace (a policy operation's hash) that took out someone who lost
    * their identity; `person`, the identity that takes their place; `signer`, a signing key of whoever recognised it,
    * whose `proof` signs continuesMessage. Said only: what the policy gives each is its operations'.
-   *
-   * claims (0689): someone in the workspace (`person`) saying they are someone else in it (`subject`) who lost their
-   * identity, signed by a signing key of theirs (`signer`, `proof` over claimsMessage): an admin sees it where they
-   * give them that place (0686). Said only.
    *
    * founded (0689): the workspace founded again (0688) under `subject`, its new genesis, by whoever's signing key is
    * `signer`, in the place of `person`, the owner who lost their identity; `places`, each other one's groups and roles
@@ -198,8 +194,6 @@ export const keyNameMessage = (key: string, person: string, name: string, server
  * someone whose place an identity (`person`) takes (0686): they lost their identity, and this is theirs now.
  */
 export const continuesMessage = (workspace: string, removal: string, person: string) => Buffer.from(signedText('kuraa-continues', workspace, removal, person));
-/** What a signing key signs to say its person (`person`) is someone in the workspace who lost their identity (`lost`, 0689). */
-export const claimsMessage = (workspace: string, lost: string, person: string) => Buffer.from(signedText('kuraa-claims', workspace, lost, person));
 /**
  * What a signing key signs to say the workspace was founded again under `genesis` in the place of its owner (`owner`),
  * with the places to give back (0689).
@@ -294,8 +288,6 @@ const memberRecord = z.discriminatedUnion('kind', [
   // Someone's place taken by a new identity of theirs (0686): the removal that took them out, the new identity, and the
   // signing key of whoever recognised it. An older device reads it as no known kind, and only shows no mark.
   anyRecord.extend({ kind: z.literal('continues'), person: hexKey, signer: hexKey, proof: signature }),
-  // Someone saying they are another here who lost their identity (0689): whom, who says it, and their signing key.
-  anyRecord.extend({ kind: z.literal('claims'), subject: hexKey, person: hexKey, signer: hexKey, proof: signature }),
   // The workspace founded again (0689): its new genesis, the owner whose place was taken, the places to give back.
   anyRecord.extend({ kind: z.literal('founded'), person: hexKey, signer: hexKey, proof: signature, places: z.array(z.tuple([z.string().max(40), z.string().max(70), z.enum(['admin', 'member'])])).max(5000) }),
   anyRecord.extend({ kind: z.literal('policy'), op: policyOp, parents: z.array(z.string()), signer: z.string(), proof: signature }),
@@ -326,7 +318,6 @@ export function readRecord(v: unknown): MemberRecord | null {
     if (rec.n === undefined && rec.keyName !== undefined && !proven(keyNameMessage(rec.subject, rec.person!, rec.keyName, rec.server), rec.personKey!, rec.keyNameProof)) return null;
   }
   if (kind === 'continues' && !proven(continuesMessage(rec.workspace, rec.subject, rec.person!), rec.signer!)) return null;
-  if (kind === 'claims' && !proven(claimsMessage(rec.workspace, rec.subject, rec.person!), rec.signer!)) return null;
   if (kind === 'founded' && !proven(foundedMessage(rec.workspace, rec.subject, rec.person!, rec.places!), rec.signer!)) return null;
   if (kind === 'revoke-key' && !proven(revokeKeyMessage(rec.subject), rec.personKey!)) return null;
   if (kind === 'policy' && !entrySigned(rec.workspace, policyEntry(rec))) return null;
@@ -361,7 +352,7 @@ export interface Standing {
 const COMING_BACK = new Set<RecordKind>(['signs', 'vouch', 'key-event']);
 
 /** Records whose word is in their own signatures, by people and keys, not in the device that made them (0072): taken from whoever passes them on. */
-export const selfProven = (k: RecordKind) => k === 'key-event' || k === 'vouch' || k === 'revoke-key' || k === 'signs' || k === 'policy' || k === 'continues' || k === 'founded' || k === 'claims';
+export const selfProven = (k: RecordKind) => k === 'key-event' || k === 'vouch' || k === 'revoke-key' || k === 'signs' || k === 'policy' || k === 'continues' || k === 'founded';
 
 /**
  * Whether to take a record now: 'take', 'wait' (its maker is not known to be in

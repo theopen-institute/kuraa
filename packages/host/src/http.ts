@@ -1344,12 +1344,6 @@ const peerRoutes: Route[] = [
     send(res, 200, { ok: true });
   }),
 
-  // This copy started afresh (0138): out of its workspace with no way back in, a workspace of its own, you its owner.
-  route('POST', '/api/peers/afresh', async ({ host, res }) => {
-    await host.startAfresh();
-    send(res, 200, { ok: true });
-  }),
-
   // Settling begun again (0504, step 4): the owner's, a new base carrying on from the old one's order.
   route('POST', '/api/peers/settle-again', async ({ host, res }) => {
     const peers = host.peers;
@@ -1403,12 +1397,6 @@ const peerRoutes: Route[] = [
   route('POST', /^\/api\/peers\/proposals$/, async ({ host, res }) => {
     const peers = await host.peersForInvites();
     await allowed(() => peers.acceptProposals());
-    send(res, 200, await peers.people());
-  }),
-  // Someone saying they are another here who lost their identity (0689): for an admin to give them that place.
-  route('POST', /^\/api\/peers\/people\/([0-9a-f]{64})\/claim$/, async ({ host, res, params }) => {
-    const peers = await host.peersForInvites();
-    await allowed(() => peers.claim(params[0]!));
     send(res, 200, await peers.people());
   }),
   // `closeLinks` (0676): every invite link still open closed too, not only those they joined by.

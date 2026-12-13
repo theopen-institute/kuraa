@@ -67,10 +67,6 @@ describe('a workspace founded again (0688, 0689)', () => {
     await a.host.peers!.setRole(cy, 'admin');
     await a.host.peers!.setGroupRole('field', cy, 'member');
     await until(async () => (await b.host.peers!.node.policy()).policy.role(cy, 'field') === 'member', 15_000, 'Bo sees Cy in field');
-    // Someone saying whom they were (0689): Cy, as Bo (as if Bo had lost theirs); the admins see it. Not the owner.
-    await expect(c.host.peers!.claim(ada)).rejects.toThrow('owner');
-    await c.host.peers!.claim(bo);
-    await until(async () => (await a.host.peers!.people()).people.find((p) => p.id === cy)?.claims?.id === bo, 15_000, 'Ada sees Cy’s claim');
     // The owner does not found it again; Bo, a member, does.
     await expect(a.host.foundAgain()).rejects.toThrow('owner');
     await b.host.foundAgain();
@@ -180,11 +176,12 @@ describe('equal members, and forks', () => {
     await expect(b.host.peers!.removeDevice(a.host.peers!.node.myKey)).rejects.toThrow('Only an admin');
     await expect(b.host.peers!.setRole(bo.id, 'admin')).rejects.toThrow('owner');
     expect((await api(b, `/api/peers/devices/${a.host.peers!.node.myKey}`, { method: 'DELETE' })).status).toBe(403);
-    // Ada, the owner, makes him an admin: then he may invite, but only as members (admins are the owner's to make: 0070).
+    // Ada, the owner, makes him an admin: then he may invite, but only as members (admins are the owner's to make: 0070),
+    // among those who may change it (0728).
     expect((await a.host.peers!.people()).people.find((p) => p.id === ada.id)?.role).toBe('owner');
     await a.host.peers!.setRole(bo.id, 'admin');
     await until(async () => (await role(b, bo.id)) === 'admin', 15_000, 'Bo an admin on his device');
-    expect(decodeLink(await b.host.peers!.inviteLink({ hours: 1, once: true })).grant).toMatchObject({ group: 'workspace', role: 'member' });
+    expect(decodeLink(await b.host.peers!.inviteLink({ hours: 1, once: true })).grant).toMatchObject({ group: 'can-change', role: 'member' });
     await expect(b.host.peers!.inviteLink({ hours: 1, once: true, role: 'admin' })).rejects.toThrow('owner');
     await expect(b.host.peers!.setRole(ada.id, 'member')).rejects.toThrow('owner');
     await expect(b.host.peers!.removePerson(ada.id)).rejects.toThrow('owner');
@@ -530,7 +527,7 @@ describe('equal members, and forks', () => {
 
     it('takes it back once it signs with a new key, and what it changes reaches the others', async () => {
       const { ada, a, b, dirA, dirB, phone, old } = await adaTwice();
-      expect(await b.host.peers!.status()).toMatchObject({ removed: true, mayComeBack: true, mayStartAfresh: false });
+      expect(await b.host.peers!.status()).toMatchObject({ removed: true, mayComeBack: true, mayFoundAlone: false });
       expect((await a.host.peers!.status()).devices.some((d) => d.key === phone)).toBe(false);
       const again = await signInAgain(b, dirB, ada);
       expect(signingKeyFor(dirB).publicKey.toString('hex')).not.toBe(old);
@@ -555,7 +552,7 @@ describe('equal members, and forks', () => {
     });
   });
 
-  it('never let one copy on a computer block the other; a copy blocked so starts afresh, a workspace of its own (0138)', async () => {
+  it('never let one copy on a computer block the other; a copy blocked so is founded again alone, a workspace of its own (0138, 0740)', async () => {
     // Ada's workspace, and a second copy of it on the same computer: her person, the computer's one signing key.
     const dirA = repo();
     const a = await start(dirA);
@@ -585,19 +582,19 @@ describe('equal members, and forks', () => {
     await b.host.peers!.node.membersChanged();
     await until(async () => (await a.host.peers!.status()).removed, 20_000, 'the first copy takes its removal');
     expect((await b.host.peers!.status()).removed).toBe(true);
-    // Started again, it does not look for anyone; it may start afresh.
+    // Started again, it does not look for anyone; it may be founded again alone (0740).
     await a.close();
     hosts.splice(hosts.indexOf(a), 1);
     const again = await start(dirA);
     const status = await again.host.peers!.status();
-    expect(status).toMatchObject({ removed: true, mayStartAfresh: true });
+    expect(status).toMatchObject({ removed: true, mayFoundAlone: true });
     expect(swarmOf(again)).toBeFalsy();
 
-    // Started afresh: a workspace of its own, Ada its owner, syncing again; its files and history as they were.
+    // Founded again alone: a workspace of its own, Ada its owner, syncing again; its files and history as they were.
     const commit = head(dirA);
-    expect((await api(again, '/api/peers/afresh', { method: 'POST' })).status).toBe(200);
+    expect((await api(again, '/api/peers/found-again', { method: 'POST' })).status).toBe(200);
     const fresh = await again.host.peers!.status();
-    expect(fresh).toMatchObject({ removed: false, mayStartAfresh: false });
+    expect(fresh).toMatchObject({ removed: false, mayFoundAlone: false });
     expect(fresh.people.people).toEqual([expect.objectContaining({ id: (await personFor(dirA)).id, role: 'owner', you: true })]);
     expect(swarmOf(again)).toBeTruthy();
     expect(head(dirA)).toBe(commit);
@@ -605,7 +602,8 @@ describe('equal members, and forks', () => {
     expect((await api(again, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'afresh.md', content: '# Afresh\n' }) })).status).toBe(201);
     // The other copy, still out, is never let in.
     expect(fresh.devices.some((d) => d.online)).toBe(false);
-    expect((await api(again, '/api/peers/afresh', { method: 'POST' })).status).toBe(409);
+    // Its owner now, there is nothing to found again.
+    expect((await api(again, '/api/peers/found-again', { method: 'POST' })).status).toBe(403);
   });
 
   it('keep permissions on files and folders: a private folder’s new files in its space, never public; rules go with renames (0069)', async () => {

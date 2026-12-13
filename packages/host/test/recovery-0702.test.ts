@@ -8,7 +8,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
 import { move, resolve } from '../src/peers/kel.js';
 import { edSigner } from '../src/peers/keyKinds.js';
-import { createPerson, exportPerson, identityKeyOf, importPerson, readPerson, recoverPerson, recoveryJudged, recoveryLine } from '../src/peers/person.js';
+import { createPerson, identityKeyOf, recoverPerson, recoveryJudged, recoveryLine } from '../src/peers/person.js';
+import { vouchedDevice } from './vouchedDevice.js';
 import { adoptLog, newerLog } from '../src/peers/holder.js';
 import { KeyRecords, type KeyRecordsContext } from '../src/peers/keyRecords.js';
 import type { MemberRecord } from '../src/peers/records.js';
@@ -71,9 +72,9 @@ describe('recovery as one procedure (0702, step 1)', () => {
   it('follows a recovery that undid a move this device took, judged as one, not by length (M4)', async () => {
     const made = await createPerson('Ada', a);
     const line = (await recoveryLine(a))!;
-    // Copied to b (a public half): b takes a move by the identity's key, then a recovery made at the same place
-    // outweighs that move, with a log no longer than b's.
-    await importPerson(exportPerson(made), b);
+    // A device vouched for, b (a public half): b takes a move by the identity's key, then a recovery made at the same
+    // place outweighs that move, with a log no longer than b's.
+    await vouchedDevice(made, b);
     const moved = await move(made.events, edSigner(identityKeyOf(made)), edSigner(crypto.keyPair()), []);
     const recovered = await recoverPerson(line, [], join(dir(), 'person.json'));
     const atB = [...made.events, moved];
@@ -83,23 +84,6 @@ describe('recovery as one procedure (0702, step 1)', () => {
     expect(newerLog(recovered.events, made.events, made.id)).toBeNull();
     const taken = await adoptLog([...recovered.events], b);
     expect(taken?.publicKey.toString('hex')).toBe(recovered.publicKey.toString('hex'));
-  });
-
-  it('does not let a longer line a recovery superseded replace the identity kept here (M4)', async () => {
-    const made = await createPerson('Ada', a);
-    const line = (await recoveryLine(a))!;
-    // Before the recovery: a line made after a move (longer than the recovery's rotation alone would be).
-    const moved1 = crypto.keyPair();
-    const m1 = await move(made.events, edSigner(identityKeyOf(made)), edSigner(moved1), []);
-    const m2 = await move([...made.events, m1], edSigner(moved1), edSigner(crypto.keyPair()), []);
-    expect(m2.seq).toBe(2);
-    const recovered = await recoverPerson(line, [], a);
-    expect((await readPerson(a))!.publicKey.equals(recovered.publicKey)).toBe(true);
-    // The superseded line, by the recovery key's own line format, from a device that took both moves: refused, and the
-    // identity here, with its key, kept.
-    const old = exportPerson({ ...made, events: [...made.events, m1], publicKey: moved1.publicKey, secretKey: moved1.secretKey });
-    await expect(importPerson(old, a)).resolves.toMatchObject({ id: made.id });
-    expect((await readPerson(a))!.publicKey.equals(recovered.publicKey)).toBe(true);
   });
 
   it('never puts a second rotation at one place on record: a used recovery key pasted where no log was heard (H2)', async () => {

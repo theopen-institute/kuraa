@@ -12,7 +12,7 @@ import { changeSealed, readSealed, readYou } from '../src/you.js';
 import { ensureSealKey, keepSealKey, readSealKey, seal, unseal } from '../src/sealing.js';
 import { credentialNamed, keptChanged, setAllowed, setShared, sharingOf, takeShared, type CredentialStore } from '../src/shared-credentials.js';
 import { keptOf } from '../src/credentialed.js';
-import { youOfLine, exportPerson, PersonKeys, personFile } from '../src/peers/person.js';
+import { youOf, PersonKeys, personFile } from '../src/peers/person.js';
 
 const ACCOUNT = { name: 'ana' };
 /** A key that travels: a feature's credential (a cloud voice's, as Cloud voices declares one since 0427). */
@@ -226,10 +226,9 @@ describe('credentials on all your computers (0206)', () => {
     await expect(setShared(host({ store: null }), credentialNamed(host({ store: null }), 'features.test-voices/refs'), true)).rejects.toThrow(/not kept on this computer/);
   });
 
-  it('carries the key in your identity’s line, to your own computers alone', () => {
-    const p = { name: 'Ana', secretKey: Buffer.alloc(64, 1), events: [] } as unknown as Parameters<typeof exportPerson>[0];
+  it('carries the key with your settings’ store, as the holder hands it to a device it vouches for (0454)', () => {
     const you = { workspace: { id: 'w', secret: 's', forkedFrom: null, genesis: null, branch: 'main', records: [] }, from: { key: 'k', name: 'mac' }, seal: 'ab'.repeat(32) };
-    expect(youOfLine(exportPerson(p, you))?.seal).toBe('ab'.repeat(32));
-    expect(youOfLine(exportPerson(p, { ...you, seal: 'not a key' }))?.seal).toBeUndefined();
+    expect(youOf(you)?.seal).toBe('ab'.repeat(32));
+    expect(youOf({ ...you, seal: 'not a key' })?.seal).toBeUndefined();
   });
 });

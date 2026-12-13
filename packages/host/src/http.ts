@@ -1210,7 +1210,6 @@ function wrongPlace(got: import('./peers/pairing.js').PairKind, wanted: import('
   if (wanted === 'server') return 'Those words did not come from a server: on the server, run kuraa-host server pair, and type the words it shows';
   if (got === 'device') return 'Those words come from a device asking to be yours: type them under Settings › You › Add a device…, on the device that holds your identity';
   if (got === 'move') return 'Those words come from a device asking to hold your identity: type them under Settings › You › Move…, on the device that holds it now';
-  if (got === 'identity') return 'Those words carried a whole identity, from an older Kuraa: update it, then add this device from it (Settings › You › Add a device…)';
   return 'Those words carried an invite link: type a code for a link in Add workspace › Join';
 }
 

@@ -14,7 +14,7 @@ afterAll(async () => {
 });
 
 const invite = 'kuraa-invite:' + Buffer.from('a|b|c').toString('base64url');
-const identity = 'kuraa-id:' + Buffer.from('{"name":"A"}').toString('base64url');
+const server = 'kuraa-server:' + Buffer.from('{"name":"A"}').toString('base64url');
 
 /** The same first words, other secret words. */
 function wrongWords(code: string): string {
@@ -52,11 +52,11 @@ describe('pairing', () => {
     expect(await offer.done).toBe('paired');
   }, 40_000);
 
-  it('hands over an identity too, typed loosely', async () => {
-    const offer = offerPairing('identity', identity, { bootstrap: bootstrap() });
+  it('hands over a server’s line too, typed loosely', async () => {
+    const offer = offerPairing('server', server, { bootstrap: bootstrap() });
     await offer.ready;
     const typed = offer.code.replace(/ /g, '-').toUpperCase();
-    expect(await redeemPairing(typed, { bootstrap: bootstrap(), ms: 20_000 })).toEqual({ kind: 'identity', line: identity });
+    expect(await redeemPairing(typed, { bootstrap: bootstrap(), ms: 20_000 })).toEqual({ kind: 'server', line: server });
     expect(await offer.done).toBe('paired');
   }, 40_000);
 
@@ -89,7 +89,7 @@ describe('pairing', () => {
 
   it('refuses what is not a code, and an offer of a line not of its kind', async () => {
     expect(((await redeemPairing('guitar sunset').catch((x: unknown) => x)) as PairError).reason).toBe('code');
-    expect(() => offerPairing('invite', identity)).toThrow('kuraa-invite:');
+    expect(() => offerPairing('invite', server)).toThrow('kuraa-invite:');
   });
 
   // As an iPhone's host has them run, in its render page (0300): each step's input and output as JSON, a while later.
@@ -100,9 +100,9 @@ describe('pairing', () => {
   };
 
   it('pairs with OPAQUE’s steps run elsewhere, on either side, and still refuses wrong words', async () => {
-    const offer = offerPairing('identity', identity, { bootstrap: bootstrap(), opaque: away });
+    const offer = offerPairing('server', server, { bootstrap: bootstrap(), opaque: away });
     await offer.ready;
-    expect(await redeemPairing(offer.code, { bootstrap: bootstrap(), ms: 20_000 })).toEqual({ kind: 'identity', line: identity });
+    expect(await redeemPairing(offer.code, { bootstrap: bootstrap(), ms: 20_000 })).toEqual({ kind: 'server', line: server });
     expect(await offer.done).toBe('paired');
 
     const other = offerPairing('invite', invite, { bootstrap: bootstrap() });

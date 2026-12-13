@@ -1,5 +1,5 @@
 // Your settings' workspace (0205): kept by a hub, on no list; and kept in step between two computers of one person,
-// the second taking it from the first by what the identity's line carries, with no invite link.
+// the second taking it from the first as the holder hands it with its vouch (0454), with no invite link.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { standardTypes } from '@kuraa-writer/formats';
-import { createPerson, exportPerson, PersonKeys, personFile, readPerson, youOfLine, type Person } from '../src/peers/person.js';
+import { createPerson, PersonKeys, personFile, readPerson, youOf, type Person } from '../src/peers/person.js';
 import { YouKeeper } from '../src/youStore.js';
 import { startHub, type RunningHub } from './kuraa-host.js';
 import { Git } from '../src/git.js';
@@ -183,15 +183,14 @@ describe('your settings’ workspace (0205)', () => {
     }
   });
 
-  it('is taken by your other computer from the identity’s line, and kept in step both ways', async () => {
+  it('is taken by your other computer as the holder hands it with its vouch, and kept in step both ways', async () => {
     const ada = await createPerson('Ada', join(temp('kuraa-you-person-'), 'person.json'));
     let laptopTold = 0;
     const laptop = computer(ada, 'laptop', () => laptopTold++);
     await laptop.start();
     await laptop.change({ color: '#30a46c', name: 'Ada' });
-    // The line Ada copies to her desktop carries the store, as the laptop's device of it knows it.
-    const line = exportPerson(ada, await laptop.source());
-    const src = youOfLine(line);
+    // The laptop vouching for her desktop hands it the store, as the laptop's device of it knows it (0454).
+    const src = youOf(JSON.parse(JSON.stringify(await laptop.source())));
     expect(src?.workspace.id).toBe((await laptop.host!.host.peers!.node.identity.workspace())?.id);
 
     const desktop = computer(ada, 'desktop');
@@ -214,7 +213,7 @@ describe('your settings’ workspace (0205)', () => {
     const ada = await createPerson('Ada', join(temp('kuraa-you-person-'), 'person.json'));
     const laptop = computer(ada, 'laptop');
     await laptop.start();
-    const src = youOfLine(exportPerson(ada, await laptop.source()))!;
+    const src = youOf(JSON.parse(JSON.stringify(await laptop.source())))!;
     // The laptop gone: the desktop looks for it, and would for as long as a copy waits to be let in.
     await laptop.close();
     const desktop = computer(ada, 'desktop');
@@ -251,9 +250,9 @@ describe('your settings’ workspace (0205)', () => {
     await expect(laptop.saveTheme('../x', theme, [font])).rejects.toThrow(/not a name/);
     await laptop.saveTheme('own-cd34', theme, [font]);
 
-    // The desktop takes them from the laptop's line, fonts and all; one taken away there goes here too.
+    // The desktop takes them from the laptop, as it hands the store, fonts and all; one taken away there goes here too.
     const desktop = computer(ada, 'desktop');
-    await desktop.join(youOfLine(exportPerson(ada, await laptop.source()))!);
+    await desktop.join(youOf(JSON.parse(JSON.stringify(await laptop.source())))!);
     await until(async () => (await desktop.themes())?.length === 2, 30_000, 'the desktop to take the themes');
     expect(await desktop.themeFont('own-cd34', 'fonts/Lit.woff2')).toEqual(font);
     await laptop.removeTheme('own-ab12');

@@ -8,8 +8,9 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { PresenceDeclined, type KeyStoreService } from '@kuraa-writer/platform-kit';
 import { useKeyStore } from '../src/credentials.js';
-import { createPerson, deleteKeys, IdentityNotConfirmed, exportPerson, identityUnderApp, importPerson, personHere, readRecoveryLine, recoverPerson, recoveryFile, recoveryLine, recoverySaved, recoveryState } from '../src/peers/person.js';
+import { createPerson, deleteKeys, IdentityNotConfirmed, identityUnderApp, personFile, personHere, readRecoveryLine, recoverPerson, recoveryFile, recoveryLine, recoverySaved, recoveryState } from '../src/peers/person.js';
 import { KeyStoreUnavailable, outOfStore } from '../src/storedKeys.js';
+import { vouchedDevice } from './vouchedDevice.js';
 
 /** As the app's store is (keystore.rs): a recovery key given only by unlock, once the person says it is them. */
 function fakeStore() {
@@ -145,10 +146,11 @@ describe('the recovery key in the key store (0577)', () => {
     expect(existsSync(join(dir, 'recovery.next.json'))).toBe(false);
     expect(await recoveryState()).toBe('here');
 
-    // Another identity in its place: this one's recovery key kept aside, its item with it (it may be the only copy).
+    // Another identity in its place (this device vouched for by Bo's): this one's recovery key kept aside, its item with
+    // it (it may be the only copy).
     const elsewhere = join(mkdtempSync(join(tmpdir(), 'kuraa-recovery-other-')), 'person.json');
     const bo = await createPerson('Bo', elsewhere);
-    await importPerson(exportPerson(bo));
+    await vouchedDevice(bo, personFile());
     expect(s.kept.has(next.keyStore as string)).toBe(true);
     expect(readdirSync(dir).some((n) => n.startsWith('recovery.json.replaced-'))).toBe(true);
     // Signed out with the keys: every item gone.

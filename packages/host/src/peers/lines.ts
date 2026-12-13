@@ -3,7 +3,7 @@
 // them, so each kind says only what it carries. An invite link is not one of these: its fields are its own (invite.ts).
 // The browser reads a recovery key's line by itself (apps/web recoveryKey.ts), as it has no Buffer.
 
-/** `value` as a line of `prefix` (`kuraa-id`, `kuraa-device`…): the prefix, a colon, its JSON in base64url. */
+/** `value` as a line of `prefix` (`kuraa-recovery`, `kuraa-device`…): the prefix, a colon, its JSON in base64url. */
 export function lineOf(prefix: string, value: unknown): string {
   return `${prefix}:${Buffer.from(JSON.stringify(value)).toString('base64url')}`;
 }

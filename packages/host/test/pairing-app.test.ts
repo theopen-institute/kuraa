@@ -60,7 +60,7 @@ describe('pairing words in the app', () => {
     const made = (await (await post(a, '/api/peers/links', { hours: 1, once: true })).json()) as { link: string };
 
     // Only a link: nothing else is shown as a code for an invite.
-    expect((await post(a, '/api/pair', { kind: 'invite', line: 'kuraa-id:abc' })).status).toBe(400);
+    expect((await post(a, '/api/pair', { kind: 'invite', line: 'kuraa-device:abc' })).status).toBe(400);
     const offered = await post(a, '/api/pair', { kind: 'invite', line: made.link });
     expect(offered.status).toBe(201);
     const { id, code } = (await offered.json()) as { id: string; code: string };

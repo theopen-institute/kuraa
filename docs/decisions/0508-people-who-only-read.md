@@ -4,6 +4,10 @@ area: people
 ---
 # 0508 · People who only read, from a group and the Default permission
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0728](0728-a-change-link-keeps-its-word.md).
+<!-- /made -->
+
 **Status: asked for by the owner (2026-12-08); built.** Interprets [0066](0066-permissions-without-a-centre.md)
 and [0069](0069-permissions-on-files-and-folders.md) (groups, invite links into a group, who may change a path) for
 the invite dialog and Workspace settings › Permissions. The policy's rules are unchanged: no rules version, no

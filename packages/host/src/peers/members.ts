@@ -58,7 +58,10 @@ export interface PeopleInfo {
    * set under Permissions.
    */
   changers: Changers['state'];
-  /** The group of the people chosen, where they are (to name it in words, CHANGERS_WORDS, rather than by its name). */
+  /**
+   * The group of the people who may change it, where they are chosen, or where everyone may and it has anyone yet (0728:
+   * links put them in it): named in words, CHANGERS_WORDS, rather than by its name, and not listed among the groups.
+   */
   changersGroup?: string;
   /**
    * The servers in the workspace (0099): each by its key, what its devices call
@@ -304,7 +307,7 @@ export class Members {
     return {
       founded: policy.founded,
       changers: changers.state,
-      ...(changers.state === 'chosen' ? { changersGroup: changers.group } : {}),
+      ...(changers.state !== 'set' && changers.group ? { changersGroup: changers.group } : {}),
       admin: policy.founded ? policy.isAdmin(me) : true,
       // The owner (0070), and whether this person makes and unmakes admins (the owner).
       owner: policy.owner,

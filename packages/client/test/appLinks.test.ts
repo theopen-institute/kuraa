@@ -125,6 +125,8 @@ describe('links to Kuraa (0391)', () => {
     await followLink('kuraa://new?title=Idea', no);
     await followLink('kuraa://command?id=goal', no);
     expect(no.confirm).toHaveBeenCalledTimes(3);
+    // A command asked whatever this device said of links (0702, low): any web page may open one.
+    expect(no.confirm).toHaveBeenLastCalledWith(expect.any(String), expect.any(String), { always: true });
     expect(no.appendToFile).not.toHaveBeenCalled();
     expect(no.createFile).not.toHaveBeenCalled();
     expect(no.run).not.toHaveBeenCalled();

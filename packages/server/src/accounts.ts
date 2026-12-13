@@ -3,8 +3,9 @@
 // person signs in with a passkey made on this server's page (0643: no passwords), or a passcode mailed to the address:
 //
 // - Made on the server's page (apps/web auth.ts): the address proved by a passcode mailed to it (six digits, ten
-//   minutes, five tries, ten wrong a day for an address: 0694) or by an invitation (0642), then a name and a passkey; the identity is made here, its key and
-//   its recovery key kept here.
+//   minutes, five tries, ten wrong a day for an address: 0694) or by an invitation (0642), then a name and a passkey; the identity is made here, its key
+//   kept here; its recovery key made in its person's browser and shown to save, never here (0702: always the person's).
+//   An account made before 0702 keeps the one made here until Move… back gives its person one of their own.
 // - A device of theirs signing in (the app): it asks the server (an *ask*), opens the server's page in a browser, where
 //   its person uses their passkey (or proves the address and makes one), and the page hands back a one-time code
 //   (`kuraa://account?…`, or typed); the app gives that code with the secret only it holds (a *grant*), and the server
@@ -28,7 +29,7 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
-import { accountAskMessage, accountGivenMessage, backupOf, accountGoneMessage, accountYouMessage, incept, moveBody, moveText, rotate, readEvent, resolveIdentity, revokeKeyMessage, verifyHex, vouchMessage, writePrivate, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
+import { accountAskMessage, accountGivenMessage, accountGoneMessage, accountYouMessage, incept, moveBody, moveText, rotate, readEvent, resolveIdentity, revokeKeyMessage, verifyHex, vouchMessage, writePrivate, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
 import { isSealed, openSecret, sealSecret } from './accountsKey.js';
 import type { Mailer } from './mail.js';
 import type { Passkey } from './seats.js';
@@ -88,7 +89,10 @@ export interface Account {
   name: string;
   events: KeyEvent[];
   key: string;
-  /** Its recovery key's secret half, where the identity was made here; none where it came from its person's device. */
+  /**
+   * Its recovery key's secret half, where an account made before 0702 had it made here; none since (made in its person's
+   * browser), nor where the identity came from its person's device. Move… back rotates it to a key of their own.
+   */
   recovery: string | null;
   /** The passkeys its person signs in with (0643), made on this server's page; none until they make one. */
   passkeys?: AccountPasskey[];
@@ -215,7 +219,6 @@ export interface AskShown {
   /** For 'act': what it signs, said on the page as the passkey approves it (0702, M1). */
   act?: AccountAct;
   device: string;
-  name: string | null;
   expires: number;
 }
 
@@ -283,6 +286,23 @@ export function keepAtMost<K, V>(map: Map<K, V>, key: K, value: V): void {
   map.set(key, value);
   while (map.size > MOST) map.delete(map.keys().next().value as K);
 }
+
+/**
+ * Set a count a limit rests on (wrong passcodes, mail sent, tries), in a map kept to `most` (0702, low): never one let
+ * go of for another, which would let anyone flush a limit by filling the map. Full, those `stale` are let go of; full
+ * still, nothing new is kept (false), and the caller refuses what it counts.
+ */
+export function keepCounting<K, V>(map: Map<K, V>, key: K, value: V, stale: (v: V) => boolean, most = MOST): boolean {
+  if (!map.has(key) && map.size >= most) {
+    for (const [k, v] of map) if (stale(v)) map.delete(k);
+    if (map.size >= most) return false;
+  }
+  map.set(key, value);
+  return true;
+}
+
+/** Refused where a count a limit rests on could not be kept (keepCounting): asked too much at once, by too many. */
+const BUSY = 'This server is asked too much just now: try again later';
 
 export const sha256 = (s: string | Buffer) => createHash('sha256').update(s).digest();
 export const token = () => randomBytes(24).toString('base64url');
@@ -508,8 +528,7 @@ export class Accounts {
     const now = this.now();
     const sent = (this.mailed.get(email) ?? []).filter((t) => now - t < 60 * 60_000);
     if (sent.length >= MAIL_AN_HOUR || (sent.length && now - sent[sent.length - 1]! < MAIL_GAP_MS)) return false;
-    keepAtMost(this.mailed, email, [...sent, now]);
-    return true;
+    return keepCounting(this.mailed, email, [...sent, now], (ts) => ts.every((t) => now - t >= 60 * 60_000));
   }
 
   /**
@@ -570,7 +589,8 @@ export class Accounts {
       keepAtMost(this.proofs, sha256(proof).toString('hex'), { email: p.email, made, purpose: p.purpose });
       return { proof, expires: made + PROOF_MS, account: p.purpose === 'sign-in' };
     }
-    keepAtMost(this.wrong, p.email, [...this.wrongToday(p.email), this.now()]);
+    const now = this.now();
+    if (!keepCounting(this.wrong, p.email, [...this.wrongToday(p.email), now], (ts) => ts.every((t) => now - t >= DAY_MS))) throw new AccountRefused(429, BUSY);
     this.notLockedOut(p.email);
     if (p.tries >= PASSCODE_TRIES) {
       this.passcodes.delete(id as string);
@@ -685,9 +705,10 @@ export class Accounts {
   async create(body: { proof?: unknown; name?: unknown; recovery?: unknown; backup?: unknown }, passkey: Passkey): Promise<Account> {
     const name = nameOf(body.name);
     // The recovery key made in its person's browser (0702, principle 1): only its public half comes here, committed to
-    // in the inception, so the server never had it. Made here only where none was given (an app from before 0702).
+    // in the inception, so the server never had it. Never made here: always its person's, kept outside Kuraa (the owner).
     const given = typeof body.recovery === 'string' && HEX64.test(body.recovery) ? body.recovery : null;
-    if (body.recovery !== undefined && !given) throw new AccountRefused(400, 'Not a recovery key');
+    if (body.recovery === undefined) throw new AccountRefused(400, 'Your recovery key is made on this page, in your browser, and this page made none: reload it (or update Kuraa) and start again');
+    if (!given) throw new AccountRefused(400, 'Not a recovery key');
     // Its backup key (0702, 0073), derived in the browser from the recovery key, its public half named in the inception.
     const givenBackup = typeof body.backup === 'string' && HEX64.test(body.backup) ? body.backup : undefined;
     if (body.backup !== undefined && !givenBackup) throw new AccountRefused(400, 'Not a backup key');
@@ -695,11 +716,10 @@ export class Accounts {
     const accounts = await this.load();
     if (accounts[email]) throw new AccountRefused(409, 'This address has an account here already: sign in');
     const key = crypto.keyPair();
-    const recovery = given ? null : crypto.keyPair();
-    const events: KeyEvent[] = [incept(key, recovery ?? { publicKey: Buffer.from(given!, 'hex') }, Date.now(), recovery ? backupOf(recovery) : givenBackup)];
+    const events: KeyEvent[] = [incept(key, { publicKey: Buffer.from(given, 'hex') }, Date.now(), givenBackup)];
     const now = this.now();
     const account: Account = {
-      email, person: resolveIdentity(events)!.id, name, events, key: key.secretKey.toString('hex'), recovery: recovery ? recovery.secretKey.toString('hex') : null,
+      email, person: resolveIdentity(events)!.id, name, events, key: key.secretKey.toString('hex'), recovery: null,
       passkeys: [passkey], devices: [], made: now, changed: now,
     };
     accounts[email] = account;
@@ -737,19 +757,15 @@ export class Accounts {
     return a;
   }
 
-  /** What the page shows of an ask: what for, the device asking, and (for an identity named) whose account it is. */
-  async askShown(id: unknown): Promise<AskShown> {
+  /**
+   * What the page shows of an ask: what for, and the device asking. Never whether an account is kept for the identity
+   * it names, nor its name or passkeys, before its passkey is used (0702, low): anyone can ask for any identity, so that
+   * would say which identities this server keeps. A passkey of another's is refused as it approves (`approve`).
+   */
+  askShown(id: unknown): AskShown {
     const a = this.waiting(id);
     if (a.approved) throw new AccountRefused(409, 'Approved already: go back to Kuraa');
-    const account = a.person ? await this.ofPerson(a.person) : undefined;
-    if (a.person && !account) throw new AccountRefused(404, `${this.o.name} keeps no account for the identity asking`);
-    return { for: a.for, device: a.device, name: account?.name ?? null, expires: a.made + ASK_MS, ...(a.act ? { act: a.act } : {}) };
-  }
-
-  /** The passkeys that may approve an ask: an identity's own where it names one; any account's where it does not. */
-  async askPasskeys(id: unknown): Promise<Passkey[] | null> {
-    const a = this.waiting(id);
-    return a.person ? this.passkeysOf(a.person) : null;
+    return { for: a.for, device: a.device, expires: a.made + ASK_MS, ...(a.act ? { act: a.act } : {}) };
   }
 
   /** An ask approved by an account's passkey, used on the page: the code to give back to the app (six digits). */
@@ -1090,7 +1106,8 @@ export class Accounts {
     const kept = new Set(account.events.map((e) => e.sig));
     const rotated = after?.events.some((e) => e.t === 'rot' && !kept.has(e.sig));
     const held = [account.key, ...(account.recovery ? [account.recovery] : [])].map((k) => Buffer.from(k, 'hex').subarray(32).toString('hex'));
-    if (!after || after.disputed || !rotated || held.includes(after.current)) throw new AccountRefused(400, 'Your identity’s log does not recover it from the keys kept here');
+    // Not recovered from it: answered as where no account is kept, so this says nothing of which are (0702, low).
+    if (!after || after.disputed || !rotated || held.includes(after.current)) return { removed: false };
     delete accounts[account.email];
     await this.save();
     this.o.log?.('accounts: an account deleted, its identity recovered from it');

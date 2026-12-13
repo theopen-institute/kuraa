@@ -78,13 +78,15 @@ export async function callAccount<T = Record<string, unknown>>(origin: string, c
  */
 export async function givenFrom(
   origin: string, serverKey: string, email: string, signing: { publicKey: Buffer; secretKey: Buffer },
-  o: { wait?: number; since?: string; signal?: AbortSignal } = {},
+  o: { wait?: number; since?: string; signal?: AbortSignal; failed?: string[] } = {},
 ): Promise<{ given: unknown[]; sets: SetForYou | null; digest: string } | null> {
   const at = Date.now();
   const sig = crypto.sign(accountGivenMessage(serverKey, email, at), signing.secretKey).toString('hex');
   try {
     const held = o.wait ? { wait: o.wait, ...(o.since ? { since: o.since } : {}) } : {};
-    const r = await callAccount<{ given?: unknown; sets?: unknown; digest?: unknown }>(origin, '/given', { email, key: signing.publicKey.toString('hex'), at, sig, ...held }, (o.wait ?? 0) + 30_000, o.signal);
+    // The workspaces whose link the workspace refused (0702, low): the server drops each and hands another.
+    const failed = o.failed?.length ? { failed: o.failed } : {};
+    const r = await callAccount<{ given?: unknown; sets?: unknown; digest?: unknown }>(origin, '/given', { email, key: signing.publicKey.toString('hex'), at, sig, ...held, ...failed }, (o.wait ?? 0) + 30_000, o.signal);
     // With what it sets for you (0699); none from a server before it.
     return Array.isArray(r.given) ? { given: r.given, sets: setsOf(r.sets), digest: typeof r.digest === 'string' ? r.digest : '' } : null;
   } catch (e) {

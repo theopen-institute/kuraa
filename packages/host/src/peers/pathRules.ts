@@ -311,14 +311,15 @@ export class PathRules {
 
   /**
    * The space with an audience, for a folder's permission from before 0072,
-   * which names none: one that has it, or one made for it now; null for
-   * everyone in the workspace.
+   * which names none: one this person made that has it, or one made for it
+   * now; null for everyone in the workspace. Never another's (0702, low): its
+   * maker, not this folder's admin, would say who reads what is made in it.
    */
   private async spaceFor(audience: string[] | null): Promise<string | null> {
     if (!audience) return null;
     const wanted = this.cleanAudience(audience);
-    const { policy } = await this.node.policy();
-    const same = [...policy.spaces].find(([, s]) => s.audience.join() === wanted.join());
+    const { policy, me } = await this.node.policy();
+    const same = [...policy.spaces].find(([, s]) => s.by === me && s.audience.join() === wanted.join());
     return same ? same[0] : this.newSpace(wanted);
   }
 

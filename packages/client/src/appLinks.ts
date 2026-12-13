@@ -200,7 +200,8 @@ export interface LinksContext {
    */
   whose?(o: { workspace?: string; person?: string }): Promise<'mine' | { name: string | null } | null>;
   /** Asked before a link changes something, unless the person said not to on this device. */
-  confirm(message: string, ok: string): Promise<boolean>;
+  /** `always`: asked whatever this device said of links (0702, low: a command a page names runs only as you say). */
+  confirm(message: string, ok: string, o?: { always?: boolean }): Promise<boolean>;
   notify(text: string, kind?: 'info' | 'warn'): void;
 }
 
@@ -267,7 +268,7 @@ export async function followLink(url: string, ctx: LinksContext): Promise<void> 
         if (!(await ctx.openIn(ws, link.path))) return;
         const c = commandFor(link.id, ctx.commands());
         if (!c) return ctx.notify(S.links.noCommand(link.id), 'warn');
-        if (!(await ctx.confirm(S.links.askCommand(c.label, wsName), S.links.run))) return;
+        if (!(await ctx.confirm(S.links.askCommand(c.label, wsName), S.links.run, { always: true }))) return;
         ctx.run(c);
         return;
       }

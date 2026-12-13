@@ -8,7 +8,7 @@ import type { OpenDocument } from '@kuraa-writer/page-kit';
 import type { Platform } from '@kuraa-writer/platform-kit';
 import type { HostApi, HubApi, HubWorkspace, TreeFile, WorkspaceInfo } from './api.js';
 import { followLink, linksAllowed, linkTo, setLinksAllowed, type LinkPlace } from './appLinks.js';
-import { askConfirmChecked } from './ask.js';
+import { askConfirm, askConfirmChecked } from './ask.js';
 import { followDragsOut } from './dragOut.js';
 import type { FeatureHost } from './featureHost.js';
 import { S } from './strings.js';
@@ -121,7 +121,8 @@ export function useExternalOpen(o: ExternalOpenOptions) {
         appendToFile: (p, text) => o.api().appendToFile(p, text, { name: o.person().name, email: o.person().email }),
         commands: () => o.fh.commands.value,
         run: (c) => o.fh.runCommand(c),
-        confirm: async (message, ok) => {
+        confirm: async (message, ok, c) => {
+          if (c?.always) return askConfirm(message, ok);
           if (linksAllowed()) return true;
           const said = await askConfirmChecked(message, ok, S.links.dontAsk);
           if (said.yes && said.checked) setLinksAllowed(true);

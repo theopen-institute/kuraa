@@ -12,6 +12,9 @@
 // - `kept`: the person may not leave it from their app while their identity is kept here (their app refuses).
 // - Asked with `wait`, the answer is held until it changes (or the wait ends): a person's app hears of a workspace given
 //   them, or of links handed for it once none were left, at once; an admin's, of links used, so it hands more at once.
+// - Each change made in turn (`inTurn`), so a link is never handed to two people, nor put back once handed (0702, low).
+// - A link the workspace refused (used, or revoked), as the person's app says (`failed`), is dropped and another handed:
+//   at most REPLACED_MOST for a person, so no one can spend a workspace's links by saying so.
 // - Given to addresses newly (a rule made, or widened), those with an account here are told by mail (`told`).
 import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
@@ -32,6 +35,8 @@ export interface GivenRule {
   links: string[];
   /** The link each person (their identity's id) was given, until they are in. */
   handed: Record<string, string>;
+  /** How many links each person's app said were refused, each replaced (at most REPLACED_MOST), until they are in. */
+  replaced?: Record<string, number>;
 }
 
 /** A workspace given to a person, as their app is told it: a link bound to their device, or that they are in. */
@@ -50,6 +55,8 @@ export interface GivenToYou {
 export const LINKS_MOST = 50;
 const GIVEN_MOST = 500;
 const NAMED_MOST = 2000;
+/** The most links refused replaced for a person, in a workspace given. */
+export const REPLACED_MOST = 3;
 
 const DOMAIN = /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/;
 const EMAIL = /^[^\s@<>]+@[^\s@<>]+$/;
@@ -92,6 +99,8 @@ export interface GivenOptions {
 
 export class GivenWorkspaces {
   private kept: Promise<Record<string, GivenRule>> | null = null;
+  /** The last change asked for: each waits for those before it, so none reads a rule another is changing. */
+  private turn: Promise<unknown> = Promise.resolve();
   private readonly waiting: Record<Waiting, Set<() => void>> = { people: new Set(), admins: new Set() };
 
   constructor(private readonly o: GivenOptions) {}
@@ -171,6 +180,13 @@ export class GivenWorkspaces {
     return this.o.now?.() ?? Date.now();
   }
 
+  /** `fn` once every change asked for before it is done. */
+  private inTurn<T>(fn: () => Promise<T>): Promise<T> {
+    const p = this.turn.then(fn);
+    this.turn = p.catch(() => undefined);
+    return p;
+  }
+
   private load(): Promise<Record<string, GivenRule>> {
     this.kept ??= (async () => {
       try {
@@ -225,13 +241,17 @@ export class GivenWorkspaces {
   async give(r: { name?: unknown; domains?: unknown; emails?: unknown; kept?: unknown; links?: unknown }, by: ServerPerson): Promise<ServerGivenShown> {
     const { workspace, links } = await this.checked(r.links);
     const whom = GivenWorkspaces.whom(r.domains, r.emails);
+    return this.inTurn(() => this.giveNow(r, by, workspace, links, whom));
+  }
+
+  private async giveNow(r: { name?: unknown; kept?: unknown }, by: ServerPerson, workspace: string, links: string[], whom: { domains: string[]; emails: string[] }): Promise<ServerGivenShown> {
     const all = await this.load();
     if (!all[workspace] && Object.keys(all).length >= GIVEN_MOST) throw new GivenRefused(`At most ${GIVEN_MOST} workspaces given`);
     const before = all[workspace];
     const name = typeof r.name === 'string' && r.name.trim() ? r.name.trim().slice(0, 200) : (before?.name ?? 'Workspace');
     all[workspace] = {
       workspace, name, ...whom, kept: r.kept === true, by: { id: by.id, name: by.name.slice(0, 200) }, made: before?.made ?? this.now(),
-      links: fresh(before, links), handed: before?.handed ?? {},
+      links: fresh(before, links), handed: before?.handed ?? {}, ...(before?.replaced ? { replaced: before.replaced } : {}),
     };
     await this.save();
     this.o.log?.(`given: ${name} given by ${by.name}${whom.domains.length ? ` to addresses at ${whom.domains.join(', ')}` : ''}${whom.emails.length ? `${whom.domains.length ? ' and' : ''} to ${whom.emails.length} address(es)` : ''}${r.kept === true ? ', kept' : ''}`);
@@ -244,25 +264,33 @@ export class GivenWorkspaces {
 
   /** More links for a workspace given, as its admin's app hands them; at most LINKS_MOST waiting. */
   async addLinks(workspace: unknown, links: unknown): Promise<ServerGivenShown> {
-    const all = await this.load();
-    const rule = typeof workspace === 'string' ? all[workspace] : undefined;
-    if (!rule) throw new GivenRefused('That workspace is not given here');
-    const more = await this.checked(links, rule.workspace);
-    rule.links = fresh(rule, more.links);
-    await this.save();
-    this.wake('people', 'admins');
-    return this.shown(rule);
+    const given = typeof workspace === 'string' ? (await this.load())[workspace] : undefined;
+    if (!given) throw new GivenRefused('That workspace is not given here');
+    const more = await this.checked(links, given.workspace);
+    return this.inTurn(async () => {
+      // Read again in its turn: no longer given meanwhile, or changed.
+      const rule = (await this.load())[given.workspace];
+      if (!rule) throw new GivenRefused('That workspace is not given here');
+      rule.links = fresh(rule, more.links);
+      await this.save();
+      this.wake('people', 'admins');
+      return this.shown(rule);
+    });
   }
 
   /** No longer given: the links not used yet said back (their ids), for the admin's app to take them back. */
   async ungive(workspace: unknown): Promise<{ links: string[] }> {
-    const all = await this.load();
-    const rule = typeof workspace === 'string' ? all[workspace] : undefined;
+    const rule = await this.inTurn(async () => {
+      const all = await this.load();
+      const r = typeof workspace === 'string' ? all[workspace] : undefined;
+      if (!r) return null;
+      delete all[r.workspace];
+      await this.save();
+      this.wake('people', 'admins');
+      this.o.log?.(`given: ${r.name} no longer given`);
+      return r;
+    });
     if (!rule) return { links: [] };
-    delete all[rule.workspace];
-    await this.save();
-    this.wake('people', 'admins');
-    this.o.log?.(`given: ${rule.name} no longer given`);
     const ids = await Promise.all([...rule.links, ...Object.values(rule.handed)].map((l) => readInviteLink(l).then((x) => x.id, () => null)));
     return { links: ids.filter((x): x is string => !!x) };
   }
@@ -270,18 +298,20 @@ export class GivenWorkspaces {
   /** An address given the workspaces named (an invitation's, 0642), where they are given here. */
   async addEmail(workspaces: unknown, email: string): Promise<void> {
     if (!Array.isArray(workspaces) || !workspaces.length) return;
-    const all = await this.load();
-    let changed = false;
-    for (const w of workspaces) {
-      const rule = typeof w === 'string' ? all[w] : undefined;
-      if (!rule || rule.emails.includes(email)) continue;
-      if (rule.emails.length >= NAMED_MOST) throw new GivenRefused(`${rule.name} is given to ${NAMED_MOST} addresses already`);
-      rule.emails.push(email);
-      changed = true;
-    }
-    if (!changed) return;
-    await this.save();
-    this.wake('people', 'admins');
+    await this.inTurn(async () => {
+      const all = await this.load();
+      let changed = false;
+      for (const w of workspaces) {
+        const rule = typeof w === 'string' ? all[w] : undefined;
+        if (!rule || rule.emails.includes(email)) continue;
+        if (rule.emails.length >= NAMED_MOST) throw new GivenRefused(`${rule.name} is given to ${NAMED_MOST} addresses already`);
+        rule.emails.push(email);
+        changed = true;
+      }
+      if (!changed) return;
+      await this.save();
+      this.wake('people', 'admins');
+    });
   }
 
   /** The links that have not ended. */
@@ -306,9 +336,14 @@ export class GivenWorkspaces {
   /**
    * The workspaces given to a person, by their account's address, as a device of theirs asks (its signing key, which
    * the server vouched for): for each, that they are in (`member`, as this server's copy says), or a link bound to that
-   * key, the one they were given before or a new one; or that none is left for now.
+   * key, the one they were given before or a new one; or that none is left for now. Where their app says the link they
+   * were given was refused (`failed`, the workspaces'), it is dropped and another handed, REPLACED_MOST times at most.
    */
-  async forPerson(person: string, email: string, signer: string, member: (workspace: string) => Promise<boolean>): Promise<GivenToYou[]> {
+  forPerson(person: string, email: string, signer: string, member: (workspace: string) => Promise<boolean>, failed: readonly string[] = []): Promise<GivenToYou[]> {
+    return this.inTurn(() => this.forPersonNow(person, email, signer, member, failed));
+  }
+
+  private async forPersonNow(person: string, email: string, signer: string, member: (workspace: string) => Promise<boolean>, failed: readonly string[]): Promise<GivenToYou[]> {
     const all = await this.load();
     const out: GivenToYou[] = [];
     let changed = false;
@@ -317,8 +352,9 @@ export class GivenWorkspaces {
       const said = { workspace: r.workspace, name: r.name, kept: r.kept };
       if (await member(r.workspace).catch(() => false)) {
         // In: the link they were given is no longer theirs to keep.
-        if (r.handed[person]) {
+        if (r.handed[person] || r.replaced?.[person]) {
           delete r.handed[person];
+          if (r.replaced) delete r.replaced[person];
           changed = true;
         }
         out.push({ ...said, member: true });
@@ -331,6 +367,13 @@ export class GivenWorkspaces {
         changed = true;
       }
       let link = r.handed[person];
+      // Refused, their app says: dropped (no one's now), and another handed, so few times that no one spends them all.
+      if (link && failed.includes(r.workspace) && (r.replaced?.[person] ?? 0) < REPLACED_MOST) {
+        delete r.handed[person];
+        (r.replaced ??= {})[person] = (r.replaced[person] ?? 0) + 1;
+        link = undefined;
+        changed = true;
+      }
       if (link && !(await this.live([link])).length) {
         delete r.handed[person];
         link = undefined;

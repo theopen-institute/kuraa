@@ -167,9 +167,9 @@ check and CORS; sessions and WebAuthn; key files written whole, the key store ne
 ### Principles
 
 1. **You decide where your identity lives, and can always take it back.** Its holder is a device of yours or a server
-   you chose, and you may move it between them. The recovery key is always yours: kept by you, or kept by the server
-   sealed by your passkey, so that it cannot use it without you. With it you rotate away from any holder, a server
-   that refuses, misbehaves or is gone included.
+   you chose, and you may move it between them. The recovery key is always yours, kept by you outside Kuraa: no
+   device or server keeps it, sealed or not (*Decided*, 3). With it you rotate away from any holder, a server that
+   refuses, misbehaves or is gone included.
 2. **One holder signs; the identity's key is never copied.** The key leaves its holder only by Move… (a new key made
    where it goes, nothing copied), and by Move… back from a server, which moves it on at once to a key of the device's
    own. Nothing else exports, pastes or lends it.
@@ -196,7 +196,7 @@ yours, a server among them if you like.
 |---|---|---|---|
 | Your other devices | vouched for by the holder | vouched for by the holder, the server too | vouched for by the server |
 | An act needing your identity | done on the holder, after *confirm it is you* (0578) | the same; never on the server | signed by the server, for the one act its page names, after your passkey |
-| The recovery key | yours | yours | yours: given to you, or kept by the server sealed by your passkey |
+| The recovery key | yours | yours | yours: given to you, kept outside Kuraa |
 | A browser | none: the app, on a computer or phone | a session on the server | a session on the server |
 | Trusting the server | with the content it is given | with what a device of yours has: your settings, credentials and workspaces, and signing your work in them; never your identity | with acting as you while it holds your identity; leaving needs nothing of it |
 | Moving the holder | Move… to a server | the same | Move… back to a device |
@@ -209,7 +209,7 @@ first-class hosts). Moving the holder leaves the identity the same: its workspac
 their work. Only the authority to change it (vouch, revoke, name, move, rotate) is in one place, and it is in two
 already: the holder, online, and the recovery key, offline and over it. Several holders could each sign at one place
 in the log, forks that something must settle, as witnesses tried; any one stolen would be enough. Acts wanted from a
-device that does not hold are asked of the holder (*Not decided*), not given a second authority.
+device that does not hold are done on the holder (*Decided after the steps*, 2), not given a second authority.
 
 ### Trust in content
 
@@ -272,8 +272,7 @@ workspace goes only to their own devices, never to a host.
   then a move to a key made here, so no printout is the identity's key; your servers told. Marking the recovery key
   saved asks *confirm it is you*. A recovery made where no log can be had (a new computer, offline, no peers yet) is
   kept, not published, until the log is heard from a workspace or a server; then it is judged with it, and let go of
-  if the recovery key it used was revealed already. On a server, the recovery key sealed by your passkey is opened
-  only by it.
+  if the recovery key it used was revealed already.
 - **The holder tells, keeps its key, and counters**, where it sees a move from its own key it did not make: it does
   not follow it, keeps its key, and says so in You, with **Stop the move**: a move of its own at the same place, so the
   two stand as a dispute and the identity is frozen, not taken, until its person recovers. The person's act, not the
@@ -380,8 +379,8 @@ Each step a worktree and a merge of its own, the wiki's pages (*Working together
    where the person chose it (an act) or the admins did (`--accounts-email-passkeys`), those added so marked (M2); account
    keys sealed at rest (AES-256-GCM) by a key kept apart from the data folder (`--accounts-key-file`); the recovery key
    of an account made on the page made in its person's browser and shown to save, only its public half sent, the
-   server never having it (*given*). Its sealing by passkey (PRF), so it need not be saved, waits for step 3's
-   sessions on a server that is your device, where the page that holds it is made anew. Move… back's log judged as
+   server never having it (*given*). Its sealing by passkey (PRF), so it need not be saved, was set aside: the
+   recovery key is kept outside Kuraa (*Decided*, 3). Move… back's log judged as
    one with the account's, never by its length (M4). The server as a device in its person's settings workspace moves
    to step 3, with servers made devices (its copy of the workspace's link kept fresh meanwhile, M11). *Step 2 built.*
 3. **The break, devices only**, in four merges, so `main` works after each: (a) the identity's line retired; (b)
@@ -487,21 +486,47 @@ Each step a worktree and a merge of its own, the wiki's pages (*Working together
    asked for and not there, the identity's file no longer names it, so the device no longer says it holds the identity
    and the ways back (recovering it, moving it here) are open; said so, in words. *Four pairing words* (M16): the
    nameplate is two words, one of some four million places to meet, so no one can watch them all to spend each offer's
-   three tries or answer as a decoy; the secret stays two words, protocol `kuraa-pair/2`.
+   three tries or answer as a decoy; the secret stays two words, protocol `kuraa-pair/2`. *Low, on this device*: a
+   rotation or move keeping more than 1000 keys refused before anything is signed or let go of; keys no longer lent
+   from one request to the next (`identityAct` keeps nothing past its act; the approvals that lent them went with 3c,
+   and the presence asked before the asker was seen with them); a log read in steps that grow with it, not its square;
+   a recovery after either twin of a move seen; a key a server holds no longer raising `rules`; an old folder
+   permission's files put in a space of this person's own, never another's; a command a link names always asked,
+   whatever *Don't ask again* says; the recovery key removed only once its person says it is them; links handed to a
+   server for a workspace at most `HANDED_A_DAY_MOST` a day, its rounds three seconds apart. *Low, on a server*: the
+   wake relay takes no more phones than it may, dropping none for one more (a full relay refuses, 503), and writes its
+   file at most once a second; the workspaces it gives changed one at a time, so no link is handed to two people nor
+   put back once handed, and a link the workspace refused (used, revoked: `LinkRefused`, which the app says as it
+   next asks) dropped and another handed, at most `REPLACED_MOST` (3) times for a person; workspaces handed over at
+   once each counted against the others' limits (0699) until its join ends; a passkey of another seat's refused before
+   a browser is vouched for or approved; nothing said of which identities it keeps before a passkey is used (the
+   ask's page names no one and lists no passkeys, and `/remove` answers alike); the counts a limit rests on (wrong
+   passcodes, mail sent, tries a minute) never let go of for another's, stale ones dropped and, full still, refused;
+   passcodes mailed at most ten an hour from one address and a thousand from all. Already met: a move here of an
+   identity kept under another address (refused since M9); the sign-in code in a URL (no code since 3c); seats made
+   by a link (one seat a person, by their account). *The recovery key never the server's* (the owner, 2026-12-13: kept
+   by its person outside Kuraa, theirs to lose): an account is made only with the recovery key its page made in the
+   browser, none made on the server for a page or app that gives none; one made before keeps the server's until Move…
+   back rotates it to its person's own.
 
-## Not decided
+## Decided after the steps
 
-- Whether a workspace's owner still reads Only-you files (0687), which *individuals decide about their own data* asks
-  about.
-- A device asking its holder to sign an act, confirmed on the holder: held off by the owner (2026-12-13); it would need
-  its requests worded strictly, limited per device and compared on both screens (as M1 and M17 warn).
-- Whether someone may, by their own choice, let their server keep their recovery key unsealed, so that it can recover
-  them by email, said plainly as giving the server the last word.
-- Encrypted spaces (0073), for servers that do not read, and for owners who do not read what is not shared with them:
-  see *Trust in content stays with the owner*, below. Of 0073, amended 2026-12-13, only its keys come with the break,
-  as a convenience (*The break*, steps 2 and 3; the owner: *"add backup keys and device encryption keys to 0702 as a
-  convenience"*); sealing itself is additive, a later protocol and rules version, and needs no break.
-- The device key in the key store (0696 step 2).
+What was left undecided here, decided by the owner once the six steps were built (2026-12-13):
+
+1. **The owner still reads Only-you files** (0687, 0110) until 0073 is built: *"Wait for 0073. Keep owner full access
+   for now."* There the owner reads what they are a reader of, unless the workspace's rule says they read everything.
+2. **No device asks its holder to sign an act**: *"Don't do this now. This is, at most, a UX convenience. It doesn't
+   actually add anything, and it comes with risks."* An act is done on the holder, or after Move… to the device.
+3. **The recovery key is the person's alone, outside Kuraa**: *"Recovery key should always be with the person kept
+   outside the kuraa ecosystem. That's fundamental. If they lose it, that's on them, and account continuity is the
+   better way forward."* No server keeps it, unsealed for recovery by email or sealed by a passkey (PRF); the device
+   where it is made keeps it only until its person says it is saved (0577). Lost with every way back, the identity
+   is gone, and its person goes on as a new identity (0686, 0688).
+4. **Encrypted spaces** are 0073's, amended 2026-12-13: of it, only its keys came with the break, as a convenience
+   (*The break*, steps 2 and 3; the owner: *"add backup keys and device encryption keys to 0702 as a convenience"*);
+   sealing itself is additive, a later protocol and rules version, and needs no break. See *Trust in content stays with
+   the owner*, below.
+5. **The device key in the key store** (0696 step 2): built (*"Yes, move forward with this"*).
 
 ## Known limits, kept
 
@@ -515,7 +540,10 @@ operations however many signed them: many identities made to flood it at once st
 can (H6). A computer removed while offline, stolen say, that has not heard of its removal, still lets in whoever
 opens a link it made and meets no other device, and takes what they write (H7): its links refused everywhere else, it
 is theirs alone until they meet another device of the workspace, which tells them it is out. Someone an admin let back in by a link for them alone has
-their removal's cutoff erased, as before (M13): the admin chose so.
+their removal's cutoff erased, as before (M13): the admin chose so. Anyone can spend an address's ten wrong passcodes for the day (0694), locking its passcodes,
+not its passkeys: the cost of a guess limit by address. Codes and questions waiting (ten minutes each) can still be
+pushed out by a flood from many addresses, to be asked for again; and a flood of passcodes asked for from many
+addresses holds every passcode back for the hour.
 
 ### Trust in content stays with the owner
 

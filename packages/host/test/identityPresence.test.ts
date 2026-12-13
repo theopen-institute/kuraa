@@ -109,17 +109,6 @@ describe('the identity’s key, read only for an act you start (0578)', () => {
     expect(readFileSync(revokedFile(), 'utf8')).toContain(SIGNING);
   });
 
-  it('lends what an asking read to its approval, once, for two minutes at most', async () => {
-    await createPerson('Ada');
-    const tag = 'field.example\0one-two-three-four';
-    await identityAct('approve a sign-in on field.example', async () => void (await unlocked((await readPerson())!)), { lend: tag });
-    await identityAct('approve a sign-in on field.example', async () => void (await unlocked((await readPerson())!)), { borrow: tag });
-    expect(store.asked).toHaveLength(1);
-    // Taken: the next approval asks again.
-    await identityAct('approve a sign-in on field.example', async () => void (await unlocked((await readPerson())!)), { borrow: tag });
-    expect(store.asked).toHaveLength(2);
-  });
-
   it('asks nothing of what runs without the person: this device’s own key vouched for once, as made', async () => {
     const made = await createPerson('Ada');
     // Made with its key in hand: this device's own signing key vouched for by it, for every workspace to be told.

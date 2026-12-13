@@ -2,7 +2,7 @@
 // identity's key is (0454). In the store under an app, the files keeping the public half and the store's name; moved
 // over from files as first read; never made anew where the store fails to answer; taken out with their files; files
 // alone where there is no app, but read from the store where one is given (pnpm dev on a Mac, 0575).
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
@@ -13,7 +13,8 @@ import { useKeyStore } from '../src/credentials.js';
 import { createPerson, deleteKeys, identityAct, identityUnderApp, personHere, recoverPerson, recoveryLine, signInAgain, signingFile, signingKey, vouchFor } from '../src/peers/person.js';
 import { keepVouched, requestKey } from '../src/peers/holder.js';
 import { boxFile, boxKeys, ensureSealKey, newSealKey, readSealKey, sealKeyFile, sealKeys } from '../src/sealing.js';
-import { KeyStoreUnavailable } from '../src/storedKeys.js';
+import { deviceKeyFile, deviceKeyPair, forgetDeviceKey, keptDeviceKey, KeyNotHere, KeyStoreUnavailable } from '../src/storedKeys.js';
+import { keyJson } from '../src/keys.js';
 
 /** A stand-in for the system's key store: names to secrets; one that fails to answer (locked) while `locked`. */
 function fakeStore() {
@@ -248,5 +249,86 @@ describe('this device’s own keys in the key store (0576)', () => {
     await deleteKeys(graceFile);
     expect([...s.kept.keys()].sort()).toEqual(['settings-key', `signing/${hex(ada.publicKey)}`].sort());
     expect(readFileSync(signingFile(), 'utf8')).not.toContain(hex(ada.secretKey));
+  });
+
+  // A workspace's device key (0696 step 2): in its repository, named after the person whose device it is.
+  const stateDirOf = (name: string) => {
+    const git = join(dir, name, '.git');
+    mkdirSync(git, { recursive: true });
+    return join(git, 'kuraa');
+  };
+
+  it('keeps a workspace’s device key in its person’s store, the repository keeping the public half and the name', async () => {
+    const { kept } = underApp('people/ada/');
+    const state = stateDirOf('novel');
+    const key = await deviceKeyPair(state, file);
+    const name = `people/ada/device/${hex(key.publicKey)}`;
+    expect(onFile(deviceKeyFile(state))).toEqual({ publicKey: hex(key.publicKey), keyStore: name, format: 1 });
+    expect(kept.get(name)).toBe(hex(key.secretKey));
+    expect(readFileSync(deviceKeyFile(state), 'utf8')).not.toContain(hex(key.secretKey));
+    expect(hex((await deviceKeyPair(state, file)).secretKey)).toBe(hex(key.secretKey));
+    expect(await keptDeviceKey(state)).toEqual({ publicKey: hex(key.publicKey), here: true });
+  });
+
+  it('moves a device key kept in its file from before into the store as it is first read, the same key', async () => {
+    const { kept } = underApp();
+    const state = stateDirOf('older');
+    mkdirSync(state);
+    const before = crypto.keyPair();
+    writeFileSync(deviceKeyFile(state), keyJson(before));
+    const key = await deviceKeyPair(state, file);
+    expect(hex(key.publicKey)).toBe(hex(before.publicKey));
+    expect(onFile(deviceKeyFile(state)).keyStore).toBe(`device/${hex(before.publicKey)}`);
+    expect(kept.get(`device/${hex(before.publicKey)}`)).toBe(hex(before.secretKey));
+  });
+
+  it('never makes a device key anew where its file names one another computer’s store has: a copy, refused and told apart', async () => {
+    underApp();
+    const state = stateDirOf('copied');
+    mkdirSync(state);
+    const theirs = crypto.keyPair();
+    const body = JSON.stringify({ publicKey: hex(theirs.publicKey), keyStore: `device/${hex(theirs.publicKey)}`, format: 1 });
+    writeFileSync(deviceKeyFile(state), body);
+    await expect(deviceKeyPair(state, file)).rejects.toBeInstanceOf(KeyNotHere);
+    expect(readFileSync(deviceKeyFile(state), 'utf8')).toBe(body);
+    expect(await keptDeviceKey(state)).toEqual({ publicKey: hex(theirs.publicKey), here: false });
+  });
+
+  it('waits where the store fails to answer, never taking the key as another computer’s or making one', async () => {
+    const s = underApp();
+    const state = stateDirOf('locked');
+    const key = await deviceKeyPair(state, file);
+    const body = readFileSync(deviceKeyFile(state), 'utf8');
+    useKeyStore(s.store, () => undefined);
+    s.state.locked = true;
+    // Another process: nothing held in memory (a fresh name read goes to the store).
+    await forgetDeviceKey(state).catch(() => undefined);
+    s.kept.set(`device/${hex(key.publicKey)}`, hex(key.secretKey));
+    await expect(keptDeviceKey(state)).rejects.toBeInstanceOf(KeyStoreUnavailable);
+    await expect(deviceKeyPair(state, file)).rejects.toBeInstanceOf(KeyStoreUnavailable);
+    expect(readFileSync(deviceKeyFile(state), 'utf8')).toBe(body);
+    s.state.locked = false;
+    expect(hex((await deviceKeyPair(state, file)).publicKey)).toBe(hex(key.publicKey));
+  });
+
+  it('takes a device key out of the store as its person signs out with their keys deleted, its file left naming it', async () => {
+    const { kept } = underApp();
+    const state = stateDirOf('signed-out');
+    const key = await deviceKeyPair(state, file);
+    await forgetDeviceKey(state);
+    expect(kept.has(`device/${hex(key.publicKey)}`)).toBe(false);
+    expect(onFile(deviceKeyFile(state)).publicKey).toBe(hex(key.publicKey));
+    await expect(deviceKeyPair(state, file)).rejects.toBeInstanceOf(KeyNotHere);
+  });
+
+  it('keeps a device key in its file where there is no app, or no person to name it after', async () => {
+    const state = stateDirOf('server');
+    const key = await deviceKeyPair(state, file);
+    expect(onFile(deviceKeyFile(state)).secretKey).toBe(hex(key.secretKey));
+    const { kept } = underApp();
+    const other = stateDirOf('nobody');
+    const theirs = await deviceKeyPair(other, null);
+    expect(onFile(deviceKeyFile(other)).secretKey).toBe(hex(theirs.secretKey));
+    expect(kept.size).toBe(0);
   });
 });

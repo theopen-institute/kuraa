@@ -56,11 +56,20 @@ async function prove(x: X, email: string, mode: 'any' | 'address' = 'any'): Prom
   return x.a.confirm(id, codeIn(x.mails.at(-1)!)!);
 }
 
-/** An account made on the page, with its passkey. */
-async function madeAccount(x: X, email = 'Ada@Example.org', name = 'Ada'): Promise<{ account: Account; key: Passkey }> {
+/** The public half of a recovery key, as the page makes it in its person's browser (0702: never the server's). */
+const recoveryHalf = () => crypto.keyPair().publicKey.toString('hex');
+
+/**
+ * An account made on the page, with its passkey. `kept`: as one made before 0702, whose recovery key the server made
+ * and keeps (until Move… back gives its person one of their own).
+ */
+async function madeAccount(x: X, email = 'Ada@Example.org', name = 'Ada', o: { kept?: boolean } = {}): Promise<{ account: Account; key: Passkey }> {
   const key = passkey();
   const { proof } = await prove(x, email);
-  return { account: await x.a.create({ proof, name }, key), key };
+  const recovery = crypto.keyPair();
+  const account = await x.a.create({ proof, name, recovery: recovery.publicKey.toString('hex') }, key);
+  if (o.kept) account.recovery = recovery.secretKey.toString('hex');
+  return { account, key };
 }
 
 /**
@@ -85,8 +94,8 @@ async function device() {
 }
 
 /** An account made, and a device signed in to it, which keeps what the server vouched. */
-async function made(x: X, email = 'Ada@Example.org') {
-  const { account, key } = await madeAccount(x, email);
+async function made(x: X, email = 'Ada@Example.org', o: { kept?: boolean } = {}) {
+  const { account, key } = await madeAccount(x, email, 'Ada', o);
   const d = await device();
   const r = await x.a.signIn({ grant: await granted(x, account, 'sign-in'), device: d.said('Laptop') });
   await keepVouched(r.vouched, d.asked, d.file);
@@ -116,7 +125,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     expect(statSync(x.file).mode & 0o777).toBe(0o600);
     const kept = JSON.parse(readFileSync(x.file, 'utf8')).accounts['ada@example.org'];
     expect(kept.password).toBeUndefined();
-    expect(kept).toMatchObject({ person: v.id, name: 'Ada', recovery: expect.any(String), devices: [{ key: signing, name: 'Laptop' }], passkeys: [{ id: key.id }] });
+    expect(kept).toMatchObject({ person: v.id, name: 'Ada', recovery: null, devices: [{ key: signing, name: 'Laptop' }], passkeys: [{ id: key.id }] });
     expect(x.mails.map((m) => m.subject)).toContain('Your account on Field server');
     // Across a restart.
     expect(await x.make().list()).toEqual([{ email: 'ada@example.org', person: v.id, name: 'Ada', devices: 1, passkeys: 1, made: expect.any(Number) }]);
@@ -126,7 +135,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
   it('keeps its accounts’ identity and recovery keys sealed, by a key kept apart from the data folder (0702, M2)', async () => {
     const sealKey = randomBytes(32);
     const x = accounts({ sealKey, sealKeyFile: '/elsewhere/accounts.key' });
-    const { account, key } = await made(x);
+    const { account, key } = await made(x, undefined, { kept: true });
     const written = readFileSync(x.file, 'utf8');
     expect(written).not.toContain(account.key);
     expect(written).not.toContain(account.recovery!);
@@ -158,6 +167,8 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const { proof } = await prove(x, 'ada@example.org');
     const mine = crypto.keyPair();
     await expect(x.a.create({ proof, name: 'Ada', recovery: 'not a key' }, passkey())).rejects.toEqual(refusal(400));
+    // Never made here (0702: always its person's): none given, none made.
+    await expect(x.a.create({ proof, name: 'Ada' }, passkey())).rejects.toEqual(refusal(400));
     const account = await x.a.create({ proof, name: 'Ada', recovery: mine.publicKey.toString('hex') }, passkey());
     expect(account.recovery).toBeNull();
     expect(JSON.parse(readFileSync(x.file, 'utf8')).accounts['ada@example.org'].recovery).toBeNull();
@@ -170,19 +181,19 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     // A passcode adds a passkey here, as the server's admins chose (0702).
     const x = accounts({ emailPasskeys: true });
     const { proof } = await prove(x, 'ada@example.org');
-    await expect(x.a.create({ proof, name: ' ' }, passkey())).rejects.toEqual(refusal(400));
-    await x.a.create({ proof, name: 'Ada' }, passkey());
-    await expect(x.a.create({ proof, name: 'Ada' }, passkey())).rejects.toEqual(refusal(401));
+    await expect(x.a.create({ proof, name: ' ', recovery: recoveryHalf() }, passkey())).rejects.toEqual(refusal(400));
+    await x.a.create({ proof, name: 'Ada', recovery: recoveryHalf() }, passkey());
+    await expect(x.a.create({ proof, name: 'Ada', recovery: recoveryHalf() }, passkey())).rejects.toEqual(refusal(401));
     // An address with an account proves a sign-in: a passkey added, never a second account.
     const again = await prove(x, 'ada@example.org');
     expect(again.account).toBe(true);
-    await expect(x.a.create({ proof: again.proof, name: 'Ada' }, passkey())).rejects.toEqual(refusal(401));
+    await expect(x.a.create({ proof: again.proof, name: 'Ada', recovery: recoveryHalf() }, passkey())).rejects.toEqual(refusal(401));
     const added = await x.a.addPasskey(again.proof, passkey());
     expect(added.passkeys).toHaveLength(2);
     expect(x.mails.at(-1)!.subject).toBe('A passkey was made for your account on Field server');
     // A new address's proof (for Change address) makes nothing: it would pass by an owner's invitation.
     const address = await prove(x, 'bob@example.org', 'address');
-    await expect(x.a.create({ proof: address.proof, name: 'Bob' }, passkey())).rejects.toEqual(refusal(401));
+    await expect(x.a.create({ proof: address.proof, name: 'Bob', recovery: recoveryHalf() }, passkey())).rejects.toEqual(refusal(401));
   });
 
   it('adds a passkey from a device of its person’s, or by mail only where they chose it; lists them for a device, and removes one by an act (0702, M2)', async () => {
@@ -309,12 +320,12 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const hash = createHash('sha256').update(secret).digest('hex');
     const { id, url } = x.a.ask({ for: 'sign-in', device: 'Phone', hash });
     expect(url).toBe(`https://field.example.org/auth/app#ask=${id}`);
-    expect(await x.a.askShown(id)).toMatchObject({ for: 'sign-in', device: 'Phone', name: null });
+    expect(x.a.askShown(id)).toMatchObject({ for: 'sign-in', device: 'Phone' });
     await expect(x.a.signIn({ grant: { ask: id, code: '123456', secret }, device: d.said('Phone') })).rejects.toEqual(refusal(401));
     const { code } = await x.a.approve(id, account);
     expect(code).toMatch(/^\d{6}$/);
     // Approved once; the page says so after.
-    await expect(x.a.askShown(id)).rejects.toEqual(refusal(409));
+    expect(() => x.a.askShown(id)).toThrow(/Approved already/);
     // The code without the secret (someone who saw the page): refused, and the ask still waits.
     await expect(x.a.signIn({ grant: { ask: id, code, secret: 'a guess at the secret' }, device: d.said('Phone') })).rejects.toEqual(refusal(403));
     // For something else: refused.
@@ -343,13 +354,14 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const act = { kind: 'name' as const, name: 'Ada', key: 'ab'.repeat(32) };
     expect(() => x.a.ask({ for: 'act', device: 'Laptop', hash, act })).toThrow(AccountRefused);
     const { id } = x.a.ask({ for: 'act', device: 'Laptop', hash, person: ada.account.person, act });
-    expect(await x.a.askShown(id)).toMatchObject({ for: 'act', name: 'Ada' });
-    expect((await x.a.askPasskeys(id))!.map((p) => p.id)).toEqual([ada.key.id]);
+    // Shown without a word of the account (0702, low): the same for an identity kept here or not.
+    expect(x.a.askShown(id)).toMatchObject({ for: 'act', device: 'Laptop', act });
+    expect(x.a.askShown(id)).not.toHaveProperty('name');
+    const nobody = x.a.ask({ for: 'act', device: 'Laptop', hash, person: 'f'.repeat(64), act });
+    expect(Object.keys(x.a.askShown(nobody.id))).toEqual(Object.keys(x.a.askShown(id)));
     await expect(x.a.approve(id, bob.account)).rejects.toEqual(refusal(403));
     // The link back names the identity, so it opens that person's window.
     expect(await x.a.approve(id, ada.account)).toEqual({ code: expect.stringMatching(/^\d{6}$/), person: ada.account.person });
-    // An ask for no one in particular: any account's passkey.
-    expect(await x.a.askPasskeys(x.a.ask({ for: 'sign-in', device: 'Laptop', hash }).id)).toBeNull();
   });
 
   it('signs in another device, vouched for, and gives it the settings’ workspace a device of the person’s handed here', async () => {
@@ -414,7 +426,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     expect(() => x.a.ask({ for: 'act', device: 'Laptop', hash, person: account.person })).toThrow(AccountRefused);
     const removal = { kind: 'revoke' as const, key: phone, name: 'Phone', lost: true };
     const { id } = x.a.ask({ for: 'act', device: 'Laptop', hash, person: account.person, act: removal });
-    expect(await x.a.askShown(id)).toMatchObject({ for: 'act', act: removal });
+    expect(x.a.askShown(id)).toMatchObject({ for: 'act', act: removal });
     const { code } = await x.a.approve(id, account);
     // Another act than the one approved: refused, and the grant spent on nothing.
     await expect(x.a.act({ grant: { ask: id, code, secret }, act: { ...removal, key: 'cd'.repeat(32) } })).rejects.toEqual(refusal(403));
@@ -473,7 +485,8 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
 
   it('gives an identity it made back to a device, no key leaving the server: rotated to the device’s next recovery key, moved to its key; then the account is gone', async () => {
     const x = accounts();
-    const laptop = await made(x);
+    // One made before 0702, whose recovery key the server made: Move… back gives its person one of their own.
+    const laptop = await made(x, undefined, { kept: true });
     const back = keysToTakeBack();
     const signing = laptop.asked.key.publicKey.toString('hex');
     // The keys the device made, and those to keep, are the device's to say.
@@ -525,21 +538,24 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
 
   it('deletes an account only on a rotation that continues its log, never on a move by the key it lent (0702, H4)', async () => {
     const x = accounts();
-    const laptop = await made(x);
+    // One made before 0702, its recovery key kept here: a rotation by it is the server's own, no reason to delete.
+    const laptop = await made(x, undefined, { kept: true });
     const { account } = laptop;
     // Whoever has the identity's key (lent once, before 0702; or taken) moves the identity to a key of their own.
     const thief = crypto.keyPair();
     const pair = (hex: string) => ({ secretKey: Buffer.from(hex, 'hex'), publicKey: Buffer.from(hex, 'hex').subarray(32) });
     const taken = await move(account.events, edSigner(pair(account.key)), edSigner(thief), []);
-    await expect(x.a.remove({ email: account.email, events: [...account.events, taken] })).rejects.toEqual(refusal(400));
-    await expect(x.a.remove({ person: account.person, events: [taken] })).rejects.toEqual(refusal(400));
+    // Not removed, answered as where none is kept (0702, low: which identities are kept here is not said).
+    const none = { removed: false };
+    expect(await x.a.remove({ email: account.email, events: [...account.events, taken] })).toEqual(none);
+    expect(await x.a.remove({ person: account.person, events: [taken] })).toEqual(none);
     // Another identity's rotation, or none, is no reason either.
-    await expect(x.a.remove({ email: account.email, events: [] })).rejects.toEqual(refusal(400));
+    expect(await x.a.remove({ email: account.email, events: [] })).toEqual(none);
     expect((await x.a.list()).map((a) => a.email)).toEqual([account.email]);
     // A rotation by the recovery key, the server's here, makes it the identity's key: one kept here, so still no reason.
     const recovery = pair(account.recovery!);
     const rotation = rotate(account.events, recovery, crypto.keyPair(), []);
-    await expect(x.a.remove({ email: account.email, events: [rotation] })).rejects.toEqual(refusal(400));
+    expect(await x.a.remove({ email: account.email, events: [rotation] })).toEqual(none);
     // A rotation, then a move to a key not kept here, given without the log it continues: the account goes.
     const away = await move([...account.events, rotation], edSigner(recovery), edSigner(crypto.keyPair()), []);
     expect(await x.a.remove({ email: account.email, events: [rotation, away] })).toEqual({ removed: true });

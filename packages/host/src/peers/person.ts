@@ -278,37 +278,17 @@ interface Act {
 const acting = new AsyncLocalStorage<Act>();
 
 /**
- * Keys read for an approval on a server lent to the next act with the same tag (identityAct's `lend`, `borrow`): asking
- * whether a sign-in is yours and approving it are two requests, one act, asked for once. For as long as the code itself
- * is good for (two minutes, 0454), or until it is approved.
- */
-const lent = new Map<string, { keys: Map<string, Buffer>; timer: NodeJS.Timeout }>();
-const LENT_MS = 120_000;
-
-/**
  * Do `act`, which the person has just started, in which the identity's key may be read from the key store (identityKey),
  * asking for their presence at most once, the system's dialog saying `reason` (it finishes "Kuraa is trying to …").
- * Whatever was read is let go of as it ends. `lend`: kept for the next act with that tag (two minutes at most);
- * `borrow`: taken from the act before with that tag, and not lent on.
+ * Whatever was read is let go of as it ends, never kept for another (0702, low: keys lent from one request to the next
+ * went with the approvals that lent them).
  */
-export async function identityAct<T>(reason: string, act: () => Promise<T>, o: { lend?: string; borrow?: string } = {}): Promise<T> {
+export async function identityAct<T>(reason: string, act: () => Promise<T>): Promise<T> {
   const a: Act = { reason, keys: new Map(), over: false };
-  const tag = o.borrow ?? o.lend;
-  const before = tag ? lent.get(tag) : undefined;
-  if (before && tag) {
-    clearTimeout(before.timer);
-    lent.delete(tag);
-    for (const [k, v] of before.keys) a.keys.set(k, v);
-  }
   try {
     return await acting.run(a, act);
   } finally {
     a.over = true;
-    if (o.lend && !o.borrow && a.keys.size) {
-      const keys = new Map(a.keys);
-      const tag = o.lend;
-      lent.set(tag, { keys, timer: setTimeout(() => lent.delete(tag), LENT_MS).unref() });
-    }
     a.keys.clear();
   }
 }
@@ -806,6 +786,9 @@ export async function recoveryLine(file = personFile()): Promise<string | null> 
 export async function recoverySaved(file = personFile()): Promise<void> {
   const p = await readPerson(file);
   if (!p) throw new Error('No identity is kept on this computer');
+  // Theirs to say (0702, low): where the identity is in the key store, its dialog asks that it is them first, as for any
+  // act on it; nothing else could take the only copy here away.
+  if (p.inStore && !identityInHand(p)) await identityAct('remove your recovery key from this device, as you saved it elsewhere', () => identityKey(p));
   // Their word, kept first (M4): where the key is not here (saved before this was asked, or lost), it is what they say.
   await writePrivate(savedMarkFile(file), JSON.stringify({ next: lastNext(p) }));
   // Taken out with its file: the key store's copy too (0577).

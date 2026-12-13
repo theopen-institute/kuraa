@@ -13,8 +13,11 @@
 // - Between runs, one question kept open to it (`watch`): it holds its answer until there is something new for you (a
 //   workspace given, links handed once none were left), then this runs at once; asked again as each answer comes. Not
 //   while this computer saves its battery or data (the hourly run is left for then); after a failure, again later.
+// - A link the workspace refused (used or revoked: LinkRefused), said to the server as it is next asked, which drops it
+//   and hands another (a few times at most); that link not tried again (0702, low).
 import { readAccount, serverInfo } from './serverAccount.js';
 import { isHexKey } from './peers/shapes.js';
+import { LinkRefused } from './errors.js';
 import type { YourServer, YourServers } from './yourServers.js';
 import type { SetForYou } from './serverSets.js';
 
@@ -41,7 +44,7 @@ export interface AccountServerPort {
    * The workspaces the server keeping your identity gives you (0698), as this device asks, with the answer's digest;
    * with `wait` and `since`, held until there is something new. Null from one before.
    */
-  given(account: { server: string; email: string }, serverKey: string, o?: { wait?: number; since?: string; signal?: AbortSignal }): Promise<{ given: GivenToYou[]; sets?: SetForYou | null; digest: string } | null>;
+  given(account: { server: string; email: string }, serverKey: string, o?: { wait?: number; since?: string; signal?: AbortSignal; failed?: string[] }): Promise<{ given: GivenToYou[]; sets?: SetForYou | null; digest: string } | null>;
   /** What the server keeping your identity sets for you changed (0699): your pages told, to draw it. */
   setsChanged?(): void;
   /** This computer saves its battery or data now: no question kept open. */
@@ -86,6 +89,9 @@ export class AccountServer {
   private since: string | null = null;
   private watching: { key: string; stop: AbortController } | null = null;
   private stopped = false;
+  /** Links the workspace refused, not tried again; and the workspaces whose link is to be said refused, as it is next asked. */
+  private readonly refused = new Set<string>();
+  private toSay = new Set<string>();
 
   constructor(private readonly p: AccountServerPort) {}
 
@@ -212,8 +218,10 @@ export class AccountServer {
    * gives you to keep, kept to say so as you would leave one. Not asked of a server before 0698 (it says nothing).
    */
   private async take(servers: YourServers, s: YourServer, account: { server: string; email: string }): Promise<boolean> {
-    const answer = await this.p.given(account, s.key);
+    const said = [...this.toSay];
+    const answer = await this.p.given(account, s.key, said.length ? { failed: said } : {});
     if (!answer) return false;
+    for (const w of said) this.toSay.delete(w);
     this.since = answer.digest;
     // What it sets for you (0699), kept with it among your servers; your pages told where it changed.
     if (await servers.setSets(s.key, answer.sets ?? null)) this.p.setsChanged?.();
@@ -227,7 +235,7 @@ export class AccountServer {
         await servers.markJoined(s.key, g.workspace);
         continue;
       }
-      if (!g.link) {
+      if (!g.link || this.refused.has(g.link)) {
         this.p.log(`${g.name}, given you by ${s.name}, waits for a link from its admin (0698)`);
         continue;
       }
@@ -238,6 +246,13 @@ export class AccountServer {
         this.p.log(`${g.name} joined, given you by ${s.name} (0698)`);
       } catch (e) {
         this.p.log(`${g.name}, given you by ${s.name}, not joined: ${(e as Error).message}`);
+        // Refused by the workspace: said to the server, asked again at once for another.
+        if (e instanceof LinkRefused) {
+          if (this.refused.size >= 1000) this.refused.clear();
+          this.refused.add(g.link);
+          this.toSay.add(g.workspace);
+          this.again = true;
+        }
       }
     }
     return true;

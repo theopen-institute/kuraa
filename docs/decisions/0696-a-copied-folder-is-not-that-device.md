@@ -7,7 +7,7 @@ area: sync
 > Acts on what [0038](0038-equal-peers.md) left as a known limit (*Copies of a folder share a device key*), and
 > re-argues [0576](0576-this-devices-keys-in-the-key-store.md)'s *Left in files* for the device key.
 
-**Status: asked for by the owner (2026-12-12); step 1 built, step 2 proposed.** The owner asked what happens when a
+**Status: asked for by the owner (2026-12-12); step 1 built; step 2 built (the owner, 2026-12-13: *"Yes, move forward with this"*).** The owner asked what happens when a
 folder that already has a `.git` folder, and Kuraa's settings, is opened as a workspace. Told that a copy of a synced
 workspace is opened as the very device it was copied from, and asked *"What if I added a folder owned by somebody
 else?"*, they said: *"build the guard, and also explore moving the device key out of the folder."*
@@ -72,9 +72,9 @@ What step 1 does not reach:
 - **A changed Kuraa, or the command line, used on purpose**: the copy's key is still in its files. Whoever holds a
   copy can connect as that device until its person removes it. Only step 2 takes the key out of the copy.
 
-### Step 2 (proposed): the device key's secret half in the key store
+### Step 2 (built): the device key's secret half in the key store
 
-Explored, not built. Moving the whole of `.git/kuraa/` out of the folder was weighed and set aside:
+Proposed first (below, as it was weighed), then built as *Built*, after it, says. Moving the whole of `.git/kuraa/` out of the folder was weighed and set aside:
 
 - **No natural key to file it under.** By workspace id (as servers keep `devices/<workspace>.json`) two copies on one
   computer would be one device, which 0138 keeps apart. By the folder's path, a move in the Finder or a rename makes a
@@ -106,8 +106,37 @@ waits, rather than making a new device); a phone's (the iPhone's Keychain, an An
 corestore primary key should follow into the store too; and whether 0576's argument for leaving it ("the secret is in
 git config anyway") still holds: the secret only lets someone find the workspace's devices, the key lets them in as one.
 
+### Step 2, built (2026-12-13)
+
+[0700](0700-a-workspaces-history-beside-its-folder.md) had meanwhile moved a workspace Kuraa makes out of its folder
+(its git folder in `~/.kuraa/repositories`), so a copied *folder* no longer carries the key for those. What step 2 still
+answers: a copy of `~/.kuraa` itself, or of the disk (a backup restored on another computer, Migration Assistant), and
+a coder's repository opened as a workspace, its `.git` left in it. In both the key now stays with the computer.
+
+- **Where**: `device.json` keeps the public half and `keyStore`, the item's name, `<person's prefix>device/<public key>`
+  (`storedKeys.ts`, `deviceKeyPair`), as 0576 keeps the signing and box keys. The person is the one the workspace's
+  host is opened for (`PeerNode`'s `personFile`, given to `Identity` and `WorkspaceConfig`); where none is given and
+  the computer keeps several people, the file keeps the key, and their host moves it over as it reads it.
+- **Moved over** as it is first read under the app, the same key, so no device changes. Not under an app (a server, the
+  command line, `pnpm dev`, development): files, as before.
+- **Never made anew**: a file naming an item this computer's store has not is refused (`KeyNotHere`), never a new key in
+  its place, as the workspace's base and records are bound to it. A store that fails to answer (a phone locked since it
+  started) is waited for (`KeyStoreUnavailable`), never taken as having none.
+- **A copy told apart by its key**: Open a folder… (`copiedFolder`, `keptDeviceKey`) takes a device key whose item is
+  not in this computer's store as another computer's whatever its device has said, and asks as step 1 does; one made
+  a device of yours anew lets go of the file only, never an item it names (a duplicate made here names this folder's
+  own). A listed workspace whose folder was replaced by such a copy fails to open, saying its key is another computer's.
+- **Signing out with your keys deleted** (0402) takes each listed workspace's item out of the store too, the file left
+  naming it, so the folder opened again is no longer this computer's device; a workspace merely taken off the list keeps
+  its item (its folder may be opened again, as the same device).
+- **Left open**: the base's corestore primary key stays in `base/` (whoever copies it can write the device's base
+  core, but cannot connect as the device or sign its records); a workspace's item stays in the store after its
+  workspace is taken off the list and its folder deleted (a few bytes, nothing a copy can use).
+
 ## Where
 
+- `packages/host/src/storedKeys.ts`: `deviceKeyPair`, `keptDeviceKey`, `forgetDeviceKey`, `KeyNotHere`;
+  `peers/config.ts`'s `deviceKey`; `hub.ts`'s `leave`. Tests: `packages/host/test/deviceKeysInStore.test.ts`.
 - `packages/host/src/copiedFolder.ts`: `copiedFolder` (which kind of copy, if any) and `makeCopyOurs` (what is let go
   of for each).
 - `packages/host/src/hub.ts`: `openFolder(path, init, as)`, `copyMadeOurs`; `hub-routes.ts`: the 409's `copied`.

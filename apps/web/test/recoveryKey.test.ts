@@ -24,7 +24,7 @@ describe('a recovery key made in the browser (0170)', () => {
     expect(key.secretKey.slice(64)).toBe(key.publicKey);
     const person = await createPersonFor('Bo', key.publicKey, file);
     const line = recoveryLine(person.name, key, person.events);
-    expect(readRecoveryLine(line)).toEqual({ id: person.id, name: 'Bo' });
+    expect(readRecoveryLine(line)).toEqual({ id: person.id, name: 'Bo', keys: person.events.map((e) => e.key) });
 
     // Recovered: the key used is the identity's now; the next is another made in the browser.
     const next = await newRecoveryKey();

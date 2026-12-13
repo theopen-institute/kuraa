@@ -1,25 +1,25 @@
-// The rules of 0711 (`rules` 22): a join by an invite link counts only where whoever let its holder in could have made
+// The rules of 0711 (`rules` 22, every workspace's since its start: 0712): a join by an invite link counts only where whoever let its holder in could have made
 // the link: an admin of its group (the owner, for a link that makes admins or one for a server), or a server, by a link
 // for one person. A link's expiry is checked by the clock of the device letting someone in, which no rule reads, so a
 // member holding an expired link of an admin's can no longer let people in by it.
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
-import { ADMIT_RULES } from '../src/peers/policy.js';
 import { boundGrantMessage, linkProofMessage, makeOp, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
 import { evaluateInOrder } from '../src/peers/judging.js';
 import { Inviting, NOT_MINE_TO_LET_IN, type InvitingContext } from '../src/peers/inviting.js';
 import type { InviteLink } from '../src/peers/invite.js';
+import { startAfter } from './policyOf.js';
 
 const WS = 'ab'.repeat(16);
 type Key = ReturnType<typeof crypto.keyPair>;
 const hex = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
 const sig = (m: Buffer, k: Key) => crypto.sign(m, k.secretKey).toString('hex');
 
-function history(rules: number) {
+function history() {
   const people: { key: Key; id: string }[] = [];
   const entries: PolicyEntry[] = [];
   const personOf = (k: string) => people.find((p) => hex(p.key) === k)?.id ?? null;
-  const ctx = () => ({ workspace: WS, pin: entries[0]?.id ?? null, personOf });
+  const ctx = () => ({ workspace: WS, pin: entries[1]?.id ?? null, personOf });
   const now = () => evaluateInOrder(entries, ctx());
   const add = (op: PolicyOp, key: Key) => {
     const e = makeOp(WS, op, op.t === 'genesis' ? [] : now().heads, key);
@@ -33,8 +33,9 @@ function history(rules: number) {
   };
   const O = person();
   const genesis = add({ t: 'genesis', admins: [O.id], legacy: false }, O.key);
-  add({ t: 'rules', v: rules }, O.key);
-  return { now, add, person, O, genesis };
+  const start = startAfter(WS, genesis, O.key);
+  entries.push(start);
+  return { now, add, person, O, genesis: start };
 }
 
 let n = 0;
@@ -60,9 +61,9 @@ function letInBy(h: ReturnType<typeof history>, who: Key, join: PolicyOp, joiner
   h.add(join, joiner);
 }
 
-describe('who lets someone in by a link (0711, rules 22)', () => {
+describe('who lets someone in by a link (0711)', () => {
   it('a member’s admit lets no one in by an admin’s link; the admin’s does', () => {
-    const h = history(ADMIT_RULES);
+    const h = history();
     const A = h.person();
     const M = h.person();
     h.add({ t: 'grant', group: 'workspace', who: A.id, role: 'admin' }, h.O.key);
@@ -77,19 +78,8 @@ describe('who lets someone in by a link (0711, rules 22)', () => {
     expect(h.now().role(Bo.id)).toBe('member');
   });
 
-  it('under rules 21, a member’s admit counts, as before', () => {
-    const h = history(ADMIT_RULES - 1);
-    const A = h.person();
-    const M = h.person();
-    h.add({ t: 'grant', group: 'workspace', who: A.id, role: 'admin' }, h.O.key);
-    h.add({ t: 'grant', group: 'workspace', who: M.id, role: 'member' }, h.O.key);
-    const Eve = h.person();
-    letInBy(h, M.key, joinOp(h, A.key, Eve.key, { once: false }), Eve.key);
-    expect(h.now().role(Eve.id)).toBe('member');
-  });
-
   it('a link that makes admins needs the owner’s admit; a group’s, an admin of the group’s', () => {
-    const h = history(ADMIT_RULES);
+    const h = history();
     const A = h.person();
     h.add({ t: 'grant', group: 'workspace', who: A.id, role: 'admin' }, h.O.key);
     // An admin lets someone in by the owner's link that makes admins: not counted; the owner's admit is.
@@ -118,7 +108,7 @@ describe('who lets someone in by a link (0711, rules 22)', () => {
   });
 
   it('a server lets someone in by a link for one person, never by one for anyone', () => {
-    const h = history(ADMIT_RULES);
+    const h = history();
     const S = crypto.keyPair();
     letInBy(h, h.O.key, joinOp(h, h.O.key, S, { role: 'server' }), S);
     expect(h.now().servers.has(hex(S))).toBe(true);
@@ -131,7 +121,7 @@ describe('who lets someone in by a link (0711, rules 22)', () => {
   });
 
   it('judges who let them in as they are at the join: an admin no longer one lets no one in', () => {
-    const h = history(ADMIT_RULES);
+    const h = history();
     const A = h.person();
     h.add({ t: 'grant', group: 'workspace', who: A.id, role: 'admin' }, h.O.key);
     const Bo = h.person();
@@ -155,8 +145,8 @@ describe('a device asked to let someone in by a link (0711)', () => {
     return new Inviting(ctx).refuseLetIn(l, hex(me.key));
   };
 
-  it('leaves it to a device of someone who could have made the link, under rules 22; lets them in itself under rules 21', async () => {
-    const h = history(ADMIT_RULES);
+  it('leaves it to a device of someone who could have made the link, as every workspace is judged', async () => {
+    const h = history();
     const A = h.person();
     const M = h.person();
     h.add({ t: 'grant', group: 'workspace', who: A.id, role: 'admin' }, h.O.key);
@@ -166,10 +156,5 @@ describe('a device asked to let someone in by a link (0711)', () => {
     expect(await asked(h, A, 'workspace', 'admin')).toBe(NOT_MINE_TO_LET_IN);
     expect(await asked(h, h.O, 'workspace', 'admin')).toBeNull();
     expect(await asked(h, A, 'workspace', 'server')).toBe(NOT_MINE_TO_LET_IN);
-
-    const old = history(ADMIT_RULES - 1);
-    const M2 = old.person();
-    old.add({ t: 'grant', group: 'workspace', who: M2.id, role: 'member' }, old.O.key);
-    expect(await asked(old, M2)).toBeNull();
   });
 });

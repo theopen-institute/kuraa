@@ -130,6 +130,12 @@ export const peopleStrings = {
     startAfreshAbout: 'Or carry on with this copy as your own workspace, history and all.',
     startAfreshAsk: 'Start afresh with this copy as your own workspace? Everything here stays, and you become its owner. It never syncs with the old workspace again.',
     startAfreshButton: 'Start afresh',
+    /** 0712: a workspace made by a Kuraa from before its fresh start, never started. */
+    waiting: 'This workspace was made by an older Kuraa and waits for its owner to begin it again. Ask them for a new invite link.',
+    waitingOwner: 'This workspace was made by an older Kuraa and needs to begin again. Your files and history stay; who is in it and what they may do start from nothing, and you invite the others again.',
+    beginAgain: 'Begin again…',
+    beginAgainAsk: 'Begin this workspace again? Your files and history stay, and you are its owner. No one else is in it until you invite them again.',
+    beginAgainButton: 'Begin again',
     /** 0504: changes to who is in it and what they may do, not settled for long. */
     unsettled: (since: string) => `Changes to who is in this workspace and what they may do have not been settled since ${since}. They still count, but a late change from a device that was offline could still come before them.`,
     unsettledOwner: (since: string) => `Changes to who is in this workspace and what they may do have not been settled since ${since}. If the devices that settle them are gone for good, begin settling again from here.`,

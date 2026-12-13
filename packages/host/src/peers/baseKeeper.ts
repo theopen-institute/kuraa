@@ -149,8 +149,8 @@ export class BaseKeeper {
       this.dir = storeFor(this.ctx.stateDir, named.encryptionKey!);
       this.base = await PolicyBase.open(this.dir, { bootstrap: named.subject, encryptionKey: named.encryptionKey!, members, log });
     } else {
-      // None named: made by the owner's device, under a genesis (0504).
-      if (!(await id.pin()) || !(await this.ownersDevice())) return;
+      // None named: made by the owner's device, under a start (0504; one never started, 0712, settles nothing).
+      if (!(await id.pin()) || (await id.policy()).waiting || !(await this.ownersDevice())) return;
       await this.makeNow(ws.id, null);
     }
     await this.opened(ws.id);

@@ -10,7 +10,7 @@ import crypto from 'hypercore-crypto';
 import { repositoryAt } from '../src/repositoryAt.js';
 import { Identity } from '../src/peers/identity.js';
 import { PEOPLE_RECORDS_MOST } from '../src/peers/intake.js';
-import { aboutItself, byPerson, heldMessage, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
+import { aboutItself, byPerson, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
 import { eventHash, identityId, incept, resolve, resolveAll, rotate, type KeyEvent } from '../src/peers/kel.js';
 
 type Key = ReturnType<typeof crypto.keyPair>;
@@ -116,7 +116,6 @@ describe('records of who people are, taken', () => {
         offered.push(signRecord({ kind: 'vouch', workspace: ws, subject: hex(k), person: p.id, personKey: hex(p.key), name, proof: sign(m, p.key), keyProof: sign(m, k), at: 2000 + (n % 2) }, devices[n % devices.length]!));
       }
     }
-    for (const k of keys.slice(0, 2)) offered.push(signRecord({ kind: 'held', workspace: ws, subject: hex(k), keyProof: sign(heldMessage(hex(k)), k), policyHeads: [] }, devices[0]!));
     const order = shuffled([...offered, ...offered.slice(0, 10)], 7);
     let expected = await id.records();
     for (const r of order) expected = keptBefore(expected, r) ?? expected;

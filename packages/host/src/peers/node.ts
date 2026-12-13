@@ -564,7 +564,6 @@ export class PeerNode {
       isOut: (device) => this.removedKeys.has(device),
       can: (device, cap) => this.can(device, cap),
       isServerDevice: (device) => this.isServerDevice(device),
-      rulesVersion: () => this.access.policy?.rulesVersion ?? 12,
       shown: (link) => this.events.shown?.(link),
     });
     // Welcoming and being welcomed, and what it reaches of this node (becomeMember replaces options and events).

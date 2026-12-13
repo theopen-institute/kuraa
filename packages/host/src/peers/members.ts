@@ -7,7 +7,7 @@ import type { PeerNode } from './node.js';
 import { NamesSeen } from './namesSeen.js';
 import { changersFor, changersOf, changes, setChangers, setChanges, type Changers, type ChangersWork } from './changers.js';
 import type { KeysKnown, Person, PersonKeys } from './person.js';
-import { REVOCATION_RULES, WORKSPACE, type Role } from './policy.js';
+import { WORKSPACE, type Role } from './policy.js';
 import { isGroupName, type JoinRole, type PolicyOp } from './policyOps.js';
 import { HttpError, NotAllowed } from '../errors.js';
 import { ANOTHER_COPY_HERE } from './identity.js';
@@ -113,9 +113,6 @@ export class Members {
     // With the ways in besides the DHT this device knows: relays named, servers that take TCP (0053).
     // Putting its holder in a group, signed by this person (0066): the workspace, as a member, unless it says otherwise.
     const person = await this.node.me();
-    // The owner's device: the workspace started afresh first where it is due (0712), so the link names the start, not a
-    // genesis about to be left behind (a link made before a start lets no one in).
-    if (person && (await this.node.identity.freshStart(await this.node.signingKeyNow(), (m) => this.node.log(m)).catch(() => false))) void this.node.retopic();
     const group = o.group ?? (person && o.role !== 'server' ? await this.changersFor(o.role === 'admin', o.changes ?? true) : undefined);
     const grant = person ? { key: await this.node.signingKeyNow(), group, role: o.role } : undefined;
     // A link for a server (0099) lets one in.
@@ -571,8 +568,9 @@ export class Members {
       keys: keys.map((k) => {
         const seen = k.devices.map((d) => (this.node.links.get(d.key)?.accepted ? Date.now() : this.node.lastSeen(d.key))).filter((t): t is number => t !== null);
         // Named by the devices signing with it; or, where none does (a browser's), as its person's identity said (0550).
+        // None held by a server (0174's marks read no more since 0712).
         const names = [...new Set(k.devices.map((d) => d.name).filter(Boolean))];
-        return { key: k.key, names: names.length ? names : k.said ? [k.said.name] : [], held: k.held, stated: k.stated, seen: seen.length ? Math.max(...seen) : null, within: k.said?.server ?? null, boxes: k.box ? [k.box] : [] };
+        return { key: k.key, names: names.length ? names : k.said ? [k.said.name] : [], held: false, stated: k.stated, seen: seen.length ? Math.max(...seen) : null, within: k.said?.server ?? null, boxes: k.box ? [k.box] : [] };
       }),
       cut,
     };
@@ -604,13 +602,13 @@ export class Members {
   }
 
   /**
-   * Whether this device passes on a revocation of `key`, someone else's, as an admin's (0708): the workspace judged by
-   * rules that take it from an admin's device, this device's person an admin, and a device here signing with the key.
+   * Whether this device passes on a revocation of `key`, someone else's, as an admin's (0708): this device's person an
+   * admin, and a device here signing with the key.
    */
   private async passOnAsAdmin(me: string | null, key: string): Promise<boolean> {
     if (!me) return false;
     const { policy } = await this.node.policy();
-    if (policy.rulesVersion < REVOCATION_RULES || !policy.isAdmin(me)) return false;
+    if (!policy.isAdmin(me)) return false;
     return (await this.node.identity.devicesSigningWith(key)).length > 0;
   }
 
@@ -814,7 +812,8 @@ export class Members {
     if (!ws || ws.id !== link.workspace) return 'That link is for another workspace';
     if (!link.genesis || link.genesis === pin) return 'That link is for this workspace as it is: you are in it already';
     const { policy, me } = await this.node.policy();
-    if (me && policy.isOwner(me)) return 'You are this workspace’s owner: it was founded again without you';
+    // Never started (0712, step 5): its owner's device too goes on where a link made under a start takes it.
+    if (me && policy.isOwner(me) && !policy.waiting) return 'You are this workspace’s owner: it was founded again without you';
     return null;
   }
 
@@ -825,6 +824,8 @@ export class Members {
   async leave(): Promise<void> {
     const me = (await this.node.me())?.id;
     if (!me) throw new NotAllowed('This computer has no identity');
+    // Never started (0712, step 5): judged no more, so no leaving on record either.
+    if ((await this.node.policy()).policy.waiting) return;
     await this.adminOp({ t: 'revoke', group: WORKSPACE, who: me, cutoff: await this.node.branchTips() });
   }
 

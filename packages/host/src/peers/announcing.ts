@@ -79,13 +79,8 @@ export class Announcing {
       if (origin) for (const t of topicsFor(origin)) want.set(t.toString('hex'), { server: true, client: true });
       // A server too (0099): it lets people in by their links while every member is away, so it announces them.
       if (!this.ctx.joining()) {
-        // The owner's device: the workspace judged by the rules this build knows (0121), where it is not yet.
-        if (await this.ctx.identity.adoptRules(await this.ctx.signingKeyNow()).catch(() => false)) {
-          this.ctx.log('peers: this workspace is judged by the latest rules of kuraa’s policy from now on (0121)');
-          void this.ctx.membersChanged().catch((e: Error) => this.ctx.logUnlessClosing(e));
-        }
-        // The owner's device: the fresh start made where there is none (0712); every device: followed.
-        if (await this.ctx.identity.freshStart(await this.ctx.signingKeyNow(), (m) => this.ctx.log(m)).catch((e: Error) => (this.ctx.log(`peers: fresh start: ${e.message}`), false))) {
+        // A fresh start of a workspace never started here (0712), the owner's, as its copy says: followed.
+        if (await this.ctx.identity.followStart((m) => this.ctx.log(m)).catch((e: Error) => (this.ctx.log(`peers: fresh start: ${e.message}`), false))) {
           void this.ctx.membersChanged().catch((e: Error) => this.ctx.logUnlessClosing(e));
         }
         // A link from before that has expired since (its grant counts without anyone letting its holder in): unlinked.

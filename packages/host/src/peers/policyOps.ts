@@ -35,12 +35,6 @@ export type PolicyOp =
   | { t: 'rule'; path: string; by: string[] }
   /** `nonce` (0121): the space's ID is its maker's (spaceIdFor), so no one else makes it again. */
   | { t: 'space'; id: string; audience: string[]; nonce?: string }
-  /**
-   * The rules a workspace is judged by from now on (0121), the owner's to say: a
-   * device that knows them no older judges its whole history by them; one that
-   * does not know them says it is to be updated.
-   */
-  | { t: 'rules'; v: number }
   | { t: 'perm'; path: string; write?: string[]; read?: string[]; space?: string }
   | { t: 'owner'; who: string }
   | { t: 'drop'; key: string; cutoff?: string[] }
@@ -118,7 +112,6 @@ function encodeOp(op: PolicyOp): string {
     case 'join': return signedText('join', op.group, op.role, op.link, op.once ? 'once' : 'anyone', op.granter, op.grant, String(op.expires), op.issuer, ...(op.linkKey ? [`k:${op.linkKey}`, `p:${op.linkProof ?? ''}`] : []), ...(op.reads ? [`r:${op.reads}`] : []));
     case 'rule': return signedText('rule', op.path, signedList(op.by));
     case 'space': return signedText('space', op.id, signedList(op.audience), ...(op.nonce ? [`n:${op.nonce}`] : []));
-    case 'rules': return signedText('rules', String(op.v));
     case 'perm': return signedText('perm', op.path, op.write ? signedList(op.write) : '-', op.read ? signedList(op.read) : '-', ...(op.space ? [op.space] : []));
     case 'owner': return signedText('owner', op.who);
     case 'drop': return signedText('drop', op.key, ...(op.cutoff ? [signedList(op.cutoff)] : []));
@@ -142,22 +135,11 @@ export const policyMessage = (workspace: string, op: PolicyOp, parents: string[]
 export const opHash = (workspace: string, op: PolicyOp, parents: string[], signer: string) => sha256(policyMessage(workspace, op, parents, signer).toString('latin1'));
 
 /**
- * What an admin's signing key signed, from links let in by (`admit`, 0075) until
- * links had keys of their own (0121), to let an invite link's holder into a group:
- * with when the link stops letting people in and the device that made it (0071),
- * so no member can sign the same grant into a link that never expires, and
- * saying that a join by it counts only for whom a device in the workspace let in
- * by the link. Whether the link had expired is that device's to say, as it lets
- * them in. (The two grants before it, `kuraa-grant` and `kuraa-grant/2`, are no
- * longer read: 0163.)
- */
-export const admittedGrantMessage = (workspace: string, genesis: string | null, link: string, group: string, role: JoinRole, once: boolean, expires: number, issuer: string) =>
-  Buffer.from(signedText('kuraa-grant/3', workspace, genesis ?? '', link, group, role, once ? 'once' : 'anyone', String(expires), issuer));
-
-/**
- * What an admin's signing key signs, since 0121, to let an invite link's holder
- * in: as admittedGrantMessage, with the link's own key, whose holder alone can
- * join by it (linkProofMessage), and what a server joined by it reads.
+ * What an admin's signing key signs, since 0121, to let an invite link's holder in: with when the link stops letting
+ * people in and the device that made it (0071), the link's own key, whose holder alone can join by it
+ * (linkProofMessage), and what a server joined by it reads; saying that a join by it counts only for whom a device in
+ * the workspace let in by the link (`admit`, 0075). Links of no key of their own (`kuraa-grant/3`) let no one in since
+ * 0712, and those from before them (0163) none since long before.
  */
 export const boundGrantMessage = (workspace: string, genesis: string | null, link: string, group: string, role: JoinRole, once: boolean, expires: number, issuer: string, linkKey: string, reads: string) =>
   Buffer.from(signedText('kuraa-grant/4', workspace, genesis ?? '', link, group, role, once ? 'once' : 'anyone', String(expires), issuer, linkKey, reads));
@@ -175,13 +157,6 @@ export const linkHolderMessage = (workspace: string, link: string, signer: strin
 
 /** A space's ID, its maker's (0121): no one else can make a space of the same ID. */
 export const spaceIdFor = (workspace: string, maker: string, nonce: string) => sha256(signedText('kuraa-space', workspace, maker, nonce)).slice(0, 32);
-
-/**
- * The operations that change the workspace itself (0174): who is in it and their roles, who may change and who
- * reads what, its links, its owner, its computers. Under rules 14, signed by a key a server holds, they count only
- * where its own word allowed them (`heldKey`), as does a join by a link such a key granted.
- */
-export const CHANGES_WORKSPACE: ReadonlySet<PolicyOp['t']> = new Set(['grant', 'revoke', 'unlink', 'owner', 'rule', 'perm', 'space', 'drop', 'publish', 'unpublish', 'rules']);
 
 /** Make an operation, signed with a person's signing key. */
 export function makeOp(workspace: string, op: PolicyOp, parents: string[], key: KeyPair): PolicyEntry {
@@ -247,7 +222,6 @@ export const policyOp = z.discriminatedUnion('t', [
     .refine((o) => (o.linkKey === undefined) === (o.linkProof === undefined))
     .refine((o) => o.role !== 'server' || o.group === WORKSPACE)
     .refine((o) => o.reads === undefined || o.role === 'server'),
-  z.object({ t: z.literal('rules'), v: z.int().min(13).max(10_000) }),
   z.object({ t: z.literal('rule'), path: z.string().refine(isRulePath), by: writers() }),
   z.object({ t: z.literal('space'), id: spaceId, audience: writers({ min: 1 }), nonce: spaceId.optional() }),
   z.object({ t: z.literal('owner'), who: hexKey }),

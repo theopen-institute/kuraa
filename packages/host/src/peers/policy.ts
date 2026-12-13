@@ -12,9 +12,13 @@
 // them, parents first, then by hash (linearOrder). So every device holding the
 // same order reaches the same policy, whatever order the operations arrived in.
 //
-// - genesis: the first, naming the workspace's first admin, its owner. A
-//   workspace is pinned to its genesis (`kuraa.genesis`, and every invite link
-//   carries it): no other counts.
+// - genesis: the first, naming the workspace's first admin, its owner; and right after it, made by the same device,
+//   the start (below) every policy is judged from (0712). A workspace is pinned to its start (`kuraa.genesis`, and
+//   every invite link carries it): nothing else counts. One pinned to a genesis with no start was made by a Kuraa
+//   from before 0712, and is judged no more: it waits for its owner, as its genesis names them, to begin it again
+//   (Policy.waiting).
+// - start (0712): the owner's word for the policy as it stands, from which it is judged by one set of rules: what
+//   comes before it is not judged again (start.ts).
 // - grant, revoke: a person put in a group (as admin or member) or taken out.
 //   An admin of the group, or of the workspace, may. Taking someone out of the
 //   workspace takes them out of every group. Anyone may leave a group.
@@ -74,12 +78,10 @@
 //   snapshot). Publishing it again with the same ID is an update (the same file, another commit). The right to say
 //   who reads the file: for the workspace's own files, an admin's; for a space's, its maker's or the owner's. An
 //   unpublished ID is gone for good, whatever is said of it after. A publication outlives its
-//   publisher's place: it was judged when it was made. Under rules 16 only.
+//   publisher's place: it was judged when it was made.
 //
-// - devices counted afresh (0702, the break; rules 17): from the `rules` operation that raises it, a signing key is a
-//   person's only by their identity's statement for it as a device (a vouch naming its box key), and no key is held by
-//   a server (0174's marks go with it). What keys counted before signed before it is judged as it was; nothing they
-//   sign after it counts. The owner's device raises it once every device in the workspace has its statement.
+// - a signing key is a person's only by their identity's statement for it as a device (0702: a vouch naming its box
+//   key); none is held by a server (0174's marks are gone with the old judging, 0712).
 //
 // An operation not allowed where it falls in the order is refused, on record
 // (a clash, 0078); two made at the same time are ordered, by no merit (0504, 0616).
@@ -124,7 +126,7 @@ export interface Clash {
  * Why an operation was refused where it fell in the one order (0504), for the app to say:
  * - droppedKey: the computer it was signed on had been removed, or, for a join, the one its link was made on (0702, M12);
  * - notIn / notAdmin: its maker was not in the workspace, or not an admin (of the group), by then;
- * - ownersOnly: only the owner makes it (admins made and unmade, the owner's role handed on, the rules, a server out);
+ * - ownersOnly: only the owner makes it (admins made and unmade, the owner's role handed on, a server out);
  * - wasAdmin: it is about someone who has been an admin, whom only the owner (or they themselves) changes;
  * - theOwner: the owner is not taken out, nor made a member only;
  * - alreadyOut: whom it takes out was no longer in;
@@ -153,31 +155,6 @@ const sha256 = (s: string) => hashing('sha256').update(s).digest('hex');
  * - `exposed`: always on and open to all: lets in only by bound one-person links, waits less for hellos (servers: 0112)
  */
 export type Capability = 'change' | 'readAll' | 'merge' | 'relay' | 'exposed';
-
-/** The rules this build judges by (0121): `rules` operations up to this version. */
-export const KNOWN_RULES = 22;
-
-/** The rules from which a key is a person's only by their statement for it as a device (0702, the break: who.ts, whoOf). */
-export const DEVICE_RULES = 17;
-
-/**
- * The rules from which a revoked key's operations count only where its person's revoker had seen them, wherever they
- * fell in the order, and a revocation is passed on by an admin's device where its person has none in (0708). Numbered
- * after the protocol that brings it (PROTOCOL 21), so that an older device, which would judge otherwise, does not sync.
- */
-export const REVOCATION_RULES = 21;
-
-/**
- * The rules from which a join by an invite link counts only where whoever let its holder in could have made the link
- * (0711): an admin of its group (the owner, for a link that makes admins or one for a server), or a server, by a link
- * for one person. A link's expiry is checked by the clock of the device letting someone in, which no rule can check;
- * so only those who could make a new link anyway are trusted with it. Numbered after the protocol that brings it
- * (PROTOCOL 22), so that an older device, which would judge otherwise, does not sync.
- */
-export const ADMIT_RULES = 22;
-
-/** The rules a workspace is judged by for its pages to be published (0268): devices that know none of it are kept out (PROTOCOL 16). */
-export const PUBLISHING_RULES = 16;
 
 /** Whether a path is in a folder named as one beside a document is (`<document>.<suffix>/`): its last part has a dot past its start. */
 export function companionShaped(path: string): boolean {
@@ -261,7 +238,8 @@ export interface PolicyParts {
   /** Servers in the workspace (0099): their signing keys. */
   servers?: Set<string>;
   /** The rules the owner said it is judged by (0121); 12 where they said none. */
-  rulesVersion?: number;
+  /** Pinned to a genesis with no start (0712, step 5): judged no more, it waits for its owner to begin it again. */
+  waiting?: boolean;
   /** Pages published (0268), by ID. */
   publications?: Map<string, Publication>;
   /** Their IDs unpublished, gone for good (0268): said again in a fresh start (0712). */
@@ -287,7 +265,11 @@ export class Policy {
   readonly workspace: string;
   readonly servers: Set<string>;
   /** The rules the owner said the workspace is judged by (0121): 12 where they said none. */
-  readonly rulesVersion: number;
+  /**
+   * Pinned to a genesis with no start (0712, step 5): a workspace from before 0712, judged no more. Its owner, as its
+   * genesis names them, alone is in it, so their devices still pass a start on; it waits for them to begin it again.
+   */
+  readonly waiting: boolean;
   /** Pages published (0268), by ID: those not unpublished. */
   readonly publications: Map<string, Publication>;
   readonly unpublished: Set<string>;
@@ -309,16 +291,12 @@ export class Policy {
     this.unlinked = p.unlinked ?? new Set();
     this.workspace = p.workspace ?? '';
     this.servers = p.servers ?? new Set();
-    this.rulesVersion = p.rulesVersion ?? 12;
+    this.waiting = p.waiting === true;
     this.publications = p.publications ?? new Map();
     this.unpublished = p.unpublished ?? new Set();
   }
 
   /** Whether the owner said the workspace is judged by rules this build does not know (0121): it is to be updated. */
-  get rulesUnknown(): boolean {
-    return this.rulesVersion > KNOWN_RULES;
-  }
-
   /**
    * What a key in the workspace does by its kind (0121): the one place that says
    * what a server does that others do not, so the code asks what may be done,
@@ -385,10 +363,10 @@ export class Policy {
   /**
    * Whether a person may publish a file, update or unpublish its page (0268): whoever may say who reads it. A file in a
    * space (`space`): its maker or the owner (mayChangeSpace); the workspace's own (null): an admin, who says who reads a
-   * folder. Only where the workspace is judged by rules that know publishing.
+   * folder.
    */
   mayPublish(id: string | null, space: string | null): boolean {
-    if (!this.founded || !id || !this.role(id) || this.rulesVersion < PUBLISHING_RULES) return false;
+    if (!this.founded || !id || !this.role(id)) return false;
     return space ? this.mayChangeSpace(id, space) : this.isAdmin(id);
   }
 

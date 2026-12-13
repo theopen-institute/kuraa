@@ -1,10 +1,10 @@
-// Who is who, worked out from a workspace's records (0035, 0066, 0072, 0099, 0112, 0174): each identity's log, the
+// Who is who, worked out from a workspace's records (0035, 0066, 0072, 0099, 0112, 0702): each identity's log, the
 // key each device signs with and the person each key is, the devices in and out under a policy, and the records about
 // one device. Pure: the same records give every device the same answer. Identity keeps what it worked out for the
 // records it last asked about (its memos).
 import { hashing } from '../crypto.js';
 import { policyEntry, type MemberRecord, type RecordKind } from './records.js';
-import { DEVICE_RULES, REVOCATION_RULES, type Policy } from './policy.js';
+import type { Policy } from './policy.js';
 import type { PolicyEntry } from './policyOps.js';
 import { evaluateInOrder, type PolicyContext } from './judging.js';
 import { resolve, resolveAll, revocationCounts, vouchCounts, type IdentityState, type KeyEvent } from './kel.js';
@@ -34,8 +34,6 @@ export interface Who {
    * before, one passed on by someone else's device, or none yet). The commits are not said here: Identity.cutKeys.
    */
   cut: Map<string, Cut>;
-  /** Keys held by a server (0174): the policy operations each of its own marks had ([[]] where only a vouch marks it). */
-  held: Map<string, string[][]>;
   /**
    * What a person's key is among their devices, where their identity said so in a vouch for it (a browser's present
    * key: no device signing with it says its name), and the server device it signs in through (its key; null: none said).
@@ -98,11 +96,12 @@ export function revocationsCounting(list: MemberRecord[], ids: Map<string, Ident
  * holds it could make that so) is no one's, as is one its person revoked; a
  * key that signed a server's join, no person's at all (0112).
  *
- * `devices` (from rules 17 on, the break: 0702): a key is a person's only by their statement for it as a device (a
- * vouch naming its box key), and none is held. A key vouched for before, and for nothing since, was theirs
- * (`cut`): its past word counts as theirs, and nothing it signs from then on changes the workspace.
+ * A key is a person's only by their statement for it as a device (0702: a vouch naming its box key). A key vouched for
+ * before, and for nothing since, was theirs (`cut`): its past word counts as theirs, and nothing it signs from then on
+ * changes the workspace. `devices` false: by every vouch, a statement or not, as before 0702 (Identity.keysOf, to list
+ * the keys their person is yet to confirm, 0712), never for the policy.
  */
-export function whoOf(list: MemberRecord[], ids: Map<string, IdentityState>, devices = false): Who {
+export function whoOf(list: MemberRecord[], ids: Map<string, IdentityState>, devices = true): Who {
   const signsWith = new Map<string, string>();
   const names = new Map<string, string>();
   // Each device's latest, in one pass (anyone may send a device's: not every record looked at again for each).
@@ -128,7 +127,7 @@ export function whoOf(list: MemberRecord[], ids: Map<string, IdentityState>, dev
   const serverKeys = new Set(list.filter((r) => r.kind === 'policy' && r.op?.t === 'join' && r.op.role === 'server').map((r) => r.signer));
   for (const r of list) {
     if (r.kind !== 'vouch' || serverKeys.has(r.subject)) continue;
-    if ((!devices || (r.box !== undefined && !r.held)) && counts(r, vouchCounts)) add(vouches, r.subject, r);
+    if ((!devices || r.box !== undefined) && counts(r, vouchCounts)) add(vouches, r.subject, r);
     if (ever(r)) add(once, r.subject, r);
   }
   // Their latest name: said with the identity's latest key, then the latest said, by the statement's number (0713:
@@ -178,13 +177,7 @@ export function whoOf(list: MemberRecord[], ids: Map<string, IdentityState>, dev
     }
     c.ops = heads;
   }
-  // Held by a server (0174): marked in a vouch (which the key signed too) or in its own word, whoever's identity
-  // signed: only whoever holds the key could make either, and a mark is only ever more restrictive.
-  // None from rules 17 on (0702): a key held by a server was never vouched for as a device.
-  const held = new Map<string, string[][]>();
-  for (const r of devices ? [] : list) if (r.kind === 'held') add(held, r.subject, r.policyHeads ?? []);
-  for (const r of devices ? [] : list) if (r.kind === 'vouch' && r.held && !held.has(r.subject)) held.set(r.subject, [[]]);
-  return { signsWith, names, personOf, cut, held, keyNames, boxes };
+  return { signsWith, names, personOf, cut, keyNames, boxes };
 }
 
 /** Which devices are in, and which out (devicesFrom). */
@@ -202,10 +195,10 @@ export interface DevicesInOut {
   left?: Set<string>;
 }
 
-/** Which devices are in, and which out, by who is who (`w`) and the policy (Identity.devices); `removedBefore`: out (0072). */
-export function devicesFrom(w: Who, policy: Policy, removedBefore: Set<string>): DevicesInOut {
+/** Which devices are in, and which out, by who is who (`w`) and the policy (Identity.devices). */
+export function devicesFrom(w: Who, policy: Policy): DevicesInOut {
   const inside = new Map<string, { person: string; name: string }>();
-  const out = new Set(removedBefore);
+  const out = new Set<string>();
   const back = new Set<string>();
   const left = new Set<string>();
   for (const [device, key] of w.signsWith) {
@@ -251,20 +244,18 @@ export function recordsAbout(device: string, list: MemberRecord[]): MemberRecord
   const persons = new Set(vouches.map((r) => r.person));
   const events = list.filter((r) => r.kind === 'key-event' && persons.has(r.subject));
   const ops = list.filter((r) => r.kind === 'policy' && r.signer === key);
-  const held = list.filter((r) => r.kind === 'held' && r.subject === key);
-  return [signs, ...vouches, ...events, ...ops, ...held];
+  return [signs, ...vouches, ...events, ...ops];
 }
 
 /** The records who is who is worked out from, for the policy (with a server's join: its key no person's, 0112). */
-const WHO_KINDS = new Set<RecordKind>(['key-event', 'vouch', 'revoke-key', 'held']);
+const WHO_KINDS = new Set<RecordKind>(['key-event', 'vouch', 'revoke-key']);
 
 /**
- * Who is who for the policy, as `list` (the records before an operation in the order) says; `devices`: from rules 17 on
- * (whoOf). `later`: who is who as every record in the order says (from rules 21 on, 0708), for the revocations that
- * came after the operation.
+ * Who is who for the policy, as `list` (the records before an operation in the order) says (whoOf). `later`: who is
+ * who as every record in the order says (0708), for the revocations that came after the operation.
  */
-function contextOf(list: MemberRecord[], workspace: string, pin: string, devices: boolean, later?: Who): PolicyContext {
-  const w = whoOf(list, identitiesOf(list), devices);
+function contextOf(list: MemberRecord[], workspace: string, pin: string, later: Who): PolicyContext {
+  const w = whoOf(list, identitiesOf(list));
   return {
     workspace,
     pin,
@@ -276,11 +267,9 @@ function contextOf(list: MemberRecord[], workspace: string, pin: string, devices
       // Revoked after it, by a device of its own person (0708): it counts only where the revoker had seen it, wherever
       // it fell in the order, so what a stolen device did before its revocation reached the order is cut too. Where no
       // device of the person said what it had seen (one passed on by an admin's device), the order alone says.
-      const after = later && !later.personOf.has(key) ? later.cut.get(key) : undefined;
+      const after = !later.personOf.has(key) ? later.cut.get(key) : undefined;
       return after?.ops ? after : undefined;
     },
-    // A key marked held by a server before it: from here on it changes nothing about the workspace (0174), the same.
-    heldKey: (key) => (w.held.has(key) ? [[]] : undefined),
   };
 }
 
@@ -330,26 +319,25 @@ export function parentsFirst(order: readonly MemberRecord[], workspace: string):
 
 /**
  * The policy from records in one order (0504: the workspace's base): each operation judged by everything before it,
- * and with who is who as the records before it say, not as all of them do; so a key revoked, or marked held, cuts
- * only what comes after it. From rules 21 on (0708) a key's revocation by its own person reaches back too: what the key
- * did that the revoker had not seen counts for nothing, wherever it fell. Who is who is worked out again only where a
- * record bearing on it came in between.
+ * and with who is who as the records before it say, not as all of them do; so a key revoked cuts only what comes after
+ * it, but where its revocation by its own person reaches back (0708): what the key did that the revoker had not seen
+ * counts for nothing, wherever it fell. Who is who is worked out again only where a record bearing on it came in between.
  */
 export function policyInOrder(order: MemberRecord[], workspace: string, pin: string | null): Policy {
   const none: PolicyContext = { workspace, pin, personOf: () => null };
   if (!pin) return evaluateInOrder([], none);
   const entries: PolicyEntry[] = [];
-  /** Who is who at a place in the order, as the records before it say: worked out only as judging asks, by the rules then. */
-  type At = (devices: boolean, revoking: boolean) => PolicyContext;
+  /** Who is who at a place in the order, as the records before it say: worked out only as judging asks. */
+  type At = () => PolicyContext;
   const at = new Map<string, At>();
   const before: MemberRecord[] = [];
   let now: At | null = null;
-  // Who is who as the whole order says (every record in `before` once judging begins), by the rules then.
-  const whole: [Who?, Who?] = [];
-  const later = (devices: boolean) => (whole[devices ? 1 : 0] ??= whoOf(before, identitiesOf(before), devices));
+  // Who is who as the whole order says (every record in `before` once judging begins).
+  let whole: Who | undefined;
+  const later = () => (whole ??= whoOf(before, identitiesOf(before)));
   const contextAt = (n: number): At => {
-    const made: PolicyContext[] = [];
-    return (devices, revoking) => (made[(devices ? 1 : 0) + (revoking ? 2 : 0)] ??= contextOf(before.slice(0, n), workspace, pin, devices, revoking ? later(devices) : undefined));
+    let made: PolicyContext | undefined;
+    return () => (made ??= contextOf(before.slice(0, n), workspace, pin, later()));
   };
   for (const r of parentsFirst(order, workspace)) {
     if (r.kind === 'policy' && r.workspace === workspace) {
@@ -363,6 +351,5 @@ export function policyInOrder(order: MemberRecord[], workspace: string, pin: str
     } else if (WHO_KINDS.has(r.kind)) now = null;
     before.push(r);
   }
-  // From rules 17 on (0702, the break), as judged up to each: a key counts only by a statement for it as a device.
-  return evaluateInOrder(entries, none, (e, rules) => at.get(e.id)!(rules >= DEVICE_RULES, rules >= REVOCATION_RULES));
+  return evaluateInOrder(entries, none, (e) => at.get(e.id)!());
 }

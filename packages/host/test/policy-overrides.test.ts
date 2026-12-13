@@ -1,24 +1,24 @@
-// The rules of 0121, as a workspace's owner says it is judged by them (`rules` 13): no one overrides what anyone ever
+// The rules of 0121, judged by every workspace since its start (0712): no one overrides what anyone ever
 // made an admin is, or an admin's or a server's join, by naming old parents (at the same time is the maker's to say),
 // but the owner; a space made with a nonce is its maker's ID; a link of its own key is joined by its holder alone.
 // Judged in one order (0504), here the order they were made in, as a base appends them: an operation naming old
 // parents falls where it came, after what was made before it (with no base, where its ID puts it: 0616).
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
-import { KNOWN_RULES } from '../src/peers/policy.js';
-import { admittedGrantMessage, boundGrantMessage, linkProofMessage, makeOp, readOp, spaceIdFor, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
+import { boundGrantMessage, linkProofMessage, makeOp, readOp, spaceIdFor, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
 import { evaluateInOrder } from '../src/peers/judging.js';
+import { joinOp as boundJoin, startAfter } from './policyOf.js';
 
 const WS = 'ab'.repeat(16);
 type Key = ReturnType<typeof crypto.keyPair>;
 const hex = (k: { publicKey: Buffer }) => k.publicKey.toString('hex');
 const sig = (m: Buffer, k: Key) => crypto.sign(m, k.secretKey).toString('hex');
 
-function history(rules: boolean) {
+function history() {
   const people: { key: Key; id: string }[] = [];
   const entries: PolicyEntry[] = [];
   const personOf = (k: string) => people.find((p) => hex(p.key) === k)?.id ?? null;
-  const ctx = () => ({ workspace: WS, pin: entries[0]?.id ?? null, personOf });
+  const ctx = () => ({ workspace: WS, pin: entries[1]?.id ?? null, personOf });
   const now = () => evaluateInOrder(entries, ctx());
   const add = (op: PolicyOp, key: Key, parents?: string[]) => {
     const e = makeOp(WS, op, parents ?? (op.t === 'genesis' ? [] : now().heads), key);
@@ -32,40 +32,25 @@ function history(rules: boolean) {
   };
   const O = person();
   const genesis = add({ t: 'genesis', admins: [O.id], legacy: false }, O.key);
-  if (rules) add({ t: 'rules', v: 13 }, O.key);
-  return { entries, now, add, person, O, genesis };
+  const start = startAfter(WS, genesis, O.key);
+  entries.push(start);
+  return { entries, now, add, person, O, genesis: start };
 }
 
 describe('the rules of 0121: who may override whom', () => {
-  it('counts a rules operation only from the owner, and judges the whole history by it', () => {
-    const h = history(false);
+  it('stops an admin demoting another admin by naming old parents', () => {
+    const h = history();
     const A = h.person();
-    h.add({ t: 'grant', group: 'workspace', who: A.id, role: 'admin' }, h.O.key);
-    h.add({ t: 'rules', v: 13 }, A.key);
-    expect(h.now().rulesVersion).toBe(12);
-    h.add({ t: 'rules', v: 13 }, h.O.key);
-    expect(h.now().rulesVersion).toBe(13);
-    expect(h.now().rulesUnknown).toBe(false);
-    // Later rules than this build knows: said, to be updated.
-    h.add({ t: 'rules', v: KNOWN_RULES + 1 }, h.O.key);
-    expect(h.now().rulesUnknown).toBe(true);
+    const B = h.person();
+    const gA = h.add({ t: 'grant', group: 'workspace', who: A.id, role: 'admin' }, h.O.key);
+    h.add({ t: 'grant', group: 'workspace', who: B.id, role: 'admin' }, h.O.key);
+    h.add({ t: 'grant', group: 'workspace', who: B.id, role: 'member' }, A.key, [gA.id]);
+    // In one order it falls after B was made an admin, which only the owner undoes (0070).
+    expect(h.now().role(B.id)).toBe('admin');
   });
 
-  for (const rules of [false, true]) {
-    it(`${rules ? 'with them' : 'without them too'}, stops an admin demoting another admin by naming old parents`, () => {
-      const h = history(rules);
-      const A = h.person();
-      const B = h.person();
-      const gA = h.add({ t: 'grant', group: 'workspace', who: A.id, role: 'admin' }, h.O.key);
-      h.add({ t: 'grant', group: 'workspace', who: B.id, role: 'admin' }, h.O.key);
-      h.add({ t: 'grant', group: 'workspace', who: B.id, role: 'member' }, A.key, [gA.id]);
-      // In one order it falls after B was made an admin, which only the owner undoes (0070).
-      expect(h.now().role(B.id)).toBe('admin');
-    });
-  }
-
   it('stops an admin undoing the owner’s handover, taking out or dropping an admin, by naming old parents', () => {
-    const h = history(true);
+    const h = history();
     const A = h.person();
     const B = h.person();
     const C = h.person();
@@ -83,7 +68,7 @@ describe('the rules of 0121: who may override whom', () => {
   });
 
   it('stops an admin unlinking a server’s link after the fact, which would take out the server and everyone it let in', () => {
-    const h = history(true);
+    const h = history();
     const A = h.person();
     const M = h.person();
     const P = h.person();
@@ -91,18 +76,18 @@ describe('the rules of 0121: who may override whom', () => {
     const before = h.add({ t: 'grant', group: 'workspace', who: M.id, role: 'member' }, h.O.key);
     const S = crypto.keyPair();
     const sl = '1111111111111111';
-    h.add({ t: 'admit', link: sl, key: hex(S) }, M.key);
-    h.add({ t: 'join', group: 'workspace', role: 'server', link: sl, once: true, granter: hex(h.O.key), grant: sig(admittedGrantMessage(WS, h.genesis.id, sl, 'workspace', 'server', true, 0, hex(h.O.key)), h.O.key), expires: 0, issuer: hex(h.O.key) }, S);
+    h.add({ t: 'admit', link: sl, key: hex(S) }, h.O.key);
+    h.add(boundJoin(WS, h.genesis.id, { signer: hex(S), granter: h.O.key, link: sl, role: 'server', once: true, issuer: hex(h.O.key) }), S);
     const pl = '2222222222222222';
     h.add({ t: 'admit', link: pl, key: hex(P.key) }, S);
-    h.add({ t: 'join', group: 'workspace', role: 'member', link: pl, once: true, granter: hex(A.key), grant: sig(admittedGrantMessage(WS, h.genesis.id, pl, 'workspace', 'member', true, 0, hex(A.key)), A.key), expires: 0, issuer: hex(A.key) }, P.key);
+    h.add(boundJoin(WS, h.genesis.id, { signer: hex(P.key), granter: A.key, link: pl, role: 'member', once: true, issuer: hex(A.key) }), P.key);
     h.add({ t: 'unlink', link: sl, group: 'workspace' }, A.key, [before.id]);
     expect(h.now().isServer(hex(S))).toBe(true);
     expect(h.now().role(P.id)).toBe('member');
   });
 
   it('settles honest operations at once by their order: the later of two admins’ words on a member, the owner over an admin', () => {
-    const h = history(true);
+    const h = history();
     const A = h.person();
     const A2 = h.person();
     const M = h.person();
@@ -121,7 +106,7 @@ describe('the rules of 0121: who may override whom', () => {
 
 describe('spaces made with a nonce (0121)', () => {
   it('are their makers’: no one else makes them again, with a nonce or without', () => {
-    const h = history(true);
+    const h = history();
     const Ana = h.person();
     const Mal = h.person();
     h.add({ t: 'grant', group: 'workspace', who: Ana.id, role: 'member' }, h.O.key);
@@ -154,14 +139,14 @@ describe('links of their own key (0121)', () => {
   };
 
   it('let in only whoever holds the link: one who has seen its grant cannot join by it with a key of their own', () => {
-    const h = history(true);
+    const h = history();
     const M = h.person();
     h.add({ t: 'grant', group: 'workspace', who: M.id, role: 'member' }, h.O.key);
     const link = 'aaaaaaaaaaaaaaaa';
     const linkKey = crypto.keyPair();
     // The rightful joiner: its proof is for its own key.
     const Bo = h.person();
-    h.add({ t: 'admit', link, key: hex(Bo.key) }, M.key);
+    h.add({ t: 'admit', link, key: hex(Bo.key) }, h.O.key);
     h.add(joinOp(h, link, linkKey, Bo.key, { role: 'admin' }), Bo.key);
     expect(h.now().role(Bo.id)).toBe('admin');
     // Someone who saw the join (its grant and Bo's proof) joins with a key of their own: the proof is for Bo's key.
@@ -169,19 +154,19 @@ describe('links of their own key (0121)', () => {
     const link2 = 'bbbbbbbbbbbbbbbb';
     const linkKey2 = crypto.keyPair();
     const Cy = h.person();
-    h.add({ t: 'admit', link: link2, key: hex(Eve.key) }, M.key);
+    h.add({ t: 'admit', link: link2, key: hex(Eve.key) }, h.O.key);
     h.add(joinOp(h, link2, linkKey2, Eve.key, { proofFor: Cy.key }), Eve.key);
     expect(h.now().role(Eve.id)).toBeNull();
   });
 
   it('let a server in by its own key, reading what its grant says; reads nothing else there is yet', () => {
-    const h = history(true);
+    const h = history();
     const M = h.person();
     h.add({ t: 'grant', group: 'workspace', who: M.id, role: 'member' }, h.O.key);
     const link = 'cccccccccccccccc';
     const linkKey = crypto.keyPair();
     const S = crypto.keyPair();
-    h.add({ t: 'admit', link, key: hex(S) }, M.key);
+    h.add({ t: 'admit', link, key: hex(S) }, h.O.key);
     h.add(joinOp(h, link, linkKey, S, { role: 'server' }), S);
     expect(h.now().isServer(hex(S))).toBe(true);
     // A join saying a server reads anything but everything is not read at all.

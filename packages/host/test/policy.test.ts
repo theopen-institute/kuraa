@@ -2,9 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
 import { hashedPath, pathsAbove, permissionPaths, type Role } from '../src/peers/policy.js';
-import { admittedGrantMessage, makeOp, readOp, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
+import { makeOp, readOp, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
 import { evaluateInOrder, linearOrder } from '../src/peers/judging.js';
-import { evaluate } from './policyOf.js';
+import { evaluate, joinOp, startAfter } from './policyOf.js';
 
 const WS = 'ab'.repeat(16);
 type Key = ReturnType<typeof crypto.keyPair>;
@@ -18,23 +18,30 @@ const [ada, bo, cy, dee] = [person(), person(), person(), person()];
 const people = [ada, bo, cy, dee];
 const personOf = (k: string) => people.find((p) => p.key.publicKey.toString('hex') === k)?.id ?? null;
 
-/** A history being made: each operation after all before it. */
+/**
+ * A history being made: each operation after all before it. Its genesis followed at once by its start (0712), which is
+ * what it is pinned to and judged from, and what adding the genesis returns.
+ */
 function history(pin = true) {
   const entries: PolicyEntry[] = [];
-  const ctx = () => ({ workspace: WS, pin: pin ? entries[0]?.id ?? null : null, personOf });
+  let pinned: string | null = null;
+  const ctx = () => ({ workspace: WS, pin: pin ? pinned : null, personOf });
   const now = () => evaluate(entries, ctx());
   const add = (op: PolicyOp, by: { key: Key }, parents = op.t === 'genesis' ? [] : now().heads) => {
     const e = makeOp(WS, op, parents, by.key);
     entries.push(e);
-    return e;
+    if (op.t !== 'genesis' || pinned) return e;
+    const start = startAfter(WS, e, by.key);
+    entries.push(start);
+    pinned = start.id;
+    return start;
   };
   return { entries, ctx, now, add };
 }
 
 const grant = (who: { id: string }, role: Role, group = 'workspace'): PolicyOp => ({ t: 'grant', group, who: who.id, role });
 const ISSUER = 'ee'.repeat(32);
-const sign = (by: { key: Key }, genesis: string | null, link: string, group: string, role: Role, once: boolean) =>
-  crypto.sign(admittedGrantMessage(WS, genesis, link, group, role, once, 0, ISSUER), by.key.secretKey).toString('hex');
+const keyOf = (p: { key: Key }) => p.key.publicKey.toString('hex');
 
 describe('a workspace’s policy', () => {
   it('lets admins, and only admins, change who is in it; keeps one admin', () => {
@@ -93,7 +100,7 @@ describe('a workspace’s policy', () => {
     const join = (who: { key: Key }, by: { key: Key }, role: Role, once: boolean, o: { genesis?: string; link?: string; signedAs?: Role } = {}) => {
       const l = o.link ?? link;
       h.add({ t: 'admit', link: l, key: who.key.publicKey.toString('hex') }, ada);
-      return h.add({ t: 'join', group: 'workspace', role, link: l, once, granter: by.key.publicKey.toString('hex'), grant: sign(by, o.genesis ?? g.id, l, 'workspace', o.signedAs ?? role, once), expires: 0, issuer: ISSUER }, who);
+      return h.add(joinOp(WS, o.genesis ?? g.id, { signer: keyOf(who), granter: by.key, link: l, role, once, issuer: ISSUER, signedAs: o.signedAs }), who);
     };
     join(bo, ada, 'member', true);
     expect(h.now().role(bo.id)).toBe('member');
@@ -113,7 +120,7 @@ describe('a workspace’s policy', () => {
     expect(h.now().role(dee.id)).toBeNull();
     // Nor one no device in the workspace let its holder in by (0075), however signed.
     const third = '2123456789abcdef';
-    h.add({ t: 'join', group: 'workspace', role: 'member', link: third, once: false, granter: ada.key.publicKey.toString('hex'), grant: sign(ada, g.id, third, 'workspace', 'member', false), expires: 0, issuer: ISSUER }, dee);
+    h.add(joinOp(WS, g.id, { signer: keyOf(dee), granter: ada.key, link: third, role: 'member', once: false, issuer: ISSUER }), dee);
     expect(h.now().role(dee.id)).toBeNull();
     // Let in, it counts.
     join(dee, ada, 'member', false, { link: third });
@@ -127,7 +134,7 @@ describe('a workspace’s policy', () => {
     const link = '0123456789abcdef';
     const joinBy = (who: { key: Key }) => {
       h.add({ t: 'admit', link, key: who.key.publicKey.toString('hex') }, ada);
-      return h.add({ t: 'join', group: 'workspace', role: 'member', link, once: false, granter: bo.key.publicKey.toString('hex'), grant: sign(bo, g.id, link, 'workspace', 'member', false), expires: 0, issuer: ISSUER }, who);
+      return h.add(joinOp(WS, g.id, { signer: keyOf(who), granter: bo.key, link, role: 'member', once: false, issuer: ISSUER }), who);
     };
     joinBy(cy);
     expect(h.now().role(cy.id)).toBe('member');
@@ -144,7 +151,7 @@ describe('a workspace’s policy', () => {
     const g = h.add({ t: 'genesis', admins: [ada.id], legacy: false }, ada);
     const joinBy = (who: { key: Key }, link: string, once: boolean) => {
       h.add({ t: 'admit', link, key: who.key.publicKey.toString('hex') }, ada);
-      return h.add({ t: 'join', group: 'workspace', role: 'member', link, once, granter: ada.key.publicKey.toString('hex'), grant: sign(ada, g.id, link, 'workspace', 'member', once), expires: 0, issuer: ISSUER }, who);
+      return h.add(joinOp(WS, g.id, { signer: keyOf(who), granter: ada.key, link, role: 'member', once, issuer: ISSUER }), who);
     };
     const anyone = '0123456789abcdef';
     joinBy(bo, anyone, false);
@@ -171,7 +178,7 @@ describe('a workspace’s policy', () => {
     h.add(grant(bo, 'admin', 'editors'), ada);
     const joinBy = (who: { key: Key }, by: { key: Key }, link: string) => {
       h.add({ t: 'admit', link, key: who.key.publicKey.toString('hex') }, ada);
-      return h.add({ t: 'join', group: 'editors', role: 'member', link, once: false, granter: by.key.publicKey.toString('hex'), grant: sign(by, g.id, link, 'editors', 'member', false), expires: 0, issuer: ISSUER }, who);
+      return h.add(joinOp(WS, g.id, { signer: keyOf(who), granter: by.key, link, group: 'editors', role: 'member', once: false, issuer: ISSUER }), who);
     };
     const bos = '0123456789abcdef';
     joinBy(cy, bo, bos);
@@ -184,7 +191,7 @@ describe('a workspace’s policy', () => {
     expect(h.now().role(dee.id, 'editors')).toBe('member');
   });
 
-  it('is the same from its operations in any order, and counts only those from the genesis it is pinned to', () => {
+  it('is the same from its operations in any order, and counts only those from the start it is pinned to', () => {
     const h = history();
     h.add({ t: 'genesis', admins: [ada.id], legacy: false }, ada);
     h.add(grant(bo, 'admin'), ada);
@@ -201,7 +208,7 @@ describe('a workspace’s policy', () => {
     const after = makeOp(WS, grant(cy, 'admin'), [rival.id], dee.key);
     expect(evaluate([...h.entries, rival, after], h.ctx()).people()).toEqual(want.people());
     // Missing an operation's parent: it waits.
-    expect(evaluate(h.entries.filter((_, i) => i !== 1), h.ctx()).role(cy.id)).toBeNull();
+    expect(evaluate(h.entries.filter((_, i) => i !== 2), h.ctx()).role(cy.id)).toBeNull();
   });
 
   it('puts operations in one order whatever order they come in: parents first, then the least ID among those ready', () => {

@@ -35,8 +35,6 @@ export interface ServerWordContext {
   can(device: string, cap: Capability): boolean;
   /** Whether a device is a server's (access.ts, isServerDevice). */
   isServerDevice(device: string): boolean;
-  /** The rules this workspace is judged by (0121): its policy's, 12 where it has none yet. */
-  rulesVersion(): number;
   /** What is only shown of a device changed (NodeEvents.shown). */
   shown(link: PeerLink): void;
 }
@@ -77,17 +75,16 @@ export class ServerWord {
   /**
    * The servers of this workspace that a release speaking `release` would no longer sync with, and that will not follow
    * it on their own (0293): each a server still, as the workspace's records say, that last said it does not update
-   * itself, and whose protocols do not meet the release's (by this workspace's rules, 0121). A server never heard
+   * itself, and whose protocols do not meet the release's (0121). A server never heard
    * from since this release is not known, and not listed.
    */
   async serversLeftBehind(release: { protocol: number; min: number }): Promise<{ key: string; name: string; release: string | null }[]> {
-    const rules = this.ctx.rulesVersion();
     const members = await this.ctx.identity.members();
     const out: { key: string; name: string; release: string | null }[] = [];
     for (const [key, s] of Object.entries(this.ctx.hints().servers)) {
       const member = members.find((m) => m.key === key);
       if (!member || this.ctx.isOut(key) || !this.ctx.isServerDevice(key) || s.updatesItself) continue;
-      if (protocolsMeet(release, { protocol: s.protocol, min: s.min }, rules)) continue;
+      if (protocolsMeet(release, { protocol: s.protocol, min: s.min })) continue;
       out.push({ key, name: member.name, release: s.release });
     }
     return out;

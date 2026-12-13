@@ -68,15 +68,6 @@ export class Remotes {
     return pick;
   }
 
-  /** A removal from before (0072: none made now), applied: never accepted again. */
-  async removeMemberNow(key: string): Promise<void> {
-    // Recorded as removed before it is forgotten: stopped in between, the device is still never
-    // accepted again, and whoever sees its remote gone can rely on the record being there.
-    if (!(await this.ctx.settings.getAll('kuraa.removed')).includes(key)) await this.ctx.settings.write((g) => g.addSetting('kuraa.removed', key));
-    const m = (await this.ctx.settings.remotes()).find((x) => x.key === key);
-    if (m) await this.ctx.settings.write((g) => g.removeRemote(m.name));
-  }
-
   /**
    * Let go of the remotes of devices that are not in (0112): one let in by a link
    * whose join never came. `keep`: devices let in a moment ago, whose join may

@@ -5,7 +5,7 @@ import crypto from 'hypercore-crypto';
 import { makeOp, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
 import type { MemberRecord } from '../src/peers/records.js';
 import { spacesToCarry } from '../src/peers/continuity.js';
-import { evaluate } from './policyOf.js';
+import { evaluate, startAfter } from './policyOf.js';
 
 const WS = 'ab'.repeat(16);
 const person = () => ({ key: crypto.keyPair(), id: crypto.keyPair().publicKey.toString('hex') });
@@ -16,13 +16,13 @@ const personOf = (k: string) => people.find((p) => hex(p) === k)?.id ?? null;
 
 describe('spaces of someone who goes on as a new identity (0702, H5)', () => {
   const entries: PolicyEntry[] = [];
-  const ctx = () => ({ workspace: WS, pin: entries[0]?.id ?? null, personOf });
+  const ctx = () => ({ workspace: WS, pin: entries[1]?.id ?? null, personOf });
   const add = (op: PolicyOp, by: { key: ReturnType<typeof crypto.keyPair> }) => {
     const e = makeOp(WS, op, op.t === 'genesis' ? [] : evaluate(entries, ctx()).heads, by.key);
     entries.push(e);
     return e;
   };
-  add({ t: 'genesis', admins: [ada.id], legacy: false }, ada);
+  entries.push(startAfter(WS, add({ t: 'genesis', admins: [ada.id], legacy: false }, ada), ada.key));
   for (const p of [bo, cy, dee]) add({ t: 'grant', group: 'workspace', who: p.id, role: 'member' }, ada);
   const SPACE = '12'.repeat(16);
   add({ t: 'space', id: SPACE, audience: [bo.id, dee.id].sort() }, dee);

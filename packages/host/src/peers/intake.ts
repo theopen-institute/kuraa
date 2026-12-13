@@ -15,17 +15,17 @@ import { BASE_KINDS } from './policyOrder.js';
 import { SECRET_KINDS } from './workspaceSecret.js';
 
 /** The records the policy is worked out from: its operations, and who people are (0099: its memo is keyed on these). */
-export const POLICY_KINDS = new Set<RecordKind>(['policy', 'key-event', 'vouch', 'revoke-key', 'held', 'witness']);
+export const POLICY_KINDS = new Set<RecordKind>(['policy', 'key-event', 'vouch', 'revoke-key']);
 
 /**
  * The most records of who people are a workspace keeps (as 0136 for its operations, OPERATIONS_KEPT_MOST): their
- * identities' events, vouches, the key each device signs with, servers' marks, devices' witnesses (0473, M2). Each is taken from whichever device
+ * identities' events, vouches, the key each device signs with (0473, M2). Each is taken from whichever device
  * passes it on, before anything shows its maker to be in (records.ts, selfProven), and a device let in can make any
  * number. Past this, none of those last offered is kept, and the device says so. Far more than people make: a
  * workspace has no more people than its operations let in, each with a few of these.
  */
 export const PEOPLE_RECORDS_MOST = 50_000;
-const PEOPLE_KINDS = new Set<RecordKind>(['key-event', 'vouch', 'signs', 'held', 'witness', 'continues', 'founded', 'claims']);
+const PEOPLE_KINDS = new Set<RecordKind>(['key-event', 'vouch', 'signs', 'continues', 'founded', 'claims']);
 
 /** A workspace's records of who people are, more than are kept (PEOPLE_RECORDS_MOST). */
 export class PeopleTooMany extends Error {
@@ -36,7 +36,7 @@ export class PeopleTooMany extends Error {
 }
 
 /** The kinds of record that may change which devices are in the workspace, or out, and who its admins are. */
-export const CHANGES_WHO = new Set<RecordKind>(['policy', 'vouch', 'key-event', 'signs', 'revoke-key', 'remove', 'held']);
+export const CHANGES_WHO = new Set<RecordKind>(['policy', 'vouch', 'key-event', 'signs', 'revoke-key']);
 
 
 /** What taking records reaches of the Identity it is part of (identity.ts builds it): each read when asked. */
@@ -51,7 +51,7 @@ export interface IntakeContext {
   devices(): Promise<DevicesInOut>;
   members(): Promise<Member[]>;
   /** Who may remove a device (Identity.managers, 0068). */
-  managers(): Promise<Pick<Standing, 'managers' | 'persons' | 'adminDevices' | 'assigners' | 'rules'>>;
+  managers(): Promise<Pick<Standing, 'managers' | 'persons'>>;
   /** This device's clock (Identity.clock). */
   clock(): number;
   /** The base, as the host keeping it lends it (Identity.baseWriter, 0504). */

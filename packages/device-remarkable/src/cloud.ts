@@ -4,7 +4,7 @@
 // alone (0252), writing a document's pages and naming Kuraa among its authors; and given
 // to the folder's library changes alone (0390), a folder made anywhere and items moved
 // to the trash; since 0465 (step 2), for a folder linked whole, items moved and renamed
-// and a notebook made. Nothing that deletes for good is here to call.
+// and a notebook made; since 0720, a PDF or an EPUB added in any folder. Nothing that deletes for good is here to call.
 //
 // The library's own client keeps a time limit on every request, tries again what
 // may be tried again (never a root write or an upload), and keeps at most so many
@@ -71,6 +71,8 @@ export interface LibraryWriter {
   rename(item: At, name: string): Promise<At>;
   /** A notebook made, in `parent` (null: the top), with `pages` blank pages: its version. */
   makeNotebook(name: string, parent: At | null, pages: number): Promise<At>;
+  /** A PDF or an EPUB added, in `parent` (null: the top), as the person drops it there (0720). Never replaces. */
+  addDocument(name: string, bytes: Uint8Array, kind: 'pdf' | 'epub', parent: At | null): Promise<At>;
 }
 
 const plain = (r: Ref): At => ({ id: r.id, hash: r.hash });
@@ -227,6 +229,9 @@ export function clientLibraryWriter(client: Client): LibraryWriter {
       const metadata = Metadata.create(name, parent?.id ?? '', 'document');
       const archive = zipSync({ [`${id}.content`]: content.toBytes(), [`${id}.metadata`]: metadata.toBytes() });
       return plain(await client.createDocumentFromArchive(archive, { name, to: await into(parent) }));
+    },
+    async addDocument(name, bytes, kind, parent) {
+      return plain(await client.createDocument(name, { kind, body: bytes }, await into(parent)));
     },
   };
 }

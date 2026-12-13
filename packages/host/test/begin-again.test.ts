@@ -127,5 +127,31 @@ describe('a workspace never started (0712, step 5)', () => {
     expect(await id.followStart(() => undefined)).toBe(true);
     expect(await id.pin()).toBe(start.id);
     expect((await id.policy()).waiting).toBe(false);
+    // Followed, it stays: looked at again, nothing moves.
+    expect(await id.followStart(() => undefined)).toBe(false);
+    expect(await id.pin()).toBe(start.id);
+  });
+
+  // 0736: 0712's first steps made a start by whoever owned the workspace then, and pinned it; today's rules follow
+  // only its genesis's owner's. The device pinned to it, and its base not, disagreed on who was in (0735).
+  it('a start pinned here that is not one to follow: back to its genesis, waiting, to be founded again', async () => {
+    const { id, bo, boKey, genesis, ws } = await notStarted('bo');
+    const start = makeOp(ws.id, { t: 'start', from: genesis.id, state: { owner: bo.id, groups: [['workspace', [[bo.id, 'admin']]]], perms: [], spaces: [], servers: [], dropped: [], cutoffs: [], takenOut: [], publications: [], unpublished: [] } }, [genesis.id], boKey);
+    await id.takeRecords([signRecord({ kind: 'policy', workspace: ws.id, subject: start.id, op: start.op, parents: start.parents, signer: start.signer, proof: start.proof }, relay)]);
+    await id.setPin(start.id);
+    expect((await id.policy()).owner).toBe(bo.id);
+    const said: string[] = [];
+    expect(await id.followStart((m) => said.push(m))).toBe(true);
+    expect(await id.pin()).toBe(genesis.id);
+    expect(said.some((m) => m.includes('back to the workspace') && m.includes('not signed by the owner'))).toBe(true);
+    const p = await id.policy();
+    expect(p.waiting).toBe(true);
+    expect(mayFoundAgain(p, bo.id)).toBeNull();
+    // Founded again by Bo: a genesis of his own and its start, followed, and kept.
+    await id.foundAgain(bo.id, boKey, p.owner!);
+    const founded = await id.pin();
+    expect((await id.policy()).owner).toBe(bo.id);
+    expect(await id.followStart(() => undefined)).toBe(false);
+    expect(await id.pin()).toBe(founded);
   });
 });

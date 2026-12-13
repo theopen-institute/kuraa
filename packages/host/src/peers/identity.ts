@@ -1251,18 +1251,31 @@ export class Identity {
    */
   async followStart(log: (m: string) => void): Promise<boolean> {
     const ws = await this.workspace();
-    const pin = await this.pin();
+    let pin = await this.pin();
     if (!ws || !pin) return false;
     const records = (await this.records()).filter((r) => r.workspace === ws.id);
     const entries = records.filter((r) => r.kind === 'policy').map(policyEntry);
-    if (entries.find((e) => e.id === pin)?.op.t !== 'genesis') return false;
+    // Pinned to a fresh start the records do not follow (0736: made by 0712's first steps, under rules since made
+    // stricter): back to its genesis, as every other device and the base have it, the workspace waiting for its owner
+    // or founded again (0688). Else this device and its base disagree on who is in, and nothing settles.
+    const pinned = entries.find((e) => e.id === pin);
+    const from = pinned?.op.t === 'start' ? pinned.op.from : null;
+    let moved = false;
+    // Only once whose key signed it is known here: a device still taking the records in waits for them.
+    const known = !!pinned && !!from && !!(await this.who(records)).personOf.get(pinned.signer);
+    if (pinned && from && known && entries.find((e) => e.id === from)?.op.t === 'genesis' && !followable(records, entries, pinned, from, (why) => log(`peers: the fresh start this device followed is not one to follow (${why}): back to the workspace's genesis`))) {
+      pin = from;
+      await this.setPin(pin);
+      moved = true;
+    }
+    if (entries.find((e) => e.id === pin)?.op.t !== 'genesis') return moved;
     const starts = entries.filter((e) => e.op.t === 'start' && e.op.from === pin).sort((a, b) => (a.id < b.id ? -1 : 1));
     for (const e of starts) {
       if (!followable(records, entries, e, pin, (why) => log(`peers: a fresh start of this workspace's policy not followed: ${why}`))) continue;
       await this.setPin(e.id);
       return true;
     }
-    return false;
+    return moved;
   }
 
   /** Say in the policy that this device let someone in by a link (inviting.ts, admit). */

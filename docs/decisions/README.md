@@ -47,7 +47,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [The window](#the-window): 162 records, 3 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17 records, 2 replaced
 - [Running code](#running-code): 15 records
-- [Sync, history and backups](#sync-history-and-backups): 84 records, 1 replaced
+- [Sync, history and backups](#sync-history-and-backups): 85 records, 1 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 87 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 46 records, 4 replaced
 - [Components and the core](#components-and-the-core): 61 records, 4 replaced
@@ -552,6 +552,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0700](0700-a-workspaces-history-beside-its-folder.md) | A workspace's history beside its folder, not in it | done; changed by [0705](0705-every-person-in-a-folder-of-their-own.md), [0716](0716-a-history-found-where-the-home-moved.md) |
 | [0701](0701-send-a-copy.md) | Send a copy… | done |
 | [0716](0716-a-history-found-where-the-home-moved.md) | A history found again where the Kuraa home moved | done |
+| [0724](0724-thin-packs.md) | Thin packs: a changed file sent as its change | done |
 
 ## Identity, keys and permissions
 

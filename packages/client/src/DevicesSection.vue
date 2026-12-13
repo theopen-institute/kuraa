@@ -56,6 +56,11 @@ async function startAfresh() {
   if (await askConfirm(S.devices.startAfreshAsk, S.devices.startAfreshButton, true)) await act(() => props.api.startAfresh());
 }
 
+/** Never started (0712): begun again by its owner, from nothing, asked first. */
+async function beginAgain() {
+  if (await askConfirm(S.devices.beginAgainAsk, S.devices.beginAgainButton, true)) await act(() => props.api.startAfresh());
+}
+
 /** How long the policy's changes may go unsettled before it is said (0504): an hour. */
 const UNSETTLED_MS = 60 * 60_000;
 /** Since when, as words, changes to who is in have not settled, once that is long or settling has stopped for good. */
@@ -116,6 +121,11 @@ const noContact = (i: Info) =>
       <p class="menu-facts" data-testid="afresh-about">{{ S.devices.startAfreshAbout }}</p>
       <div class="menu-actions"><button type="button" :disabled="busy" data-testid="start-afresh" @click="startAfresh">{{ S.devices.startAfresh }}</button></div>
     </template>
+    <template v-if="info.waiting?.mayBegin">
+      <p class="menu-facts warn" role="status" data-testid="waiting">{{ S.devices.waitingOwner }}</p>
+      <div class="menu-actions"><button type="button" class="primary" :disabled="busy" data-testid="begin-again" @click="beginAgain">{{ S.devices.beginAgain }}</button></div>
+    </template>
+    <p v-else-if="info.waiting" class="menu-facts warn" role="status" data-testid="waiting">{{ S.devices.waiting }}</p>
     <p v-if="info.tooLarge" class="menu-facts warn" role="status" data-testid="policy-too-large">{{ S.devices.tooLarge }}</p>
     <p v-else-if="noContact(info)" class="menu-facts warn" data-testid="no-contact">{{ noContact(info) }}</p>
     <template v-if="unsettled(info)">

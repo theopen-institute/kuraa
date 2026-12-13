@@ -68,6 +68,11 @@ const me = computed(() => {
   if (!i?.people?.founded || i.removed) return null;
   return i.people.people.find((p) => p.you) ?? null;
 });
+/** Never started and waiting for its owner (0712), who is not you: you may found it again, from nothing. */
+const waitingOnOwner = computed(() => {
+  const i = peers.value?.enabled ? peers.value : null;
+  return !!i?.waiting && !i.waiting.mayBegin && !i.removed;
+});
 /**
  * Whether no one else is in it (0545), for Delete this workspace…: one that does not sync, or whose people are you
  * alone. Not known till its people are read. Whether a server holds it is the hub's to say, as it is asked.
@@ -134,7 +139,7 @@ async function foundAgain() {
           <span><button type="button" :title="S.menu.sendCopyTitle" data-testid="menu-send-copy" @click="emit('sendCopy')">{{ S.menu.sendCopy }}</button><HelpTip :text="S.menu.sendCopyAbout" :about="S.menu.sendCopy" /></span>
         </div>
       </section>
-      <section v-if="me || canRemove" class="settings-part settings-danger">
+      <section v-if="me || canRemove || waitingOnOwner" class="settings-part settings-danger">
         <!-- The owner may not leave (0230): the dialog it opens says why, and what to do (0484), as it is rare. -->
         <div v-if="me" class="pref-row leave-row">
           <span class="leave-line">
@@ -142,7 +147,7 @@ async function foundAgain() {
           </span>
         </div>
         <!-- Founded again in the owner's place (0688): anyone in it but its owner, for an owner who lost their identity. -->
-        <div v-if="me && me.role !== 'owner'" class="pref-row leave-row">
+        <div v-if="(me && me.role !== 'owner') || waitingOnOwner" class="pref-row leave-row">
           <span class="leave-line">
             <button type="button" class="danger" :disabled="leaving" :title="S.menu.foundAgainTitle" data-testid="menu-found-again" @click="foundAgain">{{ S.menu.foundAgain }}</button><HelpTip :text="S.menu.foundAgainAbout" :about="S.menu.foundAgain" />
           </span>

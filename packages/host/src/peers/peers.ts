@@ -182,6 +182,11 @@ export interface PeersStatus {
    */
   mayStartAfresh: boolean;
   /**
+   * Never started (0712, step 5): made by a Kuraa from before 0712, it is judged no more and waits for its owner to
+   * begin it again. `mayBegin`: this person is its owner and may (startAfresh), from nothing; else they wait for a link.
+   */
+  waiting?: { mayBegin: boolean };
+  /**
    * Removed only because its own signing key was revoked by its own person, whose identity is kept here (0433): signing
    * in again on this device (a new signing key, POST /api/person/again) brings this copy back in.
    */
@@ -832,6 +837,7 @@ export class Peers {
       devices,
       removed,
       mayStartAfresh: removed && (await this.mayStartAfresh()),
+      ...((await this.node.policy()).policy.waiting ? { waiting: { mayBegin: await this.mayStartAfresh() } } : {}),
       mayComeBack: removed && (await this.mayComeBack()),
       people: await this.people(),
       noContactSince: connected || !devices.length ? null : Math.max(this.started, ...devices.map((d) => d.lastSeen ?? 0)),

@@ -149,7 +149,7 @@ const sha256 = (s: string) => hashing('sha256').update(s).digest('hex');
 /**
  * What a kind of member does (0121; Policy.can):
  * - `change`: changes files, as the rules let it (people; a server changes none: 0099)
- * - `readAll`: reads every space (the owner, and servers: 0110)
+ * - `readAll`: reads every space (the owner, and servers: 0110; in a sealed workspace no server, a carrier: 0073, step 4)
  * - `merge`: makes the merges, brings together work made apart (servers: 0099)
  * - `relay`: passes members' work on to each other; its word that it lacks operations not taken (servers: 0121)
  * - `exposed`: always on and open to all: lets in only by bound one-person links, waits less for hellos (servers: 0112)
@@ -313,7 +313,7 @@ export class Policy {
     const server = this.isServer(id);
     switch (cap) {
       case 'change': return !server;
-      case 'readAll': return server || this.isOwner(id);
+      case 'readAll': return (server && !this.sealed) || this.isOwner(id);
       case 'merge': case 'relay': case 'exposed': return server;
     }
   }
@@ -352,7 +352,8 @@ export class Policy {
     if (!this.founded) return space === null;
     // The owner, and the workspace's servers, read every space (0110): the owner is in control of the workspace, and
     // its servers are the owner's computers that are always on.
-    if (this.isServer(id)) return space === null || this.spaces.has(space);
+    // In a sealed workspace a server reads no space (0073, step 4): it carries their readers' sealed packs.
+    if (this.isServer(id)) return space === null || (!this.sealed && this.spaces.has(space));
     if (!id || !this.role(id)) return false;
     if (space === null) return true;
     return this.spaces.has(space) && (this.isOwner(id) || this.spaceHolds(space, id));

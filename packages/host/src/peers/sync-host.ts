@@ -50,6 +50,8 @@ export interface SyncHost {
   bringBranch(branch: string, ref: string): Promise<MergeOutcome>;
   /** Bring a device's work in a space into this one's. */
   bringSpace(id: string, branch: string, ref: string): Promise<MergeOutcome>;
+  /** Let go of every space held, their files and refs (`also`: other prefixes of theirs): a carrier's (0073, step 4). */
+  dropSpaces(also?: readonly string[]): Promise<number>;
   /** Make a merge's tree again, of two commits. */
   remakeMergeTree(a: string, b: string): Promise<string>;
   /** Who may change what, where work comes in (0066): set by the peer layer while it runs. */

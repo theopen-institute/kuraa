@@ -512,6 +512,28 @@ Each step is a worktree and a merge of its own. Made specific on 2026-12-13, fro
    - A server reads no space. It keeps pack logs, checks each pack's signer against the policy and counts it against
      them; admits a newcomer without giving them content; passes packs on, not commits; merges nothing it cannot read;
      publishes, runs and renders only as someone's device, while they are there.
+     **4a, servers as carriers**, *built* in a sealed workspace (one with the sealed marker), for a server that is no
+     one's device (`peers/sealedPacks.ts`, `Policy.mayRead`, `SpaceMoves.dropSpaces`):
+     - The policy gives a server no space to read there (`mayRead`; and no `readAll`), so no device sends it a space by
+       plain git, and it fetches none.
+     - As it finds the workspace sealed, it lets go of the spaces it held: their refs, those fetched from devices, and
+       their files on its disk. Their objects stay in its repository until it is next repacked (libgit2 has no `gc`).
+     - It carries each reader's log for each space without opening it: it is told of logs as readers are (readers tell
+       a carrier of every log they hold, their own and others'), takes them whole, and keeps them unopened. It keeps
+       a log only while it is bound by a device of a current reader of the space. It lets go of one whose signer is no
+       longer one, and of one over its signer's budget (`CARRY_MOST`, 20 GiB, against the signer's logs together).
+     - It clears what a log's owner has cleared: below the older of the last two snapshots its owner says it has.
+     - Readers take from a carrier the logs they lack, as from another reader. So two readers never online at once sync
+       through the server.
+     - `servers-network.test.ts`: a server holding a space Bo and Cy read lets it go as Ada seals the workspace. Bo
+       changes it while Cy is away; the server carries his log without reading it; Cy, starting after Bo has gone,
+       takes the change from the server alone.
+     - In its first run, once in twelve, Cy never had the change; not seen again. A reader now waits at most 10 s for
+       its peers to say how long a log is (Hypercore's `update`, which waits on every peer, one whose link is going
+       too). Before, nothing more of that log was read while it waited.
+     - Not yet: pages and work that need a space's files on a server (publishing, runs) wait for step 4b, as the
+       server's own device. A carrier keeps both snapshots, but a reader whose newer snapshot does not open or is
+       refused does not yet fall back on the older one (step 3c's *Left to step 4*).
    - On a server that is your device: your copy sealed at rest as you leave, rebuilt as you return (*Decided*, 10); an
      ask from a device of yours opening it (its vault sealed for your devices' box keys, as an account's is, and an ask
      of its own kind).

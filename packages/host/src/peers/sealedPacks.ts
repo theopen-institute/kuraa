@@ -11,6 +11,12 @@
 // its latest snapshot (said beside the log's binding), never reading what came before; and each device that holds a
 // log keeps its last two snapshots and the packs after the newer, clearing the rest (0073, *Decided* 11).
 //
+// A **carrier** (step 4: a server of a sealed workspace) reads no space. It is told every reader's log of the
+// workspace, keeps each bound to a current reader's signing key whole, unopened (no key: its blocks as they came,
+// sealed), and so passes them on to readers who meet it and not each other. It counts what it keeps against each
+// log's signer (CARRY_MOST), lets go of a log whose signer reads its space no more, and clears what the log's own
+// device says it keeps no more (its older snapshot).
+//
 // Each block is sealed in Hypercore's place for it (its `encryption` provider), as 0073's spike had it: in the padding
 // Hypercore leaves before each block, the epoch's name (32 bytes), a random nonce (24) and XChaCha20-Poly1305's tag
 // (16); the log's key and the block's index its associated data, so a block opens only where it was written. A carrier
@@ -33,6 +39,12 @@ import type { SpaceKeyring } from './spaceKeyring.js';
 
 /** Where the packs of another device's log are taken to: `<signing key>/<space>/heads/<branch>`. Hidden from every fetch. */
 export const SEALED_SPACES = 'refs/kuraa/sealed-spaces/';
+
+/** The most a carrier keeps of one signer's logs (0073, step 4: a flood costs its maker alone): 20 GiB. */
+export const CARRY_MOST = 20 * 1024 ** 3;
+
+/** How long a log's reader waits for its peers to say how long it is, before reading what it has (readLog). */
+const UPDATE_WAIT = 10_000;
 
 /** A pack's data blocks: 1 MiB each, well within a link's largest frame. */
 export const BLOCK = 1024 * 1024;
@@ -160,6 +172,11 @@ export interface SealedPacksContext {
   log(m: string): void;
   /** A pack taken in moved a device's refs of a space (`by`: the signing key its log is bound to): brought in (0073 step 3b). */
   taken(by: string, space: string): void;
+  /** Whether this device carries, and whether another does (0073, step 4: a server of a sealed workspace). */
+  carrier(): boolean;
+  isCarrier(device: string): boolean;
+  /** The signing key a device signs with here: whether a log is its own. */
+  signingKeyOf(device: string): Promise<string | null>;
 }
 
 type LogsMessage = Extract<ControlMessage, { type: 'pack-logs' }>;
@@ -179,6 +196,8 @@ export interface Snapshot {
 interface State {
   mine: Record<string, { binding: PackLogBinding; refs: Record<string, string>; snapshots?: Snapshot[]; since?: number }>;
   theirs: Record<string, { binding: PackLogBinding; taken: number; snapshots?: Snapshot[]; latest?: number }>;
+  /** A carrier's (step 4): the logs it keeps, unopened, and where their own devices said their last two snapshots are. */
+  carried?: Record<string, { binding: PackLogBinding; snapshots?: number[] }>;
 }
 
 /** The last two snapshots, with one more. */
@@ -218,7 +237,7 @@ export class SealedPacks {
     let state: State = { mine: {}, theirs: {} };
     try {
       const raw = JSON.parse(await readFile(this.file, 'utf8')) as Partial<State>;
-      state = { mine: raw.mine ?? {}, theirs: raw.theirs ?? {} };
+      state = { mine: raw.mine ?? {}, theirs: raw.theirs ?? {}, carried: raw.carried ?? {} };
     } catch {
       // None yet.
     }
@@ -379,8 +398,12 @@ export class SealedPacks {
     const state = await this.load();
     const r = await this.readers();
     const person = this.ctx.personOfDevice(link.key);
-    const logs: Said[] = [...Object.values(state.mine), ...Object.values(state.theirs)]
-      .filter((x) => r.reads(person, x.binding.space))
+    // To a carrier, every log (0073, step 4); to anyone else, those of spaces its person reads. A carrier says those
+    // it keeps, where its own devices said their latest snapshot is.
+    const toCarrier = this.ctx.isCarrier(link.key);
+    const carried = Object.values(state.carried ?? {}).map((x) => ({ binding: x.binding, snapshots: x.snapshots?.map((at) => ({ at, blocks: 0 })) }));
+    const logs: Said[] = [...Object.values(state.mine), ...Object.values(state.theirs), ...carried]
+      .filter((x) => toCarrier || r.reads(person, x.binding.space))
       .map((x) => {
         const at = x.snapshots?.at(-1)?.at;
         return at === undefined ? x.binding : { ...x.binding, snapshot: at };
@@ -393,6 +416,8 @@ export class SealedPacks {
   }
 
   sayAll(): void {
+    // Who reads may have changed: a carrier lets go of the logs of those who read their spaces no more.
+    if (this.ctx.carrier()) void this.letGoOfOld().catch((e: Error) => this.ctx.log(`peers: carried pack logs: ${e.message}`));
     for (const link of this.ctx.links()) void this.say(link).catch((e: Error) => this.ctx.log(`peers: could not say pack logs: ${e.message}`));
     // Logs said before this device could judge them, judged again now (take).
     for (const [core, { link, said }] of this.unjudged) {
@@ -409,12 +434,17 @@ export class SealedPacks {
    * person and the sender's read; taken only from such a device, so passed on among readers alone.
    */
   async take(link: PeerLink, m: LogsMessage): Promise<void> {
+    if (this.ctx.carrier()) return this.takeCarried(link, m);
     const r = await this.readers();
     const sender = this.ctx.personOfDevice(link.key);
+    // A carrier passes on readers' logs (0073, step 4): taken from it as from a reader, each still judged by its signer.
+    const fromCarrier = this.ctx.isCarrier(link.key);
     const me = (await this.ctx.signingKeyNow()).publicKey.toString('hex');
     const mine = r.personOfKey.get(me);
     const state = await this.load();
     let added = false;
+    // A log known here said again: the device saying it may hold more of it (a carrier, or a reader back), read on.
+    let again = false;
     for (const v of m.logs.slice(0, 10_000)) {
       const b = readBinding(this.ctx.workspace(), v);
       if (!b || b.by === me || Object.values(state.mine).some((x) => x.binding.core === b.core)) continue;
@@ -422,13 +452,14 @@ export class SealedPacks {
       const latest = saidSnapshot(v);
       const known = state.theirs[b.core];
       if (known) {
-        if (latest !== undefined && latest > known.taken && latest > (known.latest ?? -1) && r.reads(sender, b.space)) {
+        again = true;
+        if (latest !== undefined && latest > known.taken && latest > (known.latest ?? -1) && (fromCarrier || r.reads(sender, b.space))) {
           known.latest = latest;
           added = true;
         }
         continue;
       }
-      if (!r.reads(sender, b.space) || !r.reads(mine, b.space) || !r.reads(r.personOfKey.get(b.by), b.space)) {
+      if (!(fromCarrier || r.reads(sender, b.space)) || !r.reads(mine, b.space) || !r.reads(r.personOfKey.get(b.by), b.space)) {
         // Not judged yet where this device does not know the space, or the log's device, yet (its policy operation, or
         // its person's statement, not come): kept aside, and judged again as the members change (sayAll).
         if (this.unjudged.size < 1000) this.unjudged.set(b.core, { link, said: latest === undefined ? b : { ...b, snapshot: latest } });
@@ -438,11 +469,111 @@ export class SealedPacks {
       state.theirs[b.core] = latest === undefined ? { binding: b, taken: 0 } : { binding: b, taken: 0, latest };
       added = true;
     }
-    if (!added) return;
-    await this.save();
+    if (!added && !again) return;
+    if (added) await this.save();
     await this.open();
     this.carry(link);
     this.retry();
+  }
+
+  /** A carrier's logs open, by their key: each fetched whole as it grows (its range), unopened. */
+  private readonly carriedOpen = new Map<string, { core: Core; range: { destroy(): void } | null }>();
+  /** Signers whose logs a carrier stopped fetching, over CARRY_MOST: said once. */
+  private readonly overBudget = new Set<string>();
+
+  /**
+   * Logs said to a carrier (0073, step 4): each kept where it is bound to the signing key of someone who reads its
+   * space now, as the policy says, whoever passed it on; and where the log's own device says where its latest snapshot
+   * is, the log kept from the older of its last two on.
+   */
+  private async takeCarried(link: PeerLink, m: LogsMessage): Promise<void> {
+    const r = await this.readers();
+    const state = await this.load();
+    const carried = (state.carried ??= {});
+    const senderKey = await this.ctx.signingKeyOf(link.key);
+    let changed = false;
+    for (const v of m.logs.slice(0, 10_000)) {
+      const b = readBinding(this.ctx.workspace(), v);
+      if (!b) continue;
+      if (!r.reads(r.personOfKey.get(b.by), b.space)) {
+        if (!carried[b.core] && this.unjudged.size < 1000) this.unjudged.set(b.core, { link, said: v as Said });
+        continue;
+      }
+      this.unjudged.delete(b.core);
+      if (!carried[b.core]) changed = true;
+      const entry = (carried[b.core] ??= { binding: b });
+      const latest = saidSnapshot(v);
+      if (latest !== undefined && senderKey === b.by && !entry.snapshots?.includes(latest)) {
+        entry.snapshots = [...(entry.snapshots ?? []), latest].sort((x, y) => x - y).slice(-2);
+        changed = true;
+      }
+    }
+    if (changed) await this.save();
+    if (!Object.keys(carried).length) return;
+    await this.open();
+    this.carry(link);
+    // Each kept, as said (and those kept before this device last started, open again).
+    for (const [key, entry] of Object.entries(carried)) await this.keepCarried(key, entry);
+    // What it keeps now said to the readers it meets.
+    if (changed) for (const l of this.ctx.links()) void this.say(l).catch(() => undefined);
+  }
+
+  /** A carried log open, fetched whole as it grows (within its signer's budget), and cleared below its older snapshot. */
+  private async keepCarried(key: string, entry: { binding: PackLogBinding; snapshots?: number[] }): Promise<void> {
+    let open = this.carriedOpen.get(key);
+    if (!open) {
+      const store = await this.open();
+      const core = store.get({ key: Buffer.from(key, 'hex') });
+      await core.ready();
+      open = { core, range: null };
+      this.carriedOpen.set(key, open);
+      core.on('append', () => void this.budget(entry.binding.by));
+    }
+    if (!open.range && !this.overBudget.has(entry.binding.by)) open.range = open.core.download({ start: 0, end: -1 });
+    const from = entry.snapshots && entry.snapshots.length > 1 ? entry.snapshots[0]! : 0;
+    if (from > 0) await open.core.clear(0, from).catch((e: Error) => this.ctx.log(`peers: a carried pack log not cleared: ${e.message}`));
+    await this.budget(entry.binding.by);
+  }
+
+  /** What a carrier keeps of one signer's logs, counted (0073, step 4): over CARRY_MOST, no more of them fetched. */
+  private async budget(by: string): Promise<void> {
+    const state = await this.load();
+    const theirs = Object.entries(state.carried ?? {}).filter(([, x]) => x.binding.by === by).map(([k]) => this.carriedOpen.get(k)).filter((x) => !!x);
+    const bytes = theirs.reduce((n, x) => n + x.core.byteLength, 0);
+    if (bytes <= CARRY_MOST || this.overBudget.has(by)) return;
+    this.overBudget.add(by);
+    for (const x of theirs) {
+      x.range?.destroy();
+      x.range = null;
+    }
+    this.ctx.log(`peers: the pack logs of ${by.slice(0, 8)}… are over what this server carries for one device (${Math.round(CARRY_MOST / 1024 ** 3)} GiB): no more of them taken`);
+  }
+
+  /** A carrier lets go of the logs whose signers read their spaces no more: cleared, and forgotten. */
+  private async letGoOfOld(): Promise<void> {
+    const state = await this.load();
+    const r = await this.readers();
+    let gone = false;
+    for (const [key, x] of Object.entries(state.carried ?? {})) {
+      if (r.reads(r.personOfKey.get(x.binding.by), x.binding.space)) continue;
+      const open = this.carriedOpen.get(key);
+      open?.range?.destroy();
+      if (open) await open.core.clear(0, open.core.length).catch(() => undefined);
+      await open?.core.close().catch(() => undefined);
+      this.carriedOpen.delete(key);
+      delete state.carried![key];
+      gone = true;
+    }
+    if (gone) await this.save();
+  }
+
+  /** What a carrier holds of a log (by its key), for the tests: its length, and the blocks here. */
+  async carriedHeld(coreKey: string): Promise<{ length: number; held: number[] } | null> {
+    const open = this.carriedOpen.get(coreKey);
+    if (!open) return null;
+    const held: number[] = [];
+    for (let i = 0; i < open.core.length; i++) if (await open.core.has(i)) held.push(i);
+    return { length: open.core.length, held };
   }
 
   /** Read every log followed again from where it was left: after keys came (a lockbox), or commits a pack waits for. */
@@ -480,7 +611,11 @@ export class SealedPacks {
       this.cores.set(coreKey, core);
       core.on('append', () => this.read(coreKey));
     }
-    await core.update({ wait: true }).catch(() => false);
+    // Not waited on for ever: an upgrade waits for every peer to answer, and one whose link is going may never; the log
+    // is read again as it grows ('append'), and nothing else of it is read while this waits.
+    let waited: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([core.update({ wait: true }).catch(() => false), new Promise((r) => (waited = setTimeout(r, UPDATE_WAIT)))]);
+    clearTimeout(waited);
     const git = this.ctx.git();
     // Said to have a snapshot past what is read here: read from it, the packs before it never fetched.
     if (entry.latest !== undefined && entry.latest > entry.taken && entry.latest < core.length) {

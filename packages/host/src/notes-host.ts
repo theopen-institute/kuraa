@@ -354,6 +354,11 @@ export class NotesHost implements SyncHost, CommitterHost, OutsideFilesHost {
     return Promise.reject(new Error('A notes workspace has no spaces'));
   }
 
+  /** None held (a notes workspace has no spaces). */
+  dropSpaces(): Promise<number> {
+    return Promise.resolve(0);
+  }
+
   spaceOf(path: string): string | null {
     return this.spaces.spaceOf(path);
   }

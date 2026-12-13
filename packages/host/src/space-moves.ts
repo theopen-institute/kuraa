@@ -12,7 +12,7 @@ import type { Host } from './host.js';
 import { besideName, movedTrailer, NotBrought, WaitingForPolicy, type MergeOutcome } from './merging.js';
 import { describeEdit } from './messages.js';
 import { leads, type RoomRecord } from './room-records.js';
-import { spaceRef } from './spaces.js';
+import { SPACES, spaceRef } from './spaces.js';
 
 /** What moving spaces' files is given of the host's own: its rooms, and its commits' trailer, signing and removal. */
 export interface SpaceMovesPort {
@@ -77,6 +77,35 @@ export class SpaceMoves {
     }
     this.host.refsChanged();
     return outcome;
+  }
+
+  /**
+   * Every space this copy holds let go of (0073, step 4: a server in a sealed workspace reads none): their branches and
+   * what was fetched of them, and their files taken out of the working tree. Their objects stay in the store until it
+   * is packed anew. `also`: other prefixes its spaces' refs are kept under (what was fetched of them). Call inside
+   * serial(). How many spaces it held.
+   */
+  async dropSpaces(also: readonly string[] = []): Promise<number> {
+    const own = await this.host.git.refs(SPACES);
+    const refs = [...own];
+    for (const prefix of also) refs.push(...(await this.host.git.refs(prefix)));
+    if (!refs.length) return 0;
+    const ids = new Set(own.map((r) => r.name.slice(SPACES.length, SPACES.length + 32)));
+    for (const id of this.host.spaces.ids()) {
+      const ref = this.host.spaces.refOf(id);
+      const at = ref ? await this.host.git.commitAt(ref) : null;
+      if (!at) continue;
+      for (const f of await this.host.git.list(at, { recursive: true })) {
+        if (f.type !== 'blob' || (await this.host.git.has(`HEAD:${f.path}`))) continue;
+        await rm(this.host.resolvePath(f.path), { force: true });
+      }
+    }
+    await this.host.git.setRefs(refs.map((r) => ({ name: r.name, oid: null })));
+    await this.host.spaces.reread();
+    await this.host.checkAll();
+    this.host.filesChanged(null, { rooms: true });
+    this.host.refsChanged();
+    return ids.size;
   }
 
   /**

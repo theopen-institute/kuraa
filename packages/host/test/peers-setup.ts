@@ -106,7 +106,7 @@ export function deviceFileFor(dir: string): string {
   }
   return join(home, 'person.json');
 }
-/** A device's keys (PersonKeys, 0714): beside its file (deviceFileFor). */
+/** A device's keys (PersonKeys, 0716): beside its file (deviceFileFor). */
 export const deviceKeysFor = (dir: string) => new PersonKeys(deviceFileFor(dir));
 
 export async function personFor(dir: string, name?: string): Promise<Person> {

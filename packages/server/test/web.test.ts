@@ -65,11 +65,13 @@ const timings = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000 };
 async function desktop(name: string, invitation?: string): Promise<{ h: RunningHost; person: Person; file: string }> {
   const file = join(tmp('person'), 'person.json');
   const person = await (await personKeys()).createPerson(name, file);
+  // Its keys beside its person's file, its box key among them (its statement as a device, 0702, 0712).
+  const keys = new (await personKeys()).PersonKeys(file);
   const signing = crypto.keyPair();
   let dir: string;
   if (invitation) {
     dir = join(tmp(name.toLowerCase()), 'w');
-    await joinWorkspace({ dir, invitation, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, person, signing });
+    await joinWorkspace({ dir, invitation, bootstrap: testnet.bootstrap as never, timeoutMs: 20_000, person, signing, keys });
   } else {
     dir = tmp(name.toLowerCase());
     git(dir, 'init', '-q', '-b', 'main');
@@ -78,7 +80,7 @@ async function desktop(name: string, invitation?: string): Promise<{ h: RunningH
     git(dir, '-c', `user.name=${name}`, '-c', 'user.email=x@example.org', 'commit', '-q', '-m', 'Initial');
   }
   // managePerson: its owner's identity, as the desktop app's host has it (read from KURAA_PERSON, set where used).
-  const h = await startHost({ dir, invites: {}, managePerson: true, timings, peers: { bootstrap: testnet.bootstrap as never, signing, person } });
+  const h = await startHost({ dir, keys, invites: {}, managePerson: true, timings, peers: { bootstrap: testnet.bootstrap as never, signing, person } });
   running.push(h);
   await h.host.peersForInvites();
   return { h, person, file };

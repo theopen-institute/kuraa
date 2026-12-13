@@ -113,7 +113,7 @@ export function hostScope(host: OneHost): PersonScope {
  */
 export interface PersonHere {
   readonly options: Pick<HostOptions, 'managePerson' | 'peers' | 'invites' | 'opaque' | 'deviceBackups' | 'deviceCredentials'>;
-  /** Whose identity it is: their keys (PersonKeys, 0714). */
+  /** Whose identity it is: their keys (PersonKeys, 0716). */
   readonly keys: PersonKeys;
   readonly person: PersonScope;
   /** The components loaded here; none on the hub with no workspace open. */

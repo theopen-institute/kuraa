@@ -302,7 +302,7 @@ export interface HostOptions {
    */
   managePerson?: boolean;
   /**
-   * Whose this host is: their keys, kept beside their identity's file (PersonKeys, 0714), its hub's person's (0479), on a
+   * Whose this host is: their keys, kept beside their identity's file (PersonKeys, 0716), its hub's person's (0479), on a
    * device several people use each one's. Default: those of the one person this computer keeps (personFile), a host of
    * one person.
    */
@@ -591,11 +591,8 @@ export class Host {
   yourSettingsChanged: (() => void) | undefined;
   /** Who acts for this host's person across their workspaces (0613 2G): its hub's, else this host alone. */
   readonly person: PersonScope;
-  /** Whose this host is (HostOptions.keys): their keys, beside their identity's file (0714). */
-  readonly keys: PersonKeys;
 
   constructor(readonly options: HostOptions) {
-    this.keys = options.keys ?? new PersonKeys(personFile());
     this.person = options.person ?? hostScope(this);
     this.dir = resolve(options.dir);
     this.paths = new WorkspacePaths(this.dir);
@@ -633,6 +630,14 @@ export class Host {
 
   log(msg: string): void {
     this.options.log?.(msg);
+  }
+
+  /**
+   * Whose this host is (HostOptions.keys): their keys, beside their identity's file (0716), its hub's. A host on its own
+   * is the one person's this process keeps, as it is when asked (personFile: KURAA_PERSON, or whoever is signed in).
+   */
+  get keys(): PersonKeys {
+    return this.options.keys ?? new PersonKeys(personFile());
   }
 
   /**

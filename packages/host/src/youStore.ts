@@ -85,7 +85,7 @@ const OWNER_KEY = 'kuraa.youperson';
 export interface YouKeeperOptions {
   /** The store's folder (~/.kuraa/you). */
   dir: string;
-  /** Whose settings these are: their keys (PersonKeys, 0714), the hub's. */
+  /** Whose settings these are: their keys (PersonKeys, 0716), the hub's. */
   keys: PersonKeys;
   /** The peer options of the hub, as for any of its workspaces (its person, signing key, network). */
   peers: () => PeerOptions;

@@ -105,7 +105,7 @@ export { accountAskMessage, serverInfoMessage, accountGivenMessage, accountGoneM
 export { incept, moveBody, moveText, readEvent, resolve as resolveIdentity, rotate, vouchCounts, type KeyEvent, type UnsignedMove } from './peers/kel.js';
 export { backupKeyOf, backupNamed, backupOf, type BackupKeys } from './peers/backupKey.js';
 
-/** Whose device joins, where a caller names no one: the keys of the one person this process keeps (PersonKeys, 0714). */
+/** Whose device joins, where a caller names no one: the keys of the one person this process keeps (PersonKeys, 0716). */
 type KeysOrOne<T extends { keys: import('./peers/person.js').PersonKeys }> = Omit<T, 'keys'> & { keys?: T['keys'] };
 const keysOrOne = async <T extends { keys?: import('./peers/person.js').PersonKeys }>(o: T) => {
   const { PersonKeys, personFile } = await import('./peers/person.js');

@@ -37,13 +37,13 @@ function temp(prefix: string): string {
   return d;
 }
 
-async function until(cond: () => boolean | Promise<boolean>, ms: number, what: string): Promise<void> {
+async function until(cond: () => boolean | Promise<boolean>, ms: number, what: string, state?: () => Promise<string>): Promise<void> {
   const end = Date.now() + ms * SLOW;
   while (Date.now() < end) {
     if (await cond()) return;
     await new Promise((r) => setTimeout(r, 100));
   }
-  throw new Error(`Timed out waiting for ${what}`);
+  throw new Error(`Timed out waiting for ${what}${state ? `\n${await state().catch((e: Error) => `(state not read: ${e.message})`)}` : ''}`);
 }
 
 const hex = (b: Buffer) => b.toString('hex');
@@ -64,11 +64,17 @@ describe('your devices stated afresh (0702)', () => {
   /** A computer of Ada's: a hub of its own, keeping her settings, its identity's file `file`. */
   async function computer(name: string, file: string) {
     const home = temp(`kuraa-stated-${name}-`);
+    // Its log's last lines, said where a wait fails (state).
+    const lines: string[] = [];
     const h = await startHub({
       defaultRoot: join(home, 'workspaces'), registry: join(home, 'workspaces.json'), you: { dir: join(home, 'you') }, deviceName: name, personFile: file,
       hosts: { timings: { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300, onlineMs: 300 } },
       peers: { bootstrap: testnet.bootstrap as never, lan: false, computer: name },
-      log: process.env.PEER_LOG ? (m) => console.log(`[${name}] ${m}`) : () => undefined,
+      log: (m) => {
+        if (process.env.PEER_LOG) console.log(`[${name}] ${m}`);
+        lines.push(`${new Date().toISOString().slice(11, 23)} ${m}`);
+        if (lines.length > 80) lines.shift();
+      },
     });
     hubs.push(h);
     const call = async <T>(path: string, init: RequestInit = {}): Promise<{ status: number; body: T }> => {
@@ -77,7 +83,17 @@ describe('your devices stated afresh (0702)', () => {
     };
     const you = (h.hub as unknown as { you: YouKeeper }).you;
     await until(() => !!you.host, 30_000, `${name} to keep Ada's settings`);
-    return { h, call, you };
+    /** For a failure: its settings' workspace, whether one is still being taken, their rules, who they say is whose, its links, and its log's last lines. */
+    const state = async () => {
+      const node = you.host?.host.peers?.node;
+      return `${name}: ${JSON.stringify({
+        workspace: (await node?.identity.workspace())?.id.slice(0, 8) ?? null, arriving: you.arriving,
+        rules: node ? (await node.policy()).policy.rulesVersion : null,
+        people: node ? (await node.identity.people()).map((p) => ({ person: p.key.slice(0, 8), keys: p.keys.map((k) => k.slice(0, 8)) })) : null,
+        links: node ? [...node.links.values()].map((l) => ({ key: l.key.slice(0, 8), accepted: !!l.accepted })) : null,
+      })}\n  ${lines.join('\n  ')}`;
+    };
+    return { h, call, you, state };
   }
 
   type Me = { person: { identity: { id: string } | null; keys: { key: string; thisComputer: boolean; stated: boolean }[] } };
@@ -100,7 +116,8 @@ describe('your devices stated afresh (0702)', () => {
     await laptop.you.join((await desktop.you.source())!);
     const rules = async () => (await laptop.you.host!.host.peers!.node.policy()).policy.rulesVersion;
     const listed = async () => (await laptop.call<Me>('/api/person')).body.person.keys.find((k) => k.key === desk);
-    await until(async () => (await listed()) !== undefined, 60_000, 'the laptop to list the desktop among Ada’s devices');
+    const both = async () => `${await laptop.state()}\n${await desktop.state()}`;
+    await until(async () => (await listed()) !== undefined, 60_000, 'the laptop to list the desktop among Ada’s devices', both);
     expect(await listed()).toMatchObject({ thisComputer: false, stated: false });
     expect(await rules()).toBeLessThan(DEVICE_RULES);
 

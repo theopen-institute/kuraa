@@ -1487,7 +1487,10 @@ export class Host {
       }
       this.peers = peers;
       this.peerRooms = rooms;
-      this.peerOptions = options;
+      // A node given (a join's, kept connected: PeerOptions.node) is gone on with once: it closes with these peers, so
+      // syncing started again (founded again, gone on elsewhere, back, afresh) makes a node of its own.
+      const { node: _given, ...again } = options;
+      this.peerOptions = again;
       // Syncing on: /api/peers says so.
       this.changes?.told('peers');
       return peers;

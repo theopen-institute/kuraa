@@ -345,7 +345,8 @@ export interface ServerRole {
  * (the join asked again, `goOn`), by the copy's name.
  */
 export class FoundedAgainHere extends HttpError {
-  constructor(readonly foundedAgain: string) {
+  /** `link`: the invite link, where it was fetched by a code's words (spent once fetched): asked again with it, not them. */
+  constructor(readonly foundedAgain: string, readonly link?: string) {
     super(409, `This link is for ${foundedAgain}, founded again by someone in it: your copy here can go on there`);
   }
 }
@@ -1845,7 +1846,8 @@ export class Hub {
       if (progress) this.joins.set(progress, s);
     };
     // A pairing code's words (0171): the link fetched first from the computer showing them, then joined by.
-    if (isPairCode(invitation)) {
+    const words = isPairCode(invitation);
+    if (words) {
       tell({ step: 'pairing', slowNetwork: false });
       try {
         invitation = await redeemed({ bootstrap: this.peerOptions().bootstrap, opaque: this.opaque }, invitation, 'invite');
@@ -1882,13 +1884,15 @@ export class Hub {
           const node = this.hosts.get(e.id)?.host.peers?.node;
           if (node && (await node.identity.removed()).includes(node.myKey)) old = e;
         }
-        // A copy of it here, and the link is for it founded again (0688): that copy goes on there, once asked.
+        // A copy of it here, and the link is for it founded again (0688): that copy goes on there, once asked. Not one
+        // removed (0730): its device key is refused there as here, so it joins into a new folder, as any removed copy.
         if (!this.o.server) {
           await this.opened();
           const here = await this.heldWorkspace(workspace);
           const peers = here ? this.hosts.get(here.id)?.host.peers : undefined;
-          if (here && peers && (await peers.mayGoOnIn({ workspace, genesis: link.grant?.genesis ?? null })) === null) {
-            if (!goOn) throw new FoundedAgainHere(here.name);
+          const out = !!peers && (await peers.node.identity.removed()).includes(peers.node.myKey);
+          if (here && peers && !out && (await peers.mayGoOnIn({ workspace, genesis: link.grant?.genesis ?? null })) === null) {
+            if (!goOn) throw new FoundedAgainHere(here.name, words ? invitation : undefined);
             this.joiningWorkspaces.add(workspace);
             return { goOn: here, workspace };
           }

@@ -174,10 +174,12 @@ async function submit() {
         w = await props.hub.join(invitation.value.trim(), id, false, props.rejoin?.id);
       } catch (e) {
         // A workspace this computer has a copy of, founded again (0688): that copy continues there, if they say so.
-        const here = e instanceof ApiError && e.status === 409 ? (e.body as { foundedAgain?: unknown } | undefined)?.foundedAgain : undefined;
+        const body = e instanceof ApiError && e.status === 409 ? (e.body as { foundedAgain?: unknown; link?: unknown } | undefined) : undefined;
+        const here = body?.foundedAgain;
         if (typeof here !== 'string') throw e;
         if (!(await askConfirm(S.addWorkspace.goOnAsk(here), S.addWorkspace.goOnButton))) return;
-        w = await props.hub.join(invitation.value.trim(), id, true, props.rejoin?.id);
+        // Four words are spent once they have fetched the link: asked again by the link they fetched.
+        w = await props.hub.join(typeof body?.link === 'string' ? body.link : invitation.value.trim(), id, true, props.rejoin?.id);
       }
     }
     emit('added', w);

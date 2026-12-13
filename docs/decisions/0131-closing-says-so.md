@@ -55,6 +55,6 @@ instead (its close button) hid it at once, and the app stayed in the Dock just a
 
 - **Syncing everything before the person quits.** The last edits are committed as the app quits
   (`idleCommitMs` makes a version only after half a minute without edits), so a quit right after
-  writing always has something to push. Committing sooner would change what a version is.
+  writing always has something to push. Committing sooner would change what a version is. *Decided against: committing sooner would change what a version is.*
 - **Not waiting for Hyperswarm.** Its `destroy` tells the network this device is gone; skipping it
-  would let others try it a while longer. With the push beside it, it seldom adds to the wait.
+  would let others try it a while longer. With the push beside it, it seldom adds to the wait. *Decided against: its destroy tells the network the device is gone, and seldom adds to the wait.*

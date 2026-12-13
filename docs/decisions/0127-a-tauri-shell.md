@@ -146,12 +146,12 @@ says a page in a hidden window is visible, so the tests ask the shell whether it
   drop-in for Squirrel.Mac once signed with the same Developer ID. On Windows, the Electron app's NSIS
   installer and Tauri's install in different places (`%LOCALAPPDATA%\Programs\kuraa`, and Tauri's): the
   handover there needs an installer that removes the old copy. On Linux an AppImage or a package of the
-  same name replaces the old. Untried until a signed release.
+  same name replaces the old. Untried until a signed release. *Done in [0140](0140-the-tauri-app-is-the-desktop-app.md).*
 - **The release workflow** (release.yml) still builds the Electron app; building, signing and
-  publishing this one there (with `latest.json` merged from every platform) is the switch.
+  publishing this one there (with `latest.json` merged from every platform) is the switch. *Done in [0140](0140-the-tauri-app-is-the-desktop-app.md).*
 - **Windows** is built and tested by CI only (all the tests pass there, and its installer is made),
   never yet run by a person. Windows signing is given to Tauri as a command (`KURAA_WINDOWS_SIGN_COMMAND`).
 - **Spell suggestions on Windows and Linux** in the editor's own menus (the system's spell checker
   there: ISpellChecker, Enchant).
-- **An icon** (as the Electron app, it has none of its own; the placeholders are the system's).
-- A smaller Node (a build with less of ICU, say), now the largest part.
+- **An icon** (as the Electron app, it has none of its own; the placeholders are the system's). *Done in [0141](0141-the-app-icon.md).*
+- A smaller Node (a build with less of ICU, say), now the largest part. *Done in [0135](0135-a-smaller-desktop-download.md).*

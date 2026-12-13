@@ -42,5 +42,5 @@ only navigation views were given them. Both are optional, so `FEATURE_API_VERSIO
 ## Not yet
 
 - **Recent files first** before anything is typed (as editors list them).
-- **Commands** in the same dialog (a command palette: `>` then a command's name).
+- **Commands** in the same dialog (a command palette: `>` then a command's name). *Done in [0192](0192-one-page-tabs-and-beside.md).*
 - **Going to a heading** inside a document (`#` then the heading).

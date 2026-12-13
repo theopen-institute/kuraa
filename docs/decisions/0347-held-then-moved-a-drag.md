@@ -16,7 +16,7 @@ On a touch screen nothing that has a menu could be dragged. A long press opens t
 since [0342](0342-a-long-press-is-one-things.md) a press that opens a menu turns WebKit's own long press away, its lift
 for a drag included, because the two fought over the same press. So the file tree's rows, a set's rows and a pane's
 tabs could be moved only by Move to… (0312) or Alt+↑/↓, which a phone has no keys for. A corkboard's cards, which have
-no menu, kept WebKit's drag.
+no menu, kept WebKit's drag. *Done: this record builds it, held then moved drags (`longPress.ts`, `touchDrag.ts`).*
 
 ## Held, then moved: the menu goes and the row is dragged
 

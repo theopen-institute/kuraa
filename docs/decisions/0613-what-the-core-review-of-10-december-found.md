@@ -159,7 +159,7 @@ and why, for a later round:
   would lose the core's words without a sound; `strings/*.ts` in that glob would make it sure. *Done (shell-state, 0635).*
 - **`person.ts`, `node.ts`, `policy.ts`**: nothing worth splitting. person.ts's rest (the secret kept and read, the
   identity read and written, the recovery key, the identity lines, sign-out) is one tightly linked whole; node.ts's is
-  `start()`, the constructor's wiring and `connected`; policy.ts's is the `Policy` view itself.
+  `start()`, the constructor's wiring and `connected`; policy.ts's is the `Policy` view itself. *Decided against: nothing worth splitting, each rest one whole.*
 - **The host's default formats** (0474 §5, [0633](0633-the-servers-own-code-out-of-the-hub.md)): the host falls back
   to `@kuraa-writer/formats` where it is given no types; 253 host starts in tests and specs rely on it, and the four
   programs that start a host would each give the formats, their manifests beside their types. A change of its own. *Done (host-formats, [0634](0634-the-host-without-kuraas-own-formats.md)).*

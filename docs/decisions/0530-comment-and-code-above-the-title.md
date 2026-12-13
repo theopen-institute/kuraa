@@ -53,6 +53,6 @@ A comment on the document is still begun from the Comments panel's **Comment on 
 ## Not done
 
 - No icons in the row, nor a different word (*Add comment*): *Comment* and *Code* are what they do, and *Add code*
-  reads as programming.
+  reads as programming. *Decided against: Comment and Code say what they do; Add code reads as programming.*
 - Not in the right margin, at the title's line, where a passage's comments are: nothing there would say the comment is
-  on the whole document, and a code has no tag to show there before it is given.
+  on the whole document, and a code has no tag to show there before it is given. *Decided against: nothing there would say the comment is on the whole document.*

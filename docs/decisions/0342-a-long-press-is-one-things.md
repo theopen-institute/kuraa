@@ -64,8 +64,8 @@ on a phone is the window's foot above the keyboard; its buttons act on that docu
 
 ## Not done
 
-- A pinch in the PDF and image views of their own (then the app's page could be kept at its size).
-- Long-held rows dragged on a touch screen where they have a menu: the menu wins; Move to… (0312) moves files.
+- A pinch in the PDF and image views of their own (then the app's page could be kept at its size). *Done in [0345](0345-sheets-pinches-and-what-hover-showed.md).*
+- Long-held rows dragged on a touch screen where they have a menu: the menu wins; Move to… (0312) moves files. *Done in [0347](0347-held-then-moved-a-drag.md).*
 
 ## Tested
 

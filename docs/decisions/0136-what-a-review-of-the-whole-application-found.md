@@ -425,12 +425,12 @@ Each of these is the owner's to decide before it is built.
 - **Linux updates of the Electron app are checked by a checksum from the same release, not a
   signature** (0051 says trust is the signature; that holds on macOS and signed Windows), and a
   `.deb` or `.rpm` installs as root. Left for the Tauri app, whose updater checks a signature on
-  every platform; the hand-over to it is the last download so checked.
+  every platform; the hand-over to it is the last download so checked. *Dropped: the Electron app is gone; the Tauri updater checks a signature (0140).*
 - **To be decided before a public release** ([0137](0137-before-a-public-release.md)): nothing
   in the policy bounds the operations one person adds; R's package cache is one for every
   workspace; a file hidden from a document's readers can be read by code in a session (above,
   under the host); a run has no longest time.
-- **Emphasis beside punctuation** (above, under the formats): left, by the owner's choice.
+- **Emphasis beside punctuation** (above, under the formats): left, by the owner's choice. *Decided against: left, by the owner's choice.*
 - `--max-sessions` and a build's time limit are not in Settings; a room's `base` message keeps a
   state vector of any size; where every secret on record is by devices now out, what counts
   depends on what arrived first; the workspace's id and the commit it was forked from go to

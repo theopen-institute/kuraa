@@ -78,5 +78,5 @@ account. Said where it is added; the operator can turn it off for every seat.
 ## Not done here
 
 - **A pairing shared from your computers into a seat.** It would need the seat to open sealed settings (0206), which a
-  seat never may, even one that keeps your settings.
+  seat never may, even one that keeps your settings. *Decided against: a seat never opens sealed settings.*
 - **Reference libraries in a seat.** The same shape would serve (a key kept in the seat's folder); left until asked.

@@ -35,6 +35,6 @@ The repository is public: GitHub's standard runners cost nothing, and the plan r
 
 ## Not done
 
-- Tauri's specs stay one file, in order (`mode: 'serial'`): about four minutes once packed quickly.
+- Tauri's specs stay one file, in order (`mode: 'serial'`): about four minutes once packed quickly. *Decided against: they stay one file, run in order.*
 - A spec that passed only after another one, in the same workspace, may fail in a part without it: then it is fixed
   to make what it needs itself.

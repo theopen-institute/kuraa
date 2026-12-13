@@ -50,4 +50,4 @@ was merged, and nothing once it was. `apps/tauri/test/stale-specs.test.ts` holds
 - Wording a merge of `main` into a branch brings stale against the branch's own new spec (merge-to-main's exit 3) is
   read against the branch's change alone: the ids and classes are caught there, the wording on CI (`ci/main`).
 - Behaviour a spec depends on beyond names (a dialog that no longer opens, an order that changed): still the browser
-  run's.
+  run's. *Decided against: what lint can read is names; behaviour is the browser run's.*

@@ -48,6 +48,6 @@ devices speak changes, such a server stops syncing with updated apps until someo
 ## Not done
 
 - **Going back** to the version before, if a new one does not start: it is kept, and naming it in
-  `current` by hand does it; the server does not yet notice by itself.
+  `current` by hand does it; the server does not yet notice by itself. *Done in [0099](0099-servers.md).*
 - **Saying in the app** that a newer server is available, for servers not run with `--auto-update`.
 - A service for Windows (run it under whatever restarts it), and a container image.

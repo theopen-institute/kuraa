@@ -52,7 +52,7 @@ and a note refused (403) for a key that may not write. None of them is a link:
 
 - The search's reason is shown nowhere: `@` offers what the document's bibliography has, and the library's
   matches only where there are any. Offering a key to everyone typing `@` would be a nuisance to anyone who does
-  not use a reference library.
+  not use a reference library. *Decided against: offering a key to everyone typing @ would be a nuisance.*
 - The refusals reach a person as a notice (`notify`), which a component gives as words alone. The client's
   notices have buttons of their own already (*Restart now*), so a notice from a component could carry *Open
   Settings*: `notify` given an action, or a place. Of the three, only the note refused for a key that may not

@@ -37,4 +37,4 @@ names, kept as aliases.
 ## Left
 
 A code block shows unhighlighted for the moment its language takes to load the first time, then highlighted. Nothing
-waits on it.
+waits on it. *Decided against: a cost accepted, nothing waits on the language loading.*

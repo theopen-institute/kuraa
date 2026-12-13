@@ -78,7 +78,7 @@ is updated or quit.
 ## Not done
 
 - **No limit of its own for downloads.** The library's limit on requests in flight is one, for listings and
-  downloads alike; two clients for one pairing would cost more than it saves. The smaller limit after a 429 serves.
+  downloads alike; two clients for one pairing would cost more than it saves. The smaller limit after a 429 serves. *Decided against: two clients for one pairing would cost more than they save.*
 - **Rounds are not shared between workspaces, nor between processes.** Each workspace's notebooks keep their own
   round, and each host its PDF links' keeper: two hosts on one computer keep the same links in step twice. The pause
   is shared, so they wait together; one host doing the rounds for the person would halve the requests, and is left
@@ -93,4 +93,4 @@ minute for one desktop app, and reMarkable's cloud refused it every twenty minut
 running. Now the listing itself is shared (`sharedListing`): read once within ten seconds for every call, read again
 where the device says it changed or where Kuraa writes to the library (any request but a read, before and after it);
 and the copy is pruned once an hour, written only where it changed. Against rmapi-js's test cloud a round now reads
-the root once (`remarkable.test.ts`).
+the root once (`remarkable.test.ts`). *Done: `sharedListing` in `packages/device-remarkable/src/cloud.ts` reads the root once a round.*

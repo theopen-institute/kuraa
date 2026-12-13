@@ -78,7 +78,7 @@ starts). Not a phone's special case: any device without a Trash.
   of the system's might list them.
 - **An older Kuraa on another computer of yours** reads a deleted entry as one that does not open: it does not offer
   it, but where it holds the workspace it writes the entry back, and the others offer it again. All your computers
-  update together; this is left.
+  update together; this is left. *Decided against: all your computers update together; it is left.*
 - **A workspace that could not be opened** cannot be deleted (its people cannot be read): remove it from each
   computer with its folder.
 - **Others in it**: ending a workspace for everyone is not this. The owner takes them out first, or leaves.

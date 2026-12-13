@@ -55,8 +55,8 @@ they named mostly said no `code:`.
 
 ## Not done
 
-- **No action for all of a document's links at once,** for the reason 0584 gives: each is its own decision.
+- **No action for all of a document's links at once,** for the reason 0584 gives: each is its own decision. *Decided against: each link is its own decision, as 0584 has it for tags.*
 - **No passage smaller than a paragraph.** A link inside a paragraph's text most often follows the sentence it codes,
-  but where that sentence begins cannot be told; a selection and # codes it, as before.
+  but where that sentence begins cannot be told; a selection and # codes it, as before. *Decided against: where the sentence begins cannot be told; a selection and # codes it.*
 - **Links to concept maps of another project, or of none,** are links only: their code would be outside the document's
-  project's codes (0570 step 2).
+  project's codes (0570 step 2). *Decided against: their code would be outside the document's project's codes.*

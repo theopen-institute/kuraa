@@ -49,4 +49,4 @@ tree does, or shows its folder.
 ## Not done
 
 - The documents' icons (0413) beside their titles in the crumbs.
-- The document's own title as the crumbs' last step: the title is right below them.
+- The document's own title as the crumbs' last step: the title is right below them. *Decided against: the title is right below them.*

@@ -64,4 +64,4 @@ sign-in*.
 ## Not decided here
 
 - **Copying a workspace from its backup** when none of your computers holding it is online (0422's *Restoring a
-  workspace from a backup*). Its own record.
+  workspace from a backup*). Its own record. *Done in [0445](0445-a-workspace-copied-from-its-backup.md).*

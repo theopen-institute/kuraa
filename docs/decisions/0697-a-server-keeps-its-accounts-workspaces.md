@@ -87,7 +87,7 @@ gave behind.
 - **A limit for each account** on what the server keeps, and a way for its owner to see which workspaces came from
   accounts (its workspaces are listed under its Settings…, not by whose they are).
 - **Workspaces that do not sync** (one made with your settings not kept here) are not handed: handing one would start
-  it syncing. Add a server… does it by hand.
+  it syncing. Add a server… does it by hand. *Decided against: handing one would start it syncing.*
 - **Workspaces given by a rule** (the owner's next question): people with accounts at a domain, or at addresses listed,
   let into a workspace as they make their account, by a standing invitation its owner gives the server. A record of its
-  own: that invitation would let whoever runs the server let in anyone.
+  own: that invitation would let whoever runs the server let in anyone. *Done in [0698](0698-workspaces-a-server-gives.md).*

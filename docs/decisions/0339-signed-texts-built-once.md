@@ -34,4 +34,4 @@ verify everywhere, found only by that test.
 
 The other signed messages (records, policy operations, invites) are made on the host alone, and stay in its peers
 code. Making signed messages unambiguous by construction (the review's finding 8: they are joined strings) is for the
-next protocol break.
+next protocol break. *Done in [0361](0361-signed-texts-read-one-way.md).*

@@ -74,5 +74,5 @@ output while running (`host.rs`).
 ## Not done
 
 - **git** (14 MB) still comes with the app: it is what makes every device run the same git, and no one
-  need install one.
+  need install one. *Done in [0288](0288-the-desktop-app-brings-no-git-program.md).*
 - Typst's fonts are fetched with Typst, not one by one as documents use them.

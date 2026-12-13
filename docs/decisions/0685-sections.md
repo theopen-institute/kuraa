@@ -41,7 +41,7 @@ general answer, extending what components can do rather than building one concep
 
 - **Groups that are not folders** (headings set in the sidebar over folders that stay where they are): the sidebar
   would then show a layout kept apart from the files, and two people would see different things for the same files.
-  A section is a folder, so moving a course into it is moving its folder, and every surface agrees.
+  A section is a folder, so moving a course into it is moving its folder, and every surface agrees. *Decided against: a section is a folder, so every surface agrees.*
 - **A section's colour or icon, starting folded for everyone**: the file has room for them when they are asked for.
 - **Other surfaces drawing headings**: a folder's view (corkboard, outline) draws a section as the folder it is, until
   one of them has a reason to draw headings.

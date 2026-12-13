@@ -708,13 +708,13 @@ alone (not bring it in: notebooks are still brought in from the Kuraa folder onl
 - **A notebook's typed text kept in step with a document both ways.** The text is a CRDT, as Kuraa's
   is, and rmapi-js reproduces the files exactly. But writing a notebook the tablet must accept, across
   its software's changes, risks a person's notes. It could be revisited once reMarkable says how the
-  format may change, or once writing it is proved over several releases.
+  format may change, or once writing it is proved over several releases. *Done in [0252](0252-a-tablets-pages-written-from-kuraa.md).*
 - **Reading handwriting as text**: a recogniser on this computer, or none.
 - **A bridge with reference libraries**: an item's PDF from Zotero sent to the tablet, its highlights
   back to Zotero as annotations. That would need Zotero's file and annotation writes, which its step 3
-  has not reached.
+  has not reached. *Done in [0251](0251-a-tablets-marks-written-to-zotero.md).*
 - **A person's settings, credentials among them, kept in step across their own computers.** Not this
   record's: a problem of its own, for a person's settings as a whole, never through a workspace. Until
-  then a pairing is made on each computer, as a reference library's key is entered on each.
+  then a pairing is made on each computer, as a reference library's key is entered on each. *Done in [0206](0206-credentials-and-the-version-timing.md).*
 - **Moving superseded sends** into `Kuraa/<workspace>/Older` on the tablet. That would be a write to
   an existing document, which this record does not allow.

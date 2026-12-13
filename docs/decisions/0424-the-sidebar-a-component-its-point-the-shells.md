@@ -72,14 +72,14 @@ kernel that feature-kit gives.
 - **The file tree, sets and the corkboard still import Pragmatic drag and drop** for their rows (reordering by edges
   and a tree's instructions, scrolling while dragging, files from the computer), which `dragFile` and `dropTarget` do
   not offer; they work as the sidebar did, while their copy is the page's. Sealing them is a record of its own, with
-  what hooks those need.
+  what hooks those need. *Done in [0426](0426-every-component-sealed.md).*
 - **The template's build** (`build.mjs`) bundles TypeScript alone: a component drawing with .vue files needs Vue's
-  plugin, as the sidebar's test uses. Saying so in the template, or giving it the plugin, is left.
+  plugin, as the sidebar's test uses. Saying so in the template, or giving it the plugin, is left. *Done in [0426](0426-every-component-sealed.md).*
 - **The sidebar is still built into the app** (`@kuraa/features`), not loaded as a component from elsewhere; its seal
-  is its imports and its look, tested, not where it is loaded from.
+  is its imports and its look, tested, not where it is loaded from. *Settled by [0426](0426-every-component-sealed.md).*
 - **Its class names share the page's one namespace** with the core's, every component's and the libraries' they load:
   its root was `.sidebar` until pdf.js's viewer stylesheet, loaded on the page, was found to style `.sidebar` (a width
   of its own) and the column no longer followed navigation's width. It is `.sidebar-surface` now, its other classes
   `sidebar-…` or names no stylesheet of the page uses; nothing yet keeps a component's names apart (a prefix the check
-  asks for, or a shadow root, would), which is a question for the guidelines.
+  asks for, or a shadow root, would), which is a question for the guidelines. *Settled by [0426](0426-every-component-sealed.md).*
 - **The light's colours** (connected, connecting, off) are the sidebar's own: the theme has no values for them.

@@ -33,8 +33,11 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - **What it holds** is the decision, why, and its steps. As a step is built, say so in a word (*Step 2 built.*) and
   change `status`; what was built, batch by batch, is for the commits. A review's findings are listed once, and struck
   as each is done, not followed by a section for each batch.
-- **After changing a header**, `node scripts/decisions.mjs --write` makes this index and the records' lines again.
-  `pnpm lint` says when they are not as made.
+- **What it leaves open** goes under `## Not decided` (questions) and `## Later` (work put off), one list item each,
+  and is gathered into [open.md](open.md). When a later record settles or builds one, mark the item in the record that
+  left it open, at its end: *Settled by [NNNN](…)*, *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*.
+- **After changing a header or an open item**, `node scripts/decisions.mjs --write` makes this index, open.md and the
+  records' lines again. `pnpm lint` says when they are not as made.
 
 ## Areas
 
@@ -49,8 +52,10 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44 records, 4 replaced
 - [Components and the core](#components-and-the-core): 61 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 44 records
-- [How Kuraa is made](#how-kuraa-is-made): 44 records
+- [How Kuraa is made](#how-kuraa-is-made): 45 records
 - [Open](#open): 38 records proposed, decided or in progress
+
+What the records leave undecided, or put off for later, item by item: [open.md](open.md).
 
 ## Writing in the editor
 
@@ -876,7 +881,8 @@ Checks and tests, CI, releases, the repository's ways of working, and the review
 | [0613](0613-what-the-core-review-of-10-december-found.md) | What the core review of 10 December found | in progress |
 | [0636](0636-kuraa-notes-released-with-kuraa.md) | Kuraa Notes released with Kuraa, as a release of its own | done |
 | [0684](0684-ci-s-longest-jobs-in-parts.md) | CI's longest jobs in parts | done |
-| [0703](0703-the-decisions-index-made-from-the-records.md) | The decisions index, made from the records | done |
+| [0703](0703-the-decisions-index-made-from-the-records.md) | The decisions index, made from the records | done; changed by [0704](0704-what-the-records-leave-open.md) |
+| [0704](0704-what-the-records-leave-open.md) | What the records leave open, in one list | done |
 
 ## Open
 

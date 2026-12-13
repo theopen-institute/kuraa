@@ -73,4 +73,4 @@ seem online for many minutes after the other end had gone.
 - **Joining through a tunnel**: a device joining reaches a member directly, by a relay, or over
   TCP; not yet through another device.
 - **Public relay servers** for everyone: see the review that led here (no fixed authority; a
-  server of a workspace's own does the job for it).
+  server of a workspace's own does the job for it). *Decided against: no fixed authority; a workspace's own server does the job.*

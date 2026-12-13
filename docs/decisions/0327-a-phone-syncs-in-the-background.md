@@ -120,6 +120,6 @@ to schedule one), and Xcode's debugger, which can fire one on a phone, had no sy
 
 - **A round tried on the iPhone by the system's own schedule**, over days: how often iOS gives one, and whether 25
   seconds suffice for a workspace that has changed a lot.
-- **JavaScriptCore in place of V8**: not called for (above).
+- **JavaScriptCore in place of V8**: not called for (above). *Decided against: not called for, as said above.*
 - **A commit's index and tree**, the rest of a new file's time in a large workspace: libgit2 writes the whole index
   for each commit.

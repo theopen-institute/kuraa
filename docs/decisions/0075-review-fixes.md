@@ -122,4 +122,4 @@ has a test.
 - A guessed hidden commit's existence can still be tested by upload-pack's acknowledgements;
   closing it means serving each device from its own objects.
 - A room's bulk state, when a device first joins it, cannot be traced to who made each part.
-- Two admins sealing a legacy workspace apart, before either device has kept to a seal, stay split.
+- Two admins sealing a legacy workspace apart, before either device has kept to a seal, stay split. *Dropped: legacy workspaces and their seals are gone (0163).*

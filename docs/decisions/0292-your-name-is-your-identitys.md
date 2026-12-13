@@ -78,7 +78,7 @@ commit carries its author's name as it was, for good.
 ## Not done
 
 - **Older Kuraa** still names someone by each key's latest vouch, so a person may show there with the name one of
-  their computers said last. The owner: not to be worried about.
+  their computers said last. The owner: not to be worried about. *Decided against: the owner, not to be worried about.*
 - A name is still not unique, nor checked against anyone's: two people may call themselves the same, told apart only
   by the tag.
 - Commits keep the name their author went by then: someone who changes their name for good cannot take the old one

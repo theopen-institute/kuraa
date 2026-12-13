@@ -69,6 +69,6 @@ deletion is not what a browser elsewhere should reach; there such a backup has n
 - **Removing a workspace** from your list offers no deletion: it leaves its folder on this computer, and your other
   computers keep it and its backup. Open it and remove its backup first. A workspace deleted for good, everywhere, would
   be the place for it.
-- Repositories made before this (no id kept) are not matched by name or description: delete them on GitHub.
+- Repositories made before this (no id kept) are not matched by name or description: delete them on GitHub. *Decided against: no id was kept to match them by.*
 - Archiving instead of deleting (undoable, `repo` scope alone) was weighed: it leaves the repository in your list,
-  which is what this is to end.
+  which is what this is to end. *Decided against: it leaves the repository in your list.*

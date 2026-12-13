@@ -51,4 +51,4 @@ has.
 The Library and Devices still import a format's module, by name, where they might ask the core to show a file through
 its shown type (a `mountShown` beside `mountTextEditor`): that would take Devices' drawing over a PDF's pages into the
 format view contract, a larger change than the move, for no difference a person sees. If a second format's view is
-wanted inside a feature, that is the time.
+wanted inside a feature, that is the time. *Done in [0417](0417-feature-5-shell-and-surfaces.md).*

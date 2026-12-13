@@ -137,6 +137,6 @@ What an older Kuraa wrote, a newer one reads.
 - **Formats other than Pandoc's**, and **the file beside a document**: built with the first format that needs
   them, and with them the value kinds and where a type says its fields are kept.
 - **Renaming the old names across a workspace at once** (one commit, or a command in Settings): not offered.
-  The old names are read indefinitely, and replaced as documents are written.
+  The old names are read indefinitely, and replaced as documents are written. *Decided against: the old names are read indefinitely and replaced as documents are written.*
 - **Whether `target-words`, which only Kuraa reads, is Kuraa's own.** It is left the writer's: they set it in
-  Details, and a word target means the same to anyone who reads it.
+  Details, and a word target means the same to anyone who reads it. *Decided against: it is left the writer's field, as the item says.*

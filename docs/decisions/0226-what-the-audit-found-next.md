@@ -134,4 +134,4 @@ connections (two leaders under partial connectivity); a session expiring by time
 `lockFolder` on a server having the stale-lock race `youStore` had; the refactors (one commit builder, `host.ts`,
 `node.ts`, `identity.ts` and `App.vue` split, a store for JSON files, one shape and bound for every message); and the
 components 0225 lists. Since then the files were split, the components moved (0242, 0245) and the lead of a session
-worked out anew (0246); what is still open is listed in [0249](0249-what-the-audit-leaves-open.md).
+worked out anew (0246); what is still open is listed in [0249](0249-what-the-audit-leaves-open.md). *Done: the lead of a session in 0246; the rest, carried to 0249, done there.*

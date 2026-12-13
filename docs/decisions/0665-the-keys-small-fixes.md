@@ -41,6 +41,6 @@ Two of the review's findings are not what they seemed:
   `serverAdd.ts` says changing a server's owner or admins needs the identity, and the words may make you its owner. But
   the words are the server's own, given by whoever runs it, and [0473](0473-the-second-identity-review.md) step 5 lists
   honouring them among what a device's word does, so that a phone adds a server with nothing pasted. A device removed
-  from yours is refused, as before.
+  from yours is refused, as before. *Decided against: the words are the server's own, honoured by a device's word as 0473 says.*
 - **A new device added by words takes whichever identity answers**, so someone who overheard the words and typed them
-  first would have it. It says at once whose it is (*Signed in as …*), so this is seen and undone by signing out.
+  first would have it. It says at once whose it is (*Signed in as …*), so this is seen and undone by signing out. *Decided against: it says at once whose it is, and signing out undoes it.*

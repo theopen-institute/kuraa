@@ -1371,34 +1371,34 @@ every other, and ships.
 1. **The scope.** Every component, Kuraa's own included, sealed to the bar a component from elsewhere meets (imports,
    look, test), and still built into the app. Or Kuraa's own also loaded as components from elsewhere are.
    *Recommended: sealed, still built in. Loading from elsewhere changes nothing that sealing tests, and it can come
-   later on its own.*
+   later on its own.* *Settled by [0426](0426-every-component-sealed.md).*
 2. **The workspace's conventions** (H2): a shared kit module re-exporting the kernel's members by name. Or the kernel
    published and shared whole, or each component its own copy. *Recommended: the kit module. The kit then says what is
-   relied on, the kernel stays the core's to change, and copies would disagree.*
+   relied on, the kernel stays the core's to change, and copies would disagree.* *Settled by [0426](0426-every-component-sealed.md).*
 3. **Components' contracts** (H3): published and shared, one copy, the provider's. Or published and bundled into each
    user. *Recommended: shared. Their functions read their component's data and have to agree with the version that
-   writes it.*
+   writes it.* *Settled by [0426](0426-every-component-sealed.md).*
 4. **Class names** (§3): a prefix (the component's id), every selector under one of its own classes, checked on the
    parsed `styles`. Or a shadow root per surface. *Recommended: the prefix. Contributions nest across components, and a
-   shadow root would keep their styles out.*
+   shadow root would keep their styles out.* *Settled by [0426](0426-every-component-sealed.md).*
 5. **The common classes** (H1): a closed list in feature-ui, moved out of the client. Or every component styles its own
    buttons, banners and fields. *Recommended: feature-ui's list. Components look alike, and the theme reaches them in
-   one place.*
+   one place.* *Settled by [0426](0426-every-component-sealed.md).*
 6. **A component's look** (§3): a `styles.css` imported `?inline`, no `<style>` blocks in its `.vue` files. Or strings
    in TypeScript, as the sidebar's `styles.ts`. *Recommended: the CSS file. An editor reads it as CSS, and Vite makes
-   the string.*
+   the string.* *Settled by [0426](0426-every-component-sealed.md).*
 7. **Drags** (H4): `ctx.drag` in the page's context, with Pragmatic's hitboxes, scrolling and the computer's files. Or
    Pragmatic made a shared module that components import. *Recommended: `ctx.drag`. Drags between components and the
-   phone's drags work only with one copy, and a library's API would become Kuraa's contract by accident.*
+   phone's drags work only with one copy, and a library's API would become Kuraa's contract by accident.* *Settled by [0426](0426-every-component-sealed.md).*
 8. **The mark** (§3): `"unsealed"` in each package until its merge, new packages sealed from their first commit. Or
    one list of sealed components. *Recommended: the mark. No two merges edit the same line, and nothing new starts
-   unsealed.*
+   unsealed.* *Settled by [0426](0426-every-component-sealed.md).*
 9. **The renderer's page programs** (H7): given through `kuraa.run.code` 1.1. Or render-pandoc declared the core's.
-   *Recommended: the point. Pandoc is one renderer, and another would need the same way in.*
+   *Recommended: the point. Pandoc is one renderer, and another would need the same way in.* *Settled by [0426](0426-every-component-sealed.md).*
 10. **The order** (§4): hooks first, then near, kit, drags; the editor's readers after 0423's steps 1–3; formats after
     Format 4.0 and 0423's step 4. *Recommended: each step is worth having alone, and the early ones touch nothing the
-    editor's track touches but `style.css`.*
+    editor's track touches but `style.css`.* *Settled by [0426](0426-every-component-sealed.md).*
 11. **references-file**, a reference source with no manifest that only a host test uses: made a component (a
     manifest contributing to the Library's point for reference sources, H8), or moved into the host's tests.
     *Recommended: a component, if a CSL JSON file
-    on the computer is wanted as a library; otherwise the test's fixture.*
+    on the computer is wanted as a library; otherwise the test's fixture.* *Settled by [0426](0426-every-component-sealed.md).*

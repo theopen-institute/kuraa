@@ -82,7 +82,7 @@ a workspace may still have it, in its committed files. Cut once the owner's work
   component or the shell's by record.
 - **The system's search (Spotlight) and imports between workspaces (0415)**: neither a fundamental, both needing a
   hub-level service a part does not have (the workspaces on this device, each one's index and files). With that
-  service, both leave the hub; 0415's steps 4–5 are held anyway.
+  service, both leave the hub; 0415's steps 4–5 are held anyway. *Done in [0629](0629-the-persons-workspaces-a-service.md).*
 - **The formatting bar's setting, ProseMirror's view typed into the shell, and the margin drawing of others (0436) in
   the session layer's plugins**: the text editor's, accepted by 0423 §5 and §7; moved when a second document surface is
   wanted.
@@ -95,14 +95,14 @@ a workspace may still have it, in its committed files. Cut once the owner's work
 The host falls back to `@kuraa-writer/formats` (and `formats/host`, with format-office's LibreOffice service) where it
 is given no types, while features are passed in by whoever starts it; and `host/src/cli.ts`, the command line, is the
 only reason the host package depends on `features`, `run-components` and `language-en`. Moving the default out (and
-the command line into `packages/server`) leaves the host depending on no component.
+the command line into `packages/server`) leaves the host depending on no component. *Done in [0634](0634-the-host-without-kuraas-own-formats.md).*
 
 It is bigger than it looked: a host is started in 253 places in 117 files (70 of the host's test files, 30 browser
 specs, the server's tests), each relying on the default, and the four programs that start one (the desktop app, the
 server, its seats, the command line) would each give the formats, and the command line needs host modules exported
 that are not. A change of its own, with the formats' manifests given beside their types (which takes PDF.js out of the
-core's acknowledgments, §2).
+core's acknowledgments, §2). *Done in [0634](0634-the-host-without-kuraas-own-formats.md).*
 
 *The command line moved into `packages/server` by [0633](0633-the-servers-own-code-out-of-the-hub.md); the host's
 default formats gone by [0634](0634-the-host-without-kuraas-own-formats.md): each program gives Kuraa's formats, their
-manifests beside their types, and the host depends on no component.*
+manifests beside their types, and the host depends on no component.* *Done in [0634](0634-the-host-without-kuraas-own-formats.md).*

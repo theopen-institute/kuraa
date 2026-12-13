@@ -82,8 +82,8 @@ is let go of with this release: its person recovers their identity with their re
 ## Not decided
 
 - **Listing and removing an account's passkeys**, in Settings › You or on the page. Today a lost device's passkey stays
-  until twenty newer ones push it out; the account's address is mailed whenever one is made.
+  until twenty newer ones push it out; the account's address is mailed whenever one is made. *Done in [0702](0702-one-holder-and-devices.md).*
 - **A link back reaching the wrong window**: on a device where several people are signed in, an ask for no identity
   (signing in) goes to the main window; elsewhere the code is typed.
 - **Passkey-sealed identities**: the identity's key sealed by the passkey's PRF, so the server holds it unread, as a
-  browser's keys are (0174). Possible later, without a password.
+  browser's keys are (0174). Possible later, without a password. *Decided against: 0702, a server holder signs and keeps no key sealed by a passkey.*

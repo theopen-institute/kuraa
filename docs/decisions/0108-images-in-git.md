@@ -121,22 +121,22 @@ A partial clone would keep every commit and folder listing on each device and fe
 contents only when it is needed, from a device that holds them all (a server, the online copy). Not
 built; what is built keeps the way open:
 
-- **One way in.** Images enter through `addImage` on the host, cleaned; their size is decided there.
+- **One way in.** Images enter through `addImage` on the host, cleaned; their size is decided there. *Settled by [0401](0401-memory-let-go-large-files-wait-for-libgit2.md).*
 - **One way out to the page.** The page reads a workspace's binary files only through `GET /api/raw`
   (`WorkspaceFiles.imageUrl`), the one place a file not yet fetched would be fetched. Renders and runs
-  read the working tree and would need a file fetched before they start.
+  read the working tree and would need a file fetched before they start. *Settled by [0401](0401-memory-let-go-large-files-wait-for-libgit2.md).*
 - **One size for "large".** `LARGE_FILE_BYTES` (1 MiB, in the kernel) is what the dialog calls large,
-  and the size a partial clone would leave out.
+  and the size a partial clone would leave out. *Settled by [0401](0401-memory-let-go-large-files-wait-for-libgit2.md).*
 - **Content, not names.** The same picture is the same blob, in git and in `images/`, so a device
-  fetching it once has it for every document that shows it.
+  fetching it once has it for every document that shows it. *Settled by [0401](0401-memory-let-go-large-files-wait-for-libgit2.md).*
 - **Fetching by content needs a check of its own.** Git's own partial clone fetches a missing file by
   its id, which serving turns off (0071, `uploadpack.allow*SHA1InWant=false`). Missing files would come
-  over a channel of kuraa's own that checks the asker may read a space the file is in.
+  over a channel of kuraa's own that checks the asker may read a space the file is in. *Settled by [0401](0401-memory-let-go-large-files-wait-for-libgit2.md).*
 
 ## Not done
 
 - **Data files** (CSV, `.rds`, Parquet, PDFs) arrive through the file system, not this dialog, and are
-  kept as they are. They are committed as any file, with no size limit but the peers' fetch's (2 GiB).
+  kept as they are. They are committed as any file, with no size limit but the peers' fetch's (2 GiB). *Done in [0297](0297-any-file-dropped-on-the-file-list.md).*
 - **Images already in a workspace** are not cleaned: only those added from now on.
 - **HEIC and AVIF** cannot be added (not every browser shows them), as before.
 - **Adding an image checks no permission** of the folder it goes to, as before this: the write gate on

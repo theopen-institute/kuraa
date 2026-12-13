@@ -170,4 +170,4 @@ served, are how it is organised, the same for everyone in it. Nothing changes: t
 
 - **A person's feature's workspace part runs for everyone**, whether or not they have it on. Started the first time a
   page that has it on asks for it, it would cost nothing for those who do not; not done, as Kuraa's own are cheap to
-  run and nearly all were on by default for every workspace before.
+  run and nearly all were on by default for every workspace before. *Decided against: Kuraa's own are cheap to run.*

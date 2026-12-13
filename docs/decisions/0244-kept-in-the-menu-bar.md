@@ -79,7 +79,7 @@ thing in the desktop host: an address that lasts.
   connected: memory, and the person present in the workspace that is open, as with a minimized window.
   Closing it and building it again on Open Kuraa would free that, at the cost of a slower return.
 - **A saying-so quit from the menu bar.** Quitting with the window hidden saves and commits as ever,
-  out of sight; the icon stays until the app has gone.
+  out of sight; the icon stays until the app has gone. *Done in [0412](0412-closing-shows-it-is-at-work.md).*
 - **A tray-only app (no window at all), or the hub as a service with the tray as its controller.**
   `kuraa-host install --service` already runs a host without any app. Joining the two would mean
   the app finding a host it did not start, which 0136's one-app-on-one-data-folder does not cover yet.

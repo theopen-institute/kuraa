@@ -180,7 +180,7 @@ out of files. Now:
 - **Holding every space, per device.** An owner's devices hold every space (0110); a phone would rather
   not. A choice for each device is for when there are phones. *Since:* not for phones apart, by the owner's
   direction ([0221](0221-a-host-on-phones.md), step 9): a phone holds what any device does, and holding less, if
-  ever, is one choice for every device.
+  ever, is one choice for every device. *Settled by [0221](0221-a-host-on-phones.md).*
 - **Who a commit is by still depends on the route it came by** where no one known signed it (the
   bringing device's), and the server role is still a flag on the whole hub process. Neither is wrong
   for one server acting for one owner; both are to change for a server shared by many owners.
@@ -191,4 +191,4 @@ out of files. Now:
 - **One server for many owners**, **third-party document types on a server** (0112), and **spaces held
   sealed** (0073): as before.
 - The release workflow's new check is proven only by the next release (it was run here on archives
-  made as the build makes them, the right key passing and another refused).
+  made as the build makes them, the right key passing and another refused). *Done: run in every release since (`.github/workflows/release.yml`, Check the archives).*

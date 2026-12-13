@@ -48,7 +48,7 @@ Switching workspaces took the workspaces' menu: a click on the workspace's name,
 - **Keys for workspaces on your other computers** (0376's, offered in the menu): opening one copies it, which is asked
   first; not a key's to start.
 - **Keys for other commands** (0196's *keys a person can change*): this setting is by number and workspace, kept apart
-  from the commands' so that one can come in its own time.
+  from the commands' so that one can come in its own time. *Done in [0526](0526-your-shortcuts.md).*
 
 ## Where it is
 

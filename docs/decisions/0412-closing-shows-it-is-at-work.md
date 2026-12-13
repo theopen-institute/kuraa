@@ -41,6 +41,6 @@ quitting showed nothing at all: only the icon, staying where it was.
 
 - **How much is left to send.** The page says what each workspace is doing, not how many commits or
   bytes are still to go: git's push reports neither in a form worth showing, and the wait is bounded
-  (8 s for a push) anyway.
+  (8 s for a push) anyway. *Decided against: git's push reports neither in a form worth showing, and the wait is bounded.*
 - **The words in the language packs.** The closing page is one of the shell's own pages, whose words
   0269 leaves for later (its step 5); they stay English, as they were.

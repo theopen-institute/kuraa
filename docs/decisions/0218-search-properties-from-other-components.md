@@ -94,4 +94,4 @@ from before this passes such contributions over, as it would any it cannot use.
   its own component's to add, on this point.
 - **Caching.** Annotations reads its files at each search that asks. A workspace with many annotations may want an
   index kept as they change, which would be Annotations' to keep.
-- **Saved searches**, 0203's step 5.
+- **Saved searches**, 0203's step 5. *Done in [0220](0220-saved-searches.md).*

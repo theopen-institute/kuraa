@@ -137,4 +137,4 @@ to the two-column view."*
 - Split at the cursor offered at a place in the Text view (its keys work there), and on a right-click in the text: a
   menu of our own there would hide the system's spelling suggestions (native spell check).
 - Recent files first in Go to file before anything is typed.
-- More than two panes, or one over another, in the UI.
+- More than two panes, or one over another, in the UI. *Done in [0489](0489-panes-of-any-shape.md).*

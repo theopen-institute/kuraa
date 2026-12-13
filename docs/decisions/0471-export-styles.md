@@ -294,4 +294,4 @@ Tried by hand as well as tested: the file opened in LibreOffice is A5, in the st
   are fetched as OpenType, as Typst's own fonts are (0135).
 - R Markdown, rendered by R's own script (0041): styles reach it later.
 - LaTeX PDFs, made where code runs: with R Markdown.
-- Lua filters: code, so a component's, through the run contract, if ever.
+- Lua filters: code, so a component's, through the run contract, if ever. *Decided against: code, so a component's through the run contract, not a style's.*

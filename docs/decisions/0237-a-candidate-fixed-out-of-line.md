@@ -84,4 +84,4 @@ reaches no test, so both sides changing one no longer counts. A markdown file un
 
 ## Not done
 
-- **Candidate branches are kept** on origin, as release branches are (0228).
+- **Candidate branches are kept** on origin, as release branches are (0228). *Decided against: kept on origin, as release branches are (0228).*

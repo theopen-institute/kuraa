@@ -45,5 +45,5 @@ package finds them (`publicHoistPattern: bare-*`): the map names them, as a flat
   with the desktop app, if it moves to Bare.
 - **The host's own tests under Bare.** These ask the host from outside, as a phone is asked; what the host's tests
   look into inside it, under Node, they do not. More of them can be asked so as phone work needs them.
-- **An iOS build in CI**: the bundle linked as an app links it (`bare-link`), the app built for the simulator.
-- **The fills are a first step 4**, not its end: step 4's interfaces (crypto, starting programs) may take their place.
+- **An iOS build in CI**: the bundle linked as an app links it (`bare-link`), the app built for the simulator. *Done in [0308](0308-testflight-from-the-release.md).*
+- **The fills are a first step 4**, not its end: step 4's interfaces (crypto, starting programs) may take their place. *Done in [0321](0321-the-hosts-node-only-edges-named.md).*

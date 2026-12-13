@@ -86,4 +86,4 @@ everyone's files; what you do is written to yours.
 - **Comments' Markdown**: shown as typed, as the inline thread shows it.
 - **PDFs with no text** (scans): nothing to select. Boxes on a page (a W3C `SvgSelector` or `FragmentSelector` with
   `viewrect=`) would name places there.
-- **Coding a PDF's passages** (`classifying`), which the route refuses for now.
+- **Coding a PDF's passages** (`classifying`), which the route refuses for now. *Done in [0511](0511-coding-pdfs.md).*

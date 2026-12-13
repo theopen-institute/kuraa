@@ -28,7 +28,7 @@ here.
 
 ## Not done
 
-- Moving it among your views and Settings…, below the divider: apart, but away from the workspaces, against 0500.
+- Moving it among your views and Settings…, below the divider: apart, but away from the workspaces, against 0500. *Decided against: away from the workspaces, against 0500.*
 - A divider above it alone: 0500 took it away, and it would cut the workspaces offered from your other devices off
-  from it.
-- At the top of the menu: unusual, and it moves the workspaces and their keys (0394) down.
+  from it. *Decided against: 0500 took it away, and it would cut off the workspaces offered from other devices.*
+- At the top of the menu: unusual, and it moves the workspaces and their keys (0394) down. *Decided against: unusual, and it moves the workspaces and their keys down.*

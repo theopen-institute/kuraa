@@ -714,47 +714,47 @@ it merge alike and check each other's merges (0066's gate) as now.
    in the host and the page; ProseMirror's editor module (on `prosemirror-state` and `-view`) is the look and behaviour
    in the one editor; a page half's neutral members (the header's form, languages, the source's look, `styles`, a view)
    between them. *Recommended: the document model is the room's shape, a fundamental (0423 §6), so it is not "the
-   editor"; the line then falls between ProseMirror's packages, and another engine needs nothing rewritten.*
+   editor"; the line then falls between ProseMirror's packages, and another engine needs nothing rewritten.* *Settled by [0428](0428-format-4-a-formats-meaning-the-editors-look.md).*
 2. **`semantics`** (§3): readers (`heading`, `links`, `docLink`, `image`, `note`, `code`, `lineBreak`) and makers
    (`heading`, `paragraph`, `docLink`), grown by minors, replacing `outline`, `links` and the hints' meaning. *Recommended:
-   it is what the features read today by Pandoc's node names, and nothing more.*
+   it is what the features read today by Pandoc's node names, and nothing more.* *Settled by [0428](0428-format-4-a-formats-meaning-the-editors-look.md).*
 3. **One header** (§2): the type's `header` holds the text's fields, the title, the block in the model and the fields'
    meaning; `HeaderSpec` and `DocumentType.title` go; `'yaml'` becomes `'structured'`. *Recommended: six descriptions
    become one, every reader of a header reads the same object, and any engine's surface can make the open document's
-   fields from it.*
+   fields from it.* *Settled by [0428](0428-format-4-a-formats-meaning-the-editors-look.md).*
 4. **The title drawn by the editor** (§2), from `header.title` and `header.block`, with the rows over and under it and the
    header's guard; or each format drawing its own, given `FormatEditor.title?(view)` (the review's F11). *Recommended: the
    editor. The title's look is the editor's, its meaning the format's field, and the rows over and under it are already
-   the editor's points.*
+   the editor's points.* *Settled by [0428](0428-format-4-a-formats-meaning-the-editors-look.md).*
 5. **The header's form** (§2): the format's, against the open document's header, the shell drawing one from `fields`
    where a format gives none; or always the shell's, from `fields`. *Recommended: the format's. How a structured value is
-   written (YAML) is the format's to know, and a format without a form still gets one.*
+   written (YAML) is the format's to know, and a format without a form still gets one.* *Settled by [0428](0428-format-4-a-formats-meaning-the-editors-look.md).*
 6. **Interchange** (§4): `toPandoc(text)` as Pandoc's Markdown with its YAML header, renderers claiming `reads:
    ['pandoc']`, `markdown` gone, `fromPandoc` later; or Pandoc's JSON AST. *Recommended: Markdown. Every renderer reads
-   it, Kuraa's formats give it byte for byte, and no format needs an AST writer.*
+   it, Kuraa's formats give it byte for byte, and no format needs an AST writer.* *Settled by [0428](0428-format-4-a-formats-meaning-the-editors-look.md).*
 7. **0002's hints split** (§1, §3): their meaning into `semantics.code`, their look into the editor module's `views`; the
-   host reads no hints. *Recommended: the host reads meaning only, and the look is the editor's.*
+   host reads no hints. *Recommended: the host reads meaning only, and the look is the editor's.* *Settled by [0428](0428-format-4-a-formats-meaning-the-editors-look.md).*
 8. **Format services** (§6): a format's own host member in `kuraa.format` 4.0 (`service`, typed routes, `may`,
    downloads declared), `kuraa.run.formats` gone from run-kit; or kept as run-kit's point, the core its broker (0427 as it
    stands). *Recommended: the format's. One service per type is no provider contract, office runs no process, and one
-   contract describes office whole.*
+   contract describes office whole.* *Settled by [0428](0428-format-4-a-formats-meaning-the-editors-look.md).*
 9. **The kit's name and entries** (§7): editor-kit renamed `@kuraa-writer/format-kit` 4.0.0, with `.` (both halves,
    `prosemirror-model` only), `/prosemirror` (the editor module) and `/host` (a format's service); or editor-kit kept,
    with the same entries. *Recommended: the rename. It is the format's kit, the editor's contract is
-   `@kuraa-writer/editor`, and nothing is published yet.*
+   `@kuraa-writer/editor`, and nothing is published yet.* *Settled by [0428](0428-format-4-a-formats-meaning-the-editors-look.md).*
 10. **Another engine's modules** (§1): contributions to that surface's own point, ProseMirror's editor module staying in
     `kuraa.format`; or every engine's module, ProseMirror's too, a contribution to its surface's point
     (`editor.formats`). *Recommended: as proposed. 0423 §6 keeps the editor modules' registry and the person's choice of
-    them the core's, and no second engine exists to shape a general point.*
+    them the core's, and no second engine exists to shape a general point.* *Settled by [0428](0428-format-4-a-formats-meaning-the-editors-look.md).*
 11. **`version` and `mergeVersion`** (§8): split, `mergeVersion` absent meaning `version`, every current type's strings
     unchanged. *Recommended: no room is dropped and no merge made differently, and a format can change its merge alone
-    later.*
+    later.* *Settled by [0428](0428-format-4-a-formats-meaning-the-editors-look.md).*
 12. **format-pandoc's extension point** (§7): its `/contract`, published and shared, `pandoc.extension` 1.0; or kept
     private, R Markdown sealed with format-pandoc as one component. *Recommended: published. R Markdown is the proof that
-    a format can be built on another, and a Quarto format would be the next.*
+    a format can be built on another, and a Quarto format would be the next.* *Settled by [0428](0428-format-4-a-formats-meaning-the-editors-look.md).*
 13. **The order** (§9): three steps, after 0423's step 3 and before its step 4; a reader switched in its own seal merge
     where that comes first; each format's look moved in its 0426 step 6 merge. *Recommended: the editor moves once,
-    already on the final contract, and classes are renamed once.*
+    already on the final contract, and classes are renamed once.* *Settled by [0428](0428-format-4-a-formats-meaning-the-editors-look.md).*
 14. **Whose look** (§5): the editor styles the plain elements a schema draws, as prose, and its own node views; a format
     styles every class it draws, prefixed by its id, in one `styles` for its node views and its view. *Recommended: one
-    editor's prose looks alike in every format, and what only one format draws is styled by it alone.*
+    editor's prose looks alike in every format, and what only one format draws is styled by it alone.* *Settled by [0428](0428-format-4-a-formats-meaning-the-editors-look.md).*

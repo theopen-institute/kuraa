@@ -321,7 +321,7 @@ Asked three things the audit left open, the owner chose:
 - **Holding spaces sealed** ([0073](0073-encrypted-spaces.md)): a server holds a private space only
   by reading it.
 - **Running code for a device that cannot** (decided before, on hold until servers): to be asked of a
-  server.
+  server. *Done in [0368](0368-work-sent-to-a-device-that-can-do-it.md).*
 - **Many workspaces on one server**: each still keeps its topic on the DHT and its timers (a server
   watches no folder). A server should wake a workspace when a member connects, and need not announce what its
   members reach by its address.

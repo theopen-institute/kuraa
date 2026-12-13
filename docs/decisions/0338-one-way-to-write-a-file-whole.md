@@ -41,4 +41,4 @@ right, `writeAtomic` (files.ts): the review's advice was to use it everywhere.
 The server's self-update (its launcher and service files, written synchronously as it installs), the phone's list of
 folders (`host-bare`, synchronous at start) and the desktop app's shell (`apps/tauri` address file) write files of their
 own outside the host: none in a workspace, each already a temporary file and a rename; they keep their own. Stores that
-already keep their changes in turn by a queue of their own (the names seen, the hub's list, your store, seats) keep it.
+already keep their changes in turn by a queue of their own (the names seen, the hub's list, your store, seats) keep it. *Decided against: each is already a temporary file and a rename; they keep their own.*

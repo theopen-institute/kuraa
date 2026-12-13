@@ -303,6 +303,6 @@ commit having added it at all, to the bringing in.
   everyone's work apart (each device's own commits still kept). Not in this change: a rule of its own is needed (who
   merges when the one that should does not), as this one is for rooms.
 - **Views are not signed.** A device can say it sees devices it does not, as it can drop the edits it should pass on;
-  either only delays, and a holder that is not reached writes nothing the others see, so it is passed over.
+  either only delays, and a holder that is not reached writes nothing the others see, so it is passed over. *Decided against: either only delays, and a holder not reached is passed over.*
 - **A holder that commits what it should not** (the text made garbage) is what any writer can do: it is signed, in the
-  history, and can be restored.
+  history, and can be restored. *Decided against: what any writer can do; signed, in the history, restorable.*

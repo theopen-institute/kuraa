@@ -147,9 +147,9 @@ see it there, and your other computers offer it.
   the server's public address over TCP for this too can come if it is missed.
 - **A browser making a workspace.** A seat still makes none (0170). With a server of yours paired, a seat could ask its
   server to found one for it; for later.
-- **Workspaces you are in but do not own** are not offered to your servers: only the owner invites a server.
+- **Workspaces you are in but do not own** are not offered to your servers: only the owner invites a server. *Decided against: only the owner invites a server.*
 - **Your identity's key replaced** (its recovery key, `kel.ts`): the entries sealed under the old one no longer open,
   and nothing holds them open to seal again (as 0376's are, from what each computer holds). Each server is paired
   again; its old pairing ended there with `server unpair`.
 - **The People list's offer is the owner's alone**, as *Add a server…* is; a server of yours shown there is one not in
-  the workspace's list of servers. One taken out before is offered again: handing it the workspace invites it back.
+  the workspace's list of servers. One taken out before is offered again: handing it the workspace invites it back. *Decided against: the owner's alone, as Add a server… is.*

@@ -20,52 +20,50 @@ that does it.
 
 - **A session that runs out by time keeps its sockets.** Since 0226, ending a seat's sessions closes the sockets of
   sessions no longer live; one that simply expires closes them only when something next ends sessions on its seat.
-  Anyone with that cookie and a document open goes on editing until then. *(Done: [0613](0613-what-the-core-review-of-10-december-found.md),
-  M8: each minute's look over the seats ends them too.)*
+  Anyone with that cookie and a document open goes on editing until then. (0613, M8: each minute's look over the seats ends them
+  too.) *Done in [0613](0613-what-the-core-review-of-10-december-found.md).*
 - **A server's `lockFolder` has the race `youStore` had.** Two servers starting at once from one folder can each read
   a stale lock, each remove it, and the second remove the first's fresh lock (`packages/server/src/index.ts`,
-  `lockFolder`). `youStore` was fixed with a lock on the takeover itself (0225); the same fix fits here.
+  `lockFolder`). `youStore` was fixed with a lock on the takeover itself (0225); the same fix fits here. *Done: `lockFolder` takes `packages/host/src/processLock.ts`, whose `takeLock` closes the race, as your settings store does.*
 - **One commit builder.** The audit counted six places that write a commit out step by step (a tree, the commit,
   signing it, moving the ref only where it is still what was read): the committer's `commitFromIndex`,
   `commitToBranch` and `commitRemoval`, `signing.commitSigned`, `Spaces.commit` and `merging.writeTree`. A fix to one
   (file modes, a zero id's length, trailers) is not a fix to the others. Now that the host's git is behind the
-  `Repository` interface (0224, 0248), the builder belongs there. *(Done: [0623](0623-one-commit-builder.md), 0613's
-  2B: eight places by then, all made by `Repository.commitFiles`, one rule for links and modes.)*
+  `Repository` interface (0224, 0248), the builder belongs there. (0613's
+  2B: eight places by then, all made by `Repository.commitFiles`, one rule for links and modes.) *Done in [0623](0623-one-commit-builder.md).*
 - **A store for JSON files.** Files read, changed and written whole (the workspace list, the link stores, the
   client's `you` settings, the settings form's copy) have nothing keeping their writers in turn. Seats got their own
   `inTurn`; the rest want one small `JsonStore`, a queue per file, each change taking the latest value and writing it
-  whole.
+  whole. *Done in [0338](0338-one-way-to-write-a-file-whole.md).*
 - **One checked shape and bound for every message a link takes.** Each message is checked where it is handled, some
   more than others. One check of each message's shape and size as it arrives (`PeerLink.deliver`, with zod, already a
   dependency), a bounded queue of work per link (its depth and bytes, dropped once closed), would make the peer
-  layer's limits one thing to read, and answer 0225's "no backpressure on a link's messages". *(Done:
-  [0621](0621-every-peer-message-checked-once.md), for 0613's 2D: one schema a kind, checked in `PeerLink.deliver`; the
-  queue bounded in bytes as well as depth.)*
+  layer's limits one thing to read, and answer 0225's "no backpressure on a link's messages". (For 0613's 2D: one schema
+  a kind, checked in `PeerLink.deliver`; the queue bounded in bytes as well as depth.) *Done in [0621](0621-every-peer-message-checked-once.md).*
 - **The sync contract gets a credential.** `ReferenceSource` declares a credential the host keeps (0206); a `Sync`
-  has none, so a sync needing a token has nowhere proper to keep it. An addition to the run contract.
+  has none, so a sync needing a token has nowhere proper to keep it. An addition to the run contract. *Done in [0422](0422-the-personal-backup-a-persons-feature.md).*
 
 ## From the core to components, later
 
 0242 moved what the audit said to move now, and keeps *Left in the core for now* (the kernel reading a Pandoc header,
 the host's default list of formats). These are the rest of the audit's §6, none begun:
 
-- **`HookBus` out of the kernel**, into feature-kit's host half: only the host's features use it. *(Done:
-  [0630](0630-the-kernels-entry-what-two-devices-agree-on.md), into the host, its only user.)*
+- **`HookBus` out of the kernel**, into feature-kit's host half: only the host's features use it. (Into the host, its only user.) *Done in [0630](0630-the-kernels-entry-what-two-devices-agree-on.md).*
 - **Image cleaning out of the kernel** (`kernel/images.ts`, about 600 lines), which breaks the kernel's own "knows no
   format" rule: a shown type's `clean?(bytes)`. The core keeps refusing any image no type can clean (the 0108 promise).
-  *(Done: 0630, the image format's `clean`, kuraa.format 4.6.)*
+  (The image format's `clean`, kuraa.format 4.6.) *Done in [0630](0630-the-kernels-entry-what-two-devices-agree-on.md).*
 - **Engine settings as a declared schema**: an engine or environment says its settings and Preferences draws a form.
   Today `runCode: ['r']`, `rImages` and `--r-image` are the core's, and a third-party engine cannot be turned on from
   Preferences. Worth it when a second engine exists.
 - **`GET /api/companions`** (core code serving the annotations' history) as a feature route over `ctx.history`.
 - **Highlighting languages** (`languages.ts`, about 30 modes and BibTeX) through an `editor.language@1` contribution
-  point.
-- **The desktop bridge's `join`** (`apps/tauri/src/bridge.ts`, `allow-join`): nothing calls it. *(Gone: [0311](0311-small-moves-out-of-the-core.md).)* A component's client
-  half can reach it, so it should go.
+  point. *Settled by [0336](0336-languages-loaded-as-wanted.md).*
+- **The desktop bridge's `join`** (`apps/tauri/src/bridge.ts`, `allow-join`): nothing calls it. A component's client
+  half can reach it, so it should go. *Done in [0311](0311-small-moves-out-of-the-core.md).*
 - **A `Transport` interface** for DHT, relay, TCP, LAN and tunnels, internal until phones (0221) need another; the core
-  keeps the handshake, admission and every limit.
+  keeps the handshake, admission and every limit. *Done in [0360](0360-every-transport-let-go-in-the-background.md).*
 - **The Settings sections for reference libraries, paired devices and syncs** as each component's own panel, once 0206
-  lands.
+  lands. *Done in [0427](0427-run-kits-kinds-become-brokers-points.md).*
 
 ## Left from splitting the files into parts
 

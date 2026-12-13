@@ -81,4 +81,4 @@ section for you, beside **Settings…**.
 
 Moving the commands out of the menu (to the document's toolbar or right-click menu, and a short
 app menu), and the triggers of their own (the workspace's name, your name, the document's ⋯), come
-next, each opening this window at its section.
+next, each opening this window at its section. *Done in [0065](0065-no-menu.md).*

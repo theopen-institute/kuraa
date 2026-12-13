@@ -50,6 +50,6 @@ the title, in the inspector, in a set's fields).
 ## Not decided
 
 - *(Settled by the owner, 0570's Quick start, 2026-12-10:)* a new observation begins with today's date, the writer's
-  computer's day, a day only; the day observed, where it is another, is changed under the title.
-- Whether the dashboard, a line's page and the graph show an observation's date or place, or order observations by date.
+  computer's day, a day only; the day observed, where it is another, is changed under the title. *Settled by [0570](0570-kuraa-khaani.md).*
+- Whether the dashboard, a line's page and the graph show an observation's date or place, or order observations by date. *Settled by [0604](0604-observations-by-day-and-a-field-memo-copied.md).*
 - The rest of step 5 (who was there, …), as the owner's teaching settles it.

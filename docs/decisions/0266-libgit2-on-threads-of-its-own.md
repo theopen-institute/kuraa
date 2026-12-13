@@ -69,5 +69,5 @@ call 0–3 ms; how long each took was the same.
 ## Not yet
 
 - **The desktop app's and the server's builds** bundle no worker: they ship no libgit2 yet (it is not their default).
-  When it is, each bundles `libgitWorker.ts` beside the host (or names it, `KURAA_GIT_WORKER`), as host-bare does.
-- **On iOS**: a worker in a bare-kit worklet, not yet tried.
+  When it is, each bundles `libgitWorker.ts` beside the host (or names it, `KURAA_GIT_WORKER`), as host-bare does. *Done: `scripts/host-shared.mjs` bundles the worker beside the app's host (`stage.mjs`) and the server's (`build-server.mjs`).*
+- **On iOS**: a worker in a bare-kit worklet, not yet tried. *Done in [0275](0275-kuraa-on-ios-a-first-app.md).*

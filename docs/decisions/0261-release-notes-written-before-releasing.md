@@ -62,5 +62,5 @@ the one thing a release must say: that devices on the old version and the new on
 ## Not done
 
 - Writing the notes for the reader: no script can do that. The draft gives the writer the facts; whoever
-  releases turns them into what people installing it need to know.
-- Notes in the updater's `latest.json`, for the app to show: [0262](0262-release-notes-shown-in-the-app.md).
+  releases turns them into what people installing it need to know. *Decided against: no script can do that.*
+- Notes in the updater's `latest.json`, for the app to show: [0262](0262-release-notes-shown-in-the-app.md). *Done in [0262](0262-release-notes-shown-in-the-app.md).*

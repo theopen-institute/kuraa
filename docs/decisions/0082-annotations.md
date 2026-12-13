@@ -378,9 +378,9 @@ this proposal adds it.
 
 - **The name.** "Feature" for the kind, beside engines, environments, tools, syncs and formats
   ([0020](0020-components.md)); in the interface these are all components, in Settings › Host's
-  full list.
+  full list. *Settled by [0083](0083-host-components-by-kind.md).*
 - **Annotating what you may not change**: settled by *Who owns an annotation* (anyone who reads a
-  document annotates it, in files of their own).
+  document annotates it, in files of their own). *Settled by [0082](0082-annotations.md).*
 - **Media.** Annotating parts of images, audio or video (a region, a time span) fits the same format
   (`FragmentSelector`, media fragments) and is left for later.
 

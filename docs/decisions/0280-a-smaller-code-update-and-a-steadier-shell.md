@@ -67,5 +67,5 @@ and found what else made the shell change, or the updates large, more than they 
 ## Not done
 
 - Splitting the shell's Rust into what changes often and what does not: each release since 0.19.1 changed it for a
-  feature or a fix of its own (the tray, spelling, voices, the updater), which is what the shell is for.
-- A source map with the minified host: names in stack traces are enough for now, and a map would double the bundle.
+  feature or a fix of its own (the tray, spelling, voices, the updater), which is what the shell is for. *Decided against: changing for features and fixes is what the shell is for.*
+- A source map with the minified host: names in stack traces are enough for now, and a map would double the bundle. *Decided against: names in stack traces are enough, and 0492 ships no source map.*

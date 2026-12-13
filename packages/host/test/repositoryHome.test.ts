@@ -3,13 +3,14 @@
 // folder moved by hand (followed), a duplicate (asked, given a history of its own) and a copy whose history is not here
 // (plain files) apart; a workspace put away takes its history back in with it.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { cpSync, existsSync, lstatSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import type { Platform } from '@kuraa-writer/platform-kit';
 import { startHub, type RunningHub } from './kuraa-host.js';
+import { repositoryState } from '../src/repositoryHome.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1);
@@ -220,6 +221,46 @@ describe('a workspace’s git folder beside its folder (0700)', () => {
       else process.env.KURAA_PERSON = was;
     }
   }, 90_000);
+
+  it('finds a history again where the Kuraa home it was kept in moved, as an iPhone app’s container does at each update (0715)', async () => {
+    const base = temp();
+    const was = process.env.KURAA_PERSON;
+    const before = join(base, 'Old-container', 'Kuraa');
+    const folder = join(before, 'Workspaces', 'Field notes');
+    const history = join(before, 'people', '0123456789abcdef', 'repositories', 'Field notes-ecb4d6.git');
+    mkdirSync(folder, { recursive: true });
+    git(folder, 'init', '-q');
+    mkdirSync(dirname(history), { recursive: true });
+    renameSync(join(folder, '.git'), history);
+    writeFileSync(join(folder, '.git'), `gitdir: ${history}\n`);
+    git(folder, 'config', 'kuraa.folder', folder);
+    // The app updated: its container, and everything in it, at a new path.
+    const after = join(base, 'New-container', 'Kuraa');
+    mkdirSync(dirname(after), { recursive: true });
+    renameSync(before, after);
+    const now = join(after, 'Workspaces', 'Field notes');
+    const found = join(after, 'people', '0123456789abcdef', 'repositories', 'Field notes-ecb4d6.git');
+    // A phone's Kuraa home is not ~/.kuraa: its hub says where it keeps its histories now.
+    process.env.KURAA_PERSON = join(base, 'elsewhere', 'person.json');
+    try {
+      expect((await repositoryState(now)).kind).toBe('nowhere');
+      expect(await repositoryState(now, join(after, 'people', 'fedcba9876543210', 'repositories'))).toMatchObject({ kind: 'moved', from: folder, gitDir: found });
+      expect(pointer(now)).toBe(found);
+      // Moved again, found as well under this Kuraa home, where a computer's is.
+      const third = join(base, 'Third', 'Kuraa');
+      mkdirSync(dirname(third), { recursive: true });
+      renameSync(after, third);
+      process.env.KURAA_PERSON = join(third, 'person.json');
+      const again = join(third, 'Workspaces', 'Field notes');
+      expect(await repositoryState(again)).toMatchObject({ kind: 'moved', from: folder, gitDir: join(third, 'people', '0123456789abcdef', 'repositories', 'Field notes-ecb4d6.git') });
+      // One whose history is gone indeed still says so.
+      rmSync(join(third, 'people'), { recursive: true });
+      expect((await repositoryState(again)).kind).toBe('nowhere');
+    } finally {
+      if (was === undefined) delete process.env.KURAA_PERSON;
+      else process.env.KURAA_PERSON = was;
+    }
+  });
 
   it('asks where a gone folder went: found by its bookmark, or where the person says, and its history put away once it is taken off', async () => {
     const base = temp();

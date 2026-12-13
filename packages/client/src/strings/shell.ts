@@ -297,9 +297,9 @@ export const shellStrings = {
     leaveAlone: (name: string) => `No one else is in ${quote(name)}, so there is no one to leave it to. To be rid of it, use Delete this workspace…`,
     /** Founding the workspace again in the place of an owner who lost their identity (0688). */
     foundAgain: 'Found again…',
-    foundAgainTitle: 'If the owner lost their identity, found this workspace again with you in their place',
-    foundAgainAbout: 'For when the owner lost their identity and can no longer run the workspace. You leave it and your copy becomes the workspace founded again, with you its owner: its groups, permissions and spaces as they were. Send the others an invite link; each who opens it can continue there, with their place given back.',
-    foundAgainAsk: (name: string) => `Found ${quote(name)} again, in its owner’s place? Do this only if its owner lost their identity. You leave it, and your copy becomes the workspace founded again with you its owner. Everyone else stays in the old one until they open an invite link from you and choose to continue there; their places are given back as they come.`,
+    foundAgainTitle: 'If the owner lost their identity, you or someone else, found this workspace again with you its owner',
+    foundAgainAbout: 'For when the owner lost their identity, whether you were the owner and made a new one or it was someone else. Your copy becomes the workspace founded again, with you its owner: its groups, permissions and spaces as they were. Send the others an invite link; each who opens it chooses whether to continue there, with their place given back. Whoever would rather not can found it again themselves.',
+    foundAgainAsk: (name: string) => `Found ${quote(name)} again, with you its owner? Do this only if its owner lost their identity: you, under the identity you had, or someone else. Your copy becomes the workspace founded again; if you are in the old one, you leave it. Everyone else stays in the old one until they open an invite link from you and choose to continue there; their places are given back as they come.`,
     foundAgainButton: 'Found again',
     foundAgainDone: 'Founded again. Invite the others under People: each who opens your link can continue here, with their place given back.',
     leaveWorkspace: 'Leave this workspace…',

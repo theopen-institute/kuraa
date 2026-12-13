@@ -48,7 +48,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17 records, 2 replaced
 - [Running code](#running-code): 15 records
 - [Sync, history and backups](#sync-history-and-backups): 88 records, 1 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 93 records, 7 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 94 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 47 records, 4 replaced
 - [Components and the core](#components-and-the-core): 61 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 45 records
@@ -549,7 +549,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0623](0623-one-commit-builder.md) | One commit builder | done |
 | [0651](0651-sync-noticed-again-once-back-online.md) | Back online, sync is reached at once and its warnings taken away | done |
 | [0666](0666-the-light-says-how-it-syncs.md) | The light says how the workspace syncs | done |
-| [0696](0696-a-copied-folder-is-not-that-device.md) | A copied folder is not that device | done |
+| [0696](0696-a-copied-folder-is-not-that-device.md) | A copied folder is not that device | done; changed by [0738](0738-a-lost-identity-succeeded.md) |
 | [0700](0700-a-workspaces-history-beside-its-folder.md) | A workspace's history beside its folder, not in it | done; changed by [0705](0705-every-person-in-a-folder-of-their-own.md), [0716](0716-a-history-found-where-the-home-moved.md) |
 | [0701](0701-send-a-copy.md) | Send a copy… | done |
 | [0716](0716-a-history-found-where-the-home-moved.md) | A history found again where the Kuraa home moved | done |
@@ -645,10 +645,10 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0675](0675-someone-new-closed-is-gone.md) | Someone new, their window closed, is gone | done |
 | [0676](0676-every-open-link-closed-on-a-removal.md) | Every open link closed on a removal, where asked | done |
 | [0677](0677-a-device-key-of-the-week.md) | A device key of the week | done |
-| [0686](0686-a-new-identity-takes-a-lost-ones-place.md) | A new identity takes the place of a lost one | done |
+| [0686](0686-a-new-identity-takes-a-lost-ones-place.md) | A new identity takes the place of a lost one | done; changed by [0738](0738-a-lost-identity-succeeded.md) |
 | [0687](0687-new-private-file.md) | New private file, and the owner's list by audience | done |
-| [0688](0688-a-workspace-founded-again.md) | A workspace founded again | done |
-| [0689](0689-continuity-carried-further.md) | Continuity carried further | done |
+| [0688](0688-a-workspace-founded-again.md) | A workspace founded again | done; changed by [0738](0738-a-lost-identity-succeeded.md) |
+| [0689](0689-continuity-carried-further.md) | Continuity carried further | done; changed by [0738](0738-a-lost-identity-succeeded.md) |
 | [0690](0690-people-on-a-device-not-in-settings.md) | The people on a device, not in Settings › You | done |
 | [0691](0691-a-documents-permissions-said-in-its-settings.md) | A document's permissions said in its settings | done |
 | [0694](0694-six-digit-codes.md) | Six-digit codes, wrong passcodes counted for each address | done |
@@ -666,8 +666,9 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0729](0729-a-change-link-keeps-its-word.md) | A Read and change link keeps its word | done |
 | [0730](0730-join-again-from-people.md) | Join again from People | done; changed by [0732](0732-this-device-added-before-signs-in-again.md) |
 | [0732](0732-this-device-added-before-signs-in-again.md) | This device, added before, signs in again | done |
-| [0736](0736-renewing-without-the-recovery-key.md) | Not renewing an identity without its recovery key | done |
+| [0736](0736-renewing-without-the-recovery-key.md) | Not renewing an identity without its recovery key | done; changed by [0738](0738-a-lost-identity-succeeded.md) |
 | [0737](0737-a-start-not-to-follow-let-go.md) | A fresh start not to follow, let go of | done |
+| [0738](0738-a-lost-identity-succeeded.md) | A lost identity succeeded by a new one | done |
 
 ## Hosts, hubs and servers
 

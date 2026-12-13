@@ -225,7 +225,8 @@ export class HostApi {
   /** Whether someone may change the workspace, or only read it (0508; an admin's to do). */
   setChanges(id: string, may: boolean) { return this.json<PeopleInfo>(`/api/peers/people/${encodeURIComponent(id)}/changes`, { method: 'POST', body: JSON.stringify({ may }) }); }
   /** `changes`: whether whoever joins may change the workspace, or only read it (0508); may, if not said. */
-  createLink(o: { hours: number | null; once: boolean; role?: 'admin' | 'member' | 'server'; changes?: boolean }) { return this.json<InviteLinkInfo & { link: string }>('/api/peers/links', { method: 'POST', body: JSON.stringify(o) }); }
+  /** `place` (0738): whose place, of someone here who lost their identity, its holder is given as their join counts. */
+  createLink(o: { hours: number | null; once: boolean; role?: 'admin' | 'member' | 'server'; changes?: boolean; place?: string }) { return this.json<InviteLinkInfo & { link: string }>('/api/peers/links', { method: 'POST', body: JSON.stringify(o) }); }
   revokeLink(id: string) { return this.json(`/api/peers/links/${encodeURIComponent(id)}`, { method: 'DELETE' }); }
   /**
    * Show a pairing code (0171): an invite link made here; this device asking to be vouched for (0454: `device`), or to

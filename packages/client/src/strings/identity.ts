@@ -57,7 +57,7 @@ export const identityStrings = {
     renewStart: 'Renew…',
     // 0736: no recovery key to renew with; asked no more. `alone`: workspaces you own with no one else in them.
     renewNoKey: 'I don’t have it',
-    renewDeclined: (alone: string[]) => `Kuraa won’t ask again. Your identity works as before, but without your recovery key it can’t be taken back if this device is lost: your other devices would go on as you, and no new one could be added. A server keeping your identity would let you sign in with your passkey on any device.${alone.length ? ` No one else is in ${listOf(alone.map(quote))}, so no one could give your place there to a new identity.` : ''}`,
+    renewDeclined: (alone: string[]) => `Kuraa won’t ask again. Your identity works as before, but without your recovery key it can’t be taken back if this device is lost: your other devices would go on as you, and no new one could be added. A server keeping your identity would let you sign in with your passkey on any device.${alone.length ? ` No one else is in ${listOf(alone.map(quote))}: if your identity is lost, a new one of yours founds it again from its folder.` : ''}`,
     // 0453, M4: not on this device, and never said to be saved (from before Kuraa asked, or lost as it was written).
     recoveryMissing: 'Your recovery key is not on this device. Without it, a lost device cannot be recovered from.',
     recoveryHaveIt: 'I have it saved',
@@ -92,6 +92,8 @@ export const identityStrings = {
     identityHead: 'Your identity',
     lost: 'Lost a device, or someone has your identity?',
     lostAbout: 'Recovering gives your identity a new key, shutting out any device someone else may have. Your other devices then sign in again, and you save a new recovery key.',
+    // 0738: lost with its recovery key, succeeded by a new identity.
+    noRecoveryKey: 'No recovery key either? Then your identity can’t be taken back: sign out, and make a new one as you sign in. Open the folders of the workspaces you owned and found them again as your new identity; whoever else is in them chooses whether to continue with you. For the others, ask an admin to invite you back in your place.',
     signInHere: 'Sign in here as you from another device',
     signInHereAbout: 'Show four words here and type them on the device holding your identity (Settings › You › Add a device…).',
     replaceAsk: (name: string) => `This device stops working as ${name}. To let someone else use Kuraa here, sign out instead.`,

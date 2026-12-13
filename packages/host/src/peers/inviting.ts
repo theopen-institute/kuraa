@@ -92,6 +92,11 @@ export class Inviting {
     return this.issued.get();
   }
 
+  /** A link's place given, or no longer to give (0738): let go of, so it is given once. */
+  async placeDone(id: string): Promise<void> {
+    await this.issued.change((list) => list.map((l) => (l.id === id ? { ...l, place: undefined } : l)));
+  }
+
   /**
    * Make an invite link: whoever has it can join the workspace as a device,
    * until it expires (`hours`; null: never) or is revoked; `once`, for one
@@ -101,7 +106,7 @@ export class Inviting {
    * as a member, unless it says otherwise), signed by this person's signing key,
    * who must be an admin of that group.
    */
-  async createLink(hours: number | null, once: boolean, hints: LinkHints = { relays: [], tcp: [] }, grant?: { key: KeyPair; group?: string; role?: JoinRole }): Promise<string> {
+  async createLink(hours: number | null, once: boolean, hints: LinkHints = { relays: [], tcp: [] }, grant?: { key: KeyPair; group?: string; role?: JoinRole; place?: string }): Promise<string> {
     const ws = await this.ctx.workspace();
     if (!ws) throw new Error('This repository is not a workspace shared between devices');
     const key = await this.ctx.deviceKey();
@@ -148,7 +153,7 @@ export class Inviting {
     const secretHash = ws.secret ? secretHashOf(ws.secret) : undefined;
     const signature = crypto.sign(linkMessage(ws.id, id, expires, once, issuer, through, topic, tip, granted?.linkKey, secretHash, ws.forkedFrom), key.secretKey).toString('hex');
     await makeFolderIn(this.ctx.stateDir);
-    await this.issued.change((list) => [...list, { id, expires, once, created: Date.now(), ...(granted ? { group: granted.group, admitted: true, bound: true, ...(granted.role === 'server' ? { server: true } : {}) } : {}) }]);
+    await this.issued.change((list) => [...list, { id, expires, once, created: Date.now(), ...(granted ? { group: granted.group, admitted: true, bound: true, ...(granted.role === 'server' ? { server: true } : {}) } : {}), ...(grant?.place ? { place: grant.place } : {}) }]);
     await this.ctx.decide('link', id, { topic, expires });
     return encodeLink({ workspace: { id: ws.id, secret: null, forkedFrom: ws.forkedFrom }, topic, issuer: { key: issuer, name: await this.ctx.deviceName() }, through, id, expires, once, signature, hints, ...(granted ? { grant: granted } : {}), ...(tip ? { tip } : {}), ...(linkKeys ? { linkSecret: linkKeys.secretKey.toString('hex') } : {}), ...(secretHash ? { secretHash } : {}) });
   }

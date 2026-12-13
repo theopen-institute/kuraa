@@ -153,13 +153,18 @@ In the app, Workspace settings' **People** lists the people, by role (owner, adm
 their own: their role (a menu, for whoever may change it), their computers, each with how it is
 connected and, for one of your own, **Remove…** (the same dialog as Settings › You's, below), or, for
 an admin, **Block…** beside someone else's (blocking its key, for good), and
-**Remove from workspace…** (they can be invited back). Someone who lost their identity and made a new one is
-invited as anyone is; then, on the new identity's view, an admin sure it is them gives it the old one's place
-(**Lost identity**, *Takes the place of*, **Give their place…**): its groups, roles and what it could read and
-change, the old identity taken out, and the new one shown as *continues …*. The owner gives an admin's place; the
-owner's own is not given this way ([0686](../decisions/0686-a-new-identity-takes-a-lost-ones-place.md)): someone in it
-chooses **Found again…** at the foot of Workspace settings, leaves it, and their copy becomes the workspace founded again
-with them its owner, its groups, permissions and spaces as they were. The others open an invite link from them and
+**Remove from workspace…** (they can be invited back). Someone who lost their identity, and its recovery key, makes a
+new one and is recognised as its successor ([0738](../decisions/0738-a-lost-identity-succeeded.md)). Their place as a
+member: on the lost identity's view, an admin sure it is them chooses **Lost their identity?** › **Invite back in their
+place…**, a link for one person whose holder takes the old one's place as they join: its groups, roles and what it
+could read and change, the old identity taken out, and the new one shown as *continues …*. Or the new identity is
+invited as anyone is, and on its view an admin gives it the old one's place (**Lost identity**, *Takes the place of*,
+**Give their place…**). The owner gives an admin's place; the owner's own is not given this way
+([0686](../decisions/0686-a-new-identity-takes-a-lost-ones-place.md)): the workspace is founded again. **Found again…**,
+at the foot of Workspace settings, is for anyone with a copy but its owner: the owner's new identity, opening the
+workspace's folder (**Add a workspace… › An existing folder** offers **Found it again**), or someone in it, who leaves
+it. Their copy becomes the workspace founded again with them its owner, its groups, permissions and spaces as they
+were; whoever does not trust them founds it again themselves. The others open an invite link from them and
 choose **Continue there**: their copy goes on in it, their places given back
 ([0688](../decisions/0688-a-workspace-founded-again.md)): by the founder's computer, or by any other admin there who
 may give each, as they accept it under People (**Accept…**), admins by the owner.
@@ -268,7 +273,7 @@ workspace made before 0.29 that waits for you, its owner, to begin it again offe
 recovery key, which gives it a new key and names its backup key ([0702](../decisions/0702-one-holder-and-devices.md)). Without the recovery key, **I don't have it** stops the ask, and says what having no recovery key means, naming the workspaces you own with no one else in them ([0736](../decisions/0736-renewing-without-the-recovery-key.md)). A device removed as lost or stolen is said so in its revocation, so every
 device of every workspace it was in gives that workspace a new secret, not only the computer it was removed from. If
 the recovery key was used twice (a copy of it stolen), neither recovery counts: your identity is frozen, never taken,
-and you go on as a new identity, given your old one's place in each workspace ([0686](../decisions/0686-a-new-identity-takes-a-lost-ones-place.md)); if your identity was moved twice from one place (its key in two hands), the move
+and you go on as a new identity: you found again the workspaces you owned, and an admin of each other invites you back in your old place ([0738](../decisions/0738-a-lost-identity-succeeded.md)); if your identity was moved twice from one place (its key in two hands), the move
 your recovery key was used after counts, and otherwise neither does, until you recover it
 ([0702](../decisions/0702-one-holder-and-devices.md)). One device keeps your identity
 ([0454](../decisions/0454-one-place-holds-your-identity.md)): its row among your devices says *keeps your identity*,

@@ -4,6 +4,10 @@ area: people
 ---
 # 0689 · Continuity carried further
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0738](0738-a-lost-identity-succeeded.md).
+<!-- /made -->
+
 > Follows [0686](0686-a-new-identity-takes-a-lost-ones-place.md) (a new identity takes a lost one's place) and
 > [0688](0688-a-workspace-founded-again.md) (a workspace founded again), building what each left undecided.
 

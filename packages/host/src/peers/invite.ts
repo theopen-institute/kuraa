@@ -28,6 +28,11 @@ export interface IssuedLink {
   admitted?: boolean;
   /** Of a key of its own (0121): only its holder joins by it. */
   bound?: boolean;
+  /**
+   * Whose place its holder is given as their join counts (0738): someone here who lost their identity, invited back as
+   * a new one. Kept on this device alone, never in the link; let go of once given (or no longer theirs to give).
+   */
+  place?: string;
 }
 
 /**

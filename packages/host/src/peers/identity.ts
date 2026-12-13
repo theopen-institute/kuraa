@@ -771,7 +771,9 @@ export class Identity {
    * as its owner begins it. Its genesis.
    */
   async foundAgain(person: string, key: KeyPair, owner: string): Promise<string> {
-    if (!(await this.mayStartAfresh(person, key)) && !(await this.policy()).waiting) throw new Error('Only a device that has left its workspace founds it again, as the person whose key it still signs with');
+    // Someone in it leaves it first; someone not in it (0738: the owner's new identity) has nothing to leave.
+    const policy = await this.policy();
+    if (!(await this.mayStartAfresh(person, key)) && !policy.waiting && policy.role(person)) throw new Error('Only a device that has left its workspace founds it again, as the person whose key it still signs with');
     return this.beginAgain(person, key, owner);
   }
 
@@ -1224,8 +1226,13 @@ export class Identity {
   }
 
   /** Make an invite link (inviting.ts, createLink): whoever has it can join the workspace as a device. */
-  createLink(hours: number | null, once: boolean, hints: LinkHints = { relays: [], tcp: [] }, grant?: { key: KeyPair; group?: string; role?: JoinRole }): Promise<string> {
+  createLink(hours: number | null, once: boolean, hints: LinkHints = { relays: [], tcp: [] }, grant?: { key: KeyPair; group?: string; role?: JoinRole; place?: string }): Promise<string> {
     return this.inviting.createLink(hours, once, hints, grant);
+  }
+
+  /** A link's place given, or no longer to give (0738: inviting.ts, placeDone). */
+  placeDone(id: string): Promise<void> {
+    return this.inviting.placeDone(id);
   }
 
   /** Why a link's grant does not let its holder in under this workspace's policy, or null if it does (inviting.ts). */

@@ -69,6 +69,14 @@ const me = computed(() => {
   return i.people.people.find((p) => p.you) ?? null;
 });
 /** Never started and waiting for its owner (0712), who is not you: you may found it again, from nothing. */
+/**
+ * A copy of a workspace you are not in (0738): its owner's new identity, who lost theirs, or anyone else with a copy,
+ * may found it again, its owner.
+ */
+const notIn = computed(() => {
+  const i = peers.value?.enabled ? peers.value : null;
+  return !!i?.people?.founded && !i.removed && !i.waiting && !i.people.people.some((p) => p.you);
+});
 const waitingOnOwner = computed(() => {
   const i = peers.value?.enabled ? peers.value : null;
   return !!i?.waiting && !i.waiting.mayBegin && !i.removed && me.value?.role !== 'owner';
@@ -108,7 +116,7 @@ async function leave() {
 const founded = ref(false);
 async function foundAgain() {
   const you = me.value;
-  if (!you || you.role === 'owner' || !props.workspace) return;
+  if (you?.role === 'owner' || (!you && !notIn.value && !waitingOnOwner.value) || !props.workspace) return;
   if (!(await askConfirm(S.menu.foundAgainAsk(props.workspace.name), S.menu.foundAgainButton, true))) return;
   leaving.value = true;
   leaveError.value = null;
@@ -139,15 +147,15 @@ async function foundAgain() {
           <span><button type="button" :title="S.menu.sendCopyTitle" data-testid="menu-send-copy" @click="emit('sendCopy')">{{ S.menu.sendCopy }}</button><HelpTip :text="S.menu.sendCopyAbout" :about="S.menu.sendCopy" /></span>
         </div>
       </section>
-      <section v-if="me || canRemove || waitingOnOwner" class="settings-part settings-danger">
+      <section v-if="me || canRemove || waitingOnOwner || notIn" class="settings-part settings-danger">
         <!-- The owner may not leave (0230): the dialog it opens says why, and what to do (0484), as it is rare. -->
         <div v-if="me" class="pref-row leave-row">
           <span class="leave-line">
             <button type="button" class="danger" :disabled="leaving" :title="S.menu.leaveTitle" data-testid="menu-leave-workspace" @click="leave">{{ S.menu.leaveWorkspace }}</button><HelpTip :text="S.menu.leaveAbout" :about="S.menu.leaveWorkspace" />
           </span>
         </div>
-        <!-- Founded again in the owner's place (0688): anyone in it but its owner, for an owner who lost their identity. -->
-        <div v-if="(me && me.role !== 'owner') || waitingOnOwner" class="pref-row leave-row">
+        <!-- Founded again in the owner's place (0688, 0738): anyone with a copy but its owner, the owner's new identity among them. -->
+        <div v-if="(me && me.role !== 'owner') || waitingOnOwner || notIn" class="pref-row leave-row">
           <span class="leave-line">
             <button type="button" class="danger" :disabled="leaving" :title="S.menu.foundAgainTitle" data-testid="menu-found-again" @click="foundAgain">{{ S.menu.foundAgain }}</button><HelpTip :text="S.menu.foundAgainAbout" :about="S.menu.foundAgain" />
           </span>

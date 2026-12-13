@@ -19,14 +19,15 @@ export interface Founding {
 }
 
 /**
- * Why `me` may not found the workspace again; null where they may. A workspace never started (0712, step 5) is judged
- * no more, so who is in it is not known: anyone with a copy but its owner founds it again, from nothing, for those who
- * choose to follow them by their link.
+ * Why `me` may not found the workspace again; null where they may: anyone with a copy but its owner (0738), whether in
+ * it or not (the owner's new identity, who lost theirs). A workspace never started (0712, step 5) is judged no more, so
+ * who is in it is not known: founded again from nothing, for those who choose to follow them by their link.
  */
 export function mayFoundAgain(policy: Policy, me: string | null): string | null {
   if (!policy.founded) return 'This workspace has no policy yet';
-  if (policy.waiting) return !me ? 'This computer has no identity' : policy.isOwner(me) ? 'You are its owner: begin it again instead' : null;
-  if (!me || !policy.role(me)) return 'Only someone in the workspace founds it again';
+  if (!me) return 'This computer has no identity';
+  if (policy.waiting) return policy.isOwner(me) ? 'You are its owner: begin it again instead' : null;
+  // Anyone with a copy but its owner (0738): someone in it, or a new identity of the owner who lost theirs.
   if (!policy.owner) return 'This workspace has no owner to take the place of';
   if (policy.isOwner(me)) return 'You are its owner: there is nothing to found again';
   return null;

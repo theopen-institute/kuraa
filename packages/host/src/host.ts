@@ -1534,11 +1534,16 @@ export class Host {
     const peers = this.peers;
     if (!peers) throw new HttpError(409, 'Turn syncing on to found this workspace again');
     const f = await peers.founding();
-    // Those who stay told where it goes on, and whose places to give back there (0689), before this device leaves.
+    // Those who stay told where it goes on, and whose places to give back there (0689), before this device leaves: the
+    // record kept as its copy goes on, for the places. Not in it (0738: the owner's new identity), it reaches no one
+    // there, and there is nothing to leave.
     await peers.announceFounding(f);
-    await peers.leave();
-    // A moment for both to reach those this device is connected to; anyone who has them passes them on after.
-    await new Promise((r) => setTimeout(r, 1500));
+    const { policy, me } = await peers.node.policy();
+    if (me && policy.role(me)) {
+      await peers.leave();
+      // A moment for both to reach those this device is connected to; anyone who has them passes them on after.
+      await new Promise((r) => setTimeout(r, 1500));
+    }
     this.peers = null;
     this.peerRooms = null;
     await peers.close();

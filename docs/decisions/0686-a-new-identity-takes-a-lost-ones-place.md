@@ -4,6 +4,10 @@ area: people
 ---
 # 0686 · A new identity takes the place of a lost one
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0738](0738-a-lost-identity-succeeded.md).
+<!-- /made -->
+
 > Builds on [0066](0066-permissions-without-a-centre.md) (identities, the policy), [0070](0070-an-owner.md) (the owner
 > above the admins) and [0078](0078-restrictive-wins.md) (trustees and escrow removed). Beside
 > [0454](0454-one-place-holds-your-identity.md) and [0611](0611-server-held-identities.md): those keep an identity from

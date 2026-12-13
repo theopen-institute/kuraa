@@ -129,8 +129,10 @@ tablet: a document or folder renamed or moved is renamed or moved there, one del
 document you make there becomes a notebook with your typed text; if the tablet changed it too, the tablet's version
 is kept. With it off, what you change there is put back as the tablet has it. A document moved out of the folder is
 no longer part of it (its notebook stays linked on its own). The folder's row says where it is linked, with **Unlink**, which leaves its documents as the workspace's own copies;
-only your Kuraa keeps it in step ([decision 0465](../decisions/0465-a-tablets-folder-linked-whole.md)). Changing the tablet from Kuraa (writing on its pages, making
-folders, moving things to its trash, changing a linked folder) is off until you switch it on in Devices' panel, on its page in Settings › Components. In a browser signed in to a server, you pair it in
+only your Kuraa keeps it in step ([decision 0465](../decisions/0465-a-tablets-folder-linked-whole.md)). PDFs and EPUBs dragged from your
+computer onto a folder of the tablet there, or onto its name for the top, are added in that folder, named by their files
+([decision 0720](../decisions/0720-files-dropped-on-a-tablets-folder.md)). Changing the tablet from Kuraa (writing on its pages, making
+folders, adding files, moving things to its trash, changing a linked folder) is off until you switch it on in Devices' panel, on its page in Settings › Components. In a browser signed in to a server, you pair it in
 your server device there, the pairing kept on the server, which can read it (a server's operator can turn this
 off: `--no-device-credentials`; [decision 0385](../decisions/0385-a-seat-keeps-its-persons-devices.md), [0427](../decisions/0427-run-kits-kinds-become-brokers-points.md)). Paste or drop an image to keep it with the document, in its own folder (`report.md.files/`,
 not shown in the file list, renamed, moved and deleted with it, references following): a dialog shows
@@ -366,7 +368,12 @@ fetched on its own). **ElevenLabs**' and **Speechify**'s voices read with your o
 Settings › Components; what is read is sent to the service, so the player asks
 first, for each workspace, saying what the service says it does with it. Kokoro and Cloud voices are your features,
 switched for you in Settings › Components: read aloud gathers their voices
-([0427](../decisions/0427-run-kits-kinds-become-brokers-points.md)).
+([0427](../decisions/0427-run-kits-kinds-become-brokers-points.md)). The player lists only some of them: those in your
+languages (your browser's, those you chose a voice for, and the document's), and of each provider's voices of a
+language only the enhanced and premium ones, where it has any. **Voices in the list**, on Read aloud's page in
+Settings › Components, turns either rule off and ticks or unticks each voice, for you or for this device alone; a voice
+not listed is never chosen for you, and **More voices…** at the foot of the player's list shows them all
+([0721](../decisions/0721-the-voices-in-the-list.md)).
 A PDF is read from a passage you select in it (**Read
 Aloud** beside the selection; a click on a word there moves the reading), less its running heads, page numbers, footnotes, captions, equations, references and
 numeric citations ([0254](../decisions/0254-read-aloud-and-voices.md)). An EPUB is read the same way, from a

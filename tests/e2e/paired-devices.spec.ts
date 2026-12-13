@@ -44,6 +44,8 @@ const DRAWN = new Map<string, string>();
 /** Folders made on the tablet from the Devices view, and what was moved to its trash (0390). */
 const MADE: { id: string; name: string; parent: string }[] = [];
 const BINNED = new Set<string>();
+/** Files of the computer dropped on the tablet's folders (0720), with what they were told to be. */
+const ADDED: { id: string; name: string; parent: string; format: string; bytes: number }[] = [];
 let remarkableCloud: TestCloud;
 let remarkableOpened: DeviceConnection;
 const INK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 20" width="40" height="20"><path d="M2 10L38 10" fill="none" stroke="#000000" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -125,6 +127,7 @@ function openTablet(ctx: { pdfText(pdf: Uint8Array): Promise<PdfPage[]> }): Devi
             { id: 'drawn-nb', name: 'Notebook 3', parent: 'books', folder: false, modified: null },
             { id: 'drawn-pdf', name: 'A field note, marked', parent: 'books', folder: false, modified: null },
             ...MADE.map((f) => ({ ...f, folder: true, modified: null })),
+            ...ADDED.map((f) => ({ id: f.id, name: f.name, parent: f.parent, folder: false, modified: null })),
           ].filter((e) => !BINNED.has(e.id) && !BINNED.has(e.parent)) };
         },
         async makeFolder(name: string, parent: string) {
@@ -135,6 +138,11 @@ function openTablet(ctx: { pdfText(pdf: Uint8Array): Promise<PdfPage[]> }): Devi
         async trash(ids: string[]) {
           for (const id of ids) BINNED.add(id);
           return { trashed: ids.length };
+        },
+        async add(name: string, file: Uint8Array, format: 'pdf' | 'epub', parent: string) {
+          const added = { id: `added-${ADDED.length}`, name, parent, format, bytes: file.length };
+          ADDED.push(added);
+          return { id: added.id, name, parent, folder: false, modified: null };
         },
         // What each document is (0465: a folder linked whole).
         async formats(ids: string[]) {
@@ -828,7 +836,7 @@ test('folders made and things moved to the trash from the Devices view (0390): o
     await openComponents(page);
     await page.getByTestId('open-component-devices').click();
     const sub = page.getByTestId('feature-you-devices');
-    await expect(sub.getByTestId('devices-writes-about')).toContainText('make folders and move things to its trash');
+    await expect(sub.getByTestId('devices-writes-about')).toContainText('make folders, add files and move things to its trash');
     await sub.getByTestId('devices-writes').check();
     await expect(sub.getByTestId('devices-writes')).toBeChecked();
     await page.keyboard.press('Escape');
@@ -869,6 +877,57 @@ test('folders made and things moved to the trash from the Devices view (0390): o
     await writes(false);
     for (const id of [...BINNED]) BINNED.delete(id);
     MADE.splice(0);
+  }
+});
+
+/** Files of the computer dropped on `on`, as a drag from the desktop gives them. */
+async function dropFiles(on: Locator, files: { name: string; text: string }[]) {
+  await on.evaluate((el, files) => {
+    const data = new DataTransfer();
+    for (const f of files) data.items.add(new File([f.text], f.name));
+    const fire = (type: string) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, composed: true, dataTransfer: data }));
+    fire('dragenter');
+    fire('dragover');
+    fire('drop');
+  }, files);
+}
+
+test('PDFs dropped on a tablet’s folder in the Devices view added there (0720): only once switched on, told by their bytes, the rest said', async ({ page }) => {
+  page.on('pageerror', (e) => console.error(`page error: ${e.message}`));
+  const writes = (on: boolean) => fetch(`${host.url}/api/features/devices/paired/writes`, { method: 'POST', headers: { authorization: `Bearer ${host.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ device: 'tablet', on }) });
+  expect((await writes(false)).ok).toBe(true);
+  const pdf = { name: 'Reading list.pdf', text: '%PDF-1.4\n%%EOF\n' };
+  try {
+    await page.goto(`${host.url}/?token=${host.token}&name=Ana%20Lima&email=ana%40example.org`);
+    await expect(page.getByTestId('file:paper.md')).toBeVisible();
+    await showView(page, 'devices:devices');
+    const tablet = page.getByTestId('devices-view').getByTestId('device:tablet');
+    const books = tablet.getByTestId('devices-library').getByTestId('devices-entry:Books');
+    await expect(books).toBeVisible();
+
+    // Off: nothing added, and where to switch it on said.
+    await dropFiles(books, [pdf]);
+    await expect(page.getByTestId('notice')).toContainText('add files');
+    expect(ADDED).toEqual([]);
+
+    // On: a PDF added in Books, named without its extension, Books opened to show it; a text file not sent, said; a
+    // file named a PDF that is not one refused by the host, in words.
+    expect((await writes(true)).ok).toBe(true);
+    await page.getByTestId('devices-refresh').first().click();
+    await expect(books).toHaveAttribute('title', 'Drop PDFs or EPUBs here to add them to Books');
+    await dropFiles(books, [pdf, { name: 'notes.txt', text: 'hello' }, { name: 'fake.pdf', text: '<html>' }]);
+    const notice = page.getByTestId('notice');
+    await expect(notice).toContainText('Added it to Books. Not added, as your Tablet takes only PDFs and EPUBs: notes.txt.');
+    await expect(notice).toContainText('“fake.pdf” is not a PDF, which is what your Tablet takes.');
+    await expect(tablet.getByTestId('devices-library').getByTestId('devices-entry:Reading list')).toBeVisible();
+    expect(ADDED).toEqual([{ id: 'added-0', name: 'Reading list', parent: 'books', format: 'pdf', bytes: pdf.text.length }]);
+
+    // On the device's name: at its top.
+    await dropFiles(tablet.getByTestId('devices-head'), [{ name: 'Top.PDF', text: pdf.text }]);
+    await expect.poll(() => ADDED.at(-1)).toMatchObject({ name: 'Top', parent: '' });
+  } finally {
+    await writes(false);
+    ADDED.splice(0);
   }
 });
 

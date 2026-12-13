@@ -27,6 +27,8 @@
 //                   has not allowed changing the device from Kuraa
 //   POST library/trash  { device, ids }: folders and documents moved to its trash, never deleted for good (0390): how
 //                   many; refused as library/folder is
+//   POST library/file   ?device=&parent=&name=, the file's bytes: a PDF or an EPUB of the computer added in a folder
+//                   of it (0720), told by its bytes: it, as listed; refused as library/folder is
 //   GET  document   ?device=&id=: one document of its library, read now to show, as bytes: a PDF or an EPUB as it is
 //                   there, a notebook's pages as JSON (`application/json`)
 //   GET  pages      ?device=&id=: one document of its library, its pages as the device draws them (0252, step 2):
@@ -43,7 +45,8 @@ import { join } from 'node:path';
 import { routeError, type RouteAnswer, type RouteDef } from '@kuraa-writer/feature-kit';
 import { companionFolder, contribute, defineHost, OUTSIDE_LINKS, RENDERED_SERVICE, type RenderedService, type RouteCall } from '@kuraa-writer/host-kit';
 import { DEVICE_CONNECTIONS, type DeviceConnections, type PageEdit } from './contract.js';
-import { CAPTURES, DOCUMENT, EDIT, FOLDER_LINK, FOLDER_LINKS, FOLDER_UNLINK, LIBRARY, LIBRARY_FOLDER, LIBRARY_TRASH, LINK, MARKS, OVERVIEW, PAGES, SEND, TAKE } from './routes.js';
+import { CAPTURES, DOCUMENT, EDIT, FOLDER_LINK, FOLDER_LINKS, FOLDER_UNLINK, LIBRARY, LIBRARY_FILE, LIBRARY_FOLDER, LIBRARY_TRASH, LINK, MARKS, OVERVIEW, PAGES, SEND, TAKE } from './routes.js';
+import { addedName, fileFormat } from './added-file.js';
 import { served as servedAs } from './served.js';
 import { SentMarks } from './marks.js';
 import { devicesPart } from './person-part.js';
@@ -267,7 +270,7 @@ export const devicesFeature = defineHost({
           for (const key of (await books.linksByNotebook()).keys()) if (key.startsWith(`${query.device}:`)) linked.push(key.slice(query.device.length + 1));
           // Its folders linked whole here (0465), and where, so that the view says so beside each.
           const folders = (await linkedFolders.views()).filter((l) => l.device.id === query.device).map((l) => ({ id: l.folder, path: l.path }));
-          return { ...listed, changes: !!(library.makeFolder && library.trash), linked, folders };
+          return { ...listed, changes: !!(library.makeFolder && library.trash), linked, folders, adds: !!library.add };
         }),
 
         served(FOLDER_LINKS, async () => ({ links: await linkedFolders.views() })),
@@ -298,6 +301,17 @@ export const devicesFeature = defineHost({
           const { device, c } = await connected(s, body.device);
           if (!c.library?.trash) throw routeError('forbidden', offWords(device.label));
           return c.library.trash(body.ids);
+        }),
+
+        // A file of the computer dropped on a folder of the device (0720): a PDF or an EPUB, told by its bytes, as the
+        // device takes them; as library/folder is allowed.
+        served(LIBRARY_FILE, async ({ query, body }, s) => {
+          const { device, c } = await connected(s, query.device);
+          if (!c.library?.add) throw routeError('forbidden', c.library?.makeFolder ? `Files cannot be added to your ${device.label} from Kuraa.` : offWords(device.label));
+          const format = fileFormat(body, query.name);
+          const takes = c.send?.formats ?? ['pdf', 'epub'];
+          if (!format || !takes.includes(format)) throw routeError('unprocessable', `“${query.name}” is not ${takes.length > 1 ? 'a PDF or an EPUB' : `a ${takes[0]?.toUpperCase() ?? 'PDF'}`}, which is what your ${device.label} takes.`);
+          return c.library.add(addedName(query.name), body, format, query.parent);
         }),
 
         // One document of its library, read now, to show: as the workspace's own files are given (its type, nothing in

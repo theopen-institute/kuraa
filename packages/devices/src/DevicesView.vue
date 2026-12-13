@@ -5,8 +5,9 @@
 // the workspace). Looked at again when the device syncs, when a pairing
 // changes, and when asked. While the person allows changing the device from
 // Kuraa (0390), a folder can be made at its top or in any folder, and a folder or
-// a document moved to its trash, asked first, never deleted for good. The
-// person's (0429): the filter, the folders open and how far down are kept for
+// a document moved to its trash, asked first, never deleted for good; and PDFs
+// and EPUBs of the computer dropped on a folder, or on the device's name for its
+// top, are added there (0720). The person's (0429): the filter, the folders open and how far down are kept for
 // them, whichever workspace is open, and the view drawn again on a switch starts
 // as it was (viewMemory.ts) while it looks again.
 import { computed, nextTick, onBeforeUnmount, ref, shallowRef, useTemplateRef, watch } from 'vue';
@@ -14,7 +15,7 @@ import { openIn, type PageContext } from '@kuraa-writer/page-kit';
 import { S } from './strings.js';
 import type { DeviceLibraryEntry, DeviceOverview, DeviceService, PdfLinkService } from './contract.js';
 import { DEVICE_SERVICE, PDF_LINKS_SERVICE } from './contract.js';
-import { PAIRED } from './routes.js';
+import { MOST_FILE_BYTES, PAIRED } from './routes.js';
 import { keepView, keptView, lastShown, type ListedLibrary } from './viewMemory.js';
 
 const props = defineProps<{ ctx: PageContext }>();
@@ -282,6 +283,74 @@ async function toTrash(d: DeviceOverview, e: DeviceLibraryEntry) {
   }
 }
 
+// Files of the computer dropped on a folder, or on the device's name for its top (0720): PDFs and EPUBs added there,
+// one after another, while changing the device from here is on. What it would not take is said, never sent.
+
+/** Where files dragged over would go, by device and folder (`''` its top), shown there. */
+const dropAt = ref<string | null>(null);
+/** What is being added, by device. */
+const adding = ref(new Map<string, string>());
+/** Whether a drag carries files of the computer. */
+const carriesFiles = (e: DragEvent) => !!e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+/** A PDF or an EPUB, by its name or type (the host tells it by its bytes). */
+const takes = (f: File) => /\.(pdf|epub)$/i.test(f.name) || f.type === 'application/pdf' || f.type === 'application/epub+zip';
+
+function dragOver(d: DeviceOverview, folder: string, e: DragEvent) {
+  if (!carriesFiles(e) || !libraries.value.get(d.id)) return;
+  e.preventDefault();
+  e.dataTransfer!.dropEffect = busy.value.has(d.id) ? 'none' : 'copy';
+  dropAt.value = `${d.id}:${folder}`;
+}
+function dragLeave(e: DragEvent) {
+  const to = e.relatedTarget;
+  if (to instanceof Node && (e.currentTarget as Node).contains(to)) return;
+  dropAt.value = null;
+}
+
+async function dropFiles(d: DeviceOverview, folder: DeviceLibraryEntry | null, e: DragEvent) {
+  if (!carriesFiles(e)) return;
+  e.preventDefault();
+  dropAt.value = null;
+  const l = libraries.value.get(d.id);
+  const files = [...(e.dataTransfer?.files ?? [])];
+  if (!devices?.addFile || !l || !files.length || busy.value.has(d.id)) return;
+  if (!l.adds) {
+    props.ctx.notify(l.changes ? S.addsNot(d.label) : S.changesOff(d.label), 'warn');
+    return;
+  }
+  // What would not be taken, and what failed, said in one notice with what was added (one is shown at a time).
+  const problems: string[] = [];
+  const notTaken = files.filter((f) => !takes(f)).map((f) => f.name);
+  const tooLarge = files.filter((f) => takes(f) && f.size > MOST_FILE_BYTES).map((f) => f.name);
+  if (notTaken.length) problems.push(S.notTaken(notTaken, d.label));
+  if (tooLarge.length) problems.push(S.tooLarge(tooLarge, `${MOST_FILE_BYTES / 1024 / 1024} MB`));
+  const sending = files.filter((f) => takes(f) && f.size <= MOST_FILE_BYTES);
+  const where = folder ? folder.name : S.top(d.label);
+  setBusy(d.id, true);
+  let added = 0;
+  try {
+    for (const [i, f] of sending.entries()) {
+      adding.value = new Map(adding.value).set(d.id, S.adding(f.name, i + 1, sending.length));
+      try {
+        await devices.addFile(d.id, folder?.id ?? '', f.name, f);
+        added++;
+      } catch (err) {
+        problems.push(err instanceof Error ? err.message : String(err));
+      }
+    }
+    if (added || problems.length) props.ctx.notify([...(added ? [S.added(added, where)] : []), ...problems].join(' '), problems.length ? 'warn' : 'info');
+    if (added) {
+      if (folder) expanded.value = new Set(expanded.value).add(`${d.id}:${folder.id}`);
+      await loadLibrary(d.id);
+    }
+  } finally {
+    const next = new Map(adding.value);
+    next.delete(d.id);
+    adding.value = next;
+    setBusy(d.id, false);
+  }
+}
+
 function goPair() {
   // Devices' own panel (0427 §4): each device there, with a link to its provider's row, where it is paired.
   props.ctx.window.openSettings({ section: 'components', kind: 'features', id: 'devices' });
@@ -306,7 +375,7 @@ const pairNote = computed(() => {
         <template v-else>{{ pairNote.text }}</template>
       </p>
       <section v-for="d in paired" :key="d.id" class="devices-device" :data-testid="`device:${d.id}`">
-        <div class="devices-head">
+        <div class="devices-head" :class="{ 'devices-drop': dropAt === `${d.id}:` }" :title="libraries.get(d.id)?.adds ? S.dropTitle(S.top(d.label)) : undefined" data-testid="devices-head" @dragover="dragOver(d, '', $event)" @dragleave="dragLeave" @drop="dropFiles(d, null, $event)">
           <div class="devices-name">
             <strong>{{ d.label }}</strong>
             <span class="devices-muted" data-testid="devices-account">{{ S.account(d.account!) }}</span>
@@ -316,6 +385,7 @@ const pairNote = computed(() => {
           <button type="button" class="devices-refresh" :disabled="looking" :title="S.refresh" :aria-label="S.refresh" data-testid="devices-refresh" @click="look(true)">{{ looking ? '…' : '↻' }}</button>
         </div>
         <p v-for="p in problemsOf(d)" :key="p" class="devices-note warn" role="alert">{{ p }}</p>
+        <p v-if="adding.get(d.id)" class="devices-note" role="status" data-testid="devices-adding">{{ adding.get(d.id) }}</p>
         <!-- The whole library linked (0465): where, and Unlink. -->
         <p v-if="linkedAt(d.id, '')" class="devices-note" data-testid="devices-linked-all">
           <span :title="S.linkedAtTitle(linkedAt(d.id, '')!, d.label)">{{ S.linkedAt(linkedAt(d.id, '')!) }}</span>
@@ -329,7 +399,12 @@ const pairNote = computed(() => {
           <p v-else-if="!libraries.get(d.id)" class="devices-note">{{ S.loading }}</p>
           <template v-else>
             <ul class="devices-tree" role="tree" :aria-label="`${d.label}: ${S.library}`" data-testid="devices-library">
-              <li v-for="r in rowsOf(d.id)" :key="r.e.id" role="treeitem" class="devices-tree-item" :aria-expanded="r.more ? expanded.has(`${d.id}:${r.e.id}`) : undefined" :data-testid="`devices-entry:${r.e.name}`">
+              <li
+                v-for="r in rowsOf(d.id)" :key="r.e.id" role="treeitem" class="devices-tree-item" :class="{ 'devices-drop': r.e.folder && dropAt === `${d.id}:${r.e.id}` }"
+                :aria-expanded="r.more ? expanded.has(`${d.id}:${r.e.id}`) : undefined" :data-testid="`devices-entry:${r.e.name}`"
+                :title="r.e.folder && libraries.get(d.id)?.adds ? S.dropTitle(r.e.name) : undefined"
+                @dragover="r.e.folder && dragOver(d, r.e.id, $event)" @dragleave="r.e.folder && dragLeave($event)" @drop="r.e.folder && dropFiles(d, r.e, $event)"
+              >
                 <button v-if="r.e.folder" type="button" class="devices-tree-row" :style="{ paddingLeft: `${4 + r.depth * 12}px` }" :disabled="!r.more" @click="toggle(d.id, r.e.id)">
                   <span class="devices-caret" :class="{ 'devices-open': expanded.has(`${d.id}:${r.e.id}`), 'devices-none': !r.more }" aria-hidden="true">›</span>
                   <span class="devices-row-name">{{ r.e.name }}</span>

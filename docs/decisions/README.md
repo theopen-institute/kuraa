@@ -43,8 +43,8 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 
 - [Writing in the editor](#writing-in-the-editor): 60 records, 1 replaced
 - [Formats and files](#formats-and-files): 38 records
-- [Reading and research](#reading-and-research): 53 records
-- [The window](#the-window): 161 records, 3 replaced
+- [Reading and research](#reading-and-research): 55 records
+- [The window](#the-window): 162 records, 3 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17 records, 2 replaced
 - [Running code](#running-code): 15 records
 - [Sync, history and backups](#sync-history-and-backups): 84 records, 1 replaced
@@ -196,12 +196,12 @@ Khaani. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0239](0239-an-items-notes-as-rows.md) | An item's notes as rows, and a new note started from its page | done; changed by [0573](0573-no-link-to-a-zotero-note-in-the-document-menu.md) |
 | [0251](0251-a-tablets-marks-written-to-zotero.md) | A tablet's marks on a Zotero PDF, written to Zotero as its own annotations | done |
 | [0252](0252-a-tablets-pages-written-from-kuraa.md) | A reMarkable's pages written from Kuraa: ink, highlights and a notebook's text | done; changed by [0277](0277-rmapi-js-15-on-its-rust-core.md), [0390](0390-folders-and-trash-on-a-tablet.md), [0392](0392-typing-on-a-notebooks-page.md), [0519](0519-a-notebooks-document-read-by-a-markdown-reader.md) |
-| [0254](0254-read-aloud-and-voices.md) | Read aloud, and voices as a kind of component | in progress; changed by [0271](0271-onnx-runtime-fetched-with-kokoro.md) |
+| [0254](0254-read-aloud-and-voices.md) | Read aloud, and voices as a kind of component | in progress; changed by [0271](0271-onnx-runtime-fetched-with-kokoro.md), [0721](0721-the-voices-in-the-list.md) |
 | [0271](0271-onnx-runtime-fetched-with-kokoro.md) | ONNX Runtime fetched with Kokoro; tests not the shell | done |
 | [0277](0277-rmapi-js-15-on-its-rust-core.md) | rmapi-js 15: the reMarkable component on the library's new core | done |
 | [0287](0287-easing-off-when-remarkable-asks.md) | Easing off when reMarkable asks | done |
 | [0299](0299-comments-and-coding-on-one-base.md) | Comments and coding: two components on one annotations base | in progress |
-| [0390](0390-folders-and-trash-on-a-tablet.md) | Folders made and things moved to the trash on a tablet, from Kuraa | done |
+| [0390](0390-folders-and-trash-on-a-tablet.md) | Folders made and things moved to the trash on a tablet, from Kuraa | done; changed by [0720](0720-files-dropped-on-a-tablets-folder.md) |
 | [0392](0392-typing-on-a-notebooks-page.md) | Typing on a notebook's page in the Devices view | done |
 | [0429](0429-yours-beside-the-workspaces.md) | Yours beside the workspaces: the Library and Devices are the person's places | in progress; changed by [0605](0605-into-keeps-what-you-read.md) |
 | [0465](0465-a-tablets-folder-linked-whole.md) | A tablet's folder linked whole, or the whole tablet | in progress |
@@ -232,6 +232,8 @@ Khaani. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0692](0692-the-cursor-and-the-reading-apart.md) | The cursor and the reading apart | done |
 | [0693](0693-books-and-office-documents-read-aloud.md) | Books and Office documents read aloud | done |
 | [0695](0695-reading-on-in-the-background.md) | Reading on in the background | done |
+| [0720](0720-files-dropped-on-a-tablets-folder.md) | PDFs and EPUBs dropped on a tablet's folder in the Devices view | done |
+| [0721](0721-the-voices-in-the-list.md) | The voices in the list | done |
 
 ## The window
 
@@ -401,6 +403,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0706](0706-the-sidebars-button-beside-the-windows.md) | The sidebar's button beside the window's | done |
 | [0714](0714-a-testers-second-round.md) | A tester's second round | done |
 | [0717](0717-the-phones-bar-keyboard-and-page.md) | The phone's bar, its keyboard, and its page on coming back | done |
+| [0722](0722-settings-in-parts-under-headings.md) | Settings in parts, each under a heading | done |
 
 ## Rendering, export and publishing
 
@@ -704,10 +707,10 @@ gives them workspaces and sets their components. What is true now: [Servers](../
 | [0583](0583-a-browser-opens-your-workspaces-itself.md) | A browser on a server opens your workspaces itself | replaced by [0702](0702-one-holder-and-devices.md) |
 | [0587](0587-a-credential-copied-to-a-seat-from-your-computers.md) | A credential copied to a seat from your computers | replaced by [0702](0702-one-holder-and-devices.md) |
 | [0633](0633-the-servers-own-code-out-of-the-hub.md) | The server's own code out of the hub, and the command line out of the host | done |
-| [0638](0638-a-servers-settings-from-the-app.md) | A server's settings from the app: shown to its owner and admins, changed by its owner, the command line winning | done |
+| [0638](0638-a-servers-settings-from-the-app.md) | A server's settings from the app: shown to its owner and admins, changed by its owner, the command line winning | done; changed by [0722](0722-settings-in-parts-under-headings.md) |
 | [0642](0642-people-added-by-a-servers-owner.md) | People added by a server's owner, and mail whose links open Kuraa filled in | done; changed by [0643](0643-passkeys-not-passwords.md) |
 | [0645](0645-a-servers-name-follows-the-server.md) | A paired server's name follows the server | done |
-| [0647](0647-your-servers-as-people-are-listed.md) | Your servers listed as a workspace's people are, each opening a view of its own | done |
+| [0647](0647-your-servers-as-people-are-listed.md) | Your servers listed as a workspace's people are, each opening a view of its own | done; changed by [0722](0722-settings-in-parts-under-headings.md) |
 | [0649](0649-a-seat-keeps-your-workspaces-listed.md) | A seat keeps your workspaces listed | done |
 | [0661](0661-what-a-seat-writes-said-by-your-computers.md) | What a seat writes, said by your computers | done; changed by [0673](0673-every-setting-said-by-you.md) |
 | [0697](0697-a-server-keeps-its-accounts-workspaces.md) | A server keeps the workspaces of the people whose identities it keeps | done |
@@ -922,7 +925,7 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0225](0225-what-an-audit-of-the-core-found.md) | What an audit of the core found, and what changed first | in progress |
 | [0248](0248-libgit2-the-core-git-beside-it-on-servers.md) | libgit2 the host's git everywhere; the git program beside it on servers | decided |
 | [0249](0249-what-the-audit-leaves-open.md) | What the audit of the core leaves open | in progress |
-| [0254](0254-read-aloud-and-voices.md) | Read aloud, and voices as a kind of component | in progress; changed by [0271](0271-onnx-runtime-fetched-with-kokoro.md) |
+| [0254](0254-read-aloud-and-voices.md) | Read aloud, and voices as a kind of component | in progress; changed by [0271](0271-onnx-runtime-fetched-with-kokoro.md), [0721](0721-the-voices-in-the-list.md) |
 | [0268](0268-pages-published-from-a-server.md) | Pages published from a server, for anyone with the link | in progress |
 | [0269](0269-languages-as-components.md) | Languages as components | in progress |
 | [0274](0274-typography-for-writing.md) | Typography for writing | in progress; changed by [0302](0302-light-or-dark-chosen-fonts-the-themes.md), [0420](0420-lines-broken-simply.md), [0450](0450-no-hyphenation-on-screen.md), [0558](0558-a-page-for-writing.md) |

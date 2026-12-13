@@ -25,7 +25,7 @@ import { bootstrapNode, useDht } from './dht.js';
 import { readEvent, resolve, vouchCounts, type KeyEvent } from './kel.js';
 import { verifyHex } from './keyKinds.js';
 import { IdentityKeyNeeded, type Vouched } from './person.js';
-import { vouchMessage } from './records.js';
+import { vouchProofMessage } from './records.js';
 import { SECRET } from './serverLine.js';
 import * as z from 'zod';
 import { hexKey, isHexKey, isSignature, parsed } from './shapes.js';
@@ -66,10 +66,14 @@ export interface AsDevice {
   personKey: string;
   /** The name the vouch was signed with. */
   name: string;
-  /** The identity's signature over vouchMessage(key, id, name, false, box). */
+  /** The identity's signature over vouchProofMessage: its statement, where numbered (0713), else vouchMessage(key, id, name, false, box). */
   vouch: string;
   /** The device's box key, where the vouch names one (0702: its statement as a device). */
   box?: string;
+  /** The statement's number (0713), and what it says the key is, where said: in what the identity signed. */
+  n?: number;
+  keyName?: string;
+  server?: string;
 }
 
 /** An identity, as a computer of its person holds it: enough to sign for a request (its secret half null where not here: 0454). */
@@ -98,7 +102,7 @@ export interface ServerPerson {
 }
 
 /** A server's setting its owner may change from the app (0638). */
-export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'accountsByInvitation' | 'accountsKeepWorkspaces' | 'accountsEmailPasskeys' | 'mailFrom' | 'smtp' | 'seatBackups' | 'seatCredentials' | 'keepRemovedDays' | 'autoUpdate';
+export type ServerSettingKey = 'name' | 'accounts' | 'accountDomains' | 'accountsByInvitation' | 'accountsKeepWorkspaces' | 'accountsEmailPasskeys' | 'mailFrom' | 'smtp' | 'deviceBackups' | 'deviceCredentials' | 'keepRemovedDays' | 'autoUpdate';
 
 /** A server's SMTP server as the app is shown it (0638): where it goes and as whom, its password only said as set. */
 export interface ServerSmtpShown {
@@ -129,13 +133,13 @@ export interface ServerSettingsShown {
   accountsRecovery?: boolean;
   mailFrom: string | null;
   smtp: ServerSmtpShown | null;
-  seatBackups: boolean;
-  seatCredentials: boolean;
+  deviceBackups: boolean;
+  deviceCredentials: boolean;
   keepRemovedDays: number;
   autoUpdate: boolean;
   /** Given on its command line, which wins: not changed from the app. */
   fixed: ServerSettingKey[];
-  /** It has a web side, where accounts and seats are of use. */
+  /** It has a web side, where accounts and server devices are of use. */
   web: boolean;
   /** It runs a release, which may update itself. */
   released: boolean;
@@ -156,8 +160,8 @@ export interface ServerSettingsChange {
   accountsEmailPasskeys?: boolean;
   mailFrom?: string | null;
   smtp?: { host: string; port: number; user: string; password?: string; secure?: boolean } | null;
-  seatBackups?: boolean;
-  seatCredentials?: boolean;
+  deviceBackups?: boolean;
+  deviceCredentials?: boolean;
   keepRemovedDays?: number;
   autoUpdate?: boolean;
 }
@@ -325,7 +329,10 @@ export function identityProof(hash: Buffer, who: IdentitySigner): AsIdentity {
     name: who.name,
     events: who.events,
     proof: crypto.sign(deviceProofMessage(hash, who.name), d.secretKey).toString('hex'),
-    device: { key, personKey: d.vouched.personKey, name: d.vouched.name, vouch: d.vouched.proof, ...(d.vouched.box !== undefined ? { box: d.vouched.box } : {}) },
+    device: {
+      key, personKey: d.vouched.personKey, name: d.vouched.name, vouch: d.vouched.proof, ...(d.vouched.box !== undefined ? { box: d.vouched.box } : {}),
+      ...(d.vouched.n !== undefined ? { n: d.vouched.n, ...(d.vouched.keyName !== undefined ? { keyName: d.vouched.keyName } : {}), ...(d.vouched.server !== undefined ? { server: d.vouched.server } : {}) } : {}),
+    },
   };
 }
 
@@ -346,8 +353,16 @@ export function checkIdentity(v: unknown, hash: Buffer | null): CheckedIdentity 
     // still keeps it.
     const d = x.device as Partial<AsDevice> | null;
     if (!d || !isHexKey(d.key) || typeof d.personKey !== 'string' || typeof d.name !== 'string' || d.name.length > 200 || !isSignature(d.vouch) || (d.box !== undefined && !isHexKey(d.box))) return null;
+    if (d.n !== undefined && (!Number.isSafeInteger(d.n) || d.n < 1 || d.box === undefined || (d.keyName !== undefined && (typeof d.keyName !== 'string' || d.keyName.length > 200)) || (d.server !== undefined && !isHexKey(d.server)))) return null;
     if (!verifyHex(d.key, deviceProofMessage(hash, x.name), x.proof)) return null;
-    if (!verifyHex(d.personKey, vouchMessage(d.key, state.id, d.name, false, d.box), d.vouch)) return null;
+    const stated = d.n !== undefined ? { n: d.n, ...(d.keyName !== undefined ? { keyName: d.keyName } : {}), ...(d.server !== undefined ? { server: d.server } : {}) } : {};
+    let signed = false;
+    try {
+      signed = verifyHex(d.personKey, vouchProofMessage(d.key, { person: state.id, name: d.name, ...(d.box !== undefined ? { box: d.box } : {}), ...stated }), d.vouch);
+    } catch {
+      // A field holding a NUL: never signed.
+    }
+    if (!signed) return null;
     if (!vouchCounts(state, d.personKey, d.key)) return null;
     return { id: state.id, name: x.name.trim(), events: state.events, key: d.key, device: { personKey: d.personKey } };
   }
@@ -410,7 +425,7 @@ const request = z.discriminatedUnion('t', [
     limits: z.object({ workspaces: z.number().int().min(0).nullable(), bytes: z.number().int().min(0).nullable() }),
     as,
   }),
-  // 0702: the vouch and the settings' store are the server's to check (seats.ts there), as an approval's were.
+  // 0702: the vouch and the settings' store are the server's to check (serverDevices.ts there), as an approval's were.
   z.object({ t: z.literal('device-key'), as }),
   z.object({ t: z.literal('device'), vouched: z.unknown(), you: z.unknown().optional(), as }),
 ]);

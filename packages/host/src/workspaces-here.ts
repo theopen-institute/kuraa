@@ -5,7 +5,7 @@
 // files through its own host's checks (paths resolved within it, never through a link; what this device's person may
 // change there), each as the part's manifest says it may (`workspaces.read`, `workspaces.edit`).
 //
-// Only a hub that is its person's own makes one (never a server's, whose workspaces are other people's; never a seat's).
+// Only a hub that is its person's own makes one (never a server's, whose workspaces are other people's; never a server device's).
 import type { WorkspaceDocument, WorkspaceHere, WorkspacesChange, WorkspacesService } from '@kuraa-writer/host-kit';
 import { shownTypeFor } from '@kuraa-writer/kernel';
 import { readWorkspaceFile } from '@kuraa-writer/run-kit/node';

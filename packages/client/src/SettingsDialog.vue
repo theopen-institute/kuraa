@@ -42,7 +42,7 @@ const askDevice = computed(() => welcome.value && props.shell.managesHost && !pr
 
 /**
  * You on this computer, through the host (0047), where the welcome can sign you in from another device (0386): a
- * host already known, whose person is the page's; not a seat signed in from a browser, whose identity is the server's
+ * host already known, whose person is the page's; not a server device signed in from a browser, whose identity is the server's
  * business (0170).
  */
 const person = shallowRef<PersonShell | null>(null);

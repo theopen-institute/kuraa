@@ -52,7 +52,7 @@ were let in by (`kuraa-grant`, `kuraa-grant/2`). Nor are attestations (`attest`)
    `policyHeads`, falls last and cuts nothing. One whose parents are not all before it waits until right
    after the last of them, the same on every device; one whose parents never come is left out. Under
    rules 14 ([0174](decisions/0174-keys-a-server-holds-change-no-one.md)), a key **held by a server** (a
-   seat's: marked so in a vouch its identity and the key signed, or in the key's own `held` record)
+   server device's: marked so in a vouch its identity and the key signed, or in the key's own `held` record)
    changes nothing about the workspace after its mark in the order: a `grant`, `revoke`, `unlink`,
    `owner`, `rule`, `perm`, `space` or `drop` it signs, or a `join` by a link whose grant it signed. A
    key marked only in a vouch, with no `held` of its own, changes nothing at all.

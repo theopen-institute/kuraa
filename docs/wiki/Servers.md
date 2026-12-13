@@ -133,7 +133,7 @@ to its owner and its admins:
 
 - **Its settings**, which its owner changes: its **name** (in pairing words, on its sign-in page and in the app, on
   its row once it restarts with it; by default its domain or the computer's name), how many **days** it keeps a workspace it was taken out of (7), whether it
-  **updates itself**, what **seats** may keep (people's personal backups, their credentials), and **accounts** with
+  **updates itself**, what **server devices** may keep (people's personal backups, their credentials), and **accounts** with
   their mail: on or off, the addresses allowed, whether their people's workspaces are kept there too, the address mail is sent from, and the mail server (host, port, user,
   password, TLS from the start). **Send a test mail** tries the mail server saved. Any mail server that takes SMTP will
   do, such as Mailgun's, SendGrid's, Postmark's or Amazon SES's.
@@ -150,8 +150,8 @@ copying, and the service starts it again; the panel says it is restarting until 
 settings are in effect); started by hand, restart it where it runs. Changing settings and letting a workspace go need
 the device keeping your identity, as making admins does; seeing them, the test mail and restarting do not.
 
-**The command line wins.** A setting given by a flag (`--name`, `--keep-removed-days`, `--no-seat-backups`,
-`--no-seat-credentials`, or `--accounts` with its `--smtp`, `--mail-from`, `--account-domains`, `--accounts-by-invitation`, `--accounts-keep-workspaces` and `--accounts-email-passkeys`) is shown as set
+**The command line wins.** A setting given by a flag (`--name`, `--keep-removed-days`, `--no-device-backups`,
+`--no-device-credentials`, or `--accounts` with its `--smtp`, `--mail-from`, `--account-domains`, `--accounts-by-invitation`, `--accounts-keep-workspaces` and `--accounts-email-passkeys`) is shown as set
 there and not changed from the app. Updating itself is the other way about: it is offered in the app only where its
 service was installed with `--auto-update`, and the app can turn it off there (and on again). Its ports, addresses,
 certificates and folder are the command line's alone: nothing set from the app can keep it from starting, and accounts
@@ -201,22 +201,24 @@ With `--web-domain`, people who made the server one of their devices, or keep an
 browser at that address, with a passkey, and use the app there as on a computer of their own
 ([decisions 0170](../decisions/0170-signing-in-to-a-server-from-a-browser.md),
 [0702](../decisions/0702-one-holder-and-devices.md)); a server that only holds your workspaces is no way in from a
-browser. Each has a **seat**
+browser. Each has a **server device**
 on the server: a computer of theirs, with a key that signs as them and its own copy of each of their
-workspaces, holding only what they may read. There is no open sign-up and no password:
+workspaces, holding only what they may read, kept in `server-devices/` in the server's folder (called seats before
+[0713](../decisions/0713-a-device-stated-once-and-bound-by-number-server-devices.md), their folder `seats/` moved
+there as the server first starts). There is no open sign-up and no password:
 
 - someone with the Kuraa app, on the device keeping their identity, makes the server **one of their devices**:
   in its own view under Settings › You › Your servers, **Make it one of your devices…** (said plainly first: whoever
   runs it can then read their settings and credentials and act as them in their workspaces, as with any device of
   theirs, while their identity stays where it is and they may remove the server from their devices at any time). Its
-  seat's key is vouched for as a device of theirs, and the app shows a link, good once for an hour: opened in a
+  server device's key is vouched for as a device of theirs, and the app shows a link, good once for an hour: opened in a
   browser, it makes a passkey there that signs that browser in from then on
   ([0702](../decisions/0702-one-holder-and-devices.md)). For now its owner and admins, and anyone in one of its
-  workspaces, once the server is among their servers. Removing it from their devices ends its seat there;
+  workspaces, once the server is among their servers. Removing it from their devices ends its server device there;
 - someone with the Kuraa app and no role on the server does the same from **Settings › You › Add a device… › A
   browser, on a server**, by the server's address; the sign-in page's **I use the Kuraa app** says how;
 - someone with only a browser has an account on a server that keeps accounts (below), and chooses **I have an
-  account here**: its passkey, and the identity the server keeps vouches for their seat's key. A browser no longer
+  account here**: its passkey, and the identity the server keeps vouches for their server device's key. A browser no longer
   holds an identity or keys of its own ([0702](../decisions/0702-one-holder-and-devices.md));
 - after that, their passkey; another browser, a passkey the platform syncs, or a new link from the app (or, with an
   account, a passkey made by a passcode to its address).
@@ -224,12 +226,12 @@ workspaces, holding only what they may read. There is no open sign-up and no pas
 The server keeps a key that signs as each person signed in to it, a device of theirs, so whoever runs it could make
 changes in their name **while they are signed in there**; anyone may remove it from their devices in Settings › You, as
 a lost laptop is. While they are away it cannot ([0709](../decisions/0709-a-servers-keys-open-only-while-you-are-there.md)):
-the seat's keys and credentials are sealed by their passkeys, each passkey's PRF (a secret only it gives) unlocking
-them, and the cookie of each session signed in by one; the seat starts only as they use it, and stopped, nothing of it
+the server device's keys and credentials are sealed by their passkeys, each passkey's PRF (a secret only it gives) unlocking
+them, and the cookie of each session signed in by one; the server device starts only as they use it, and stopped, nothing of it
 is open on the server. It stops a quarter of an hour after its last page closes, unless work they started there is
 under way (a run, a render, a copy): that runs to its end, a day at most, and then it stops
 ([0710](../decisions/0710-work-on-your-server-runs-to-its-end.md)). So a passkey must be one that gives a PRF: one kept by a recent Safari, Chrome, Edge or
-Firefox, by a phone, or by a password manager that supports it; another is refused, and a seat from before is sealed
+Firefox, by a phone, or by a password manager that supports it; another is refused, and a server device from before is sealed
 by the first such passkey that signs in or is added (its other sessions are signed out). There is no way back in by
 mail: someone who has lost every passkey makes the server one of their devices again, from a device of theirs.
 
@@ -287,8 +289,8 @@ asks to do as the account (sign in, an act it signs for the identity, move it, c
 with the passkey; the page names the act (removing a device, adding one, a new name: the only acts the server signs
 for the identity, and it never gives its key out), and sends a code back to the app that asked (or shows it to type),
 which only that app can use; nobody is to be given that code.
-Passkeys are listed in Settings › You (*Passkeys*, under the server keeping your identity), where one is removed
-(never the last), and another added by **Add a passkey…**, which opens the server's page with a link good once, for a
+Passkeys are listed in Settings › You (*Passkeys*, under the server keeping your identity), the same ones the server's
+page lists for your browsers there, where one is removed (never the last), and another added by **Add a passkey…**, which opens the server's page with a link good once, for a
 few minutes: a passkey is added only from a device of yours ([0702](../decisions/0702-one-holder-and-devices.md)). A
 passcode to the address adds one only where its person chose that there (*A code mailed to … can add a passkey*: on
 at first where the server keeps a recovery key, below, off at first where it does not), or
@@ -386,8 +388,15 @@ server's folder, with the identities' keys and the accounts' passkeys (their pub
 server's user: back it up with the server's keys, and keep it as safe.
 
 In a browser, the server's sign-in page offers **I have an account here**: the account's passkey (or one made by a
-passcode to its address), and the identity the server keeps vouches for that seat's key, as for a device of theirs;
-that passkey signs in there from then on (on a shared computer, for that visit alone).
+passcode to its address), and the identity the server keeps vouches for that server device's key, as for a device of theirs;
+that passkey signs in there from then on (on a shared computer, for that visit alone). An account is the person's server
+device that also holds their identity, with one set of passkeys
+([0713](../decisions/0713-a-device-stated-once-and-bound-by-number-server-devices.md)): the passkeys listed in Settings ›
+You are the ones their browsers sign in with, and those listed on the server's page are the account's. One added on the
+server's page, in a browser signed in there, is the account's too (its address is mailed so), and approves for the identity
+where the server keeps a recovery key; elsewhere it only signs in until it is added from a device of theirs. One removed,
+on either, is gone from both, and signs out where it signed in. A session's cookie opens the person's server device and
+never their identity.
 
 A person can move their identity between the two ways at any time, from Settings › You: from the device holding it to
 an account (*Move your identity to a server account…*), their recovery key staying theirs; or back to a device of

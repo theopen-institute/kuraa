@@ -119,9 +119,9 @@ export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
         return said(e);
       }
     },
-    nameKey: async (key, name, seat) => {
+    nameKey: async (key, name, server) => {
       try {
-        return (await api.nameKey(key, name, seat)).said;
+        return (await api.nameKey(key, name, server)).said;
       } catch (e) {
         return said(e);
       }

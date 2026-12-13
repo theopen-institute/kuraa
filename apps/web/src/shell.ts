@@ -77,9 +77,9 @@ export async function resolveShell(): Promise<ResolvedShell> {
     };
   }
 
-  // Signed in to a server from this browser (0170): this page is the person's seat there, the server keeping its
+  // Signed in to a server from this browser (0170): this page is the person's server device there, the server keeping its
   // access code (it puts its own in each request); the page says who, in a tag the server adds to it.
-  // Its storage here is the seat's (0173: set by scope.ts before the app loaded), forgotten as they sign out.
+  // Its storage here is the server device's (0173: set by scope.ts before the app loaded), forgotten as they sign out.
   const who = signedInHere();
   if (who) {
     const { scope, shared } = browserStorage();

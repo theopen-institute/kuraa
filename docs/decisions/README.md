@@ -48,7 +48,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17 records, 2 replaced
 - [Running code](#running-code): 15 records
 - [Sync, history and backups](#sync-history-and-backups): 83 records, 1 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 83 records, 7 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 84 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 45 records, 4 replaced
 - [Components and the core](#components-and-the-core): 61 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 44 records
@@ -610,18 +610,18 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0508](0508-people-who-only-read.md) | People who only read, from a group and the Default permission | done |
 | [0515](0515-invite-words-at-once.md) | An invite's words at once, each way said | done; changed by [0518](0518-a-join-copied-from-another.md) |
 | [0517](0517-the-secret-by-the-order.md) | The workspace's secret chosen by the base's order | done |
-| [0550](0550-a-browser-named-in-its-vouch.md) | A browser named in its vouch, for every device of yours | done |
+| [0550](0550-a-browser-named-in-its-vouch.md) | A browser named in its vouch, for every device of yours | done; changed by [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md) |
 | [0554](0554-the-accounts-menu.md) | The Accounts menu, and its Sign Out signs out | done |
 | [0576](0576-this-devices-keys-in-the-key-store.md) | This device's keys in the key store | done; changed by [0660](0660-the-settings-key-kept.md) |
 | [0577](0577-the-recovery-key-in-the-key-store.md) | The recovery key in the key store, and said first until it is saved | done |
 | [0578](0578-you-confirm-it-is-you-before-your-identity-signs.md) | You confirm it is you before your identity signs | done |
 | [0579](0579-your-folder-opened-by-you-alone.md) | Your folder opened by you alone | done |
-| [0611](0611-server-held-identities.md) | Two ways to keep your identity: in your control, or in a server's | done; changed by [0643](0643-passkeys-not-passwords.md), [0694](0694-six-digit-codes.md), [0697](0697-a-server-keeps-its-accounts-workspaces.md), [0702](0702-one-holder-and-devices.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md) |
+| [0611](0611-server-held-identities.md) | Two ways to keep your identity: in your control, or in a server's | done; changed by [0643](0643-passkeys-not-passwords.md), [0694](0694-six-digit-codes.md), [0697](0697-a-server-keeps-its-accounts-workspaces.md), [0702](0702-one-holder-and-devices.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md) |
 | [0616](0616-one-evaluator-where-there-is-no-base.md) | One evaluator: the policy in one order where there is no base too | done |
 | [0620](0620-a-vault-the-server-cannot-open.md) | A third way to keep your identity: in a vault the server cannot open | replaced by [0643](0643-passkeys-not-passwords.md) |
 | [0637](0637-someone-new-starts-afresh.md) | Someone new starts afresh: no folder given to another, no identity made from a name kept, one made as they say who they are | done |
 | [0640](0640-the-welcome-says-what-kuraa-is.md) | The welcome says what Kuraa is, why your email is asked, and a server's account as a way of its own | done; changed by [0672](0672-a-quieter-welcome.md) |
-| [0643](0643-passkeys-not-passwords.md) | Passkeys, not passwords: an account approved on its server's page; no vaults | done; changed by [0694](0694-six-digit-codes.md), [0702](0702-one-holder-and-devices.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md) |
+| [0643](0643-passkeys-not-passwords.md) | Passkeys, not passwords: an account approved on its server's page; no vaults | done; changed by [0694](0694-six-digit-codes.md), [0702](0702-one-holder-and-devices.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md) |
 | [0646](0646-a-documents-permissions-in-its-settings.md) | A document's permissions in its settings | done; changed by [0656](0656-a-documents-permissions-in-the-body-of-its-settings.md) |
 | [0655](0655-the-settings-key-said-by-your-computers.md) | The settings key said by your computers, not by the store | done; changed by [0661](0661-what-a-seat-writes-said-by-your-computers.md) |
 | [0656](0656-a-documents-permissions-in-the-body-of-its-settings.md) | A document's permissions in the body of its settings | done; changed by [0691](0691-a-documents-permissions-said-in-its-settings.md) |
@@ -641,12 +641,13 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0690](0690-people-on-a-device-not-in-settings.md) | The people on a device, not in Settings › You | done |
 | [0691](0691-a-documents-permissions-said-in-its-settings.md) | A document's permissions said in its settings | done |
 | [0694](0694-six-digit-codes.md) | Six-digit codes, wrong passcodes counted for each address | done |
-| [0702](0702-one-holder-and-devices.md) | One holder and devices: the identity audit of 2026-12-13, and the model it leads to | done; changed by [0708](0708-four-holes-in-the-identity-closed.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md) |
+| [0702](0702-one-holder-and-devices.md) | One holder and devices: the identity audit of 2026-12-13, and the model it leads to | done; changed by [0708](0708-four-holes-in-the-identity-closed.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md) |
 | [0705](0705-every-person-in-a-folder-of-their-own.md) | Every person in a folder of their own, their history with them | done |
 | [0708](0708-four-holes-in-the-identity-closed.md) | Four holes in the identity closed | done; changed by [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md) |
-| [0709](0709-a-servers-keys-open-only-while-you-are-there.md) | A server's keys open only while you are there | done; changed by [0710](0710-work-on-your-server-runs-to-its-end.md) |
+| [0709](0709-a-servers-keys-open-only-while-you-are-there.md) | A server's keys open only while you are there | done; changed by [0710](0710-work-on-your-server-runs-to-its-end.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md) |
 | [0711](0711-only-those-who-may-invite-let-people-in.md) | Only those who may invite let people in | done; changed by [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md) |
 | [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md) | The break: one set of rules, from a fresh start the owner signs | proposed |
+| [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md) | A device stated once and bound by number; server devices, one store each | done |
 
 ## Hosts, hubs and servers
 
@@ -673,7 +674,7 @@ gives them workspaces and sets their components. What is true now: [Servers](../
 | [0112](0112-server-hardening.md) | Servers, hardened: what a review found, and how each is fixed | done; changed by [0264](0264-a-protocol-change-that-still-syncs.md), [0284](0284-a-server-takes-every-release.md), [0459](0459-a-server-never-said-to-hold-what-it-lacks.md), [0711](0711-only-those-who-may-invite-let-people-in.md) |
 | [0121](0121-server-review.md) | Servers, reviewed again: links bound to their holders, rules the owner moves to, and running one | done; changed by [0284](0284-a-server-takes-every-release.md), [0459](0459-a-server-never-said-to-hold-what-it-lacks.md), [0654](0654-a-link-shown-from-the-device-that-holds-it.md), [0659](0659-links-after-a-removal.md), [0665](0665-the-keys-small-fixes.md), [0711](0711-only-those-who-may-invite-let-people-in.md), [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md) |
 | [0153](0153-a-hold-counts-workspaces-that-open.md) | A hold counts the workspaces that open | replaced by [0284](0284-a-server-takes-every-release.md) |
-| [0170](0170-signing-in-to-a-server-from-a-browser.md) | Signing in to a server from a browser | in progress; changed by [0226](0226-what-the-audit-found-next.md), [0382](0382-a-seat-keeps-its-persons-backup.md), [0611](0611-server-held-identities.md), [0702](0702-one-holder-and-devices.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md) |
+| [0170](0170-signing-in-to-a-server-from-a-browser.md) | Signing in to a server from a browser | in progress; changed by [0226](0226-what-the-audit-found-next.md), [0382](0382-a-seat-keeps-its-persons-backup.md), [0611](0611-server-held-identities.md), [0702](0702-one-holder-and-devices.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md) |
 | [0173](0173-each-person-their-own-storage-in-a-browser.md) | Each person their own storage in a browser, and shared computers | done |
 | [0282](0282-a-server-follows-its-devices-to-a-newer-protocol.md) | A server follows its devices to a newer protocol, synced or not | replaced by [0284](0284-a-server-takes-every-release.md) |
 | [0284](0284-a-server-takes-every-release.md) | A server that updates itself takes every release | done; changed by [0477](0477-a-server-restarts-to-an-update-at-once.md) |
@@ -905,7 +906,7 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0136](0136-what-a-review-of-the-whole-application-found.md) | What a review of the whole application found, and what changed | in progress; changed by [0479](0479-several-people-signed-in-at-once.md), [0517](0517-the-secret-by-the-order.md), [0531](0531-a-tab-asks-while-a-workspace-opens.md), [0615](0615-frames-under-the-connections-limit-and-before-hello.md), [0653](0653-typed-in-as-it-opens.md), [0654](0654-a-link-shown-from-the-device-that-holds-it.md), [0674](0674-a-hello-names-its-workspace-only-to-its-own.md) |
 | [0137](0137-before-a-public-release.md) | Before a public release | in progress |
 | [0146](0146-components-own-extension-points.md) | Components' own extension points | in progress; changed by [0403](0403-one-manifest-versioned-points.md), [0417](0417-feature-5-shell-and-surfaces.md) |
-| [0170](0170-signing-in-to-a-server-from-a-browser.md) | Signing in to a server from a browser | in progress; changed by [0226](0226-what-the-audit-found-next.md), [0382](0382-a-seat-keeps-its-persons-backup.md), [0611](0611-server-held-identities.md), [0702](0702-one-holder-and-devices.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md) |
+| [0170](0170-signing-in-to-a-server-from-a-browser.md) | Signing in to a server from a browser | in progress; changed by [0226](0226-what-the-audit-found-next.md), [0382](0382-a-seat-keeps-its-persons-backup.md), [0611](0611-server-held-identities.md), [0702](0702-one-holder-and-devices.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md) |
 | [0196](0196-components-from-elsewhere.md) | Components from elsewhere | in progress; changed by [0326](0326-run-4-a-version-for-each-kind.md), [0331](0331-format-3-the-drawing-checker-the-cores.md), [0334](0334-the-pdf-viewer-the-pdf-formats.md), [0403](0403-one-manifest-versioned-points.md), [0417](0417-feature-5-shell-and-surfaces.md), [0492](0492-smaller-downloads.md) |
 | [0201](0201-settings-the-hosts-the-workspaces-and-yours.md) | Settings: the host's, the workspace's and yours, overridden on a device | in progress; changed by [0241](0241-set-differently-on-this-device.md), [0486](0486-component-choices-default-or-this-device.md), [0585](0585-components-listed-by-what-they-are.md) |
 | [0205](0205-your-settings-kept-in-step.md) | Your settings kept in step: a workspace of your own | in progress; changed by [0379](0379-folds-follow-you.md), [0582](0582-pnpm-dev-reads-your-settings.md), [0673](0673-every-setting-said-by-you.md) |

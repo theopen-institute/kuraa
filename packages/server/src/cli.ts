@@ -12,7 +12,7 @@
 //   [--bootstrap host:port]... [--relay <key>]...   a private network's DHT nodes; relays
 //   [--port 4322] [--host 127.0.0.1] [--token T]   its own API, for join and list
 //   [--web-domain docs.example.org]    its web side (0170): people in its workspaces sign in from a browser,
-//                                      each to a seat of their own; without it, headless
+//                                      each to a server device of their own; without it, headless
 //     [--tls-cert <file> --tls-key <file>]   certificates of its own (read again when they change); with
 //                                      neither, from Let's Encrypt ([--acme-email a@b] [--acme-staging];
 //                                      it asks on port 80, [--http-port 80])
@@ -22,12 +22,11 @@
 //     [--web-origin https://…]         where its pages are, if not https://<web-domain> (a proxy's port)
 //     [--name <name>]                  what it is called to people (default: the domain)
 //     [--static <folder>]              the web client (default: the one it came with)
-//     [--no-seat-backups]              seats keep no personal backups (0382: by default each person's seat
-//                                      may, to https addresses, with tokens they give it)
-//     [--no-seat-credentials]          seats keep none of their people's credentials (0385, 0427: by default
-//                                      each person may pair their reMarkable in their seat, and enter what a
-//                                      feature lets a seat keep, kept in its folder); `--no-seat-devices`, its
-//                                      name before, is still taken
+//     [--no-device-backups]            server devices keep no personal backups (0382: by default each person's server
+//                                      device may, to https addresses, with tokens they give it)
+//     [--no-device-credentials]        server devices keep none of their people's credentials (0385, 0427: by default
+//                                      each person may pair their reMarkable in their server device, and enter what a
+//                                      feature lets a server device keep, kept in its folder)
 //     [--push-key <file.p8> --push-key-id <id> --push-team <team> [--push-topic org.kuraa.ios]]
 //                                      the wake relay (0400), for whoever holds the app's push key: phones
 //                                      woken by the devices they sync with (/push/)
@@ -294,7 +293,7 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   const port = whole('port', values.port, 0) ?? SERVER_PORT;
   // Its web side (0170), where asked for: the web client it came with (from the repository, the one built in apps/web).
   const staticDir = values.static ?? (o.released ? join(o.released.here, 'web') : resolve(dirname(fileURLToPath(import.meta.url)), '../../../apps/web/dist'));
-  const webFlags = ['tls-cert', 'tls-key', 'behind-proxy', 'web-port', 'web-host', 'http-port', 'web-origin', 'trust-proxy', 'acme-email', 'acme-staging', 'name', 'static', 'no-seat-backups', 'no-seat-credentials', 'no-seat-devices', 'push-key', 'push-key-id', 'push-team', 'push-topic', 'accounts', 'account-domains', 'accounts-by-invitation', 'accounts-keep-workspaces', 'accounts-email-passkeys', 'accounts-key-file', 'accounts-recovery-key-file', 'smtp', 'mail-from'] as const;
+  const webFlags = ['tls-cert', 'tls-key', 'behind-proxy', 'web-port', 'web-host', 'http-port', 'web-origin', 'trust-proxy', 'acme-email', 'acme-staging', 'name', 'static', 'no-device-backups', 'no-device-credentials', 'push-key', 'push-key-id', 'push-team', 'push-topic', 'accounts', 'account-domains', 'accounts-by-invitation', 'accounts-keep-workspaces', 'accounts-email-passkeys', 'accounts-key-file', 'accounts-recovery-key-file', 'smtp', 'mail-from'] as const;
   const pushFlags = ['push-key', 'push-key-id', 'push-team'] as const;
   if (pushFlags.some((f) => values[f] !== undefined) && !pushFlags.every((f) => values[f] !== undefined)) fail('The wake relay takes --push-key, --push-key-id and --push-team together', 2);
   if (!values['web-domain'] && webFlags.some((f) => values[f] !== undefined)) fail(`--${webFlags.find((f) => values[f] !== undefined)} is for the web side: give --web-domain too`, 2);
@@ -311,8 +310,8 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   const fixed: SettingKey[] = [
     ...(values.name ? ['name' as const] : []),
     ...(values.accounts ? ACCOUNT_KEYS : []),
-    ...(values['no-seat-backups'] ? ['seatBackups' as const] : []),
-    ...(values['no-seat-credentials'] || values['no-seat-devices'] ? ['seatCredentials' as const] : []),
+    ...(values['no-device-backups'] ? ['deviceBackups' as const] : []),
+    ...(values['no-device-credentials'] ? ['deviceCredentials' as const] : []),
     ...(values['keep-removed-days'] !== undefined ? ['keepRemovedDays' as const] : []),
     // Updating itself is the other way about: its service gives --auto-update to every start, and the app may turn it
     // off there (and on again). Where it was not installed so, it is not offered: a launcher not told counts no failed
@@ -327,16 +326,16 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
   if (accounts && values['accounts-key-file']) Object.assign(accounts, { keyFile: values['accounts-key-file'] });
   // And the server's recovery key for them (0709), outside the data folder: a start's choice too.
   if (accounts && values['accounts-recovery-key-file']) Object.assign(accounts, { recoveryKeyFile: values['accounts-recovery-key-file'] });
-  const seatBackups = values['no-seat-backups'] ? false : kept.seatBackups;
-  const seatCredentials = values['no-seat-credentials'] || values['no-seat-devices'] ? false : kept.seatCredentials;
+  const deviceBackups = values['no-device-backups'] ? false : kept.deviceBackups;
+  const deviceCredentials = values['no-device-credentials'] ? false : kept.deviceCredentials;
   const keepRemovedDays = values['keep-removed-days'] !== undefined ? whole('keep-removed-days', values['keep-removed-days'], 0) ?? DEFAULT_KEEP_REMOVED_DAYS : kept.keepRemovedDays;
   const updates = flagUpdates && !!o.released && kept.autoUpdate !== false;
   if (flagUpdates && o.released && kept.autoUpdate === false) say('--auto-update: turned off from the app (its settings), so it does not update itself');
   const applied: ServerSettings = {
     ...(called ? { name: called } : {}),
     ...(accounts ? { accounts: true, mailFrom: accounts.mailFrom, smtp: accounts.smtp, ...(accounts.domains.length ? { accountDomains: accounts.domains } : {}), ...(accounts.byInvitation ? { accountsByInvitation: true } : {}), ...(accounts.keepWorkspaces ? { accountsKeepWorkspaces: true } : {}), ...(accounts.emailPasskeys ? { accountsEmailPasskeys: true } : {}) } : {}),
-    ...(seatBackups === false ? { seatBackups } : {}),
-    ...(seatCredentials === false ? { seatCredentials } : {}),
+    ...(deviceBackups === false ? { deviceBackups } : {}),
+    ...(deviceCredentials === false ? { deviceCredentials } : {}),
     ...(keepRemovedDays !== undefined ? { keepRemovedDays } : {}),
     autoUpdate: updates,
   };
@@ -359,8 +358,8 @@ export async function runServerCli(argv: string[], o: ServerCliOptions = {}): Pr
         ...(values['acme-email'] ? { email: values['acme-email'] } : {}),
         ...(values['acme-staging'] ? { staging: true } : {}),
         ...(called ? { name: called } : {}),
-        ...(seatBackups === false ? { seatBackups: false } : {}),
-        ...(seatCredentials === false ? { seatCredentials: false } : {}),
+        ...(deviceBackups === false ? { deviceBackups: false } : {}),
+        ...(deviceCredentials === false ? { deviceCredentials: false } : {}),
         ...(accounts ? { accounts } : {}),
         ...(values['push-key'] ? { push: { keyFile: values['push-key'], keyId: values['push-key-id']!, team: values['push-team']!, topic: values['push-topic'] ?? 'org.kuraa.ios' } } : {}),
       }
@@ -478,10 +477,8 @@ function parse(argv: string[], name: string, topics: HelpTopic[]) {
       'acme-staging': { type: 'boolean' },
       name: { type: 'string' },
       static: { type: 'string' },
-      'no-seat-backups': { type: 'boolean' },
-      'no-seat-credentials': { type: 'boolean' },
-      // Its name before 0427 (seats kept devices' pairings alone), still taken, so a server started with it starts.
-      'no-seat-devices': { type: 'boolean' },
+      'no-device-backups': { type: 'boolean' },
+      'no-device-credentials': { type: 'boolean' },
       'push-key': { type: 'string' },
       'push-key-id': { type: 'string' },
       'push-team': { type: 'string' },

@@ -438,8 +438,8 @@ A broker and its providers are features, and what they share is the person's, so
   Where the person must read why (a key refused, a model not fetched yet), the contract has the failure given as a
   value: read aloud's `say` gives `{ failed, status }`, made by `saying(fn)` from what `fn` throws.
 - **A provider's credential is its own**: declared on its `defineHost`, read by its part with `ctx.credential(name)`,
-  never seen by the broker; its manifest names `kuraa.host.credentials`. `seat: true` on it lets a seat on a server keep it too, said to be readable by whoever runs
-  the server (a tablet's pairing); a server's operator turns that off with `--no-seat-credentials`.
+  never seen by the broker; its manifest names `kuraa.host.credentials`. `serverDevice: true` on it lets a server device keep it too, said to be readable by whoever runs
+  the server (a tablet's pairing); a server's operator turns that off with `--no-device-credentials`.
 - **What it fetches when first needed** (a model) is declared as `downloads: [{ id, label, description, version,
   downloadBytes, present, fetch, remove }]` on `defineHost`: listed on its feature's page in Settings › Components,
   fetched
@@ -449,7 +449,7 @@ A broker and its providers are features, and what they share is the person's, so
   page's content policy lets it run; a block renderer names it in `needs` (`kuraa.block` 1.2) and is given where it
   is (`downloads[id]`), as DAGitty's does ([0475](../decisions/0475-a-dagitty-block-edited-from-its-drawing.md)).
 - **What a workspace part keeps for the person in this workspace** (consent given, links kept in step) is
-  `ctx.kept(name, { yours: true })`: beside their keys (in a seat, in its folder), never in the workspace, null where the
+  `ctx.kept(name, { yours: true })`: beside their keys (in a server device, in its folder), never in the workspace, null where the
   host keeps nobody's.
 - **A document type the host has on** is the core's service `kuraa.formats` (`ctx.service(FORMATS_SERVICE)`,
   `type(id)`): a component that reads or writes a format's text uses the core's copy of that type rather than importing
@@ -577,9 +577,9 @@ A key of the person's (an API key for a service) is a credential its host part d
 label, check, hosts }]` on `defineHost`): entered on the feature's page in Settings › Components, kept with their
 other keys, never in a workspace, and given to its parts by `ctx.credential(name)`, never to its page. Its manifest
 names `kuraa.host.credentials` (`"requires": { "kuraa.host.credentials": "1.0" }`), or the host leaves the credential
-out. With `seat:
-true`, a person using Kuraa in a browser signed in to a server enters it in their seat there, which keeps it on the
-server (`--no-seat-credentials` turns that off). `revoke` (1.1) says, as a sentence, what to do where the credential was
+out. With `serverDevice:
+true`, a person using Kuraa in a browser signed in to a server enters it in their server device there, which keeps it on the
+server (`--no-device-credentials` turns that off). `revoke` (1.1) says, as a sentence, what to do where the credential was
 made should it be in someone else's hands (*On example.org, delete the key Kuraa uses, and enter a new one.*): after a
 lost device is blocked, Kuraa lists each credential the device had with its component's sentence, else one of its own.
 

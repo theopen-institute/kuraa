@@ -131,8 +131,8 @@ is kept. With it off, what you change there is put back as the tablet has it. A 
 no longer part of it (its notebook stays linked on its own). The folder's row says where it is linked, with **Unlink**, which leaves its documents as the workspace's own copies;
 only your Kuraa keeps it in step ([decision 0465](../decisions/0465-a-tablets-folder-linked-whole.md)). Changing the tablet from Kuraa (writing on its pages, making
 folders, moving things to its trash, changing a linked folder) is off until you switch it on in Devices' panel, on its page in Settings › Components. In a browser signed in to a server, you pair it in
-your seat there, the pairing kept on the server, which can read it (a server's operator can turn this
-off: `--no-seat-credentials`; [decision 0385](../decisions/0385-a-seat-keeps-its-persons-devices.md), [0427](../decisions/0427-run-kits-kinds-become-brokers-points.md)). Paste or drop an image to keep it with the document, in its own folder (`report.md.files/`,
+your server device there, the pairing kept on the server, which can read it (a server's operator can turn this
+off: `--no-device-credentials`; [decision 0385](../decisions/0385-a-seat-keeps-its-persons-devices.md), [0427](../decisions/0427-run-kits-kinds-become-brokers-points.md)). Paste or drop an image to keep it with the document, in its own folder (`report.md.files/`,
 not shown in the file list, renamed, moved and deleted with it, references following): a dialog shows
 how large it is, lets you make it smaller, and says what it removes from the file, such as where a photo
 was taken ([decisions 0108](../decisions/0108-images-in-git.md), [0109](../decisions/0109-a-documents-own-files.md)).

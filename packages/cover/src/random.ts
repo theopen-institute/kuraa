@@ -13,7 +13,7 @@ interface Asks {
 
 /** A cover's fields by chance, every other field of a cover taken away; null where Unsplash gives none. */
 export async function randomCover(ctx: Asks): Promise<Record<string, unknown> | null> {
-  // No key, no person part (a server's browser seat), or Unsplash not reached: none, and the picker is opened.
+  // No key, no person part (a server's browser server device), or Unsplash not reached: none, and the picker is opened.
   const photo = await ctx.route(RANDOM).catch(() => null);
   if (!photo?.image) return null;
   void ctx.route(USED, { body: { downloadLocation: photo.downloadLocation } }).catch(() => null);

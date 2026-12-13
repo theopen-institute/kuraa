@@ -29,11 +29,11 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
-import { accountAskMessage, accountGivenMessage, accountGoneMessage, accountYouMessage, incept, moveBody, moveText, readEvent, resolveIdentity, revokeKeyMessage, sealTo, verifyHex, vouchMessage, writePrivate, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
+import { accountAskMessage, accountGivenMessage, accountGoneMessage, accountYouMessage, incept, moveBody, moveText, readEvent, resolveIdentity, revokeKeyMessage, sealTo, statementMessage, statementNumber, verifyHex, vouchMessage, writePrivate, type AccountAct, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
 import { isSealed, openSecret, sealSecret } from './accountsKey.js';
 import { isVaulted, newVaultKey, NO_PRF, openFromVault, sealInVault, unwrapVault, wrapVault } from './vault.js';
 import type { Mailer } from './mail.js';
-import type { Passkey } from './seats.js';
+import type { Passkey, PasskeyStore } from './serverDevices.js';
 
 /** How long a passcode works, and how many tries it takes; how long the proof it gives may be used. */
 export const PASSCODE_MS = 10 * 60_000;
@@ -118,7 +118,10 @@ export interface Account {
   name: string;
   events: KeyEvent[];
   key: string;
-  /** The passkeys its person signs in with (0643), made on this server's page; none until they make one. */
+  /**
+   * The passkeys its person signs in with (0643), made on this server's page; none until they make one. Their server
+   * device's too (0713: one store): each signs a browser in, and its `vault` is its wrap of that server device's vault key.
+   */
   passkeys?: AccountPasskey[];
   /** Its vault key wrapped for each passkey that opens it (0709), by the passkey's id: none for a passkey added by mail. */
   vault?: Record<string, string>;
@@ -190,21 +193,14 @@ const ASK_FOR: readonly AskFor[] = ['sign-in', 'act', 'move-in', 'move-out', 'em
 /** What asks for an identity the app names: approved only by that identity's account. */
 const FOR_SOMEONE: readonly AskFor[] = ['act', 'move-out', 'email'];
 
-/**
- * An act the server signs with the identity it keeps, for the app (0702: the server as holder, wholly): named by the app
- * as it asks, shown on the page as the passkey approves it, and nothing else signed for that grant. The key itself is
- * never lent. Removing a device (its key, its name as the app knows it, whether it may be in someone else's hands);
- * adding one (its key and name); a new name (said with the device asking's vouch, signed anew under it).
- */
 /** A passkey of an account's, and whether a passcode mailed to its address added it (never sealed for, 0702). */
 export type AccountPasskey = Passkey & { byEmail?: true };
 
-export type AccountAct =
-  | { kind: 'revoke'; key: string; name: string | null; lost: boolean }
-  | { kind: 'vouch'; key: string; name: string; box?: string }
-  | { kind: 'name'; name: string; key: string; box?: string }
-  | { kind: 'passkey-remove'; id: string; label: string }
-  | { kind: 'email-passkeys'; on: boolean };
+/**
+ * An act the server signs with the identity it keeps, for the app (0702: the server as holder, wholly; the key never
+ * lent): the app's, the server's and its page's one type (kernel's account.ts, through the host: 0713).
+ */
+export type { AccountAct };
 
 /** An act as an app names it, checked; null where it is not one. */
 export function actOf(v: unknown): AccountAct | null {
@@ -308,10 +304,15 @@ export interface AccountsOptions {
    * a passkey added by mail signs in only, and every passkey needs a PRF.
    */
   recoveryKey?: Buffer | null;
-  /** Told when a passkey is removed from an account (0709): the same passkey taken from its person's seat, which signs in with it too. */
+  /** Told when a passkey is removed from an account by an act (0709, 0713): the sessions it signed in to its person's server device ended. */
   passkeyRemoved?: (person: string, id: string) => Promise<void>;
-  /** Told when an account is deleted (0709: moved off, or recovered from): its seat here opened by its account no more. */
-  accountGone?: (person: string) => Promise<void>;
+  /**
+   * Told as an account is deleted (0709: moved off, or recovered from), before it is: its server device here opened by its
+   * account no more, and given its passkeys, which were the account's (0713), to keep in its own folder.
+   */
+  accountGone?: (person: string, passkeys: readonly AccountPasskey[]) => Promise<void>;
+  /** Told when an account is made for an identity that may have a server device here already (moved here): its passkeys joined to the account's (0713). */
+  accountMade?: (person: string) => Promise<void>;
   log?: (m: string) => void;
   now?: () => number;
 }
@@ -556,22 +557,82 @@ export class Accounts {
     return !!(await this.load())[email];
   }
 
-  /** The account of an identity, where this server keeps it. */
   /**
-   * A passkey removed from the account of `person` (0709), where it is one of its: as it is removed from their seat here,
-   * which it signs in to as well. Refused where it is the account's last. Whether it was one.
+   * The passkeys of `person`'s account as their server device's (0713: one store, the account being their server device that
+   * also holds their identity), for the web side's sign-in and its page: null where this server keeps no account for them.
+   * Each change is the account's: a passkey added there approves for the identity too (by the server's copy where it has
+   * one, 0709; by its own wrap once a device of theirs adds it), and one removed there approves nothing more.
    */
-  async removePasskeyOf(person: string, id: string): Promise<boolean> {
-    const account = await this.ofPerson(person);
-    if (!account?.passkeys?.some((p) => p.id === id)) return false;
-    const left = account.passkeys.filter((p) => p.id !== id);
-    if (!left.length) throw new AccountRefused(409, 'This is your account’s only passkey: add another before you remove this one');
-    account.passkeys = left;
-    this.vaultOnlyFor(account);
-    account.changed = this.now();
-    await this.save();
-    this.o.log?.('accounts: a passkey removed from an account, as from its seat');
-    return true;
+  async passkeyStore(person: string): Promise<PasskeyStore | null> {
+    if (!(await this.ofPerson(person))) return null;
+    const account = async (): Promise<Account> => {
+      const a = await this.ofPerson(person);
+      if (!a) throw new AccountRefused(404, 'There is no account here for this now');
+      return a;
+    };
+    return {
+      list: async () => structuredClone((await this.ofPerson(person))?.passkeys ?? []),
+      add: async (p) => {
+        const a = await account();
+        this.keepPasskey(a, p);
+        a.changed = this.now();
+        await this.save();
+        this.o.log?.('accounts: a passkey made for an account, from its person’s browser signed in here');
+        await this.tell(a.email, `A passkey was made for your account on ${this.o.name}`,
+          `A passkey was made for your account on ${this.o.name} (${p.label}), in a browser signed in there with a passkey of yours. It signs in to your account from now on.\n\nIf it was not you, remove it (Settings › You), and tell whoever runs ${this.o.name}.`);
+      },
+      remove: async (id) => {
+        const a = await account();
+        const left = (a.passkeys ?? []).filter((p) => p.id !== id);
+        if (left.length === a.passkeys?.length) return;
+        if (!left.length) throw new AccountRefused(409, 'This is your account’s only passkey: add another before you remove this one');
+        a.passkeys = left;
+        this.vaultOnlyFor(a);
+        a.changed = this.now();
+        await this.save();
+        this.o.log?.('accounts: a passkey removed from an account, on its server device’s page');
+      },
+      used: async (id, counter) => {
+        const a = await this.ofPerson(person);
+        if (a) await this.usedPasskey(a, id, counter);
+      },
+      wrap: async (id, vault) => {
+        const a = await this.ofPerson(person);
+        if (!a?.passkeys) return;
+        let changed = false;
+        for (const p of a.passkeys) {
+          if (id !== null && p.id !== id) continue;
+          if (vault && id !== null) p.vault = vault;
+          else if (p.vault !== undefined) delete p.vault;
+          else continue;
+          changed = true;
+        }
+        if (changed) await this.save();
+      },
+      join: async (given) => {
+        const a = await account();
+        const kept = a.passkeys ?? [];
+        let added = 0;
+        for (const g of given) {
+          if (!g || typeof g.id !== 'string' || typeof g.publicKey !== 'string') continue;
+          const k = kept.find((p) => p.id === g.id);
+          if (!k) {
+            kept.push(structuredClone(g));
+            added++;
+            continue;
+          }
+          // The same passkey, kept twice before 0713: one record, with the server device's wrap and the later use.
+          if (g.vault) k.vault = g.vault;
+          k.counter = Math.max(k.counter ?? 0, g.counter ?? 0);
+          if ((g.lastUsed ?? 0) > (k.lastUsed ?? 0)) k.lastUsed = g.lastUsed;
+          if (!k.transports && g.transports) k.transports = g.transports;
+        }
+        kept.sort((x, y) => (y.lastUsed ?? y.created) - (x.lastUsed ?? x.created));
+        a.passkeys = kept;
+        await this.save();
+        return added;
+      },
+    };
   }
 
   private async ofPerson(person: unknown): Promise<Account | undefined> {
@@ -1069,7 +1130,10 @@ export class Accounts {
     // As a device, naming its box key (0702), where it said one, or said it before.
     const kept = account.devices.find((d) => d.key === device.signing);
     const box = device.box ?? kept?.box;
-    const proof = crypto.sign(vouchMessage(device.signing, account.person, account.name, false, box), secret).toString('hex');
+    // Numbered (0713), where it is a statement.
+    const n = box ? statementNumber() : undefined;
+    const message = box && n ? statementMessage(device.signing, account.person, account.name, box, undefined, undefined, n) : vouchMessage(device.signing, account.person, account.name);
+    const proof = crypto.sign(message, secret).toString('hex');
     if (!kept) account.devices.push({ key: device.signing, name: device.name, added: this.now(), ...(box ? { box } : {}) });
     else if (box && kept.box !== box) {
       kept.box = box;
@@ -1077,7 +1141,7 @@ export class Accounts {
     }
     // The vault key sealed to it (0709), for it to give back when it asks to add a passkey.
     if (unlocked.vault) this.sealForDevices(account, unlocked.vault);
-    return { id: account.person, name: account.name, personKey: secret.subarray(32).toString('hex'), events: account.events, proof, ...(box ? { box } : {}) };
+    return { id: account.person, name: account.name, personKey: secret.subarray(32).toString('hex'), events: account.events, proof, ...(box && n ? { box, n } : {}) };
   }
 
   /** A device signed in, by a grant: its key vouched for by the identity held here, and the person's settings' workspace given. */
@@ -1096,15 +1160,19 @@ export class Accounts {
   }
 
   /**
-   * A browser signing in to this server with the account (0611; 0170's seat), its passkey checked by the web side: the
-   * identity held here vouches for the seat's key, as the app does when it approves a browser's code, and for the
-   * browser's own key for changes (`present`, 0174) where it made one. `seatFor` says the seat's key for the person.
+   * A browser signing in to this server with the account (0611; 0170's server device), its passkey checked by the web side: the
+   * identity held here vouches for the server device's key, as the app does when it approves a browser's code, and for the
+   * browser's own key for changes (`present`, 0174) where it made one. `serverDeviceFor` says the server device's key for the person.
    */
-  async vouchSeat(account: Account, unlocked: Unlocked, seatFor: (person: string) => Promise<{ key: string; box: string }>, present?: string): Promise<{ vouched: Vouched; you?: unknown; presentProof?: string }> {
-    const { key: seat, box } = await seatFor(account.person);
+  async vouchServerDevice(account: Account, unlocked: Unlocked, serverDeviceFor: (person: string) => Promise<{ key: string; box: string }>, present?: string, kept?: Vouched | null): Promise<{ vouched: Vouched; you?: unknown; presentProof?: string }> {
+    const { key: serverDevice, box } = await serverDeviceFor(account.person);
     const secret = unlocked.secret;
-    // As a device, naming the seat's box key (0702).
-    const vouched: Vouched = { id: account.person, name: account.name, personKey: secret.subarray(32).toString('hex'), events: account.events, proof: crypto.sign(vouchMessage(seat, account.person, account.name, false, box), secret).toString('hex'), box };
+    const personKey = secret.subarray(32).toString('hex');
+    // As a device, naming the server device's box key (0702), numbered (0713): the one it has kept where nothing in it changed, so
+    // signing in again says nothing new in its workspaces.
+    const same = kept?.n !== undefined && kept.id === account.person && kept.name === account.name && kept.personKey === personKey && kept.box === box;
+    const n = same ? kept.n! : statementNumber(kept?.n);
+    const vouched: Vouched = same ? { ...kept, events: account.events } : { id: account.person, name: account.name, personKey, events: account.events, proof: crypto.sign(statementMessage(serverDevice, account.person, account.name, box, undefined, undefined, n), secret).toString('hex'), box, n };
     const presentProof = present && HEX64.test(present) ? crypto.sign(vouchMessage(present, account.person, account.name), secret).toString('hex') : undefined;
     await this.tell(account.email, `A browser signed in to your account on ${this.o.name}`,
       `A browser signed in to ${this.o.name} with your account, to your workspaces there.\n\nIf it was not you, remove the browser from your devices (Settings › You), and tell whoever runs ${this.o.name}.`);
@@ -1213,6 +1281,8 @@ export class Accounts {
     await this.save();
     this.movesIn.delete(body.id as string);
     this.o.log?.('accounts: an account made, with an identity moved here');
+    // Its person's server device here, made before as one of their devices: its passkeys the account's from now on (0713).
+    await this.o.accountMade?.(state.id).catch((e: Error) => this.o.log?.(`accounts: its server device’s passkeys not joined to the account: ${e.message}`));
     await this.tell(m.email, `Your identity is kept on ${this.o.name}`,
       `Your Kuraa identity was moved to ${this.o.name}, from ${device.name}. Sign in with your passkey on any device.\n\nWhoever runs ${this.o.name} could act as you; your recovery key, which stays yours, takes your identity back. You can move it back to a device of your own at any time (Settings › You).`);
     return { event };
@@ -1271,8 +1341,8 @@ export class Accounts {
       if (!left.length) throw new AccountRefused(409, 'Your only passkey: add another before you remove this one');
       account.passkeys = left;
       this.vaultOnlyFor(account);
-      // And from the seat it signs in to as well (0709): one passkey, one removal.
-      await this.o.passkeyRemoved?.(account.person, act.id).catch((e: Error) => this.o.log?.(`accounts: a passkey removed, but not from its seat: ${e.message}`));
+      // Its server device's too (0713: one store): whoever it signed in there signed out.
+      await this.o.passkeyRemoved?.(account.person, act.id).catch((e: Error) => this.o.log?.(`accounts: a passkey removed, but the sessions it signed in not ended: ${e.message}`));
       out = {};
     } else {
       account.emailPasskeys = act.on;
@@ -1364,9 +1434,11 @@ export class Accounts {
    * An account deleted whole (0709: its identity moved off, or recovered from): its record gone from accounts.json with
    * all it kept (the identity's key in its vault, the passkeys' wraps, its devices' copies, the server's copy), and what
    * this process holds of it let go of: its asks and their approvals (an identity's key opened, waiting on a grant, wiped),
-   * its proofs and moves. The seat it vouched for here is told, so that only its person's passkeys open that from now on.
+   * its proofs and moves. The server device it vouched for here is told first, so that only its person's passkeys open that from
+   * now on, kept in its own folder (0713): told after, a stop between the two would leave it none.
    */
   private async forgetAccount(account: Account): Promise<void> {
+    await this.o.accountGone?.(account.person, account.passkeys ?? []).catch((e: Error) => this.o.log?.(`accounts: an account deleted, but its server device not told: ${e.message}`));
     const accounts = await this.load();
     delete accounts[account.email];
     await this.save();
@@ -1383,7 +1455,6 @@ export class Accounts {
       this.proofs.delete(k);
     }
     for (const [k, m] of this.movesOut) if (m.email === account.email) this.movesOut.delete(k);
-    await this.o.accountGone?.(account.person).catch((e: Error) => this.o.log?.(`accounts: an account deleted, but its seat not told: ${e.message}`));
   }
 
   // --- Invitations (0642) ----------------------------------------------------

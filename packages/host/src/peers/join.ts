@@ -68,7 +68,7 @@ export interface JoinOptions {
   person?: PeerOptions['person'];
   personMade?: PeerOptions['personMade'];
   signing?: PeerOptions['signing'];
-  /** A seat's (0170): its person's word for its key, from their own computer; which computer it is to others in this process; its revoked keys. */
+  /** A server device's (0170): its person's word for its key, from their own computer; which computer it is to others in this process; its revoked keys. */
   vouched?: PeerOptions['vouched'];
   computer?: string;
   revokedFile?: string;
@@ -428,7 +428,7 @@ export interface CopyOptions {
   bootstrap?: PeerOptions['bootstrap'];
   relays?: string[];
   lan?: boolean;
-  /** Which computer this device is on, to the others in this process (node.ts): a seat is not the server's computer. */
+  /** Which computer this device is on, to the others in this process (node.ts): a server device is not the server's computer. */
   computer?: string;
   maxFetchBytes?: number;
   /**
@@ -459,13 +459,13 @@ export interface CopyOptions {
 
 /**
  * A copy of a workspace for another computer of a person already in it (0170: a
- * seat, their computer on a server), from a device of the workspace on the same
+ * server device, their computer on a server), from a device of the workspace on the same
  * computer, which tells it the workspace's id, secret and records. No invite
  * link: the device is in as its person is (0072), once its key is said to be
  * theirs. What it is sent is what any device of theirs is sent, as the device it
  * copies from decides (Policy.mayRead): the workspace's own branch and the spaces
  * its person reads. Its first copy is taken as it comes: the device copied from
- * is the server the seat is on, which could serve the seat anything in any case.
+ * is the server the server device is on, which could serve the server device anything in any case.
  */
 export async function copyFromDevice(o: CopyOptions): Promise<Joined> {
   const dir = resolve(o.dir);

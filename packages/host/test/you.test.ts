@@ -16,9 +16,9 @@ describe('your settings’ file (0205)', () => {
   });
 
   it('keeps which server each browser signs in through, a key and a key, the rest passed over (0533)', () => {
-    const [browser, seat] = ['ab'.repeat(32), 'cd'.repeat(32)];
-    const t = changeYou('', { browserSeats: { [browser]: seat, short: seat, ['ef'.repeat(32)]: 'x', ['01'.repeat(32)]: 7 } }, 1000);
-    expect(readYou(t).browserSeats).toEqual({ [browser]: seat });
+    const [browser, serverDevice] = ['ab'.repeat(32), 'cd'.repeat(32)];
+    const t = changeYou('', { browserServers: { [browser]: serverDevice, short: serverDevice, ['ef'.repeat(32)]: 'x', ['01'.repeat(32)]: 7 } }, 1000);
+    expect(readYou(t).browserServers).toEqual({ [browser]: serverDevice });
   });
 
   it('keeps the theme you chose, a theme as theme-kit checks one, or the app’s own (0471, step 5)', () => {

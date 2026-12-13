@@ -356,7 +356,7 @@ export default tseslint.config(
   {
     // The host core knows no language, no format, no place to run code and no online copy: the features and formats that
     // give them are passed in by whoever starts it (the command line, packages/server's host-cli.ts since 0633; the
-    // desktop app, the phone, the server and its seats; tests, through packages/host/test/kuraa-host.ts: 0634).
+    // desktop app, the phone, the server and its server devices; tests, through packages/host/test/kuraa-host.ts: 0634).
     files: ['packages/host/src/**'],
     ignores: ['packages/host/src/crypto.ts', 'packages/host/src/programs.ts'],
     rules: merge(...hostCore, noCrypto, noPrograms),

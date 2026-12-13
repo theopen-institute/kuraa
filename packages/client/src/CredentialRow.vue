@@ -16,9 +16,9 @@ import { CREDENTIALS_CHANGED } from './workspaceFiles.js';
 const props = defineProps<{
   api: HostApi;
   view: CredentialView;
-  /** Whether credentials are added here (the host manages its person, 0047, or a seat keeps some, 0382, 0385). */
+  /** Whether credentials are added here (the host manages its person, 0047, or a server device keeps some, 0382, 0385). */
   canConnect: boolean;
-  /** A seat on a server (0385): what is added is kept there, where the server can read it. */
+  /** A server device (0385): what is added is kept there, where the server can read it. */
   onServer?: boolean;
 }>();
 
@@ -59,11 +59,11 @@ async function remove() {
 <template>
   <div class="components-group" :data-testid="`credential:${shown.name}`">
     <p v-if="shown.description && !shown.site" class="muted components-note">{{ shown.description }}</p>
-    <!-- In a browser signed in to a server, one a seat does not keep (0539): whether your computers share one, and why
+    <!-- In a browser signed in to a server, one a server device does not keep (0539): whether your computers share one, and why
          it is not here. Nothing to add. -->
-    <template v-if="shown.seat && !shown.seat.here">
+    <template v-if="shown.serverDevice && !shown.serverDevice.here">
       <h4>{{ S.credentials.yours(shown.site ?? shown.componentLabel, shown.credential.label) }}</h4>
-      <p data-testid="credential-on-computers">{{ shown.seat.onComputers ? S.credentials.onComputers : S.credentials.notOnComputers }}</p>
+      <p data-testid="credential-on-computers">{{ shown.serverDevice.onComputers ? S.credentials.onComputers : S.credentials.notOnComputers }}</p>
       <p class="muted components-note" data-testid="credential-not-on-server">{{ S.credentials.notOnServer(shown.componentLabel) }}</p>
     </template>
     <template v-else-if="canConnect">
@@ -88,7 +88,7 @@ async function remove() {
           <p class="muted components-note" data-testid="credential-share-about">{{ shown.sharing.why ?? (shown.sharing.travels === 'if-allowed' ? S.sharing.allowAbout(shown.componentLabel) : S.sharing.about) }}</p>
         </template>
         <!-- Kept for you on this server (0539): not shared with your computers from here, which takes a key it never has. -->
-        <p v-else-if="shown.seat" class="muted components-note" data-testid="credential-share-not-here">{{ shown.seat.onComputers ? S.credentials.shareNotHereBoth : S.credentials.shareNotHere }}</p>
+        <p v-else-if="shown.serverDevice" class="muted components-note" data-testid="credential-share-not-here">{{ shown.serverDevice.onComputers ? S.credentials.shareNotHereBoth : S.credentials.shareNotHere }}</p>
       </template>
       <template v-else>
         <p v-if="shown.credential.reach" class="pref-note" data-testid="credential-reach">{{ shown.credential.reach }}</p>

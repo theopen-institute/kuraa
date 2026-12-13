@@ -66,8 +66,8 @@ export interface YouSettings {
   featuresIn?: Record<string, Record<string, Record<string, Json | null> | null>>;
   /** Names for keys of yours no device names (0454: a browser's present key), by key; shown among your devices. */
   keyNames?: Record<string, string>;
-  /** Which server each browser signs in through (0533): a browser's present key, by key, and its seat's key there. */
-  browserSeats?: Record<string, string>;
+  /** Which server each browser signs in through (0533): a browser's present key, by key, and its server device's key there. */
+  browserServers?: Record<string, string>;
   /** The device keeping your identity (0454), by its signing key: a word your devices say to each other, not a proof. */
   identityHolder?: string;
   /** The workspaces as you arranged them (0463), the first first, the first nine ⌘1 to ⌘9 (0532): each a workspace's ref (workspaceKeys.ts). */
@@ -348,13 +348,13 @@ export interface CredentialView {
    * In a browser signed in to a server (0539): whether it is kept here (the server's, for you), and whether your
    * computers share one, sealed for them alone; absent anywhere else.
    */
-  seat?: { here: boolean; onComputers: boolean };
+  serverDevice?: { here: boolean; onComputers: boolean };
 }
 
 export interface CredentialsInfo {
-  /** Credentials are added here: the host manages its person (0047), or is a seat that keeps some (0382, 0385). */
+  /** Credentials are added here: the host manages its person (0047), or is a server device that keeps some (0382, 0385). */
   canConnect: boolean;
-  /** A seat on a server (0382, 0385): what is added is kept there, where the server can read it. */
+  /** A server device (0382, 0385): what is added is kept there, where the server can read it. */
   onServer?: boolean;
   credentials: CredentialView[];
   /** Asked with an address: the names kept for that address's site (one for each component that keeps one by site). */

@@ -46,7 +46,7 @@ export interface YouSource {
   from: { key: string; name: string; tcp?: string };
   /**
    * The key what you share among your computers is sealed with (0206), as hex, where this computer has one: carried
-   * only to your own computers, in the identity's line; never in what a seat is given.
+   * only to your own computers, in the identity's line; never in what a server device is given.
    */
   seal?: string;
 }
@@ -55,11 +55,11 @@ const isText = (v: unknown): v is string => typeof v === 'string' && v.length > 
 const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
 /**
- * The store as a seat is given it (0384), from what a computer of yours sends with its approval, or null where it is
+ * The store as a server device is given it (0384), from what a computer of yours sends with its approval, or null where it is
  * not one: never the key what you share is sealed with (0206), nor the computer's address on its own loopback, which
- * on the server would be another program's. The seat reaches the computer by its key, as any device of yours does.
+ * on the server would be another program's. The server device reaches the computer by its key, as any device of yours does.
  */
-export function forSeat(v: unknown): YouSource | null {
+export function forServerDevice(v: unknown): YouSource | null {
   if (!isRecord(v) || !isRecord(v.workspace) || !isRecord(v.from)) return null;
   const w = v.workspace;
   const f = v.from;
@@ -96,13 +96,13 @@ export interface YouKeeperOptions {
   /** Your settings changed: here, or merged from another computer of yours (the hub tells its pages). */
   changed?: () => void;
   /**
-   * Kept by a seat on a server (0384): never founded as the hub starts. Joined from a computer of its person's, where
+   * Kept by a server device (0384): never founded as the hub starts. Joined from a computer of its person's, where
    * their approval brought the store (`source`); else, for someone who only uses a browser (`found`), founded when a
    * page of theirs first asks, by their browser's key once they confirm with their passkey. Never handed on (no source
    * for another), and never with the key what is shared among your computers is sealed with (0206). A change from a
-   * page here is signed by the seat's own signing key (`signing`), as a device of yours (0702), so your computers take it.
+   * page here is signed by the server device's own signing key (`signing`), as a device of yours (0702), so your computers take it.
    */
-  seat?: { found: boolean; source: () => Promise<YouSource | null>; signing?: () => Promise<KeyPair> };
+  serverDevice?: { found: boolean; source: () => Promise<YouSource | null>; signing?: () => Promise<KeyPair> };
   /**
    * Never kept here, only read as another process on this computer keeps it (0582): `pnpm dev`'s, whose branch's code
    * must change nothing your other computers take, nor hold the lock the desktop app would wait for.
@@ -188,12 +188,12 @@ export class YouKeeper {
   }
 
   /**
-   * Open the store (founding it the first time), unless open, or another process here keeps it. On a seat (0384): open
+   * Open the store (founding it the first time), unless open, or another process here keeps it. On a server device (0384): open
    * only one made; one not made yet taken from a computer of its person's where their approval brought it.
    */
   open(): Promise<void> {
-    if (this.o.seat && !this.made) {
-      return this.o.seat.source().then((src) => {
+    if (this.o.serverDevice && !this.made) {
+      return this.o.serverDevice.source().then((src) => {
         if (src && !this.joining && !this.running) void this.join(src).catch((e: Error) => this.o.log(`your settings: ${e.message}`));
       });
     }
@@ -203,14 +203,14 @@ export class YouKeeper {
   }
 
   /**
-   * On a seat of someone who only uses a browser (0384), the store founded, as a page of theirs asks for it: its genesis
+   * On a server device of someone who only uses a browser (0384), the store founded, as a page of theirs asks for it: its genesis
    * signed by their browser's key, once they confirm with their passkey. Not confirmed: nothing kept, and not asked
-   * again while the seat runs (their page keeps their settings, as before). Whether it is open now.
+   * again while the server device runs (their page keeps their settings, as before). Whether it is open now.
    */
   found(): Promise<boolean> {
-    const seat = this.o.seat;
+    const serverDevice = this.o.serverDevice;
     if (this.running) return Promise.resolve(true);
-    if (!seat?.found || this.declined || this.closed) return Promise.resolve(false);
+    if (!serverDevice?.found || this.declined || this.closed) return Promise.resolve(false);
     const next = this.opening.then(async () => {
       if (this.running) return true;
       if (this.declined) return false;
@@ -237,7 +237,7 @@ export class YouKeeper {
 
   private async person(): Promise<{ id: string } | null> {
     const peers = this.o.peers();
-    // A seat approved from its person's computer, or their browser (0170, 0174): theirs, by their identity's word.
+    // A server device approved from its person's computer, or their browser (0170, 0174): theirs, by their identity's word.
     if (peers.vouched) return { id: peers.vouched.id };
     const p = peers.person;
     if (p === null) return null;
@@ -251,8 +251,8 @@ export class YouKeeper {
 
   private async openNow(joined?: Awaited<ReturnType<typeof copyFromDevice>>['node'], found = false): Promise<void> {
     if (this.closed || this.running) return;
-    // A seat founds none but as a page of its person's asks (found), and opens one made or taken from their computer.
-    if (this.o.seat && !joined && !found && !this.made) return;
+    // A server device founds none but as a page of its person's asks (found), and opens one made or taken from their computer.
+    if (this.o.serverDevice && !joined && !found && !this.made) return;
     const person = await this.person();
     if (!person) return;
     // Kept by another process here, or never by this one (pnpm dev): read as that one keeps it (0582).
@@ -284,10 +284,10 @@ export class YouKeeper {
 
   /**
    * Read the store as another process here keeps it (0582): its file watched, your pages told as it changes. Not where
-   * none is made yet, nor another identity's (this computer's was replaced: the keeper makes the new one's), nor on a seat.
+   * none is made yet, nor another identity's (this computer's was replaced: the keeper makes the new one's), nor on a server device.
    */
   private async readNow(person: { id: string }): Promise<void> {
-    const owner = this.made && !this.o.seat ? ((await repositoryAt(this.o.dir).setting(OWNER_KEY).catch(() => null)) ?? '') : null;
+    const owner = this.made && !this.o.serverDevice ? ((await repositoryAt(this.o.dir).setting(OWNER_KEY).catch(() => null)) ?? '') : null;
     if (owner === null || (owner && owner !== person.id)) {
       if (this.reading) {
         this.stopReading();
@@ -352,7 +352,7 @@ export class YouKeeper {
   async change(change: Partial<Record<keyof YouSettings, unknown>>, o: { fill?: boolean } = {}): Promise<YouSettings> {
     const r = this.running;
     if (!r) throw this.notKept();
-    if (this.o.seat) return readYou((await this.changeOnSeat(r, (before) => changeYou(before, change, Date.now(), o), 'Change your settings', o.fill === true)).text);
+    if (this.o.serverDevice) return readYou((await this.changeOnServerDevice(r, (before) => changeYou(before, change, Date.now(), o), 'Change your settings', o.fill === true)).text);
     await this.write(r, (before) => changeYou(before, change, Date.now(), o), 'Change your settings');
     return readYou((await this.judged()).text);
   }
@@ -362,7 +362,7 @@ export class YouKeeper {
    * setting it changes signed by this computer (0673). Whether it changed anything.
    */
   private async write(r: KeptHost, fn: (before: string) => string, message: string): Promise<boolean> {
-    const signing = this.o.said && !this.o.seat ? await this.o.said.signing() : null;
+    const signing = this.o.said && !this.o.serverDevice ? await this.o.said.signing() : null;
     return r.host.serial(async () => {
       const file = join(this.o.dir, YOU_FILE);
       const before = await readFile(file, 'utf8').catch(() => '');
@@ -376,20 +376,20 @@ export class YouKeeper {
   }
 
   /**
-   * On a seat (0673): a change a page of its person's asks for, each setting it changes signed by the seat's own key, a
+   * On a server device (0673): a change a page of its person's asks for, each setting it changes signed by the server device's own key, a
    * device of yours (0702), as a computer of yours signs. Nothing filled in where your computers sign every setting
    * (`fill`, as the page opens: theirs are the ones). The store's text now, and whether it changed.
    */
-  private async changeOnSeat(r: KeptHost, fn: (before: string) => string, message: string, fill = false): Promise<{ text: string; moved: boolean }> {
+  private async changeOnServerDevice(r: KeptHost, fn: (before: string) => string, message: string, fill = false): Promise<{ text: string; moved: boolean }> {
     const file = join(this.o.dir, YOU_FILE);
     const before = await readFile(file, 'utf8').catch(() => '');
     const signs = !!readSettingsAllSigned(before);
     if (signs && fill) return { text: before, moved: false };
     const changed = changedSaid(before, fn(before));
     if (!Object.keys(changed).length) return { text: before, moved: false };
-    // Signed by this seat's own key, a device of yours (0702): taken by your computers as any of theirs is.
-    const signing = await this.o.seat?.signing?.();
-    if (signs && !signing) this.o.log('your settings: changed here unsigned, as this seat has no key to sign with: your computers will not take it');
+    // Signed by this server device's own key, a device of yours (0702): taken by your computers as any of theirs is.
+    const signing = await this.o.serverDevice?.signing?.();
+    if (signs && !signing) this.o.log('your settings: changed here unsigned, as this server device has no key to sign with: your computers will not take it');
     const signed = signing ? Object.fromEntries(Object.entries(changed).map(([name, k]) => [name, signKept(name, k, signing)])) : changed;
     return r.host.serial(async () => {
       const now = await readFile(file, 'utf8').catch(() => '');
@@ -427,7 +427,7 @@ export class YouKeeper {
 
   /**
    * Your store as this computer takes it (0673): only what a key of yours said, the later of it and what this computer
-   * kept of it (`text`), and since when your computers sign. Where nothing is said here (a seat), the store as it is.
+   * kept of it (`text`), and since when your computers sign. Where nothing is said here (a server device), the store as it is.
    */
   private async judged(): Promise<{ text: string; since: Since | null }> {
     const kept = await readFile(join(this.o.dir, YOU_FILE), 'utf8').catch(() => '');
@@ -443,15 +443,15 @@ export class YouKeeper {
    * Only those a computer of yours said (0661): one not, neither there nor taken out.
    */
   async sealed(): Promise<ReturnType<typeof readSealed> | null> {
-    // A seat opens nothing sealed (0384, 0206): none is given it, and the key here would be the server's.
-    if (!this.running || this.o.seat) return null;
+    // A server device opens nothing sealed (0384, 0206): none is given it, and the key here would be the server's.
+    if (!this.running || this.o.serverDevice) return null;
     return readSealed((await this.judged()).text);
   }
 
   /** Credentials sealed into your store or taken out of it, and travel allowed (0206), committed at once; signed (0661). */
   async changeSealed(change: Parameters<typeof changeSealed>[1]): Promise<void> {
     const r = this.running;
-    if (!r || this.o.seat) throw this.notKept();
+    if (!r || this.o.serverDevice) throw this.notKept();
     const sign = (await this.saying())?.sign;
     await this.write(r, (before) => changeSealed(before, change, Date.now(), sign), 'Change which credentials your computers share');
     this.o.changed?.();
@@ -467,32 +467,32 @@ export class YouKeeper {
   async changeWorkspaces(change: Parameters<typeof changeWorkspaces>[1]): Promise<void> {
     const r = this.running;
     if (!r) throw this.notKept();
-    // On a seat, what it says of the workspaces it holds (0583), as it is: taken by your computers as a seat's word (0673).
+    // On a server device, what it says of the workspaces it holds (0583), as it is: taken by your computers as a server device's word (0673).
     await this.write(r, (before) => changeWorkspaces(before, change, Date.now()), 'Change which workspaces your computers know of');
   }
 
   /** The servers paired with you (0442), sealed, by key; null where this host does not keep your settings. Only those a computer of yours said (0661). */
   async servers(): Promise<Record<string, string> | null> {
-    if (!this.running || this.o.seat) return null;
+    if (!this.running || this.o.serverDevice) return null;
     return readServers((await this.judged()).text);
   }
 
   /** The time your computers sign what they seal in your store from (0661), where it is known here; else null. */
   async signedSince(): Promise<number | null> {
-    if (!this.running || this.o.seat) return null;
+    if (!this.running || this.o.serverDevice) return null;
     return (await this.judged()).since?.sealed ?? null;
   }
 
   /**
    * What this computer writes in your store said by your computers (0661, 0673), as your settings are read: the times
    * your computers sign from kept here (the earliest seen) and said in the store where it says none as early; each entry
-   * from before, unsigned, signed again as it is (what is sealed never opened), dated after it, so that none a seat
+   * from before, unsigned, signed again as it is (what is sealed never opened), dated after it, so that none a server device
    * writes dated before that time wins over it; and what this computer takes of the store kept here, put back where the
    * store lacks it or has an older one, and signed again where a key of yours since removed signed it (settingsTaken.ts).
    */
   async signAgain(): Promise<void> {
     const r = this.running;
-    if (!r || this.o.seat || !this.o.said) return;
+    if (!r || this.o.serverDevice || !this.o.said) return;
     const s = await this.saying();
     if (!s) return;
     const person = this.o.said.person;
@@ -506,7 +506,7 @@ export class YouKeeper {
       const [keptSince, keptAll] = [await readSignedSince(person), await readSignedSince(person, 'all')];
       const [there, thereAll] = [storeSince(before, s.said), storeAllSince(before, s.said)];
       // The first pass to say each time (none known here, none said by a computer of yours there): every unsigned entry
-      // is from before, and is signed again, once. Never after, whatever its date: a seat's, dated back (0673).
+      // is from before, and is signed again, once. Never after, whatever its date: a server device's, dated back (0673).
       const [firstSealed, firstAll] = [keptSince === null && there === null, keptAll === null && thereAll === null];
       const since = await keepSignedSince(sinceOf(before, s.said, keptSince) ?? now, person);
       const all = await keepSignedSince(allSinceOf(before, s.said, keptAll) ?? now, person, 'all');
@@ -541,7 +541,7 @@ export class YouKeeper {
   }
 
   /**
-   * What a seat may know of what is sealed in your store (0539): which credentials your computers share, by name, and
+   * What a server device may know of what is sealed in your store (0539): which credentials your computers share, by name, and
    * which servers you are paired with, by key; never what any holds. Its server can read as much in the store itself.
    */
   async seen(): Promise<{ credentials: string[]; servers: string[] } | null> {
@@ -551,13 +551,13 @@ export class YouKeeper {
   }
 
   /**
-   * On a seat (0660): a new settings key asked of your computers, as a device of yours was removed here (a browser's
-   * removal). Unsigned, as a seat has no key of yours: a computer makes it only where each device it names is yours no
+   * On a server device (0660): a new settings key asked of your computers, as a device of yours was removed here (a browser's
+   * removal). Unsigned, as a server device has no key of yours: a computer makes it only where each device it names is yours no
    * longer there. Beside one asked before and not yet made.
    */
   async askKeyAnew(except: readonly string[]): Promise<void> {
     const r = this.running;
-    if (!r || !this.o.seat) return;
+    if (!r || !this.o.serverDevice) return;
     const named = except.filter(isHexKey);
     if (!named.length) return;
     await r.host.serial(async () => {
@@ -573,14 +573,14 @@ export class YouKeeper {
 
   /** Your devices' statements (0702), by the signing key each names, as kept: each checked by the device it names. */
   async statements(): Promise<Record<string, unknown> | null> {
-    if (!this.running || this.o.seat) return null;
+    if (!this.running || this.o.serverDevice) return null;
     return readStatements(await readFile(join(this.o.dir, YOU_FILE), 'utf8').catch(() => ''));
   }
 
   /** Statements made by your identity's holder (0702), or taken back (null), committed at once. */
   async changeStatements(change: Record<string, unknown>): Promise<void> {
     const r = this.running;
-    if (!r || this.o.seat) throw this.notKept();
+    if (!r || this.o.serverDevice) throw this.notKept();
     await r.host.serial(async () => {
       const file = join(this.o.dir, YOU_FILE);
       const before = await readFile(file, 'utf8').catch(() => '');
@@ -593,14 +593,14 @@ export class YouKeeper {
 
   /** The settings key's entries (0454): which is sealed with now, each computer's box key, the key sealed to each. */
   async keys(): Promise<StoredKeys | null> {
-    if (!this.running || this.o.seat) return null;
+    if (!this.running || this.o.serverDevice) return null;
     return readKeys(await readFile(join(this.o.dir, YOU_FILE), 'utf8').catch(() => ''));
   }
 
   /** The settings key's entries changed (0454), committed at once. */
   async changeKeys(change: KeysChange): Promise<void> {
     const r = this.running;
-    if (!r || this.o.seat) throw this.notKept();
+    if (!r || this.o.serverDevice) throw this.notKept();
     await r.host.serial(async () => {
       const file = join(this.o.dir, YOU_FILE);
       const before = await readFile(file, 'utf8').catch(() => '');
@@ -614,7 +614,7 @@ export class YouKeeper {
   /** Servers sealed (added, or changed) or removed (null) in your store (0442), committed at once. */
   async changeServers(change: Record<string, string | null>): Promise<void> {
     const r = this.running;
-    if (!r || this.o.seat) throw this.notKept();
+    if (!r || this.o.serverDevice) throw this.notKept();
     const sign = (await this.saying())?.sign;
     await r.host.serial(async () => {
       const file = join(this.o.dir, YOU_FILE);
@@ -669,14 +669,14 @@ export class YouKeeper {
     const r = this.running;
     if (!r) throw this.notKept();
     const fn = (before: string) => changeBackups(before, change, Date.now());
-    const changed = this.o.seat ? (await this.changeOnSeat(r, fn, message)).moved : await this.write(r, fn, message);
+    const changed = this.o.serverDevice ? (await this.changeOnServerDevice(r, fn, message)).moved : await this.write(r, fn, message);
     if (changed) this.o.changed?.();
   }
 
   /** The store, for another computer of yours to copy; null where it is not open here, or not yet shared. */
   async source(): Promise<YouSource | null> {
-    // A seat hands it on to no one (0384): your computers have it, and a seat never has what is sealed.
-    if (this.o.seat) return null;
+    // A server device hands it on to no one (0384): your computers have it, and a server device never has what is sealed.
+    if (this.o.serverDevice) return null;
     const h = this.running?.host;
     const node = h?.peers?.node;
     const ws = node && (await node.identity.workspace());
@@ -741,8 +741,8 @@ export class YouKeeper {
       await rm(this.o.dir, { recursive: true, force: true }).catch(() => undefined);
       if (aside) await rename(aside, this.o.dir).catch(() => undefined);
       this.o.log(`your settings: could not take them from ${src.from.name}: ${(e as Error).message}`);
-      // A seat founds none of its own (0384): it tries again as it is opened again, and meanwhile keeps none.
-      if (!this.o.seat) await this.openNow();
+      // A server device founds none of its own (0384): it tries again as it is opened again, and meanwhile keeps none.
+      if (!this.o.serverDevice) await this.openNow();
       return;
     }
     await this.openNow(copied.node);

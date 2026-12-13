@@ -184,7 +184,7 @@ export interface NodeEvents {
   room?(link: PeerLink, m: Extract<ControlMessage, { type: 'room' }>): void;
   /** Work asked of this device, its answer, or a stop (0368, work.ts). */
   work?(link: PeerLink, m: Extract<ControlMessage, { type: 'work' | 'worked' | 'work-stop' }>): void;
-  /** A seat's ask for its person's workspaces, or its answer (0467, yoursAsk.ts). */
+  /** A server device's ask for its person's workspaces, or its answer (0467, yoursAsk.ts). */
   yours?(link: PeerLink, m: Extract<ControlMessage, { type: 'yours' | 'yours-answer' }>): void;
   /** A device of this workspace said what it offers to do (0368), in a hello. */
   offers?(link: PeerLink): void;
@@ -441,6 +441,7 @@ export class PeerNode {
       identity: this.identity,
       stateDir: o.stateDir,
       self: () => this.myKey,
+      signingKeyNow: () => this.signingKeyNow(),
       changed: (before, taken) => this.gossiping.changed(before, taken),
       links: () => [...this.links.values()].filter((l) => l.accepted && l.hello?.workspace === this.ws.id),
       log: (m) => this.o.log(m),
@@ -970,7 +971,7 @@ export class PeerNode {
     this.reaching.lookNow();
   }
 
-  /** The port this process takes TCP connections on, once it does (tcp.ts): for a seat on this computer to dial (0170). */
+  /** The port this process takes TCP connections on, once it does (tcp.ts): for a server device on this computer to dial (0170). */
   get tcpPort(): number | null {
     return this.tcp?.port ?? null;
   }

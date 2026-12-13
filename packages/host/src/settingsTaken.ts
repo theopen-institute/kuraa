@@ -1,18 +1,18 @@
-// Your settings, taken by your computers only from you (decision 0673). A seat on a server keeps a copy of your
+// Your settings, taken by your computers only from you (decision 0673). A server device keeps a copy of your
 // settings' store and writes to it: what its browsers say of themselves (their box keys), the workspaces it holds, a
 // new key asked for, and, for its pages, your settings themselves. 0661 had your computers take what is sealed only as
 // a computer of yours signed it; this takes every setting so:
 //
 // - Each setting a key of yours writes is signed (`settingsSaidText` over the hash of its name, value and date): by a
-//   computer, each alone; by a browser on a seat, a whole change at once, with its present key (0174), the seat asking
+//   computer, each alone; by a browser on a server device, a whole change at once, with its present key (0174), the server device asking
 //   it as it asks for any change of the person's. A present key is vouched for by your identity as any key of yours,
-//   unmarked, so it is among `mine`; a seat's own key is vouched held, and is not.
+//   unmarked, so it is among `mine`; a server device's own key is vouched held, and is not.
 // - A computer takes a setting only where a key of yours signed it; a credential or a server as 0661 says; the
 //   settings key's entries as their own proofs say (settingsKeys.ts); a workspace and its holder, unsigned, only as a
-//   seat says what it holds (0583): sealed by a browser of yours with the settings key, which no seat has, never taken
+//   server device says what it holds (0583): sealed by a browser of yours with the settings key, which no server device has, never taken
 //   out. Unsigned entries are taken only until a time your computers sign every setting from is known
 //   (`settings-all-signed`, as 0661's): the computer that first says it signs every one there was, once.
-// - Taken only from the store's last word, a seat could still hide a setting: write over it, dated later, or take it
+// - Taken only from the store's last word, a server device could still hide a setting: write over it, dated later, or take it
 //   out of the file, or put back an older one of yours. So each computer keeps the settings it took (beside its keys,
 //   `settings-taken.json`), and takes the later of the store's, where it takes that, and the one it kept. Where the
 //   store has none, or an older one, it puts the one it kept back, as it is. A later one not taken is never written
@@ -101,14 +101,14 @@ export function verdictOf(name: string, k: Kept, j: Judge): Verdict {
 
 /**
  * Whether a setting, unsigned, is taken as from before your computers signed it: only while no time they sign from is
- * known here (0661, 0673). Once one is, the first computer to say it signed again every one there was, and a seat could
+ * known here (0661, 0673). Once one is, the first computer to say it signed again every one there was, and a server device could
  * date one of its own before it, under a name none of yours used: none is taken, whatever its date.
  */
 const before = (name: string, since: Since) => (settingKind(name) === 'sealed' ? since.sealed : since.all) === null;
 
 /**
  * Whether a setting is taken: signed by a key of yours; unsigned and from before; or, for a workspace and its holder,
- * unsigned, as a seat says what it holds (0583): sealed by a browser of yours, never null (taken out).
+ * unsigned, as a server device says what it holds (0583): sealed by a browser of yours, never null (taken out).
  */
 export function taken(name: string, k: Kept, j: Judge, since: Since): boolean {
   const v = verdictOf(name, k, j);
@@ -194,7 +194,7 @@ export function signChanged(before: string, after: string, signing: KeyPair): Re
   return a;
 }
 
-/** The settings of `after` a page changed through its seat (0673): `said` ones changed from `before`, unsigned. */
+/** The settings of `after` a page changed through its server device (0673): `said` ones changed from `before`, unsigned. */
 export function changedSaid(before: string, after: string): Record<string, Kept> {
   const b = readEntries(before);
   const out: Record<string, Kept> = {};

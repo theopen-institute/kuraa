@@ -24,7 +24,7 @@ const extensionIs = { error: ': its room\'s files need an extension (".json").' 
 const formatAt = { error: ': the format of what it keeps (format) is a whole number from 1.' };
 const deviceDataIs = { error: ': its device data (deviceData) says the most bytes a device’s may hold, a whole number above 0 ({ maxBytes }).' };
 const credentialIs = { error: ': each of its credentials (credentials) has a name (lower-case letters, digits and dashes), a label for what is entered, and check().' };
-const credentialSeatIs = { error: ': a credential\'s seat (seat) is true or false: whether a seat on a server may keep it (0427 §5).' };
+const credentialServerDeviceIs = { error: ': a credential\'s serverDevice (serverDevice) is true or false: whether a server device may keep it (0427 §5).' };
 const downloadIs = { error: ': each of its downloads (downloads) has an id (lower-case letters, digits and dashes), a label, a description, a version, the bytes it downloads (downloadBytes), and present(), fetch() and remove().' };
 const credentialHostsAre = { error: ': a credential\'s hosts (hosts) are host names in lower case, `*.` before one for any below it.' };
 export const FeatureShape = z.looseObject({
@@ -51,7 +51,7 @@ export const FeatureShape = z.looseObject({
     label: z.string(credentialIs).min(1, credentialIs),
     check: fn(credentialIs.error),
     hosts: z.array(z.string(credentialHostsAre).regex(HOST_PATTERN, credentialHostsAre), credentialHostsAre).optional(),
-    seat: z.boolean(credentialSeatIs).optional(),
+    serverDevice: z.boolean(credentialServerDeviceIs).optional(),
   }, credentialIs), credentialIs).optional(),
   // What it fetches when first needed (0427 §5), declared as a renderer declares one (0135).
   downloads: z.array(z.looseObject({

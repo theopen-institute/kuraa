@@ -1,20 +1,30 @@
 // The records of people's keys made here (0066, 0072, 0170, 0174, 0454, 0504, 0550, 0578): the key this device's
 // commits are signed with (with its name, and its log in the base), a key held by a server marked, an identity's events
 // put on record, a person's vouch for a key (made here, from another computer, or by
-// a seat's person's present key), what a key is among their devices, and a key's revocation passed on. What each
+// a server device's person's present key), what a key is among their devices, and a key's revocation passed on. What each
 // record says, and who takes it, is records.ts's; who is who from them, who.ts's. Part of Identity (identity.ts), which
 // it reaches through KeyRecordsContext.
-import { latestBy } from './recordIndex.js';
-import { sign, heldMessage, signsMessage, vouchMessage, type MemberRecord, type RecordKind } from './records.js';
+import { latestBy, saidLater } from './recordIndex.js';
+import { sign, bindingMessage, heldMessage, statementMessage, vouchMessage, type MemberRecord, type RecordKind } from './records.js';
 import type { Policy } from './policy.js';
 import { eventHash, type KeyEvent } from './kel.js';
-import { identityKeyOf, type Person, type Vouched } from './person.js';
+import { identityKeyOf, statementNumber, type Person, type Vouched } from './person.js';
 import type { KeyPair } from '../keys.js';
 import type { WorkspaceIdentity } from './config.js';
 import { ownWrapped, person0, type Who } from './who.js';
 
 /** What a record of a key made here carries besides its kind and subject (Identity.decide). */
-type Said = { held?: true; box?: string; keyName?: string; seat?: string; keyNameProof?: string; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; signer?: string; heads?: string[]; policyHeads?: string[]; lost?: true; writer?: string };
+type Said = { held?: true; box?: string; keyName?: string; server?: string; keyNameProof?: string; n?: number; name?: string; proof?: string; keyProof?: string; person?: string; personKey?: string; event?: KeyEvent; signer?: string; heads?: string[]; policyHeads?: string[]; lost?: true; writer?: string };
+
+/**
+ * How a key is named (nameKey, 0550 and 0713) by the identity in hand: a statement anew for a key whose latest names its
+ * box key (vouchFor's, numbered past `after`), with the key name and server device inside; the key name's own proof
+ * (keyNameMessage) for one from before that names none.
+ */
+export interface KeyNaming {
+  statement(name: string, box: string, after: number): { proof: string; n: number };
+  keyNameProof(): string;
+}
 
 /** What making the records of people's keys reaches of the Identity it is part of (identity.ts builds it): each read when asked. */
 export interface KeyRecordsContext {
@@ -43,10 +53,10 @@ export class KeyRecords {
   constructor(private readonly ctx: KeyRecordsContext) {}
 
   /**
-   * Say, in this workspace, that this device's signing key is held by a server (0174: a seat, 0170), with the
+   * Say, in this workspace, that this device's signing key is held by a server (0174: a server device, 0170), with the
    * policy operations it has now: what it signed among them still counts, and nothing it signs after changes the
    * workspace. Once: a key's later word could only narrow what it allowed. Nothing in Kuraa marks a key so since 0702
-   * (a seat is a device of its person's, stated as one); a mark of before is judged as it was up to rules 16.
+   * (a server device is a device of its person's, stated as one); a mark of before is judged as it was up to rules 16.
    */
   async markHeld(key: KeyPair): Promise<void> {
     if (!(await this.ctx.workspace())) return;
@@ -56,28 +66,40 @@ export class KeyRecords {
     await this.ctx.decide('held', k, { keyProof: sign(heldMessage(k), key), policyHeads: heads });
   }
 
-  /** Say, in this workspace, that this device's commits are signed with this key (with its signature). */
+  /**
+   * Say, in this workspace, that this device's commits are signed with this key: its binding (0713), signed by the key.
+   * Again where the key, the device's name or its log changes, or where the one said is from before bindings were numbered.
+   */
   async signsWith(key: KeyPair): Promise<void> {
     if (!(await this.ctx.workspace())) return;
     const self = (await this.ctx.deviceKey()).publicKey.toString('hex');
-    const hex = key.publicKey.toString('hex');
     const name = await this.ctx.deviceName();
     const latest = latestBy('signs', self, await this.ctx.records());
-    if (latest?.subject === hex && latest.name === name) return;
+    if (latest?.subject === key.publicKey.toString('hex') && latest.name === name && latest.n !== undefined) return;
     // With this device's name (0072): what the others call it; and its log in the base, as it said (0504).
-    await this.ctx.decide('signs', hex, { proof: sign(signsMessage(self), key), name, ...(latest?.writer ? { writer: latest.writer } : {}) });
+    await this.bind(self, key, name, latest);
   }
 
   /**
-   * Say this device's log in the workspace's base (0504): its `signs` again, naming it, so that it writes there once it
+   * Say this device's log in the workspace's base (0504): bound again (0713), naming it, so that it writes there once it
    * is in. Nothing where it already says so, or where this device signs with no key yet.
    */
-  async nameWriter(writer: string): Promise<void> {
+  async nameWriter(writer: string, key: KeyPair): Promise<void> {
     if (!(await this.ctx.workspace())) return;
     const self = (await this.ctx.deviceKey()).publicKey.toString('hex');
     const latest = latestBy('signs', self, await this.ctx.records());
-    if (!latest || latest.writer === writer) return;
-    await this.ctx.decide('signs', latest.subject, { proof: latest.proof!, ...(latest.name !== undefined ? { name: latest.name } : {}), writer });
+    if (!latest || (latest.writer === writer && latest.n !== undefined && latest.subject === key.publicKey.toString('hex'))) return;
+    await this.bind(self, key, latest.name, latest, writer);
+  }
+
+  /**
+   * This device bound to `key` (0713): with its name and its log (`writer`; else the one it said), numbered one past the
+   * highest of its own held here (`latest`, the highest), and no less than the time now, so a device that lost its records
+   * is not outnumbered by its own older bindings; signed by the key for this binding alone.
+   */
+  private async bind(self: string, key: KeyPair, name: string | undefined, latest: MemberRecord | undefined, writer = latest?.writer): Promise<void> {
+    const n = Math.max((latest?.n ?? 0) + 1, Date.now());
+    await this.ctx.decide('signs', key.publicKey.toString('hex'), { proof: sign(bindingMessage(self, writer, name, n), key), n, ...(name !== undefined ? { name } : {}), ...(writer ? { writer } : {}) });
   }
 
   /**
@@ -103,7 +125,8 @@ export class KeyRecords {
   /**
    * Say, in this workspace, that a signing key is a person's: with their identity's signature (its key now) and the
    * key's own; its log first. With `box`, the device's box key (0702: its statement as a device, which alone counts from
-   * rules 17 on).
+   * rules 17 on), numbered (0713), past any this workspace has of the identity's for the key, with what the latest of
+   * those said the key is among its person's devices.
    */
   async vouch(person: Person, key: KeyPair, o: { held?: boolean; box?: string } = {}): Promise<void> {
     if (!(await this.ctx.workspace())) return;
@@ -112,22 +135,33 @@ export class KeyRecords {
     const k = key.publicKey.toString('hex');
     const box = o.box;
     const held = o.held === true && box === undefined;
-    if ((await this.ctx.records()).some((r) => r.kind === 'vouch' && r.person === person.id && r.personKey === pk && r.subject === k && r.name === person.name && (r.held === true) === held && r.box === box)) return;
-    // A key held by a server (0174: a seat keeping its person's identity), so marked in what the identity signs.
+    const theirs = (await this.ctx.records()).filter((r) => r.kind === 'vouch' && r.person === person.id && r.personKey === pk && r.subject === k);
+    if (theirs.some((r) => r.name === person.name && (r.held === true) === held && r.box === box && (box === undefined || r.n !== undefined))) return;
+    // A key held by a server (0174: a server device keeping its person's identity), so marked in what the identity signs.
     const m = vouchMessage(k, person.id, person.name, held, box);
-    await this.ctx.decide('vouch', k, { person: person.id, personKey: pk, name: person.name, proof: sign(m, identityKeyOf(person)), keyProof: sign(m, key), ...(held ? { held: true as const } : {}), ...(box !== undefined ? { box } : {}) });
+    if (box === undefined) {
+      await this.ctx.decide('vouch', k, { person: person.id, personKey: pk, name: person.name, proof: sign(m, identityKeyOf(person)), keyProof: sign(m, key), ...(held ? { held: true as const } : {}) });
+      return;
+    }
+    const latest = theirs.reduce<MemberRecord | undefined>((a, b) => (!a || saidLater(b, a) ? b : a), undefined);
+    const n = statementNumber(Math.max(0, ...theirs.map((r) => r.n ?? 0)));
+    const keyName = latest?.keyName;
+    const server = keyName !== undefined ? latest?.server : undefined;
+    const proof = sign(statementMessage(k, person.id, person.name, box, keyName, server, n), identityKeyOf(person));
+    await this.ctx.decide('vouch', k, { person: person.id, personKey: pk, name: person.name, proof, keyProof: sign(m, key), box, n, ...(keyName !== undefined ? { keyName } : {}), ...(server !== undefined ? { server } : {}) });
   }
 
   /**
    * A vouch for `key` by a person's identity's key `personKey`, as this workspace has it (not held by a server): its
    * name and signature, the one with `name` first; null where none (0578: a device's own vouch found).
    */
-  async vouchSaid(person: string, personKey: string, key: string, name: string, box?: string): Promise<{ name: string; proof: string; box?: string } | null> {
+  async vouchSaid(person: string, personKey: string, key: string, name: string, box?: string): Promise<Pick<Vouched, 'name' | 'proof' | 'box' | 'n' | 'keyName' | 'server'> | null> {
     if (!(await this.ctx.workspace())) return null;
     const vs = (await this.ctx.records()).filter((r) => r.kind === 'vouch' && r.person === person && r.personKey === personKey && r.subject === key && !r.held && typeof r.name === 'string' && typeof r.proof === 'string');
     // As a device (0702), naming this device's box key, first.
     const v = vs.find((r) => r.name === name && r.box === box) ?? vs.find((r) => r.box === box) ?? vs.find((r) => r.name === name) ?? vs.at(-1);
-    return v ? { name: v.name!, proof: v.proof!, ...(v.box !== undefined ? { box: v.box } : {}) } : null;
+    // Numbered (0713): with its number and what it says the key is, which its proof covers.
+    return v ? { name: v.name!, proof: v.proof!, ...(v.box !== undefined ? { box: v.box } : {}), ...(v.n !== undefined ? { n: v.n, ...(v.keyName !== undefined ? { keyName: v.keyName } : {}), ...(v.server !== undefined ? { server: v.server } : {}) } : {}) } : null;
   }
 
   /**
@@ -140,10 +174,15 @@ export class KeyRecords {
     await this.publishIdentity(v.events);
     const k = key.publicKey.toString('hex');
     const held = v.held === true;
-    if ((await this.ctx.records()).some((r) => r.kind === 'vouch' && r.person === v.id && r.personKey === v.personKey && r.subject === k && r.name === v.name && (r.held === true) === held && r.box === v.box)) return;
-    // Marked held where the identity said so (0174: a seat approved from the app): the mark is in what it signed. As a
-    // device, naming its box key, where it said so (0702).
-    await this.ctx.decide('vouch', k, { person: v.id, personKey: v.personKey, name: v.name, proof: v.proof, keyProof: sign(vouchMessage(k, v.id, v.name, held, v.box), key), ...(held ? { held: true as const } : {}), ...(v.box !== undefined ? { box: v.box } : {}) });
+    const stated = v.n !== undefined && v.box !== undefined ? { n: v.n, ...(v.keyName !== undefined ? { keyName: v.keyName } : {}), ...(v.server !== undefined ? { server: v.server } : {}) } : {};
+    const theirs = (await this.ctx.records()).filter((r) => r.kind === 'vouch' && r.person === v.id && r.personKey === v.personKey && r.subject === k);
+    // The same statement (0713: by its proof, which covers its number), or, from before, one saying the same; and never
+    // one older than a statement here (the record store would keep the later anyway).
+    if (theirs.some((r) => r.proof === v.proof || (v.n === undefined && r.n === undefined && r.name === v.name && (r.held === true) === held && r.box === v.box))) return;
+    if (theirs.some((r) => (r.n ?? 0) > (v.n ?? 0))) return;
+    // Marked held where the identity said so (0174: a server device approved from the app): the mark is in what it signed. As a
+    // device, naming its box key, where it said so (0702), numbered where it is a statement (0713).
+    await this.ctx.decide('vouch', k, { person: v.id, personKey: v.personKey, name: v.name, proof: v.proof, keyProof: sign(vouchMessage(k, v.id, v.name, held, v.box), key), ...(held ? { held: true as const } : {}), ...(v.box !== undefined ? { box: v.box } : {}), ...stated });
   }
 
   /**
@@ -172,16 +211,23 @@ export class KeyRecords {
 
   /**
    * Say what one of a person's keys is among their devices (0550: a browser approved before its name was signed), by
-   * their identity's word (`proof`, keyNameMessage, by `personKey`): the vouch for it said again with it, as it was
-   * signed. Whether it was said: not where no vouch by that key of the identity is here (nor one held by a server), or
-   * one says so already.
+   * their identity's word, signed by `naming` (`personKey` in hand): where the latest vouch for it names its box key, a
+   * statement anew with the key name and server device inside (0713), numbered past it, the key's own word carried over (it
+   * signed 0702's text, which naming does not change); where it names none, that vouch said again with the key name's
+   * own proof, as before. Whether it was said: not where no vouch by that key of the identity is here (nor one held by
+   * a server), or one says so already.
    */
-  async nameKey(person: string, personKey: string, key: string, name: string, seat: string | null, proof: string): Promise<boolean> {
+  async nameKey(person: string, personKey: string, key: string, name: string, server: string | null, naming: KeyNaming): Promise<boolean> {
     if (!(await this.ctx.workspace())) return false;
     const vs = (await this.ctx.records()).filter((r) => r.kind === 'vouch' && r.subject === key && r.person === person && r.personKey === personKey && !r.held);
-    const v = vs.reduce<MemberRecord | null>((a, b) => (!a || b.at > a.at || (b.at === a.at && b.sig > a.sig) ? b : a), null);
-    if (!v || (v.keyName === name && (v.seat ?? null) === seat)) return false;
-    await this.ctx.decide('vouch', key, { person, personKey, name: v.name!, proof: v.proof!, keyProof: v.keyProof!, ...(v.box !== undefined ? { box: v.box } : {}), keyName: name, ...(seat ? { seat } : {}), keyNameProof: proof });
+    const v = vs.reduce<MemberRecord | null>((a, b) => (!a || saidLater(b, a) ? b : a), null);
+    if (!v || (v.keyName === name && (v.server ?? null) === server)) return false;
+    if (v.box !== undefined) {
+      const s = naming.statement(v.name!, v.box, v.n ?? 0);
+      await this.ctx.decide('vouch', key, { person, personKey, name: v.name!, proof: s.proof, keyProof: v.keyProof!, box: v.box, n: s.n, keyName: name, ...(server ? { server } : {}) });
+      return true;
+    }
+    await this.ctx.decide('vouch', key, { person, personKey, name: v.name!, proof: v.proof!, keyProof: v.keyProof!, keyName: name, ...(server ? { server } : {}), keyNameProof: naming.keyNameProof() });
     return true;
   }
 }

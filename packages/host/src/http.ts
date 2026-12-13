@@ -42,7 +42,7 @@ import { FormatServices } from './format-services.js';
 import { isPairCode } from './peers/words.js';
 import { corsHeaders, hostAllowed, refuseHost } from './origins.js';
 import { clientUrl, serveComponentFile } from './component-packages.js';
-import { forSeat } from './youStore.js';
+import { forServerDevice } from './youStore.js';
 import { keysToKeep, recoveryChoice } from './recoveryChoice.js';
 import type { BytesReply } from '@kuraa-writer/feature-kit';
 import { ownerOf } from '@kuraa-writer/host-kit';
@@ -921,20 +921,28 @@ const personRoutes: Route<PersonHere>[] = [
   // named now by your identity here, in each workspace with that vouch, for every device of yours to read.
   route('POST', '/api/person/keys/name', async ({ host, req, res }) => {
     await hostPerson(host);
-    const { key, name, seat } = await readChecked(req, body({ key: given('key'), name: given('name').transform(oneLine), seat: z.string().nullable().optional() }));
+    const { key, name, server } = await readChecked(req, body({ key: given('key'), name: given('name').transform(oneLine), server: z.string().nullable().optional() }));
     const keys = await personKeys(host);
     const p = await keys.readPerson();
     // Asked as Settings › You opens, not by the person: only where the key is in hand, never read from the key store (0578).
     const inHand = p && keys.identityInHand(p);
     if (!p || !inHand) throw new HttpError(409, p?.inStore ? 'Your identity’s key is read only for something you do yourself' : 'Your identity is not kept on this device');
+    const unlocked = { ...p, secretKey: inHand.secretKey };
     let proof: string;
     try {
-      proof = keys.keyNameFor({ ...p, secretKey: inHand.secretKey }, key, name.trim(), seat ?? null);
+      proof = keys.keyNameFor(unlocked, key, name.trim(), server ?? null);
     } catch (e) {
       throw new HttpError(400, (e as Error).message);
     }
     const pk = p.publicKey.toString('hex');
-    const said = await host.person.nameKey(p.id, pk, key, name.trim(), seat ?? null, proof);
+    // Named in a statement anew where the key's names its box key (0713), signed here; else by the key name's own proof.
+    const said = await host.person.nameKey(p.id, pk, key, name.trim(), server ?? null, {
+      statement: (named, box, after) => {
+        const v = keys.vouchFor(unlocked, key, named, { box, keyName: name.trim(), ...(server ? { server } : {}), after });
+        return { proof: v.proof, n: v.n! };
+      },
+      keyNameProof: () => proof,
+    });
     send(res, 200, { said });
   }),
   // Signing in again on this device, removed from another of yours (0433): the words this device shows, typed on your
@@ -1029,7 +1037,7 @@ const personRoutes: Route<PersonHere>[] = [
     const { serverAt, makeServerDevice } = await import('./serverDevice.js');
     const line = await serverAt(address);
     // Your settings' store (0384), for the server to take from this computer: never what is sealed.
-    const you = forSeat(await youSource(host));
+    const you = forServerDevice(await youSource(host));
     const made = await keys.identityAct(`make ${line.name} (${serverName(address)}) one of your devices`, async () => makeServerDevice(line, await keys.unlocked(p), you, bootstrapOf(host)));
     host.log(`${line.name} made one of your devices (0702)`);
     send(res, 201, { ...made, name: line.name });
@@ -1060,10 +1068,10 @@ const personRoutes: Route<PersonHere>[] = [
 
 // Personal backups (0422; the online copy before it, 0059, 0115): the person's copies of this workspace, kept in their
 // settings and copied to by the core. Everyone sees how they stand (Sync syncs with them); adding and removing them is
-// for the host's own person (manageOnline): the one running it, with their git sign-in, or a seat's person, with tokens
+// for the host's own person (manageOnline): the one running it, with their git sign-in, or a server device's person, with tokens
 // they give it (0382). The kinds offered are those the features on for them describe (`kuraa.backup-kinds`).
 const backupsOf = (host: Host) => {
-  if (!host.backups) throw new HttpError(403, 'Personal backups are kept by the computer of yours running this host, while it is not open to the network, or by your seat on a server');
+  if (!host.backups) throw new HttpError(403, 'Personal backups are kept by the computer of yours running this host, while it is not open to the network, or by your device on a server');
   return host.backups;
 };
 const backupsInfo = async (host: Host) => {

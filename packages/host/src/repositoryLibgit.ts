@@ -1560,7 +1560,7 @@ export class LibgitRepository implements Repository {
   }
 
   /**
-   * Where a fetch or push must keep to a seat's bounds (NetworkOptions.confined, 0382), why it may not: an address not
+   * Where a fetch or push must keep to a server device's bounds (NetworkOptions.confined, 0382), why it may not: an address not
    * https, or one this computer's own git config rewrites (libgit2 reads the global config: an owner's insteadOf). Null
    * where it may go.
    */
@@ -1825,7 +1825,7 @@ const shownRemote = (url: string): string => url.replace(/^([a-z][a-z0-9+.-]*:\/
 export function credentialFor(url: string, login?: Login, confined = false): Credential | undefined {
   // Over https, the token the person gave Kuraa for the site (0285); else what the address carries, as git takes it.
   if (/^https?:\/\//i.test(url)) return login ? { type: 'Plain', username: login.username, password: login.password } : undefined;
-  // A seat's (0382): never this computer's SSH agent or keys, which are its owner's.
+  // A server device's (0382): never this computer's SSH agent or keys, which are its owner's.
   if (confined) return undefined;
   const ssh = /^ssh:\/\//i.exec(url) ? /^ssh:\/\/(?:([^@/]+)@)?/i.exec(url) : /^(?:([^@/:]+)@)?[^/:]+:(?!\/\/)/.exec(url);
   if (!ssh || /^[a-z]:[\\/]/i.test(url)) return undefined;

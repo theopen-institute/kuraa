@@ -46,12 +46,12 @@ export function boxKeys(person = personFile()): Promise<BoxKeys> {
   return storedPair(boxFile(person), BOX, makeBox);
 }
 
-/** A box key made now, for a device not yet made (0702: a server's seat, its key named before it is made); kept by keepBoxKeys. */
+/** A box key made now, for a device not yet made (0702: a server device, its key named before it is made); kept by keepBoxKeys. */
 export const newBoxKeys = (): BoxKeys => makeBox();
 
 /**
- * A box key made before (newBoxKeys) kept beside `person`: the seat it was made for, now made. In its file, as a
- * server keeps a seat's signing key (no key store there).
+ * A box key made before (newBoxKeys) kept beside `person`: the server device it was made for, now made. In its file, as a
+ * server keeps a server device's signing key (no key store there).
  */
 export function keepBoxKeys(person: string, pair: BoxKeys): Promise<void> {
   return writePrivate(boxFile(person), keyJson(pair));

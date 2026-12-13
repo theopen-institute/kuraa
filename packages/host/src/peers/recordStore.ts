@@ -8,7 +8,7 @@ import { makeFolderIn } from '../files.js';
 import { writePrivate } from '../keys.js';
 import { aboutItself, byPerson, readRecord, type MemberRecord } from './records.js';
 import { eventHash } from './kel.js';
-import { heldAdd, heldDrop, latestBy, saidKey, witnessKey, type Held } from './recordIndex.js';
+import { heldAdd, heldDrop, latestBy, saidKey, saidLater, witnessKey, type Held } from './recordIndex.js';
 import { fileStamp } from './config.js';
 
 /**
@@ -181,7 +181,7 @@ export class RecordStore {
       // Only the latest of what a device says about itself is kept.
       const said = held.about.get(`${r.kind}\0${r.by}`) ?? [];
       const now = latestBy(r.kind, r.by, said);
-      if (now && (now.at > r.at || (now.at === r.at && now.sig > r.sig))) return false;
+      if (now && saidLater(now, r)) return false;
       drop = said;
     }
     // An event of a person's identity, or a policy operation, once, whoever passed it on.
@@ -198,7 +198,8 @@ export class RecordStore {
       if (r.kind === 'revoke-key') {
         if (same.some((x) => x.by === r.by)) return false;
       } else {
-        if (same.some((x) => x.at > r.at || (x.at === r.at && x.sig > r.sig))) return false;
+        // By the statement's number (0713), not by when whoever passed it on says it was made.
+        if (same.some((x) => saidLater(x, r))) return false;
         drop = same;
       }
     }

@@ -53,15 +53,15 @@ command line; there the panel says so and offers no address. You can add one:
 - **On a phone** ([decision 0383](../decisions/0383-a-phone-keeps-a-personal-backup.md)): an https
   address with a token. A phone has no SSH key.
 - **In a browser signed in to a server** that you made one of your devices
-  ([0702](../decisions/0702-one-holder-and-devices.md)), from your seat there
+  ([0702](../decisions/0702-one-holder-and-devices.md)), from your server device there
   ([decision 0382](../decisions/0382-a-seat-keeps-its-persons-backup.md)): an https address on the
-  internet with a token, which is kept on the server, in your seat's folder. None of the server's own
-  git sign-in or settings is used. The seat syncs while you use it; your other computers sync
-  when they run. A server's operator can turn this off (`--no-seat-backups`). The server itself
+  internet with a token, which is kept on the server, in your server device's folder. None of the server's own
+  git sign-in or settings is used. The server device syncs while you use it; your other computers sync
+  when they run. A server's operator can turn this off (`--no-device-backups`). The server itself
   keeps no backup.
 
 Each save is pushed to it. Every few minutes it is fetched from and its work merged in, so your own
-computers that cannot reach each other directly still meet through it. (A seat backs up only to an
+computers that cannot reach each other directly still meet through it. (A server device backs up only to an
 https address among yours: a folder or an SSH address is left to your own computers.) If one of them pushed first, this one fetches, merges and pushes again; it never force-pushes
 ([decision 0039](../decisions/0039-online-copy.md)).
 

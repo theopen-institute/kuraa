@@ -44,7 +44,7 @@ const fileOf = async (folder: string, id: string) => JSON.parse(await readFile(j
 describe('the key store', () => {
   it('names a credential by its path from the person folder', () => {
     expect(keyStoreName(join(dir, 'voices', 'elevenlabs.json'))).toBe('voices/elevenlabs');
-    expect(keyStoreName('/elsewhere/seat/online/github.com.json')).toBe('/elsewhere/seat/online/github.com');
+    expect(keyStoreName('/elsewhere/server device/online/github.com.json')).toBe('/elsewhere/server device/online/github.com');
   });
 
   it('names a credential after its person’s folder on a device several people use (0402)', () => {

@@ -268,7 +268,7 @@ export class HostApi {
    */
   credentials(url?: string) { return this.json<CredentialsInfo>(`/api/credentials${url ? `?url=${encodeURIComponent(url)}` : ''}`); }
   /** What was entered, checked by its component and kept on this computer. */
-  /** In a seat (0587): one your computers share, as this browser opened it, kept there for that server only. */
+  /** In a server device (0587): one your computers share, as this browser opened it, kept there for that server only. */
   keepCredential(name: string, secret: string, user?: string) { return this.json<CredentialView>('/api/credentials', { method: 'POST', body: JSON.stringify({ name, secret, ...(user ? { user } : {}) }) }); }
   removeCredential(name: string) { return this.json<CredentialView>(`/api/credentials?name=${encodeURIComponent(name)}`, { method: 'DELETE' }); }
   /** On all your computers, or taken off them (0206); where its component asks first, allowed or not. */
@@ -328,7 +328,7 @@ export class HostApi {
   personCredentials() { return this.json<{ credentials: LostCredential[] }>('/api/person/credentials').then((r) => r.credentials); }
   /** A server made one of your devices by its address (0702): its link for a passkey there. */
   makeServerDevice(address: string) { return this.json<{ link: string; expires: number; name: string }>('/api/person/server/device', { method: 'POST', body: JSON.stringify({ address }) }); }
-  nameKey(key: string, name: string, seat: string | null) { return this.json<{ said: number }>('/api/person/keys/name', { method: 'POST', body: JSON.stringify({ key, name, seat }) }); }
+  nameKey(key: string, name: string, server: string | null) { return this.json<{ said: number }>('/api/person/keys/name', { method: 'POST', body: JSON.stringify({ key, name, server }) }); }
   /** Sync; how many changes came in, and how many conflicts their merges kept. */
   sync() { return this.json<{ ok: boolean; message: string; brought?: number; conflicts?: number }>('/api/sync', { method: 'POST' }); }
   runs(path: string) { return this.json<{ runs: RunRecord[]; pending: RunRecord[]; session: RunSessionInfo; asked?: string[] }>(`/api/runs?path=${encodeURIComponent(path)}`); }

@@ -65,7 +65,7 @@ describe('an identity’s word to a server (0451)', () => {
     expect(checkIdentity({ ...as, device: { ...as.device!, key: crypto.keyPair().publicKey.toString('hex') } }, h)).toBeNull();
     const stranger = vouchFor({ ...ada, publicKey: crypto.keyPair().publicKey, secretKey: crypto.keyPair().secretKey }, devHex, 'Laptop');
     expect(checkIdentity(identityProof(h, { ...laptop, device: { secretKey: dev.secretKey, vouched: { ...stranger, personKey: crypto.keyPair().publicKey.toString('hex') } } }), h)).toBeNull();
-    // No device vouched for, or one held by a server (a seat): the identity's key is needed.
+    // No device vouched for, or one held by a server (a server device): the identity's key is needed.
     expect(() => identityProof(h, { ...laptop, device: null })).toThrow(IdentityKeyNeeded);
     expect(() => identityProof(h, { ...laptop, device: { secretKey: dev.secretKey, vouched: { ...vouched, held: true } } })).toThrow(IdentityKeyNeeded);
 

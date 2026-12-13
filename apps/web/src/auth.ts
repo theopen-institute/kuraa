@@ -5,6 +5,7 @@
 // signing out. Plain DOM: this page is small, and runs before the app.
 import './auth.css';
 import { browserSupportsWebAuthn, startAuthentication, startRegistration, type AuthenticationResponseJSON, type PublicKeyCredentialCreationOptionsJSON, type PublicKeyCredentialRequestOptionsJSON, type RegistrationResponseJSON } from '@simplewebauthn/browser';
+import type { AccountAct } from '@kuraa-writer/kernel/account';
 import { prfOf, prfOfMade, withPrf } from './prf.js';
 import { backupOf, newRecoveryKey, recoveryLine, type RecoveryKey } from './recoveryKey.js';
 import { forgetSignedOut, forgetUnscoped } from './signout.js';
@@ -161,8 +162,7 @@ interface AskShown {
   device: string;
   expires: number;
   /** For an act (0702): what the server signs, named here as your passkey approves it, and nothing else. */
-  act?: { kind: 'revoke'; key: string; name: string | null; lost: boolean } | { kind: 'vouch'; key: string; name: string } | { kind: 'name'; name: string; key: string }
-    | { kind: 'passkey-remove'; id: string; label: string } | { kind: 'email-passkeys'; on: boolean };
+  act?: AccountAct;
   /** When and from what address it was asked (0709), and whether from this page's network. */
   made?: number;
   from?: string;
@@ -481,7 +481,7 @@ function fromApp(): void {
 // --- An account here (0611) -------------------------------------------------
 //
 // Where this server keeps accounts, and so the identities of those who made one: the account's passkey (0643), and the
-// identity kept here vouches for the key of its person's seat, as for any device of theirs (0702); that passkey signs in
+// identity kept here vouches for the key of its person's server device, as for any device of theirs (0702); that passkey signs in
 // here from then on. No passkey on this device (or one lost): one made by the account's address, proved by a
 // passcode. Signed in for this visit alone on a shared computer, where no passkey is made.
 
@@ -546,7 +546,7 @@ function saveRecoveryKey(name: string, key: RecoveryKey, events: unknown[], head
 
 // --- Signed in: your sign-in here ------------------------------------------
 
-interface Me { name: string; passkeys: { id: string; label: string; created: number; lastUsed: number | null; opens?: boolean }[]; sessions: number; server: string; seat: string; shared: boolean; confirmed: boolean }
+interface Me { name: string; passkeys: { id: string; label: string; created: number; lastUsed: number | null; opens?: boolean }[]; sessions: number; server: string; serverDevice: string; shared: boolean; confirmed: boolean }
 
 async function account(note = ''): Promise<void> {
   const me = await call<Me>('/me');
@@ -578,7 +578,7 @@ async function account(note = ''): Promise<void> {
   });
   // What was kept in this browser for them goes too (0173).
   const out = button('Sign out', () => void call('/signout', {})
-    .then(() => forgetSignedOut(me.seat)).then(() => location.replace('/auth/')), { testid: 'auth-signout' });
+    .then(() => forgetSignedOut(me.serverDevice)).then(() => location.replace('/auth/')), { testid: 'auth-signout' });
   const others = button('Sign out everywhere else', () => void call('/signout-others', {}).then(() => account()));
   show(
     el('h1', { textContent: me.name }),

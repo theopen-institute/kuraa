@@ -46,12 +46,12 @@ const ASKS_SIGN_IN = /authentication|credential|401|403|could not read Username|
 /**
  * The workspace's repository as a backup uses it. `login`: the sign-in the person gave Kuraa for an address's site
  * (0285), given to each fetch and push over https; none where they gave none, or the host keeps no person's.
- * `confined`: a seat's (0382), each fetch and push kept from this computer's own git set-up.
+ * `confined`: a server device's (0382), each fetch and push kept from this computer's own git set-up.
  */
 export function syncGitOf(repo: Repository, login?: (url: string) => Promise<Login | null>, confined = false): SyncGit {
   /** A fetch or push with the sign-in for the remote's site; where a site asks for one and none is kept, it says how. */
   async function network(remote: string, go: (o: NetworkOptions) => Promise<SyncNetworkResult>, asked: NetworkOptions = {}): Promise<SyncNetworkResult> {
-    // A seat's (0382): within its bounds, whatever the sync asked.
+    // A server device's (0382): within its bounds, whatever the sync asked.
     const o = confined ? { ...asked, confined: true } : asked;
     const url = (await repo.setting(`remote.${remote}.url`).catch(() => null)) ?? remote;
     const site = siteOf(url);
@@ -92,12 +92,12 @@ const OWN_NETWORK = [
 ];
 
 /**
- * Why a seat may not keep a backup at an address (0382), or null where it may: an https address of a site on the
+ * Why a server device may not keep a backup at an address (0382), or null where it may: an https address of a site on the
  * internet, never a remote's name, a folder, SSH (the server's own key) or a name of the server's own network. A name
  * that only resolves to one is not caught here: no redirect to another site (NetworkOptions.confined) and the server's
  * own firewall are what bound that.
  */
-export function seatAddressRefused(target: string): string | null {
+export function serverDeviceAddressRefused(target: string): string | null {
   const why = 'A backup kept from here is an https address on the internet (https://github.com/you/notes-backup.git), signed in to with a token you give: no SSH address, folder or address on the server’s own network.';
   let url: URL;
   try {

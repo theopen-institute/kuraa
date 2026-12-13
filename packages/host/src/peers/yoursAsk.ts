@@ -1,8 +1,8 @@
-// A seat asking its person's own computers for their workspaces (0467). A seat (0170) cannot read the list of
-// your workspaces in your settings: it is sealed with your settings key (0376, 0454), which no seat or server
-// holds. So, as you ask from the browser, the seat asks your computers it is connected to through your settings (`yours`,
-// on their control channel), and they answer: which workspaces they know of that the seat does not hold (`list`), or
-// what one of them is copied by (`entry`: its secret and the devices that hold it), which the seat then copies as any
+// A server device asking its person's own computers for their workspaces (0467). A server device (0170) cannot read the list of
+// your workspaces in your settings: it is sealed with your settings key (0376, 0454), which no server device or server
+// holds. So, as you ask from the browser, the server device asks your computers it is connected to through your settings (`yours`,
+// on their control channel), and they answer: which workspaces they know of that the server device does not hold (`list`), or
+// what one of them is copied by (`entry`: its secret and the devices that hold it), which the server device then copies as any
 // device of yours does.
 //
 // What the server could ask for itself it must not get: so each ask is signed by one of your present keys (0174), which
@@ -16,7 +16,7 @@ import { randomBytes } from '../crypto.js';
 import type { ControlMessage, PeerLink } from './link.js';
 import { hexKey, parsed, signature } from './shapes.js';
 
-/** What a seat asks of your computers: the list, or one workspace's entry. */
+/** What a server device asks of your computers: the list, or one workspace's entry. */
 export interface YoursAsk {
   op: 'list' | 'entry';
   /** The workspace's own id, for `entry`; null for `list`. */
@@ -61,7 +61,7 @@ export const readYoursAsk = (v: unknown): YoursAsk | null => parsed(yoursAsk, v)
 /** How an answering device answers an ask from a device it is connected to (its key): what to send back, or why not (thrown). */
 export type YoursAnswerer = (asker: string, ask: YoursAsk) => Promise<unknown>;
 
-/** A device asked that keeps no list of your workspaces (another seat of yours): why, as it says it. */
+/** A device asked that keeps no list of your workspaces (another server device of yours): why, as it says it. */
 export const NOT_A_COMPUTER = 'it is not a computer that keeps your list of workspaces';
 
 /** How long an answer is waited for. */

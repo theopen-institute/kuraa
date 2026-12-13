@@ -1,6 +1,6 @@
-// A seat asks its person's computers for their workspaces (0467): it cannot read the list in their settings (sealed with
+// A server device asks its person's computers for their workspaces (0467): it cannot read the list in their settings (sealed with
 // their settings key, 0376, 0454), so, signed by its own key, the server made one of their devices (0702), a computer of
-// theirs answers with the names, then with one workspace's entry, which the seat copies as any device of theirs does.
+// theirs answers with the names, then with one workspace's entry, which the server device copies as any device of theirs does.
 // An ask by a key not theirs, for another device, or answered already, is refused.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -10,9 +10,9 @@ import crypto from 'hypercore-crypto';
 import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { createPerson, vouchFor, type Person } from '../src/peers/person.js';
 import { yoursAskMessage, yoursNonce, type YoursAsk } from '../src/peers/yoursAsk.js';
-import { forSeat, type YouKeeper } from '../src/youStore.js';
+import { forServerDevice, type YouKeeper } from '../src/youStore.js';
 import { newBoxKeys } from '../src/boxKey.js';
-import { startHub, type RunningHub, type SeatServer, type SeatServers } from './kuraa-host.js';
+import { startHub, type RunningHub, type DeviceServer, type DeviceServers } from './kuraa-host.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300, onlineMs: 300 };
 const SLOW = Number(process.env.KURAA_TEST_SLOW ?? 1) || 1;
@@ -57,7 +57,7 @@ function caller(h: RunningHub) {
 
 /** A computer of Ada's: a hub of its own, keeping her settings and identity. */
 async function computer(ada: Person, name: string) {
-  const home = temp(`kuraa-seat-yours-${name}-`);
+  const home = temp(`kuraa-server-device-yours-${name}-`);
   const h = await startHub({
     defaultRoot: join(home, 'workspaces'), registry: join(home, 'workspaces.json'), you: { dir: join(home, 'you') }, deviceName: name,
     hosts: { timings: FAST },
@@ -70,22 +70,22 @@ async function computer(ada: Person, name: string) {
   return { h, call: caller(h), you };
 }
 
-/** A seat of Ada's on a server, the server made one of her devices from her laptop (0702): its key vouched for as a device's. */
-async function seat(ada: Person, source: Parameters<typeof forSeat>[0], seatServer?: () => SeatServer | null) {
-  const home = temp('kuraa-seat-yours-seat-');
+/** A server device of Ada's on a server, the server made one of her devices from her laptop (0702): its key vouched for as a device's. */
+async function serverDevice(ada: Person, source: Parameters<typeof forServerDevice>[0], deviceServer?: () => DeviceServer | null) {
+  const home = temp('kuraa-server-device-yours-server-device-');
   const signing = crypto.keyPair();
-  // Its box key, named in Ada's statement for it as a device (0702), as a server's seat's is.
+  // Its box key, named in Ada's statement for it as a device (0702), as a server device's is.
   const box = newBoxKeys();
   const start = async () => {
     const started = await startHub({
       defaultRoot: join(home, 'workspaces'), registry: join(home, 'workspaces.json'), owner: false, create: false,
-      you: { dir: join(home, 'you'), seat: { found: false, source: async () => forSeat(source) } }, hosts: { timings: FAST },
-      ...(seatServer ? { seatServer } : {}),
-      seatListed: join(home, 'yours-listed.json'),
+      you: { dir: join(home, 'you'), serverDevice: { found: false, source: async () => forServerDevice(source) } }, hosts: { timings: FAST },
+      ...(deviceServer ? { deviceServer } : {}),
+      serverDeviceListed: join(home, 'yours-listed.json'),
       peers: {
-        bootstrap: testnet.bootstrap as never, signing, person: null, vouched: vouchFor(ada, hex(signing), ada.name, { box: hex(box) }), lan: false, computer: 'seat:test',
+        bootstrap: testnet.bootstrap as never, signing, person: null, vouched: vouchFor(ada, hex(signing), ada.name, { box: hex(box) }), lan: false, computer: 'server-device:test',
       } as never,
-      log: log('seat'),
+      log: log('serverDevice'),
     });
     hubs.push(started);
     return started;
@@ -93,7 +93,7 @@ async function seat(ada: Person, source: Parameters<typeof forSeat>[0], seatServ
   let h = await start();
   const call = <T>(path: string, init: RequestInit = {}) => caller(h)<T>(path, init);
   const you = (h.hub as unknown as { you: YouKeeper }).you;
-  /** The seat stopped, as one unused is, and started again from its folder: its key the same. */
+  /** The server device stopped, as one unused is, and started again from its folder: its key the same. */
   const restart = async () => {
     hubs.splice(hubs.indexOf(h), 1);
     await h.close();
@@ -102,23 +102,23 @@ async function seat(ada: Person, source: Parameters<typeof forSeat>[0], seatServ
   return { get h() { return h; }, call, you, signing, restart, stop: async () => undefined };
 }
 
-describe('a seat asks your computers for your workspaces (0467)', () => {
+describe('a server device asks your computers for your workspaces (0467)', () => {
   it('lists them as your laptop answers, and copies one from it', async () => {
-    const ada = await createPerson('Ada', join(temp('kuraa-seat-yours-person-'), 'person.json'));
+    const ada = await createPerson('Ada', join(temp('kuraa-server-device-yours-person-'), 'person.json'));
     const laptop = await computer(ada, 'Laptop');
     const made = await laptop.call<{ workspace: { id: string } }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Grant' }) });
     expect(made.status).toBe(201);
     await until(async () => Object.keys((await laptop.you.workspaces()) ?? {}).length === 1, 30_000, 'the laptop to list Grant in Ada’s settings');
 
-    const s = await seat(ada, (await laptop.you.source())!);
+    const s = await serverDevice(ada, (await laptop.you.source())!);
     try {
-      // The seat takes her settings from the laptop; it cannot read the list, so offers nothing until asked.
+      // The server device takes her settings from the laptop; it cannot read the list, so offers nothing until asked.
       let now: { workspaces: { id: string; name: string; on: string[] }[]; ask?: string; computers: { online: boolean }[] } | undefined;
       await until(async () => {
         const r = await s.call<NonNullable<typeof now>>('/hub/api/yours');
         now = r.status === 200 ? r.body : undefined;
         return !!now && now.computers.some((c) => c.online);
-      }, 60_000, 'the seat to be connected to the laptop through Ada’s settings');
+      }, 60_000, 'the server device to be connected to the laptop through Ada’s settings');
       expect(now).toMatchObject({ workspaces: [], ask: 'ask' });
 
       const asked = await s.call<NonNullable<typeof now>>('/hub/api/yours/ask', { method: 'POST' });
@@ -127,12 +127,12 @@ describe('a seat asks your computers for your workspaces (0467)', () => {
       expect(asked.body.workspaces).toEqual([expect.objectContaining({ name: 'Grant', on: [expect.any(String)] })]);
       // Kept: listed again without asking.
       expect((await s.call<NonNullable<typeof now>>('/hub/api/yours')).body.workspaces.map((w) => w.name)).toEqual(['Grant']);
-      // And still once the seat has stopped and started again (0649): offered by name, not to be asked first.
+      // And still once the server device has stopped and started again (0649): offered by name, not to be asked first.
       await s.restart();
       const again = await s.call<NonNullable<typeof now>>('/hub/api/yours');
       expect(again.status).toBe(200);
       expect(again.body).toMatchObject({ ask: 'asked', workspaces: [expect.objectContaining({ name: 'Grant', on: [expect.any(String)] })] });
-      await until(async () => (await s.call<NonNullable<typeof now>>('/hub/api/yours')).body.computers.some((c) => c.online), 60_000, 'the seat to be connected to the laptop again');
+      await until(async () => (await s.call<NonNullable<typeof now>>('/hub/api/yours')).body.computers.some((c) => c.online), 60_000, 'the server device to be connected to the laptop again');
 
       const id = asked.body.workspaces[0]!.id;
       const copied = await s.call<{ workspace: { id: string; name: string; peers: boolean } }>(`/hub/api/yours/${id}`, { method: 'POST' });
@@ -146,19 +146,19 @@ describe('a seat asks your computers for your workspaces (0467)', () => {
   });
 
   it('copies several, one after another and two at once, each opened and none left opening', async () => {
-    const ada = await createPerson('Ada', join(temp('kuraa-seat-yours-person-'), 'person.json'));
+    const ada = await createPerson('Ada', join(temp('kuraa-server-device-yours-person-'), 'person.json'));
     const laptop = await computer(ada, 'Laptop');
     for (const name of ['One', 'Two', 'Three', 'Four']) {
       const made = await laptop.call('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name }) });
       expect(made.status).toBe(201);
     }
     await until(async () => Object.keys((await laptop.you.workspaces()) ?? {}).length === 4, 30_000, 'the laptop to list all four');
-    const s = await seat(ada, (await laptop.you.source())!);
+    const s = await serverDevice(ada, (await laptop.you.source())!);
     try {
       await until(async () => {
         const r = await s.call<{ computers: { online: boolean }[] }>('/hub/api/yours');
         return r.status === 200 && r.body.computers.some((c) => c.online);
-      }, 60_000, 'the seat to be connected to the laptop');
+      }, 60_000, 'the server device to be connected to the laptop');
       const asked = await s.call<{ workspaces: { id: string; name: string }[] }>('/hub/api/yours/ask', { method: 'POST' });
       const byName = new Map(asked.body.workspaces.map((w) => [w.name, w.id]));
       const copy = (name: string) => s.call<{ workspace?: { id: string }; error?: string }>(`/hub/api/yours/${byName.get(name)}`, { method: 'POST' });
@@ -175,15 +175,15 @@ describe('a seat asks your computers for your workspaces (0467)', () => {
   }, 300_000);
 
   it('refuses an ask by a key not hers, one for another device, and one answered already', async () => {
-    const ada = await createPerson('Ada', join(temp('kuraa-seat-yours-person-'), 'person.json'));
+    const ada = await createPerson('Ada', join(temp('kuraa-server-device-yours-person-'), 'person.json'));
     const before = Date.now() - 1000;
     const laptop = await computer(ada, 'Laptop');
-    const s = await seat(ada, (await laptop.you.source())!);
+    const s = await serverDevice(ada, (await laptop.you.source())!);
     try {
       await until(async () => {
         const r = await s.call<{ computers: { online: boolean }[] }>('/hub/api/yours');
         return r.status === 200 && r.body.computers.some((c) => c.online);
-      }, 60_000, 'the seat to be connected to the laptop');
+      }, 60_000, 'the server device to be connected to the laptop');
       const peers = s.you.peers()!;
       const link = [...peers.node.links.values()].find((l) => l.accepted)!;
       const base = { op: 'list' as const, workspace: null, held: [], at: Date.now() };
@@ -193,7 +193,7 @@ describe('a seat asks your computers for your workspaces (0467)', () => {
 
       // Signed by a key no one vouched for.
       await expect(peers.yours.ask(link, signedBy(crypto.keyPair()))).rejects.toThrow(/not confirmed with a key of yours/);
-      // Signed by the seat's key, but for another device: not this one's to ask.
+      // Signed by the server device's key, but for another device: not this one's to ask.
       const other = { ...signedBy(s.signing) };
       other.signature = crypto.sign(yoursAskMessage('ab'.repeat(32), { ...base, nonce: other.nonce }), s.signing.secretKey).toString('hex');
       await expect(peers.yours.ask(link, other)).rejects.toThrow(/signature/);
@@ -213,22 +213,22 @@ describe('a seat asks your computers for your workspaces (0467)', () => {
   });
 });
 
-describe('a seat says what it may of your servers (0539)', () => {
+describe('a server device says what it may of your servers (0539)', () => {
   it('names the server it is on and your role there, counts the others, and does nothing with them', async () => {
-    const ada = await createPerson('Ada', join(temp('kuraa-seat-yours-person-'), 'person.json'));
+    const ada = await createPerson('Ada', join(temp('kuraa-server-device-yours-person-'), 'person.json'));
     const laptop = await computer(ada, 'Laptop');
     const here = 'ab'.repeat(32);
-    // Two servers paired on the laptop (their entries sealed there: what each holds is nothing a seat reads).
+    // Two servers paired on the laptop (their entries sealed there: what each holds is nothing a server device reads).
     await laptop.you.changeServers({ [here]: 'sealed-here', ['cd'.repeat(32)]: 'sealed-other' });
-    const s = await seat(ada, (await laptop.you.source())!, () => ({ name: 'docs.example.org', key: here, role: 'owner' }));
+    const s = await serverDevice(ada, (await laptop.you.source())!, () => ({ name: 'docs.example.org', key: here, role: 'owner' }));
     try {
-      let got: { servers: null; seat: SeatServers } | undefined;
+      let got: { servers: null; serverDevice: DeviceServers } | undefined;
       await until(async () => {
         const r = await s.call<NonNullable<typeof got>>('/hub/api/servers');
         got = r.status === 200 ? r.body : undefined;
-        return !!got?.seat.here?.paired;
-      }, 60_000, 'the seat to have Ada’s settings, her servers listed in them');
-      expect(got).toEqual({ servers: null, seat: { here: { name: 'docs.example.org', key: here, role: 'owner', paired: true }, others: 1 } });
+        return !!got?.serverDevice.here?.paired;
+      }, 60_000, 'the server device to have Ada’s settings, her servers listed in them');
+      expect(got).toEqual({ servers: null, serverDevice: { here: { name: 'docs.example.org', key: here, role: 'owner', paired: true }, others: 1 } });
       // The rest stays the app's on her computers.
       expect((await s.call(`/hub/api/servers/${here}/people`)).status).toBe(403);
       expect((await s.call('/hub/api/servers/pair', { method: 'POST', body: JSON.stringify({ code: 'a b c' }) })).status).toBe(403);

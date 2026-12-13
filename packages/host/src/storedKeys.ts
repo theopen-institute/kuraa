@@ -31,7 +31,7 @@ export const digestOf = (text: string): string => hashing('sha256').update(text)
 /** Secrets read from the store or kept in it by this process, by name. */
 const held = new Map<string, string>();
 
-/** Secrets held in memory whose names begin with `prefix` let go of (0709: a seat stopped, its folder's store given back). */
+/** Secrets held in memory whose names begin with `prefix` let go of (0709: a server device stopped, its folder's store given back). */
 export function forgetHeld(prefix: string): void {
   for (const name of [...held.keys()]) if (name.startsWith(prefix)) held.delete(name);
 }

@@ -95,7 +95,7 @@ export interface Shell {
    */
   opening?(count: number): void;
   /**
-   * Signed in to a server from a browser (0170): this page is the person's seat
+   * Signed in to a server from a browser (0170): this page is the person's server device
    * there, the server keeping its access code. Who, which server, and how to see
    * their sign-in (passkeys, other browsers) or sign out.
    */
@@ -151,9 +151,9 @@ export interface PersonInfo {
   } | null;
   /**
    * Your signing keys the workspaces know of (this computer's among them), each a device of yours (0433): the names
-   * your workspaces give the devices signing with it, whether it is a server seat's (held, 0174), and when one was last
+   * your workspaces give the devices signing with it, whether it is a server device's (held, 0174), and when one was last
    * seen (ms since 1970). A browser's, which no device signs with, named as your identity said, and `within`: the
-   * seat it signs in through (its key), where said (0550). `stated`: stated as a device of yours (0702); one that is not
+   * server device it signs in through (its key), where said (0550). `stated`: stated as a device of yours (0702); one that is not
    * was vouched for before statements, and is confirmed as yours, or removed.
    */
   keys: { key: string; thisComputer: boolean; names?: string[]; held?: boolean; stated?: boolean; seen?: number | null; within?: string | null }[];
@@ -325,9 +325,9 @@ export interface PersonShell {
   makeServerDevice(address: string): Promise<{ link: string; name: string } | string>;
   /**
    * Say, by your identity here, what one of your keys is among your devices (0550: a browser approved before that was
-   * signed), and the seat it signs in through; in how many workspaces it was said, or an error message.
+   * signed), and the server device it signs in through; in how many workspaces it was said, or an error message.
    */
-  nameKey(key: string, name: string, seat: string | null): Promise<number | string>;
+  nameKey(key: string, name: string, server: string | null): Promise<number | string>;
   /** Your new name said by your identity in your workspaces (0578: `nameToSay`), asking that it is you; an error message, or null. */
   sayName(): Promise<string | null>;
 }

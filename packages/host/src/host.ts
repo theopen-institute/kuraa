@@ -265,7 +265,7 @@ export interface HostOptions {
   otherStyles?: OtherWorkspaces;
   /**
    * The person's workspaces on this device (0629), given to the person parts as `kuraa.workspaces`: a hub that is its
-   * person's own gives them, a server's and a seat's none.
+   * person's own gives them, a server's and a server device's none.
    */
   workspacesHere?: WorkspacesHere;
   /**
@@ -319,30 +319,30 @@ export interface HostOptions {
   /**
    * This host keeps its person's backups (0422): it copies the workspace to those their settings keep for it
    * (`yourBackups`), and they may add and remove them here. A hub turns it on while it listens only on this computer
-   * (0047), and in a seat that keeps backups (0382). Everyone sees how they stand, and Sync syncs with them.
+   * (0047), and in a server device that keeps backups (0382). Everyone sees how they stand, and Sync syncs with them.
    */
   manageOnline?: boolean;
   /**
-   * A seat's (0382): its person's backups, signed in to with tokens they give it, kept in `credentials` (a backup's
-   * alone: a seat keeps no other credential), and every fetch and push kept from this computer's own git set-up
+   * A server device's (0382): its person's backups, signed in to with tokens they give it, kept in `credentials` (a backup's
+   * alone: a server device keeps no other credential), and every fetch and push kept from this computer's own git set-up
    * (NetworkOptions.confined): https addresses alone, to sites not on this computer's own network.
    */
-  seatBackups?: { credentials: string };
+  deviceBackups?: { credentials: string };
   /** The person's settings, where their backups are kept (0422): the hub's; none where it keeps none of theirs. */
   yourBackups?: () => BackupStore | null;
   /**
-   * A seat's (0385, 0427 §5): the credentials its person may keep there, entered in the seat as on a computer of theirs
-   * and kept in `folder` (the seat's own, beside its backups' tokens), never with the server's own person's or another
-   * seat's: each feature's credential that says `seat: true` (a tablet's pairing); with what the features keep for
+   * A server device's (0385, 0427 §5): the credentials its person may keep there, entered in the server device as on a computer of theirs
+   * and kept in `folder` (the server device's own, beside its backups' tokens), never with the server's own person's or another
+   * server device's: each feature's credential that says `serverDevice: true` (a tablet's pairing); with what the features keep for
    * them (`kept`), and their parts for them while
-   * the seat runs. No reference library's key or voice's is kept there. Absent: `--no-seat-credentials`.
+   * the server device runs. No reference library's key or voice's is kept there. Absent: `--no-device-credentials`.
    */
-  seatCredentials?: { folder: string };
+  deviceCredentials?: { folder: string };
   /**
-   * A seat's (0539): what it may know of what your computers keep sealed, so Settings says what is there and that it
-   * is not here: the credentials they share, by name; none of what any holds. Absent anywhere but a seat.
+   * A server device's (0539): what it may know of what your computers keep sealed, so Settings says what is there and that it
+   * is not here: the credentials they share, by name; none of what any holds. Absent anywhere but a server device.
    */
-  seatSees?: () => Promise<{ credentials: string[] } | null>;
+  serverDeviceSees?: () => Promise<{ credentials: string[] } | null>;
   /**
    * Watch the folder for edits made outside the app (default yes; watch.ts). Not a
    * server's (0099): nothing edits its folder, and on Linux watching takes one
@@ -732,9 +732,9 @@ export class Host {
     // while the host was away.
     if (this.options.manageOnline) {
       const backups = new Backups({
-        // The person's token for a backup's site, where the host keeps its person's credentials (0285), or a seat keeps
+        // The person's token for a backup's site, where the host keeps its person's credentials (0285), or a server device keeps
         // its person's tokens (0382).
-        git: syncGitOf(this.git, this.options.managePerson || this.options.seatBackups ? (url) => siteSignIn(this, url) : undefined, !!this.options.seatBackups),
+        git: syncGitOf(this.git, this.options.managePerson || this.options.deviceBackups ? (url) => siteSignIn(this, url) : undefined, !!this.options.deviceBackups),
         workspaceId: () => this.git.setting('kuraa.workspace').catch(() => null),
         startSyncing: async () => void (await this.peersForInvites()),
         store: () => this.options.yourBackups?.() ?? null,
@@ -745,14 +745,14 @@ export class Host {
           const here = (id && yours?.personFeaturesIn?.[id]) || {};
           return this.features.backupKinds().filter((k) => here[k.feature] ?? yours?.personFeatures?.[k.feature] ?? k.onByDefault);
         },
-        seat: !!this.options.seatBackups,
+        serverDevice: !!this.options.deviceBackups,
         nonInteractive: NON_INTERACTIVE,
         delayMs: this.timings.onlineMs,
         log: (m) => this.log(m),
         serial: (fn) => this.serial(fn),
         bringIn: (remote) => this.bringInFrom(remote),
         // A repository Kuraa made, deleted with its backup where asked (0544): with the site's token, on a computer of
-        // the person's own (not a seat's, on a server).
+        // the person's own (not a server device's, on a server).
         ...(this.options.managePerson ? { siteToken: (site: string) => siteSignIn(this, `https://${site.replace(/_(\d+)$/, ':$1')}/`) } : {}),
         // Said on the change feed (0622), for a page showing them to read them again.
         standing: () => this.changes?.told('backups'),
@@ -877,7 +877,7 @@ export class Host {
     this.relay = new Relay({
       authenticate: (token, params, _room, authorization) => {
         // The access code in the room's messages; or, from a server's web side (0170), in the upgrade request's
-        // Authorization header, which no page can set: the seat's, put there for whoever signed in.
+        // Authorization header, which no page can set: the server device's, put there for whoever signed in.
         const byHeader = typeof authorization === 'string' && authorization.startsWith('Bearer ') && sameToken(authorization.slice(7), this.token);
         if (!byHeader && !sameToken(token, this.token)) throw new Error('Invalid token');
         // Each one line (0136): the name is said in the messages of commits made here.
@@ -927,7 +927,7 @@ export class Host {
     this.gitPoll.unref();
     if (personFolderOf(this) !== null) {
       // What features do for the person, not for a workspace (0298: the Devices feature's PDF links), while it runs; in
-      // a seat that keeps its person's devices, theirs (0385).
+      // a server device that keeps its person's devices, theirs (0385).
       steps.begin('starting the parts for you');
       const { joinPersonParts, personContributesOf, personRoutesOf, personServiceOf, yourSettingsChanged } = await import('./person-parts.js');
       this.personRoutes = (id) => personRoutesOf(this, id);
@@ -2190,7 +2190,7 @@ export class Host {
       personService: (name, from) => this.personService?.(name, from),
       personContributes: (id) => this.personContributes?.(id) ?? [],
       // Beside the person's keys, for this workspace (0427 §5): where this host keeps its person's things (theirs, or
-      // its seat's, 0385), by the workspace's folder.
+      // its server device's, 0385), by the workspace's folder.
       keptYours: (feature, name) => {
         const folder = personFolderOf(this);
         return folder === null ? null : keptAs(keptFile(folder, join('features', feature), 'what a feature keeps', name, this.dir));

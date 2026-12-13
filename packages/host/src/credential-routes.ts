@@ -1,7 +1,7 @@
 // The HTTP routes for the person's credentials (0298, step 3), added to http.ts's table: one family for every
 // component that asks for one (credentialed.ts), in place of a family for each kind. A credential is its person's
 // setting, kept on this computer, so it is given and used only where the host manages its person (managePerson: the
-// desktop app, the command line's own host), and in a seat its backups' tokens and its devices' pairings (0382, 0385,
+// desktop app, the command line's own host), and in a server device its backups' tokens and its devices' pairings (0382, 0385,
 // keepsHere): on a host open to the network, nobody uses its owner's key. What a component does with its credential,
 // and what is kept beside it (libraries switched on, a device's pages written), is its feature's (the Library's, the
 // Devices'), in that feature's settings.
@@ -9,7 +9,7 @@
 //   GET    /api/credentials        ?url=: every credential asked for here, whose account each reaches (never the
 //                                  credential), and how it stands for sharing; with an address, the credential by
 //                                  site for that address's site too, kept or not (an online copy's); `onServer` in a
-//                                  seat, whose server can read what is kept
+//                                  server device, whose server can read what is kept
 //   POST   /api/credentials        { name, secret, user? }: checked by its component and kept on this computer
 //   DELETE /api/credentials        ?name=: removed, with what its component kept beside it
 //   POST   /api/credentials/share  { name, on?, allow? }: on all your computers, or taken off them (0206); where its
@@ -20,20 +20,20 @@ import { readChecked, send } from './http.js';
 import { body, given } from './input.js';
 import { HttpError } from './errors.js';
 import type { Host } from './host.js';
-import { askers, credentialChanged, everyNamed, featureFolder, inSeat, keepsHere, keptOf, labelOf, nameOf, shownSite, siteOf, type Named } from './credentialed.js';
+import { askers, credentialChanged, everyNamed, featureFolder, inServerDevice, keepsHere, keptOf, labelOf, nameOf, shownSite, siteOf, type Named } from './credentialed.js';
 import { credentialNamed, keptChanged, setAllowed, setShared, sharingOf } from './shared-credentials.js';
 
-const NOT_HERE = 'Credentials are kept only on the computer running this host, while it is not open to the network, or in your seat on a server for what a seat keeps.';
+const NOT_HERE = 'Credentials are kept only on the computer running this host, while it is not open to the network, or in your device on a server for what a server device keeps.';
 const route = (method: Route['method'], path: string, handle: (c: Context) => Promise<void>): Route => ({ method, path, handle });
 
-/** Only where it is kept (keepsHere): a seat keeps its backups' tokens and its devices' pairings (0382, 0385). */
+/** Only where it is kept (keepsHere): a server device keeps its backups' tokens and its devices' pairings (0382, 0385). */
 function personal(host: Host, n: Named): void {
   if (!keepsHere(host, n.asker)) throw new HttpError(404, NOT_HERE);
 }
 
 /**
  * A credential as Settings shows it: what it is, whose account it reaches (never itself), how it stands for sharing;
- * in a seat (0539, `shared`: the names your computers share), whether it is kept here and whether your computers share
+ * in a server device (0539, `shared`: the names your computers share), whether it is kept here and whether your computers share
  * one, sealed where the server cannot read it.
  */
 async function viewOf(host: Host, n: Named, shared: readonly string[] | null = null) {
@@ -52,18 +52,18 @@ async function viewOf(host: Host, n: Named, shared: readonly string[] | null = n
     ...(d.perSite ? { site: shownSite(n.id) } : {}),
     credential: { label: d.label, placeholder: d.placeholder ?? null, help: d.help ?? null, reach: d.reach ?? null, user: d.user ?? null },
     account: account ? { name: account.name, ...(typeof account.limits === 'string' ? { limits: account.limits } : {}) } : null,
-    // Shared among your computers only from one that keeps your settings (0206): a seat keeps none (0382).
+    // Shared among your computers only from one that keeps your settings (0206): a server device keeps none (0382).
     sharing: host.options.managePerson ? await sharingOf(host, n) : null,
-    ...(shared ? { seat: { here: manage, onComputers: shared.includes(n.name) } } : {}),
+    ...(shared ? { serverDevice: { here: manage, onComputers: shared.includes(n.name) } } : {}),
   };
 }
 
 /**
- * In a seat (0539): each feature's credential here that the seat does not keep (a key that is a computer's alone, as
+ * In a server device (0539): each feature's credential here that the server device does not keep (a key that is a computer's alone, as
  * Header art's Unsplash key is), shown as any other with nothing to add: said not here, and whether your computers
  * share one, which stays sealed for them. One by site has no name until a site is given: none such is listed.
  */
-function notInSeat(host: Host, shared: readonly string[]) {
+function notInServerDevice(host: Host, shared: readonly string[]) {
   const kept = new Set(askers(host).map((a) => nameOf(a)));
   const out = [];
   for (const f of host.features?.loaded.values() ?? []) {
@@ -80,7 +80,7 @@ function notInSeat(host: Host, shared: readonly string[]) {
         credential: { label: c.label, placeholder: c.placeholder ?? null, help: c.help ?? null, reach: c.reach ?? null, user: c.user ?? null },
         account: null,
         sharing: null,
-        seat: { here: false, onComputers: shared.includes(name) },
+        serverDevice: { here: false, onComputers: shared.includes(name) },
       });
     }
   }
@@ -99,13 +99,13 @@ export const credentialRoutes: Route[] = [
         forUrl.push(nameOf(a, site));
       }
     }
-    // A seat (0539): what your computers share, by name, so each credential says whether they have one.
-    const shared = host.options.seatSees ? ((await host.options.seatSees().catch(() => null))?.credentials ?? []) : null;
-    // A seat lists too, by site, those your computers share that it does not keep yet (0587: copied from them here).
+    // A server device (0539): what your computers share, by name, so each credential says whether they have one.
+    const shared = host.options.serverDeviceSees ? ((await host.options.serverDeviceSees().catch(() => null))?.credentials ?? []) : null;
+    // A server device lists too, by site, those your computers share that it does not keep yet (0587: copied from them here).
     if (shared && !site) for (const n of await everyNamed(host, shared)) if (!list.some((x) => x.name === n.name)) list.push(n);
-    const views = [...(await Promise.all(list.map((n) => viewOf(host, n, shared)))), ...(shared ? notInSeat(host, shared) : [])];
-    const onServer = inSeat(host) || !!shared;
-    send(res, 200, { canConnect: !!host.options.managePerson || inSeat(host), ...(onServer ? { onServer: true } : {}), credentials: views, ...(site ? { forUrl } : {}) });
+    const views = [...(await Promise.all(list.map((n) => viewOf(host, n, shared)))), ...(shared ? notInServerDevice(host, shared) : [])];
+    const onServer = inServerDevice(host) || !!shared;
+    send(res, 200, { canConnect: !!host.options.managePerson || inServerDevice(host), ...(onServer ? { onServer: true } : {}), credentials: views, ...(site ? { forUrl } : {}) });
   }),
 
   route('POST', '/api/credentials', async ({ host, req, res }) => {

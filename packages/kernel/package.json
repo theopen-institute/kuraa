@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./account": "./src/account.ts",
     "./acknowledgments": "./src/acknowledgments.ts",
     "./crc32": "./src/crc32.ts",
     "./icons": "./src/icons.ts",

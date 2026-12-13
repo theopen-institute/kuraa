@@ -26,7 +26,7 @@ import {
 // One place holds your identity; another device of yours shows four words (a `kuraa-device:` request with its
 // signing key and its name), the holder types them and answers with its vouch for that key and your settings' workspace.
 // The device keeps the identity's public half (person.json: name, ID, log) and the vouch (vouched.json), which it
-// says in each workspace as a seat says its own (0170); it signs nothing as the identity.
+// says in each workspace as a server device says its own (0170); it signs nothing as the identity.
 
 /** A device's request to be vouched for, as its words carry it: its signing key, its box key (0702), what it is called. */
 export function deviceRequest(signing: string, name: string, box: string): string {

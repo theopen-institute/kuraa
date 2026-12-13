@@ -180,7 +180,7 @@ export class Self {
     if (!person.inStore || this.ctx.person() !== undefined) return null;
     const v = await this.ctx.identity.vouchSaid(person.id, person.publicKey.toString('hex'), key.publicKey.toString('hex'), person.name, await this.box());
     if (!v) return null;
-    const found: Vouched = { id: person.id, name: v.name, personKey: person.publicKey.toString('hex'), events: person.events, proof: v.proof, ...(v.box !== undefined ? { box: v.box } : {}) };
+    const found: Vouched = { ...v, id: person.id, personKey: person.publicKey.toString('hex'), events: person.events };
     return (await keepOwnVouch(found, this.file())) ? found : null;
   }
 
@@ -210,7 +210,7 @@ export class Self {
     // Approved from another computer (0170): its person's word, as that computer signed it, with this key's own.
     if (vouched) {
       await this.ctx.identity.vouchFrom(vouched, key);
-      // A browser signed out (0454): its present key revoked by its own word, kept by the seat, said here.
+      // A browser signed out (0454): its present key revoked by its own word, kept by the server device, said here.
       const own = (await revokedKeys(revoked)).filter((r) => r.by === r.key);
       if (own.length) {
         const heads = await this.ctx.branchTips();

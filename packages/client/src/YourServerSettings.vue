@@ -99,8 +99,8 @@ const form = ref({
   name: '',
   keepRemovedDays: 7,
   autoUpdate: false,
-  seatBackups: true,
-  seatCredentials: true,
+  deviceBackups: true,
+  deviceCredentials: true,
   accounts: false,
   accountDomains: '',
   accountsByInvitation: false,
@@ -121,8 +121,8 @@ function fill(s: YourServerSettings) {
     name: s.name ?? '',
     keepRemovedDays: s.keepRemovedDays,
     autoUpdate: s.autoUpdate,
-    seatBackups: s.seatBackups,
-    seatCredentials: s.seatCredentials,
+    deviceBackups: s.deviceBackups,
+    deviceCredentials: s.deviceCredentials,
     accounts: s.accounts,
     accountDomains: s.accountDomains.join(', '),
     accountsByInvitation: s.accountsByInvitation,
@@ -175,8 +175,8 @@ const change = computed<YourServerSettingsChange>(() => {
   if (!fixed('name') && name !== (s.name ?? '')) c.name = name || null;
   if (!fixed('keepRemovedDays') && f.keepRemovedDays !== s.keepRemovedDays) c.keepRemovedDays = f.keepRemovedDays;
   if (!fixed('autoUpdate') && f.autoUpdate !== s.autoUpdate) c.autoUpdate = f.autoUpdate;
-  if (!fixed('seatBackups') && f.seatBackups !== s.seatBackups) c.seatBackups = f.seatBackups;
-  if (!fixed('seatCredentials') && f.seatCredentials !== s.seatCredentials) c.seatCredentials = f.seatCredentials;
+  if (!fixed('deviceBackups') && f.deviceBackups !== s.deviceBackups) c.deviceBackups = f.deviceBackups;
+  if (!fixed('deviceCredentials') && f.deviceCredentials !== s.deviceCredentials) c.deviceCredentials = f.deviceCredentials;
   if (!fixed('accounts') && f.accounts !== s.accounts) c.accounts = f.accounts;
   if (!fixed('accountDomains') && domains(f.accountDomains).join(',') !== s.accountDomains.join(',')) c.accountDomains = domains(f.accountDomains);
   if (!fixed('accountsByInvitation') && f.accountsByInvitation !== s.accountsByInvitation) c.accountsByInvitation = f.accountsByInvitation;
@@ -365,7 +365,7 @@ function whyFixed(k: ServerSettingKey): string | null {
 
 const keyName = (k: ServerSettingKey) => T.keys[k];
 /** Those its command line set, said once above the form: updating itself and accounts have notes of their own. */
-const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.value?.web ? ['seatBackups', 'seatCredentials'] : [])] as ServerSettingKey[]).filter(fixed));
+const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.value?.web ? ['deviceBackups', 'deviceCredentials'] : [])] as ServerSettingKey[]).filter(fixed));
 </script>
 
 <template>
@@ -389,16 +389,16 @@ const shownFixed = computed(() => (['name', 'keepRemovedDays', ...(settings.valu
         </label>
         <p v-if="whyFixed('autoUpdate')" class="muted components-note">{{ whyFixed('autoUpdate') }}</p>
 
-        <h4>{{ T.seats }}</h4>
+        <h4>{{ T.serverDevices }}</h4>
         <p v-if="!settings.web" class="muted components-note">{{ T.noWeb }}</p>
         <template v-else>
-          <label class="check" :title="whyFixed('seatBackups') ?? T.seatBackupsAbout">
-            <input v-model="form.seatBackups" type="checkbox" :disabled="locked('seatBackups')" data-testid="your-server-setting-seat-backups">
-            {{ T.seatBackups }}
+          <label class="check" :title="whyFixed('deviceBackups') ?? T.deviceBackupsAbout">
+            <input v-model="form.deviceBackups" type="checkbox" :disabled="locked('deviceBackups')" data-testid="your-server-setting-device-backups">
+            {{ T.deviceBackups }}
           </label>
-          <label class="check" :title="whyFixed('seatCredentials') ?? T.seatCredentialsAbout">
-            <input v-model="form.seatCredentials" type="checkbox" :disabled="locked('seatCredentials')" data-testid="your-server-setting-seat-credentials">
-            {{ T.seatCredentials }}
+          <label class="check" :title="whyFixed('deviceCredentials') ?? T.deviceCredentialsAbout">
+            <input v-model="form.deviceCredentials" type="checkbox" :disabled="locked('deviceCredentials')" data-testid="your-server-setting-device-credentials">
+            {{ T.deviceCredentials }}
           </label>
         </template>
 

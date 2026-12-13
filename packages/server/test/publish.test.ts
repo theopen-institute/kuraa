@@ -75,7 +75,7 @@ async function server(): Promise<RunningServer & { origin: string }> {
   writeFileSync(join(staticDir, 'auth.html'), '<!doctype html><title>Sign in</title>');
   const s = await startServer({
     data: tmp('data'), port: 0, peerPort: 0, dhtPort: 0, bootstrap: testnet.bootstrap as never,
-    web: { domain: 'localhost', behindProxy: true, port: await freePort(), staticDir, name: 'Test server', seatTimings: timings },
+    web: { domain: 'localhost', behindProxy: true, port: await freePort(), staticDir, name: 'Test server', serverDeviceTimings: timings },
   });
   running.push(s);
   return Object.assign(s, { origin: s.web!.origin });

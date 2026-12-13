@@ -1,5 +1,5 @@
-// What a page keeps in the browser, for the person using it (0173): each seat's apart, nothing past the page on a
-// shared computer, and everything of a seat's forgotten as they sign out, others' kept.
+// What a page keeps in the browser, for the person using it (0173): each server device's apart, nothing past the page on a
+// shared computer, and everything of a server device's forgotten as they sign out, others' kept.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { browserStorage, forgetBrowserStorage, makeBrowserStorage, useBrowserStorage } from '../src/storage.js';
 
@@ -71,7 +71,7 @@ describe('browser storage (0173)', () => {
     expect(s.database('room-1')).toBe('room-1');
   });
 
-  it('keeps each seat’s apart, in local and tab storage and its databases', () => {
+  it('keeps each server device’s apart, in local and tab storage and its databases', () => {
     const a = makeBrowserStorage({ scope: 'aaaaaaaaaaaaaaaa', shared: false });
     const b = makeBrowserStorage({ scope: 'bbbbbbbbbbbbbbbb', shared: false });
     a.local.set('kuraa:settings', 'Ada');
@@ -99,7 +99,7 @@ describe('browser storage (0173)', () => {
     expect(browserStorage()).toMatchObject({ scope: 'aaaaaaaaaaaaaaaa', shared: false });
   });
 
-  it('forgets everything of a seat’s as they sign out, and only theirs', async () => {
+  it('forgets everything of a server device’s as they sign out, and only theirs', async () => {
     const a = makeBrowserStorage({ scope: 'aaaaaaaaaaaaaaaa', shared: false });
     const b = makeBrowserStorage({ scope: 'bbbbbbbbbbbbbbbb', shared: false });
     a.local.set('kuraa:settings', 'Ada');

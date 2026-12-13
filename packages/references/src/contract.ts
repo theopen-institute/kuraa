@@ -316,7 +316,7 @@ export type ChosenLibrary = ReferenceLibraryInfo & { on: boolean; edits: boolean
 
 /**
  * The person's libraries (`references.libraries` 1.0), from References' person part: on a host that runs it for them
- * (one that manages its person, or a seat, where its sources reach nothing), whichever workspaces are open; null
+ * (one that manages its person, or a server device, where its sources reach nothing), whichever workspaces are open; null
  * elsewhere, or while References is off for them. Ask again as it is used rather than keep it.
  */
 export interface ReferenceLibraries {

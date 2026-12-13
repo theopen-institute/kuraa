@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
 import crypto from 'hypercore-crypto';
-import type { Passkey } from '../src/seats.js';
+import type { Passkey } from '../src/serverDevices.js';
 import { Accounts, INVITATION_MS, type AccountRefused, type AccountsOptions } from '../src/accounts.js';
 import type { Mail } from '../src/mail.js';
 

@@ -8,6 +8,7 @@ import type { HostFeatures } from './features.js';
 import type { KeysKnown } from './peers/person.js';
 import type { MemberRecord } from './peers/records.js';
 import type { KeyEvent } from './peers/kel.js';
+import type { KeyNaming } from './peers/keyRecords.js';
 
 /** Your settings' workspace, as a line or a device of yours hands it on (0205), with the key it is sealed with (0206). */
 export interface YouSource {
@@ -32,8 +33,8 @@ export interface PersonScope {
    * in someone else's hands); `except`, a host that made it already.
    */
   secretsAnew(key: string, except?: unknown): Promise<void>;
-  /** What one of a person's keys is among their devices (0550: Identity.nameKey), said in each workspace: how many said it. */
-  nameKey(person: string, personKey: string, key: string, name: string, seat: string | null, proof: string): Promise<number>;
+  /** What one of a person's keys is among their devices (0550: Identity.nameKey), signed by `naming` (0713), said in each workspace: how many said it. */
+  nameKey(person: string, personKey: string, key: string, name: string, server: string | null, naming: KeyNaming): Promise<number>;
   /** Your identity recovered here (0454): each server of yours told its log now (YourServers.tellAll). */
   recovered(): Promise<void>;
   /** A key revoked as lost or stolen, as a workspace's record says (0454): said in each workspace (Peers.lostHere). */
@@ -71,7 +72,7 @@ interface OneHost {
       signingKey(): Promise<unknown>;
       readonly identity: {
         people(): Promise<{ key: string; keys: string[] }[]>;
-        nameKey(person: string, personKey: string, key: string, name: string, seat: string | null, proof: string): Promise<boolean>;
+        nameKey(person: string, personKey: string, key: string, name: string, server: string | null, naming: KeyNaming): Promise<boolean>;
         identityEvents(id: string): Promise<KeyEvent[]>;
         vouchesOf(id: string): Promise<{ key: string; by: string; at: number }[]>;
       };
@@ -111,7 +112,7 @@ export function hostScope(host: OneHost): PersonScope {
  * components here (for the credentials they declare), and the log.
  */
 export interface PersonHere {
-  readonly options: Pick<HostOptions, 'managePerson' | 'personFile' | 'peers' | 'invites' | 'opaque' | 'seatBackups' | 'seatCredentials'>;
+  readonly options: Pick<HostOptions, 'managePerson' | 'personFile' | 'peers' | 'invites' | 'opaque' | 'deviceBackups' | 'deviceCredentials'>;
   readonly person: PersonScope;
   /** The components loaded here; none on the hub with no workspace open. */
   readonly features?: HostFeatures;

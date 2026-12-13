@@ -379,7 +379,7 @@ export interface PdfPage {
 /**
  * A kind of device (0427 §4: `devices.kinds` 1.0), as its provider's person part contributes it: who it is, whose
  * account its pairing reaches, and the device opened with that pairing. Its pairing is the provider's own credential
- * (`HostFeature.credentials`, `seat: true` where a seat may keep it), entered on its page in Settings ›
+ * (`HostFeature.credentials`, `serverDevice: true` where a server device may keep it), entered on its page in Settings ›
  * Components, read by the provider's own part; Devices never holds it.
  */
 export interface DeviceKind {

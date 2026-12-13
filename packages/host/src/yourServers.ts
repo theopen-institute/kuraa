@@ -1,6 +1,6 @@
 // Your servers (decisions 0442, 0451, 0456): each server paired with you, kept in your settings' store (0205) so every
 // computer of yours knows it, sealed with your settings key (0454, sealing.ts: each computer of yours holds it, and no
-// seat, server or backup does; a recovery leaves it as it was, so your servers stay: 0453, M3). Each holds the server's line (its name,
+// server device, server or backup does; a recovery leaves it as it was, so your servers stay: 0453, M3). Each holds the server's line (its name,
 // where to reach it), your role there, and whether new workspaces go to it.
 //
 // - Paired by the words `kuraa-host server pair` (or its owner's Add an admin…) shows, typed here: the claim they carry
@@ -162,7 +162,7 @@ export interface YourServersOptions {
   device?: () => Promise<{ secretKey: Buffer; vouched: Vouched } | null>;
   /** The line a server's pairing words carry, fetched (http.ts's redeemed, for kind server). */
   redeem: (typed: string) => Promise<string>;
-  /** Your settings' store as a server made your device takes it (0384, youStore.ts's forSeat); null where none is kept. */
+  /** Your settings' store as a server made your device takes it (0384, youStore.ts's forServerDevice); null where none is kept. */
   youSource?: () => Promise<unknown>;
   /** DHT bootstrap servers, as this computer's devices use (none: the public network). */
   bootstrap: () => unknown[] | undefined;
@@ -647,16 +647,15 @@ export class YourServers {
    */
   async makeDevice(serverKey: string): Promise<{ link: string; expires: number }> {
     const { s, person } = await this.one(serverKey);
-    const { vouchFor, holdsIdentity } = await import('./peers/person.js');
+    const { holdsIdentity } = await import('./peers/person.js');
     if (!holdsIdentity(person)) throw new HttpError(409, 'Your identity is kept on another device of yours: make the server one of your devices there');
     const you = (await this.o.youSource?.()) ?? null;
+    // The same two asks as a server made one by its address (serverDevice.ts), over its pairing.
+    const { deviceAsked } = await import('./serverDevice.js');
     return asYou(`make ${s.name} one of your devices`, async () => {
-      const k = await this.ask(s, person, { t: 'device-key' });
-      if (k.t !== 'device-key' || !isHexKey(k.key) || !isHexKey(k.box)) throw new HttpError(502, `“${s.name}” gave an answer this app does not read: update it`);
-      const a = await this.ask(s, person, { t: 'device', vouched: vouchFor(person, k.key, person.name, { box: k.box }), ...(you ? { you } : {}) });
-      if (a.t !== 'device' || typeof a.link !== 'string' || !/^https?:\/\//.test(a.link)) throw new HttpError(502, `“${s.name}” gave an answer this app does not read: update it`);
+      const made = await deviceAsked((request) => this.ask(s, person, request), s.name, person, you);
       this.o.log(`your servers: ${s.name} made one of your devices`);
-      return { link: a.link, expires: a.expires };
+      return made;
     });
   }
 

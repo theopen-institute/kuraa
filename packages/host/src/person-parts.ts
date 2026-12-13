@@ -3,7 +3,7 @@
 // person (by their settings' folder, as their keys and pairings are), so that two people in one process never share
 // one. A host that manages its person joins as it starts and leaves as it closes: the parts are started through the
 // first to join, reaching the person's formats through it, and started again through another when that one leaves
-// while others run; closed with the last. Their routes are served on every host that joined. A seat that keeps its
+// while others run; closed with the last. Their routes are served on every host that joined. A server device that keeps its
 // person's credentials (0385) is such a host too, its person folder its own: there the parts are given them.
 //
 // A part may provide services and contribute to points (0427 §5: a broker's service, a provider's contribution to its
@@ -60,11 +60,11 @@ const SERVICES: Record<string, (host: Host, part: ServedPart) => object | null> 
 
 /**
  * What a person part is given, through one host; `parts`, the person's (every host that manages them here now, the other
- * parts' services and contributions). A core service only where the host gives it, and in a seat its own cache, in its
+ * parts' services and contributions). A core service only where the host gives it, and in a server device its own cache, in its
  * folder.
  */
 function contextFor(host: Host, folder: string, f: HostFeature, parts: PersonParts, sched: PartScheduler, stops: (() => void)[], settings: PartSettings): PersonContext {
-  const seat = !host.options.managePerson;
+  const serverDevice = !host.options.managePerson;
   return {
     // What a workspace part is given too (0613 2G): services, contributions, downloads, credentials, the network,
     // notices, the budget, clocks and queues.
@@ -78,7 +78,7 @@ function contextFor(host: Host, folder: string, f: HostFeature, parts: PersonPar
       return stop;
     },
     shownType: (name) => shownTypeFor(host.shown, name),
-    cacheDir: () => (seat ? join(folder, 'cache', 'features', f.id) : featureCacheDir(f.id)),
+    cacheDir: () => (serverDevice ? join(folder, 'cache', 'features', f.id) : featureCacheDir(f.id)),
     kept: (name) => keptAs(keptFile(folder, join('features', f.id), 'what a feature keeps', name, null)),
     tell: (message) => {
       for (const h of parts.joinedHosts()) h.changes?.feature(f.id, message);
@@ -282,7 +282,7 @@ class PersonParts {
 
 const people = new Map<string, PersonParts>();
 
-/** The person parts of a host's person, by their person folder (personFolderOf: theirs, or their seat's, 0385). */
+/** The person parts of a host's person, by their person folder (personFolderOf: theirs, or their server device's, 0385). */
 function partsOf(folder: string): PersonParts {
   let p = people.get(folder);
   if (!p) people.set(folder, (p = new PersonParts(folder)));
@@ -290,7 +290,7 @@ function partsOf(folder: string): PersonParts {
 }
 
 /**
- * A host that keeps its person's things (it manages its person, or is a seat that keeps its person's devices: 0385)
+ * A host that keeps its person's things (it manages its person, or is a server device that keeps its person's devices: 0385)
  * joins its person's parts as it starts: they start with the first. Returns how it leaves, as it closes.
  */
 export async function joinPersonParts(host: Host): Promise<() => Promise<void>> {

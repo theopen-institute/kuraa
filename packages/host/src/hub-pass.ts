@@ -105,7 +105,7 @@ export class HubPass {
     const w = /^\/w\/([a-z0-9-]+)(\/.*)$/.exec(url.pathname);
     const h = w && this.p.hosts.get(w[1]!);
     // Still opening (0103): let in once it has opened. Kept with the others meanwhile, so that closing ends it: one
-    // handed on after close() began would hold its host's closing, and with it the hub's, until the page let go (a seat
+    // handed on after close() began would hold its host's closing, and with it the hub's, until the page let go (a server device
     // started again as a browser signed in, its request waiting with it: 0174).
     const opening = w && !h && !this.p.o.server ? this.p.openingWait(w[1]!) : undefined;
     if (opening && !this.p.closing()) {

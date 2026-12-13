@@ -8,6 +8,10 @@ this page is the inventory.
 
 - **Your person's folder**: `~/.kuraa/`. On a computer several people use, each after the first has
   `~/.kuraa/people/<folder>/`, with the same files.
+- **Between people on one computer** the boundary is its login
+  ([0715](../decisions/0715-the-computers-login-is-the-boundary-between-people.md)): each person's folder and key store
+  items keep their things apart, not from each other, as all of them belong to the login. People who must not read
+  each other's work use logins of their own. On a server, people are kept apart by their passkeys instead (below).
 - **The key store** is the operating system's own: the Keychain on a Mac and an iPhone, Credential Manager on Windows
   (kept on that machine, never roaming), the Secret Service (GNOME Keyring, KWallet) on Linux. Items are under the
   service `Kuraa`, named after the person's folder on a computer several people use (`people/<folder>/…`). Where a key

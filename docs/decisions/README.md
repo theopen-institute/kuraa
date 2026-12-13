@@ -647,7 +647,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0690](0690-people-on-a-device-not-in-settings.md) | The people on a device, not in Settings › You | done |
 | [0691](0691-a-documents-permissions-said-in-its-settings.md) | A document's permissions said in its settings | done |
 | [0694](0694-six-digit-codes.md) | Six-digit codes, wrong passcodes counted for each address | done |
-| [0702](0702-one-holder-and-devices.md) | One holder and devices: the identity audit of 2026-12-13, and the model it leads to | done; changed by [0708](0708-four-holes-in-the-identity-closed.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md), [0720](0720-devices-confirmed-one-by-one-never-removed-by-default.md) |
+| [0702](0702-one-holder-and-devices.md) | One holder and devices: the identity audit of 2026-12-13, and the model it leads to | done; changed by [0708](0708-four-holes-in-the-identity-closed.md), [0709](0709-a-servers-keys-open-only-while-you-are-there.md), [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md), [0723](0723-devices-confirmed-one-by-one-never-removed-by-default.md) |
 | [0705](0705-every-person-in-a-folder-of-their-own.md) | Every person in a folder of their own, their history with them | done |
 | [0708](0708-four-holes-in-the-identity-closed.md) | Four holes in the identity closed | done; changed by [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md) |
 | [0709](0709-a-servers-keys-open-only-while-you-are-there.md) | A server's keys open only while you are there | done; changed by [0710](0710-work-on-your-server-runs-to-its-end.md), [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md) |
@@ -656,7 +656,7 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0713](0713-a-device-stated-once-and-bound-by-number-server-devices.md) | A device stated once and bound by number; server devices, one store each | done |
 | [0715](0715-the-computers-login-is-the-boundary-between-people.md) | The computer's login is the boundary between people on it | done |
 | [0719](0719-a-person-made-with-their-file.md) | A person made with their file: one class for a person's keys, handed down | done |
-| [0720](0720-devices-confirmed-one-by-one-never-removed-by-default.md) | Devices confirmed one by one, never removed by default | done |
+| [0723](0723-devices-confirmed-one-by-one-never-removed-by-default.md) | Devices confirmed one by one, never removed by default | done |
 
 ## Hosts, hubs and servers
 

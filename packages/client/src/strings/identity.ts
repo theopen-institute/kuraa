@@ -146,7 +146,7 @@ export const identityStrings = {
     removeButton: (name: string) => `Remove ${name}`,
     removing: 'Removing…',
     removed: (name: string) => `${name} is removed. It can come back by signing in again on it.`,
-    // 0702, 0720: devices vouched for before statements, each confirmed on the device holding your identity; one not
+    // 0702, 0723: devices vouched for before statements, each confirmed on the device holding your identity; one not
     // yours removed by Remove…, which asks. Nothing is removed by being left.
     confirmDevices: 'These devices were added before this version of Kuraa. Confirm each one that is yours. A device that isn’t yours can be removed.',
     confirmDevice: 'Confirm',

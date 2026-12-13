@@ -3,7 +3,7 @@ status: done
 area: people
 changes: [0702]
 ---
-# 0720 · Devices confirmed one by one, never removed by default
+# 0723 · Devices confirmed one by one, never removed by default
 
 > Changes [0702](0702-one-holder-and-devices.md), whose *Devices confirmed* listed your devices of before statements
 > each to tick, and removed every one left unticked when you pressed **Confirm**.

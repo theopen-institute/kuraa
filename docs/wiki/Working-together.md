@@ -255,7 +255,7 @@ devices added before Kuraa 0.29 are listed once on the device keeping your ident
 **Confirm** and **Remove…** (and **Confirm all as mine** when there are several): a confirmed one is yours (it is told so
 through your settings, and says so in your workspaces as it next syncs); one that is not yours is removed by its
 **Remove…**, which asks first, as in the list of devices. None is removed by being left
-([0720](../decisions/0720-devices-confirmed-one-by-one-never-removed-by-default.md)). One that has not opened your
+([0723](../decisions/0723-devices-confirmed-one-by-one-never-removed-by-default.md)). One that has not opened your
 settings since waits, and is confirmed once it has been on. Your identity itself is renewed once too: You asks, with **Renew…**, to recover it with your
 recovery key, which gives it a new key and names its backup key ([0702](../decisions/0702-one-holder-and-devices.md)). A device removed as lost or stolen is said so in its revocation, so every
 device of every workspace it was in gives that workspace a new secret, not only the computer it was removed from. If

@@ -695,7 +695,7 @@ const vouchedOn = (k: string) => {
             </li>
           </ul>
           <!-- Vouched for before statements (0702): each confirmed as yours here, on the device holding your identity, by
-               its own button; one not yours removed by Remove…, which asks, as in the list above (0720). Nothing removed
+               its own button; one not yours removed by Remove…, which asks, as in the list above (0723). Nothing removed
                by leaving it be. -->
           <div v-if="unstated.length" class="account-warning" data-testid="confirm-devices">
             <p class="menu-facts">{{ S.account.confirmDevices }}</p>

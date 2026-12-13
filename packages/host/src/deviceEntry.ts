@@ -13,6 +13,7 @@ import { appPlatform, type AppCall, type AppPlatform } from './appPlatform.js';
 import { DeviceBudget } from './budget.js';
 import { randomBytes } from './crypto.js';
 import { DeviceHub, type DeviceHubOptions, type PersonStart } from './deviceHub.js';
+import { FIRST } from './devicePeople.js';
 import { startHub, type HubOptions, type RunningHub } from './hub.js';
 import { lastResort } from './lastresort.js';
 import { DeviceMemory } from './memory.js';
@@ -185,7 +186,7 @@ export async function startDeviceHub(person: PersonStart, shared: DeviceShared, 
   const started = await startHub({
     ...own.hub,
     // Who is signed in, and their system's search record, in their own data: each person's documents theirs (0479).
-    ...(person.people ? { people: person.people, systemSearch: { file: join(person.data, '.kuraa-system-search.json'), owner: person.folder } } : {}),
+    ...(person.people ? { people: person.people, systemSearch: { file: join(person.data, '.kuraa-system-search.json'), owner: person.first ? FIRST : person.folder } } : {}),
     // Loopback: the person using the device is its owner (Preferences, Open a folder…, identity, online copy).
     host: '127.0.0.1',
     port: address.port,

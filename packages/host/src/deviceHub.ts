@@ -24,8 +24,13 @@ import type { RunningHub } from './hub.js';
 
 /** What a hub is told of the people on its device (HubOptions.people). */
 export interface PeopleOnHub {
-  /** Whose hub it is: their folder (`FIRST` for the first person). */
+  /** Whose hub it is: their folder. */
   folder: string;
+  /**
+   * The device's first person (0704): known as FIRST where their folder's name is not (their page's storage, 0173; what
+   * the system's search is given, 0629), as before they had a folder of their own.
+   */
+  first?: boolean;
   /** Everyone kept on the device. */
   list(): Promise<PersonHere[]>;
   /** Whether a signed-out person's workspaces are kept out of sight (a phone's, out of the Files app's); else anyone using the device may open them. */
@@ -95,6 +100,8 @@ export interface PersonStart {
   file: string;
   /** Their own data in the app's data folder (`DevicePeople.dataOf`). */
   data: string;
+  /** The device's first person (0704; PeopleOnHub.first): their workspaces' folder named as it always was, with no name in it. */
+  first?: boolean;
   /**
    * What their folders are called by, as it is now: their name, where their folder has an identity; else its folder's
    * name (signed out, until the welcome makes them one).
@@ -439,8 +446,10 @@ export class DeviceHub {
   private startOf(folder: string, alongside: boolean): PersonStart {
     const people = this.o.people!;
     const file = people.personFileOf(folder);
+    const first = people.isFirst(folder);
     const control: PeopleOnHub = {
       folder,
+      ...(first ? { first: true } : {}),
       list: () => people.list(),
       ...(this.o.outOfSight ? { outOfSight: true } : {}),
       get away() {
@@ -469,15 +478,19 @@ export class DeviceHub {
       whose: (o) => this.whose(folder, o),
       forget: (f, o) => this.forget(f, o),
     };
-    return { folder, file, data: DevicePeople.dataOf(this.o.data, folder), label: () => folderLabel(nameIn(file) ?? '') || folder, people: control, ...(alongside ? { alongside: true } : {}) };
+    return { folder, file, data: DevicePeople.dataOf(this.o.data, folder), ...(first ? { first: true } : {}), label: () => folderLabel(nameIn(file) ?? '') || folder, people: control, ...(alongside ? { alongside: true } : {}) };
   }
 
   private async startSignedIn(): Promise<RunningHub> {
     const people = this.o.people;
     if (!people) {
-      this.running = await this.o.start({ folder: FIRST, file: personFile(), data: this.o.data, label: () => '' });
+      this.running = await this.o.start({ folder: FIRST, file: personFile(), data: this.o.data, first: true, label: () => '' });
       return this.running;
     }
+    // The first person given a folder of their own where they were still the device's folder (0704), before anything of
+    // theirs is read; a move cut short gone on with. Not moved, they are started where they are.
+    const settled = await people.settle().catch((e: Error) => (this.o.log(`could not give the first person a folder of their own: ${e.message}`), null));
+    if (settled) this.o.log(`the first person's files are in a folder of their own: people/${settled}`);
     // Folders no one is in, kept for the next before 0637: let go of, never given to someone else. First, before any hub
     // starts or anyone else is signed in, so that nothing else writes the list meanwhile.
     const gone = await people.tidy().catch((e: Error) => (this.o.log(`could not let go of folders no one is in: ${e.message}`), []));
@@ -520,11 +533,13 @@ export class DeviceHub {
   /** Whose a link, result or notification is, asked by the hub of `asking` (PeopleOnHub.whose). */
   private async whose(asking: string, o: { workspace?: string; person?: string }): Promise<'mine' | { folder: string; name: string | null } | null> {
     const people = this.o.people!;
-    if (o.person !== undefined && o.person === personTag(asking)) return 'mine';
+    // The device's first person's word is theirs from before they had a folder of their own (0704).
+    const tag = (f: string) => personTag(people.isFirst(f) ? FIRST : f);
+    if (o.person !== undefined && o.person === tag(asking)) return 'mine';
     const window = people.signedIn();
     const others = [window, ...people.alsoSignedIn()].filter((f) => f !== asking);
     let folder: string | undefined;
-    if (o.person !== undefined) folder = others.find((f) => personTag(f) === o.person);
+    if (o.person !== undefined) folder = others.find((f) => tag(f) === o.person);
     else if (o.workspace) {
       const lower = o.workspace.toLocaleLowerCase();
       folder = others.find((f) => (f === window ? this.running : this.others.get(f))?.hub.list().some((w) => w.id === o.workspace || w.name.toLocaleLowerCase() === lower));

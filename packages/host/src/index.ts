@@ -83,7 +83,7 @@ export function personKeys() {
 export type { Person, Vouched } from './peers/person.js';
 export { keepRevoked, revokedByItself } from './peers/revoked.js';
 export { checkVouched, logGoesOn, readVouched, resolveLog } from './peers/approvals.js';
-export { homePersonFile, personFile } from './peers/person.js';
+export { homePersonFile, kuraaHome, personFile } from './peers/person.js';
 export { verifyBy, verifyHex, isP256, lowS, p256Signer, edSigner, type Signer } from './peers/keyKinds.js';
 export { isHexKey, isSignature } from './peers/shapes.js';
 export { DevicePeople, FIRST, isPersonFolder, type PersonHere } from './devicePeople.js';

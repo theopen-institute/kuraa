@@ -144,9 +144,14 @@ export class DeviceServices {
     await rm(this.searchFile, { force: true });
   }
 
-  /** Whose the documents given to the system's search are: this hub's person's folder (0402, 0479). */
+  /**
+   * Whose the documents given to the system's search are: this hub's person's folder (0402, 0479); FIRST for the
+   * device's first person, as before they had a folder of their own (0704).
+   */
   private get searchOwner(): string {
-    return this.p.o.people?.folder ?? this.p.o.systemSearch?.owner ?? FIRST;
+    const people = this.p.o.people;
+    if (people) return people.first ? FIRST : people.folder;
+    return this.p.o.systemSearch?.owner ?? FIRST;
   }
 
   /** Whose what this hub gives the device's own services is, as they are told (0479): its person's word. */

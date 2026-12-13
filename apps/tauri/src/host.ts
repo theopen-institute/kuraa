@@ -47,9 +47,9 @@
 import '@kuraa-writer/host/early';
 import { existsSync, mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
-import { deviceEntry, DevicePeople, FIRST, defaultWorkspacesFolder, endChildGroups, gitIdentity, gitInUse, gitProgramFlag, inspectFolder, keepConsole, lockForProcess, onNewerRelease, onNewerVersion, homePersonFile, setKuraaVersion, SettingsStore, useGitProgram, type CloseOptions, type DeviceHubFor, type HostTimings, type PersonStart, type RunningHub, type Settings } from '@kuraa-writer/host';
+import { deviceEntry, DevicePeople, FIRST, defaultWorkspacesFolder, endChildGroups, gitIdentity, gitInUse, gitProgramFlag, inspectFolder, keepConsole, lockForProcess, onNewerRelease, onNewerVersion, kuraaHome, setKuraaVersion, SettingsStore, useGitProgram, type CloseOptions, type DeviceHubFor, type HostTimings, type PersonStart, type RunningHub, type Settings } from '@kuraa-writer/host';
 import { jsonLines } from '@kuraa-writer/host/json-lines';
 import { nodeFeatures, nodeManifests } from '@kuraa-writer/run-components';
 import { standardFeatures, standardManifests } from '@kuraa-writer/features';
@@ -131,10 +131,13 @@ function testTimings(): Partial<HostTimings> {
 const ADDRESS = join(DATA, 'hub-address.json');
 
 /**
- * The people kept on this computer (0402), beside the first one's identity (~/.kuraa/people.json); none where the
- * person is given (KURAA_PERSON: the tests, `pnpm try`), who is then the only one.
+ * The people kept on this computer (0402), each in a folder of their own in ~/.kuraa (0704), listed in
+ * ~/.kuraa/people.json; none where the person is given (KURAA_PERSON: the tests, `pnpm try`), who is then the only one.
  */
-const PEOPLE = process.env.KURAA_PERSON ? undefined : new DevicePeople(join(dirname(homePersonFile()), 'people.json'), [DATA]);
+const PEOPLE = process.env.KURAA_PERSON ? undefined : new DevicePeople(join(kuraaHome(), 'people.json'), [DATA]);
+
+/** A person's window as the shell is told it: the device's first person's by the tag they always had (0704). */
+const windowOf = (folder: string) => personWindow(folder, PEOPLE ? PEOPLE.isFirst(folder) : folder === FIRST);
 
 /**
  * The app's data folder held by this process's hubs (0613 L9: `hub.lock`), taken as the first starts: a hub of a start
@@ -171,10 +174,11 @@ function holdData(): Promise<void> {
  */
 async function hubFor(person: PersonStart): Promise<DeviceHubFor> {
   await holdData();
-  // The first person's preferences and list where they always were; each other's in their own folder of the app's data,
-  // and their workspaces in a folder by their name beside the first person's (0402).
-  const first = person.folder === FIRST;
-  const prefs = first ? settings : new SettingsStore(join(person.data, 'preferences.json'), flagSettings());
+  // Each person's preferences and list in their own folder of the app's data (0704; the app's own preferences.json, the
+  // device's), but where one person is given (KURAA_PERSON); their workspaces in a folder by their name beside the first
+  // person's (0402).
+  const first = person.first === true;
+  const prefs = person.data === DATA ? settings : new SettingsStore(join(person.data, 'preferences.json'), flagSettings());
   // --workspaces keeps the list in that folder; otherwise it lives with the app's own data, so it survives choosing another folder.
   const custom = text(flags.workspaces);
   const engines = list(flags.engine);
@@ -246,13 +250,13 @@ async function signedIn(): Promise<object | null> {
   const window = PEOPLE.signedIn();
   const also = PEOPLE.alsoSignedIn();
   return {
-    window: { ...personWindow(window), name: name(window) },
+    window: { ...windowOf(window), name: name(window) },
     beside: also.map((folder) => {
       const h = device.alongside.get(folder);
       // Someone new (step 5) who has not said who they are yet: signed out without being asked how.
-      return { ...personWindow(folder), name: name(folder), ...(h ? personHub(h) : {}), ...(PEOPLE.isSomeone(folder) ? {} : { new: true }) };
+      return { ...windowOf(folder), name: name(folder), ...(h ? personHub(h) : {}), ...(PEOPLE.isSomeone(folder) ? {} : { new: true }) };
     }),
-    kept: list.filter((p) => p.keys && !p.signedIn && p.name).map((p) => ({ ...personWindow(p.folder), name: p.name })),
+    kept: list.filter((p) => p.keys && !p.signedIn && p.name).map((p) => ({ ...windowOf(p.folder), name: p.name })),
   };
 }
 
@@ -385,12 +389,12 @@ const OPS: Record<string, (r: Request) => Promise<unknown>> = {
   signInAlso: async (r) => {
     const folder = text(r.folder) ?? '';
     const h = await device.signInAlso(folder);
-    return { ...personWindow(folder), ...personHub(h) };
+    return { ...windowOf(folder), ...personHub(h) };
   },
   // Someone new signed in beside the others (step 5: the Accounts menu's Someone New…): their hub, for its welcome.
   signInNew: async () => {
     const { folder, hub: h } = await device.signInNew();
-    return { ...personWindow(folder), ...personHub(h) };
+    return { ...windowOf(folder), ...personHub(h) };
   },
   // The Accounts menu's Sign Out: the person of the window in front signed out, their workspaces and keys kept (Settings ›
   // You's Sign out… is where they are removed too). Someone beside the others (`folder`), their hub alone closed; else

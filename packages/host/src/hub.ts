@@ -71,7 +71,7 @@ import { HubYours } from './hub-yours.js';
 import { gateFor, isLoopback, type RequestGate } from './origins.js';
 import { cleanName, initWorkspace, inspectFolder, readWorkspaceName } from './workspace.js';
 import { copiedFolder, makeCopyOurs, type CopiedAs } from './copiedFolder.js';
-import { bringRepositoryIn, defaultRepositories, dropPointer, followMove, madeByKuraa, moveOutIfFree, moveRepositoryOut, repositoryState, separateRepository } from './repositoryHome.js';
+import { bringRepositoryIn, defaultRepositories, dropPointer, followMove, madeByKuraa, moveHistoryHome, moveOutIfFree, moveRepositoryOut, repositoryState, separateRepository } from './repositoryHome.js';
 import type { PeerOptions, Peers } from './peers/peers.js';
 import type { KeyPair } from './keys.js';
 import type { JoinProgress } from './peers/join.js';
@@ -90,7 +90,7 @@ import { programsHere } from './programs.js';
 import { forSeat, YouKeeper, type YouKeeperOptions } from './youStore.js';
 import { YourWorkspaces, type Offered, type YoursNow } from './yourWorkspaces.js';
 import { YourServers, type ServerShown } from './yourServers.js';
-import { homePersonFile, identityUnderApp, personAt, personFile, personHere, type PersonAt } from './peers/person.js';
+import { identityUnderApp, kuraaHome, personAt, personFile, personHere, type PersonAt } from './peers/person.js';
 import { backupSignIn, takeShared } from './shared-credentials.js';
 import { backupMakers, backupOffers, makeBackup, type BackupMade, type BackupOffer } from './backupMaking.js';
 import { SettingsKeys } from './settingsKeys.js';
@@ -142,7 +142,7 @@ export interface HubOptions {
    * folder's disk, in this account's `.kuraa` folder, the folder holding a pointer. Default: yes.
    */
   historyApart?: boolean;
-  /** Where the git folders of workspaces on the computer's own disk are kept (0700). Default: defaultRepositories, `~/.kuraa/repositories`. */
+  /** Where the git folders of its person's workspaces on the computer's own disk are kept (0700, 0704). Default: defaultRepositories, `repositories` in their folder. */
   repositories?: string;
   /**
    * The owner's settings (settings.ts), with the flags given at start winning.
@@ -218,7 +218,7 @@ export interface HubOptions {
    */
   seatCredentials?: { folder: string };
   /**
-   * On a device that several people use (0402): whose hub this is (their folder; `FIRST` for the first person), the
+   * On a device that several people use (0402): whose hub this is (their folder, the first person's too: 0704), the
    * people kept there, and the switch to another, which the app's host makes by starting their hub in place of this
    * one. Their credentials are named by their folder in the system's key store, the page keeps its storage by it, and
    * their devices are let go of as the hub stops.
@@ -566,8 +566,8 @@ export class Hub {
     if (!o.root && !o.folder && !o.settings && !o.defaultRoot) throw new Error('A hub needs a folder of workspaces (root) or one folder (folder)');
     this.rootDir = this.rootFor();
     this.registry = o.registry ?? join(this.rootDir, '.kuraa-workspaces.json');
-    this.repositories = o.repositories ?? defaultRepositories();
     this.personFile = o.personFile ?? personFile();
+    this.repositories = o.repositories ?? defaultRepositories(this.personFile);
     this.keys = personAt(this.personFile);
     // One of the device's own people (0402, 0479): their identity's key and credentials named by their folder in the key store.
     if (o.people) personHere(this.personFile, keyStorePrefix(o.people.folder), (m) => this.log(m));
@@ -784,7 +784,7 @@ export class Hub {
    * this hub only reads your settings (pnpm dev beside the app, 0582): it writes nothing of yours.
    */
   private async checkDataFormat(): Promise<void> {
-    const dir = dirname(homePersonFile());
+    const dir = kuraaHome();
     const unknown = await unknownDataFormat(dir);
     if (unknown.length) {
       this.newerData = new NewerData();
@@ -807,7 +807,7 @@ export class Hub {
     this.o.server?.attach(this.forServer);
     // The person's folder (`~/.kuraa`: their keys, settings and servers' data) opened by them alone (0579), however it was
     // made: a copy of it holds what opens their settings. Not a folder development names (`KURAA_PERSON`, the tests').
-    if (!process.env.KURAA_PERSON) await keepToOwner(dirname(homePersonFile())).catch((e: Error) => this.log(`~/.kuraa: not made private: ${e.message}`));
+    if (!process.env.KURAA_PERSON) await keepToOwner(kuraaHome()).catch((e: Error) => this.log(`~/.kuraa: not made private: ${e.message}`));
     await this.checkDataFormat();
     // The environments loaded, so that a setting naming one no longer there is passed over.
     if (this.o.settings || this.renderPage) await this.components.loadComponents();
@@ -1263,7 +1263,8 @@ export class Hub {
   /**
    * A workspace made before 0700, its git folder still in its folder, moved beside it as it opens (step 4), where this
    * hub keeps them so and nothing else on the computer shares its folders (KURAA_SHARE_FOLDERS, `pnpm try`). Said in
-   * the log only: nothing changes for the person. Left where it is, saying why, where the move fails.
+   * the log only: nothing changes for the person. Left where it is, saying why, where the move fails. One kept where
+   * everyone's were before 0704, moved into its person's folder the same way.
    */
   private async repositoryMovedOut(e: Entry): Promise<void> {
     if (!this.apartFor() || process.env.KURAA_SHARE_FOLDERS === '1') return;
@@ -1272,6 +1273,12 @@ export class Hub {
       if (to) this.log(`[${e.id}] its git folder moved beside it, to ${to}`);
     } catch (err) {
       this.log(`[${e.id}] its git folder stays in it: ${(err as Error).message}`);
+    }
+    try {
+      const to = await moveHistoryHome(e.dir, this.repositories);
+      if (to) this.log(`[${e.id}] its git folder moved into its person's folder, to ${to}`);
+    } catch (err) {
+      this.log(`[${e.id}] its git folder stays where everyone's were: ${(err as Error).message}`);
     }
   }
 

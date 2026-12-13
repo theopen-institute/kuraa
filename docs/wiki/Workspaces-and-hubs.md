@@ -22,9 +22,12 @@ someone, or a duplicate of one on your list) is never opened as the device it wa
 opens it as this computer's own copy where you are in that workspace, else as a workspace of your own that syncs with
 no one ([0696](../decisions/0696-a-copied-folder-is-not-that-device.md)). A workspace Kuraa makes, joins or copies
 keeps its git folder (its history, settings and what this computer keeps for it) beside its folder rather than in it,
-on the same disk: in `~/.kuraa/repositories` on the computer's own disk, or in `.kuraa/<account>/repositories` at the
-top of another disk, the folder holding a small `.git` file that points to it. Workspaces made before then are moved
-over as they open, unless another Kuraa on the computer has them open; a repository someone keeps themselves (one whose
+on the same disk, in its person's folder: in `~/.kuraa/people/<folder>/repositories` on the computer's own disk, or in
+`.kuraa/<account>/people/<folder>/repositories` at the top of another disk (that disk's `.kuraa/<account>` is to it what
+`~/.kuraa` is to the computer's own, as a disk is shared by every account that mounts it), the folder holding a small
+`.git` file that points to it. Workspaces made before then are moved over as they open, and so are histories kept
+where everyone's were before each person had their own (`~/.kuraa/repositories`), unless another Kuraa on the computer
+has them open ([0704](../decisions/0704-every-person-in-a-folder-of-their-own.md)); a repository someone keeps themselves (one whose
 first commit is not Kuraa's) is left as it is. A folder zipped or sent carries its files, not its history, keys or who
 is in it. A folder moved by hand is followed when it is next opened (on a Mac, a bookmark finds it after a move or a
 rename on its disk); one that cannot be found asks *Where did it go?*, with **Find it…** or **Take it off the list**

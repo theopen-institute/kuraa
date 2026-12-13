@@ -1,12 +1,12 @@
-// The people on a device (0402, step 1): kept by folder, the first one where one person always was; signed out as on a
+// The people on a device (0402, step 1): kept by folder, the first one too once the app starts (0704); signed out as on a
 // first run; one hub at a time, the signed-in person's, switched in place on the same address.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DeviceHub, DeviceMemory, DevicePeople, FIRST, folderLabel, personFile, startHub, type PersonStart } from './kuraa-host.js';
 import { pointerOf } from '../src/repositoryHome.js';
-import { createPerson, exportPerson, importPerson, recoveryLine, severalPeople, signingKey, signingFile } from '../src/peers/person.js';
+import { createPerson, exportPerson, homePersonFile, importPerson, kuraaHome, recoveryLine, severalPeople, signingKey, signingFile } from '../src/peers/person.js';
 import type { Platform } from '@kuraa-writer/platform-kit';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300 };
@@ -180,9 +180,111 @@ describe('the people on a device', () => {
     mkdirSync(root, { recursive: true });
     writeFileSync(join(root, 'people.json'), JSON.stringify({ v: 1, signedIn: '../x', people: [{ folder: '../x' }, { folder: '0123456789abcdef', added: 5 }, { folder: '0123456789abcdef' }] }));
     const people = new DevicePeople(join(root, 'people.json'));
-    expect(people.read()).toEqual({ v: 1, signedIn: FIRST, people: [{ folder: FIRST, added: 0 }, { folder: '0123456789abcdef', added: 5 }] });
+    // Since 0704 a record need not list the first person in the device's folder: whoever it lists that is sound.
+    expect(people.read()).toEqual({ v: 1, signedIn: '0123456789abcdef', people: [{ folder: '0123456789abcdef', added: 5 }] });
     writeFileSync(join(root, 'people.json'), 'not json');
     expect(people.signedIn()).toBe(FIRST);
+  });
+
+  it('moves the first person into a folder of their own as the app starts, once, the device’s own left where it is (0704)', async () => {
+    const base = temp();
+    const root = join(base, 'kuraa');
+    const data = join(base, 'data');
+    const people = new DevicePeople(join(root, 'people.json'), [data]);
+    const ada = await createPerson('Ada', people.personFileOf(FIRST));
+    mkdirSync(join(root, 'features.device-remarkable'), { recursive: true });
+    writeFileSync(join(root, 'features.device-remarkable', 'pairing.json'), '{}');
+    for (const f of ['format.json', 'dht-nodes.json', 'relay.json', '.format.json.kuraa-tmp-01ab']) writeFileSync(join(root, f), '{}');
+    for (const d of ['server', 'server-data', 'repositories']) mkdirSync(join(root, d));
+    // Grace, added since, beside Ada.
+    const grace = await people.signInNew();
+    await createPerson('Grace', people.personFileOf(grace));
+    mkdirSync(join(data, 'Deleted workspaces'), { recursive: true });
+    for (const f of ['workspaces.json', 'preferences.json', '.kuraa-system-search.json', 'hub-address.json']) writeFileSync(join(data, f), `"${f}"`);
+
+    const folder = (await people.settle())!;
+    expect(folder).toMatch(/^[0-9a-f]{16}$/);
+    expect(people.read()).toEqual({ v: 1, signedIn: folder, also: [grace], people: [{ folder, added: 0, first: true }, { folder: grace, added: expect.any(Number) }] });
+    expect(people.isFirst(folder)).toBe(true);
+    expect(people.isFirst(grace)).toBe(false);
+    // Hers in her folder; the device's where they were.
+    expect(JSON.parse(readFileSync(people.personFileOf(folder), 'utf8'))).toMatchObject({ name: 'Ada', id: ada.id });
+    expect(existsSync(join(people.folderOf(folder), 'features.device-remarkable', 'pairing.json'))).toBe(true);
+    expect(existsSync(join(root, 'person.json'))).toBe(false);
+    expect(existsSync(join(root, 'signing.json'))).toBe(false);
+    for (const f of ['format.json', 'dht-nodes.json', 'relay.json', '.format.json.kuraa-tmp-01ab', 'server', 'server-data', 'repositories', 'people.json']) expect(existsSync(join(root, f)), f).toBe(true);
+    expect(JSON.parse(readFileSync(people.personFileOf(grace), 'utf8'))).toMatchObject({ name: 'Grace' });
+    // Her data in hers: her list and what was put away moved, her preferences copied, the app's own left.
+    const theirs = DevicePeople.dataOf(data, folder);
+    expect(['workspaces.json', '.kuraa-system-search.json', 'Deleted workspaces', 'preferences.json'].filter((f) => existsSync(join(theirs, f)))).toHaveLength(4);
+    expect(['preferences.json', 'hub-address.json'].filter((f) => existsSync(join(data, f)))).toHaveLength(2);
+    expect(existsSync(join(data, 'workspaces.json'))).toBe(false);
+    // Once.
+    expect(await people.settle()).toBeNull();
+    expect(people.signedIn()).toBe(folder);
+  });
+
+  it('gives a device with no one yet its first person’s folder at once; goes on with a move cut short; undoes one that fails', async () => {
+    const fresh = new DevicePeople(join(temp(), 'kuraa', 'people.json'));
+    const made = (await fresh.settle())!;
+    expect(fresh.read()).toEqual({ v: 1, signedIn: made, people: [{ folder: made, added: 0, first: true }] });
+    expect(existsSync(fresh.folderOf(made))).toBe(true);
+
+    // Cut short: listed as moving, her identity's file still in the device's folder.
+    const root = join(temp(), 'kuraa');
+    const people = new DevicePeople(join(root, 'people.json'));
+    await createPerson('Ada', people.personFileOf(FIRST));
+    const folder = '0123456789abcdef';
+    mkdirSync(people.folderOf(folder), { recursive: true });
+    writeFileSync(people.file, JSON.stringify({ v: 1, signedIn: folder, people: [{ folder, added: 0, first: true, moving: true }] }));
+    // Not let go of as empty meanwhile.
+    expect(await people.tidy()).toEqual([]);
+    expect(await people.settle()).toBe(folder);
+    expect(existsSync(people.personFileOf(folder))).toBe(true);
+    expect(people.read().people).toEqual([{ folder, added: 0, first: true }]);
+
+    // Failing: her data's folder not writable. Undone: hers back where they were, the list as it was.
+    if (process.getuid?.() === 0) return;
+    const base = temp();
+    const data = join(base, 'data');
+    mkdirSync(data);
+    writeFileSync(join(data, 'workspaces.json'), '[]');
+    const failing = new DevicePeople(join(base, 'kuraa', 'people.json'), [data]);
+    await createPerson('Bo', failing.personFileOf(FIRST));
+    chmodSync(data, 0o500);
+    try {
+      await expect(failing.settle()).rejects.toThrow();
+    } finally {
+      chmodSync(data, 0o700);
+    }
+    expect(existsSync(join(base, 'kuraa', 'person.json'))).toBe(true);
+    expect(failing.read().people).toEqual([{ folder: FIRST, added: 0, first: true }]);
+    expect(readdirSync(join(base, 'kuraa', 'people'))).toEqual([]);
+  });
+
+  it('finds “the” person, where a process keeps one, by who is signed in (0704)', () => {
+    const home = temp();
+    const before = process.env.HOME;
+    process.env.HOME = home;
+    delete process.env.KURAA_PERSON;
+    try {
+      const kuraa = join(home, '.kuraa');
+      expect(kuraaHome()).toBe(kuraa);
+      // No list: where one person always was.
+      expect(homePersonFile()).toBe(join(kuraa, 'person.json'));
+      mkdirSync(join(kuraa, 'people', '0123456789abcdef'), { recursive: true });
+      writeFileSync(join(kuraa, 'people.json'), JSON.stringify({ v: 1, signedIn: '0123456789abcdef', people: [{ folder: '0123456789abcdef', added: 0 }] }));
+      // Their move cut short, their file still where it was: there.
+      writeFileSync(join(kuraa, 'person.json'), '{}');
+      expect(homePersonFile()).toBe(join(kuraa, 'person.json'));
+      writeFileSync(join(kuraa, 'people', '0123456789abcdef', 'person.json'), '{}');
+      expect(homePersonFile()).toBe(join(kuraa, 'people', '0123456789abcdef', 'person.json'));
+      // A list from before 0704, the first person signed in: the device's folder.
+      writeFileSync(join(kuraa, 'people.json'), JSON.stringify({ v: 1, signedIn: '', people: [{ folder: '', added: 0 }] }));
+      expect(homePersonFile()).toBe(join(kuraa, 'person.json'));
+    } finally {
+      process.env.HOME = before;
+    }
   });
 
   it('names folders by a name fit for one', () => {
@@ -216,13 +318,18 @@ describe('one hub on a device', () => {
     });
     try {
       const first = await device.ensure();
+      // The first person given a folder of their own as the device started (0704): theirs alone, nothing of theirs left in the device's.
+      const adaF = people.signedIn();
+      expect(adaF).toMatch(/^[0-9a-f]{16}$/);
+      expect(existsSync(join(root, 'person.json'))).toBe(false);
       // Given whose it is, never by a value for the whole process (0479).
-      expect(started.map((p) => [p.folder, p.file, p.label(), p.data])).toEqual([[FIRST, join(root, 'person.json'), 'Ada', data]]);
+      expect(started.map((p) => [p.folder, p.file, p.label(), p.data])).toEqual([[adaF, join(root, 'people', adaF, 'person.json'), 'Ada', join(data, 'people', adaF)]]);
+      expect(started[0]!.first).toBe(true);
       expect(process.env.KURAA_PERSON).toBe(was);
       expect(() => personFile()).toThrow(/several people/);
       const api = (path: string, init: RequestInit = {}) => fetch(`${first.url}${path}`, { ...init, headers: { authorization: 'Bearer tok', 'content-type': 'application/json' } });
       const listed = (await (await api('/hub/api/people')).json()) as { signedIn: string; people: { folder: string; name: string | null }[] };
-      expect(listed.signedIn).toBe(FIRST);
+      expect(listed.signedIn).toBe(adaF);
       expect(listed.people.map((p) => p.name)).toEqual(['Ada']);
       // The first person's page says nothing: its storage as before.
       expect(await (await fetch(`${first.url}/`)).text()).not.toContain('kuraa-person');
@@ -245,11 +352,11 @@ describe('one hub on a device', () => {
       expect(await named.text()).toContain('kuraa-person');
 
       // Ada again, by the hub's own switch: the empty folder let go of.
-      await device.switchTo(FIRST);
+      await device.switchTo(adaF);
       expect(device.current!.url).toBe(first.url);
-      expect(started.at(-1)!.file).toBe(join(root, 'person.json'));
+      expect(started.at(-1)!.file).toBe(join(root, 'people', adaF, 'person.json'));
       expect(existsSync(join(root, 'people', empty))).toBe(false);
-      expect(readFileSync(people.file, 'utf8')).toContain('"signedIn": ""');
+      expect(readFileSync(people.file, 'utf8')).toContain(`"signedIn": "${adaF}"`);
     } finally {
       await device.stop();
     }
@@ -280,12 +387,15 @@ describe('one hub on a device', () => {
     });
     try {
       const first = await device.ensure();
+      const adaF = people.signedIn();
       const api = (path: string, body?: unknown) => fetch(`${first.url}${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { authorization: 'Bearer tok', 'content-type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
       const made = (await (await api('/hub/api/workspaces', { kind: 'new', name: 'Field notes' })).json()) as { workspace: { id: string; path: string } };
       expect(existsSync(made.workspace.path)).toBe(true);
       // Its history beside it (0700), to go with it.
       const history = (await pointerOf(made.workspace.path))!;
       expect(existsSync(history)).toBe(true);
+      // In her own folder (0704), not among everyone's.
+      expect(history.startsWith(join(root, 'people', adaF, 'repositories'))).toBe(true);
       expect(((await (await api('/hub/api/people')).json()) as { outOfSight: boolean }).outOfSight).toBe(false);
 
       // It syncs with no one: its work is only here, and removing it is asked again.
@@ -335,40 +445,41 @@ describe('one hub on a device', () => {
     });
     try {
       const first = await device.ensure();
+      const adaF = people.signedIn();
       const api = (path: string, body?: unknown) => fetch(`${first.url}${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { authorization: 'Bearer tok', 'content-type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
       const made = (await (await api('/hub/api/workspaces', { kind: 'new', name: 'Field notes' })).json()) as { workspace: { id: string; path: string } };
 
       // What it costs: the recovery key here only, no other device known, Zotero's key kept here alone.
       expect(await (await api('/hub/api/people/keys')).json()).toEqual({ identity: true, recovery: 'here', others: 0, credentials: [{ name: 'features.device-remarkable/pairing', account: 'ada@remarkable' }] });
       const recovery = ((await (await api('/hub/api/people/recovery')).json()) as { line: string }).line;
-      expect(recovery).toBe(await recoveryLine(people.personFileOf(FIRST)));
-      const before = (await signingKey(signingFile(people.personFileOf(FIRST)))).publicKey.toString('hex');
+      expect(recovery).toBe(await recoveryLine(people.personFileOf(adaF)));
+      const before = (await signingKey(signingFile(people.personFileOf(adaF)))).publicKey.toString('hex');
 
       expect((await api('/hub/api/people/switch', { folder: null, deleteKeys: true })).status).toBe(202);
       await vi.waitFor(() => expect(device.current && device.current !== first).toBe(true), { timeout: 15_000 });
-      for (const f of ['person.json', 'recovery.json', 'recovery-made.json', 'signing.json', 'revoked.json', 'settings-key.json', 'box.json', 'features.device-remarkable/pairing.json', 'features.device-remarkable/other.json']) expect(existsSync(join(root, f)), f).toBe(false);
+      for (const f of ['person.json', 'recovery.json', 'recovery-made.json', 'signing.json', 'revoked.json', 'settings-key.json', 'box.json', 'features.device-remarkable/pairing.json', 'features.device-remarkable/other.json']) expect(existsSync(join(people.folderOf(adaF), f)), f).toBe(false);
       // Her workspace kept, her name too, with the revocation of this device's key for her return.
       expect(existsSync(made.workspace.path)).toBe(true);
-      expect(people.awayOf(FIRST)).toMatchObject({ name: 'Ada', id: ada.id, revoked: [{ key: before }] });
+      expect(people.awayOf(adaF)).toMatchObject({ name: 'Ada', id: ada.id, revoked: [{ key: before }] });
 
       // Ada chosen: her folder, holding no keys; only hers sign in to it.
-      await device.switchTo(FIRST);
+      await device.switchTo(adaF);
       expect(device.current!.url).toBe(first.url);
       expect(((await (await api('/hub/api/people')).json()) as { people: unknown[] }).people[0]).toMatchObject({ name: 'Ada', signedIn: true, keys: false });
       await createPerson('Bo', join(base, 'bo', 'person.json'));
       const wrong = await api('/hub/api/people/sign-in', { line: (await recoveryLine(join(base, 'bo', 'person.json')))! });
       expect(wrong.status).toBe(400);
       expect(((await wrong.json()) as { error: string }).error).toMatch(/Bo’s keys, not Ada’s/);
-      expect(existsSync(people.personFileOf(FIRST))).toBe(false);
+      expect(existsSync(people.personFileOf(adaF))).toBe(false);
 
       // Her recovery key: her identity here again, a new key for this device, the old one's revocation kept to be said.
       const back = await api('/hub/api/people/sign-in', { line: recovery });
       expect(back.status).toBe(200);
       expect(await back.json()).toEqual({ name: 'Ada' });
-      expect(JSON.parse(readFileSync(people.personFileOf(FIRST), 'utf8'))).toMatchObject({ name: 'Ada', id: ada.id });
-      expect(people.awayOf(FIRST)).toBeNull();
-      expect((await signingKey(signingFile(people.personFileOf(FIRST)))).publicKey.toString('hex')).not.toBe(before);
-      expect((JSON.parse(readFileSync(join(root, 'revoked.json'), 'utf8')) as { key: string }[]).map((r) => r.key)).toEqual([before]);
+      expect(JSON.parse(readFileSync(people.personFileOf(adaF), 'utf8'))).toMatchObject({ name: 'Ada', id: ada.id });
+      expect(people.awayOf(adaF)).toBeNull();
+      expect((await signingKey(signingFile(people.personFileOf(adaF)))).publicKey.toString('hex')).not.toBe(before);
+      expect((JSON.parse(readFileSync(join(people.folderOf(adaF), 'revoked.json'), 'utf8')) as { key: string }[]).map((r) => r.key)).toEqual([before]);
       const listed = (await (await api('/hub/api/workspaces')).json()) as { workspaces: { id: string }[] };
       expect(listed.workspaces.map((w) => w.id)).toContain(made.workspace.id);
       // Signed in again: nothing more to sign in to.
@@ -400,18 +511,19 @@ describe('one hub on a device', () => {
     });
     try {
       const first = await device.ensure();
+      const adaF = people.read().people.find((p) => p.first)!.folder;
       const api = (path: string, body?: unknown) => fetch(`${first.url}${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { authorization: 'Bearer tok', 'content-type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
       const made = (await (await api('/hub/api/workspaces', { kind: 'new', name: 'Thesis' })).json()) as { workspace: { id: string; path: string } };
       const history = (await pointerOf(made.workspace.path))!;
       expect(existsSync(history)).toBe(true);
       // Grace hands the device to Ada, taking her keys with her.
-      expect((await api('/hub/api/people/switch', { folder: FIRST, deleteKeys: true })).status).toBe(202);
-      await vi.waitFor(() => expect(people.signedIn()).toBe(FIRST), { timeout: 15_000 });
+      expect((await api('/hub/api/people/switch', { folder: adaF, deleteKeys: true })).status).toBe(202);
+      await vi.waitFor(() => expect(people.signedIn()).toBe(adaF), { timeout: 15_000 });
       await device.whenRunning();
       expect(people.awayOf(grace)?.name).toBe('Grace');
 
       // Ada forgets her: Thesis has work no other device holds, so asked again, naming it.
-      expect((await api('/hub/api/people/forget', { folder: FIRST })).status).toBe(400);
+      expect((await api('/hub/api/people/forget', { folder: adaF })).status).toBe(400);
       const refused = await api('/hub/api/people/forget', { folder: grace });
       expect(refused.status).toBe(409);
       expect(((await refused.json()) as { onlyHere: { name: string }[] }).onlyHere.map((w) => w.name)).toEqual(['Thesis']);
@@ -510,6 +622,7 @@ describe('several people signed in at once (0479, step 2)', () => {
     const api = (url: string, token: string, path: string, init: RequestInit = {}) => fetch(`${url}${path}`, { ...init, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' } });
     try {
       const ada = await device.ensure();
+      const adaF = people.signedIn();
       // Grace signed in beside Ada from Ada's page: a hub of her own, on its own address and code.
       const also = await api(ada.url, 'tok', '/hub/api/people/also', { method: 'POST', body: JSON.stringify({ folder: grace }) });
       expect(also.status).toBe(201);
@@ -526,7 +639,7 @@ describe('several people signed in at once (0479, step 2)', () => {
 
       // One hub to a folder: Ada's workspace refused in Grace's hub, saying whose.
       expect((await api(ada.url, 'tok', '/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Notes' }) })).status).toBe(201);
-      const [notes] = JSON.parse(readFileSync(join(data, 'workspaces.json'), 'utf8')) as { dir: string }[];
+      const [notes] = JSON.parse(readFileSync(join(DevicePeople.dataOf(data, adaF), 'workspaces.json'), 'utf8')) as { dir: string }[];
       const refused = await api(g.url, g.token, '/hub/api/workspaces/open', { method: 'POST', body: JSON.stringify({ path: notes!.dir }) });
       expect(refused.status).toBe(409);
       expect(((await refused.json()) as { error: string }).error).toMatch(/open in Ada’s Kuraa/);
@@ -553,7 +666,7 @@ describe('several people signed in at once (0479, step 2)', () => {
 
       // Ada beside her again, then signed out from her own hub: hers alone closed, the window's left as it was.
       const window = device.current;
-      const adaBeside = await device.signInAlso(FIRST);
+      const adaBeside = await device.signInAlso(adaF);
       expect((await api(adaBeside.url, adaBeside.token, '/hub/api/people/switch', { method: 'POST', body: JSON.stringify({ folder: null }) })).status).toBe(202);
       await vi.waitFor(() => expect(people.alsoSignedIn()).toEqual([]), { timeout: 10_000 });
       expect(device.alongside.size).toBe(0);
@@ -592,6 +705,7 @@ describe('signing someone else in from a page (0479, step 5)', () => {
     const api = (url: string, token: string, path: string, init: RequestInit = {}) => fetch(`${url}${path}`, { ...init, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' } });
     try {
       const ada = await device.ensure();
+      const adaF = people.signedIn();
       await device.settled();
       // The app has a window for each: the page says so, and asks for one of someone signed in alone.
       expect(((await (await api(ada.url, 'tok', '/hub/api/people')).json()) as { windows?: boolean }).windows).toBe(true);
@@ -605,7 +719,7 @@ describe('signing someone else in from a page (0479, step 5)', () => {
       const made = await api(ada.url, 'tok', '/hub/api/people/new', { method: 'POST' });
       expect(made.status).toBe(201);
       const n = (await made.json()) as { folder: string; url: string; token: string };
-      expect([FIRST, grace]).not.toContain(n.folder);
+      expect([adaF, grace]).not.toContain(n.folder);
       expect(people.alsoSignedIn()).toEqual([grace, n.folder]);
       expect(device.alongside.has(n.folder)).toBe(true);
       expect(told).toBeGreaterThan(before);
@@ -663,6 +777,7 @@ describe('signing someone else in from a page (0479, step 5)', () => {
     });
     try {
       await device.ensure();
+      const adaF = people.signedIn();
       await device.signInAlso(grace);
       const { folder: someone } = await device.signInNew();
       expect(people.isSomeone(someone)).toBe(false);
@@ -679,7 +794,7 @@ describe('signing someone else in from a page (0479, step 5)', () => {
       expect(device.alongside.get(someone)).toBe(back);
 
       // Ada's in front and memory short again: everyone beside her closed.
-      await device.front(FIRST);
+      await device.front(adaF);
       clock += 60_000;
       memory.short('critical');
       await vi.waitFor(() => expect(device.alongside.size).toBe(0), { timeout: 10_000 });
@@ -717,6 +832,7 @@ describe('signing someone else in from a page (0479, step 5)', () => {
     const api = (url: string, token: string, path: string, init: RequestInit = {}) => fetch(`${url}${path}`, { ...init, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' } });
     try {
       const ada = await device.ensure();
+      const adaF = people.signedIn();
       const says = (await (await api(ada.url, 'tok', '/hub/api/people')).json()) as { windows?: boolean; switches?: boolean };
       expect([says.windows, says.switches]).toEqual([undefined, true]);
       expect((await api(ada.url, 'tok', `/hub/api/people/page?folder=${grace}`)).status).toBe(404);
@@ -724,7 +840,7 @@ describe('signing someone else in from a page (0479, step 5)', () => {
       expect(await (await api(ada.url, 'tok', `/hub/api/people/page?folder=${grace}`)).json()).toEqual(g);
       // From Grace's page: the window's person's, none named; Ada's by her folder too.
       expect(await (await api(g.url, g.token, '/hub/api/people/page')).json()).toEqual({ url: ada.url, token: 'tok' });
-      expect(await (await api(g.url, g.token, '/hub/api/people/page?folder=')).json()).toEqual({ url: ada.url, token: 'tok' });
+      expect(await (await api(g.url, g.token, `/hub/api/people/page?folder=${adaF}`)).json()).toEqual({ url: ada.url, token: 'tok' });
     } finally {
       await device.stop();
     }
@@ -756,6 +872,7 @@ describe('the device’s services by person (0479, step 3)', () => {
     const api = (url: string, path: string, body?: unknown) => fetch(`${url}${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { authorization: 'Bearer tok', 'content-type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
     try {
       const ada = await device.ensure();
+      const adaF = people.signedIn();
       await device.settled();
       const g = device.alongside.get(grace)!;
       expect((await api(g.url, '/hub/api/workspaces', { kind: 'new', name: 'Diary' })).status).toBe(201);
@@ -763,11 +880,11 @@ describe('the device’s services by person (0479, step 3)', () => {
         const r = await api(url, `/hub/api/people/whose?${q}`);
         return r.status === 404 ? null : ((await r.json()) as unknown);
       };
-      // By whose it says it is: this window's person's, as the system was told (`first`), or Grace's.
+      // By whose it says it is: this window's person's, as the system was told (`first`: 0704, the device's first person's word kept), or Grace's.
       expect(await whose(ada.url, 'person=first&workspace=diary')).toEqual({ mine: true });
       expect(await whose(ada.url, `person=${grace}`)).toEqual({ folder: grace, name: 'Grace' });
       expect(await whose(g.url, `person=${grace}`)).toEqual({ mine: true });
-      expect(await whose(g.url, 'person=first')).toEqual({ folder: FIRST, name: 'Ada' });
+      expect(await whose(g.url, 'person=first')).toEqual({ folder: adaF, name: 'Ada' });
       // Someone no one signed in here is: none's.
       expect(await whose(ada.url, 'person=fedcba9876543210')).toBeNull();
       // By the workspace a link names (Shortcuts, another app's): Grace's by its id or name; one no one has, left to

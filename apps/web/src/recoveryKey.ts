@@ -4,8 +4,11 @@
 // (`kuraa-recovery:…`, peers/person.ts recoveryLine), to keep somewhere safe; with it, a lost
 // passkey is replaced, here or on any computer.
 import { keygenAsync } from '@noble/ed25519';
-import type { KeyEvent } from '@kuraa-writer/kernel';
-import { base64url, fromBase64url, hex } from './bytes.js';
+import { x25519 } from '@noble/curves/ed25519.js';
+import { hkdf } from '@noble/hashes/hkdf.js';
+import { sha256 } from '@noble/hashes/sha2.js';
+import { BACKUP_KEY_INFO, type KeyEvent } from '@kuraa-writer/kernel';
+import { base64url, fromBase64url, hex, unhex } from './bytes.js';
 
 /** A key pair as the host keeps keys (libsodium's layout): the secret half is the seed and the public half, 64 bytes. */
 export interface RecoveryKey {
@@ -13,6 +16,15 @@ export interface RecoveryKey {
   secretKey: string;
 }
 
+
+/**
+ * A recovery key's backup key (0702, 0073), its public half (hex): derived as the host derives it (peers/backupKey.ts,
+ * by the kernel's BACKUP_KEY_INFO), so that the identity's log names it and nothing more need be saved.
+ */
+export function backupOf(key: RecoveryKey): string {
+  const seed = unhex(key.secretKey.slice(0, 64));
+  return hex(x25519.getPublicKey(hkdf(sha256, seed, new Uint8Array(0), new TextEncoder().encode(BACKUP_KEY_INFO), 32)));
+}
 
 /** A new recovery key, from the browser's own random numbers. */
 export async function newRecoveryKey(): Promise<RecoveryKey> {

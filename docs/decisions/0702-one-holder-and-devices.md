@@ -424,6 +424,14 @@ Each step a worktree and a merge of its own, the wiki's pages (*Working together
    or it is removed. Commits keep their judging (a key before the break is its person's past word, as a revoked
    key's); revoking what its person does not confirm is the fourth part's. Protocol 20, nothing older synced with.
    A box key replaced (its file damaged) leaves the statement naming the old one until its holder states it again.
+   *Each identity renewed once* (d, third part): an identity's log names its **backup key** (`backup`, the X25519
+   public half of HKDF-SHA256 over the recovery key's seed, info `kuraa-backup-key`) in each event that commits to a
+   recovery key, an inception and a recovery's rotation, never in a move; made alike on a computer (`backupOf`, the
+   host) and in a browser (`apps/web/src/recoveryKey.ts`), so an account's browser names it as it makes the account or
+   moves it out. An identity held here whose log names none is from before: *Settings › You* asks once to renew it, by
+   recovering it with the recovery key (filled in where it is still on the device), keeping the devices that are its
+   person's; the rotation gives it a new key and recovery key, so a copy of an older key is worth nothing, and names
+   the backup. An account's identity made before is renewed by moving it out, or with the fourth part.
 4. **No witnesses**: written up first, then removed.
 5. **Membership**: H5, H6, H7, M12–M15.
 6. **The low findings**, each as its place is touched; M7 and M16 with them.

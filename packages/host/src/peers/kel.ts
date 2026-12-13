@@ -58,8 +58,8 @@ const signed = <T extends KeyEvent>(e: Omit<T, 'sig'>, key: KeyPair): T =>
   ({ ...e, sig: crypto.sign(Buffer.from(body(e as Unsigned)), key.secretKey).toString('hex') }) as T;
 
 /** A new identity's first event: `key` is its key, `recovery` the one that may replace it (kept apart). */
-export function incept(key: KeyPair, recovery: { publicKey: Buffer }, at = Date.now()): Inception {
-  return signed<Inception>({ v: 1, t: 'icp', key: key.publicKey.toString('hex'), next: nextDigest(recovery.publicKey.toString('hex')), at }, key);
+export function incept(key: KeyPair, recovery: { publicKey: Buffer }, at = Date.now(), backup?: string): Inception {
+  return signed<Inception>({ v: 1, t: 'icp', key: key.publicKey.toString('hex'), next: nextDigest(recovery.publicKey.toString('hex')), at, ...(backup !== undefined ? { backup } : {}) }, key);
 }
 
 /**
@@ -67,7 +67,7 @@ export function incept(key: KeyPair, recovery: { publicKey: Buffer }, at = Date.
  * key), committing to `nextRecovery`, keeping `keep` as the person's signing
  * keys. Refused if `recovery` is not the key the log's last event committed to.
  */
-export function rotate(log: KeyEvent[], recovery: KeyPair, nextRecovery: { publicKey: Buffer }, keep: string[], at = Date.now()): Rotation {
+export function rotate(log: KeyEvent[], recovery: KeyPair, nextRecovery: { publicKey: Buffer }, keep: string[], at = Date.now(), backup?: string): Rotation {
   const state = resolve(log);
   if (!state) throw new Error('Not an identity');
   // In dispute, the log ends at the place two changes were made from: a rotation there is followed over moves (0473,
@@ -77,7 +77,7 @@ export function rotate(log: KeyEvent[], recovery: KeyPair, nextRecovery: { publi
   const key = recovery.publicKey.toString('hex');
   if (nextDigest(key) !== last.next) throw new Error('This is not the recovery key for this identity as it is now');
   const clean = keptKeys(keep);
-  return signed<Rotation>({ v: 1, t: 'rot', id: state.id, seq: last.t === 'icp' ? 1 : last.seq + 1, prior: eventHash(last), key, next: nextDigest(nextRecovery.publicKey.toString('hex')), keep: clean, at }, recovery);
+  return signed<Rotation>({ v: 1, t: 'rot', id: state.id, seq: last.t === 'icp' ? 1 : last.seq + 1, prior: eventHash(last), key, next: nextDigest(nextRecovery.publicKey.toString('hex')), keep: clean, at, ...(backup !== undefined ? { backup } : {}) }, recovery);
 }
 
 const keptKeys = (keep: string[]) => [...new Set(keep)].filter((k) => hexKey.safeParse(k).success).sort();
@@ -112,9 +112,10 @@ export function moveBody(log: KeyEvent[], from: string, to: string, keep: string
 /** What a move's two keys sign. */
 export const moveText = (m: UnsignedMove): Buffer => Buffer.from(body(m));
 
-const inception = z.object({ v: z.literal(1), t: z.literal('icp'), key: identityKey, next: hexKey, at: z.int().nonnegative(), sig: signature });
+const inception = z.object({ v: z.literal(1), t: z.literal('icp'), key: identityKey, next: hexKey, at: z.int().nonnegative(), backup: hexKey.optional(), sig: signature });
 const rotation = inception.extend({ t: z.literal('rot'), key: hexKey, id: hexKey, seq: z.int().min(1), prior: hexKey, keep: sortedUnique(hexKey) });
-const moved = rotation.extend({ t: z.literal('mov'), key: identityKey, from: identityKey, keySig: signature });
+// A move keeps the recovery key's commitment, and so names no backup key of its own.
+const moved = rotation.omit({ backup: true }).extend({ t: z.literal('mov'), key: identityKey, from: identityKey, keySig: signature });
 
 /** An event as it travels (0163): of a kind known, signed by the key it names (a move, by the key it leaves too). A trustee rotation (`trot`, before 0078) is none. */
 export const keyEvent = z.discriminatedUnion('t', [inception, rotation, moved])

@@ -5,7 +5,7 @@
 // signing out. Plain DOM: this page is small, and runs before the app.
 import './auth.css';
 import { browserSupportsWebAuthn, startAuthentication, startRegistration, type PublicKeyCredentialCreationOptionsJSON, type PublicKeyCredentialRequestOptionsJSON, type RegistrationResponseJSON } from '@simplewebauthn/browser';
-import { newRecoveryKey, recoveryLine, type RecoveryKey } from './recoveryKey.js';
+import { backupOf, newRecoveryKey, recoveryLine, type RecoveryKey } from './recoveryKey.js';
 import { forgetSignedOut, forgetUnscoped } from './signout.js';
 
 const root = document.getElementById('auth')!;
@@ -165,7 +165,7 @@ async function accountPasskeyUsed<T>(extra: { app?: string; browser?: true; shar
 }
 
 /** An account's passkey made by an address proved: a new account (with its name), a passkey lost, or a move here. */
-async function accountPasskeyMade<T>(proof: string, name: string | null, extra: { app?: string; browser?: true; recovery?: string }): Promise<T> {
+async function accountPasskeyMade<T>(proof: string, name: string | null, extra: { app?: string; browser?: true; recovery?: string; backup?: string }): Promise<T> {
   const { challenge, options } = await accountCall<{ challenge: string; options: PublicKeyCredentialCreationOptionsJSON }>('/passkey/new', { proof });
   const response = await createPasskey(options);
   return keptOrForgotten(options, response, () => accountCall<T>('/passkey/made', { challenge, response, proof, ...(name ? { name } : {}), ...extra }));
@@ -177,7 +177,7 @@ async function accountPasskeyMade<T>(proof: string, name: string | null, extra: 
  */
 async function accountMade<T>(proof: string, name: string, extra: { app?: string }, then: (r: T) => void): Promise<void> {
   const key = await newRecoveryKey();
-  const r = await accountPasskeyMade<T & { events: unknown[] }>(proof, name, { ...extra, recovery: key.publicKey });
+  const r = await accountPasskeyMade<T & { events: unknown[] }>(proof, name, { ...extra, recovery: key.publicKey, backup: backupOf(key) });
   saveRecoveryKey(name, key, r.events, 'Your account is made', { label: 'Continue', testid: 'auth-recovery-continue', run: async () => then(r) });
 }
 

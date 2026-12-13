@@ -17,6 +17,7 @@ import type { MoveInPending } from './peers/holder.js';
 import { accountAct, accountPasskeys, callAccount, forgetAccount, keepAccount, keptAddress, offerYou, passkeyLink, readAccount, serverInfo, serverOrigin } from './serverAccount.js';
 import { isHexKey } from './peers/shapes.js';
 import { boxKeys } from './boxKey.js';
+import { backupOf } from './peers/backupKey.js';
 
 const route = (method: Route['method'], path: string, handle: (c: Context<PersonHere>) => Promise<void>): Route<PersonHere> => ({ method, path, handle });
 
@@ -229,7 +230,7 @@ export const accountRoutes: Route<PersonHere>[] = [
     // (0702, M8). The key to keep your identity, and the next recovery key, made here; the server never gives a key.
     const keep = await keysKept(host, p.id);
     const made = keys.keysToTakeBack();
-    const r = await callAccount<{ id: string; events: unknown; move: unknown }>(account.server, '/move-out/start', { grant, to: made.to.publicKey.toString('hex'), next: made.next.publicKey.toString('hex'), keep });
+    const r = await callAccount<{ id: string; events: unknown; move: unknown }>(account.server, '/move-out/start', { grant, to: made.to.publicKey.toString('hex'), next: made.next.publicKey.toString('hex'), backup: backupOf(made.next), keep });
     let events: unknown[] = [];
     let recoveryMade = false;
     await keys.identityAct('keep your identity on this device', () => keysDo(async () => void ({ events, recoveryMade } = await keys.takeFromServer({ events: r.events, move: r.move }, made))));

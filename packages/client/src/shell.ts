@@ -146,6 +146,8 @@ export interface PersonInfo {
      * is kept here and the move not followed, until you stop it (`stopMove`) or recover your identity.
      */
     movedWithout?: number;
+    /** From before its log named a backup key (0702, 3d): renewed once, by recovering it with the recovery key. */
+    renew?: boolean;
   } | null;
   /**
    * Your signing keys the workspaces know of (this computer's among them), each a device of yours (0433): the names

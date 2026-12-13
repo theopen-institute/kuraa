@@ -350,8 +350,8 @@ describe('one hub on a device', () => {
       await device.switchTo(FIRST);
       expect(device.current!.url).toBe(first.url);
       expect(((await (await api('/hub/api/people')).json()) as { people: unknown[] }).people[0]).toMatchObject({ name: 'Ada', signedIn: true, keys: false });
-      const bo = await createPerson('Bo', join(base, 'bo', 'person.json'));
-      const wrong = await api('/hub/api/people/sign-in', { line: exportPerson(bo) });
+      await createPerson('Bo', join(base, 'bo', 'person.json'));
+      const wrong = await api('/hub/api/people/sign-in', { line: (await recoveryLine(join(base, 'bo', 'person.json')))! });
       expect(wrong.status).toBe(400);
       expect(((await wrong.json()) as { error: string }).error).toMatch(/Bo’s keys, not Ada’s/);
       expect(existsSync(people.personFileOf(FIRST))).toBe(false);

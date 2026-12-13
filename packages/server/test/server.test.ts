@@ -50,8 +50,10 @@ async function owner(): Promise<RunningHost> {
   writeFileSync(join(dir, 'notes.md'), '# Notes\n');
   git(dir, 'add', '-A');
   git(dir, '-c', 'user.name=Ada', '-c', 'user.email=ada@example.org', 'commit', '-q', '-m', 'Initial');
-  const ada = await (await personKeys()).createPerson('Ada', join(tmp('person'), 'person.json'));
-  const h = await startHost({ dir, invites: {}, timings: { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000 }, peers: { bootstrap: testnet.bootstrap as never, signing: crypto.keyPair(), person: ada } });
+  // Her file given, so that her device states itself as hers, with the box key kept beside it (0702).
+  const personFile = join(tmp('person'), 'person.json');
+  const ada = await (await personKeys()).createPerson('Ada', personFile);
+  const h = await startHost({ dir, invites: {}, timings: { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000 }, peers: { bootstrap: testnet.bootstrap as never, signing: crypto.keyPair(), person: ada, personFile } });
   running.push(h);
   await h.host.peersForInvites();
   return h;

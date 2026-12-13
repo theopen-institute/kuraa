@@ -31,6 +31,11 @@ export interface Inception {
   next: string;
   /** When it was made (ms); 0 for an identity made from a key kept before identities had logs. */
   at: number;
+  /**
+   * The backup key of the recovery key it commits to (0702, 0073): an X25519 key derived from it (backupKeyOf), its
+   * public half, hex; where said (since the break).
+   */
+  backup?: string;
   /** `key`'s signature over the rest, hex. */
   sig: string;
 }
@@ -52,6 +57,8 @@ export interface Rotation {
   /** The signing keys that are still the person's: what earlier keys vouched for counts only if listed here. Sorted. */
   keep: string[];
   at: number;
+  /** The backup key of the recovery key it commits to (0702, 0073), as an inception's; where said. */
+  backup?: string;
   /** `key`'s signature over the rest, hex. */
   sig: string;
 }
@@ -89,9 +96,11 @@ export type UnsignedEvent = Omit<Inception, 'sig'> | Omit<Rotation, 'sig'> | Omi
 
 /** The text an event's key signs (a move's, both its keys). */
 export function eventBody(e: UnsignedEvent): string {
-  if (e.t === 'icp') return signedText('kuraa-identity', e.v, e.t, e.key, e.next, e.at);
+  // The backup key only where said (0702): an event from before is signed as it was.
+  const backup = e.t !== 'mov' && e.backup !== undefined ? ['backup', e.backup] : [];
+  if (e.t === 'icp') return signedText('kuraa-identity', e.v, e.t, e.key, e.next, e.at, ...backup);
   if (e.t === 'mov') return signedText('kuraa-identity', e.v, e.t, e.id, e.seq, e.prior, e.from, e.key, e.next, signedList(e.keep), e.at);
-  return signedText('kuraa-identity', e.v, e.t, e.id, e.seq, e.prior, e.key, e.next, signedList(e.keep), e.at);
+  return signedText('kuraa-identity', e.v, e.t, e.id, e.seq, e.prior, e.key, e.next, signedList(e.keep), e.at, ...backup);
 }
 
 /** What is hashed for the digest a key is committed to by, before it is revealed. */
@@ -196,3 +205,10 @@ export const accountGivenText = (server: string, email: string, at: number) => s
 export const roomLeadText = (session: string, id: string, from: string, to: string, base: string, at: string) => signedText('kuraa-room-lead', session, id, from, to, base, at);
 /** What the device asking for a stalled holder's lead (0246's `pass`) signs: the session, the message's id, the holder passed over, itself. */
 export const roomPassText = (session: string, id: string, over: string, to: string) => signedText('kuraa-room-pass', session, id, over, to);
+
+/**
+ * What an identity's backup key (0702, 0073) is derived by from its recovery key: HKDF-SHA256 over the recovery key's
+ * Ed25519 seed (its first 32 bytes), no salt, this label as its info, 32 bytes, taken as an X25519 secret key. The
+ * same on every device and in the browser, so the backup key needs nothing more saved than the recovery key.
+ */
+export const BACKUP_KEY_INFO = 'kuraa-backup-key';

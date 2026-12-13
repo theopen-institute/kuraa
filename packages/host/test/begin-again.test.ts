@@ -75,13 +75,13 @@ describe('a workspace never started (0712, step 5)', () => {
   it('is begun again from nothing by its owner: a start of its own, a new secret, no one else in it', async () => {
     const { id, ws, ada, bo, adaKey, boKey } = await notStarted('ada');
     expect(await id.mayBeginAgain(ada.id, adaKey)).toBe(true);
-    expect(await id.mayStartAfresh(ada.id, adaKey)).toBe(true);
+    expect(await id.mayFoundAlone(ada.id, adaKey)).toBe(true);
     // Not as anyone else, nor with a key not theirs.
     expect(await id.mayBeginAgain(bo.id, boKey)).toBe(false);
     expect(await id.mayBeginAgain(ada.id, boKey)).toBe(false);
     // Nor founded again by its owner: they begin it again instead.
     expect(mayFoundAgain(await id.policy(), ada.id)).toMatch(/begin it again/);
-    const fresh = await id.startAfresh(ada.id, adaKey);
+    const fresh = await id.foundAgain(ada.id, adaKey, null);
     const now = (await id.workspace())!;
     expect(now.id).toBe(ws.id);
     expect(now.secret).not.toBe(ws.secret);
@@ -96,7 +96,7 @@ describe('a workspace never started (0712, step 5)', () => {
     const start = (await id.records()).find((r) => r.kind === 'policy' && r.subject === pin);
     expect(start?.op).toMatchObject({ t: 'start', from: fresh });
     // Once only; and its owner's word counts in it now.
-    expect(await id.mayStartAfresh(ada.id, adaKey)).toBe(false);
+    expect(await id.mayFoundAlone(ada.id, adaKey)).toBe(false);
     await id.makePolicy({ t: 'grant', group: 'workspace', who: bo.id, role: 'member' }, adaKey);
     expect((await id.policy()).role(bo.id)).toBe('member');
   });
@@ -104,8 +104,8 @@ describe('a workspace never started (0712, step 5)', () => {
   it('tells anyone else it waits: they change nothing in it, make no link, and may found it again from nothing (0688)', async () => {
     const { id, ada, bo, boKey } = await notStarted('bo');
     expect(await id.mayBeginAgain(bo.id, boKey)).toBe(false);
-    expect(await id.mayStartAfresh(bo.id, boKey)).toBe(false);
-    await expect(id.startAfresh(bo.id, boKey)).rejects.toThrow();
+    expect(await id.mayFoundAlone(bo.id, boKey)).toBe(false);
+    await expect(id.foundAgain(bo.id, boKey, null)).rejects.toThrow();
     await expect(id.makePolicy({ t: 'grant', group: 'workspace', who: identityId(incept(crypto.keyPair(), crypto.keyPair())), role: 'member' }, boKey)).rejects.toThrow(WAITING);
     await expect(id.createLink(1, false, { relays: [], tcp: [] }, { key: boKey })).rejects.toThrow(WAITING);
     expect(mayFoundAgain(await id.policy(), bo.id)).toBeNull();

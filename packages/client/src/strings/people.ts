@@ -125,10 +125,11 @@ export const peopleStrings = {
     /** Out only as a device added before Kuraa 0.29 (0727): no one removed it. */
     addedBeforeComeBack: 'This device was added before Kuraa 0.29, so your workspaces no longer count it as yours. Everything here is still here. Sign in again to sync.',
     comeBack: 'Sign in again…',
-    startAfresh: 'Start afresh…',
-    startAfreshAbout: 'Or carry on with this copy as your own workspace, history and all.',
-    startAfreshAsk: 'Start afresh with this copy as your own workspace? Everything here stays, and you become its owner. It never syncs with the old workspace again.',
-    startAfreshButton: 'Start afresh',
+    /** Out with no way back in (0138): this copy founded again alone (0739). */
+    foundAlone: 'Found again…',
+    foundAloneAbout: 'Or found it again from this copy, as your own workspace, history and all.',
+    foundAloneAsk: 'Found it again from this copy, as your own workspace? Everything here stays, and you become its owner. It never syncs with the old workspace again.',
+    foundAloneButton: 'Found again',
     /** 0712: a workspace made by a Kuraa from before its fresh start, never started. */
     waiting: 'This workspace was made by an older Kuraa and waits for its owner to begin it again. Ask them for a new invite link, then choose Join again.',
     /** Waiting, with no Join again here (no hub, or this device signs in again first): the link alone. */
@@ -377,17 +378,8 @@ export const peopleStrings = {
     inviteBackAbout: (name: string) => `If ${name} lost their identity and made a new one, invite it back in their place: whoever joins by this link takes ${name}’s groups, roles, and what they could read and change, and ${name}’s old identity is taken out.`,
     inviteBackButton: 'Invite back in their place…',
     inviteBackAsk: (name: string) => `Make a link that gives ${name}’s place to whoever joins by it? Send it only to ${name}, once you are sure it is them: ask them something only they would know, or check with them in person. It lets one person in, within a week.`,
-    /** A new identity saying whom it was (0689): beside its name, on its page, and on your own. */
-    claimsTag: (name: string) => `says they were ${name}`,
-    claimsTitle: 'They say they lost their identity and made this one. An admin who is sure of it gives them the old one’s place, on their page.',
-    claimSays: (next: string, lost: string) => `${next} says they are ${lost}. Make sure it is them before you give their place.`,
-    claimAbout: 'If you were someone here before and lost that identity, say who. An admin who is sure it is you can then give you their place: their groups, roles, and what they could read and change.',
-    claimed: (lost: string) => `You said you were ${lost}. An admin who is sure it is you gives you their place; until then you can say someone else.`,
-    claimOf: 'You were',
-    claimSummary: 'Lost an identity you had here?',
-    claimButton: 'Ask for their place…',
-    claimAsk: (lost: string) => `Say that you are ${lost}, who lost their identity? Every admin here sees it. Tell one how to be sure it is you: they decide.`,
-    claimDone: (lost: string) => `Done. The admins see that you say you are ${lost}.`,
+    /** A link already made to invite them back (0739), on the lost person's page, until it is used. */
+    invitedBack: (when: string) => `A link to invite them back was made ${when} and hasn’t been used yet. Make another only if that one was lost.`,
     takesPlaceLeft: (n: number) => `Done. ${n === 1 ? 'One space' : `${n} spaces`} they read can only be changed by ${n === 1 ? 'its' : 'their'} maker or the owner, who ${n === 1 ? 'is' : 'are'} asked to add the new identity.`,
     /** Yours to decide (0702, H5): spaces to carry over to someone's new identity (0689), places to give back (0688). */
     proposed: (spaces: number, places: number) => [

@@ -54,14 +54,14 @@ async function blockFormer(f: { key: string; name: string }) {
   if (await askConfirm(S.keys.blockServerAsk(f.name), S.servers.blockButton, true)) await act(() => props.api.removeServer(f.key, true));
 }
 
-/** Out of the workspace with no way back in (0138): this copy goes on as a workspace of its own, asked first. */
-async function startAfresh() {
-  if (await askConfirm(S.devices.startAfreshAsk, S.devices.startAfreshButton, true)) await act(() => props.api.startAfresh());
+/** Out of the workspace with no way back in (0138): this copy founded again alone (0739), a workspace of its own, asked first. */
+async function foundAlone() {
+  if (await askConfirm(S.devices.foundAloneAsk, S.devices.foundAloneButton, true)) await act(() => props.api.foundAgain());
 }
 
 /** Never started (0712): begun again by its owner, from nothing, asked first. */
 async function beginAgain() {
-  if (await askConfirm(S.devices.beginAgainAsk, S.devices.beginAgainButton, true)) await act(() => props.api.startAfresh());
+  if (await askConfirm(S.devices.beginAgainAsk, S.devices.beginAgainButton, true)) await act(() => props.api.foundAgain());
 }
 
 /** How long the policy's changes may go unsettled before it is said (0504): an hour. */
@@ -84,11 +84,11 @@ async function acceptProposals(p: { spaces: number; places: number }) {
 
 /**
  * Whether this copy is joined again by a new invite link (0730): removed, with no other way back (signing in again,
- * 0433) nor any at all (0138: start afresh), or waiting for an owner who is not this person (0712).
+ * 0433) nor any at all (0138: founded again alone), or waiting for an owner who is not this person (0712).
  */
 /** Waiting for its owner (0712), who is you, but not on this device until it signs in again (0433, 0727). */
 const waitingSignIn = (i: Info) => !!i.waiting && !i.waiting.mayBegin && !!i.removed && !!i.mayComeBack && !!i.people?.people.some((p) => p.you && p.role === 'owner');
-const rejoins = (i: Info) => !!props.hub && !!props.hubWorkspace && !i.mayComeBack && !i.mayStartAfresh && (i.removed || (!!i.waiting && !i.waiting.mayBegin));
+const rejoins = (i: Info) => !!props.hub && !!props.hubWorkspace && !i.mayComeBack && !i.mayFoundAlone && (i.removed || (!!i.waiting && !i.waiting.mayBegin));
 
 /** Where there is no policy yet, this computer is renamed from the list of computers (else from your own view). */
 async function rename(current: string) {
@@ -128,9 +128,9 @@ const noContact = (i: Info) =>
       <div class="menu-actions"><button type="button" class="primary" data-testid="come-back" @click="emit('you')">{{ S.devices.comeBack }}</button></div>
     </template>
     <p v-else-if="info.removed" class="menu-facts warn" role="status" data-testid="device-removed">{{ S.devices.removed }}</p>
-    <template v-if="info.removed && info.mayStartAfresh">
-      <p class="menu-facts" data-testid="afresh-about">{{ S.devices.startAfreshAbout }}</p>
-      <div class="menu-actions"><button type="button" :disabled="busy" data-testid="start-afresh" @click="startAfresh">{{ S.devices.startAfresh }}</button></div>
+    <template v-if="info.removed && info.mayFoundAlone">
+      <p class="menu-facts" data-testid="found-alone-about">{{ S.devices.foundAloneAbout }}</p>
+      <div class="menu-actions"><button type="button" :disabled="busy" data-testid="found-alone" @click="foundAlone">{{ S.devices.foundAlone }}</button></div>
     </template>
     <template v-if="info.waiting?.mayBegin">
       <p class="menu-facts warn" role="status" data-testid="waiting">{{ S.devices.waitingOwner }}</p>

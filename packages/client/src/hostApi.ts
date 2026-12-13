@@ -218,7 +218,6 @@ export class HostApi {
   /** Someone who lost their identity (`lost`) recognised in a new one already in (`id`), taking their place (0686). */
   recognise(id: string, lost: string) { return this.json<PeopleInfo & { spacesLeft: number }>(`/api/peers/people/${encodeURIComponent(id)}/continues`, { method: 'POST', body: JSON.stringify({ lost }) }); }
   /** Say you are someone here (`lost`) who lost their identity (0689): an admin gives you their place. */
-  claim(lost: string) { return this.json<PeopleInfo>(`/api/peers/people/${encodeURIComponent(lost)}/claim`, { method: 'POST' }); }
   removePerson(id: string, closeLinks?: boolean) { return this.json<PeopleInfo>(`/api/peers/people/${encodeURIComponent(id)}`, { method: 'DELETE', ...(closeLinks ? { body: JSON.stringify({ closeLinks }) } : {}) }); }
   /** Who can change the workspace as a whole (0508): everyone in it, or the people chosen (the rest reading only). */
   setChangers(to: 'everyone' | 'chosen') { return this.json<PeopleInfo>('/api/peers/changers', { method: 'POST', body: JSON.stringify({ to }) }); }
@@ -247,9 +246,10 @@ export class HostApi {
     return this.json<{ ok: boolean; revoked?: boolean }>(`/api/peers/devices/${encodeURIComponent(key)}`, { method: 'DELETE', ...(Object.keys(said).length ? { body: JSON.stringify(said) } : {}) });
   }
   renameDevice(name: string) { return this.json<{ name: string }>('/api/peers/name', { method: 'POST', body: JSON.stringify({ name }) }); }
-  /** Out of the workspace with no way back in (0138): this copy goes on as a workspace of its own, you its owner. */
-  startAfresh() { return this.json<{ ok: boolean }>('/api/peers/afresh', { method: 'POST' }); }
-  /** Found the workspace again in its owner's place, who lost their identity (0688): this copy the workspace founded again. */
+  /**
+   * Found the workspace again (0688): in its owner's place, who lost their identity; or alone (0138, 0739), out of it
+   * with no way back in or beginning it again as its owner (0712), a workspace of your own. This copy the one founded.
+   */
   foundAgain() { return this.json<{ ok: boolean }>('/api/peers/found-again', { method: 'POST' }); }
   /** What People proposes (0702, H5) done: spaces carried over, places given back. */
   acceptProposals() { return this.json<PeopleInfo>('/api/peers/proposals', { method: 'POST' }); }

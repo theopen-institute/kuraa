@@ -13,7 +13,7 @@ import { HttpError, NotAllowed } from '../errors.js';
 import { ANOTHER_COPY_HERE } from './identity.js';
 import { foundedMessage, sign, type MemberRecord } from './records.js';
 import type { KeyPair } from '../keys.js';
-import { carryOverSpaces, claim, claimed, continuing, mayGivePlace, recognise, spacesToCarry, type ContinuityWork, type Recognised } from './continuity.js';
+import { carryOverSpaces, continuing, mayGivePlace, recognise, spacesToCarry, type ContinuityWork, type Recognised } from './continuity.js';
 import { foundedRecords, founding, genesisOf, mayFoundAgain, placesToGive, type Founding } from './foundAgain.js';
 
 /** How long after someone changed their name People says what it was (0292): a month. */
@@ -49,9 +49,10 @@ export interface PeopleInfo {
    */
   /**
    * `continues` (0686): someone who lost their identity, whose place an admin gave this one; by their name, where known.
-   * `claims` (0689): someone here they say they were, who lost their identity: theirs to say, an admin's to give.
+   * `invitedBack` (0739): when a link of this device's, not used yet, was made to invite their new identity back in
+   * their place (0738); only this device knows it, and gives the place.
    */
-  people: { id: string; role: Role | 'owner'; name: string | null; devices: string[]; you: boolean; formerly?: string; tag?: string; changes?: boolean; continues?: { id: string; name: string | null }; claims?: { id: string; name: string | null } }[];
+  people: { id: string; role: Role | 'owner'; name: string | null; devices: string[]; you: boolean; formerly?: string; tag?: string; changes?: boolean; continues?: { id: string; name: string | null }; invitedBack?: number }[];
   /**
    * Who can change the workspace as a whole (0508, changers.ts): everyone in it; the people chosen (each person's
    * `changes` says whether they are, an admin always), the rest reading only; or as a rule of another shape says,
@@ -307,7 +308,9 @@ export class Members {
     }
     const changers = changersOf(policy);
     const continues = await continuing(this.continuityWork());
-    const claims = await claimed(this.continuityWork());
+    // Links of this device's to invite someone back in their place (0738), not used or expired yet.
+    const now = Date.now();
+    const backLinks = new Map((await id.links()).filter((l) => l.place && !policy.usedBy.has(l.id) && (!l.expires || l.expires > now)).map((l) => [l.place!, l.created] as const));
     const elsewhere = policy.founded ? (await this.founded()).elsewhere : null;
     const proposed = policy.founded ? await this.proposals() : { spaces: 0, places: 0 };
     return {
@@ -329,9 +332,8 @@ export class Members {
         const can = policy.founded ? changes(policy, changers, p.id) : true;
         const lost = continues.get(p.id);
         const lostOne = lost ? { id: lost, name: known.get(lost)?.name || null } : null;
-        const said = claims.get(p.id);
-        const saidOne = said ? { id: said, name: known.get(said)?.name || null } : null;
-        return { id: p.id, role: (p.id === policy.owner ? 'owner' : p.role) as Role | 'owner', name: k?.name ?? null, devices: k?.devices ?? [], you: p.id === me, ...(formerly ? { formerly } : {}), ...(tag ? { tag } : {}), ...(can !== null ? { changes: can } : {}), ...(lostOne ? { continues: lostOne } : {}), ...(saidOne ? { claims: saidOne } : {}) };
+        const back = backLinks.get(p.id);
+        return { id: p.id, role: (p.id === policy.owner ? 'owner' : p.role) as Role | 'owner', name: k?.name ?? null, devices: k?.devices ?? [], you: p.id === me, ...(formerly ? { formerly } : {}), ...(tag ? { tag } : {}), ...(can !== null ? { changes: can } : {}), ...(lostOne ? { continues: lostOne } : {}), ...(back ? { invitedBack: back } : {}) };
       }),
       servers,
       managesServers: policy.founded && policy.isOwner(me),
@@ -441,8 +443,8 @@ export class Members {
       remove: (person) => this.removePerson(person),
       signingKey: () => this.node.signingKeyNow(),
       personOfKey: (key) => id.personOfKey(key),
-      decide: async (subject, extra, kind = 'continues') => {
-        await id.decide(kind, subject, extra);
+      decide: async (subject, extra) => {
+        await id.decide('continues', subject, extra);
       },
       records: () => id.records(),
     };
@@ -490,17 +492,6 @@ export class Members {
         this.givingByLinks = null;
       }
     })());
-  }
-
-  /** Say this person is someone here who lost their identity (0689): an admin sees it, and gives them that place. */
-  async claim(lost: string): Promise<void> {
-    if (!(await this.node.me())) throw new NotAllowed('This computer has no identity');
-    try {
-      await claim(this.continuityWork(), lost);
-    } catch (e) {
-      throw e instanceof NotAllowed ? e : new NotAllowed((e as Error).message);
-    }
-    await this.node.membersChanged();
   }
 
   /** What is this person's to decide (PeopleInfo.proposed): spaces to carry over, places to give back. */
@@ -578,10 +569,10 @@ export class Members {
     await this.node.membersChanged();
   }
 
-  /** Whether this copy may start afresh (0138): out of the workspace, as the person this computer's key is still said to be. */
-  async mayStartAfresh(): Promise<boolean> {
+  /** Whether this copy may be founded again alone (0138, 0739): out of the workspace, as the person this computer's key is still said to be, or its owner beginning it again. */
+  async mayFoundAlone(): Promise<boolean> {
     const person = await this.node.me();
-    return !!person && (await this.node.identity.mayStartAfresh(person.id, await this.node.signingKeyNow()));
+    return !!person && (await this.node.identity.mayFoundAlone(person.id, await this.node.signingKeyNow()));
   }
 
   /**
@@ -741,11 +732,6 @@ export class Members {
   }
 
   /**
-   * Start this copy afresh (0138): a workspace of its own, this person its
-   * owner (identity.ts, startAfresh). This device's syncing stops first; the
-   * host starts it again after, as a new workspace's (Host, startAfresh).
-   */
-  /**
    * Begin settling the workspace's policy again (0504, step 4): the owner's, where settling has not moved for long
    * (most of those it counts on gone, and not coming back). A new base carries on from the old one's order.
    */
@@ -754,17 +740,13 @@ export class Members {
     await this.node.settleAgain();
   }
 
-  async startAfresh(): Promise<void> {
-    if (!(await this.mayStartAfresh())) throw new HttpError(409, 'This device is in its workspace, or its key is no longer yours: there is nothing to start afresh');
-    const person = (await this.node.me())!;
-    await this.node.identity.startAfresh(person.id, await this.node.signingKeyNow());
-  }
-
   /**
    * What founding the workspace again starts from (0688, foundAgain.ts): whose place this person takes, and the places
-   * to give back as each comes. Refused where they may not: not in it, or its owner.
+   * to give back as each comes. Null where it is founded again alone (0739: mayFoundAlone), in no one's place. Refused
+   * where they may do neither: its owner, in it.
    */
-  async founding(): Promise<Founding> {
+  async founding(): Promise<Founding | null> {
+    if (await this.mayFoundAlone()) return null;
     const { policy, me } = await this.node.policy();
     const why = mayFoundAgain(policy, me);
     if (why) throw new NotAllowed(why);
@@ -791,16 +773,16 @@ export class Members {
     await this.node.membersChanged();
   }
 
-  /** The workspace founded again here, as `f` says (0688): this device has left it (Host.foundAgain). */
-  async foundAgain(f: Founding): Promise<void> {
+  /** The workspace founded again here, as `f` says (0688), or alone (null): this device has left it (Host.foundAgain). */
+  async foundAgain(f: Founding | null): Promise<void> {
     const person = await this.node.me();
     if (!person) throw new NotAllowed('This computer has no identity');
     const key = await this.node.signingKeyNow();
     const id = this.node.identity;
-    const genesis = await id.foundAgain(person.id, key, f.owner);
+    const genesis = await id.foundAgain(person.id, key, f?.owner ?? null);
     // Signed by another key than foreseen (a key a server holds: founded by the present one), said again as it is.
     const ws = (await id.workspace())!.id;
-    if (genesis !== genesisOf(ws, person.id, key.publicKey.toString('hex'))) await this.sayFounded(ws, genesis, f, key);
+    if (f && genesis !== genesisOf(ws, person.id, key.publicKey.toString('hex'))) await this.sayFounded(ws, genesis, f, key);
   }
 
   /** Where the workspace was founded again, as its records say (foundAgain.ts, foundedRecords). */

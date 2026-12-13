@@ -1,6 +1,7 @@
-// Someone who lost their identity (0686, 0688, 0689), in the app: a new identity asks for the old one's place and an
-// admin gives it; a member founds the workspace again in its owner's place, and the owner's copy is told. Each host
-// with a browser on it, on a local DHT, so nothing leaves this machine.
+// Someone who lost their identity (0686, 0688, 0738, 0739), in the app: an admin gives a new identity the old one's
+// place, or invites it back in that place by a link it joins by; a member founds the workspace again in its owner's
+// place, and the owner's copy is told; the owner's new identity founds it again from the old folder. Each host with a
+// browser on it, on a local DHT, so nothing leaves this machine.
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -8,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import createTestnet from 'hyperdht/testnet.js';
-import { joinWorkspace, startHost } from '../../packages/host/test/kuraa-host.js';
+import { joinWorkspace, startHost, startHub } from '../../packages/host/test/kuraa-host.js';
 import { createPerson } from '../../packages/host/src/peers/person.js';
 import { keptKey } from '../../packages/host/src/keys.js';
 import { openSettings } from './settings.js';
@@ -48,7 +49,7 @@ async function workspace(prefix: string, others: string[]) {
     await joinWorkspace({ dir, invitation: await a.host.peers!.inviteLink({ hours: 24, once: true }), name: `${name}’s laptop`, bootstrap: peers.bootstrap, timeoutMs: 20_000, person: who.person, signing: who.signing });
     hosts.push(await startHost({ features: standardFeatures, manifests: standardManifests, dir, staticDir: STATIC, timings: TIMINGS, peers: who, invites: { peers: who } }));
   }
-  return { hosts, close: async () => {
+  return { hosts, bootstrap: peers.bootstrap, dir: dirA, close: async () => {
     for (const h of hosts.reverse()) await h.close().catch(() => undefined);
     await testnet.destroy();
   } };
@@ -64,34 +65,31 @@ async function open(browser: Browser, h: { url: string; token: string }, name: s
   return page;
 }
 
-test('a new identity asks for the place of the one it lost; an admin, sure of it, gives it (0686, 0689)', async ({ browser }) => {
+/** A hub of someone's new identity, with no workspace yet, on the workspace's DHT. */
+async function newIdentity(name: string, bootstrap: never) {
+  const base = mkdtempSync(join(tmpdir(), `kuraa-e2e-new-${name.length}-`));
+  const personFile = join(base, 'kuraa', 'person.json');
+  await createPerson(name, personFile);
+  return startHub({ root: join(base, 'workspaces'), personFile, staticDir: STATIC, hosts: { features: standardFeatures, manifests: standardManifests, timings: TIMINGS }, peers: { bootstrap } });
+}
+
+test('an admin, sure of it, gives a new identity the place of the one it lost (0686)', async ({ browser }) => {
   test.setTimeout(150_000);
-  const w = await workspace('claim', ['Bo', 'Bea']);
+  const w = await workspace('place', ['Bo', 'Bea']);
   try {
     const [a, , c] = w.hosts;
     const ada = await open(browser, a!, 'Ada');
     const bea = await open(browser, c!, 'Bea');
     await expect(ada.getByTestId('person:Bea')).toBeVisible({ timeout: 20_000 });
     await expect(bea.getByTestId('person:Bo')).toBeVisible({ timeout: 20_000 });
-    // Bea, Bo's new identity, says so on her own view.
-    await bea.getByTestId('person:Bea').click();
-    await bea.getByTestId('member-claim').locator('summary').click();
-    await bea.getByTestId('member-claim-lost').selectOption({ label: 'Bo' });
-    await bea.getByTestId('member-claim-ask').click();
-    await expect(bea.getByTestId('ask')).toContainText('Say that you are Bo');
-    await bea.getByTestId('ask').getByRole('button', { name: 'Ask for their place' }).click();
-    await expect(bea.getByTestId('device-note')).toContainText('The admins see that you say you are Bo');
-    // Ada sees it beside her name, and on her view Bo is chosen already; she gives the place.
-    await expect(ada.getByTestId('claims:Bea')).toContainText('says they were Bo', { timeout: 20_000 });
+    // Bea is Bo's new identity: Ada, sure of it, gives her Bo's place on her view.
     await ada.getByTestId('person:Bea').click();
-    await expect(ada.getByTestId('member-claims')).toContainText('Bea says they are Bo');
-    await expect(ada.getByTestId('member-place-lost').locator('option:checked')).toHaveText('Bo');
+    await ada.getByTestId('member-place-lost').selectOption({ label: 'Bo' });
     await ada.getByTestId('member-place-give').click();
     await ada.getByTestId('ask').getByRole('button', { name: 'Give their place' }).click();
     await expect(ada.getByTestId('member-continues')).toContainText('continues Bo', { timeout: 20_000 });
     await ada.getByTestId('member-back').click();
     await expect(ada.getByTestId('person:Bo')).toHaveCount(0, { timeout: 20_000 });
-    await expect(ada.getByTestId('claims:Bea')).toHaveCount(0);
     await expect(ada.getByTestId('continues:Bea')).toBeVisible();
   } finally {
     await w.close();
@@ -109,13 +107,106 @@ test('a member founds the workspace again in its owner’s place; the owner’s 
     // The owner is not offered it.
     await expect(ada.getByTestId('menu-found-again')).toHaveCount(0);
     await bo.getByTestId('menu-found-again').click();
-    await expect(bo.getByTestId('ask')).toContainText('in its owner’s place');
+    await expect(bo.getByTestId('ask')).toContainText('with you its owner');
     await bo.getByTestId('ask').getByRole('button', { name: 'Found again' }).click();
     await expect(bo.getByTestId('founded-again')).toBeVisible({ timeout: 30_000 });
     await expect(bo.getByTestId('person:Ada')).toHaveCount(0, { timeout: 20_000 });
     await expect(bo.getByTestId('role:Bo')).toContainText(/owner/i);
     // Ada, as if she had lost her identity, is told who founded it again.
     await expect(ada.getByTestId('founded-elsewhere')).toContainText('Bo founded this workspace again, in the place of Ada', { timeout: 30_000 });
+  } finally {
+    await w.close();
+  }
+});
+
+test('someone who lost their identity is invited back in their place by a link, which their new one joins by in the app (0738, 0739)', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const w = await workspace('back', ['Bo']);
+  const hub = await newIdentity('Bea', w.bootstrap);
+  try {
+    const [a] = w.hosts;
+    const ada = await open(browser, a!, 'Ada');
+    await expect(ada.getByTestId('person:Bo')).toBeVisible({ timeout: 20_000 });
+    // Bo lost theirs and made Bea: Ada, sure it is them, makes the link on Bo's view.
+    await ada.getByTestId('person:Bo').click();
+    await ada.getByTestId('member-invite-back').locator('summary').click();
+    await ada.getByTestId('member-invite-back-make').click();
+    await expect(ada.getByTestId('ask')).toContainText('Send it only to Bo');
+    await ada.getByTestId('ask').getByRole('button', { name: 'Invite back in their place' }).click();
+    const link = await ada.getByTestId('member-invite-back-link').inputValue();
+    expect(link).not.toBe('');
+    // Back on Bo's view later, the link is said to be waiting.
+    await ada.getByTestId('member-back').click();
+    await ada.getByTestId('person:Bo').click();
+    await expect(ada.getByTestId('member-invited-back')).toContainText('hasn’t been used yet', { timeout: 20_000 });
+    await ada.getByTestId('member-back').click();
+
+    // Bea, in her own app: Add a workspace › Join from an invite link.
+    const bea = await (await browser.newContext()).newPage();
+    await bea.goto(`${hub.url}/?token=${hub.token}&name=Bea`);
+    await expect(bea.getByTestId('no-workspace')).toBeVisible({ timeout: 30_000 });
+    await bea.getByTestId('add-workspace-button').click();
+    const add = bea.getByTestId('add-workspace');
+    await add.getByTestId('add-workspace-join').click();
+    await add.getByTestId('add-workspace-invitation').fill(link);
+    await add.getByTestId('add-workspace-submit').click();
+    await expect(add).toHaveCount(0, { timeout: 60_000 });
+
+    // As her join counts, she has Bo's place: Bo is gone from Ada's list, Bea said to continue them.
+    await expect(ada.getByTestId('person:Bo')).toHaveCount(0, { timeout: 30_000 });
+    await expect(ada.getByTestId('continues:Bea')).toBeVisible();
+  } finally {
+    await hub.close();
+    await w.close();
+  }
+});
+
+test('the owner’s new identity opens the old folder and founds the workspace again; the others continue there by its link (0738)', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const w = await workspace('refound', ['Bo']);
+  try {
+    const [a, b] = w.hosts;
+    const bo = await open(browser, b!, 'Bo');
+    await expect(bo.getByTestId('person:Ada')).toBeVisible({ timeout: 20_000 });
+    // Ada loses her identity: her copy's host gone, its folder kept. She makes a new one, signed in on a hub of its own.
+    await a!.close();
+    const hub = await newIdentity('Ada', w.bootstrap);
+    try {
+      const page = await (await browser.newContext()).newPage();
+      await page.goto(`${hub.url}/?token=${hub.token}&name=Ada`);
+      await expect(page.getByTestId('no-workspace')).toBeVisible({ timeout: 30_000 });
+      // Add a workspace › An existing folder: the old one.
+      await page.getByTestId('add-workspace-button').click();
+      await page.getByTestId('add-workspace-folder').click();
+      await page.getByTestId('add-workspace-submit').click();
+      const picker = page.getByTestId('folder-picker');
+      await picker.getByTestId('folder-picker-path').fill(w.dir);
+      await picker.getByTestId('folder-picker-path').press('Enter');
+      await expect(picker.getByTestId('folder-picker-path')).toHaveValue(w.dir);
+      await picker.getByTestId('folder-picker-choose').click();
+      // A copy of a workspace she is not in: founded again, with her its owner.
+      const ask = page.getByTestId('ask');
+      await expect(ask).toContainText('which you are not in');
+      await ask.getByRole('button', { name: 'Found it again' }).click();
+      await expect(ask).toHaveCount(0, { timeout: 60_000 });
+      await openSettings(page);
+      await page.getByTestId('settings-tab-workspace').click();
+      await expect(page.getByTestId('role:Ada')).toContainText(/owner/i, { timeout: 30_000 });
+      // Not in the old workspace, her founding reaches no one there: she sends Bo a link, and he continues there, his
+      // place given back.
+      await page.getByTestId('invite-button').click();
+      const invite = page.getByTestId('invite');
+      await invite.getByTestId('invite-create').click();
+      const link = await invite.getByTestId('invite-code').inputValue();
+      await invite.getByRole('button', { name: 'Done' }).click();
+      await b!.host.goOnIn(link);
+      // Settings as the dialog left it: open still, or opened again.
+      if (!(await page.getByTestId('settings-tab-workspace').isVisible())) await openSettings(page);
+      await page.getByTestId('settings-tab-workspace').click();
+      await expect(page.getByTestId('role:Bo')).toContainText(/member/i, { timeout: 60_000 });
+    } finally {
+      await hub.close();
+    }
   } finally {
     await w.close();
   }

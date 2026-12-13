@@ -32,6 +32,28 @@ export const firstState = (owner: string): StartState => ({
   owner, groups: [[WORKSPACE, [[owner, 'admin']]]], perms: [], spaces: [], servers: [], dropped: [], cutoffs: [], takenOut: [], publications: [], unpublished: [],
 });
 
+/**
+ * A workspace founded again (0688, 0739) by `person`, its owner, as `old` stands: its permissions and spaces as they
+ * were, `swap` (the owner who lost their identity, if they take that place) named this person wherever they were named,
+ * each space made again by this person. Sealed, it stays so: whom the start names in the lost one's place is added as
+ * someone who did not read it adds (0073, step 2b), reading it, and sealed for, only once one of its readers who follows
+ * agrees. Nothing but its owner where `old` waits (0712, step 5), as who was in it could only be known by old rules.
+ */
+export function foundedState(old: Policy, person: string, swap: string | null): StartState {
+  const state = firstState(person);
+  if (old.waiting) return state;
+  const named = (list: string[]) => (swap && list.includes(swap) ? [...new Set(list.map((x) => (x === swap ? person : x)))].sort() : list);
+  state.perms = [...old.perms].sort(byFirst).map(([path, p]) =>
+    [path, { ...(p.write ? { write: named(p.write) } : {}), ...(p.read ? { read: named(p.read) } : {}), ...(p.space ? { space: p.space } : {}) }]);
+  state.spaces = [...old.spaces].sort(byFirst).map(([id, s]) => {
+    const audience = named(s.audience);
+    const agreed = old.sealed ? (s.agreed ?? s.audience).filter((x) => x !== swap).sort() : audience;
+    return [id, { audience, by: person, ...(agreed.join() !== audience.join() ? { agreed } : {}) }];
+  });
+  if (old.sealed) state.sealed = true;
+  return state;
+}
+
 /** The operations an entry has in its past, by their parents (itself not among them). */
 export function pastOf(entries: readonly PolicyEntry[], id: string): Set<string> {
   const byId = new Map(entries.map((e) => [e.id, e]));

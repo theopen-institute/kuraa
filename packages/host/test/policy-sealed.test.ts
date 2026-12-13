@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
 import { makeOp, spaceIdFor, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
 import { evaluateInOrder, linearOrder } from '../src/peers/judging.js';
-import { startStateOf } from '../src/peers/start.js';
+import { foundedState, startStateOf } from '../src/peers/start.js';
 import { minProtocolFor, PROTOCOL, protocolsMeet } from '../src/peers/link.js';
 import { evaluate, startAfter } from './policyOf.js';
 
@@ -144,5 +144,23 @@ describe('sealing on a reader’s word (0073, step 2b)', () => {
     expect(p.sealed).toBe(true);
     expect([...p.audienceReaders(s)]).toEqual([B.id]);
     expect([...p.proposed(s)]).toEqual([C.id]);
+  });
+
+  it('founded again in the lost owner’s place, stays sealed: whom it names there reads once a reader who follows agrees (0739)', () => {
+    const { h, A, B, C } = workspace();
+    const s = h.space(B, [B.id]);
+    h.say(s, [h.O.id, B.id, C.id], B);
+    h.add({ t: 'sealed' }, h.O.key);
+    // The owner lost their identity: Ann founds it again in their place.
+    const state = foundedState(h.now(), A.id, h.O.id);
+    expect(state.sealed).toBe(true);
+    expect(state.spaces.find(([id]) => id === s)?.[1]).toEqual({ audience: [A.id, B.id, C.id].sort(), by: A.id, agreed: [B.id, C.id].sort() });
+    const genesis = makeOp(WS, { t: 'genesis', admins: [A.id], legacy: false }, [], A.key);
+    const start = makeOp(WS, { t: 'start', from: genesis.id, state }, [genesis.id], A.key);
+    const p = evaluateInOrder(linearOrder([genesis, start]), { workspace: WS, pin: start.id, personOf: h.personOf });
+    expect(p.sealed).toBe(true);
+    expect([...p.proposed(s)]).toEqual([A.id]);
+    // Founded alone by its owner, nothing waits: as it was.
+    expect(foundedState(h.now(), h.O.id, null).spaces.find(([id]) => id === s)?.[1]).toEqual({ audience: [h.O.id, B.id, C.id].sort(), by: h.O.id });
   });
 });

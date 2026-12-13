@@ -193,8 +193,8 @@ export type PeersInfo =
       devices: { name: string; key: string; person: string | null; online: boolean; /** Not connected here, but to these devices (keys), which say so. */ through: string[]; related: boolean; /** Another copy of the workspace on this computer (0138): it signs with this computer's key, so it is not removed from here. */ thisComputer?: boolean; /** It merges differently (another version of kuraa, or other document types). */ otherVersion: boolean; /** It runs a kuraa that does not sync with this one until one of them is updated. */ kuraa?: 'newer' | 'older' | null; /** The release it said it runs, last it connected (0155). */ release?: string | null; /** How it is connected here (0053). */ via?: 'lan' | 'tcp' | 'tunnel' | 'internet' | null; /** When it was last connected here (ms since 1970). */ lastSeen?: number | null; /** When it last held this device's latest work (0551), as far as this device knows. */ lastSynced?: number | null; /** A server's device (0099): in as itself, no person's. */ server?: boolean; /** A server's, connected (0112): whether it holds this device's latest work, and since when it has not. */ holdsMine?: boolean; behindSince?: number | null; /** A server's, connected (0121): how it says it stands. */ health?: { freeBytes: number | null; lastFetch: number | null; lowOnSpace: boolean } | null; /** What it offers to do (0368), as it says or last said. */ offers?: DeviceOffer[] }[];
       /** This device was removed from the workspace, and no longer syncs. */
       removed?: boolean;
-      /** Removed, with no way back in (0138): this copy may start afresh, a workspace of its own. */
-      mayStartAfresh?: boolean;
+      /** Removed, with no way back in (0138): this copy may be founded again alone (0739), a workspace of its own. */
+      mayFoundAlone?: boolean;
       /** Never started (0712): made by an older Kuraa, it waits for its owner to begin it again; `mayBegin`: you are its owner. */
       waiting?: { mayBegin: boolean };
       /** Removed only because your identity revoked this device's key, from another device of yours (0433): signing in again brings it back. */
@@ -276,9 +276,10 @@ export interface PeopleInfo {
   /**
    * `formerly`: the name they went by before, for a while after they changed it (0292), never of you; `tag`: the start of their
    * identity ID, where someone else here goes by the same name; `continues` (0686): someone who lost their identity,
-   * whose place an admin gave this one; `claims` (0689): someone here they say they were, who lost their identity.
+   * whose place an admin gave this one; `invitedBack` (0739): when a link of this device's, not used yet, was made to invite
+   * their new identity back in their place (0738).
    */
-  people: { id: string; role: 'owner' | 'admin' | 'member'; name: string | null; devices: string[]; you: boolean; formerly?: string; tag?: string; changes?: boolean; continues?: { id: string; name: string | null }; claims?: { id: string; name: string | null } }[];
+  people: { id: string; role: 'owner' | 'admin' | 'member'; name: string | null; devices: string[]; you: boolean; formerly?: string; tag?: string; changes?: boolean; continues?: { id: string; name: string | null }; invitedBack?: number }[];
   /**
    * Who can change the workspace as a whole (0508): everyone in it; the people chosen (each person's `changes` says
    * whether they are; an admin always), the rest reading only; or as its permission for everything says otherwise.

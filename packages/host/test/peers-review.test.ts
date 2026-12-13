@@ -785,18 +785,18 @@ describe('a computer blocked in its own workspace (0138)', () => {
     await expect(id.makePolicy({ t: 'grant', group: 'workspace', who: identity().id, role: 'member' }, adaKey)).rejects.toThrow(BLOCKED_HERE);
   });
 
-  it('starts afresh: the same workspace, a new secret and genesis, its owner this person, permissions and spaces kept', async () => {
+  it('is founded again alone: the same workspace, a new secret and genesis, its owner this person, permissions and spaces kept', async () => {
     const { id, ws, ada, adaKey, space, self } = await blocked();
-    expect(await id.mayStartAfresh(ada.id, adaKey)).toBe(true);
+    expect(await id.mayFoundAlone(ada.id, adaKey)).toBe(true);
     // Not as anyone else, nor with another key.
-    expect(await id.mayStartAfresh(identity().id, adaKey)).toBe(false);
-    expect(await id.mayStartAfresh(ada.id, crypto.keyPair())).toBe(false);
-    await id.startAfresh(ada.id, adaKey);
+    expect(await id.mayFoundAlone(identity().id, adaKey)).toBe(false);
+    expect(await id.mayFoundAlone(ada.id, crypto.keyPair())).toBe(false);
+    await id.foundAgain(ada.id, adaKey, null);
     const now = (await id.workspace())!;
     expect(now.id).toBe(ws.id);
     expect(now.secret).not.toBe(ws.secret);
     expect(await id.removed()).not.toContain(self);
-    expect(await id.mayStartAfresh(ada.id, adaKey)).toBe(false);
+    expect(await id.mayFoundAlone(ada.id, adaKey)).toBe(false);
     const p = await id.policy();
     expect(p.isOwner(ada.id)).toBe(true);
     expect(p.out.keys.size).toBe(0);
@@ -807,9 +807,9 @@ describe('a computer blocked in its own workspace (0138)', () => {
     expect(policies.every((r) => p.applied.includes(r.subject))).toBe(true);
   });
 
-  it('a device still in starts nothing afresh', async () => {
+  it('a device still in founds nothing alone', async () => {
     const { id, ada, adaKey } = await workspace();
-    expect(await id.mayStartAfresh(ada.id, adaKey)).toBe(false);
-    await expect(id.startAfresh(ada.id, adaKey)).rejects.toThrow('Only a device out of its workspace');
+    expect(await id.mayFoundAlone(ada.id, adaKey)).toBe(false);
+    await expect(id.foundAgain(ada.id, adaKey, null)).rejects.toThrow('Only a device out of its workspace');
   });
 });

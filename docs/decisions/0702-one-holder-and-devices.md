@@ -6,6 +6,10 @@ replaces: [0172, 0583, 0587]
 ---
 # 0702 · One holder and devices: the identity audit of 2026-12-13, and the model it leads to
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0707](0707-four-holes-in-the-identity-closed.md).
+<!-- /made -->
+
 Follows [0453](0453-identity-review-of-2026-12-07.md) and [0473](0473-the-second-identity-review.md). Changes
 [0170](0170-signing-in-to-a-server-from-a-browser.md) and [0174](0174-keys-a-server-holds-change-no-one.md) (no browser
 seats for identities kept by their person), [0454](0454-one-place-holds-your-identity.md) (no copies of the identity's

@@ -294,13 +294,13 @@ test('a device lost or stolen is blocked and your identity recovered at once, yo
   await dialog.getByTestId('remove-device-keep:Old laptop').locator('input').uncheck();
   await confirm.click();
 
-  // Blocked with new secrets, then recovered with the iPhone's key and the laptop's dropped.
+  // Blocked with new secrets, then recovered keeping only the iPad's key, the one left ticked (0707).
   const done = page.getByTestId('remove-device-recovered');
   await expect(done).toContainText('Ada’s iPhone is blocked, and your identity recovered');
   expect(calls.slice(1)).toEqual([
     { path: '/recover/preview', body: { line: 'kuraa-recovery:ada' } },
     { path: '/revoke', body: { key: IPHONE, elsewhere: true } },
-    { path: '/recover', body: { line: 'kuraa-recovery:ada', drop: [IPHONE, LAPTOP], undo: [] } },
+    { path: '/recover', body: { line: 'kuraa-recovery:ada', keep: [IPAD], undo: [] } },
   ]);
   await expect(done.getByTestId('remove-device-others')).toContainText('Ada’s iPad keeps syncing');
   // The new recovery key saved, and removed from this computer.
@@ -341,7 +341,52 @@ test('a device lost or stolen, its recovery key still on this device: used witho
   expect(calls).toEqual([
     { path: '/recover/preview', body: { line: 'kuraa-recovery:here' } },
     { path: '/revoke', body: { key: IPHONE, elsewhere: true } },
-    { path: '/recover', body: { line: 'kuraa-recovery:here', drop: [IPHONE], undo: [] } },
+    { path: '/recover', body: { line: 'kuraa-recovery:here', keep: [], undo: [] } },
+  ]);
+});
+
+test('a device lost or stolen: devices your identity vouched for by a key this device never knew unticked, and said (0707)', async ({ page }) => {
+  const id = 'a'.repeat(64);
+  const IPHONE = '1'.repeat(64), LAPTOP = '3'.repeat(64);
+  const identity = { name: 'Ada Lovelace', id, key: 'b'.repeat(64), recovery: 'here' };
+  const keys = [
+    { key: 'f'.repeat(64), thisComputer: true },
+    { key: IPHONE, thisComputer: false, names: ['Ada’s iPhone'] },
+    { key: LAPTOP, thisComputer: false, names: ['Old laptop'] },
+  ];
+  const calls: { path: string; body: unknown }[] = [];
+  await page.route(/\/api\/person(\/|$|\?)/, async (route) => {
+    const path = new URL(route.request().url()).pathname.replace(/^.*\/api\/person/, '');
+    const body = route.request().method() === 'POST' && route.request().postData() ? route.request().postDataJSON() as unknown : null;
+    if (path === '') return route.fulfill({ json: { person: { signing: 'f'.repeat(64), identity, keys } } });
+    if (route.request().method() === 'POST') calls.push({ path, body });
+    if (path === '/recovery') return route.fulfill({ json: { line: 'kuraa-recovery:here' } });
+    // The laptop counts, but no identity key known here vouched for it: not suggested.
+    if (path === '/recover/preview') return route.fulfill({ json: { id, name: 'Ada Lovelace', keys: keys.map((k) => k.key), suggested: [] } });
+    return route.fulfill({ json: { person: { signing: 'f'.repeat(64), identity, keys } } });
+  });
+  await page.goto(`/?token=${E2E.token}&name=Ada%20Lovelace`);
+  await page.getByTestId('workspace-switcher').click();
+  await page.getByTestId('context-menu').getByTestId('workspace-settings').click();
+  await page.getByTestId('settings-tab-you').click();
+  await page.getByTestId('remove-device:Ada’s iPhone').click();
+  const dialog = page.getByTestId('remove-device-dialog');
+  await dialog.getByTestId('remove-device-elsewhere').check();
+  const laptop = dialog.getByTestId('remove-device-keep:Old laptop').locator('input');
+  await expect(laptop).toBeChecked();
+  // The first confirm only unticks it and says why: nothing done yet.
+  await dialog.getByTestId('remove-device-confirm').click();
+  await expect(dialog.getByTestId('remove-device-unticked')).toContainText('Old laptop');
+  await expect(laptop).not.toBeChecked();
+  expect(calls).toEqual([{ path: '/recover/preview', body: { line: 'kuraa-recovery:here' } }]);
+  // Hers after all: ticked again, and kept.
+  await laptop.check();
+  await dialog.getByTestId('remove-device-confirm').click();
+  await expect(page.getByTestId('remove-device-recovered')).toBeVisible();
+  expect(calls.slice(1)).toEqual([
+    { path: '/recover/preview', body: { line: 'kuraa-recovery:here' } },
+    { path: '/revoke', body: { key: IPHONE, elsewhere: true } },
+    { path: '/recover', body: { line: 'kuraa-recovery:here', keep: [LAPTOP], undo: [] } },
   ]);
 });
 

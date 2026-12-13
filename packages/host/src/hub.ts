@@ -891,6 +891,7 @@ export class Hub {
         store: () => (you.host ? you : null),
         signing: () => this.keys.signingKey(),
         mine: () => this.person.yourKeysNow(),
+        stated: () => this.person.yourBoxesNow(),
         cut: () => this.person.yourKeysCut(),
         since: () => you.signedSince(),
         person: this.personFile,

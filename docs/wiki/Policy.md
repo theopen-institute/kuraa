@@ -137,7 +137,9 @@ is in the order. Going through it, every device does the same:
    An operation that reaches the order before one of its parents waits until right after the last of them,
    the same on every device; one whose parents never come is left out. A key revoked, or marked as held by a
    server, cuts off only what comes after that in the order; a dropped key's operations after its drop count
-   for nothing.
+   for nothing. From rules 21, a key revoked by its own person (lost or stolen) is cut wherever its revocation
+   falls: whatever the key made that the revoking device had not seen counts for nothing, before the revocation
+   in the order too, settled or not ([0707](../decisions/0707-four-holes-in-the-identity-closed.md)).
 2. **Each judged by all before it.** An operation counts if its maker may make it in the policy that
    everything before it in the order makes ([the table](../policy.md#operations)). Not by its own past, and
    not by what was made at the same time: nothing is "at the same time" in one order. What anyone was ever
@@ -224,7 +226,8 @@ each holds, in any order Autobase might settle on (parents first):
 - a server is in no group, may change no file and reads every space; one taken out is back only by a join
   of its own after;
 - every change judged that did not count is on record as refused, and none on record as refused counted;
-- **nothing that comes later changes how one before it was judged**: settled stays settled;
+- **nothing that comes later changes how one before it was judged**: settled stays settled; but for a key's
+  revocation by its own person, which from rules 21 takes back what the key made that its revoker had not seen (0707);
 - the same order, with any operation repeated, gives the same policy.
 
 The same file checks the order used where there is no base yet (parents first, then by ID): the same

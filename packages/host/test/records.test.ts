@@ -14,7 +14,7 @@ import { createPerson, exportPerson, importPerson, readPerson, readRecoveryLine,
 import { eventHash, identityId, incept, move, readEvent, rotate, type KeyEvent } from '../src/peers/kel.js';
 import { edSigner } from '../src/peers/keyKinds.js';
 import { keyFromSecret } from '../src/keys.js';
-import { DEVICE_RULES } from '../src/peers/policy.js';
+import { DEVICE_RULES, REVOCATION_RULES } from '../src/peers/policy.js';
 import { makeOp } from '../src/peers/policyOps.js';
 import { commitSigned, commitSigner, sshPublicKey, writeAllowedSigners } from '../src/signing.js';
 import { Git } from '../src/git.js';
@@ -57,6 +57,17 @@ describe('signed records', () => {
     // Signed in itself (0072): a device's key, a person's word, the policy; taken from a device not known yet, which is how it comes to be known.
     const signs = signRecord({ kind: 'signs', workspace: WS, subject: hex(cy), proof: sign(signsMessage(hex(bo)), cy) }, bo);
     expect(judge(signs, standing({ members: new Set() }))).toBe('take');
+  });
+
+  it('revoking a key are taken from its own person’s device, and from an admin’s from rules 21 on (0707)', () => {
+    const r = signRecord({ kind: 'revoke-key', workspace: WS, subject: 'ee'.repeat(32), person: 'p1', personKey: 'ff'.repeat(32), proof: '00'.repeat(64) }, bo);
+    // Bo's device is the person's own: taken.
+    expect(judge(r, standing({ managers: new Set(), persons: new Map([[hex(bo), 'p1']]) }))).toBe('take');
+    // Someone else's, not an admin's: waits, whatever the rules.
+    expect(judge(r, standing({ managers: new Set(), persons: new Map([[hex(bo), 'p2']]), rules: REVOCATION_RULES }))).toBe('wait');
+    // An admin's: taken only from rules 21 on, where the person may have no device in to say it.
+    expect(judge(r, standing({ managers: new Set([hex(bo)]), persons: new Map([[hex(bo), 'p2']]), rules: REVOCATION_RULES - 1 }))).toBe('wait');
+    expect(judge(r, standing({ managers: new Set([hex(bo)]), persons: new Map([[hex(bo), 'p2']]), rules: REVOCATION_RULES }))).toBe('take');
   });
 
   it('saying where the workspace went on are taken from someone who left by themselves, not from one taken out (0702, M15)', () => {
@@ -144,10 +155,10 @@ describe('records a device makes about itself', () => {
     expect(readRecord(named(boIdentity.key, { keyName: undefined, keyNameProof: undefined }))).toBeNull();
     // Said as approved before it was signed: named afterwards by the identity, from the vouch as it was.
     await id.takeRecords([...eventRecords(ws.id, boIdentity), vouchFor(ws.id, browser, boIdentity, 'Bo')]);
-    expect((await id.keysOf(boIdentity.id)).keys).toEqual([{ key: hex(browser), devices: [], held: false, stated: false, said: null }]);
+    expect((await id.keysOf(boIdentity.id)).keys).toEqual([{ key: hex(browser), devices: [], held: false, stated: false, said: null, box: null }]);
     const proof = sign(keyNameMessage(hex(browser), boIdentity.id, 'Firefox, on example.org', hex(seat)), boIdentity.key);
     expect(await id.nameKey(boIdentity.id, hex(boIdentity.key), hex(browser), 'Firefox, on example.org', hex(seat), proof)).toBe(true);
-    expect((await id.keysOf(boIdentity.id)).keys).toEqual([{ key: hex(browser), devices: [], held: false, stated: false, said: { name: 'Firefox, on example.org', seat: hex(seat) } }]);
+    expect((await id.keysOf(boIdentity.id)).keys).toEqual([{ key: hex(browser), devices: [], held: false, stated: false, said: { name: 'Firefox, on example.org', seat: hex(seat) }, box: null }]);
     expect((await id.personOf(hex(browser)))?.name).toBe('Bo');
     // Said once; and not for a key no vouch here is for.
     expect(await id.nameKey(boIdentity.id, hex(boIdentity.key), hex(browser), 'Firefox, on example.org', hex(seat), proof)).toBe(false);
@@ -471,7 +482,8 @@ describe('recovering an identity', () => {
     expect(await recoveryState(f)).toBe('here');
     const line = await recoveryLine(f);
     expect(line).toMatch(/^kuraa-recovery:/);
-    expect(readRecoveryLine(line!)).toEqual({ id: (await readPerson(f))!.id, name: 'Ada' });
+    const p0 = (await readPerson(f))!;
+    expect(readRecoveryLine(line!)).toEqual({ id: p0.id, name: 'Ada', keys: p0.events.map((e) => e.key) });
     await recoverySaved(f);
     expect(await recoveryState(f)).toBe('saved');
     expect(await recoveryLine(f)).toBeNull();

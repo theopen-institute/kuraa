@@ -27,8 +27,8 @@ import type { IdentityState, KeyEvent } from './kel.js';
 import type { Person, Vouched } from './person.js';
 import type { KeyPair } from '../keys.js';
 import { WorkspaceConfig, type Member, type WorkspaceIdentity } from './config.js';
-import { latestBy, latestEach } from './recordIndex.js';
-import { devicesFrom, identitiesOf, policyInOrder, recordsAbout, recordsKey, revocationsCounting, whoOf, type DevicesInOut, type Who } from './who.js';
+import { add, latestBy, latestEach } from './recordIndex.js';
+import { devicesFrom, identitiesOf, ownWrapped, policyInOrder, recordsAbout, recordsKey, revocationsCounting, whoOf, type DevicesInOut, type Who } from './who.js';
 import { RecordStore, type BaseOrder } from './recordStore.js';
 import { BASE_KINDS, movingOrder } from './policyOrder.js';
 import { Inviting } from './inviting.js';
@@ -159,6 +159,7 @@ export class Identity {
       records: () => this.records(),
       policy: () => this.policy(),
       decide: (kind, subject, extra) => this.decide(kind, subject, extra),
+      who: (list) => this.who(list),
     });
   }
 
@@ -508,13 +509,18 @@ export class Identity {
    * with the devices that sign with it and their names, whether a server holds it (0174), and whether it is stated as
    * a device of theirs (0702: counted under rules 17); and their keys revoked or left behind (cut), whose devices are out.
    */
-  async keysOf(person: string): Promise<{ keys: { key: string; devices: { key: string; name: string }[]; held: boolean; stated: boolean; said: { name: string; seat: string | null } | null }[]; cut: string[]; revoked: { key: string; by: string; names: string[] }[] }> {
+  async keysOf(person: string): Promise<{ keys: { key: string; devices: { key: string; name: string }[]; held: boolean; stated: boolean; said: { name: string; seat: string | null } | null; box: string | null }[]; cut: string[]; revoked: { key: string; by: string; names: string[] }[] }> {
     const list = await this.records();
     const w = (await this.who(list));
     const asDevices = this.whoUnder(list, DEVICE_RULES);
-    const keys = new Map<string, { key: string; devices: { key: string; name: string }[]; held: boolean; stated: boolean; said: { name: string; seat: string | null } | null }>();
-    // `said`: what the identity said the key is (0550), where it did.
-    for (const [key, p] of w.personOf) if (p.key === person) keys.set(key, { key, devices: [], held: w.held.has(key), stated: asDevices.personOf.get(key)?.key === person, said: w.keyNames.get(key) ?? null });
+    const keys = new Map<string, { key: string; devices: { key: string; name: string }[]; held: boolean; stated: boolean; said: { name: string; seat: string | null } | null; box: string | null }>();
+    // `said`: what the identity said the key is (0550), where it did. `box`: where to seal to it, as its statement as a
+    // device names it (0707), never as the device says.
+    for (const [key, p] of w.personOf) {
+      if (p.key !== person) continue;
+      const stated = asDevices.personOf.get(key)?.key === person;
+      keys.set(key, { key, devices: [], held: w.held.has(key), stated, said: w.keyNames.get(key) ?? null, box: stated ? (asDevices.boxes.get(key) ?? null) : null });
+    }
     for (const [device, key] of w.signsWith) keys.get(key)?.devices.push({ key: device, name: w.names.get(device) ?? '' });
     const cut = [...w.cut.keys()].filter((k) => w.formerly.get(k)?.key === person);
     // Revoked, by which of the identity's keys (0454: a recovery undoes what the key it replaces revoked, where asked).
@@ -641,8 +647,8 @@ export class Identity {
     return this.keyRecords.vouchFrom(v, key);
   }
 
-  /** Pass on a person's revocation of one of their signing keys, with its cutoff (0066: keyRecords.ts). */
-  revokeKey(person: string, personKey: string, key: string, proof: string, heads: string[] = [], o: { lost?: boolean } = {}): Promise<void> {
+  /** Pass on a person's revocation of one of their signing keys, with its cutoff (0066: keyRecords.ts); `admin`, by an admin's device (0707). */
+  revokeKey(person: string, personKey: string, key: string, proof: string, heads: string[] = [], o: { lost?: boolean; admin?: boolean } = {}): Promise<void> {
     return this.keyRecords.revokeKey(person, personKey, key, proof, heads, o);
   }
 
@@ -663,10 +669,18 @@ export class Identity {
       const p = now.get(key) ?? w.formerly.get(key);
       if (p) out.set(key, { person: p.key, heads: [...heads].sort() });
     }
+    // Revoked: the commits its revokers had, together. Where a device of its own person said so, theirs alone (0707): a
+    // revocation passed on by someone else's device (an admin's, where the person has none in) cuts as an admin's drop
+    // does, by that device's commits, only where no device of the person's said otherwise.
+    const own = new Map<string, MemberRecord[]>();
+    const others = new Map<string, MemberRecord[]>();
     for (const r of revocationsCounting(list, ids)) {
       if (now.has(r.subject)) continue;
-      const had = out.get(r.subject);
-      out.set(r.subject, { person: r.person!, heads: [...new Set([...(had?.heads ?? []), ...(r.heads ?? [])])].sort() });
+      add(ownWrapped(r, w) ? own : others, r.subject, r);
+    }
+    for (const [key, rs] of [...others].filter(([k]) => !own.has(k)).concat([...own])) {
+      const had = out.get(key);
+      out.set(key, { person: rs[0]!.person!, heads: [...new Set([...(had?.heads ?? []), ...rs.flatMap((r) => r.heads ?? [])])].sort() });
     }
     return out;
   }
@@ -852,7 +866,7 @@ export class Identity {
    * policy yet), and the person each device is, where known: who may remove a
    * device (an admin, or the same person: 0068).
    */
-  private async managers(list?: MemberRecord[]): Promise<{ managers: Set<string> | null; persons: Map<string, string>; adminDevices: Set<string>; assigners: Set<string> }> {
+  private async managers(list?: MemberRecord[]): Promise<{ managers: Set<string> | null; persons: Map<string, string>; adminDevices: Set<string>; assigners: Set<string>; rules: number }> {
     const records = list ?? (await this.records());
     const policy = await this.policy(records);
     const w = (await this.who(records));
@@ -866,7 +880,7 @@ export class Identity {
       if (policy.isAdmin(id)) managers.add(d);
       if (policy.mayAssignAdmins(id)) assigners.add(d);
     }
-    return { managers: policy.founded ? managers : null, persons, adminDevices: new Set(managers), assigners };
+    return { managers: policy.founded ? managers : null, persons, adminDevices: new Set(managers), assigners, rules: policy.rulesVersion };
   }
 
   /**

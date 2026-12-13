@@ -312,8 +312,11 @@ export interface PersonShell {
    * those ticked at first, `vouched` when each was vouched for; an error message where the key was used before.
    */
   previewRecovery(line: string): Promise<{ id: string; name: string; keys: string[]; suggested?: string[]; vouched?: { key: string; by: string; at: number }[]; revoked?: { key: string; names: string[] }[] } | string>;
-  /** Recover your identity with its recovery key, all its known keys staying yours but `drop`; an error message, or null. */
-  recover(line: string, drop: string[], undo?: string[]): Promise<string | null>;
+  /**
+   * Recover your identity with its recovery key, keeping `keep` as yours (among those previewRecovery offers; none given,
+   * those it suggests: 0707); an error message, or null.
+   */
+  recover(line: string, keep: string[], undo?: string[]): Promise<string | null>;
   /** The credentials kept here, which travel to your devices (0454: a recovery's list to end with). */
   credentials(): Promise<LostCredential[]>;
   /** A server made one of your devices by its address (0702): its name and a one-time link for a passkey there; or an error message. */

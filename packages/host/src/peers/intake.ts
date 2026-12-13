@@ -51,7 +51,7 @@ export interface IntakeContext {
   devices(): Promise<DevicesInOut>;
   members(): Promise<Member[]>;
   /** Who may remove a device (Identity.managers, 0068). */
-  managers(): Promise<Pick<Standing, 'managers' | 'persons' | 'adminDevices' | 'assigners'>>;
+  managers(): Promise<Pick<Standing, 'managers' | 'persons' | 'adminDevices' | 'assigners' | 'rules'>>;
   /** This device's clock (Identity.clock). */
   clock(): number;
   /** The base, as the host keeping it lends it (Identity.baseWriter, 0504). */

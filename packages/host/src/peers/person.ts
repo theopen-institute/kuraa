@@ -834,12 +834,16 @@ export function readIdentityLine(line: string): { id: string; name: string } {
   return { id: log.id, name };
 }
 
-/** Whose a recovery key is (recoveryLine), read without using it: refused if it is not one. */
-export function readRecoveryLine(line: string): { id: string; name: string } {
+/**
+ * Whose a recovery key is (recoveryLine), read without using it: refused if it is not one. With the keys its identity
+ * had by the log the line carries (`keys`): as it was when the recovery key was saved, before anyone could have taken it
+ * (0707: what they vouched for is the person's, in a recovery).
+ */
+export function readRecoveryLine(line: string): { id: string; name: string; keys: string[] } {
   const { name, events } = decodeLine(line, 'kuraa-recovery', 'a recovery key');
   const state = Array.isArray(events) ? resolve((events as unknown[]).map(readEvent).filter((e): e is KeyEvent => !!e)) : null;
   if (!state) throw new Error('This recovery key is damaged');
-  return { id: state.id, name };
+  return { id: state.id, name, keys: state.events.map((e) => e.key) };
 }
 
 /**
@@ -1015,7 +1019,8 @@ export function signingKey(file = signingFile()): Promise<KeyPair> {
 export interface KeysKnown {
   /** `within`: the seat a browser's key signs in through (its key), as its person's identity said (0550); null: not said. */
   /** `stated`: as a device of its person's (0702), in any of the workspaces; absent: not said (as false). */
-  keys: { key: string; names: string[]; held: boolean; stated?: boolean; seen: number | null; within?: string | null }[];
+  /** `boxes`: the box keys its statements as a device name (0707: where to seal to it), in any of the workspaces. */
+  keys: { key: string; names: string[]; held: boolean; stated?: boolean; seen: number | null; within?: string | null; boxes?: string[] }[];
   cut: string[];
   /** Keys revoked, by which of the identity's keys, with the names of the devices that signed with them (0454). */
   revoked?: { key: string; by: string; names: string[] }[];
@@ -1023,12 +1028,12 @@ export interface KeysKnown {
 
 /** What several workspaces know of a person's keys (KeysKnown), as one: names together, held if any says so, the latest seen. */
 export function keysTogether(all: KeysKnown[]): KeysKnown {
-  const keys = new Map<string, { key: string; names: string[]; held: boolean; stated?: boolean; seen: number | null; within?: string | null }>();
+  const keys = new Map<string, { key: string; names: string[]; held: boolean; stated?: boolean; seen: number | null; within?: string | null; boxes?: string[] }>();
   for (const k of all.flatMap((a) => a.keys)) {
     const had = keys.get(k.key);
     keys.set(k.key, had
-      ? { key: k.key, names: [...new Set([...had.names, ...k.names])], held: had.held || k.held, stated: !!(had.stated || k.stated), seen: had.seen === null ? k.seen : k.seen === null ? had.seen : Math.max(had.seen, k.seen), within: had.within ?? k.within ?? null }
-      : { ...k, names: [...new Set(k.names)] });
+      ? { key: k.key, names: [...new Set([...had.names, ...k.names])], held: had.held || k.held, stated: !!(had.stated || k.stated), seen: had.seen === null ? k.seen : k.seen === null ? had.seen : Math.max(had.seen, k.seen), within: had.within ?? k.within ?? null, boxes: [...new Set([...(had.boxes ?? []), ...(k.boxes ?? [])])] }
+      : { ...k, names: [...new Set(k.names)], boxes: [...new Set(k.boxes ?? [])] });
   }
   const revoked = new Map<string, { key: string; by: string; names: string[] }>();
   for (const r of all.flatMap((a) => a.revoked ?? [])) {

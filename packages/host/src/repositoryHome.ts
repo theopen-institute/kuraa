@@ -208,6 +208,18 @@ export async function bringRepositoryIn(folder: string): Promise<void> {
   await repositoryAt(folder).unsetSetting(FOLDER_SETTING).catch(() => undefined);
 }
 
+/**
+ * A folder deleted for good, with its history beside it (0700: the history goes where its folder goes): a person's
+ * workspaces removed as they sign out, or as they are forgotten (0402). Never a history another folder shares (a
+ * duplicate's), nor one its person keeps that way themselves (`theirs`). The folder first: where it cannot go, nor does
+ * its history.
+ */
+export async function removeWithHistory(folder: string): Promise<void> {
+  const s = await repositoryState(folder).catch((): RepositoryState => ({ kind: 'none' }));
+  await rm(folder, { recursive: true, force: true, maxRetries: 3 });
+  if (s.kind === 'here' || s.kind === 'moved') await rm(s.gitDir, { recursive: true, force: true, maxRetries: 3 });
+}
+
 /** A duplicate given a history of its own: the one it shared copied beside it, and pointed to. Where it went. */
 export async function separateRepository(folder: string, home: string): Promise<string> {
   const shared = await pointerOf(folder);

@@ -16,6 +16,7 @@ import { basename } from 'node:path';
 import { DevicePeople, FIRST, type Away, type PersonHere } from './devicePeople.js';
 import { deleteKeys, personFile, severalPeople } from './peers/person.js';
 import { onlyHereAt } from './peers/onlyHere.js';
+import { removeWithHistory } from './repositoryHome.js';
 import type { CloseOptions } from './host.js';
 import type { DeviceMemory } from './memory.js';
 import { personTag } from './person-word.js';
@@ -388,8 +389,9 @@ export class DeviceHub {
         }
         if (only.length) return { onlyHere: only };
       }
+      // Each with its history beside it (0700), never left in .kuraa's repositories for no one.
       for (const e of entries) {
-        await rm(e.dir, { recursive: true, force: true, maxRetries: 3 }).then(() => this.o.log(`removed ${e.dir} from this device`), (err: Error) => this.o.log(`could not remove ${e.dir}: ${err.message}`));
+        await removeWithHistory(e.dir).then(() => this.o.log(`removed ${e.dir} from this device`), (err: Error) => this.o.log(`could not remove ${e.dir}: ${err.message}`));
       }
       if (registry) await rm(registry, { force: true });
       await people.forget(folder);
@@ -422,8 +424,9 @@ export class DeviceHub {
     const people = this.o.people!;
     const left: Left = await leaving.hub.leave(o).catch((e: Error) => (this.o.log(`letting go of the person leaving: ${e.message}`), { dirs: [] }));
     await leaving.close().catch((e: Error) => this.o.log(`stopping the hub to switch: ${e.message}`));
+    // Each with its history beside it (0700), never left in .kuraa's repositories for no one.
     for (const dir of left.dirs) {
-      await rm(dir, { recursive: true, force: true, maxRetries: 3 }).then(() => this.o.log(`removed ${dir} from this device`), (e: Error) => this.o.log(`could not remove ${dir}: ${e.message}`));
+      await removeWithHistory(dir).then(() => this.o.log(`removed ${dir} from this device`), (e: Error) => this.o.log(`could not remove ${dir}: ${e.message}`));
     }
     if (o.deleteKeys && left.away) {
       await people.keysDeleted(from, left.away);

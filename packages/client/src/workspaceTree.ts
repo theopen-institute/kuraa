@@ -59,7 +59,7 @@ export function useWorkspaceTree(ctx: WorkspaceTreeContext) {
     const from = state.path.value;
     const n = ++treeAsked;
     try {
-      const [ws, tree] = await Promise.all([asked.workspace(), asked.tree()]);
+      const [ws, tree] = await Promise.all([asked.workspace(), asked.tree(true)]);
       if (asked !== api.value) return;
       if (n > treeShown) {
         treeShown = n;

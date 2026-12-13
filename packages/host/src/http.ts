@@ -406,7 +406,11 @@ const fileRoutes: Route[] = [
   route('GET', '/api/tree', async ({ host, res }) => {
     const branch = (await host.branchName()) ?? 'HEAD';
     // With the files of the spaces this device holds (plain git is kept off them: spaces.ts).
-    const paths = await host.listFiles();
+    // Asked while it is still starting to sync (an early answer, its hub handing it on as it opens): only what is not
+    // in a space, as who may read those is the workspace's policy's to say, not yet read. The page asks again once
+    // the workspace has opened (its change feed's first word), and has them then, marked.
+    const early = host.syncNotYet;
+    const paths = (await host.listFiles()).filter((p) => !early || host.spaces.spaceOf(p) === null);
     // Documents are shown by their title: null if one has none, absent for files that are not documents.
     const files = await host.treeEntries(paths, branch);
     // Companions (0082) and a document's own files (0109) say which document they are kept beside, when it is there:

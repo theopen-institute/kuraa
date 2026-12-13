@@ -85,7 +85,8 @@ export class HostApi {
   async renameWorkspace(name: string, by: { name: string; email: string }) {
     return (await this.json<{ name: string }>('/api/workspace/name', { method: 'PATCH', body: JSON.stringify({ name, by }) })).name;
   }
-  tree() { return this.json<{ files: TreeFile[]; folders?: { path: string; readers?: string; writers?: string }[]; orders?: Record<string, string[]> }>('/api/tree'); }
+  /** `shown`: the page's own workspace's, which its hub opens first the next time it starts. */
+  tree(shown = false) { return this.json<{ files: TreeFile[]; folders?: { path: string; readers?: string; writers?: string }[]; orders?: Record<string, string[]> }>(shown ? '/api/tree?shown=1' : '/api/tree'); }
   /** A folder's order (0093): its files' and folders' names as arranged ('' the top level; none: by name). */
   /** A document's header fields set, open or not (0096). */
   setHeader(path: string, fields: Record<string, unknown>, by: { name: string; email: string; color: string }) { return this.json<{ path: string; commit: string | null }>('/api/documents/header', { method: 'POST', body: JSON.stringify({ path, fields, by }) }); }

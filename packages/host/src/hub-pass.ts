@@ -12,6 +12,12 @@ import type { RenderPage } from './render-page.js';
 import type { Entry, HubOptions } from './hub.js';
 import type { KeptHost } from './index.js';
 
+/**
+ * What a workspace still opening answers before it has opened (its host told the hub it can): what is read of it from
+ * disk, for a page to draw as it starts (its workspace, its file list, a file's text). The rest waits for it to open.
+ */
+const EARLY = new Set(['/api/workspace', '/api/tree', '/api/files']);
+
 /** What handing on is given of the hub. */
 export interface HubPassPort {
   readonly o: HubOptions;
@@ -27,6 +33,10 @@ export interface HubPassPort {
   readonly errors: ReadonlyMap<string, string>;
   /** The workspaces on its list. */
   entries(): Entry[];
+  /** A workspace's host that answers what is read from disk while it opens (EARLY): told the hub so as it opened. */
+  early(id: string): { answer(req: IncomingMessage, res: ServerResponse): void } | undefined;
+  /** A page's own workspace, its file list asked for (`?shown=1`): opened first the next time the hub starts. */
+  shown(id: string): void;
   /** Opening, at start or as it is copied here: what is handed on waits for it. */
   openingWait(id: string): Promise<void> | undefined;
   /** The hub closing: nothing handed on. */
@@ -42,6 +52,14 @@ export class HubPass {
   /** Hand a request to a workspace's host, in this process (0497): at its own path, as if it had come to its port. */
   pass(req: IncomingMessage, res: ServerResponse, id: string, path: string): void {
     const h = this.p.hosts.get(id);
+    const asked = new URL(path, 'http://hub');
+    if (req.method === 'GET' && asked.pathname === '/api/tree' && asked.searchParams.get('shown') === '1') this.p.shown(id);
+    // Still opening, and already answering what is read from disk (EARLY): handed on now; its host checks the token.
+    const early = !h && req.method === 'GET' && EARLY.has(asked.pathname) ? this.p.early(id) : undefined;
+    if (early) {
+      req.url = path;
+      return early.answer(req, res);
+    }
     // Still opening (0103): handed on once the workspace has opened, or told why it could not. Its body read meanwhile
     // and handed on whole, in a request of its own (heldRequest): under Bare (a phone's host, 0275) a request no one
     // reads as it ends is let go of, and whoever reads it after never hears it end.
@@ -49,7 +67,7 @@ export class HubPass {
     if (!h && opening) {
       // Held only for whoever may ask (0613 L3): the token checked first, as the workspace's host checks it (its token
       // is the hub's), where it asks one, its API and git; and no more held than a request may send (MAX_BODY).
-      const at = new URL(path, 'http://hub').pathname;
+      const at = asked.pathname;
       const git = at === '/git' || at.startsWith('/git/');
       if (req.method !== 'OPTIONS' && (git || at.startsWith('/api/')) && !sameToken(tokenOf(req, { git }), this.p.token)) {
         corsHeaders(req, res, this.p.gate);

@@ -16,6 +16,7 @@ import { MAX_HAVE, MAX_RECORDS } from './gossip.js';
 import { readHeads, readData, type ControlMessage, type PeerLink } from './link.js';
 import { saidByPeer } from './said.js';
 import type { SpaceKeyring } from './spaceKeyring.js';
+import type { SealedPacks } from './sealedPacks.js';
 
 /** What taking a message reaches of the node it is part of (node.ts builds it): each read as it is when asked. */
 export interface InboxContext {
@@ -30,6 +31,8 @@ export interface InboxContext {
   readonly tunnels: Tunnels;
   /** Space keys, passed among readers' devices (0073, spaceKeyring.ts). */
   readonly spaceKeys: SpaceKeyring;
+  /** Sealed pack logs, among readers' devices (0073, sealedPacks.ts). */
+  readonly sealedPacks: SealedPacks;
   ws(): WorkspaceIdentity;
   events(): NodeEvents;
   /** NodeOptions.joining, as it is now. */
@@ -110,6 +113,9 @@ export class Inbox {
     }
     else if (m.type === 'space-keys') {
       if (link.hello?.workspace === this.ctx.ws().id) await this.ctx.spaceKeys.take(link, m);
+    }
+    else if (m.type === 'pack-logs') {
+      if (link.hello?.workspace === this.ctx.ws().id) await this.ctx.sealedPacks.take(link, m);
     }
     else if (m.type === 'present') {
       link.present = new Set(m.keys);

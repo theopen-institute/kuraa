@@ -5,6 +5,7 @@
 import crypto from 'hypercore-crypto';
 import TinyQueue from 'tinyqueue';
 import { ADMIT_RULES, KNOWN_RULES, PUBLISHING_RULES, Policy, WORKSPACE, type Clash, type Perm, type Publication, type Refusal, type Role } from './policy.js';
+import { opCounts, together, type Cut } from './cuts.js';
 import { CHANGES_WORKSPACE, admittedGrantMessage, boundGrantMessage, linkProofMessage, spaceIdFor, type PolicyEntry, type StartState } from './policyOps.js';
 
 export interface PolicyContext {
@@ -14,13 +15,12 @@ export interface PolicyContext {
   /** The person (identity ID) a signing key is, as the records show; null if no one's (a server's key is no one's: 0099). */
   personOf(signingKey: string): string | null;
   /**
-   * A signing key its person revoked (0072): the policy operations its revoker
-   * had seen, of which those it signed still count, and nothing else it signs;
-   * null where no revocation said (one from before: all it signed counts);
-   * undefined, not revoked. (who.ts asks it as the order has come: [] once the
-   * revocation is before an operation, so nothing after it counts.)
+   * A signing key its person revoked (0072), its cut (cuts.ts): of what it signs, only the policy operations its revoker
+   * had seen (`ops`) count, and their past; where no revocation said (`ops` null: one from before), all it signed;
+   * undefined, not revoked. (who.ts asks it as the order has come: `ops` [] once the revocation is before an
+   * operation, so nothing after it counts.)
    */
-  cutKey?: (signingKey: string) => string[] | null | undefined;
+  cutKey?: (signingKey: string) => Cut | undefined;
   /**
    * A signing key held by a server (0174): the policy operations each of its own marks had (`held` records), of
    * which an operation changing the workspace that it signed counts only if in the past of every one; [[]] where
@@ -84,8 +84,7 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext, at?: (
     const c = (env.ctx = at?.(e, env.rules) ?? ctx);
     const who = c.personOf(e.signer) ?? ((op.t === 'join' && op.role === 'server') || op.t === 'admit' || (op.t === 'drop' && op.key === e.signer) ? e.signer : null);
     if (!who) continue;
-    const cut = c.cutKey?.(e.signer);
-    if (cut && !cut.some((h) => h === e.id || anc.get(h)?.has(e.id))) continue;
+    if (!opCounts(c.cutKey?.(e.signer), e.id, (h) => anc.get(h))) continue;
     if (env.rules >= 14 && !started) {
       const held = CHANGES_WORKSPACE.has(op.t) ? c.heldKey?.(e.signer) : op.t === 'join' ? c.heldKey?.(op.granter) : undefined;
       if (held && !held.every((heads) => heads.some((h) => h === e.id || anc.get(h)?.has(e.id)))) continue;
@@ -115,16 +114,21 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext, at?: (
   clashes.sort((a, b) => (a.lost < b.lost ? -1 : a.lost > b.lost ? 1 : 0));
   const parents = new Set(ops.flatMap((e) => e.parents));
   const heads = [genesis, ...ops].filter((e) => !parents.has(e.id)).map((e) => e.id).sort();
-  const cutoffs = new Map<string, string[]>(genesis.op.t === 'start' ? genesis.op.state.cutoffs.filter(([who]) => !s.groups.get(WORKSPACE)!.has(who)) : []);
+  // Those out of the workspace now (0712, 4.2: cuts.ts): what each removal of theirs said still counts, together; taken
+  // out by someone else, or gone by themselves, as the last of them has it.
+  const people = new Map<string, Cut>();
+  const out = (who: string, commits: readonly string[] | undefined) =>
+    people.set(who, { person: who, commits: together(people.get(who)?.commits, commits), ops: null, why: s.takenOut.has(who) ? 'takenOut' : 'left' });
+  if (genesis.op.t === 'start') for (const [who, commits] of genesis.op.state.cutoffs) if (!s.groups.get(WORKSPACE)!.has(who)) out(who, commits);
   const appliedSet = new Set(s.applied);
   for (const e of judged) {
     const op = e.op;
     if (op.t !== 'revoke' || op.group !== WORKSPACE || s.groups.get(WORKSPACE)!.has(op.who) || s.servers.has(op.who) || !appliedSet.has(e.id)) continue;
-    cutoffs.set(op.who, [...new Set([...(cutoffs.get(op.who) ?? []), ...(op.cutoff ?? [])])].sort());
+    out(op.who, op.cutoff);
   }
   return new Policy({
-    groups: s.groups, geneses: [genesis.id], applied: s.applied, heads, usedLinks: new Set(s.usedLinks.keys()), usedBy: new Map([...s.usedLinks].map(([l, u]) => [l, u.by])), perms: s.perms, clashes, cutoffs, takenOut: s.takenOut,
-    spaces: s.spaces, owner: s.owner, dropped: s.dropped, judged: judged.map((e) => e.id), counted: new Set([genesis.id, ...counted]),
+    groups: s.groups, geneses: [genesis.id], applied: s.applied, heads, usedLinks: new Set(s.usedLinks.keys()), usedBy: new Map([...s.usedLinks].map(([l, u]) => [l, u.by])), perms: s.perms, clashes, out: { keys: s.dropped, people },
+    spaces: s.spaces, owner: s.owner, judged: judged.map((e) => e.id), counted: new Set([genesis.id, ...counted]),
     unlinked: new Set([...s.unlinked].map((u) => u.split(' ')[0]!)), workspace: ctx.workspace, servers: s.servers,
     rulesVersion: s.rules, publications: s.publications, unpublished: s.unpublished,
   });
@@ -178,8 +182,8 @@ interface State {
   /** Links for one person used: by which join, and whom it let in. */
   usedLinks: Map<string, { op: string; by: string }>;
   applied: string[];
-  /** Signing keys dropped (0072), and their cutoffs. */
-  dropped: Map<string, string[]>;
+  /** Signing keys dropped (0072), each its cut (cuts.ts): the commits it signed that still count. */
+  dropped: Map<string, Cut>;
   /** Invite links unlinked, as `<link> <group>`. */
   unlinked: Set<string>;
   /** Whom a device in the workspace let in by a link, as `<link> <signing key>`. */
@@ -199,6 +203,9 @@ interface State {
   /** People taken out of the workspace by someone else, and not put back since (0702, M13). */
   takenOut: Set<string>;
 }
+
+/** A key dropped, out from where its dropper's commits end (0072): whose it was is who is who's (Identity.cutKeys). */
+const droppedCut = (commits: readonly string[]): Cut => ({ person: null, commits: [...commits], ops: null, why: 'dropped' });
 
 /** A view of a state to judge by. */
 const view = (s: State, workspace: string) => new Policy({ groups: s.groups, geneses: ['-'], applied: s.applied, heads: [], perms: s.perms, spaces: s.spaces, owner: s.owner, workspace, servers: s.servers });
@@ -222,7 +229,7 @@ function startedState(id: string, st: StartState): State {
   if (!groups.has(WORKSPACE)) groups.set(WORKSPACE, new Map());
   return {
     groups, perms: new Map(st.perms), spaces: new Map(st.spaces.map(([sid, x]) => [sid, { audience: [...x.audience], by: x.by }])), owner: st.owner,
-    usedLinks: new Map(), applied: [id], dropped: new Map(st.dropped), unlinked: new Set(), admitted: new Set(), admittedByPerson: new Set(),
+    usedLinks: new Map(), applied: [id], dropped: new Map(st.dropped.map(([key, commits]) => [key, droppedCut(commits)])), unlinked: new Set(), admitted: new Set(), admittedByPerson: new Set(),
     admitters: new Map(), servers: new Set(st.servers), wasServer: new Set(st.servers), rules: KNOWN_RULES,
     publications: new Map(st.publications.map((p) => [p.id, { ...p }])), unpublished: new Set(st.unpublished), takenOut: new Set(st.takenOut),
   };
@@ -503,7 +510,7 @@ function effect(e: PolicyEntry, by: string, s: State): boolean {
       s.spaces.set(op.id, { audience: [...new Set(op.audience)].sort(), by: s.spaces.get(op.id)?.by ?? by });
       return true;
     case 'drop':
-      s.dropped.set(op.key, op.cutoff ?? []);
+      s.dropped.set(op.key, droppedCut(op.cutoff ?? []));
       s.servers.delete(op.key);
       return true;
     case 'unlink':

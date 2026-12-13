@@ -437,6 +437,23 @@ export interface ServerGiven {
   error?: string;
 }
 
+/**
+ * One of the hub's workspaces as a server of yours sees it (0718): whether the server holds it, and, where it does not,
+ * whether you may add it there, and why not where you may not.
+ */
+export interface ServerWorkspace {
+  id: string;
+  name: string;
+  /** The server is in it. */
+  holds: boolean;
+  /** You may add the server to it: its owner, or it syncs with no one yet. */
+  may: boolean;
+  /** Why not, where you may not: it is not open here, or you are not its owner (named where known); or what failed. */
+  why?: 'closed' | 'owner' | 'error';
+  owner?: string;
+  error?: string;
+}
+
 /** What GET /hub/api/workspaces answers. */
 /** A workspace as told to whoever asks (Hub.shown): its folder only to the owner (0047, 0243), as the rest of this computer's folders are. */
 export type ShownWorkspace = Omit<HubWorkspace, 'path'> & { path?: string };
@@ -1252,7 +1269,7 @@ export class Hub {
    * followed; a folder on another's history, or whose history is not here, not opened, saying why.
    */
   private async repositoryChecked(e: Entry): Promise<void> {
-    const state = await repositoryState(e.dir);
+    const state = await repositoryState(e.dir, this.repositories);
     if (state.kind === 'moved') {
       await followMove(e.dir);
       this.log(`[${e.id}] its folder was moved, from ${state.from}: its history follows`);
@@ -1291,7 +1308,7 @@ export class Hub {
    */
   private async notePlace(e: Entry): Promise<void> {
     try {
-      const state = await repositoryState(e.dir);
+      const state = await repositoryState(e.dir, this.repositories);
       const repository = state.kind === 'here' ? state.gitDir : undefined;
       const bookmarks = this.o.server ? null : this.platform.get('bookmarks');
       const bookmark = e.bookmark ?? (bookmarks ? await bookmarks.make(e.dir).catch(() => undefined) : undefined);
@@ -1311,7 +1328,7 @@ export class Hub {
    * the same workspace where both say which.
    */
   private async isItsFolder(e: Entry, dir: string): Promise<boolean> {
-    const state = await repositoryState(dir);
+    const state = await repositoryState(dir, this.repositories);
     const noted = async (gitDir: string) => !!e.repository && (await realpath(gitDir).catch(() => gitDir)) === (await realpath(e.repository).catch(() => e.repository));
     if (state.kind === 'moved') return resolve(state.from) === resolve(e.dir) || (await noted(state.gitDir));
     if (state.kind === 'here') return noted(state.gitDir);
@@ -1712,6 +1729,31 @@ export class Hub {
   }
 
   /**
+   * Each of the hub's workspaces as a server of yours sees it (0718), for adding it to several at once: whether it holds
+   * each, and whether you may add it (only a workspace's owner adds a server, 0099; one that syncs with no one yet is
+   * yours to). One not open here, said so.
+   */
+  async workspacesForServer(serverKey: string): Promise<ServerWorkspace[]> {
+    if (!this.servers) throw new HttpError(404, 'Your settings are not kept by this host, so it keeps no servers of yours');
+    await this.opened();
+    return Promise.all(this.entries.map(async (e): Promise<ServerWorkspace> => {
+      const at = { id: e.id, name: e.name };
+      const h = this.hosts.get(e.id)?.host;
+      if (!h) return { ...at, holds: false, may: false, why: 'closed' };
+      if (!h.peers) return { ...at, holds: false, may: true };
+      try {
+        const info = await h.peers.people();
+        const holds = info.servers.some((s) => s.key === serverKey);
+        if (holds || !info.founded || info.managesServers) return { ...at, holds, may: !holds };
+        const owner = info.people.find((p) => p.id === info.owner)?.name;
+        return { ...at, holds, may: false, why: 'owner', ...(owner ? { owner } : {}) };
+      } catch (err) {
+        return { ...at, holds: false, may: false, why: 'error', error: (err as Error).message };
+      }
+    }));
+  }
+
+  /**
    * A workspace of the hub's given by a server of yours to its accounts' people (0698): to addresses at its domains, or
    * those listed; kept (they may not leave it) or not. Links for one person each made here, as you are its admin.
    */
@@ -2021,7 +2063,7 @@ export class Hub {
   async keyDropped(key: string): Promise<boolean> {
     for (const e of this.entries) {
       const node = this.hosts.get(e.id)?.host.peers?.node;
-      if (node && (await node.policy()).policy.dropped.has(key)) return true;
+      if (node && (await node.policy()).policy.out.keys.has(key)) return true;
     }
     return false;
   }
@@ -2216,7 +2258,7 @@ export class Hub {
       if (!info.repoRoot) {
         if (!init) throw new HttpError(400, `${dir} is not a git repository`);
         // A pointer to a history that is not here (0700: a copy from elsewhere): its files made a workspace as any.
-        await dropPointer(dir);
+        await dropPointer(dir, this.repositories);
         await initWorkspace(dir, name?.trim() || basename(dir));
         await this.repositoryBeside(dir);
       }
@@ -2276,7 +2318,7 @@ export class Hub {
    * workspace of one's own, then given a history of its own and nothing of the workspace's sync (0696's `own`).
    */
   private async repositoryFollowed(dir: string, as: CopiedAs | undefined): Promise<HubWorkspace | null> {
-    const state = await repositoryState(dir);
+    const state = await repositoryState(dir, this.repositories);
     if (state.kind === 'moved') {
       await followMove(dir);
       const was = this.entries.find((e) => sameFolder(e.dir, state.from) || resolve(e.dir) === resolve(state.from));

@@ -93,6 +93,9 @@ class KuraaPlugin: Plugin {
       injectionTime: .atDocumentEnd, forMainFrameOnly: true))
     // The page's formatting bar on the keyboard's top (0315), not the system's (‹ › Done) between them.
     webview.withoutInputAccessory()
+    // Where the keyboard comes to rest, told to the page (0717): WebKit's visual viewport does not always say it, and the
+    // formatting bar was left partly under the keyboard.
+    observers.append(contentsOf: KeyboardTeller.listen(view: webview))
     // Safari's Web Inspector, on a Mac the phone is connected to: in a build for trying it, not one for the store.
     #if DEBUG
     webview.isInspectable = true
@@ -105,6 +108,7 @@ class KuraaPlugin: Plugin {
     newWindows = windows
     MainActor.assumeIsolated {
       KuraaHost.shared.onSaid = { [weak self] said in self?.heard(said) }
+      KuraaHost.shared.onBack = { [weak self] in self?.lookAtPage() }
       KuraaHost.shared.start()
     }
   }
@@ -125,6 +129,29 @@ class KuraaPlugin: Plugin {
     case .measured(let measured):
       // The host measured (KURAA_BENCH, 0327), in place of the page.
       view.loadHTMLString(Self.said("Measured", measured), baseURL: nil)
+    }
+  }
+
+  /**
+   * Back in front, the host answering (0717): the page looked at, and loaded again where it is gone. iOS ends a web
+   * view's process for memory while the app is away, and Tauri's reload of it, at once, came while the host was paused:
+   * it found nothing, and the window stayed blank on coming back. Not while it is loading (what it loads is the page).
+   */
+  private func lookAtPage() {
+    guard let view, let page, !view.isLoading else { return }
+    // Drawn: something to see or press in the app's root (the tester's blank window had not even the sidebar's button).
+    let drawnScript = "(() => { const r = document.getElementById('root'); return !!r && (r.innerText.trim().length > 0 || !!r.querySelector('button')) })()"
+    view.evaluateJavaScript(drawnScript) { [weak self] drawn, error in
+      guard let self, let view = self.view, self.page == page, !view.isLoading else { return }
+      if error == nil, drawn as? Bool == true {
+        appLog.info("the page is there on coming back")
+        return
+      }
+      let why = error.map { String(describing: $0) } ?? "nothing drawn"
+      // Where it was, if the host's (another person's page, 0479, is at a port of its own), else the app's page.
+      let at = view.url.flatMap { $0.host == page.host ? $0 : nil } ?? page
+      appLog.warning("the page was gone on coming back (\(why, privacy: .public)): loading it again")
+      view.load(URLRequest(url: at))
     }
   }
 
@@ -389,6 +416,32 @@ enum Arrivals {
     }
     let tao = unsafeBitCast(method_getImplementation(method), to: type)
     method_setImplementation(method, imp_implementationWithBlock(make(tao, selector)))
+  }
+}
+
+/**
+ * The keyboard's place told to the page (0717): as it is about to move (where it will come to rest) and once it has (its
+ * row of suggestions shown after it, another keyboard chosen), how much of the web view it covers, by the window event
+ * the page's keyboard.ts hears (`kuraa-keyboard`). Hidden, nothing covered. A keyboard on a Mac's or an iPad's own (a
+ * hardware keyboard) covers only its bar, if that: under what the page counts as a keyboard.
+ */
+enum KeyboardTeller {
+  static func listen(view: WKWebView) -> [NSObjectProtocol] {
+    let centre = NotificationCenter.default
+    let told: (Notification) -> Void = { [weak view] note in
+      MainActor.assumeIsolated {
+        guard let view, view.window != nil else { return }
+        var covered: CGFloat = 0
+        if note.name != UIResponder.keyboardWillHideNotification, let end = note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect {
+          // The keyboard's frame is the screen's; the web view's own, from its window.
+          let frame = view.convert(end, from: nil)
+          covered = max(0, view.bounds.maxY - frame.minY)
+        }
+        view.evaluateJavaScript("window.dispatchEvent(new CustomEvent('kuraa-keyboard', { detail: { covered: \(Int(covered.rounded())) } }))", completionHandler: nil)
+      }
+    }
+    return [UIResponder.keyboardWillChangeFrameNotification, UIResponder.keyboardDidChangeFrameNotification, UIResponder.keyboardWillHideNotification]
+      .map { centre.addObserver(forName: $0, object: nil, queue: .main, using: told) }
   }
 }
 

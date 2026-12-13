@@ -47,6 +47,18 @@ export interface YourServer {
   account?: boolean;
 }
 
+/** One of the hub's workspaces as a server of yours sees it (0718): it holds it, or you may add it, or why not. */
+export interface ServerWorkspace {
+  id: string;
+  name: string;
+  holds: boolean;
+  may: boolean;
+  /** Not open here; not its owner (named where known); or what failed. */
+  why?: 'closed' | 'owner' | 'error';
+  owner?: string;
+  error?: string;
+}
+
 /**
  * Your servers as a browser signed in to a server is told them (0539): the server it is on (as it names itself, and
  * what it counts you as) and whether you paired it, and how many others you did; the rest is sealed for your computers.
@@ -709,6 +721,10 @@ export class HubApi extends HostApi {
     await this.json(`/hub/api/servers/${key}/invitations/${act}`, { method: 'POST', body: JSON.stringify({ email }) });
   }
 
+  /** Each of the hub's workspaces as a server of yours sees it (0718): which it holds, and which you may add it to. */
+  workspacesForServer(key: string): Promise<ServerWorkspace[]> {
+    return this.json<{ workspaces: ServerWorkspace[] }>(`/hub/api/servers/${key}/workspaces`).then((r) => r.workspaces);
+  }
   /** One of the hub's workspaces (its id here) handed to a server of yours, which joins it. */
   async giveToYourServer(key: string, workspace: string): Promise<void> {
     await this.json(`/hub/api/servers/${key}/add/${encodeURIComponent(workspace)}`, { method: 'POST' });

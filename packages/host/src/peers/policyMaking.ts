@@ -42,7 +42,7 @@ export class PolicyMaking {
     if (!ws) throw new Error('This repository is not a workspace shared between devices');
     const policy = op.t === 'genesis' ? null : await this.ctx.policy();
     // Signed by a key dropped here (this computer blocked, 0072), an operation counts for nothing: not made (0138).
-    if (policy?.dropped.has(key.publicKey.toString('hex'))) throw new Error(BLOCKED_HERE);
+    if (policy?.out.keys.has(key.publicKey.toString('hex'))) throw new Error(BLOCKED_HERE);
     const parents = policy?.heads ?? [];
     const e = makeOp(ws.id, op, parents, key);
     await this.ctx.decide('policy', e.id, { op: e.op, parents: e.parents, signer: e.signer, proof: e.proof });
@@ -163,7 +163,7 @@ export class PolicyMaking {
     const me = (await this.ctx.who(records)).personOf.get(signer)?.key ?? null;
     // Not before every device of the owner's own has its statement (0712), this one first, so none of theirs counts for
     // nothing after it, nor is shut out of the settings it would take its statement from; others' are confirmed after.
-    if (!policy.founded || !policy.isOwner(me) || policy.dropped.has(signer) || !(await this.ctx.stated(signer, records))) return false;
+    if (!policy.founded || !policy.isOwner(me) || policy.out.keys.has(signer) || !(await this.ctx.stated(signer, records))) return false;
     // Once: from a genesis, never from a start; and not where one from it is on record already (another device of the
     // owner's made it, or this one did before it was pinned).
     const ops = records.filter((r) => r.kind === 'policy' && r.workspace === ws.id);
@@ -186,7 +186,7 @@ export class PolicyMaking {
     const policy = await this.ctx.policy(records);
     const signer = key.publicKey.toString('hex');
     const me = (await this.ctx.who(records)).personOf.get(signer)?.key ?? null;
-    if (!policy.founded || !policy.isOwner(me) || policy.dropped.has(signer) || policy.rulesVersion >= KNOWN_RULES) return false;
+    if (!policy.founded || !policy.isOwner(me) || policy.out.keys.has(signer) || policy.rulesVersion >= KNOWN_RULES) return false;
     // Rules 17 (0702, the break) only once every device in has its person's statement as a device: none loses its place.
     const to = policy.rulesVersion < DEVICE_RULES && KNOWN_RULES >= DEVICE_RULES && !(await this.ctx.devicesStated(signer, records)) ? DEVICE_RULES - 1 : KNOWN_RULES;
     if (policy.rulesVersion >= to) return false;

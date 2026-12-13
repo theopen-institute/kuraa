@@ -9,11 +9,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 242 not decided and 356 left for later, in 265 records.
+242 not decided and 351 left for later, in 266 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
 - [Reading and research](#reading-and-research): 89
-- [The window](#the-window): 134
+- [The window](#the-window): 136
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 61
@@ -1006,6 +1007,18 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - A section's colour or icon, starting folded for everyone: the file has room for them when they are asked for.
 - Other surfaces drawing headings: a folder's view (corkboard, outline) draws a section as the folder it is, until one of them has a reason to draw headings.
+
+### [0714](0714-a-testers-second-round.md) A tester's second round
+
+*Later* ([Not done here](0714-a-testers-second-round.md#not-done-here)):
+
+- From the same round, each for a change of its own: the phone's formatting bar with the preview (0653's bar is a computer's alone: the phone's waits for the live editor), the keyboard over the bar (the keyboard's…
+
+### [0717](0717-the-phones-bar-keyboard-and-page.md) The phone's bar, its keyboard, and its page on coming back
+
+*Later* ([Later](0717-the-phones-bar-keyboard-and-page.md#later)):
+
+- Tried on a phone: the bar under the keyboard, and the blank page on coming back, as the tester saw them.
 
 ## Rendering, export and publishing
 

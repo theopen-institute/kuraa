@@ -451,7 +451,9 @@ html[data-last-input='pointer'] :focus-visible:not(input:not([type='button'], [t
 
 
 /* The menu. */
-.menu-section { padding: var(--sp-14) 0; border-bottom: 1px solid var(--border); display: grid; gap: var(--sp-8); }
+/* One column no wider than the section (minmax(0, 1fr), not auto): a row that cannot shrink (a field and its button, on a
+   phone's larger type) wraps inside it rather than widening the column past the card's edge. */
+.menu-section { padding: var(--sp-14) 0; border-bottom: 1px solid var(--border); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-8); }
 .menu-section h3 { margin: 0; font-size: var(--fs-12); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; overflow: hidden; text-overflow: ellipsis; }
 .menu-peers { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp-4) var(--sp-14); font-size: var(--fs-13); }
 .menu-peers li { display: flex; align-items: center; gap: var(--sp-4); }
@@ -738,6 +740,11 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 .your-server-workspaces li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-10); }
 .your-server-workspaces li > span:first-child { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .your-server-changes ul { margin: var(--sp-4) 0 0; padding-left: var(--sp-16); }
+.server-workspaces { display: grid; gap: var(--sp-6); }
+.server-workspaces ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); }
+.server-workspaces .check { display: flex; gap: var(--sp-8); align-items: baseline; min-width: 0; }
+.server-workspaces li.off .check { color: var(--muted); }
+.server-workspaces .check .muted { margin-left: var(--sp-4); font-size: var(--fs-13); }
 .your-server-people { display: grid; gap: var(--sp-6); }
 .your-server-people ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); }
 .your-server-people li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-6) var(--sp-10); }
@@ -949,6 +956,10 @@ button.device-tag:disabled { cursor: progress; }
 .rule-new-group input, .rule-new-group select, .rule-group .person-row select { font: 13px var(--font); font-variation-settings: var(--font-axes); color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-6); padding: var(--sp-4) var(--sp-8); }
 .rule-new-group select, .rule-group .person-row select { flex: 0 1 12em; min-width: 0; }
 .rule-new-group input { flex: 1 1 12em; min-width: 0; }
+/* Permissions on a narrow screen (a phone): a row's Change… under what it says, and Set permissions… under its field,
+   where there is no room beside them. */
+.rule-new-group { flex-wrap: wrap; }
+.permissions-list li { flex-wrap: wrap; }
 .access-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-8); font-size: var(--fs-13); }
 .access-bar button { margin-left: 0; }
 .person-recovery { display: grid; gap: var(--sp-6); padding: var(--sp-8) var(--sp-10); border-radius: var(--r-6); background: var(--accent-soft); }
@@ -1046,7 +1057,7 @@ button.device-tag:disabled { cursor: progress; }
 /* Preferences (PreferencesDialog.vue). */
 .modal.preferences { width: min(600px, 94vw); max-height: 90vh; overflow: auto; }
 /* The Settings window's two parts (decision 0060): you, then this computer's host. */
-.settings-part { display: grid; gap: var(--sp-8); padding: var(--sp-12) 0; border-top: 1px solid var(--border); }
+.settings-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-8); padding: var(--sp-12) 0; border-top: 1px solid var(--border); }
 .settings-part > h3 { margin: 0; font-size: var(--fs-12); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
 /* A part that is a group too (fieldset.settings-part.pref-group): the group's spacing, as when .pref-group came after
    .settings-part here (it is feature-ui's now, before this stylesheet: 0426 H1). */

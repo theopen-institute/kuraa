@@ -247,7 +247,7 @@ export class Members {
   async removeServer(key: string, o: { forGood?: boolean } = {}): Promise<void> {
     const { policy, me } = await this.node.policy();
     // One taken out before stays the owner's to block (0121: its key may have gone astray since); not removed again.
-    const was = !policy.isServer(key) && (await this.node.identity.everServers()).has(key) && !policy.dropped.has(key);
+    const was = !policy.isServer(key) && (await this.node.identity.everServers()).has(key) && !policy.out.keys.has(key);
     if (!policy.isServer(key) && !(o.forGood && was)) throw new Error('No such server in this workspace');
     if (!policy.isOwner(me)) throw new NotAllowed('Only the workspace’s owner removes a server');
     const devices = (await this.node.identity.servers()).find((s) => s.key === key)?.devices.map((d) => d.key) ?? [];
@@ -330,7 +330,7 @@ export class Members {
       servers,
       managesServers: policy.founded && policy.isOwner(me),
       formerServers: policy.founded && policy.isOwner(me)
-        ? [...(await id.everServers())].filter((k) => !policy.servers.has(k) && !policy.dropped.has(k)).map((key) => ({ key, name: nameOf(key) }))
+        ? [...(await id.everServers())].filter((k) => !policy.servers.has(k) && !policy.out.keys.has(k)).map((key) => ({ key, name: nameOf(key) }))
         : [],
       removals: (await id.confirmations()).map((r) => ({ op: r.op, kind: r.kind, who: nameOf(r.who), by: r.by ? nameOf(r.by) : null, confirmedBy: r.confirmedBy.map(nameOf) })),
     };

@@ -414,6 +414,10 @@ const serverRoutes: HubRoute[] = [
     const b = await readChecked(c.req, body({ code: z.string({ error: 'The words the server shows' }).max(200, { error: 'The words the server shows' }) }));
     return send(c.res, 201, { server: await servers.pair(b.code) });
   }),
+  route('GET', /^\/hub\/api\/servers\/([0-9a-f]{64})\/workspaces$/, 'owner', async (c) => {
+    if (!serversOr404(c)) return;
+    return send(c.res, 200, { workspaces: await c.hub.workspacesForServer(c.params[0]!) });
+  }),
   route('POST', /^\/hub\/api\/servers\/([0-9a-f]{64})\/add\/([a-z0-9-]+)$/, 'owner', async (c) => {
     if (!serversOr404(c)) return;
     await c.hub.giveToServer(c.params[0]!, c.params[1]!);

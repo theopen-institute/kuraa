@@ -71,6 +71,7 @@ const HUB: [method: string, path: string, gates: Gate | Gate[]][] = [
   ['GET', '/hub/api/servers', 'yours'],
   ['POST', '/hub/api/servers/pair', 'owner'],
   ['POST', `/hub/api/servers/${KEY}/add/notes`, 'owner'],
+  ['GET', `/hub/api/servers/${KEY}/workspaces`, 'owner'],
   ['PATCH', `/hub/api/servers/${KEY}`, 'owner'],
   ['DELETE', `/hub/api/servers/${KEY}`, 'owner'],
   ['GET', `/hub/api/servers/${KEY}/people`, 'owner'],

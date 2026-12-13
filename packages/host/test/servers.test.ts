@@ -168,7 +168,7 @@ describe('servers in the policy (0099)', () => {
     expect(h.now().isServer(s.id)).toBe(true);
     h.add({ t: 'drop', key: s.id }, ada);
     expect(h.now().isServer(s.id)).toBe(false);
-    expect(h.now().dropped.has(s.id)).toBe(true);
+    expect(h.now().out.keys.has(s.id)).toBe(true);
     // Invited again, it does not come back: its key was dropped for good.
     h.join(s, ada);
     expect(h.now().isServer(s.id)).toBe(false);
@@ -184,9 +184,9 @@ describe('servers in the policy (0099)', () => {
     expect(h.now().isServer(s.id)).toBe(true);
     h.add({ t: 'revoke', group: 'workspace', who: s.id }, ada);
     expect(h.now().isServer(s.id)).toBe(false);
-    expect(h.now().dropped.has(s.id)).toBe(false);
+    expect(h.now().out.keys.has(s.id)).toBe(false);
     // Out: its cutoff on record, as anyone's taken out.
-    expect(h.now().cutoffs.has(s.id)).toBe(true);
+    expect(h.now().out.people.has(s.id)).toBe(true);
     // Not by the link it came in by (used), but by a new one, of the owner's.
     h.join(s, ada, { link: first });
     expect(h.now().isServer(s.id)).toBe(false);
@@ -195,7 +195,7 @@ describe('servers in the policy (0099)', () => {
     h.join(s, ada);
     const p = h.now();
     expect(p.isServer(s.id)).toBe(true);
-    expect(p.cutoffs.has(s.id)).toBe(false);
+    expect(p.out.people.has(s.id)).toBe(false);
     expect(p.role(s.id)).toBeNull();
     // The same from the operations in any order.
     expect([...evaluate([...h.entries].reverse(), h.ctx()).servers]).toEqual([s.id]);
@@ -208,9 +208,9 @@ describe('servers in the policy (0099)', () => {
     h.join(s, ada);
     h.add({ t: 'revoke', group: 'workspace', who: s.id }, ada);
     h.add({ t: 'drop', key: s.id }, bo);
-    expect(h.now().dropped.has(s.id)).toBe(false);
+    expect(h.now().out.keys.has(s.id)).toBe(false);
     h.add({ t: 'drop', key: s.id }, ada);
-    expect(h.now().dropped.has(s.id)).toBe(true);
+    expect(h.now().out.keys.has(s.id)).toBe(true);
   });
 
   it('counts a taking out and a drop made at the same time both: out, and for good', () => {
@@ -222,8 +222,8 @@ describe('servers in the policy (0099)', () => {
     h.add({ t: 'drop', key: s.id }, ada, at);
     const p = h.now();
     expect(p.isServer(s.id)).toBe(false);
-    expect(p.dropped.has(s.id)).toBe(true);
-    expect(evaluate([...h.entries].reverse(), h.ctx()).dropped.has(s.id)).toBe(true);
+    expect(p.out.keys.has(s.id)).toBe(true);
+    expect(evaluate([...h.entries].reverse(), h.ctx()).out.keys.has(s.id)).toBe(true);
   });
 
   it('keeps a drop for good, unlike a taking out: no link lets the key back in', () => {
@@ -308,13 +308,13 @@ describe('a server blocking its own key (0112)', () => {
     // Of its own: out, for good.
     h.add({ t: 'drop', key: s.id }, s);
     expect(h.now().isServer(s.id)).toBe(false);
-    expect(h.now().dropped.has(s.id)).toBe(true);
+    expect(h.now().out.keys.has(s.id)).toBe(true);
     h.join(s, ada);
     expect(h.now().isServer(s.id)).toBe(false);
     // A key never a server's: its drop of itself counts for nothing.
     const stranger = server();
     h.add({ t: 'drop', key: stranger.id }, stranger);
-    expect(h.now().dropped.has(stranger.id)).toBe(false);
+    expect(h.now().out.keys.has(stranger.id)).toBe(false);
   });
 });
 

@@ -188,7 +188,7 @@ describe('a server, run from its folder (0099)', () => {
     expect((await a.host.peers!.people()).formerServers).toMatchObject([{ key: s.key }]);
     await a.host.peers!.removeServer(s.key, { forGood: true });
     const { policy } = await a.host.peers!.node.policy();
-    expect(policy.dropped.has(s.key)).toBe(true);
+    expect(policy.out.keys.has(s.key)).toBe(true);
     expect((await a.host.peers!.people()).formerServers).toEqual([]);
     // The server, no longer connected, does not hear it; its copy goes as a removed one's does.
     await s.sweep(Date.now() + 8 * 24 * 3600_000);

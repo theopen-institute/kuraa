@@ -154,7 +154,7 @@ describe('a workspace’s policy', () => {
     const back = joinBy(bo, anyone, false);
     expect(h.now().role(bo.id)).toBeNull();
     expect(h.now().clashes.find((c) => c.lost === back.id)?.refused).toBe('takenOut');
-    expect(h.now().cutoffs.get(bo.id)).toEqual(['c1']);
+    expect(h.now().out.people.get(bo.id)?.commits).toEqual(['c1']);
     // Cy left by herself: any link brings her back.
     joinBy(cy, anyone, false);
     expect(h.now().role(cy.id)).toBe('member');
@@ -462,9 +462,9 @@ describe('a workspace’s policy', () => {
     it('keeps a removal’s cutoff: the commits the person had made that still count', () => {
       const { h } = start();
       h.add({ t: 'revoke', group: 'workspace', who: cy.id, cutoff: ['ab'.repeat(20)] }, ada);
-      expect(h.now().cutoffs.get(cy.id)).toEqual(['ab'.repeat(20)]);
+      expect(h.now().out.people.get(cy.id)?.commits).toEqual(['ab'.repeat(20)]);
       h.add(grant(cy, 'member'), ada);
-      expect(h.now().cutoffs.has(cy.id)).toBe(false);
+      expect(h.now().out.people.has(cy.id)).toBe(false);
     });
   });
 

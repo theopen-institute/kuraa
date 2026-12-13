@@ -770,7 +770,7 @@ describe('a computer blocked in its own workspace (0138)', () => {
     expect(await id.mayStartAfresh(ada.id, adaKey)).toBe(false);
     const p = await id.policy();
     expect(p.isOwner(ada.id)).toBe(true);
-    expect(p.dropped.size).toBe(0);
+    expect(p.out.keys.size).toBe(0);
     expect(p.spaces.get(space)?.audience).toEqual([ada.id]);
     expect([...p.perms.values()]).toEqual([{ read: [ada.id], write: [ada.id], space }]);
     // The old policy let go of: every policy record left counts under the new genesis.

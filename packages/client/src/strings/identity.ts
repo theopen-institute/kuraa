@@ -346,6 +346,20 @@ export const identityStrings = {
     none: 'No servers yet.',
     newWorkspaces: 'New workspaces',
     newWorkspacesAbout: (name: string) => `Tick “Add ${name}” when you make a workspace`,
+    /** Its workspaces, in its own view (0718): ticked to add it to several at once. */
+    workspacesHeading: 'Workspaces',
+    workspacesAbout: (name: string) => `Tick the workspaces to add ${name} to. It holds a copy of each, and reads everything in it.`,
+    workspacesLoading: 'Looking at your workspaces…',
+    workspacesNone: 'No workspaces on this device.',
+    workspaceHolds: 'Holds it',
+    workspaceAdded: 'Added: it joins once it is reached',
+    workspaceClosed: 'Not open on this device',
+    workspaceNotOwner: (owner?: string) => (owner ? `Only its owner, ${owner}, can add a server` : 'Only its owner can add a server'),
+    workspacesTakeOut: 'To take it out of a workspace: Workspace settings › People.',
+    addTicked: (n: number) => (n === 0 ? 'Add to the ticked workspaces' : n === 1 ? 'Add to 1 workspace' : `Add to ${n} workspaces`),
+    addingTo: (workspace: string) => `Adding to ${workspace}…`,
+    addedTo: (name: string, n: number) => `${name} added to ${n === 1 ? '1 workspace' : `${n} workspaces`}.`,
+    notAddedTo: (workspace: string, why: string) => `Not added to ${workspace}: ${why}`,
     remove: 'Remove…',
     /** Under Remove… in its own view (0647). */
     removeAbout: 'Your devices stop handing it workspaces. Those it holds stay on it until you take it out of each under Workspace settings › People.',
@@ -363,6 +377,10 @@ export const identityStrings = {
     /** Your role on a server (0451), beside its name; none (it said so, or it was paired before 0456): pair it again. */
     role: (role: 'owner' | 'admin' | null) => (role === 'owner' ? 'owner' : role === 'admin' ? 'admin' : 'not paired'),
     noRoleAbout: 'This server no longer counts you as its owner or an admin: pair it again to hand it workspaces.',
+    /** Beside your role (its tooltip): what it lets you do there. */
+    roleAbout: (role: 'owner' | 'admin') => (role === 'owner'
+      ? 'You hand it workspaces, change its settings, and say who is an admin.'
+      : 'You hand it workspaces, and see its settings and accounts. Its owner changes them.'),
     /** The server keeping your identity, where it keeps the workspaces you own too (0697): in place of a role. */
     account: 'keeps your identity',
     accountAbout: 'This server keeps your identity, and the workspaces you own: your devices hand it each one, once.',
@@ -379,8 +397,11 @@ export const identityStrings = {
     ownerAndAdmins: 'Owner and admins',
     /** And its settings and how it stands (0638), beneath. */
     settingsHeading: 'Settings',
-    peopleAbout: 'Only the owner changes who is an admin.',
+    /** What each role may do (0451, 0638, 0642), said as the tester took an admin to have no more than anyone. */
+    peopleAbout: 'Admins hand it workspaces from any device of theirs, and see its settings, the workspaces it holds and its accounts. Only the owner changes its settings and who is an admin. Anyone else uses it only through a workspace it holds, or an account on it.',
     peopleLoading: 'Asking the server…',
+    /** Its owner and admins, or its settings, not shown as it was not reached: its dot says so, with Check again. */
+    shownOnceReached: 'Shown once the server is reached.',
     owner: 'Owner',
     admin: 'Admin',
     noOwner: 'No owner.',

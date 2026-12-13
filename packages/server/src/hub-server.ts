@@ -204,7 +204,7 @@ export class ServerPart implements ServerRole {
         const key = await peers.node.signingKeyNow();
         const { policy } = await peers.node.policy();
         const mine = key.publicKey.toString('hex');
-        if (!policy.dropped.has(mine)) await peers.node.identity.dropKey(mine, await peers.node.branchTips(), key);
+        if (!policy.out.keys.has(mine)) await peers.node.identity.dropKey(mine, await peers.node.branchTips(), key);
         await peers.node.membersChanged();
         const status = await peers.status();
         out.push({ id: e.id, name: e.name, dropped: true, heardBy: status.devices.filter((d) => d.online && !d.server).length });
@@ -312,11 +312,11 @@ export class ServerPart implements ServerRole {
     if (!policy.founded) return null;
     // By its own key: out, the policy no longer says it is the server's (node.policy's `me`).
     const me = (await peers.node.signingKeyNow()).publicKey.toString('hex');
-    if (policy.dropped.has(me)) {
+    if (policy.out.keys.has(me)) {
       const own = (await peers.node.identity.records()).some((r) => r.kind === 'policy' && r.op?.t === 'drop' && r.op.key === me && r.signer === me);
       return own ? 'retired' : 'blocked';
     }
-    return !policy.isServer(me) && policy.cutoffs.has(me) ? 'removed' : null;
+    return !policy.isServer(me) && policy.out.people.has(me) ? 'removed' : null;
   }
 
   /**

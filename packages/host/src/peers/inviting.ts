@@ -163,7 +163,7 @@ export class Inviting {
     // Unlinked in the policy (revoked by an admin, wherever): it lets no one in.
     if (policy.unlinked.has(l.id)) return l.once ? 'the link was used, or revoked' : 'the link was revoked';
     // Made on a computer removed since (0702, H7, M12): its links close with it.
-    if (policy.dropped.has(g.granter) || policy.dropped.has(l.issuer.key)) return 'the computer the link was made on was removed';
+    if (policy.out.keys.has(g.granter) || policy.out.keys.has(l.issuer.key)) return 'the computer the link was made on was removed';
     const who = (await this.ctx.who(await this.ctx.records())).personOf.get(g.granter)?.key ?? null;
     if (!policy.isAdmin(who, g.group)) return 'the person who made the link may no longer invite people';
     // A link for a server (0099): the owner's, for one.
@@ -248,7 +248,7 @@ export class Inviting {
     const records = await this.ctx.records();
     const signer = key.publicKey.toString('hex');
     // This computer blocked here (0072): its unlink would count for nothing, and be made again at each turn (0138).
-    if (policy.dropped.has(signer)) return;
+    if (policy.out.keys.has(signer)) return;
     const me = (await this.ctx.who(records)).personOf.get(signer)?.key ?? null;
     // Its group: as this device made it, or as the joins by it say; else the workspace.
     const mine = (await this.links()).find((l) => l.id === id);

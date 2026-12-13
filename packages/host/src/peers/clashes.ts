@@ -71,7 +71,7 @@ function refusedWhy(r: Refusal | undefined, op: PolicyOp, lostBy: string | null,
   const about = op.t === 'grant' || op.t === 'revoke' || op.t === 'owner' ? (op.who === me ? 'you' : 'they') : null;
   const group = (op.t === 'grant' || op.t === 'revoke' || op.t === 'unlink') && op.group !== WORKSPACE ? op.group : null;
   switch (r) {
-    case 'droppedKey': return 'the computer it was made on had been removed';
+    case 'droppedKey': return op.t === 'join' ? 'the computer the invite link was made on had been removed' : 'the computer it was made on had been removed';
     case 'notIn': return `${maker} ${was(maker)} not in the workspace by then`;
     case 'notAdmin': return `${maker} ${was(maker)} not an admin${group ? ` of ${group}` : ''} by then`;
     case 'ownersOnly':
@@ -92,6 +92,8 @@ function refusedWhy(r: Refusal | undefined, op: PolicyOp, lostBy: string | null,
     case 'notLetIn': return 'no one in the workspace had let them in by the link';
     case 'badLink': return 'the invite link was not a valid one';
     case 'linkMaker': return op.t === 'join' && op.role === 'admin' ? 'only the owner’s invite links make admins' : 'whoever made the invite link was not an admin by then';
+    case 'takenOut': return 'they had been taken out, and come back by an invite link for them alone, or by an admin’s adding them';
+    case 'groupLink': return 'a group’s invite link lets in to the group only someone already in the workspace';
     case 'alreadyDone': return op.t === 'drop' ? 'that computer had already been removed' : 'it had already been done';
     case 'notTheirs': return `it was not ${maker === 'you' ? 'yours' : 'theirs'} to change`;
     default: return `${maker} could not make it at that point, after the changes before it`;

@@ -120,6 +120,70 @@ describe('a workspace’s policy', () => {
     expect(h.now().role(dee.id)).toBe('member');
   });
 
+  it('lets no one in by a link whose maker’s computer was removed before (0702, M12)', () => {
+    const h = history();
+    const g = h.add({ t: 'genesis', admins: [ada.id], legacy: false }, ada);
+    h.add(grant(bo, 'admin'), ada);
+    const link = '0123456789abcdef';
+    const joinBy = (who: { key: Key }) => {
+      h.add({ t: 'admit', link, key: who.key.publicKey.toString('hex') }, ada);
+      return h.add({ t: 'join', group: 'workspace', role: 'member', link, once: false, granter: bo.key.publicKey.toString('hex'), grant: sign(bo, g.id, link, 'workspace', 'member', false), expires: 0, issuer: ISSUER }, who);
+    };
+    joinBy(cy);
+    expect(h.now().role(cy.id)).toBe('member');
+    // Bo's computer removed, Bo still an admin: the link it made lets no one in now.
+    h.add({ t: 'drop', key: bo.key.publicKey.toString('hex') }, ada);
+    expect(h.now().role(bo.id)).toBe('admin');
+    const late = joinBy(dee);
+    expect(h.now().role(dee.id)).toBeNull();
+    expect(h.now().clashes.find((c) => c.lost === late.id)?.refused).toBe('droppedKey');
+  });
+
+  it('keeps someone taken out out of links for anyone, their cutoff kept; one who left comes back by any (0702, M13)', () => {
+    const h = history();
+    const g = h.add({ t: 'genesis', admins: [ada.id], legacy: false }, ada);
+    const joinBy = (who: { key: Key }, link: string, once: boolean) => {
+      h.add({ t: 'admit', link, key: who.key.publicKey.toString('hex') }, ada);
+      return h.add({ t: 'join', group: 'workspace', role: 'member', link, once, granter: ada.key.publicKey.toString('hex'), grant: sign(ada, g.id, link, 'workspace', 'member', once), expires: 0, issuer: ISSUER }, who);
+    };
+    const anyone = '0123456789abcdef';
+    joinBy(bo, anyone, false);
+    joinBy(cy, anyone, false);
+    h.add({ t: 'revoke', group: 'workspace', who: bo.id, cutoff: ['c1'] }, ada);
+    h.add({ t: 'revoke', group: 'workspace', who: cy.id }, cy);
+    const back = joinBy(bo, anyone, false);
+    expect(h.now().role(bo.id)).toBeNull();
+    expect(h.now().clashes.find((c) => c.lost === back.id)?.refused).toBe('takenOut');
+    expect(h.now().cutoffs.get(bo.id)).toEqual(['c1']);
+    // Cy left by herself: any link brings her back.
+    joinBy(cy, anyone, false);
+    expect(h.now().role(cy.id)).toBe('member');
+    // A link for Bo alone does, as an admin's adding him would.
+    joinBy(bo, '1123456789abcdef', true);
+    expect(h.now().role(bo.id)).toBe('member');
+  });
+
+  it('lets a group admin’s link put in the group only someone in the workspace; a workspace admin’s, anyone (0702, M14)', () => {
+    const h = history();
+    const g = h.add({ t: 'genesis', admins: [ada.id], legacy: false }, ada);
+    h.add(grant(bo, 'member'), ada);
+    h.add(grant(cy, 'member'), ada);
+    h.add(grant(bo, 'admin', 'editors'), ada);
+    const joinBy = (who: { key: Key }, by: { key: Key }, link: string) => {
+      h.add({ t: 'admit', link, key: who.key.publicKey.toString('hex') }, ada);
+      return h.add({ t: 'join', group: 'editors', role: 'member', link, once: false, granter: by.key.publicKey.toString('hex'), grant: sign(by, g.id, link, 'editors', 'member', false), expires: 0, issuer: ISSUER }, who);
+    };
+    const bos = '0123456789abcdef';
+    joinBy(cy, bo, bos);
+    expect(h.now().role(cy.id, 'editors')).toBe('member');
+    const outsider = joinBy(dee, bo, bos);
+    expect(h.now().role(dee.id)).toBeNull();
+    expect(h.now().clashes.find((c) => c.lost === outsider.id)?.refused).toBe('groupLink');
+    joinBy(dee, ada, '1123456789abcdef');
+    expect(h.now().role(dee.id)).toBe('member');
+    expect(h.now().role(dee.id, 'editors')).toBe('member');
+  });
+
   it('is the same from its operations in any order, and counts only those from the genesis it is pinned to', () => {
     const h = history();
     h.add({ t: 'genesis', admins: [ada.id], legacy: false }, ada);

@@ -670,9 +670,14 @@ export class Identity {
     return out;
   }
 
-  /** Signing keys an identity vouched for here whose vouches no longer count (dropped when it was recovered): to revoke, with a cutoff. */
+  /**
+   * Signing keys an identity vouched for here whose vouches no longer count (dropped when it was recovered): to revoke,
+   * with a cutoff. None while it is in dispute (0702, M5): there no vouch counts, and every key would be revoked, for
+   * good, over what its person settles by recovering or going on as a new identity.
+   */
   async droppedKeys(person: string): Promise<string[]> {
     const list = await this.records();
+    if (this.identities(list).get(person)?.disputed) return [];
     const counting = (await this.who(list)).personOf;
     const revoked = new Set(list.filter((r) => r.kind === 'revoke-key' && r.person === person).map((r) => r.subject));
     return [...new Set(list.filter((r) => r.kind === 'vouch' && r.person === person && !counting.has(r.subject) && !revoked.has(r.subject)).map((r) => r.subject))];

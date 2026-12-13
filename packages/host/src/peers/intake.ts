@@ -18,7 +18,7 @@ import { SECRET_KINDS } from './workspaceSecret.js';
 export const POLICY_KINDS = new Set<RecordKind>(['policy', 'key-event', 'vouch', 'revoke-key', 'held', 'witness']);
 
 /**
- * The most records of who people are a workspace keeps (as 0136 for its operations, OPERATIONS_MOST): their
+ * The most records of who people are a workspace keeps (as 0136 for its operations, OPERATIONS_KEPT_MOST): their
  * identities' events, vouches, the key each device signs with, servers' marks, devices' witnesses (0473, M2). Each is taken from whichever device
  * passes it on, before anything shows its maker to be in (records.ts, selfProven), and a device let in can make any
  * number. Past this, none of those last offered is kept, and the device says so. Far more than people make: a
@@ -76,7 +76,7 @@ export class RecordIntake {
   /** What this device knows, to judge a record by. */
   private async standing(): Promise<Standing> {
     const ws = await this.ctx.workspace();
-    const { out, back } = await this.ctx.devices();
+    const { out, back, left } = await this.ctx.devices();
     return {
       workspace: ws?.id ?? '',
       self: (await this.ctx.deviceKey()).publicKey.toString('hex'),
@@ -84,6 +84,7 @@ export class RecordIntake {
       removed: new Set(out),
       // A device that may come back (0433): what it says of its new key and its person's vouch is taken (judge).
       back,
+      left,
       ...(await this.ctx.managers()),
       // Records dated ahead of this device's clock wait (FUTURE_MS).
       now: this.ctx.clock(),

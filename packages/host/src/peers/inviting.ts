@@ -160,6 +160,8 @@ export class Inviting {
       : admittedGrantMessage(l.workspace.id, g.genesis, l.id, g.group, g.role, l.once, l.expires, l.issuer.key))) return 'the link is not signed by the person it names';
     // Unlinked in the policy (revoked by an admin, wherever): it lets no one in.
     if (policy.unlinked.has(l.id)) return l.once ? 'the link was used, or revoked' : 'the link was revoked';
+    // Made on a computer removed since (0702, H7, M12): its links close with it.
+    if (policy.dropped.has(g.granter) || policy.dropped.has(l.issuer.key)) return 'the computer the link was made on was removed';
     const who = (await this.ctx.who(await this.ctx.records())).personOf.get(g.granter)?.key ?? null;
     if (!policy.isAdmin(who, g.group)) return 'the person who made the link may no longer invite people';
     // A link for a server (0099): the owner's, for one.

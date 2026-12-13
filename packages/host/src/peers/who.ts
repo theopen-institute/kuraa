@@ -168,6 +168,8 @@ export interface DevicesInOut {
    * (Identity.proven), so the others do not turn it away before it can show one.
    */
   back: Set<string>;
+  /** Of those out, the devices of people who left the workspace by themselves (0702, M15): where it went on, they say. */
+  left?: Set<string>;
 }
 
 /** Which devices are in, and which out, by who is who (`w`) and the policy (Identity.devices); `removedBefore`: out (0072). */
@@ -175,6 +177,7 @@ export function devicesFrom(w: Who, policy: Policy, removedBefore: Set<string>):
   const inside = new Map<string, { person: string; name: string }>();
   const out = new Set(removedBefore);
   const back = new Set<string>();
+  const left = new Set<string>();
   for (const [device, key] of w.signsWith) {
     if (out.has(device)) continue;
     if (w.cut.has(key) || policy.dropped.has(key)) {
@@ -192,9 +195,12 @@ export function devicesFrom(w: Who, policy: Policy, removedBefore: Set<string>):
       continue;
     }
     if (!policy.founded || policy.role(p.key)) inside.set(device, { person: p.key, name: w.names.get(device) ?? '' });
-    else if (policy.cutoffs.has(p.key)) out.add(device);
+    else if (policy.cutoffs.has(p.key)) {
+      out.add(device);
+      if (!policy.takenOut.has(p.key)) left.add(device);
+    }
   }
-  return { in: inside, out, back };
+  return { in: inside, out, back, left };
 }
 
 /**

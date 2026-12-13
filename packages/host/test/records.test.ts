@@ -59,6 +59,12 @@ describe('signed records', () => {
     expect(judge(signs, standing({ members: new Set() }))).toBe('take');
   });
 
+  it('saying where the workspace went on are taken from someone who left by themselves, not from one taken out (0702, M15)', () => {
+    const founded = signRecord({ kind: 'founded', workspace: WS, subject: 'ee'.repeat(32), person: hex(cy), signer: hex(bo), places: [], proof: '00'.repeat(64) }, bo);
+    expect(judge(founded, standing({ removed: new Set([hex(bo)]) }))).toBe('refuse');
+    expect(judge(founded, standing({ removed: new Set([hex(bo)]), left: new Set([hex(bo)]) }))).toBe('take');
+  });
+
   it('that removed a device before (0072: none made now) are taken only from an admin’s device, or one of the same person’s (0066, 0068)', () => {
     const remove = signRecord({ kind: 'remove', workspace: WS, subject: hex(cy) }, bo);
     const secret = signRecord({ kind: 'secret', workspace: WS, subject: 'ee'.repeat(32) }, bo);
@@ -444,6 +450,8 @@ describe('two moves at one place (0473, H1)', () => {
     const theirs = await move(ada.events, edSigner(ada.key), edSigner(crypto.keyPair()), [hex(laptop), hex(phone)], hers.at + 1);
     await id.takeRecords([hers, theirs].map((e) => signRecord({ kind: 'key-event', workspace: ws.id, subject: ada.id, event: e }, bo)));
     expect((await id.identityState(ada.id))?.disputed).toBe(true);
+    // In dispute no vouch counts, and none is to be revoked for it (0702, M5): her devices stay hers to settle.
+    expect(await id.droppedKeys(ada.id)).toEqual([]);
     // Her recovery, made after her own move: the identity hers again, by the recovery key no thief of the key had.
     const back = rotate([...ada.events, hers], ada.recovery, crypto.keyPair(), [hex(laptop), hex(phone)]);
     await id.takeRecords([signRecord({ kind: 'key-event', workspace: ws.id, subject: ada.id, event: back }, bo)]);

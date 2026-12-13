@@ -1,4 +1,4 @@
-// A history of permissions far larger than people make (0136): worked out without the memory it
+// A history of permissions far larger than people make (0136; 0702, H6): each one's share judged, worked out without the memory it
 // took, and past a limit not worked out at all, nor kept, where it would have held or stopped the
 // program on every device it reached. Judged in one order (0616), each by all before it: in one pass,
 // however the operations were made, side by side or one after another.
@@ -12,7 +12,7 @@ import { Identity } from '../src/peers/identity.js';
 import { signRecord } from '../src/peers/records.js';
 import { identityId, incept } from '../src/peers/kel.js';
 import { makeOp, type PolicyEntry } from '../src/peers/policyOps.js';
-import { OPERATIONS_MOST, PolicyTooLarge } from '../src/peers/judging.js';
+import { OPERATIONS_KEPT_MOST, PolicyTooLarge, SHARE_MOST } from '../src/peers/judging.js';
 import { evaluate } from './policyOf.js';
 import { repositoryAt } from '../src/repositoryAt.js';
 
@@ -42,7 +42,8 @@ describe('a policy of very many operations', () => {
   const ctx = { workspace: WS, pin: genesis.id, personOf };
 
   it('is worked out by going along them once, whatever their number, made one after another or side by side', () => {
-    const entries = [genesis, grant, ...many(WS, 4000, grant.id, bo.key, 'line')];
+    // Made by the owner, whose operations are all judged (0702, H6).
+    const entries = [genesis, grant, ...many(WS, 4000, grant.id, ada.key, 'line')];
     const before = process.memoryUsage().heapUsed;
     const policy = evaluate(entries, ctx);
     expect(policy.judged).toHaveLength(4001);
@@ -54,7 +55,17 @@ describe('a policy of very many operations', () => {
   });
 
   it('more than any workspace has is not worked out: it says so', () => {
-    expect(() => evaluate([genesis, grant, ...many(WS, OPERATIONS_MOST, grant.id, bo.key, 'line')], ctx)).toThrow(PolicyTooLarge);
+    expect(() => evaluate([genesis, grant, ...many(WS, OPERATIONS_KEPT_MOST, grant.id, bo.key, 'line')], ctx)).toThrow(PolicyTooLarge);
+  });
+
+  it('judges no more than one person’s share of theirs, and still the owner’s after them, so whoever floods it can be removed (0702, H6)', () => {
+    const flood = many(WS, SHARE_MOST + 500, grant.id, bo.key, 'line');
+    const removed = makeOp(WS, { t: 'revoke', group: 'workspace', who: bo.id }, [flood.at(-1)!.id], ada.key);
+    const policy = evaluate([genesis, grant, ...flood, removed], ctx);
+    // Bo's first share judged, the rest passed over; the owner's removal after them all, judged and applied.
+    expect(policy.judged).toHaveLength(1 + SHARE_MOST + 1);
+    expect(policy.judged).toContain(removed.id);
+    expect(policy.role(bo.id)).toBeNull();
   });
 });
 
@@ -85,7 +96,7 @@ describe('records that would make a policy too large to work out', () => {
     const record = (e: PolicyEntry) => signRecord({ kind: 'policy', workspace: ws.id, subject: e.id, op: e.op, parents: e.parents, signer: e.signer, proof: e.proof }, device);
 
     // Someone in the workspace makes more operations than any workspace has, and a device passes them on.
-    const flood = many(ws.id, OPERATIONS_MOST + 1, head, myKey, 'sides').map(record);
+    const flood = many(ws.id, OPERATIONS_KEPT_MOST + 1, head, myKey, 'sides').map(record);
     expect(await id.takeRecords(flood)).toEqual([]);
     expect(id.tooLarge).toMatch(/too large to work out/);
     expect((await id.records()).length).toBe(kept);

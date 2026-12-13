@@ -121,7 +121,7 @@ export interface Clash {
 
 /**
  * Why an operation was refused where it fell in the one order (0504), for the app to say:
- * - droppedKey: the computer it was signed on had been removed;
+ * - droppedKey: the computer it was signed on had been removed, or, for a join, the one its link was made on (0702, M12);
  * - notIn / notAdmin: its maker was not in the workspace, or not an admin (of the group), by then;
  * - ownersOnly: only the owner makes it (admins made and unmade, the owner's role handed on, the rules, a server out);
  * - wasAdmin: it is about someone who has been an admin, whom only the owner (or they themselves) changes;
@@ -131,12 +131,14 @@ export interface Clash {
  * - aServer: a server is in no group;
  * - unlinked / linkUsed / notLetIn / badLink / linkMaker: a join by a link revoked, for one person and used already,
  *   by which no device in the workspace let them in, not signed as it should be, or whose maker could not give it;
+ * - takenOut: a join by a link for anyone, by someone taken out by another and not put back since (0702, M13);
+ * - groupLink: a join by a group admin's link, for a group, by someone not in the workspace (0702, M14);
  * - alreadyDone: a computer removed, or a file unpublished, already;
  * - notTheirs: a space or a publication not its maker's to change;
  * - other: none of these (a malformed operation, say).
  */
 export type Refusal = 'droppedKey' | 'notIn' | 'notAdmin' | 'ownersOnly' | 'wasAdmin' | 'theOwner' | 'alreadyOut' | 'notMember' | 'aServer'
-  | 'unlinked' | 'linkUsed' | 'notLetIn' | 'badLink' | 'linkMaker' | 'alreadyDone' | 'notTheirs' | 'other';
+  | 'unlinked' | 'linkUsed' | 'notLetIn' | 'badLink' | 'linkMaker' | 'takenOut' | 'groupLink' | 'alreadyDone' | 'notTheirs' | 'other';
 
 export const WORKSPACE = 'workspace';
 const sha256 = (s: string) => hashing('sha256').update(s).digest('hex');
@@ -223,6 +225,8 @@ export interface PolicyParts {
   clashes?: Clash[];
   /** People out of the workspace, and the commits they had made that still count (their removals' cutoffs, gate.ts). */
   cutoffs?: Map<string, string[]>;
+  /** Of those, the people taken out by someone else, not put back since (0702, M13); the rest left by themselves. */
+  takenOut?: Set<string>;
   /** Spaces (step 5): ID → who may read it, and who made it. */
   spaces?: Map<string, { audience: string[]; by: string }>;
   /** The workspace's owner (0070); null where there is no policy. */
@@ -256,6 +260,7 @@ export class Policy {
   readonly perms: Map<string, Perm>;
   readonly clashes: Clash[];
   readonly cutoffs: Map<string, string[]>;
+  readonly takenOut: Set<string>;
   readonly spaces: Map<string, { audience: string[]; by: string }>;
   readonly owner: string | null;
   readonly dropped: Map<string, string[]>;
@@ -279,6 +284,7 @@ export class Policy {
     this.perms = p.perms ?? new Map();
     this.clashes = p.clashes ?? [];
     this.cutoffs = p.cutoffs ?? new Map();
+    this.takenOut = p.takenOut ?? new Set();
     this.spaces = p.spaces ?? new Map();
     this.owner = p.owner ?? null;
     this.dropped = p.dropped ?? new Map();

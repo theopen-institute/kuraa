@@ -69,6 +69,11 @@ async function settleAgain() {
   if (await askConfirm(S.devices.settleAgainAsk, S.devices.settleAgainButton)) await act(() => props.api.settleAgain());
 }
 
+/** What People proposes (0702, H5): yours to do, asked first. */
+async function acceptProposals(p: { spaces: number; places: number }) {
+  if (await askConfirm(S.people.proposedAsk(p.spaces, p.places), S.people.proposedButton)) await act(() => props.api.acceptProposals());
+}
+
 /** Where there is no policy yet, this computer is renamed from the list of computers (else from your own view). */
 async function rename(current: string) {
   const name = (await askText(S.devices.renameAsk, current, S.common.rename))?.trim();
@@ -121,6 +126,11 @@ const noContact = (i: Info) =>
 
     <!-- Founded again elsewhere (0689): its owner lost their identity, so someone took their place in a new beginning. -->
     <p v-if="info.people?.foundedAgain" class="menu-facts warn" role="status" data-testid="founded-elsewhere">{{ S.people.foundedElsewhere(info.people.foundedAgain.by.name, info.people.foundedAgain.owner.name) }}</p>
+    <!-- Yours to decide (0702, H5): spaces to carry over to a new identity, places to give back. -->
+    <template v-if="info.people?.proposed">
+      <p class="menu-facts" role="status" data-testid="proposed">{{ S.people.proposed(info.people.proposed.spaces, info.people.proposed.places) }}</p>
+      <div class="menu-actions"><button type="button" :disabled="busy" data-testid="accept-proposed" @click="acceptProposals(info.people.proposed)">{{ S.people.proposedButton }}</button></div>
+    </template>
     <!-- The people (0111): by role; a line opens their own view, where anything is changed. -->
     <ul v-if="info.people?.founded" class="member-list" data-testid="people">
       <li v-for="m in people(info)" :key="m.id"><MemberRow :info="info" :m="m" @open="(w) => emit('open', w)" /></li>

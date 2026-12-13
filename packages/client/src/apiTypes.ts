@@ -268,6 +268,8 @@ export interface PeopleInfo {
   assignsAdmins?: boolean;
   /** Founded again (0689) by someone who has left, in the place of its owner who lost their identity: ask them for a link. */
   foundedAgain?: { by: { id: string; name: string | null }; owner: { id: string; name: string | null } };
+  /** Yours to decide (0702, H5): spaces to carry over to someone's new identity (0689), places to give back (0688). */
+  proposed?: { spaces: number; places: number };
   /** Signed in on a server (0174): its key changes nothing about the workspace; that is done in the Kuraa app. */
   held?: boolean;
   /**

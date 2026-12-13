@@ -556,7 +556,8 @@ identity goes. A key signs as a person only through the holder's statement namin
 browser is a session on a server the person made one of their devices. Each workspace has an owner, admins and
 members; who is in, and who may read and change what, is a signed policy, put in order by an Autobase and settled by
 the servers or the owner's devices. The owner and the servers read everything. What is true now:
-[The policy](../wiki/Policy.md) and [Working together](../wiki/Working-together.md). Start with
+[The policy](../wiki/Policy.md), [Working together](../wiki/Working-together.md) and
+[Keys and codes](../wiki/Keys-and-codes.md). Start with
 [0066](0066-permissions-without-a-centre.md), [0070](0070-an-owner.md), [0504](0504-the-policy-settled.md),
 [0702](0702-one-holder-and-devices.md), [0643](0643-passkeys-not-passwords.md) and
 [0686](0686-a-new-identity-takes-a-lost-ones-place.md).

@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-246 not decided and 364 left for later, in 276 records.
+246 not decided and 365 left for later, in 277 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -16,7 +16,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [The window](#the-window): 136
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
-- [Sync, history and backups](#sync-history-and-backups): 66
+- [Sync, history and backups](#sync-history-and-backups): 67
 - [Identity, keys and permissions](#identity-keys-and-permissions): 40
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 42
 - [Components and the core](#components-and-the-core): 67
@@ -1348,6 +1348,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Later* ([Later](0735-not-begun-again-where-the-base-counts-this-device-out.md#later)):
 
 - The bases begun by the loop stay on record (as 0731's).
+
+### [0739](0739-libgit2-on-a-few-workers.md) libgit2 on a few workers, each folder on one
+
+*Later* ([Later](0739-libgit2-on-a-few-workers.md#later)):
+
+- What remains of a workspace's opening is mostly starting to sync (1.0–1.6 s), little of it git.
 
 ## Identity, keys and permissions
 

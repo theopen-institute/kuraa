@@ -4,6 +4,10 @@ area: sync
 ---
 # 0266 · libgit2 on threads of its own
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0739](0739-libgit2-on-a-few-workers.md).
+<!-- /made -->
+
 [0260](0260-a-host-with-libgit2-alone.md) left this before libgit2 is the default: es-git's calls are synchronous, so
 each holds the thread it is made on, the host's, which also relays live editing and answers the page. The git program
 never did: its work is in processes of its own. Measured on a writing workspace of 3,000 files and 2,000 commits (an M2

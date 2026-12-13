@@ -1,7 +1,7 @@
 // libgit2 on threads of its own (0266): the host's side. A repository whose every call goes to a worker
 // (libgitWorker.ts), where libgit2 holds that thread, not the host's (which relays live editing, and answers the page):
 // a few workers for every call, each repository on one of them always (its calls in order, and what it makes there with
-// it), so that one workspace's slow call (a listing of a large folder) never holds up another's (0738: on the iPhone,
+// it), so that one workspace's slow call (a listing of a large folder) never holds up another's (0739: on the iPhone,
 // five workspaces opening on one worker waited a second each); and one more for the few long ones (a pack made or taken
 // in, housekeeping, a zip), so they never hold up the rest. A call costs some 15–25 µs more than made in place; the
 // host's thread is never held.

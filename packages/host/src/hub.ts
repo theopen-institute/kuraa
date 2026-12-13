@@ -90,7 +90,7 @@ import { programsHere } from './programs.js';
 import { forServerDevice, YouKeeper, type YouKeeperOptions } from './youStore.js';
 import { YourWorkspaces, type Offered, type YoursNow } from './yourWorkspaces.js';
 import { YourServers, type ServerShown } from './yourServers.js';
-import { identityUnderApp, kuraaHome, personAt, personFile, personHere, type PersonAt } from './peers/person.js';
+import { identityUnderApp, kuraaHome, PersonKeys, personFile, personHere } from './peers/person.js';
 import { backupSignIn, takeShared } from './shared-credentials.js';
 import { backupMakers, backupOffers, makeBackup, type BackupMade, type BackupOffer } from './backupMaking.js';
 import { SettingsKeys } from './settingsKeys.js';
@@ -542,7 +542,7 @@ export class Hub {
   private readonly personDir: string | null;
   /** Whose hub this is (HubOptions.personFile), and their keys (person.ts), never a default's (0479). */
   readonly personFile: string;
-  private readonly keys: PersonAt;
+  private readonly keys: PersonKeys;
   /** Adding and removing, one at a time. */
   private readonly serial = serialQueue();
   /** Joins under way, by the id the app gave to ask how each is going. */
@@ -568,7 +568,7 @@ export class Hub {
     this.registry = o.registry ?? join(this.rootDir, '.kuraa-workspaces.json');
     this.personFile = o.personFile ?? personFile();
     this.repositories = o.repositories ?? defaultRepositories(this.personFile);
-    this.keys = personAt(this.personFile);
+    this.keys = new PersonKeys(this.personFile);
     // One of the device's own people (0402, 0479): their identity's key and credentials named by their folder in the key store.
     if (o.people) personHere(this.personFile, keyStorePrefix(o.people.folder), (m) => this.log(m));
     this.personDir = o.people ? dirname(this.personFile) : null;

@@ -7,7 +7,7 @@ import { HttpError } from './errors.js';
 import { WORDS_SHOWN_HERE } from './http.js';
 import { credentialsIn, forgetCredentials } from './credentials.js';
 import { isPairCode } from './peers/words.js';
-import { holdsIdentity, keysTogether, LINE_RETIRED, readRecoveryLine, type KeysKnown, type PersonAt } from './peers/person.js';
+import { holdsIdentity, keysTogether, LINE_RETIRED, readRecoveryLine, type KeysKnown, type PersonKeys } from './peers/person.js';
 import { readVouched } from './peers/approvals.js';
 import { boxKeys } from './boxKey.js';
 import { revokedFile, revokedKeys } from './peers/revoked.js';
@@ -31,7 +31,7 @@ export interface HubPersonPort {
   readonly o: HubOptions;
   /** Whose hub this is (HubOptions.personFile), and their keys (person.ts). */
   readonly personFile: string;
-  readonly keys: PersonAt;
+  readonly keys: PersonKeys;
   /** The workspaces' hosts open now, by id. */
   readonly hosts: ReadonlyMap<string, KeptHost>;
   /** Your settings' keeper (0205), your settings key (0454) and your servers (0442), where the hub keeps them. */

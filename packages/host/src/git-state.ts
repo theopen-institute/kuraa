@@ -1,7 +1,7 @@
 // Where git is in a workspace's working tree, read from git's own files (cheap enough before every write): the branch
 // checked out, an operation under way outside the app, and what the workspace requires of a Kuraa (0208).
 import { existsSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { formatPause, readFormat } from './workspaceFormat.js';
 
@@ -14,7 +14,15 @@ export interface GitState {
   operation: string | null;
   /** Why the workspace may not be changed by this Kuraa (0208: `.kuraa/format.json` requires what it does not know), or null. */
   format?: string | null;
+  /**
+   * Git writing the working tree and its index now, outside the app or in it (a checkout, a reset: `index.lock` there):
+   * no pause, but a file it changes is not yet to be taken for an edit, as HEAD may not have moved with it yet.
+   */
+  writing?: boolean;
 }
+
+/** An index lock older than this is one left by a git that stopped, not one writing (git itself then refuses to run). */
+const STALE_LOCK_MS = 10_000;
 
 /** Files git keeps while an operation is under way (in the repository's git folder). */
 const OPERATIONS = ['rebase-merge', 'rebase-apply', 'MERGE_HEAD', 'CHERRY_PICK_HEAD', 'REVERT_HEAD', 'BISECT_LOG'];
@@ -41,5 +49,6 @@ export async function readGitState(gitDir: string, resolvePath: (path: string) =
   const operation = OPERATIONS.find((f) => existsSync(join(gitDir, f))) ?? null;
   // What a Kuraa must know to change it (0208), as the checkout has it.
   const format = formatPause(await readFormat(resolvePath), knowsFormat);
-  return { branch: m ? m[1]! : null, operation, format };
+  const lock = await stat(join(gitDir, 'index.lock')).catch(() => null);
+  return { branch: m ? m[1]! : null, operation, format, writing: !!lock && Date.now() - lock.mtimeMs < STALE_LOCK_MS };
 }

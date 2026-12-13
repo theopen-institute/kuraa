@@ -16,6 +16,9 @@ import { fileSeen, leads, type RoomRecord, type RoomTable } from './room-records
 import { watchTree, type TreeWatcher } from './watch.js';
 import { FORMAT_FILE } from './workspaceFormat.js';
 
+/** How often git writing the folder is looked at again (checkOutside, afterGit). */
+const AFTER_GIT_MS = 50;
+
 /** What taking outside changes is given of the host's own: its rooms and relay, and closing a room whose file went. */
 export interface OutsidePort {
   rooms(): RoomTable;
@@ -146,6 +149,15 @@ export class OutsideChanges {
     const st = await this.host.readGitState();
     if (pausedBecause(st) || st.branch !== rec.branch) return;
     const abs = this.host.resolvePath(rec.path);
+    // Changed while git writes the folder (a branch switched outside the app): the file may be the other branch's
+    // already, HEAD not moved with it yet. Taken into this branch's room, the other branch's text would be committed onto
+    // this one, and the room's edits written into the other's file. Looked at again once git is done, where git went
+    // followed first.
+    if (st.writing) {
+      const bytes = existsSync(abs) ? await readNoFollow(abs).catch(() => null) : null;
+      if (!bytes || !isUtf8(bytes) || blobId(bytes.toString('utf8')) !== rec.lastHash) return this.afterGit(rec);
+      return;
+    }
     if (!existsSync(abs)) {
       // Gone with its folder (renamed or deleted, in another program or by a commit): where it went, or kept beside.
       if (leads(rec) && !rec.draft && !isFolder(dirname(abs))) return this.port.folderGone(rec);
@@ -168,6 +180,30 @@ export class OutsideChanges {
     if (blobId(text) === rec.lastHash) return;
     if (!leads(rec)) return this.commitOutside(rec, text);
     await this.applyOutside(rec, text);
+  }
+
+  /** Rooms whose file is looked at again once git is done writing the folder (checkOutside, afterGit). */
+  private readonly afterGitFor = new Set<RoomRecord>();
+
+  /** A room's file looked at again once git is done writing the folder: its index lock gone a moment, as git moves HEAD just after. */
+  private afterGit(rec: RoomRecord): void {
+    if (this.afterGitFor.has(rec)) return;
+    this.afterGitFor.add(rec);
+    const wait = () => new Promise<void>((r) => setTimeout(r, AFTER_GIT_MS).unref());
+    void (async () => {
+      // Twice in a row not writing (a lock left by a git that stopped counts as none: readGitState).
+      for (let done = 0; done < 2;) {
+        await wait();
+        done = (await this.host.readGitState()).writing ? 0 : done + 1;
+      }
+      this.afterGitFor.delete(rec);
+      if (![...this.port.rooms().values()].includes(rec)) return;
+      await this.host.checkGit();
+      await this.host.serial(() => this.checkOutside(rec));
+    })().catch((e: Error) => {
+      this.afterGitFor.delete(rec);
+      this.host.log(`could not check ${rec.path} against its file once git was done: ${e.message}`);
+    });
   }
 
   /** An edit made outside the app to a file whose room another device leads: an ordinary commit here (0077). */

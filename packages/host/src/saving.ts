@@ -21,6 +21,9 @@ import { nothingWritten } from './nothing-written.js';
 import type { RoomCache, Unsaved } from './room-cache.js';
 import { fileSeen, leads, noteBase, stopTimers, type RoomRecord, type RoomTable } from './room-records.js';
 
+/** How soon a room's file is written once more where git was writing the folder (flushNow). */
+const WRITING_RETRY_MS = 100;
+
 /** What saving is given of the host's own: its rooms and relay, what they hold, and the parts it asks to close, merge and commit. */
 export interface SavingPort {
   closed(): boolean;
@@ -82,6 +85,12 @@ export class Saving {
     if (!disk && !rec.draft && !isFolder(dirname(abs))) return this.port.folderGone(rec);
     const notText = !!disk && !isUtf8(disk);
     if (disk && !notText && blobId(disk.toString('utf8')) !== rec.lastHash) {
+      // Changed by git, writing the folder now (a branch switched outside the app, HEAD not moved with the file yet):
+      // not an edit made outside, nor to be written over; looked at again in a moment (outside.ts, checkOutside).
+      if (st.writing) {
+        rec.timers.flush = setTimeout(() => void this.host.serial(() => this.host.flushNow(rec)).catch((e) => this.host.log(`flush failed: ${e}`)), WRITING_RETRY_MS);
+        return;
+      }
       // Changed outside the app since it was last seen: merged in first (applyOutside writes the result).
       return this.port.applyOutside(rec, disk.toString('utf8'));
     }

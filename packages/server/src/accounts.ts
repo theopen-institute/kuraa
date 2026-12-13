@@ -29,7 +29,7 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
-import { accountAskMessage, accountGivenMessage, accountGoneMessage, accountYouMessage, incept, moveBody, moveText, rotate, readEvent, resolveIdentity, revokeKeyMessage, verifyHex, vouchMessage, writePrivate, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
+import { accountAskMessage, accountGivenMessage, accountGoneMessage, accountYouMessage, incept, moveBody, moveText, readEvent, resolveIdentity, revokeKeyMessage, verifyHex, vouchMessage, writePrivate, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
 import { isSealed, openSecret, sealSecret } from './accountsKey.js';
 import type { Mailer } from './mail.js';
 import type { Passkey } from './seats.js';
@@ -89,11 +89,6 @@ export interface Account {
   name: string;
   events: KeyEvent[];
   key: string;
-  /**
-   * Its recovery key's secret half, where an account made before 0702 had it made here; none since (made in its person's
-   * browser), nor where the identity came from its person's device. Move… back rotates it to a key of their own.
-   */
-  recovery: string | null;
   /** The passkeys its person signs in with (0643), made on this server's page; none until they make one. */
   passkeys?: AccountPasskey[];
   /**
@@ -382,7 +377,12 @@ export class Accounts {
         const accounts = v.accounts ?? {};
         for (const a of Object.values(accounts)) {
           a.key = this.opened(a.key, `${a.person}\0key`);
-          if (a.recovery) a.recovery = this.opened(a.recovery, `${a.person}\0recovery`);
+          // A recovery key a server made and kept for an account before 0702: dropped, unread (the owner, 2026-12-13:
+          // the recovery key is its person's alone, outside Kuraa), written so with the next save, made at once.
+          if ('recovery' in a) {
+            if ((a as { recovery?: unknown }).recovery) this.dropped++;
+            delete (a as { recovery?: unknown }).recovery;
+          }
         }
         return { accounts, invitations: v.invitations ?? {} };
       } catch (e) {
@@ -394,15 +394,25 @@ export class Accounts {
   }
 
   private async load(): Promise<Record<string, Account>> {
-    return (await this.both()).accounts;
+    const { accounts } = await this.both();
+    if (this.dropped) {
+      const n = this.dropped;
+      this.dropped = 0;
+      await this.save();
+      this.o.log?.(`accounts: ${n} recovery key${n === 1 ? '' : 's'} kept here from before 0702 dropped: a recovery key is its person's alone`);
+    }
+    return accounts;
   }
+
+  /** Recovery keys found kept from before 0702 as the accounts were read, dropped there, to be written so. */
+  private dropped = 0;
 
   private async save(): Promise<void> {
     const { accounts: open, invitations } = await this.both();
     // Sealed as written (0702, M2), where the server has its key: a copy of the data folder alone acts as no one.
     const k = this.o.sealKey;
     const accounts = k
-      ? Object.fromEntries(Object.entries(open).map(([e, a]) => [e, { ...a, key: sealSecret(k, a.key, `${a.person}\0key`), ...(a.recovery ? { recovery: sealSecret(k, a.recovery, `${a.person}\0recovery`) } : {}) }]))
+      ? Object.fromEntries(Object.entries(open).map(([e, a]) => [e, { ...a, key: sealSecret(k, a.key, `${a.person}\0key`) }]))
       : open;
     await writePrivate(this.o.file, JSON.stringify(Object.keys(invitations).length ? { accounts, invitations } : { accounts }));
   }
@@ -719,7 +729,7 @@ export class Accounts {
     const events: KeyEvent[] = [incept(key, { publicKey: Buffer.from(given, 'hex') }, Date.now(), givenBackup)];
     const now = this.now();
     const account: Account = {
-      email, person: resolveIdentity(events)!.id, name, events, key: key.secretKey.toString('hex'), recovery: null,
+      email, person: resolveIdentity(events)!.id, name, events, key: key.secretKey.toString('hex'),
       passkeys: [passkey], devices: [], made: now, changed: now,
     };
     accounts[email] = account;
@@ -958,7 +968,7 @@ export class Accounts {
     const keep = event.t === 'mov' ? event.keep : [];
     const you = youOf(body.you);
     accounts[m.email] = {
-      email: m.email, person: state.id, name, events: after.events, key: m.key.secretKey.toString('hex'), recovery: null,
+      email: m.email, person: state.id, name, events: after.events, key: m.key.secretKey.toString('hex'),
       ...(m.passkey ? { passkeys: [m.passkey] } : {}),
       devices: [...new Set([...keep, device.signing])].map((key) => ({ key, name: key === device.signing ? device.name : 'A device', added: now, ...(key === device.signing && device.box ? { box: device.box } : {}) })),
       ...(you ? { you } : {}), made: now, changed: now,
@@ -1035,9 +1045,8 @@ export class Accounts {
 
   /**
    * A move back to a device of its person's begun, by a grant (0702: no key leaves the server): the device names the key
-   * it made to keep the identity (`to`), the next recovery key it made (`next`, its public half: where the server made
-   * the identity and keeps its recovery key, the server rotates to it, so the recovery key is the person's from then
-   * on), and the keys to keep as theirs (M8: those the device knows to be theirs, not a list the server gives). The
+   * it made to keep the identity (`to`), the next recovery key it made (`next`, its public half; asked still, as an app
+   * sends it, but unused: no server keeps a recovery key to rotate with since 0702), and the keys to keep as theirs (M8: those the device knows to be theirs, not a list the server gives). The
    * server's half of the move to `to`, signed here, and the log it goes on from: the device signs it too.
    */
   async moveOutStart(body: { grant?: unknown; to?: unknown; next?: unknown; backup?: unknown; keep?: unknown }): Promise<{ id: string; events: KeyEvent[]; move: UnsignedMove & { sig: string }; email: string }> {
@@ -1049,13 +1058,10 @@ export class Accounts {
     if (!to || !next || !keep) throw new AccountRefused(400, 'The keys the device made, and those to keep');
     const account = await this.granted(body.grant, 'move-out');
     const pair = (hex: string) => ({ secretKey: Buffer.from(hex, 'hex'), publicKey: Buffer.from(hex, 'hex').subarray(32) });
-    let events = account.events;
-    let from = pair(account.key);
-    if (account.recovery) {
-      const recovery = pair(account.recovery);
-      events = [...events, rotate(events, recovery, { publicKey: Buffer.from(next, 'hex') }, keep, Date.now(), backup)];
-      from = recovery;
-    }
+    // No rotation: the recovery key is its person's, never kept here (0702), so a move from the identity's key is all.
+    void backup;
+    const events = account.events;
+    const from = pair(account.key);
     const unsigned = moveBody(events, from.publicKey.toString('hex'), to, keep);
     const id = token();
     keepAtMost(this.movesOut, sha256(id).toString('hex'), { email: account.email, made: this.now() });
@@ -1074,7 +1080,7 @@ export class Accounts {
     if (!m || !account || this.now() - m.made > MOVE_MS) throw new AccountRefused(404, 'This move took too long: start again');
     const given = logOf(body.events);
     const after = given && resolveIdentity([...account.events, ...given], account.person);
-    const held = [account.key, ...(account.recovery ? [account.recovery] : [])].map((k) => Buffer.from(k, 'hex').subarray(32).toString('hex'));
+    const held = [Buffer.from(account.key, 'hex').subarray(32).toString('hex')];
     // Judged as one log with the account's, never by its length (0702, M4): it goes on from it, to a key not kept here.
     const kept = new Set(account.events.map((e) => e.sig));
     const goesOn = !!after && account.events.every((e) => after.events.some((f) => f.sig === e.sig)) && after.events.some((e) => !kept.has(e.sig));
@@ -1092,9 +1098,9 @@ export class Accounts {
    * their recovery key, on a device of theirs. No passkey: an account whose keys act as no one is no one's secret, and
    * its log is signed through by the identity's own keys.
    *
-   * Only a rotation, judged with the log kept here (0702, H4): a move needs only the identity's key now, which the
-   * server lends (`lend`), so whoever was lent it could otherwise delete the account, and with it the recovery key kept
-   * here, the identity's only way back. A rotation needs the recovery key, which is the person's, or this server's.
+   * Only a rotation, judged with the log kept here (0702, H4): a move needs only the identity's key, which whoever was
+   * once lent it (before 0702) may have, and could otherwise delete the account with. A rotation needs the recovery key,
+   * which is the person's alone.
    */
   async remove(body: { email?: unknown; person?: unknown; events?: unknown }): Promise<{ removed: boolean }> {
     const accounts = await this.load();
@@ -1105,7 +1111,7 @@ export class Accounts {
     const after = given && resolveIdentity([...account.events, ...given], account.person);
     const kept = new Set(account.events.map((e) => e.sig));
     const rotated = after?.events.some((e) => e.t === 'rot' && !kept.has(e.sig));
-    const held = [account.key, ...(account.recovery ? [account.recovery] : [])].map((k) => Buffer.from(k, 'hex').subarray(32).toString('hex'));
+    const held = [Buffer.from(account.key, 'hex').subarray(32).toString('hex')];
     // Not recovered from it: answered as where no account is kept, so this says nothing of which are (0702, low).
     if (!after || after.disputed || !rotated || held.includes(after.current)) return { removed: false };
     delete accounts[account.email];

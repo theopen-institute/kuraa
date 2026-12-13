@@ -105,7 +105,7 @@ describe('what a server sets for its people (0699)', () => {
     const data = tmp('server');
     const file = join(data, 'accounts.json');
     writeFileSync(file, JSON.stringify({ accounts: { 'ada@example.org': {
-      email: 'ada@example.org', person: ada.id, name: 'Ada', events: ada.events, key: ada.secretKey!.toString('hex'), recovery: null, devices: [{ key: laptop.publicKey.toString('hex'), name: 'Laptop', added: 1 }], made: 1, changed: 1,
+      email: 'ada@example.org', person: ada.id, name: 'Ada', events: ada.events, key: ada.secretKey!.toString('hex'), devices: [{ key: laptop.publicKey.toString('hex'), name: 'Laptop', added: 1 }], made: 1, changed: 1,
     } } }));
     const a = new Accounts({ file, mail: async () => undefined, serverKey: 'k'.repeat(64), name: 'Ours', origin: 'https://ours.example.org', keepsAt: 'b'.repeat(64), at: 'b'.repeat(64) });
     const f = new ForPeople({ file: join(data, 'for-people.json') });

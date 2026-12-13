@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0094]
+---
 # 0210 · The inspector
 
 **Status: built.** A column of its own beside the document, open until it is closed, made of sections

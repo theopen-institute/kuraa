@@ -1,4 +1,12 @@
+---
+status: done
+area: sync
+---
 # 0101 · Syncing any workspace from the workspaces' menu
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0279](0279-the-sync-icon-only-when-it-has-something-to-say.md) and [0377](0377-sync-with-nothing-to-press.md).
+<!-- /made -->
 
 *Superseded in part by [0377](0377-sync-with-nothing-to-press.md): there is no sync icon; each workspace syncs by itself, and a warning on its row says what keeps one from syncing as it should. Before that, [0279](0279-the-sync-icon-only-when-it-has-something-to-say.md) showed the icon only where there was something to say.*
 

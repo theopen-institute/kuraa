@@ -1,4 +1,12 @@
+---
+status: done
+area: people
+---
 # 0620 · A third way to keep your identity: in a vault the server cannot open
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Replaced by [0643](0643-passkeys-not-passwords.md).
+<!-- /made -->
 
 Builds [0455](0455-your-identity-in-a-server-vault.md)'s vault as a third mode beside
 [0611](0611-server-held-identities.md)'s two (your own control; a server's account), and settles what 0455 left to

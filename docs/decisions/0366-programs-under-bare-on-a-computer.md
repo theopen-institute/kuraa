@@ -1,3 +1,7 @@
+---
+status: done
+area: apps
+---
 # 0366 · Programs started under Bare on a computer
 
 The third of the pieces [0358](0358-where-bares-time-goes.md) named before the desktop's runtime is decided (its gap 3).

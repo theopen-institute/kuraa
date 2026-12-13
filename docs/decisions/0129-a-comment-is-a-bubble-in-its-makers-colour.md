@@ -1,3 +1,7 @@
+---
+status: done
+area: research
+---
 # 0129 · A comment's mark is a bubble, in its maker's colour
 
 From feedback: the 💬 beside each comment in the right margin

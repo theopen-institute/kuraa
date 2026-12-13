@@ -1,4 +1,12 @@
+---
+status: done
+area: interface
+---
 # 0485 · Host: This device and Host one section
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0503](0503-people-said-by-their-dots.md).
+<!-- /made -->
 
 **Status: asked for by the owner (2026-12-07); built; the names' *This* taken off again (2026-12-08).** It joins
 [0417](0417-feature-5-shell-and-surfaces.md) §10's Settings › This device to Host ([0064](0064-four-kinds-of-settings.md)).

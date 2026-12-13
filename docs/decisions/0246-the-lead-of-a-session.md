@@ -1,3 +1,8 @@
+---
+status: done
+area: sync
+changes: [0077]
+---
 # 0246 · The lead of a session: held by one device, known to all of it, taken from one that writes nothing
 
 > Changes who leads a room's session and how the lead moves ([0077](0077-one-leader-per-room.md)): no longer the

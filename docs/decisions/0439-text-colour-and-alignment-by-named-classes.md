@@ -1,3 +1,8 @@
+---
+status: done
+area: editor
+changes: [0194]
+---
 # 0439 · Text colour, background and alignment: named classes on Pandoc's spans and divs
 
 > Asked by the owner (2026-12-06): *"The key to markdown's design is that it is descriptive, not presentational. That

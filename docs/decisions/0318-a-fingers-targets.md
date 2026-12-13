@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0318 · A finger's targets
 
 The next part of [0221](0221-a-host-on-phones.md)'s step 6, after [0315](0315-a-formatting-bar-on-touch-screens.md):

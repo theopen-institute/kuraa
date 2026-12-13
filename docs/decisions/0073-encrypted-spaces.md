@@ -1,3 +1,7 @@
+---
+status: proposed
+area: people
+---
 # 0073 · Sealed spaces: kept and passed on by devices that cannot read them (proposed)
 
 **Status: proposed; amended 2026-12-13 after [0702](0702-one-holder-and-devices.md), its questions decided by the

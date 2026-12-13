@@ -1,3 +1,7 @@
+---
+status: done
+area: run
+---
 # 0062 · Run outputs reach the other devices as they happen
 
 [0058](0058-shared-outputs.md) sends run outputs between devices by git: each device publishes its

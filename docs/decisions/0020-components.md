@@ -1,3 +1,7 @@
+---
+status: done
+area: components
+---
 # 0020 · Components
 
 The parts that give the app its abilities (document **formats**, language **engines**, and the

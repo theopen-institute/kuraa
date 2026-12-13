@@ -1,3 +1,8 @@
+---
+status: done
+area: research
+changes: [0181, 0252]
+---
 # 0277 · rmapi-js 15: the reMarkable component on the library's new core
 
 > Changes [0181](0181-devices.md) (*The library is rmapi-js*, 14.4.3 pinned, and the three things in it worked around)

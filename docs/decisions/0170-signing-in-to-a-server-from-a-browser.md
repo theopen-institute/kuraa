@@ -1,4 +1,12 @@
+---
+status: in progress
+area: servers
+---
 # 0170 · Signing in to a server from a browser
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0226](0226-what-the-audit-found-next.md), [0382](0382-a-seat-keeps-its-persons-backup.md), [0611](0611-server-held-identities.md) and [0702](0702-one-holder-and-devices.md).
+<!-- /made -->
 
 *Since [0173](0173-each-person-their-own-storage-in-a-browser.md) and [0174](0174-keys-a-server-holds-change-no-one.md):* what the app keeps in a browser is each person's, and a shared computer keeps none; a seat's key changes nothing about the workspace, and someone who only uses a browser has their identity there, not on the server (made, sealed by their passkey and recovered there), signing changes to the workspace there.
 

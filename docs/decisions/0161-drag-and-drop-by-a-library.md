@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0161 · Drag and drop by a library
 
 > Follows [0093](0093-order-and-compile-over-folders.md) (arranging in the file tree),

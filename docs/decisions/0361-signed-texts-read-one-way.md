@@ -1,3 +1,7 @@
+---
+status: done
+area: people
+---
 # 0361 · Signed texts read one way only
 
 > Follows the second review of the core (3 December 2026, kept outside the repository): its finding 8, *"signed

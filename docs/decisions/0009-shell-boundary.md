@@ -1,3 +1,7 @@
+---
+status: done
+area: components
+---
 # 0009 · The shell boundary, and `pnpm dev`
 
 The system has three layers, and only the outermost knows which platform it is on:

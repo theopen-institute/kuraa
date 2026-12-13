@@ -1,3 +1,7 @@
+---
+status: in progress
+area: formats
+---
 # 0207 · Metadata across formats, and Kuraa's own fields named `kuraa-`
 
 **Status: step 1 built.** Kuraa's own header fields are named with `kuraa-`. The old names are still read,

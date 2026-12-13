@@ -1,3 +1,7 @@
+---
+status: done
+area: formats
+---
 # 0634 · The host without Kuraa's own formats
 
 > Does the rest of [0474](0474-what-the-core-still-held-of-components.md) §5 ("the host without Kuraa's own formats"),

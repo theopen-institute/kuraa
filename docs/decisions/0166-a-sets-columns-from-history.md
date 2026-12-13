@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0166 · A set's columns from each document's history
 
 *Since [0203](0203-search-by-properties.md):* `historiesFrom` and `withEdited` are in `@kuraa/sets/contract`, for Search's `created:`, `modified:` and `by:`; `historiesFrom` also lists everyone credited with any change (`people`) where asked, which a set's list does not ask.

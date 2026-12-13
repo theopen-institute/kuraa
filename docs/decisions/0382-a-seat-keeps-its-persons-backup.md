@@ -1,4 +1,13 @@
+---
+status: done
+area: servers
+changes: [0115, 0170]
+---
 # 0382 · A seat keeps its person's backup
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0385](0385-a-seat-keeps-its-persons-devices.md) and [0422](0422-the-personal-backup-a-persons-feature.md).
+<!-- /made -->
 
 > Changes [0115](0115-a-personal-backup.md) (*A server keeps none*) for seats, which [0170](0170-signing-in-to-a-server-from-a-browser.md)
 > made after it. The server itself still keeps none. `PROTOCOL` is unchanged. The run and feature contracts are unchanged.

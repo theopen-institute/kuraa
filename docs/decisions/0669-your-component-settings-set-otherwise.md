@@ -1,3 +1,7 @@
+---
+status: done
+area: components
+---
 # 0669 · A component's settings for you set otherwise in a workspace or on this device
 
 > Extends [0657](0657-a-persons-feature-set-otherwise-on-its-page.md) and

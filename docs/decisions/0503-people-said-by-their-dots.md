@@ -1,3 +1,8 @@
+---
+status: done
+area: people
+changes: [0072, 0111, 0485]
+---
 # 0503 · People said by their dots; each removal its own view; This device
 
 > Asked by the owner (2026-12-08), of Settings › Workspace's People: *"The offline/online here is unecessary, since the

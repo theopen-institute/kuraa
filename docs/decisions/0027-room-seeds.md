@@ -1,4 +1,12 @@
+---
+status: done
+area: sync
+---
 # 0027 · Rooms start from the file's git blob, the same way everywhere
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0077](0077-one-leader-per-room.md).
+<!-- /made -->
 
 *Since [0077](0077-one-leader-per-room.md): rooms no longer combine by their seeds. A room is one session: started by one device from its file, joined by others from the state of one in it, never used again once it ends; two sessions never combine, and meet in git.*
 

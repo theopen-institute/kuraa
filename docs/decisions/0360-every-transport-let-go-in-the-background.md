@@ -1,3 +1,8 @@
+---
+status: done
+area: apps
+changes: [0291, 0327]
+---
 # 0360 · Every transport let go of in the background
 
 > Follows the second review of the core (3 December 2026, kept outside the repository): its finding 7, *"on the phone,

@@ -1,3 +1,7 @@
+---
+status: done
+area: components
+---
 # 0629 · The person's workspaces, a service
 
 > Answers [0613](0613-what-the-core-review-of-10-december-found.md) §4.4 ("A hub-level `kuraa.workspaces` service:

@@ -1,3 +1,8 @@
+---
+status: done
+area: sync
+changes: [0103, 0534]
+---
 # 0562 · A workspace not ready, greyed with a sync icon
 
 > Revises [0534](0534-adding-a-workspace-says-how-it-goes.md) (a copy's step said in the workspaces' menu) and

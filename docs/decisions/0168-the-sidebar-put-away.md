@@ -1,4 +1,12 @@
+---
+status: done
+area: interface
+---
 # 0168 · The sidebar put away
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0180](0180-the-sidebar-put-away-to-its-strip.md) and [0294](0294-the-page-at-a-phones-width.md).
+<!-- /made -->
 
 **Status: built; revised by [0180](0180-the-sidebar-put-away-to-its-strip.md)** (put away, the sidebar is its strip of icons, faint; the two buttons below are gone). The sidebar can be put away for a quieter page, and brought back, by keys or
 by a button. It is less than composition mode ([0120](0120-composition-mode.md)): only navigation

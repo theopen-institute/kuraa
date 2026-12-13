@@ -1,4 +1,12 @@
+---
+status: done
+area: interface
+---
 # 0374 · Delete… in the document's ⋯ menu
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0397](0397-undo-for-files.md).
+<!-- /made -->
 
 > Adds to [0192](0192-one-page-tabs-and-beside.md) (each command where it belongs: the
 > document as a whole in its ⋯ menu, documents as things in the tree on its menus).

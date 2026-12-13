@@ -1,3 +1,7 @@
+---
+status: done
+area: apps
+---
 # 0365 · Brotli under Bare
 
 The second of the pieces [0358](0358-where-bares-time-goes.md) named before the desktop's runtime is decided (its gap 2).

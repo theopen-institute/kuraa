@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0369]
+---
 # 0444 · ⌘W closes the tab, not the window
 
 > Asked by the owner (2026-12-06): *"Cmd-w should close the current tab, not close the application window."*

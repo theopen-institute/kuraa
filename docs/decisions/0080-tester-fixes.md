@@ -1,4 +1,13 @@
+---
+status: done
+area: sync
+changes: [0039, 0056, 0076]
+---
 # 0080 · What a tester found: rooms of files gone, case renames, syncing on quit, and smaller things
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0086](0086-plus-makes-files-and-folders.md), [0131](0131-closing-says-so.md), [0250](0250-a-link-shown-beside-the-cursor.md) and [0378](0378-a-new-document-where-you-are.md).
+<!-- /made -->
 
 > Changed by [0378](0378-a-new-document-where-you-are.md): ＋ makes a new document where you are, in the open file's folder too, its tooltip naming the folder and its row in the tree at once.
 

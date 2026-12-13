@@ -1,3 +1,8 @@
+---
+status: done
+area: research
+changes: [0252]
+---
 # 0392 · Typing on a notebook's page in the Devices view
 
 A text tool beside the pen and the eraser: a reMarkable notebook's typed text typed on where it is on the page, in

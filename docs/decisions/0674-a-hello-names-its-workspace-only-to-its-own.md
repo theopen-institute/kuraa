@@ -1,3 +1,8 @@
+---
+status: done
+area: people
+changes: [0136]
+---
 # 0674 · A hello names its workspace only to its own
 
 > Amends [0136](0136-what-a-review-of-the-whole-application-found.md)'s first hello, which already told a device not

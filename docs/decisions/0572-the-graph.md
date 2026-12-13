@@ -1,3 +1,7 @@
+---
+status: done
+area: research
+---
 # 0572 · The graph: documents and their links, codes and their documents
 
 Adds to [0096](0096-corkboard-and-outline.md)'s views of a folder and [0182](0182-links-between-documents.md)'s links

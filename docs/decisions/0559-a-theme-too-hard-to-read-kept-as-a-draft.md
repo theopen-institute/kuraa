@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0557]
+---
 # 0559 · A theme too hard to read kept as a draft
 
 > Revises [0557](0557-done-says-a-theme-is-not-saved.md) and adds to [0405](0405-a-theme-saved-as-it-changes.md) and

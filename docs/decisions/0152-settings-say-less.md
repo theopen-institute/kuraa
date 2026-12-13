@@ -1,4 +1,13 @@
+---
+status: done
+area: interface
+changes: [0064, 0095]
+---
 # 0152 · Settings say less, with more behind a (?)
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0160](0160-dialogs-menus-and-find-from-libraries.md) and [0169](0169-settings-say-whose-and-where.md).
+<!-- /made -->
 
 > Revises [0064](0064-four-kinds-of-settings.md) (each section says first who it applies to) and
 > [0095](0095-components-in-one-table.md) (each component with what it is, beneath its name).

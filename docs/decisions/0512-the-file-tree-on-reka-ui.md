@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0497]
+---
 # 0512 · The file tree on reka-ui's Tree
 
 **Status: asked for by the owner (2026-12-08); built.** Replaces [0497](0497-libraries-review-2026-12-08.md)'s

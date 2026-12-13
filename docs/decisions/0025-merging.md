@@ -1,4 +1,12 @@
+---
+status: done
+area: sync
+---
 # 0025 · Merges read documents, and keep conflicts in them
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0513](0513-the-header-merged-by-its-fields.md).
+<!-- /made -->
 
 Merging two versions of a file never stops and never loses either side. Documents are merged as
 documents; a passage both sides changed differently stays in the document with both versions, to

@@ -1,3 +1,7 @@
+---
+status: done
+area: formats
+---
 # 0543 · An image copied
 
 **Status: built.** Asked for by the owner (2026-12-08): *"When an image in a page is selected, it should be possible to

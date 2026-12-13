@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0222 · Kuraa makes its own merges (merge version 8)
 
 Step 1 of [0221](0221-a-host-on-phones.md), worth doing whether or not a phone ever runs Kuraa. It

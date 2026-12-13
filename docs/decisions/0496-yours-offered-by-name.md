@@ -1,4 +1,13 @@
+---
+status: done
+area: sync
+changes: [0376, 0464]
+---
 # 0496 · Your workspaces elsewhere offered by name
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0500](0500-people-out-of-the-workspace-picker.md).
+<!-- /made -->
 
 **Status: asked for by the owner (2026-12-08); built.** It changes how the workspaces' menu words an offer of
 [0376](0376-your-workspaces-on-all-your-computers.md), as [0464](0464-offered-from-devices-still-about.md) had it.

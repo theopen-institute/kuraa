@@ -1,4 +1,12 @@
+---
+status: done
+area: editor
+---
 # 0490 · Peeks over the page: a side peek and a centre peek
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0596](0596-a-links-one-peek.md).
+<!-- /made -->
 
 **Status: asked for by the owner (2026-12-08); built.** It adds two ways of opening to
 [0192](0192-one-page-tabs-and-beside.md)'s three (in place, a tab of its own, a pane beside). What 0192 says of those

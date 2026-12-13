@@ -1,3 +1,7 @@
+---
+status: done
+area: components
+---
 # 0468 · Points of two kinds: contribution points and service points
 
 > Asked by the owner (2026-12-07), after an explanation of points in the words of 0418 §9: *"is it worth splitting the

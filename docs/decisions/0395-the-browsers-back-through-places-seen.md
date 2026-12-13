@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0395 · The browser's Back goes through the places seen
 
 > Adds to [0192](0192-one-page-tabs-and-beside.md) (each tab keeps the way back, by ‹ ›, keys and a mouse's buttons):

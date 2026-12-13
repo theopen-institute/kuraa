@@ -1,4 +1,13 @@
+---
+status: done
+area: interface
+changes: [0343]
+---
 # 0406 · No tabs for one on a phone, as on a computer
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0443](0443-one-pane-where-one-is-seen.md).
+<!-- /made -->
 
 Changes [0343](0343-small-screens-and-touch.md)'s "every pane's tabs are shown, one tab or more", after the owner
 tried the iOS app on Tauri on their iPhone (0399, step 5, 2026-12-05): *"I don't like the fact that tabs are always

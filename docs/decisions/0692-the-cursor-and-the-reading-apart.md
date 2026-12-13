@@ -1,3 +1,7 @@
+---
+status: done
+area: research
+---
 # 0692 · The cursor and the reading apart
 
 > Decides what [0254](0254-read-aloud-and-voices.md) left open (*A click while reading, in a document that can be

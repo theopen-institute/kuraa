@@ -1,3 +1,7 @@
+---
+status: done
+area: apps
+---
 # 0644 · An older Kuraa says the data is newer, and finds its update
 
 > Interprets [0576](0576-this-devices-keys-in-the-key-store.md)'s key files and [0099](0099-servers.md)'s news

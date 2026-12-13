@@ -1,3 +1,7 @@
+---
+status: done
+area: components
+---
 # 0204 · A change feed for every page
 
 **Status: built.** Every page of a workspace is told when its files change, whatever it shows: a document, a

@@ -1,4 +1,14 @@
+---
+status: done
+area: servers
+changes: [0112, 0121, 0264]
+replaces: [0153, 0282]
+---
 # 0284 · A server that updates itself takes every release
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0477](0477-a-server-restarts-to-an-update-at-once.md).
+<!-- /made -->
 
 Changes [0112](0112-server-hardening.md) (a release that changes the protocol held until a device runs it), and
 with it [0121](0121-server-review.md)'s and [0153](0153-a-hold-counts-workspaces-that-open.md)'s counting of

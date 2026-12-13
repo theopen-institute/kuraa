@@ -1,3 +1,7 @@
+---
+status: done
+area: components
+---
 # 0524 · Components read the host through the page's cache
 
 > Asked for by the owner (2026-12-08). Carries [0363](0363-settings-reads-on-tanstack-query.md)'s rule, as

@@ -1,3 +1,7 @@
+---
+status: done
+area: process
+---
 # 0308 · TestFlight from the release
 
 [0291](0291-kuraa-on-an-iphone-and-in-testflight.md) sent the iOS app to App Store Connect from the owner's Mac

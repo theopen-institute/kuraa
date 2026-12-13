@@ -1,4 +1,13 @@
+---
+status: done
+area: interface
+changes: [0180]
+---
 # 0187 · The workspace's tile, the sidebar put away
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Replaced by [0190](0190-the-sidebar-without-its-strip.md).
+<!-- /made -->
 
 **Status: superseded by [0190](0190-the-sidebar-without-its-strip.md)** (no strip, and so no narrow form for the tile to sit on). **Before that, built.** Put away, the sidebar's corner above its strip holds the workspace's tile in place
 of the connection's light alone. It revises [0180](0180-the-sidebar-put-away-to-its-strip.md).

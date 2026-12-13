@@ -1,3 +1,7 @@
+---
+status: done
+area: components
+---
 # 0619 · The app's own files said once
 
 > Answers [0613](0613-what-the-core-review-of-10-december-found.md)'s 2G ("is this the app's own file"). Interprets

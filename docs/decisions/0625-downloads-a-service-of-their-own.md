@@ -1,3 +1,7 @@
+---
+status: done
+area: components
+---
 # 0625 · Downloads, a service of their own
 
 > Answers [0613](0613-what-the-core-review-of-10-december-found.md) §4.1 ("Downloads, a service of their own, out of

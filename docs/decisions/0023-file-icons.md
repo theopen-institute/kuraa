@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0023 · File icons are defined by document types
 
 Each file in the sidebar has a small icon, and its document type defines it: `DocumentType.icon(path)`

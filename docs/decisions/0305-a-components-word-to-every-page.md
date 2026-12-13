@@ -1,3 +1,7 @@
+---
+status: done
+area: components
+---
 # 0305 · A component's word to every page
 
 **Status: built.** What a component's host half tells its client halves about no document in particular

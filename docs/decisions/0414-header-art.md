@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0414 · Header art
 
 > Extends [0413](0413-a-documents-icon.md) (the row above the title) and

@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0256 · Housekeeping without the git program
 
 [0248](0248-libgit2-the-core-git-beside-it-on-servers.md)'s *What it takes*, item 2: a repository kept in order

@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0257 · libgit2 fetches and pushes where there is no git program
 
 Part of what [0248](0248-libgit2-the-core-git-beside-it-on-servers.md) leaves the program "for now": fetching

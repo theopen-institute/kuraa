@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0563 · The theme editor opens in the page's scheme
 
 > Adds to [0212](0212-theming.md) and [0302](0302-light-or-dark-chosen-fonts-the-themes.md): the theme editor edits

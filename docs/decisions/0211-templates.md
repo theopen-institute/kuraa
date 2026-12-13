@@ -1,3 +1,7 @@
+---
+status: in progress
+area: components
+---
 # 0211 · Templates
 
 **Status: going ahead; steps 1 and 2 built** (a templates folder, New from template…, Save as

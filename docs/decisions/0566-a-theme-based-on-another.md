@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0212]
+---
 # 0566 · A theme based on another
 
 > Revises [0212](0212-theming.md)'s New theme… and Edit a copy…, and adds to [0405](0405-a-theme-saved-as-it-changes.md)

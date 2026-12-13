@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0151 · The git a server runs
 
 > Follows [0099](0099-servers.md) (a server, in workspaces as itself),

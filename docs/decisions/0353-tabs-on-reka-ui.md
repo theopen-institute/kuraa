@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0353 · Tabs on reka-ui
 
 > Follows [0351](0351-notes-in-passing-on-reka-uis-toast.md): the other half of the second review's reka-ui row (3

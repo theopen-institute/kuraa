@@ -1,3 +1,7 @@
+---
+status: done
+area: process
+---
 # 0580 · The tests leave your Keychain alone
 
 Adds to [0193](0193-tests-for-the-change.md) (how the tests run here).

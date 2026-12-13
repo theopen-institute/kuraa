@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0351 · Notes in passing, on reka-ui's toast
 
 > Follows [0350](0350-the-reviews-library-rows-weighed.md): a row of the second review of the core (3 December 2026)

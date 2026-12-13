@@ -1,3 +1,7 @@
+---
+status: done
+area: run
+---
 # 0014 · Packages: declared per workspace, stored once per host
 
 People install and remove packages themselves: `install.packages()` in a chunk, or the

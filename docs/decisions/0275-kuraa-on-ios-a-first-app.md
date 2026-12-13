@@ -1,3 +1,7 @@
+---
+status: done
+area: apps
+---
 # 0275 · Kuraa on iOS, a first app
 
 [0221](0221-a-host-on-phones.md)'s step 8, begun: an iOS app that runs Kuraa's host on the phone, as the desktop app

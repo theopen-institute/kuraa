@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0229 · Of three devices, work a merger holds is left to it
 
 > Interprets [0077](0077-one-leader-per-room.md) (one merger for each pair, after

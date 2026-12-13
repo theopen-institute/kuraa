@@ -1,3 +1,7 @@
+---
+status: done
+area: research
+---
 # 0214 · Reading PDFs: where you were, and their comments in the panel
 
 **Status: built.** Two things for reading a PDF in the workspace for long. It opens where you left it in its tab, at

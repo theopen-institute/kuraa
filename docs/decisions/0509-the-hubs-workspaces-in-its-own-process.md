@@ -1,3 +1,8 @@
+---
+status: done
+area: servers
+changes: [0103]
+---
 # 0509 · The hub's workspaces answered in its own process
 
 Builds what [0497](0497-libraries-review-2026-12-08.md) weighed and left for later ("The hub's workspaces answered in

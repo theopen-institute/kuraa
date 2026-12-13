@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0394, 0463]
+---
 # 0532 · Workspace keys by their place: the first ⌘1, the second ⌘2
 
 > Asked by the owner (2026-12-08): *"I don't like how you can set a hotkey for each workspace. It should just always

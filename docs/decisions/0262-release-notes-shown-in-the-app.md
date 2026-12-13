@@ -1,4 +1,13 @@
+---
+status: done
+area: apps
+changes: [0143, 0261]
+---
 # 0262 · Release notes shown in the app
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0296](0296-an-update-catches-up.md).
+<!-- /made -->
 
 Changes [0143](0143-an-updates-release-notes.md) (an update's release notes, opened in the browser), now that the
 notes are written before the release is built ([0261](0261-release-notes-written-before-releasing.md)).

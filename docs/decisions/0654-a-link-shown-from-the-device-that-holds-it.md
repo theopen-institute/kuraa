@@ -1,3 +1,8 @@
+---
+status: done
+area: editor
+changes: [0121, 0136]
+---
 # 0654 · A link shown from the device that holds it
 
 > Amends [0121](0121-server-review.md)'s link key (only its holder joins by a link) and

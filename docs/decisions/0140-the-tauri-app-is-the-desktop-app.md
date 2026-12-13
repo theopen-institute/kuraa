@@ -1,3 +1,8 @@
+---
+status: done
+area: apps
+changes: [0051]
+---
 # 0140 · The Tauri app is the desktop app, and installed copies of the Electron app become it
 
 > Completes [0127](0127-a-tauri-shell.md): the Tauri app is released, and the Electron app is gone.

@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0026 · Automatic commits say what changed; history groups them
 
 The host commits often: 30 seconds after the last edit, at least every 5 minutes while editing

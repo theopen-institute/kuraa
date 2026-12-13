@@ -1,4 +1,13 @@
+---
+status: done
+area: servers
+changes: [0206, 0442, 0655]
+---
 # 0661 · What a seat writes, said by your computers
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0673](0673-every-setting-said-by-you.md).
+<!-- /made -->
 
 > Amends [0655](0655-the-settings-key-said-by-your-computers.md) (a key said by no one of yours, never written over)
 > and [0206](0206-credentials-and-the-version-timing.md)'s credentials and 0442's servers sealed in your settings.

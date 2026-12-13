@@ -1,3 +1,7 @@
+---
+status: done
+area: research
+---
 # 0581 · One Kuraa on a computer keeps a device in step, and the pause grows
 
 Adds to [0287](0287-easing-off-when-remarkable-asks.md) (easing off when reMarkable asks), after

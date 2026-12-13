@@ -1,4 +1,13 @@
+---
+status: done
+area: people
+changes: [0646]
+---
 # 0656 · A document's permissions in the body of its settings
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0691](0691-a-documents-permissions-said-in-its-settings.md).
+<!-- /made -->
 
 > Changes [0646](0646-a-documents-permissions-in-its-settings.md) (a document's permissions in its settings): its
 > **Permissions…** moves from Settings › Document's heading, beside the document's name, into the section's body. What

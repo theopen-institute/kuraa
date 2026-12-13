@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0363 · What Settings reads of a host, on TanStack Query
 
 > Follows the second review of the core (3 December 2026, kept outside the repository): its row on *"polling,

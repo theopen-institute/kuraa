@@ -1,3 +1,8 @@
+---
+status: done
+area: research
+changes: [0570]
+---
 # 0606 · Khaani's dashboard pared back, a page of its own for each line
 
 Narrows [0570](0570-kuraa-khaani.md)'s dashboard; moves [0604](0604-observations-by-day-and-a-field-memo-copied.md)'s

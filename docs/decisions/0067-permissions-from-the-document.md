@@ -1,4 +1,12 @@
+---
+status: done
+area: people
+---
 # 0067 · A document's permissions, from its ⋯ menu
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0069](0069-permissions-on-files-and-folders.md) and [0646](0646-a-documents-permissions-in-its-settings.md).
+<!-- /made -->
 
 > Adds to [0066](0066-permissions-without-a-centre.md): where its rules and audiences are set.
 > What they are, who may set them and how they are kept are as there.

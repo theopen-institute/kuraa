@@ -1,4 +1,13 @@
+---
+status: done
+area: render
+changes: [0041]
+---
 # 0107 · Rendering Markdown without Podman
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0113](0113-typst-sealed-in-webassembly.md) and [0135](0135-a-smaller-desktop-download.md).
+<!-- /made -->
 
 *Since [0113](0113-typst-sealed-in-webassembly.md):* PDFs are made by Typst's WebAssembly build (typst.ts), sealed in a context with nothing of Node's and given only copies, not by Typst's own program; the app and the server download carry it, the same for every platform.
 

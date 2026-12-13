@@ -1,4 +1,13 @@
+---
+status: done
+area: process
+changes: [0066, 0072]
+---
 # 0075 · What a review of security, the network and the data found, and what changed
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0136](0136-what-a-review-of-the-whole-application-found.md).
+<!-- /made -->
 
 *Since [0078](0078-restrictive-wins.md):* legacy geneses and seals count for nothing: a workspace from before is worked out the one last time and founded again by its owner. There are no attestations to expire.
 

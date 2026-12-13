@@ -1,3 +1,7 @@
+---
+status: done
+area: research
+---
 # 0695 · Reading on in the background
 
 > Decides what [0254](0254-read-aloud-and-voices.md) left for later (*Reading in the background (the screen locked on

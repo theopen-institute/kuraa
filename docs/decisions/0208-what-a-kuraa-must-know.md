@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0208 · What a Kuraa must know to change a workspace
 
 **Status: built.** A workspace says, in `.kuraa/format.json`, what was written into it that an older Kuraa

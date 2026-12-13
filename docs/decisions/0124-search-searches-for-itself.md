@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0124 · Search searches for itself
 
 The second step of the review of the core ([0123](0123-what-a-document-is-its-type-says.md)):

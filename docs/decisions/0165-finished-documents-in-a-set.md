@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0165 · Finished documents in a set
 
 > Interprets [0142](0142-document-sets.md) (document sets), which took no column to mean anything:

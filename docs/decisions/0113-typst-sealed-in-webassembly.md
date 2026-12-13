@@ -1,4 +1,13 @@
+---
+status: done
+area: render
+changes: [0107]
+---
 # 0113 · Typst sealed in WebAssembly
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0135](0135-a-smaller-desktop-download.md).
+<!-- /made -->
 
 **Status: built.** PDFs made without Podman ([0107](0107-rendering-without-podman.md)) are made by
 typst.ts, Typst's compiler built to WebAssembly, instead of Typst's own program. It runs in a

@@ -1,3 +1,7 @@
+---
+status: done
+area: apps
+---
 # 0358 · Where Bare's time goes, and what the desktop's move would take
 
 [0323](0323-the-host-on-bare-measured.md) measured the host under Bare against Node on a Mac: 10–25% slower, a fifth

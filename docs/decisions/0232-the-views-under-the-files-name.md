@@ -1,4 +1,13 @@
+---
+status: done
+area: interface
+changes: [0190]
+---
 # 0232 · The sidebar's views under the files' name
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0276](0276-the-sidebars-views-as-peers.md), [0429](0429-yours-beside-the-workspaces.md) and [0568](0568-one-line-one-menu-one-button.md).
+<!-- /made -->
 
 *Since [0429](0429-yours-beside-the-workspaces.md):* the bar's menu lists the workspace's views alone; the Library and Devices, the person's, are in the header's menu beside the workspaces.
 

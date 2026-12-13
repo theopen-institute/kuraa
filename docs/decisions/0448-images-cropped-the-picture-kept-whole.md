@@ -1,3 +1,7 @@
+---
+status: done
+area: formats
+---
 # 0448 · Images cropped, the picture kept whole
 
 > Asked by the owner (2026-12-06): *"Can we add image cropping to images embedded in documents?"*, and asked which kind:

@@ -1,4 +1,12 @@
+---
+status: done
+area: research
+---
 # 0177 · Reference libraries
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0191](0191-outside-data-viewed-copied-or-linked.md), [0195](0195-the-workspaces-own-bibliography.md), [0239](0239-an-items-notes-as-rows.md) and [0573](0573-no-link-to-a-zotero-note-in-the-document-menu.md).
+<!-- /made -->
 
 *Since [0207](0207-metadata-across-formats-and-kuraas-own-fields.md):* a linked document's header names its note as `kuraa-zotero-note`; `zotero-note`, as below, is still read.
 

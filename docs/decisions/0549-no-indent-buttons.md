@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0315, 0396]
+---
 # 0549 · No indent buttons on the formatting bar
 
 > Revises [0315](0315-a-formatting-bar-on-touch-screens.md)'s and

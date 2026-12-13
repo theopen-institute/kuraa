@@ -1,3 +1,8 @@
+---
+status: in progress
+area: research
+changes: [0082]
+---
 # 0299 · Comments and coding: two components on one annotations base
 
 Changes [0082](0082-annotations.md)'s *coding and comments together, as one component*; builds on

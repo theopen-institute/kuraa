@@ -1,4 +1,13 @@
+---
+status: done
+area: components
+changes: [0095, 0104, 0201, 0427]
+---
 # 0585 · Components listed by what they are, not by who decides
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0592](0592-components-say-where-they-are-relevant.md).
+<!-- /made -->
 
 Revises how Settings › Components is laid out: [0201](0201-settings-the-hosts-the-workspaces-and-yours.md) step 1b (a
 tab for each tier: Host, Workspace, You), [0104](0104-components-a-tab-for-each-kind.md) and

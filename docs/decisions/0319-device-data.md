@@ -1,3 +1,7 @@
+---
+status: done
+area: components
+---
 # 0319 · Device data: each device's own, shared, for any component
 
 > Follows [0316](0316-the-link-bubble-the-links-components.md): the second review of the core (3 December 2026, kept

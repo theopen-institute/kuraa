@@ -1,4 +1,13 @@
+---
+status: done
+area: editor
+changes: [0097]
+---
 # 0270 · An untitled document, called by when it was made
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0273](0273-a-draft-said-as-people-say-when.md).
+<!-- /made -->
 
 **Status: built; its words and order revised by [0273](0273-a-draft-said-as-people-say-when.md).** Revises [0097](0097-starting-to-write.md)'s new document: what its title says while it is empty,
 and how the sidebar shows and orders documents with no title.

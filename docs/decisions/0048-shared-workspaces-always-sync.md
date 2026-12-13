@@ -1,3 +1,8 @@
+---
+status: done
+area: sync
+changes: [0046]
+---
 # 0048 · A shared workspace always syncs; syncing is not a setting
 
 > Supersedes in part [0028](0028-peers.md) (syncing is no longer turned on with `--peer`) and

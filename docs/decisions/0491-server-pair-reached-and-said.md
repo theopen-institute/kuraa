@@ -1,3 +1,7 @@
+---
+status: done
+area: servers
+---
 # 0491 · Pairing with a server: its listener announced afresh, and *paired* said once the role is given
 
 > Asked by the owner (2026-12-08), pairing a new admin on their server. The app stopped at the claim with *"“…” was

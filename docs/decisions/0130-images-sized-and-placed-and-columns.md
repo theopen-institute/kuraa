@@ -1,3 +1,7 @@
+---
+status: done
+area: editor
+---
 # 0130 · Images sized and placed, and columns
 
 **Status: built.** Adds to [0040](0040-writing-in-the-editor.md) (images in the editor) and

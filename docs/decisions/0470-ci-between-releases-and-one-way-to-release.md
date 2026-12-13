@@ -1,4 +1,13 @@
+---
+status: done
+area: process
+changes: [0228]
+---
 # 0470 · CI between releases on ci/main, made files checked by lint, one way to release
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0478](0478-ci-on-main-pushed-by-the-owner.md).
+<!-- /made -->
 
 Adds to [0238](0238-tests-for-real-questions.md) (what runs where), [0416](0416-a-release-starts-by-pushing-main.md)
 (main reaches GitHub as a release starts), [0272](0272-every-release-from-its-candidate.md) and

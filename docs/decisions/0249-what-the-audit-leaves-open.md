@@ -1,3 +1,7 @@
+---
+status: in progress
+area: process
+---
 # 0249 · What the audit of the core leaves open
 
 > Follows [0225](0225-what-an-audit-of-the-core-found.md), [0226](0226-what-the-audit-found-next.md),

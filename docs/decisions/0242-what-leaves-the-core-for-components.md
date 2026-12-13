@@ -1,3 +1,7 @@
+---
+status: done
+area: components
+---
 # 0242 · What leaves the core for components
 
 > Follows the audit of the core's *What should leave the core for components* (beside

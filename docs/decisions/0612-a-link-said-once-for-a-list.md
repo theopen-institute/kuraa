@@ -1,3 +1,7 @@
+---
+status: done
+area: research
+---
 # 0612 · A link said once for a list, and a quieter mark
 
 > Asked by the owner (2026-12-10), of a concept map's Observations marked with a red bar at each bullet (*"what's with

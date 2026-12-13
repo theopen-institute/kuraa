@@ -1,3 +1,8 @@
+---
+status: done
+area: apps
+changes: [0018, 0046]
+---
 # 0047 · The browser is the desktop app's equal
 
 > Supersedes in part [0018](0018-untrusted-users.md) (people using the app may now configure a host

@@ -1,4 +1,12 @@
+---
+status: done
+area: servers
+---
 # 0467 · A browser on a server asks your computers for your workspaces
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0534](0534-adding-a-workspace-says-how-it-goes.md) and [0702](0702-one-holder-and-devices.md).
+<!-- /made -->
 
 **Status: asked for by the owner (2026-12-07); built.** It extends
 [0376](0376-your-workspaces-on-all-your-computers.md) (your workspaces offered on your other computers) and

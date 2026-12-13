@@ -1,3 +1,7 @@
+---
+status: done
+area: research
+---
 # 0251 · A tablet's marks on a Zotero PDF, written to Zotero as its own annotations
 
 > Extends [0191](0191-outside-data-viewed-copied-or-linked.md): a link between two outside sources, which no

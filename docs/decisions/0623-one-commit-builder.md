@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0623 · One commit builder
 
 > Answers [0613](0613-what-the-core-review-of-10-december-found.md)'s 2B, and

@@ -1,3 +1,7 @@
+---
+status: done
+area: editor
+---
 # 0159 · Tables on prosemirror-tables
 
 > Follows [0040](0040-writing-in-the-editor.md) (tables in the editor, and why prosemirror-tables

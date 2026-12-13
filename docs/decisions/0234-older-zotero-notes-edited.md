@@ -1,3 +1,7 @@
+---
+status: done
+area: research
+---
 # 0234 · Notes from an older editor of Zotero's, edited and linked
 
 **Status: built.** A note saved by Zotero's editor before Zotero 6 (no `data-schema-version`) may be

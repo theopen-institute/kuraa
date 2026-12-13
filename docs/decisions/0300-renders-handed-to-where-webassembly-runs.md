@@ -1,3 +1,7 @@
+---
+status: done
+area: render
+---
 # 0300 · Renders handed to where WebAssembly runs
 
 How [0221](0221-a-host-on-phones.md)'s step 5 is done: rendering and importing on an iPhone, whose host runs no

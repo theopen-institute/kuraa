@@ -1,4 +1,13 @@
+---
+status: in progress
+area: people
+changes: [0136, 0402]
+---
 # 0479 · Several people signed in at once on one device
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0500](0500-people-out-of-the-workspace-picker.md), [0554](0554-the-accounts-menu.md), [0637](0637-someone-new-starts-afresh.md), [0675](0675-someone-new-closed-is-gone.md) and [0690](0690-people-on-a-device-not-in-settings.md).
+<!-- /made -->
 
 Changes [0402](0402-signing-out-of-a-device.md) (*one person signed in at a time*, *several at once left for later*) and
 narrows [0136](0136-what-a-review-of-the-whole-application-found.md)'s *one app to a data folder*: still one app, now

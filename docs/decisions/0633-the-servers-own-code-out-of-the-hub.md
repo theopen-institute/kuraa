@@ -1,3 +1,7 @@
+---
+status: done
+area: servers
+---
 # 0633 · The server's own code out of the hub, and the command line out of the host
 
 > Answers [0613](0613-what-the-core-review-of-10-december-found.md) §4.5 ("The server's own code out of the hub into

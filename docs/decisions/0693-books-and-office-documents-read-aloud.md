@@ -1,3 +1,7 @@
+---
+status: done
+area: research
+---
 # 0693 · Books and Office documents read aloud
 
 **Status: built.** Step 1: EPUBs' places, so read aloud, highlights, comments, coding and quoting on books. Step 2:

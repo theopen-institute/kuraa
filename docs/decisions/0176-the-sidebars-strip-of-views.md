@@ -1,4 +1,13 @@
+---
+status: done
+area: interface
+changes: [0087, 0156]
+---
 # 0176 · The sidebar's strip of views
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Replaced by [0190](0190-the-sidebar-without-its-strip.md). Changed by [0180](0180-the-sidebar-put-away-to-its-strip.md) and [0186](0186-settings-in-the-strip-and-the-sidebars-width.md).
+<!-- /made -->
 
 **Status: built; revised by [0180](0180-the-sidebar-put-away-to-its-strip.md)** (the strip stays while the sidebar is put away) **and [0186](0186-settings-in-the-strip-and-the-sidebars-width.md)** (⚙ at its foot, Settings; the strip always drawn); **the strip gone in [0190](0190-the-sidebar-without-its-strip.md)** (the files below the header with a quiet bar, Search its magnifier, the other views in the workspaces' menu; views' keys, Search as a view and what is kept by workspace stay as decided here). Below the sidebar's header, down its far left, there is a strip of icons, one for
 each way of seeing the workspace: the file tree, Search, and what other components add. One is shown

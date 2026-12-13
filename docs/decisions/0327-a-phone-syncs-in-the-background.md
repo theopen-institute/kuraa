@@ -1,4 +1,12 @@
+---
+status: done
+area: sync
+---
 # 0327 · A phone syncs in the background, and how fast its host is
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0360](0360-every-transport-let-go-in-the-background.md).
+<!-- /made -->
 
 [0221](0221-a-host-on-phones.md)'s step 8 says *"a background refresh syncs now and then"*, and its step 0 asked
 how fast the host's JavaScript runs on a phone, where V8 runs without a JIT. [0291](0291-kuraa-on-an-iphone-and-in-testflight.md)

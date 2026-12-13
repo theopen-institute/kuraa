@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0560 · The theme editor in cards; Remove this theme asks
 
 > Adds to [0555](0555-the-theme-editor-in-three-sections.md) and [0426](0426-every-component-sealed.md) (H1, the page's

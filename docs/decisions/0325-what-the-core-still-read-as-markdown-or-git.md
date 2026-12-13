@@ -1,3 +1,7 @@
+---
+status: done
+area: components
+---
 # 0325 · What the core still read as Markdown, or as git's words
 
 > Follows [0298](0298-what-the-contracts-gain-so-features-leave-the-core.md) step 4, which built most of the second

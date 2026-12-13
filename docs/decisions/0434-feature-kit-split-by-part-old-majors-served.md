@@ -1,3 +1,8 @@
+---
+status: done
+area: components
+changes: [0403, 0417, 0426, 0428]
+---
 # 0434 · feature-kit split by part; a point's majors side by side, and old majors served
 
 **Status: decided by the owner (2026-12-06); steps 1 and 2 built ("Step 1, as built" and "Step 2, as built", at the

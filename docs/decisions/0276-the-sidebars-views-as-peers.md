@@ -1,4 +1,13 @@
+---
+status: done
+area: interface
+changes: [0190, 0232]
+---
 # 0276 · The sidebar's views as peers
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0429](0429-yours-beside-the-workspaces.md).
+<!-- /made -->
 
 *Since [0429](0429-yours-beside-the-workspaces.md):* above the Library and Devices the bar says *Into* and the workspace instead; your view is kept for you, not by workspace.
 

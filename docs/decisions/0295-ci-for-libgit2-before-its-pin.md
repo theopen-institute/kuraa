@@ -1,4 +1,12 @@
+---
+status: done
+area: process
+---
 # 0295 · CI for libgit2, before its pin and on every platform
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0337](0337-libgit2-checks-by-the-pin-and-what-they-reach.md).
+<!-- /made -->
 
 Interprets [0238](0238-tests-for-real-questions.md) (the whole suite is CI's) for libgit2 as the app's git
 ([0281](0281-libgit2-carried-by-the-app-and-the-server.md), [0288](0288-the-desktop-app-brings-no-git-program.md)).

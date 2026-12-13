@@ -1,4 +1,13 @@
+---
+status: done
+area: formats
+changes: [0097]
+---
 # 0116 · Importing Word documents and Scrivener projects
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0571](0571-import-adds-any-file-and-create-in-plus.md).
+<!-- /made -->
 
 *Since [0194](0194-importing-from-notion.md):* other components bring kinds of their own to Import,
 through its extension points (`import.sources` on the page, `import.plans` on the host); a Notion

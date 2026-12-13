@@ -1,4 +1,12 @@
+---
+status: done
+area: interface
+---
 # 0142 · Document sets
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0144](0144-a-sets-title-among-its-columns.md), [0149](0149-a-set-is-one-row.md), [0156](0156-the-sidebars-header.md), [0164](0164-a-set-only-in-its-list.md), [0278](0278-a-sets-new-document-under-its-filters.md), [0388](0388-new-documents-at-a-sets-foot.md), [0437](0437-a-sets-columns-as-a-short-list.md), [0493](0493-a-sets-title-opens-its-document.md), [0535](0535-a-sets-toolbar-drops-down.md), [0546](0546-a-set-that-does-not-fit-is-a-list.md) and [0681](0681-a-sets-new-document-box-at-the-top.md).
+<!-- /made -->
 
 *Since [0546](0546-a-set-that-does-not-fit-is-a-list.md):* where its columns do not fit the width there is, the list is a list of documents, not a table: the first checkbox before each title, its values after it as they read, pressed for a sheet of its fields.
 

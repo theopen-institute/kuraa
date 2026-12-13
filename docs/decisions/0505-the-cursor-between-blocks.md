@@ -1,3 +1,7 @@
+---
+status: done
+area: editor
+---
 # 0505 · The cursor between blocks
 
 > Asked by the owner (2026-12-08): *"It's awkward to exit a table at the very end of a document. Most people won't know

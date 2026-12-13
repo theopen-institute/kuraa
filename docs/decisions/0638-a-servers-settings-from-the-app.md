@@ -1,3 +1,7 @@
+---
+status: done
+area: servers
+---
 # 0638 · A server's settings from the app: shown to its owner and admins, changed by its owner, the command line winning
 
 > Builds on [0451](0451-a-servers-owner-and-admins.md) (a server's owner and admins, asked over the DHT as their

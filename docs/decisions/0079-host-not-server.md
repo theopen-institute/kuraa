@@ -1,3 +1,8 @@
+---
+status: done
+area: servers
+changes: [0044, 0064]
+---
 # 0079 · Host, not server
 
 > Changes the words of [0064](0064-four-kinds-of-settings.md) (Settings' fourth section) and

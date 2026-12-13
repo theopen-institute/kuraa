@@ -1,3 +1,7 @@
+---
+status: done
+area: render
+---
 # 0471 · Export styles: how a document looks to its readers, in every format
 
 > Asked by the owner (2026-12-07): *"Pandoc styling. We need a way to define styling choices for pandoc outputs of all

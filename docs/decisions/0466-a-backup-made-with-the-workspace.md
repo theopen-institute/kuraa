@@ -1,4 +1,12 @@
+---
+status: done
+area: sync
+---
 # 0466 · A backup made with the workspace: a repository on GitHub for each new one
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0534](0534-adding-a-workspace-says-how-it-goes.md) and [0544](0544-a-repository-kuraa-made-deleted-with-its-backup.md).
+<!-- /made -->
 
 > Adds to [0422](0422-the-personal-backup-a-persons-feature.md) (the personal backup, a person's feature) and to
 > [0442](0442-your-servers-take-your-new-workspaces.md) (what Add a workspace hands a new workspace to). `kuraa.backup-kinds`

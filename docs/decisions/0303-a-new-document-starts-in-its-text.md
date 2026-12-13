@@ -1,3 +1,8 @@
+---
+status: done
+area: editor
+changes: [0056, 0097]
+---
 # 0303 · A new document starts in its text
 
 Revises [0056](0056-new-files-at-once.md) and [0097](0097-starting-to-write.md), which opened a new document

@@ -1,4 +1,13 @@
+---
+status: done
+area: research
+changes: [0181, 0191]
+---
 # 0233 · The Devices view is for browsing; copy or link from there; handwriting where it was written
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0569](0569-a-notebook-brought-in-from-devices-only.md).
+<!-- /made -->
 
 > Changed by [0569](0569-a-notebook-brought-in-from-devices-only.md): Import… no longer brings in the Kuraa folder's
 > notebooks; a notebook is copied or linked from the Devices view only, into a folder chosen there.

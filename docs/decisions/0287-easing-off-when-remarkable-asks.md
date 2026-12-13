@@ -1,3 +1,7 @@
+---
+status: done
+area: research
+---
 # 0287 · Easing off when reMarkable asks
 
 Interprets [0277](0277-rmapi-js-15-on-its-rust-core.md) (96 requests at once, measured for a first listing) and the

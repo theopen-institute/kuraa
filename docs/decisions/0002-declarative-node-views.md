@@ -1,4 +1,12 @@
+---
+status: done
+area: editor
+---
 # 0002 · Declarative node views
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0428](0428-format-4-a-formats-meaning-the-editors-look.md).
+<!-- /made -->
 
 The spec's `DocumentType.editor` lists `plugins`, `nodeViews` and `commands`, but also says format
 packages import only `kernel` and `prosemirror-model` and run headless. Node views need

@@ -1,3 +1,8 @@
+---
+status: done
+area: process
+changes: [0470]
+---
 # 0478 · CI on main, pushed by the owner
 
 Changes [0470](0470-ci-between-releases-and-one-way-to-release.md) (CI between releases on `ci/main`, pushed after each

@@ -1,4 +1,13 @@
+---
+status: done
+area: sync
+changes: [0039, 0059]
+---
 # 0115 · The online copy is a personal backup
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0382](0382-a-seat-keeps-its-persons-backup.md) and [0422](0422-the-personal-backup-a-persons-feature.md).
+<!-- /made -->
 
 Changes [0039](0039-online-copy.md) and [0059](0059-online-copy-is-a-component.md). The owner,
 on seeing how work from the online copy was judged:

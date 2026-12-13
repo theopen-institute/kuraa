@@ -1,4 +1,12 @@
+---
+status: done
+area: apps
+---
 # 0398 · Edit › Undo in the menu bar
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0405](0405-a-theme-saved-as-it-changes.md).
+<!-- /made -->
 
 > Adds to [0397](0397-undo-for-files.md) (undo for files, which the menu's Undo left to the text) and
 > [0369](0369-what-the-platform-offers.md)'s step 4 (Kuraa's commands in the desktop app's menu bar).

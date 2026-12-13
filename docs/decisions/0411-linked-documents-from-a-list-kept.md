@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0411 · Linked documents found from a file list kept until files change
 
 Interprets [0191](0191-outside-data-viewed-copied-or-linked.md)'s linked documents, found as

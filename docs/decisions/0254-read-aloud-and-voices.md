@@ -1,4 +1,12 @@
+---
+status: in progress
+area: research
+---
 # 0254 · Read aloud, and voices as a kind of component
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0271](0271-onnx-runtime-fetched-with-kokoro.md).
+<!-- /made -->
 
 **Status: going ahead; steps 1 to 4 built** (the reader in the editor, with the system's voices: *Step 1, as
 built*; the voices kind, with Kokoro: *Step 2, as built*; PDFs: *Step 3, as built*; cloud voices, ElevenLabs

@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0290 · libgit2 compares names one way, on Windows
 
 Interprets [0281](0281-libgit2-carried-by-the-app-and-the-server.md)'s builds of libgit2: a change to libgit2 itself,

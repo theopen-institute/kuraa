@@ -1,3 +1,7 @@
+---
+status: done
+area: editor
+---
 # 0355 · Widths by Unicode's table
 
 > Follows [0354](0354-one-copy-instead-of-several.md): the second review of the core (3 December 2026), §5's row on

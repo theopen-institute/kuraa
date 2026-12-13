@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0212, 0407]
+---
 # 0556 · A font a theme brings, chosen for nothing, kept
 
 > Revises [0212](0212-theming.md)'s rule that a document's fonts must name each family a theme brings, and

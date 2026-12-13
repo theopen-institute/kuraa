@@ -1,3 +1,7 @@
+---
+status: done
+area: editor
+---
 # 0316 · The link bubble, the links component's
 
 > Follows [0313](0313-find-and-replace-a-feature.md): the second review of the core (3 December 2026, kept outside the

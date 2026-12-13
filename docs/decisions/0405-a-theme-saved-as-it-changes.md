@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0212, 0398]
+---
 # 0405 · A theme saved as it changes
 
 > Revises [0212](0212-theming.md) (the theme editor kept a theme only by its Save; left any other way, the

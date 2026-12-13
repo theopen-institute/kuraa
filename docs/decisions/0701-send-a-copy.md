@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0701 · Send a copy…
 
 > Step 5 of [0700](0700-a-workspaces-history-beside-its-folder.md), which keeps a workspace's history beside its folder,

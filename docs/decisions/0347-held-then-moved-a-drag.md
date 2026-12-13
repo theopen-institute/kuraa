@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0342]
+---
 # 0347 · Held and then moved, a drag
 
 More of [0221](0221-a-host-on-phones.md)'s step 6, after [0345](0345-sheets-pinches-and-what-hover-showed.md): for

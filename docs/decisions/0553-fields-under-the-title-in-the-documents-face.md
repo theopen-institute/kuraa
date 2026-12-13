@@ -1,3 +1,8 @@
+---
+status: done
+area: editor
+changes: [0375]
+---
 # 0553 · Fields under the title in the document's face
 
 > Revises [0375](0375-a-sets-fields-under-the-title.md)'s type: the line under a document's title is drawn in the

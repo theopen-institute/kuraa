@@ -11,6 +11,8 @@
 //   tsx scripts/may-lists.ts --check            Kuraa's own manifests' "may"                    (versions.test)
 //   node scripts/stale-specs.mjs                the browser specs' test ids, classes and wording, as the app has them
 //                                               (0472; the browser specs, on CI)
+//   node scripts/decisions.mjs --check          the decision records' headers, their index and the lines under their
+//                                               titles saying what later records did to them (0703)
 import { execFile } from 'node:child_process';
 import console from 'node:console';
 import { resolve } from 'node:path';
@@ -24,6 +26,7 @@ const CHECKS = [
   { what: 'the lists made from the table of what is shared', run: node('scripts/shared-lists.mjs'), fix: 'node scripts/shared-lists.mjs --write' },
   { what: 'the JSON Schemas published for authors', run: tsx('scripts/json-schemas.ts', '--check'), fix: 'pnpm schemas' },
   { what: 'Kuraa’s own manifests’ "may"', run: tsx('scripts/may-lists.ts', '--check'), fix: 'pnpm exec tsx scripts/may-lists.ts' },
+  { what: 'the decision records’ index', run: node('scripts/decisions.mjs', '--check'), fix: 'node scripts/decisions.mjs --write' },
   { what: 'the browser specs', run: node('scripts/stale-specs.mjs'), say: 'look for names the app no longer has (bring them to its own; node scripts/stale-specs.mjs says them)' },
 ];
 

@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0063 · Settings keep what you change; a shorter workspace menu; no Join in the app for now
 
 Four changes to the interface, each from the owner looking at the app:

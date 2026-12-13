@@ -1,3 +1,8 @@
+---
+status: done
+area: people
+changes: [0376]
+---
 # 0387 · Welcome to Kuraa offers your workspaces
 
 When the welcome signs you in from another device ([0386](0386-welcome-signs-you-in-from-another-device.md)), it

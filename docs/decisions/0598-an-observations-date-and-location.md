@@ -1,3 +1,7 @@
+---
+status: done
+area: research
+---
 # 0598 · An observation's date and location
 
 Begins step 5 of [0570](0570-kuraa-khaani.md) (*Observation data's own shape*), as fields of Khaani's observation

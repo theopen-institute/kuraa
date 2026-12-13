@@ -1,3 +1,8 @@
+---
+status: done
+area: formats
+changes: [0194]
+---
 # 0200 · Notion's Markdown & CSV export imported
 
 **Status: built.** A Notion export as Markdown & CSV, Notion's default, is now imported as its HTML

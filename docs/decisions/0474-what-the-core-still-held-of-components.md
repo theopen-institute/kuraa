@@ -1,3 +1,7 @@
+---
+status: done
+area: components
+---
 # 0474 · What the core still held of components, after 0426
 
 Applies [0418](0418-the-core-the-shell-and-surfaces.md) §1 and [0426](0426-every-component-sealed.md) §1 to what was

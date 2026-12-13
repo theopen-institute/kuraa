@@ -1,4 +1,12 @@
+---
+status: done
+area: process
+---
 # 0243 · The audit's small findings, and what changed
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0624](0624-the-device-apps-glue-said-once.md).
+<!-- /made -->
 
 > Follows [0225](0225-what-an-audit-of-the-core-found.md) and [0226](0226-what-the-audit-found-next.md): the
 > audit's third section, *Low*, and some found since. Changes what a server listens on where IPv6 is off and what

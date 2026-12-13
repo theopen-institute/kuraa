@@ -1,3 +1,8 @@
+---
+status: done
+area: process
+changes: [0272]
+---
 # 0341 · A release commit checked for its version; flaky tests said, and fixed by the release
 
 Changes [0272](0272-every-release-from-its-candidate.md) (Check runs on the release commit, and starts the Release

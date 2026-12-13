@@ -1,3 +1,8 @@
+---
+status: done
+area: sync
+changes: [0127]
+---
 # 0288 · The desktop app brings no git program
 
 Changes how the desktop app gets git: since [0127](0127-a-tauri-shell.md) (and the Electron app before it) it brought

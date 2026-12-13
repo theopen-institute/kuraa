@@ -1,4 +1,13 @@
+---
+status: done
+area: components
+changes: [0095]
+---
 # 0104 · Components: a tab for each kind
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Replaced by [0201](0201-settings-the-hosts-the-workspaces-and-yours.md). Changed by [0105](0105-components-columns-by-role.md) and [0585](0585-components-listed-by-what-they-are.md).
+<!-- /made -->
 
 *Since [0201](0201-settings-the-hosts-the-workspaces-and-yours.md) (step 1b, built): the kinds are subheadings within a tab for each tier, Host, Workspace and You.*
 

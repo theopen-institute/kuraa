@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0345 · Sheets drawn down, a pinch of a view's own, and what hovering showed
 
 More of [0221](0221-a-host-on-phones.md)'s step 6, after [0343](0343-small-screens-and-touch.md): for every small

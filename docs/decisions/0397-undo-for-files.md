@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0374]
+---
 # 0397 · Undo for files
 
 > Revises [0374](0374-delete-from-the-documents-menu.md) and the file tree's Delete… (asked first: now

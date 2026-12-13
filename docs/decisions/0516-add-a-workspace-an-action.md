@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0087]
+---
 # 0516 · Add a workspace… an action, not one more workspace
 
 **Status: asked for by the owner (2026-12-08); built.** It changes how the workspaces' menu draws Add a workspace…

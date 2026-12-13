@@ -1,4 +1,12 @@
+---
+status: done
+area: apps
+---
 # 0369 · What the platform offers, through one interface
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0403](0403-one-manifest-versioned-points.md), [0417](0417-feature-5-shell-and-surfaces.md), [0444](0444-cmd-w-closes-the-tab.md), [0487](0487-file-add-a-workspace.md), [0488](0488-document-menu-always-there.md) and [0548](0548-a-device-lists-what-it-can-run.md).
+<!-- /made -->
 
 **Status: decided by the owner (2026-12-04, *Decided*, below); steps 1–4 built (*Built*); step 5 decided and built in [0389](0389-saving-battery-and-data.md).**
 

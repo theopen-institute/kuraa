@@ -1,3 +1,7 @@
+---
+status: done
+area: components
+---
 # 0418 · How Kuraa is built: the core's fundamentals, its hooks, the shell and its surfaces
 
 **Status: decided (2026-12-05).** The owner, of its six questions and 0417's: *"Yes to all twelve."* Built by 0417 and the records after it. The model that component work builds to from here.

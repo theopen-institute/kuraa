@@ -1,3 +1,8 @@
+---
+status: done
+area: research
+changes: [0177]
+---
 # 0195 · The workspace's own bibliography
 
 **Status: built.** What is cited from a reference library goes into `.kuraa/references.json`, the

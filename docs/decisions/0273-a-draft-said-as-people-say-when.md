@@ -1,4 +1,13 @@
+---
+status: done
+area: editor
+changes: [0270]
+---
 # 0273 · A draft said as people say when, and first in its folder
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0306](0306-whats-new-in-an-arranged-folder-goes-at-the-top.md).
+<!-- /made -->
 
 *Since [0306](0306-whats-new-in-an-arranged-folder-goes-at-the-top.md): in an arranged folder everything its order does not name comes first, not drafts alone, and a draft is named there when its file is first written.*
 

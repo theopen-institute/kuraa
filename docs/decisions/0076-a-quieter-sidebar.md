@@ -1,4 +1,13 @@
+---
+status: done
+area: interface
+changes: [0059, 0064, 0065]
+---
 # 0076 · A quieter sidebar, and Settings in subpanels
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0080](0080-tester-fixes.md), [0083](0083-host-components-by-kind.md) and [0156](0156-the-sidebars-header.md).
+<!-- /made -->
 
 *Since [0156](0156-the-sidebars-header.md):* Settings is also at the foot of ＋'s menu (▾ beside ＋), and the workspace's name is the sidebar's heading; the workspace menu keeps its ⚙.
 

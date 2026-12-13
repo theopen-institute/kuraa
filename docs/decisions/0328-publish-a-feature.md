@@ -1,3 +1,7 @@
+---
+status: done
+area: render
+---
 # 0328 · Publish, a feature
 
 > Follows the second review of the core (3 December 2026, kept outside the repository): its section 2, the last row

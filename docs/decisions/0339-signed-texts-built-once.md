@@ -1,3 +1,7 @@
+---
+status: done
+area: people
+---
 # 0339 · What is signed, built once for the host and the browser
 
 > Follows the second review of the core (3 December 2026, kept outside the repository): its section 5 note "the

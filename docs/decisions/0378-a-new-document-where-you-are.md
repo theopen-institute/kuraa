@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0080, 0097]
+---
 # 0378 · A new document where you are
 
 > Changes [0080](0080-tester-fixes.md) (＋ always at the top level) and [0097](0097-starting-to-write.md) (a draft has

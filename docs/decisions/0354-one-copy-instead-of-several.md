@@ -1,3 +1,7 @@
+---
+status: done
+area: editor
+---
 # 0354 · One copy instead of several
 
 > Follows [0353](0353-tabs-on-reka-ui.md): the second review of the core (3 December 2026), §5's "not a library, but

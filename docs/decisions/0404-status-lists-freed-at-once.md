@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0404 · libgit2's status lists freed at once
 
 Interprets [0281](0281-libgit2-carried-by-the-app-and-the-server.md)'s carried es-git: an addition to es-git.patch,

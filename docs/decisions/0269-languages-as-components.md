@@ -1,3 +1,7 @@
+---
+status: in progress
+area: components
+---
 # 0269 · Languages as components
 
 **Status: going ahead; step 1 built** (the framework, Kuraa's own English as a component, Settings › You ›

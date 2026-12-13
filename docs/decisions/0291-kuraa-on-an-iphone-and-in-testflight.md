@@ -1,4 +1,12 @@
+---
+status: done
+area: apps
+---
 # 0291 · Kuraa on an iPhone, and in TestFlight
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0360](0360-every-transport-let-go-in-the-background.md).
+<!-- /made -->
 
 [0275](0275-kuraa-on-ios-a-first-app.md)'s app, taken from the Simulator to an iPhone and to App Store Connect: what
 [0221](0221-a-host-on-phones.md)'s step 8 still lacked for the owner to try it on their own phone, and step 10's

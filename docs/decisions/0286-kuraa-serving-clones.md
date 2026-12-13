@@ -1,3 +1,7 @@
+---
+status: proposed
+area: sync
+---
 # 0286 · Kuraa serving clones without the git program
 
 **Status: proposed; to be decided later.** The owner (2026-12-03): serve `/git` only where the git program is for now

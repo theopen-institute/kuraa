@@ -1,4 +1,13 @@
+---
+status: done
+area: servers
+changes: [0174]
+---
 # 0384 · A seat keeps your settings
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0673](0673-every-setting-said-by-you.md).
+<!-- /made -->
 
 > Answers [0205](0205-your-settings-kept-in-step.md)'s part 3 (*Seats*), which waited on a question for the owner; uses
 > [0206](0206-credentials-and-the-version-timing.md)'s rule that a seat is given your store but never its sealing key.

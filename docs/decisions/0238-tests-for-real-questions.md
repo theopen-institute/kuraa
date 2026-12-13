@@ -1,3 +1,8 @@
+---
+status: done
+area: process
+changes: [0193, 0231]
+---
 # 0238 · Cheap checks always, tests for real questions, CI the release's
 
 Loosens [0193](0193-tests-for-the-change.md) and [0231](0231-the-whole-suite-is-ci-s.md) (which tests

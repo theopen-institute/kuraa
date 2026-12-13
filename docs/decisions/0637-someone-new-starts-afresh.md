@@ -1,3 +1,8 @@
+---
+status: done
+area: people
+changes: [0038, 0402, 0479]
+---
 # 0637 · Someone new starts afresh: no folder given to another, no identity made from a name kept, one made as they say who they are
 
 > Narrows [0402](0402-signing-out-of-a-device.md) (a folder of no one's reused for whoever signs in next) and

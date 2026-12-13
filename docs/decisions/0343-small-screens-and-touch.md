@@ -1,4 +1,12 @@
+---
+status: done
+area: interface
+---
 # 0343 · Small screens and touch: menus, tabs, a page that never scrolls sideways
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0352](0352-the-tabs-plus-a-new-document.md), [0406](0406-no-tabs-for-one-on-a-phone.md) and [0443](0443-one-pane-where-one-is-seen.md).
+<!-- /made -->
 
 More of [0221](0221-a-host-on-phones.md)'s step 6, after [0342](0342-a-long-press-is-one-things.md), from the owner's
 trial of it on their iPhone (2026-12-04). For every small screen and every touch screen, not for iOS alone: *"let's

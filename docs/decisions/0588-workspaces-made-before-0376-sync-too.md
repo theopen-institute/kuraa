@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0588 · Workspaces made before 0376 sync too
 
 Settles a question [0376](0376-your-workspaces-on-all-your-computers.md) left open (*Workspaces made before this and

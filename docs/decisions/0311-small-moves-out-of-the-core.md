@@ -1,3 +1,7 @@
+---
+status: done
+area: components
+---
 # 0311 · Small moves out of the core
 
 > Follows [0298](0298-what-the-contracts-gain-so-features-leave-the-core.md) and the second review of the core (3

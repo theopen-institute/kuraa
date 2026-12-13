@@ -1,3 +1,7 @@
+---
+status: done
+area: research
+---
 # 0216 · Comments exported to Word
 
 **Status: built.** The Comments panel has **Export to Word with comments**. It renders the document

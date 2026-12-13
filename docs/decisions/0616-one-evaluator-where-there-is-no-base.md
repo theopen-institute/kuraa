@@ -1,3 +1,8 @@
+---
+status: done
+area: people
+changes: [0504]
+---
 # 0616 · One evaluator: the policy in one order where there is no base too
 
 > Answers [0613](0613-what-the-core-review-of-10-december-found.md)'s 2C. Changes how a device with no base's order

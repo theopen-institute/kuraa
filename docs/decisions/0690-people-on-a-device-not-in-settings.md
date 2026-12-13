@@ -1,3 +1,8 @@
+---
+status: done
+area: people
+changes: [0479, 0500]
+---
 # 0690 · The people on a device, not in Settings › You
 
 > Asked by the owner (2026-12-12), of Chester Pendelton listed under Your devices: *"Why does Chester Pendelton (another

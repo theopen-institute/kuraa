@@ -1,3 +1,7 @@
+---
+status: done
+area: editor
+---
 # 0436 · Others in a document, quietly: a monogram in the margin, a caret only while they type
 
 > Asked by the owner (2026-12-06): *"I'd like less intrusive collaboration indicators. Right now, the constant display

@@ -1,4 +1,12 @@
+---
+status: done
+area: interface
+---
 # 0054 · Document settings: the open document's own panel of the menu; a file's right-click menu is about the file
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0065](0065-no-menu.md) and [0086](0086-plus-makes-files-and-folders.md).
+<!-- /made -->
 
 *Since [0064](0064-four-kinds-of-settings.md): Document settings is a section of the Settings window (the header); the commands that were in its panel are in the menu.*
 

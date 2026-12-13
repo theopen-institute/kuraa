@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0072]
+---
 # 0639 · Read only: a quiet mark at the document's top right, not a bar over it
 
 > Interprets [0066](0066-permissions-without-a-centre.md) and [0508](0508-people-who-only-read.md) (a document you may

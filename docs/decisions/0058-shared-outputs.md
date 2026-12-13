@@ -1,3 +1,7 @@
+---
+status: done
+area: run
+---
 # 0058 · Run outputs reach the other devices, on a git ref of each device's own
 
 *Since [0062](0062-outputs-as-they-happen.md): runs also go at once, as they happen, to the connected

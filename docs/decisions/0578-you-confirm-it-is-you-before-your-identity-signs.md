@@ -1,3 +1,7 @@
+---
+status: done
+area: people
+---
 # 0578 · You confirm it is you before your identity signs
 
 Builds what [0454](0454-one-place-holds-your-identity.md) decided and its step 4 left (*"Touch ID asked for when the

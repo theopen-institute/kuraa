@@ -1,4 +1,13 @@
+---
+status: done
+area: interface
+changes: [0156, 0190, 0514, 0564]
+---
 # 0565 · The workspace at the top, the sidebar's tools in its bar
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0568](0568-one-line-one-menu-one-button.md).
+<!-- /made -->
 
 Revises [0564](0564-the-row-only-with-tabs.md) and [0514](0514-the-windows-row.md); changes
 [0156](0156-the-sidebars-header.md)'s header and [0190](0190-the-sidebar-without-its-strip.md)'s foot.

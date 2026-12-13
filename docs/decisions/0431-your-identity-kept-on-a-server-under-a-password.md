@@ -1,4 +1,12 @@
+---
+status: proposed
+area: people
+---
 # 0431 · Your identity kept on a server, under a password
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Replaced by [0455](0455-your-identity-in-a-server-vault.md).
+<!-- /made -->
 
 *Taken into [0455](0455-your-identity-in-a-server-vault.md): the vault as the one place that holds the identity ([0454](0454-one-place-holds-your-identity.md)), not a copy of it beside the devices.*
 

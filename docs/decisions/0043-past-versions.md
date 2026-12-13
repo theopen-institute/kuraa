@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0043 · Past versions are restored as an edit, and compared with now
 
 A past version opened from the history could only be read. Now it can be compared with the document

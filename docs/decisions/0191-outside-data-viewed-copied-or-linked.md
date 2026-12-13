@@ -1,4 +1,13 @@
+---
+status: done
+area: research
+changes: [0177, 0181]
+---
 # 0191 · Outside data: viewed there, copied, or linked
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0233](0233-the-devices-view-is-for-browsing.md), [0252](0252-a-tablets-pages-written-from-kuraa.md) and [0465](0465-a-tablets-folder-linked-whole.md).
+<!-- /made -->
 
 *Since [0252](0252-a-tablets-pages-written-from-kuraa.md):* a linked notebook is kept in step both ways where its linker
 lets Kuraa write the device's pages (Settings › Components › Devices): its typed text sent from the document, character

@@ -1,3 +1,7 @@
+---
+status: done
+area: components
+---
 # 0344 · What a component's author writes, checked by zod and published as JSON Schema
 
 > Follows the second review of the core (3 December 2026, kept outside the repository): step 2 of its section 9,

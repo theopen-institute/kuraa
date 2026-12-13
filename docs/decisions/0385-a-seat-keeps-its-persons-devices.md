@@ -1,4 +1,13 @@
+---
+status: done
+area: servers
+changes: [0382]
+---
 # 0385 · A seat keeps its person's devices
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0427](0427-run-kits-kinds-become-brokers-points.md).
+<!-- /made -->
 
 > Settles what [0181](0181-devices.md) and [0206](0206-credentials-and-the-version-timing.md) said of seats
 > ([0170](0170-signing-in-to-a-server-from-a-browser.md)), which the code had not done; widens

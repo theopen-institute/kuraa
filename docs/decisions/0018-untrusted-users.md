@@ -1,4 +1,13 @@
+---
+status: done
+area: run
+changes: [0013, 0017]
+---
 # 0018 · People using the app are not trusted; code runs only in Podman
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0019](0019-engine-and-environment-components.md) and [0047](0047-browser-equals-desktop.md).
+<!-- /made -->
 
 > Superseded in part by [0047](0047-browser-equals-desktop.md): whoever has the access code of a host
 > listening only on their own computer is its owner, and changes its settings from the app

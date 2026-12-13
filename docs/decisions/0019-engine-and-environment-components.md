@@ -1,3 +1,8 @@
+---
+status: done
+area: run
+changes: [0013, 0018]
+---
 # 0019 · Engines and environments are separate components
 
 Running code takes two kinds of component, which never know each other's implementation and meet

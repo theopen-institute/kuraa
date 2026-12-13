@@ -1,3 +1,7 @@
+---
+status: done
+area: people
+---
 # 0453 · The identity review of 2026-12-07: what was found, and the fixes
 
 Interprets [0035](0035-identities-and-signing-keys.md), [0066](0066-permissions-without-a-centre.md),

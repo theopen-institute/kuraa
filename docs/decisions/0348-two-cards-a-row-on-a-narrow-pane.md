@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0348 · Two cards a row on a narrow pane
 
 More of [0221](0221-a-host-on-phones.md)'s step 6, after [0347](0347-held-then-moved-a-drag.md): for every small

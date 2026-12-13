@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0545 · A workspace deleted, and a folder put in the Trash
 
 > Extends [0376](0376-your-workspaces-on-all-your-computers.md) (an entry may say its workspace was deleted) and

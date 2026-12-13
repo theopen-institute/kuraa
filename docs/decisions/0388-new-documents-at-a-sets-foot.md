@@ -1,4 +1,13 @@
+---
+status: done
+area: interface
+changes: [0142, 0278]
+---
 # 0388 · New documents stay at a set's foot
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0681](0681-a-sets-new-document-box-at-the-top.md).
+<!-- /made -->
 
 > Changes [0142](0142-document-sets.md) (a new document added at the foot, then shown in the list's order) and
 > [0278](0278-a-sets-new-document-under-its-filters.md) (shown where it was added, by what the filters set): there, *shown*; here,

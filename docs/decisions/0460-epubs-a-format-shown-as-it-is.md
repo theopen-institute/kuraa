@@ -1,3 +1,7 @@
+---
+status: in progress
+area: formats
+---
 # 0460 · EPUBs: a format shown as it is, read as a book
 
 **Status: built (step 1: read).** An EPUB in the workspace opens in Kuraa: clicked in the file list, it is shown in

@@ -1,3 +1,7 @@
+---
+status: done
+area: components
+---
 # 0333 · Manifests for Kuraa's own components
 
 > Follows the second review of the core (3 December 2026, kept outside the repository): its section 4's row "Kuraa's

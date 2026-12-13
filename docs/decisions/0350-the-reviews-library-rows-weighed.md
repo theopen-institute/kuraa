@@ -1,3 +1,7 @@
+---
+status: done
+area: process
+---
 # 0350 · The review's library rows, weighed
 
 > Follows the second review of the core (3 December 2026, kept outside the repository): rows of its section 5 that

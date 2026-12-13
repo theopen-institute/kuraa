@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0542 · Several moved together
 
 Files and folders chosen together in the file tree ([0150](0150-files-chosen-together.md): ⇧⌘-click, Shift-click)

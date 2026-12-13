@@ -1,3 +1,7 @@
+---
+status: done
+area: people
+---
 # 0410 · Your identity on a hub with no workspace open
 
 > Fixes what [0386](0386-welcome-signs-you-in-from-another-device.md) assumed, found while building

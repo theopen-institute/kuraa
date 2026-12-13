@@ -1,4 +1,13 @@
+---
+status: done
+area: research
+changes: [0181, 0191]
+---
 # 0252 · A reMarkable's pages written from Kuraa: ink, highlights and a notebook's text
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0277](0277-rmapi-js-15-on-its-rust-core.md), [0390](0390-folders-and-trash-on-a-tablet.md), [0392](0392-typing-on-a-notebooks-page.md) and [0519](0519-a-notebooks-document-read-by-a-markdown-reader.md).
+<!-- /made -->
 
 > Revises [0181](0181-devices.md) (its *A notebook's typed text and a document, both ways: not now*, and *Kuraa only
 > adds to its own folder*) and [0191](0191-outside-data-viewed-copied-or-linked.md) (*a reMarkable notebook: from the

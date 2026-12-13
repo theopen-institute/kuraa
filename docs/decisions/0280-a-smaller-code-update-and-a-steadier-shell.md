@@ -1,3 +1,8 @@
+---
+status: done
+area: apps
+changes: [0145]
+---
 # 0280 · A smaller code update and a steadier shell
 
 Changes [0145](0145-code-only-updates.md) (what the code is, and how it is packed) and interprets

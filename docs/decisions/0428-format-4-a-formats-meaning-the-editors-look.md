@@ -1,4 +1,13 @@
+---
+status: done
+area: formats
+changes: [0002, 0003, 0123, 0219, 0298, 0427]
+---
 # 0428 · Format 4.0: a format's meaning, apart from the editor's look
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0434](0434-feature-kit-split-by-part-old-majors-served.md).
+<!-- /made -->
 
 **Status: decided (2026-12-06); step 1 built (the meaning added, `kuraa.format` 3.4: below, "Step 1, as built"); step 2 built (the readers switched: below, "Step 2, as built"); step 3 built (the major, format-kit 4.0.0: below, "Step 3, as built"; the release after it is a whole-app update).** The owner took every recommendation (the questions at the end), with the format services each format's own member of `kuraa.format` (which 0427 left to this record). The design of Format 4.0, for the owner to decide; it builds
 nothing. It is 0418's "What follows", 2 ("Format 4.0: §7 built"), and the record 0418 §7 names: *"Format 4.0's record

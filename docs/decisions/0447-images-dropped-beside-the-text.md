@@ -1,3 +1,7 @@
+---
+status: done
+area: formats
+---
 # 0447 · Images dropped beside the text
 
 > Reported by the owner (2026-12-06): *"Really hard to drag and drop images into the app (particularly on the web)"*,

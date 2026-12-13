@@ -1,3 +1,7 @@
+---
+status: done
+area: process
+---
 # 0335 · The review's small fixes
 
 > Follows the second review of the core (3 December 2026, kept outside the repository): its section 9's first step,

@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0064]
+---
 # 0240 · Each part of a Settings section a card of its own
 
 > Changes how the parts of a Settings section ([0064](0064-four-kinds-of-settings.md)) are told

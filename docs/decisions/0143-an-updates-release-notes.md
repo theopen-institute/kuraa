@@ -1,4 +1,12 @@
+---
+status: done
+area: apps
+---
 # 0143 · An update's release notes
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0262](0262-release-notes-shown-in-the-app.md).
+<!-- /made -->
 
 > Follows [0051](0051-the-app-updates-itself.md) (the app updates itself) and
 > [0127](0127-a-tauri-shell.md) (the Tauri app's updater). Changed by

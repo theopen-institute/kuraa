@@ -1,3 +1,7 @@
+---
+status: done
+area: run
+---
 # 0024 · Outputs know what they were computed from
 
 A chunk's output depends on the chunks above it as much as on its own code. Before this, an output

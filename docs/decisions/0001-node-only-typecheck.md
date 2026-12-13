@@ -1,3 +1,7 @@
+---
+status: done
+area: process
+---
 # 0001 · One TypeScript config, source exports
 
 Packages export `./src/*.ts` directly instead of building to `dist/`. Vite, Vitest and tsx all read

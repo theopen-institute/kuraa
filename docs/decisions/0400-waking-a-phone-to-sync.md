@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0400 · Waking a phone to sync
 
 > The second of the mobile architecture threads (2026-12-04): waking a phone by a silent push, so that work done

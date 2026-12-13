@@ -1,4 +1,13 @@
+---
+status: done
+area: interface
+changes: [0186, 0190]
+---
 # 0304 · The sidebar's ⚙ opens Settings at You
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0483](0483-settings-open-at-you.md).
+<!-- /made -->
 
 Revises [0190](0190-the-sidebar-without-its-strip.md) (after [0186](0186-settings-in-the-strip-and-the-sidebars-width.md)),
 whose ⚙ at the sidebar's foot opened Settings at the workspace (at yours with none open).

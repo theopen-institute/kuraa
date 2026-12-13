@@ -1,3 +1,8 @@
+---
+status: done
+area: people
+changes: [0050]
+---
 # 0677 · A device key of the week
 
 > Answers what [0670](0670-the-removals-gaps.md) left in Known limits, and what

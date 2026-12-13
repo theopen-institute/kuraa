@@ -1,3 +1,7 @@
+---
+status: done
+area: components
+---
 # 0016 · The client's components are Vue
 
 The client's window frame (the sidebar, the menu, the dialogs, history, the read-only views) is

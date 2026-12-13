@@ -1,3 +1,8 @@
+---
+status: done
+area: editor
+changes: [0274, 0420]
+---
 # 0450 · No hyphenation on screen
 
 > Changes [0274](0274-typography-for-writing.md) (typography for writing), step 3, and [0420](0420-lines-broken-simply.md)

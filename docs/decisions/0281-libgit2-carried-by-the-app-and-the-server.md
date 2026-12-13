@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0281 · libgit2 carried by the desktop app and the server
 
 [0248](0248-libgit2-the-core-git-beside-it-on-servers.md)'s last step, begun: before libgit2 can be the host's git

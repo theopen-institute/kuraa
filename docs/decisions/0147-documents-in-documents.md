@@ -1,4 +1,12 @@
+---
+status: done
+area: editor
+---
 # 0147 · Documents in documents
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0192](0192-one-page-tabs-and-beside.md) and [0371](0371-documents-in-documents-off-by-default.md).
+<!-- /made -->
 
 **Status: built** (where they are offered revised by [0192](0192-one-page-tabs-and-beside.md): none in the ⋯ menu; New document inside and Merge with next on a document's menu in the tree, Split at cursor at its keys, Join at the Text view's seams; a folder's own text, everywhere through the core; New document inside, a document
 dropped onto another, Add text to this folder; Split at cursor; Merge with next document). A

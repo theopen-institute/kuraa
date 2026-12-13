@@ -1,3 +1,7 @@
+---
+status: done
+area: render
+---
 # 0458 · Your name in the files you export
 
 Extends [0041](0041-rendering.md), [0107](0107-rendering-without-podman.md) and

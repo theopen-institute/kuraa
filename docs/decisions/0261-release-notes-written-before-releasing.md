@@ -1,4 +1,13 @@
+---
+status: done
+area: process
+changes: [0051, 0228]
+---
 # 0261 · Release notes written before releasing
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0262](0262-release-notes-shown-in-the-app.md).
+<!-- /made -->
 
 Changes [0051](0051-the-app-updates-itself.md) and [0228](0228-against-a-main-that-moves.md) (how a release is made),
 where they left a release's notes to GitHub.

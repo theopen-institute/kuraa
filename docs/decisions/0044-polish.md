@@ -1,4 +1,12 @@
+---
+status: done
+area: interface
+---
 # 0044 · Polish: the app teaches itself, says what is happening in plain words, and works from the keyboard
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0060](0060-one-settings-window.md), [0065](0065-no-menu.md), [0079](0079-host-not-server.md), [0085](0085-a-tidier-shortcuts-sheet.md), [0097](0097-starting-to-write.md), [0119](0119-quiet-file-rows.md) and [0386](0386-welcome-signs-you-in-from-another-device.md).
+<!-- /made -->
 
 A review of the app as a first-time researcher meets it found it quiet to the point of silent: no
 way to learn the markdown cues but the README, feedback that was a small footer label or nothing,

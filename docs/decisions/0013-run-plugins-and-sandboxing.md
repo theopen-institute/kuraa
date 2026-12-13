@@ -1,4 +1,12 @@
+---
+status: done
+area: run
+---
 # 0013 · Running code through plugins, sandboxed by default
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0018](0018-untrusted-users.md) and [0019](0019-engine-and-environment-components.md).
+<!-- /made -->
 
 > Changed by [0018](0018-untrusted-users.md) and [0019](0019-engine-and-environment-components.md): the
 > Local environment no longer ships, the host loads no plugin itself, a workspace does not choose

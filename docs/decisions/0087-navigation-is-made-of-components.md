@@ -1,4 +1,12 @@
+---
+status: done
+area: components
+---
 # 0087 · Navigation is made of components (proposed)
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0176](0176-the-sidebars-strip-of-views.md), [0417](0417-feature-5-shell-and-surfaces.md), [0424](0424-the-sidebar-a-component-its-point-the-shells.md) and [0516](0516-add-a-workspace-an-action.md).
+<!-- /made -->
 
 *Since [0091](0091-the-feature-runtime-commands-and-places.md): layouts and views are given each feature's one context (no copies made by hand); the example feature has a view and a layout of its own.*
 

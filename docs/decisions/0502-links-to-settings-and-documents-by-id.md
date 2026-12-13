@@ -1,4 +1,12 @@
+---
+status: done
+area: interface
+---
 # 0502 · Links to Settings, and to documents by their id
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0642](0642-people-added-by-a-servers-owner.md).
+<!-- /made -->
 
 Adds to [0391](0391-the-platform-for-the-host.md) (step 2, the `kuraa:` links) and
 [0183](0183-settings-opened-at-a-place.md) (Settings opened at a place). Outside the owner's hold on Kuraa links

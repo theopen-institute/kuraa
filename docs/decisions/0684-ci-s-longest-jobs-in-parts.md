@@ -1,3 +1,7 @@
+---
+status: done
+area: process
+---
 # 0684 · CI's longest jobs in parts
 
 **Status: asked for by the owner (2026-12-12), while 0.28.0's candidate waited on CI; built.**

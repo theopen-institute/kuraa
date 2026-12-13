@@ -1,3 +1,7 @@
+---
+status: done
+area: editor
+---
 # 0329 · A link's banner in its feature's words
 
 > Follows the second review of the core (3 December 2026, kept outside the repository): a row of its section 4 ("the

@@ -1,3 +1,7 @@
+---
+status: done
+area: editor
+---
 # 0499 · References, contents, lists and a glossary where they are written
 
 Adds to [0040](0040-writing-in-the-editor.md) (citations), [0501](0501-numbered-figures-tables-and-equations.md)

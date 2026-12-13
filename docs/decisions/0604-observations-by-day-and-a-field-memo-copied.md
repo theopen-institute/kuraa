@@ -1,3 +1,7 @@
+---
+status: done
+area: research
+---
 # 0604 · Observations by day, and a field memo begun as a copy
 
 Extends [0570](0570-kuraa-khaani.md)'s dashboard and its *Field* line, on [0598](0598-an-observations-date-and-location.md)'s

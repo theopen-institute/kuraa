@@ -1,3 +1,8 @@
+---
+status: done
+area: components
+changes: [0181]
+---
 # 0245 · New majors of the contracts: run 2.0, feature 3.0, format 2.0
 
 > Follows [0242](0242-what-leaves-the-core-for-components.md), whose steps 4 and 5 need it, and applies

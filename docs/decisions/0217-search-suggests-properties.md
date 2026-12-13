@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0217 · Search suggests properties
 
 **Status: built.** Step 3 of [0203](0203-search-by-properties.md): conditions are suggested in the search field as they

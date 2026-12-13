@@ -1,4 +1,12 @@
+---
+status: done
+area: servers
+---
 # 0282 · A server follows its devices to a newer protocol, synced or not
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Replaced by [0284](0284-a-server-takes-every-release.md).
+<!-- /made -->
 
 Interprets [0112](0112-server-hardening.md) and [0121](0121-server-review.md) after
 [0264](0264-a-protocol-change-that-still-syncs.md).

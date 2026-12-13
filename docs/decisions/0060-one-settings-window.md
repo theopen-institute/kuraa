@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0044]
+---
 # 0060 · One Settings window
 
 *Since [0064](0064-four-kinds-of-settings.md): Settings has four sections, You, Document, Workspace and Server, opened at one from wherever it is opened.*

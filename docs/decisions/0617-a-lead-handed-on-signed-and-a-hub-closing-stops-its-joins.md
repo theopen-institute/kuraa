@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0617 · A lead handed on, signed; a hub closing stops its joins and copies
 
 > Answers [0613](0613-what-the-core-review-of-10-december-found.md)'s L15 and M7 (with L13, L14, L22, which only make

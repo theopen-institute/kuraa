@@ -1,3 +1,7 @@
+---
+status: done
+area: run
+---
 # 0011 · Running R chunks
 
 R chunks in R Markdown documents can be run from the editor, as in RStudio's or Positron's

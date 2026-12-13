@@ -1,3 +1,7 @@
+---
+status: done
+area: process
+---
 # 0636 · Kuraa Notes released with Kuraa, as a release of its own
 
 > Carries [0601](0601-a-notes-app-on-kuraas-sync.md)'s notes app (Kuraa Notes, for Mac and iPhone) into the release

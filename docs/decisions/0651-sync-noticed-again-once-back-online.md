@@ -1,3 +1,8 @@
+---
+status: done
+area: sync
+changes: [0391]
+---
 # 0651 · Back online, sync is reached at once and its warnings taken away
 
 > Changes [0391](0391-the-platform-for-the-host.md)'s sync notice (said and forgotten): taken away once the trouble

@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0346 · libgit2 the host's only git; the program for what it does better
 
 > Follows the second review of the core (3 December 2026, kept outside the repository): step 6 of its section 9,

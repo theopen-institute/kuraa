@@ -1,3 +1,8 @@
+---
+status: done
+area: components
+changes: [0087, 0417]
+---
 # 0424 · The sidebar a component like any other, its point the shell's
 
 Revises [0417](0417-feature-5-shell-and-surfaces.md) (`sidebar.views`, a component's point read by the core; the

@@ -1,4 +1,13 @@
+---
+status: done
+area: sync
+changes: [0112]
+---
 # 0264 · A protocol change that still syncs is taken at once
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0284](0284-a-server-takes-every-release.md).
+<!-- /made -->
 
 Changes [0112](0112-server-hardening.md) (a server holds a release that changes the protocol until a device of its
 workspaces runs it), as [0121](0121-server-review.md) has since let two protocols sync, in the older.

@@ -1,4 +1,13 @@
+---
+status: done
+area: people
+changes: [0066, 0072, 0099]
+---
 # 0110 · The owner, and the workspace's servers, read everything
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0687](0687-new-private-file.md).
+<!-- /made -->
 
 *Since [0687](0687-new-private-file.md):* *Only you* is allowed again (New private file), the owner still reading it;
 the owner's file list leaves out files whose readers do not include them.

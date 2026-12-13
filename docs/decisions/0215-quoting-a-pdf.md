@@ -1,3 +1,7 @@
+---
+status: done
+area: formats
+---
 # 0215 · Quoting a PDF
 
 **Status: built.** Select a passage in a PDF of the workspace, and the bar above it has **Quote**, beside Highlight

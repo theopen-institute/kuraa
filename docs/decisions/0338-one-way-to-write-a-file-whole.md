@@ -1,3 +1,7 @@
+---
+status: done
+area: components
+---
 # 0338 · One way to write a file whole
 
 > Follows the second review of the core (3 December 2026, kept outside the repository): its section 5 note on

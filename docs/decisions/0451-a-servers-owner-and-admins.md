@@ -1,4 +1,12 @@
+---
+status: done
+area: servers
+---
 # 0451 · A server's owner and admins: identities that configure it from the app
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0456](0456-pairing-makes-a-servers-people.md), [0528](0528-server-people-shown-at-once.md) and [0697](0697-a-server-keeps-its-accounts-workspaces.md).
+<!-- /made -->
 
 > Asked by the owner (2026-12-07): *"I would like to associate identities with owners and admins for servers. The
 > management concept should be similar to owners and admins of workspaces. This does not change behavior of servers at

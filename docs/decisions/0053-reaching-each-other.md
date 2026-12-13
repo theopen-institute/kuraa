@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0053 · Devices reach each other through each other, over TCP to a server, and over one link per pair of computers; and say how they are connected
 
 A second review of the peer layer, setup by setup: two devices on one network, on different

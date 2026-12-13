@@ -1,3 +1,7 @@
+---
+status: done
+area: formats
+---
 # 0012 · Each format brings its editor behaviour
 
 A format has two parts:

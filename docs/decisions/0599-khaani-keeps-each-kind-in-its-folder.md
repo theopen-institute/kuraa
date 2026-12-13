@@ -1,3 +1,8 @@
+---
+status: done
+area: research
+changes: [0570]
+---
 # 0599 · Khaani keeps each kind in its folder
 
 Revises [0570](0570-kuraa-khaani.md) step 1, where a project's file said only where *new* documents of each kind are

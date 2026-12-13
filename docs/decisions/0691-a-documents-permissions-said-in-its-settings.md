@@ -1,3 +1,8 @@
+---
+status: done
+area: people
+changes: [0656]
+---
 # 0691 · A document's permissions said in its settings
 
 > Changes [0656](0656-a-documents-permissions-in-the-body-of-its-settings.md) (a document's permissions in the body of

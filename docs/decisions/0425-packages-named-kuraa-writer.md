@@ -1,3 +1,7 @@
+---
+status: done
+area: process
+---
 # 0425 · Kuraa's packages named @kuraa-writer
 
 Revises the name every workspace package has had since the first: `@kuraa/*`. Comes before publishing the kits

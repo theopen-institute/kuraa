@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0373 · Files changed outside the app are committed, and so synced
 
 **Status: built.** Extends [0037](0037-host-safety.md) (outside edits taken into a room) and

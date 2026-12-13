@@ -1,3 +1,8 @@
+---
+status: done
+area: servers
+changes: [0052, 0284]
+---
 # 0477 · A server restarts to an update at once
 
 Changes [0052](0052-the-server-updates-itself.md) and [0284](0284-a-server-takes-every-release.md): a server running

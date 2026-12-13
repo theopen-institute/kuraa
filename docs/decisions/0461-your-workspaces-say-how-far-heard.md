@@ -1,4 +1,12 @@
+---
+status: done
+area: sync
+---
 # 0461 · Your workspaces offered where one is added, saying how far this device has heard
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0480](0480-offline-said-by-an-icon.md).
+<!-- /made -->
 
 **Status: asked for by the owner (2026-12-07); built.** It extends
 [0376](0376-your-workspaces-on-all-your-computers.md) (your workspaces offered on your other computers) and

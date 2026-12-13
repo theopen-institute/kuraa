@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0148 · A folder as one text
 
 **Status: built.** A component, **One text** (`@kuraa/onetext`, on by default): a folder view, **Text**, beside the

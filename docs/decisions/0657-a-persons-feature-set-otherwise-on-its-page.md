@@ -1,3 +1,8 @@
+---
+status: done
+area: components
+changes: [0486, 0592]
+---
 # 0657 · A person's feature set otherwise on its page; Settings' explanations behind (?)
 
 > Changes [0592](0592-components-say-where-they-are-relevant.md) (one switch per feature, at its level) for a person's

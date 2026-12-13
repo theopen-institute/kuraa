@@ -1,3 +1,8 @@
+---
+status: done
+area: people
+changes: [0066, 0067]
+---
 # 0069 · Permissions on files and folders, one model for reading and changing
 
 *Since [0078](0078-restrictive-wins.md):* no email checks; permissions made at the same time on one path count narrowed (what both name).

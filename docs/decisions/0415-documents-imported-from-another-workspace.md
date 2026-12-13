@@ -1,3 +1,7 @@
+---
+status: in progress
+area: sync
+---
 # 0415 · Documents imported from another workspace
 
 > Extends [0182](0182-links-between-documents.md) (links between documents) to documents of other workspaces, and

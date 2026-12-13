@@ -1,3 +1,8 @@
+---
+status: done
+area: editor
+replaces: [0547]
+---
 # 0641 · A document opens at the start of its text
 
 > Replaces [0547](0547-a-document-opens-where-it-is-written-on.md)'s place for the cursor; its exceptions stay. Agrees

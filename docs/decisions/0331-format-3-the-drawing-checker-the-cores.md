@@ -1,3 +1,8 @@
+---
+status: done
+area: formats
+changes: [0196]
+---
 # 0331 · Format 3.0: the drawing checker the core's
 
 > Follows the second review of the core (3 December 2026, kept outside the repository): its section 4's row on

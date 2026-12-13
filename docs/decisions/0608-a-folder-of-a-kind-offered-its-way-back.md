@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0571]
+---
 # 0608 · A folder of a kind is offered only its way back
 
 Narrows [0571](0571-import-adds-any-file-and-create-in-plus.md)'s grouping of components' items in a folder's menu.

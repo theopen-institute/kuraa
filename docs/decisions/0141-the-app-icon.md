@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0141 · The app icon
 
 > Follows [0140](0140-the-tauri-app-is-the-desktop-app.md).

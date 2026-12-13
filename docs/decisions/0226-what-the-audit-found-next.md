@@ -1,3 +1,8 @@
+---
+status: done
+area: process
+changes: [0170, 0223]
+---
 # 0226 · What the audit of the core found next, and what changed
 
 > Follows [0225](0225-what-an-audit-of-the-core-found.md), whose *Not done* this works through. Changes what a

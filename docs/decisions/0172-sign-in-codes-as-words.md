@@ -1,4 +1,12 @@
+---
+status: done
+area: people
+---
 # 0172 · The sign-in code is words, as pairing words are
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Replaced by [0702](0702-one-holder-and-devices.md).
+<!-- /made -->
 
 > Changes the code a server's sign-in page shows ([0170](0170-signing-in-to-a-server-from-a-browser.md))
 > to words read as [0171](0171-pairing-words.md)'s are. Not released before: nothing that read the old

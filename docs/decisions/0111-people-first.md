@@ -1,4 +1,13 @@
+---
+status: done
+area: people
+changes: [0068]
+---
 # 0111 · People, each with a view of their own
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0433](0433-your-devices-and-a-device-removed-comes-back.md) and [0503](0503-people-said-by-their-dots.md).
+<!-- /made -->
 
 **Status: built.** Changes Workspace settings' **People and computers**
 ([0068](0068-people-and-their-computers.md)) and where a server is removed and blocked

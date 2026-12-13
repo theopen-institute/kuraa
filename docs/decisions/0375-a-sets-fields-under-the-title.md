@@ -1,4 +1,12 @@
+---
+status: done
+area: interface
+---
 # 0375 · A set's fields under each document's title
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0553](0553-fields-under-the-title-in-the-documents-face.md).
+<!-- /made -->
 
 > Adds to [0142](0142-document-sets.md) (document sets), [0165](0165-finished-documents-in-a-set.md)
 > (finished documents) and [0210](0210-the-inspector.md) (the inspector's set section).

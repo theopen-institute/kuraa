@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0253 · libgit2 keeps the working tree and index
 
 The first of [0248](0248-libgit2-the-core-git-beside-it-on-servers.md)'s *What it takes*, item 1, in part:

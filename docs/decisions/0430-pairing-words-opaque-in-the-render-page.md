@@ -1,3 +1,7 @@
+---
+status: done
+area: people
+---
 # 0430 · Pairing words' OPAQUE run in the render page
 
 How pairing words ([0171](0171-pairing-words.md)) work on an iPhone, whose host runs no WebAssembly. Extends

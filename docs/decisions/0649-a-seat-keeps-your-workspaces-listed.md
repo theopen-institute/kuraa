@@ -1,3 +1,7 @@
+---
+status: done
+area: servers
+---
 # 0649 · A seat keeps your workspaces listed
 
 > Settles [0467](0467-a-seat-asks-your-computers-for-your-workspaces.md)'s *The list kept across the seat's restarts*;

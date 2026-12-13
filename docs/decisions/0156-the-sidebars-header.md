@@ -1,4 +1,13 @@
+---
+status: done
+area: interface
+changes: [0076, 0089, 0097, 0142]
+---
 # 0156 · The sidebar's header, search in the sidebar, and a key for a new document
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0176](0176-the-sidebars-strip-of-views.md), [0186](0186-settings-in-the-strip-and-the-sidebars-width.md), [0565](0565-the-workspace-at-the-top.md), [0568](0568-one-line-one-menu-one-button.md) and [0571](0571-import-adds-any-file-and-create-in-plus.md).
+<!-- /made -->
 
 **Status: built; revised by [0186](0186-settings-in-the-strip-and-the-sidebars-width.md)** (Settings is no longer in ＋'s menu: ⚙ at the foot of the strip). The sidebar's header has two rows: the workspace's name as the sidebar's heading
 with ＋ at its end, then the search field. What the search finds is listed in the file tree's place;

@@ -1,4 +1,12 @@
+---
+status: done
+area: sync
+---
 # 0247 · Merge version 9: what both started from, blocks moved, prose rewrapped
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0513](0513-the-header-merged-by-its-fields.md).
+<!-- /made -->
 
 Interprets [0025](0025-merging.md) and builds on [0222](0222-kuraa-makes-its-own-merges.md): Kuraa still makes its
 own merges, by the same rules; three things change in what a merge keeps, so `MERGE_VERSION` is 9.

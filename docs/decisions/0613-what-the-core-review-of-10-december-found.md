@@ -1,3 +1,7 @@
+---
+status: in progress
+area: process
+---
 # 0613 · What the core review of 10 December found
 
 > Follows [0249](0249-what-the-audit-leaves-open.md) and [0474](0474-what-the-core-still-held-of-components.md),

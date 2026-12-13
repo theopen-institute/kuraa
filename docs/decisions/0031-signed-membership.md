@@ -1,4 +1,12 @@
+---
+status: done
+area: people
+---
 # 0031 · Membership as signed records, and signed commits
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0066](0066-permissions-without-a-centre.md).
+<!-- /made -->
 
 Groundwork for permissions later (roles, who may change what): authority that can be checked,
 rather than taken on a device's word. Three parts.

@@ -1,4 +1,13 @@
+---
+status: done
+area: interface
+changes: [0274]
+---
 # 0302 · Light or dark chosen in Settings › You; a document's fonts are its theme's
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0558](0558-a-page-for-writing.md).
+<!-- /made -->
 
 **Status: built.** Changes [0274](0274-typography-for-writing.md) (Document font and Title font in Settings › You) and
 adds to [0196](0196-components-from-elsewhere.md) (step 4, the theme chosen) and [0212](0212-theming.md). No

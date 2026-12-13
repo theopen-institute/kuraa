@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0220 · Saved searches
 
 **Status: built.** Step 5 of [0203](0203-search-by-properties.md), the last of its steps. A search can be saved

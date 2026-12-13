@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0369]
+---
 # 0487 · File › Add a workspace…, in place of Your Workspaces and Open Folder…
 
 **Status: asked for by the owner (2026-12-08); built.** It changes the desktop app's File menu as

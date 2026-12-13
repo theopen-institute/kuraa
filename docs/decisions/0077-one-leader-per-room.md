@@ -1,4 +1,13 @@
+---
+status: done
+area: sync
+changes: [0027, 0028]
+---
 # 0077 · A room is one session, with one leader
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0246](0246-the-lead-of-a-session.md).
+<!-- /made -->
 
 > Replaces how rooms start and combine across devices ([0027](0027-room-seeds.md), the rooms of
 > [0028](0028-peers.md)), who commits a shared room ([0038](0038-equal-peers.md)) and what a warm

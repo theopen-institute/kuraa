@@ -1,4 +1,13 @@
+---
+status: done
+area: interface
+changes: [0054, 0056, 0080]
+---
 # 0086 · ＋ makes a new file or a new folder
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0097](0097-starting-to-write.md).
+<!-- /made -->
 
 > Changes [0056](0056-new-files-at-once.md) and [0080](0080-tester-fixes.md) (＋ in the sidebar's
 > header made a document at once) and [0054](0054-document-settings.md) (a new folder at the top

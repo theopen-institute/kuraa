@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0285 · A host without the git program
 
 [0248](0248-libgit2-the-core-git-beside-it-on-servers.md)'s end state, after [0283](0283-libgit2-and-packs-the-default.md):

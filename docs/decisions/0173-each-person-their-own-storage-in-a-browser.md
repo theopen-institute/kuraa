@@ -1,3 +1,7 @@
+---
+status: done
+area: servers
+---
 # 0173 · Each person their own storage in a browser, and shared computers
 
 > Adds to [0170](0170-signing-in-to-a-server-from-a-browser.md) (signing in to a server from a

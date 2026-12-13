@@ -1,3 +1,7 @@
+---
+status: done
+area: formats
+---
 # 0359 · Found in a PDF
 
 > Follows [0357](0357-pdfs-shown-by-pdf-js-s-own-viewer.md), whose viewer it builds on, and [0313](0313-find-and-replace-a-feature.md)

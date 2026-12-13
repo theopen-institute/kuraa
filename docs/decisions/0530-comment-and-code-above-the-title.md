@@ -1,3 +1,7 @@
+---
+status: done
+area: research
+---
 # 0530 · Comment and Code above the title
 
 > Asked by the owner (2026-12-08), of a new document showing Add icon and Add cover above its title and Comment under

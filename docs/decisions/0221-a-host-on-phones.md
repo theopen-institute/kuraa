@@ -1,3 +1,7 @@
+---
+status: in progress
+area: apps
+---
 # 0221 · A host on phones
 
 **Status: proposed.** Nothing built. A path to Kuraa on iOS, then Android, as a host of its own: the

@@ -1,3 +1,7 @@
+---
+status: done
+area: sync
+---
 # 0260 · A host with libgit2 alone, as a phone runs it
 
 With [0253](0253-libgit2-keeps-the-working-tree.md)–[0259](0259-packs-sent-as-made.md), `LibgitRepository` answers

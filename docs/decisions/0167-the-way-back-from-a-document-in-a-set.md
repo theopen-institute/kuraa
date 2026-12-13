@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0167 · The way back from a document in a set
 
 > Adds to [0142](0142-document-sets.md) (document sets) and [0164](0164-a-set-only-in-its-list.md)

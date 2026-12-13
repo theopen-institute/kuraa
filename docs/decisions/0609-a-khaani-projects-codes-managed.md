@@ -1,3 +1,7 @@
+---
+status: done
+area: research
+---
 # 0609 · A Khaani project's codes managed
 
 > Asked by the owner (2026-12-10), of Kuraa Khaani (0570): *"I want a new subpage just for managing codes. At present,

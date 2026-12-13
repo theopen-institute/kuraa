@@ -1,3 +1,7 @@
+---
+status: done
+area: research
+---
 # 0584 · A tag in the text made a code, when clicked
 
 > Asked by the owner (2026-12-09), of their Kuraa Khaani project (0570): *"In my Khaani, I have a lot of codes

@@ -1,3 +1,7 @@
+---
+status: done
+area: editor
+---
 # 0118 · Placeholders are not text
 
 A tester asked:

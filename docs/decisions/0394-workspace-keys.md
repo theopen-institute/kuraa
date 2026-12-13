@@ -1,4 +1,12 @@
+---
+status: done
+area: interface
+---
 # 0394 · Workspace keys: a number given in Settings, none by default
+
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0532](0532-workspace-keys-by-their-place.md).
+<!-- /made -->
 
 > Adds to the app's keys ([0044](0044-polish.md), [0085](0085-a-tidier-shortcuts-sheet.md)) and to your settings
 > ([0205](0205-your-settings-kept-in-step.md), [0241](0241-set-differently-on-this-device.md)). The first piece of

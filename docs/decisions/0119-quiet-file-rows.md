@@ -1,3 +1,8 @@
+---
+status: done
+area: interface
+changes: [0044]
+---
 # 0119 · Quiet file rows
 
 A file's row in the file list showed two buttons on hover, ✎ Rename and ✕ Delete

@@ -1,3 +1,7 @@
+---
+status: done
+area: interface
+---
 # 0526 · Your shortcuts
 
 > Asked by the owner (2026-12-08): *"I'd like an interface for managing and changing hotkeys. This could be a component

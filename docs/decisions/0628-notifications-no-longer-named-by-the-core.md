@@ -1,3 +1,7 @@
+---
+status: done
+area: components
+---
 # 0628 · Notifications no longer named by the core
 
 > Answers [0613](0613-what-the-core-review-of-10-december-found.md) §4.3 ("Notifications: the core no longer names the

@@ -1,3 +1,7 @@
+---
+status: done
+area: people
+---
 # 0292 · Your name is your identity's
 
 Interprets [0035](0035-identities-and-signing-keys.md) (an identity, with a name, vouching for each computer's

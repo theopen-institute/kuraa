@@ -105,6 +105,43 @@ describe('workspaces a server gives its accounts’ people (0698)', () => {
     expect(await given.list()).toEqual([]);
   }, 180_000);
 
+  it('hands each link once, however many ask at once; a link refused is replaced, a few times at most (0702, low)', async () => {
+    const keys = await personKeys();
+    const ada = await keys.createPerson('Ada', join(tmp('ada-id'), 'person.json'));
+    const adas = await workspaceOf(ada);
+    const ws = adas.host.peers!.node.ws.id;
+    const given = new GivenWorkspaces({ file: join(tmp('server'), 'given.json') });
+    const links = await Promise.all([1, 2, 3, 4, 5, 6].map(() => adas.host.peers!.inviteLink({ hours: 24 * 7, once: true })));
+    await given.give({ name: 'Notes', domains: ['example.org'], emails: [], links: links.slice(0, 3) }, { id: ada.id, name: 'Ada' });
+
+    // Five people ask at once, links added meanwhile: three handed, each to one, none put back.
+    const people = ['a', 'b', 'c', 'd', 'e'].map((c) => ({ id: c.repeat(64), device: crypto.keyPair() }));
+    const asked = people.map((p) => given.forPerson(p.id, `${p.id[0]}@example.org`, hex(p.device), async () => false));
+    const more = given.addLinks(ws, links.slice(3, 4));
+    const out = (await Promise.all(asked)).map((o) => o[0]!);
+    await more;
+    const handed = out.filter((o) => o.link);
+    const ids = await Promise.all(handed.map(async (o) => (await readInviteLink(o.link!)).id));
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(handed.length + (await given.list())[0]!.left).toBe(4);
+
+    // One person's app says theirs was refused: dropped, another handed; past REPLACED_MOST, theirs kept.
+    await given.addLinks(ws, links.slice(4));
+    const bo = people.find((_, i) => out[i]!.link)!;
+    const bos = (failed: string[] = []) => given.forPerson(bo.id, `${bo.id[0]}@example.org`, hex(bo.device), async () => false, failed).then((o) => o[0]!);
+    const first = (await bos()).link!;
+    const second = (await bos([ws])).link;
+    expect(second).toBeTruthy();
+    expect((await readInviteLink(second!)).id).not.toBe((await readInviteLink(first)).id);
+    expect((await bos()).link).toBe(second);
+    let last = second;
+    for (let i = 0; i < 5; i++) last = (await bos([ws])).link ?? last;
+    expect((await bos([ws])).link).toBe(last);
+    // In: counted afresh.
+    await given.forPerson(bo.id, `${bo.id[0]}@example.org`, hex(bo.device), async () => true);
+    expect(await given.list()).toMatchObject([{ people: handed.length - 1 }]);
+  }, 120_000);
+
   it('drops the links that ended; an invitation adds its address; a device is asked for by a key the server vouched for', async () => {
     const keys = await personKeys();
     const ada = await keys.createPerson('Ada', join(tmp('ada-id'), 'person.json'));

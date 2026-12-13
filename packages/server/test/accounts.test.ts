@@ -309,12 +309,12 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const hash = createHash('sha256').update(secret).digest('hex');
     const { id, url } = x.a.ask({ for: 'sign-in', device: 'Phone', hash });
     expect(url).toBe(`https://field.example.org/auth/app#ask=${id}`);
-    expect(await x.a.askShown(id)).toMatchObject({ for: 'sign-in', device: 'Phone', name: null });
+    expect(x.a.askShown(id)).toMatchObject({ for: 'sign-in', device: 'Phone' });
     await expect(x.a.signIn({ grant: { ask: id, code: '123456', secret }, device: d.said('Phone') })).rejects.toEqual(refusal(401));
     const { code } = await x.a.approve(id, account);
     expect(code).toMatch(/^\d{6}$/);
     // Approved once; the page says so after.
-    await expect(x.a.askShown(id)).rejects.toEqual(refusal(409));
+    expect(() => x.a.askShown(id)).toThrow(/Approved already/);
     // The code without the secret (someone who saw the page): refused, and the ask still waits.
     await expect(x.a.signIn({ grant: { ask: id, code, secret: 'a guess at the secret' }, device: d.said('Phone') })).rejects.toEqual(refusal(403));
     // For something else: refused.
@@ -343,13 +343,14 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const act = { kind: 'name' as const, name: 'Ada', key: 'ab'.repeat(32) };
     expect(() => x.a.ask({ for: 'act', device: 'Laptop', hash, act })).toThrow(AccountRefused);
     const { id } = x.a.ask({ for: 'act', device: 'Laptop', hash, person: ada.account.person, act });
-    expect(await x.a.askShown(id)).toMatchObject({ for: 'act', name: 'Ada' });
-    expect((await x.a.askPasskeys(id))!.map((p) => p.id)).toEqual([ada.key.id]);
+    // Shown without a word of the account (0702, low): the same for an identity kept here or not.
+    expect(x.a.askShown(id)).toMatchObject({ for: 'act', device: 'Laptop', act });
+    expect(x.a.askShown(id)).not.toHaveProperty('name');
+    const nobody = x.a.ask({ for: 'act', device: 'Laptop', hash, person: 'f'.repeat(64), act });
+    expect(Object.keys(x.a.askShown(nobody.id))).toEqual(Object.keys(x.a.askShown(id)));
     await expect(x.a.approve(id, bob.account)).rejects.toEqual(refusal(403));
     // The link back names the identity, so it opens that person's window.
     expect(await x.a.approve(id, ada.account)).toEqual({ code: expect.stringMatching(/^\d{6}$/), person: ada.account.person });
-    // An ask for no one in particular: any account's passkey.
-    expect(await x.a.askPasskeys(x.a.ask({ for: 'sign-in', device: 'Laptop', hash }).id)).toBeNull();
   });
 
   it('signs in another device, vouched for, and gives it the settings’ workspace a device of the person’s handed here', async () => {
@@ -414,7 +415,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     expect(() => x.a.ask({ for: 'act', device: 'Laptop', hash, person: account.person })).toThrow(AccountRefused);
     const removal = { kind: 'revoke' as const, key: phone, name: 'Phone', lost: true };
     const { id } = x.a.ask({ for: 'act', device: 'Laptop', hash, person: account.person, act: removal });
-    expect(await x.a.askShown(id)).toMatchObject({ for: 'act', act: removal });
+    expect(x.a.askShown(id)).toMatchObject({ for: 'act', act: removal });
     const { code } = await x.a.approve(id, account);
     // Another act than the one approved: refused, and the grant spent on nothing.
     await expect(x.a.act({ grant: { ask: id, code, secret }, act: { ...removal, key: 'cd'.repeat(32) } })).rejects.toEqual(refusal(403));
@@ -531,15 +532,17 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const thief = crypto.keyPair();
     const pair = (hex: string) => ({ secretKey: Buffer.from(hex, 'hex'), publicKey: Buffer.from(hex, 'hex').subarray(32) });
     const taken = await move(account.events, edSigner(pair(account.key)), edSigner(thief), []);
-    await expect(x.a.remove({ email: account.email, events: [...account.events, taken] })).rejects.toEqual(refusal(400));
-    await expect(x.a.remove({ person: account.person, events: [taken] })).rejects.toEqual(refusal(400));
+    // Not removed, answered as where none is kept (0702, low: which identities are kept here is not said).
+    const none = { removed: false };
+    expect(await x.a.remove({ email: account.email, events: [...account.events, taken] })).toEqual(none);
+    expect(await x.a.remove({ person: account.person, events: [taken] })).toEqual(none);
     // Another identity's rotation, or none, is no reason either.
-    await expect(x.a.remove({ email: account.email, events: [] })).rejects.toEqual(refusal(400));
+    expect(await x.a.remove({ email: account.email, events: [] })).toEqual(none);
     expect((await x.a.list()).map((a) => a.email)).toEqual([account.email]);
     // A rotation by the recovery key, the server's here, makes it the identity's key: one kept here, so still no reason.
     const recovery = pair(account.recovery!);
     const rotation = rotate(account.events, recovery, crypto.keyPair(), []);
-    await expect(x.a.remove({ email: account.email, events: [rotation] })).rejects.toEqual(refusal(400));
+    expect(await x.a.remove({ email: account.email, events: [rotation] })).toEqual(none);
     // A rotation, then a move to a key not kept here, given without the log it continues: the account goes.
     const away = await move([...account.events, rotation], edSigner(recovery), edSigner(crypto.keyPair()), []);
     expect(await x.a.remove({ email: account.email, events: [rotation, away] })).toEqual({ removed: true });

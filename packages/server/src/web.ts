@@ -27,7 +27,7 @@ import ipaddr from 'ipaddr.js';
 import proxyaddr from 'proxy-addr';
 import type { Passkey, Seats, SeatEntry, Session } from './seats.js';
 import type { PushRelay } from './push.js';
-import { AccountRefused, type Account, type Accounts } from './accounts.js';
+import { AccountRefused, keepCounting, type Account, type Accounts } from './accounts.js';
 import type { GivenWorkspaces } from './given.js';
 import type { ForPeople } from './forPeople.js';
 import { SESSION_MOST_MS } from './seats.js';
@@ -79,6 +79,13 @@ const TRIES_A_MINUTE = 60;
  * in one); many networks are not.
  */
 const PENDING_MOST = 10_000;
+/**
+ * Passcodes mailed (0702, low), an hour: asked from one address (counted as TRIES_A_MINUTE counts them), and from all,
+ * so that no one sends this server's mail to address after address.
+ */
+const MAIL_ASKED_AN_HOUR = 10;
+const MAIL_ALL_AN_HOUR = 1000;
+const HOUR_MS = 60 * 60_000;
 
 /** Set a value in a map kept to `most`: those set longest ago let go of first. */
 function keepAtMost<K, V>(map: Map<K, V>, key: K, value: V, most = PENDING_MOST): void {
@@ -127,6 +134,9 @@ export class Web {
   private readonly deviceLinks = new Map<string, { seat: string; created: number }>();
   private readonly asked = new Map<string, Asked>();
   private readonly tries = new Map<string, { n: number; since: number }>();
+  /** When passcodes were asked for, this last hour: from each address, and from all (MAIL_ASKED_AN_HOUR). */
+  private readonly mailAsked = new Map<string, number[]>();
+  private mailAskedAll: number[] = [];
   /** The rooms' WebSockets passed on to seats: each one's seat, and the hash of the session that opened it. */
   private readonly sockets = new Map<Socket, { seat: string; session: string }>();
   /** The inline scripts each sign-in page's own policy lets run (its import map: 0196, step 6), by file, read once. */
@@ -218,6 +228,7 @@ export class Web {
     }
     if (call === 'register') {
       const token = await relay.register(body.device, body.sandbox, body.renew);
+      if (token === 'full') return send(res, 503, { error: 'This relay has as many phones as it takes' });
       return token ? send(res, 200, { token }) : send(res, 400, { error: 'Not a push token' });
     }
     if (call === 'wake') {
@@ -239,6 +250,7 @@ export class Web {
       switch (call) {
         // The page's (or, for a new address, the app's): a passcode mailed, and typed.
         case '/passcode':
+          if (this.mailTooOften(req)) return send(res, 429, { error: 'Too many passcodes asked for: wait a while' });
           return send(res, 202, await accounts.passcode(body.email, body.address === true ? 'address' : 'any'));
         case '/confirm':
           return send(res, 200, await accounts.confirm(body.id, body.code));
@@ -249,10 +261,10 @@ export class Web {
         case '/ask':
           return send(res, 201, accounts.ask(body));
         case '/ask/show':
-          return send(res, 200, await accounts.askShown(body.ask));
+          return send(res, 200, accounts.askShown(body.ask));
         // The page: an account's passkey asked for (to approve an app's ask, or sign a browser in), and checked.
         case '/passkey/use':
-          return send(res, 200, await this.accountAuthentication(accounts, body.ask));
+          return send(res, 200, await this.accountAuthentication());
         case '/passkey/used': {
           const { account, passkey } = await this.accountPasskey(accounts, body.challenge, body.response);
           return await this.withAccount(req, res, accounts, account, passkey, body);
@@ -265,7 +277,7 @@ export class Web {
           if (!said || said.purpose === 'address') throw new AccountRefused(401, 'Confirm your address again: ask for a new passcode');
           const { passkey } = await this.registered(typeof body.challenge === 'string' ? body.challenge : '', body.response, req);
           // Moving an identity here (0643): approved by its new address, the passkey kept with the account once moved.
-          if (said.purpose === 'make' && typeof body.app === 'string' && (await accounts.askShown(body.app)).for === 'move-in') {
+          if (said.purpose === 'make' && typeof body.app === 'string' && accounts.askShown(body.app).for === 'move-in') {
             return send(res, 200, await accounts.approveMoveIn(body.app, body.proof, passkey));
           }
           const account = said.purpose === 'make' ? await accounts.create(body, passkey) : await accounts.addPasskey(body.proof, passkey);
@@ -292,7 +304,13 @@ export class Web {
           const member = async (ws: string) => (await this.o.server.workspacesOf(of)).some((w) => w.workspace === ws);
           // With what the server sets for them (0699): one answer, held until either changes.
           const forPeople = this.o.forPeople;
-          const answer = async () => ({ given: await given.forPerson(of, account.email, body.key as string, member), ...(forPeople ? { sets: await forPeople.forYou() } : {}) });
+          // The links its app says were refused (0702, low): replaced as it is first answered, not again as it is held.
+          let failed = Array.isArray(body.failed) ? body.failed.filter((w): w is string => typeof w === 'string').slice(0, 100) : [];
+          const answer = async () => {
+            const said = failed;
+            failed = [];
+            return { given: await given.forPerson(of, account.email, body.key as string, member, said), ...(forPeople ? { sets: await forPeople.forYou() } : {}) };
+          };
           const ask = (signal?: AbortSignal) => given.heldForPerson(answer, { since: body.since, wait: body.wait, signal }).then((r) => ({ ...r.v, digest: r.digest }));
           return typeof body.wait === 'number' && body.wait > 0 ? held(res, ask) : send(res, 200, await ask());
         }
@@ -326,17 +344,13 @@ export class Web {
   }
 
   /**
-   * An account's passkey asked for on the page (0643): for an app's ask naming an identity, one of that account's own;
-   * else any (the browser finds it: no address to type). User verification asked for: it lends the identity's key.
+   * An account's passkey asked for on the page (0643): any of the browser's for this server (it finds it: no address to
+   * type), never those of the identity an app's ask names (0702, low), as anyone can ask for any identity and its
+   * passkeys, or that it has none, would say which this server keeps; one of another account's is refused as it
+   * approves. User verification asked for: it lends the identity's key.
    */
-  private async accountAuthentication(accounts: Accounts, ask: unknown): Promise<{ challenge: string; options: unknown }> {
-    const only = typeof ask === 'string' ? await accounts.askPasskeys(ask) : null;
-    if (only && !only.length) throw new AccountRefused(409, 'Your account has no passkey yet: use your email address', { noPasskey: true });
-    const options = await generateAuthenticationOptions({
-      rpID: this.o.domain,
-      userVerification: 'required',
-      ...(only ? { allowCredentials: only.map((p) => ({ id: p.id, ...(p.transports ? { transports: p.transports } : {}) })) } : {}),
-    });
+  private async accountAuthentication(): Promise<{ challenge: string; options: unknown }> {
+    const options = await generateAuthenticationOptions({ rpID: this.o.domain, userVerification: 'required' });
     const challenge = randomBytes(16).toString('base64url');
     keepAtMost(this.asked, challenge, { challenge: options.challenge, created: Date.now(), account: true });
     return { challenge, options };
@@ -423,11 +437,24 @@ export class Web {
     const now = Date.now();
     const t = this.tries.get(who);
     if (!t || now - t.since > 60_000) {
-      keepAtMost(this.tries, who, { n: 1, since: now });
-      return false;
+      // Never one address's count let go of for another's (0702, low): full of addresses counted this minute, refused.
+      return !keepCounting(this.tries, who, { n: 1, since: now }, (v) => now - v.since > 60_000, PENDING_MOST);
     }
     t.n++;
     return t.n > TRIES_A_MINUTE;
+  }
+
+  /** Whether passcodes have been asked for too often this hour, from this address or from all; counted if not. */
+  private mailTooOften(req: IncomingMessage): boolean {
+    const now = Date.now();
+    this.mailAskedAll = this.mailAskedAll.filter((t) => now - t < HOUR_MS);
+    if (this.mailAskedAll.length >= MAIL_ALL_AN_HOUR) return true;
+    const who = Web.countedAs(this.clientOf(req));
+    const mine = (this.mailAsked.get(who) ?? []).filter((t) => now - t < HOUR_MS);
+    if (mine.length >= MAIL_ASKED_AN_HOUR) return true;
+    if (!keepCounting(this.mailAsked, who, [...mine, now], (ts) => ts.every((t) => now - t >= HOUR_MS), PENDING_MOST)) return true;
+    this.mailAskedAll.push(now);
+    return false;
   }
 
   /** What every answer says: not to be framed, nothing of the address passed on, HTTPS only from now on where it is. */
@@ -763,12 +790,13 @@ export class Web {
     try {
       const person = account.person;
       if (!(await this.o.server.workspacesOf(person)).length) throw new AccountRefused(403, `None of the workspaces on ${this.o.name} has you in yet: once one does, sign in here; in the Kuraa app, you can sign in now`);
+      // A passkey of another seat's refused before anything is vouched or approved (0702, low): nothing left half done.
+      const elsewhere = await this.o.seats.findPasskey(passkey.id);
+      if (elsewhere && elsewhere.seat.id !== this.o.seats.byPerson(person)?.id) return send(res, 409, { error: 'This passkey signs in to another place here' });
       const key = await this.o.seats.deviceKeyPair(person);
       const box = await this.o.seats.deviceBox(person);
       const got = await accounts.vouchSeat(account, async () => ({ key: key.publicKey.toString('hex'), box }));
       const seat = await this.o.seats.approve(got.vouched, key, forSeat(got.you));
-      const elsewhere = await this.o.seats.findPasskey(passkey.id);
-      if (elsewhere && elsewhere.seat.id !== seat.id) return send(res, 409, { error: 'This passkey signs in to another place here' });
       if (!elsewhere) await this.o.seats.addPasskey(seat.id, passkey);
       await this.signIn(res, seat, req, shared, { credential: passkey.id, ...(shared ? {} : { made: true }) });
       this.log(`${seat.name} signed in to a browser with their account`);

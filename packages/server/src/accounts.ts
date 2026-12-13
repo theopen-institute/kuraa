@@ -215,7 +215,6 @@ export interface AskShown {
   /** For 'act': what it signs, said on the page as the passkey approves it (0702, M1). */
   act?: AccountAct;
   device: string;
-  name: string | null;
   expires: number;
 }
 
@@ -283,6 +282,23 @@ export function keepAtMost<K, V>(map: Map<K, V>, key: K, value: V): void {
   map.set(key, value);
   while (map.size > MOST) map.delete(map.keys().next().value as K);
 }
+
+/**
+ * Set a count a limit rests on (wrong passcodes, mail sent, tries), in a map kept to `most` (0702, low): never one let
+ * go of for another, which would let anyone flush a limit by filling the map. Full, those `stale` are let go of; full
+ * still, nothing new is kept (false), and the caller refuses what it counts.
+ */
+export function keepCounting<K, V>(map: Map<K, V>, key: K, value: V, stale: (v: V) => boolean, most = MOST): boolean {
+  if (!map.has(key) && map.size >= most) {
+    for (const [k, v] of map) if (stale(v)) map.delete(k);
+    if (map.size >= most) return false;
+  }
+  map.set(key, value);
+  return true;
+}
+
+/** Refused where a count a limit rests on could not be kept (keepCounting): asked too much at once, by too many. */
+const BUSY = 'This server is asked too much just now: try again later';
 
 export const sha256 = (s: string | Buffer) => createHash('sha256').update(s).digest();
 export const token = () => randomBytes(24).toString('base64url');
@@ -508,8 +524,7 @@ export class Accounts {
     const now = this.now();
     const sent = (this.mailed.get(email) ?? []).filter((t) => now - t < 60 * 60_000);
     if (sent.length >= MAIL_AN_HOUR || (sent.length && now - sent[sent.length - 1]! < MAIL_GAP_MS)) return false;
-    keepAtMost(this.mailed, email, [...sent, now]);
-    return true;
+    return keepCounting(this.mailed, email, [...sent, now], (ts) => ts.every((t) => now - t >= 60 * 60_000));
   }
 
   /**
@@ -570,7 +585,8 @@ export class Accounts {
       keepAtMost(this.proofs, sha256(proof).toString('hex'), { email: p.email, made, purpose: p.purpose });
       return { proof, expires: made + PROOF_MS, account: p.purpose === 'sign-in' };
     }
-    keepAtMost(this.wrong, p.email, [...this.wrongToday(p.email), this.now()]);
+    const now = this.now();
+    if (!keepCounting(this.wrong, p.email, [...this.wrongToday(p.email), now], (ts) => ts.every((t) => now - t >= DAY_MS))) throw new AccountRefused(429, BUSY);
     this.notLockedOut(p.email);
     if (p.tries >= PASSCODE_TRIES) {
       this.passcodes.delete(id as string);
@@ -737,19 +753,15 @@ export class Accounts {
     return a;
   }
 
-  /** What the page shows of an ask: what for, the device asking, and (for an identity named) whose account it is. */
-  async askShown(id: unknown): Promise<AskShown> {
+  /**
+   * What the page shows of an ask: what for, and the device asking. Never whether an account is kept for the identity
+   * it names, nor its name or passkeys, before its passkey is used (0702, low): anyone can ask for any identity, so that
+   * would say which identities this server keeps. A passkey of another's is refused as it approves (`approve`).
+   */
+  askShown(id: unknown): AskShown {
     const a = this.waiting(id);
     if (a.approved) throw new AccountRefused(409, 'Approved already: go back to Kuraa');
-    const account = a.person ? await this.ofPerson(a.person) : undefined;
-    if (a.person && !account) throw new AccountRefused(404, `${this.o.name} keeps no account for the identity asking`);
-    return { for: a.for, device: a.device, name: account?.name ?? null, expires: a.made + ASK_MS, ...(a.act ? { act: a.act } : {}) };
-  }
-
-  /** The passkeys that may approve an ask: an identity's own where it names one; any account's where it does not. */
-  async askPasskeys(id: unknown): Promise<Passkey[] | null> {
-    const a = this.waiting(id);
-    return a.person ? this.passkeysOf(a.person) : null;
+    return { for: a.for, device: a.device, expires: a.made + ASK_MS, ...(a.act ? { act: a.act } : {}) };
   }
 
   /** An ask approved by an account's passkey, used on the page: the code to give back to the app (six digits). */
@@ -1090,7 +1102,8 @@ export class Accounts {
     const kept = new Set(account.events.map((e) => e.sig));
     const rotated = after?.events.some((e) => e.t === 'rot' && !kept.has(e.sig));
     const held = [account.key, ...(account.recovery ? [account.recovery] : [])].map((k) => Buffer.from(k, 'hex').subarray(32).toString('hex'));
-    if (!after || after.disputed || !rotated || held.includes(after.current)) throw new AccountRefused(400, 'Your identity’s log does not recover it from the keys kept here');
+    // Not recovered from it: answered as where no account is kept, so this says nothing of which are (0702, low).
+    if (!after || after.disputed || !rotated || held.includes(after.current)) return { removed: false };
     delete accounts[account.email];
     await this.save();
     this.o.log?.('accounts: an account deleted, its identity recovered from it');

@@ -101,6 +101,13 @@ export const identityStrings = {
     againPlaceholder: 'kuraa-recovery:…',
     againLabel: 'Your recovery key',
     againDone: 'Signed in again: your workspaces sync here again.',
+    /** Out only as a device added before Kuraa 0.29 (0727): nothing removed it. */
+    addedBeforeHere: 'This device was added before Kuraa 0.29, so your workspaces no longer count it as yours. Sign in again to use them here.',
+    /** Your identity kept on this device (0727): it states this device again, once you confirm it is you. */
+    againHereAbout: 'Your identity is kept on this device: confirm it is you, and it counts this device as yours again.',
+    /** Your identity kept on a server (0611): signed in again there, with your passkey. */
+    againServerAbout: (server: string) => `Your identity is kept on ${server}: sign in again there with your passkey.`,
+    againServer: 'Sign in again with your passkey…',
     /** Removing one of your devices (0433): one dialog, from Account and from a workspace's People. */
     removeAsk: (name: string, seen: string | null) => (seen ? `Remove ${name} (seen ${seen})?` : `Remove ${name}?`),
     removeWhat: 'It stops syncing your workspaces and no longer counts as you. It keeps the copies it has, and can come back by signing in again.',
@@ -240,6 +247,8 @@ export const identityStrings = {
     /** Where the server keeps it, said as it is chosen (0611). */
     byServerAbout: 'Whoever runs the server could act as you, and so could anyone who reads your mail: a lost passkey is replaced by a passcode mailed to you.',
     signedIn: (server: string) => `Signed in. ${server} keeps your identity.`,
+    /** Signing in again on this device (0433, 0727), at the server keeping your identity. */
+    againExplain: (server: string) => `Sign in with your passkey on ${server}’s page, and this device is yours again, with a new key. Sign in to your own account: another is refused.`,
     /** Your passkey used on the server's page (0643): what for, then waiting for the page to send you back, or its code typed. */
     approveAbout: (server: string, what: string) => `This goes on at ${server}, in your browser: ${what}. Kuraa goes on once the page sends you back here.`,
     approveWhat: (kind: string) =>

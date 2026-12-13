@@ -154,6 +154,8 @@ export interface PersonInfo {
   keys: { key: string; thisComputer: boolean; names?: string[]; held?: boolean; stated?: boolean; seen?: number | null; within?: string | null }[];
   /** This device's key was revoked by your identity, from another device of yours (0433): it signs in again to come back. */
   removed?: boolean;
+  /** Removed only as a device added before Kuraa 0.29 (0727): nothing revoked its key; signing in again brings it back. */
+  addedBefore?: boolean;
   /** Under the app with no key store (0576): this device's own keys, and its credentials, kept in files. */
   keysInFiles?: boolean;
 }
@@ -223,7 +225,8 @@ export interface AccountShell {
   passcode(email: string): Promise<{ id: string } | string>;
   /** The passcode typed: a proof the address is yours. */
   confirm(id: string, code: string): Promise<{ proof: string } | string>;
-  signIn(o: { server: string; grant: AccountGrant }): Promise<string | null>;
+  /** `again`: signing in again on this device (0433, 0727), as the identity kept here only. */
+  signIn(o: { server: string; grant: AccountGrant; again?: boolean }): Promise<string | null>;
   /** Your identity moved from this device, which keeps it, to an account on the server. */
   moveIn(o: { server: string; grant: AccountGrant }): Promise<string | null>;
   /** The account's address changed, the new one proved (`proof`). */
@@ -290,6 +293,8 @@ export interface PersonShell {
   revoke(key: string, elsewhere?: boolean): Promise<string | null>;
   /** Sign in again on this device, removed from another (0433): the words, your identity's line or your recovery key. An error message, or null. */
   again(line: string): Promise<string | null>;
+  /** Sign in again where your identity is kept on this device and this device was added before Kuraa 0.29 (0727): asking for your presence. An error message, or null. */
+  againHere(): Promise<string | null>;
   /** Put your recovery key on the clipboard, to keep somewhere safe. */
   copyRecovery(): Promise<boolean>;
   /** Your recovery key, where it is still on this device, to recover with at once (0435); else null. */

@@ -37,6 +37,12 @@ const GRACE_MS = 3600_000;
  */
 export const NOT_MINE_TO_LET_IN = 'only a device of someone who may invite people lets people in by a link';
 
+/**
+ * What a server says to one joining by a link for anyone (0112): it lets people in only by a link for one person. Not a
+ * refusal of the link either: a device of a person in the workspace may let it in by it, so the joining device waits.
+ */
+export const SERVER_ONE_PERSON = 'a server lets people in only by a link for one person';
+
 /** What making and keeping invite links reaches of the Identity it is part of (identity.ts builds it): each read when asked. */
 export interface InvitingContext {
   readonly git: Repository;

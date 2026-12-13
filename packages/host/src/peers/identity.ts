@@ -392,6 +392,21 @@ export class Identity {
     return w.cut.get(w.signsWith.get(self) ?? '')?.person === person;
   }
 
+  /**
+   * Whether this device is out only because its person vouched for the key it signs with before statements (0702, 0727):
+   * the key is cut, and is still its person's by the vouches of before (never revoked). Signing in again (a new
+   * statement for it, or a new key) brings it back; nothing removed it.
+   */
+  async addedBefore(): Promise<boolean> {
+    if (!(await this.workspace())) return false;
+    const self = (await this.deviceKey()).publicKey.toString('hex');
+    const list = await this.records();
+    const w = await this.who(list);
+    const key = w.signsWith.get(self);
+    const c = key ? w.cut.get(key) : undefined;
+    return !!c && this.whoUnder(list, false).personOf.get(key!)?.key === c.person;
+  }
+
   // Signed records (records.ts) --------------------------------------------
 
   /** The records this device has made or accepted (recordStore.ts). */

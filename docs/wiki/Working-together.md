@@ -186,8 +186,8 @@ one is told). Another copy of the workspace on this computer is shown *on this c
 blocked from here, as it signs with the same key. A computer removed from its workspace, or one waiting for its owner
 to begin it again, has **Join again…** beside the message in People: the new invite link it is sent goes there, a link
 for that workspace alone. It joins into a new folder, which takes the removed copy's place in the list, the old folder
-left where it is; a link for the workspace begun again goes on in the same folder
-([0730](../decisions/0730-join-again-from-people.md)). A computer removed from its workspace with no way
+left where it is; a link for the workspace begun again goes on in the same folder, unless this copy was removed, which
+joins into a new folder all the same ([0730](../decisions/0730-join-again-from-people.md)). A computer removed from its workspace with no way
 back in (blocked, or no one left to invite it) may **Start afresh…**: its copy goes on as a workspace
 of its own, you its owner, its files, history, permissions and private folders as they were
 ([0138](../decisions/0138-a-blocked-computer-starts-afresh.md)). From the command line, `pnpm host
@@ -229,7 +229,8 @@ with your identity. Removing the server's row signs out every browser there too.
 naming it (and plainly, if it was in use within the hour), then revokes its key: it stops syncing all your
 workspaces and keeps its copies. A device removed this way says so in Settings › You and in each
 workspace's People, and **Sign in again** there (words shown there and typed on the device holding your
-identity, or your recovery key) gives it a new key and brings its workspaces back. Ticking **This device is lost or stolen**, in
+identity, or your recovery key; where a server keeps your identity, **Sign in again with your passkey…** at that server)
+gives it a new key and brings its workspaces back ([0732](../decisions/0732-this-device-added-before-signs-in-again.md)). Ticking **This device is lost or stolen**, in
 red, also gives each workspace it is in a new secret, so it can come back only by joining each again. A device that
 never held your identity (any but the one keeping it) held only its own key, and removing it is enough; where the lost
 device keeps your identity, or may (a copy from before one device kept it), the same dialog recovers your identity at
@@ -259,7 +260,11 @@ cannot act as you, until you recover your identity with your recovery key, which
 ([0702](../decisions/0702-one-holder-and-devices.md)). A move it made itself, cut short and seen later, it follows. Your
 devices added before Kuraa 0.29 are in none of your workspaces since 0.29.1, and say so in the list of your devices:
 remove one with its **Remove…**, then add it again with **Add a device…** and the words it shows. None is removed by
-being left ([0727](../decisions/0727-devices-of-before-removed-and-added-again.md)). Your identity itself is renewed once too: You asks, with **Renew…**, to recover it with your
+being left ([0727](../decisions/0727-devices-of-before-removed-and-added-again.md)). The device you are on, if it was
+added before 0.29, says so in Settings › You and in each workspace's People (not that it was removed), and **Sign in
+again** brings it back: where your identity is kept on it, by confirming it is you; where a server keeps it, with your
+passkey there; else as any device removed ([0732](../decisions/0732-this-device-added-before-signs-in-again.md)). A
+workspace made before 0.29 that waits for you, its owner, to begin it again offers **Begin again…** once it has. Your identity itself is renewed once too: You asks, with **Renew…**, to recover it with your
 recovery key, which gives it a new key and names its backup key ([0702](../decisions/0702-one-holder-and-devices.md)). A device removed as lost or stolen is said so in its revocation, so every
 device of every workspace it was in gives that workspace a new secret, not only the computer it was removed from. If
 the recovery key was used twice (a copy of it stolen), neither recovery counts: your identity is frozen, never taken,

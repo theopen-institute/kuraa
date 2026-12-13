@@ -24,7 +24,7 @@ import type { PeerOptions, Peers } from './peers/peers.js';
 import { deviceFor, personOf, type PersonKeys } from './peers/person.js';
 import { readSealKey } from './sealing.js';
 import crypto from 'hypercore-crypto';
-import { changeBackups, changeKeys, changeSealed, changeServers, changeStatements, changeSettingsAllSigned, changeSettingsSigned, changeWorkspaces, changeYou, entriesText, mergeYouFile, readBackups, readEntries, readKeys, readSealed, readServers, readSettingsAllSigned, readStatements, readWorkspaces, readYou, YOU_FILE, type BackupChange, type KeysChange, type SignEntry, type StoredBackup, type StoredKeys, type YouSettings } from './you.js';
+import { changeBackups, changeKeys, changeSealed, changeServers, changeSettingsAllSigned, changeSettingsSigned, changeWorkspaces, changeYou, entriesText, mergeYouFile, readBackups, readEntries, readKeys, readSealed, readServers, readSettingsAllSigned, readWorkspaces, readYou, YOU_FILE, type BackupChange, type KeysChange, type SignEntry, type StoredBackup, type StoredKeys, type YouSettings } from './you.js';
 import type { KeyPair } from './keys.js';
 import { keepSignedSince, readSignedSince, signedSinceMessage, signer, sinceOf, storeSince, unsignedSealed, type Said } from './settingsSigned.js';
 import { allSignedMessage, allSinceOf, changedSaid, keepTaken, readTaken, signChanged, signKept, storeAllSince, take, unsignedSaid, type Judge, type Since } from './settingsTaken.js';
@@ -568,26 +568,6 @@ export class YouKeeper {
       const at = Math.max(Date.now(), (k.anew?.at ?? 0) + 1);
       await writeAtomic(file, changeKeys(before, { anew: { except: [...new Set([...was, ...named])], at } }, at));
       await r.host.commitPaths([YOU_FILE], 'Ask your computers for a new settings key');
-    });
-  }
-
-  /** Your devices' statements (0702), by the signing key each names, as kept: each checked by the device it names. */
-  async statements(): Promise<Record<string, unknown> | null> {
-    if (!this.running || this.o.serverDevice) return null;
-    return readStatements(await readFile(join(this.o.dir, YOU_FILE), 'utf8').catch(() => ''));
-  }
-
-  /** Statements made by your identity's holder (0702), or taken back (null), committed at once. */
-  async changeStatements(change: Record<string, unknown>): Promise<void> {
-    const r = this.running;
-    if (!r || this.o.serverDevice) throw this.notKept();
-    await r.host.serial(async () => {
-      const file = join(this.o.dir, YOU_FILE);
-      const before = await readFile(file, 'utf8').catch(() => '');
-      const after = changeStatements(before, change, Date.now());
-      if (after === before) return;
-      await writeAtomic(file, after);
-      await r.host.commitPaths([YOU_FILE], 'State your devices as yours');
     });
   }
 

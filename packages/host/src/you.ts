@@ -781,39 +781,15 @@ export function changeKeys(textOf: string, change: KeysChange, at: number): stri
 }
 
 // ---------------------------------------------------------------------------
-// Your devices stated afresh (0702)
+// Your devices stated afresh (0702), no longer (0727)
 
 /**
- * `statement:<signing key>`: a device's statement as one of your devices (0702), made by your identity's holder for a
- * device vouched for before statements, once you confirmed it is yours: a vouch naming the box key that device says
- * (`box:<signing key>`), signed by your identity. For that device to take, and say in each workspace as its own, as
- * it does one given by words. It carries its own proof, checked by the device it names (readVouched); null: taken back.
+ * `statement:<signing key>`: a device's statement as one of your devices (0702), which your identity's holder wrote for
+ * a device vouched for before statements once you confirmed it. Since 0712 step 5 such a device is in none of your
+ * workspaces, your settings among them, so it could never take one: confirming is gone (0727), and nothing writes or
+ * reads these. One written before is kept as it is, judged as the proof it carries (settingKind), not signed again.
  */
 const STATEMENT_PREFIX = 'statement:';
-/** The most a statement's value holds, as kept: a vouch, with the identity's log. */
-const MOST_STATEMENT = 256 * 1024;
-
-/** The statements your store holds, by the signing key each names: as kept, for the device to check. */
-export function readStatements(textOf: string): Record<string, unknown> {
-  const out: Record<string, unknown> = {};
-  for (const [k, x] of Object.entries(entries(textOf))) {
-    const sig = k.startsWith(STATEMENT_PREFIX) ? k.slice(STATEMENT_PREFIX.length) : null;
-    if (sig && isHexKey(sig) && isObj(x.value)) out[sig] = x.value;
-  }
-  return out;
-}
-
-/** The file with statements set (a vouch) or taken back (null), by the signing key each names, at `at`. */
-export function changeStatements(textOf: string, change: Record<string, unknown>, at: number): string {
-  const e = entries(textOf);
-  for (const [sig, v] of Object.entries(change)) {
-    if (!isHexKey(sig) || (v !== null && (!isObj(v) || JSON.stringify(v).length > MOST_STATEMENT))) continue;
-    const k = `${STATEMENT_PREFIX}${sig}`;
-    if (v === null && !e[k]) continue;
-    e[k] = { value: v, at: Math.max(at, (e[k]?.at ?? 0) + 1) };
-  }
-  return stable(e);
-}
 
 // ---------------------------------------------------------------------------
 // Your personal backups (0422)
@@ -913,7 +889,7 @@ export function changeBackups(textOf: string, change: readonly BackupChange[], a
  * A setting's kind, as your computers judge who wrote it (settingsTaken.ts):
  * - `proof`: the settings key's entries and the times your computers sign from, each carrying its own proof, checked
  *   where it is read (settingsKeys.ts, settingsSigned.ts); a server device asks for a new key (0660); a device's statement
- *   (0702), signed by your identity;
+ *   (0702, written no longer: 0727), signed by your identity;
  * - `sealed`: a credential or a server, signed in its value by the computer that sealed it (0661);
  * - `held`: a workspace of yours and who holds it (0376), which a server device says of the workspaces it holds (0583);
  * - `said`: every other, your settings themselves and any kind a newer Kuraa adds: taken only as a key of yours signed it.

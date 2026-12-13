@@ -8,6 +8,7 @@ import { dirname, join } from 'node:path';
 import { E2E } from './env.js';
 import { chapterWith, selectIn, simpleBook } from './epubs.js';
 import { pagesPdf } from './pdfs.js';
+import { openComponents } from './settings.js';
 import { tinyDocx } from '../../packages/format-office/test/files.js';
 
 const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
@@ -159,8 +160,8 @@ test('a document read aloud: each word marked as it is said, written in while it
  * A stand-in for the desktop app's shell with system voices (window.kuraaPlatform's speech, 0369): each passage
  * rendered as a quiet tone, `per` seconds a word, with a mark at each word, as the shell renders a system voice.
  */
-async function fakeShell(page: Page, per = 0.2) {
-  await page.addInitScript(({ per, hostUrl, token }: { per: number; hostUrl: string; token: string }) => {
+async function fakeShell(page: Page, per = 0.2, list: { id: string; name: string; language: string; quality: string }[] = [{ id: 'stand-in', name: 'Stand-in', language: 'en-US', quality: 'premium' }]) {
+  await page.addInitScript(({ per, hostUrl, token, list }: { per: number; hostUrl: string; token: string; list: { id: string; name: string; language: string; quality: string }[] }) => {
     const spoken: string[] = [];
     const rate = 16000;
     const bridge = {
@@ -175,7 +176,7 @@ async function fakeShell(page: Page, per = 0.2) {
     // the page plays each passage itself, as it does a host's voice in a browser.
     const platform = { report: { speech: '1.1' }, call: async (_service: string, method: string, args: string[]) => (method === 'voices' ? voices() : speak(args[0]!, args[1]!)) };
     function voices() {
-      return [{ id: 'stand-in', name: 'Stand-in', language: 'en-US', quality: 'premium' }];
+      return list;
     }
     function speak(_voice: string, text: string) {
       spoken.push(text);
@@ -196,8 +197,72 @@ async function fakeShell(page: Page, per = 0.2) {
       if (t && t !== marked.at(-1)) marked.push(t);
     }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'], characterData: true });
     Object.assign(window, { __said: spoken, __marked: marked });
-  }, { per, hostUrl: E2E.url, token: E2E.token });
+  }, { per, hostUrl: E2E.url, token: E2E.token, list });
 }
+
+test('the voices in the list (0721): your languages and the better voices, More voices…, and a voice ticked on Read aloud’s page', async ({ page }) => {
+  const path = `runs/read-aloud-list-${Date.now().toString(36)}.md`;
+  const res = await fetch(`${E2E.url}/api/files`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${E2E.token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ path, content: 'One sentence to read, and then a good many more words after it, read slowly.\n' }),
+  });
+  expect(res.status).toBe(201);
+  await fakeShell(page, 0.4, [
+    { id: 'ava', name: 'Ava', language: 'en-US', quality: 'premium' },
+    { id: 'eddy', name: 'Eddy', language: 'en-US', quality: 'default' },
+    { id: 'anna', name: 'Anna', language: 'de-DE', quality: 'enhanced' },
+    { id: 'kyoko', name: 'Kyoko', language: 'ja-JP', quality: 'default' },
+  ]);
+  await page.goto(`/?token=${E2E.token}&name=Reader&email=r%40example.org`);
+  await expect(page.getByTestId('status')).toContainText('Connected');
+  const read = async () => {
+    await page.getByTestId(`file:${path}`).click();
+    await page.getByTestId('editor').locator('p', { hasText: 'One sentence' }).click({ position: { x: 2, y: 4 } });
+    await page.getByTestId('document-menu-button').click();
+    await page.getByTestId('menu-read-aloud').click();
+    await expect(page.getByTestId('read-aloud-player')).toHaveAttribute('data-state', 'playing');
+  };
+  await read();
+  const player = page.getByTestId('read-aloud-player');
+  const voice = player.getByTestId('read-aloud-voice');
+  const system = voice.getByTestId('read-aloud-voices:System').locator('option');
+
+  // English, the browser's language, and of it the premium voice alone: the plain one beside it left out.
+  await expect(system).toHaveText(['Ava · Premium · en-US']);
+  await expect(voice.getByTestId('read-aloud-more-voices')).toHaveText('More voices… (3)');
+  // All of them for now, the voice read with still chosen; and back.
+  await voice.selectOption({ label: 'More voices… (3)' });
+  await expect(system).toHaveText(['Ava · Premium · en-US', 'Eddy · en-US', 'Anna · Enhanced · de-DE', 'Kyoko · ja-JP']);
+  await expect(voice.locator('option:checked')).toHaveText('Ava · Premium · en-US');
+  await voice.selectOption({ label: 'Fewer voices' });
+  await expect(system).toHaveText(['Ava · Premium · en-US']);
+  await player.getByTestId('read-aloud-stop').click();
+  await expect(player).toBeHidden();
+
+  // On Read aloud's page: the rules, and each voice ticked where it is listed; Kyoko ticked.
+  await openComponents(page);
+  await page.getByTestId('open-component-read-aloud').click();
+  const list = page.getByTestId('read-aloud-list');
+  await expect(list.getByTestId('read-aloud-list-languages')).toBeChecked();
+  await expect(list.getByTestId('read-aloud-list-better')).toBeChecked();
+  const group = list.getByTestId('read-aloud-list:System');
+  await expect(group.getByTestId('read-aloud-list-count')).toHaveText('1 of 4 listed');
+  await group.locator('summary').click();
+  await expect(group.getByTestId('read-aloud-list-voice:system:ava')).toBeChecked();
+  await expect(group.getByTestId('read-aloud-list-voice:system:eddy')).not.toBeChecked();
+  await group.getByTestId('read-aloud-list-voice:system:kyoko').check();
+  await expect(group.getByTestId('read-aloud-list-count')).toHaveText('2 of 4 listed');
+  await expect(list.getByTestId('read-aloud-list-rules')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('settings-window')).toBeHidden();
+
+  // The player lists it now.
+  await read();
+  await expect(system).toHaveText(['Ava · Premium · en-US', 'Kyoko · ja-JP']);
+  await expect(voice.getByTestId('read-aloud-more-voices')).toHaveText('More voices… (2)');
+  await player.getByTestId('read-aloud-stop').click();
+});
 
 test('with the system’s voices (the desktop app’s): passages rendered ahead and played, each word marked at its time, ⌥-click jumping within', async ({ page }) => {
   const path = `runs/read-aloud-system-${Date.now().toString(36)}.md`;

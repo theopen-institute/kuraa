@@ -2,7 +2,8 @@
 
 A workspace's policy says who is in it, in which groups, with which role, and who may read and change
 what ([0066](decisions/0066-permissions-without-a-centre.md)). Every device holds the policy's
-operations and works the policy out from them alone, in one order: the workspace's base's
+operations and works the policy out from them alone, from the start it is pinned to
+([0712](decisions/0712-the-break-one-set-of-rules-from-a-fresh-start.md)), in one order: the workspace's base's
 ([0504](decisions/0504-the-policy-settled.md)), and after it what has come that is not in it yet; where
 there is no base's order, all of them ([0616](decisions/0616-one-evaluator-where-there-is-no-base.md)).
 Devices that hold the same order reach the same policy, whatever order the operations arrived in. This
@@ -23,51 +24,50 @@ person's, whatever vouches for it).
 | Operation | Says | Who may make it, in the policy all before it makes |
 | --- | --- | --- |
 | `genesis` | the workspace's first admin, its owner | no one: it is the root (below) |
+| `start` | the policy as it stands (owner, groups, permissions, spaces, servers, keys dropped and their cutoffs, those taken out, publications, the base its order goes on in), which the policy is judged from ([0712](decisions/0712-the-break-one-set-of-rules-from-a-fresh-start.md)) | the owner the genesis it goes on from names (below) |
 | `grant` | someone is in a group, as admin or member | an admin of the group, or of the workspace (a new group: the workspace's admins). Making or unmaking a workspace admin, only the owner. Into a group other than the workspace, only someone in it. Never the owner made a member |
 | `revoke` | someone is out of a group (`cutoff`: the commits the remover had); or a server out of the workspace | an admin of the group, or the person themselves (leaving). A workspace admin, only the owner (or themselves). Never the owner. A server, only the owner |
-| `join` | its signer comes in by an invite link's grant | the person let in, with a grant signed by an admin of the group (making workspace admins: the owner's). A link for one person, once. Not by a link unlinked before it. Only with an `admit` of its signing key by that link before it, and a grant signed with the link's expiry and maker (`kuraa-grant/3`). A grant signed since links have keys of their own (`kuraa-grant/4`, [0121](decisions/0121-server-review.md)): with that too, and the link key's signature of the join's signing key. With role `server`: the server let in, by its own key (no one's), for the workspace, with the owner's grant for one, let in by (`admit`), reading everything (`reads: 'all'`); a key not a server already (one taken out may come back so, by a new link) |
+| `join` | its signer comes in by an invite link's grant | the person let in, with a grant signed by an admin of the group (making workspace admins: the owner's). A link for one person, once. Not by a link unlinked before it. Only with an `admit` of its signing key by that link before it, by a device of someone who could have made the link (an admin of its group; the owner, for one that makes admins or one for a server) or a server's, by a link for one person ([0711](decisions/0711-only-those-who-may-invite-let-people-in.md)); and a grant signed with the link's expiry, maker and key of its own (`kuraa-grant/4`, [0121](decisions/0121-server-review.md)), and the link key's signature of the join's signing key. With role `server`: the server let in, by its own key (no one's), for the workspace, with the owner's grant for one, let in by (`admit`), reading everything (`reads: 'all'`); a key not a server already (one taken out may come back so, by a new link) |
 | `admit` | a device let the holder of a signing key in by an invite link (it checked, by its own clock, that the link had not expired nor been revoked) | anyone in the workspace; or a server (0099), whose admit counts only for a link for one person (0112) |
 | `unlink` | an invite link lets no one into its group any more | an admin of the group |
 | `owner` | someone in the workspace is the owner now | the owner |
 | `rule`, `perm` | who may change a path; who reads what is made in a folder | the workspace's admins |
 | `space` | a space's audience | anyone in the workspace who is in that audience (to make it: with a `nonce`, only where the space's ID is the hash of the workspace, its maker and the nonce; once a space was made so, never again without one: 0121); whoever made it, or the owner (to change it; [0110](decisions/0110-the-owner-reads-everything.md)) |
 | `drop` | a signing key (one computer, or a server) no longer counts here (`cutoff`: the commits the dropper had) | its own person; or an admin (the owner, for an admin's or the owner's computer; for a server's key, the owner alone, or the server itself: 0112). For good |
-| `rules` | the version of these rules the workspace is judged by (13; none: 12) | the owner ([0121](decisions/0121-server-review.md)) |
-| `publish` | a page published for anyone with its link ([0268](decisions/0268-pages-published-from-a-server.md)): its ID, the file (in the clear for the workspace's own; by its hash, with its `space`, for a space's), and the commit it shows. Again with the same ID: an update, of the same file in the same space | under rules 16: whoever may say who reads the file, an admin for the workspace's own, its space's maker or the owner for a space's. Not an ID unpublished |
-| `unpublish` | a page is taken away, its ID for good: no `publish` of it after brings it back | under rules 16: whoever may publish its file |
+| `publish` | a page published for anyone with its link ([0268](decisions/0268-pages-published-from-a-server.md)): its ID, the file (in the clear for the workspace's own; by its hash, with its `space`, for a space's), and the commit it shows. Again with the same ID: an update, of the same file in the same space | whoever may say who reads the file, an admin for the workspace's own, its space's maker or the owner for a space's. Not an ID unpublished |
+| `unpublish` | a page is taken away, its ID for good: no `publish` of it after brings it back | whoever may publish its file |
 
 Operations made before [0078](decisions/0078-restrictive-wins.md) are no longer read
 ([0163](decisions/0163-legacy-gone-and-libraries.md)): `seal`, `verifier`, `witness`, a legacy
 genesis, an operation naming someone by email (`email:`), and a join by a grant from before links
 were let in by (`kuraa-grant`, `kuraa-grant/2`). Nor are attestations (`attest`), trustee rotations
-(`trot`), or rotations naming trustees. Each is refused as a record of no known kind.
+(`trot`), or rotations naming trustees. Since [0712](decisions/0712-the-break-one-set-of-rules-from-a-fresh-start.md),
+step 5, nor are `rules` operations, the `held`, `add`, `remove` and `witness` records, or a join by a link with no key
+of its own (`kuraa-grant/3`). Each is refused as a record of no known kind, or counts for nothing.
 
 ## Working it out
 
 1. **Which count at all.** An operation counts only if its signature is good, its signing key is a
-   person's (as the records before it in the order say; or it is a server's join, by the key itself),
-   and it descends from the genesis the workspace is pinned to (every invite link carries the pin). A
+   person's (as the records before it in the order say: by their statement for it as a device, 0702; or it
+   is a server's join, by the key itself), and it descends from the start the workspace is pinned to (every
+   invite link carries the pin). A
    key its person revoked (or left behind recovering their identity) cuts off what it signs after the
    revocation in the order, and nothing before it; a revocation from before, which says no
    `policyHeads`, falls last and cuts nothing. One whose parents are not all before it waits until right
-   after the last of them, the same on every device; one whose parents never come is left out. Under
-   rules 14 ([0174](decisions/0174-keys-a-server-holds-change-no-one.md)), a key **held by a server** (a
-   server device's: marked so in a vouch its identity and the key signed, or in the key's own `held` record)
-   changes nothing about the workspace after its mark in the order: a `grant`, `revoke`, `unlink`,
-   `owner`, `rule`, `perm`, `space` or `drop` it signs, or a `join` by a link whose grant it signed. A
-   key marked only in a vouch, with no `held` of its own, changes nothing at all.
+   after the last of them, the same on every device; one whose parents never come is left out. A key
+   revoked by a device of its own person counts only where that device had seen what it signed
+   ([0708](decisions/0708-four-holes-in-the-identity-closed.md)).
 2. **One order.** The base's, and after it what has come that is not in it yet. Where there is no base's
    order, and for what has come after it, the records are placed as a workspace moves into its base
    (`movingOrder`): who is who first; the operations parents first, then the lowest ID among those ready
-   (`linearOrder`); each revocation and each `held` mark right after the last operation its maker had
-   seen (`policyHeads`).
+   (`linearOrder`); each revocation right after the last operation its maker had seen (`policyHeads`).
 3. **Each judged by all before it.** Going through that order, each operation is judged against the
    policy everything before it makes. It counts if its maker was allowed to make it there (the table
    above), and its key was not dropped before it. Nothing is "at the same time" in one order: two made
    apart are simply one after the other, and what comes later never changes how one before it was
-   judged. Under rules 13 (below), whom anyone was ever made an admin, or the owner, before it in the
-   order: a `grant`, `revoke` or `drop` naming such a person (or their key) counts only from the owner,
-   or from that person themselves.
+   judged. Whom anyone was ever made an admin, or the owner, before it in the order (and the admins its
+   start names): a `grant`, `revoke` or `drop` naming such a person (or their key) counts only from the
+   owner, or from that person themselves.
 4. **A clash is shown.** Each operation judged that did not count is on record (`clashes`): `refused`,
    with why (`refused`: its maker no longer in, or not an admin, by then; the person already out; the
    link revoked, or for one person and used before; …).
@@ -86,26 +86,25 @@ other).
 There is no step for keeping an admin: the owner cannot be made a member, taken out or leave, so the
 workspace always has one ([0070](decisions/0070-an-owner.md)).
 
-## Versions of these rules
+## A start
 
-The rules above change now and then. Which the workspace is judged by is its owner's to say, by a
-`rules` operation ([0121](decisions/0121-server-review.md)); where none counts, 12. A version applies
-from where its `rules` operation falls in the order (0504), not to the whole history: the order being
-no one's choice where there is a base, a maker can no longer dodge a rule by naming parents from before
-it. (With no base, an operation falls after its parents, among those made since by its ID: 0616 says
-what that leaves open.) A device that does not know the version said shows that it is to be updated.
-The owner's device says the latest it knows once it runs it.
+The policy is judged from a `start` ([0712](decisions/0712-the-break-one-set-of-rules-from-a-fresh-start.md)), as it
+once was from a genesis: what came before it is not judged, and what comes after is, by the rules above, one set of
+them (there are no versions of them since). A new workspace has its start straight after its genesis, by the same key,
+its owner its one admin. A device pins the start, and every invite link names it.
 
-What rules 13 adds: the override rules in step 3; a `space` made with a nonce; links with
-keys of their own preferred, every admin's device unlinking each link for anyone without one while it
-could still let anyone in.
+A device pinned to a genesis (one that joined before starts, or skipped the release that made them) follows a start
+without judging what came before, only where its own copy says the start is the owner's (`start.ts`, `whyNotFollow`):
+it goes on from that genesis; its signer is, by the statements on record, the person the genesis names as owner, and
+the start names them owner and an admin; no `owner` operation is before it; its key was dropped neither by its owner nor
+by itself; and every key the owner dropped before it is still out in it (drops taken as they say, by their signer's
+person: a drop only shuts out). Of two, every device pins the one of the lower ID. Anything else is not followed: the
+device comes back by a link made under the start, as anyone new.
 
-What rules 14 adds ([0174](decisions/0174-keys-a-server-holds-change-no-one.md)): keys held by a
-server change nothing about the workspace (step 1), after their own `held` records.
-
-What rules 16 adds ([0268](decisions/0268-pages-published-from-a-server.md)): `publish` and
-`unpublish`, which count for nothing before it. (No rules 15: a device on protocol 15 would sync with a
-workspace on rules 15 without reading either; 16 keeps it out until it is updated.)
+A workspace pinned to a genesis with no start was never started, and is judged no more: its policy waits for its owner
+(`waiting`), the genesis's owner its one admin and the keys its owner dropped out, nothing else counting, and no
+operation but a start can be made in it. Its owner begins it again from nothing, a start of their own after its genesis;
+anyone else may found it again ([0688](decisions/0688-a-workspace-founded-again.md)), from nothing too.
 
 ## What always holds
 
@@ -130,10 +129,9 @@ holds, in any order a base might settle on and in the one with no base:
   taking out; out, its cutoff is on record.
 - **Nothing after one is out.** Of someone out of the workspace, nothing counts after a removal of
   them in the order, but their leaving.
-- **Nothing after a key is dropped.** Nothing signed with a dropped key counts after the drop; nothing
-  a key held by a server signs changes the workspace beyond its marks.
-- **Nothing by a link unlinked.** No join counts after an unlink of its link; and none by a grant
-  signed since links are let in by without an `admit` of its signer by that link before it.
+- **Nothing after a key is dropped.** Nothing signed with a dropped key counts after the drop.
+- **Nothing by a link unlinked.** No join counts after an unlink of its link; none without an `admit` of
+  its signer by that link before it; and none by a grant naming no key of its link's own.
 - **Clashes on record.** Every operation judged that did not count is on record as refused, with why;
   none on record as refused counted.
 
@@ -198,12 +196,12 @@ the commits the device has now as its cutoff).
 ## Which devices are in
 
 Not an operation of its own ([0072](decisions/0072-ranks-devices-and-changes-not-kept.md)): a device
-is in the workspace where it signs with a key (its `signs` record), a person vouched for that key,
-the policy has that person in the workspace, and the key is neither dropped nor revoked; or where it
+is in the workspace where it signs with a key (its `signs` record), a person stated that key as a
+device of theirs ([0702](decisions/0702-one-holder-and-devices.md)), the policy has that person in the workspace, and the key is neither dropped nor revoked; or where it
 signs with a key the policy has as a server (and no person vouched for it). Who a server's device is,
 where a person's has its person: the server's key. It is out
 where its key is dropped or revoked, or its person was taken out (or left); a device whose person is
-not known, or not in yet, is neither. Removals of devices made before 0072 still count. A removal
+not known, or not in yet, is neither. A removal
 counts on each device as soon as it holds it, and its links to the devices out close then: nothing
 that takes away ever waits.
 

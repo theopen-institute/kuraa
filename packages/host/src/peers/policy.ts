@@ -154,10 +154,17 @@ const sha256 = (s: string) => hashing('sha256').update(s).digest('hex');
 export type Capability = 'change' | 'readAll' | 'merge' | 'relay' | 'exposed';
 
 /** The rules this build judges by (0121): `rules` operations up to this version. */
-export const KNOWN_RULES = 17;
+export const KNOWN_RULES = 21;
 
 /** The rules from which a key is a person's only by their statement for it as a device (0702, the break: who.ts, whoOf). */
 export const DEVICE_RULES = 17;
+
+/**
+ * The rules from which a revoked key's operations count only where its person's revoker had seen them, wherever they
+ * fell in the order, and a revocation is passed on by an admin's device where its person has none in (0708). Numbered
+ * after the protocol that brings it (PROTOCOL 21), so that an older device, which would judge otherwise, does not sync.
+ */
+export const REVOCATION_RULES = 21;
 
 /** The rules a workspace is judged by for its pages to be published (0268): devices that know none of it are kept out (PROTOCOL 16). */
 export const PUBLISHING_RULES = 16;

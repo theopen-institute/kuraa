@@ -6,7 +6,7 @@ changes: [0433]
 # 0435 · One Add a device…, and a lost device said plainly
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0454](0454-one-place-holds-your-identity.md).
+> Changed by [0454](0454-one-place-holds-your-identity.md) and [0708](0708-four-holes-in-the-identity-closed.md).
 <!-- /made -->
 
 > Asked by the owner (2026-12-06), looking at Settings › You › Your devices: *"Why are add a device and approve a

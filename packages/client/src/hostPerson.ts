@@ -110,7 +110,7 @@ export async function hostPerson(api: HostApi): Promise<PersonShell | null> {
         return said(e);
       }
     },
-    recover: (line, drop, undo) => attempt(() => api.recover(line, drop, undo)),
+    recover: (line, keep, undo) => attempt(() => api.recover(line, keep, undo)),
     credentials: () => api.personCredentials().catch(() => []),
     makeServerDevice: async (address) => {
       try {

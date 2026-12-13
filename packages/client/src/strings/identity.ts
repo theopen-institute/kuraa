@@ -117,6 +117,7 @@ export const identityStrings = {
     recoverKeyLabel: 'Your recovery key',
     recoverNoKey: (name: string) => `Warning: without your recovery key, ${name} is blocked only until whoever has it signs in as you again.`,
     keepAsk: 'Your other devices keep syncing. Untick any you also doubt.',
+    notSuggested: (names: string[]) => `${list(names)} ${names.length > 1 ? 'are' : 'is'} unticked: your identity vouched for ${names.length > 1 ? 'them' : 'it'} by a key this device never knew as yours, so whoever has the lost device may have added ${names.length > 1 ? 'them' : 'it'}. Tick any that are yours, then confirm again.`,
     blockRecover: (name: string) => `Block ${name} and recover my identity`,
     blockOnly: (name: string) => `Block ${name} only`,
     /** A lost device that never held your identity (0473, W2): removing it is enough. */

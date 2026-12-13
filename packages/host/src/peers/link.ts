@@ -106,9 +106,12 @@ export const CONTROL = 'kuraa/control/1';
  * under, and cannot tell who calls it, so the two cannot sync: MIN_PROTOCOL); 20:
  * 0702's break (a device's statement, a vouch naming its box key, which an older
  * device refuses as unreadable; rules 17, from which only such statements count:
- * MIN_PROTOCOL).
+ * MIN_PROTOCOL); 21: 0708 (rules 21: a revoked key's operations cut by what its
+ * revoker had seen, and revocations passed on by admins: an older device would
+ * judge the policy otherwise, so the two sync only while the workspace's rules
+ * are older).
  */
-export const PROTOCOL = 20;
+export const PROTOCOL = 21;
 /**
  * The oldest protocol this kuraa still syncs in (0121): from now on, a release
  * that changes the protocol keeps syncing with devices on the one before where

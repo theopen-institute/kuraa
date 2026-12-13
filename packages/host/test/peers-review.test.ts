@@ -710,6 +710,24 @@ describe('a device its own person removed comes back (0433)', () => {
     expect(await id.removed()).not.toContain(hex(await id.deviceKey()));
     expect(await id.mayComeBackHere(ada.id)).toBe(false);
   });
+
+  it('takes a lost key’s revocation passed on by an admin’s device, where no device of its person is in (0708)', async () => {
+    const { id, ws, adaKey } = await workspace();
+    const bo = identity();
+    const laptop = deviceOf(ws.id, bo, 'Laptop');
+    await id.takeRecords(laptop.records);
+    await id.makePolicy({ t: 'grant', group: WORKSPACE, who: bo.id, role: 'member' }, adaKey);
+    expect((await id.devices()).in.has(hex(laptop.device))).toBe(true);
+    // Bo said his laptop lost elsewhere; Ada's device, an admin's here, passes his revocation on, wrapped by her.
+    await id.revokeKey(bo.id, hex(bo.key), hex(laptop.signing), revocation(bo, laptop.signing), [], { lost: true, admin: true });
+    const said = (await id.records()).filter((r) => r.kind === 'revoke-key' && r.subject === hex(laptop.signing));
+    expect(said).toMatchObject([{ person: bo.id, lost: true, by: hex(await id.deviceKey()) }]);
+    expect((await id.cutKeys()).has(hex(laptop.signing))).toBe(true);
+    expect(await id.removed()).toContain(hex(laptop.device));
+    // Said once: passed on again, nothing more.
+    await id.revokeKey(bo.id, hex(bo.key), hex(laptop.signing), revocation(bo, laptop.signing), [], { lost: true, admin: true });
+    expect((await id.records()).filter((r) => r.kind === 'revoke-key' && r.subject === hex(laptop.signing))).toHaveLength(1);
+  });
 });
 
 describe('a computer blocked in its own workspace (0138)', () => {

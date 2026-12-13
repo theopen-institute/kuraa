@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { RingDamaged, anewFile, boxKeys, ensureSealKey, keyId, newSealKey, openSealedTo, readSealKey, seal, sealKeyFile, sealKeys, sealTo, unsealAny } from '../src/sealing.js';
-import { SettingsKeys, boxMessage, keyNowMessage, sealedForMessage, type KeyStore } from '../src/settingsKeys.js';
+import { SettingsKeys, boxMessage, boxesSaid, keyNowMessage, sealedForMessage, type KeyStore } from '../src/settingsKeys.js';
 import { changeKeys, readKeys } from '../src/you.js';
 
 const before = process.env.KURAA_PERSON;
@@ -18,6 +18,14 @@ const temp = () => {
 };
 /** This process as one computer of yours or another: its folder for your identity's files. */
 const as = (dir: string) => (process.env.KURAA_PERSON = join(dir, 'person.json'));
+/**
+ * Where your identity's statements say to seal to each computer (0708), here as each computer says in the store: as an
+ * honest holder states them. The test that a box no statement names is sealed to by no one says its own.
+ */
+const statedIn = (st: Pick<KeyStore, 'keys'>) => async () => {
+  const k = await st.keys();
+  return k ? new Map(Object.entries(boxesSaid(k)).map(([sig, box]) => [sig, new Set([box])])) : null;
+};
 
 afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
@@ -100,7 +108,7 @@ describe('the settings key among your computers', () => {
     // Yours: A's and B's keys; C's is not (another's, or a server's), though it puts its box in your store.
     let yours = new Set([hex(sa), hex(sb)]);
     const changed: string[] = [];
-    const keys = (dir: string, signing: typeof sa, name: string) => new SettingsKeys({ store: () => s, signing: async () => signing, mine: async () => yours, changed: async () => void changed.push(name), log: () => undefined });
+    const keys = (dir: string, signing: typeof sa, name: string) => new SettingsKeys({ store: () => s, signing: async () => signing, mine: async () => yours, stated: statedIn(s), changed: async () => void changed.push(name), log: () => undefined });
     const [ka, kb, kc] = [keys(a, sa, 'A'), keys(b, sb, 'B'), keys(c, sc, 'C')];
 
     as(a);
@@ -139,13 +147,43 @@ describe('the settings key among your computers', () => {
     expect((await readSealKey())!.equals(first)).toBe(true);
   });
 
+  // 0708: a box is sealed to only where your identity's statement for that computer names it. Whoever has a computer's
+  // signing key alone (taken from it, or a server's on its disk) cannot name a box of its own and be sealed the key.
+  it('never seals to a box your identity did not name for that computer, though its own key signed it (0708)', async () => {
+    const s = store();
+    const [a, b] = [temp(), temp()];
+    const [sa, sb] = [crypto.keyPair(), crypto.keyPair()];
+    const yours = new Set([hex(sa), hex(sb)]);
+    as(b);
+    const bBox = (await boxKeys()).publicKey.toString('hex');
+    // Your identity's statement for B names B's own box.
+    const stated = async () => new Map([[hex(sb), new Set([bBox])]]);
+    const ka = new SettingsKeys({ store: () => s, signing: async () => sa, mine: async () => yours, stated, changed: async () => undefined, log: () => undefined });
+    // Someone with B's signing key says another box is B's (one they hold), signed by B's key.
+    as(temp());
+    const other = (await boxKeys()).publicKey.toString('hex');
+    await s.changeKeys({ boxes: { [hex(sb)]: { box: other, proof: sign(boxMessage(other), sb) } } });
+    as(a);
+    await ensureSealKey();
+    await ka.sync();
+    expect(Object.keys(readKeys(s.text()).sealedFor)).toEqual([hex(sa)]);
+    // B's own box, as its statement names it: sealed to.
+    await s.changeKeys({ boxes: { [hex(sb)]: { box: bBox, proof: sign(boxMessage(bBox), sb) } } });
+    await ka.sync();
+    expect(readKeys(s.text()).sealedFor[hex(sb)]?.box).toBe(bBox);
+    // Made anew, the same: to the box the statement names alone.
+    await s.changeKeys({ boxes: { [hex(sb)]: { box: other, proof: sign(boxMessage(other), sb) } } });
+    await ka.anew([]);
+    expect(Object.keys(readKeys(s.text()).sealedFor)).toEqual([hex(sa)]);
+  });
+
   /** Computers of yours (A, B) and one that is not (C: a seat's key, which its server holds), sharing one store. */
   async function yoursAndASeat() {
     const s = store();
     const [a, b, c] = [temp(), temp(), temp()];
     const [sa, sb, sc] = [crypto.keyPair(), crypto.keyPair(), crypto.keyPair()];
     const yours = new Set([hex(sa), hex(sb)]);
-    const keys = (signing: typeof sa) => new SettingsKeys({ store: () => s, signing: async () => signing, mine: async () => yours, changed: async () => undefined, log: () => undefined });
+    const keys = (signing: typeof sa) => new SettingsKeys({ store: () => s, signing: async () => signing, mine: async () => yours, stated: statedIn(s), changed: async () => undefined, log: () => undefined });
     const [ka, kb] = [keys(sa), keys(sb)];
     as(a);
     const first = await ensureSealKey();
@@ -187,7 +225,7 @@ describe('the settings key among your computers', () => {
     const theirs = keyId(crypto.randomBytes(32));
     const far = Date.now() + 10 * 365 * 24 * 3600_000;
     let since: number | null = null;
-    const held = new SettingsKeys({ store: () => s, signing: async () => sb, mine: async () => yours, cut: async () => new Set([hex(sc)]), since: async () => since, changed: async () => undefined, log: () => undefined });
+    const held = new SettingsKeys({ store: () => s, signing: async () => sb, mine: async () => yours, stated: statedIn(s), cut: async () => new Set([hex(sc)]), since: async () => since, changed: async () => undefined, log: () => undefined });
     as(b);
     s.write('settings-key', { id: theirs, by: hex(sc), sig: sign(keyNowMessage(theirs, hex(sc), far), sc) }, far);
     // Not known here to be a server's: waited on.
@@ -270,7 +308,7 @@ describe('the settings key among your computers', () => {
     const [a, b] = [temp(), temp()];
     const [sa, sb] = [crypto.keyPair(), crypto.keyPair()];
     const yours = new Set([hex(sa), hex(sb)]);
-    const keys = (signing: typeof sa) => new SettingsKeys({ store: () => s, signing: async () => signing, mine: async () => yours, changed: async () => undefined, log: () => undefined });
+    const keys = (signing: typeof sa) => new SettingsKeys({ store: () => s, signing: async () => signing, mine: async () => yours, stated: statedIn(s), changed: async () => undefined, log: () => undefined });
     const [ka, kb] = [keys(sa), keys(sb)];
     // The first of your computers to seal anything: a key made, and said in your store.
     as(a);
@@ -290,7 +328,7 @@ describe('the settings key among your computers', () => {
     await kb.sync();
     expect((await kb.sealKeyNow())!.equals(first)).toBe(true);
     // Your store not open: none.
-    const closed = new SettingsKeys({ store: () => null, signing: async () => sb, mine: async () => yours, changed: async () => undefined, log: () => undefined });
+    const closed = new SettingsKeys({ store: () => null, signing: async () => sb, mine: async () => yours, stated: async () => null, changed: async () => undefined, log: () => undefined });
     expect(await closed.sealKeyNow()).toBeNull();
   });
 
@@ -310,7 +348,7 @@ describe('the settings key among your computers', () => {
       },
     };
     let open = false;
-    const keysAt = () => new SettingsKeys({ store: () => (open ? flaky : null), signing: async () => sa, mine: async () => yours, changed: async () => undefined, log: () => undefined });
+    const keysAt = () => new SettingsKeys({ store: () => (open ? flaky : null), signing: async () => sa, mine: async () => yours, stated: statedIn(s), changed: async () => undefined, log: () => undefined });
     as(a);
     // Asked while your store is not open here: kept in a file, and nothing made.
     const before = keysAt();
@@ -358,7 +396,7 @@ describe('the settings key among your computers', () => {
     const { s, a, sa, sb, yours, first } = await yoursAndASeat();
     const lost = crypto.keyPair();
     let cut = new Set<string>();
-    const ka = new SettingsKeys({ store: () => s, signing: async () => sa, mine: async () => yours, cut: async () => cut, changed: async () => undefined, log: () => undefined });
+    const ka = new SettingsKeys({ store: () => s, signing: async () => sa, mine: async () => yours, stated: statedIn(s), cut: async () => cut, changed: async () => undefined, log: () => undefined });
     // A seat asks, unsigned, naming B, which is yours: nothing made.
     s.write('settings-key-anew', { except: [hex(sb)] }, readKeys(s.text()).currentAt + 1);
     as(a);

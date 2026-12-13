@@ -100,6 +100,8 @@ export interface PeerOptions {
   direct?: (key: string) => boolean;
   computer?: string;
   tunnelAfterMs?: number;
+  /** Spaces between readers' devices by their sealed packs alone (0073 step 3b, NodeOptions.spacesSealedOnly). */
+  spacesSealedOnly?: boolean;
   /**
    * A node that has just joined this workspace (join.ts, with `keep`), still
    * connected: gone on with (PeerNode.becomeMember) instead of starting another.
@@ -297,6 +299,8 @@ export class Peers {
       }
       this.syncData(link);
     },
+    // A space as a device's sealed packs left it (0073 step 3b): brought in, as its fetched spaces are.
+    sealed: (by, space) => void this.sync.bringSealed(by, space),
     // Records came (the policy work waits for may be among them): what waits is tried again now.
     members: () => {
       this.sync.retryNow();
@@ -466,6 +470,7 @@ export class Peers {
       // What it was given of live editing and of components' data: none, none said or read (0601).
       rooms: this.roomsGiven,
       data: this.makeData !== null,
+      spacesSealedOnly: this.opts.spacesSealedOnly,
       ...deviceFor(this.opts, this.host.keys),
     };
   }
@@ -497,6 +502,8 @@ export class Peers {
     }) ?? null;
     // Run outputs where they were kept before device data (0058; 0319): nothing reads them any more.
     for (const { name } of await this.host.git.refs('refs/kuraa/outputs/').catch(() => [])) await this.host.git.deleteRef(name, { mayFail: true });
+    // Spaces as devices' sealed packs left them before (0073 step 3b): brought in, as each pack taken in from now on is.
+    void this.sync.bringAllSealed().catch((e: Error) => this.host.log(`peers: sealed spaces not brought in: ${e.message}`));
   }
 
   /**

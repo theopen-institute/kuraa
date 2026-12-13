@@ -100,6 +100,11 @@ export interface NodeOptions extends DeviceFor {
    * sends it a room's changes (the notes host's, 0601). Not said: it does.
    */
   rooms?: boolean;
+  /**
+   * Spaces between readers' devices by their sealed packs alone (0073 step 3b): plain git fetches a device's branches,
+   * not its spaces. Tried by the tests while plain git still carries them too; the way once carriers keep the packs.
+   */
+  spacesSealedOnly?: boolean;
   /** Whether it keeps components' device data (Peers given data): false, it reads and announces none (0601). Not said: it does. */
   data?: boolean;
   /** How long a device is dialled for, when there is reason to (dial), in ms. Default a minute. */
@@ -136,7 +141,7 @@ export interface NodeOptions extends DeviceFor {
 }
 
 /** What a node joining a workspace (join.ts) takes on when it goes on as the workspace's device for its host. */
-export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'rooms' | 'data'> & DeviceFor;
+export type MemberOptions = Pick<NodeOptions, 'git' | 'branch' | 'log' | 'merges' | 'rooms' | 'data' | 'spacesSealedOnly'> & DeviceFor;
 
 /** How long a device that connected may take to be let in (its hello, an invite link) before its link is closed (0071). */
 const HELLO_MS = 60_000;
@@ -189,6 +194,8 @@ export interface NodeEvents {
   unheld?(link: PeerLink, ids: string[]): void;
   /** What is only shown of a device changed (0622): a server's health, or which devices one reaches (0121). */
   shown?(link: PeerLink): void;
+  /** A pack from a device's sealed pack log was taken in, moving its refs of a space (0073 step 3b). */
+  sealed?(by: string, space: string): void;
 }
 
 export class PeerNode {
@@ -551,6 +558,7 @@ export class PeerNode {
         const member = (await this.identity.remotes()).find((m) => m.name === remote);
         return member ? this.links.get(member.key) : undefined;
       },
+      spacesSealedOnly: () => !!this.o.spacesSealedOnly,
     }, o.maxFetchBytes);
     // Going away and coming back, and a round in the background, and what they reach of this node.
     this.away = new Away({
@@ -664,6 +672,7 @@ export class PeerNode {
       signingKeyNow: () => this.signingKeyNow(),
       closing: () => this.closing,
       log: (m) => this.o.log(m),
+      taken: (by, space) => this.events.sealed?.(by, space),
     });
     // Each message another device says, handed to what takes it, and what it reaches of this node.
     this.inbox = new Inbox({

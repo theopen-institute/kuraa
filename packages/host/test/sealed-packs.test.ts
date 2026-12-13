@@ -2,7 +2,7 @@
 // log of its own, which the other readers' devices carry on the link and take in, beside plain git, on refs of their own:
 // the same commits plain git brings. Nothing of the space is on the disk of the log's store as it was written.
 import { describe, expect, it } from 'vitest';
-import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { api, git, pair, until } from './peers-setup.js';
 import type { RunningHost } from './kuraa-host.js';
@@ -55,4 +55,38 @@ describe('sealed pack logs (0073, step 3a)', () => {
     expect(holds(store, Buffer.from(refOr(dirA, spaceRef)))).toBe(false);
     expect(holds(store, Buffer.from('"refs"'))).toBe(false);
   }, 120_000);
+});
+
+describe('spaces brought in from sealed packs (0073, step 3b)', () => {
+  it('bring a space to its readers by sealed packs alone, each change both ways, and one merge where both changed', async () => {
+    // Plain git fetches branches alone here: a space comes by sealed packs or not at all.
+    const sealedOnly = { net: { spacesSealedOnly: true } };
+    const { a, b, dirA, dirB } = await pair(sealedOnly, sealedOnly);
+    const ada = (await a.host.peers!.node.me())!.id;
+    const bo = (await b.host.peers!.node.me())!.id;
+    expect((await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'plan.md', content: '# Plan\n\nThe surprise party is on Friday.\n' }) })).status).toBe(201);
+    expect((await api(a, '/api/audience', { method: 'POST', body: JSON.stringify({ path: 'plan.md', audience: [ada, bo] }) })).status).toBe(200);
+    const spaceRef = git(dirA, 'for-each-ref', '--format=%(refname)', 'refs/spaces/');
+    expect(spaceRef).toMatch(/^refs\/spaces\/[0-9a-f]{32}\/heads\/main$/);
+    const plan = (dir: string) => (existsSync(join(dir, 'plan.md')) ? readFileSync(join(dir, 'plan.md'), 'utf8') : '');
+
+    // Ada's plan in Bo's own space, and in his folder, from her sealed packs: plain git fetched none of it.
+    await until(() => !!refOr(dirA, spaceRef) && refOr(dirB, spaceRef) === refOr(dirA, spaceRef), 30_000, 'the space on Bo’s device by sealed packs');
+    await until(() => plan(dirB).includes('Friday'), 15_000, 'the plan in Bo’s folder');
+    expect(git(dirB, 'for-each-ref', 'refs/kuraa/peer-spaces/')).toBe('');
+
+    // Bo's change, back in Ada's space and folder by his.
+    writeFileSync(join(dirB, 'plan.md'), '# Plan\n\nThe surprise party is on Friday.\n\nBo brings cake.\n');
+    await b.host.serial(() => b.host.commitPaths(['plan.md'], 'Cake'));
+    await until(() => refOr(dirA, spaceRef) === refOr(dirB, spaceRef), 30_000, 'Bo’s change in Ada’s space');
+    await until(() => plan(dirA).includes('Bo brings cake'), 15_000, 'Bo’s change in Ada’s folder');
+
+    // Both change it at once: one of the two merges, the other takes the merge, and both end on the same commit.
+    writeFileSync(join(dirA, 'plan.md'), '# The plan\n\nThe surprise party is on Friday.\n\nBo brings cake.\n');
+    writeFileSync(join(dirB, 'plan.md'), '# Plan\n\nThe surprise party is on Friday.\n\nBo brings cake.\n\nAda brings candles.\n');
+    await Promise.all([a.host.serial(() => a.host.commitPaths(['plan.md'], 'Title')), b.host.serial(() => b.host.commitPaths(['plan.md'], 'Candles'))]);
+    await until(() => refOr(dirA, spaceRef) === refOr(dirB, spaceRef) && git(dirA, 'show', `${spaceRef}:plan.md`).includes('# The plan') && git(dirA, 'show', `${spaceRef}:plan.md`).includes('candles'), 45_000, 'both changes merged, the same on both devices');
+    await until(() => plan(dirA).includes('candles') && plan(dirB).includes('# The plan'), 15_000, 'the merge in both folders');
+    expect(git(dirB, 'for-each-ref', 'refs/kuraa/peer-spaces/')).toBe('');
+  }, 150_000);
 });

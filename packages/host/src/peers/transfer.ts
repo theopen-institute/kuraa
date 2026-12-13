@@ -52,6 +52,8 @@ export interface TransferContext {
   webOrigin(): string | null;
   /** The link to a paired device, by its remote's name. */
   linkTo(remote: string): Promise<PeerLink | undefined>;
+  /** Spaces passed by sealed packs alone, not fetched (0073 step 3b, PeerNodeOptions.spacesSealedOnly). */
+  spacesSealedOnly(): boolean;
 }
 
 export class GitTransfer {
@@ -140,7 +142,8 @@ export class GitTransfer {
    * fetch per device at a time. Returns whether it worked.
    */
   fetch(remote: string, o: { progress?: (said: string) => void } = {}): Promise<boolean> {
-    return this.queueFetch(remote, [`+refs/heads/*:refs/remotes/${remote}/*`, `+${SPACES}*:${PEER_SPACES}${remote}/*`], o.progress);
+    const spaces = this.ctx.spacesSealedOnly() ? [] : [`+${SPACES}*:${PEER_SPACES}${remote}/*`];
+    return this.queueFetch(remote, [`+refs/heads/*:refs/remotes/${remote}/*`, ...spaces], o.progress);
   }
 
   /**

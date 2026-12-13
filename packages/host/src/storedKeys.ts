@@ -6,7 +6,8 @@
 // but a secret the app has moved is read from the store wherever the host is given one (`pnpm dev` on a Mac, 0575).
 //
 // Names under the service `Kuraa`, after the person's folder on a device several people use (`people/<folder>/`), then
-// what the key is: `signing/<public key>`, `box/<public key>`, `settings-key`. A key pair's name is only ever that key's,
+// what the key is: `signing/<public key>`, `box/<public key>`, `settings-key`; and each workspace's device key
+// (`device/<public key>`, 0696 step 2), kept in the workspace's repository but named after the person whose device it is. A key pair's name is only ever that key's,
 // so a name read once is held in memory (these keys are used often: the signing key signs every change) and a name let
 // go of is never another key's.
 //
@@ -14,7 +15,7 @@
 // no key: that would make a new signing or box key in place of the device's own. It is said, and asked again next time.
 import { hashing } from './crypto.js';
 import { readFile, rename, rm } from 'node:fs/promises';
-import { basename, dirname, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import crypto from 'hypercore-crypto';
 import { systemKeyStore } from './credentials.js';
 import { createOnly, damagedKey, keyFromSecret, keyJson, writePrivate, type KeyPair } from './keys.js';
@@ -82,6 +83,17 @@ export async function outOfStore(name: string, file: string): Promise<void> {
 /** Whether the secret of a key file goes in the store: the device's own under its app, or where its file names one already. */
 export const goesInStore = (file: string, named: boolean): boolean => deviceKeysInStore(dirname(file)) || (named && !!systemKeyStore(file));
 
+/**
+ * Said where a key file names its secret in the key store and the store answers that it has none, for a key that is
+ * never made anew in its place (a workspace's device key, 0696): the file is another computer's (a copy of its folder),
+ * or the item was taken out (its person signed out with their keys deleted).
+ */
+export class KeyNotHere extends Error {
+  constructor(readonly file: string, readonly item: string) {
+    super(`${file} names a key this computer's key store does not have (${item}): it is another computer's, or was deleted here`);
+  }
+}
+
 /** What a key file says, where it is one: null where there is none. Thrown where it cannot be read. */
 async function keyFileAt(file: string): Promise<Record<string, unknown> | null> {
   let text: string;
@@ -116,6 +128,15 @@ export interface StoredPair {
   damaged: 'refuse' | 'replace';
   /** Given from the store only once the person says it is them, the system's dialog saying it is to (0578): the recovery key. */
   confirm?: string;
+  /**
+   * The person's file whose store, and name in it, the key goes by, where it is kept outside their folder (a workspace's
+   * device key, in its repository: 0696). Default: the key's own file.
+   */
+  place?: string;
+  /** A file naming a secret the store has not: kept aside and a key made anew (default), or refused (KeyNotHere). */
+  lost?: 'aside' | 'refuse';
+  /** Its folder made only where there is one (createOnly's `parents: false`: a workspace's, never made again once gone, 0151). */
+  parents?: false;
 }
 
 /**
@@ -135,6 +156,7 @@ export async function readPair(file: string, k: StoredPair): Promise<KeyPair | n
   if (typeof v.keyStore === 'string') {
     const secret = await secretInStore(v.keyStore, file, k.confirm ? { confirm: k.confirm } : {});
     if (secret === null) {
+      if (k.lost === 'refuse') throw new KeyNotHere(file, v.keyStore);
       await lost(file, v.keyStore);
       return null;
     }
@@ -144,15 +166,15 @@ export async function readPair(file: string, k: StoredPair): Promise<KeyPair | n
   const pair = k.pair(v.secretKey);
   if (!pair || (v.publicKey !== undefined && v.publicKey !== pair.publicKey.toString('hex'))) return damaged();
   // Kept in its file from before the store was there: moved over, the file keeping the public half and the name.
-  if (goesInStore(file, false)) await writePair(file, pair, k).catch((e: Error) => systemKeyStore(file)?.log(`${basename(file)} stays in its file: ${e.message}`));
+  if (goesInStore(k.place ?? file, false)) await writePair(file, pair, k).catch((e: Error) => systemKeyStore(file)?.log(`${basename(file)} stays in its file: ${e.message}`));
   return pair;
 }
 
 /** The body of a key file for `pair`: its secret kept in the store first where it goes there and the store takes it. */
 async function pairBody(file: string, pair: KeyPair, k: StoredPair, named: boolean): Promise<{ body: string; stored: string | null }> {
   const pub = pair.publicKey.toString('hex');
-  const name = storeName(file, k.kind, pub);
-  if (goesInStore(file, named) && (await keepInStore(name, pair.secretKey.toString('hex'), file))) {
+  const name = storeName(k.place ?? file, k.kind, pub);
+  if (goesInStore(k.place ?? file, named) && (await keepInStore(name, pair.secretKey.toString('hex'), file))) {
     return { body: JSON.stringify({ publicKey: pub, keyStore: name, format: KEY_FORMAT }), stored: name };
   }
   return { body: keyJson(pair), stored: null };
@@ -176,7 +198,7 @@ export async function writePair(file: string, pair: KeyPair, k: StoredPair): Pro
  */
 export async function createPairOnly(file: string, pair: KeyPair, k: StoredPair): Promise<boolean> {
   const { body, stored } = await pairBody(file, pair, k, false);
-  if (await createOnly(file, body)) return true;
+  if (await createOnly(file, body, k.parents === false ? { parents: false } : {})) return true;
   if (stored) await outOfStore(stored, file);
   return false;
 }
@@ -229,3 +251,46 @@ export const SIGNING: StoredPair = { kind: 'signing', pair: keyFromSecret, damag
 
 /** This device's signing key in `file`, made the first time it is asked for. */
 export const signingPair = (file: string): Promise<KeyPair> => storedPair(file, SIGNING, () => crypto.keyPair());
+
+/**
+ * A workspace's device key (0696 step 2), as this device's own keys are (0576): under the app, its secret half in the key
+ * store as `<person's prefix>device/<public key>`, the repository's `device.json` keeping the public half and the name, so
+ * a copy of the folder, or of the disk, carries no device. Never made anew where its file names a secret the store has
+ * not (KeyNotHere): the workspace's base and records are bound to it, and a copy is opened as one (copiedFolder.ts).
+ */
+const DEVICE: StoredPair = { kind: 'device', pair: keyFromSecret, damaged: 'refuse', lost: 'refuse', parents: false };
+
+/** Where a workspace's device key is kept, in its repository's state. */
+export const deviceKeyFile = (stateDir: string): string => join(stateDir, 'device.json');
+
+/** A workspace's device key, made the first time it is asked for; `personFile`: whose device it is (none: files alone). */
+export const deviceKeyPair = (stateDir: string, personFile: string | null): Promise<KeyPair> =>
+  storedPair(deviceKeyFile(stateDir), personFile ? { ...DEVICE, place: personFile } : DEVICE, () => crypto.keyPair());
+
+/**
+ * The device key a repository keeps, without making one or reading its secret: its public half, and whether this
+ * computer has its secret (false where its file names one in a key store this computer's has not, or has none at all).
+ * Null where there is none, or it cannot be read. Thrown (KeyStoreUnavailable) where the store fails to answer now.
+ */
+export async function keptDeviceKey(stateDir: string): Promise<{ publicKey: string; here: boolean } | null> {
+  const file = deviceKeyFile(stateDir);
+  const v = await keyFileAt(file).catch(() => null);
+  if (!v) return null;
+  if (typeof v.keyStore === 'string') {
+    if (typeof v.publicKey !== 'string' || !/^[0-9a-f]{64}$/.test(v.publicKey)) return null;
+    if (!systemKeyStore(file)) return { publicKey: v.publicKey, here: false };
+    return { publicKey: v.publicKey, here: (await secretInStore(v.keyStore, file)) !== null };
+  }
+  const pair = keyFromSecret(v.secretKey);
+  return pair ? { publicKey: pair.publicKey.toString('hex'), here: true } : null;
+}
+
+/**
+ * A workspace's device key taken out of the key store (its person signing out with their keys deleted, 0402), its file
+ * left naming it, so the folder opened again is told to be no longer this computer's device rather than made one anew.
+ */
+export async function forgetDeviceKey(stateDir: string): Promise<void> {
+  const file = deviceKeyFile(stateDir);
+  const v = await keyFileAt(file).catch(() => null);
+  if (typeof v?.keyStore === 'string') await outOfStore(v.keyStore, file);
+}

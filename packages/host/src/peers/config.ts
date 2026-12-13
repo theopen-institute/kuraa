@@ -13,7 +13,9 @@ import { hostname } from 'node:os';
 import { join } from 'node:path';
 import type { Repository } from '../repository.js';
 import { makeFolderIn, reservedName } from '../files.js';
-import { keptKey, type KeyPair } from '../keys.js';
+import type { KeyPair } from '../keys.js';
+import { deviceKeyPair } from '../storedKeys.js';
+import { personFile } from './person.js';
 import { isHexKey } from './shapes.js';
 
 export interface Member {
@@ -79,7 +81,8 @@ export async function fileStamp(file: string): Promise<string> {
 
 /** The repository's own git config, and the files beside it in .git/kuraa, that say what this workspace is (Identity). */
 export class WorkspaceConfig {
-  constructor(private readonly git: Repository, private readonly stateDir: string) {}
+  /** `person`: whose device this is, by their identity's file (0479), whose key store keeps its device key (0696). */
+  constructor(private readonly git: Repository, private readonly stateDir: string, private readonly person?: string) {}
 
   async get(key: string): Promise<string | null> {
     return (await this.config()).get(key.toLowerCase())?.at(-1) ?? null;
@@ -189,9 +192,14 @@ export class WorkspaceConfig {
     await this.write((g) => g.setSetting('kuraa.devicename', deviceLabel(name)));
   }
 
-  /** This device's key pair, made the first time it is asked for (keys.ts): never where the workspace is gone (0151). */
+  /**
+   * This device's key pair, made the first time it is asked for: never where the workspace is gone (0151). Under the
+   * app, its secret half in its person's key store (0696 step 2, storedKeys.ts), refused where the store has it not (a
+   * copy from another computer: KeyNotHere). Its person: the one given, else this computer's one person; none where it
+   * keeps several and none was given (a file alone, moved to the store when its person's host reads it).
+   */
   deviceKey(): Promise<KeyPair> {
-    return keptKey(join(this.stateDir, 'device.json'), { parents: false });
+    return deviceKeyPair(this.stateDir, this.person ?? onePerson());
   }
 
   /** The kuraa:// remotes: the devices git fetches from. */
@@ -255,5 +263,14 @@ export class WorkspaceConfig {
     if (!keys.length) return void (await rm(file, { force: true }));
     await makeFolderIn(this.stateDir);
     await writeFile(file, JSON.stringify(keys), { mode: 0o600 });
+  }
+}
+
+/** This computer's one person's file; null where it keeps several (0479), each hub giving its own. */
+function onePerson(): string | null {
+  try {
+    return personFile();
+  } catch {
+    return null;
   }
 }

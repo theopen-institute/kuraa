@@ -43,6 +43,7 @@ import { DEFAULT_TIMINGS, type CloseOptions, type CloseStep, type Host, type Hos
 import { HttpError } from './errors.js';
 import { givenFrom } from './serverAccount.js';
 import { gitInUse, libgitHere, repositoryAt } from './repositoryAt.js';
+import { forgetDeviceKey } from './storedKeys.js';
 import { KEPT_DAYS, keptFolderOf, putAway, sweepKept, type PutAway } from './putAway.js';
 import { keepToOwner, renameOver, reservedName, writeAtomic } from './files.js';
 import { serialQueue } from './serial.js';
@@ -2706,12 +2707,15 @@ export class Hub {
    * Its person leaving the device (0402: signing out, or another signing in), before the hub closes: their devices told
    * not to wake it any more, the system's notifications and search cleared of theirs, and with `remove`, their
    * workspaces taken off the list. With `deleteKeys` (step 3), this device's signing key revoked by their identity, said
-   * in every workspace, and their credentials forgotten (the system's key store's too, by their name); their key files
-   * are the device's to delete once the hub has closed. What was left: the folders taken off, and who they were.
+   * in every workspace, and their credentials forgotten (the system's key store's too, by their name), and each
+   * workspace's device key taken out of the store (0696 step 2), its folder opened again being no longer this computer's
+   * device; their key files are the device's to delete once the hub has closed. What was left: the folders taken off,
+   * and who they were.
    */
   async leave(o: SwitchOptions = {}): Promise<Left> {
     await this.services.stopWake();
     const away = o.deleteKeys ? await this.person.letKeysGo(o.revocation).catch((e: Error) => (this.log(`your keys: ${e.message}`), undefined)) : undefined;
+    const deviceKeys = o.deleteKeys ? await Promise.all(this.entries.map((e) => repositoryAt(e.dir).gitDir().then((g) => join(g, 'kuraa'), () => null))) : [];
     // Theirs alone (0479): the others signed in on this device keep their own.
     await this.services.clearNotifications();
     // The parts for them told (0629: the system's search stops giving, and forgets what it gave), a while at most.
@@ -2720,6 +2724,7 @@ export class Hub {
     for (const e of o.remove ? [...this.entries] : []) {
       await this.remove(e.id).then(() => dirs.push(e.dir), (err: Error) => this.log(`[${e.id}] could not be taken off the list: ${err.message}`));
     }
+    for (const stateDir of deviceKeys) if (stateDir) await forgetDeviceKey(stateDir).catch((e: Error) => this.log(`a device key stays in the key store: ${e.message}`));
     // Last, so that nothing given since is left: the next person's hub gives its own anew.
     await this.services.clearSearch();
     return { dirs, ...(away ? { away } : {}) };

@@ -85,7 +85,8 @@ There is an option of a kind while it comes in: each workspace moves to the rule
     a break: an older device drops what it cannot read and sees less, never more.
 - **Each person has a backup key, derived from their recovery key.** It is an X25519 key derived from the recovery
   key (HKDF, with a label of its own), so there is nothing more to save: whoever has the recovery key has the backup
-  key, on an account too, where the recovery key is kept sealed by passkey (0702) and the server can open neither.
+  key, an account's too, whose recovery key is made in its person's browser and kept by them outside Kuraa (0702,
+  *Decided after the steps*, 3), so the server can open neither.
   Spaces are sealed for it as for a device. So someone who loses every device gets their spaces back when they
   recover, not only their identity. Sealing for the recovery key itself would reveal its public half, which must stay
   unrevealed until it is used (pre-rotation, 0066); a derived key reveals nothing of it. Its public half is named in
@@ -176,7 +177,7 @@ them reads; a server several people use so holds nearly the whole workspace, and
 snapshot, a backup) reads it. *Servers read nothing* would hold in name only.
 
 - **Your key there is sealed by your passkey.** The encryption key that opens your lockboxes on the server is kept
-  sealed by your passkey, through WebAuthn's PRF extension, as 0702 keeps a recovery key on a server. Everything of
+  sealed by your passkey, through WebAuthn's PRF extension (never your recovery key, which no server keeps: 0702). Everything of
   yours on it is sealed at rest: your workspaces and spaces, your settings workspace, your credentials.
 - **While you are away, it is a carrier for you.** It keeps and passes on your sealed packs, reads the policy, and
   opens nothing of yours. It says it is shut for you, so your other devices send it sealed packs, never plain git.

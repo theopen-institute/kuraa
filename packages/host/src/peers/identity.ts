@@ -70,8 +70,9 @@ export class Identity {
   /** The records of people's keys made here (keyRecords.ts). */
   private readonly keyRecords: KeyRecords;
 
-  constructor(private readonly git: Repository, private readonly stateDir: string) {
-    this.settings = new WorkspaceConfig(git, stateDir);
+  /** `person`: whose device this is, by their identity's file (0479): their key store keeps its device key (0696). */
+  constructor(private readonly git: Repository, private readonly stateDir: string, person?: string) {
+    this.settings = new WorkspaceConfig(git, stateDir, person);
     this.store = new RecordStore(stateDir);
     this.inviting = new Inviting({
       git,

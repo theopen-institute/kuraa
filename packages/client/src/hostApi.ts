@@ -289,8 +289,6 @@ export class HostApi {
   /** You on this computer, through the host; null where it is not the host's to manage (one open to the network). */
   person() { return this.json<{ person: PersonInfo | null }>('/api/person').then((r) => r.person); }
   revokeKey(key: string, elsewhere = false) { return this.json('/api/person/revoke', { method: 'POST', body: JSON.stringify({ key, elsewhere }) }); }
-  /** Your devices vouched for before statements (0702): those ticked stated as yours, the others removed; those whose box key your settings lack yet, waiting. */
-  confirmDevices(keep: string[], remove: string[]) { return this.json<{ waiting: string[] }>('/api/person/devices/confirm', { method: 'POST', body: JSON.stringify({ keep, remove }) }); }
   personAgain(line: string) { return this.json('/api/person/again', { method: 'POST', body: JSON.stringify({ line }) }); }
   createPerson(name: string) { return this.json('/api/person', { method: 'POST', body: JSON.stringify({ name }) }); }
   /** The device showing these words, asking to be yours (0454): what it is called and its key, for you to answer (0473 W4). */

@@ -8,6 +8,8 @@ import { SLOW_MS } from './serial.js';
 
 /** A step that took longer than this is said once it is done: a second, as slow requests and queue steps are. */
 export const SLOW_STEP_MS = SLOW_MS;
+/** A step that took this long or longer is named in a slow whole's line, with its time. */
+export const PART_MS = 50;
 /** A step still under way is said at each of these, from its start. */
 export const STILL_AT_MS = [5_000, 30_000, 120_000] as const;
 
@@ -31,11 +33,14 @@ export function stepTimer(what: string, log: (m: string) => void, o: { slowMs?: 
   let since = started;
   let timers: ReturnType<typeof setTimeout>[] = [];
   let ended = false;
+  // Every step's time, for the whole's line: a start slow in all, with no one step over a second, says where it went.
+  const took: [string, number][] = [];
   const endStep = () => {
     for (const t of timers) clearTimeout(t);
     timers = [];
     if (step === null) return;
     const ms = now() - since;
+    took.push([step, ms]);
     if (ms > slowMs) log(`${what}: ${step} took ${ms} ms`);
     step = null;
   };
@@ -57,7 +62,9 @@ export function stepTimer(what: string, log: (m: string) => void, o: { slowMs?: 
       endStep();
       ended = true;
       const ms = now() - started;
-      if (ms > slowMs) log(`${what} took ${ms} ms in all`);
+      if (ms <= slowMs) return;
+      const parts = took.filter(([, t]) => t >= PART_MS).map(([s, t]) => `${s} ${t} ms`);
+      log(`${what} took ${ms} ms in all${parts.length ? ` (${parts.join(', ')})` : ''}`);
     },
   };
 }

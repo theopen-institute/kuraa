@@ -245,7 +245,8 @@ test('a device lost or stolen is blocked and your identity recovered at once, yo
     { key: 'f'.repeat(64), thisComputer: true },
     { key: IPHONE, thisComputer: false, names: ['Ada’s iPhone'], seen: Date.now() - 3 * 86_400_000 },
     { key: IPAD, thisComputer: false, names: ['Ada’s iPad'] },
-    { key: LAPTOP, thisComputer: false, names: ['Old laptop'] },
+    // Added before 0.29 (0727): vouched for before statements, said so in its row.
+    { key: LAPTOP, thisComputer: false, names: ['Old laptop'], stated: false },
   ];
   const calls: { path: string; body: unknown }[] = [];
   await page.route(/\/api\/person(\/|$|\?)/, async (route) => {
@@ -272,6 +273,9 @@ test('a device lost or stolen is blocked and your identity recovered at once, yo
   await page.getByTestId('workspace-switcher').click();
   await page.getByTestId('context-menu').getByTestId('workspace-settings').click();
   await page.getByTestId('settings-tab-you').click();
+  // A device added before 0.29 said so, with what to do; the others not (0727).
+  await expect(page.getByTestId('device-before:Old laptop')).toHaveText('Added before Kuraa 0.29: remove it, then add it again.');
+  await expect(page.getByTestId('device-before:Ada’s iPhone')).toHaveCount(0);
   await page.getByTestId('remove-device:Ada’s iPhone').click();
   const dialog = page.getByTestId('remove-device-dialog');
   const confirm = dialog.getByTestId('remove-device-confirm');

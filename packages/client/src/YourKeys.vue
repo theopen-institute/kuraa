@@ -26,7 +26,7 @@ import type { DeviceAsking, PersonInfo, PersonShell, ServerAccountInfo, Shell } 
 import { ago } from './labels.js';
 import { S } from './strings.js';
 import { vFocus } from './vue.js';
-import { devicesWithBrowsers, type BrowserRow, type DeviceRow, type KeyRow } from './yourDevices.js';
+import { addedBefore, devicesWithBrowsers, type BrowserRow, type DeviceRow, type KeyRow } from './yourDevices.js';
 import AccountPasskeys from './AccountPasskeys.vue';
 import HelpTip from './HelpTip.vue';
 import LostCredentials from './LostCredentials.vue';
@@ -377,6 +377,7 @@ const keyRows = computed<KeyRow[]>(() => {
     here: k.thisComputer,
     serverDevice: !!k.held,
     seen: k.seen ?? null,
+    before: addedBefore(k),
   }));
   return rows.sort(byHereAndSeen);
 });
@@ -409,29 +410,6 @@ async function removed(elsewhere: boolean, recovered: boolean) {
   const name = removing.value?.name ?? '';
   removing.value = null;
   await done(null, recovered ? S.account.removedRecovered(name) : elsewhere ? S.account.removedElsewhere(name) : S.account.removed(name));
-}
-
-// Your devices stated afresh (0702) ----------------------------------------------
-
-/** Your devices vouched for before statements: confirmed as yours on the device holding your identity, or removed. */
-const unstated = computed(() => {
-  const m = me.value;
-  if (!m?.identity?.keyHere) return [];
-  const old = new Set(m.keys.filter((k) => k.stated === false).map((k) => k.key));
-  return keyRows.value.filter((r) => !r.here && !r.serverDevice && old.has(r.key));
-});
-const confirming = ref(false);
-/** Confirmed as yours, one device or all of them: never removes any (a device not yours is removed by Remove…, which asks). */
-async function confirmDevices(keep: string[]) {
-  if (!person.value || confirming.value || !keep.length) return;
-  confirming.value = true;
-  try {
-    const r = await person.value.confirmDevices(keep, []);
-    if (typeof r === 'string') return void (await done(r, ''));
-    await done(null, r.waiting.length ? S.account.devicesWaiting(r.waiting.length) : S.account.devicesConfirmed);
-  } finally {
-    confirming.value = false;
-  }
 }
 
 // Add a device: the words it shows, typed here (0454) ---------------------------
@@ -673,6 +651,8 @@ const vouchedOn = (k: string) => {
                 <span v-else-if="facts(d)" class="menu-facts">{{ facts(d) }}</span>
                 <button v-if="!d.here" type="button" class="account-device-remove" :title="S.account.removeTitle(d.name)" :data-testid="`remove-device:${d.name}`" @click="removing = d; message = null">{{ S.account.remove }}</button>
               </div>
+              <!-- Vouched for before statements (0702), in none of your workspaces since 0712: removed and added again (0727). -->
+              <p v-if="d.before" class="menu-facts account-device-before" :data-testid="`device-before:${d.name}`">{{ S.account.addedBefore }}</p>
               <!-- Several browsers signing in through one server (0533): each beneath it, removed alone. -->
               <ul v-if="d.browsers.length > 1" class="account-browsers">
                 <li v-for="b in d.browsers" :key="b.key" class="account-device-line" :data-testid="`device-browser:${b.label}`">
@@ -683,25 +663,6 @@ const vouchedOn = (k: string) => {
               </ul>
             </li>
           </ul>
-          <!-- Vouched for before statements (0702): each confirmed as yours here, on the device holding your identity, by
-               its own button; one not yours removed by Remove…, which asks, as in the list above (0723). Nothing removed
-               by leaving it be. -->
-          <div v-if="unstated.length" class="account-warning" data-testid="confirm-devices">
-            <p class="menu-facts">{{ S.account.confirmDevices }}</p>
-            <ul class="account-devices">
-              <li v-for="r in unstated" :key="r.key" :data-testid="`confirm-row:${r.name}`">
-                <div class="account-device-line">
-                  <span class="account-device-name">{{ r.name }}</span>
-                  <span v-if="r.seen" class="menu-facts">{{ S.account.seen(ago(r.seen)) }}</span>
-                  <span class="account-confirm-actions">
-                    <button type="button" class="primary" :disabled="confirming" :title="S.account.confirmDeviceTitle(r.name)" :data-testid="`confirm-device:${r.name}`" @click="confirmDevices([r.key])">{{ S.account.confirmDevice }}</button>
-                    <button type="button" :title="S.account.removeTitle(r.name)" :data-testid="`confirm-remove:${r.name}`" @click="removing = { ...r, browsers: [] }; message = null">{{ S.account.remove }}</button>
-                  </span>
-                </div>
-              </li>
-            </ul>
-            <div v-if="unstated.length > 1" class="menu-actions"><button type="button" :disabled="confirming" data-testid="confirm-devices-all" @click="confirmDevices(unstated.map((r) => r.key))">{{ S.account.confirmAllDevices }}</button></div>
-          </div>
           <SubpanelLink :title="S.account.add" testid="open-add-device" @open="sub = 'add'" />
           <SubpanelLink v-if="me.identity.keyHere !== 'memory' && !account" :title="me.identity.keyHere ? S.account.move : S.account.keepHereInstead" testid="open-move" @open="sub = 'move'" />
           <!-- The bridge between your control and a server's (0611): either way, as Move… is between your devices. -->
@@ -840,7 +801,7 @@ const vouchedOn = (k: string) => {
 .account-device-line { display: flex; align-items: baseline; gap: var(--sp-8); flex-wrap: wrap; }
 .account-device-name { font-weight: 600; }
 .account-device-remove { margin-left: auto; }
-.account-confirm-actions { margin-left: auto; display: flex; gap: var(--sp-6); }
+.account-device-before { margin: var(--sp-2) 0 0; }
 /* What is known of a device (a server's browser, when it was seen) takes the room left on its line and wraps within it,
    its Remove… beside it: as a box its own width, long facts went to a line of their own and took the button with them. */
 .account-device-line > .menu-facts { flex: 1 1 12ch; min-width: 0; }

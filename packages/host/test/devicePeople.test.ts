@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DeviceHub, DeviceMemory, DevicePeople, FIRST, folderLabel, personFile, startHub, type PersonStart } from './kuraa-host.js';
+import { pointerOf } from '../src/repositoryHome.js';
 import { createPerson, exportPerson, importPerson, recoveryLine, severalPeople, signingKey, signingFile } from '../src/peers/person.js';
 import type { Platform } from '@kuraa-writer/platform-kit';
 
@@ -282,6 +283,9 @@ describe('one hub on a device', () => {
       const api = (path: string, body?: unknown) => fetch(`${first.url}${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { authorization: 'Bearer tok', 'content-type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
       const made = (await (await api('/hub/api/workspaces', { kind: 'new', name: 'Field notes' })).json()) as { workspace: { id: string; path: string } };
       expect(existsSync(made.workspace.path)).toBe(true);
+      // Its history beside it (0700), to go with it.
+      const history = (await pointerOf(made.workspace.path))!;
+      expect(existsSync(history)).toBe(true);
       expect(((await (await api('/hub/api/people')).json()) as { outOfSight: boolean }).outOfSight).toBe(false);
 
       // It syncs with no one: its work is only here, and removing it is asked again.
@@ -300,6 +304,7 @@ describe('one hub on a device', () => {
       expect(cleared.at(-1)).toBe('search first');
       expect(existsSync(join(data, 'search.json'))).toBe(false);
       expect(existsSync(made.workspace.path)).toBe(false);
+      expect(existsSync(history)).toBe(false);
       expect(device.current!.url).toBe(first.url);
     } finally {
       await device.stop();
@@ -397,6 +402,8 @@ describe('one hub on a device', () => {
       const first = await device.ensure();
       const api = (path: string, body?: unknown) => fetch(`${first.url}${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { authorization: 'Bearer tok', 'content-type': 'application/json' }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
       const made = (await (await api('/hub/api/workspaces', { kind: 'new', name: 'Thesis' })).json()) as { workspace: { id: string; path: string } };
+      const history = (await pointerOf(made.workspace.path))!;
+      expect(existsSync(history)).toBe(true);
       // Grace hands the device to Ada, taking her keys with her.
       expect((await api('/hub/api/people/switch', { folder: FIRST, deleteKeys: true })).status).toBe(202);
       await vi.waitFor(() => expect(people.signedIn()).toBe(FIRST), { timeout: 15_000 });
@@ -413,6 +420,7 @@ describe('one hub on a device', () => {
       expect(forgot.status).toBe(200);
       expect(((await forgot.json()) as { people: { name: string }[] }).people.map((p) => p.name)).toEqual(['Ada']);
       expect(existsSync(made.workspace.path)).toBe(false);
+      expect(existsSync(history)).toBe(false);
       expect(existsSync(people.folderOf(grace))).toBe(false);
       expect(existsSync(DevicePeople.dataOf(data, grace))).toBe(false);
     } finally {

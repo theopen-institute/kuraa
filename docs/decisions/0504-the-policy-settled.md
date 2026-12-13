@@ -6,7 +6,7 @@ changes: [0078]
 # 0504 · The policy settled, on Autobase
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0517](0517-the-secret-by-the-order.md), [0616](0616-one-evaluator-where-there-is-no-base.md) and [0708](0708-four-holes-in-the-identity-closed.md).
+> Changed by [0517](0517-the-secret-by-the-order.md), [0616](0616-one-evaluator-where-there-is-no-base.md), [0708](0708-four-holes-in-the-identity-closed.md) and [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md).
 <!-- /made -->
 
 **Status: asked for by the owner (2026-12-08); the spike done (its findings below); built in four steps (below).** It interprets how changes made at the same

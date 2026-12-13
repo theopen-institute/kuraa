@@ -5,6 +5,10 @@ changes: [0435, 0454, 0504, 0702]
 ---
 # 0708 · Four holes in the identity closed
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md).
+<!-- /made -->
+
 > Changes [0702](0702-one-holder-and-devices.md), whose recovery kept every key the workspaces counted but those
 > unticked; [0435](0435-one-add-a-device.md), whose dialog sent the keys to drop; [0504](0504-the-policy-settled.md),
 > where a revoked key's operations were cut only after the revocation in the order, and settled stayed settled without

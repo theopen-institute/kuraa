@@ -8,7 +8,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 *Done in [NNNN](…)*, *Decided against: why* or *Dropped: why*. A replaced record's items are not listed. See the
 [index](README.md) for the records themselves.
 
-242 not decided and 349 left for later, in 263 records.
+244 not decided and 349 left for later, in 264 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -17,7 +17,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 61
-- [Identity, keys and permissions](#identity-keys-and-permissions): 32
+- [Identity, keys and permissions](#identity-keys-and-permissions): 34
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 40
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 28
@@ -1424,6 +1424,13 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - An ask from a device of yours opening its seat (0073's item 7), with sealing.
 - Setting up accounts from the app asking for the server's recovery key, rather than saying it is missing.
+
+### [0712](0712-the-break-one-set-of-rules-from-a-fresh-start.md) The break: one set of rules, from a fresh start the owner signs
+
+*Not decided* ([Not decided](0712-the-break-one-set-of-rules-from-a-fresh-start.md#not-decided)):
+
+- A workspace whose owner's device does not come back: before step 5 has no start, and its owner cannot make one.
+- Devices not yet confirmed: in Settings › You keep a workspace at rules 16, where no start is made (step 1).
 
 ## Hosts, hubs and servers
 

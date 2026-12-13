@@ -404,9 +404,40 @@ Each step is a worktree and a merge of its own. Made specific on 2026-12-13, fro
        revoked device cannot put a key of its own before readers, but a new epoch still follows the latest, whoever
        made them, so that the history stays one chain.
      - The backup key opening a space after a recovery (`recover`), the new device then sealed for.
-   - *Not yet:* sealing only on a reader's word, an audience widened by anyone else a proposal to its readers: what
-     every device judges, so it comes in with the sealed marker (*Decided*, 15). Until then readers' devices seal for
-     whomever the audience names. And `recover` asked by the app's recovery itself, once step 3 seals.
+   - **2b, sealing only on a reader's word**, an audience widened by anyone else a proposal to its readers: what every
+     device judges, so it comes in with the sealed marker (*Decided*, 15). *Built* (2026-12-13), with the marker:
+     - **The marker** is a policy operation, `sealed`, the owner's alone, said once (`PolicyMaking.seal`, `POST
+       /api/workspace/seal`). `Policy.sealed` says it, and a fresh start carries it (`StartState.sealed`).
+     - **Protocol 25.** A device of before drops the operation as unreadable, and would judge the workspace without
+       it. So within a sealed workspace a device syncs only in 25 (`SEALED_PROTOCOL`): its hello says so as the oldest
+       it syncs in, and a hello of an older one is turned away. A device linked as the marker comes is let go with a
+       bye that says why. Elsewhere 24 still syncs (`MIN_PROTOCOL`), so no workspace stops for one sealed.
+     - **Agreed audiences.** In a sealed workspace each space keeps, beside its audience, the audience its readers
+       last agreed to (`agreed`, where the two differ; a fresh start carries it). A change made by the space's maker,
+       or by someone who read it as it was, is agreed to as it is made. A change by anyone else, such as the owner or an
+       admin who does not read the space, takes away at once whom it removes, from both. Whom it adds waits:
+       `Policy.spaceHolds` holds only those both audiences hold. Someone taken out and put back by a non-reader waits
+       again.
+     - **Who reads follows it:** `mayRead`, `audienceReaders` (whom keys are sealed for and pack logs said to), and
+       the files listed to each person. The owner still reads every space by 0110 until step 5.
+     - **A reader's yes** is the audience said again, unchanged, by someone who reads it (`PolicyMaking.agree`, `POST
+       /api/audience/agree`). A reader may say that of a space they did not make, though they may not change its
+       audience. Who waits is said with a file's readers (`readers.proposed`).
+     - **Groups** are sealed for at once, as the table above has it: an audience naming a group holds whoever its
+       admins put in it.
+     - `policy-sealed.test.ts`:
+       - the marker is the owner's alone;
+       - a non-reader's addition waits for a reader's yes, and someone who is not a reader cannot give it;
+       - a reader who did not make the space agrees but does not change it;
+       - removals by a non-reader count at once;
+       - groups are read at once;
+       - a fresh start judges the same;
+       - only a sealed workspace turns older protocols away.
+     - `sealed-packs.test.ts`: the owner seals and adds herself to Bo's space. Bo's device seals nothing for her and
+       she gets nothing, until Bo agrees. She then gets the space by his sealed packs.
+     - *Not yet:* the marker and proposals in the app (Settings and a file's readers), which wait for the steps the
+       marker brings in (4 and 5), so that the owner seals a workspace only once the build that seals is out.
+   - *Not yet:* `recover` asked by the app's recovery itself.
 3. **Packs between readers.** Bundles made from Kuraa's packfiles (`writePack`, behind a header of the refs and the
    commits they build on), in an envelope, sealed in blocks of about 1 MiB; a log per space per device; snapshots.
    Readers exchange them first, so packs are proven before any carrier keeps one. **Thin** (*The spike*): a pack

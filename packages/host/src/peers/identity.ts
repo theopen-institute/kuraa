@@ -1096,6 +1096,16 @@ export class Identity {
     return this.making.makeSpace(id, audience, key, nonce);
   }
 
+  /** Seal the workspace (0073, *Decided* 15): PolicyMaking.seal. */
+  seal(key: KeyPair): Promise<void> {
+    return this.making.seal(key);
+  }
+
+  /** Agree, as a space's reader, to whom its audience now names (0073, step 2b): PolicyMaking.agree. */
+  agree(space: string, key: KeyPair): Promise<void> {
+    return this.making.agree(space, key);
+  }
+
   /** Write the policy down for a workspace just made (`fresh`): its genesis, pinned (policyMaking.ts). */
   ensureGenesis(person: string, key: KeyPair, fresh: boolean): Promise<void> {
     return this.making.ensureGenesis(person, key, fresh);

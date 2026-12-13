@@ -126,7 +126,7 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext, at?: (
   }
   return new Policy({
     groups: s.groups, geneses: [genesis.id], applied: s.applied, heads, usedLinks: new Set(s.usedLinks.keys()), usedBy: new Map([...s.usedLinks].map(([l, u]) => [l, u.by])), perms: s.perms, clashes, out: { keys: s.dropped, people },
-    spaces: s.spaces, owner: s.owner, judged: judged.map((e) => e.id), counted: new Set([genesis.id, ...counted]),
+    spaces: s.spaces, owner: s.owner, sealed: s.sealed, judged: judged.map((e) => e.id), counted: new Set([genesis.id, ...counted]),
     unlinked: new Set([...s.unlinked].map((u) => u.split(' ')[0]!)), workspace: ctx.workspace, servers: s.servers,
     publications: s.publications, unpublished: s.unpublished,
   });
@@ -189,8 +189,11 @@ function linearize(byId: Map<string, PolicyEntry>): PolicyEntry[] {
 interface State {
   groups: Map<string, Map<string, Role>>;
   perms: Map<string, Perm>;
-  spaces: Map<string, { audience: string[]; by: string }>;
+  /** `agreed`, in a sealed workspace: the audience the space's readers last agreed to (0073, step 2b). */
+  spaces: Map<string, { audience: string[]; by: string; agreed?: string[] }>;
   owner: string;
+  /** Sealed by the owner's word (0073, *Decided* 15). */
+  sealed: boolean;
   /** Links for one person used: by which join, and whom it let in. */
   usedLinks: Map<string, { op: string; by: string }>;
   applied: string[];
@@ -218,14 +221,14 @@ interface State {
 const droppedCut = (commits: readonly string[]): Cut => ({ person: null, commits: [...commits], ops: null, why: 'dropped' });
 
 /** A view of a state to judge by. */
-const view = (s: State, workspace: string) => new Policy({ groups: s.groups, geneses: ['-'], applied: s.applied, heads: [], perms: s.perms, spaces: s.spaces, owner: s.owner, workspace, servers: s.servers });
+const view = (s: State, workspace: string) => new Policy({ groups: s.groups, geneses: ['-'], applied: s.applied, heads: [], perms: s.perms, spaces: s.spaces, owner: s.owner, workspace, servers: s.servers, sealed: s.sealed });
 
 /** The state a fresh start says (0712), to judge what comes after it by. */
 function startedState(id: string, st: StartState): State {
   const groups = new Map<string, Map<string, Role>>(st.groups.map(([g, list]) => [g, new Map(list)]));
   if (!groups.has(WORKSPACE)) groups.set(WORKSPACE, new Map());
   return {
-    groups, perms: new Map(st.perms), spaces: new Map(st.spaces.map(([sid, x]) => [sid, { audience: [...x.audience], by: x.by }])), owner: st.owner,
+    groups, perms: new Map(st.perms), spaces: new Map(st.spaces.map(([sid, x]) => [sid, { audience: [...x.audience], by: x.by, ...(x.agreed ? { agreed: [...x.agreed] } : {}) }])), owner: st.owner, sealed: st.sealed === true,
     usedLinks: new Map(), applied: [id], dropped: new Map(st.dropped.map(([key, commits]) => [key, droppedCut(commits)])), unlinked: new Set(), admitted: new Set(), admittedByPerson: new Set(),
     admitters: new Map(), servers: new Set(st.servers), wasServer: new Set(st.servers),
     publications: new Map(st.publications.map((p) => [p.id, { ...p }])), unpublished: new Set(st.unpublished), takenOut: new Set(st.takenOut),
@@ -366,6 +369,9 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
       if (op.group !== WORKSPACE && !ws.has(by) && !now.isAdmin(granter)) return 'groupLink';
       return used ? 'linkUsed' : null;
     }
+    case 'sealed':
+      // The owner's word alone (0073, *Decided* 15).
+      return by === s.owner ? null : 'ownersOnly';
     case 'owner':
       // The owner gives the role to someone in the workspace.
       if (by !== s.owner) return 'ownersOnly';
@@ -401,7 +407,12 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
       const had = s.spaces.get(op.id);
       if (!now.role(by)) return 'notIn';
       const holdsMaker = op.audience.some((w) => w === by || (w === 'admins' && now.isAdmin(by)) || (w.startsWith('group:') && now.role(by, w.slice(6)) !== null));
-      if (had) return had.by === by || now.isOwner(by) ? null : 'notTheirs';
+      if (had) {
+        if (had.by === by || now.isOwner(by)) return null;
+        // Sealed (0073, step 2b): a reader agrees to the audience as it is, saying it again, whoever made the space.
+        const same = [...new Set(op.audience)].sort().join() === had.audience.join();
+        return s.sealed && same && now.spaceHolds(op.id, by) ? null : 'notTheirs';
+      }
       // Made with a nonce (0121): its ID must be its maker's. A space some made so, no one makes again without one.
       if (op.nonce) return holdsMaker && op.id === spaceIdFor(env.ctx.workspace, by, op.nonce) ? null : 'other';
       return holdsMaker && !env.nonceSpaces.has(op.id) ? null : 'other';
@@ -489,9 +500,20 @@ function effect(e: PolicyEntry, by: string, s: State): boolean {
       else s.perms.delete(op.path);
       return true;
     }
-    case 'space':
+    case 'space': {
       // Its audience the latest said; its maker whoever made it first.
-      s.spaces.set(op.id, { audience: [...new Set(op.audience)].sort(), by: s.spaces.get(op.id)?.by ?? by });
+      const had = s.spaces.get(op.id);
+      const audience = [...new Set(op.audience)].sort();
+      // Sealed (0073, step 2b): agreed to where its maker, or one who read it as it was, said it. Else what it takes away
+      // goes from the agreed audience too, and whom it adds waits for a reader's word (Policy.spaceHolds): someone taken
+      // out and put back by one who does not read it waits too.
+      const agreed = !s.sealed || !had || view(s, '').spaceHolds(op.id, by) ? undefined : (had.agreed ?? had.audience).filter((e) => audience.includes(e));
+      s.spaces.set(op.id, { audience, by: had?.by ?? by, ...(agreed && agreed.join() !== audience.join() ? { agreed } : {}) });
+      return true;
+    }
+    case 'sealed':
+      if (s.sealed) return false;
+      s.sealed = true;
       return true;
     case 'drop':
       s.dropped.set(op.key, droppedCut(op.cutoff ?? []));

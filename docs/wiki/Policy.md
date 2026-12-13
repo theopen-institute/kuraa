@@ -24,7 +24,9 @@ the operations in full are in [docs/policy.md](../policy.md), with the code in
   ([0702](../decisions/0702-one-holder-and-devices.md)).
 - **Who may change a file or folder** (a *rule*), and **who reads one** (a folder's readers, or a
   *space*'s audience: files fewer people read are kept in a history of their own, sent only to their
-  readers).
+  readers). In a workspace its owner has sealed, whom someone who does not read a space adds to its audience
+  reads it only once one of its readers agrees; whom they take out goes at once
+  ([0073](../decisions/0073-encrypted-spaces.md), step 2b).
 - **Invite links** used, and links that no longer let anyone in.
 - **Pages published** from a server, and pages taken down
   ([0268](../decisions/0268-pages-published-from-a-server.md)).
@@ -61,6 +63,7 @@ commits. Its ID is the hash of what it says, its parents and its signer.
 | A file's or folder's Permissions… (`rule`) | `rule`, `perm`, `space` |
 | Publish, and taking a page down | `publish`, `unpublish` |
 | Begin again… on a workspace never started (below) | a new `genesis` and its `start` |
+| Sealing the workspace, the owner's alone (`POST /api/workspace/seal`; not yet offered in the app), and a reader agreeing to whom someone who does not read a file added to its readers (`POST /api/audience/agree`) ([0073](../decisions/0073-encrypted-spaces.md)) | `sealed`, once; the agreement a `space` saying its audience again |
 
 Who may make which is the table in [docs/policy.md](../policy.md#operations).
 

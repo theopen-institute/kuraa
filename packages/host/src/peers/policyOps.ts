@@ -47,6 +47,11 @@ export type PolicyOp =
   | { t: 'publish'; id: string; path: string; space?: string; version: string; kind: 'document' }
   | { t: 'unpublish'; id: string }
   /**
+   * The workspace sealed (0073, *Decided* 15): the owner's word that, from it on, every device judges it by sealing's
+   * rules (an audience widened only on a reader's word: `agreed`). Once said, said for good.
+   */
+  | { t: 'sealed' }
+  /**
    * The fresh start (0712): the owner's word for the workspace's policy as it stands, from which it is judged from now
    * on, by one set of rules; `from`, the genesis (or start) it goes on from. A device that has checked it pins it as it
    * pins a genesis: nothing before it is judged again.
@@ -62,7 +67,8 @@ export interface StartState {
   /** Each group, and its people and groups by role. */
   groups: [string, [string, Role][]][];
   perms: [string, Perm][];
-  spaces: [string, { audience: string[]; by: string }][];
+  /** `agreed`, in a sealed workspace: the audience its readers last agreed to, where it is not the audience itself. */
+  spaces: [string, { audience: string[]; by: string; agreed?: string[] }][];
   /** Servers' signing keys (0099). */
   servers: string[];
   /** Signing keys dropped (0072), with the commits they signed that still count. */
@@ -76,6 +82,8 @@ export interface StartState {
   unpublished: string[];
   /** The base its order goes on in (0504), as the owner names it (0712: never chosen by a clock); none, none yet. */
   base?: string;
+  /** Sealed (0073, *Decided* 15). */
+  sealed?: true;
 }
 
 /** A start's state as it is signed: its fields in one order, so that every device reads the same text. */
@@ -83,9 +91,10 @@ export function startStateText(s: StartState): string {
   const perm = (p: Perm) => ({ ...(p.write ? { write: p.write } : {}), ...(p.read ? { read: p.read } : {}), ...(p.space ? { space: p.space } : {}) });
   const publication = (p: Publication) => ({ id: p.id, path: p.path, space: p.space, version: p.version, kind: p.kind, by: p.by, op: p.op });
   return JSON.stringify({
-    owner: s.owner, groups: s.groups, perms: s.perms.map(([path, p]) => [path, perm(p)]), spaces: s.spaces.map(([id, x]) => [id, { audience: x.audience, by: x.by }]),
+    owner: s.owner, groups: s.groups, perms: s.perms.map(([path, p]) => [path, perm(p)]), spaces: s.spaces.map(([id, x]) => [id, { audience: x.audience, by: x.by, ...(x.agreed ? { agreed: x.agreed } : {}) }]),
     servers: s.servers, dropped: s.dropped, cutoffs: s.cutoffs, takenOut: s.takenOut, publications: s.publications.map(publication), unpublished: s.unpublished,
     ...(s.base ? { base: s.base } : {}),
+    ...(s.sealed ? { sealed: true } : {}),
   });
 }
 
@@ -119,6 +128,7 @@ function encodeOp(op: PolicyOp): string {
     case 'admit': return signedText('admit', op.link, op.key);
     case 'publish': return signedText('publish', op.id, op.path, op.space ?? '-', op.version, op.kind);
     case 'unpublish': return signedText('unpublish', op.id);
+    case 'sealed': return signedText('sealed');
     case 'start': return signedText('start', op.from, startStateText(op.state));
   }
 }
@@ -199,7 +209,7 @@ const startState = z.object({
   owner: hexKey,
   groups: z.array(z.tuple([group, z.array(z.tuple([who, role])).refine(firstsAscending)])).refine(firstsAscending),
   perms: z.array(z.tuple([z.string().refine((p) => isRulePath(p) || /^h:[0-9a-f]{64}$/.test(p)), permShape])).refine(firstsAscending),
-  spaces: z.array(z.tuple([spaceId, z.object({ audience: writers({ min: 1 }), by: hexKey })])).refine(firstsAscending),
+  spaces: z.array(z.tuple([spaceId, z.object({ audience: writers({ min: 1 }), by: hexKey, agreed: writers().optional() })])).refine(firstsAscending),
   servers: sortedUnique(hexKey),
   dropped: z.array(z.tuple([hexKey, heads])).refine(firstsAscending),
   cutoffs: z.array(z.tuple([hexKey, heads])).refine(firstsAscending),
@@ -207,6 +217,7 @@ const startState = z.object({
   publications: z.array(z.object({ id: publicationId, path: z.string().min(1), space: spaceId.nullable(), version: commit, kind: z.literal('document'), by: hexKey, op: hexKey })).refine(idsAscending),
   unpublished: sortedUnique(publicationId),
   base: hexKey.optional(),
+  sealed: z.literal(true).optional(),
 });
 
 /** A policy operation as it travels (0163), checked for shape (not for who may make it). */
@@ -238,6 +249,7 @@ export const policyOp = z.discriminatedUnion('t', [
     // A file in a space is named by its hash, and only it (0268): who does not read it learns nothing of its name.
     .refine((o) => (o.space !== undefined) === o.path.startsWith('h:')),
   z.object({ t: z.literal('unpublish'), id: publicationId }),
+  z.object({ t: z.literal('sealed') }),
   z.object({ t: z.literal('start'), from: hexKey, state: z.lazy(() => startState) }),
 ]);
 

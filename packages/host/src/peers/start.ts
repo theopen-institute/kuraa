@@ -15,7 +15,7 @@ export function startStateOf(p: Policy, base?: string | null): StartState {
     owner: p.owner ?? '',
     groups: [...p.groups].map(([g, m]) => [g, [...m].sort(byFirst)] as [string, [string, 'admin' | 'member'][]]).sort(byFirst),
     perms: [...p.perms].sort(byFirst),
-    spaces: [...p.spaces].map(([id, s]) => [id, { audience: [...s.audience].sort(), by: s.by }] as [string, { audience: string[]; by: string }]).sort(byFirst),
+    spaces: [...p.spaces].map(([id, s]) => [id, { audience: [...s.audience].sort(), by: s.by, ...(p.sealed && s.agreed ? { agreed: [...s.agreed].sort() } : {}) }] as [string, StartState['spaces'][number][1]]).sort(byFirst),
     servers: [...p.servers].sort(),
     dropped: [...p.out.keys].map(([k, c]) => [k, sortedHeads(c.commits ?? [])] as [string, string[]]).sort(byFirst),
     cutoffs: [...p.out.people].map(([k, c]) => [k, sortedHeads(c.commits ?? [])] as [string, string[]]).sort(byFirst),
@@ -23,6 +23,7 @@ export function startStateOf(p: Policy, base?: string | null): StartState {
     publications: [...p.publications.values()].map((x) => ({ ...x })).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
     unpublished: [...p.unpublished].sort(),
     ...(base ? { base } : {}),
+    ...(p.sealed ? { sealed: true as const } : {}),
   };
 }
 

@@ -161,7 +161,7 @@ accept (**Accept…**), never by themselves ([0702](../decisions/0702-one-holder
 annotations by the lost identity name it *(now …)* ([0689](../decisions/0689-continuity-carried-further.md)). Admins have
 **Invite people…**, at the foot of People, which makes
 invite links: a link made is offered two ways, *To join later*, the link to send (**Share…**, **Copy**), and *To
-join right now*, the same link as three words to read out while both computers have Kuraa open, typed under Add a
+join right now*, the same link as four words to read out while both computers have Kuraa open, typed under Add a
 workspace… › Join from an invite link
 ([0171](../decisions/0171-pairing-words.md), [0515](../decisions/0515-invite-words-at-once.md)). Once they are typed,
 the words give way to *They have the link*, and then to the person's name once they are let in, while their computer
@@ -251,7 +251,7 @@ and you go on as a new identity, given your old one's place in each workspace ([
 your recovery key was used after counts, and otherwise neither does, until you recover it
 ([0702](../decisions/0702-one-holder-and-devices.md)). One device keeps your identity
 ([0454](../decisions/0454-one-place-holds-your-identity.md)): its row among your devices says *keeps your identity*,
-and the others say where it is. **Move your identity…** there takes the three words that **Keep your identity on this
+and the others say where it is. **Move your identity…** there takes the four words that **Keep your identity on this
 device…** shows on another of yours, says what that device is called, and once you say so moves it to a key made
 there; the device it leaves goes on as one vouched
 for. An identity copied to several devices before is

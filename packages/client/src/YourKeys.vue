@@ -584,7 +584,7 @@ const vouchedOn = (k: string) => {
         </label>
       </fieldset>
     </section>
-    <!-- A computer or phone (0454): it shows three words, typed here, and this device vouches for it. -->
+    <!-- A computer or phone (0454): it shows four words, typed here, and this device vouches for it. -->
     <form v-if="sub === 'add' && addKind === 'device' && person && me?.identity" class="settings-part" data-testid="subpanel-add" @submit.prevent="addDevice">
       <p class="menu-facts">{{ S.account.addDeviceWords }}</p>
       <div v-if="asking?.kind === 'device'" role="alertdialog" :aria-label="S.account.asks(asking.name)" data-testid="device-asking">
@@ -604,7 +604,7 @@ const vouchedOn = (k: string) => {
       <SignInOnServer :person="person" :given-address="serverAt" />
     </section>
 
-    <!-- Moving your identity (0454): the device to keep it shows three words, typed on the one keeping it now. -->
+    <!-- Moving your identity (0454): the device to keep it shows four words, typed on the one keeping it now. -->
     <form v-if="sub === 'move' && person && me?.identity?.keyHere" class="settings-part" data-testid="subpanel-move" @submit.prevent="moveIt">
       <p class="menu-facts">{{ S.account.moveAbout }}</p>
       <div v-if="asking?.kind === 'move'" role="alertdialog" :aria-label="S.account.movingAsks(asking.name)" data-testid="move-asking">

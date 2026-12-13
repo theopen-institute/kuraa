@@ -1,11 +1,12 @@
 // Pairing words (0171): a line that would otherwise be pasted (an invite link, an
 // identity) handed from one computer to another by a short code read out or typed,
-// such as `maple guitar sunset`, while both are online.
+// such as `maple guitar sunset ocean`, while both are online.
 //
-// The code is three words: the first a nameplate, the others the secret. The
+// The code is four words: the first two a nameplate, the others the secret. The
 // nameplate is no secret: it says where the two meet, a DHT topic made from it, as
 // found by anyone who knows or guesses it (a topic made from the secret words would
-// give them away: anyone seeing it announced could try every pair against it). The
+// give them away: anyone seeing it announced could try every pair against it); of two
+// words, so no one can watch every place to meet (0702, M16). The
 // secret words never leave either computer: the two
 // prove to each other they know them by OPAQUE (a password-authenticated key
 // exchange, @serenity-kit/opaque), which also gives them a key no one else has; the
@@ -34,10 +35,10 @@ import c from 'compact-encoding';
 import Hyperswarm, { type SwarmConnection } from 'hyperswarm';
 import Protomux from 'protomux';
 import crypto from 'hypercore-crypto';
-import { PAIR_CODE_WORDS, formatWords, parseWords, randomWords } from './words.js';
+import { NAMEPLATE_WORDS, PAIR_CODE_WORDS, formatWords, parseWords, randomWords } from './words.js';
 import { bootstrapNode, useDht } from './dht.js';
 
-export const PAIR_PROTOCOL = 'kuraa-pair/1';
+export const PAIR_PROTOCOL = 'kuraa-pair/2';
 
 /** What a code can hand over, by the line's prefix. */
 export type PairKind = 'invite' | 'identity' | 'server' | 'device' | 'move';
@@ -53,7 +54,7 @@ const ANSWERED = new Set<PairKind>(['device', 'move']);
 export const isAnswered = (kind: PairKind): boolean => ANSWERED.has(kind);
 
 /** How many secret words a code has after its nameplate: 2 of 2048 (22 bits), against at most ATTEMPTS tries. */
-export const WORDS = PAIR_CODE_WORDS - 1;
+export const WORDS = PAIR_CODE_WORDS - NAMEPLATE_WORDS;
 /** Answers to logins an offer gives before it gives up: a guesser's tries, and an honest joiner's typos. */
 export const ATTEMPTS = 3;
 /** How long an offer stands, unless told otherwise. */
@@ -77,21 +78,20 @@ const USER = 'kuraa-pair';
 
 export { localOpaque, opaqueSteps, type OpaqueRunner } from './opaque.js';
 
-/** A code: its nameplate (the first word, where the two meet) and its secret words. */
+/** A code: its nameplate (the first words, where the two meet, by a space) and its secret words. */
 export interface PairCode { nameplate: string; words: string[] }
 
-/** A new code. */
-export function makeCode(): PairCode {
-  const [nameplate, ...words] = randomWords(WORDS + 1);
-  return { nameplate: nameplate!, words };
-}
+const ofWords = (all: string[]): PairCode => ({ nameplate: all.slice(0, NAMEPLATE_WORDS).join(' '), words: all.slice(NAMEPLATE_WORDS) });
 
-export const formatCode = (code: PairCode) => formatWords([code.nameplate, ...code.words]);
+/** A new code. */
+export const makeCode = (): PairCode => ofWords(randomWords(PAIR_CODE_WORDS));
+
+export const formatCode = (code: PairCode) => formatWords([...code.nameplate.split(' '), ...code.words]);
 
 /** A code as typed (as words.ts reads words), or null if it is not one. */
 export function parseCode(typed: string): PairCode | null {
-  const words = parseWords(typed, WORDS + 1);
-  return words ? { nameplate: words[0]!, words: words.slice(1) } : null;
+  const words = parseWords(typed, PAIR_CODE_WORDS);
+  return words ? ofWords(words) : null;
 }
 
 const topicOf = (nameplate: string) => crypto.hash(Buffer.from(`${PAIR_PROTOCOL}\0topic\0${nameplate}`));
@@ -149,7 +149,7 @@ export interface PairOptions {
 export type OfferEnd = 'paired' | 'expired' | 'refused' | 'cancelled';
 
 export interface PairOffer {
-  /** The code to read out or show, as `maple guitar sunset`. */
+  /** The code to read out or show, as `maple guitar sunset ocean`. */
   code: string;
   /** Once the offer stands: findable by the code. */
   ready: Promise<void>;
@@ -280,7 +280,7 @@ export class PairError extends Error {
  */
 export async function redeemPairing(typed: string, o: PairOptions & { ms?: number; respond?: (kind: PairKind, line: string) => Promise<string> } = {}): Promise<{ kind: PairKind; line: string; last?: string }> {
   const code = parseCode(typed);
-  if (!code) throw new PairError(`Not a pairing code: ${WORDS + 1} words, as maple guitar sunset`, 'code');
+  if (!code) throw new PairError(`Not a pairing code: ${PAIR_CODE_WORDS} words, as maple guitar sunset ocean`, 'code');
   const opaque = opaqueSteps(o.opaque);
   const password = passwordOf(code);
   // The first offer's login begun before looking for it: where OPAQUE cannot run (no render page), said now.
@@ -301,10 +301,10 @@ export async function redeemPairing(typed: string, o: PairOptions & { ms?: numbe
       };
       const timer = setTimeout(() => fail(wrong
         ? new PairError('The words do not match the code (or it was used, or has expired): check them, or ask for a new code', 'words')
-        : new PairError('No computer is offering this code: check the first word, and that the other computer still shows the code', 'nobody')), o.ms ?? REDEEM_MS);
+        : new PairError('No computer is offering this code: check the first two words, and that the other computer still shows the code', 'nobody')), o.ms ?? REDEEM_MS);
       timer.unref?.();
 
-      // One offer at a time, so a decoy or another's offer on the same first word costs the right one nothing.
+      // One offer at a time, so a decoy or another's offer on the same first words costs the right one nothing.
       const next = () => {
         if (busy) return;
         const conn = waiting.shift();
@@ -324,7 +324,7 @@ export async function redeemPairing(typed: string, o: PairOptions & { ms?: numbe
             if (shown) return fail(new PairError(asked ? 'The other device did not finish: show its words again there, and type them here' : 'The other device stopped waiting before you answered: show its words again there, and type them here', 'nobody'));
             if (tried >= PEERS_TRIED && wrong) fail(new PairError('The words do not match the code: check them, or ask for a new code', 'words'));
             else next();
-            // Wrong words, and no other offer on the first word waiting: said soon, not when the search would end.
+            // Wrong words, and no other offer on the first words waiting: said soon, not when the search would end.
             if (wrong && !busy) {
               clearTimeout(grace);
               grace = setTimeout(() => {

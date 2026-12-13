@@ -57,11 +57,11 @@ export const peopleStrings = {
     making: 'Making…',
     make: 'Make the link',
     another: 'Make another',
-    /** The same link as three words, shown as soon as it is made, for someone with Kuraa open now (0515). */
+    /** The same link as four words, shown as soon as it is made, for someone with Kuraa open now (0515). */
     now: 'To join right now: read them these words',
     wordsAbout: 'While both computers have Kuraa open, they type these words under Add a workspace… › Join from an invite link.',
     /** Once the words were stopped. */
-    nowAbout: 'Three words to read out, for someone with Kuraa open now.',
+    nowAbout: 'Four words to read out, for someone with Kuraa open now.',
     showWords: 'Show the words',
     /** The words used (0518): said in their place, then who was let in, once the link's record says. */
     handed: 'They have the link',

@@ -176,7 +176,7 @@ final class NotesHost: ObservableObject {
   }
 
   /**
-   * Asking to be one of its person's devices (0454): its host shows three words (`asking`, .words), to be typed on the
+   * Asking to be one of its person's devices (0454): its host shows four words (`asking`, .words), to be typed on the
    * device holding their identity (Kuraa: Settings › You › Add a device…); once vouched for, it is theirs (.done), and
    * the host starts again with its new key. Asked again while words stand: the same words.
    */

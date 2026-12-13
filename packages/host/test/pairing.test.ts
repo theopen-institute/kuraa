@@ -16,7 +16,7 @@ afterAll(async () => {
 const invite = 'kuraa-invite:' + Buffer.from('a|b|c').toString('base64url');
 const identity = 'kuraa-id:' + Buffer.from('{"name":"A"}').toString('base64url');
 
-/** The same first word, other secret words. */
+/** The same first words, other secret words. */
 function wrongWords(code: string): string {
   const c = parseCode(code)!;
   let other = makeCode();
@@ -25,18 +25,19 @@ function wrongWords(code: string): string {
 }
 
 describe('a pairing code', () => {
-  it('is words, the first where the two meet, read back however it is typed', () => {
+  it('is words, the first two where the two meet (0702, M16), read back however it is typed', () => {
     const c = makeCode();
     expect(c.words).toHaveLength(WORDS);
+    expect(c.nameplate.split(' ')).toHaveLength(2);
     const s = formatCode(c);
-    expect(s).toMatch(new RegExp(`^[a-z]+( [a-z]+){${WORDS}}$`));
+    expect(s).toMatch(new RegExp(`^[a-z]+( [a-z]+){${WORDS + 1}}$`));
     expect(parseCode(s)).toEqual(c);
     expect(parseCode(`  ${c.nameplate.toUpperCase()} - ${c.words.join(', ').toUpperCase()} `)).toEqual(c);
     // A word by its first four letters, which no other word shares.
-    expect(parseCode('mapl-guit-suns')).toEqual({ nameplate: 'maple', words: ['guitar', 'sunset'] });
-    expect(parseCode('maple guitar')).toBeNull();
-    expect(parseCode('427 guitar sunset')).toBeNull();
-    expect(parseCode('maple guitar zzzz')).toBeNull();
+    expect(parseCode('mapl-guit-suns-ocea')).toEqual({ nameplate: 'maple guitar', words: ['sunset', 'ocean'] });
+    expect(parseCode('maple guitar sunset')).toBeNull();
+    expect(parseCode('427 guitar sunset ocean')).toBeNull();
+    expect(parseCode('maple guitar sunset zzzz')).toBeNull();
   });
 });
 

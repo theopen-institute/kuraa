@@ -370,6 +370,12 @@ export async function identityKey(p: Person): Promise<KeyPair> {
     ks.log(`identity: the key store did not give its key: ${(e as Error).message}`);
     throw new HttpError(500, `The system's key store did not give your identity’s key: ${(e as Error).message}`);
   }
+  // Gone from the key store (0702, M7: removed by hand, the keychain reset, a backup restored without it): this device
+  // no longer says it holds the identity, so the ways back (recovering it, another device moving it here) are open.
+  if (text === null) {
+    await forgetKeyStore(p.inStore.file, p.inStore.name).catch((e: Error) => ks.log(`identity: could not forget a key store item that is gone: ${e.message}`));
+    throw new IdentityKeyNeeded('Your identity’s key is no longer in this computer’s key store: recover your identity with your recovery key, or move it here from a device that has it');
+  }
   const k = keyFromSecret(text);
   if (!k || !k.publicKey.equals(p.publicKey)) throw new HttpError(500, 'The system’s key store does not have your identity’s key as this device knows it');
   a.keys.set(p.publicKey.toString('hex'), k.secretKey);
@@ -431,6 +437,14 @@ export async function sayName(file = personFile()): Promise<void> {
 }
 
 type Kept = { name?: unknown; secretKey?: unknown; events?: unknown; keyStore?: unknown; id?: unknown; only?: unknown };
+
+/** The key store's name for the identity's key taken out of its file, where it still names `name` (identityKey: gone there). */
+async function forgetKeyStore(file: string, name: string): Promise<void> {
+  const kept = await keptAt(file);
+  if (!kept || kept.keyStore !== name) return;
+  const { keyStore: _gone, only: _only, ...rest } = kept;
+  await writeAtomic(file, JSON.stringify(rest), { mode: 0o600 });
+}
 
 async function keptAt(file: string): Promise<Kept | null> {
   try {

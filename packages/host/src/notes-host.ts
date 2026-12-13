@@ -387,7 +387,7 @@ export async function startNotesHost(o: NotesHostOptions): Promise<NotesHost> {
 
 /**
  * This notes app asking to be one of its person's devices (0454, as any device of theirs: Kuraa's Add a device…): it
- * shows three words (`words`), typed on the device holding their identity, which answers with its vouch for a signing
+ * shows four words (`words`), typed on the device holding their identity, which answers with its vouch for a signing
  * key made here. The identity the notes app made for itself (it starts with one, to make and sync its notes at once)
  * hands what it owns to theirs first, while its key is still here: the workspace's owner's role (`makeOwner`), so that no
  * workspace is left owned by an identity no device keeps. So their identity must be in the workspace already (Kuraa

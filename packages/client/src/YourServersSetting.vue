@@ -3,7 +3,7 @@
 // settings so every device of yours knows them. Each is a line as Workspace settings' People has them (MemberRow): a dot
 // saying whether it is reached (0520), its name, your role there, the release it runs, and what needs you (not reached,
 // your identity recovered); the whole line opens its own view in the card's place, with a way back, the rest of You
-// hidden meanwhile (`sub`). Pair a server… stays under the list: it takes the three words `kuraa-host server pair` shows
+// hidden meanwhile (`sub`). Pair a server… stays under the list: it takes the four words `kuraa-host server pair` shows
 // on it (making you its owner where it has none, else an admin) or its owner passes on. Shown where this device keeps
 // your settings, as Your workspaces is, its card too; asked of the hub as You opens.
 //

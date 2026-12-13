@@ -14,8 +14,14 @@ import { wordlist } from '@scure/bip39/wordlists/english.js';
  */
 export const SIGN_IN_WORDS = 4;
 
-/** The words of a pairing code (0171): a nameplate and two secret words. */
-export const PAIR_CODE_WORDS = 3;
+/**
+ * The words of a pairing code (0171): a nameplate of two words and two secret words. A nameplate of one word was one of
+ * 2048 places to meet, which anyone could watch all of, spending each offer's few tries or answering as a decoy (0702,
+ * M16); of two, one of some four million.
+ */
+export const PAIR_CODE_WORDS = 4;
+/** Of those, the nameplate's: where the two meet, no secret. */
+export const NAMEPLATE_WORDS = 2;
 
 /**
  * Whether what was typed is words, meant as a pairing code, rather than a line

@@ -477,7 +477,11 @@ Each step a worktree and a merge of its own, the wiki's pages (*Working together
    the places they said; never by themselves. *A dispute revokes nothing* (M5): a holder revokes no key of its person's
    while its identity is in dispute (`droppedKeys`), as no vouch counts there. All under the rules as they are: the
    break, not a rules version.
-6. **The low findings**, each as its place is touched; M7 and M16 with them.
+6. **The low findings**, each as its place is touched; M7 and M16 with them. *A key gone from the key store* (M7):
+   asked for and not there, the identity's file no longer names it, so the device no longer says it holds the identity
+   and the ways back (recovering it, moving it here) are open; said so, in words. *Four pairing words* (M16): the
+   nameplate is two words, one of some four million places to meet, so no one can watch them all to spend each offer's
+   three tries or answer as a decoy; the secret stays two words, protocol `kuraa-pair/2`.
 
 ## Not decided
 

@@ -2,7 +2,7 @@
 // Adding a workspace to a hub: a new one (a folder of its own, made a git
 // repository), named here for everyone who joins it later, or one someone
 // shared, joined with the invite link they gave (kuraa-invite:…), which is
-// called what it calls itself (0061), or the three words of a pairing code
+// called what it calls itself (0061), or the four words of a pairing code
 // read out from a computer showing the link (0171); or, where the host can open folders of
 // its computer, a folder already there (chosen with the folder dialog: App's
 // openFolder). Above them, your workspaces on your other devices and not on this one (0376, 0461), each copied here

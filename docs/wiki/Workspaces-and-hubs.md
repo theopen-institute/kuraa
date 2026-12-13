@@ -11,7 +11,7 @@ In the app, the workspace's name at the top of the sidebar switches between them
 ones: a new folder (made a git repository, inside `~/research`), or a workspace someone shared,
 joined with their invite link. In the desktop app, **File › Add a workspace…** opens the same choice
 ([0487](../decisions/0487-file-add-a-workspace.md)). **Invite people…** (there, and in the menu) makes an invite link
-for the open workspace, to send to whoever should join it, or to show as three words (**Show as
+for the open workspace, to send to whoever should join it, or to show as four words (**Show as
 words**) for someone with Kuraa open now to type in Add a workspace
 ([0171](../decisions/0171-pairing-words.md)); another computer of yours is added the other way round:
 it shows the words, typed in Settings › You › Add a device… on the device holding your identity

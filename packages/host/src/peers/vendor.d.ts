@@ -108,6 +108,18 @@ declare module 'sodium-universal' {
     crypto_aead_xchacha20poly1305_ietf_encrypt_detached(out: Buffer, tag: Buffer, message: Buffer, ad: Buffer | null, nsec: null, nonce: Buffer, key: Buffer): number;
     crypto_aead_xchacha20poly1305_ietf_decrypt_detached(out: Buffer, nsec: null, sealed: Buffer, tag: Buffer, ad: Buffer | null, nonce: Buffer, key: Buffer): boolean | undefined;
     randombytes_buf(out: Buffer): void;
+    /** A stream sealed in parts, none dropped, reordered or cut off unseen: as a server device's copy is sealed as its person leaves (0073, step 4b). */
+    crypto_secretstream_xchacha20poly1305_STATEBYTES: number;
+    crypto_secretstream_xchacha20poly1305_HEADERBYTES: number;
+    crypto_secretstream_xchacha20poly1305_KEYBYTES: number;
+    crypto_secretstream_xchacha20poly1305_ABYTES: number;
+    crypto_secretstream_xchacha20poly1305_TAG_MESSAGE: number;
+    crypto_secretstream_xchacha20poly1305_TAG_FINAL: number;
+    crypto_secretstream_xchacha20poly1305_init_push(state: Buffer, header: Buffer, key: Buffer): void;
+    crypto_secretstream_xchacha20poly1305_push(state: Buffer, out: Buffer, message: Buffer, ad: Buffer | null, tag: number): number;
+    crypto_secretstream_xchacha20poly1305_init_pull(state: Buffer, header: Buffer, key: Buffer): void;
+    /** Throws where the part does not open; `tag` (one byte) is filled with the part's. */
+    crypto_secretstream_xchacha20poly1305_pull(state: Buffer, message: Buffer, tag: Buffer, sealed: Buffer, ad: Buffer | null): number;
   };
   export default sodium;
 }

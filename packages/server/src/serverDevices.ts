@@ -35,6 +35,7 @@ import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds } from '@
 import { boxKeys, checkVouched, forgetHeld, forServerDevice, keepBoxKeys, logGoesOn, moveCredentialsToStore, newBoxKeys, readVouched, SIGNING, startHub, storedPair, useFolderKeyStore, writePrivate, type BoxKeys, type Hub, type KeyPair, type PeerOptions, type RunningHub, type DeviceServer, type Vouched, type YouSource } from '@kuraa-writer/host';
 import { ACCOUNT_WRAP, isServerDeviceVault, newServerDeviceVault, passkeyWrap, readServerDeviceVault, ServerDeviceKeyStore, ServerDeviceLocked, sessionWrap, unwrapServerDevice, wrapServerDevice, writeServerDeviceVault } from './serverDeviceVault.js';
 import { NO_PRF } from './vault.js';
+import { openCopy, sealCopy } from './sealedCopy.js';
 
 export interface ServerDeviceEntry {
   id: string;
@@ -185,6 +186,8 @@ export class ServerDevices {
   private readonly pendingDevices = new Map<string, { key: KeyPair; box: BoxKeys; at: number }>();
   /** New server devices' vault keys (0709), kept a while for the first passkey their person makes, which wraps it. */
   private readonly fresh = new Map<string, { vault: Buffer; at: number }>();
+  /** Running server devices' vault keys, which seal their copy as they stop (0073, step 4b). */
+  private readonly vaults = new Map<string, Buffer>();
 
   constructor(private readonly o: ServerDevicesOptions) {
     this.root = join(o.data, 'server-devices');
@@ -216,8 +219,8 @@ export class ServerDevices {
     if (this.sweep) clearInterval(this.sweep);
     await Promise.all([...this.starting.values()].map((p) => p.catch(() => undefined)));
     await Promise.all([...this.stopping.values()]);
-    await Promise.all([...this.running.values()].map((r) => r.hub.close().catch(() => undefined)));
-    this.running.clear();
+    // Each stopped as one unused is: its copy sealed (0073, step 4b), its keys closed.
+    await Promise.all([...this.running.keys()].map((id) => this.stop(id)));
   }
 
   /** `fn`, once every change to `key` asked for before it is done: what it reads, it reads after them. */
@@ -636,6 +639,8 @@ export class ServerDevices {
 
   /** A server device, its folder and all it holds, gone (blocked; or made for a sign-up that did not finish). */
   async remove(id: string): Promise<void> {
+    // Its copy deleted with its folder, not sealed first.
+    this.vaults.delete(id);
     await this.stop(id);
     this.fresh.delete(id);
     // Its passkeys' wraps of its vault key, where they are its person's account's (0713): that vault goes with it.
@@ -917,9 +922,20 @@ export class ServerDevices {
       this.useStore(id, vault);
     }
     try {
+      // Its copy, sealed as it last stopped (0073, step 4b), opened with the same key, before its hub reads it.
+      if (sealed) {
+        const at = Date.now();
+        const opened = await openCopy(dir, id, vault!);
+        if (opened === 'opened') this.log(`${e.name}'s copy on their server device opened, in ${Date.now() - at} ms`);
+        else if (opened === 'plain') this.log(`${e.name}'s server device found its copy plain, as a stop cut short left it: used, and sealed as it next stops`);
+        this.vaults.set(id, vault!);
+      }
       return await this.startHubOpen(id, e, dir);
     } catch (err) {
-      if (sealed) this.dropStore(id);
+      if (sealed) {
+        this.vaults.delete(id);
+        this.dropStore(id);
+      }
       throw err;
     }
   }
@@ -1015,6 +1031,19 @@ export class ServerDevices {
       if (!r) return;
       this.running.delete(id);
       await r.hub.close().catch((e: Error) => this.log(`could not stop a server device: ${e.message}`));
+      // Its copy sealed (0073, step 4b): nothing of its person's left plain on the disk. Where that fails, left plain and
+      // said: sealed as it next stops, never deleted unsealed.
+      const vault = this.vaults.get(id);
+      this.vaults.delete(id);
+      if (vault) {
+        const at = Date.now();
+        try {
+          const size = await sealCopy(this.dir(id), id, vault);
+          if (size !== null) this.log(`${this.get(id)?.name ?? id}'s copy on their server device sealed (${Math.round(size / 1024)} KiB, in ${Date.now() - at} ms)`);
+        } catch (e) {
+          this.log(`could not seal ${this.get(id)?.name ?? id}'s copy on their server device, left plain until it next stops: ${(e as Error).message}`);
+        }
+      }
       // Its keys closed again (0709): nothing of them open in this process once it stops.
       this.dropStore(id);
     })().finally(() => {

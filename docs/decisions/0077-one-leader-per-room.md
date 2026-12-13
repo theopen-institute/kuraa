@@ -96,4 +96,4 @@ patching or starting again rooms no one was in; resuming a room's state from `.g
   them. Where both sides then edit the same paragraph beside them, git keeps a conflict block.
 - A device that does not lead a room renders its file as last committed, not as being typed.
 - The app forgets its copy of a room when it next opens a file whose session is new: edits made
-  offline and not sent before the page was closed are not carried across a reload.
+  offline and not sent before the page was closed are not carried across a reload. *Done in [0136](0136-what-a-review-of-the-whole-application-found.md): kept in the browser's cache until carried into the next room.*

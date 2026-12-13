@@ -6,7 +6,7 @@ area: process
 
 > Keeps a list. Nothing here changes how the app works yet.
 
-**Status: open, a list to work through.** The review of the whole application (0136) left some
+**Status: one item left** ([Not done](#not-done)); the rest built or answered, as each section says. The review of the whole application (0136) left some
 things undone on purpose: today Kuraa is used by small groups who know each other, and each of
 these matters once people who do not, or a workspace's members are not all trusted, use it. The
 owner decided (2026-11-29) that each is to be looked at again, and decided, before Kuraa is
@@ -14,6 +14,10 @@ released to the public. Each says what is wrong, what it costs now, and what fix
 What else is found to belong here is added.
 
 ## Nothing bounds the permission operations one person makes
+
+*Since [0702](0702-one-holder-and-devices.md) (H6, step 5):* built. Operations are counted per signer: only those of people neither
+the owner nor an admin count toward `OPERATIONS_MOST`, each at most `SHARE_MOST` (1 000), so one member flooding the
+policy freezes nothing an admin does, their own removal included.
 
 - **What is wrong.** Anyone in a workspace may make `admit` operations, as many as they like, and
   every device keeps them for ever, passes them on and works the policy out from all of them.
@@ -29,6 +33,9 @@ What else is found to belong here is added.
 
 ## R's package cache is one for every workspace
 
+*Since [0368](0368-work-sent-to-a-device-that-can-do-it.md) (step 2):* built. Each workspace has its own R library, build
+cache and download cache; what one workspace's installs build is never loaded by another.
+
 - **What is wrong.** Packages installed for one workspace's documents go into a cache that every
   workspace on the computer uses (engine-r). A workspace whose documents install a broken or
   harmful version of a package changes what R loads for the others.
@@ -41,6 +48,10 @@ What else is found to belong here is added.
   and never what a workspace built itself.
 
 ## A file hidden from a document's readers can be read by code in a session
+
+*Since [0368](0368-work-sent-to-a-device-that-can-do-it.md) (step 2):* the stop-gap is built: a hidden file replaced on disk
+while a session runs starts a fresh session for the next run. Left: the full fix, for a hidden file named in another
+spelling (below, and under [Not done](#not-done)).
 
 - **What is wrong.** A Podman session hides each hidden file by a mount over its name (an empty
   file over it). Seen on a Mac: another spelling of the file's own name (`PAY.CSV` for
@@ -61,6 +72,10 @@ What else is found to belong here is added.
   has been replaced, at the cost of R's state whenever someone is editing a hidden document.
 
 ## A run has no longest time
+
+*Since [0368](0368-work-sent-to-a-device-that-can-do-it.md) (step 2):* built. A run may take an hour unless the host says
+otherwise (`--max-run`); a workspace may ask for less in `.kuraa/run.json`, or more where the host allows it; Settings ›
+Host shows the limit.
 
 - **What is wrong.** A chunk that never ends (a loop, a wait for the network that is off) runs
   until someone presses Stop. Nothing ends it.
@@ -101,3 +116,14 @@ people while they are signed in (it serves the page).
   the passkey), or whoever holds it could vouch a key that is not marked. It does not stop a server
   run against its people while they are signed in: the server serves the page that asks the browser
   to sign.
+
+## Not done
+
+- **A hidden file named in another spelling, read by code in a session.** On a disk that takes both for one file (a
+  Mac's, probably Windows'), `PAY.CSV` or another Unicode form reads a `pay.csv` hidden from the document's readers.
+  The fix, a folder of links made for each session over each folder holding a hidden file, needs Podman to build and
+  test (above).
+- **A server run against its people while they are signed in** ([0174](0174-keys-a-server-holds-change-no-one.md)): it
+  serves the page that asks the browser to sign, so keys held in the browser do not stop it. Sealed spaces
+  ([0073](0073-encrypted-spaces.md)) narrow what such a server reads, not what it can ask a signed-in person's browser to
+  sign.

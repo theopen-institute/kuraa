@@ -37,6 +37,11 @@ export interface Recognised {
 /** Whether a person was ever made an admin, or the owner (judging.ts's everAdmins: only the owner then changes their place). */
 export function everAdmin(policy: Policy, entries: Map<string, PolicyEntry>, person: string): boolean {
   if (policy.isAdmin(person) || policy.isOwner(person)) return true;
+  // A fresh start (0712): its owner and admins, as judging counts them.
+  for (const id of policy.geneses) {
+    const op = entries.get(id)?.op;
+    if (op?.t === 'start' && (op.state.owner === person || !!op.state.groups.find(([g]) => g === WORKSPACE)?.[1].some(([w, r]) => w === person && r === 'admin'))) return true;
+  }
   for (const id of policy.counted) {
     const e = entries.get(id);
     const op = e?.op;

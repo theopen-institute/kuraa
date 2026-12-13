@@ -207,6 +207,16 @@ person's only by their statement for it as a device, none held
 and nothing they sign after it changes the workspace. The owner's device raises a workspace to 17 only once every
 device in it has its statement, so the raise takes no one's place; until then it stays at 16.
 
+**A fresh start** ([0712](../decisions/0712-the-break-one-set-of-rules-from-a-fresh-start.md)) ends the versions.
+The owner's device signs, once, the policy as it stands (owner, groups, permissions, spaces, servers, keys dropped and
+their cutoffs, those taken out, publications, and the base its order goes on in) as a `start` operation, and every
+device that finds it the owner's, going on from the genesis it is pinned to and letting no dropped key back in, pins it
+as it pins a genesis: what came before is not judged again, and what comes after is judged by the latest rules alone,
+with no `rules` operation. The owner's device makes it once every device of the owner's own is confirmed in Settings ›
+You, and before any invite link it makes; another person's device without its statement counts for nothing after it
+until its person confirms it there. Invite links made before it let no one in; changes made on another device off the old
+history while it was made are lost. Of two starts, every device pins the one of the lower ID.
+
 A version applies **from where its `rules` operation falls** in the order, not to the whole history: with
 the order fixed by no one's choice, a maker can no longer dodge a rule by naming parents from before it.
 Settling in the base is not a version of the rules of its own: it began with the base.

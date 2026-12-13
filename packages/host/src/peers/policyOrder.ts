@@ -7,6 +7,7 @@ import { linearOrder } from './judging.js';
 import { latestEach } from './recordIndex.js';
 import { policyEntry, readRecord, rekeyOf, type MemberRecord, type RecordKind } from './records.js';
 import { oddIndexers, type BaseMembers, type OrderItem } from './policyBase.js';
+import { whyNotFollow } from './start.js';
 
 /**
  * The records the base holds: the policy's operations, and who is who as it reads them (a device's log in `signs`); and
@@ -31,12 +32,23 @@ export function recordsIn(order: readonly OrderItem[], workspace: string): Membe
   return out;
 }
 
-/** The genesis an order begins its policy with: the first in it. */
-export const pinIn = (records: readonly MemberRecord[]): string | null =>
-  records.find((r) => r.kind === 'policy' && r.op?.t === 'genesis')?.subject ?? null;
+/**
+ * What an order begins its policy with: the first genesis in it, or the fresh start from it that every device pins
+ * (0712: Identity.followStart), the owner's of the least ID that lifts no drop, as the genesis's policy judges it.
+ */
+export function pinIn(records: MemberRecord[], workspace: string): string | null {
+  const genesis = records.find((r) => r.kind === 'policy' && r.op?.t === 'genesis')?.subject ?? null;
+  const starts = records.filter((r) => r.kind === 'policy' && r.workspace === workspace && r.op?.t === 'start' && r.op.from === genesis).sort((a, b) => (a.subject < b.subject ? -1 : 1));
+  if (!genesis || !starts.length) return genesis;
+  const policy = policyInOrder(records, workspace, genesis);
+  const w = whoOf(records, identitiesOf(records), policy.rulesVersion >= DEVICE_RULES);
+  const entries = records.filter((r) => r.kind === 'policy' && r.workspace === workspace).map(policyEntry);
+  const start = starts.find((r) => whyNotFollow(policy, entries, policyEntry(r), w.personOf.get(r.signer!)?.key ?? null, genesis) === null);
+  return start?.subject ?? genesis;
+}
 
-/** The policy as the records in one order make it (who.ts, policyInOrder), under the first genesis among them. */
-export const policyOf = (records: MemberRecord[], workspace: string): Policy => policyInOrder(records, workspace, pinIn(records));
+/** The policy as the records in one order make it (who.ts, policyInOrder), from what it begins with (pinIn). */
+export const policyOf = (records: MemberRecord[], workspace: string): Policy => policyInOrder(records, workspace, pinIn(records, workspace));
 
 /**
  * Who writes to the base and who settles, as its order says (0504): the devices in the workspace, each by the log its

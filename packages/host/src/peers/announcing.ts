@@ -84,6 +84,10 @@ export class Announcing {
           this.ctx.log('peers: this workspace is judged by the latest rules of kuraa’s policy from now on (0121)');
           void this.ctx.membersChanged().catch((e: Error) => this.ctx.logUnlessClosing(e));
         }
+        // The owner's device: the fresh start made where there is none (0712); every device: followed.
+        if (await this.ctx.identity.freshStart(await this.ctx.signingKeyNow(), (m) => this.ctx.log(m)).catch((e: Error) => (this.ctx.log(`peers: fresh start: ${e.message}`), false))) {
+          void this.ctx.membersChanged().catch((e: Error) => this.ctx.logUnlessClosing(e));
+        }
         // A link from before that has expired since (its grant counts without anyone letting its holder in): unlinked.
         await this.ctx.identity.unlinkStale(await this.ctx.signingKeyNow()).catch((e: Error) => this.ctx.log(`peers: could not unlink old invite links: ${e.message}`));
         const links = await this.ctx.identity.linkTopics();

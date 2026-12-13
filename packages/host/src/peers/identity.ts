@@ -20,6 +20,7 @@ import { rm } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
 import type { Repository } from '../repository.js';
 import { serialQueue } from '../serial.js';
+import { whyNotFollow } from './start.js';
 import { policyEntry, readRecord, recordKey, signRecord, type MemberRecord, type RecordKind } from './records.js';
 import { DEVICE_RULES, WORKSPACE, type Policy } from './policy.js';
 import { admittedGrantMessage, boundGrantMessage, linkProofMessage, type JoinRole, type PolicyEntry, type PolicyOp } from './policyOps.js';
@@ -146,6 +147,7 @@ export class Identity {
       policy: (list) => this.policy(list),
       who: (list) => this.who(list),
       devicesStated: (signer, list) => this.devicesStated(signer, list),
+      stated: (signer, list) => this.devicesStated(signer, list, true),
       decide: (kind, subject, extra) => this.decide(kind, subject, extra),
     });
     this.keyRecords = new KeyRecords({
@@ -452,8 +454,9 @@ export class Identity {
    * Whether every device in the workspace whose key is a person's now has its person's statement for it as a device
    * (0702: a vouch naming its box key), so that raising the rules to 17 takes no one's place: a key held by a server
    * aside, which changes nothing now either; and `signer`, the key that would raise them, stated as its person's.
+   * `ownOnly`: of the devices of the signer's person alone (0712: a fresh start waits for its maker's own devices).
    */
-  async devicesStated(signer: string, list?: MemberRecord[]): Promise<boolean> {
+  async devicesStated(signer: string, list?: MemberRecord[], ownOnly = false): Promise<boolean> {
     const records = list ?? (await this.records());
     const policy = await this.policy(records);
     const now = this.whoUnder(records, policy.rulesVersion);
@@ -462,7 +465,7 @@ export class Identity {
     for (const [device] of (await this.devices()).in) {
       const key = now.signsWith.get(device);
       const p = key && now.personOf.get(key);
-      if (!key || !p || now.held.has(key)) continue;
+      if (!key || !p || now.held.has(key) || (ownOnly && p.key !== now.personOf.get(signer)!.key)) continue;
       if (then.personOf.get(key)?.key !== p.key) return false;
     }
     return true;
@@ -508,10 +511,13 @@ export class Identity {
     const keys = new Map<string, { key: string; devices: { key: string; name: string }[]; held: boolean; stated: boolean; said: { name: string; seat: string | null } | null; box: string | null }>();
     // `said`: what the identity said the key is (0550), where it did. `box`: where to seal to it, as its statement as a
     // device names it (0708), never as the device says.
-    for (const [key, p] of w.personOf) {
-      if (p.key !== person) continue;
+    // Those vouched for the old way too, not stated (rules 16's who): counting for nothing since a fresh start (0712) until
+    // their person confirms them, so listed for that.
+    const before = this.whoUnder(list, DEVICE_RULES - 1);
+    for (const who of [w, before]) for (const [key, p] of who.personOf) {
+      if (p.key !== person || keys.has(key)) continue;
       const stated = asDevices.personOf.get(key)?.key === person;
-      keys.set(key, { key, devices: [], held: w.held.has(key), stated, said: w.keyNames.get(key) ?? null, box: stated ? (asDevices.boxes.get(key) ?? null) : null });
+      keys.set(key, { key, devices: [], held: who.held.has(key), stated, said: who.keyNames.get(key) ?? null, box: stated ? (asDevices.boxes.get(key) ?? null) : null });
     }
     for (const [device, key] of w.signsWith) keys.get(key)?.devices.push({ key: device, name: w.names.get(device) ?? '' });
     const cut = [...w.cut.keys()].filter((k) => w.formerly.get(k)?.key === person);
@@ -556,7 +562,8 @@ export class Identity {
   /**
    * The workspace's base (0504): the first made by a device of its owner's, or of its founder's (the genesis's admin,
    * whose device moved it into one); then, each time the owner began settling again (step 4), the one a device of the
-   * owner's made after it, naming it. Null: none yet. No one else's device names it.
+   * owner's made after it, naming it. Null: none yet. No one else's device names it. Since a fresh start (0712), the
+   * base the start names begins the chain.
    */
   async baseRecord(): Promise<MemberRecord | null> {
     const ws = await this.workspace();
@@ -564,7 +571,8 @@ export class Identity {
     const made = records.filter((r) => r.kind === 'base' && r.workspace === ws?.id);
     if (!made.length) return null;
     const pin = await this.pin();
-    const founders = records.find((r) => r.kind === 'policy' && r.subject === pin && r.op?.t === 'genesis')?.op;
+    const root = records.find((r) => r.kind === 'policy' && r.subject === pin)?.op;
+    const founders = root?.t === 'genesis' ? root : undefined;
     const owner = (await this.policy(records)).owner;
     const w = (await this.who(records));
     const personOf = (device: string) => {
@@ -573,7 +581,10 @@ export class Identity {
     };
     const first = (list: MemberRecord[]) => list.sort((a, b) => a.at - b.at || (a.sig < b.sig ? -1 : 1))[0];
     const ofOwner = (r: MemberRecord) => !!owner && personOf(r.by) === owner;
-    let at = first(made.filter((r) => !r.previous && (ofOwner(r) || (founders?.t === 'genesis' && founders.admins.includes(personOf(r.by) ?? '')))));
+    // Since a fresh start (0712), the base it names, and no other first: not the earliest by a clock anyone sets.
+    let at = root?.t === 'start'
+      ? (root.state.base ? made.find((r) => r.subject === root.state.base) : first(made.filter((r) => !r.previous && ofOwner(r))))
+      : first(made.filter((r) => !r.previous && (ofOwner(r) || (founders?.admins.includes(personOf(r.by) ?? '') ?? false))));
     for (const seen = new Set<string>(); at && !seen.has(at.subject);) {
       seen.add(at.subject);
       const next = first(made.filter((r) => r.previous === at!.subject && ofOwner(r)));
@@ -1229,6 +1240,42 @@ export class Identity {
   /** The owner's device says the workspace is judged by the rules this build knows (0121: policyMaking.ts); whether it said so now. */
   adoptRules(key: KeyPair): Promise<boolean> {
     return this.making.adoptRules(key);
+  }
+
+  /**
+   * The fresh start (0712): on a device of the owner's, made where there is none yet (PolicyMaking.makeStart), naming
+   * the base its order goes on in; then, on every device, followed (followStart). Whether this device pinned one now.
+   */
+  async freshStart(key: KeyPair, log: (m: string) => void): Promise<boolean> {
+    if (await this.making.makeStart(key, (await this.baseRecord())?.subject ?? null)) log('peers: this workspace’s policy starts afresh from here, judged by one set of rules (0712)');
+    return this.followStart(log);
+  }
+
+  /**
+   * Pin a fresh start (0712) that goes on from the genesis this device is pinned to, where one on record is the owner's
+   * and lifts no drop (start.ts, whyNotFollow): of several, the one of the least ID, so every device pins the same, the
+   * owner's own devices too. What came before it is not judged again. Whether it pinned one now.
+   */
+  async followStart(log: (m: string) => void): Promise<boolean> {
+    const ws = await this.workspace();
+    const pin = await this.pin();
+    if (!ws || !pin) return false;
+    const records = await this.records();
+    const entries = records.filter((r) => r.kind === 'policy' && r.workspace === ws.id).map(policyEntry);
+    const starts = entries.filter((e) => e.op.t === 'start' && e.op.from === pin).sort((a, b) => (a.id < b.id ? -1 : 1));
+    if (!starts.length) return false;
+    const policy = await this.policy(records);
+    const w = await this.who(records);
+    for (const e of starts) {
+      const why = whyNotFollow(policy, entries, e, w.personOf.get(e.signer)?.key ?? null, pin);
+      if (why) {
+        log(`peers: a fresh start of this workspace's policy not followed: ${why}`);
+        continue;
+      }
+      await this.setPin(e.id);
+      return true;
+    }
+    return false;
   }
 
   /** Say in the policy that this device let someone in by a link (inviting.ts, admit). */

@@ -7,6 +7,7 @@ import { randomBytes } from '../crypto.js';
 import type { MemberRecord, RecordKind } from './records.js';
 import { DEVICE_RULES, KNOWN_RULES, WORKSPACE, type Policy, type Role } from './policy.js';
 import { spaceIdFor, makeOp, type PolicyOp } from './policyOps.js';
+import { startStateOf } from './start.js';
 import type { KeyPair } from '../keys.js';
 import type { WorkspaceIdentity } from './config.js';
 import type { Who } from './who.js';
@@ -27,6 +28,8 @@ export interface PolicyMakingContext {
   who(list: MemberRecord[]): Promise<Who>;
   /** Whether every device in has its person's statement for it as a device (0702: Identity.devicesStated). */
   devicesStated(signer: string, list: MemberRecord[]): Promise<boolean>;
+  /** Whether `signer`, and every device of its person's in, has its person's statement for it as a device (0702). */
+  stated(signer: string, list: MemberRecord[]): Promise<boolean>;
   decide(kind: RecordKind, subject: string, extra?: { op?: PolicyOp; parents?: string[]; signer?: string; proof?: string }): Promise<MemberRecord>;
 }
 
@@ -143,6 +146,30 @@ export class PolicyMaking {
     if (!(await this.ctx.pin())) throw new Error(NO_POLICY);
     const made = await this.makePolicy({ t: 'drop', key: target, cutoff: [...new Set(cutoff)].sort() }, key);
     if (!(await this.ctx.policy()).applied.includes(made)) throw new Error('Only an admin of this workspace (the owner, for an admin’s), or whoever it is, can remove a computer');
+  }
+
+  /**
+   * The fresh start (0712), made by a device of the owner's once: the policy as it stands, signed as one operation, from
+   * which every device judges by one set of rules (Identity.followStart pins it). `base`: the base its order goes on in.
+   * Whether it was made now.
+   */
+  async makeStart(key: KeyPair, base: string | null): Promise<boolean> {
+    const ws = await this.ctx.workspace();
+    const pin = await this.ctx.pin();
+    if (!ws || !pin) return false;
+    const records = await this.ctx.records();
+    const policy = await this.ctx.policy(records);
+    const signer = key.publicKey.toString('hex');
+    const me = (await this.ctx.who(records)).personOf.get(signer)?.key ?? null;
+    // Not before every device of the owner's own has its statement (0712), this one first, so none of theirs counts for
+    // nothing after it, nor is shut out of the settings it would take its statement from; others' are confirmed after.
+    if (!policy.founded || !policy.isOwner(me) || policy.dropped.has(signer) || !(await this.ctx.stated(signer, records))) return false;
+    // Once: from a genesis, never from a start; and not where one from it is on record already (another device of the
+    // owner's made it, or this one did before it was pinned).
+    const ops = records.filter((r) => r.kind === 'policy' && r.workspace === ws.id);
+    if (ops.find((r) => r.subject === pin)?.op?.t !== 'genesis' || ops.some((r) => r.op?.t === 'start' && r.op.from === pin)) return false;
+    await this.makePolicy({ t: 'start', from: pin, state: startStateOf(policy, base) }, key);
+    return true;
   }
 
   /**

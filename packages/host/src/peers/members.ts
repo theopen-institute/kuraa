@@ -113,6 +113,9 @@ export class Members {
     // With the ways in besides the DHT this device knows: relays named, servers that take TCP (0053).
     // Putting its holder in a group, signed by this person (0066): the workspace, as a member, unless it says otherwise.
     const person = await this.node.me();
+    // The owner's device: the workspace started afresh first where it is due (0712), so the link names the start, not a
+    // genesis about to be left behind (a link made before a start lets no one in).
+    if (person && (await this.node.identity.freshStart(await this.node.signingKeyNow(), (m) => this.node.log(m)).catch(() => false))) void this.node.retopic();
     const group = o.group ?? (person && o.role !== 'server' ? await this.changersFor(o.role === 'admin', o.changes ?? true) : undefined);
     const grant = person ? { key: await this.node.signingKeyNow(), group, role: o.role } : undefined;
     // A link for a server (0099) lets one in.

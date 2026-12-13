@@ -52,17 +52,24 @@ its own, or a device never confirmed in Settings › You). No one's place change
 
 ## Steps
 
-1. **The fresh start.** The `start` operation; the owner's device makes it once its own devices speak the new
-   protocol, whether or not every device in the workspace has its person's statement (below); a device checks it by the
-   rules as they are now, then pins it; joins, links and the order go on from it. The old judging stays, in one module,
-   used only to check a start. Protocol 23.
-2. **One set of rules from the start.** After a start, every operation judged by the rules of 22 alone, the rest of
-   the judging code reached only from the module that checks a start; the old record kinds, links and paths of (2)
-   and (5) taken out. Roughly 600 to 800 lines.
+1. **The fresh start.** *Built.* The `start` operation (start.ts); a device of the owner's makes it once every device
+   of the owner's own has its statement, the maker first (below), and before any invite link it makes, so no link is
+   made under a genesis about to be left; every device checks it by the rules as they are now (`whyNotFollow`), then
+   pins it, the base's order too (`pinIn`); joins, links and the order go on from it, and its owner's and admins count
+   as ever admins; the base it names begins the base's chain (3.1). The old judging stays, to check a start and to judge
+   a workspace not yet started. Protocol 23, the oldest synced with too, so no device of before carries on from the old
+   genesis.
+2. **One set of rules from the start.** *Built:* after a start, every operation is judged by this build's rules (22)
+   alone, and a `rules` operation changes nothing; from rules 17 on, `held` and `witness` records already count for
+   nothing, so a started workspace reads none of the old ways, and a link with no key of its own lets no one in. The
+   code of the old ways (the record kinds, links, versions' branches and paths of (2) and (5), roughly 600 to 800
+   lines) still judges a workspace not yet started, and checks its start: it goes with step 5.
 3. **One record for a key cut off** (4.2).
-4. **A dispute keeps what both sides kept** (3.3).
+4. **A dispute keeps what both sides kept** (3.3). *Built:* while an identity is in dispute (kel.ts), a device its log
+   vouched for before the fork counts where either side's change keeps it; a vouch or revocation since, by any key of
+   the identity's, counts for nothing until a recovery settles it.
 5. **The old judging gone**, once every workspace in use has its start (a release later): the module that checks one
-   removed, and a workspace without a start opened only to be begun again by its owner.
+   removed, with the old ways' code (step 2), and a workspace without a start opened only to be begun again by its owner.
 
 ## Decided as it was planned
 
@@ -72,5 +79,9 @@ The owner, 2026-12-13:
   devices speak the new protocol; a device not confirmed counts for nothing after the start until its person confirms
   it, and is back then. Waiting could stall for good on a lost device no one confirms. (Step 1 makes the start at rules
   16 too, then.)
+- **As built, it waits for the owner's own.** Another person's device not confirmed comes back through its person's
+  settings, where its statement is made; but a device of the owner's would be shut out of the owner's settings (a
+  workspace like any, its owner its only person) before it could take its statement there. So the owner's device makes
+  the start once every device of the owner's own is confirmed: in Settings › You, as before 0712 to raise the rules.
 - **A workspace whose owner's device does not come back** before step 5 is founded again by an admin, as since 0688:
   their device begins it again from its copy in the owner's place, and gives the others their places back as they come.

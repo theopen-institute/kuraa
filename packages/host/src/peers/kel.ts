@@ -146,8 +146,13 @@ export interface IdentityState {
   events: KeyEvent[];
   /** The identity's key now. */
   current: string;
-  /** Two different events at one place: nothing its keys sign counts. */
+  /**
+   * Two different events at one place: until a recovery settles it, nothing its keys vouch for or revoke counts, but a
+   * device either side keeps (`contested`, their `keep` lists) still counts (0712, 3.3).
+   */
   disputed: boolean;
+  /** In dispute, the changes made at the place it forks (after `events`); none otherwise. */
+  contested?: (Rotation | Move)[];
 }
 
 /**
@@ -229,7 +234,7 @@ function follow(icp: Inception, which: string, after: (prior: string) => (Rotati
     const recovered = !rotations.size && candidates.length > 1 ? candidates.filter((m) => rotatedBelow(m as Move, twins.get(body(m))!.hashes, which, after)) : [];
     // Two of a kind otherwise: a dispute, until a recovery (0702: no witnesses; the holder stops a move it never made).
     const r = candidates.length > 1 ? (recovered.length === 1 ? recovered[0] : undefined) : candidates[0];
-    if (next.size > 1 && !r) return { id: which, events: chain, current: last.key, disputed: true };
+    if (next.size > 1 && !r) return { id: which, events: chain, current: last.key, disputed: true, contested: candidates };
     if (!r) return { id: which, events: chain, current: last.key, disputed: false };
     chain.push(r);
     keys.add(r.key);
@@ -266,13 +271,16 @@ function rotatedBelow(move: Move, hashes: string[], which: string, after: (prior
 /**
  * Whether what `signer` (one of the identity's keys) vouched for, `subject` (a
  * signing key), counts: the signer is the identity's key now, or an earlier one
- * whose every later rotation or move lists the subject.
+ * whose every later rotation or move lists the subject; in dispute, and one of
+ * the changes either side made lists it too (0712).
  */
 export function vouchCounts(state: IdentityState, signer: string, subject: string): boolean {
-  if (state.disputed) return false;
   const at = state.events.findIndex((e) => e.key === signer);
   if (at < 0) return false;
-  return state.events.slice(at + 1).every((e) => e.t !== 'icp' && e.keep.includes(subject));
+  if (!state.events.slice(at + 1).every((e) => e.t !== 'icp' && e.keep.includes(subject))) return false;
+  // In dispute (0712, 3.3): only a device either side's change keeps, as its person's before the fork; no vouch since,
+  // by a key either side holds, adds one.
+  return !state.disputed || !!state.contested?.some((e) => e.keep.includes(subject));
 }
 
 /**

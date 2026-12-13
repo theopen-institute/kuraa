@@ -29,15 +29,20 @@ describe('an identity’s log', () => {
     expect(eventHash(r1)).not.toBe(eventHash(r2));
   });
 
-  it('is in dispute when its recovery key was used twice: then nothing its keys sign counts', () => {
+  it('is in dispute when its recovery key was used twice: then only a device either side keeps counts (0712)', () => {
     const [k0, k1] = [crypto.keyPair(), crypto.keyPair()];
     const icp = incept(k0, k1);
-    const signing = 'cc'.repeat(32);
+    const [signing, other] = ['cc'.repeat(32), 'dd'.repeat(32)];
     const one = rotate([icp], k1, crypto.keyPair(), [signing]);
     const two = rotate([icp], k1, crypto.keyPair(), []);
     const s = resolve([icp, one, two])!;
     expect(s.disputed).toBe(true);
+    // Vouched for before the fork, and kept by one side: still counts; one neither keeps does not.
+    expect(vouchCounts(s, hex(k0), signing)).toBe(true);
+    expect(vouchCounts(s, hex(k0), other)).toBe(false);
+    // Nothing either side's key vouches for counts.
     expect(vouchCounts(s, hex(k1), signing)).toBe(false);
+    expect(revocationCounts(s, hex(k0), signing, [hex(k0)])).toBe(false);
     expect(() => rotate([icp, one, two], k1, crypto.keyPair(), [])).toThrow('dispute');
   });
 

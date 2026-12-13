@@ -26,7 +26,7 @@ describe('invite links', () => {
     return dir;
   }
 
-  it('for anyone: let several people join as full devices, through any device, with the one that made it away', async () => {
+  it('for anyone: let several people join as full devices, through an admin’s device, with the one that made it away (0711)', async () => {
     const dirA = repo();
     const a = await start(dirA);
     const link = await a.host.peers!.inviteLink({ hours: 24, once: false });
@@ -35,6 +35,9 @@ describe('invite links', () => {
     expect(file(dirB)).toBe(NOTES);
     const b = await start(dirB);
     await until(async () => (await a.host.peers!.status()).devices.some((d) => d.name === 'bee' && d.online), 15_000, 'bee paired');
+    // Bo made an admin, who could have made the link (0711: a member's device leaves letting people in to them).
+    await a.host.peers!.setRole((await personFor(dirB)).id, 'admin');
+    await until(async () => (await b.host.peers!.people()).admin, 15_000, 'Bo an admin on his device');
     // …and again with it gone: Bo's device lets the next one in.
     await a.close();
     hosts.splice(hosts.indexOf(a), 1);

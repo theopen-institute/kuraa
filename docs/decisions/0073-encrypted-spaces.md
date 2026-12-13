@@ -452,6 +452,31 @@ Each step is a worktree and a merge of its own. Made specific on 2026-12-13, fro
        and edits made on both at once end in one merge both hold.
    - **3c, snapshots**: from time to time a pack of the whole space, at the current epoch, after which a log may start
      again from it.
+     *Built* (`peers/sealedPacks.ts`), in the same log, not a new one:
+     - A snapshot is a pack whose envelope says `snapshot`: every branch of the space, built on nothing. It is a log's
+       first pack, and the next one once the packs since the last snapshot come to as many bytes as it. As the space's
+       history grows, snapshots come further apart. A log then holds about two and a half times the space's history at
+       most: the last two snapshots and the packs after the newer.
+     - It is sealed, as every pack is, at the epoch current as it is made. No snapshot is made only because the epoch
+       changed: a reader who left had read everything before it anyway, and what comes after is sealed at the new
+       epoch.
+     - Every device holding a log keeps its last two snapshots and the packs after the newer. It clears the rest from
+       its store (Hypercore's `clear`): the log's owner as it makes a snapshot, others' devices as they take one in.
+     - A log's binding is said with its latest snapshot (`snapshot`: the index of its envelope). That is not signed,
+       and need not be: the block there is the log's own, signed by its key, and read from only if it is a snapshot's
+       envelope. A device that has not read so far starts there, and never fetches the blocks before it. One partway
+       behind does the same, as the packs it lacks may be cleared.
+     - Readers changing now prepares each space's keys on each of its readers' devices, even where the space has not
+       moved. A reader new to a space so gets its lockbox at once, not at the space's next change, and starts at the
+       latest snapshot.
+     - `sealed-packs.test.ts`: in a space Ada alone reads, her log's first pack is a snapshot, and a second follows as
+       she changes it. Her device keeps both snapshots and the packs after the newer, not those between. Given the
+       space then, Bo's device starts at her latest snapshot, fetches nothing of the log before it, and holds the
+       space's whole history.
+     - Its test found the logs' store opened twice at once, the second finding it locked, after which the device read
+       no log: now opened once for all who ask meanwhile.
+     - Left to step 4: a carrier keeping the older snapshot to fall back on, where the newer one does not open or is
+       refused.
 4. **Servers as carriers, and a server that is your device sealed while you are away**, not merged without each other.
    - A server reads no space. It keeps pack logs, checks each pack's signer against the policy and counts it against
      them; admits a newcomer without giving them content; passes packs on, not commits; merges nothing it cannot read;

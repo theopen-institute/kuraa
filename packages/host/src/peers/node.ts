@@ -424,6 +424,8 @@ export class PeerNode {
       readersChanged: () => {
         this.spaceKeys.sayAll();
         this.sealedPacks.sayAll();
+        // A reader new to a space given its lockbox now, to start at the log's latest snapshot (0073, step 3c).
+        void this.sealedPacks.spacesMoved({ readersChanged: true }).catch((e: Error) => this.logUnlessClosing(e));
       },
       keyEvents: async () => {
         if (await this.self.followLog()) void this.membersChanged().catch(() => undefined);
@@ -1493,6 +1495,7 @@ export class PeerNode {
     // Who reads a space may have changed: what this device holds of each said again to those who read it now.
     this.spaceKeys.sayAll();
     this.sealedPacks.sayAll();
+    void this.sealedPacks.spacesMoved({ readersChanged: true }).catch((e: Error) => this.logUnlessClosing(e));
     return this.gossiping.membersChanged(except);
   }
 

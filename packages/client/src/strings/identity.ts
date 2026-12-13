@@ -143,14 +143,8 @@ export const identityStrings = {
     removeButton: (name: string) => `Remove ${name}`,
     removing: 'Removing…',
     removed: (name: string) => `${name} is removed. It can come back by signing in again on it.`,
-    // 0702, 0723: devices vouched for before statements, each confirmed on the device holding your identity; one not
-    // yours removed by Remove…, which asks. Nothing is removed by being left.
-    confirmDevices: 'These devices were added before this version of Kuraa. Confirm each one that is yours. A device that isn’t yours can be removed.',
-    confirmDevice: 'Confirm',
-    confirmDeviceTitle: (name: string) => `Confirm ${name} as your device`,
-    confirmAllDevices: 'Confirm all as mine',
-    devicesConfirmed: 'Your devices are confirmed. Each one says so in your workspaces as it next syncs.',
-    devicesWaiting: (n: number) => `${n === 1 ? 'One device has' : `${n} devices have`} not opened your settings since this version: confirm again once ${n === 1 ? 'it has' : 'they have'} been on.`,
+    // 0726: a device vouched for before statements (0702), in none of your workspaces since 0712: removed and added again.
+    addedBefore: 'Added before Kuraa 0.29: remove it, then add it again.',
     removedElsewhere: (name: string) => `${name} is removed, and your workspaces have new secrets. Recover your identity next to block it for good.`,
     /** How long ago: just now, minutes, hours, days, else the date. */
     ago: { now: 'just now', minute: 'a minute ago', minutes: (n: number) => `${n} minutes ago`, hour: 'an hour ago', hours: (n: number) => `${n} hours ago`, day: 'yesterday', days: (n: number) => `${n} days ago`, on: (date: string) => `on ${date}` },

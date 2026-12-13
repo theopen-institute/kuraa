@@ -624,10 +624,6 @@ export class Identity {
     return this.keyRecords.publishIdentity(events);
   }
 
-  /** Witness, with this device's signing key, each change in a person's log as this device has it (0454: keyRecords.ts). */
-  witness(person: string, events: KeyEvent[], key: KeyPair): Promise<void> {
-    return this.keyRecords.witness(person, events, key);
-  }
 
   /** Say, in this workspace, that a signing key is a person's (keyRecords.ts). */
   vouch(person: Person, key: KeyPair, o: { held?: boolean; box?: string } = {}): Promise<void> {

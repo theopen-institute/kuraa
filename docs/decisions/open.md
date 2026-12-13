@@ -9,6 +9,7 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 [index](README.md) for the records themselves.
 
 242 not decided and 348 left for later, in 261 records.
+242 not decided and 346 left for later, in 261 records.
 
 - [Writing in the editor](#writing-in-the-editor): 28
 - [Formats and files](#formats-and-files): 62
@@ -18,10 +19,12 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 - [Running code](#running-code): 2
 - [Sync, history and backups](#sync-history-and-backups): 62
 - [Identity, keys and permissions](#identity-keys-and-permissions): 32
+- [Sync, history and backups](#sync-history-and-backups): 61
+- [Identity, keys and permissions](#identity-keys-and-permissions): 30
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 39
 - [Components and the core](#components-and-the-core): 67
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 28
-- [How Kuraa is made](#how-kuraa-is-made): 30
+- [How Kuraa is made](#how-kuraa-is-made): 31
 
 ## Writing in the editor
 
@@ -1110,7 +1113,6 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 - Edits not yet committed when the network parts are in both sides' rooms, and both sides commit them.
 - A device that does not lead a room renders its file as last committed, not as being typed.
-- The app forgets its copy of a room when it next opens a file whose session is new: edits made offline and not sent before the page was closed are not carried across a reload.
 
 ### [0115](0115-a-personal-backup.md) The online copy is a personal backup
 
@@ -1868,8 +1870,14 @@ sections for them (*Not decided* and *Later*, or an older name: *Questions for t
 
 *Later* ([Not done yet](0136-what-a-review-of-the-whole-application-found.md#not-done-yet)):
 
-- To be decided before a public release (0137): nothing in the policy bounds the operations one person adds; R's package cache is one for every workspace; a file hidden from a document's readers can be read by code in…
 - `--max-sessions` and a build's time limit are not in Settings; a room's `base` message keeps a state vector of any size; where every secret on record is by devices now out, what counts depends on what arrived first;…
+
+### [0137](0137-before-a-public-release.md) Before a public release
+
+*Later* ([Not done](0137-before-a-public-release.md#not-done)):
+
+- A hidden file named in another spelling, read by code in a session: On a disk that takes both for one file (a Mac's, probably Windows'), `PAY.CSV` or another Unicode form reads a `pay.csv` hidden from the document's…
+- A server run against its people while they are signed in (0174): it serves the page that asks the browser to sign, so keys held in the browser do not stop it.
 
 ### [0188](0188-flaky-tests.md) Tests that fail once and pass the next time
 

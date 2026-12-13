@@ -429,7 +429,7 @@ Each of these is the owner's to decide before it is built.
 - **To be decided before a public release** ([0137](0137-before-a-public-release.md)): nothing
   in the policy bounds the operations one person adds; R's package cache is one for every
   workspace; a file hidden from a document's readers can be read by code in a session (above,
-  under the host); a run has no longest time.
+  under the host); a run has no longest time. *Done in [0368](0368-work-sent-to-a-device-that-can-do-it.md#step-2-as-built-0137s-run-items) and [0702](0702-one-holder-and-devices.md): what is left, hidden files spelt otherwise, is in [0137](0137-before-a-public-release.md#not-done).*
 - **Emphasis beside punctuation** (above, under the formats): left, by the owner's choice. *Decided against: left, by the owner's choice.*
 - `--max-sessions` and a build's time limit are not in Settings; a room's `base` message keeps a
   state vector of any size; where every secret on record is by devices now out, what counts

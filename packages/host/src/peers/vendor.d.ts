@@ -176,6 +176,10 @@ declare module 'corestore' {
     /** `wait: false`: null where the block is not here; `timeout` (ms): a peer waited for that long at most. */
     get(index: number, opts?: { wait?: boolean; timeout?: number }): Promise<Buffer | null>;
     update(opts?: { wait?: boolean }): Promise<boolean>;
+    /** Whether the block (or each of `start`..`end`) is held here. */
+    has(start: number, end?: number): Promise<boolean>;
+    /** Blocks `start`..`end` (not including it) dropped from this store; the log's length and others' copies stay. */
+    clear(start: number, end?: number): Promise<unknown>;
     on(event: 'append', listener: () => void): this;
     off(event: 'append', listener: () => void): this;
     close(): Promise<void>;

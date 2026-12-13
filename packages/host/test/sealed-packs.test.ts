@@ -90,3 +90,64 @@ describe('spaces brought in from sealed packs (0073, step 3b)', () => {
     expect(git(dirB, 'for-each-ref', 'refs/kuraa/peer-spaces/')).toBe('');
   }, 150_000);
 });
+
+/** A device's pack-logs.json: its own logs by space, and others' by their key. */
+type Snap = { at: number; blocks: number };
+type Logs = { mine: Record<string, { binding: { core: string }; refs: Record<string, string>; snapshots?: Snap[] }>; theirs: Record<string, { binding: { space: string }; taken: number; snapshots?: Snap[] }> };
+const logsOf = (dir: string): Logs => {
+  const file = join(git(dir, 'rev-parse', '--absolute-git-dir'), 'kuraa', 'pack-logs.json');
+  return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Logs) : { mine: {}, theirs: {} };
+};
+
+describe('snapshots (0073, step 3c)', () => {
+  it('make a whole space’s pack from time to time, keep the last two and the packs after, and start a reader new to it there', async () => {
+    const sealedOnly = { net: { spacesSealedOnly: true } };
+    const { a, b, dirA, dirB } = await pair(sealedOnly, sealedOnly);
+    const ada = (await a.host.peers!.node.me())!.id;
+    const bo = (await b.host.peers!.node.me())!.id;
+    // Ada's plan, read by her alone for now: a space of its own, in a log of her device's.
+    expect((await api(a, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'plan.md', content: '# Plan\n\nThe surprise party is on Friday.\n' }) })).status).toBe(201);
+    expect((await api(a, '/api/audience', { method: 'POST', body: JSON.stringify({ path: 'plan.md', audience: [ada] }) })).status).toBe(200);
+    const spaceRef = git(dirA, 'for-each-ref', '--format=%(refname)', 'refs/spaces/');
+    const space = /^refs\/spaces\/([0-9a-f]{32})\/heads\/main$/.exec(spaceRef)![1]!;
+    const mine = () => logsOf(dirA).mine[space];
+    await until(() => !!refOr(dirA, spaceRef) && mine()?.refs.main === refOr(dirA, spaceRef), 30_000, 'Ada’s first pack');
+    // Her log's first pack is a snapshot: the whole space.
+    expect(mine()!.snapshots).toEqual([expect.objectContaining({ at: 0 })]);
+
+    // She changes it until her log has a second snapshot, and then twice more: packs after it.
+    let line = 0;
+    const change = async () => {
+      line++;
+      writeFileSync(join(dirA, 'plan.md'), `${readFileSync(join(dirA, 'plan.md'), 'utf8')}\nGuest ${line} brings a dish of their own, number ${line}.\n`);
+      await a.host.serial(() => a.host.commitPaths(['plan.md'], `Guest ${line}`));
+      await until(() => mine()?.refs.main === refOr(dirA, spaceRef), 30_000, `Ada’s pack of guest ${line}`);
+    };
+    while ((mine()!.snapshots ?? []).length < 2 && line < 40) await change();
+    const [older, newer] = mine()!.snapshots!;
+    expect(newer!.at).toBeGreaterThan(older!.at + 1 + older!.blocks);
+    await change();
+    await change();
+
+    // Her device keeps the two snapshots and the packs after the newer, not the packs between.
+    const core = mine()!.binding.core;
+    const kept = (await a.host.peers!.node.sealedPacks.held(core))!;
+    const between = (i: number) => i >= older!.at + 1 + older!.blocks && i < newer!.at;
+    expect(kept.held.filter(between)).toEqual([]);
+    for (let i = newer!.at; i < kept.length; i++) expect(kept.held).toContain(i);
+    for (let i = older!.at; i <= older!.at + older!.blocks; i++) expect(kept.held).toContain(i);
+
+    // She gives it to Bo too: his device starts at her latest snapshot and brings the whole space in from it.
+    const latest = mine()!.snapshots!.at(-1)!.at;
+    expect((await api(a, '/api/audience', { method: 'POST', body: JSON.stringify({ path: 'plan.md', audience: [ada, bo] }) })).status).toBe(200);
+    await until(() => refOr(dirB, spaceRef) === refOr(dirA, spaceRef), 45_000, 'the space on Bo’s device from Ada’s snapshot');
+    expect(git(dirB, 'rev-list', '--count', spaceRef)).toBe(git(dirA, 'rev-list', '--count', spaceRef));
+    // He started at a snapshot of hers, that one or a later (the audience's change may have moved the space again).
+    const start = logsOf(dirB).theirs[core]!.snapshots![0]!.at;
+    expect(start).toBeGreaterThanOrEqual(latest);
+    expect(mine()!.snapshots!.map((s) => s.at)).toContain(start);
+    // Nothing of her log before that snapshot was fetched to his.
+    const his = (await b.host.peers!.node.sealedPacks.held(core))!;
+    expect(his.held.filter((i) => i < start)).toEqual([]);
+  }, 180_000);
+});

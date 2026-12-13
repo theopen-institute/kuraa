@@ -157,8 +157,15 @@ describe('your servers (0442)', () => {
     // Made without it, then handed to it from People.
     const notes = await laptop.call<{ workspace: { id: string }; servers?: unknown }>('/hub/api/workspaces', { method: 'POST', body: JSON.stringify({ kind: 'new', name: 'Notes' }) });
     expect(notes.body.servers).toBeUndefined();
+    // Listed for it (0718), to tick: hers, not held yet, hers to add it to.
+    type ForServer = { id: string; name: string; holds: boolean; may: boolean };
+    const forServer = async () => (await laptop.call<{ workspaces: ForServer[] }>(`/hub/api/servers/${s.key}/workspaces`)).body.workspaces;
+    expect((await forServer()).find((w) => w.id === notes.body.workspace.id)).toEqual({ id: notes.body.workspace.id, name: 'Notes', holds: false, may: true });
     expect((await laptop.call(`/hub/api/servers/${s.key}/add/${notes.body.workspace.id}`, { method: 'POST' })).status).toBe(200);
     await until(async () => (await listServer(s.data)).some((w) => w.name === 'Notes' && w.in), 90_000, 'the server to hold Notes');
+    // Held, said so, once the laptop hears it joined.
+    await until(async () => (await forServer()).find((w) => w.id === notes.body.workspace.id)?.holds === true, 60_000, 'the laptop to see it holds Notes');
+    expect((await forServer()).find((w) => w.id === notes.body.workspace.id)).toMatchObject({ holds: true, may: false });
 
     // Removed: she leaves it (no owner now, none made), and it is off the list; nothing more handed to it.
     expect((await laptop.call<{ left: boolean }>(`/hub/api/servers/${s.key}`, { method: 'DELETE' })).body).toEqual({ left: true });

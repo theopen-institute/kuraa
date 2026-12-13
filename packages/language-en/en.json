@@ -1406,6 +1406,13 @@
       "yourServers.thisServer": "this server",
       "yourServers.words": "Four words",
       "yourServers.wordsPlaceholder": "maple guitar sunset",
+      "yourServers.workspaceAdded": "Added: it joins once it is reached",
+      "yourServers.workspaceClosed": "Not open on this device",
+      "yourServers.workspaceHolds": "Holds it",
+      "yourServers.workspacesHeading": "Workspaces",
+      "yourServers.workspacesLoading": "Looking at your workspaces…",
+      "yourServers.workspacesNone": "No workspaces on this device.",
+      "yourServers.workspacesTakeOut": "To take it out of a workspace: Workspace settings › People.",
       "yourServers.you": "(you)"
     },
     "editor": {

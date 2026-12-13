@@ -740,6 +740,11 @@ dialog.modal-backdrop.surface-narrow-sheet > .modal.surface-frame { width: 100%;
 .your-server-workspaces li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-4) var(--sp-10); }
 .your-server-workspaces li > span:first-child { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .your-server-changes ul { margin: var(--sp-4) 0 0; padding-left: var(--sp-16); }
+.server-workspaces { display: grid; gap: var(--sp-6); }
+.server-workspaces ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); }
+.server-workspaces .check { display: flex; gap: var(--sp-8); align-items: baseline; min-width: 0; }
+.server-workspaces li.off .check { color: var(--muted); }
+.server-workspaces .check .muted { margin-left: var(--sp-4); font-size: var(--fs-13); }
 .your-server-people { display: grid; gap: var(--sp-6); }
 .your-server-people ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--sp-4); }
 .your-server-people li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-6) var(--sp-10); }

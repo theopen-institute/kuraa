@@ -28,7 +28,7 @@ import { standardTypes } from '@kuraa-writer/formats';
 import { standardFormatManifests, standardFormatServices } from '@kuraa-writer/formats/host';
 import { standardLanguages } from '@kuraa-writer/language-en';
 import { codeFeatures, codeManifests, deviceKindManifests, deviceKinds } from '@kuraa-writer/run-components';
-import { checkVouched, forSeat, keptKey, logGoesOn, readVouched, startHub, writePrivate, type Hub, type KeyPair, type PeerOptions, type RunningHub, type SeatServer, type Vouched, type YouSource } from '@kuraa-writer/host';
+import { boxKeys, checkVouched, forSeat, keepBoxKeys, keptKey, newBoxKeys, logGoesOn, readVouched, startHub, writePrivate, type BoxKeys, type Hub, type KeyPair, type PeerOptions, type RunningHub, type SeatServer, type Vouched, type YouSource } from '@kuraa-writer/host';
 
 export interface SeatEntry {
   id: string;
@@ -143,8 +143,8 @@ export class Seats {
    * and sign-in): written through in the seat's turn (`writeList`), on the disk first, so this is never ahead of it.
    */
   private readonly lists = new Map<string, Promise<readonly unknown[]>>();
-  /** Keys for seats not yet made, by person (0702: asked for before their identity's word for it comes). */
-  private readonly pendingDevices = new Map<string, { key: KeyPair; at: number }>();
+  /** Keys for seats not yet made, by person (0702: asked for before their identity's word for it comes), with their box keys. */
+  private readonly pendingDevices = new Map<string, { key: KeyPair; box: BoxKeys; at: number }>();
 
   constructor(private readonly o: SeatsOptions) {
     this.root = join(o.data, 'seats');
@@ -217,6 +217,11 @@ export class Seats {
     return keptKey(join(this.dir(id), 'signing.json'));
   }
 
+  /** A seat's box key (0454), beside its signing key: named in its person's statement for it as a device (0702). */
+  box(id: string): Promise<BoxKeys> {
+    return boxKeys(join(this.dir(id), 'person.json'));
+  }
+
   /** The key a person's seat signs with, or a new one for a seat not yet made (kept in `pending` until it is). */
   async keyFor(person: string, pending: KeyPair): Promise<string> {
     const e = this.byPerson(person);
@@ -234,7 +239,10 @@ export class Seats {
     const e = await this.inTurn(LIST, async () => {
       let e = this.byPerson(v.id);
       const key = e ? await this.key(e.id) : pending;
-      const checked = checkVouched(v, key.publicKey.toString('hex'));
+      // Its box key: the seat's, or the one named with `pending` (deviceBox), or one made now.
+      const asked = this.pendingDevices.get(v.id);
+      const box = e ? await this.box(e.id) : asked && asked.key.publicKey.equals(pending.publicKey) ? asked.box : newBoxKeys();
+      const checked = checkVouched(v, key.publicKey.toString('hex'), box.publicKey.toString('hex'));
       if ('why' in checked) throw new Error(checked.why);
       // Never an older word than the seat has (0453, C1): its log goes on from the one kept.
       const kept = e ? await readFile(join(this.dir(e.id), 'vouch.json'), 'utf8').then((t) => (JSON.parse(t) as Vouched).events, () => null) : null;
@@ -243,6 +251,7 @@ export class Seats {
         e = { id: randomBytes(8).toString('hex'), person: v.id, name: v.name, kind: 'vouched', created: Date.now() };
         await mkdir(this.dir(e.id), { recursive: true, mode: 0o700 });
         await writePrivate(join(this.dir(e.id), 'signing.json'), JSON.stringify({ publicKey: key.publicKey.toString('hex'), secretKey: key.secretKey.toString('hex') }));
+        await keepBoxKeys(join(this.dir(e.id), 'person.json'), box);
         this.entries.push(e);
       }
       e.name = v.name;
@@ -268,16 +277,26 @@ export class Seats {
   /** The key pair `deviceKey` names: the seat's own, else the one kept for its person a while. */
   async deviceKeyPair(person: string): Promise<KeyPair> {
     const e = this.byPerson(person);
-    if (e) return this.key(e.id);
+    return e ? this.key(e.id) : this.pendingFor(person).key;
+  }
+
+  /** The box key (its public half, hex) of the seat `deviceKey` names (0702: named in their statement for it as a device). */
+  async deviceBox(person: string): Promise<string> {
+    const e = this.byPerson(person);
+    return (e ? await this.box(e.id) : this.pendingFor(person).box).publicKey.toString('hex');
+  }
+
+  /** The keys kept a while for a person's seat not yet made. */
+  private pendingFor(person: string): { key: KeyPair; box: BoxKeys; at: number } {
     const now = Date.now();
     for (const [k, p] of this.pendingDevices) if (now - p.at > DEVICE_KEY_MS) this.pendingDevices.delete(k);
     let p = this.pendingDevices.get(person);
     if (!p) {
       if (this.pendingDevices.size >= 1000) this.pendingDevices.delete(this.pendingDevices.keys().next().value!);
-      p = { key: crypto.keyPair(), at: now };
+      p = { key: crypto.keyPair(), box: newBoxKeys(), at: now };
       this.pendingDevices.set(person, p);
     }
-    return p.key;
+    return p;
   }
 
   /**
@@ -290,9 +309,11 @@ export class Seats {
     const pending = e ? null : this.pendingDevices.get(person);
     if (!e && (!pending || Date.now() - pending.at > DEVICE_KEY_MS)) throw new Error('This was asked too long ago: start again');
     const key = e ? await this.key(e.id) : pending!.key;
-    const checked = checkVouched(given, key.publicKey.toString('hex'));
+    const box = (e ? await this.box(e.id) : pending!.box).publicKey.toString('hex');
+    const checked = checkVouched(given, key.publicKey.toString('hex'), box);
     if ('why' in checked) throw new Error(checked.why);
-    if (checked.vouched.held || checked.vouched.id !== person) throw new Error('Your identity’s word for this server cannot be read: start again');
+    // As a device, naming its box key (0702), never held.
+    if (checked.vouched.held || checked.vouched.box !== box || checked.vouched.id !== person) throw new Error('Your identity’s word for this server cannot be read: update Kuraa on the device that holds your identity, and start again');
     const seat = await this.approve(checked.vouched, key, forSeat(you));
     this.pendingDevices.delete(person);
     return seat;

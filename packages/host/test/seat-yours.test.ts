@@ -11,6 +11,7 @@ import createTestnet, { type Testnet } from 'hyperdht/testnet.js';
 import { createPerson, vouchFor, type Person } from '../src/peers/person.js';
 import { yoursAskMessage, yoursNonce, type YoursAsk } from '../src/peers/yoursAsk.js';
 import { forSeat, type YouKeeper } from '../src/youStore.js';
+import { newBoxKeys } from '../src/boxKey.js';
 import { startHub, type RunningHub, type SeatServer, type SeatServers } from './kuraa-host.js';
 
 const FAST = { flushMs: 100, idleCommitMs: 400, maxCommitMs: 3000, dropMs: 300, onlineMs: 300 };
@@ -73,6 +74,8 @@ async function computer(ada: Person, name: string) {
 async function seat(ada: Person, source: Parameters<typeof forSeat>[0], seatServer?: () => SeatServer | null) {
   const home = temp('kuraa-seat-yours-seat-');
   const signing = crypto.keyPair();
+  // Its box key, named in Ada's statement for it as a device (0702), as a server's seat's is.
+  const box = newBoxKeys();
   const start = async () => {
     const started = await startHub({
       defaultRoot: join(home, 'workspaces'), registry: join(home, 'workspaces.json'), owner: false, create: false,
@@ -80,7 +83,7 @@ async function seat(ada: Person, source: Parameters<typeof forSeat>[0], seatServ
       ...(seatServer ? { seatServer } : {}),
       seatListed: join(home, 'yours-listed.json'),
       peers: {
-        bootstrap: testnet.bootstrap as never, signing, person: null, vouched: vouchFor(ada, hex(signing), ada.name), lan: false, computer: 'seat:test',
+        bootstrap: testnet.bootstrap as never, signing, person: null, vouched: vouchFor(ada, hex(signing), ada.name, { box: hex(box) }), lan: false, computer: 'seat:test',
       } as never,
       log: log('seat'),
     });

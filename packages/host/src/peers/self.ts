@@ -7,6 +7,7 @@ import { stat } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
 import type { KeyPair } from '../keys.js';
 import type { Repository } from '../repository.js';
+import { boxKeys } from '../boxKey.js';
 import type { Identity } from './identity.js';
 import { adoptLog, movedWithout, newerLog } from './holder.js';
 import { RecoveryKeyUsed } from './keyRecords.js';
@@ -50,6 +51,16 @@ export class Self {
   /** Said again in the workspace at the next sync (welcomed: nothing could be said before it had the secret). */
   sayAgain(): void {
     this.saidFor = '';
+  }
+
+  /**
+   * This device's box key (0454), its public half: named in its statement as a device (0702). Kept beside its person's
+   * file: none where its person is given in memory with no file of its own (a test, the command line), whose box key
+   * would be another's (this computer's own person's).
+   */
+  private async box(): Promise<string | undefined> {
+    if (this.ctx.person() !== undefined && this.ctx.personFile() === undefined) return undefined;
+    return (await boxKeys(this.file())).publicKey.toString('hex');
   }
 
   /** This computer's person's key as last read (from its file, unless given). */
@@ -168,9 +179,9 @@ export class Self {
    */
   private async ownVouchFound(person: Person, key: KeyPair): Promise<Vouched | null> {
     if (!person.inStore || this.ctx.person() !== undefined) return null;
-    const v = await this.ctx.identity.vouchSaid(person.id, person.publicKey.toString('hex'), key.publicKey.toString('hex'), person.name);
+    const v = await this.ctx.identity.vouchSaid(person.id, person.publicKey.toString('hex'), key.publicKey.toString('hex'), person.name, await this.box());
     if (!v) return null;
-    const found: Vouched = { id: person.id, name: v.name, personKey: person.publicKey.toString('hex'), events: person.events, proof: v.proof };
+    const found: Vouched = { id: person.id, name: v.name, personKey: person.publicKey.toString('hex'), events: person.events, proof: v.proof, ...(v.box !== undefined ? { box: v.box } : {}) };
     return (await keepOwnVouch(found, this.file())) ? found : null;
   }
 
@@ -228,7 +239,7 @@ export class Self {
       const inHand = identityInHand(person);
       const given = inHand ? null : (await vouchedHere(this.file())) ?? (await this.ownVouchFound(person, key));
       if (given) await this.ctx.identity.vouchFrom(given, key);
-      else await this.ctx.identity.vouch(inHand ? { ...person, secretKey: inHand.secretKey } : person, key, { held: this.ctx.heldByServer() === true }).catch((e: unknown) => {
+      else await this.ctx.identity.vouch(inHand ? { ...person, secretKey: inHand.secretKey } : person, key, this.ctx.heldByServer() === true ? { held: true } : await this.box().then((box) => (box ? { box } : {}))).catch((e: unknown) => {
         if (e instanceof RecoveryKeyUsed) return this.ctx.log(`peers: ${e.message} (0702)`);
         if (!(e instanceof IdentityKeyNeeded)) throw e;
         this.ctx.log('peers: this device’s key is not yet vouched for by your identity, whose key is not kept here');

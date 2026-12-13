@@ -21,7 +21,7 @@ import crypto from 'hypercore-crypto';
 import type { Repository } from '../repository.js';
 import { serialQueue } from '../serial.js';
 import { policyEntry, readRecord, recordKey, signRecord, type MemberRecord, type RecordKind } from './records.js';
-import { WORKSPACE, type Policy } from './policy.js';
+import { DEVICE_RULES, WORKSPACE, type Policy } from './policy.js';
 import { admittedGrantMessage, boundGrantMessage, linkProofMessage, type JoinRole, type PolicyEntry, type PolicyOp } from './policyOps.js';
 import type { IdentityState, KeyEvent } from './kel.js';
 import type { Person, Vouched } from './person.js';
@@ -146,6 +146,7 @@ export class Identity {
       records: () => this.records(),
       policy: (list) => this.policy(list),
       who: (list) => this.who(list),
+      devicesStated: (signer, list) => this.devicesStated(signer, list),
       isHeld: (key) => this.isHeld(key),
       decide: (kind, subject, extra) => this.decide(kind, subject, extra),
     });
@@ -260,7 +261,7 @@ export class Identity {
   private devicesMemo: { key: string; value: DevicesInOut } | null = null;
 
   private devicesBy(records: MemberRecord[], policy: Policy, workspace: string, removedBefore: Set<string>): DevicesInOut {
-    return devicesFrom(this.who(records.filter((r) => r.workspace === workspace)), policy, removedBefore);
+    return devicesFrom(this.whoUnder(records.filter((r) => r.workspace === workspace), policy.rulesVersion), policy, removedBefore);
   }
 
   /**
@@ -327,7 +328,7 @@ export class Identity {
     if (mine.some((r) => r.kind === 'signs' && policy.isServer(r.subject))) return true;
     const ws = await this.workspace();
     const pin = await this.pin();
-    const w = this.who(await this.records());
+    const w = (await this.who(await this.records()));
     return mine.some((r) => {
       const op = r.op;
       if (r.kind !== 'policy' || op?.t !== 'join' || op.issuer === undefined) return false;
@@ -389,7 +390,7 @@ export class Identity {
     if (!(await this.workspace())) return false;
     const self = (await this.deviceKey()).publicKey.toString('hex');
     if (!(await this.mayComeBack()).has(self)) return false;
-    const w = this.who(await this.records());
+    const w = (await this.who(await this.records()));
     return w.formerly.get(w.signsWith.get(self) ?? '')?.key === person;
   }
 
@@ -429,21 +430,50 @@ export class Identity {
     return this.identities(await this.records()).get(id) ?? null;
   }
 
-  /** Who is who, from the records (who.ts, whoOf). */
-  private who(list: MemberRecord[]): Who {
+  /**
+   * Who is who, from the records (who.ts, whoOf), by the rules the workspace is judged by now (0702: from 17, devices
+   * only): the policy of its records, worked out once for them, not again for each list asked about.
+   */
+  private async who(list: MemberRecord[]): Promise<Who> {
+    return this.whoUnder(list, (await this.policy()).rulesVersion);
+  }
+
+  /** Who is who, from the records (who.ts, whoOf), by the rules `rules`. */
+  private whoUnder(list: MemberRecord[], rules: number): Who {
     // Worked out once for the same records (0072): asked for at every turn, and each identity's log is checked by its signatures.
-    const key = recordsKey(list);
+    const devices = rules >= DEVICE_RULES;
+    const key = `${devices ? 'devices:' : ''}${recordsKey(list)}`;
     if (this.whoMemo?.key === key) return this.whoMemo.value;
-    const value = whoOf(list, this.identities(list));
+    const value = whoOf(list, this.identities(list), devices);
     this.whoMemo = { key, value };
     return value;
+  }
+
+  /**
+   * Whether every device in the workspace whose key is a person's now has its person's statement for it as a device
+   * (0702: a vouch naming its box key), so that raising the rules to 17 takes no one's place: a key held by a server
+   * aside, which changes nothing now either; and `signer`, the key that would raise them, stated as its person's.
+   */
+  async devicesStated(signer: string, list?: MemberRecord[]): Promise<boolean> {
+    const records = list ?? (await this.records());
+    const policy = await this.policy(records);
+    const now = this.whoUnder(records, policy.rulesVersion);
+    const then = this.whoUnder(records, DEVICE_RULES);
+    if (!now.personOf.get(signer) || then.personOf.get(signer)?.key !== now.personOf.get(signer)!.key) return false;
+    for (const [device] of (await this.devices()).in) {
+      const key = now.signsWith.get(device);
+      const p = key && now.personOf.get(key);
+      if (!key || !p || now.held.has(key)) continue;
+      if (then.personOf.get(key)?.key !== p.key) return false;
+    }
+    return true;
   }
 
   private whoMemo: { key: string; value: Who } | null = null;
 
   /** Whether a signing key is held by a server (0174), as the records say: it changes nothing about the workspace. */
   async isHeld(key: string): Promise<boolean> {
-    return this.who(await this.records()).held.has(key);
+    return (await this.who(await this.records())).held.has(key);
   }
 
   /** Say, in this workspace, that this device's signing key is held by a server (0174: keyRecords.ts). */
@@ -453,7 +483,7 @@ export class Identity {
 
   /** The signing key a device's commits are signed with, as it says (with that key's signature); null if it has not said. */
   async signingKeyOf(device: string): Promise<string | null> {
-    return this.who(await this.records()).signsWith.get(device) ?? null;
+    return (await this.who(await this.records())).signsWith.get(device) ?? null;
   }
 
   /**
@@ -469,7 +499,7 @@ export class Identity {
 
   /** The devices whose latest word is that they sign with `key`, in the workspace or out of it (0433). */
   async devicesSigningWith(key: string): Promise<string[]> {
-    return [...this.who(await this.records()).signsWith].filter(([, k]) => k === key).map(([d]) => d);
+    return [...(await this.who(await this.records())).signsWith].filter(([, k]) => k === key).map(([d]) => d);
   }
 
   /**
@@ -479,7 +509,7 @@ export class Identity {
    */
   async keysOf(person: string): Promise<{ keys: { key: string; devices: { key: string; name: string }[]; held: boolean; said: { name: string; seat: string | null } | null }[]; cut: string[]; revoked: { key: string; by: string; names: string[] }[] }> {
     const list = await this.records();
-    const w = this.who(list);
+    const w = (await this.who(list));
     const keys = new Map<string, { key: string; devices: { key: string; name: string }[]; held: boolean; said: { name: string; seat: string | null } | null }>();
     // `said`: what the identity said the key is (0550), where it did.
     for (const [key, p] of w.personOf) if (p.key === person) keys.set(key, { key, devices: [], held: w.held.has(key), said: w.keyNames.get(key) ?? null });
@@ -493,13 +523,13 @@ export class Identity {
 
   /** The person a device (or a signing key) is, as their identity vouched for its signing key; null if none (or revoked). */
   async personOf(deviceOrKey: string): Promise<{ key: string; name: string } | null> {
-    const w = this.who(await this.records());
+    const w = (await this.who(await this.records()));
     return w.personOf.get(w.signsWith.get(deviceOrKey) ?? deviceOrKey) ?? null;
   }
 
   /** The people whose identities vouched for signing keys in this workspace: their keys, and the devices that sign with them. */
   async people(): Promise<{ key: string; name: string; keys: string[]; devices: string[] }[]> {
-    const w = this.who(await this.records());
+    const w = (await this.who(await this.records()));
     const out = new Map<string, { key: string; name: string; keys: string[]; devices: string[] }>();
     for (const [key, p] of w.personOf) {
       const e = out.get(p.key) ?? { key: p.key, name: p.name, keys: [], devices: [] };
@@ -536,7 +566,7 @@ export class Identity {
     const pin = await this.pin();
     const founders = records.find((r) => r.kind === 'policy' && r.subject === pin && r.op?.t === 'genesis')?.op;
     const owner = (await this.policy(records)).owner;
-    const w = this.who(records);
+    const w = (await this.who(records));
     const personOf = (device: string) => {
       const key = latestBy('signs', device, records)?.subject;
       return key ? (w.personOf.get(key)?.key ?? null) : null;
@@ -599,13 +629,13 @@ export class Identity {
   }
 
   /** Say, in this workspace, that a signing key is a person's (keyRecords.ts). */
-  vouch(person: Person, key: KeyPair, o: { held?: boolean } = {}): Promise<void> {
+  vouch(person: Person, key: KeyPair, o: { held?: boolean; box?: string } = {}): Promise<void> {
     return this.keyRecords.vouch(person, key, o);
   }
 
   /** A vouch for `key` by a person's identity's key `personKey`, as this workspace has it (0578: keyRecords.ts). */
-  vouchSaid(person: string, personKey: string, key: string, name: string): Promise<{ name: string; proof: string } | null> {
-    return this.keyRecords.vouchSaid(person, personKey, key, name);
+  vouchSaid(person: string, personKey: string, key: string, name: string, box?: string): Promise<{ name: string; proof: string; box?: string } | null> {
+    return this.keyRecords.vouchSaid(person, personKey, key, name, box);
   }
 
   /** Say, in this workspace, that a signing key is a person's whose identity is on another computer (0170: keyRecords.ts). */
@@ -627,7 +657,7 @@ export class Identity {
   async cutKeys(): Promise<Map<string, { person: string; heads: string[] }>> {
     const list = await this.records();
     const ids = this.identities(list);
-    const w = this.who(list);
+    const w = (await this.who(list));
     const now = w.personOf;
     const out = new Map<string, { person: string; heads: string[] }>();
     // Dropped here (0072): its cutoff the commits the dropper had.
@@ -646,7 +676,7 @@ export class Identity {
   /** Signing keys an identity vouched for here whose vouches no longer count (dropped when it was recovered): to revoke, with a cutoff. */
   async droppedKeys(person: string): Promise<string[]> {
     const list = await this.records();
-    const counting = this.who(list).personOf;
+    const counting = (await this.who(list)).personOf;
     const revoked = new Set(list.filter((r) => r.kind === 'revoke-key' && r.person === person).map((r) => r.subject));
     return [...new Set(list.filter((r) => r.kind === 'vouch' && r.person === person && !counting.has(r.subject) && !revoked.has(r.subject)).map((r) => r.subject))];
   }
@@ -671,7 +701,7 @@ export class Identity {
     if (!(await this.workspace()) || !(await this.pin())) return false;
     const self = (await this.deviceKey()).publicKey.toString('hex');
     if (!(await this.removed()).includes(self)) return false;
-    return this.who(await this.records()).personOf.get(key.publicKey.toString('hex'))?.key === person;
+    return (await this.who(await this.records())).personOf.get(key.publicKey.toString('hex'))?.key === person;
   }
 
   /**
@@ -810,7 +840,7 @@ export class Identity {
 
   /** The person a signing key is or was (a key revoked, for its past word), as the records say; null if no one's. */
   async personOfKey(key: string): Promise<string | null> {
-    const w = this.who(await this.records());
+    const w = (await this.who(await this.records()));
     return (w.personOf.get(key) ?? w.formerly.get(key))?.key ?? null;
   }
 
@@ -822,7 +852,7 @@ export class Identity {
   private async managers(list?: MemberRecord[]): Promise<{ managers: Set<string> | null; persons: Map<string, string>; adminDevices: Set<string>; assigners: Set<string> }> {
     const records = list ?? (await this.records());
     const policy = await this.policy(records);
-    const w = this.who(records);
+    const w = (await this.who(records));
     const self = (await this.deviceKey()).publicKey.toString('hex');
     const persons = new Map<string, string>();
     const managers = new Set<string>();
@@ -862,7 +892,7 @@ export class Identity {
    */
   async whoIs(deviceOrKey: string): Promise<string | null> {
     const records = await this.records();
-    const w = this.who(records);
+    const w = (await this.who(records));
     const key = w.signsWith.get(deviceOrKey) ?? deviceOrKey;
     const person = w.personOf.get(key)?.key;
     if (person) return person;
@@ -872,8 +902,8 @@ export class Identity {
   /** Whether a device is a server's (0099): it signs with a key the policy has as a server's. */
   async isServerDevice(device: string): Promise<boolean> {
     const records = await this.records();
-    const key = this.who(records).signsWith.get(device);
-    return !!key && !this.who(records).personOf.has(key) && (await this.policy(records)).isServer(key);
+    const key = (await this.who(records)).signsWith.get(device);
+    return !!key && !(await this.who(records)).personOf.has(key) && (await this.policy(records)).isServer(key);
   }
 
   /** Servers' keys, now or before (0099): those whose joins as a server counted. */
@@ -886,7 +916,7 @@ export class Identity {
   /** What servers, now or before, call themselves (0099): their devices' names, by the server's key. */
   async serverNames(): Promise<Map<string, string>> {
     const records = await this.records();
-    const w = this.who(records);
+    const w = (await this.who(records));
     const out = new Map<string, string>();
     for (const key of await this.everServers(records)) {
       const name = [...w.signsWith].filter(([, k]) => k === key).map(([d]) => w.names.get(d) ?? '').find(Boolean);
@@ -898,7 +928,7 @@ export class Identity {
   /** The servers in the workspace (0099): each one's key, and its devices here with their names. */
   async servers(): Promise<{ key: string; devices: { key: string; name: string }[] }[]> {
     const records = await this.records();
-    const w = this.who(records);
+    const w = (await this.who(records));
     const policy = await this.policy(records);
     return [...policy.servers].sort().map((key) => ({
       key,
@@ -980,7 +1010,7 @@ export class Identity {
   async confirmations(limit = 10): Promise<{ op: string; kind: 'person' | 'computer' | 'server' | 'server-out'; who: string; by: string | null; confirmedBy: string[] }[]> {
     const records = await this.records();
     const policy = await this.policy(records);
-    const w = this.who(records);
+    const w = (await this.who(records));
     const entries = new Map(records.filter((r) => r.kind === 'policy').map((r) => [r.subject, policyEntry(r)]));
     // A server, now or before (0099), by its key: its devices confirm, as people's do.
     const servers = await this.everServers(records);

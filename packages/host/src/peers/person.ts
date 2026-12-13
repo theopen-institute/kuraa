@@ -21,6 +21,7 @@ import { keyNameMessage, revokeKeyMessage, vouchMessage } from './records.js';
 import { incept, move, nextDigest, readEvent, resolve, rotate, type IdentityState, type KeyEvent } from './kel.js';
 import { edSigner } from './keyKinds.js';
 import { readVouched } from './approvals.js';
+import { boxKeys } from '../boxKey.js';
 import { forgetRevoked, keepRevoked, revokedFile, revokedKeys, revokeKey, type Revoked } from './revoked.js';
 import { adoptLog, keepMoveInPending, keepOnlyHere, keepVouched, movedAway, movedWithout, moveHere, moveInPending, moveOffer, newerLog, requestKey, stopMove, takeFromServer, takeMove, type MoveInPending, type ServerMoveOffer } from './holder.js';
 import { createOnly, keyFromSecret, keyJson, writePrivate, type KeyPair } from '../keys.js';
@@ -391,9 +392,11 @@ export async function unlocked(p: Person): Promise<Person> {
 async function vouchOwn(p: Person, file: string): Promise<void> {
   if (!p.secretKey || identityHome(file) !== 'store') return;
   const signing = (await signingKey(signingFile(file))).publicKey.toString('hex');
+  // As a device, naming its box key (0702); made again where an older one does not.
+  const box = (await boxKeys(file)).publicKey.toString('hex');
   const now = await vouchedHere(file);
-  if (now && now.id === p.id && now.personKey === p.publicKey.toString('hex') && now.name === p.name && !now.held) return;
-  await writePrivate(vouchedFile(file), JSON.stringify(vouchFor(p, signing)));
+  if (now && now.id === p.id && now.personKey === p.publicKey.toString('hex') && now.name === p.name && !now.held && now.box === box) return;
+  await writePrivate(vouchedFile(file), JSON.stringify(vouchFor(p, signing, p.name, { box })));
 }
 
 /**
@@ -909,17 +912,23 @@ export interface Vouched {
   personKey: string;
   /** The identity's log, as the computer that vouched knew it. */
   events: KeyEvent[];
-  /** The identity's signature over vouchMessage(key, id, name, held), hex. */
+  /** The identity's signature over vouchMessage(key, id, name, held, box), hex. */
   proof: string;
   /** The key is held by a server (0174: a seat): marked in what the identity signed, so it changes nothing about the workspace. */
   held?: true;
+  /** The device's box key (0454), named in what the identity signed (0702): its statement as a device, which alone counts from rules 17 on. */
+  box?: string;
 }
 
-/** Vouch, as this identity, for a signing key another computer holds (0170): what that computer keeps. */
-export function vouchFor(p: Person, key: string, name = p.name, o: { held?: boolean } = {}): Vouched {
-  if (!isHexKey(key)) throw new Error('Not a key');
-  const held = o.held === true;
-  return { id: p.id, name, personKey: p.publicKey.toString('hex'), events: p.events, proof: crypto.sign(vouchMessage(key, p.id, name, held), identityKeyOf(p).secretKey).toString('hex'), ...(held ? { held: true as const } : {}) };
+/**
+ * Vouch, as this identity, for a signing key another computer holds (0170): what that computer keeps. With `box`, the
+ * device's box key (0454), as a device's statement (0702): the only vouch that counts from rules 17 on.
+ */
+export function vouchFor(p: Person, key: string, name = p.name, o: { held?: boolean; box?: string } = {}): Vouched {
+  if (!isHexKey(key) || (o.box !== undefined && !isHexKey(o.box))) throw new Error('Not a key');
+  const held = o.held === true && o.box === undefined;
+  const proof = crypto.sign(vouchMessage(key, p.id, name, held, o.box), identityKeyOf(p).secretKey).toString('hex');
+  return { id: p.id, name, personKey: p.publicKey.toString('hex'), events: p.events, proof, ...(held ? { held: true as const } : {}), ...(o.box !== undefined ? { box: o.box } : {}) };
 }
 
 /**
@@ -1123,7 +1132,7 @@ export function personAt(file: string) {
     revokeKey: (key: string, o: { lost?: boolean } = {}) => revokeKey(key, file, o),
     vouchedHere: () => vouchedHere(file),
     requestKey: () => requestKey(file),
-    keepVouched: (v: unknown, asked: { key: KeyPair; pending: boolean; file?: string }) => keepVouched(v, asked, asked.file ?? file),
+    keepVouched: (v: unknown, asked: { key: KeyPair; pending: boolean; file?: string; box?: string }) => keepVouched(v, asked, asked.file ?? file),
     moveHere: () => moveHere(file),
     takeMove: (given: unknown, key: KeyPair, at = file) => takeMove(given, key, at),
     movedAway: (given: unknown, to: string) => movedAway(given, to, file),

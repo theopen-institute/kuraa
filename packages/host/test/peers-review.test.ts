@@ -179,7 +179,8 @@ async function workspace() {
   const ada = identity();
   const adaKey = crypto.keyPair();
   await id.signsWith(adaKey);
-  await id.vouch({ name: 'Ada', ...ada.key, id: ada.id, events: ada.events }, adaKey);
+  // As a device (0702: a box key named), so its owner raises the rules to the latest.
+  await id.vouch({ name: 'Ada', ...ada.key, id: ada.id, events: ada.events }, adaKey, { box: 'cd'.repeat(32) });
   await id.ensureGenesis(ada.id, adaKey, true);
   return { id, ws, ada, adaKey, dir };
 }

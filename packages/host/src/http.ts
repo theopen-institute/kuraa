@@ -32,7 +32,7 @@ import { toolRoutes } from './tool-routes.js';
 import { credentialRoutes } from './credential-routes.js';
 import { accountRoutes } from './account-routes.js';
 import { accountAct, callAccount, forgetAccount, handYouAgain, readAccount, tellDeviceGone } from './serverAccount.js';
-import { keepSealKey } from './sealing.js';
+import { boxKeys, keepSealKey } from './sealing.js';
 import { personRoute } from './person-parts.js';
 import { serveTyped } from './feature-routes.js';
 import { outsideLinkRoutes } from './outside-links.js';
@@ -766,7 +766,7 @@ const personRoutes: Route<PersonHere>[] = [
       // Once its person says it is theirs: the identity's key read for this, asking for their presence (0578).
       reply: (r) => keys.identityAct(`add ${r.name} to your devices`, async () => {
         const you = await youSource(host);
-        return JSON.stringify({ vouched: keys.vouchFor(await keys.unlocked(p), r.signing), ...(you ? { you } : {}) });
+        return JSON.stringify({ vouched: keys.vouchFor(await keys.unlocked(p), r.signing, p.name, { box: r.box }), ...(you ? { you } : {}) });
       }),
       finish: async (r) => {
         await personChanged(host);
@@ -1029,9 +1029,10 @@ const personRoutes: Route<PersonHere>[] = [
     // Where a server keeps your identity (0702): your name kept there, and this device's vouch signed anew under it.
     if (!keys.holdsIdentity(p) && (await readAccount(personFileOf(host)))) {
       const signing = await keys.signingKey();
-      const r = await accountAct(req.headers, personFileOf(host), { kind: 'name', name: p.name, key: signing.publicKey.toString('hex') });
+      const box = (await boxKeys(personFileOf(host))).publicKey.toString('hex');
+      const r = await accountAct(req.headers, personFileOf(host), { kind: 'name', name: p.name, key: signing.publicKey.toString('hex'), box });
       if (!r?.vouched) throw new HttpError(502, 'Your server did not sign your name');
-      await keysDo(async () => void (await keys.keepVouched(r.vouched, { key: signing, pending: false })));
+      await keysDo(async () => void (await keys.keepVouched(r.vouched, { key: signing, pending: false, box })));
       await personChanged(host);
       return send(res, 200, { person: await hostPerson(host) });
     }
@@ -1201,7 +1202,7 @@ const pairingRoutes: Route<PersonHere>[] = [
       await hostPerson(host);
       const keys = await personKeys(host);
       const asked = await keys.requestKey();
-      shown = keys.deviceRequest(asked.key.publicKey.toString('hex'), await host.person.deviceName());
+      shown = keys.deviceRequest(asked.key.publicKey.toString('hex'), await host.person.deviceName(), asked.box);
       answer = async (reply) => {
         const r = JSON.parse(reply) as { vouched?: unknown; you?: unknown };
         await keysDo(async () => void (await keys.keepVouched(r.vouched, asked)));

@@ -411,7 +411,19 @@ Each step a worktree and a merge of its own, the wiki's pages (*Working together
    first part): its present-key signer, `/hub/api/signing` and `you/box` removed, and with them a present key's vouch
    passed on and its entries (a policy change, a grant, a path's rules) signed by it; a seat signs your workspaces' ask
    with its own key, and a held key is still refused where it was, by the same check, until the new rules version
-   drops it. A seat changes your settings unsigned until it signs as a device (the second part).
+   drops it. A seat changes your settings unsigned until it signs as a device (the second part). *Devices counted
+   afresh* (d, second part): a device's statement is a vouch naming its **box key** (0454's X25519 key, made on the
+   device, already kept beside its signing key: the encryption key 0073 needs, so no other is made), which the identity
+   signs as `kuraa-device` and the device's key signs too; every vouch made since names one (its own on the holder;
+   by words, the request carries it; a server's seat, its `device-key` answer; an account's devices, as they sign in).
+   From rules 17 (`DEVICE_RULES`), each operation judged by the rules as judged up to it, a key is a person's only by
+   such a statement, and none is held: what keys counted before signed before the `rules` operation is judged as it
+   was, and nothing they sign after it changes the workspace (their cut). The owner's device raises a workspace to 17
+   only once it and every device in the workspace have their statements, so the raise takes no one's place; until then it stays at 16, and
+   a device stated by an older holder, or one left over, keeps it there until its holder states it (the fourth part)
+   or it is removed. Commits keep their judging (a key before the break is its person's past word, as a revoked
+   key's); revoking what its person does not confirm is the fourth part's. Protocol 20, nothing older synced with.
+   A box key replaced (its file damaged) leaves the statement naming the old one until its holder states it again.
 4. **No witnesses**: written up first, then removed.
 5. **Membership**: H5, H6, H7, M12–M15.
 6. **The low findings**, each as its place is touched; M7 and M16 with them.

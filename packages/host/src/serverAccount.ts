@@ -169,8 +169,8 @@ export function grantOf(given: unknown): { ask: string; code: string; secret: st
  */
 export type AccountAct =
   | { kind: 'revoke'; key: string; name: string | null; lost: boolean }
-  | { kind: 'vouch'; key: string; name: string }
-  | { kind: 'name'; name: string; key: string }
+  | { kind: 'vouch'; key: string; name: string; box?: string }
+  | { kind: 'name'; name: string; key: string; box?: string }
   | { kind: 'passkey-remove'; id: string; label: string }
   | { kind: 'email-passkeys'; on: boolean };
 

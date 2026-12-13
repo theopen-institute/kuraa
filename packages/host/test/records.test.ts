@@ -14,7 +14,7 @@ import { createPerson, exportPerson, importPerson, readPerson, readRecoveryLine,
 import { eventHash, identityId, incept, move, readEvent, rotate, type KeyEvent } from '../src/peers/kel.js';
 import { edSigner } from '../src/peers/keyKinds.js';
 import { keyFromSecret } from '../src/keys.js';
-import { KNOWN_RULES } from '../src/peers/policy.js';
+import { DEVICE_RULES } from '../src/peers/policy.js';
 import { makeOp } from '../src/peers/policyOps.js';
 import { commitSigned, commitSigner, sshPublicKey, writeAllowedSigners } from '../src/signing.js';
 import { Git } from '../src/git.js';
@@ -792,7 +792,8 @@ describe('a device and its records', () => {
     const before = identity();
     await id.makePolicy({ t: 'grant', group: 'workspace', who: before.id, role: 'member' }, oldSeat);
     expect(await id.adoptRules(myKey)).toBe(true);
-    expect((await id.policy()).rulesVersion).toBe(KNOWN_RULES);
+    // Up to 16 only: its devices were vouched for the old way, and 17 counts only statements as devices (0702).
+    expect((await id.policy()).rulesVersion).toBe(DEVICE_RULES - 1);
     // It marks itself (0174, as a seat does when it next runs): what it did before still counts, nothing after.
     await id.markHeld(oldSeat);
     expect(await id.isHeld(hex(oldSeat))).toBe(true);

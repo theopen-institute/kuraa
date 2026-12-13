@@ -13,6 +13,7 @@ import { isIdentityKey, logGoesOn, readVouched } from './approvals.js';
 import { writePrivate, type KeyPair } from '../keys.js';
 import { systemKeyStore } from '../credentials.js';
 import { SIGNING, writePair } from '../storedKeys.js';
+import { boxKeys } from '../boxKey.js';
 import { isHexKey } from './shapes.js';
 import { lineOf, readLine } from './lines.js';
 import {
@@ -27,17 +28,17 @@ import {
 // The device keeps the identity's public half (person.json: name, ID, log) and the vouch (vouched.json), which it
 // says in each workspace as a seat says its own (0170); it signs nothing as the identity.
 
-/** A device's request to be vouched for, as its words carry it: its signing key and what it is called. */
-export function deviceRequest(signing: string, name: string): string {
-  if (!isHexKey(signing)) throw new Error('Not a key');
-  return lineOf('kuraa-device', { signing, name: name.slice(0, 200) });
+/** A device's request to be vouched for, as its words carry it: its signing key, its box key (0702), what it is called. */
+export function deviceRequest(signing: string, name: string, box: string): string {
+  if (!isHexKey(signing) || !isHexKey(box)) throw new Error('Not a key');
+  return lineOf('kuraa-device', { signing, box, name: name.slice(0, 200) });
 }
 
 /** A device's request (deviceRequest), read; refused where it is not one. */
-export function readDeviceRequest(line: string): { signing: string; name: string } {
+export function readDeviceRequest(line: string): { signing: string; name: string; box: string } {
   const v = readLine(line, 'kuraa-device');
-  if (!v || !isHexKey(v.signing) || typeof v.name !== 'string') throw new Error('Not a device’s request');
-  return { signing: v.signing, name: v.name.slice(0, 200) };
+  if (!v || !isHexKey(v.signing) || !isHexKey(v.box) || typeof v.name !== 'string') throw new Error('Not a device’s request');
+  return { signing: v.signing, name: v.name.slice(0, 200), box: v.box };
 }
 
 /**
@@ -45,9 +46,10 @@ export function readDeviceRequest(line: string): { signing: string; name: string
  * for the request, taken up only once vouched for (keepVouched), so no key is vouched for by two identities (whose
  * would be no one's) and a request never answered changes nothing.
  */
-export async function requestKey(file = personFile()): Promise<{ key: KeyPair; pending: boolean; file: string }> {
-  if (await readPerson(file)) return { key: crypto.keyPair(), pending: true, file };
-  return { key: await signingKey(signingFile(file)), pending: false, file };
+export async function requestKey(file = personFile()): Promise<{ key: KeyPair; pending: boolean; file: string; box: string }> {
+  const box = (await boxKeys(file)).publicKey.toString('hex');
+  if (await readPerson(file)) return { key: crypto.keyPair(), pending: true, file, box };
+  return { key: await signingKey(signingFile(file)), pending: false, file, box };
 }
 
 /**
@@ -55,8 +57,8 @@ export async function requestKey(file = personFile()): Promise<{ key: KeyPair; p
  * checked, and the identity's public half. Another identity kept here is put aside (person.json.replaced-<time>), as
  * importing one did; this one held here is refused (it would let go of its key).
  */
-export async function keepVouched(v: unknown, asked: { key: KeyPair; pending: boolean; file?: string }, file = asked.file ?? personFile()): Promise<Person> {
-  const vouched = readVouched(v, asked.key.publicKey.toString('hex'));
+export async function keepVouched(v: unknown, asked: { key: KeyPair; pending: boolean; file?: string; box?: string }, file = asked.file ?? personFile()): Promise<Person> {
+  const vouched = readVouched(v, asked.key.publicKey.toString('hex'), asked.box);
   if (!vouched) throw new Error('That answer does not vouch for this device’s key');
   const now = await readPerson(file);
   if (now && holdsIdentity(now) && now.id === vouched.id) throw new Error('Your identity is held on this device already');
@@ -354,7 +356,8 @@ async function letGo(p: Person, events: KeyEvent[], file: string): Promise<Perso
   const inHand = identityInHand(p);
   if (inHand && state.current !== was && !(await vouchedHere(file))) {
     const signing = (await signingKey(signingFile(file))).publicKey.toString('hex');
-    await writePrivate(vouchedFile(file), JSON.stringify(vouchFor({ ...p, secretKey: inHand.secretKey }, signing)));
+    const box = (await boxKeys(file)).publicKey.toString('hex');
+    await writePrivate(vouchedFile(file), JSON.stringify(vouchFor({ ...p, secretKey: inHand.secretKey }, signing, p.name, { box })));
   }
   const same = state.current === was;
   const q: Person = { name: p.name, id: p.id, events: state.events, publicKey: Buffer.from(state.current, 'hex'), secretKey: same ? p.secretKey : null, ...(same && p.inStore ? { inStore: p.inStore } : {}) };

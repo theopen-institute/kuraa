@@ -2,7 +2,7 @@
 // (settingsKeys.ts), so the key reaches each computer of yours without the identity's key. Out of sealing.ts (0660).
 import sodium from 'sodium-universal';
 import { dirname, join } from 'node:path';
-import type { KeyPair } from './keys.js';
+import { keyJson, writePrivate, type KeyPair } from './keys.js';
 import { personFile } from './peers/person.js';
 import { storedPair, type StoredPair } from './storedKeys.js';
 
@@ -44,6 +44,17 @@ function makeBox(): KeyPair {
 /** This computer's box key, made the first time it is asked for; asked again meanwhile, the same one. */
 export function boxKeys(person = personFile()): Promise<BoxKeys> {
   return storedPair(boxFile(person), BOX, makeBox);
+}
+
+/** A box key made now, for a device not yet made (0702: a server's seat, its key named before it is made); kept by keepBoxKeys. */
+export const newBoxKeys = (): BoxKeys => makeBox();
+
+/**
+ * A box key made before (newBoxKeys) kept beside `person`: the seat it was made for, now made. In its file, as a
+ * server keeps a seat's signing key (no key store there).
+ */
+export function keepBoxKeys(person: string, pair: BoxKeys): Promise<void> {
+  return writePrivate(boxFile(person), keyJson(pair));
 }
 
 /** Sealed to a box key's public half (libsodium's sealed box): only its secret half opens it. Base64url. */

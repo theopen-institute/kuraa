@@ -652,8 +652,8 @@ export class YourServers {
     const you = (await this.o.youSource?.()) ?? null;
     return asYou(`make ${s.name} one of your devices`, async () => {
       const k = await this.ask(s, person, { t: 'device-key' });
-      if (k.t !== 'device-key' || !isHexKey(k.key)) throw new HttpError(502, `“${s.name}” gave an answer this app does not read: update it`);
-      const a = await this.ask(s, person, { t: 'device', vouched: vouchFor(person, k.key, person.name), ...(you ? { you } : {}) });
+      if (k.t !== 'device-key' || !isHexKey(k.key) || !isHexKey(k.box)) throw new HttpError(502, `“${s.name}” gave an answer this app does not read: update it`);
+      const a = await this.ask(s, person, { t: 'device', vouched: vouchFor(person, k.key, person.name, { box: k.box }), ...(you ? { you } : {}) });
       if (a.t !== 'device' || typeof a.link !== 'string' || !/^https?:\/\//.test(a.link)) throw new HttpError(502, `“${s.name}” gave an answer this app does not read: update it`);
       this.o.log(`your servers: ${s.name} made one of your devices`);
       return { link: a.link, expires: a.expires };

@@ -4,7 +4,7 @@
 import { vouchMessage } from './records.js';
 import { eventHash, readEvent, resolve, type IdentityState, type KeyEvent } from './kel.js';
 import { P256_KEY, ED25519_KEY, verifyHex } from './keyKinds.js';
-import { isSignature } from './shapes.js';
+import { isHexKey, isSignature } from './shapes.js';
 import type { Vouched } from './person.js';
 
 /** An identity's key, of either kind (0454). */
@@ -20,8 +20,8 @@ export function logGoesOn(given: readonly KeyEvent[], known: readonly KeyEvent[]
 }
 
 /** A vouch for `key`, checked: its log whole, signed by the identity's key now. Null if not one. */
-export function readVouched(v: unknown, key: string): Vouched | null {
-  const r = checkVouched(v, key);
+export function readVouched(v: unknown, key: string, box?: string): Vouched | null {
+  const r = checkVouched(v, key, box);
   return 'vouched' in r ? r.vouched : null;
 }
 
@@ -29,8 +29,11 @@ export function readVouched(v: unknown, key: string): Vouched | null {
  * A vouch for `key`, checked as readVouched does; if it is not one, which check it failed, in words for the person
  * whose approval it was (a server says it to them).
  */
-export function checkVouched(v: unknown, key: string): { vouched: Vouched } | { why: string } {
+export function checkVouched(v: unknown, key: string, box?: string): { vouched: Vouched } | { why: string } {
   const x = v as Partial<Vouched> | null;
+  // The device's box key, where its statement names one (0702): this device's own, where it says which it has.
+  if (x?.box !== undefined && (!isHexKey(x.box) || x.held)) return { why: 'The approval is not in a form this release reads: the app and this one may be too far apart (update the older)' };
+  if (box !== undefined && x?.box !== undefined && x.box !== box) return { why: 'The approval names another box key than this device’s: ask again' };
   if (!x || typeof x.id !== 'string' || typeof x.name !== 'string' || !x.name.trim() || typeof x.personKey !== 'string' || typeof x.proof !== 'string' || !Array.isArray(x.events)
     || !isIdentityKey(x.personKey) || !isSignature(x.proof)) {
     return { why: 'The approval is not in a form this release reads: the app and this one may be too far apart (update the older)' };
@@ -43,13 +46,13 @@ export function checkVouched(v: unknown, key: string): { vouched: Vouched } | { 
   if (state.id !== x.id) return { why: 'The approval names an identity its log is not' };
   if (state.current !== x.personKey) return { why: 'The approval was signed with a key your identity no longer uses: approve again from a computer that has it as it is now' };
   const held = x.held === true;
-  const signed = (h: boolean) => verifyHex(x.personKey!, vouchMessage(key, x.id!, x.name!, h), x.proof!);
+  const signed = (h: boolean) => verifyHex(x.personKey!, vouchMessage(key, x.id!, x.name!, h, x.box), x.proof!);
   if (!signed(held)) {
     // Signed, but as held (0174) where this release reads it as not, or the other way: two releases apart.
     if (signed(!held)) return { why: 'The approval is signed as for a key held by a server, which this release reads differently: the app and this one are releases apart (update the older)' };
     return { why: 'The approval is not signed for this seat’s key: start again in the browser, for a new code' };
   }
-  return { vouched: { id: x.id, name: x.name, personKey: x.personKey, events: events as KeyEvent[], proof: x.proof, ...(held ? { held: true as const } : {}) } };
+  return { vouched: { id: x.id, name: x.name, personKey: x.personKey, events: events as KeyEvent[], proof: x.proof, ...(held ? { held: true as const } : {}), ...(x.box !== undefined ? { box: x.box } : {}) } };
 }
 
 /** An identity's log as given whole (0174: made in a browser), each event checked, resolved; null if it is not one. */

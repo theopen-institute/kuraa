@@ -66,8 +66,10 @@ export interface AsDevice {
   personKey: string;
   /** The name the vouch was signed with. */
   name: string;
-  /** The identity's signature over vouchMessage(key, id, name). */
+  /** The identity's signature over vouchMessage(key, id, name, false, box). */
   vouch: string;
+  /** The device's box key, where the vouch names one (0702: its statement as a device). */
+  box?: string;
 }
 
 /** An identity, as a computer of its person holds it: enough to sign for a request (its secret half null where not here: 0454). */
@@ -294,7 +296,7 @@ type Answered =
   | { t: 'given'; given: ServerGivenShown[]; digest?: string }
   | { t: 'ungiven'; links: string[] }
   | { t: 'for-people'; forPeople: ServerForPeopleShown }
-  | { t: 'device-key'; key: string }
+  | { t: 'device-key'; key: string; box: string }
   | { t: 'device'; link: string; expires: number }
   | { t: 'done' };
 
@@ -321,7 +323,7 @@ export function identityProof(hash: Buffer, who: IdentitySigner): AsIdentity {
     name: who.name,
     events: who.events,
     proof: crypto.sign(deviceProofMessage(hash, who.name), d.secretKey).toString('hex'),
-    device: { key, personKey: d.vouched.personKey, name: d.vouched.name, vouch: d.vouched.proof },
+    device: { key, personKey: d.vouched.personKey, name: d.vouched.name, vouch: d.vouched.proof, ...(d.vouched.box !== undefined ? { box: d.vouched.box } : {}) },
   };
 }
 
@@ -341,9 +343,9 @@ export function checkIdentity(v: unknown, hash: Buffer | null): CheckedIdentity 
     // A device's word (0473 W1): its own key signed this connection, the identity vouched for that key, and the log
     // still keeps it.
     const d = x.device as Partial<AsDevice> | null;
-    if (!d || !isHexKey(d.key) || typeof d.personKey !== 'string' || typeof d.name !== 'string' || d.name.length > 200 || !isSignature(d.vouch)) return null;
+    if (!d || !isHexKey(d.key) || typeof d.personKey !== 'string' || typeof d.name !== 'string' || d.name.length > 200 || !isSignature(d.vouch) || (d.box !== undefined && !isHexKey(d.box))) return null;
     if (!verifyHex(d.key, deviceProofMessage(hash, x.name), x.proof)) return null;
-    if (!verifyHex(d.personKey, vouchMessage(d.key, state.id, d.name), d.vouch)) return null;
+    if (!verifyHex(d.personKey, vouchMessage(d.key, state.id, d.name, false, d.box), d.vouch)) return null;
     if (!vouchCounts(state, d.personKey, d.key)) return null;
     return { id: state.id, name: x.name.trim(), events: state.events, key: d.key, device: { personKey: d.personKey } };
   }

@@ -93,6 +93,13 @@ export class Hearing {
   readonly turnedAway = new WeakSet<PeerLink>();
   /** Hellos taken from each link not let in yet (MAX_HELLOS_WAITING). */
   private readonly hellosWaiting = new WeakMap<PeerLink, number>();
+  /**
+   * The proofs being weighed now, by device: a device connected twice at once (each end dialling the other) proves
+   * itself on each link, and its second proof, within a second of the first (mayWeigh), was turned away as not in
+   * while the first was still being weighed: a copy from this device (copyFromDevice) stopped at that bye for good.
+   * The second waits for the first's weighing, and is judged by what it found.
+   */
+  private readonly weighing = new Map<string, Promise<void>>();
 
   constructor(private readonly ctx: HearingContext) {}
 
@@ -214,9 +221,23 @@ export class Hearing {
     // A device this one does not know to be in, showing it is (0072): of its records, those about it, taken only if
     // they show it is in, and it is judged again. Nothing else a stranger sends is kept, or passed on.
     // Only from one that has shown it knows the workspace's secret (0136): weighing costs, and no other sends any.
-    if (!member && same && link.belongs && h.proof?.length && this.ctx.admission.mayWeigh(link.key)) {
-      const proven = await this.ctx.identity.proven(link.key, h.proof.slice(0, MAX_PROOF));
-      if (proven.length) await this.ctx.takeRecords(link, proven);
+    const under = !member && same && link.belongs && h.proof?.length ? this.weighing.get(link.key) : undefined;
+    if (under) {
+      await under.catch(() => undefined);
+      member = (await this.ctx.identity.members()).find((x) => x.key === link.key);
+    }
+    if (!member && !under && same && link.belongs && h.proof?.length && this.ctx.admission.mayWeigh(link.key)) {
+      const proof = h.proof.slice(0, MAX_PROOF);
+      const weighed = (async () => {
+        const proven = await this.ctx.identity.proven(link.key, proof);
+        if (proven.length) await this.ctx.takeRecords(link, proven);
+      })();
+      this.weighing.set(link.key, weighed);
+      try {
+        await weighed;
+      } finally {
+        if (this.weighing.get(link.key) === weighed) this.weighing.delete(link.key);
+      }
       member = (await this.ctx.identity.members()).find((x) => x.key === link.key);
     }
     // One that may come back (0433), whose proof showed no new key: still out, and told so with the records that say

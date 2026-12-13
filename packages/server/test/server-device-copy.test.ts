@@ -121,7 +121,7 @@ describe('a server device (0170)', () => {
     // Cy's server device: its key vouched for by her identity on her own computer, which never leaves it; copied from the
     // server's copy, on this computer. It is sent the plan, as her laptop is.
     const cySigning = crypto.keyPair();
-    const vouched = (await personKeys()).vouchFor(cy, cySigning.publicKey.toString('hex'));
+    const vouched = (await personKeys()).vouchFor(cy, cySigning.publicKey.toString('hex'), cy.name, { box: 'cd'.repeat(32) });
     const cyServerDevice = await serverDevice('cy', { vouched, signing: cySigning });
     expect(await s.hub.hub.workspacesOf(cy.id)).toMatchObject([{ id: w.id, name: w.name }]);
     const src = await s.hub.hub.source((await s.hub.hub.workspacesOf(cy.id))[0]!.workspace);
@@ -158,7 +158,7 @@ describe('a server device (0170)', () => {
     // Ada's server device, its device key kept (as serverDevices.ts keeps it): a device the server knows, once copied, so its hello
     // to it names the DHT node from the first (to a device it does not yet know, only later).
     const signing = crypto.keyPair();
-    const vouched = (await personKeys()).vouchFor(ada, signing.publicKey.toString('hex'));
+    const vouched = (await personKeys()).vouchFor(ada, signing.publicKey.toString('hex'), ada.name, { box: 'cd'.repeat(32) });
     const adaServerDevice = await serverDevice('ada', { vouched, signing }, { deviceKey: crypto.keyPair() });
     const src = await s.hub.hub.source((await s.hub.hub.workspacesOf(ada.id))[0]!.workspace);
     const first = await adaServerDevice.hub.copyFrom(src!);

@@ -115,7 +115,7 @@ test('a document left with the cursor in it, for a folder’s view: no error fro
   expect(errors).toEqual([]);
 });
 
-test('the sidebar put away (0168, 0565): by its keys or the button at its foot\'s right, gone; the core\'s button at the window\'s lower left brings it back, as do its keys and Search\'s; kept on reload', async ({ page }) => {
+test('the sidebar put away (0168, 0706): by its keys or the button first on its top line, gone; the row\'s button in that very place brings it back, as do its keys and Search\'s; kept on reload', async ({ page }) => {
   const MOD = process.platform === 'darwin' ? 'Meta' : 'Control';
   const id = Date.now().toString(36);
   const path = `hide-${id}.md`;
@@ -135,9 +135,9 @@ test('the sidebar put away (0168, 0565): by its keys or the button at its foot\'
   await expect(page.getByTestId('sidebar-strip')).toHaveCount(0);
 
   // In a browser, with no window's buttons, no row over the page while it has one tab (0564): the sidebar runs to the
-  // window's top, its own button at its foot's right (0565), none in its header; the page's Back and Forward in its top
-  // band, on the line of the workspace's name. Put away, the sidebar gone, the page wider; the button that shows it again
-  // at the window's lower left (0190).
+  // window's top, its own button first on its top line, before the workspace's name (0706; at its foot before, 0565); the
+  // page's Back and Forward in its top band, on that line. Put away, the sidebar gone, the page wider; the button that
+  // shows it again in the very same place, the short row's, Back and Forward clear of it.
   await expect(page.getByTestId('window-row')).toHaveCount(0);
   await expect(page.getByTestId('hide-navigation')).toHaveCount(0);
   await expect(hide).toHaveAccessibleName('Hide the sidebar');
@@ -148,19 +148,23 @@ test('the sidebar put away (0168, 0565): by its keys or the button at its foot\'
   await expect(back).toBeDisabled();
   const backAt = (await back.boundingBox())!;
   const nameAt = (await page.getByTestId('workspace-switcher').boundingBox())!;
-  expect(at.y + at.height).toBeGreaterThan(side.y + side.height - 44);
-  expect(at.x + at.width).toBeLessThanOrEqual(side.x + side.width);
-  expect(at.x + at.width).toBeGreaterThan(side.x + side.width - 40);
+  expect(at.x).toBeLessThan(side.x + 12);
+  expect(at.y).toBeLessThan(side.y + 44);
+  expect(nameAt.x).toBeGreaterThanOrEqual(at.x + at.width);
+  expect(Math.abs(at.y + at.height / 2 - (nameAt.y + nameAt.height / 2))).toBeLessThan(3);
   expect(Math.abs(nameAt.y + nameAt.height / 2 - (backAt.y + backAt.height / 2))).toBeLessThan(3);
+  await expect(nav.locator('.sidebar-header').getByTestId('sidebar-hide')).toHaveCount(1);
   await hide.click();
   await expect.poll(width).toBeLessThan(2);
   await expect(tree).toBeHidden();
   await expect(show).toBeVisible();
   await expect(show).toHaveAccessibleName('Show navigation');
   expect(await centreWidth()).toBeGreaterThan(before + 200);
+  await expect(show).toHaveAttribute('title', /^Show navigation \(/);
   const there = (await show.boundingBox())!;
-  expect(there.x).toBeLessThan(40);
-  expect(there.y + there.height).toBeGreaterThan(side.y + side.height - 44);
+  expect(Math.abs(there.x - at.x)).toBeLessThan(1);
+  expect(Math.abs(there.y - at.y)).toBeLessThan(1);
+  await expect.poll(async () => (await back.boundingBox())!.x).toBeGreaterThanOrEqual(there.x + there.width);
   await show.click();
   await expect.poll(width).toBeGreaterThan(200);
   await expect(tree).toBeVisible();
@@ -324,7 +328,7 @@ test('the sidebar\'s places (0429): the header names the place, its menu the wor
   await expect(page.getByTestId('sidebar-bar-title')).toHaveText('Files');
 });
 
-test('Settings at the foot of the sidebar\'s header menu (0429; at the sidebar\'s foot before, 0186), not in ＋\'s menu: opened at You (0304); the sidebar put away from its foot (0565), a gear beside the workspace\'s name (0590)', async ({ page }) => {
+test('Settings at the foot of the sidebar\'s header menu (0429; at the sidebar\'s foot before, 0186), not in ＋\'s menu: opened at You (0304); the sidebar put away from its top line (0706), a gear beside the workspace\'s name (0590)', async ({ page }) => {
   await page.goto(`/?token=${E2E.token}&name=Navigator&email=n%40example.org`);
   await page.evaluate(() => localStorage.removeItem('kuraa:navigation-hidden'));
   await page.reload();
@@ -460,7 +464,8 @@ test('at a phone\'s width (0294): the sidebar a drawer over the page, closed at 
   await page.keyboard.press('Escape');
   await expect(tree).toBeHidden();
 
-  // Its own button at its foot closes it too; none of this is kept as the sidebar put away on a computer.
+  // Its own button on its top line (0706; at its foot before) closes it too; none of this is kept as the sidebar put away
+  // on a computer.
   await show.click();
   await page.getByTestId('sidebar-hide').click();
   await expect(tree).toBeHidden();

@@ -6,7 +6,7 @@ changes: [0156, 0190, 0514, 0564]
 # 0565 · The workspace at the top, the sidebar's tools in its bar
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0568](0568-one-line-one-menu-one-button.md).
+> Changed by [0568](0568-one-line-one-menu-one-button.md) and [0706](0706-the-sidebars-button-beside-the-windows.md).
 <!-- /made -->
 
 Revises [0564](0564-the-row-only-with-tabs.md) and [0514](0514-the-windows-row.md); changes

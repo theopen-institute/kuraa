@@ -243,8 +243,6 @@ export type { Publications as PublicationsInfo } from '@kuraa-writer/page-kit';
 
 /** The workspace's write rules and groups (0066). */
 export interface RulesInfo {
-  /** This computer's key is held by a server (0174: signed in on one): it changes nothing about the workspace. */
-  held?: boolean;
   admin: boolean;
   rules: { path: string; by: string[] }[];
   groups: { name: string; entries: { who: string; role: 'admin' | 'member'; name: string | null }[] }[];
@@ -270,8 +268,6 @@ export interface PeopleInfo {
   foundedAgain?: { by: { id: string; name: string | null }; owner: { id: string; name: string | null } };
   /** Yours to decide (0702, H5): spaces to carry over to someone's new identity (0689), places to give back (0688). */
   proposed?: { spaces: number; places: number };
-  /** Signed in on a server (0174): its key changes nothing about the workspace; that is done in the Kuraa app. */
-  held?: boolean;
   /**
    * `formerly`: the name they went by before, for a while after they changed it (0292), never of you; `tag`: the start of their
    * identity ID, where someone else here goes by the same name; `continues` (0686): someone who lost their identity,

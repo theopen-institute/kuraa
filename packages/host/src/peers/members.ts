@@ -43,8 +43,6 @@ export interface PeopleInfo {
    * (0689), and places to give back to those who came to the workspace founded again (0688). Never done by themselves.
    */
   proposed?: { spaces: number; places: number };
-  /** This computer's key is held by a server (0174: a seat), under rules 14: it changes nothing about the workspace. */
-  held?: boolean;
   /**
    * Each person: `formerly`, the name they went by before, for a while after they changed it (0292: RECENTLY_RENAMED), never of you;
    * `tag`, the start of their identity ID, where someone else here goes by the same name, to tell them apart.
@@ -299,7 +297,6 @@ export class Members {
       const name = known.get(p.id)?.name;
       if (name?.trim()) alike.set(sameName(name), (alike.get(sameName(name)) ?? 0) + 1);
     }
-    const held = policy.rulesVersion >= 14 && (await id.isHeld((await this.node.signingKeyNow()).publicKey.toString('hex')));
     const changers = changersOf(policy);
     const continues = await continuing(this.continuityWork());
     const claims = await claimed(this.continuityWork());
@@ -310,7 +307,6 @@ export class Members {
       changers: changers.state,
       ...(changers.state === 'chosen' ? { changersGroup: changers.group } : {}),
       admin: policy.founded ? policy.isAdmin(me) : true,
-      ...(held ? { held } : {}),
       // The owner (0070), and whether this person makes and unmakes admins (the owner).
       owner: policy.owner,
       assignsAdmins: policy.founded ? policy.mayAssignAdmins(me) : true,

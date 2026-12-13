@@ -223,7 +223,7 @@ describe('the link a lost device joined by (0670)', () => {
     const ctx = {
       stateDir: mkdtempSync(join(tmpdir(), 'kuraa-inviting-')),
       workspace: async () => ({ id: WS, secret: '12'.repeat(32), forkedFrom: null }), pin: async () => 'pin', policy: async () => policy,
-      isHeld: async () => false, records: async () => records, deviceKey: async () => admin,
+      records: async () => records, deviceKey: async () => admin,
       who: () => ({ personOf: new Map([[hex(admin.publicKey), { key: 'q'.repeat(64) }]]) }),
       cutKeys: async () => new Map(o.cut ? [[lost, {}]] : []), makePolicy,
     } as unknown as InvitingContext;

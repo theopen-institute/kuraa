@@ -141,7 +141,6 @@ export const peopleStrings = {
     renameAsk: 'What should this device be called? Your other devices and everyone in your workspaces will see it.',
     rename: 'Rename this computer…',
     notAdmin: 'Only the workspace’s admins invite and remove people.',
-    heldHere: 'Signed in on a server: people, roles, permissions and invitations are changed in the Kuraa app.',
     thisComputer: 'this computer',
     others: 'Not known to be anyone’s',
     renameShort: 'Rename…',

@@ -60,7 +60,7 @@ function said(people: PeopleInfo | null, p: PermissionsInfo) {
     // Where fewer read it, that the owner reads it too (0110), as the dialog says.
     ownerReads: p.readers ? S.readers.readsEverything(!!people?.owner && people.owner === me) : null,
     // As the dialog lets you: who it is read by, where you may change it; who changes it, where you are an admin.
-    change: !!people?.founded && !people.held && (p.admin || (p.canWrite && !p.readersLocked)),
+    change: !!people?.founded && (p.admin || (p.canWrite && !p.readersLocked)),
   };
 }
 

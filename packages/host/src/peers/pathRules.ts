@@ -77,11 +77,6 @@ const listWords = (words: string[]) => (words.length < 2 ? words.join('') : `${w
 export interface RulesInfo {
   /** Whether this person may change them. */
   admin: boolean;
-  /**
-   * This computer's key is held by a server (0174: a seat), in a workspace judged by rules 14: nothing it signs
-   * changes the workspace (who is in, roles, who reads what, links, its owner), whatever this person may do elsewhere.
-   */
-  held?: boolean;
   rules: { path: string; by: string[] }[];
   /**
    * The owner's alone (0687): the files they hold but their file list leaves out, as their audience does not hold
@@ -589,11 +584,8 @@ export class PathRules {
     const known = await this.knownPaths();
     const byHash = new Map(['', ...known.files, ...known.folders].map((p) => [hashedPath(policy.workspace, p), p]));
     const shown = (key: string) => (key.startsWith('h:') ? byHash.get(key) ?? null : key);
-    const keyHeld = policy.rulesVersion >= 14 && (await id.isHeld((await this.node.signingKeyNow()).publicKey.toString('hex')));
-    const held = keyHeld;
     return {
       admin: policy.founded ? policy.isAdmin(me) : false,
-      ...(held ? { held } : {}),
       rules: [...policy.rules].map(([key, by]) => ({ path: shown(key) ?? key, by })).filter((r) => !r.path.startsWith('h:')).sort((a, b) => (a.path < b.path ? -1 : 1)),
       permissions: [...policy.perms].map(([key, p]) => ({ path: shown(key), private: key.startsWith('h:'), write: p.write ?? null, read: p.read ?? null }))
         .sort((a, b) => ((a.path ?? '\uffff') < (b.path ?? '\uffff') ? -1 : 1)),

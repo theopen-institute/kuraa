@@ -131,8 +131,7 @@ export function serverHealth(ds: Device[]): NonNullable<Device['health']> | null
 }
 
 /** Whether you may invite here: an admin, or anyone where there is no policy yet. */
-// Signed in on a server (0174), an admin changes nothing about the workspace there: done in the Kuraa app.
-export const isAdmin = (i: Info) => (i.people?.admin ?? true) && !i.people?.held;
+export const isAdmin = (i: Info) => i.people?.admin ?? true;
 /** Whether you may change this person's role, or take them out: admins are the owner's to make and unmake (0070); the owner is no one's. */
 export const mayManagePerson = (i: Info, p: Someone) => isAdmin(i) && i.canInvite && !i.removed && !p.you && p.role !== 'owner' && (p.role === 'member' || !!i.people?.assignsAdmins);
 /** Whether you add and remove servers: the owner (0099), on a device still in. */

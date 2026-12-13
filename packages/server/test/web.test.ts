@@ -89,7 +89,8 @@ async function desktop(name: string, invitation?: string): Promise<{ h: RunningH
     await h.host.peersForInvites();
     return { h, person, file };
   } finally {
-    process.env.KURAA_PERSON = was;
+    if (was === undefined) delete process.env.KURAA_PERSON;
+    else process.env.KURAA_PERSON = was;
   }
 }
 

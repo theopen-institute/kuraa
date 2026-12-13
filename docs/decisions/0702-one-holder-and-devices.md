@@ -488,7 +488,18 @@ Each step a worktree and a merge of its own, the wiki's pages (*Working together
    a recovery after either twin of a move seen; a key a server holds no longer raising `rules`; an old folder
    permission's files put in a space of this person's own, never another's; a command a link names always asked,
    whatever *Don't ask again* says; the recovery key removed only once its person says it is them; links handed to a
-   server for a workspace at most `HANDED_A_DAY_MOST` a day, its rounds three seconds apart.
+   server for a workspace at most `HANDED_A_DAY_MOST` a day, its rounds three seconds apart. *Low, on a server*: the
+   wake relay takes no more phones than it may, dropping none for one more (a full relay refuses, 503), and writes its
+   file at most once a second; the workspaces it gives changed one at a time, so no link is handed to two people nor
+   put back once handed, and a link the workspace refused (used, revoked: `LinkRefused`, which the app says as it
+   next asks) dropped and another handed, at most `REPLACED_MOST` (3) times for a person; workspaces handed over at
+   once each counted against the others' limits (0699) until its join ends; a passkey of another seat's refused before
+   a browser is vouched for or approved; nothing said of which identities it keeps before a passkey is used (the
+   ask's page names no one and lists no passkeys, and `/remove` answers alike); the counts a limit rests on (wrong
+   passcodes, mail sent, tries a minute) never let go of for another's, stale ones dropped and, full still, refused;
+   passcodes mailed at most ten an hour from one address and a thousand from all. Already met: a move here of an
+   identity kept under another address (refused since M9); the sign-in code in a URL (no code since 3c); seats made
+   by a link (one seat a person, by their account).
 
 ## Not decided
 
@@ -516,7 +527,10 @@ operations however many signed them: many identities made to flood it at once st
 can (H6). A computer removed while offline, stolen say, that has not heard of its removal, still lets in whoever
 opens a link it made and meets no other device, and takes what they write (H7): its links refused everywhere else, it
 is theirs alone until they meet another device of the workspace, which tells them it is out. Someone an admin let back in by a link for them alone has
-their removal's cutoff erased, as before (M13): the admin chose so.
+their removal's cutoff erased, as before (M13): the admin chose so. Anyone can spend an address's ten wrong passcodes for the day (0694), locking its passcodes,
+not its passkeys: the cost of a guess limit by address. Codes and questions waiting (ten minutes each) can still be
+pushed out by a flood from many addresses, to be asked for again; and a flood of passcodes asked for from many
+addresses holds every passcode back for the hour.
 
 ### Trust in content stays with the owner
 

@@ -161,7 +161,7 @@ describe('accounts in the app', { timeout: 60_000 }, () => {
     const { act } = await json<{ needIdentity: true; act: { kind: string; key: string } }>(needed);
     expect(act).toMatchObject({ kind: 'revoke', key: phoneKey, lost: false });
     const revoke = await asked(laptop, 'act', async (id) => {
-      expect(await browser.post('/ask/show', { ask: id })).toMatchObject({ for: 'act', name: 'Ada', act });
+      expect(await browser.post('/ask/show', { ask: id })).toMatchObject({ for: 'act', act });
       return browser.used<{ code: string }>({ app: id });
     }, undefined, act);
     expect((await call(laptop, '/api/person/revoke', { key: phoneKey }, header(revoke))).status).toBe(200);
@@ -253,10 +253,11 @@ describe('accounts in the app', { timeout: 60_000 }, () => {
       return browser.made<{ code: string }>(signIn.proof, null, { app: id });
     }, s.server) });
     expect(await identityOf(laptop)).toMatchObject({ id: kept.person, name: 'Dee' });
-    // An act for that identity, where its account has no passkey: the page is told to use the address.
+    // An act for that identity, where its account has no passkey: the passkey the browser has is refused as no account's
+    // (its person uses their address); never said before one is used (0702, low).
     delete kept.passkeys;
     const r = await call(laptop, '/api/person/account/ask', { for: 'act', hash: 'ab'.repeat(32), act: { kind: 'name', name: 'Dee', key: 'ab'.repeat(32) } });
-    await expect(browser.used({ app: (await json<{ id: string }>(r)).id })).rejects.toMatchObject({ status: 409, answer: { noPasskey: true } });
+    await expect(browser.used({ app: (await json<{ id: string }>(r)).id })).rejects.toMatchObject({ status: 403 });
   });
 
   it('refuses to delete an account on a log that leaves the identity on its key', async () => {
@@ -267,8 +268,9 @@ describe('accounts in the app', { timeout: 60_000 }, () => {
     // The account's own log, as the server keeps it: the identity still on the key kept here.
     const kept = (await (s.accounts as unknown as { load(): Promise<Record<string, { person: string; events: unknown[] }>> }).load())['bo@example.org']!;
     const removing = (events: unknown) => fetch(`${s.server}/auth/api/account/remove`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: 'bo@example.org', person: kept.person, events }) });
-    expect((await removing(kept.events)).status).toBe(400);
-    expect((await removing([])).status).toBe(400);
+    // Answered as where no account is kept (0702, low): which identities are kept here is not said.
+    expect(await (await removing(kept.events)).json()).toEqual({ removed: false });
+    expect(await (await removing([])).json()).toEqual({ removed: false });
     expect(await s.accounts.list()).toHaveLength(1);
   });
 });

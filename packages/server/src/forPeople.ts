@@ -35,6 +35,10 @@ const nothing = (): Kept => ({ components: {}, limits: { workspaces: null, bytes
 
 export class ForPeople {
   private kept: Promise<Kept> | null = null;
+  /** The workspaces each person is handing over now, not yet joined: counted against their limits (0702, low). */
+  private readonly handing = new Map<string, Set<string>>();
+  /** The last hand-over checked: each checked once those before it are counted. */
+  private turn: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly o: { file: string; now?: () => number; log?: (m: string) => void; /** Changed: its people's apps told. */ changed?: () => void }) {}
 
@@ -109,9 +113,35 @@ export class ForPeople {
     if (k.limits.workspaces === null && k.limits.bytes === null) return null;
     const theirs = Object.entries(k.keptFor).filter(([, p]) => p === person).map(([w]) => w);
     const now = await held(theirs);
-    if (k.limits.workspaces !== null && now.count >= k.limits.workspaces) return `this server keeps at most ${k.limits.workspaces} workspace${k.limits.workspaces === 1 ? '' : 's'} for each person`;
+    // Those being handed over now count too, so several handed at once do not all pass.
+    const handing = this.handing.get(person)?.size ?? 0;
+    if (k.limits.workspaces !== null && now.count + handing >= k.limits.workspaces) return `this server keeps at most ${k.limits.workspaces} workspace${k.limits.workspaces === 1 ? '' : 's'} for each person`;
     if (k.limits.bytes !== null && now.bytes >= k.limits.bytes) return 'the workspaces this server keeps for you take all the room it gives each person';
     return null;
+  }
+
+  /**
+   * A workspace a person hands over (0697), checked against their limits (refusal) and, within them, remembered as theirs
+   * and counted as being handed until `done` (its join ended, either way): checked one at a time, so that hand-overs at
+   * once are counted each against the others (0702, low). Why not, where it is refused.
+   */
+  hand(person: string, workspace: string | null, held: (workspaces: string[]) => Promise<{ count: number; bytes: number }>): Promise<{ refused: string } | { done(): void }> {
+    const p = this.turn.then(async (): Promise<{ refused: string } | { done(): void }> => {
+      const why = await this.refusal(person, held);
+      if (why) return { refused: why };
+      if (!workspace) return { done: () => undefined };
+      await this.keptFor(workspace, person);
+      const mine = this.handing.get(person) ?? new Set<string>();
+      this.handing.set(person, mine.add(workspace));
+      return {
+        done: () => {
+          mine.delete(workspace);
+          if (!mine.size && this.handing.get(person) === mine) this.handing.delete(person);
+        },
+      };
+    });
+    this.turn = p.catch(() => undefined);
+    return p;
   }
 
   /** A workspace kept for a person (0697), remembered as theirs for the limits. */

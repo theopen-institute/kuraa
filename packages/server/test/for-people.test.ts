@@ -82,6 +82,22 @@ describe('what a server sets for its people (0699)', () => {
     expect(await f.refusal('p2', held({ w1: 1000, w9: 10 }))).toBeNull();
   });
 
+  it('counts those being handed over at once, each against the others, until their joins end (0702, low)', async () => {
+    const f = new ForPeople({ file: join(tmp('server'), 'for-people.json') });
+    await f.set({ components: {}, limits: { workspaces: 2, bytes: null } }, ADA);
+    // Nothing held yet: of five handed at once, two pass.
+    const none = async () => ({ count: 0, bytes: 0 });
+    const five = await Promise.all(['w1', 'w2', 'w3', 'w4', 'w5'].map((w) => f.hand('p1', w, none)));
+    const passed = five.filter((h): h is { done(): void } => 'done' in h);
+    expect(passed).toHaveLength(2);
+    expect(five.filter((h) => 'refused' in h)).toHaveLength(3);
+    // Another's are theirs to count.
+    expect(await f.hand('p2', 'w9', none)).toHaveProperty('done');
+    // One whose join failed: no longer counted, so another passes.
+    passed[0]!.done();
+    expect(await f.hand('p1', 'w6', none)).toHaveProperty('done');
+  });
+
   it('as a person with an account hands it a workspace they own: within the limits, kept for them; past them, refused', async () => {
     const keys = await personKeys();
     const ada = await keys.createPerson('Ada', join(tmp('ada-id'), 'person.json'));

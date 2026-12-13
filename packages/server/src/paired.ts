@@ -288,14 +288,17 @@ export class Paired {
     if (typeof as === 'object') return { t: 'refused', message: as.refused };
     // Kept for a person with an account (0697): within what it keeps for each (0699), and remembered as theirs.
     const forPeople = as === 'account' ? this.o.forPeople?.() : null;
+    let handed = () => undefined as void;
     if (forPeople) {
-      const why = await forPeople.refusal(me.id, this.o.heldOf ?? (async () => ({ count: 0, bytes: 0 })));
-      if (why) return { t: 'refused', message: why };
+      // Counted as being handed until its join ends, so several at once do not all pass the limits (0702, low).
       const ws = await readInviteLink(r.link.trim()).then((l) => l.workspace.id, () => null);
-      if (ws) await forPeople.keptFor(ws, me.id);
+      const hand = await forPeople.hand(me.id, ws, this.o.heldOf ?? (async () => ({ count: 0, bytes: 0 })));
+      if ('refused' in hand) return { t: 'refused', message: hand.refused };
+      handed = hand.done;
     }
     this.o.log?.(`people: a workspace handed over by ${me.name}, ${as === 'account' ? 'whose identity it keeps' : `its ${as}`}${r.by ? `, from ${r.by}` : ''}`);
     const joining = this.o.join(r.link.trim());
+    void joining.then(handed, handed);
     const quick = await Promise.race([
       joining.then(() => null, (e: Error) => e),
       new Promise<'slow'>((resolve) => setTimeout(() => resolve('slow'), QUICK_MS).unref?.()),

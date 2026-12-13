@@ -23,6 +23,7 @@ import { createOnly, keyJson, type KeyPair } from '../keys.js';
 import { gate } from './gate.js';
 import { Identity } from './identity.js';
 import { syncGitOf } from '../syncGit.js';
+import { LinkRefused } from '../errors.js';
 import type { Login } from '../repository.js';
 
 export interface JoinOptions {
@@ -201,7 +202,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
         if (done) return;
         done = true;
         clearTimeout(timer);
-        reject(new Error(`Could not join: ${why}`));
+        reject(new LinkRefused(`Could not join: ${why}`));
       }, 8000);
     };
     // Out even with its join (0099): said at once, as why.
@@ -210,7 +211,7 @@ export async function joinWorkspace(o: JoinOptions): Promise<Joined> {
       done = true;
       clearTimeout(timer);
       clearTimeout(refusal);
-      reject(new Error(`Could not join: ${why}`));
+      reject(new LinkRefused(`Could not join: ${why}`));
     };
     node.events.welcome = (from, m, fromServer) => {
       if (welcomedBy.has(from.key) || !from.remote) return;

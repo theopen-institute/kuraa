@@ -54,6 +54,18 @@ describe('the wake relay', () => {
     expect(sent).toHaveLength(3);
   });
 
+  it('takes no more phones than it may, and drops none for one more (0702, low)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kuraa-push-'));
+    dirs.push(dir);
+    const r = new PushRelay({ file: join(dir, 'push-relay.json'), send: async () => 'sent', most: 2 });
+    const [a, b] = [(await r.register('a1'.repeat(32), false, false))!, (await r.register('b2'.repeat(32), false, false))!];
+    expect(await r.register('c3'.repeat(32), false, false)).toBe('full');
+    expect(await r.wake(a)).toBe('now');
+    expect(await r.wake(b)).toBe('now');
+    // One registered already is given its token still.
+    expect(await r.register('a1'.repeat(32), false, false)).toBe(a);
+  });
+
   it('forgets a phone Apple says is gone, and one forgotten by its token', async () => {
     const { r, o } = relay('gone');
     const token = (await r.register(DEVICE, false, false))!;

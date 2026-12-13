@@ -77,6 +77,7 @@
       "account.removedHere": "This device was removed from your workspaces on another of your devices. Sign in again to use them here.",
       "account.removing": "Removing…",
       "account.renew": "Your identity was made before this version of Kuraa. Renew it once with your recovery key: your devices stay signed in, you get a new recovery key to save, and any old copy of your identity’s key stops working.",
+      "account.renewNoKey": "I don’t have it",
       "account.renewStart": "Renew…",
       "account.replace": "Replace it",
       "account.saveRecovery": "Save it…",

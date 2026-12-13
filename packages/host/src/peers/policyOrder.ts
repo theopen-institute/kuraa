@@ -1,11 +1,12 @@
 // The policy in the workspace's base (0504, step 3): which records go into it, who writes and who settles as its
 // order says, and the order a workspace from before moves into it in. Pure: the same order gives every device the same
 // answer, as Autobase's `apply` needs (policyBase.ts).
-import { identitiesOf, policyInOrder, whoOf, devicesFrom } from './who.js';
-import { DEVICE_RULES, type Policy } from './policy.js';
+import { identitiesOf, personOfKey, policyInOrder, whoOf, devicesFrom } from './who.js';
+import type { Policy } from './policy.js';
 import { linearOrder } from './judging.js';
 import { latestEach } from './recordIndex.js';
 import { policyEntry, readRecord, rekeyOf, type MemberRecord, type RecordKind } from './records.js';
+import type { PolicyEntry } from './policyOps.js';
 import { oddIndexers, type BaseMembers, type OrderItem } from './policyBase.js';
 import { whyNotFollow } from './start.js';
 
@@ -13,7 +14,7 @@ import { whyNotFollow } from './start.js';
  * The records the base holds: the policy's operations, and who is who as it reads them (a device's log in `signs`); and
  * the marks that a secret was made (`rekey`, 0517), whose order says which secret counts. Never a secret itself.
  */
-export const BASE_KINDS = new Set<RecordKind>(['policy', 'key-event', 'vouch', 'revoke-key', 'held', 'witness', 'signs', 'rekey']);
+export const BASE_KINDS = new Set<RecordKind>(['policy', 'key-event', 'vouch', 'revoke-key', 'signs', 'rekey']);
 
 /** Each entry read once (its signatures checked), however often the order is read again. */
 const readOnce = new WeakMap<object, MemberRecord | null>();
@@ -34,17 +35,28 @@ export function recordsIn(order: readonly OrderItem[], workspace: string): Membe
 
 /**
  * What an order begins its policy with: the first genesis in it, or the fresh start from it that every device pins
- * (0712: Identity.followStart), the owner's of the least ID that lifts no drop, as the genesis's policy judges it.
+ * (0712: Identity.followStart), of the least ID of those its records say are the owner's (start.ts, whyNotFollow).
  */
 export function pinIn(records: MemberRecord[], workspace: string): string | null {
   const genesis = records.find((r) => r.kind === 'policy' && r.op?.t === 'genesis')?.subject ?? null;
   const starts = records.filter((r) => r.kind === 'policy' && r.workspace === workspace && r.op?.t === 'start' && r.op.from === genesis).sort((a, b) => (a.subject < b.subject ? -1 : 1));
   if (!genesis || !starts.length) return genesis;
-  const policy = policyInOrder(records, workspace, genesis);
-  const w = whoOf(records, identitiesOf(records), policy.rulesVersion >= DEVICE_RULES);
   const entries = records.filter((r) => r.kind === 'policy' && r.workspace === workspace).map(policyEntry);
-  const start = starts.find((r) => whyNotFollow(policy, entries, policyEntry(r), w.personOf.get(r.signer!)?.key ?? null, genesis) === null);
+  const start = starts.find((r) => followable(records, entries, policyEntry(r), genesis));
   return start?.subject ?? genesis;
+}
+
+/**
+ * Whether a fresh start from `pin` is one to follow, as `records` say (start.ts, whyNotFollow): its signer by the
+ * statements on record, a drop's by every vouch (whose word it was, a statement or not: a drop only shuts out).
+ */
+export function followable(records: MemberRecord[], entries: PolicyEntry[], e: PolicyEntry, pin: string, why?: (reason: string) => void): boolean {
+  const ids = identitiesOf(records);
+  const stated = whoOf(records, ids);
+  const vouched = whoOf(records, ids, false);
+  const reason = whyNotFollow(entries, e, stated.personOf.get(e.signer)?.key ?? null, pin, (x) => personOfKey(vouched, x.signer));
+  if (reason) why?.(reason);
+  return reason === null;
 }
 
 /** The policy as the records in one order make it (who.ts, policyInOrder), from what it begins with (pinIn). */
@@ -57,8 +69,8 @@ export const policyOf = (records: MemberRecord[], workspace: string): Policy => 
  */
 export function membersOf(records: MemberRecord[], workspace: string): BaseMembers {
   const policy = policyOf(records, workspace);
-  const w = whoOf(records, identitiesOf(records), policy.rulesVersion >= DEVICE_RULES);
-  const inside = devicesFrom(w, policy, new Set()).in;
+  const w = whoOf(records, identitiesOf(records));
+  const inside = devicesFrom(w, policy).in;
   const logs = new Map<string, string>();
   for (const [device, r] of latestEach('signs', records)) if (r.writer) logs.set(device, r.writer);
   // The order they came in: where each device first said which key it signs with.
@@ -81,8 +93,8 @@ export function membersOf(records: MemberRecord[], workspace: string): BaseMembe
 /**
  * The order a workspace from before moves into its base in (0504), and every device places what its base's order lacks
  * in, or all its records where it has no base's order (0616): who is who first, then the operations parents first, then
- * by ID (linearOrder), each revocation and each mark of a held key after the last operation its maker had seen (where
- * it cut them off before: what counted counts); one that said none, last (it cut nothing). Each record once.
+ * by ID (linearOrder), each revocation after the last operation its maker had seen (where it cut them off before: what
+ * counted counts); one that said none, last (it cut nothing). Each record once.
  */
 export function movingOrder(records: MemberRecord[], workspace: string): MemberRecord[] {
   const mine = records.filter((r) => r.workspace === workspace && BASE_KINDS.has(r.kind));
@@ -99,7 +111,7 @@ export function movingOrder(records: MemberRecord[], workspace: string): MemberR
     }
   }
   const place = new Map(linear.map((r, i) => [r.subject, i]));
-  const cuts = mine.filter((r) => r.kind === 'revoke-key' || r.kind === 'held');
+  const cuts = mine.filter((r) => r.kind === 'revoke-key');
   const after = new Map<number, MemberRecord[]>();
   const last: MemberRecord[] = [];
   for (const r of cuts) {
@@ -110,7 +122,7 @@ export function movingOrder(records: MemberRecord[], workspace: string): MemberR
     const at = Math.max(-1, ...r.policyHeads.map((h) => place.get(h) ?? -1));
     after.set(at, [...(after.get(at) ?? []), r]);
   }
-  const out = [...mine.filter((r) => r.kind !== 'policy' && r.kind !== 'revoke-key' && r.kind !== 'held'), ...(after.get(-1) ?? [])];
+  const out = [...mine.filter((r) => r.kind !== 'policy' && r.kind !== 'revoke-key'), ...(after.get(-1) ?? [])];
   linear.forEach((r, i) => out.push(r, ...(after.get(i) ?? [])));
   return [...out, ...last];
 }

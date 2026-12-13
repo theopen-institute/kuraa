@@ -9,7 +9,7 @@ import { clashWords, type ClashInfo } from './clashes.js';
 import { changersOf } from './changers.js';
 import { isoTime } from '../repository.js';
 import type { PeerNode } from './node.js';
-import { PUBLISHING_RULES, WORKSPACE, hashedPath, pathsAbove, type Perm, type Policy, type Role } from './policy.js';
+import { WORKSPACE, hashedPath, pathsAbove, type Perm, type Policy, type Role } from './policy.js';
 import { isRulePath, isWriter, type PolicyOp } from './policyOps.js';
 import { HttpError, NotAllowed } from '../errors.js';
 import { runsCode } from '@kuraa-writer/kernel/semantics';
@@ -371,7 +371,6 @@ export class PathRules {
   private mayPublishHere(policy: Policy, me: string | null, path: string, space: string | null, servers: string[]): { may: boolean; why: string | null } {
     const no = (why: string) => ({ may: false, why });
     if (!policy.founded || !me) return no('Pages are published from a workspace shared through a server.');
-    if (policy.rulesVersion < PUBLISHING_RULES) return no('Publishing waits for the workspace’s owner to open it in a newer Kuraa.');
     if (!policy.mayPublish(me, space)) return no(space ? 'Only whoever chose who reads this file, or the workspace’s owner, publishes it.' : 'Only the workspace’s admins publish its files: they say who reads them.');
     // What the server renders with no environment (0107): as this host's renderers say, or, where it loads none
     // (running nothing), by its type, as a server's say for a document that is Pandoc's Markdown (0428 §4: `toPandoc`)

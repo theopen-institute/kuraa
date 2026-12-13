@@ -5,7 +5,7 @@
 // record says, and who takes it, is records.ts's; who is who from them, who.ts's. Part of Identity (identity.ts), which
 // it reaches through KeyRecordsContext.
 import { latestBy, saidLater } from './recordIndex.js';
-import { sign, bindingMessage, heldMessage, statementMessage, vouchMessage, type MemberRecord, type RecordKind } from './records.js';
+import { sign, bindingMessage, statementMessage, vouchMessage, type MemberRecord, type RecordKind } from './records.js';
 import type { Policy } from './policy.js';
 import { eventHash, type KeyEvent } from './kel.js';
 import { identityKeyOf, statementNumber, type Person, type Vouched } from './person.js';
@@ -51,20 +51,6 @@ export class RecoveryKeyUsed extends Error {
 
 export class KeyRecords {
   constructor(private readonly ctx: KeyRecordsContext) {}
-
-  /**
-   * Say, in this workspace, that this device's signing key is held by a server (0174: a server device, 0170), with the
-   * policy operations it has now: what it signed among them still counts, and nothing it signs after changes the
-   * workspace. Once: a key's later word could only narrow what it allowed. Nothing in Kuraa marks a key so since 0702
-   * (a server device is a device of its person's, stated as one); a mark of before is judged as it was up to rules 16.
-   */
-  async markHeld(key: KeyPair): Promise<void> {
-    if (!(await this.ctx.workspace())) return;
-    const k = key.publicKey.toString('hex');
-    if ((await this.ctx.records()).some((r) => r.kind === 'held' && r.subject === k)) return;
-    const heads = (await this.ctx.pin()) ? (await this.ctx.policy()).heads : [];
-    await this.ctx.decide('held', k, { keyProof: sign(heldMessage(k), key), policyHeads: heads });
-  }
 
   /**
    * Say, in this workspace, that this device's commits are signed with this key: its binding (0713), signed by the key.

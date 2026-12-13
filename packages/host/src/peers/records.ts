@@ -10,8 +10,10 @@
 // passed them on; the rest (link, revoke-link, secret, rekey) only from a device in. From
 // a device not known to be in, only those about it, and only if they show it is
 // in (Identity.proven): nothing else a stranger sends is kept, or passed on.
-// Pairing records from before (add) are kept but say nothing; removals from
-// before (remove) still count, and none is made. An acknowledgement (ack) says
+// Pairing records and removals from before 0072 (add, remove), keys held by a
+// server in their own word (held, 0174) and witnesses of a change in a
+// person's log (witness, 0454) are no longer taken (0712: the old judging gone),
+// as any record of no known kind. An acknowledgement (ack) says
 // how much of the policy a device holds: removals it holds are confirmed, in
 // the app's words, by its person; it decides nothing.
 //
@@ -37,8 +39,8 @@
 // Attestations (attest: email checks by a verifier) are no longer taken since
 // 0078: one from an older device is refused, as any record of no known kind.
 //
-// The git config this layer has always used (remotes, kuraa.removed,
-// kuraa.revokedlinks) stays: it is what the records taken say, applied.
+// The git config this layer has always used (remotes, kuraa.revokedlinks)
+// stays: it is what the records taken say, applied.
 import { hashing } from '../crypto.js';
 import crypto from 'hypercore-crypto';
 import * as z from 'zod';
@@ -46,19 +48,18 @@ import { eventHash, eventIdentity, keyEvent, type KeyEvent } from './kel.js';
 import { accountAskText, accountGivenText, accountGoneText, accountYouText, bindingText, serverInfoText, keyNameText, revokeKeyText, signedList, signedText, statementText, vouchText } from '@kuraa-writer/kernel/signed';
 import { entrySigned, policyOp, type PolicyEntry, type PolicyOp } from './policyOps.js';
 import { absent, commit, hexKey, parsed, signature } from './shapes.js';
-import { REVOCATION_RULES } from './policy.js';
 import { identityKey, verifyHex } from './keyKinds.js';
 
-export type RecordKind = 'add' | 'remove' | 'revoke-link' | 'signs' | 'vouch' | 'revoke-key' | 'link' | 'secret' | 'key-event' | 'policy' | 'ack' | 'held' | 'witness' | 'base' | 'rekey' | 'continues' | 'founded' | 'claims';
+export type RecordKind = 'revoke-link' | 'signs' | 'vouch' | 'revoke-key' | 'link' | 'secret' | 'key-event' | 'policy' | 'ack' | 'base' | 'rekey' | 'continues' | 'founded' | 'claims';
 
 export interface MemberRecord {
   v: 1;
   kind: RecordKind;
   /** The workspace it is about (a record of one workspace means nothing in another, or in a fork). */
   workspace: string;
-  /** add, remove: a device key. revoke-link, link: a link id. signs, vouch, revoke-key: a signing key. secret: the workspace's secret. rekey: the secret record it marks (rekeyOf). key-event: the identity's ID. policy: the operation's hash. */
+  /** revoke-link, link: a link id. signs, vouch, revoke-key: a signing key. secret: the workspace's secret. rekey: the secret record it marks (rekeyOf). key-event: the identity's ID. policy: the operation's hash. */
   subject: string;
-  /** add: what the device is called. vouch: what the person is called. revoke-link: 'used', for a link for one person that let them in. */
+  /** vouch: what the person is called. revoke-link: 'used', for a link for one person that let them in. */
   name?: string;
   /** vouch, revoke-key: the person's identity (its ID). */
   person?: string;
@@ -76,9 +77,9 @@ export interface MemberRecord {
   signer?: string;
   /** signs: the signing key's signature (signsMessage); vouch, revoke-key: the person's (vouchMessage, revokeKeyMessage). Hex. */
   proof?: string;
-  /** vouch: the signing key's own signature over the same (vouchMessage). held: the key's signature over heldMessage. Hex. */
+  /** vouch: the signing key's own signature over the same (vouchMessage). Hex. */
   keyProof?: string;
-  /** vouch: the key is held by a server (0174), as the identity signed it (vouchMessage's held form): it changes nothing about the workspace. */
+  /** vouch: the key is held by a server (0174), as the identity signed it (vouchMessage's held form): it counts for nothing (0702). */
   held?: true;
   /**
    * vouch: the device's box key (X25519, hex; 0454), as the identity and the key itself signed it (vouchMessage's
@@ -192,8 +193,6 @@ export const vouchProofMessage = (key: string, v: { person: string; name: string
   v.n !== undefined && v.box !== undefined ? statementMessage(key, v.person, v.name, v.box, v.keyName, v.server, v.n) : vouchMessage(key, v.person, v.name, v.held === true, v.box);
 /** What a person's identity signs to say what one of its keys is among their devices, and the server device it signs in through ('': none). */
 export const keyNameMessage = (key: string, person: string, name: string, server = '') => Buffer.from(keyNameText(key, person, name, server));
-/** What a signing key signs to witness one change in a person's log (0454; 0453, H2): the identity, and the event's hash. */
-export const witnessMessage = (person: string, event: string) => Buffer.from(signedText('kuraa-witness', person, event));
 /**
  * What a signing key signs to say that a removal from the workspace (`removal`, a policy operation's hash) took out
  * someone whose place an identity (`person`) takes (0686): they lost their identity, and this is theirs now.
@@ -206,8 +205,6 @@ export const claimsMessage = (workspace: string, lost: string, person: string) =
  * with the places to give back (0689).
  */
 export const foundedMessage = (workspace: string, genesis: string, owner: string, places: [string, string, string][]) => Buffer.from(signedText('kuraa-founded', workspace, genesis, owner, JSON.stringify(places)));
-/** What a signing key signs to say it is held by a server (0174): it changes nothing about the workspace from then on. */
-export const heldMessage = (key: string) => Buffer.from(signedText('kuraa-held', key));
 /** What a device signs to hand the server keeping its person's identity their settings' workspace (0611); `you` as JSON, `at` when (0709). */
 export const accountYouMessage = (server: string, email: string, you: string, at: number) => Buffer.from(accountYouText(server, email, hashing('sha256').update(you).digest('hex'), at));
 /** What the identity signs to tell the server keeping it that a device of theirs was removed (0611). */
@@ -277,8 +274,6 @@ const anyRecord = z.object({
 
 /** A record as it travels (0163), checked for shape, each kind with what it carries; its signatures are checked after. */
 const memberRecord = z.discriminatedUnion('kind', [
-  anyRecord.extend({ kind: z.literal('add') }),
-  anyRecord.extend({ kind: z.literal('remove') }),
   anyRecord.extend({ kind: z.literal('secret') }),
   // That a secret was made (0517), its record named (rekeyOf), for the base to order: never the secret itself.
   anyRecord.extend({ kind: z.literal('rekey') }),
@@ -294,13 +289,8 @@ const memberRecord = z.discriminatedUnion('kind', [
   anyRecord.extend({ kind: z.literal('vouch'), person: hexKey, personKey: identityKey, proof: signature, name: freeField, keyProof: signature, held: z.literal(true).optional(), box: hexKey.optional(), keyName: freeField.optional(), server: hexKey.optional(), keyNameProof: signature.optional(), n: z.int().positive().optional() })
     .refine((r) => (r.server === undefined || r.keyName !== undefined) && !(r.held && r.box !== undefined)
       && (r.n !== undefined ? r.box !== undefined && r.keyNameProof === undefined : (r.keyName === undefined) === (r.keyNameProof === undefined))),
-  // A key held by a server, in its own word (0174), with the policy operations its device had: those it signed among them still count.
-  anyRecord.extend({ kind: z.literal('held'), keyProof: signature, policyHeads }),
   anyRecord.extend({ kind: z.literal('revoke-key'), person: hexKey, personKey: identityKey, proof: signature, heads: z.array(commit).max(1000).optional(), policyHeads: policyHeads.optional(), lost: z.literal(true).optional() }),
   anyRecord.extend({ kind: z.literal('key-event'), event: keyEvent }).refine((r) => eventIdentity(r.event) === r.subject),
-  // A device's signing key witnessing one change in a person's log (0454; 0453, H2): the event's hash, the identity.
-  // Made by no Kuraa since 0702 and settling nothing: read as what a workspace's history holds, as its base orders it.
-  anyRecord.extend({ kind: z.literal('witness'), person: hexKey, signer: hexKey, proof: signature }),
   // Someone's place taken by a new identity of theirs (0686): the removal that took them out, the new identity, and the
   // signing key of whoever recognised it. An older device reads it as no known kind, and only shows no mark.
   anyRecord.extend({ kind: z.literal('continues'), person: hexKey, signer: hexKey, proof: signature }),
@@ -335,8 +325,6 @@ export function readRecord(v: unknown): MemberRecord | null {
     if (!proven(vouchProofMessage(rec.subject, { ...rec, person: rec.person!, name: rec.name! }), rec.personKey!) || !proven(m, rec.subject, rec.keyProof)) return null;
     if (rec.n === undefined && rec.keyName !== undefined && !proven(keyNameMessage(rec.subject, rec.person!, rec.keyName, rec.server), rec.personKey!, rec.keyNameProof)) return null;
   }
-  if (kind === 'held' && !proven(heldMessage(rec.subject), rec.subject, rec.keyProof)) return null;
-  if (kind === 'witness' && !proven(witnessMessage(rec.person!, rec.subject), rec.signer!)) return null;
   if (kind === 'continues' && !proven(continuesMessage(rec.workspace, rec.subject, rec.person!), rec.signer!)) return null;
   if (kind === 'claims' && !proven(claimsMessage(rec.workspace, rec.subject, rec.person!), rec.signer!)) return null;
   if (kind === 'founded' && !proven(foundedMessage(rec.workspace, rec.subject, rec.person!, rec.places!), rec.signer!)) return null;
@@ -363,13 +351,8 @@ export interface Standing {
   left?: Set<string>;
   /** Devices whose person is an admin of the workspace (policy.ts); null: no policy yet, every member's word counts (0038). */
   managers: Set<string> | null;
-  /** The person each device is (as its signing key's vouch says), where known: a person removes their own computers (0068). */
+  /** The person each device is (as its signing key's vouch says), where known: a person revokes their own keys (0071). */
   persons?: Map<string, string>;
-  /** Devices whose person is an admin; and those whose person makes and unmakes admins (the owner): only they remove an admin's computer (0070). */
-  adminDevices?: Set<string>;
-  assigners?: Set<string>;
-  /** The rules the workspace is judged by (policy.ts), where known. */
-  rules?: number;
   /** Now, as this device's clock says (ms). */
   now?: number;
 }
@@ -377,11 +360,8 @@ export interface Standing {
 /** What a device that may come back (0433) says of who it is now: the key it signs with, its vouch, its person's log. */
 const COMING_BACK = new Set<RecordKind>(['signs', 'vouch', 'key-event']);
 
-/** Records from before that only an admin's device may have made (0066), or, for a device, one of the same person's (0068): removing a device. */
-export const forAdmins = (k: RecordKind) => k === 'remove';
-
 /** Records whose word is in their own signatures, by people and keys, not in the device that made them (0072): taken from whoever passes them on. */
-export const selfProven = (k: RecordKind) => k === 'key-event' || k === 'vouch' || k === 'revoke-key' || k === 'signs' || k === 'policy' || k === 'held' || k === 'witness' || k === 'continues' || k === 'founded' || k === 'claims';
+export const selfProven = (k: RecordKind) => k === 'key-event' || k === 'vouch' || k === 'revoke-key' || k === 'signs' || k === 'policy' || k === 'continues' || k === 'founded' || k === 'claims';
 
 /**
  * Whether to take a record now: 'take', 'wait' (its maker is not known to be in
@@ -396,22 +376,14 @@ export function judge(r: MemberRecord, s: Standing): 'take' | 'wait' | 'refuse' 
   if (s.removed.has(r.by) && !(s.back?.has(r.by) && COMING_BACK.has(r.kind)) && !(r.kind === 'founded' && s.left?.has(r.by))) return 'refuse';
   if (r.at > (s.now ?? Date.now()) + FUTURE_MS) return 'wait';
   // A revocation's cutoff (the commits that still count) is said by a device of the person revoking (0071): no
-  // one else may wrap their signature with commits of their own choosing. From rules 21 on (0708), an admin's device
-  // too, which may drop any device with its commits as the cutoff already: so a revocation reaches a workspace where
-  // the person has no other device in, and by the order alone for the policy (who.ts, ownWrapped).
-  if (r.kind === 'revoke-key') return s.persons?.get(r.by) === r.person || ((s.rules ?? 0) >= REVOCATION_RULES && !!s.managers?.has(r.by)) ? 'take' : 'wait';
+  // one else may wrap their signature with commits of their own choosing. An admin's device too (0708), which may drop
+  // any device with its commits as the cutoff already: so a revocation reaches a workspace where the person has no
+  // other device in, and by the order alone for the policy (who.ts, ownWrapped).
+  if (r.kind === 'revoke-key') return s.persons?.get(r.by) === r.person || !!s.managers?.has(r.by) ? 'take' : 'wait';
   if (selfProven(r.kind)) return 'take';
   if (!s.members.has(r.by)) return 'wait';
   // The workspace's secret, invite links and their revocation (0099): a person's device's to say, not a server's (a
   // server lets no one in, and must not hand out, or change, where the others are found).
   if ((r.kind === 'secret' || r.kind === 'rekey' || r.kind === 'base' || r.kind === 'link' || r.kind === 'revoke-link') && s.managers && !s.persons?.has(r.by)) return 'refuse';
-  // A removal from before: an admin's, or the same person's as the device it removes; for an admin's, the owner's.
-  if (forAdmins(r.kind) && s.managers) {
-    const whose = s.persons?.get(r.by);
-    const own = !!whose && whose === s.persons?.get(r.subject);
-    const ofAdmin = !!s.adminDevices?.has(r.subject);
-    const may = own || (s.managers.has(r.by) && (!ofAdmin || !!s.assigners?.has(r.by)));
-    if (!may) return 'wait';
-  }
   return 'take';
 }

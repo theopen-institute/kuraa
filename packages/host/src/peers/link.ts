@@ -148,12 +148,12 @@ export const MIN_PROTOCOL = 24;
 export const ROOM_PROTOCOL = 2;
 
 /**
- * Whether two devices sync (0121): each speaks the protocol of the older (its
- * oldest at most that), and the workspace is judged by rules no later than it.
+ * Whether two devices sync (0121): each speaks the protocol of the older (its oldest at most that). Since 0712 every
+ * workspace is judged by one set of rules (22), which every protocol synced in knows.
  */
-export function protocolsMeet(mine: { protocol: number; min: number }, theirs: { protocol: number; min: number }, rules: number): boolean {
+export function protocolsMeet(mine: { protocol: number; min: number }, theirs: { protocol: number; min: number }): boolean {
   const older = Math.min(mine.protocol, theirs.protocol);
-  return older >= mine.min && older >= theirs.min && rules <= older;
+  return older >= mine.min && older >= theirs.min;
 }
 const GIT = 'kuraa/git/1';
 /**

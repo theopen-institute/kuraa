@@ -1445,6 +1445,21 @@ const peerRoutes: Route[] = [
     await allowed(() => peers.setAudience(path, audience));
     send(res, 200, await peers.access(path));
   }),
+  // A reader's yes to whom a file's audience now names (0073, step 2b), where someone who did not read it added them.
+  route('POST', '/api/audience/agree', async ({ host, req, res }) => {
+    const peers = host.peers;
+    if (!peers) throw new HttpError(400, 'Who reads what is for a workspace shared with other devices');
+    const path = host.relPath((await readChecked(req, body({ path: given('path') }))).path);
+    await allowed(() => peers.agreeToReaders(path));
+    send(res, 200, await peers.access(path));
+  }),
+  // The workspace sealed (0073, *Decided* 15): the owner's word, said once.
+  route('POST', '/api/workspace/seal', async ({ host, res }) => {
+    const peers = host.peers;
+    if (!peers) throw new HttpError(400, 'Only a workspace shared with other devices is sealed');
+    await allowed(() => peers.seal());
+    send(res, 200, { sealed: true });
+  }),
   // A file's pages published (0268): listed; published (or one updated, `update`, to the file as it is now); unpublished.
   route('GET', '/api/publications', async ({ host, res, q }) => {
     const peers = host.peers;

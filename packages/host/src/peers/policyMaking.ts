@@ -120,6 +120,29 @@ export class PolicyMaking {
     return id;
   }
 
+  /** Seal the workspace (0073, *Decided* 15): the owner's word, said once. */
+  async seal(key: KeyPair): Promise<void> {
+    const policy = await this.ctx.policy();
+    if (!policy.founded) throw new Error(NO_POLICY);
+    if (policy.sealed) return;
+    const me = (await this.ctx.who(await this.ctx.records())).personOf.get(key.publicKey.toString('hex'))?.key ?? null;
+    if (!policy.isOwner(me)) throw new Error('Only the owner seals the workspace');
+    const id = await this.makePolicy({ t: 'sealed' }, key);
+    if (!(await this.ctx.policy()).applied.includes(id)) throw new Error('The workspace could not be sealed');
+  }
+
+  /**
+   * Agree, as a reader of a space, to who its audience now names (0073, step 2b): its audience said again. Whom someone
+   * who did not read it added then reads, and is sealed for.
+   */
+  async agree(space: string, key: KeyPair): Promise<void> {
+    const policy = await this.ctx.policy();
+    const s = policy.spaces.get(space);
+    if (!s) throw new Error('There is no such space');
+    if (!policy.proposed(space).size) return;
+    await this.makeSpace(space, s.audience, key);
+  }
+
   /** Make a space, or change who reads it (0066): checked after, as the policy judges it. */
   async makeSpace(id: string, audience: string[], key: KeyPair, nonce?: string): Promise<void> {
     if (!(await this.ctx.pin())) throw new Error(NO_POLICY);

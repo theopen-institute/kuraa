@@ -678,6 +678,17 @@ export class Peers {
     return this.paths.setAudience(path, audience);
   }
 
+  /** Agree, as a reader of a file's space, to whom its audience now names (0073, step 2b): pathRules.ts. */
+  agreeToReaders(path: string): Promise<void> {
+    return this.paths.agree(path);
+  }
+
+  /** Seal the workspace (0073, *Decided* 15): the owner's word. */
+  async seal(): Promise<void> {
+    await this.node.identity.seal(await this.node.signingKeyNow());
+    await this.node.membersChanged();
+  }
+
   publications(path: string): Promise<PublicationsInfo> {
     return this.paths.publications(path);
   }

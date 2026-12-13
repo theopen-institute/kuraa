@@ -56,6 +56,7 @@ function doing(op: PolicyOp, by: string | null, name: (id: string | null) => str
     case 'rule': return `said who may change ${at(op.path)}`;
     case 'perm': return op.read && !op.write ? `said who reads ${at(op.path)}` : `said who may change ${at(op.path)}`;
     case 'space': return 'said who reads some files';
+    case 'sealed': return 'sealed the workspace';
     case 'drop': return 'removed a computer';
     case 'unlink': return 'revoked an invite link';
     case 'admit': return 'let someone in by an invite link';
@@ -77,6 +78,7 @@ function refusedWhy(r: Refusal | undefined, op: PolicyOp, lostBy: string | null,
     case 'ownersOnly':
       switch (op.t) {
         case 'owner': return 'only the owner hands on the owner’s role';
+        case 'sealed': return 'only the owner seals the workspace';
         case 'drop': return 'only the owner removes an admin’s computer, or a server’s';
         case 'grant': case 'revoke': return 'only the owner makes and unmakes admins, and takes out a server';
         default: return 'only the owner can make it';

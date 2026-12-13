@@ -224,7 +224,8 @@ export interface FileAccess {
   /** Your changes to it that were not kept (0072: you could not change it), newest first. */
   notKept?: { commit: string; date: string }[];
   /** Who reads it: null for everyone in the workspace; else its audience, and that in words (0066). */
-  readers?: { audience: string[]; words: string } | null;
+  /** `proposed`, in a sealed workspace: people its audience names whom no reader has agreed to yet (0073, step 2b). */
+  readers?: { audience: string[]; words: string; proposed?: string[] } | null;
   /** Where you only read the workspace (0508: not among those chosen to change it): the admins' names, to ask. */
   onlyReading?: string[];
 }

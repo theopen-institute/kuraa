@@ -16,7 +16,7 @@ import type { NodeEvents } from './node.js';
 import { MAX_PROOF } from './identity.js';
 import { belongs } from './topics.js';
 import { isVersion, heardNewerProtocol, heardRelease } from './versions.js';
-import { MIN_PROTOCOL, PROTOCOL, protocolsMeet, readHeads, readData, type ControlMessage, type PeerLink } from './link.js';
+import { minProtocolFor, PROTOCOL, protocolsMeet, readHeads, readData, type ControlMessage, type PeerLink } from './link.js';
 import { saidByPeer } from './said.js';
 
 /** The most devices of another kuraa version remembered (versions), so one that keeps connecting cannot grow it. */
@@ -95,6 +95,24 @@ export class Hearing {
   readonly turnedAway = new WeakSet<PeerLink>();
   /** Hellos taken from each link not let in yet (MAX_HELLOS_WAITING). */
   private readonly hellosWaiting = new WeakMap<PeerLink, number>();
+  /** The protocol each link's hello said. */
+  private readonly protocols = new WeakMap<PeerLink, number>();
+
+  /**
+   * The workspace sealed while devices that do not know the marker were linked (0073, *Decided* 15): each let go, with
+   * a bye that says why; a hello from it again is turned away as it comes.
+   */
+  turnAwayOlder(links: Iterable<PeerLink>): void {
+    if (!this.ctx.access.policy?.sealed) return;
+    for (const link of links) {
+      const theirs = this.protocols.get(link);
+      if (theirs === undefined || theirs >= minProtocolFor(true) || this.turnedAway.has(link) || link.closed) continue;
+      this.ctx.log(`peers: ${link.key.slice(0, 8)}… runs an older kuraa, which a sealed workspace does not sync with until it is updated`);
+      link.send({ type: 'bye', reason: 'the other device runs an older kuraa: update that one to sync' });
+      this.turnedAway.add(link);
+      setTimeout(() => link.close(), 100);
+    }
+  }
   /**
    * The proofs being weighed now, by device: a device connected twice at once (each end dialling the other) proves
    * itself on each link, and its second proof, within a second of the first (mayWeigh), was turned away as not in
@@ -161,7 +179,10 @@ export class Hearing {
       this.ctx.hintsStore.noteServer(link.key, { protocol: theirs, min: theirMin, release, updatesItself: h.updatesItself === true });
     }
     // Another protocol, but one both speak (0121): synced, as the older speaks.
-    if (theirs !== PROTOCOL && !protocolsMeet({ protocol: PROTOCOL, min: MIN_PROTOCOL }, { protocol: theirs, min: theirMin })) {
+    // In a sealed workspace, only a device that knows the marker (0073, *Decided* 15): one that does not would judge it
+    // without sealing's rules, and send plain git where a carrier is.
+    this.protocols.set(link, theirs);
+    if (theirs !== PROTOCOL && !protocolsMeet({ protocol: PROTOCOL, min: minProtocolFor(this.ctx.access.policy?.sealed) }, { protocol: theirs, min: theirMin })) {
       const known = this.versions.get(link.key);
       this.versions.delete(link.key);
       this.versions.set(link.key, theirs);

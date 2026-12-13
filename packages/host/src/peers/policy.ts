@@ -223,8 +223,11 @@ export interface PolicyParts {
    * out by someone else (0702, M13) or gone by themselves. Keys revoked by their person are who is who's (who.ts).
    */
   out?: Cuts;
-  /** Spaces (step 5): ID → who may read it, and who made it. */
-  spaces?: Map<string, { audience: string[]; by: string }>;
+  /**
+   * Spaces (step 5): ID → who may read it, and who made it; in a sealed workspace, `agreed`, the audience its readers
+   * last agreed to, where it is not the audience itself (0073, step 2b).
+   */
+  spaces?: Map<string, { audience: string[]; by: string; agreed?: string[] }>;
   /** The workspace's owner (0070); null where there is no policy. */
   owner?: string | null;
   /** Operations judged (their key counting where they fell), whether or not they counted, in the one order. */
@@ -237,7 +240,8 @@ export interface PolicyParts {
   workspace?: string;
   /** Servers in the workspace (0099): their signing keys. */
   servers?: Set<string>;
-  /** The rules the owner said it is judged by (0121); 12 where they said none. */
+  /** Sealed by its owner's word (0073, *Decided* 15): judged by sealing's rules. */
+  sealed?: boolean;
   /** Pinned to a genesis with no start (0712, step 5): judged no more, it waits for its owner to begin it again. */
   waiting?: boolean;
   /** Pages published (0268), by ID. */
@@ -257,14 +261,15 @@ export class Policy {
   readonly perms: Map<string, Perm>;
   readonly clashes: Clash[];
   readonly out: Cuts;
-  readonly spaces: Map<string, { audience: string[]; by: string }>;
+  readonly spaces: Map<string, { audience: string[]; by: string; agreed?: string[] }>;
   readonly owner: string | null;
   readonly judged: string[];
   readonly counted: Set<string>;
   readonly unlinked: Set<string>;
   readonly workspace: string;
   readonly servers: Set<string>;
-  /** The rules the owner said the workspace is judged by (0121): 12 where they said none. */
+  /** Sealed by its owner's word (0073, *Decided* 15): judged by sealing's rules. */
+  readonly sealed: boolean;
   /**
    * Pinned to a genesis with no start (0712, step 5): a workspace from before 0712, judged no more. Its owner, as its
    * genesis names them, alone is in it, so their devices still pass a start on; it waits for them to begin it again.
@@ -292,11 +297,11 @@ export class Policy {
     this.workspace = p.workspace ?? '';
     this.servers = p.servers ?? new Set();
     this.waiting = p.waiting === true;
+    this.sealed = p.sealed === true;
     this.publications = p.publications ?? new Map();
     this.unpublished = p.unpublished ?? new Set();
   }
 
-  /** Whether the owner said the workspace is judged by rules this build does not know (0121): it is to be updated. */
   /**
    * What a key in the workspace does by its kind (0121): the one place that says
    * what a server does that others do not, so the code asks what may be done,
@@ -350,8 +355,32 @@ export class Policy {
     if (this.isServer(id)) return space === null || this.spaces.has(space);
     if (!id || !this.role(id)) return false;
     if (space === null) return true;
+    return this.spaces.has(space) && (this.isOwner(id) || this.spaceHolds(space, id));
+  }
+
+  /**
+   * Whether a space's audience holds a person (0073, step 2b): in a sealed workspace, only where the audience its
+   * readers last agreed to holds them too. Whom an audience changed by someone else adds waits for a reader's word;
+   * whom it takes away goes at once.
+   */
+  spaceHolds(space: string, id: string): boolean {
     const s = this.spaces.get(space);
-    return !!s && (this.isOwner(id) || s.audience.some((e) => this.holds(e, id)));
+    return !!s && this.audienceHolds(s.audience, id) && (!this.sealed || !s.agreed || this.audienceHolds(s.agreed, id));
+  }
+
+  /**
+   * Whom a space's audience names and its readers have not agreed to yet (0073, step 2b): people in the workspace its
+   * latest audience holds and the agreed one does not. None but in a sealed workspace.
+   */
+  proposed(space: string): Set<string> {
+    const s = this.spaces.get(space);
+    if (!this.founded || !this.sealed || !s?.agreed) return new Set();
+    return new Set(this.persons().filter((id) => this.audienceHolds(s.audience, id) && !this.audienceHolds(s.agreed!, id)));
+  }
+
+  /** The people in the workspace: no server. */
+  private persons(): string[] {
+    return [...(this.groups.get(WORKSPACE)?.keys() ?? [])].filter((id) => /^[0-9a-f]{64}$/.test(id) && !this.isServer(id) && !!this.role(id));
   }
 
   /**
@@ -359,9 +388,8 @@ export class Policy {
    * holds; no server (a carrier), and the owner only where the audience names them. Whom its key is sealed for.
    */
   audienceReaders(space: string): Set<string> {
-    const s = this.spaces.get(space);
-    if (!this.founded || !s) return new Set();
-    return new Set([...(this.groups.get(WORKSPACE)?.keys() ?? [])].filter((id) => /^[0-9a-f]{64}$/.test(id) && !this.isServer(id) && !!this.role(id) && s.audience.some((e) => this.holds(e, id))));
+    if (!this.founded || !this.spaces.has(space)) return new Set();
+    return new Set(this.persons().filter((id) => this.spaceHolds(space, id)));
   }
 
   /** Whether a person may change who reads a space (0110): whoever made it, or the owner. */

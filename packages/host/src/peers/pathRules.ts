@@ -153,7 +153,8 @@ export class PathRules {
       admin: policy.founded && policy.isAdmin(me),
       you: me,
       // Who reads it: everyone in the workspace (null), or a space's audience (0066).
-      readers: space ? { audience: policy.spaces.get(space)?.audience ?? [], words: readersWords(policy.spaces.get(space)?.audience ?? [], me, names, policy) } : null,
+      // Of them, in a sealed workspace, whom someone who did not read it added, not agreed to by a reader yet (0073, 2b).
+      readers: space ? { audience: policy.spaces.get(space)?.audience ?? [], words: readersWords(policy.spaces.get(space)?.audience ?? [], me, names, policy), ...(policy.proposed(space).size ? { proposed: [...policy.proposed(space)] } : {}) } : null,
       notKept: await this.notKeptOf(path, me),
     };
   }
@@ -272,8 +273,8 @@ export class PathRules {
     if (!policy.founded || !me) return out;
     for (const path of paths) {
       const space = this.host.spaceOf(path);
-      const audience = space ? policy.spaces.get(space)?.audience : undefined;
-      if (audience && !policy.audienceHolds(audience, me)) out.add(path);
+      // Read by its audience, as its readers agreed to it (0073, step 2b: Policy.spaceHolds).
+      if (space && policy.spaces.has(space) && !policy.spaceHolds(space, me)) out.add(path);
     }
     return out;
   }
@@ -299,6 +300,15 @@ export class PathRules {
   }
 
   /** Who reads a space, changed (0072): no file moves; whoever is added is sent its history. */
+  /** Agree, as a reader of a file's space, to whom its audience now names (0073, step 2b). */
+  async agree(path: string): Promise<void> {
+    const { policy, me } = await this.node.policy();
+    const space = this.host.spaceOf(path);
+    if (!space || !me || !policy.spaceHolds(space, me)) throw new NotAllowed('Only someone who reads this file agrees to who else reads it');
+    await this.node.identity.agree(space, await this.node.signingKeyNow());
+    await this.node.membersChanged();
+  }
+
   private async changeSpace(space: string, audience: string[]): Promise<void> {
     await this.node.identity.makeSpace(space, this.cleanAudience(audience), await this.node.signingKeyNow());
     await this.node.membersChanged();

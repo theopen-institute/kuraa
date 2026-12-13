@@ -151,3 +151,47 @@ describe('snapshots (0073, step 3c)', () => {
     expect(his.held.filter((i) => i < start)).toEqual([]);
   }, 180_000);
 });
+
+describe('sealing on a reader’s word (0073, Decided 15, step 2b)', () => {
+  it('in a workspace its owner sealed, whom someone who does not read a space adds is sealed for once a reader agrees', async () => {
+    const sealedOnly = { net: { spacesSealedOnly: true } };
+    const { a, b, dirA, dirB } = await pair(sealedOnly, sealedOnly);
+    const ada = (await a.host.peers!.node.me())!.id;
+    const bo = (await b.host.peers!.node.me())!.id;
+    const policyOf = (h: RunningHost) => h.host.peers!.node.identity.policy();
+    // Bo's plan, read by him alone.
+    expect((await api(b, '/api/files', { method: 'POST', body: JSON.stringify({ path: 'plan.md', content: '# Plan\n\nAda’s surprise party is on Friday.\n' }) })).status).toBe(201);
+    expect((await api(b, '/api/audience', { method: 'POST', body: JSON.stringify({ path: 'plan.md', audience: [bo] }) })).status).toBe(200);
+    const spaceRef = git(dirB, 'for-each-ref', '--format=%(refname)', 'refs/spaces/');
+    const space = /^refs\/spaces\/([0-9a-f]{32})\/heads\/main$/.exec(spaceRef)![1]!;
+    await until(async () => (await policyOf(a)).spaces.has(space), 30_000, 'Bo’s space known on Ada’s device');
+
+    // Only the owner seals the workspace.
+    expect((await api(b, '/api/workspace/seal', { method: 'POST' })).status).toBe(403);
+    expect((await api(a, '/api/workspace/seal', { method: 'POST' })).status).toBe(200);
+    await until(async () => (await policyOf(b)).sealed, 30_000, 'the workspace sealed on Bo’s device');
+
+    // The owner, who does not read it, adds herself: a proposal, which Bo's device seals nothing for. (Said as the
+    // route says it: her device holds no file of the space here, as spaces come by sealed packs alone.)
+    await a.host.peers!.node.identity.makeSpace(space, [ada, bo], await a.host.peers!.node.signingKeyNow());
+    await a.host.peers!.node.membersChanged();
+    await until(async () => (await policyOf(b)).spaces.get(space)?.audience.includes(ada) === true, 30_000, 'the owner’s change on Bo’s device');
+    const access = (await (await api(b, '/api/access?path=plan.md')).json()) as { readers: { proposed?: string[] } };
+    expect(access.readers.proposed).toEqual([ada]);
+    expect([...(await policyOf(b)).audienceReaders(space)]).toEqual([bo]);
+    // Bo's device seals the space anew, still for him alone: Ada's device is given no lockbox, and no space.
+    writeFileSync(join(dirB, 'plan.md'), '# Plan\n\nAda’s surprise party is on Friday. Cy brings cake.\n');
+    await b.host.serial(() => b.host.commitPaths(['plan.md'], 'Cake'));
+    await new Promise((r) => setTimeout(r, 3000));
+    expect(refOr(dirA, spaceRef)).toBe('');
+    const sealedFor = async () => new Set((await b.host.peers!.node.spaceKeys.records(space)).flatMap((r) => (r.kind === 'lockbox' ? [r.for] : [])));
+    const before = await sealedFor();
+    expect(before.size).toBeGreaterThan(0);
+
+    // Bo agrees: Ada reads it, sealed for her, and her device brings it in from his sealed packs.
+    expect((await api(b, '/api/audience/agree', { method: 'POST', body: JSON.stringify({ path: 'plan.md' }) })).status).toBe(200);
+    await until(async () => (await sealedFor()).size > before.size, 30_000, 'the space’s key sealed for Ada too');
+    await until(() => !!refOr(dirA, spaceRef) && refOr(dirA, spaceRef) === refOr(dirB, spaceRef), 45_000, 'the space on Ada’s device once Bo agreed');
+    expect(readFileSync(join(dirA, 'plan.md'), 'utf8')).toContain('Cy brings cake');
+  }, 150_000);
+});

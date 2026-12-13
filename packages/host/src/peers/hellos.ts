@@ -9,7 +9,7 @@ import type { WorkspaceIdentity } from './config.js';
 import { digestOf } from './gossip.js';
 import type { Identity } from './identity.js';
 import { decodeLink, holderProofFor, linkProofFor, withoutSecret } from './invite.js';
-import { MIN_PROTOCOL, PROTOCOL, ROOM_PROTOCOL, type ControlMessage, type PeerLink } from './link.js';
+import { minProtocolFor, PROTOCOL, ROOM_PROTOCOL, type ControlMessage, type PeerLink } from './link.js';
 import type { Offer } from './offers.js';
 import type { WakeAddress } from './wake.js';
 import { hasGitProgram } from '../repositoryLibgit.js';
@@ -34,6 +34,8 @@ export interface HellosContext {
   /** Where its components' data is: none where it keeps none (NodeOptions.data). */
   dataRefs(): Promise<Record<string, string>>;
   relays(): string[] | undefined;
+  /** Whether the workspace is sealed (0073, *Decided* 15), as the policy said when the members last changed. */
+  sealed(): boolean;
   /** The spaces a device's person may read, and whether to tell it where to reach others (access.ts). */
   spaceHeads(device: string, listed?: Ref[]): Promise<Record<string, string>>;
   hintsFrom(device: string): boolean;
@@ -76,7 +78,8 @@ export class Hellos {
     return {
       type: 'hello',
       protocol: PROTOCOL,
-      minProtocol: MIN_PROTOCOL,
+      // The oldest it syncs in: in a sealed workspace, one that knows the marker (0073, *Decided* 15).
+      minProtocol: minProtocolFor(this.ctx.sealed()),
       ...(version && told ? { version } : {}),
       // That it updates itself to each release (0284): a device about to update need not warn of it (0293).
       ...(version && told && updatesItself() ? { updatesItself: true } : {}),

@@ -390,6 +390,7 @@ export class PeerNode {
       rooms: () => this.o.rooms !== false,
       dataRefs: () => this.dataRefs(),
       relays: () => this.o.relays,
+      sealed: () => !!this.access.policy?.sealed,
       spaceHeads: (device, listed) => this.access.spaceHeads(device, listed),
       hintsFrom: (device) => this.access.hintsFrom(device),
       relayOffered: () => this.relayOffered,
@@ -1329,6 +1330,8 @@ export class PeerNode {
     }
     if (pruned) this.hintsStore.save();
     await this.access.update().catch((e: Error) => this.o.log(`peers: could not read the workspace's policy: ${e.message}`));
+    // Sealed since (0073, *Decided* 15): a device linked that does not know the marker let go.
+    this.hearing.turnAwayOlder(this.links.values());
     // The members' keys of the week, as the members now are (0677).
     if (this.ws) await this.weeklyKeys();
     // The keys commits here are signed with, named by their person (or device), as git checks them.

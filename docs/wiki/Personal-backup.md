@@ -52,7 +52,8 @@ command line; there the panel says so and offers no address. You can add one:
   with your own SSH key, as does your own git sign-in for https.
 - **On a phone** ([decision 0383](../decisions/0383-a-phone-keeps-a-personal-backup.md)): an https
   address with a token. A phone has no SSH key.
-- **In a browser signed in to a server**, from your seat there
+- **In a browser signed in to a server** that you made one of your devices
+  ([0702](../decisions/0702-one-holder-and-devices.md)), from your seat there
   ([decision 0382](../decisions/0382-a-seat-keeps-its-persons-backup.md)): an https address on the
   internet with a token, which is kept on the server, in your seat's folder. None of the server's own
   git sign-in or settings is used. The seat syncs while you use it; your other computers sync

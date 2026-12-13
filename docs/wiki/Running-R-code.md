@@ -6,7 +6,7 @@ and says so ("chunk 2 changed since"); when the session does not have the chunks
 read, the chunk also offers **Rebuild above**, which runs them again from the first that changed. Output appears under the chunk for everyone with the document
 open: text, messages, warnings, errors, data frames as tables, and plots at the chunk's
 `fig.width` and `fig.height`. Each document has its own R session, so objects carry over between
-runs; **Interrupt**, **Restart** and **Run all** are in the menu, which also says where code runs. Outputs are kept in `.git/kuraa/`, never in the `.Rmd`.
+runs; **Interrupt**, **Restart** and **Run all** are in the menu, which also says where code runs. Outputs are kept in the workspace's git folder (`kuraa/`, beside the workspace since [0700](../decisions/0700-a-workspaces-history-beside-its-folder.md)), never in the `.Rmd`.
 
 Every code block, a chunk or not, has **Copy** at the right of its header. A click on the header (not on its
 language) selects the whole block: Delete or Backspace then takes it away, and typing puts what is typed in its place

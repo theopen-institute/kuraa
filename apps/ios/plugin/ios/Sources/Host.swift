@@ -52,6 +52,11 @@ final class KuraaHost {
    */
   private(set) var pagePorts: Set<Int> = []
   private var suspended = false
+  /**
+   * Back from the background with the host still answering (0717): for the window to look at its page, which iOS may
+   * have ended meanwhile (a host started again loads its page anew, by `onSaid`).
+   */
+  var onBack: (() -> Void)?
   private var background: UIBackgroundTaskIdentifier = .invalid
   /** When this start began, for how long the host took to serve (ProcessInfo's uptime, in seconds). */
   private var startedAt: TimeInterval = 0
@@ -345,7 +350,10 @@ final class KuraaHost {
     appLog.info("back from the background: \(Memory.said, privacy: .public)")
     guard let served else { return }
     Task {
-      if await Self.answers(served) { return }
+      if await Self.answers(served) {
+        onBack?()
+        return
+      }
       appLog.warning("the host's page no longer answers: starting it again")
       await restart()
     }

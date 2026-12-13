@@ -225,7 +225,7 @@ function inSharedPlace(gitDir: string): boolean {
  * place on another disk, one by that name there already).
  */
 export async function moveHistoryHome(folder: string, home: string): Promise<string | null> {
-  const s = await repositoryState(folder);
+  const s = await repositoryState(folder, home);
   if (s.kind !== 'here' || !inSharedPlace(s.gitDir)) return null;
   const place = await repositoriesFor(folder, home);
   if (!place.sameDisk || (await real(place.dir)) === (await real(dirname(s.gitDir)))) return null;
@@ -291,8 +291,8 @@ export async function separateRepository(folder: string, home: string): Promise<
 }
 
 /** A pointer that leads nowhere, taken away: the folder is its files, to be made a workspace as any. */
-export async function dropPointer(folder: string): Promise<void> {
-  if ((await repositoryState(folder)).kind === 'nowhere') await rm(join(folder, '.git'), { force: true });
+export async function dropPointer(folder: string, home?: string): Promise<void> {
+  if ((await repositoryState(folder, home)).kind === 'nowhere') await rm(join(folder, '.git'), { force: true });
 }
 
 /** The history records this folder from now on (a move followed). */
@@ -314,8 +314,39 @@ async function foundOnDisk(folder: string, pointer: string): Promise<string | nu
   return there;
 }
 
-/** What an open finds of a folder's history (the table in 0700): read only, but for a pointer found again on a renamed disk. */
-export async function repositoryState(folder: string): Promise<RepositoryState> {
+/**
+ * A pointer that leads nowhere, found again where the Kuraa home it named has moved (0716): an iPhone app is given a new
+ * container at each install and update, and its path with it; a computer's home folder may be renamed. Looked for in
+ * `home`, the repositories folder the hub keeps them in now, by its name; and at the same place under the Kuraa home
+ * `home` is in, and under this one (`people/<folder>/repositories/<name>.git`, or `repositories/<name>.git`, where
+ * everyone's were before 0705). The pointer written anew; null if not.
+ */
+async function foundInHome(folder: string, pointer: string, home?: string): Promise<string | null> {
+  const parts = pointer.split(/[\\/]/).filter(Boolean);
+  const at = parts.length - 2;
+  if (at < 0 || parts[at] !== REPOSITORIES) return null;
+  const name = parts[at + 1]!;
+  const tail = parts.slice(at >= 2 && parts[at - 2] === 'people' ? at - 2 : at);
+  const homes = [kuraaHome()];
+  if (home) {
+    const h = resolve(home).split(sep);
+    // `<Kuraa home>/people/<folder>/repositories` (0705), or `<Kuraa home>/repositories`.
+    if (h.at(-1) === REPOSITORIES) homes.unshift(h.at(-3) === 'people' ? h.slice(0, -3).join(sep) : h.slice(0, -1).join(sep));
+  }
+  const places = [...(home ? [join(home, name)] : []), ...homes.map((k) => join(k, ...tail)), ...(process.env.KURAA_REPOSITORIES ? [join(process.env.KURAA_REPOSITORIES, name)] : [])];
+  for (const there of new Set(places)) {
+    if (resolve(there) === resolve(pointer) || !(await isDir(there))) continue;
+    await writeFile(join(folder, '.git'), `gitdir: ${there.split(sep).join('/')}\n`);
+    return there;
+  }
+  return null;
+}
+
+/**
+ * What an open finds of a folder's history (the table in 0700): read only, but for a pointer found again on a renamed
+ * disk or in a Kuraa home that moved (0716; `home`, the repositories folder its hub keeps them in now).
+ */
+export async function repositoryState(folder: string, home?: string): Promise<RepositoryState> {
   const dot = join(folder, '.git');
   const what = await lstat(dot).catch(() => null);
   if (!what) return { kind: 'none' };
@@ -324,7 +355,7 @@ export async function repositoryState(folder: string): Promise<RepositoryState> 
   if (!pointer) return { kind: 'nowhere', pointer: '' };
   let gitDir = pointer;
   if (!(await isDir(gitDir))) {
-    const found = await foundOnDisk(folder, pointer);
+    const found = (await foundOnDisk(folder, pointer)) ?? (await foundInHome(folder, pointer, home));
     if (!found) return { kind: 'nowhere', pointer };
     gitDir = found;
   }

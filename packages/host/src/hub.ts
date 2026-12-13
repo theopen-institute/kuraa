@@ -1275,7 +1275,7 @@ export class Hub {
    * followed; a folder on another's history, or whose history is not here, not opened, saying why.
    */
   private async repositoryChecked(e: Entry): Promise<void> {
-    const state = await repositoryState(e.dir);
+    const state = await repositoryState(e.dir, this.repositories);
     if (state.kind === 'moved') {
       await followMove(e.dir);
       this.log(`[${e.id}] its folder was moved, from ${state.from}: its history follows`);
@@ -1314,7 +1314,7 @@ export class Hub {
    */
   private async notePlace(e: Entry): Promise<void> {
     try {
-      const state = await repositoryState(e.dir);
+      const state = await repositoryState(e.dir, this.repositories);
       const repository = state.kind === 'here' ? state.gitDir : undefined;
       const bookmarks = this.o.server ? null : this.platform.get('bookmarks');
       const bookmark = e.bookmark ?? (bookmarks ? await bookmarks.make(e.dir).catch(() => undefined) : undefined);
@@ -1334,7 +1334,7 @@ export class Hub {
    * the same workspace where both say which.
    */
   private async isItsFolder(e: Entry, dir: string): Promise<boolean> {
-    const state = await repositoryState(dir);
+    const state = await repositoryState(dir, this.repositories);
     const noted = async (gitDir: string) => !!e.repository && (await realpath(gitDir).catch(() => gitDir)) === (await realpath(e.repository).catch(() => e.repository));
     if (state.kind === 'moved') return resolve(state.from) === resolve(e.dir) || (await noted(state.gitDir));
     if (state.kind === 'here') return noted(state.gitDir);
@@ -2264,7 +2264,7 @@ export class Hub {
       if (!info.repoRoot) {
         if (!init) throw new HttpError(400, `${dir} is not a git repository`);
         // A pointer to a history that is not here (0700: a copy from elsewhere): its files made a workspace as any.
-        await dropPointer(dir);
+        await dropPointer(dir, this.repositories);
         await initWorkspace(dir, name?.trim() || basename(dir));
         await this.repositoryBeside(dir);
       }
@@ -2324,7 +2324,7 @@ export class Hub {
    * workspace of one's own, then given a history of its own and nothing of the workspace's sync (0696's `own`).
    */
   private async repositoryFollowed(dir: string, as: CopiedAs | undefined): Promise<HubWorkspace | null> {
-    const state = await repositoryState(dir);
+    const state = await repositoryState(dir, this.repositories);
     if (state.kind === 'moved') {
       await followMove(dir);
       const was = this.entries.find((e) => sameFolder(e.dir, state.from) || resolve(e.dir) === resolve(state.from));

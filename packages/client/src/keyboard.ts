@@ -8,10 +8,20 @@
 // resized for the keyboard, Android's Chrome), nothing is covered and this does nothing.
 //
 // The caret, where text is edited, is kept in view as the keyboard comes up and the page shrinks: scrolled to, in the
-// nearest part of the page that scrolls, if it ended under the keyboard.
+// nearest part of the page that scrolls, if it ended under the keyboard. Where the app says where the keyboard comes to
+// rest (the iPhone app), that is taken over what the visual viewport says.
 
 /** Less than this covered is the browser's own bars moving, not a keyboard. */
 const KEYBOARD_FROM = 80;
+
+/**
+ * Told by an app that knows where the keyboard comes to rest (the iPhone app: the system's own frame, as it is about to
+ * move and again once it has, its row of suggestions included): `covered`, the height of the page it covers. Taken in
+ * place of what the visual viewport says, which WebKit's web views do not always bring up to date (the formatting bar
+ * was left partly under the keyboard, 0717).
+ */
+export const KEYBOARD_TOLD = 'kuraa-keyboard';
+export interface KeyboardTold { covered: number }
 
 /** The nearest element `el` is in that scrolls up and down. */
 function scroller(el: Element | null): HTMLElement | null {
@@ -49,10 +59,13 @@ export function keyboardFit(win: Window = window): () => void {
   const root = win.document.documentElement;
   let frame = 0;
   let up = false;
+  /** What the app last said the keyboard covers; null where no app says (a browser). */
+  let told: number | null = null;
 
   function fit() {
     frame = 0;
-    const covered = Math.max(0, Math.round(win.innerHeight - view!.height - view!.offsetTop));
+    const seen = Math.max(0, Math.round(win.innerHeight - view!.height - view!.offsetTop));
+    const covered = told ?? seen;
     const now = covered >= KEYBOARD_FROM;
     if (now) {
       root.style.setProperty('--keyboard', `${covered}px`);
@@ -78,6 +91,13 @@ export function keyboardFit(win: Window = window): () => void {
       if (!frame) frame = requestAnimationFrame(fit);
     }, ms));
   };
+  const heard = (e: Event) => {
+    const covered = (e as CustomEvent<KeyboardTold>).detail?.covered;
+    if (typeof covered !== 'number' || !Number.isFinite(covered)) return;
+    told = Math.max(0, Math.round(covered));
+    soon();
+  };
+  win.addEventListener(KEYBOARD_TOLD, heard);
   view.addEventListener('resize', soon);
   view.addEventListener('scroll', soon);
   // A field taken or let go of brings the keyboard up or down; the window resized (turned) moves it.
@@ -88,6 +108,7 @@ export function keyboardFit(win: Window = window): () => void {
   return () => {
     cancelAnimationFrame(frame);
     for (const t of again) clearTimeout(t);
+    win.removeEventListener(KEYBOARD_TOLD, heard);
     view.removeEventListener('resize', soon);
     view.removeEventListener('scroll', soon);
     win.removeEventListener('focusin', soon);

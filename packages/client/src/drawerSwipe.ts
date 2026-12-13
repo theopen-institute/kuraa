@@ -22,6 +22,8 @@ export interface DrawerSwipeContext {
   /** Whether the drawer is open. */
   open: () => boolean;
   setOpen: (open: boolean) => void;
+  /** A swipe let go of, the drawer settling open or closed (what is felt as it opens: haptics). */
+  settled?: (open: boolean) => void;
   /** The drawer's own element (the layout's, inside `.layout-area`), and the page dimmed behind it, if drawn. */
   drawer: () => HTMLElement | null;
   scrim: () => HTMLElement | null;
@@ -112,7 +114,9 @@ export function drawerSwipe(ctx: DrawerSwipeContext, root: Document = document):
     const drawn = f.opening ? dx / f.width : 1 + dx / f.width;
     const open = Math.abs(f.speed) > FLICK ? f.speed > 0 : drawn > 0.5;
     release();
+    const was = !f.opening;
     if (ctx.open() !== open) ctx.setOpen(open);
+    if (open !== was) ctx.settled?.(open);
     // A swipe is no tap: the click a platform might make of it on what it ended over goes nowhere.
     if (e.type === 'touchend') e.preventDefault();
   };

@@ -10,7 +10,9 @@
 // A server's own view (0647): whether it is reached, with Check again where it is not; its New workspaces box (ticked in
 // Add workspace where on); its owner and admins, asked of it as the view opens (its owner has Add an admin…, words to
 // pass on, and Make owner… and Remove… on each admin); its settings and how it stands (0638: YourServerSettings.vue),
-// changed by its owner; and, apart at its foot, Remove… (you leave it, where it is reached).
+// changed by its owner; and, apart at its foot, Remove… (you leave it, where it is reached). Not reached as they are
+// asked, that is said once, by its dot with Check again, which asks for them again once it is (the tester saw both errors
+// stay after Check again had reached it).
 //
 // Its name is the server's (0645): as it says each time it answers, its line and its view take it. Two of one name are
 // told apart by the start of each one's key beside it, and the page's test ids go by key.
@@ -21,6 +23,7 @@ import { computed, onMounted, ref, shallowRef } from 'vue';
 import { askConfirm } from './ask.js';
 import { usePlatform } from './webPlatform.js';
 import ErrorBanner from './ErrorBanner.vue';
+import { ApiError } from './hostApi.js';
 import HelpTip from './HelpTip.vue';
 import YourServerSettings from './YourServerSettings.vue';
 import type { HubApi, DeviceServers, ServerPerson, YourServer, YourServerPeople, YourServerStatus } from './hubApi.js';
@@ -104,10 +107,27 @@ function unreached(key: string): YourServerStatus | null {
 }
 
 /**
+ * Not reached as its view asked for its owner and admins or its settings (the hub's 502): said once, by its dot with
+ * Check again, rather than as an error under each part that asked. False for any other error.
+ */
+function unreachedBy(key: string, e: unknown): boolean {
+  if (!(e instanceof ApiError) || e.status !== 502) return false;
+  markUnreached(key, e.message);
+  return true;
+}
+function markUnreached(key: string, why: string) {
+  if (status.value[key] === 'checking') return;
+  status.value[key] = { reached: false, role: servers.value?.find((x) => x.key === key)?.role ?? null, why };
+}
+
+/**
  * Asked again from its view's Check again: the button stays where it is, saying *checking…*, until the server answers or
- * the ask gives up (up to 15 seconds), rather than going and coming back as if clicking had done nothing.
+ * the ask gives up (up to 15 seconds), rather than going and coming back as if clicking had done nothing. Reached, its
+ * view asks again for what it could not show (its owner and admins, its settings), what it said of that gone.
  */
 const rechecking = ref<Record<string, boolean>>({});
+/** Goes up as its view asks for its settings again (YourServerSettings made anew). */
+const settingsAsked = ref(0);
 async function checkAgain(key: string) {
   rechecking.value[key] = true;
   try {
@@ -115,6 +135,12 @@ async function checkAgain(key: string) {
   } finally {
     delete rechecking.value[key];
   }
+  const st = status.value[key];
+  const s = shown.value;
+  if (!s || s.key !== key || !st || st === 'checking' || !st.reached) return;
+  error.value = null;
+  settingsAsked.value++;
+  if (s.role && !people.value) void loadPeople(s);
 }
 
 const pairing = ref(false);
@@ -183,7 +209,7 @@ function setNew(s: YourServer, on: boolean) {
 
 /** Its role there; or, with none, that it keeps your identity (0697), else that it counts you no longer. */
 const roleTag = (s: YourServer) => (!s.role && s.account ? S.yourServers.account : S.yourServers.role(s.role));
-const roleTitle = (s: YourServer) => (s.role ? undefined : s.account ? S.yourServers.accountAbout : S.yourServers.noRoleAbout);
+const roleTitle = (s: YourServer) => (s.role ? S.yourServers.roleAbout(s.role) : s.account ? S.yourServers.accountAbout : S.yourServers.noRoleAbout);
 
 /** Removed: back to the list, where what was done is said. */
 async function remove(s: YourServer) {
@@ -198,9 +224,13 @@ async function remove(s: YourServer) {
 async function loadPeople(s: YourServer) {
   let earlier = false;
   await act(async () => {
-    const p = await props.hub.yourServerPeople(s.key);
-    if (openKey.value === s.key) people.value = p;
-    earlier = !!p.earlier;
+    try {
+      const p = await props.hub.yourServerPeople(s.key);
+      if (openKey.value === s.key) people.value = p;
+      earlier = !!p.earlier;
+    } catch (e) {
+      if (!unreachedBy(s.key, e)) throw e;
+    }
   });
   if (earlier) void refreshPeople(s);
 }
@@ -214,7 +244,7 @@ async function refreshPeople(s: YourServer) {
     const p = await props.hub.yourServerPeople(s.key, true);
     if (openKey.value === s.key && !busy.value) people.value = p;
   } catch (e) {
-    if (openKey.value === s.key && !busy.value) error.value = e;
+    if (openKey.value === s.key && !busy.value && !unreachedBy(s.key, e)) error.value = e;
   }
   // Its role there, and its name, as it now says (none: its owner and admins, and its settings, not shown; pair it again).
   servers.value = await props.hub.yourServers().catch(() => servers.value);
@@ -323,6 +353,7 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
           <h4 class="your-server-heading">{{ S.yourServers.ownerAndAdmins }}</h4>
           <section class="your-server-people" :data-testid="`your-server-people-list:${shown.key}`">
             <p v-if="!people && busy" class="muted">{{ S.yourServers.peopleLoading }}</p>
+            <p v-else-if="!people && unreached(shown.key)" class="muted" data-testid="your-server-people-unreached">{{ S.yourServers.shownOnceReached }}</p>
             <ul v-if="people">
               <li v-if="people.owner" data-testid="your-server-person">
                 <span>{{ people.owner.name }} <span v-if="people.owner.id === people.me" class="muted">{{ S.yourServers.you }}</span></span>
@@ -361,7 +392,7 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
           </section>
           <!-- Its settings and how it stands (0638). -->
           <h4 class="your-server-heading">{{ S.yourServers.settingsHeading }}</h4>
-          <YourServerSettings :key="shown.key" :hub="hub" :server="shown" @restarted="(name) => restarted(shown!.key, name)" />
+          <YourServerSettings :key="`${shown.key}:${settingsAsked}`" :hub="hub" :server="shown" @restarted="(name) => restarted(shown!.key, name)" @unreached="(why) => markUnreached(shown!.key, why)" />
         </template>
 
         <p v-if="said" class="muted" role="status" data-testid="your-servers-said">{{ said }}</p>

@@ -674,10 +674,18 @@ const stopDrawerSwipe = drawerSwipe({
   enabled: () => navDrawer.value,
   open: () => !navHidden.value,
   setOpen: (open) => setNavHidden(!open),
+  settled: (open) => void (open && drawerOpened()),
   drawer: () => document.querySelector<HTMLElement>('.panes.nav-drawer > .layout-area > *'),
   scrim: () => document.querySelector<HTMLElement>('.nav-scrim'),
 });
 onBeforeUnmount(stopDrawerSwipe);
+/**
+ * The drawer opened by the person, by its button or a swipe settling open: felt as a menu opening is (0369's haptics),
+ * as a phone's own apps do (asked by the tester). Not as it opens on its own (a search asked for, nothing open).
+ */
+function drawerOpened() {
+  if (navDrawer.value) fh.moment('menu');
+}
 
 
 /** Open a file at a range of its text (a feature asked). */
@@ -1724,7 +1732,7 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
         :aria-label="S.app.showNavigation"
         :aria-keyshortcuts="keyLabel(APP_KEYS.navigation)"
         data-testid="show-navigation"
-        @click="setNavHidden(false)"
+        @click="setNavHidden(false); drawerOpened()"
       ><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><rect x="1.75" y="2.75" width="12.5" height="10.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.3" /><path d="M6 3v10" stroke="currentColor" stroke-width="1.3" /></svg></button>
       <FallbackMenu
         v-if="(fallback || navAway) && (ready || hub)"

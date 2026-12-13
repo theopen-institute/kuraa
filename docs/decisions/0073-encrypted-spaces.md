@@ -355,7 +355,8 @@ Made 2026-12-13 (`packages/host/spike/sealed`; its probe in `bare.test.ts`).
   receiver has. The prose here is unkind to it (two indexes of 120 KB rewritten by most commits, in a folder of 714
   files), but the cause is general, and it is so of devices' syncing today too: they fetch by these packs from any device
   that serves them (`transfer.ts`, `packLink`), which is nearly every one. Sealed packs are kept by carriers and fetched
-  through them, so step 3 makes them thin; syncing as it is would gain from thin packs before that.
+  through them, so step 3 makes them thin; syncing as it is would gain from thin packs before that. *Done in
+  [0724](0724-thin-packs.md)*: a median of 2,663 bytes a commit, git's 2,671.
 - **Lockboxes cost nothing to speak of.** A new epoch for 40 devices: 3 ms, 40 records of about 330 bytes, 13 KB; in 50
   spaces at once (a device revoked), 116 ms and 660 KB. A device opens its own in 30 µs.
 - **Returning to a server that is your device takes seconds** (*Decided*, 10, stands): this repository's whole history
@@ -393,8 +394,8 @@ Each step is a worktree and a merge of its own. Made specific on 2026-12-13, fro
 3. **Packs between readers.** Bundles made from Kuraa's packfiles (`writePack`, behind a header of the refs and the
    commits they build on), in an envelope, sealed in blocks of about 1 MiB; a log per space per device; snapshots.
    Readers exchange them first, so packs are proven before any carrier keeps one. **Thin** (*The spike*): a pack
-   carries each changed file as a change to what the commits it builds on hold, not whole, which libgit2's pack
-   builder cannot make; how is the step's to choose (git where there is one, or deltas Kuraa writes itself).
+   carries each changed file as a change to what the commits it builds on hold, not whole. *Built* before the rest, in
+   [0724](0724-thin-packs.md): Kuraa writes the deltas itself, with libgit2's own encoder, for every device's syncing.
 4. **Servers as carriers, and a server that is your device sealed while you are away**, not merged without each other.
    - A server reads no space. It keeps pack logs, checks each pack's signer against the policy and counts it against
      them; admits a newcomer without giving them content; passes packs on, not commits; merges nothing it cannot read;

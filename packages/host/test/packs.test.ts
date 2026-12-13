@@ -175,6 +175,23 @@ for (const [serverKind, server] of kinds) {
         expect(objects(b) - before).toBe(3);
       });
 
+      it('sends a file changed as its change, not whole again: a thin pack, its base taken from what it has (0073’s spike)', async () => {
+        const a = repo();
+        // A chapter of about 30 KB compressed, which would not fit in the room given below if sent whole.
+        const words = Array.from({ length: 6000 }, () => randomBytes(4).toString('hex')).join(' ');
+        commitFile(a, 'chapter.md', `${words}\n`);
+        const b = repo();
+        const from = open(server, a);
+        const to = open(client, b);
+        expect((await exchange(from, to)).ok).toBe(true);
+        // Two words changed: the commit, its tree and the change, in 4 KB.
+        const edited = commitFile(a, 'chapter.md', `${words.replace(/^\S+ \S+/, 'Once upon')}\n`);
+        expect(await exchange(from, to, { maxBytes: 4000 })).toEqual({ ok: true, said: '' });
+        expect(git(b, 'rev-parse', 'refs/remotes/laptop/main')).toBe(edited);
+        expect(git(b, 'cat-file', '-p', `${edited}:chapter.md`)).toBe(`${words.replace(/^\S+ \S+/, 'Once upon')}`);
+        expect(git(b, 'fsck', '--no-dangling', '--connectivity-only', 'refs/remotes/laptop/main')).toBe('');
+      });
+
       it('counts as had only what their refs reach: a commit hidden from this device neither cuts the pack nor is answered about', async () => {
         const a = repo();
         commitFile(a, 'notes.md', '# Notes\n');

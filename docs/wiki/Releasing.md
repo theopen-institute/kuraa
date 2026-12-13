@@ -87,7 +87,9 @@ the release once it passes.
 4. **publish**: once everything is in it, the release is published, and installed apps and servers
    update to it within hours. Then origin's `main` is brought to the release commit
    ([0476](../decisions/0476-a-release-ends-on-main.md)): a fast-forward, as the candidate starts at `main` as
-   pushed, or a merge where `main` was pushed again since. A released commit is always on `main`. If a build fails,
+   pushed, or a merge where `main` was pushed again since. A released commit is always on `main`. CI on `main` skips
+   the fast-forward as it skipped the commit on the candidate, and tests a merge
+   ([0725](../decisions/0725-a-release-on-main-not-tested-again.md)). If a build fails,
    the release stays a draft, and `main` is not moved: fix, and release the next version (or publish the draft by hand).
 
 **Kuraa Notes** goes out with it, at the same version, as a release of its own on GitHub, *Kuraa Notes 0.2.0*

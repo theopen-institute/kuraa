@@ -1,3 +1,49 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index ebdf0a3..996a0b0 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -114,9 +114,12 @@ dependencies = [
+  "bitflags",
+  "chrono",
+  "git2",
++ "libc",
++ "libz-sys",
+  "napi",
+  "napi-build",
+  "napi-derive",
++ "sha1_smol",
+  "thiserror",
+ ]
+ 
+@@ -676,6 +679,12 @@ dependencies = [
+  "syn",
+ ]
+ 
++[[package]]
++name = "sha1_smol"
++version = "1.0.1"
++source = "registry+https://github.com/rust-lang/crates.io-index"
++checksum = "bbfa15b3dddfee50a0fff136974b3e1bde555604ba463834a7eb7deb6417705d"
++
+ [[package]]
+ name = "shlex"
+ version = "1.3.0"
+diff --git a/Cargo.toml b/Cargo.toml
+index 9ad5166..8a4d75d 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -13,6 +13,11 @@ git2        = { version = "=0.20.4", features = ["vendored-libgit2", "vendored-o
+ napi        = { version = "3.5.0", default-features = false, features = ["napi6", "chrono_date"] }
+ napi-derive = "3.3.0"
+ thiserror   = "2.0.3"
++# Kuraa: a thin pack written beside libgit2 (thinpack.rs): zlib as libgit2 links it, the C library's free, and the
++# pack's SHA-1 trailer.
++libc        = "0.2"
++libz-sys    = { version = "1.1", default-features = false }
++sha1_smol   = "1.0"
+ 
+ [build-dependencies]
+ napi-build = "2.3.0"
 diff --git a/src/commit.rs b/src/commit.rs
 index 86f3b8b..45e2d63 100644
 --- a/src/commit.rs
@@ -273,7 +319,7 @@ index dd3a462..a13ba46 100644
    /// Get the Index file for this repository.
    ///
 diff --git a/src/lib.rs b/src/lib.rs
-index 5ccbcbf..6a6d1c3 100644
+index 5ccbcbf..540042a 100644
 --- a/src/lib.rs
 +++ b/src/lib.rs
 @@ -12,6 +12,7 @@ pub mod commit;
@@ -294,9 +340,11 @@ index 5ccbcbf..6a6d1c3 100644
  pub mod rebase;
  pub mod reference;
  pub mod reflog;
-@@ -35,6 +38,7 @@ pub mod status;
+@@ -34,7 +37,9 @@ pub mod stash;
+ pub mod status;
  pub mod submodule;
  pub mod tag;
++pub mod thinpack;
  pub mod tracing;
 +pub mod transaction;
  pub mod tree;
@@ -957,6 +1005,247 @@ index 2d61f36..0d137eb 100644
 +  pub path: String,
 +  pub status: Status,
  }
+diff --git a/src/thinpack.rs b/src/thinpack.rs
+new file mode 100644
+index 0000000..172f8da
+--- /dev/null
++++ b/src/thinpack.rs
+@@ -0,0 +1,235 @@
++use crate::repository::Repository;
++use napi_derive::napi;
++use std::collections::{HashMap, HashSet};
++use std::io::Write;
++
++// libgit2's own delta encoder (src/libgit2/delta.c, git's diff-delta.c), which its pack builder uses between the
++// objects it is given: not offered by libgit2's API, but built into this library, so linked here as it is.
++#[repr(C)]
++struct DeltaIndex {
++  _private: [u8; 0],
++}
++
++extern "C" {
++  fn git_delta_index_init(out: *mut *mut DeltaIndex, buf: *const libc::c_void, bufsize: libc::size_t) -> libc::c_int;
++  fn git_delta_index_free(index: *mut DeltaIndex);
++  fn git_delta_create_from_index(
++    out: *mut *mut libc::c_void,
++    out_size: *mut libc::size_t,
++    index: *const DeltaIndex,
++    buf: *const libc::c_void,
++    bufsize: libc::size_t,
++    max_delta_size: libc::size_t,
++  ) -> libc::c_int;
++}
++
++/// A delta that makes `target` from `base`, in git's format, if it is smaller than `max` bytes.
++fn delta(base: &[u8], target: &[u8], max: usize) -> Option<Vec<u8>> {
++  if base.is_empty() || target.is_empty() || max == 0 {
++    return None;
++  }
++  unsafe {
++    let mut index: *mut DeltaIndex = std::ptr::null_mut();
++    if git_delta_index_init(&mut index, base.as_ptr().cast(), base.len()) < 0 || index.is_null() {
++      return None;
++    }
++    let mut out: *mut libc::c_void = std::ptr::null_mut();
++    let mut size: libc::size_t = 0;
++    let made = git_delta_create_from_index(&mut out, &mut size, index, target.as_ptr().cast(), target.len(), max);
++    git_delta_index_free(index);
++    if made < 0 || out.is_null() {
++      return None;
++    }
++    // Made by libgit2's allocator, which is the C library's own (it sets none of its own here).
++    let bytes = std::slice::from_raw_parts(out as *const u8, size).to_vec();
++    libc::free(out);
++    Some(bytes)
++  }
++}
++
++/// zlib's deflate of a whole object, as a pack holds each.
++fn deflate(data: &[u8]) -> crate::Result<Vec<u8>> {
++  unsafe {
++    let mut len = libz_sys::compressBound(data.len() as _);
++    let mut out = vec![0u8; len as usize];
++    let done = libz_sys::compress2(out.as_mut_ptr(), &mut len, data.as_ptr(), data.len() as _, libz_sys::Z_DEFAULT_COMPRESSION);
++    if done != libz_sys::Z_OK {
++      return Err(crate::Error::Io(format!("zlib could not compress an object ({done})")));
++    }
++    out.truncate(len as usize);
++    Ok(out)
++  }
++}
++
++/// An object's header in a pack: its type and size (of what follows, before compression).
++fn header(kind: u8, size: usize, out: &mut Vec<u8>) {
++  let mut size = size;
++  let mut byte = (kind << 4) | (size & 0x0f) as u8;
++  size >>= 4;
++  while size > 0 {
++    out.push(byte | 0x80);
++    byte = (size & 0x7f) as u8;
++    size >>= 7;
++  }
++  out.push(byte);
++}
++
++const OBJ_COMMIT: u8 = 1;
++const OBJ_TREE: u8 = 2;
++const OBJ_BLOB: u8 = 3;
++const OBJ_TAG: u8 = 4;
++const OBJ_REF_DELTA: u8 = 7;
++/// A delta chain no longer than git's own default (pack.depth).
++const MAX_DEPTH: u32 = 50;
++/// Objects larger than this go whole: a delta holds both in memory, and pictures and the like do not shrink by one.
++const MAX_DELTA_TARGET: usize = 64 << 20;
++/// Smaller than this, an object goes whole: a delta and its base's name would be no smaller.
++const MIN_DELTA_TARGET: usize = 64;
++
++/// One object of the pack, and the object (the receiver's, or one before it in the pack) to make it a delta of.
++struct Entry {
++  oid: git2::Oid,
++  base: Option<git2::Oid>,
++}
++
++/// What a pack of the walk's commits holds: each commit, and each tree and file a commit has that none of its parents
++/// has at the same place, the version a parent has there named as its base.
++struct Collect<'r> {
++  repo: &'r git2::Repository,
++  entries: Vec<Entry>,
++  seen: HashSet<git2::Oid>,
++}
++
++impl<'r> Collect<'r> {
++  fn tree(&mut self, id: git2::Oid, before: &[git2::Oid]) -> crate::Result<()> {
++    if before.contains(&id) || !self.seen.insert(id) {
++      return Ok(());
++    }
++    self.entries.push(Entry { oid: id, base: before.first().copied() });
++    let tree = self.repo.find_tree(id)?;
++    let olds = before.iter().map(|b| self.repo.find_tree(*b)).collect::<Result<Vec<_>, _>>()?;
++    for entry in tree.iter() {
++      let name = entry.name_bytes();
++      let kind = entry.kind();
++      // What each parent has at this name, of the same kind.
++      let at: Vec<git2::Oid> = olds
++        .iter()
++        .filter_map(|t| t.get_name_bytes(name))
++        .filter(|e| e.kind() == kind)
++        .map(|e| e.id())
++        .collect();
++      match kind {
++        Some(git2::ObjectType::Tree) => self.tree(entry.id(), &at)?,
++        Some(git2::ObjectType::Blob) => {
++          let id = entry.id();
++          if at.contains(&id) || !self.seen.insert(id) {
++            continue;
++          }
++          self.entries.push(Entry { oid: id, base: at.first().copied() });
++        }
++        // A submodule's commit is not an object of this repository.
++        _ => {}
++      }
++    }
++    Ok(())
++  }
++}
++
++#[napi]
++impl Repository {
++  #[napi]
++  /// Write a thin pack: the commits `want` reaches and `have` does not, with each file and tree they change made a
++  /// delta of the version the receiver has (or one before it in the pack), where that is smaller. What a receiver
++  /// that has every commit of `have` needs, and no more: its indexer takes the bases from its own objects.
++  ///
++  /// @category Repository/Methods
++  /// @signature
++  /// ```ts
++  /// class Repository {
++  ///   writeThinPack(want: string[], have: string[], path: string): number;
++  /// }
++  /// ```
++  ///
++  /// @param {string[]} want - Commits to send.
++  /// @param {string[]} have - Commits the receiver has, with everything they reach.
++  /// @param {string} path - Where to write the pack.
++  /// @returns How many bytes the pack has.
++  pub fn write_thin_pack(&self, want: Vec<String>, have: Vec<String>, path: String) -> crate::Result<f64> {
++    let repo = &self.inner;
++    let mut walk = repo.revwalk()?;
++    walk.set_sorting(git2::Sort::TOPOLOGICAL | git2::Sort::REVERSE)?;
++    for w in &want {
++      walk.push(git2::Oid::from_str(w)?)?;
++    }
++    for h in &have {
++      walk.hide(git2::Oid::from_str(h)?)?;
++    }
++    let mut collect = Collect { repo, entries: Vec::new(), seen: HashSet::new() };
++    for id in walk {
++      let commit = repo.find_commit(id?)?;
++      if !collect.seen.insert(commit.id()) {
++        continue;
++      }
++      collect.entries.push(Entry { oid: commit.id(), base: None });
++      let before = commit.parents().map(|p| p.tree_id()).collect::<Vec<_>>();
++      collect.tree(commit.tree_id(), &before)?;
++    }
++
++    let odb = repo.odb()?;
++    let file = std::fs::File::create(&path).map_err(|e| crate::Error::Io(format!("{path}: {e}")))?;
++    let mut out = std::io::BufWriter::new(file);
++    let mut hash = sha1_smol::Sha1::new();
++    let mut written: u64 = 0;
++    let mut put = |bytes: &[u8], out: &mut std::io::BufWriter<std::fs::File>| -> crate::Result<()> {
++      hash.update(bytes);
++      written += bytes.len() as u64;
++      out.write_all(bytes).map_err(|e| crate::Error::Io(format!("{path}: {e}")))
++    };
++    let mut head = Vec::with_capacity(12);
++    head.extend_from_slice(b"PACK");
++    head.extend_from_slice(&2u32.to_be_bytes());
++    head.extend_from_slice(&(collect.entries.len() as u32).to_be_bytes());
++    put(&head, &mut out)?;
++    // How long each object's chain of deltas is in this pack (one whole, or the receiver's, is 0).
++    let mut depth: HashMap<git2::Oid, u32> = HashMap::new();
++    for e in &collect.entries {
++      let object = odb.read(e.oid)?;
++      let data = object.data();
++      let kind = match object.kind() {
++        git2::ObjectType::Commit => OBJ_COMMIT,
++        git2::ObjectType::Tree => OBJ_TREE,
++        git2::ObjectType::Blob => OBJ_BLOB,
++        git2::ObjectType::Tag => OBJ_TAG,
++        _ => return Err(crate::Error::Io(format!("{}: not an object a pack holds", e.oid))),
++      };
++      let base_depth = e.base.map(|b| depth.get(&b).copied().unwrap_or(0)).unwrap_or(0);
++      let made = match e.base {
++        Some(b) if data.len() >= MIN_DELTA_TARGET && data.len() <= MAX_DELTA_TARGET && base_depth < MAX_DEPTH => {
++          let base = odb.read(b)?;
++          // Worth it only where at most half the object's size, as git's pack-objects has it.
++          delta(base.data(), data, data.len() / 2).map(|d| (b, d))
++        }
++        _ => None,
++      };
++      let mut entry = Vec::new();
++      match made {
++        Some((b, d)) => {
++          header(OBJ_REF_DELTA, d.len(), &mut entry);
++          entry.extend_from_slice(b.as_bytes());
++          entry.extend_from_slice(&deflate(&d)?);
++          depth.insert(e.oid, base_depth + 1);
++        }
++        None => {
++          header(kind, data.len(), &mut entry);
++          entry.extend_from_slice(&deflate(data)?);
++        }
++      }
++      put(&entry, &mut out)?;
++    }
++    let sum = hash.digest().bytes();
++    out.write_all(&sum).map_err(|e| crate::Error::Io(format!("{path}: {e}")))?;
++    written += sum.len() as u64;
++    out.flush().map_err(|e| crate::Error::Io(format!("{path}: {e}")))?;
++    Ok(written as f64)
++  }
++}
 diff --git a/src/transaction.rs b/src/transaction.rs
 new file mode 100644
 index 0000000..53934e1

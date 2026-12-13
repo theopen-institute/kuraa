@@ -1406,6 +1406,10 @@ export class LibgitRepository implements Repository {
   async writePack(want: string[], have: string[], file: string): Promise<number> {
     await this.boundPacks();
     const repo = await this.repo();
+    // Thin where the receiver has commits (0073's spike): each file and tree changed sent as a delta of the version it
+    // has, not whole again, as libgit2's pack builder cannot (Kuraa's addition, es-git's writeThinPack, with libgit2's
+    // own delta encoder). An older build of libgit2 has none: the whole pack, as before.
+    if (have.length && typeof (repo as { writeThinPack?: unknown }).writeThinPack === 'function') return repo.writeThinPack(want, have, file);
     const walk = repo.revwalk();
     for (const w of want) walk.push(w);
     for (const h of have) walk.hide(h);

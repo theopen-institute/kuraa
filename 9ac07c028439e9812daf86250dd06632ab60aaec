@@ -1,0 +1,38 @@
+Kuraa-Release: v0.29.0
+
+## Update every device
+
+**Devices on 0.28 and devices on this version can't sync with each other.** Update every computer, phone, server and Kuraa Notes to keep syncing.
+
+- **Confirm your devices in Settings › You** on the device that holds your identity. A device you haven't confirmed counts for nothing in your workspaces until you do.
+- **Each workspace starts afresh** once every device of its owner's is confirmed. The owner's device does this by itself as the workspace syncs. After that, one set of rules applies to everything that follows, and nothing earlier is judged again.
+- **Invite links made before the update no longer let anyone in.** Make new ones.
+- **Keep your recovery key.** It is your only backup: the identity line you could copy and paste is gone, and no server keeps a recovery key for you.
+
+## New
+
+- **One place holds your identity** (0702): your identity lives on one device of yours, or on a server account if you move it there. It is never copied. Settings › You says which device holds it. If that device sees a move it didn't make, it tells you and offers **Stop the move**, which freezes the identity until you recover it with your recovery key.
+- **A server as one of your devices** (0702, 0709, 0713): from Settings › You › Your servers, a server you paired with can be made one of your devices. A browser then signs in to it with your passkey, no code, and works as you there. The server's keys open only while you are signed in, or while work you started there runs, for a day at most (0710): a long R script or render is no longer stopped when you close the page. Ending a session or removing a passkey, on the page or from any device of yours, ends it at once.
+- **A server added to several workspaces at once** (0718): in a server's own view, tick the workspaces to add it to. Those you may not add it to are greyed, with the reason.
+
+## Changed
+
+- **Only people who may invite can let people in** (0711): someone using an invite link is let in only by a device of someone who could have made that link.
+- **Lost devices and stolen keys** (0708): a device removed as lost loses its say from the point it was lost, and admins pass the removal on. Your settings' key is made anew and sealed only for the devices you named.
+- **Browsers on a server that is not your device** no longer sign in. Approving a browser by a code, and identities kept in a browser, are gone: a browser reaches you only through a server you made one of your devices.
+- **Seats are now called server devices** (0713). For server admins: the server's `seats/` folder moves to `server-devices/` on its first start, and the flags `--no-seat-backups` and `--no-seat-credentials` are now `--no-device-backups` and `--no-device-credentials`. A person with an account on a server has one set of passkeys, the account's.
+- **Several people on one computer** (0705, 0715): each person's identity, keys, settings and workspaces' histories are now in a folder of their own, the first person's too. Kuraa keeps their things apart, but not from each other: anyone using the computer's login can open everyone's windows. People who must not read each other's work should use separate logins.
+- **The sidebar's button** sits beside the window's own, in one place, to put the sidebar away and bring it back (0706).
+- **A server's view** (0714): a server not reached says so once, with **Check again**. The roles under Owner and admins say what each may do.
+- **Settings on a phone** (0714): cards fit the screen, Permissions' rows wrap, each section opens at its top, and the Header art dialog fits.
+- **The phone's formatting bar** shows straight away over the document, and stays above the keyboard (0717). The drawer gives a small tap as it opens.
+- **Kuraa is licensed under the GNU AGPL** (version 3 or later), with a permission for app stores (0707).
+
+## Fixed
+
+- On an iPhone, after an update, every workspace said *Its history is not on this computer*. Its history is now found again (0716).
+- On an iPhone, coming back to the app sometimes showed a blank screen (0717).
+- Kuraa Notes and the phone left a key out when saying which person a device is theirs, so after the workspace's fresh start they would have counted for nothing (0719).
+- A server's view kept showing errors under a green dot after **Check again** reached it.
+- A run started right after files were saved sometimes did not see them (Podman on a Mac).
+- Signing out with your workspaces removed now takes their histories with them.

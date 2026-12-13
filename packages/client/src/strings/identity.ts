@@ -267,7 +267,7 @@ export const identityStrings = {
     approveGo: 'Continue',
     approveNotCode: 'The code is the eight digits the page shows.',
     /** Under Your identity, where a server keeps it. */
-    kept: (server: string, email: string) => `Your identity is kept by ${server}, for ${email}. Whoever runs it could act as you.`,
+    kept: (server: string, email: string) => `Your identity is kept by ${server}, for ${email}.`,
     moveIn: 'Move your identity to a server account…',
     moveInAbout: 'Sign in on any device with a passkey',
     moveInTitle: 'Move your identity to a server account',

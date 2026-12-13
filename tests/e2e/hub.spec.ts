@@ -289,7 +289,7 @@ test('an invite link shown as words, typed in another app’s Add workspace, whi
     // The words come as the link is made, beside it (0515).
     await invite.getByTestId('invite-create').click();
     const words = invite.getByTestId('pairing-code');
-    await expect(words).toHaveText(/^[a-z]+ [a-z]+ [a-z]+$/);
+    await expect(words).toHaveText(/^[a-z]+ [a-z]+ [a-z]+ [a-z]+$/);
     await expect(invite.getByTestId('pairing-state')).toHaveAttribute('data-state', 'waiting');
     const code = (await words.textContent())!;
 
@@ -699,7 +699,7 @@ test('the welcome on a hub with no workspace shows its words for another device 
     await expect(welcome.getByLabel('Your name')).toBeVisible();
     await welcome.getByTestId('welcome-other-device').click();
     // This hub's words, for the device holding your identity to type (pairing's own tests pair two hosts).
-    await expect(welcome.getByTestId('pairing-code')).toHaveText(/^\S+ \S+ \S+$/);
+    await expect(welcome.getByTestId('pairing-code')).toHaveText(/^\S+ \S+ \S+ \S+$/);
     await expect(welcome.getByTestId('welcome-paste')).toHaveCount(0);
     expect(await readPerson(process.env.KURAA_PERSON)).toBeNull();
     await welcome.getByTestId('welcome-new').click();

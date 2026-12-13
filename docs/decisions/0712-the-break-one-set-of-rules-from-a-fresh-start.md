@@ -52,8 +52,8 @@ its own, or a device never confirmed in Settings › You). No one's place change
 
 ## Steps
 
-1. **The fresh start.** The `start` operation; the owner's device makes it once every device in the workspace speaks
-   the new protocol and has its person's statement (the workspace at rules 17 or later); a device checks it by the
+1. **The fresh start.** The `start` operation; the owner's device makes it once its own devices speak the new
+   protocol, whether or not every device in the workspace has its person's statement (below); a device checks it by the
    rules as they are now, then pins it; joins, links and the order go on from it. The old judging stays, in one module,
    used only to check a start. Protocol 23.
 2. **One set of rules from the start.** After a start, every operation judged by the rules of 22 alone, the rest of
@@ -64,9 +64,13 @@ its own, or a device never confirmed in Settings › You). No one's place change
 5. **The old judging gone**, once every workspace in use has its start (a release later): the module that checks one
    removed, and a workspace without a start opened only to be begun again by its owner.
 
-## Not decided
+## Decided as it was planned
 
-- **A workspace whose owner's device does not come back** before step 5 has no start, and its owner cannot make one.
-  Whether one of its admins may then make it (founding it again, 0688, as now), or it is opened read-only, is open.
-- **Devices not yet confirmed** in Settings › You keep a workspace at rules 16, where no start is made (step 1). Whether
-  the start waits for them, or is made without them (they then come back once confirmed), is open.
+The owner, 2026-12-13:
+
+- **The start does not wait for devices not yet confirmed** in Settings › You. The owner's device makes it once its own
+  devices speak the new protocol; a device not confirmed counts for nothing after the start until its person confirms
+  it, and is back then. Waiting could stall for good on a lost device no one confirms. (Step 1 makes the start at rules
+  16 too, then.)
+- **A workspace whose owner's device does not come back** before step 5 is founded again by an admin, as since 0688:
+  their device begins it again from its copy in the owner's place, and gives the others their places back as they come.

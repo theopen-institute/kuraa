@@ -227,6 +227,8 @@ interface Session {
   processes: SandboxProcess[];
   /** When it last ran something, as a count of the host's runs: the one unused longest makes room for another. */
   usedAt: number;
+  /** When its last run ended (Date.now()'s): its code may have looked up names until then. */
+  lastRun: { ended: number } | null;
   info: RunSessionInfo;
   ready: boolean;
   history: RunStep[];
@@ -286,6 +288,11 @@ export class Runner {
     hidden?: (path: string) => Promise<string[]>;
     /** What code run for a document reads now: the commits, and the files that differ from them (0081). */
     madeFrom?: (path: string) => Promise<MadeFrom>;
+    /**
+     * Whether a workspace file other than `except` changed on the disk since `since` (Date.now()'s), as the host's
+     * watcher heard: a session's next run waits out the names its environment keeps after one (`namesKeptMs`).
+     */
+    changedSince?: (since: number, except: string) => boolean;
   }) {
     for (const id of o.options?.engines ?? []) if (!o.providers.engines.has(id)) throw new Error(`Unknown engine "${id}". Known: ${[...o.providers.engines.keys()].join(', ') || 'none'}.`);
     this.on = [...(o.options?.engines ?? [])];
@@ -1077,7 +1084,7 @@ export class Runner {
     this.makeRoom(path);
     const s: Session = {
       key, path, id: randomBytes(6).toString('hex'), engine, environment: this.env!,
-      session: null, opened: null!, dropped: false, whenGone: new Set(), hide: null, hideStamps: null, processes: [], usedAt: ++this.uses, ready: false, history: [], info: NO_SESSION(path),
+      session: null, opened: null!, dropped: false, whenGone: new Set(), hide: null, hideStamps: null, processes: [], lastRun: null, usedAt: ++this.uses, ready: false, history: [], info: NO_SESSION(path),
     };
     this.sessions.set(key, s);
     this.setInfo(s, 'starting', null);
@@ -1251,6 +1258,18 @@ export class Runner {
       }
       s = this.sessionFor(path, job.engine);
     }
+    // A file its code looked up, replaced on the disk since, is not found for a moment (Podman's machine on a Mac
+    // keeps a name it looked up 5 s, and the file under the name is another now: `namesKeptMs`): this run waits that
+    // out, where one was heard after the last run ended. Not what was heard as it ran, nor just after, which is mostly
+    // what its own code wrote (written in its session, so known there); nor the document itself (its code comes to
+    // the session as it is, not from the disk); nor in a session new for this run.
+    const cache = s.environment.namesKeptMs ?? 0;
+    const last = afresh ? null : s.lastRun;
+    if (cache > 0 && last && Date.now() < last.ended + cache && this.o.changedSince?.(last.ended + OWN_WRITES_HEARD_MS, path)) {
+      const ms = last.ended + cache - Date.now();
+      this.o.log(`${path}: waiting ${ms} ms for files saved since the last run to reach its session`);
+      await this.unlessCancelled(job, new Promise((r) => setTimeout(r, ms)));
+    }
     s.usedAt = ++this.uses;
     const session = await this.unlessCancelled(job, s.opened);
     const version = await this.unlessCancelled(job, session.ready);
@@ -1301,6 +1320,7 @@ export class Runner {
     } finally {
       clearTimeout(limit);
       clearTimeout(grace);
+      s.lastRun = { ended: Date.now() };
       const { label, index, codeHash, partial } = record.chunk;
       addStep(s.history, { label, index, codeHash, complete: !partial && record.state === 'done' }, !!partial);
       this.setInfo(s, 'ready');
@@ -1398,6 +1418,9 @@ export class Runner {
     await Promise.all(sessions.map((s) => this.stopSession(s)));
   }
 }
+
+/** How long after a run ends what its code wrote may still be heard by the host's watcher. */
+const OWN_WRITES_HEARD_MS = 500;
 
 /**
  * Which file or folder on disk each hidden path is now (whether a folder, its device and inode), to compare (0137): a

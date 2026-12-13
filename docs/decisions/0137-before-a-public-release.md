@@ -98,9 +98,26 @@ session the workspace afresh.
   `podman-hidden.test.ts` (a real container on a Mac: `PAY.CSV`, `FINANCE/PAY.CSV` and another Unicode form read
   nothing, the folder read-only, saves seen after a refresh), `packages/host/test/running.test.ts` (a session refreshed,
   and started afresh where it cannot be).
-- **Found while testing it, and not of it**: on a Mac, a file code read in the last two seconds or so and then saved in
-  the app (a new file renamed over it) is *not found* by code for that long, the workspace's own mount and a stand-in
-  alike: Podman's machine keeps what it looked up that long (virtiofs). Under [Not done](#not-done).
+- **Found while testing it, and not of it**: on a Mac, a file code looked up and then saved in the app (a new file
+  renamed over it) is *not found* by code until 5 s after it was looked up, the workspace's own mount and a stand-in
+  alike: Podman's machine (libkrun's virtiofs, Podman's default on a Mac) keeps a name it looked up 5 s, pointing at the
+  file that was there, gone now. Under [Not done](#not-done), and since [waited out](#a-run-waits-for-files-just-saved).
+
+## A run waits for files just saved
+
+*Built 2026-12-13.* Before a run in a session that ran something less than 5.5 s ago, the host asks whether its
+watcher heard any file of the workspace change since then, other than the document itself (whose code reaches the
+session as it is, not from the disk); if one did, the run waits until 5.5 s after the last ended, saying so in the
+host's log. Rare, and a few seconds at most, rather than a change to Podman's machine (whose cache times krunkit does
+not let be set) or another of its providers (Apple's own, `applehv`, keeps names 1 s, but is not the default).
+
+- **How long** is the environment's to say (`Environment.namesKeptMs` in the run kit): Podman's 5.5 s on a Mac and on
+  Windows (taken to be alike there, not measured), none on Linux, where containers see the disk itself.
+- **Not what the run itself wrote**: what was heard as it ran, or in the half second after, is not counted, as it is
+  mostly what its own code wrote, which its session knows. A file another program saved while the code ran, and the
+  code had looked up in its last 5 s, may still be *not found* in a run started at once after.
+- **Tests**: `packages/host/test/running.test.ts` (a wait where a file was heard, none where nothing was, past the names
+  kept, or where the environment keeps none).
 
 ## A run has no longest time
 
@@ -155,8 +172,8 @@ people while they are signed in (it serves the page).
   The fix, a folder of links made for each session over each folder holding a hidden file, needs Podman to build and
   test (above). *Done: built 2026-12-13, [as above](#the-fix-as-built).*
 - **A file saved just after code read it is not found for a moment** (Podman on a Mac, above): a run started within
-  some two seconds of the last that read a file since saved fails on it. A run could wait out that much after a save
-  it reads, or the session ask the machine to look again; neither is built.
+  5 s of the last that looked up a file since saved fails on it. A run could wait out that much after a save it reads,
+  or the session ask the machine to look again. *Done: built 2026-12-13, [a run waits](#a-run-waits-for-files-just-saved).*
 - **A server run against its people while they are signed in** ([0174](0174-keys-a-server-holds-change-no-one.md)): it
   serves the page that asks the browser to sign, so keys held in the browser do not stop it. Sealed spaces
   ([0073](0073-encrypted-spaces.md)) narrow what such a server reads, not what it can ask a signed-in person's browser to

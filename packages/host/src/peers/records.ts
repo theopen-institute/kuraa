@@ -281,7 +281,7 @@ const memberRecord = z.discriminatedUnion('kind', [
   // Someone saying they are another here who lost their identity (0689): whom, who says it, and their signing key.
   anyRecord.extend({ kind: z.literal('claims'), subject: hexKey, person: hexKey, signer: hexKey, proof: signature }),
   // The workspace founded again (0689): its new genesis, the owner whose place was taken, the places to give back.
-  anyRecord.extend({ kind: z.literal('founded'), person: hexKey, signer: hexKey, proof: signature, places: z.array(z.tuple([z.string().max(200), z.string().max(200), z.enum(['admin', 'member'])])).max(5000) }),
+  anyRecord.extend({ kind: z.literal('founded'), person: hexKey, signer: hexKey, proof: signature, places: z.array(z.tuple([z.string().max(40), z.string().max(70), z.enum(['admin', 'member'])])).max(5000) }),
   anyRecord.extend({ kind: z.literal('policy'), op: policyOp, parents: z.array(z.string()), signer: z.string(), proof: signature }),
   anyRecord.extend({ kind: z.literal('ack'), policyHeads }),
 ]);
@@ -326,6 +326,8 @@ export interface Standing {
    * (a new key they sign with, its vouch, their person's log) is taken, and proves itself; nothing else of theirs.
    */
   back?: Set<string>;
+  /** Of those, the devices of people who left by themselves (0702, M15): where the workspace went on (`founded`) is theirs to say. */
+  left?: Set<string>;
   /** Devices whose person is an admin of the workspace (policy.ts); null: no policy yet, every member's word counts (0038). */
   managers: Set<string> | null;
   /** The person each device is (as its signing key's vouch says), where known: a person removes their own computers (0068). */
@@ -354,8 +356,9 @@ export const selfProven = (k: RecordKind) => k === 'key-event' || k === 'vouch' 
 export function judge(r: MemberRecord, s: Standing): 'take' | 'wait' | 'refuse' {
   if (r.workspace !== s.workspace) return 'refuse';
   if (r.by === s.self) return 'take';
-  // Where the workspace went on (0689) is said by someone leaving it: taken however late it comes.
-  if (s.removed.has(r.by) && !(s.back?.has(r.by) && COMING_BACK.has(r.kind)) && r.kind !== 'founded') return 'refuse';
+  // Where the workspace went on (0689) is said by someone leaving it: taken however late it comes; from someone taken
+  // out by another, not (0702, M15).
+  if (s.removed.has(r.by) && !(s.back?.has(r.by) && COMING_BACK.has(r.kind)) && !(r.kind === 'founded' && s.left?.has(r.by))) return 'refuse';
   if (r.at > (s.now ?? Date.now()) + FUTURE_MS) return 'wait';
   // A revocation's cutoff (the commits that still count) is said by a device of the person revoking (0071): no
   // one else may wrap their signature with commits of their own choosing.

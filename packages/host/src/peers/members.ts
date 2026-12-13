@@ -13,7 +13,7 @@ import { HttpError, NotAllowed } from '../errors.js';
 import { ANOTHER_COPY_HERE } from './identity.js';
 import { foundedMessage, sign, type MemberRecord } from './records.js';
 import type { KeyPair } from '../keys.js';
-import { carryOverSpaces, claim, claimed, continuing, recognise, type ContinuityWork, type Recognised } from './continuity.js';
+import { carryOverSpaces, claim, claimed, continuing, recognise, spacesToCarry, type ContinuityWork, type Recognised } from './continuity.js';
 import { foundedRecords, founding, genesisOf, mayFoundAgain, placesToGive, type Founding } from './foundAgain.js';
 
 /** How long after someone changed their name People says what it was (0292): a month. */
@@ -38,6 +38,11 @@ export interface PeopleInfo {
    * identity: whoever stays asks them for a link to go on in it. Each by their name, where known.
    */
   foundedAgain?: { by: { id: string; name: string | null }; owner: { id: string; name: string | null } };
+  /**
+   * What is this person's to decide (0702, H5): spaces still naming someone who goes on as a new identity, to carry over
+   * (0689), and places to give back to those who came to the workspace founded again (0688). Never done by themselves.
+   */
+  proposed?: { spaces: number; places: number };
   /** This computer's key is held by a server (0174: a seat), under rules 14: it changes nothing about the workspace. */
   held?: boolean;
   /**
@@ -299,6 +304,7 @@ export class Members {
     const continues = await continuing(this.continuityWork());
     const claims = await claimed(this.continuityWork());
     const elsewhere = policy.founded ? (await this.founded()).elsewhere : null;
+    const proposed = policy.founded ? await this.proposals() : { spaces: 0, places: 0 };
     return {
       founded: policy.founded,
       changers: changers.state,
@@ -309,6 +315,7 @@ export class Members {
       owner: policy.owner,
       assignsAdmins: policy.founded ? policy.mayAssignAdmins(me) : true,
       ...(elsewhere ? { foundedAgain: { by: { id: elsewhere.founder, name: known.get(elsewhere.founder)?.name || null }, owner: { id: elsewhere.owner, name: known.get(elsewhere.owner)?.name || null } } } : {}),
+      ...(proposed.spaces || proposed.places ? { proposed } : {}),
       people: policy.people().map((p) => {
         const k = known.get(p.id);
         // Not said of yourself: it is there so others know who you are, and you know what you were called.
@@ -464,12 +471,38 @@ export class Members {
     await this.node.membersChanged();
   }
 
+  /** What is this person's to decide (PeopleInfo.proposed): spaces to carry over, places to give back. */
+  async proposals(): Promise<{ spaces: number; places: number }> {
+    if (!(await this.node.me())) return { spaces: 0, places: 0 };
+    const spaces = (await spacesToCarry(this.continuityWork())).length;
+    const f = (await this.founded()).here;
+    const { policy, me } = await this.node.policy();
+    // The founder's own devices give them back by themselves (giveBackPlaces): theirs was the word.
+    const places = f && !(await this.foundedByMe()) ? placesToGive(policy, await this.node.identity.policyEntries(), me, f).length : 0;
+    return { spaces, places };
+  }
+
+  /** Whether this person founded the workspace again (0688): its genesis is signed by a key of theirs. */
+  private async foundedByMe(): Promise<boolean> {
+    const pin = await this.node.identity.pin();
+    const signer = pin ? (await this.node.identity.policyEntries()).get(pin)?.signer : undefined;
+    const me = (await this.node.me())?.id;
+    return !!signer && !!me && (await this.node.identity.personOfKey(signer)) === me;
+  }
+
+  /** What is proposed (proposals) done, as this person chose to (0702, H5). */
+  async acceptProposals(): Promise<void> {
+    await this.carryOverSpaces();
+    await this.giveBackPlaces({ accepted: true });
+    await this.node.membersChanged();
+  }
+
   /** Spaces carried over (carryOverSpaces), one run at a time. */
   private carrying: Promise<void> | null = null;
 
   /**
    * The spaces this person may change carried over to the new identities of those who lost theirs (0689), where the
-   * admin who recognised them could not change them.
+   * admin who recognised them could not change them: as this person chose to (acceptProposals).
    */
   carryOverSpaces(): Promise<void> {
     return (this.carrying ??= (async () => {
@@ -739,11 +772,14 @@ export class Members {
    * The places of those who have come to the workspace founded again given back (0688, 0689): their groups and roles as
    * they were, as far as this person may give them. Each once; nothing where it was not founded again.
    */
-  giveBackPlaces(): Promise<void> {
+  async giveBackPlaces(o: { accepted?: boolean } = {}): Promise<void> {
+    // Accepted while a run of its own is on (which gives nothing, but on the founder's devices): after it, not in it.
+    if (o.accepted) await this.givingBack?.catch(() => undefined);
     return (this.givingBack ??= (async () => {
       try {
         const f = (await this.founded()).here;
-        if (!f) return;
+        // By themselves only on the founder's devices, whose word the places are; anyone else's as they accept (0702, H5).
+        if (!f || (!o.accepted && !(await this.foundedByMe()))) return;
         const { policy, me } = await this.node.policy();
         for (const op of placesToGive(policy, await this.node.identity.policyEntries(), me, f)) {
           await this.adminOp(op).catch((e: Error) => this.node.log(`peers: could not give back a place in ${op.group}: ${e.message}`));

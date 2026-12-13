@@ -1411,6 +1411,12 @@ const peerRoutes: Route[] = [
     const { spacesLeft } = await allowed(() => peers.recognise(lost, params[0]!));
     send(res, 200, { ...(await peers.people()), spacesLeft });
   }),
+  // What People proposes (0702, H5): spaces carried over to someone's new identity, places given back, as you chose.
+  route('POST', /^\/api\/peers\/proposals$/, async ({ host, res }) => {
+    const peers = await host.peersForInvites();
+    await allowed(() => peers.acceptProposals());
+    send(res, 200, await peers.people());
+  }),
   // Someone saying they are another here who lost their identity (0689): for an admin to give them that place.
   route('POST', /^\/api\/peers\/people\/([0-9a-f]{64})\/claim$/, async ({ host, res, params }) => {
     const peers = await host.peersForInvites();

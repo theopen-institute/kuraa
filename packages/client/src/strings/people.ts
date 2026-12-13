@@ -374,7 +374,17 @@ export const peopleStrings = {
     claimButton: 'Ask for their place…',
     claimAsk: (lost: string) => `Say that you are ${lost}, who lost their identity? Every admin here sees it. Tell one how to be sure it is you: they decide.`,
     claimDone: (lost: string) => `Done. The admins see that you say you are ${lost}.`,
-    takesPlaceLeft: (n: number) => `Done. ${n === 1 ? 'One space' : `${n} spaces`} they read can only be changed by ${n === 1 ? 'its' : 'their'} maker or the owner: the new identity is added as soon as one of their computers is next online.`,
+    takesPlaceLeft: (n: number) => `Done. ${n === 1 ? 'One space' : `${n} spaces`} they read can only be changed by ${n === 1 ? 'its' : 'their'} maker or the owner, who ${n === 1 ? 'is' : 'are'} asked to add the new identity.`,
+    /** Yours to decide (0702, H5): spaces to carry over to someone's new identity (0689), places to give back (0688). */
+    proposed: (spaces: number, places: number) => [
+      spaces ? `${spaces === 1 ? 'A space of yours still names' : `${spaces} spaces of yours still name`} someone who lost their identity and goes on as a new one.` : '',
+      places ? `${places === 1 ? 'One place' : `${places} places`} people had before the workspace was founded again ${places === 1 ? 'is' : 'are'} yours to give back.` : '',
+    ].filter(Boolean).join(' '),
+    proposedButton: 'Accept…',
+    proposedAsk: (spaces: number, places: number) => [
+      spaces ? `Add the new identity as a reader of ${spaces === 1 ? 'that space' : `those ${spaces} spaces`}, in the lost one’s place?` : '',
+      places ? `Give back ${places === 1 ? 'that place' : `those ${places} places`}, as the founder said they were?` : '',
+    ].filter(Boolean).join(' '),
     /** The workspace founded again by someone who has left it, in the place of its owner who lost their identity (0689). */
     foundedElsewhere: (by: string | null, owner: string | null) => `${by ?? 'Someone'} founded this workspace again, in the place of ${owner ?? 'its owner'}, who lost their identity. Ask ${by ? 'them' : 'whoever did'} for a link: opening it continues your copy there, with your place given back.`,
     removals: 'Recent removals',

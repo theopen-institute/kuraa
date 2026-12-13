@@ -457,7 +457,26 @@ Each step a worktree and a merge of its own, the wiki's pages (*Working together
    taken, until its person recovers; and the holder stops a move it never made. *Removed*: making them (each device's
    `Self`, `Identity.witness`) and judging by them (`witnessSettle`, the `settle` of `resolve`); a record of before is
    still read, and kept in a workspace's base as its history is, settling nothing.
-5. **Membership**: H5, H6, H7, M12–M15.
+5. **Membership**: H5, H6, H7, M12–M15, and M5. *Counted per signer* (H6): a policy judges every operation it holds up
+   to `OPERATIONS_KEPT_MOST` (20 000; a batch past it refused whole, as before), and counts toward `OPERATIONS_MOST`
+   only those of people neither the owner nor an admin, each such person at most `SHARE_MOST` (1 000): past their share
+   or the whole, theirs do not count, so one member flooding it freezes nothing an admin does, their own removal
+   included. Many identities at once can still fill what is kept, a limit kept (*Known limits*). *Links closed with
+   their computer* (H7, M12): a join by a link whose grant was signed by a key dropped before it counts for nothing
+   (`droppedKey`), and no device lets anyone in by one (`refuseGrant`). The link's maker is not held back as another
+   welcomer is (0670): tried, a device joining that met only the maker gave its own to no one, for good; a removed
+   computer that has not heard of its removal still captures whoever opens a link it made and meets no one else
+   (*Known limits*). *A cutoff kept*
+   (M13): someone taken out by another comes back by a link for them alone, or an admin's adding them, not by a link
+   for anyone (`takenOut`); one who left by themselves, by any. *A group's link* (M14): a group admin's link, not the
+   workspace's admin's, puts in its group only someone already in the workspace (`groupLink`). *Where it went on*
+   (M15): a `founded` record from a device out is taken only where its person left by themselves (`left`, as the
+   policy's `takenOut` tells), its places bounded as group names and IDs are. *Proposals* (H5): spaces still naming
+   someone who goes on as a new identity are carried over, and places given back to those who came to a workspace
+   founded again, only as whoever may change them accepts (*People*: Accept…), the founder's own devices giving back
+   the places they said; never by themselves. *A dispute revokes nothing* (M5): a holder revokes no key of its person's
+   while its identity is in dispute (`droppedKeys`), as no vouch counts there. All under the rules as they are: the
+   break, not a rules version.
 6. **The low findings**, each as its place is touched; M7 and M16 with them.
 
 ## Not decided
@@ -481,7 +500,12 @@ Linux's key stores let any program of the same user read them; where several peo
 login, not the person. All acts rest on the holder, so a weak key store where it runs weighs more than it did.
 While a server keeps someone's identity, its admins can act as them; the recovery key bounds that, it does not prevent
 it. Commits are judged by the policy as it is now, not as it was when made. A space whose readers
-name a group is open to the workspace's admins, who may join any group.
+name a group is open to the workspace's admins, who may join any group. A policy keeps at most `OPERATIONS_KEPT_MOST`
+operations however many signed them: many identities made to flood it at once still freeze it, as one member no longer
+can (H6). A computer removed while offline, stolen say, that has not heard of its removal, still lets in whoever
+opens a link it made and meets no other device, and takes what they write (H7): its links refused everywhere else, it
+is theirs alone until they meet another device of the workspace, which tells them it is out. Someone an admin let back in by a link for them alone has
+their removal's cutoff erased, as before (M13): the admin chose so.
 
 ### Trust in content stays with the owner
 

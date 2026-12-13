@@ -297,10 +297,9 @@ export class Peers {
       void this.members.racedHere().catch((e: Error) => this.host.log(`a link raced: ${e.message}`));
       // Someone who took themselves out (0670): the secret made anew where none was since, by a device still in.
       void this.members.leftHere().catch((e: Error) => this.host.log(`someone left: ${e.message}`));
-      // Founded again here (0688): those who have come given back their places.
+      // Founded again here (0688): those who have come given back their places, by the founder's devices. Anyone else's,
+      // and spaces to carry over (0689), proposed in People, never done by themselves (0702, H5).
       void this.members.giveBackPlaces().catch((e: Error) => this.host.log(`giving back places: ${e.message}`));
-      // Someone's new identity (0686): the spaces this person may change carried over to it (0689).
-      void this.members.carryOverSpaces().catch((e: Error) => this.host.log(`carrying over spaces: ${e.message}`));
     },
     // A device lost or stolen (0454): the hub says it in each workspace of yours, else this one makes its secret anew.
     lost: (r) => {
@@ -772,6 +771,11 @@ export class Peers {
 
   foundAgain(f: Founding): Promise<void> {
     return this.members.foundAgain(f);
+  }
+
+  /** What People proposes (0702, H5) done, as this person chose to: spaces carried over, places given back. */
+  acceptProposals(): Promise<void> {
+    return this.members.acceptProposals();
   }
 
   giveBackPlaces(): Promise<void> {

@@ -250,6 +250,8 @@ export class HostApi {
   startAfresh() { return this.json<{ ok: boolean }>('/api/peers/afresh', { method: 'POST' }); }
   /** Found the workspace again in its owner's place, who lost their identity (0688): this copy the workspace founded again. */
   foundAgain() { return this.json<{ ok: boolean }>('/api/peers/found-again', { method: 'POST' }); }
+  /** What People proposes (0702, H5) done: spaces carried over, places given back. */
+  acceptProposals() { return this.json<PeopleInfo>('/api/peers/proposals', { method: 'POST' }); }
   settleAgain() { return this.json<{ ok: boolean }>('/api/peers/settle-again', { method: 'POST' }); }
   /**
    * Your personal backups of this workspace (0422), by their kind (the kinds the features on for you describe), and

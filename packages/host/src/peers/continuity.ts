@@ -132,23 +132,30 @@ export async function continuing(w: Pick<ContinuityWork, 'policy' | 'entries' | 
 }
 
 /**
- * The spaces a recognising admin could not change (0689: recognise's spacesLeft), carried over by whoever may change
- * them as they next see it: each lost identity in a space's readers given its new one's place. Their number.
+ * The spaces a recognising admin could not change (0689: recognise's spacesLeft), to carry over where this person may
+ * change them: each lost identity in a space's readers given its new one's place. Proposed, never done by itself
+ * (0702, H5): an admin's word that someone goes on as another would otherwise make them a reader of others' spaces.
  */
-export async function carryOverSpaces(w: Pick<ContinuityWork, 'policy' | 'entries' | 'personOfKey' | 'records' | 'space'>): Promise<number> {
+export async function spacesToCarry(w: Pick<ContinuityWork, 'policy' | 'entries' | 'personOfKey' | 'records'>): Promise<{ id: string; audience: string[] }[]> {
   const continues = await continuing(w);
-  if (!continues.size) return 0;
+  if (!continues.size) return [];
   const { policy, me } = await w.policy();
-  if (!me || !policy.role(me)) return 0;
-  let carried = 0;
+  if (!me || !policy.role(me)) return [];
+  const out: { id: string; audience: string[] }[] = [];
   for (const [id, s] of policy.spaces) {
     let audience = s.audience;
     for (const [next, lost] of continues) if (audience.includes(lost)) audience = [...new Set(audience.map((x) => (x === lost ? next : x)))].sort();
     if (audience === s.audience || !policy.mayChangeSpace(me, id)) continue;
-    await w.space(id, audience);
-    carried++;
+    out.push({ id, audience });
   }
-  return carried;
+  return out;
+}
+
+/** The spaces to carry over (spacesToCarry) carried over, as this person chose to: their number. */
+export async function carryOverSpaces(w: Pick<ContinuityWork, 'policy' | 'entries' | 'personOfKey' | 'records' | 'space'>): Promise<number> {
+  const carry = await spacesToCarry(w);
+  for (const s of carry) await w.space(s.id, s.audience);
+  return carry.length;
 }
 
 /** Why `me` may not say they are `lost`, who lost their identity (0689); null where they may. */

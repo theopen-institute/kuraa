@@ -62,7 +62,7 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext, at?: (
     anc.set(e.id, new Past(place, bits));
     ops.push(e);
   }
-  if (ops.length > OPERATIONS_MOST) throw new PolicyTooLarge(ops.length);
+  if (ops.length > OPERATIONS_KEPT_MOST) throw new PolicyTooLarge(ops.length);
   const everAdmins = new Set<string>(genesis.op.t === 'genesis' ? genesis.op.admins : []);
   const nonceSpaces = new Set<string>();
   const env: Env = { ctx, grants: new Map(), rules: 12, everAdmins, nonceSpaces };
@@ -70,6 +70,11 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext, at?: (
   const judged: PolicyEntry[] = [];
   const counted = new Set<string>();
   const clashes: Clash[] = [];
+  // Each one's share (0702, H6): past it, what they sign is passed over, and the others' together past
+  // OPERATIONS_MOST, so no one can make the policy too large to change; the owner's and admins' always judged, so
+  // whoever floods it can still be removed.
+  const shares = new Map<string, number>();
+  let others = 0;
   for (const e of ops) {
     const op = e.op;
     const c = (env.ctx = at?.(e, env.rules) ?? ctx);
@@ -80,6 +85,12 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext, at?: (
     if (env.rules >= 14) {
       const held = CHANGES_WORKSPACE.has(op.t) ? c.heldKey?.(e.signer) : op.t === 'join' ? c.heldKey?.(op.granter) : undefined;
       if (held && !held.every((heads) => heads.some((h) => h === e.id || anc.get(h)?.has(e.id)))) continue;
+    }
+    if (s.owner !== who && s.groups.get(WORKSPACE)!.get(who) !== 'admin') {
+      const n = (shares.get(who) ?? 0) + 1;
+      if (n > SHARE_MOST || others >= OPERATIONS_MOST) continue;
+      shares.set(who, n);
+      others++;
     }
     judged.push(e);
     const refused = refusal(e, who, s, env);
@@ -108,7 +119,7 @@ export function evaluateInOrder(order: PolicyEntry[], ctx: PolicyContext, at?: (
     cutoffs.set(op.who, [...new Set([...(cutoffs.get(op.who) ?? []), ...(op.cutoff ?? [])])].sort());
   }
   return new Policy({
-    groups: s.groups, geneses: [genesis.id], applied: s.applied, heads, usedLinks: new Set(s.usedLinks.keys()), usedBy: new Map([...s.usedLinks].map(([l, u]) => [l, u.by])), perms: s.perms, clashes, cutoffs,
+    groups: s.groups, geneses: [genesis.id], applied: s.applied, heads, usedLinks: new Set(s.usedLinks.keys()), usedBy: new Map([...s.usedLinks].map(([l, u]) => [l, u.by])), perms: s.perms, clashes, cutoffs, takenOut: s.takenOut,
     spaces: s.spaces, owner: s.owner, dropped: s.dropped, judged: judged.map((e) => e.id), counted: new Set([genesis.id, ...counted]),
     unlinked: new Set([...s.unlinked].map((u) => u.split(' ')[0]!)), workspace: ctx.workspace, servers: s.servers,
     rulesVersion: s.rules, publications: s.publications,
@@ -179,6 +190,8 @@ interface State {
   /** Pages published (0268), and the IDs unpublished, gone for good. */
   publications: Map<string, Publication>;
   unpublished: Set<string>;
+  /** People taken out of the workspace by someone else, and not put back since (0702, M13). */
+  takenOut: Set<string>;
 }
 
 /** A view of a state to judge by. */
@@ -192,7 +205,7 @@ function freshState(genesis: PolicyEntry): State {
   return {
     groups, perms: new Map(), spaces: new Map(), owner: admins[0] ?? '', usedLinks: new Map(), applied: [genesis.id], dropped: new Map(),
     unlinked: new Set(), admitted: new Set(), admittedByPerson: new Set(), servers: new Set(), wasServer: new Set(), rules: 12,
-    publications: new Map(), unpublished: new Set(),
+    publications: new Map(), unpublished: new Set(), takenOut: new Set(),
   };
 }
 
@@ -208,9 +221,16 @@ class Past {
   }
 }
 
-/** The most operations a workspace's policy is worked out from (0136): far more than people make. */
+/**
+ * The most operations of those not its owner or admins a workspace's policy is judged from (0136; 0702, H6): far more
+ * than people make. Past it, theirs are passed over; the owner's and admins' still judged.
+ */
 export const OPERATIONS_MOST = 10_000;
-/** A workspace's permission history is more than is worked out (0136): OPERATIONS_MOST. */
+/** The most operations judged of any one person, or key no one's (0702, H6), but the owner's and admins'. */
+export const SHARE_MOST = 1_000;
+/** The most operations a workspace's history is worked out from at all (0136): what judging them takes is bounded. */
+export const OPERATIONS_KEPT_MOST = 20_000;
+/** A workspace's permission history is more than is worked out (0136): OPERATIONS_KEPT_MOST. */
 export class PolicyTooLarge extends Error {
   constructor(readonly operations: number) {
     super(`This workspace's history of permissions is too large to work out (${operations} operations): someone in it made far more than people do. Changes to who is in it and what they may do are no longer taken on this device.`);
@@ -295,6 +315,11 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
       // Not by a link unlinked before it.
       if (s.unlinked.has(`${op.link} ${op.group}`)) return 'unlinked';
       if (!grantOf(e, env)) return 'badLink';
+      // Granted by a key dropped before it (0072; 0702, M12): no link of its admits anyone now.
+      if (s.dropped.has(op.granter)) return 'droppedKey';
+      // Someone taken out comes back by a link for them alone, or an admin's adding them, not by any link for anyone
+      // (0702, M13): their removal's cutoff stays until someone who may decides they are back.
+      if (op.role !== 'server' && !op.once && s.takenOut.has(by)) return 'takenOut';
       // Only for whom a device in the workspace let in by the link, before it.
       if (!s.admitted.has(`${op.link} ${e.signer}`)) return 'notLetIn';
       // By a link for anyone (0112), only where a person let them in: a server lets in by a link for one person alone,
@@ -312,6 +337,8 @@ function refusal(e: PolicyEntry, by: string, s: State, env: Env): Refusal | null
       if (op.group === WORKSPACE && op.role === 'admin' && !now.mayAssignAdmins(granter)) return 'linkMaker';
       if (!granter || !now.isAdmin(granter, op.group)) return 'linkMaker';
       if (!s.groups.has(op.group)) return 'other';
+      // A group's link, from an admin of the group alone, admits to the group only someone in the workspace (0702, M14).
+      if (op.group !== WORKSPACE && !ws.has(by) && !now.isAdmin(granter)) return 'groupLink';
       return used ? 'linkUsed' : null;
     }
     case 'owner':
@@ -390,6 +417,7 @@ function effect(e: PolicyEntry, by: string, s: State): boolean {
       if (op.group !== WORKSPACE && !op.who.startsWith('group:') && !ws.has(op.who)) return false;
       if (s.servers.has(op.who)) return false;
       group(op.group).set(op.who, op.role);
+      if (op.group === WORKSPACE) s.takenOut.delete(op.who);
       return true;
     case 'revoke':
       // A server taken out (0099): no longer one of the servers; a join by a new link puts it back.
@@ -399,8 +427,12 @@ function effect(e: PolicyEntry, by: string, s: State): boolean {
       }
       if (!s.groups.get(op.group)?.has(op.who)) return false;
       s.groups.get(op.group)!.delete(op.who);
-      // Out of the workspace: out of every group.
-      if (op.group === WORKSPACE) for (const g of s.groups.values()) g.delete(op.who);
+      // Out of the workspace: out of every group; taken out by someone else, kept out of links for anyone (M13).
+      if (op.group === WORKSPACE) {
+        for (const g of s.groups.values()) g.delete(op.who);
+        if (op.who === by) s.takenOut.delete(op.who);
+        else s.takenOut.add(op.who);
+      }
       return true;
     case 'join': {
       // A link for one person puts one in: the first in the order (one after it is refused, linkUsed).
@@ -415,6 +447,7 @@ function effect(e: PolicyEntry, by: string, s: State): boolean {
         return true;
       }
       if (op.group !== WORKSPACE && !ws.has(by)) ws.set(by, 'member');
+      s.takenOut.delete(by);
       // Never less than they are already.
       if (group(op.group).get(by) !== 'admin') group(op.group).set(by, op.role);
       return true;

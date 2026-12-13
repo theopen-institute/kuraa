@@ -2,7 +2,7 @@
 status: done
 area: interface
 ---
-# 0713 · A tester's second round
+# 0714 · A tester's second round
 
 **Status: asked for by the owner (2026-12-13), from a tester's reports; built.** The tester's second round in the App
 Testing workspace: five faults or small wants and two pieces of wording, each answered as

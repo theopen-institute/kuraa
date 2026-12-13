@@ -399,7 +399,7 @@ welcome. What is true now: [Using Kuraa](../wiki/Using-Kuraa.md).
 | [0681](0681-a-sets-new-document-box-at-the-top.md) | A set's New document box at the top | done |
 | [0685](0685-sections.md) | Sections: folders grouped under headings | done |
 | [0706](0706-the-sidebars-button-beside-the-windows.md) | The sidebar's button beside the window's | done |
-| [0713](0713-a-testers-second-round.md) | A tester's second round | done |
+| [0714](0714-a-testers-second-round.md) | A tester's second round | done |
 
 ## Rendering, export and publishing
 

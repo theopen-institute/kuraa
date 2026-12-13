@@ -54,6 +54,8 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 44 records
 - [How Kuraa is made](#how-kuraa-is-made): 45 records
 - [Open](#open): 38 records proposed, decided or in progress
+- [How Kuraa is made](#how-kuraa-is-made): 44 records
+- [Open](#open): 37 records proposed, decided or in progress
 
 What the records leave undecided, or put off for later, item by item: [open.md](open.md).
 
@@ -542,7 +544,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0623](0623-one-commit-builder.md) | One commit builder | done |
 | [0651](0651-sync-noticed-again-once-back-online.md) | Back online, sync is reached at once and its warnings taken away | done |
 | [0666](0666-the-light-says-how-it-syncs.md) | The light says how the workspace syncs | done |
-| [0696](0696-a-copied-folder-is-not-that-device.md) | A copied folder is not that device | in progress |
+| [0696](0696-a-copied-folder-is-not-that-device.md) | A copied folder is not that device | done |
 | [0700](0700-a-workspaces-history-beside-its-folder.md) | A workspace's history beside its folder, not in it | done |
 | [0701](0701-send-a-copy.md) | Send a copy… | done |
 
@@ -927,4 +929,3 @@ Records proposed, decided or in progress, and not replaced, in every area.
 | [0601](0601-a-notes-app-on-kuraas-sync.md) | A notes app on Kuraa's sync | in progress |
 | [0613](0613-what-the-core-review-of-10-december-found.md) | What the core review of 10 December found | in progress |
 | [0635](0635-the-windows-shared-state-shellstate.md) | The window's shared state, `ShellState`, taken by composables one at a time | in progress |
-| [0696](0696-a-copied-folder-is-not-that-device.md) | A copied folder is not that device | in progress |

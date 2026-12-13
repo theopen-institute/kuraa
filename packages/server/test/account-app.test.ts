@@ -237,7 +237,7 @@ describe('accounts in the app', { timeout: 60_000 }, () => {
     const recovery = crypto.keyPair().publicKey.toString('hex');
     const made = await browser.made<{ name: string; email: string; events: { next: string }[] }>(proof, name, { recovery });
     expect(made).toMatchObject({ name: 'Cy', email: 'cy@example.org', events: [{ t: 'icp', next: nextDigest(recovery) }] });
-    expect(JSON.parse(readFileSync(s.file, 'utf8')).accounts['cy@example.org'].recovery).toBeNull();
+    expect(JSON.parse(readFileSync(s.file, 'utf8')).accounts['cy@example.org'].recovery).toBeUndefined();
     expect(await s.accounts.invitations()).toEqual([]);
     // In Kuraa then: signed in by the passkey made there.
     const laptop = await device();

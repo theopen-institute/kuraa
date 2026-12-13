@@ -7,9 +7,12 @@ import { personTag } from '@kuraa-writer/host';
 /** What a person's window's label starts with (people.rs's PREFIX). */
 export const PERSON_WINDOW = 'person-';
 
-/** Someone kept on this computer as the shell is told them: their folder (`''` the first person's), tag and window. */
-export function personWindow(folder: string): { folder: string; tag: string; window: string } {
-  const tag = personTag(folder);
+/**
+ * Someone kept on this computer as the shell is told them: their folder, tag and window; `first`, the device's first
+ * person, by the tag they had before they had a folder of their own (0705: `first`), which their hub's notifications say.
+ */
+export function personWindow(folder: string, first = false): { folder: string; tag: string; window: string } {
+  const tag = personTag(first ? '' : folder);
   return { folder, tag, window: `${PERSON_WINDOW}${tag}` };
 }
 

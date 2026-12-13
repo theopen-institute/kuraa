@@ -33,9 +33,11 @@ test('someone new is asked who they are, never taking a name their window’s br
   });
   try {
     await device.ensure();
+    // Ada given a folder of her own as the device started (0705).
+    const adaF = people.signedIn();
     // Accounts › New Window As › Someone New: a folder of their own, their hub started for its welcome.
     const { folder, hub } = await device.signInNew();
-    expect(folder).not.toBe(FIRST);
+    expect(folder).not.toBe(adaF);
     expect(existsSync(people.personFileOf(folder))).toBe(false);
 
     // Their window, as the desktop app opens it: the app's bridge, giving the hub's address and code, no name. And what
@@ -75,7 +77,7 @@ test('someone new is asked who they are, never taking a name their window’s br
     await expect.poll(async () => (await readPerson(people.personFileOf(folder)))?.name ?? null, { timeout: 30_000 }).toBe('Grace Hopper');
     // Signed in beside Ada, in their own folder; Ada's identity untouched.
     expect(people.alsoSignedIn()).toEqual([folder]);
-    expect((await readPerson(people.personFileOf(FIRST)))?.name).toBe('Ada');
+    expect((await readPerson(people.personFileOf(adaF)))?.name).toBe('Ada');
 
     // Loaded again: theirs, with no welcome.
     await page.reload();

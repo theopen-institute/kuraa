@@ -707,8 +707,8 @@ export async function hubRequest(hub: Hub, own: HubOwn, req: IncomingMessage, re
     // Components' client halves (0196, step 6), the same for every workspace.
     if (await serveComponentFile(hub.o.hosts?.clients, req, res)) return;
     // Whose page it is, on a device several people use (0402): it keeps its storage by their folder, as a seat's
-    // page does by the seat (0173). The first person's says nothing, and keeps it as before.
-    const folder = hub.o.people?.folder;
+    // page does by the seat (0173). The first person's says nothing, and keeps it as before (0705: their folder too).
+    const folder = hub.o.people?.first ? undefined : hub.o.people?.folder;
     serveStaticFrom(hub.o.staticDir, req, res, folder ? `<meta name="kuraa-person" content="${folder}" />` : undefined);
   } catch (err) {
     const status = err instanceof HttpError ? err.status : 500;

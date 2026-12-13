@@ -34,6 +34,8 @@ test('signs out of the device, and back in by choosing yourself', async ({ page 
   });
   try {
     const hub = await device.ensure();
+    // Ada given a folder of her own as the device started (0705).
+    const adaF = people.signedIn();
     await page.goto(`${hub.url}/?token=tok&name=Ada`);
     await expect(page.getByTestId('no-workspace')).toBeVisible();
 
@@ -49,7 +51,7 @@ test('signs out of the device, and back in by choosing yourself', async ({ page 
     const who = welcome.getByTestId('who-is');
     await expect(who).toBeVisible({ timeout: 30_000 });
     await expect(welcome.getByLabel('Your name')).toHaveValue('');
-    expect(people.signedIn()).not.toBe(FIRST);
+    expect(people.signedIn()).not.toBe(adaF);
 
     // Her page kept nothing at this address (the desktop app's hub takes a new port each run, and a browser keeps a
     // page's storage by its address), nor did the link suggest her name: it is the hub's, not asked again.
@@ -61,9 +63,9 @@ test('signs out of the device, and back in by choosing yourself', async ({ page 
     await who.getByTestId('who-is:Ada').click();
     await expect(page.getByTestId('no-workspace')).toBeVisible({ timeout: 30_000 });
     await expect(welcome).toHaveCount(0);
-    expect(people.signedIn()).toBe(FIRST);
+    expect(people.signedIn()).toBe(adaF);
     // The folder no one was in let go of: Ada alone is kept.
-    expect(people.read().people.map((p) => p.folder)).toEqual([FIRST]);
+    expect(people.read().people.map((p) => p.folder)).toEqual([adaF]);
   } finally {
     await device.stop();
     // The process keeps one person again (0479): the worker's next specs start hosts without a person's file.
@@ -95,6 +97,8 @@ test('deletes your keys as you sign out, warned, and signs you back in only as y
   });
   try {
     const hub = await device.ensure();
+    // Ada given a folder of her own as the device started (0705).
+    const adaF = people.signedIn();
     await page.goto(`${hub.url}/?token=tok&name=Ada`);
     await expect(page.getByTestId('no-workspace')).toBeVisible();
 
@@ -117,7 +121,7 @@ test('deletes your keys as you sign out, warned, and signs you back in only as y
     const welcome = page.getByRole('dialog', { name: 'Welcome to Kuraa' });
     const her = welcome.getByTestId('who-is:Ada');
     await expect(her).toContainText('signs in again', { timeout: 30_000 });
-    expect(await readPerson(people.personFileOf(FIRST))).toBeNull();
+    expect(await readPerson(people.personFileOf(adaF))).toBeNull();
     await her.click();
 
     // Her folder asks for her recovery key: her line is no longer taken (0702), another's key is refused, hers signs her in.
@@ -135,8 +139,8 @@ test('deletes your keys as you sign out, warned, and signs you back in only as y
     await away.getByTestId('away-sign-in-button').click();
     await expect(page.getByTestId('no-workspace')).toBeVisible({ timeout: 30_000 });
     await expect(away).toHaveCount(0);
-    expect((await readPerson(people.personFileOf(FIRST)))?.id).toBe(ada.id);
-    expect(people.awayOf(FIRST)).toBeNull();
+    expect((await readPerson(people.personFileOf(adaF)))?.id).toBe(ada.id);
+    expect(people.awayOf(adaF)).toBeNull();
   } finally {
     await device.stop();
     // The process keeps one person again (0479): the worker's next specs start hosts without a person's file.

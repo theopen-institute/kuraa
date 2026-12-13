@@ -1,14 +1,14 @@
 // A workspace's git folder beside its folder, not in it (docs/decisions/0700-a-workspaces-history-beside-its-folder.md):
 // the git folder (its history, settings, and what this computer keeps for the workspace) kept on the folder's disk,
-// outside it, in a `.kuraa` folder of this account's (`~/.kuraa/repositories` on the computer's own disk,
-// `<disk>/.kuraa/<account>/repositories` on another), the folder holding only a pointer to it (`.git`, a file: `gitdir:
+// outside it, in a `.kuraa` folder of this account's, in its person's folder there (0705: `~/.kuraa/people/<folder>/repositories`
+// on the computer's own disk, `<disk>/.kuraa/<account>/people/<folder>/repositories` on another), the folder holding only a pointer to it (`.git`, a file: `gitdir:
 // <path>`, git's own way), and the git folder recording the folder it belongs to (`kuraa.folder`), so that an open tells
 // a folder moved by hand from a duplicate, and a copy from elsewhere (its pointer leading nowhere) from both.
 import { randomBytes } from './crypto.js';
 import { cp, lstat, mkdir, readFile, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { userInfo } from 'node:os';
-import { basename, dirname, isAbsolute, join, resolve, sep } from 'node:path';
-import { homePersonFile } from './peers/person.js';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { homePersonFile, kuraaHome } from './peers/person.js';
 import { lockForProcess } from './processLock.js';
 import { repositoryAt } from './repositoryAt.js';
 
@@ -19,12 +19,21 @@ export const FOLDER_SETTING = 'kuraa.folder';
 export const REPOSITORIES = 'repositories';
 
 /**
- * Where the git folders of workspaces on the computer's own disk are kept: `repositories` in the folder this account's
- * identity is kept in (`~/.kuraa`, 0035), or where KURAA_REPOSITORIES says (`pnpm dev`, beside its workspaces). Tests,
- * whose KURAA_PERSON is a folder of their own, keep theirs there.
+ * Where the git folders of a person's workspaces on the computer's own disk are kept: `repositories` in the folder
+ * their identity is kept in (0705: `~/.kuraa/people/<folder>/repositories`), or where KURAA_REPOSITORIES says (`pnpm
+ * dev`, beside its workspaces). Tests, whose KURAA_PERSON is a folder of their own, keep theirs there.
  */
-export function defaultRepositories(): string {
-  return process.env.KURAA_REPOSITORIES || join(dirname(homePersonFile()), REPOSITORIES);
+export function defaultRepositories(personFile = homePersonFile()): string {
+  return process.env.KURAA_REPOSITORIES || join(dirname(personFile), REPOSITORIES);
+}
+
+/**
+ * Where `home` (a person's repositories on the computer's own disk) is under `~/.kuraa`, for the same place under
+ * `<disk>/.kuraa/<account>` on another (0705: `people/<folder>/repositories`); `repositories` where it is not there.
+ */
+function placeInKuraa(home: string): string {
+  const rel = relative(kuraaHome(), home);
+  return rel && !rel.startsWith('..') && !isAbsolute(rel) ? rel : REPOSITORIES;
 }
 
 /** What an open finds of a folder's git folder. */
@@ -91,8 +100,9 @@ function account(): string {
 }
 
 /**
- * Where a git folder goes beside `folder`, and whether that is on its disk: on the disk `home` is on (this account's
- * `~/.kuraa/repositories`), `home`; on another disk, `.kuraa/<account>/repositories` at its top, for this account alone;
+ * Where a git folder goes beside `folder`, and whether that is on its disk: on the disk `home` is on (its person's
+ * `~/.kuraa/people/<folder>/repositories`), `home`; on another disk, the same place under `.kuraa/<account>` at its top
+ * (0705: `<disk>/.kuraa/<account>` is to that disk what `~/.kuraa` is to the computer's own), for this account alone;
  * where that cannot be written (a network share, a locked disk), `home` after all, on another disk.
  */
 export async function repositoriesFor(folder: string, home: string): Promise<{ dir: string; sameDisk: boolean }> {
@@ -100,7 +110,7 @@ export async function repositoriesFor(folder: string, home: string): Promise<{ d
   const mine = join(await diskTop(folder), '.kuraa', account());
   try {
     await mkdir(mine, { recursive: true, mode: 0o700 });
-    const there = join(mine, REPOSITORIES);
+    const there = join(mine, placeInKuraa(home));
     await mkdir(there, { recursive: true });
     return { dir: there, sameDisk: true };
   } catch {
@@ -188,6 +198,56 @@ export async function moveOutIfFree(folder: string, home: string): Promise<strin
   try {
     to = await moveRepositoryOut(folder, home);
   } catch (e) {
+    await lock.release();
+    throw e;
+  }
+  // The lock moved with it: let go of where it is now.
+  await rm(join(to, 'kuraa', 'host.lock'), { force: true });
+  return to;
+}
+
+/**
+ * Whether a git folder is in a folder of repositories every person's went in before 0705: `~/.kuraa/repositories`, or
+ * `<disk>/.kuraa/<account>/repositories`; never a person's own (`…/people/<folder>/repositories`), nor one development
+ * names (KURAA_REPOSITORIES).
+ */
+function inSharedPlace(gitDir: string): boolean {
+  const dir = dirname(gitDir);
+  if (basename(dir) !== REPOSITORIES) return false;
+  const above = dirname(dir);
+  return above === kuraaHome() || basename(dirname(above)) === '.kuraa';
+}
+
+/**
+ * A git folder kept where everyone's were before 0705, moved into its person's (`home`, or its place on the folder's
+ * disk) as its workspace opens: renamed on the same disk, and pointed to, only while no other Kuraa on this computer has
+ * it open (its host's lock, held through the move). Where it went, or null where it stays (anywhere else, its person's
+ * place on another disk, one by that name there already).
+ */
+export async function moveHistoryHome(folder: string, home: string): Promise<string | null> {
+  const s = await repositoryState(folder);
+  if (s.kind !== 'here' || !inSharedPlace(s.gitDir)) return null;
+  const place = await repositoriesFor(folder, home);
+  if (!place.sameDisk || (await real(place.dir)) === (await real(dirname(s.gitDir)))) return null;
+  if ((await diskOf(place.dir)) !== (await diskOf(s.gitDir))) return null;
+  const to = join(place.dir, basename(s.gitDir));
+  if (await lstat(to).catch(() => null)) return null;
+  await mkdir(join(s.gitDir, 'kuraa'), { recursive: true });
+  const lock = await lockForProcess(join(s.gitDir, 'kuraa', 'host.lock'));
+  if ('heldBy' in lock) return null;
+  try {
+    await mkdir(place.dir, { recursive: true, mode: 0o700 });
+    await rename(s.gitDir, to);
+  } catch (e) {
+    await lock.release();
+    throw e;
+  }
+  try {
+    await pointTo(folder, to);
+  } catch (e) {
+    // Never a folder left pointing nowhere: moved back, and pointed to, as it was.
+    await rename(to, s.gitDir);
+    await writeFile(join(folder, '.git'), `gitdir: ${s.gitDir.split(sep).join('/')}\n`);
     await lock.release();
     throw e;
   }

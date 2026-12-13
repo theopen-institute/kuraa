@@ -19,7 +19,7 @@
 // First: libgit2's thread starts while the rest is evaluated (0358).
 import '@kuraa-writer/host/early';
 import { mkdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { standardFeatures, standardManifests } from '@kuraa-writer/features';
 import { standardTypes } from '@kuraa-writer/formats';
 import { standardFormatManifests, standardFormatServices } from '@kuraa-writer/formats/host';
@@ -95,10 +95,11 @@ async function main(): Promise<void> {
   mkdirSync(app, { recursive: true });
   // Your identity and its keys, and what the DHT and relays keep, in the app's folder (person.ts, dht.ts and relay.ts
   // read these): a phone's own, as a computer's are in ~/.kuraa, never among the workspaces the Files app shows.
-  // The people kept on the phone (0402): the first one's identity in the app's folder, as before, each other's in a
-  // folder of their own beneath it; KURAA_PERSON is set to the signed-in person's as their hub starts. One given (the
-  // tests) is the only one.
-  const people = env.KURAA_PERSON ? undefined : new DevicePeople(join(app, 'people.json'));
+  // The people kept on the phone (0402), each in a folder of their own beneath it, the first one's too (0705: moved there
+  // from the app's folder as the app starts), their own data with them. One given (KURAA_PERSON: the tests) is the only
+  // one. What else is in the app's folder is the app's: its log, the workspaces of those signed out, where it measured.
+  const root = env.KURAA_WORKSPACES_DIR ?? join(app, 'Workspaces');
+  const people = env.KURAA_PERSON ? undefined : new DevicePeople(join(app, 'people.json'), [], ['folders.json', 'away', 'bench', 'host', ...(dirname(root) === app ? [basename(root)] : [])]);
   env.KURAA_DHT_NODES ??= join(app, 'dht-nodes.json');
   env.KURAA_RELAY_KEY ??= join(app, 'relay.json');
   // What it says, to its log in the app's folder too (keepConsole, above): an app's worklet has no console anyone sees.
@@ -117,7 +118,6 @@ async function main(): Promise<void> {
     tell({ bench: table });
     return;
   }
-  const root = env.KURAA_WORKSPACES_DIR ?? join(app, 'Workspaces');
   say(`starting: workspaces in ${root}, git ${env.KURAA_GIT ?? 'the program'}`);
   let port = Number(env.KURAA_HOST_PORT ?? (ipc ? APP_PORT : 0));
   if (port && !env.KURAA_HOST_PORT && !(await portFree(port))) {
@@ -138,7 +138,8 @@ async function main(): Promise<void> {
   const token = env.KURAA_HOST_TOKEN || newHubToken();
   // The workspaces of everyone signed out out of the Files app's sight, and this person's back where they were (0402);
   // everyone's signed in, the window's and those beside it, left in sight (0479).
-  const awayOf = (folder: string) => join(app, 'away', folder || 'first');
+  // The device's first person's where they always were (0705: their folder's name new).
+  const awayOf = (folder: string) => join(app, 'away', people?.isFirst(folder) || !folder ? 'first' : folder);
   const inSight = (person: PersonStart) => {
     if (!people) return;
     const signedIn = new Set([people.signedIn(), ...people.alsoSignedIn(), person.folder]);
@@ -165,7 +166,7 @@ async function main(): Promise<void> {
       hub: {
         registry: registryOf(person.data),
         // Each other person's workspaces in a folder by their name, in what the Files app shows (0402).
-        defaultRoot: person.folder === FIRST ? root : () => join(root, person.label()),
+        defaultRoot: person.first ? root : () => join(root, person.label()),
         settings: new SettingsStore(join(person.data, 'settings.json'), flagged),
         staticDir: env.KURAA_WEB_DIR,
         // None from elsewhere: a phone loads what the app carries (0196's components from a folder are a computer's).

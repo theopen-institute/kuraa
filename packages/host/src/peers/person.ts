@@ -3,7 +3,7 @@
 //
 // - Their identity: a stable ID (kel.ts: the hash of its first event) with a
 //   key that may change. One per person, kept outside any workspace
-//   (~/.kuraa/person.json, or KURAA_PERSON), with its log of events. It signs
+//   (~/.kuraa/people/<folder>/person.json, 0705, or KURAA_PERSON), with its log of events. It signs
 //   no commits: it vouches for their signing keys, and revokes them. Taken to
 //   another computer (export, import), that one can vouch for its own key.
 // - Its recovery key: the key the identity committed to, the one that may
@@ -13,6 +13,7 @@
 //   is here, whoever takes the computer takes both, and losing it loses both.
 // - Their signing key on each computer (below): what signs their commits there.
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { existsSync, readFileSync } from 'node:fs';
 import { copyFile, mkdir, readdir, readFile, rename } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, join, relative } from 'node:path';
@@ -61,11 +62,40 @@ export interface Person {
 }
 
 /**
- * Where this computer keeps its one person's key (KURAA_PERSON, else ~/.kuraa/person.json): on a device several
- * people use, the first person's, beside which the others' folders are (0402).
+ * This device's own Kuraa folder (`~/.kuraa`; KURAA_PERSON's folder in development and the tests): its list of people
+ * and each one's folder (0402, 0705), what the DHT and relays keep, the format of what is in it (0644).
+ */
+export function kuraaHome(): string {
+  return process.env.KURAA_PERSON ? dirname(process.env.KURAA_PERSON) : join(homedir(), '.kuraa');
+}
+
+const PERSON_FOLDER = /^[0-9a-f]{16}$/;
+
+/**
+ * Where this computer keeps its person's key (KURAA_PERSON, else in ~/.kuraa): on a device several people use, whoever
+ * is signed in in the app's window, each in a folder of their own (0705: `people/<folder>/person.json`); on one whose
+ * first person was not yet moved into one, or with no list, `~/.kuraa/person.json`, where one person always was.
  */
 export function homePersonFile(): string {
-  return process.env.KURAA_PERSON || join(homedir(), '.kuraa', 'person.json');
+  if (process.env.KURAA_PERSON) return process.env.KURAA_PERSON;
+  const home = kuraaHome();
+  const before = join(home, 'person.json');
+  let signedIn: unknown;
+  try {
+    signedIn = (JSON.parse(readFileSync(join(home, 'people.json'), 'utf8')) as { signedIn?: unknown }).signedIn;
+  } catch {
+    return before;
+  }
+  if (typeof signedIn !== 'string' || !PERSON_FOLDER.test(signedIn)) return before;
+  const theirs = join(home, 'people', signedIn, 'person.json');
+  // Their move cut short (0705, DevicePeople.settle), their identity's file not moved yet: where it still is.
+  return !existsSync(theirs) && existsSync(before) ? before : theirs;
+}
+
+/** What names in the key store begin with for what is kept in `dir`: `people/<folder>/` for a person's folder in ~/.kuraa (0705), else nothing. */
+function prefixOfDir(dir: string): string {
+  const rel = relative(join(kuraaHome(), 'people'), dir);
+  return PERSON_FOLDER.test(rel) ? `people/${rel}/` : '';
 }
 
 /** Whether this process keeps several people, each hub given whose it is (0479): then no one is "the" person. */
@@ -114,8 +144,9 @@ export function keyStorePlace(path: string): { prefix: string; rel: string; log?
   }
   if (found) return found;
   if (several) return null;
-  const rel = relative(dirname(homePersonFile()), path);
-  return rel && !rel.startsWith('..') && !isAbsolute(rel) ? { prefix: '', rel } : null;
+  const dir = dirname(homePersonFile());
+  const rel = relative(dir, path);
+  return rel && !rel.startsWith('..') && !isAbsolute(rel) ? { prefix: prefixOfDir(dir), rel } : null;
 }
 
 /** Where this computer keeps the identity's recovery key until the person says it is saved elsewhere. */

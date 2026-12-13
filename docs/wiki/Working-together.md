@@ -289,7 +289,10 @@ workspace is. Each setting is signed by the device of yours that changed it, so 
 browser only as one of your devices: a change made in a browser there is signed by the server's key of yours, as on any
 device ([0702](../decisions/0702-one-holder-and-devices.md)), and each computer keeps what it took, so the server cannot hide it either
 ([0673](../decisions/0673-every-setting-said-by-you.md)); update all your computers together, as a change made on one
-from before this is not taken by the others. `~/.kuraa` is opened by you alone: a host makes it so as it starts, on a Mac and Linux
+from before this is not taken by the others. On a computer several people use, each person's identity, keys, settings and
+workspaces' histories are in a folder of their own, `~/.kuraa/people/<folder>/`, the first person's too (moved there once
+as the app starts), and `~/.kuraa` itself holds only the computer's own: who is kept on it, and what the network keeps
+([0705](../decisions/0705-every-person-in-a-folder-of-their-own.md)). `~/.kuraa` is opened by you alone: a host makes it so as it starts, on a Mac and Linux
 ([0579](../decisions/0579-your-folder-opened-by-you-alone.md)). Adding a device of yours takes them to it. The desktop app and `pnpm
 host` keep it, one process at a time; another started meanwhile reads it as that one keeps it, changing nothing, until it
 can take it ([0582](../decisions/0582-pnpm-dev-reads-your-settings.md)). `pnpm dev` only ever reads it, so your

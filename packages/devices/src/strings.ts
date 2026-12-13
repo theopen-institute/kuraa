@@ -64,7 +64,14 @@ export const S = {
   trashLinked: (n: number, folder: boolean) => (folder ? ` ${n} of them ${n === 1 ? 'is' : 'are'} linked here, and stop being kept in step.` : ' It is linked here, and stops being kept in step.'),
   trashOwn: ' Kuraa makes its folder again when you next send something.',
   trashOk: 'Move to trash',
-  changesOff: (label: string) => `To make folders and move things to the trash here, switch on Change it from Kuraa for your ${label} in Settings › Components › Devices.`,
+  changesOff: (label: string) => `To make folders, add files and move things to the trash here, switch on Change it from Kuraa for your ${label} in Settings › Components › Devices.`,
+  // Files of the computer dropped on a folder (0720).
+  dropTitle: (where: string) => `Drop PDFs or EPUBs here to add them to ${where}`,
+  addsNot: (label: string) => `Files cannot be added to your ${label} from Kuraa.`,
+  notTaken: (names: string[], label: string) => `Not added, as your ${label} takes only PDFs and EPUBs: ${names.join(', ')}.`,
+  tooLarge: (names: string[], most: string) => `Not added, larger than ${most}: ${names.join(', ')}.`,
+  adding: (name: string, n: number, of: number) => (of > 1 ? `Adding ${name} (${n} of ${of})…` : `Adding ${name}…`),
+  added: (n: number, where: string) => `Added ${n === 1 ? 'it' : `${n} files`} to ${where}.`,
   documentPage: 'A document on your device',
 
   reading: (label: string) => `Reading from your ${label}…`,
@@ -142,7 +149,7 @@ export const S = {
   // Your devices, in Settings (0298: the Devices' settings, below each device's pairing, and as its own panel).
   settingsYou: 'Your devices',
   writes: 'Change it from Kuraa',
-  writesAbout: (label: string) => `Draw and erase on your ${label}’s notebooks and PDFs, make folders and move things to its trash, from the Devices view. Nothing is deleted for good. Off, Kuraa only adds to its own folder.`,
+  writesAbout: (label: string) => `Draw and erase on your ${label}’s notebooks and PDFs, make folders, add files and move things to its trash, from the Devices view. Nothing is deleted for good. Off, Kuraa only adds to its own folder.`,
   removeElsewhere: (label: string) => `Kuraa stays among the devices connected to your ${label} account until you remove it there too.`,
   pairFirst: (label: string) => `Not paired: pair your ${label} with a one-time code on its page, Settings › Components › ${label}.`,
   pairIt: (label: string) => `Pair your ${label}`,

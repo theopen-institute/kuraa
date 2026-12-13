@@ -209,6 +209,14 @@ export interface DeviceLibrary {
    * @since devices.kinds 1.1
    */
   makeNotebook?(name: string, parent: string, pages: number): Promise<LibraryEntry>;
+  /**
+   * A file added, named `name`, in the folder `parent` ('' at the top) anywhere in the library, as the person drops it
+   * on a folder in the Devices view (0720): a PDF or an EPUB, as the device takes them (`DeviceSend.formats`). Never
+   * replaces: a name already there is another document. It, as listed, with its version. Throws, in words, where
+   * `parent` is gone. Absent where the device cannot; given as `makeFolder` is.
+   * @since devices.kinds 1.2
+   */
+  add?(name: string, file: Uint8Array, format: 'pdf' | 'epub', parent: string): Promise<LibraryEntry>;
 }
 
 /**
@@ -430,7 +438,7 @@ export interface DeviceConnections {
   setWrites(device: string, on: boolean): Promise<void>;
   /**
    * The device opened, once for every workspace; without what changes it (its pages' `edit`, its library's `makeFolder`,
-   * `trash`, `move`, `rename` and `makeNotebook`) while the person's switch is off; null where it is not paired or no provider gives it.
+   * `trash`, `move`, `rename`, `makeNotebook` and `add`) while the person's switch is off; null where it is not paired or no provider gives it.
    */
   connection(device: string): Promise<DeviceConnection | null>;
   /** Be told when a paired device says it changed (a tablet synced), or its pairing changed. Returns how to stop. */

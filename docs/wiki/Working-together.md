@@ -251,12 +251,9 @@ never made (someone with its key moving it to a key of theirs), it does not foll
 with **Stop the move**, which makes a move of its own at the same place, so neither counts and whoever made the other
 cannot act as you, until you recover your identity with your recovery key, which outweighs any move
 ([0702](../decisions/0702-one-holder-and-devices.md)). A move it made itself, cut short and seen later, it follows. Your
-devices added before Kuraa 0.29 are listed once on the device keeping your identity, under your devices, each with
-**Confirm** and **Remove…** (and **Confirm all as mine** when there are several): a confirmed one is yours (it is told so
-through your settings, and says so in your workspaces as it next syncs); one that is not yours is removed by its
-**Remove…**, which asks first, as in the list of devices. None is removed by being left
-([0723](../decisions/0723-devices-confirmed-one-by-one-never-removed-by-default.md)). One that has not opened your
-settings since waits, and is confirmed once it has been on. Your identity itself is renewed once too: You asks, with **Renew…**, to recover it with your
+devices added before Kuraa 0.29 are in none of your workspaces since 0.29.1, and say so in the list of your devices:
+remove one with its **Remove…**, then add it again with **Add a device…** and the words it shows. None is removed by
+being left ([0727](../decisions/0727-devices-of-before-removed-and-added-again.md)). Your identity itself is renewed once too: You asks, with **Renew…**, to recover it with your
 recovery key, which gives it a new key and names its backup key ([0702](../decisions/0702-one-holder-and-devices.md)). A device removed as lost or stolen is said so in its revocation, so every
 device of every workspace it was in gives that workspace a new secret, not only the computer it was removed from. If
 the recovery key was used twice (a copy of it stolen), neither recovery counts: your identity is frozen, never taken,

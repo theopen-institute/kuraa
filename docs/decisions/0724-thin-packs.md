@@ -9,7 +9,7 @@ Interprets [0227](0227-libgit2-in-the-host.md)'s packs between devices and
 using it. Step 3 of [0073](0073-encrypted-spaces.md) asked for it.
 
 **Status: built**, its builds released as `es-git-326e273-kuraa.4` and pinned (2026-12-13). Mended the same day (*A change
-undone*, below): built, its builds (`kuraa.5`) to be released and pinned before it is merged.
+undone*, below), its builds released as `es-git-326e273-kuraa.5` and pinned.
 
 ## What was wrong
 
@@ -63,8 +63,9 @@ stopped, and every git call behind it (a pack taken, a ref read) with it. Nothin
   the receiver's objects. Every base left in the pack is then one before it, so no chain ends where it starts.
 - `packs.test.ts`, between every pair of the two gits: a file made and taken away again is fetched, and the tree is
   whole. With `kuraa.4` it waits for good.
-- **A new release of the builds**, `es-git-326e273-kuraa.5`, as `kuraa.4` was. Until it is pinned, no install fetches a
-  libgit2 for this patch, so it is published and pinned before it is merged. No Kuraa release carried `kuraa.4`.
+- **A new release of the builds**, `es-git-326e273-kuraa.5`, published as `kuraa.4` was (every platform built and tried)
+  and pinned before it was merged: no install fetches a libgit2 for a patch no release pins. No Kuraa release carried
+  `kuraa.4`.
 
 ## What it costs
 

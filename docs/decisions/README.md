@@ -47,7 +47,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [The window](#the-window): 163 records, 4 replaced
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17 records, 2 replaced
 - [Running code](#running-code): 15 records
-- [Sync, history and backups](#sync-history-and-backups): 88 records, 1 replaced
+- [Sync, history and backups](#sync-history-and-backups): 89 records, 1 replaced
 - [Identity, keys and permissions](#identity-keys-and-permissions): 94 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 47 records, 4 replaced
 - [Components and the core](#components-and-the-core): 61 records, 4 replaced
@@ -507,7 +507,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0260](0260-a-host-with-libgit2-alone.md) | A host with libgit2 alone, as a phone runs it | done |
 | [0263](0263-devices-sync-with-a-phone.md) | Devices sync with a host under Bare, as on a phone | done |
 | [0264](0264-a-protocol-change-that-still-syncs.md) | A protocol change that still syncs is taken at once | done; changed by [0284](0284-a-server-takes-every-release.md) |
-| [0266](0266-libgit2-on-threads-of-its-own.md) | libgit2 on threads of its own | done |
+| [0266](0266-libgit2-on-threads-of-its-own.md) | libgit2 on threads of its own | done; changed by [0739](0739-libgit2-on-a-few-workers.md) |
 | [0279](0279-the-sync-icon-only-when-it-has-something-to-say.md) | The sync icon only when it has something to say | done; changed by [0377](0377-sync-with-nothing-to-press.md) |
 | [0281](0281-libgit2-carried-by-the-app-and-the-server.md) | libgit2 carried by the desktop app and the server | done |
 | [0283](0283-libgit2-and-packs-the-default.md) | libgit2 and packs the default; devices from 0.20 on | done |
@@ -557,6 +557,7 @@ Start with [0028](0028-peers.md), [0050](0050-networking-review.md), [0246](0246
 | [0731](0731-a-device-on-another-log-is-not-out.md) | A device on another log is not out | done |
 | [0733](0733-begun-again-by-itself-not-on-and-on.md) | Begun again by itself, not on and on | done |
 | [0735](0735-not-begun-again-where-the-base-counts-this-device-out.md) | Not begun again where the base counts this device out | done |
+| [0739](0739-libgit2-on-a-few-workers.md) | libgit2 on a few workers, each folder on one | done |
 
 ## Identity, keys and permissions
 

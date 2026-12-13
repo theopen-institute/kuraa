@@ -437,6 +437,23 @@ export interface ServerGiven {
   error?: string;
 }
 
+/**
+ * One of the hub's workspaces as a server of yours sees it (0717): whether the server holds it, and, where it does not,
+ * whether you may add it there, and why not where you may not.
+ */
+export interface ServerWorkspace {
+  id: string;
+  name: string;
+  /** The server is in it. */
+  holds: boolean;
+  /** You may add the server to it: its owner, or it syncs with no one yet. */
+  may: boolean;
+  /** Why not, where you may not: it is not open here, or you are not its owner (named where known); or what failed. */
+  why?: 'closed' | 'owner' | 'error';
+  owner?: string;
+  error?: string;
+}
+
 /** What GET /hub/api/workspaces answers. */
 /** A workspace as told to whoever asks (Hub.shown): its folder only to the owner (0047, 0243), as the rest of this computer's folders are. */
 export type ShownWorkspace = Omit<HubWorkspace, 'path'> & { path?: string };
@@ -1715,6 +1732,31 @@ export class Hub {
       await peers.revokeLink(decodeLink(link).id).catch(() => undefined);
       throw e;
     }
+  }
+
+  /**
+   * Each of the hub's workspaces as a server of yours sees it (0717), for adding it to several at once: whether it holds
+   * each, and whether you may add it (only a workspace's owner adds a server, 0099; one that syncs with no one yet is
+   * yours to). One not open here, said so.
+   */
+  async workspacesForServer(serverKey: string): Promise<ServerWorkspace[]> {
+    if (!this.servers) throw new HttpError(404, 'Your settings are not kept by this host, so it keeps no servers of yours');
+    await this.opened();
+    return Promise.all(this.entries.map(async (e): Promise<ServerWorkspace> => {
+      const at = { id: e.id, name: e.name };
+      const h = this.hosts.get(e.id)?.host;
+      if (!h) return { ...at, holds: false, may: false, why: 'closed' };
+      if (!h.peers) return { ...at, holds: false, may: true };
+      try {
+        const info = await h.peers.people();
+        const holds = info.servers.some((s) => s.key === serverKey);
+        if (holds || !info.founded || info.managesServers) return { ...at, holds, may: !holds };
+        const owner = info.people.find((p) => p.id === info.owner)?.name;
+        return { ...at, holds, may: false, why: 'owner', ...(owner ? { owner } : {}) };
+      } catch (err) {
+        return { ...at, holds: false, may: false, why: 'error', error: (err as Error).message };
+      }
+    }));
   }
 
   /**

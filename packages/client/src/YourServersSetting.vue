@@ -25,6 +25,7 @@ import { usePlatform } from './webPlatform.js';
 import ErrorBanner from './ErrorBanner.vue';
 import { ApiError } from './hostApi.js';
 import HelpTip from './HelpTip.vue';
+import ServerWorkspaces from './ServerWorkspaces.vue';
 import YourServerSettings from './YourServerSettings.vue';
 import type { HubApi, DeviceServers, ServerPerson, YourServer, YourServerPeople, YourServerStatus } from './hubApi.js';
 import { serverKeyStart } from './labels.js';
@@ -350,6 +351,9 @@ async function removeAdmin(s: YourServer, p: ServerPerson) {
 
         <!-- Its owner and admins (0451), asked of it as the view opened. -->
         <template v-if="shown.role">
+          <!-- This device's workspaces, ticked to add it to several at once (0717). -->
+          <h4 class="your-server-heading">{{ S.yourServers.workspacesHeading }}</h4>
+          <ServerWorkspaces :key="shown.key" :hub="hub" :server="shown" />
           <h4 class="your-server-heading">{{ S.yourServers.ownerAndAdmins }}</h4>
           <section class="your-server-people" :data-testid="`your-server-people-list:${shown.key}`">
             <p v-if="!people && busy" class="muted">{{ S.yourServers.peopleLoading }}</p>

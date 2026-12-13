@@ -137,11 +137,10 @@ function start(): void {
 
 const accountCall = <T>(path: string, body: unknown): Promise<T> => call<T>(`/account${path}`, body);
 
-/** What the page is told of an app's ask: what for, from which device, and whose (an identity's name, where it names one). */
+/** What the page is told of an app's ask: what for, and from which device; never whose (0702, low). */
 interface AskShown {
   for: 'sign-in' | 'act' | 'move-in' | 'move-out' | 'email';
   device: string;
-  name: string | null;
   expires: number;
   /** For an act (0702): what the server signs, named here as your passkey approves it, and nothing else. */
   act?: { kind: 'revoke'; key: string; name: string | null; lost: boolean } | { kind: 'vouch'; key: string; name: string } | { kind: 'name'; name: string; key: string }
@@ -319,7 +318,7 @@ async function approveApp(): Promise<void> {
   }
   const err = errorLine();
   const head = [
-    el('h1', { textContent: asked.name ? `Approve Kuraa, ${asked.name}` : 'Approve Kuraa' }),
+    el('h1', { textContent: 'Approve Kuraa' }),
     el('p', {}, 'Kuraa on ', el('strong', { textContent: asked.device || 'a device' }), ` asks to ${asked.act ? actSaid(asked.act) : ASKED_FOR[asked.for]} on ${server.name}.`),
     el('p', { className: 'muted', textContent: 'Approve it only if you asked for this just now, in Kuraa on this device. Never give the code it shows to anyone: whoever asks you for it is not Kuraa.' }),
   ];
@@ -356,15 +355,7 @@ async function approveApp(): Promise<void> {
       });
     },
   }), { link: true, testid: 'auth-app-email' });
-  use.onclick = busy(use, err, async () => {
-    try {
-      handBack(ask, await accountPasskeyUsed<Approved>({ app: ask }));
-    } catch (e) {
-      // The account has no passkey yet (made with a password before 0643): one is made by its address.
-      if ((e as { answer?: { noPasskey?: boolean } }).answer?.noPasskey) byAddress.click();
-      else throw e;
-    }
-  });
+  use.onclick = busy(use, err, async () => handBack(ask, await accountPasskeyUsed<Approved>({ app: ask })));
   show(...head, el('div', { className: 'stack' }, use, err), byAddress);
 }
 

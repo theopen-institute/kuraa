@@ -21,6 +21,8 @@ import { writePrivate } from '@kuraa-writer/host';
 export const WAKE_GAP_MS = 20 * 60_000;
 /** The most registrations kept: past it, the oldest let go of. */
 const MOST = 200_000;
+/** How long a write of the registrations waits for others to join it. */
+const SAVE_MS = 1_000;
 
 /** The relay as whoever runs the server chooses (`--push-key`, `--push-key-id`, `--push-team`, `--push-topic`). */
 export interface PushOptions {
@@ -87,6 +89,8 @@ export class PushRelay {
       send: PushSender;
       log?: (m: string) => void;
       now?: () => number;
+      /** The most phones registered (MOST); fewer in tests. */
+      most?: number;
     },
   ) {}
 
@@ -109,8 +113,27 @@ export class PushRelay {
     }
   }
 
+  /** When the registrations were last written, and the write waiting meanwhile (SAVE_MS). */
+  private written = 0;
+  private saving: Promise<void> | null = null;
+
+  /**
+   * The registrations written: at once, where none were this last second; else once at its end, with every change made
+   * meanwhile, not the whole file again for each (0702, low: a flood of registrations rewrote it each time).
+   */
   private save(): Promise<void> {
-    return writePrivate(this.o.file, JSON.stringify({ tokens: Object.fromEntries(this.tokens) }));
+    const write = () => {
+      this.written = Date.now();
+      return writePrivate(this.o.file, JSON.stringify({ tokens: Object.fromEntries(this.tokens) }));
+    };
+    if (!this.saving && Date.now() - this.written >= SAVE_MS) return write();
+    return (this.saving ??= new Promise<void>((resolve) => {
+      const t = setTimeout(resolve, SAVE_MS);
+      t.unref?.();
+    }).then(() => {
+      this.saving = null;
+      return write();
+    }));
   }
 
   private drop(token: string): void {
@@ -123,18 +146,21 @@ export class PushRelay {
     this.waiting.delete(token);
   }
 
-  /** A phone's push token registered: its wake token, the one it had unless it asks for a new one. Null: not a push token. */
-  async register(device: unknown, sandbox: unknown, renew: unknown): Promise<string | null> {
+  /**
+   * A phone's push token registered: its wake token, the one it had unless it asks for a new one. Null: not a push
+   * token. 'full': MOST registered already, none taken out for it (0702, low: a caller no one knows evicted real phones).
+   */
+  async register(device: unknown, sandbox: unknown, renew: unknown): Promise<string | null | 'full'> {
     if (typeof device !== 'string' || !DEVICE.test(device)) return null;
     await this.load();
     const key = device.toLowerCase();
     const had = this.byDevice.get(key);
     if (had && renew !== true && this.tokens.get(had)?.sandbox === (sandbox === true)) return had;
+    if (!had && this.tokens.size >= (this.o.most ?? MOST)) return 'full';
     if (had) this.drop(had);
     const token = randomBytes(24).toString('base64url');
     this.tokens.set(token, { device: key, sandbox: sandbox === true, made: this.now() });
     this.byDevice.set(key, token);
-    while (this.tokens.size > MOST) this.drop(this.tokens.keys().next().value as string);
     await this.save();
     return token;
   }

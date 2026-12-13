@@ -704,8 +704,6 @@ export async function startAfresh(data = defaultServerData(), o: { force?: boole
     // computer may be in other hands starts with no one signed in. Its owner and admins (people.json, 0456) stay: their
     // identities are no secret, and the first to pair again must not take it.
     await rm(join(dir, 'server-devices'), { recursive: true, force: true });
-    // And their folder as named before 0713 (a seat's), where the server has not started since to move it.
-    await rm(join(dir, 'seats'), { recursive: true, force: true });
     if (key) {
       const aside = join(dir, 'keys-retired');
       await mkdir(aside, { recursive: true, mode: 0o700 });

@@ -5,7 +5,6 @@
 // - Made on the server's page (apps/web auth.ts): the address proved by a passcode mailed to it (six digits, ten
 //   minutes, five tries, ten wrong a day for an address: 0694) or by an invitation (0642), then a name and a passkey; the identity is made here, its key
 //   kept here; its recovery key made in its person's browser and shown to save, never here (0702: always the person's).
-//   An account made before 0702 keeps the one made here until Move… back gives its person one of their own.
 // - A device of theirs signing in (the app): it asks the server (an *ask*), opens the server's page in a browser, where
 //   its person uses their passkey (or proves the address and makes one), and the page hands back a one-time code
 //   (`kuraa://account?…`, or typed); the app gives that code with the secret only it holds (a *grant*), and the server
@@ -29,7 +28,7 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import crypto from 'hypercore-crypto';
-import { accountAskMessage, accountGivenMessage, accountGoneMessage, accountYouMessage, incept, moveBody, moveText, readEvent, resolveIdentity, revokeKeyMessage, sealTo, statementMessage, statementNumber, verifyHex, vouchMessage, writePrivate, type AccountAct, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
+import { accountAskMessage, accountGivenMessage, accountGoneMessage, accountYouMessage, incept, moveBody, moveText, readEvent, resolveIdentity, revokeKeyMessage, sealTo, statementMessage, statementNumber, verifyHex, writePrivate, type AccountAct, type KeyEvent, type UnsignedMove, type Vouched } from '@kuraa-writer/host';
 import { isSealed, openSecret, sealSecret } from './accountsKey.js';
 import { isVaulted, newVaultKey, NO_PRF, openFromVault, sealInVault, unwrapVault, wrapVault } from './vault.js';
 import type { Mailer } from './mail.js';
@@ -174,8 +173,8 @@ export const INVITATION_MS = 14 * 24 * 60 * 60_000;
 export interface DeviceSaid {
   signing: string;
   name: string;
-  /** Its box key (0454): named in the identity's statement for it as a device (0702). */
-  box?: string;
+  /** Its box key (0454): named in the identity's statement for it as a device (0702), which alone makes it one. */
+  box: string;
 }
 
 /** What a device signing in is given: the identity's vouch for its key, and the settings' workspace, where there is one. */
@@ -377,10 +376,15 @@ export function emailOf(v: unknown): string | null {
 
 const domainOf = (email: string) => email.slice(email.lastIndexOf('@') + 1);
 
+/** Said to a device that names no box key (0702): from before statements, which alone make a device since 0712. */
+const TOO_OLD = 'This device’s Kuraa is too old to be one of your devices: update it';
+
 export function deviceSaid(v: unknown): DeviceSaid {
   const d = v as Partial<DeviceSaid> | null;
   if (!d || typeof d.signing !== 'string' || !HEX64.test(d.signing)) throw new AccountRefused(400, 'Not a device’s key');
-  return { signing: d.signing, name: typeof d.name === 'string' && d.name.trim() ? d.name.trim().slice(0, 200) : 'A device', ...(typeof d.box === 'string' && HEX64.test(d.box) ? { box: d.box } : {}) };
+  // A device of before statements (0702), saying no box key, is made one by nothing since 0712: told to update.
+  if (typeof d.box !== 'string' || !HEX64.test(d.box)) throw new AccountRefused(400, TOO_OLD);
+  return { signing: d.signing, name: typeof d.name === 'string' && d.name.trim() ? d.name.trim().slice(0, 200) : 'A device', box: d.box };
 }
 
 /** An identity's log as given, read: null where it is not one. */
@@ -1125,23 +1129,23 @@ export class Accounts {
   // --- What a grant lets a device do -----------------------------------------
 
   /** The identity's vouch for a device's key, as the holder gives it (0454), and the device kept among the account's. */
-  private vouch(account: Account, unlocked: Unlocked, device: DeviceSaid): Vouched {
+  private vouch(account: Account, unlocked: Unlocked, device: { signing: string; name: string; box?: string }): Vouched {
     const secret = unlocked.secret;
-    // As a device, naming its box key (0702), where it said one, or said it before.
+    // As a device, naming its box key (0702), as it says it or said it before, numbered (0713): its statement, which alone
+    // makes it a device since 0712. A device that never said one is too old to be one.
     const kept = account.devices.find((d) => d.key === device.signing);
     const box = device.box ?? kept?.box;
-    // Numbered (0713), where it is a statement.
-    const n = box ? statementNumber() : undefined;
-    const message = box && n ? statementMessage(device.signing, account.person, account.name, box, undefined, undefined, n) : vouchMessage(device.signing, account.person, account.name);
-    const proof = crypto.sign(message, secret).toString('hex');
-    if (!kept) account.devices.push({ key: device.signing, name: device.name, added: this.now(), ...(box ? { box } : {}) });
-    else if (box && kept.box !== box) {
+    if (!box) throw new AccountRefused(400, TOO_OLD);
+    const n = statementNumber();
+    const proof = crypto.sign(statementMessage(device.signing, account.person, account.name, box, undefined, undefined, n), secret).toString('hex');
+    if (!kept) account.devices.push({ key: device.signing, name: device.name, added: this.now(), box });
+    else if (kept.box !== box) {
       kept.box = box;
       delete kept.vault;
     }
     // The vault key sealed to it (0709), for it to give back when it asks to add a passkey.
     if (unlocked.vault) this.sealForDevices(account, unlocked.vault);
-    return { id: account.person, name: account.name, personKey: secret.subarray(32).toString('hex'), events: account.events, proof, ...(box && n ? { box, n } : {}) };
+    return { id: account.person, name: account.name, personKey: secret.subarray(32).toString('hex'), events: account.events, proof, box, n };
   }
 
   /** A device signed in, by a grant: its key vouched for by the identity held here, and the person's settings' workspace given. */
@@ -1161,10 +1165,10 @@ export class Accounts {
 
   /**
    * A browser signing in to this server with the account (0611; 0170's server device), its passkey checked by the web side: the
-   * identity held here vouches for the server device's key, as the app does when it approves a browser's code, and for the
-   * browser's own key for changes (`present`, 0174) where it made one. `serverDeviceFor` says the server device's key for the person.
+   * identity held here vouches for the server device's key, as the holder does for any device of its person's (0702).
+   * `serverDeviceFor` says the server device's key for the person.
    */
-  async vouchServerDevice(account: Account, unlocked: Unlocked, serverDeviceFor: (person: string) => Promise<{ key: string; box: string }>, present?: string, kept?: Vouched | null): Promise<{ vouched: Vouched; you?: unknown; presentProof?: string }> {
+  async vouchServerDevice(account: Account, unlocked: Unlocked, serverDeviceFor: (person: string) => Promise<{ key: string; box: string }>, kept?: Vouched | null): Promise<{ vouched: Vouched; you?: unknown }> {
     const { key: serverDevice, box } = await serverDeviceFor(account.person);
     const secret = unlocked.secret;
     const personKey = secret.subarray(32).toString('hex');
@@ -1173,10 +1177,9 @@ export class Accounts {
     const same = kept?.n !== undefined && kept.id === account.person && kept.name === account.name && kept.personKey === personKey && kept.box === box;
     const n = same ? kept.n! : statementNumber(kept?.n);
     const vouched: Vouched = same ? { ...kept, events: account.events } : { id: account.person, name: account.name, personKey, events: account.events, proof: crypto.sign(statementMessage(serverDevice, account.person, account.name, box, undefined, undefined, n), secret).toString('hex'), box, n };
-    const presentProof = present && HEX64.test(present) ? crypto.sign(vouchMessage(present, account.person, account.name), secret).toString('hex') : undefined;
     await this.tell(account.email, `A browser signed in to your account on ${this.o.name}`,
       `A browser signed in to ${this.o.name} with your account, to your workspaces there.\n\nIf it was not you, remove the browser from your devices (Settings › You), and tell whoever runs ${this.o.name}.`);
-    return { vouched, ...(account.you ? { you: account.you } : {}), ...(presentProof ? { presentProof } : {}) };
+    return { vouched, ...(account.you ? { you: account.you } : {}) };
   }
 
   /**
@@ -1273,7 +1276,7 @@ export class Accounts {
     accounts[m.email] = {
       email: m.email, person: state.id, name, events: after.events, key: m.key.secretKey.toString('hex'),
       ...(m.passkey ? { passkeys: [m.passkey] } : {}),
-      devices: [...new Set([...keep, device.signing])].map((key) => ({ key, name: key === device.signing ? device.name : 'A device', added: now, ...(key === device.signing && device.box ? { box: device.box } : {}) })),
+      devices: [...new Set([...keep, device.signing])].map((key) => ({ key, name: key === device.signing ? device.name : 'A device', added: now, ...(key === device.signing ? { box: device.box } : {}) })),
       ...(you ? { you } : {}), made: now, changed: now,
     };
     // Sealed by the passkey made for it (0709), and by the server's recovery key where it has one.

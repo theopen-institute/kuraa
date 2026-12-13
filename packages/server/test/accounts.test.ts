@@ -10,7 +10,7 @@ import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import crypto from 'hypercore-crypto';
-import { accountAskMessage, accountYouMessage, resolveIdentity, revokeKeyMessage, verifyHex, vouchMessage } from '@kuraa-writer/host';
+import { accountAskMessage, accountYouMessage, resolveIdentity, revokeKeyMessage, statementMessage, verifyHex } from '@kuraa-writer/host';
 import { createPerson, readPerson, signingFile, signingKey } from '../../host/src/peers/person.js';
 import { keepVouched, keysToTakeBack, moveOffer, movedAway, requestKey, takeFromServer } from '../../host/src/peers/holder.js';
 import { move, rotate } from '../../host/src/peers/kel.js';
@@ -93,7 +93,7 @@ async function device() {
   // Each identity in its file (identityHome), as a device with a key store keeps it there.
   process.env.KURAA_PERSON = file;
   const asked = await requestKey(file);
-  return { file, asked, said: (name: string) => ({ signing: asked.key.publicKey.toString('hex'), name }) };
+  return { file, asked, said: (name: string) => ({ signing: asked.key.publicKey.toString('hex'), name, box: asked.box }) };
 }
 
 /** An account made, and a device signed in to it, which keeps what the server vouched. */
@@ -104,6 +104,9 @@ async function made(x: X, email = 'Ada@Example.org') {
   await keepVouched(r.vouched, d.asked, d.file);
   return { ...d, r, account, key, recovery };
 }
+
+/** A device's box key, as one says it (0702). */
+const BOX = 'cd'.repeat(32);
 
 const refusal = (status: number, message?: string) => expect.objectContaining({ status, ...(message ? { message } : {}) }) as unknown as AccountRefused;
 
@@ -117,10 +120,12 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
 
   it('makes an account and its identity, kept here with its passkey, and vouches for a device the account approves', async () => {
     const x = accounts();
-    const { r, file: personFile, asked, key } = await made(x);
+    const { r, file: personFile, asked, key, account } = await made(x);
     const signing = asked.key.publicKey.toString('hex');
     const v = r.vouched;
-    expect(verifyHex(v.personKey, vouchMessage(signing, v.id, 'Ada'), v.proof)).toBe(true);
+    expect(verifyHex(v.personKey, statementMessage(signing, v.id, 'Ada', asked.box, undefined, undefined, v.n!), v.proof)).toBe(true);
+    // A device that names no box key is from before statements (0702), a device of no one's since 0712: refused.
+    await expect(x.a.signIn({ grant: await granted(x, account, 'sign-in'), device: { signing: 'ef'.repeat(32), name: 'Old' } })).rejects.toEqual(refusal(400));
     // The device keeps the identity's public half only: the server holds it.
     const p = await readPerson(personFile);
     expect(p).toMatchObject({ id: v.id, name: 'Ada', secretKey: null });
@@ -429,7 +434,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
 
     const phone = await device();
     const r = await x.a.signIn({ grant: await granted(x, first.account, 'sign-in'), device: phone.said('Phone') });
-    expect(verifyHex(r.vouched.personKey, vouchMessage(phone.said('Phone').signing, r.vouched.id, 'Ada'), r.vouched.proof)).toBe(true);
+    expect(verifyHex(r.vouched.personKey, statementMessage(phone.said('Phone').signing, r.vouched.id, 'Ada', phone.asked.box, undefined, undefined, r.vouched.n!), r.vouched.proof)).toBe(true);
     // Never the key the person's computers seal with.
     expect(r.you).toEqual({ workspace: { id: 'w1', secret: 's' }, from: { key: 'k', name: 'Laptop' } });
     expect(x.mails.at(-1)!.subject).toBe('Phone signed in to your account on Field server');
@@ -460,7 +465,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     await expect(x.a.changeEmail({ grant: await granted(x, ada.account, 'email', ada.account.person), proof: pageProof.proof })).rejects.toEqual(refusal(401));
     expect(await x.a.changeEmail({ grant: await granted(x, ada.account, 'email', ada.account.person), proof })).toEqual({ email: 'ada@new.example.org' });
     // An act after: the grant finds the account by the identity's id, and says the new address.
-    const named = { kind: 'name' as const, name: 'Ada', key: 'ab'.repeat(32) };
+    const named = { kind: 'name' as const, name: 'Ada', key: 'ab'.repeat(32), box: BOX };
     expect(await x.a.act({ grant: await granted(x, ada.account, 'act', ada.account.person, named), act: named })).toMatchObject({ vouched: { id: ada.account.person } });
     expect(x.mails.slice(-2).map((m) => [m.to, m.subject])).toEqual([
       ['ada@example.org', 'Your account on Field server has a new address'],
@@ -493,9 +498,13 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     // Used up.
     await expect(x.a.act({ grant: again, act: removal })).rejects.toEqual(refusal(401));
     // Adding a device: its vouch, and it kept among the account's.
-    const adding = { kind: 'vouch' as const, key: phone, name: 'Phone' };
+    const adding = { kind: 'vouch' as const, key: phone, name: 'Phone', box: BOX };
     const v = await x.a.act({ grant: await granted(x, account, 'act', account.person, adding), act: adding });
-    expect(verifyHex(personKey, vouchMessage(phone, account.person, 'Ada'), (v.vouched as { proof: string }).proof)).toBe(true);
+    const { proof, n } = v.vouched as { proof: string; n: number };
+    expect(verifyHex(personKey, statementMessage(phone, account.person, 'Ada', BOX, undefined, undefined, n), proof)).toBe(true);
+    // Without a box key, from before statements (0702): no device of theirs since 0712, so not vouched for.
+    const old = { kind: 'vouch' as const, key: 'ef'.repeat(32), name: 'Old phone' };
+    await expect(x.a.act({ grant: await granted(x, account, 'act', account.person, old), act: old })).rejects.toEqual(refusal(400));
   });
 
   it('takes an identity from the device holding it (Move…), approved by its new address and passkey; the recovery key stays the person’s', async () => {
@@ -513,7 +522,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const start = await x.a.moveInStart({ grant: { ask: ask.id, code, secret } });
     expect(start.email).toBe('ada@example.org');
     const offer = await moveOffer(mine, start.key, [own.publicKey], holder);
-    const { event } = await x.a.moveInFinish({ id: start.id, offer, name: 'Ada', device: { signing: own.publicKey, name: 'Laptop' } });
+    const { event } = await x.a.moveInFinish({ id: start.id, offer, name: 'Ada', device: { signing: own.publicKey, name: 'Laptop', box: BOX } });
     const after = await movedAway(event, start.key, holder);
     expect(after.secretKey).toBeNull();
     expect(after.publicKey.toString('hex')).toBe(start.key);
@@ -527,10 +536,10 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     expect(r.vouched).toMatchObject({ id: mine.id, personKey: start.key });
     await keepVouched(r.vouched, phone.asked, phone.file);
     // Asked again, its answer lost (0702, M9): the same move given back, by the account kept, the move's id or none.
-    expect(await x.a.moveInFinish({ id: start.id, offer, name: 'Ada', device: { signing: own.publicKey, name: 'Laptop' } })).toEqual({ event });
-    expect(await x.a.moveInFinish({ id: 'gone', offer, name: 'Ada', device: { signing: own.publicKey, name: 'Laptop' } })).toEqual({ event });
+    expect(await x.a.moveInFinish({ id: start.id, offer, name: 'Ada', device: { signing: own.publicKey, name: 'Laptop', box: BOX } })).toEqual({ event });
+    expect(await x.a.moveInFinish({ id: 'gone', offer, name: 'Ada', device: { signing: own.publicKey, name: 'Laptop', box: BOX } })).toEqual({ event });
     // Any other move of an identity kept here already makes no second account.
-    await expect(x.a.moveInFinish({ id: start.id, offer: { ...offer, move: { ...offer.move, sig: '00'.repeat(64) } }, name: 'Ada', device: { signing: own.publicKey, name: 'Laptop' } })).rejects.toEqual(refusal(409));
+    await expect(x.a.moveInFinish({ id: start.id, offer: { ...offer, move: { ...offer.move, sig: '00'.repeat(64) } }, name: 'Ada', device: { signing: own.publicKey, name: 'Laptop', box: BOX } })).rejects.toEqual(refusal(409));
     // A move here is approved by its address alone, never an account's passkey.
     const another = x.a.ask({ for: 'move-in', device: 'Laptop', hash: 'ab'.repeat(32) });
     await expect(x.a.approve(another.id, account, ...firstPasskey(account))).rejects.toEqual(refusal(400));
@@ -620,7 +629,7 @@ describe('accounts in a server’s control', { timeout: 60_000 }, () => {
     const key = passkey();
     const { code } = await x.a.approveMoveIn(ask.id, (await prove(x, 'ada@example.org')).proof, ...withPrf(key));
     const start = await x.a.moveInStart({ grant: { ask: ask.id, code, secret } });
-    const { event } = await x.a.moveInFinish({ id: start.id, offer: await moveOffer(mine, start.key, [own.publicKey], holder), name: 'Ada', device: { signing: own.publicKey, name: 'Laptop' } });
+    const { event } = await x.a.moveInFinish({ id: start.id, offer: await moveOffer(mine, start.key, [own.publicKey], holder), name: 'Ada', device: { signing: own.publicKey, name: 'Laptop', box: BOX } });
     await movedAway(event, start.key, holder);
     const account = (await x.a.byCredential(key.id))!.account;
     const back = keysToTakeBack();

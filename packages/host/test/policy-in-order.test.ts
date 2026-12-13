@@ -2,9 +2,9 @@
 // marked held, cuts only what comes after it, and nothing later changes how one before it was judged.
 import { describe, expect, it } from 'vitest';
 import crypto from 'hypercore-crypto';
-import { heldMessage, revokeKeyMessage, sign, signRecord, vouchMessage, type MemberRecord } from '../src/peers/records.js';
+import { heldMessage, revokeKeyMessage, sign, signRecord, signsMessage, vouchMessage, type MemberRecord } from '../src/peers/records.js';
 import { identityId, incept, type KeyEvent } from '../src/peers/kel.js';
-import { DEVICE_RULES, KNOWN_RULES, WORKSPACE } from '../src/peers/policy.js';
+import { DEVICE_RULES, KNOWN_RULES, REVOCATION_RULES, WORKSPACE } from '../src/peers/policy.js';
 import { makeOp, type PolicyEntry, type PolicyOp } from '../src/peers/policyOps.js';
 import { policyInOrder } from '../src/peers/who.js';
 
@@ -152,5 +152,38 @@ describe('the policy in one order, who is who as far as it has come (0504)', () 
     const alone = policyInOrder([...known, genesis, second], WS, h.pin);
     expect(alone.counted.has(h.ops[2]!.id)).toBe(false);
     expect(alone.groups.get(WORKSPACE)!.has(bo.id)).toBe(false);
+  });
+});
+
+// 0708: from rules 21 on, a key revoked by a device of its own person counts only where that device had seen what it
+// did, wherever it fell in the order: what a stolen device did before its revocation reached the order is cut too.
+describe('a revocation by its own person, reaching back (0708)', () => {
+  const laptopDevice = crypto.keyPair();
+  const signs = signRecord({ kind: 'signs', workspace: WS, subject: hex(laptop), proof: sign(signsMessage(hex(laptopDevice)), laptop) }, laptopDevice);
+  const stated = [device(laptop, ada, 'Ada'), device(phone, ada, 'Ada'), device(boKey, bo, 'Bo'), signs];
+  const revokedBy = (key: Key, p: Person, by: Key, policyHeads: string[]) =>
+    signRecord({ kind: 'revoke-key', workspace: WS, subject: hex(key), person: p.id, personKey: hex(p.key), proof: sign(revokeKeyMessage(hex(key)), p.key), policyHeads }, by);
+
+  it('cuts what the revoked key did that its revoker had not seen, though it came first in the order', () => {
+    const h = history([{ t: 'rules', v: REVOCATION_RULES }, laptop], [member(bo), phone], [member(cy), phone]);
+    const [genesis, rules, toBo, toCy] = h.records as MemberRecord[];
+    const has = (p: ReturnType<typeof policyInOrder>, who: Person) => p.groups.get(WORKSPACE)!.has(who.id);
+    // Ada's phone stolen: her laptop had seen Bo let in by it, not Cy.
+    const revocation = revokedBy(phone, ada, laptopDevice, [h.ops[2]!.id]);
+    const p = policyInOrder([...known, ...stated, genesis!, rules!, toBo!, toCy!, revocation], WS, h.pin);
+    expect(p.rulesVersion).toBe(REVOCATION_RULES);
+    expect(has(p, bo)).toBe(true);
+    expect(has(p, cy)).toBe(false);
+    // No revocation: both.
+    expect(has(policyInOrder([...known, ...stated, genesis!, rules!, toBo!, toCy!], WS, h.pin), cy)).toBe(true);
+    // Passed on by a device not hers (an admin's, where she has none in): by the order alone, both before it counting.
+    expect(has(policyInOrder([...known, ...stated, genesis!, rules!, toBo!, toCy!, revokedBy(phone, ada, relay, [h.ops[2]!.id])], WS, h.pin), cy)).toBe(true);
+  });
+
+  it('cuts by the order alone under rules before 21', () => {
+    const h = history([{ t: 'rules', v: DEVICE_RULES }, laptop], [member(bo), phone], [member(cy), phone]);
+    const [genesis, rules, toBo, toCy] = h.records as MemberRecord[];
+    const p = policyInOrder([...known, ...stated, genesis!, rules!, toBo!, toCy!, revokedBy(phone, ada, laptopDevice, [h.ops[2]!.id])], WS, h.pin);
+    expect(p.groups.get(WORKSPACE)!.has(cy.id)).toBe(true);
   });
 });

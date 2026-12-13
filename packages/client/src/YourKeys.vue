@@ -544,8 +544,9 @@ async function checkRecovery() {
 }
 async function recover() {
   if (!person.value || !recovering.value) return;
-  const drop = recovering.value.keys.filter((k) => !keepKeys.value.includes(k));
-  const error = await person.value.recover(recoveryLine.value.trim(), drop, undoKeys.value);
+  // The keys ticked, and those alone (0708): one not shown is never kept.
+  const keep = recovering.value.keys.filter((k) => keepKeys.value.includes(k));
+  const error = await person.value.recover(recoveryLine.value.trim(), keep, undoKeys.value);
   if (!error) {
     recovering.value = null;
     recoveryLine.value = '';

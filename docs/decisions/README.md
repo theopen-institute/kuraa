@@ -48,7 +48,7 @@ This index is made from [areas.md](areas.md), its words, and each record's heade
 - [Rendering, export and publishing](#rendering-export-and-publishing): 17 records, 2 replaced
 - [Running code](#running-code): 15 records
 - [Sync, history and backups](#sync-history-and-backups): 83 records, 1 replaced
-- [Identity, keys and permissions](#identity-keys-and-permissions): 79 records, 7 replaced
+- [Identity, keys and permissions](#identity-keys-and-permissions): 80 records, 7 replaced
 - [Hosts, hubs and servers](#hosts-hubs-and-servers): 44 records, 4 replaced
 - [Components and the core](#components-and-the-core): 61 records, 4 replaced
 - [The desktop and phone apps](#the-desktop-and-phone-apps): 44 records
@@ -597,16 +597,16 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0430](0430-pairing-words-opaque-in-the-render-page.md) | Pairing words' OPAQUE run in the render page | done |
 | [0431](0431-your-identity-kept-on-a-server-under-a-password.md) | Your identity kept on a server, under a password | replaced by [0455](0455-your-identity-in-a-server-vault.md) |
 | [0433](0433-your-devices-and-a-device-removed-comes-back.md) | Your devices and keys made clear, and a device removed comes back | done; changed by [0435](0435-one-add-a-device.md), [0454](0454-one-place-holds-your-identity.md) |
-| [0435](0435-one-add-a-device.md) | One Add a device…, and a lost device said plainly | done; changed by [0454](0454-one-place-holds-your-identity.md) |
+| [0435](0435-one-add-a-device.md) | One Add a device…, and a lost device said plainly | done; changed by [0454](0454-one-place-holds-your-identity.md), [0708](0708-four-holes-in-the-identity-closed.md) |
 | [0440](0440-credentials-on-all-your-computers-by-default.md) | Credentials on all your computers by default | done; changed by [0665](0665-the-keys-small-fixes.md) |
 | [0453](0453-identity-review-of-2026-12-07.md) | The identity review of 2026-12-07: what was found, and the fixes | done |
-| [0454](0454-one-place-holds-your-identity.md) | One place holds your identity; every other device is vouched for | done; changed by [0533](0533-a-server-and-its-browsers-one-row.md), [0550](0550-a-browser-named-in-its-vouch.md), [0655](0655-the-settings-key-said-by-your-computers.md), [0660](0660-the-settings-key-kept.md), [0702](0702-one-holder-and-devices.md) |
+| [0454](0454-one-place-holds-your-identity.md) | One place holds your identity; every other device is vouched for | done; changed by [0533](0533-a-server-and-its-browsers-one-row.md), [0550](0550-a-browser-named-in-its-vouch.md), [0655](0655-the-settings-key-said-by-your-computers.md), [0660](0660-the-settings-key-kept.md), [0702](0702-one-holder-and-devices.md), [0708](0708-four-holes-in-the-identity-closed.md) |
 | [0455](0455-your-identity-in-a-server-vault.md) | Your identity in a server's vault, which cannot open it | replaced by [0643](0643-passkeys-not-passwords.md) |
 | [0473](0473-the-second-identity-review.md) | The second identity review (2026-12-07): what 0454 left open, and the fixes | done |
 | [0479](0479-several-people-signed-in-at-once.md) | Several people signed in at once on one device | in progress; changed by [0500](0500-people-out-of-the-workspace-picker.md), [0554](0554-the-accounts-menu.md), [0637](0637-someone-new-starts-afresh.md), [0675](0675-someone-new-closed-is-gone.md), [0690](0690-people-on-a-device-not-in-settings.md), [0705](0705-every-person-in-a-folder-of-their-own.md) |
 | [0500](0500-people-out-of-the-workspace-picker.md) | The people signed in: not in the workspace picker, in Settings › You | done; changed by [0690](0690-people-on-a-device-not-in-settings.md) |
 | [0503](0503-people-said-by-their-dots.md) | People said by their dots; each removal its own view; This device | done |
-| [0504](0504-the-policy-settled.md) | The policy settled, on Autobase | done; changed by [0517](0517-the-secret-by-the-order.md), [0616](0616-one-evaluator-where-there-is-no-base.md) |
+| [0504](0504-the-policy-settled.md) | The policy settled, on Autobase | done; changed by [0517](0517-the-secret-by-the-order.md), [0616](0616-one-evaluator-where-there-is-no-base.md), [0708](0708-four-holes-in-the-identity-closed.md) |
 | [0508](0508-people-who-only-read.md) | People who only read, from a group and the Default permission | done |
 | [0515](0515-invite-words-at-once.md) | An invite's words at once, each way said | done; changed by [0518](0518-a-join-copied-from-another.md) |
 | [0517](0517-the-secret-by-the-order.md) | The workspace's secret chosen by the base's order | done |
@@ -641,8 +641,9 @@ the servers or the owner's devices. The owner and the servers read everything. W
 | [0690](0690-people-on-a-device-not-in-settings.md) | The people on a device, not in Settings › You | done |
 | [0691](0691-a-documents-permissions-said-in-its-settings.md) | A document's permissions said in its settings | done |
 | [0694](0694-six-digit-codes.md) | Six-digit codes, wrong passcodes counted for each address | done |
-| [0702](0702-one-holder-and-devices.md) | One holder and devices: the identity audit of 2026-12-13, and the model it leads to | done |
+| [0702](0702-one-holder-and-devices.md) | One holder and devices: the identity audit of 2026-12-13, and the model it leads to | done; changed by [0708](0708-four-holes-in-the-identity-closed.md) |
 | [0705](0705-every-person-in-a-folder-of-their-own.md) | Every person in a folder of their own, their history with them | done |
+| [0708](0708-four-holes-in-the-identity-closed.md) | Four holes in the identity closed | done |
 
 ## Hosts, hubs and servers
 

@@ -23,6 +23,7 @@ import { boxesSaid, type SettingsKeys } from './settingsKeys.js';
 import type { ComputersKnown } from './yourWorkspaces.js';
 import type { YourServers } from './yourServers.js';
 import type { YouKeeper } from './youStore.js';
+import { recoveryChoice } from './recoveryChoice.js';
 
 /** What the hub's person is given of the hub. */
 export interface HubPersonPort {
@@ -236,6 +237,22 @@ export class HubPerson {
   }
 
   /**
+   * Where to seal to each of your keys now (yourKeysNow): the box keys your identity named for it in its statements as
+   * a device (0708), as the workspaces here have them; never one a device says of itself. Null where your identity is
+   * not here.
+   */
+  async yourBoxesNow(): Promise<Map<string, ReadonlySet<string>> | null> {
+    const mine = await this.yourKeysNow();
+    if (!mine) return null;
+    const given = this.p.peerOptions().person;
+    const p = given === null ? null : (given ?? (await this.p.keys.readPerson()));
+    if (!p) return null;
+    const out = new Map<string, ReadonlySet<string>>();
+    for (const k of (await this.keysSeen(p.id)).keys) if (mine.has(k.key) && k.boxes?.length) out.set(k.key, new Set(k.boxes));
+    return out;
+  }
+
+  /**
    * The signing keys known here to have been your identity's and to be yours no longer, or never yours to seal to
    * (0660): held by a server (a seat's), cut, revoked. Empty where your identity is not here.
    */
@@ -344,9 +361,14 @@ export class HubPerson {
       if (typed.startsWith('kuraa-recovery:')) {
         theirs(readRecoveryLine(typed));
         const gone = new Set(away.revoked.map((r) => r.key));
-        await this.p.keys.recoverPerson(typed, (await this.knownKeys(away.id)).filter((k) => !gone.has(k)));
-        // A recovery: your settings key made anew (0454), as your store opens here; your servers told.
-        void this.p.settingsKeys()?.anew([...gone]);
+        // Kept as theirs: only those suggested (0708, recoveryChoice.ts), no page here to ask about the rest, which
+        // whoever had the identity's key may have vouched for; the log gathered first (0702, principle 4).
+        const choice = await recoveryChoice({ scope: this.personScope, readRecoveryLine, ...this.p.keys }, typed);
+        const kept = choice.suggested.filter((k) => !gone.has(k));
+        await this.p.keys.recoverPerson(typed, kept, [], choice.heard);
+        // A recovery: your settings key made anew (0454), as your store opens here, sealed to none of the keys let go of;
+        // your servers told.
+        void this.p.settingsKeys()?.anew([...new Set([...gone, ...choice.keys.filter((k) => !kept.includes(k))])]);
         void this.recoveredHere().catch((e: Error) => this.p.log(`your servers: ${e.message}`));
       } else {
         // Words are shown on a device now, not typed for an identity (0454); and no line is taken (0702).

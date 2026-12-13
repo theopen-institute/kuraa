@@ -43,6 +43,7 @@ import { isPairCode } from './peers/words.js';
 import { corsHeaders, hostAllowed, refuseHost } from './origins.js';
 import { clientUrl, serveComponentFile } from './component-packages.js';
 import { forSeat } from './youStore.js';
+import { keysToKeep, recoveryChoice } from './recoveryChoice.js';
 import type { BytesReply } from '@kuraa-writer/feature-kit';
 import { ownerOf } from '@kuraa-writer/host-kit';
 import { fontType } from '@kuraa-writer/theme-kit';
@@ -969,52 +970,36 @@ const personRoutes: Route<PersonHere>[] = [
     await keysDo(async () => (await personKeys(host)).recoverySaved());
     send(res, 200, { person: await hostPerson(host) });
   }),
-  // Whose a recovery key is, and the keys to choose from to stay theirs (0702, H3): every key the identity's keys vouched
-  // for along its log, as the workspaces have it, each with the key that vouched and when; ticked at first only those
-  // that count now and were vouched for by a key this device knew as the identity's (where it is here), as whoever had
-  // the key may have vouched for their own. Refused first where the log gathered shows the recovery key used (H2).
+  // Whose a recovery key is, and the keys to choose from to stay theirs (0702, H3; 0708: recoveryChoice.ts): every key
+  // the identity's keys vouched for along its log, as the workspaces have it, each with the key that vouched and when;
+  // suggested only those that count now and were vouched for by a key known to be the identity's (as this device
+  // followed it, or as the recovery key's own log has it), as whoever had the key may have vouched for their own.
+  // Refused first where the log gathered shows the recovery key used (H2).
   route('POST', '/api/person/recover/preview', async ({ host, req, res }) => {
     await hostPerson(host);
     const { line } = await readChecked(req, LineIn);
-    let who: { id: string; name: string } | undefined;
     const keys = await personKeys(host);
-    await keysDo(async () => { who = keys.readRecoveryLine(line); });
-    const heard = await host.person.identityLog(who!.id);
-    let chain: string[] = [];
-    await keysDo(async () => { chain = (await keys.recoveryJudged(line, heard)).state.events.map((e) => e.key); });
-    // Keys revoked by the identity's key the recovery replaces (0454; 0453, H1): offered to take back, as whoever had
-    // that key may have revoked them. Where the identity is not here, its key now is not known here: every revocation.
-    const p = await keys.readPerson();
-    const here = p && p.id === who!.id ? p : null;
-    const current = here ? here.publicKey.toString('hex') : null;
-    const revoked = ((await keysSeen(host, who!.id)).revoked ?? []).filter((r) => !current || r.by === current).map((r) => ({ key: r.key, names: r.names }));
-    const counting = await knownKeys(host, who!.id);
-    const along = new Set(chain);
-    const vouches = (await host.person.vouchesOf(who!.id)).filter((v) => along.has(v.by)).sort((a, b) => a.at - b.at);
-    const offered = [...new Set([...counting, ...vouches.map((v) => v.key)])].filter((k) => !revoked.some((r) => r.key === k));
-    const mine = here ? new Set(here.events.map((e) => e.key)) : null;
-    const suggested = offered.filter((k) => counting.includes(k) && (!mine || vouches.some((v) => v.key === k && mine.has(v.by))));
-    const vouched = offered.flatMap((k) => {
-      const v = vouches.find((x) => x.key === k);
-      return v ? [{ key: k, by: v.by, at: v.at }] : [];
-    });
-    send(res, 200, { ...who!, keys: offered, suggested, vouched, revoked });
+    let choice: Awaited<ReturnType<typeof recoveryChoice>> | undefined;
+    await keysDo(async () => { choice = await recoveryChoice({ scope: host.person, ...keys }, line); });
+    const { heard: _heard, ...shown } = choice!;
+    send(res, 200, shown);
   }),
   route('POST', '/api/person/recover', async ({ host, req, res }) => {
     await hostPerson(host);
-    // The keys not to keep as theirs, if any.
-    // `undo`: keys the identity's replaced key revoked, kept as theirs again (0454: what a thief revoked, undone).
-    const { line, drop: dropped, undo } = await readChecked(req, body({ line: given('line'), drop: passOver(z.string()), undo: passOver(z.string().regex(/^[0-9a-f]{64}$/)) }));
-    const drop = new Set(dropped);
+    // `keep`: the keys to keep as theirs, among those offered (preview); none given, those suggested (0708: never every
+    // key offered, which may hold whoever had the identity's key's own). `undo`: keys the identity's replaced key revoked,
+    // kept as theirs again (0454: what a thief revoked, undone).
+    const { line, keep, undo } = await readChecked(req, body({ line: given('line'), keep: z.array(z.string().regex(/^[0-9a-f]{64}$/)).optional(), undo: passOver(z.string().regex(/^[0-9a-f]{64}$/)) }));
     const keys = await personKeys(host);
+    let dropped: string[] = [];
     // The recovered key in hand for the whole act (0578): what each workspace says of it signed with it, nothing read.
     await keys.identityAct('recover your identity', async () => {
       await keysDo(async () => {
-        const id = keys.readRecoveryLine(line).id;
-        // The keys chosen: those offered (preview), less those dropped; the log gathered first (0702, principle 4).
-        const along = new Set((await keys.recoveryJudged(line, await host.person.identityLog(id))).state.events.map((e) => e.key));
-        const offered = [...new Set([...(await knownKeys(host, id)), ...(await host.person.vouchesOf(id)).filter((v) => along.has(v.by)).map((v) => v.key)])];
-        await keys.recoverPerson(line, offered.filter((k) => !drop.has(k)), undo, await host.person.identityLog(id));
+        // The keys chosen, from the log gathered first (0702, principle 4).
+        const choice = await recoveryChoice({ scope: host.person, ...keys }, line);
+        const kept = keysToKeep(choice, keep);
+        dropped = choice.keys.filter((k) => !kept.includes(k));
+        await keys.recoverPerson(line, kept, undo, choice.heard);
         await keys.forgetRevoked(undo);
       });
       // This computer's signing key was made anew (0453, H1): each copy started again, saying it as it starts (one that
@@ -1023,7 +1008,7 @@ const personRoutes: Route<PersonHere>[] = [
       await personChanged(host);
     });
     // Your settings key made anew too (0454): a device that may be in someone else's hands had it.
-    await settingsKeyAnew(host, [...drop]);
+    await settingsKeyAnew(host, dropped);
     // Each server of yours told the identity's log now, so it refuses the key the recovery replaced from then on.
     void host.person.recovered().catch((e: Error) => host.log(`your servers: ${e.message}`));
     // An account that kept it (0611), worthless now: deleted on the log that shows it, and this device

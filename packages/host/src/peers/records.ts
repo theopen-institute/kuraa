@@ -46,6 +46,7 @@ import { eventHash, eventIdentity, keyEvent, type KeyEvent } from './kel.js';
 import { accountGivenText, accountGoneText, accountYouText, keyNameText, revokeKeyText, signedList, signedText, vouchText } from '@kuraa-writer/kernel/signed';
 import { entrySigned, policyOp, type PolicyEntry, type PolicyOp } from './policyOps.js';
 import { absent, commit, hexKey, parsed, signature } from './shapes.js';
+import { REVOCATION_RULES } from './policy.js';
 import { identityKey, verifyHex } from './keyKinds.js';
 
 export type RecordKind = 'add' | 'remove' | 'revoke-link' | 'signs' | 'vouch' | 'revoke-key' | 'link' | 'secret' | 'key-event' | 'policy' | 'ack' | 'held' | 'witness' | 'base' | 'rekey' | 'continues' | 'founded' | 'claims';
@@ -335,6 +336,8 @@ export interface Standing {
   /** Devices whose person is an admin; and those whose person makes and unmakes admins (the owner): only they remove an admin's computer (0070). */
   adminDevices?: Set<string>;
   assigners?: Set<string>;
+  /** The rules the workspace is judged by (policy.ts), where known. */
+  rules?: number;
   /** Now, as this device's clock says (ms). */
   now?: number;
 }
@@ -361,8 +364,10 @@ export function judge(r: MemberRecord, s: Standing): 'take' | 'wait' | 'refuse' 
   if (s.removed.has(r.by) && !(s.back?.has(r.by) && COMING_BACK.has(r.kind)) && !(r.kind === 'founded' && s.left?.has(r.by))) return 'refuse';
   if (r.at > (s.now ?? Date.now()) + FUTURE_MS) return 'wait';
   // A revocation's cutoff (the commits that still count) is said by a device of the person revoking (0071): no
-  // one else may wrap their signature with commits of their own choosing.
-  if (r.kind === 'revoke-key') return s.persons?.get(r.by) === r.person ? 'take' : 'wait';
+  // one else may wrap their signature with commits of their own choosing. From rules 21 on (0708), an admin's device
+  // too, which may drop any device with its commits as the cutoff already: so a revocation reaches a workspace where
+  // the person has no other device in, and by the order alone for the policy (who.ts, ownWrapped).
+  if (r.kind === 'revoke-key') return s.persons?.get(r.by) === r.person || ((s.rules ?? 0) >= REVOCATION_RULES && !!s.managers?.has(r.by)) ? 'take' : 'wait';
   if (selfProven(r.kind)) return 'take';
   if (!s.members.has(r.by)) return 'wait';
   // The workspace's secret, invite links and their revocation (0099): a person's device's to say, not a server's (a

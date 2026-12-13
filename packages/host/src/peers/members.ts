@@ -7,7 +7,7 @@ import type { PeerNode } from './node.js';
 import { NamesSeen } from './namesSeen.js';
 import { changersFor, changersOf, changes, setChangers, setChanges, type Changers, type ChangersWork } from './changers.js';
 import type { KeysKnown, Person } from './person.js';
-import { WORKSPACE, type Role } from './policy.js';
+import { REVOCATION_RULES, WORKSPACE, type Role } from './policy.js';
 import { isGroupName, type JoinRole, type PolicyOp } from './policyOps.js';
 import { HttpError, NotAllowed } from '../errors.js';
 import { ANOTHER_COPY_HERE } from './identity.js';
@@ -574,7 +574,7 @@ export class Members {
         const seen = k.devices.map((d) => (this.node.links.get(d.key)?.accepted ? Date.now() : this.node.lastSeen(d.key))).filter((t): t is number => t !== null);
         // Named by the devices signing with it; or, where none does (a browser's), as its person's identity said (0550).
         const names = [...new Set(k.devices.map((d) => d.name).filter(Boolean))];
-        return { key: k.key, names: names.length ? names : k.said ? [k.said.name] : [], held: k.held, stated: k.stated, seen: seen.length ? Math.max(...seen) : null, within: k.said?.seat ?? null };
+        return { key: k.key, names: names.length ? names : k.said ? [k.said.name] : [], held: k.held, stated: k.stated, seen: seen.length ? Math.max(...seen) : null, within: k.said?.seat ?? null, boxes: k.box ? [k.box] : [] };
       }),
       cut,
     };
@@ -587,8 +587,13 @@ export class Members {
    */
   async lostHere(r: Pick<MemberRecord, 'person' | 'personKey' | 'subject' | 'proof' | 'at'> & { sig?: string }): Promise<boolean> {
     if (!r.person || !r.personKey || !r.proof) return false;
-    if ((await this.node.me())?.id === r.person) {
+    const me = (await this.node.me())?.id ?? null;
+    if (me === r.person) {
       await this.node.identity.revokeKey(r.person, r.personKey, r.subject, r.proof, await this.node.branchTips(), { lost: true });
+    } else if (await this.passOnAsAdmin(me, r.subject)) {
+      // Someone else's device, lost, in a workspace where this device is an admin's (0708): said here too, with the
+      // commits this device has, as dropping it would, where none of that person's devices may be in to say it.
+      await this.node.identity.revokeKey(r.person, r.personKey, r.subject, r.proof, await this.node.branchTips(), { lost: true, admin: true });
     }
     // Only for a revocation that counts (0473 L4): not one by a key its identity replaced, nor of a key never theirs.
     if (!(await this.node.identity.cutKeys()).has(r.subject)) return false;
@@ -598,6 +603,17 @@ export class Members {
     // One made since by a device still in, which every device takes alike; not one the lost device made (0473 M7).
     if (await this.node.identity.secretSince(r)) return false;
     return this.secretAnewFor(r.subject);
+  }
+
+  /**
+   * Whether this device passes on a revocation of `key`, someone else's, as an admin's (0708): the workspace judged by
+   * rules that take it from an admin's device, this device's person an admin, and a device here signing with the key.
+   */
+  private async passOnAsAdmin(me: string | null, key: string): Promise<boolean> {
+    if (!me) return false;
+    const { policy } = await this.node.policy();
+    if (policy.rulesVersion < REVOCATION_RULES || !policy.isAdmin(me)) return false;
+    return (await this.node.identity.devicesSigningWith(key)).length > 0;
   }
 
   /** Leavings looked at already here (leftHere), by their policy operation's hash. */

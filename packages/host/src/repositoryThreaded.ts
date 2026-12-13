@@ -1,7 +1,10 @@
 // libgit2 on threads of its own (0266): the host's side. A repository whose every call goes to a worker
 // (libgitWorker.ts), where libgit2 holds that thread, not the host's (which relays live editing, and answers the page):
-// one worker for every call, and one more for the few long ones (a pack made or taken in, housekeeping, a zip), so
-// they never hold up the rest. A call costs some 15–25 µs more than made in place; the thread is never held.
+// a few workers for every call, each repository on one of them always (its calls in order, and what it makes there with
+// it), so that one workspace's slow call (a listing of a large folder) never holds up another's (0739: on the iPhone,
+// five workspaces opening on one worker waited a second each); and one more for the few long ones (a pack made or taken
+// in, housekeeping, a zip), so they never hold up the rest. A call costs some 15–25 µs more than made in place; the
+// host's thread is never held.
 //
 // What a worker cannot take stays here: serving git to git (a stream; the git program's, beside libgit2, where there
 // is one). Where no worker can start (a build that has none: setLibgitWorker), libgit2 runs here, as it did.
@@ -9,6 +12,7 @@
 // Or the long calls alone on a thread (KURAA_GIT_THREAD=long, the notes host's, 0601): every other call in place, and
 // the worker started for a long one and let go once idle, so that no second engine is held for calls of milliseconds,
 // and housekeeping or a pack made for another device still never holds the host's thread.
+import * as os from 'node:os';
 import { Worker } from 'node:worker_threads';
 import type { Duplex } from 'node:stream';
 import { NotHere, type Quarantine, type Repository, type Served } from './repository.js';
@@ -171,7 +175,10 @@ class Thread {
   /** An argument as it can go: callbacks and streams by number, repositories of a worker's by theirs. */
   private outgoing(a: unknown, fns: ((...a: unknown[]) => unknown)[]): unknown {
     if (typeof a === 'function') return { __fn: fns.push(a as (...x: unknown[]) => unknown) - 1 };
-    if (a instanceof ThreadedRepository) return { __ref: a.handle };
+    if (a instanceof ThreadedRepository) {
+      a.openOn(this);
+      return { __ref: a.handle };
+    }
     if (Array.isArray(a)) return a.map((x) => this.outgoing(x, fns));
     if (!a || typeof a !== 'object' || ArrayBuffer.isView(a) || a instanceof Date || a instanceof Map) return a;
     if (Symbol.asyncIterator in a) {
@@ -247,6 +254,42 @@ function buffers(v: unknown): unknown {
   return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, buffers(x)]));
 }
 
+/**
+ * How many workers every call is shared out among (KURAA_GIT_THREADS, else one fewer than the processors there are, at
+ * most three, at least one): each a second engine with libgit2 in it, so few.
+ */
+function poolSize(): number {
+  const asked = Number(process.env.KURAA_GIT_THREADS);
+  if (Number.isInteger(asked) && asked >= 1) return asked;
+  let processors = 1;
+  try {
+    // Under Bare, whichever of the two its os has.
+    processors = (os.availableParallelism as (() => number) | undefined)?.() ?? os.cpus().length;
+  } catch {
+    // Not said here: one.
+  }
+  return Math.min(3, Math.max(1, processors - 1));
+}
+
+const pool: Thread[] = [];
+/** The worker each folder's repositories are on: always the same one, so a folder's calls stay in order. */
+const placed = new Map<string, Thread>();
+/** How many folders each worker has. */
+const folders = new Map<Thread, number>();
+
+/** The worker a folder's repositories go to: its own, else the one with fewest folders, started as it is first asked. */
+function threadFor(dir: string): Thread {
+  const had = placed.get(dir);
+  if (had) return had;
+  if (!pool.length) pool.push(threads.every);
+  const size = poolSize();
+  while (pool.length < size) pool.push(new Thread());
+  const t = pool.reduce((a, b) => ((folders.get(b) ?? 0) < (folders.get(a) ?? 0) ? b : a));
+  placed.set(dir, t);
+  folders.set(t, (folders.get(t) ?? 0) + 1);
+  return t;
+}
+
 const threads = { every: new Thread(), long: new Thread(() => (libgitLongOnly() ? LET_GO_MS : null)) };
 
 /**
@@ -258,8 +301,8 @@ export function startLibgitThread(): void {
   if (libgitThreads()) threads.every.warm();
 }
 /** Repositories the host opened and no longer holds: closed on the threads too. */
-const unheld = new FinalizationRegistry<number>((h) => {
-  threads.every.close(h);
+const unheld = new FinalizationRegistry<{ h: number; thread: Thread }>(({ h, thread }) => {
+  thread.close(h);
   threads.long.close(h);
 });
 let methods: Set<string> | null = null;
@@ -285,21 +328,30 @@ export class ThreadedRepository {
     readonly program: GitProgram | null,
     /** Opened by the host (so the second thread can open it too), not made by a worker. */
     private readonly own: { env: Record<string, string> } | null,
+    /** The worker its calls are made on: its folder's (threadFor), or the one that made it. */
+    private readonly thread: Thread,
   ) {}
+
+  /** Opened on `thread` too, where a call made there is given it (one folder's repository passed to another's). */
+  openOn(thread: Thread): void {
+    if (thread === this.thread || !this.own) return;
+    thread.open({ t: 'open', h: this.handle, dir: this.dir, env: this.own.env, program: this.program !== null });
+  }
 
   /** A repository at `dir`, on libgit2's threads. */
   static at(dir: string, env: Record<string, string>, program: GitProgram | null): Repository {
     const h = nextHandle++;
-    threads.every.open({ t: 'open', h, dir, env, program: program !== null });
-    const repo = new ThreadedRepository(dir, h, program, { env }).proxy();
+    const thread = threadFor(dir);
+    thread.open({ t: 'open', h, dir, env, program: program !== null });
+    const repo = new ThreadedRepository(dir, h, program, { env }, thread).proxy();
     // Let go of there once nothing here holds it: one never closed (most are not) was freed by the collector, in place.
-    unheld.register(repo, h);
+    unheld.register(repo, { h, thread });
     return repo;
   }
 
   /** As the worker made it (a quarantine's repository, one for merging). */
-  private static made(o: Opened, program: GitProgram | null): Repository {
-    return new ThreadedRepository(o.dir, o.__repo, o.program ? program : null, null).proxy();
+  private static made(o: Opened, program: GitProgram | null, thread: Thread): Repository {
+    return new ThreadedRepository(o.dir, o.__repo, o.program ? program : null, null, thread).proxy();
   }
 
   /** Every Repository method, made on a thread; what is here, here. */
@@ -315,26 +367,26 @@ export class ThreadedRepository {
   private call(method: string, args: unknown[]): Promise<unknown> {
     const long = LONG.has(method) && this.own !== null;
     if (long) threads.long.open({ t: 'open', h: this.handle, dir: this.dir, env: this.own!.env, program: this.program !== null });
-    const done = (long ? threads.long : threads.every).call(this.handle, method, args, (v) => this.wrap(v));
+    const done = (long ? threads.long : this.thread).call(this.handle, method, args, (v) => this.wrap(v));
     // Packs housekeeping took away on the long calls' thread are let go of on the other too, which holds them open
     // till its next reopening, some 5,000 calls on (0613 L21).
     if (!long || method !== 'tidy') return done;
     return done.then(async (gone) => {
-      if (gone) await threads.every.call(this.handle, 'letGo', [], (v) => v).catch(() => undefined);
+      if (gone) await this.thread.call(this.handle, 'letGo', [], (v) => v).catch(() => undefined);
       return gone;
     });
   }
 
   /** A worker's repositories and quarantines, as the host's. */
   private wrap(v: unknown): unknown {
-    if (v && typeof v === 'object' && '__repo' in v) return ThreadedRepository.made(v as Opened, this.program);
+    if (v && typeof v === 'object' && '__repo' in v) return ThreadedRepository.made(v as Opened, this.program, this.thread);
     if (v && typeof v === 'object' && '__quarantine' in v) {
       const q = v as { __quarantine: number; repo: Opened };
       const h = q.__quarantine;
       return {
-        repo: ThreadedRepository.made(q.repo, this.program),
-        keep: async () => void (await threads.every.call(h, 'keep', [], (x) => x)),
-        drop: async () => void (await threads.every.call(h, 'drop', [], (x) => x)),
+        repo: ThreadedRepository.made(q.repo, this.program, this.thread),
+        keep: async () => void (await this.thread.call(h, 'keep', [], (x) => x)),
+        drop: async () => void (await this.thread.call(h, 'drop', [], (x) => x)),
       } satisfies Quarantine;
     }
     return v;
@@ -346,7 +398,7 @@ export class ThreadedRepository {
   }
 
   close(): void {
-    threads.every.close(this.handle);
+    this.thread.close(this.handle);
     threads.long.close(this.handle);
     this.program?.close();
   }
@@ -400,6 +452,6 @@ export function longOnThread(repo: LibgitRepository, env: Record<string, string>
       };
     },
   }) as unknown as Repository;
-  unheld.register(wrapped, h);
+  unheld.register(wrapped, { h, thread: threads.long });
   return wrapped;
 }

@@ -393,6 +393,10 @@ export const identityStrings = {
     recovered: 'look at its people',
     recoveredAbout: 'Your identity was recovered: whoever had its key before may have changed who runs this server. Under Owner and admins, take off anyone you do not know.',
     recoveredNoRole: 'Your identity was recovered, and this server no longer counts you: whoever had its key before may have taken you off. Whoever runs it can make you its owner again from its command line (kuraa-host server people, then server owner).',
+    /** Its own view (0647), its parts each a card under a heading (0722): your role there and whether it is reached… */
+    statusHeading: 'Status',
+    /** …and, last, taking it off your list. */
+    removeHeading: 'Remove from your servers',
     /** Its own view (0647): who runs it, asked of it as the view opens. */
     ownerAndAdmins: 'Owner and admins',
     /** And its settings and how it stands (0638), beneath. */
@@ -498,6 +502,8 @@ export const identityStrings = {
     noRecoveryKey: 'This server has no recovery key for its accounts, so a passkey added by a code mailed only signs in, and every passkey must be one that can protect keys. To let a mailed code restore an account, start the server with a recovery key kept outside its data folder and its backups (see Servers in the wiki)',
     keepWorkspacesAbout: 'On: each person with an account here has every workspace they own kept here too, as yours are. Off: only those its owner and admins hand it',
     accountDomains: 'Only addresses at',
+    /** The mail its accounts are sent by, a card of its own beneath Accounts (0722). */
+    mail: 'Mail',
     accountDomainsPlaceholder: 'Any (or example.org, example.com)',
     mailFrom: 'Send mail from',
     mailFromPlaceholder: 'Kuraa <kuraa@example.org>',
@@ -568,6 +574,8 @@ export const identityStrings = {
     /** What it sets for its people (0699). */
     forPeople: 'For people with accounts',
     forPeopleAbout: 'Components for the people whose identity this server keeps, as their Kuraa starts them, or always (they cannot change it while it keeps their identity), and how much of theirs it keeps.',
+    /** The line the components' list is folded under (0722). */
+    componentsSet: (set: number, all: number) => `Components: ${set === 0 ? 'none set' : `${set} set`}, ${all - set} as they choose`,
     setModeFor: (component: string) => `${component}, for people with accounts`,
     setModes: {
       chosen: (onByDefault: boolean) => `As they choose (${onByDefault ? 'on' : 'off'} at first)`,

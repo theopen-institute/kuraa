@@ -4,6 +4,10 @@ area: servers
 ---
 # 0638 · A server's settings from the app: shown to its owner and admins, changed by its owner, the command line winning
 
+<!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
+> Changed by [0722](0722-settings-in-parts-under-headings.md).
+<!-- /made -->
+
 > Builds on [0451](0451-a-servers-owner-and-admins.md) (a server's owner and admins, asked over the DHT as their
 > identity) and builds what its *Not decided* left for later (its status and workspaces, and having it leave one);
 > takes [0611](0611-server-held-identities.md)'s accounts, and their mail, from flags alone to the app as well.

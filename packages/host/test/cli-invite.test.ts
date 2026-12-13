@@ -53,10 +53,11 @@ describe('kuraa-host invite (0508)', () => {
       return new Identity(repo, join(await repo.gitDir(), 'kuraa')).policy();
     };
 
-    // Everyone may change it: a link into the workspace.
-    const first = await invite(dir);
-    expect(decodeLink(first[0]!).grant?.group).toBe('workspace');
+    // Everyone may change it: a link among those who may all the same (0729), everyone in it put there first.
     expect(changersOf(await policy())).toEqual({ state: 'everyone' });
+    const first = await invite(dir);
+    expect(decodeLink(first[0]!).grant?.group).toBe('can-change');
+    expect(changersOf(await policy())).toEqual({ state: 'everyone', group: 'can-change' });
 
     // One who only reads: the people chosen first (Ada), the link into the workspace alone; said so.
     const reading = await invite(dir, '--read-only');

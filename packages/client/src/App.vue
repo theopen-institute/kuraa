@@ -1713,20 +1713,17 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
         @reset="navWidthReset"
         @done="navWidthDone"
       />
-      <!-- The window's row, short (0565): navigation put away, over the panes' top left, the room for the window's buttons
-           where they are over the page (a Mac's) and the button that shows navigation again, where navigation's own was
-           (0706); the page beside it running to the window's top. -->
+      <!-- Navigation hidden (0168), by a layout with no narrow form (0180): at its lower left (0190), a quiet button that shows it again. -->
+      <!-- The window's row, short (0565): on a Mac's window, navigation put away, the room for the window's buttons alone,
+           over the panes' top left; the page beside it running to the window's top. -->
       <WindowRow
         v-if="rowShort"
         ref="shortRowEl"
         v-bind="rowProps"
         short
-        @show="setNavHidden(false)"
       />
-      <!-- At a phone's width, the drawer's button (0294), at the lower left: it opens navigation over the page. Elsewhere the
-           row has the button (0706; at the window's lower left before, 0190). -->
       <button
-        v-if="navDrawer && navHidden"
+        v-if="layoutMount && !navAway && navHidden"
         type="button"
         class="nav-show"
         :title="`${S.app.showNavigation} (${keyLabel(APP_KEYS.navigation)})`"
@@ -1750,7 +1747,6 @@ watch([treeFiles, folderMarks, orders, marksAsked, features, path, mainView, () 
           v-bind="rowProps"
           beside
           @waiting="sayWaiting"
-          @show="setNavHidden(false)"
           @menu="openDocMenu"
           @person="openSettings('you')"
         />

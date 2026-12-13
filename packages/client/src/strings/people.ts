@@ -16,9 +16,6 @@ export const peopleStrings = {
     whatTheyDo: 'What they can do',
     canChange: 'Read and change',
     onlyRead: 'Only read',
-    /** Asked before the first link for someone who only reads, where everyone could change everything until then (0508). */
-    readingFirst: 'From now on, only the people in this workspace now, and those you choose, can change it. Whoever joins by a link made before this one can only read, until you let them change things in Settings › Workspace › Permissions.',
-    readingFirstOk: 'Make the link',
     /** Where the workspace's Default permission says who changes it in a way of its own (0508). */
     changersSet: 'Who can change this workspace is set by its Default permission, in Settings › Workspace › Permissions.',
     asAdmin: 'Invite as an Administrator',
@@ -310,9 +307,6 @@ export const peopleStrings = {
     adminAlways: 'Admins can always change things.',
     chosenAbout: 'People who join from now on can only read, unless their invite says they can change things.',
     changersSet: 'Set by the Default permission below.',
-    /** Asked before choosing (0508): no one's say changes yet. */
-    toChosenAsk: 'Choose who can change this workspace? Everyone in it now still can, until you untick them. People who join from now on, by links made before too, can only read until you tick them.',
-    toChosen: 'Choose',
     toEveryoneAsk: 'Let everyone in this workspace change everything in it, including those who only read now?',
     toEveryone: 'Let everyone',
     /** The group of those chosen, wherever it is named (0508), never by its own name. */

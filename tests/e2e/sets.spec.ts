@@ -271,8 +271,7 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   await expect(page.locator(`[role="treeitem"][data-path="${folder}"]`)).toHaveAttribute('aria-current', 'page');
   // The way back at its top left (0167): its set, the workspace not with it; clicked, the set's list.
   await expect(page.getByTestId('document-crumbs')).toHaveText(folder);
-  // With the sidebar put away (0168): clear of Back and Forward, on their line, at the page's top left (0565), after the
-  // button that brings the sidebar back (0706).
+  // With the sidebar put away (0168): clear of Back and Forward, on their line, at the page's top left (0565).
   await page.getByTestId('editor').locator('p').first().click();
   await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+Backslash`);
   const sidebar = page.getByTestId('sidebar');
@@ -281,8 +280,6 @@ test('a folder as a document set: columns chosen, boxes checked, documents added
   const crumbs = (await page.getByTestId('document-crumbs').boundingBox())!;
   const forward = (await page.getByTestId('pane-forward').boundingBox())!;
   expect(show.x).toBeLessThan(40);
-  expect(show.y).toBeLessThan(44);
-  expect(forward.x).toBeGreaterThan(show.x + show.width);
   expect(crumbs.x).toBeGreaterThanOrEqual(forward.x + forward.width);
   expect(crumbs.y).toBeLessThan(forward.y + forward.height);
   await page.getByTestId('show-navigation').click();

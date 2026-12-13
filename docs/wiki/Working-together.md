@@ -265,7 +265,7 @@ added before 0.29, says so in Settings › You and in each workspace's People (n
 again** brings it back: where your identity is kept on it, by confirming it is you; where a server keeps it, with your
 passkey there; else as any device removed ([0732](../decisions/0732-this-device-added-before-signs-in-again.md)). A
 workspace made before 0.29 that waits for you, its owner, to begin it again offers **Begin again…** once it has. Your identity itself is renewed once too: You asks, with **Renew…**, to recover it with your
-recovery key, which gives it a new key and names its backup key ([0702](../decisions/0702-one-holder-and-devices.md)). A device removed as lost or stolen is said so in its revocation, so every
+recovery key, which gives it a new key and names its backup key ([0702](../decisions/0702-one-holder-and-devices.md)). Without the recovery key, **I don't have it** stops the ask, and says what having no recovery key means, naming the workspaces you own with no one else in them ([0736](../decisions/0736-renewing-without-the-recovery-key.md)). A device removed as lost or stolen is said so in its revocation, so every
 device of every workspace it was in gives that workspace a new secret, not only the computer it was removed from. If
 the recovery key was used twice (a copy of it stolen), neither recovery counts: your identity is frozen, never taken,
 and you go on as a new identity, given your old one's place in each workspace ([0686](../decisions/0686-a-new-identity-takes-a-lost-ones-place.md)); if your identity was moved twice from one place (its key in two hands), the move

@@ -141,8 +141,10 @@ export interface PersonInfo {
      * is kept here and the move not followed, until you stop it (`stopMove`) or recover your identity.
      */
     movedWithout?: number;
-    /** From before its log named a backup key (0702, 3d): renewed once, by recovering it with the recovery key. */
+    /** From before its log named a backup key (0702, 3d): renewed once, by recovering it with the recovery key; not once declined (0736). */
     renew?: boolean;
+    /** With `renew`: the workspaces you own with no one else in them, by name (0736), where a lost identity's place could not be given back. */
+    ownedAlone?: string[];
   } | null;
   /**
    * Your signing keys the workspaces know of (this computer's among them), each a device of yours (0433): the names
@@ -301,6 +303,8 @@ export interface PersonShell {
   recoveryLine(): Promise<string | null>;
   /** You kept the recovery key elsewhere: remove it from this computer; an error message, or null. */
   recoverySaved(): Promise<string | null>;
+  /** You do not have the recovery key to renew your identity with (0736): asked no more; an error message, or null. */
+  renewDeclined(): Promise<string | null>;
   /** Whose a recovery key is, and the signing keys workspaces know to be theirs; or an error message. */
   /**
    * Whose a recovery key is, and the keys to keep (0702, H3): every key vouched for along the identity's log, `suggested`

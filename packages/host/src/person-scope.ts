@@ -59,6 +59,11 @@ export interface PersonScope {
    * from your app while it keeps your identity. Null where none does.
    */
   keptBy?(workspace: string): Promise<string | null>;
+  /**
+   * The workspaces here this identity owns with no one else in them, by name (0736): were it lost, no one could give its
+   * place there to a new one (0686, 0688). None on a host on its own.
+   */
+  ownedAlone?(id: string): Promise<string[]>;
 }
 
 /** What a host on its own is, to act for its person in its own workspace alone. */

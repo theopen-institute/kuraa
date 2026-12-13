@@ -163,7 +163,10 @@ is in the order. Going through it, every device does the same:
    after all). Once settled, nothing ever changes how it was judged.
 
 Nothing in these steps reads a clock: devices whose clocks differ would reach different policies. An invite
-link's expiry is checked once, by the device letting its holder in, which says so in its `admit`.
+link's expiry is checked once, by the device letting its holder in, which says so in its `admit`; so a `join` counts
+only where that device's person could have made the link (an admin of its group, the owner for one that makes admins
+or one for a server), or it is a server's, by a link for one person
+([0711](../decisions/0711-only-those-who-may-invite-let-people-in.md), rules 22).
 
 **Counted per person** ([0702](../decisions/0702-one-holder-and-devices.md)). A policy is worked out from at most
 20 000 operations. Of people neither the owner nor an admin, at most 10 000 count, and at most 1 000 from any one of

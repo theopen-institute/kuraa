@@ -6,7 +6,7 @@ changes: [0028, 0038]
 # 0071 · What a review of the network found, and what changed
 
 <!-- made by scripts/decisions.mjs: the later records that replaced or changed this one -->
-> Changed by [0072](0072-ranks-devices-and-changes-not-kept.md) and [0615](0615-frames-under-the-connections-limit-and-before-hello.md).
+> Changed by [0072](0072-ranks-devices-and-changes-not-kept.md), [0615](0615-frames-under-the-connections-limit-and-before-hello.md) and [0711](0711-only-those-who-may-invite-let-people-in.md).
 <!-- /made -->
 
 *Since [0078](0078-restrictive-wins.md):* attestations are no longer records.

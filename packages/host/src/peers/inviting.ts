@@ -12,7 +12,7 @@ import type { KeyPair } from '../keys.js';
 import { JsonStore } from '../json-store.js';
 import type { WorkspaceIdentity } from './config.js';
 import { encodeLink, linkMessage, linkProofFor, secretHashOf, type InviteLink, type IssuedLink, type LinkGrant, type LinkHints } from './invite.js';
-import { WORKSPACE, type Policy } from './policy.js';
+import { ADMIT_RULES, WORKSPACE, type Policy } from './policy.js';
 import { admittedGrantMessage, boundGrantMessage, isGroupName, type JoinRole, type PolicyOp } from './policyOps.js';
 import type { MemberRecord, RecordKind } from './records.js';
 import type { Who } from './who.js';
@@ -29,6 +29,12 @@ const MAX_SPENT_LINK_TOPICS = 8;
 const SPENT_LINK_MS = 7 * 24 * 3_600_000;
 /** How long after a link expires it is unlinked (0121): a join of someone let in just before has time to come. */
 const GRACE_MS = 3600_000;
+
+/**
+ * What a device in the workspace says to one joining by a link it may not let it in by (0711): only a device of someone
+ * who could have made the link does. Not a refusal of the link: the joining device waits for such a device (join.ts).
+ */
+export const NOT_MINE_TO_LET_IN = 'only a device of someone who may invite people lets people in by a link';
 
 /** What making and keeping invite links reaches of the Identity it is part of (identity.ts builds it): each read when asked. */
 export interface InvitingContext {
@@ -163,6 +169,23 @@ export class Inviting {
     // A link for a server (0099): the owner's, for one.
     if (g.role === 'server' && (!policy.isOwner(who) || !l.once || g.group !== WORKSPACE)) return 'the person who made the link for a server is no longer the owner';
     return null;
+  }
+
+  /**
+   * Why this device, signing with `signer`, may not let anyone in by this link under the workspace's rules (0711), or
+   * null: from rules 22 a join counts only where someone who could have made the link let its holder in, so a device
+   * of anyone else leaves it to theirs (NOT_MINE_TO_LET_IN, which a joining device waits on). A server's (a link for
+   * one person) is judged as before, by the caller.
+   */
+  async refuseLetIn(l: InviteLink, signer: string): Promise<string | null> {
+    const records = await this.ctx.records();
+    const policy = await this.ctx.policy(records);
+    if (!policy.founded || policy.rulesVersion < ADMIT_RULES) return null;
+    const g = l.grant;
+    if (!g) return null;
+    const me = (await this.ctx.who(records)).personOf.get(signer)?.key ?? null;
+    const may = g.role === 'server' ? policy.isOwner(me) : g.group === WORKSPACE && g.role === 'admin' ? policy.mayAssignAdmins(me) : policy.isAdmin(me, g.group);
+    return may ? null : NOT_MINE_TO_LET_IN;
   }
 
   /**

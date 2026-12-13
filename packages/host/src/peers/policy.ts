@@ -154,7 +154,7 @@ const sha256 = (s: string) => hashing('sha256').update(s).digest('hex');
 export type Capability = 'change' | 'readAll' | 'merge' | 'relay' | 'exposed';
 
 /** The rules this build judges by (0121): `rules` operations up to this version. */
-export const KNOWN_RULES = 21;
+export const KNOWN_RULES = 22;
 
 /** The rules from which a key is a person's only by their statement for it as a device (0702, the break: who.ts, whoOf). */
 export const DEVICE_RULES = 17;
@@ -165,6 +165,15 @@ export const DEVICE_RULES = 17;
  * after the protocol that brings it (PROTOCOL 21), so that an older device, which would judge otherwise, does not sync.
  */
 export const REVOCATION_RULES = 21;
+
+/**
+ * The rules from which a join by an invite link counts only where whoever let its holder in could have made the link
+ * (0711): an admin of its group (the owner, for a link that makes admins or one for a server), or a server, by a link
+ * for one person. A link's expiry is checked by the clock of the device letting someone in, which no rule can check;
+ * so only those who could make a new link anyway are trusted with it. Numbered after the protocol that brings it
+ * (PROTOCOL 22), so that an older device, which would judge otherwise, does not sync.
+ */
+export const ADMIT_RULES = 22;
 
 /** The rules a workspace is judged by for its pages to be published (0268): devices that know none of it are kept out (PROTOCOL 16). */
 export const PUBLISHING_RULES = 16;

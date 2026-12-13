@@ -115,6 +115,10 @@ export class Admission {
       // A server lets people in by a link for one person only (0112): its admit counts for no other (policy.ts), and
       // by a link for anyone, a stranger with fresh keys could be let in, and fetch everything, over and over.
       if (exposed && !l.once) return { why: 'a server lets people in only by a link for one person' };
+      // Only someone who could have made the link lets its holder in (0711, rules 22): a device of anyone else leaves it
+      // to one of theirs, as its admit would count for nothing. Its expiry is this device's clock, taken at their word.
+      const notMine = exposed ? null : await this.ctx.identity.refuseLetIn(l, (await this.ctx.signingKeyNow()).publicKey.toString('hex'));
+      if (notMine) return { why: `not paired with this device, and ${notMine}` };
       // Its holder, not a device it was shown to (0121): the link's key signed the device's signing key. A server lets
       // no one in by a link from before, which has no key: whoever saw one could be let in by it.
       if (!linkProven(l, h.signer, h.linkProof)) return { why: 'the device did not show it holds the link (it may have been shown it by another)' };
